@@ -8,7 +8,7 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
     let mut effect = point_effect(4.0, 1.0);
     effect.parameters.push(acacia_vfx::ParameterDecl::new(
         "scale",
-        acacia_vfx::ParameterValue::Float(2.0),
+        acacia_value::Value::from_f32(2.0),
     ));
     let mut world = world_3d(id, &effect);
     let stopped = world.spawn();
@@ -31,7 +31,7 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
         let emitter = emitter_3d(&world, entity);
         assert_eq!(
             emitter.parameter("scale"),
-            Some(acacia_vfx::ParameterValue::Float(2.0)),
+            Some(acacia_value::Value::from_f32(2.0)),
             "{name}"
         );
         assert_eq!(emitter.particle_count(), 0, "{name} did not simulate");

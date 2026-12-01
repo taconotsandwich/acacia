@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 
-use acacia_core::{AssetId, TextureColorSpace};
+use acacia_core::{AssetId, AssetRef, TextureColorSpace};
 use acacia_material::{
     MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialProperty,
-    MaterialPropertyValue, MaterialShader,
+    MaterialShader,
 };
+use acacia_value::Value;
 use sha2::{Digest, Sha256};
 
 pub(super) fn compile(
@@ -66,117 +67,35 @@ pub(super) fn compile(
 
 fn compile_property(
     property: &MaterialProperty,
-    override_value: Option<&MaterialPropertyValue>,
+    override_value: Option<&Value>,
     words: &mut [u32],
     textures: &mut Vec<MaterialInstanceTexture>,
 ) -> Result<(), String> {
-    match property {
-        MaterialProperty::Float { name, offset, default } => {
-            write_words(words, *offset, &[float_value(name, override_value, *default)?])
+    let value = match override_value {
+        Some(value) => {
+            property
+                .kind
+                .validate_value(value)
+                .map_err(|err| format!("material property '{}': {err}", property.name))?;
+            value
         }
-        MaterialProperty::Vec2 { name, offset, default } => {
-            write_words(words, *offset, &vector_value(name, override_value, default)?)
-        }
-        MaterialProperty::Vec3 { name, offset, default } => {
-            write_words(words, *offset, &vector_value(name, override_value, default)?)
-        }
-        MaterialProperty::Vec4 { name, offset, default } | MaterialProperty::Color { name, offset, default } => {
-            write_words(words, *offset, &vector_value(name, override_value, default)?)
-        }
-        MaterialProperty::Sint { name, offset, default } => {
-            let value = match override_value {
-                None => *default,
-                Some(MaterialPropertyValue::Integer(value)) => {
-                    i32::try_from(*value).map_err(|_| format!("material property '{name}' is outside the i32 range"))?
-                }
-                Some(_) => return Err(type_error(name, "a signed integer")),
-            };
-            write_words(words, *offset, &[value as u32])
-        }
-        MaterialProperty::Uint { name, offset, default } => {
-            let value = match override_value {
-                None => *default,
-                Some(MaterialPropertyValue::Integer(value)) => {
-                    u32::try_from(*value).map_err(|_| format!("material property '{name}' is outside the u32 range"))?
-                }
-                Some(_) => return Err(type_error(name, "an unsigned integer")),
-            };
-            write_words(words, *offset, &[value])
-        }
-        MaterialProperty::Bool { name, offset, default } => {
-            let value = match override_value {
-                None => *default,
-                Some(MaterialPropertyValue::Bool(value)) => *value,
-                Some(_) => return Err(type_error(name, "a boolean")),
-            };
-            write_words(words, *offset, &[u32::from(value)])
-        }
-        MaterialProperty::Texture2d {
-            name,
-            binding,
-            sampler_binding,
-            color_space,
-            default,
-            ..
-        } => {
-            let texture = match override_value {
-                None => *default,
-                Some(MaterialPropertyValue::Texture2d(value)) => *value,
-                Some(_) => return Err(type_error(name, "a texture asset reference")),
-            };
-            textures.push(MaterialInstanceTexture {
-                name: name.clone(),
-                binding: *binding,
-                sampler_binding: *sampler_binding,
-                color_space: *color_space,
-                texture,
-            });
-            Ok(())
-        }
-    }
-}
-
-fn float_value(name: &str, value: Option<&MaterialPropertyValue>, default: f32) -> Result<u32, String> {
-    let value = match value {
-        None => default,
-        Some(MaterialPropertyValue::Integer(value)) => checked_f32(name, *value as f64)?,
-        Some(MaterialPropertyValue::Float(value)) => checked_f32(name, *value)?,
-        Some(_) => return Err(type_error(name, "a number")),
+        None => &property.default,
     };
-    Ok(value.to_bits())
-}
-
-fn vector_value<const N: usize>(
-    name: &str,
-    value: Option<&MaterialPropertyValue>,
-    default: &[f32; N],
-) -> Result<Vec<u32>, String> {
-    let values = match value {
-        None => return Ok(default.iter().map(|value| value.to_bits()).collect()),
-        Some(MaterialPropertyValue::Vector(values)) if values.len() == N => values,
-        Some(MaterialPropertyValue::Vector(values)) => {
-            return Err(format!(
-                "material property '{name}' requires {N} vector elements, found {}",
-                values.len()
-            ));
-        }
-        Some(_) => return Err(type_error(name, &format!("a {N}-element numeric vector"))),
-    };
-    values
-        .iter()
-        .map(|value| checked_f32(name, value.as_f64()).map(f32::to_bits))
-        .collect()
-}
-
-fn checked_f32(name: &str, value: f64) -> Result<f32, String> {
-    let narrowed = value as f32;
-    if value.is_finite() && narrowed.is_finite() {
-        Ok(narrowed)
-    } else {
-        Err(format!(
-            "material property '{name}' contains a non-finite or out-of-range number"
-        ))
+    if let Some(binding) = property.texture {
+        let Value::Asset(id) = value else {
+            return Err(format!("material property '{}' requires an asset value", property.name));
+        };
+        textures.push(MaterialInstanceTexture {
+            name: property.name.clone(),
+            binding: binding.binding,
+            sampler_binding: binding.sampler_binding,
+            color_space: binding.color_space,
+            texture: AssetRef::new(*id),
+        });
+        return Ok(());
     }
+    let (packed, count) = property.kind.pack_uniform_words(value)?;
+    write_words(words, property.offset, &packed[..count])
 }
 
 fn write_words(words: &mut [u32], offset: u32, values: &[u32]) -> Result<(), String> {
@@ -193,10 +112,6 @@ fn write_words(words: &mut [u32], offset: u32, values: &[u32]) -> Result<(), Str
     };
     destination.copy_from_slice(values);
     Ok(())
-}
-
-fn type_error(name: &str, expected: &str) -> String {
-    format!("material property '{name}' requires {expected}")
 }
 
 fn value_digest(shader: &MaterialShader, uniform_words: &[u32], textures: &[MaterialInstanceTexture]) -> [u8; 32] {

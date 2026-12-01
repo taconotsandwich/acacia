@@ -1,30 +1,33 @@
+use acacia_core::{AssetId, Color};
+use acacia_value::Value;
+
 use super::*;
 
 #[test]
 fn descriptor_parses_schema_typed_property_values() {
     let descriptor: MaterialInstanceDescriptor = toml::from_str(
         r#"
-schema = 1
+schema = 2
 shader = "11111111-1111-1111-1111-111111111111"
 
 [properties]
-tint = [1.0, 0.5, 0.25, 1.0]
-rim_width = 2
-enabled = true
-albedo_texture = "22222222-2222-2222-2222-222222222222"
+tint = { color = { r = 1.0, g = 0.5, b = 0.25, a = 1.0 } }
+rim_width = { int = 2 }
+enabled = { bool = true }
+albedo_texture = { asset = "22222222-2222-2222-2222-222222222222" }
 "#,
     )
     .unwrap();
 
     assert_eq!(descriptor.schema, MATERIAL_INSTANCE_SCHEMA);
-    assert!(matches!(
+    assert_eq!(
         descriptor.properties["tint"],
-        MaterialPropertyValue::Vector(_)
-    ));
-    assert_eq!(descriptor.properties["rim_width"], MaterialPropertyValue::Integer(2));
-    assert_eq!(descriptor.properties["enabled"], MaterialPropertyValue::Bool(true));
-    assert!(matches!(
+        Value::Color(Color::new(1.0, 0.5, 0.25, 1.0))
+    );
+    assert_eq!(descriptor.properties["rim_width"], Value::Int(2));
+    assert_eq!(descriptor.properties["enabled"], Value::Bool(true));
+    assert_eq!(
         descriptor.properties["albedo_texture"],
-        MaterialPropertyValue::Texture2d(_)
-    ));
+        Value::Asset("22222222-2222-2222-2222-222222222222".parse::<AssetId>().unwrap())
+    );
 }

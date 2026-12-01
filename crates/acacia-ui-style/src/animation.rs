@@ -12,33 +12,12 @@ pub mod timeline;
 
 use acacia_curve::Ease;
 use acacia_ui_api::UiPropertyId;
+use acacia_value::Value;
+use glam::Vec4;
 
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
 use crate::property::{Color, LengthPercentage, LengthPercentageAuto};
-
-/// One value an interpolating property moves between.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum AnimatableValue {
-    Float(f32),
-    Color(Color),
-}
-
-/// Linearly interpolate between two animatable values at progress `t`.
-///
-/// Mismatched kinds cannot be blended, so the end value applies at once.
-pub fn interpolate(start: &AnimatableValue, end: &AnimatableValue, t: f32) -> AnimatableValue {
-    match (start, end) {
-        (AnimatableValue::Float(a), AnimatableValue::Float(b)) => AnimatableValue::Float(a + (b - a) * t),
-        (AnimatableValue::Color(a), AnimatableValue::Color(b)) => AnimatableValue::Color(Color {
-            r: a.r + (b.r - a.r) * t,
-            g: a.g + (b.g - a.g) * t,
-            b: a.b + (b.b - a.b) * t,
-            a: a.a + (b.a - a.a) * t,
-        }),
-        _ => *end,
-    }
-}
 
 /// A computed-style value a transition can read and write.
 ///
@@ -47,65 +26,72 @@ pub fn interpolate(start: &AnimatableValue, end: &AnimatableValue, t: f32) -> An
 /// property does not start a transition.
 pub trait Animatable: Copy {
     /// This value as something interpolation can move, when it has one.
-    fn to_animatable(self) -> Option<AnimatableValue>;
+    fn to_animatable(self) -> Option<Value>;
     /// This value replaced by an interpolated one of the matching kind.
-    fn with_animatable(self, value: &AnimatableValue) -> Self;
+    fn with_animatable(self, value: &Value) -> Self;
 }
 
 impl Animatable for f32 {
-    fn to_animatable(self) -> Option<AnimatableValue> {
-        Some(AnimatableValue::Float(self))
+    fn to_animatable(self) -> Option<Value> {
+        Some(Value::from_f32(self))
     }
 
-    fn with_animatable(self, value: &AnimatableValue) -> Self {
+    fn with_animatable(self, value: &Value) -> Self {
         match value {
-            AnimatableValue::Float(v) => *v,
-            AnimatableValue::Color(_) => self,
+            Value::Float(v) => *v as f32,
+            _ => self,
         }
     }
 }
 
 impl Animatable for Color {
-    fn to_animatable(self) -> Option<AnimatableValue> {
-        Some(AnimatableValue::Color(self))
+    fn to_animatable(self) -> Option<Value> {
+        // UI style animations blend resolved CSS sRGB channels directly (linear-in-sRGB),
+        // so carry them as `Value::Vec4` rather than linear-light `Value::Color`.
+        Some(Value::Vec4(Vec4::new(self.r, self.g, self.b, self.a)))
     }
 
-    fn with_animatable(self, value: &AnimatableValue) -> Self {
+    fn with_animatable(self, value: &Value) -> Self {
         match value {
-            AnimatableValue::Color(v) => *v,
-            AnimatableValue::Float(_) => self,
+            Value::Vec4(v) => Self {
+                r: v.x,
+                g: v.y,
+                b: v.z,
+                a: v.w,
+            },
+            _ => self,
         }
     }
 }
 
 impl Animatable for LengthPercentage {
-    fn to_animatable(self) -> Option<AnimatableValue> {
+    fn to_animatable(self) -> Option<Value> {
         match self {
-            Self::Px(px) => Some(AnimatableValue::Float(px)),
+            Self::Px(px) => Some(Value::from_f32(px)),
             Self::Percent(_) => None,
         }
     }
 
-    fn with_animatable(self, value: &AnimatableValue) -> Self {
+    fn with_animatable(self, value: &Value) -> Self {
         match value {
-            AnimatableValue::Float(v) => Self::Px(*v),
-            AnimatableValue::Color(_) => self,
+            Value::Float(v) => Self::Px(*v as f32),
+            _ => self,
         }
     }
 }
 
 impl Animatable for LengthPercentageAuto {
-    fn to_animatable(self) -> Option<AnimatableValue> {
+    fn to_animatable(self) -> Option<Value> {
         match self {
-            Self::Px(px) => Some(AnimatableValue::Float(px)),
+            Self::Px(px) => Some(Value::from_f32(px)),
             Self::Percent(_) | Self::Auto => None,
         }
     }
 
-    fn with_animatable(self, value: &AnimatableValue) -> Self {
+    fn with_animatable(self, value: &Value) -> Self {
         match value {
-            AnimatableValue::Float(v) => Self::Px(*v),
-            AnimatableValue::Color(_) => self,
+            Value::Float(v) => Self::Px(*v as f32),
+            _ => self,
         }
     }
 }
@@ -120,13 +106,13 @@ impl Animatable for LengthPercentageAuto {
 /// A transition holds a single segment; a compiled keyframe track holds a run
 /// of them. Neither interprets it: [`sample`] is what turns elapsed time into
 /// a written computed value.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Segment {
     /// The longhand being moved. Which properties interpolate, and how, is
     /// stated once on the property registry's rows.
     pub property: UiPropertyId,
-    pub start: AnimatableValue,
-    pub end: AnimatableValue,
+    pub start: Value,
+    pub end: Value,
     pub duration_secs: f32,
     pub timing: Ease,
 }
@@ -148,12 +134,12 @@ impl Segment {
     /// A negative elapsed time is a movement that has not begun: it is waiting
     /// out a delay, and what is on screen until it does is the value it starts
     /// from, whatever its pacing would make of a progress of zero.
-    pub fn value_at(&self, elapsed_secs: f32) -> AnimatableValue {
+    pub fn value_at(&self, elapsed_secs: f32) -> Value {
         if elapsed_secs < 0.0 {
-            return self.start;
+            return self.start.clone();
         }
         let eased = self.timing.evaluate(self.progress(elapsed_secs));
-        interpolate(&self.start, &self.end, eased)
+        acacia_value::interpolate(&self.start, &self.end, eased)
     }
 }
 
@@ -208,12 +194,12 @@ pub fn sample(style: &mut ComputedStyle, segment: &Segment, elapsed_secs: f32) -
     // the layer the node already painted. It costs a repaint once, at the end,
     // to bake the value the compositor was carrying back into that paint.
     if row.damage().contains(UiDamage::COMPOSITE)
-        && let AnimatableValue::Float(multiplier) = value
+        && let Value::Float(multiplier) = value
     {
         return match running {
             true => Sample {
                 damage: UiDamage::NONE,
-                composited: Composited::Multiply(multiplier),
+                composited: Composited::Multiply(multiplier as f32),
                 running,
             },
             false => Sample {

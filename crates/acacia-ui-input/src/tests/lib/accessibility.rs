@@ -34,7 +34,7 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
             acacia_ui_mount::set_presentation_binding(
                 store.get_mut(entity).unwrap(),
                 acacia_ui_api::UiBindingId::from_name("locked"),
-                acacia_ui_mount::UiBindingValue::Boolean(locked),
+                acacia_ui_mount::UiBindingValue::boolean(locked),
             )
             .unwrap();
         }

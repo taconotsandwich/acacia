@@ -83,7 +83,7 @@ pub(crate) mod menu_items {
             .find(|row| row.key == acacia_ui_mount::UiSelectionKey::Text(key.into()))
             .unwrap_or_else(|| panic!("{group} has no row {key}"));
         match row.field(UiCollectionFieldId::from_name(field)) {
-            Some(acacia_ui_mount::UiBindingValue::Text(text)) => text.clone(),
+            Some(value) if value.as_text().is_some() => value.as_text().unwrap().to_owned(),
             other => panic!("{group} row {key} field {field}: {other:?}"),
         }
     }

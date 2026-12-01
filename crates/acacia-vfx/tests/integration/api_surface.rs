@@ -3,10 +3,11 @@
 //! breaks this file breaks scripts; it needs a deliberate API decision, not a
 //! test fix.
 
+use acacia_value::Value;
 use acacia_vfx::{
     CAPABILITIES, CURRENT_SCHEMA, Capability, Diagnostic, EffectReport, FinishedAction, ParameterDecl, ParameterId,
-    ParameterKind, ParameterOverrides, ParameterValue, ParticleBackend, ParticleDimension, ParticleEffect, SeedMode,
-    StopBehavior, ValidationTarget, validate_effect, validate_effect_for,
+    ParameterOverrides, ParticleBackend, ParticleDimension, ParticleEffect, SeedMode, StopBehavior, ValidationTarget,
+    validate_effect, validate_effect_for,
 };
 
 #[test]
@@ -21,13 +22,13 @@ fn the_lifecycle_enums_keep_their_defaults() {
 fn parameters_are_addressed_by_name_or_id() {
     let _: fn(&str) -> ParameterId = ParameterId::from_name;
     let _: fn(&ParameterDecl) -> ParameterId = ParameterDecl::id;
-    let _: fn(&mut ParameterOverrides, &str, ParameterValue) = ParameterOverrides::set;
-    let _: fn(&ParameterOverrides, ParameterId) -> Option<ParameterValue> = ParameterOverrides::get;
+    let _: fn(&mut ParameterOverrides, &str, Value) = ParameterOverrides::set;
+    let _: fn(&ParameterOverrides, ParameterId) -> Option<Value> = ParameterOverrides::get;
     let _: fn(&mut ParameterOverrides, ParameterId) -> bool = ParameterOverrides::remove;
-    let _: fn(&ParameterValue) -> ParameterKind = ParameterValue::kind;
+    let _: fn(&ParameterDecl) -> acacia_value::ValueShape = ParameterDecl::shape;
     assert_eq!(
         ParameterId::from_name("scale"),
-        ParameterDecl::new("scale", ParameterValue::Float(1.0)).id()
+        ParameterDecl::new("scale", Value::from_f32(1.0)).id()
     );
 }
 

@@ -18,6 +18,7 @@ pub use acacia_core::Aabb3D;
 pub use acacia_script_rs::editor::{component_editor, custom_field_drawer, field_drawer};
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{overlay, settings_page};
+pub use acacia_value as value;
 #[cfg(feature = "plugin")]
 pub use inspectors::{
     ComponentEditor, FieldDrawer, FieldHandle, InspectorGui, InspectorTarget, PropertyValue, ValidationResult,

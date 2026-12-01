@@ -16,11 +16,20 @@ pub fn order(records: &[UiCollectionRecord], sort: Option<(UiCollectionFieldId, 
 }
 
 fn compare(left: Option<&UiBindingValue>, right: Option<&UiBindingValue>) -> Ordering {
+    use acacia_value::Value;
     match (left, right) {
-        (Some(UiBindingValue::Text(left)), Some(UiBindingValue::Text(right))) => left.cmp(right),
-        (Some(UiBindingValue::Number(left)), Some(UiBindingValue::Number(right))) => left.total_cmp(right),
-        (Some(UiBindingValue::Integer(left)), Some(UiBindingValue::Integer(right))) => left.cmp(right),
-        (Some(UiBindingValue::Boolean(left)), Some(UiBindingValue::Boolean(right))) => left.cmp(right),
+        (Some(UiBindingValue::Value(Value::String(left))), Some(UiBindingValue::Value(Value::String(right)))) => {
+            left.cmp(right)
+        }
+        (Some(UiBindingValue::Value(Value::Float(left))), Some(UiBindingValue::Value(Value::Float(right)))) => {
+            left.total_cmp(right)
+        }
+        (Some(UiBindingValue::Value(Value::Int(left))), Some(UiBindingValue::Value(Value::Int(right)))) => {
+            left.cmp(right)
+        }
+        (Some(UiBindingValue::Value(Value::Bool(left))), Some(UiBindingValue::Value(Value::Bool(right)))) => {
+            left.cmp(right)
+        }
         (None, Some(_)) => Ordering::Less,
         (Some(_), None) => Ordering::Greater,
         _ => Ordering::Equal,

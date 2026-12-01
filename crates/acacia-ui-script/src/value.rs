@@ -9,6 +9,7 @@
 
 use acacia_core::AssetId;
 use acacia_ui_api::{UiCollectionKey, UiCollectionKeyKind, UiCommandError, UiStringRef, UiValue, UiValueData};
+use acacia_value::Value;
 use uuid::Uuid;
 
 use super::arena::{UiMessageArena, arena_slice, arena_str};
@@ -40,13 +41,13 @@ pub(super) fn collection_key(key: &UiSelectionKey, arena: &mut UiMessageArena) -
 pub(super) fn binding_value(value: UiValue, arena: &[u8]) -> Result<UiBindingValue, UiCommandError> {
     let data = value.data().map_err(|_| UiCommandError::WrongValueKind)?;
     Ok(match data {
-        UiValueData::Boolean(value) => UiBindingValue::Boolean(bool::from(value)),
-        UiValueData::Integer(value) => UiBindingValue::Integer(value),
-        UiValueData::Number(value) => UiBindingValue::Number(value),
+        UiValueData::Boolean(value) => UiBindingValue::boolean(bool::from(value)),
+        UiValueData::Integer(value) => UiBindingValue::integer(value),
+        UiValueData::Number(value) => UiBindingValue::number(value),
         UiValueData::Text(text) => {
-            UiBindingValue::Text(arena_str(arena, text).ok_or(UiCommandError::WrongValueKind)?.to_owned())
+            UiBindingValue::text(arena_str(arena, text).ok_or(UiCommandError::WrongValueKind)?.to_owned())
         }
-        UiValueData::AssetId(bytes) => UiBindingValue::Asset(AssetId::from_uuid(Uuid::from_bytes(bytes))),
+        UiValueData::AssetId(bytes) => UiBindingValue::asset(AssetId::from_uuid(Uuid::from_bytes(bytes))),
         UiValueData::CollectionKey(key) => UiBindingValue::CollectionKey(selection_key(key, arena)?),
         UiValueData::CollectionKeys(keys) => UiBindingValue::CollectionKeys(
             arena_slice(arena, keys)
@@ -62,11 +63,12 @@ pub(super) fn binding_value(value: UiValue, arena: &[u8]) -> Result<UiBindingVal
 /// The wire value for `value`, writing anything variable into `arena`.
 pub(super) fn wire_value(value: &UiBindingValue, arena: &mut UiMessageArena) -> UiValue {
     match value {
-        UiBindingValue::Boolean(value) => UiValue::boolean(*value),
-        UiBindingValue::Integer(value) => UiValue::integer(*value),
-        UiBindingValue::Number(value) => UiValue::number(*value),
-        UiBindingValue::Text(text) => UiValue::text(arena.push_str(text)),
-        UiBindingValue::Asset(id) => UiValue::asset(id.uuid().into_bytes()),
+        UiBindingValue::Value(Value::Bool(value)) => UiValue::boolean(*value),
+        UiBindingValue::Value(Value::Int(value)) => UiValue::integer(*value),
+        UiBindingValue::Value(Value::Float(value)) => UiValue::number(*value),
+        UiBindingValue::Value(Value::String(text)) => UiValue::text(arena.push_str(text)),
+        UiBindingValue::Value(Value::Asset(id)) => UiValue::asset(id.uuid().into_bytes()),
+        UiBindingValue::Value(_) => UiValue::none(),
         UiBindingValue::CollectionKey(key) => UiValue::new(UiValueData::CollectionKey(collection_key(key, arena))),
         UiBindingValue::CollectionKeys(keys) => {
             let keys: Vec<UiCollectionKey> = keys.iter().map(|key| collection_key(key, arena)).collect::<Vec<_>>();

@@ -25,7 +25,7 @@ d="M 10 20 C 40 20 60 60 90 60" stroke-width="2" data-bind-path="wire-data" data
             acacia_ui_mount::set_presentation_binding(
                 state,
                 acacia_ui_api::UiBindingId::from_name("wire-data"),
-                acacia_ui_mount::UiBindingValue::Text("M 10 20 L 70 20".into())
+                acacia_ui_mount::UiBindingValue::text("M 10 20 L 70 20".into())
             )
             .is_ok()
         );
@@ -33,7 +33,7 @@ d="M 10 20 C 40 20 60 60 90 60" stroke-width="2" data-bind-path="wire-data" data
             acacia_ui_mount::set_presentation_binding(
                 state,
                 acacia_ui_api::UiBindingId::from_name("wire-width"),
-                acacia_ui_mount::UiBindingValue::Number(4.0)
+                acacia_ui_mount::UiBindingValue::number(4.0)
             )
             .is_ok()
         );

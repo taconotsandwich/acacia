@@ -4,9 +4,10 @@ use acacia_particles2d::{
     CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D, ParticleCollisionEvent2D, ParticleDeathEvent2D,
     ParticleSystemFinishedEvent2D,
 };
+use acacia_value::Value;
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle, ParticleBackend,
-    ParticleEffect, SeedMode, StopBehavior,
+    EmitParams, EmitterState, FinishedAction, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, SeedMode,
+    StopBehavior,
 };
 
 /// Pin the controls every particle system shares. `$vec` is its vector type,
@@ -46,8 +47,8 @@ macro_rules! lock_emitter {
         const _: () = assert!(matches!(<$name>::BACKEND, $backend));
 
         // Parameters.
-        let _: fn(&mut $name, &str, ParameterValue) = <$name>::set_parameter;
-        let _: fn(&$name, &str) -> Option<ParameterValue> = <$name>::parameter;
+        let _: fn(&mut $name, &str, Value) = <$name>::set_parameter;
+        let _: fn(&$name, &str) -> Option<Value> = <$name>::parameter;
         let _: fn(&$name, &str) -> bool = <$name>::has_parameter;
         let _: fn(&mut $name, &str) -> bool = <$name>::reset_parameter;
 

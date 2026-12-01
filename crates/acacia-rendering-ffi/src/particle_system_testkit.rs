@@ -14,8 +14,9 @@ use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
     FfiParticleSystemStatus, StatusCode,
 };
+use acacia_value::{Value, ValueShape};
 use acacia_vfx::unstable::component_kit::ParticleSystemComponent;
-use acacia_vfx::{ParameterId, ParameterValue, ParticleEffect};
+use acacia_vfx::{ParameterId, ParticleEffect};
 
 pub const CPU: u8 = 1;
 pub const GPU: u8 = 2;
@@ -505,7 +506,7 @@ where
         let code = unsafe { (suite.get_parameter)(entity, CPU, name.as_ptr(), 5, Out::from(&mut out)) };
         assert_eq!(code, StatusCode::InvalidArgument);
 
-        let val = param_value(0, 2.5);
+        let val = param_value(ValueShape::Float as u8, 2.5);
         // SAFETY: `name` is 5 readable bytes.
         let code = unsafe { (suite.set_parameter)(entity, CPU, name.as_ptr(), 5, Some(&val)) };
         assert_eq!(code, StatusCode::Ok);
@@ -513,7 +514,7 @@ where
             let system = world.get_component::<Cpu>(Entity::from(entity)).expect("system");
             assert_eq!(
                 system.parameters().get(ParameterId::from_name(name)),
-                Some(ParameterValue::Float(2.5))
+                Some(Value::from_f32(2.5))
             );
         });
 
@@ -538,17 +539,17 @@ where
     let mut world = setup_world::<Cpu, Gpu>(suite);
     enter_world(&mut world, |_| {
         let entity = create_system::<Cpu, Gpu>(CPU);
-        let bad_kind = param_value(6, 0.0);
+        let bad_kind = param_value(ValueShape::Quat as u8, 0.0);
         // SAFETY: `"p"` is 1 readable byte.
         let code = unsafe { (suite.set_parameter)(entity, CPU, b"p".as_ptr(), 1, Some(&bad_kind)) };
         assert_eq!(code, StatusCode::InvalidArgument);
-        let mut infinite = param_value(4, 0.0);
+        let mut infinite = param_value(ValueShape::Vec3 as u8, 0.0);
         infinite.z = f32::INFINITY;
         // SAFETY: `"p"` is 1 readable byte.
         let code = unsafe { (suite.set_parameter)(entity, CPU, b"p".as_ptr(), 1, Some(&infinite)) };
         assert_eq!(code, StatusCode::InvalidArgument);
         let invalid_utf8 = [0xff_u8, 0xfe];
-        let data = param_value(0, 1.0);
+        let data = param_value(ValueShape::Float as u8, 1.0);
         // SAFETY: `invalid_utf8` is 2 readable bytes.
         let code = unsafe { (suite.set_parameter)(entity, CPU, invalid_utf8.as_ptr(), 2, Some(&data)) };
         assert_eq!(code, StatusCode::InvalidArgument);

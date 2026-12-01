@@ -519,7 +519,7 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
             acacia_ui_mount::presentation::set_presentation_binding(
                 state,
                 UiBindingId::from_name("score"),
-                acacia_ui_mount::presentation::UiBindingValue::Text("0".to_owned()),
+                acacia_ui_mount::presentation::UiBindingValue::text("0".to_owned()),
             ),
             Ok(false),
             "the label already shows what the slot was told"

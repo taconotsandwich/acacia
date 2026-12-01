@@ -150,6 +150,7 @@ pub(super) fn descriptor_failure(
         DescriptorCompileError::UnknownParameterId(_) => "animation3d.unknown_parameter",
         DescriptorCompileError::UnknownSlotId(_) => "animation3d.unknown_slot",
         DescriptorCompileError::ParameterKindMismatch { .. } => "animation3d.parameter_kind_mismatch",
+        DescriptorCompileError::InvalidParameterDefault { .. } => "animation3d.variable_default",
         DescriptorCompileError::CycleDetected => "animation3d.cycle",
         DescriptorCompileError::InvalidNodeInput { .. } => "animation3d.node_input_invalid",
         DescriptorCompileError::InvalidState { .. } => "animation3d.state_invalid",
@@ -206,7 +207,8 @@ fn locate(
             .map(|node| GraphElementId::Node(*node)),
         DescriptorCompileError::DuplicateParameterId(id)
         | DescriptorCompileError::UnknownParameterId(id)
-        | DescriptorCompileError::ParameterKindMismatch { id, .. } => variable(AnimationParameterId(*id)),
+        | DescriptorCompileError::ParameterKindMismatch { id, .. }
+        | DescriptorCompileError::InvalidParameterDefault { id, .. } => variable(AnimationParameterId(*id)),
         DescriptorCompileError::DuplicateParameterName(name) => offending(
             lowered
                 .descriptor

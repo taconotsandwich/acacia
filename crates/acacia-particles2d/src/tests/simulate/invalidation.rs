@@ -1,5 +1,6 @@
 use super::*;
-use acacia_vfx::{ParameterDecl, ParameterValue, Particle};
+use acacia_value::Value;
+use acacia_vfx::{ParameterDecl, Particle};
 
 macro_rules! unresolved_transition {
     ($test:ident, $cpu:ty, $gpu:ty, $vec:ty, $simulate:ident, $world:expr) => {
@@ -10,7 +11,7 @@ macro_rules! unresolved_transition {
             effect.lifecycle.max_particles = 4;
             effect
                 .parameters
-                .push(ParameterDecl::new("scale", ParameterValue::Float(2.0)));
+                .push(ParameterDecl::new("scale", Value::from_f32(2.0)));
             let mut world = ($world)(id, &effect);
             world.register_component::<$gpu>("GpuParticles");
             let cpu = world.spawn();
@@ -20,7 +21,7 @@ macro_rules! unresolved_transition {
             world
                 .get_component_mut::<$cpu>(cpu)
                 .unwrap()
-                .set_parameter("scale", ParameterValue::Float(3.0));
+                .set_parameter("scale", Value::from_f32(3.0));
             let update = |world: &mut World| {
                 let mut cpu = $simulate::<$cpu>.into_system();
                 cpu.initialize(world);
@@ -63,7 +64,7 @@ macro_rules! unresolved_transition {
                 update(&mut world);
                 assert_eq!(
                     world.get_component::<$cpu>(cpu).unwrap().parameter("scale"),
-                    Some(ParameterValue::Float(3.0)),
+                    Some(Value::from_f32(3.0)),
                     "authored override survives"
                 );
             }
@@ -72,7 +73,7 @@ macro_rules! unresolved_transition {
             world.get_component_mut::<$gpu>(gpu).unwrap().effect = AssetRef::new(next);
             update(&mut world);
             effect.lifecycle.max_particles = 2;
-            effect.parameters = vec![ParameterDecl::new("next", ParameterValue::Float(5.0))];
+            effect.parameters = vec![ParameterDecl::new("next", Value::from_f32(5.0))];
             let value = acacia_binary::to_value(&effect).unwrap();
             let handle = world
                 .resource_mut::<AssetServer>()
@@ -83,11 +84,11 @@ macro_rules! unresolved_transition {
                 let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                 assert_eq!(emitter.write_particles(&particles), 2);
                 assert!(!emitter.has_parameter("scale"));
-                assert_eq!(emitter.parameter("next"), Some(ParameterValue::Float(5.0)));
+                assert_eq!(emitter.parameter("next"), Some(Value::from_f32(5.0)));
             }
             assert_eq!(
                 world.get_component::<$gpu>(gpu).unwrap().parameter("next"),
-                Some(ParameterValue::Float(5.0))
+                Some(Value::from_f32(5.0))
             );
             world.remove_resource::<AssetServer>();
             update(&mut world);

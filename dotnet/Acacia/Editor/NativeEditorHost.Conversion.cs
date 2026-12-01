@@ -16,13 +16,71 @@ internal static partial class NativeEditorHostWire
 {
 
     private static EditorHostWireValue ToWireColor(Color value) =>
-        EditorHostWireValue.List(new[]
+        EditorHostWireValue.Object(new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
         {
-            EditorHostWireValue.F64(value.R),
-            EditorHostWireValue.F64(value.G),
-            EditorHostWireValue.F64(value.B),
-            EditorHostWireValue.F64(value.A),
+            ["r"] = EditorHostWireValue.F64(value.R),
+            ["g"] = EditorHostWireValue.F64(value.G),
+            ["b"] = EditorHostWireValue.F64(value.B),
+            ["a"] = EditorHostWireValue.F64(value.A),
         });
+
+    private static EditorHostWireValue PropertyValueInnerWireValue(PropertyValue value)
+    {
+        var shape = value.Shape
+            ?? throw new InvalidOperationException("PropertyValue with Kind=Value must carry a Shape.");
+        var inner = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal);
+        switch (shape)
+        {
+            case ValueShape.Bool:
+                inner["bool"] = EditorHostWireValue.Bool(value.BoolValue);
+                break;
+            case ValueShape.Int:
+                inner["int"] = EditorHostWireValue.I64(value.IntValue);
+                break;
+            case ValueShape.Float:
+                inner["float"] = EditorHostWireValue.F64(value.FloatValue);
+                break;
+            case ValueShape.Vec2:
+                inner["vec2"] = ToWireVector2(value.Vector2Value);
+                break;
+            case ValueShape.Vec3:
+                inner["vec3"] = ToWireVector3(value.Vector3Value);
+                break;
+            case ValueShape.Vec4:
+                inner["vec4"] = ToWireVector4(value.Vector4Value);
+                break;
+            case ValueShape.Quat:
+                inner["quat"] = ToWireQuaternion(value.QuaternionValue);
+                break;
+            case ValueShape.Color:
+                inner["color"] = ToWireColor(value.ColorValue);
+                break;
+            case ValueShape.Length:
+                inner["length"] = EditorHostWireValue.Object(
+                    new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                    {
+                        ["value"] = EditorHostWireValue.F64(value.FloatValue),
+                        ["unit"] = EditorHostWireValue.String(value.TextValue ?? "px"),
+                    });
+                break;
+            case ValueShape.Asset:
+                inner["asset"] = EditorHostWireValue.String(value.AssetValue.Value.ToString());
+                break;
+            case ValueShape.Id:
+                inner["id"] = EditorHostWireValue.U64(value.IdValue);
+                break;
+            case ValueShape.String:
+                inner["string"] = EditorHostWireValue.String(value.TextValue ?? string.Empty);
+                break;
+            case ValueShape.List:
+                inner["list"] = EditorHostWireValue.List(
+                    (value.Items ?? Array.Empty<PropertyValue>()).Select(PropertyValueInnerWireValue).ToArray());
+                break;
+            default:
+                throw new InvalidOperationException($"unsupported property value shape '{shape}'");
+        }
+        return EditorHostWireValue.Object(inner);
+    }
 
     private static EditorHostWireValue PropertyValueWireValue(
         PropertyValue value,
@@ -31,32 +89,43 @@ internal static partial class NativeEditorHostWire
         var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
         {
             ["kind"] = EditorHostWireValue.String(value.Kind.ToString()),
-            ["boolValue"] = EditorHostWireValue.Bool(value.BoolValue),
-            ["int64Value"] = EditorHostWireValue.I64(value.Int64Value),
-            ["doubleValue"] = EditorHostWireValue.F64(value.DoubleValue),
-            ["textValue"] = value.TextValue is { } text
-                ? EditorHostWireValue.String(text)
-                : EditorHostWireValue.Null(),
-            ["vector2Value"] = ToWireVector2(value.Vector2Value),
-            ["vector3Value"] = ToWireVector3(value.Vector3Value),
-            ["vector4Value"] = ToWireVector4(value.Vector4Value),
-            ["quaternionValue"] = ToWireQuaternion(value.QuaternionValue),
-            ["colorValue"] = ToWireColor(value.ColorValue),
-            ["nodeValue"] = EditorHostWireValue.String(value.NodeValue.ToString()),
-            ["assetValue"] = EditorHostWireValue.String(value.AssetValue.ToString()),
-            ["typeName"] = value.TypeName is { } typeName
-                ? EditorHostWireValue.String(typeName)
-                : EditorHostWireValue.Null(),
-            ["items"] = value.Items is { } items
-                ? EditorHostWireValue.List(items.Select(item => PropertyValueWireValue(item, entities)).ToArray())
-                : EditorHostWireValue.Null(),
-            ["fields"] = value.Fields is { } members
-                ? EditorHostWireValue.Object(members.ToDictionary(
-                    member => member.Key,
-                    member => PropertyValueWireValue(member.Value, entities),
-                    StringComparer.Ordinal))
-                : EditorHostWireValue.Null(),
         };
+        switch (value.Kind)
+        {
+            case PropertyValueKind.Null:
+                break;
+            case PropertyValueKind.Value:
+                fields["value"] = PropertyValueInnerWireValue(value);
+                if (value.TypeName is { } valueTypeName)
+                    fields["typeName"] = EditorHostWireValue.String(valueTypeName);
+                break;
+            case PropertyValueKind.Node:
+                fields["nodeValue"] = EditorHostWireValue.String(value.NodeValue.ToString());
+                if (value.TypeName is { } nodeTypeName)
+                    fields["typeName"] = EditorHostWireValue.String(nodeTypeName);
+                break;
+            case PropertyValueKind.Enum:
+                fields["textValue"] = EditorHostWireValue.String(value.TextValue ?? string.Empty);
+                if (value.TypeName is { } enumTypeName)
+                    fields["typeName"] = EditorHostWireValue.String(enumTypeName);
+                break;
+            case PropertyValueKind.Array:
+                fields["items"] = EditorHostWireValue.List(
+                    (value.Items ?? Array.Empty<PropertyValue>())
+                        .Select(item => PropertyValueWireValue(item, entities))
+                        .ToArray());
+                break;
+            case PropertyValueKind.Table:
+                fields["fields"] = EditorHostWireValue.Object(
+                    (value.Fields ?? new Dictionary<string, PropertyValue>(StringComparer.Ordinal))
+                        .ToDictionary(
+                            member => member.Key,
+                            member => PropertyValueWireValue(member.Value, entities),
+                            StringComparer.Ordinal));
+                break;
+            default:
+                throw new InvalidOperationException($"unsupported property value kind '{value.Kind}'");
+        }
         return EditorHostWireValue.Object(fields);
     }
 

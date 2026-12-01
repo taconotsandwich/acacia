@@ -2,6 +2,7 @@ use acacia_curve::Ease;
 
 #[cfg(test)]
 use acacia_ui_style::{Color, CustomProperties, LengthPercentageAuto, Sides, UiPropertyId, units};
+use acacia_value::Value;
 
 use super::*;
 
@@ -36,8 +37,8 @@ fn moving(property: &str, start: f32, end: f32, duration_secs: f32) -> Transitio
     TransitionState::new(
         Segment {
             property: longhand(property),
-            start: AnimatableValue::Float(start),
-            end: AnimatableValue::Float(end),
+            start: Value::from_f32(start),
+            end: Value::from_f32(end),
             duration_secs,
             timing: Ease::Linear,
         },
@@ -78,8 +79,8 @@ fn a_declared_transition_starts_when_its_own_property_changes() {
 
     assert_eq!(active.len(), 1);
     assert_eq!(active[0].segment.property, longhand("opacity"));
-    assert_eq!(active[0].segment.start, AnimatableValue::Float(1.0));
-    assert_eq!(active[0].segment.end, AnimatableValue::Float(0.5));
+    assert_eq!(active[0].segment.start, Value::Float(1.0));
+    assert_eq!(active[0].segment.end, Value::Float(0.5));
     assert_eq!(active[0].segment.duration_secs, 0.2);
     assert_eq!(active[0].start_time_secs, 1.0);
     assert_eq!(active[0].delay_secs, 0.0);
@@ -160,8 +161,8 @@ fn a_value_with_no_pixel_form_starts_no_transition() {
     };
     detect_transitions(&sized, &new, &mut active, 0.0, false);
     assert_eq!(active.len(), 1);
-    assert_eq!(active[0].segment.start, AnimatableValue::Float(50.0));
-    assert_eq!(active[0].segment.end, AnimatableValue::Float(100.0));
+    assert_eq!(active[0].segment.start, Value::Float(50.0));
+    assert_eq!(active[0].segment.end, Value::Float(100.0));
 }
 
 /// A discrete longhand has no value to blend, so it changes at once however it
@@ -205,9 +206,9 @@ fn a_restyle_answers_the_movements_it_stopped() {
     let new = transitioning("opacity 1s");
     let mut active = vec![moving("color", 0.0, 1.0, 1.0), moving("opacity", 1.0, 1.0, 1.0)];
     let stopped = detect_transitions(&old, &new, &mut active, 0.5, false);
-    assert_eq!(only(&stopped, "color").segment.end, AnimatableValue::Float(1.0));
+    assert_eq!(only(&stopped, "color").segment.end, Value::Float(1.0));
     assert_eq!(stopped.len(), 1);
-    assert_eq!(only(&active, "opacity").segment.end, AnimatableValue::Float(1.0));
+    assert_eq!(only(&active, "opacity").segment.end, Value::Float(1.0));
 }
 
 /// A movement replaced by a new one toward somewhere else is stopped too.
@@ -220,8 +221,8 @@ fn a_restyle_answers_the_movement_it_replaced() {
     };
     let mut active = vec![moving("opacity", 1.0, 0.0, 1.0)];
     let stopped = detect_transitions(&old, &new, &mut active, 0.5, false);
-    assert_eq!(only(&stopped, "opacity").segment.end, AnimatableValue::Float(0.0));
-    assert_eq!(only(&active, "opacity").segment.end, AnimatableValue::Float(0.5));
+    assert_eq!(only(&stopped, "opacity").segment.end, Value::Float(0.0));
+    assert_eq!(only(&active, "opacity").segment.end, Value::Float(0.5));
 }
 
 /// Everything moving stops for a reader who asked for less motion.
@@ -344,12 +345,12 @@ fn a_delay_holds_the_starting_value_until_it_is_over() {
     assert_eq!(state.elapsed(0.25), -0.25);
     assert_eq!(
         state.segment.value_at(state.elapsed(0.25)),
-        AnimatableValue::Float(1.0),
+        Value::Float(1.0),
         "the wait shows the value the movement starts from"
     );
     assert_eq!(
         state.segment.value_at(state.elapsed(1.0)),
-        AnimatableValue::Float(0.5),
+        Value::Float(0.5),
         "half a second after the wait, a one second fade is half done"
     );
 }
@@ -369,7 +370,7 @@ fn a_negative_delay_starts_the_movement_part_way_through() {
     let state = only(&active, "opacity");
     assert_eq!(state.delay_secs, -0.25);
     assert_eq!(state.elapsed(0.0), 0.25);
-    assert_eq!(state.segment.value_at(state.elapsed(0.0)), AnimatableValue::Float(0.75));
+    assert_eq!(state.segment.value_at(state.elapsed(0.0)), Value::Float(0.75));
 }
 
 /// A negative delay as long as the duration leaves nothing to show.
@@ -400,8 +401,8 @@ fn a_delayed_change_with_no_duration_waits_and_then_applies() {
     let state = only(&active, "opacity");
     assert_eq!(state.segment.duration_secs, 0.0);
     assert_eq!(state.delay_secs, 1.0);
-    assert_eq!(state.segment.value_at(state.elapsed(0.5)), AnimatableValue::Float(1.0));
-    assert_eq!(state.segment.value_at(state.elapsed(1.0)), AnimatableValue::Float(0.0));
+    assert_eq!(state.segment.value_at(state.elapsed(0.5)), Value::Float(1.0));
+    assert_eq!(state.segment.value_at(state.elapsed(1.0)), Value::Float(0.0));
 }
 
 // -- Interruption --------------------------------------------------------
@@ -423,7 +424,7 @@ fn a_restyle_that_changes_nothing_leaves_the_movement_alone() {
 
     let state = only(&active, "opacity");
     assert_eq!(state.start_time_secs, 0.0, "the movement was not restarted");
-    assert_eq!(state.segment.start, AnimatableValue::Float(1.0));
+    assert_eq!(state.segment.start, Value::Float(1.0));
 }
 
 /// A movement sent somewhere new starts from what is on screen and takes a
@@ -439,8 +440,8 @@ fn an_interruption_starts_from_the_value_on_screen() {
     detect_transitions(&old, &new, &mut active, 0.5, false);
 
     let state = only(&active, "opacity");
-    assert_eq!(state.segment.start, AnimatableValue::Float(0.5));
-    assert_eq!(state.segment.end, AnimatableValue::Float(0.25));
+    assert_eq!(state.segment.start, Value::Float(0.5));
+    assert_eq!(state.segment.end, Value::Float(0.25));
     assert_eq!(state.segment.duration_secs, 1.0);
     assert_eq!(state.start_time_secs, 0.5);
 }
@@ -473,8 +474,8 @@ fn reversing_a_transition_starts_from_the_value_on_screen() {
     detect_transitions(&old, &new, &mut active, 0.5, false);
 
     let state = only(&active, "opacity");
-    assert_eq!(state.segment.start, AnimatableValue::Float(0.5));
-    assert_eq!(state.segment.end, AnimatableValue::Float(0.0));
+    assert_eq!(state.segment.start, Value::Float(0.5));
+    assert_eq!(state.segment.end, Value::Float(0.0));
     assert_eq!(state.start_time_secs, 0.5);
 }
 
@@ -521,7 +522,7 @@ fn reversing_a_reversal_is_measured_against_what_is_left() {
     // has been undone, so seven eighths of it is left to redo.
     detect_transitions(&old, &forward, &mut active, 0.375, false);
     let state = only(&active, "opacity");
-    assert_eq!(state.segment.start, AnimatableValue::Float(0.125));
-    assert_eq!(state.segment.end, AnimatableValue::Float(1.0));
+    assert_eq!(state.segment.start, Value::Float(0.125));
+    assert_eq!(state.segment.end, Value::Float(1.0));
     assert_eq!(state.segment.duration_secs, 0.875);
 }

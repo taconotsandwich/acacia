@@ -108,7 +108,10 @@ fn headless_host_world_asset_and_console_routes_workflow() {
             .with_argument("path", "gain".into())
             .with_argument(
                 "value",
-                object_value([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(0.5))]),
+                object_value([
+                    ("kind", "Value".into()),
+                    ("value", object_value([("float", EditorHostValue::F64(0.5))])),
+                ]),
             ),
     );
     assert!(inspector_edit.is_success());
@@ -118,10 +121,10 @@ fn headless_host_world_asset_and_console_routes_workflow() {
             .with_argument("componentType", component_type)
             .with_argument("path", "gain".into()),
     );
-    assert_eq!(
-        f64_object_field(inspector_value.value.as_ref().unwrap(), "doubleValue"),
-        0.5
-    );
+    let EditorHostValue::Object(fields) = inspector_value.value.as_ref().unwrap() else {
+        panic!("expected PropertyValue object");
+    };
+    assert_eq!(f64_object_field(&fields["value"], "float"), 0.5);
 
     let folder = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateFolder")

@@ -64,7 +64,7 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
     let record = |value| {
         UiCollectionRecord::new(
             key(value),
-            vec![(label, acacia_ui_mount::UiBindingValue::Text("same label".into()))],
+            vec![(label, acacia_ui_mount::UiBindingValue::text("same label".into()))],
         )
     };
     let (mut world, entity) = fixture_with(&markup, 0);

@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use acacia_animation3d::components::ParameterValue;
 use acacia_animation3d::graph::eval::{FollowOnOptions, PlayStateOptions, SeekEvents, StateTarget};
 use acacia_animation3d::montage::{Montage, MontagePlayOptions};
 use acacia_animation3d::root_motion::RootMotionMode;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetId, Entity};
+use acacia_value::Value;
 
 #[path = "commands/apply.rs"]
 mod apply;
@@ -109,7 +109,7 @@ pub enum AnimationCommand {
         entity: Entity,
         owner: PlaybackOwner,
         name: String,
-        value: ParameterValue,
+        value: Value,
     },
     MontageJumpToSection {
         entity: Entity,

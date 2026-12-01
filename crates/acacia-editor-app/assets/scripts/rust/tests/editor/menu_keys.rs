@@ -100,10 +100,9 @@ fn highlighted(app: &App, entity: acacia_core::Entity, group: &str) -> Option<St
     super::activity::rows(app, entity, group)
         .into_iter()
         .find(|row| {
-            matches!(
-                row.field(acacia_ui_api::UiCollectionFieldId::from_name("class")),
-                Some(acacia_ui_mount::UiBindingValue::Text(class)) if class == "current"
-            )
+            row.field(acacia_ui_api::UiCollectionFieldId::from_name("class"))
+                .and_then(acacia_ui_mount::UiBindingValue::as_text)
+                == Some("current")
         })
         .map(|row| format!("{:?}", row.key))
 }

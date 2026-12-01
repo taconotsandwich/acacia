@@ -1,8 +1,9 @@
 use super::*;
 use crate::effect::{ColorModifier, DragModifier, GravityModifier, ModifierDesc, ParticleEffect, SimulationSpace};
-use crate::parameters::{ParameterDecl, ParameterValue};
+use crate::parameters::ParameterDecl;
 use crate::value::{ParticleColor, ParticleValue};
 use acacia_curve::{Curve, CurveKey};
+use acacia_value::Value;
 
 fn encode(effect: &ParticleEffect, role: ProgramRole) -> Result<GpuProgram, ProgramOverflow> {
     let compiled = CompiledEffect::compile(effect);
@@ -80,8 +81,8 @@ fn an_effect_without_curves_still_binds_one_lut_row() {
 fn parameters_are_copied_in_declaration_order() {
     let mut effect = ParticleEffect {
         parameters: vec![
-            ParameterDecl::new("a", ParameterValue::Float(2.0)),
-            ParameterDecl::new("b", ParameterValue::Float(3.0)),
+            ParameterDecl::new("a", Value::from_f32(2.0)),
+            ParameterDecl::new("b", Value::from_f32(3.0)),
         ],
         ..ParticleEffect::default()
     };
@@ -109,7 +110,7 @@ fn programs_over_the_kernel_limits_are_refused() {
 
     let effect = ParticleEffect {
         parameters: (0..=MAX_PARAMETERS)
-            .map(|index| ParameterDecl::new(format!("p{index}"), ParameterValue::Float(0.0)))
+            .map(|index| ParameterDecl::new(format!("p{index}"), Value::from_f32(0.0)))
             .collect(),
         ..ParticleEffect::default()
     };

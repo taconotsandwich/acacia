@@ -63,21 +63,21 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     );
     let descriptor = format!(
         r#"type = "acacia.material.materialshader"
-schema = 1
+schema = 2
 shader = "{shader_id}"
 
 [[properties]]
 kind = "color"
 name = "tint"
-default = [1.0, 0.5, 0.25, 1.0]
+default = {{ color = {{ r = 1.0, g = 0.5, b = 0.25, a = 1.0 }} }}
 
 [[properties]]
 kind = "float"
 name = "rim_width"
-default = 0.02
+default = {{ float = 0.02 }}
 
 [[properties]]
-kind = "texture2d"
+kind = "texture"
 name = "albedo_texture"
 sampler = "main_sampler"
 color_space = "srgb"
@@ -101,13 +101,13 @@ fragment_entry = "fs_main"
     );
     let instance = format!(
         r#"type = "acacia.material.materialinstance"
-schema = 1
+schema = 2
 shader = "{material_shader_id}"
 
 [properties]
-tint = [0.8, 0.6, 0.4, 1.0]
-rim_width = 0.03
-albedo_texture = "{texture_id}"
+tint = {{ color = {{ r = 0.8, g = 0.6, b = 0.4, a = 1.0 }} }}
+rim_width = {{ float = 0.03 }}
+albedo_texture = {{ asset = "{texture_id}" }}
 "#
     );
     write_import_output_with_dependencies(
@@ -156,23 +156,20 @@ albedo_texture = "{texture_id}"
     assert_eq!(material.shader.id(), shader_id);
     assert_eq!(material.uniform_size, 32);
     assert_eq!(material.uniform_visibility.bits(), (1 << 0) | (1 << 1));
-    assert!(matches!(
-        &material.properties[0],
-        acacia_material::MaterialProperty::Color { offset: 0, .. }
-    ));
-    assert!(matches!(
-        &material.properties[1],
-        acacia_material::MaterialProperty::Float { offset: 16, .. }
-    ));
-    let texture_visibility = match &material.properties[2] {
-        acacia_material::MaterialProperty::Texture2d {
-            binding: 1,
-            sampler_binding: 2,
-            visibility,
-            ..
-        } => *visibility,
-        property => panic!("unexpected texture property: {property:?}"),
-    };
+    assert_eq!(material.properties[0].kind, acacia_material::MaterialPropertyKind::Color);
+    assert_eq!(material.properties[0].offset, 0);
+    assert_eq!(material.properties[1].kind, acacia_material::MaterialPropertyKind::Float);
+    assert_eq!(material.properties[1].offset, 16);
+    let texture = material.properties[2]
+        .texture
+        .as_ref()
+        .filter(|texture| {
+            material.properties[2].kind == acacia_material::MaterialPropertyKind::Texture
+                && texture.binding == 1
+                && texture.sampler_binding == 2
+        })
+        .expect("expected texture property");
+    let texture_visibility = texture.visibility;
     assert_eq!(texture_visibility.bits(), 1 << 1);
     assert_eq!(material.samplers[0].binding, 2);
     assert_eq!(material.samplers[0].visibility.bits(), 1 << 1);

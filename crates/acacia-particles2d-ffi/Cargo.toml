@@ -8,6 +8,7 @@ publish = false
 acacia-particles2d = { path = "../acacia-particles2d" }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi" }
 acacia-core = { path = "../acacia-core" }
+acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-script-time = { path = "../acacia-script-time" }

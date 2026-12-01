@@ -49,6 +49,7 @@ animation3d = [
     "schemas",
     "dep:acacia-animation3d",
     "acacia-animation3d/graph-authoring",
+    "dep:acacia-value",
     "dep:toml",
     "dep:serde_json",
 ]
@@ -77,6 +78,7 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 linkme.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
+acacia-value = { path = "../acacia-value", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }

@@ -107,7 +107,7 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
     let tileset = write(&mut session, "assets/palette-tiles.acaciadata", tileset.as_bytes());
     let request: EditorHostRequest = serde_json::from_value(json!({
         "api": api::INSPECTION_INSPECTOR_SET_VALUE,
-        "arguments": {"node": node, "componentType": {"stableId": "acacia.tilemap.Tilemap3D", "displayName": "Tilemap 3D"}, "path": "Tileset", "value": {"kind": "Asset", "assetValue": tileset}}
+        "arguments": {"node": node, "componentType": {"stableId": "acacia.tilemap.Tilemap3D", "displayName": "Tilemap 3D"}, "path": "Tileset", "value": {"kind": "Value", "value": {"asset": tileset}}}
     })).unwrap();
     assert!(EditorHost.dispatch(&mut session, request).is_success());
     assert!(session.save_world().is_success());

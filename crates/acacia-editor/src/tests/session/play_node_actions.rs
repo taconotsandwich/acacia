@@ -170,7 +170,10 @@ fn host_inspector_routes_during_play_reach_the_running_game() {
             ("path", "speed".into()),
             (
                 "value",
-                object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(3.0))]),
+                object([
+                    ("kind", "Value".into()),
+                    ("value", object([("float", EditorHostValue::F64(3.0))])),
+                ]),
             ),
         ],
     );

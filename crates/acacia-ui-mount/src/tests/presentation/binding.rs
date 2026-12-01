@@ -62,7 +62,7 @@ fn one_write_drives_every_element_that_bound_the_name() {
     let mirror = node(&state, "mirror");
 
     assert_eq!(
-        write(&mut state, "score", UiBindingValue::Text("9".to_owned())),
+        write(&mut state, "score", UiBindingValue::text("9".to_owned())),
         Ok(true)
     );
 
@@ -74,7 +74,7 @@ fn one_write_drives_every_element_that_bound_the_name() {
     );
     assert_eq!(
         read(&state, "score"),
-        Some(UiBindingValue::Text("9".into()))
+        Some(UiBindingValue::text("9".into()))
     );
     assert_eq!(
         state.dom().direct_text_content(score).as_deref(),
@@ -89,35 +89,35 @@ fn every_typed_target_drives_the_facet_it_was_compiled_for() {
     let picture = AssetId::from_uuid(uuid::Uuid::from_u128(0x5eed));
 
     assert_eq!(
-        write(&mut state, "muted", UiBindingValue::Boolean(true)),
+        write(&mut state, "muted", UiBindingValue::boolean(true)),
         Ok(true)
     );
     assert_eq!(
-        write(&mut state, "level", UiBindingValue::Number(7.0)),
+        write(&mut state, "level", UiBindingValue::number(7.0)),
         Ok(true)
     );
     assert_eq!(
-        write(&mut state, "shown", UiBindingValue::Boolean(true)),
+        write(&mut state, "shown", UiBindingValue::boolean(true)),
         Ok(true)
     );
     assert_eq!(
-        write(&mut state, "shown", UiBindingValue::Boolean(false)),
+        write(&mut state, "shown", UiBindingValue::boolean(false)),
         Ok(true)
     );
     assert_eq!(
-        write(&mut state, "choice", UiBindingValue::Integer(2)),
+        write(&mut state, "choice", UiBindingValue::integer(2)),
         Ok(true)
     );
     assert_eq!(
-        write(&mut state, "picture", UiBindingValue::Asset(picture)),
+        write(&mut state, "picture", UiBindingValue::asset(picture)),
         Ok(true)
     );
     assert_eq!(
-        write(&mut state, "name", UiBindingValue::Text("ada".to_owned())),
+        write(&mut state, "name", UiBindingValue::text("ada".to_owned())),
         Ok(true)
     );
     assert_eq!(
-        write(&mut state, "ready", UiBindingValue::Boolean(false)),
+        write(&mut state, "ready", UiBindingValue::boolean(false)),
         Ok(true)
     );
 
@@ -151,23 +151,32 @@ fn a_write_is_refused_with_the_reason_it_was_refused() {
     let mut state = bound_state();
 
     assert_eq!(
-        write(&mut state, "nothing", UiBindingValue::Text("x".to_owned())),
+        write(&mut state, "nothing", UiBindingValue::text("x".to_owned())),
         Err(UiCommandError::UnknownElement),
         "a name no element bound reaches no slot"
     );
     assert_eq!(
-        write(&mut state, "score", UiBindingValue::Integer(1)),
+        write(&mut state, "score", UiBindingValue::integer(1)),
         Err(UiCommandError::WrongValueKind),
         "the slot carries text, and nothing converts into it"
     );
     assert_eq!(
-        write(&mut state, "level", UiBindingValue::Number(f64::NAN)),
+        write(&mut state, "level", UiBindingValue::number(f64::NAN)),
         Err(UiCommandError::WrongValueKind)
     );
     assert_eq!(
-        write(&mut state, "choice", UiBindingValue::Integer(-1)),
+        write(&mut state, "choice", UiBindingValue::integer(-1)),
         Err(UiCommandError::WrongValueKind),
         "a position before the first record is no position"
+    );
+    assert_eq!(
+        write(
+            &mut state,
+            "score",
+            UiBindingValue::Value(acacia_value::Value::Color(acacia_core::Color::WHITE)),
+        ),
+        Err(UiCommandError::WrongValueKind),
+        "a canonical value shape outside binding slots is refused"
     );
     assert_eq!(
         read(&state, "score"),
@@ -186,8 +195,8 @@ fn a_batch_lands_whole_or_changes_nothing() {
         apply_presentation_bindings(
             &mut state,
             &[
-                update("score", UiBindingValue::Text("9".to_owned())),
-                update("level", UiBindingValue::Number(f64::INFINITY)),
+                update("score", UiBindingValue::text("9".to_owned())),
+                update("level", UiBindingValue::number(f64::INFINITY)),
             ],
         ),
         Err(UiCommandError::TransactionRejected),
@@ -209,8 +218,8 @@ fn a_batch_lands_whole_or_changes_nothing() {
         apply_presentation_bindings(
             &mut state,
             &[
-                update("score", UiBindingValue::Text("9".to_owned())),
-                update("level", UiBindingValue::Number(7.0)),
+                update("score", UiBindingValue::text("9".to_owned())),
+                update("level", UiBindingValue::number(7.0)),
             ],
         ),
         Ok(true)
@@ -232,8 +241,8 @@ fn a_batch_commits_the_last_value_written_to_one_slot() {
         apply_presentation_bindings(
             &mut state,
             &[
-                update("tone", UiBindingValue::Text("warm".to_owned())),
-                update("tone", UiBindingValue::Text("cold".to_owned())),
+                update("tone", UiBindingValue::text("warm".to_owned())),
+                update("tone", UiBindingValue::text("cold".to_owned())),
             ],
         ),
         Ok(true)
@@ -242,11 +251,11 @@ fn a_batch_commits_the_last_value_written_to_one_slot() {
     assert_eq!(classes(&state, panel), ["cold"]);
     assert_eq!(
         read(&state, "tone"),
-        Some(UiBindingValue::Text("cold".into()))
+        Some(UiBindingValue::text("cold".into()))
     );
 
     assert_eq!(
-        write(&mut state, "tone", UiBindingValue::Text("warm".to_owned())),
+        write(&mut state, "tone", UiBindingValue::text("warm".to_owned())),
         Ok(true)
     );
     assert_eq!(
@@ -260,8 +269,8 @@ fn a_batch_commits_the_last_value_written_to_one_slot() {
 fn committing_what_a_slot_already_holds_damages_nothing() {
     let mut state = bound_state();
     let updates = [
-        update("score", UiBindingValue::Text("9".to_owned())),
-        update("muted", UiBindingValue::Boolean(true)),
+        update("score", UiBindingValue::text("9".to_owned())),
+        update("muted", UiBindingValue::boolean(true)),
     ];
 
     assert_eq!(apply_presentation_bindings(&mut state, &updates), Ok(true));
@@ -273,5 +282,5 @@ fn committing_what_a_slot_already_holds_damages_nothing() {
         "every element already holds what the batch says"
     );
     assert!(!state.any_dirty(DirtyFlags::SEMANTICS_DIRTY));
-    assert_eq!(read(&state, "muted"), Some(UiBindingValue::Boolean(true)));
+    assert_eq!(read(&state, "muted"), Some(UiBindingValue::boolean(true)));
 }

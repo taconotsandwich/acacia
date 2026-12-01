@@ -12,15 +12,12 @@ use crate::spatial::{
     room::{self, PORTAL, ROOM},
 };
 
-fn vector(value: [f64; 3]) -> PropertyValue {
-    PropertyValue::Vector3 { value }
+fn vector(value: [f32; 3]) -> PropertyValue {
+    PropertyValue::vec3(Vec3::from_array(value))
 }
 
 fn shape(name: &str) -> PropertyValue {
-    PropertyValue::Enum {
-        value: name.to_owned(),
-        type_name: None,
-    }
+    PropertyValue::enum_value(name, None)
 }
 
 fn a_box() -> Fields {
@@ -28,12 +25,7 @@ fn a_box() -> Fields {
         ("BoundsShape", shape("Box")),
         ("BoundsCenter", vector([1.0, 0.0, 0.0])),
         ("BoundsHalfExtents", vector([2.0, 3.0, 4.0])),
-        (
-            "BoundsRotation",
-            PropertyValue::Quaternion {
-                value: [0.0, 0.0, 0.0, 1.0],
-            },
-        ),
+        ("BoundsRotation", PropertyValue::quat(Quat::IDENTITY)),
     ])
 }
 
@@ -112,12 +104,7 @@ fn the_box_rotation_turns_it_inside_the_node() {
     let turned = fields([
         ("BoundsShape", shape("Box")),
         ("BoundsHalfExtents", vector([2.0, 3.0, 4.0])),
-        (
-            "BoundsRotation",
-            PropertyValue::Quaternion {
-                value: own.to_array().map(f64::from),
-            },
-        ),
+        ("BoundsRotation", PropertyValue::quat(own)),
     ]);
     let gizmo = room::room(&turned, at(Vec3::ZERO));
     assert!(near(extent(&gizmo, 0).at, Vec3::Z * -2.0));

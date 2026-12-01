@@ -1,10 +1,8 @@
 use acacia_curve::{Ease, StepPosition};
 
-use crate::AnimatableValue;
 use crate::animation::sample;
-use crate::animation::timeline::from_curve_value;
 use crate::parse_stylesheet;
-use crate::property::{Color, LengthPercentageAuto};
+use crate::property::LengthPercentageAuto;
 
 use super::*;
 
@@ -56,8 +54,8 @@ fn floats(timeline: &Timeline, css_name: &str) -> Vec<(f32, f32)> {
     track(timeline, css_name)
         .keys()
         .iter()
-        .map(|key| match from_curve_value(&key.value) {
-            AnimatableValue::Float(value) => (key.time, value),
+        .map(|key| match &key.value {
+            acacia_value::Value::Float(value) => (key.time, *value as f32),
             other => panic!("{css_name} moves through {other:?}"),
         })
         .collect()
@@ -211,13 +209,8 @@ fn a_block_may_move_several_longhands_at_once() {
     );
     assert_eq!(moved(&timeline), ["background-color", "opacity"]);
     assert_eq!(
-        from_curve_value(&track(&timeline, "background-color").keys()[1].value),
-        AnimatableValue::Color(Color {
-            r: 1.0,
-            g: 1.0,
-            b: 1.0,
-            a: 1.0,
-        })
+        track(&timeline, "background-color").keys()[1].value,
+        acacia_value::Value::Vec4(glam::Vec4::new(1.0, 1.0, 1.0, 1.0))
     );
 }
 

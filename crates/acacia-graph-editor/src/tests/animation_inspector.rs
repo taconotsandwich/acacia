@@ -3,10 +3,10 @@
 
 use std::cell::RefCell;
 
+use acacia_animation3d::graph::descriptor::ParameterKind;
 use acacia_animation3d::inspection::{
     ActiveNode, AnimationEntryTarget, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph, ChannelInspection,
-    ClipContribution, MontageContribution, OutgoingContribution, ParameterInspection, ParameterValue,
-    TransitionInspection,
+    ClipContribution, MontageContribution, OutgoingContribution, ParameterInspection, TransitionInspection,
 };
 use acacia_core::AssetId;
 use acacia_core::playback::{
@@ -109,7 +109,8 @@ fn animator(assets: &Assets) -> AnimatorInspection {
             }],
             parameters: vec![ParameterInspection {
                 name: "mix".to_owned(),
-                value: ParameterValue::Float(0.25),
+                kind: ParameterKind::Float,
+                value: acacia_value::Value::from_f32(0.25),
             }],
             speed: 1.0,
             lod_level: 2,

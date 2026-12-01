@@ -16,6 +16,7 @@ use acacia_core::AssetId;
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiCommandError, UiPropertyId, UiSelectionMode};
 use acacia_ui_core::CompiledBindingKind;
 use acacia_ui_core::compiled::binding_selection_mode;
+use acacia_value::{Value, ValueShape};
 
 use super::value::set_enabled_at;
 use crate::MountedUiInstance;
@@ -29,16 +30,8 @@ use crate::systems::controls::{ControlKind, control_kind, set_checked, set_contr
 /// than coerced into something the author did not write.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum UiBindingValue {
-    /// A true or false state.
-    Boolean(bool),
-    /// A whole number, such as a selected position.
-    Integer(i64),
-    /// A finite real number, such as a slider's value.
-    Number(f64),
-    /// Text.
-    Text(String),
-    /// An asset, such as an image source.
-    Asset(AssetId),
+    /// A canonical scalar or asset value (`Bool`, `Int`, `Float`, `String`, `Asset`).
+    Value(Value),
     /// One key into a collection.
     CollectionKey(UiSelectionKey),
     /// Several keys into a collection, in the order they were written.
@@ -46,16 +39,100 @@ pub enum UiBindingValue {
 }
 
 impl UiBindingValue {
-    /// The kind of slot this value may be written into.
-    pub fn kind(&self) -> CompiledBindingKind {
+    /// A true or false state.
+    pub const fn boolean(value: bool) -> Self {
+        Self::Value(Value::Bool(value))
+    }
+
+    /// A whole number, such as a selected position.
+    pub const fn integer(value: i64) -> Self {
+        Self::Value(Value::Int(value))
+    }
+
+    /// A finite real number, such as a slider's value.
+    pub const fn number(value: f64) -> Self {
+        Self::Value(Value::Float(value))
+    }
+
+    /// Text.
+    pub const fn text(value: String) -> Self {
+        Self::Value(Value::String(value))
+    }
+
+    /// An asset, such as an image source.
+    pub const fn asset(value: AssetId) -> Self {
+        Self::Value(Value::Asset(value))
+    }
+
+    /// Borrow the underlying canonical [`Value`] when this binding carries a scalar or asset.
+    pub const fn as_value(&self) -> Option<&Value> {
         match self {
-            Self::Boolean(_) => CompiledBindingKind::Boolean,
-            Self::Integer(_) => CompiledBindingKind::Integer,
-            Self::Number(_) => CompiledBindingKind::Number,
-            Self::Text(_) => CompiledBindingKind::Text,
-            Self::Asset(_) => CompiledBindingKind::Asset,
-            Self::CollectionKey(_) => CompiledBindingKind::CollectionKey,
-            Self::CollectionKeys(_) => CompiledBindingKind::CollectionKeys,
+            Self::Value(value) => Some(value),
+            Self::CollectionKey(_) | Self::CollectionKeys(_) => None,
+        }
+    }
+
+    /// Borrow a boolean value when present.
+    pub const fn as_bool(&self) -> Option<bool> {
+        match self {
+            Self::Value(Value::Bool(value)) => Some(*value),
+            _ => None,
+        }
+    }
+
+    /// Borrow an integer value when present.
+    pub const fn as_int(&self) -> Option<i64> {
+        match self {
+            Self::Value(Value::Int(value)) => Some(*value),
+            _ => None,
+        }
+    }
+
+    /// Borrow a floating-point number value when present.
+    pub const fn as_number(&self) -> Option<f64> {
+        match self {
+            Self::Value(Value::Float(value)) => Some(*value),
+            _ => None,
+        }
+    }
+
+    /// Borrow text when present.
+    pub fn as_text(&self) -> Option<&str> {
+        match self {
+            Self::Value(Value::String(text)) => Some(text.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Borrow an asset identifier when present.
+    pub const fn as_asset(&self) -> Option<AssetId> {
+        match self {
+            Self::Value(Value::Asset(asset)) => Some(*asset),
+            _ => None,
+        }
+    }
+
+    /// Canonical `acacia-value` shape of this binding value.
+    pub fn value_shape(&self) -> ValueShape {
+        match self {
+            Self::Value(value) => value.shape(),
+            Self::CollectionKey(key) => key.value_shape(),
+            Self::CollectionKeys(_) => ValueShape::List,
+        }
+    }
+
+    /// The kind of slot this value may be written into, or `None` when its `Value` shape
+    /// has no binding slot counterpart.
+    pub fn kind(&self) -> Option<CompiledBindingKind> {
+        match self {
+            Self::Value(Value::Bool(_)) => Some(CompiledBindingKind::Boolean),
+            Self::Value(Value::Int(_)) => Some(CompiledBindingKind::Integer),
+            Self::Value(Value::Float(_)) => Some(CompiledBindingKind::Number),
+            Self::Value(Value::String(_)) => Some(CompiledBindingKind::Text),
+            Self::Value(Value::Asset(_)) => Some(CompiledBindingKind::Asset),
+            Self::Value(_) => None,
+            Self::CollectionKey(_) => Some(CompiledBindingKind::CollectionKey),
+            Self::CollectionKeys(_) => Some(CompiledBindingKind::CollectionKeys),
         }
     }
 
@@ -67,16 +144,17 @@ impl UiBindingValue {
     pub fn unwritable(&self) -> Option<UiCommandError> {
         let refused = match self {
             // A value that is not a number says nothing a slider can hold.
-            Self::Number(value) => !value.is_finite(),
+            Self::Value(Value::Float(value)) => !value.is_finite(),
             // A position before the first record is no position at all.
-            Self::Integer(value) => *value < 0,
+            Self::Value(Value::Int(value)) => *value < 0,
+            Self::Value(Value::Bool(_) | Value::String(_) | Value::Asset(_)) | Self::CollectionKey(_) => false,
+            Self::Value(_) => true,
             // The same key twice says one record is selected twice, which is
             // not a selection anything can hold.
             Self::CollectionKeys(keys) => keys
                 .iter()
                 .enumerate()
                 .any(|(position, key)| keys[position + 1..].contains(key)),
-            _ => false,
         };
         refused.then_some(UiCommandError::WrongValueKind)
     }
@@ -160,7 +238,7 @@ fn slot_of(state: &MountedUiInstance, binding: UiBindingId) -> Result<(u32, Comp
 /// change. Once this answers, applying the value cannot be refused.
 fn validate(state: &MountedUiInstance, binding: UiBindingId, value: &UiBindingValue) -> Result<u32, UiCommandError> {
     let (slot, kind) = slot_of(state, binding)?;
-    if value.kind() != kind {
+    if value.kind() != Some(kind) {
         return Err(UiCommandError::WrongValueKind);
     }
     if let Some(refusal) = value.unwritable() {
@@ -260,12 +338,14 @@ pub fn drive(
     previous: Option<&UiBindingValue>,
 ) -> bool {
     match (target, value) {
-        (UiPropertyId::KEY_CLAIMS, UiBindingValue::Text(keys)) => state.set_value_at(element, "key-claims", keys),
-        (UiPropertyId::PATH_DATA, UiBindingValue::Text(data)) => state.set_value_at(element, "d", data),
-        (UiPropertyId::STROKE_WIDTH, UiBindingValue::Number(width)) => {
+        (UiPropertyId::KEY_CLAIMS, UiBindingValue::Value(Value::String(keys))) => {
+            state.set_value_at(element, "key-claims", keys)
+        }
+        (UiPropertyId::PATH_DATA, UiBindingValue::Value(Value::String(data))) => state.set_value_at(element, "d", data),
+        (UiPropertyId::STROKE_WIDTH, UiBindingValue::Value(Value::Float(width))) => {
             state.set_value_at(element, "stroke-width", &width.to_string())
         }
-        (UiPropertyId::TEXT | UiPropertyId::VALUE, UiBindingValue::Text(text)) => {
+        (UiPropertyId::TEXT | UiPropertyId::VALUE, UiBindingValue::Value(Value::String(text))) => {
             // A field someone is typing into keeps what they typed; the text
             // waits for focus to leave it.
             if let Some(typed) = state.typed_field.as_mut().filter(|typed| typed.control == element) {
@@ -276,23 +356,25 @@ pub fn drive(
             // cannot be refused here.
             state.write_text_at(element, text).unwrap_or(false)
         }
-        (UiPropertyId::EXPANDED, UiBindingValue::Boolean(expanded)) => {
+        (UiPropertyId::EXPANDED, UiBindingValue::Value(Value::Bool(expanded))) => {
             crate::systems::controls::panels::set_expanded(state, element, *expanded)
         }
-        (UiPropertyId::VALUE, UiBindingValue::Number(number)) => {
+        (UiPropertyId::VALUE, UiBindingValue::Value(Value::Float(number))) => {
             let value = number.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
             set_control_value(state, element, value).is_some()
         }
-        (UiPropertyId::CHECKED, UiBindingValue::Boolean(checked)) => set_checked(state, element, *checked),
-        (UiPropertyId::VISIBLE, UiBindingValue::Boolean(visible)) => state.set_visible_at(element, *visible),
-        (UiPropertyId::ENABLED, UiBindingValue::Boolean(enabled)) => set_enabled_at(state, element, *enabled),
-        (UiPropertyId::READ_ONLY, UiBindingValue::Boolean(read_only)) => {
+        (UiPropertyId::CHECKED, UiBindingValue::Value(Value::Bool(checked))) => set_checked(state, element, *checked),
+        (UiPropertyId::VISIBLE, UiBindingValue::Value(Value::Bool(visible))) => state.set_visible_at(element, *visible),
+        (UiPropertyId::ENABLED, UiBindingValue::Value(Value::Bool(enabled))) => {
+            set_enabled_at(state, element, *enabled)
+        }
+        (UiPropertyId::READ_ONLY, UiBindingValue::Value(Value::Bool(read_only))) => {
             state.set_value_at(element, "readonly", if *read_only { "true" } else { "false" })
         }
-        (UiPropertyId::DIGITS_ONLY, UiBindingValue::Boolean(digits_only)) => {
+        (UiPropertyId::DIGITS_ONLY, UiBindingValue::Value(Value::Bool(digits_only))) => {
             state.set_value_at(element, "digits-only", if *digits_only { "true" } else { "false" })
         }
-        (UiPropertyId::SELECTED_INDEX, UiBindingValue::Integer(index)) => state.set_selection_at(
+        (UiPropertyId::SELECTED_INDEX, UiBindingValue::Value(Value::Int(index))) => state.set_selection_at(
             element,
             MountedSelection {
                 index: Some(*index),
@@ -313,10 +395,10 @@ pub fn drive(
                 keys: keys.clone(),
             },
         ),
-        (UiPropertyId::IMAGE, UiBindingValue::Asset(asset)) => {
+        (UiPropertyId::IMAGE, UiBindingValue::Value(Value::Asset(asset))) => {
             state.set_value_at(element, IMAGE_SOURCE_ATTRIBUTE, &asset.to_string())
         }
-        (UiPropertyId::CLASS, UiBindingValue::Text(class_name)) => {
+        (UiPropertyId::CLASS, UiBindingValue::Value(Value::String(class_name))) => {
             set_bound_class(state, element, class_name, previous)
         }
         // Every pairing a slot can hold is named above: the value's kind was
@@ -337,7 +419,7 @@ fn set_bound_class(
     previous: Option<&UiBindingValue>,
 ) -> bool {
     let mut changed = false;
-    if let Some(UiBindingValue::Text(worn)) = previous
+    if let Some(worn) = previous.and_then(UiBindingValue::as_text)
         && worn != class_name
         && !worn.is_empty()
     {

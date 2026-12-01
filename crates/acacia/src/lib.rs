@@ -24,6 +24,7 @@ pub use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection,
 pub use acacia_ecs as ecs;
 pub use acacia_loader as loader;
 pub use acacia_node as node;
+pub use acacia_value as value;
 
 /// Math primitives: glam's linear-algebra types, canonical geometry bounds, and [`Uuid`].
 pub mod mathematics {
@@ -86,14 +87,14 @@ pub mod particles {
         BlendMode, Burst, CAPABILITIES, CURRENT_SCHEMA, Capability, CollisionConfig, CollisionMode, ColorModifier,
         CullingConfig, Curve, CurveKey, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
         DEFAULT_GPU_BUDGET_BYTES, Diagnostic, DragModifier, EffectDecodeError, EffectReport, EmissionConfig, EmitFrom,
-        EmitParams, EmitterShapeDesc, EmitterState, EventConfig, FinishedAction, ForceModifier, GravityModifier,
-        InheritModeDesc, InheritVelocityModifier, InitialValues, LifecycleConfig, LimitVelocityModifier, LodConfig,
-        MeshRef, ModifierDesc, NoiseModifier, PARTICLE_SIMULATE_SET, ParameterDecl, ParameterId, ParameterKind,
-        ParameterOverrides, ParameterValue, Particle, ParticleBackend, ParticleColor, ParticleDimension,
-        ParticleEffect, ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, SeedMode, Severity,
-        ShapeOptions, SimulationSpace, SizeModifier, SortMode, StopBehavior, StretchConfig, SubEmitterDesc,
-        SubEmitterEventDesc, TextureSheetModifier, TrailConfig, ValidationTarget, ValueType, VelocityModifier,
-        VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect, spec, unstable, validate_effect, validate_effect_for,
+        EmitParams, EmitterShapeDesc, EmitterState, EventConfig, FinishedAction, ForceModifier, Gradient,
+        GravityModifier, InheritModeDesc, InheritVelocityModifier, InitialValues, LifecycleConfig,
+        LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier, PARTICLE_SIMULATE_SET, ParameterDecl,
+        ParameterId, ParameterOverrides, Particle, ParticleBackend, ParticleColor, ParticleDimension, ParticleEffect,
+        ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, SeedMode, Severity, ShapeOptions,
+        SimulationSpace, SizeModifier, SortMode, StopBehavior, StretchConfig, SubEmitterDesc, SubEmitterEventDesc,
+        TextureSheetModifier, TrailConfig, ValidationTarget, ValueType, VelocityModifier, VfxBudget, VfxPlugin,
+        VfxRenderPlugin, decode_effect, spec, unstable, validate_effect, validate_effect_for,
     };
 }
 #[cfg(feature = "acacia-video")]

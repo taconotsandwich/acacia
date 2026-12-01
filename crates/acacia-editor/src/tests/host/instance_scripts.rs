@@ -26,7 +26,10 @@ fn request(api: &str, id: &str, path: &str) -> EditorHostRequest {
 }
 
 fn number(value: f64) -> EditorHostValue {
-    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(value))])
+    object([
+        ("kind", "Value".into()),
+        ("value", object([("float", EditorHostValue::F64(value))])),
+    ])
 }
 
 fn stored(host: &EditorFixture, id: &str, field: &str) -> Value {
@@ -54,13 +57,19 @@ fn host_set_value_edits_inherited_script_scalars_and_nested_fields() {
             ),
             (
                 "mask",
-                object([("kind", "Int64".into()), ("int64Value", EditorHostValue::I64(5))]),
+                object([
+                    ("kind", "Value".into()),
+                    ("value", object([("int", EditorHostValue::I64(5))])),
+                ]),
                 "mask",
                 Value::Integer(5),
             ),
             (
                 "target",
-                object([("kind", "String".into()), ("textValue", "enemy".into())]),
+                object([
+                    ("kind", "Value".into()),
+                    ("value", object([("string", "enemy".into())])),
+                ]),
                 "target",
                 Value::String("enemy".to_string()),
             ),
@@ -102,8 +111,8 @@ fn host_set_value_edits_a_script_array_and_rejects_invalid_values_atomically() {
     let invalid = host.dispatch(request("SetValue", &member, "scores").with_argument(
         "value",
         array(vec![object([
-            ("kind", "String".into()),
-            ("textValue", "invalid".into()),
+            ("kind", "Value".into()),
+            ("value", object([("string", "invalid".into())])),
         ])]),
     ));
     assert!(!invalid.is_success());

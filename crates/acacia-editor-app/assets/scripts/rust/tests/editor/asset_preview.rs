@@ -103,7 +103,7 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
                     acacia_ui_api::UiBindingId::from_name(&format!("preview-mode-{mode}")),
                 )
                 .unwrap(),
-                Some(acacia_ui_mount::UiBindingValue::Text(class.into())),
+                Some(acacia_ui_mount::UiBindingValue::text(class.into())),
                 "the active mode's button is marked"
             );
         }

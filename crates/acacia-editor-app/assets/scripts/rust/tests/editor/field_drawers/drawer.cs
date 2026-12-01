@@ -20,13 +20,13 @@ public sealed class RangeDrawer : FieldDrawer
         if (field.Component.StableId != "script://Rust/drawer_game::Turret" || field.Path.ToString() != "arc" || field.DisplayName != "Arc" || field.Argument<string>("label") != "Arc" || field.HasArgument("snap"))
             throw new InvalidOperationException("Incorrect Rust field or arguments");
         var max = field.Argument<double>("max");
-        if (field.GetValue().DoubleValue != 0.0) throw new InvalidOperationException("Incorrect Rust field value");
+        if (field.GetValue().FloatValue != 0.0) throw new InvalidOperationException("Incorrect Rust field value");
         gui.Load("assets/editor/Turret.html");
         gui.OnAction("turret-fire", action =>
         {
             if (!action.Is(UiEventId.Click)) return;
             field.SetValue(PropertyValue.Float(max));
-            if (field.GetValue().DoubleValue != max) throw new InvalidOperationException("Rust field did not change");
+            if (field.GetValue().FloatValue != max) throw new InvalidOperationException("Rust field did not change");
             if (gui.Presentation.TryFindElement("turret-status", out var status)) gui.Presentation.TrySetText(status, "fired");
         });
     }

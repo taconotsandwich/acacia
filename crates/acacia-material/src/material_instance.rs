@@ -2,44 +2,19 @@ use std::collections::BTreeMap;
 
 use acacia_core::{Asset, AssetRef, Resource, TextureColorSpace};
 use acacia_image::Texture;
+use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
 use crate::MaterialShader;
 
-pub const MATERIAL_INSTANCE_SCHEMA: u32 = 1;
+pub const MATERIAL_INSTANCE_SCHEMA: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialInstanceDescriptor {
     pub schema: u32,
     pub shader: AssetRef<MaterialShader>,
     #[serde(default)]
-    pub properties: BTreeMap<String, MaterialPropertyValue>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum MaterialNumber {
-    Integer(i64),
-    Float(f64),
-}
-
-impl MaterialNumber {
-    pub fn as_f64(self) -> f64 {
-        match self {
-            Self::Integer(value) => value as f64,
-            Self::Float(value) => value,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum MaterialPropertyValue {
-    Bool(bool),
-    Integer(i64),
-    Float(f64),
-    Vector(Vec<MaterialNumber>),
-    Texture2d(AssetRef<Texture>),
+    pub properties: BTreeMap<String, Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

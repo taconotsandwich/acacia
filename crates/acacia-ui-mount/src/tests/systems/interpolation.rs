@@ -8,8 +8,8 @@ fn a_promoted_property_is_carried_by_the_compositor_until_it_stops() {
         0,
         vec![running(
             "opacity",
-            transition::AnimatableValue::Float(1.0),
-            transition::AnimatableValue::Float(0.0),
+            acacia_value::Value::Float(1.0),
+            acacia_value::Value::Float(0.0),
             0.25,
         )],
     );
@@ -33,8 +33,8 @@ fn a_promoted_property_is_carried_by_the_compositor_until_it_stops() {
         0,
         vec![running(
             "opacity",
-            transition::AnimatableValue::Float(1.0),
-            transition::AnimatableValue::Float(0.0),
+            acacia_value::Value::Float(1.0),
+            acacia_value::Value::Float(0.0),
             1.0,
         )],
     );
@@ -61,8 +61,8 @@ fn a_moving_length_damages_layout_and_a_moving_colour_damages_paint() {
         0,
         vec![running(
             "width",
-            transition::AnimatableValue::Float(0.0),
-            transition::AnimatableValue::Float(100.0),
+            acacia_value::Value::Float(0.0),
+            acacia_value::Value::Float(100.0),
             0.5,
         )],
     );
@@ -84,18 +84,8 @@ fn a_moving_length_damages_layout_and_a_moving_colour_damages_paint() {
         0,
         vec![running(
             "color",
-            transition::AnimatableValue::Color(acacia_ui_style::Color {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 1.0,
-            }),
-            transition::AnimatableValue::Color(acacia_ui_style::Color {
-                r: 1.0,
-                g: 1.0,
-                b: 1.0,
-                a: 1.0,
-            }),
+            acacia_value::Value::Vec4(glam::Vec4::new(0.0, 0.0, 0.0, 1.0)),
+            acacia_value::Value::Vec4(glam::Vec4::new(1.0, 1.0, 1.0, 1.0)),
             0.5,
         )],
     );

@@ -75,11 +75,17 @@ fn property_point(x: f64, y: f64, mode: &str, corner: bool) -> EditorHostValue {
             object([
                 (
                     "PositionX",
-                    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(x))]),
+                    object([
+                        ("kind", "Value".into()),
+                        ("value", object([("float", EditorHostValue::F64(x))])),
+                    ]),
                 ),
                 (
                     "PositionY",
-                    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(y))]),
+                    object([
+                        ("kind", "Value".into()),
+                        ("value", object([("float", EditorHostValue::F64(y))])),
+                    ]),
                 ),
                 (
                     "Mode",
@@ -87,7 +93,7 @@ fn property_point(x: f64, y: f64, mode: &str, corner: bool) -> EditorHostValue {
                 ),
                 (
                     "Corner",
-                    object([("kind", "Bool".into()), ("boolValue", corner.into())]),
+                    object([("kind", "Value".into()), ("value", object([("bool", corner.into())]))]),
                 ),
             ]),
         ),
@@ -165,7 +171,13 @@ fn set_value_writes_an_array_of_tables_and_undo_restores_it() {
     let items = list_field(&after, "items");
     assert_eq!(items.len(), 2);
     let second = object_field_value(&items[1], "fields");
-    assert_eq!(f64_field(object_field_value(second, "PositionY"), "doubleValue"), 4.0);
+    assert_eq!(
+        f64_field(
+            object_field_value(object_field_value(second, "PositionY"), "value"),
+            "float"
+        ),
+        4.0
+    );
     assert!(host.session.snapshot().can_undo);
 
     // A leaf that fails the scalar parse refuses the whole write.
@@ -265,7 +277,10 @@ fn turret_request(api: &str, path: &str) -> EditorHostRequest {
 }
 
 fn turret_count(value: i64) -> EditorHostValue {
-    object([("kind", "Int64".into()), ("int64Value", EditorHostValue::I64(value))])
+    object([
+        ("kind", "Value".into()),
+        ("value", object([("int", EditorHostValue::I64(value))])),
+    ])
 }
 
 fn stored_turret(host: &EditorFixture) -> (i64, i64) {

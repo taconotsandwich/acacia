@@ -92,7 +92,10 @@ fn populated_workspace_ux_contract_snapshot() {
             .with_argument("path", "gain".into())
             .with_argument(
                 "value",
-                object_value([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(0.42))]),
+                object_value([
+                    ("kind", "Value".into()),
+                    ("value", object_value([("float", EditorHostValue::F64(0.42))])),
+                ]),
             ),
     );
     dispatch_ok(

@@ -1,3 +1,4 @@
+use acacia_value::Value;
 use glam::Vec3;
 use thiserror::Error;
 use uuid::Uuid;
@@ -9,8 +10,8 @@ use super::{
     ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry,
     AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor,
     AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource,
-    AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor,
-    AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
+    AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
+    AnimationStateDescriptor, AnimationTwoBoneIKDescriptor, ParameterKind,
 };
 
 #[derive(Debug, Error)]
@@ -103,18 +104,18 @@ fn read_parameter_descriptor(
 ) -> Result<AnimationParameterDescriptor, AnimationGraphDecodeError> {
     let id = AnimationParameterId(reader.read_u32()?);
     let name = reader.read_string()?;
-    let kind = reader.read_u8()?;
-    let default_value = match kind {
-        0 => AnimationParameterDefault::Float(reader.read_f32()?),
-        1 => AnimationParameterDefault::Bool(reader.read_bool()?),
-        2 => AnimationParameterDefault::Int(reader.read_i32()?),
-        3 => AnimationParameterDefault::Trigger,
-        4 => AnimationParameterDefault::Vec3(read_vec3(reader)?),
+    let (kind, default_value) = match reader.read_u8()? {
+        0 => (ParameterKind::Float, Value::from_f32(reader.read_f32()?)),
+        1 => (ParameterKind::Bool, Value::Bool(reader.read_bool()?)),
+        2 => (ParameterKind::Int, Value::Int(i64::from(reader.read_i32()?))),
+        3 => (ParameterKind::Trigger, Value::Bool(false)),
+        4 => (ParameterKind::Vec3, Value::Vec3(read_vec3(reader)?)),
         value => return Err(AnimationGraphDecodeError::UnknownParameterKind(value)),
     };
     Ok(AnimationParameterDescriptor {
         id,
         name,
+        kind,
         default_value,
     })
 }

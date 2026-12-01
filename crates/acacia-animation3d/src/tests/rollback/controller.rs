@@ -9,12 +9,13 @@ use crate::montage::{BlendParams, Montage, MontageInstance, MontageLoader, Monta
 use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
 use crate::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
-use crate::tags::{AnimationTag, TagPayload, TagPayloadValue};
+use crate::tags::{AnimationTag, TagPayload};
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
 };
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
 use acacia_loader::{AssetServer, Handle};
+use acacia_value::Value;
 use glam::{Mat4, Quat, Vec3};
 
 fn curve<T: Serialize>(a: T, b: T) -> Curve<T> {
@@ -74,16 +75,8 @@ fn fixture() -> Fixture {
         source_nodes: Vec::new(),
         skeleton_id,
         parameters: vec![
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(1),
-                name: "switch".into(),
-                default_value: AnimationParameterDefault::Bool(false),
-            },
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(2),
-                name: "target".into(),
-                default_value: AnimationParameterDefault::Vec3(Vec3::new(2.0, 1.0, 4.0)),
-            },
+            AnimationParameterDescriptor::bool(AnimationParameterId(1), "switch", false),
+            AnimationParameterDescriptor::vec3(AnimationParameterId(2), "target", Vec3::new(2.0, 1.0, 4.0)),
         ],
         slots: vec![AnimationSlotDescriptor {
             id: AnimationSlotId(1),
@@ -357,10 +350,7 @@ fn parameter_overrides_survive_a_snapshot_and_still_leave_with_their_owner() {
     let mut f = fixture();
     advance(&mut f);
     let owner = PlaybackOwner::from_raw(5);
-    assert!(
-        f.animator
-            .set_owned_parameter(owner, "switch", ParameterValue::Bool(true))
-    );
+    assert!(f.animator.set_owned_parameter(owner, "switch", Value::Bool(true)));
     let bytes = f.animator.capture_state().unwrap().to_bytes().unwrap();
     f.animator.release_owner(owner);
     assert!(!f.animator.parameters.bool_val(0));
@@ -466,7 +456,7 @@ fn canonical_maps_and_tag_events_ignore_insertion_order() {
                 name: name.into(),
                 start_time: 0.0,
                 end_time: 1.0,
-                payload: TagPayload::Map([(name.into(), TagPayloadValue::Int(42))].into_iter().collect()),
+                payload: TagPayload::Map([(name.into(), Value::Int(42))].into_iter().collect()),
             })
             .collect::<Vec<_>>()
     };

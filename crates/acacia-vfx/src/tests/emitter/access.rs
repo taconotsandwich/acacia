@@ -1,10 +1,11 @@
 //! Emit overrides, instance parameters and per-particle read/write.
 
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
+use acacia_value::{Value, ValueShape};
 
 use crate::effect::SimulationSpace;
-use crate::parameters::{ParameterDecl, ParameterKind};
+use crate::parameters::ParameterDecl;
 use crate::test_support::{Env, rate_effect, step_env};
 use crate::value::ParticleValue;
 
@@ -134,7 +135,7 @@ fn scaled_effect() -> ParticleEffect {
     let mut effect = rate_effect(4.0, 1.0);
     effect
         .parameters
-        .push(ParameterDecl::new("scale", ParameterValue::Float(1.0)));
+        .push(ParameterDecl::new("scale", Value::from_f32(1.0)));
     effect.initial.size = ParticleValue::binding("scale");
     effect
 }
@@ -148,7 +149,7 @@ fn a_stopped_system_reads_its_effect_parameters() {
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
     assert!(emitter.is_stopped(), "never played");
     assert!(emitter.has_parameter("scale"));
-    assert_eq!(emitter.parameter("scale"), Some(ParameterValue::Float(1.0)));
+    assert_eq!(emitter.parameter("scale"), Some(Value::from_f32(1.0)));
     assert_eq!(emitter.parameter("missing"), None);
 }
 
@@ -158,7 +159,7 @@ fn a_paused_system_takes_on_a_swapped_effect() {
     tinted.lifecycle.simulation_space = SimulationSpace::Local;
     tinted
         .parameters
-        .push(ParameterDecl::new("tint", ParameterValue::Color(Vec4::ONE)));
+        .push(ParameterDecl::new("tint", Value::Color(Color::WHITE)));
     let mut emitter = emitter();
     step_at(&mut emitter, &scaled_effect(), 0.25, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), 1);
@@ -167,7 +168,7 @@ fn a_paused_system_takes_on_a_swapped_effect() {
     step_at(&mut emitter, &tinted, 0.25, Vec3::ZERO);
     assert!(emitter.is_paused());
     assert!(!emitter.has_parameter("scale"));
-    assert_eq!(emitter.parameter("tint"), Some(ParameterValue::Color(Vec4::ONE)));
+    assert_eq!(emitter.parameter("tint"), Some(Value::Color(Color::WHITE)));
     assert_eq!(
         emitter.particle_count(),
         0,
@@ -179,14 +180,14 @@ fn a_paused_system_takes_on_a_swapped_effect() {
 fn a_parameter_override_drives_the_bound_value() {
     let effect = scaled_effect();
     let mut emitter = emitter();
-    emitter.set_parameter("scale", ParameterValue::Float(3.0));
+    emitter.set_parameter("scale", Value::from_f32(3.0));
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
-    assert_eq!(emitter.parameter("scale"), Some(ParameterValue::Float(3.0)));
+    assert_eq!(emitter.parameter("scale"), Some(Value::from_f32(3.0)));
     assert!(read(&emitter).iter().all(|particle| particle.size == 3.0));
 
     // A mistyped override is ignored: the default applies.
-    emitter.set_parameter("scale", ParameterValue::Int(5));
-    assert_eq!(emitter.parameter("scale"), Some(ParameterValue::Float(1.0)));
+    emitter.set_parameter("scale", Value::Int(5));
+    assert_eq!(emitter.parameter("scale"), Some(Value::from_f32(1.0)));
 
     assert!(emitter.reset_parameter("scale"));
     assert!(!emitter.reset_parameter("scale"));
@@ -196,22 +197,17 @@ fn a_parameter_override_drives_the_bound_value() {
 #[test]
 fn parameter_overrides_round_trip_through_serde() {
     let mut emitter = emitter();
-    emitter.set_parameter("scale", ParameterValue::Float(2.5));
-    emitter.set_parameter("tint", ParameterValue::Color(Vec4::new(1.0, 0.5, 0.0, 1.0)));
-    emitter.set_parameter("on", ParameterValue::Bool(true));
-    emitter.set_parameter("count", ParameterValue::Int(-3));
+    emitter.set_parameter("scale", Value::from_f32(2.5));
+    emitter.set_parameter("tint", Value::Color(Color::new(1.0, 0.5, 0.0, 1.0)));
+    emitter.set_parameter("on", Value::Bool(true));
+    emitter.set_parameter("count", Value::Int(-3));
     let value = acacia_binary::to_value(&emitter).expect("serializes");
     let back: TestCpuSystem = acacia_binary::from_value(value).expect("deserializes");
     assert_eq!(back.parameters, emitter.parameters);
-    let kinds: Vec<ParameterKind> = back.parameters.iter().map(|(_, value)| value.kind()).collect();
+    let kinds: Vec<ValueShape> = back.parameters.iter().map(|(_, value)| value.shape()).collect();
     assert_eq!(
         kinds,
-        [
-            ParameterKind::Float,
-            ParameterKind::Color,
-            ParameterKind::Bool,
-            ParameterKind::Int
-        ]
+        [ValueShape::Float, ValueShape::Color, ValueShape::Bool, ValueShape::Int]
     );
 }
 

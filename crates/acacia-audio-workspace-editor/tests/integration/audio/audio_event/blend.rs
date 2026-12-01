@@ -4,7 +4,7 @@
 
 use super::*;
 use acacia_ui_api::UiBindingId;
-use acacia_ui_mount::{UiBindingValue, presentation_binding};
+use acacia_ui_mount::presentation_binding;
 
 const NAME: &str = "blend-layer-name";
 const POINT: &str = "blend-point-1";
@@ -53,7 +53,7 @@ pub(super) fn line(editor: &Documents) -> String {
     let store = editor.app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     match presentation_binding(document, UiBindingId::from_name("blend-line")) {
-        Ok(Some(UiBindingValue::Text(path))) => path.to_string(),
+        Ok(Some(value)) => value.as_text().unwrap_or_default().to_owned(),
         _ => String::new(),
     }
 }

@@ -27,18 +27,22 @@ public sealed class AuthoredValueDecodingTests
         });
 
         Assert.Equal(1d, target.Get(s => s.Weight));
-        Assert.Contains("'Speed' must be a finite number", Assert.Throws<FormatException>(() => target.Get(s => s.Speed)).Message);
-        Assert.Contains("'Offset' must be a finite number", Assert.Throws<FormatException>(() => target.Get(s => s.Offset)).Message);
-        Assert.Contains("'Turn' must be a finite number", Assert.Throws<FormatException>(() => target.Get(s => s.Turn)).Message);
-        Assert.Contains("'Tint' must be a finite number", Assert.Throws<FormatException>(() => target.Get(s => s.Tint)).Message);
+        Assert.Contains("'Speed' must be a finite number",
+            Assert.Throws<FormatException>(() => target.Get(s => s.Speed)).Message);
+        Assert.Contains("'Offset' must be a finite number",
+            Assert.Throws<FormatException>(() => target.Get(s => s.Offset)).Message);
+        Assert.Contains("'Turn' must be a finite number",
+            Assert.Throws<FormatException>(() => target.Get(s => s.Turn)).Message);
+        Assert.Contains("'Tint' must be a finite number",
+            Assert.Throws<FormatException>(() => target.Get(s => s.Tint)).Message);
     }
 
     [Theory]
-    [InlineData("""{"kind":"Vector2","vector2Value":[1e39,0]}""", "vector2Value")]
-    [InlineData("""{"kind":"Vector3","vector3Value":[0,-1e39,0]}""", "vector3Value")]
-    [InlineData("""{"kind":"Vector4","vector4Value":[0,0,0,1e39]}""", "vector4Value")]
-    [InlineData("""{"kind":"Quaternion","quaternionValue":[0,0,1e39,1]}""", "quaternionValue")]
-    [InlineData("""{"kind":"Color","colorValue":[1,1e39,1,1]}""", "colorValue")]
+    [InlineData("""{"kind":"Value","value":{"vec2":[1e39,0]}}""", "vec2")]
+    [InlineData("""{"kind":"Value","value":{"vec3":[0,-1e39,0]}}""", "vec3")]
+    [InlineData("""{"kind":"Value","value":{"vec4":[0,0,0,1e39]}}""", "vec4")]
+    [InlineData("""{"kind":"Value","value":{"quat":[0,0,1e39,1]}}""", "quat")]
+    [InlineData("""{"kind":"Value","value":{"color":{"r":1,"g":1e39,"b":1,"a":1}}}""", "color")]
     public void NativeEditorHost_RejectsPropertyNumbersThatAreNotFinite(string value, string field)
     {
         var error = DecodeError<PropertyValue>(value);
@@ -56,8 +60,8 @@ public sealed class AuthoredValueDecodingTests
     }
 
     [Theory]
-    [InlineData("""{"kind":"Vector2","vector2Value":[1,2,3]}""", "field 'vector2Value' requires 2 numbers, got 3")]
-    [InlineData("""{"kind":"Vector3","vector3Value":[1,2]}""", "field 'vector3Value' requires 3 numbers, got 2")]
+    [InlineData("""{"kind":"Value","value":{"vec2":[1,2,3]}}""", "field 'vec2' requires 2 numbers, got 3")]
+    [InlineData("""{"kind":"Value","value":{"vec3":[1,2]}}""", "field 'vec3' requires 3 numbers, got 2")]
     public void NativeEditorHost_RejectsVectorsOfTheWrongLength(string value, string message)
     {
         Assert.Contains(message, DecodeError<PropertyValue>(value));
@@ -72,9 +76,7 @@ public sealed class AuthoredValueDecodingTests
         });
         Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 1f), target.Get(s => s.Tint));
 
-        var three = Decode<PropertyValue>("""{"kind":"Color","colorValue":[0.25,0.5,0.75]}""");
-        Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 1f), three.ColorValue);
-        var four = Decode<PropertyValue>("""{"kind":"Color","colorValue":[0.25,0.5,0.75,0.5]}""");
+        var four = Decode<PropertyValue>("""{"kind":"Value","value":{"color":{"r":0.25,"g":0.5,"b":0.75,"a":0.5}}}""");
         Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 0.5f), four.ColorValue);
     }
 
@@ -92,8 +94,8 @@ public sealed class AuthoredValueDecodingTests
             Assert.Throws<FormatException>(() => target.Get(s => s.Tint)).Message);
 
         Assert.Contains(
-            $"field 'colorValue' requires 3 to 4 numbers, got {count}",
-            DecodeError<PropertyValue>($$"""{"kind":"Color","colorValue":{{channels}}}"""));
+            "missing field 'a'",
+            DecodeError<PropertyValue>("""{"kind":"Value","value":{"color":{"r":1,"g":1,"b":1}}}"""));
     }
 
     [Fact]
@@ -105,7 +107,7 @@ public sealed class AuthoredValueDecodingTests
         });
         Assert.Equal(Quaternion.Identity, target.Get(s => s.Turn));
 
-        var value = Decode<PropertyValue>("""{"kind":"Quaternion","quaternionValue":[0,0,0,2]}""");
+        var value = Decode<PropertyValue>("""{"kind":"Value","value":{"quat":[0,0,0,2]}}""");
         Assert.Equal(Quaternion.Identity, value.QuaternionValue);
         var transform = Decode<NodePose3D>(
             """{"position":[0,0,0],"rotation":[0,0,0,2],"scale":[1,1,1]}""");
@@ -124,8 +126,8 @@ public sealed class AuthoredValueDecodingTests
             Assert.Throws<FormatException>(() => target.Get(s => s.Turn)).Message);
 
         Assert.Contains(
-            "'quaternionValue' must be a non-zero quaternion with a finite length",
-            DecodeError<PropertyValue>("""{"kind":"Quaternion","quaternionValue":[0,0,0,0]}"""));
+            "'quat' must be a non-zero quaternion with a finite length",
+            DecodeError<PropertyValue>("""{"kind":"Value","value":{"quat":[0,0,0,0]}}"""));
         Assert.Contains(
             "'rotation' must be a non-zero quaternion with a finite length",
             DecodeError<NodePose3D>("""{"position":[0,0,0],"rotation":[0,0,0,0],"scale":[1,1,1]}"""));
@@ -146,25 +148,32 @@ public sealed class AuthoredValueDecodingTests
             Assert.Contains("Field 'Mode'", Assert.ThrowsAny<FormatException>(() => target.Get(s => s.Mode)).Message);
         }
 
-        Assert.Equal(PropertyValueKind.Vector2, Decode<PropertyValue>("""{"kind":"vector2","vector2Value":[0,0]}""").Kind);
+        var decoded = Decode<PropertyValue>("""{"kind":"value","value":{"vec2":[0,0]}}""");
+        Assert.Equal(PropertyValueKind.Value, decoded.Kind);
+        Assert.Equal(ValueShape.Vec2, decoded.Shape);
         Assert.Contains(
             "Field 'kind': '6' is not a PropertyValueKind member",
-            DecodeError<PropertyValue>("""{"kind":"6","vector2Value":[0,0]}"""));
+            DecodeError<PropertyValue>("""{"kind":"6","value":{"vec2":[0,0]}}"""));
         Assert.Contains(
             "Field 'kind': 99 is not a declared PropertyValueKind value",
             DecodeError<PropertyValue>("""{"kind":99}"""));
+        Assert.Contains(
+            "unsupported property value shape 'bogus'",
+            DecodeError<PropertyValue>("""{"kind":"Value","value":{"bogus":1}}"""));
     }
 
     [Fact]
     public void InspectorTarget_WritesEnumsByTheReaderRule()
     {
-        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject { ["Mode"] = "Always", ["Layers"] = "None" });
+        var target = new InspectorTarget<AuthoredValuesTestScript>(
+            new JsonObject { ["Mode"] = "Always", ["Layers"] = "None" });
 
         target.Set(s => s.Mode, AuthoredValuesMode.OnDemand);
         Assert.Equal(AuthoredValuesMode.OnDemand, target.Get(s => s.Mode));
 
         var error = Assert.Throws<FormatException>(() => target.Set(s => s.Mode, (AuthoredValuesMode)99));
-        Assert.Equal("Field 'Mode': 99 is not a declared AuthoredValuesMode member, so it cannot be stored.", error.Message);
+        Assert.Equal(
+            "Field 'Mode': 99 is not a declared AuthoredValuesMode member, so it cannot be stored.", error.Message);
         Assert.Equal(AuthoredValuesMode.OnDemand, target.Get(s => s.Mode));
 
         target.Set(s => s.Layers, AuthoredValuesLayers.Water);
@@ -182,14 +191,27 @@ public sealed class AuthoredValueDecodingTests
     [InlineData("Linear, Continuous")]
     public void NativeEditorHost_ReadsAShapePointModeByTheReaderRule(string mode)
     {
-        Assert.EndsWith($"Field 'mode': '{mode}' is not a ShapeTangentMode member.", DecodeError<ShapePoint[]>(ShapePoints(mode)));
+        Assert.EndsWith($"Field 'mode': '{mode}' is not a ShapeTangentMode member.",
+            DecodeError<ShapePoint[]>(ShapePoints(mode)));
 
         Assert.Equal(ShapeTangentMode.Broken, Decode<ShapePoint[]>(ShapePoints("Broken"))[0].Mode);
         Assert.Equal(ShapeTangentMode.Continuous, Decode<ShapePoint[]>(ShapePoints("continuous"))[0].Mode);
     }
 
     private static string ShapePoints(string mode) =>
-        $$"""[{"position":[0,0],"left_tangent":[0,0],"right_tangent":[0,0],"mode":"{{mode}}","height":1.0,"sprite_variant":0,"corner":true}]""";
+        $$"""
+        [
+          {
+            "position": [0, 0],
+            "left_tangent": [0, 0],
+            "right_tangent": [0, 0],
+            "mode": "{{mode}}",
+            "height": 1.0,
+            "sprite_variant": 0,
+            "corner": true
+          }
+        ]
+        """;
 
     internal static T Decode<T>(string value)
     {

@@ -281,6 +281,7 @@ acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-bindgen = { path = "../acacia-bindgen", default-features = false }
 acacia-core = { path = "../acacia-core" }
+acacia-value = { path = "../acacia-value" }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"], optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }

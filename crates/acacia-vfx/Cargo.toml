@@ -22,6 +22,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
+acacia-value = { path = "../acacia-value" }
 acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }

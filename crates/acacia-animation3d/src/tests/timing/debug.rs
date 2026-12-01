@@ -215,11 +215,11 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     let graph = compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
-        parameters: vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "weight".into(),
-            default_value: AnimationParameterDefault::Float(0.5),
-        }],
+        parameters: vec![AnimationParameterDescriptor::float(
+            AnimationParameterId(1),
+            "weight",
+            0.5,
+        )],
         slots: Vec::new(),
         nodes: vec![AnimationNodeDescriptor::RestPose { id: AnimationNodeId(1) }],
         output: AnimationNodeId(1),
@@ -309,10 +309,8 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     crate::test_assets::load(server, database, &frames);
 
     let id = AnimationNodeId;
-    let parameter = |parameter, name: &str, default_value| AnimationParameterDescriptor {
-        id: AnimationParameterId(parameter),
-        name: name.into(),
-        default_value,
+    let parameter = |parameter, name: &str, value: f32| {
+        AnimationParameterDescriptor::float(AnimationParameterId(parameter), name, value)
     };
     let clip = |node, clip: AssetId| AnimationNodeDescriptor::Clip {
         id: id(node),
@@ -348,7 +346,7 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     let graph = compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
-        parameters: vec![parameter(3, "mix", AnimationParameterDefault::Float(0.5))],
+        parameters: vec![parameter(3, "mix", 0.5)],
         slots: Vec::new(),
         nodes: vec![
             clip(1, ids.clip),

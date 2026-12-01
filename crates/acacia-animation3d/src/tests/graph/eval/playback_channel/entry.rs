@@ -49,11 +49,11 @@ const RUN_CHANNEL: u32 = 3;
 fn idle_and_run() -> (Player, AssetId, AnimationGraph) {
     let mut server = clip_server();
     let run = ramp(&mut server, AssetId::NIL, 4.0, LoopMode::Loop, 2.0);
-    let parameters = vec![AnimationParameterDescriptor {
-        id: AnimationParameterId(1),
-        name: "speed".into(),
-        default_value: AnimationParameterDefault::Float(2.0),
-    }];
+    let parameters = vec![AnimationParameterDescriptor::float(
+        AnimationParameterId(1),
+        "speed",
+        2.0,
+    )];
     let running = AnimationNodeDescriptor::Clip {
         id: node(2),
         clip: run.into(),
@@ -119,11 +119,7 @@ fn a_clip_shared_by_two_states_keeps_running_across_entries() {
     let shared = ramp(&mut server, AssetId::NIL, 4.0, LoopMode::Loop, 1.0);
     let owned = ramp(&mut server, AssetId::NIL, 4.0, LoopMode::Loop, 3.0);
     let graph = compile(
-        vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "mix".into(),
-            default_value: AnimationParameterDefault::Float(0.5),
-        }],
+        vec![AnimationParameterDescriptor::float(AnimationParameterId(1), "mix", 0.5)],
         vec![
             clip(1, shared),
             clip(2, owned),

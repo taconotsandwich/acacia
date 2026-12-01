@@ -1,7 +1,6 @@
-//! Named effect parameters: declared on the asset, overridden per instance.
+//! Named effect parameters and per-instance overrides.
 //!
-//! An effect declares the knobs it exposes (`[[parameters]]`), each with a
-//! type and a default. A [`ParticleValue::Binding`](crate::value::ParticleValue)
+//! An effect declares parameters with defaults; any [`ParticleValue::Binding`](crate::value::ParticleValue)
 //! or [`ParticleColor::Binding`](crate::value::ParticleColor) anywhere in the
 //! effect reads the parameter's current value; each emitter instance can
 //! override any declared parameter without touching the shared asset. This is
@@ -11,111 +10,66 @@
 //! ```toml
 //! [[parameters]]
 //! name = "intensity"
-//! default = { type = "Float", value = 1.0 }
+//! default = { float = 1.0 }
 //!
 //! [[parameters]]
 //! name = "tint"
-//! default = { type = "Color", value = [1.0, 0.5, 0.2, 1.0] }
+//! default = { color = { r = 1.0, g = 0.5, b = 0.2, a = 1.0 } }
 //! ```
 //!
 //! Parameters are addressed by name or by [`ParameterId`], a stable 64-bit
 //! FNV-1a hash of the name that scripts can cache.
 
-use glam::{Vec2, Vec3, Vec4};
+use acacia_value::{Value, ValueShape};
+use glam::Vec4;
 use serde::{Deserialize, Serialize};
 
-/// A parameter's value, tagged with its type.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", content = "value")]
-#[non_exhaustive]
-pub enum ParameterValue {
-    /// A number.
-    Float(f32),
-    /// A whole number (bound into numeric values as `f32`).
-    Int(i32),
-    /// A flag (bound into numeric values as `0` or `1`).
-    Bool(bool),
-    /// A 2-vector.
-    Vec2(Vec2),
-    /// A 3-vector.
-    Vec3(Vec3),
-    /// A linear RGBA color.
-    Color(Vec4),
+/// Whether `shape` is supported by VFX parameter declarations and bindings.
+pub(crate) const fn is_parameter_shape(shape: ValueShape) -> bool {
+    matches!(
+        shape,
+        ValueShape::Bool
+            | ValueShape::Int
+            | ValueShape::Float
+            | ValueShape::Vec2
+            | ValueShape::Vec3
+            | ValueShape::Color
+    )
 }
 
-impl ParameterValue {
-    /// The value's type.
-    pub fn kind(&self) -> ParameterKind {
-        match self {
-            Self::Float(_) => ParameterKind::Float,
-            Self::Int(_) => ParameterKind::Int,
-            Self::Bool(_) => ParameterKind::Bool,
-            Self::Vec2(_) => ParameterKind::Vec2,
-            Self::Vec3(_) => ParameterKind::Vec3,
-            Self::Color(_) => ParameterKind::Color,
-        }
+/// Whether `value` has a supported VFX parameter shape with finite `f32`/`i32` scalars.
+pub(crate) fn is_valid_parameter_value(value: &Value) -> bool {
+    if !is_parameter_shape(value.shape()) || !value.is_finite() {
+        return false;
     }
-
-    /// The value packed into four floats, the form bindings read.
-    pub(crate) fn to_vec4(self) -> Vec4 {
-        match self {
-            Self::Float(value) => Vec4::new(value, 0.0, 0.0, 0.0),
-            Self::Int(value) => Vec4::new(value as f32, 0.0, 0.0, 0.0),
-            Self::Bool(value) => Vec4::new(f32::from(u8::from(value)), 0.0, 0.0, 0.0),
-            Self::Vec2(value) => value.extend(0.0).extend(0.0),
-            Self::Vec3(value) => value.extend(0.0),
-            Self::Color(value) => value,
-        }
-    }
-
-    /// The value of type `kind` packed in `packed` (the inverse of
-    /// packing): integers round to the nearest, flags are set when non-zero.
-    pub(crate) fn from_packed(kind: ParameterKind, packed: Vec4) -> Self {
-        match kind {
-            ParameterKind::Float => Self::Float(packed.x),
-            ParameterKind::Int => Self::Int(packed.x.round() as i32),
-            ParameterKind::Bool => Self::Bool(packed.x != 0.0),
-            ParameterKind::Vec2 => Self::Vec2(packed.truncate().truncate()),
-            ParameterKind::Vec3 => Self::Vec3(packed.truncate()),
-            ParameterKind::Color => Self::Color(packed),
-        }
-    }
-
-    /// Whether every component is finite.
-    pub(crate) fn is_finite(&self) -> bool {
-        self.to_vec4().is_finite()
+    match value {
+        Value::Float(v) => (*v as f32).is_finite(),
+        Value::Int(i) => i32::try_from(*i).is_ok(),
+        _ => true,
     }
 }
 
-/// The type of a [`ParameterValue`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[non_exhaustive]
-pub enum ParameterKind {
-    /// [`ParameterValue::Float`].
-    Float,
-    /// [`ParameterValue::Int`].
-    Int,
-    /// [`ParameterValue::Bool`].
-    Bool,
-    /// [`ParameterValue::Vec2`].
-    Vec2,
-    /// [`ParameterValue::Vec3`].
-    Vec3,
-    /// [`ParameterValue::Color`].
-    Color,
+/// Whether a parameter of `shape` can drive a simulation field of `components` floats.
+pub(crate) const fn binds_to(shape: ValueShape, components: usize) -> bool {
+    match shape {
+        ValueShape::Float | ValueShape::Int | ValueShape::Bool => components == 1,
+        ValueShape::Vec2 => components == 2,
+        ValueShape::Vec3 => components == 3,
+        ValueShape::Color => components == 4,
+        _ => false,
+    }
 }
 
-impl ParameterKind {
-    /// Whether a value of this type can drive a value with `components`
-    /// components: scalars from `Float`/`Int`/`Bool`, vectors from the vector
-    /// of the same size, colors from `Color`.
-    pub(crate) fn binds_to(self, components: usize) -> bool {
-        match self {
-            Self::Float | Self::Int | Self::Bool => components == 1,
-            Self::Vec2 => components == 2,
-            Self::Vec3 => components == 3,
-            Self::Color => components == 4,
-        }
+/// Packs `value` into four shader uniform floats (the first `components` carry the data).
+pub(crate) fn value_to_vec4(value: &Value) -> Vec4 {
+    match value {
+        Value::Float(v) => Vec4::new(*v as f32, 0.0, 0.0, 0.0),
+        Value::Int(i) => Vec4::new(*i as f32, 0.0, 0.0, 0.0),
+        Value::Bool(b) => Vec4::new(if *b { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0),
+        Value::Vec2(v) => Vec4::new(v.x, v.y, 0.0, 0.0),
+        Value::Vec3(v) => Vec4::new(v.x, v.y, v.z, 0.0),
+        Value::Color(c) => Vec4::new(c.r, c.g, c.b, c.a),
+        _ => Vec4::ZERO,
     }
 }
 
@@ -159,14 +113,14 @@ impl ParameterId {
 pub struct ParameterDecl {
     /// The name bindings and scripts use.
     pub name: String,
-    /// The value used when an instance does not override it. Its type is the
-    /// parameter's type.
-    pub default: ParameterValue,
+    /// The value used when an instance does not override it. Its shape is the
+    /// parameter's shape.
+    pub default: Value,
 }
 
 impl ParameterDecl {
     /// Declare a parameter.
-    pub fn new(name: impl Into<String>, default: ParameterValue) -> Self {
+    pub fn new(name: impl Into<String>, default: Value) -> Self {
         Self {
             name: name.into(),
             default,
@@ -178,29 +132,23 @@ impl ParameterDecl {
         ParameterId::from_name(&self.name)
     }
 
-    /// The parameter's type.
-    pub fn kind(&self) -> ParameterKind {
-        self.default.kind()
+    /// The parameter's value shape.
+    pub fn shape(&self) -> ValueShape {
+        self.default.shape()
     }
 }
 
-/// One instance's overrides of its effect's parameters.
+/// Per-instance parameter values overriding an effect's defaults.
 ///
-/// Overrides are stored by name so they survive the effect being edited.
-/// An override whose name the effect does not declare, or whose type does not
-/// match the declaration, is ignored (the default is used and the emitter
-/// warns once).
-///
-/// Serialized as an array of `{ name, type, value }` tables whose `value` is
-/// the override packed into four floats, the way bindings read it (a scalar
-/// or a flag in the first, a vector in the first two or three):
+/// Keyed by [`ParameterId`] so overrides authored on a node survive even if its
+/// effect is replaced or not yet loaded; unused overrides are simply ignored.
 ///
 /// ```toml
-/// parameters = [{ name = "intensity", type = "Float", value = [2.0, 0.0, 0.0, 0.0] }]
+/// parameters = [{ name = "intensity", value = { float = 2.0 } }]
 /// ```
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParameterOverrides {
-    entries: Vec<(ParameterId, String, ParameterValue)>,
+    entries: Vec<(ParameterId, String, Value)>,
 }
 
 /// One serialized override.
@@ -208,9 +156,7 @@ pub struct ParameterOverrides {
 #[serde(deny_unknown_fields)]
 struct OverrideEntry {
     name: String,
-    #[serde(rename = "type")]
-    kind: ParameterKind,
-    value: [f32; 4],
+    value: Value,
 }
 
 impl Serialize for ParameterOverrides {
@@ -220,8 +166,7 @@ impl Serialize for ParameterOverrides {
         for (_, name, value) in &self.entries {
             seq.serialize_element(&OverrideEntry {
                 name: name.clone(),
-                kind: value.kind(),
-                value: value.to_vec4().to_array(),
+                value: value.clone(),
             })?;
         }
         seq.end()
@@ -230,10 +175,16 @@ impl Serialize for ParameterOverrides {
 
 impl<'de> Deserialize<'de> for ParameterOverrides {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
         let mut overrides = Self::new();
         for entry in Vec::<OverrideEntry>::deserialize(deserializer)? {
-            let value = ParameterValue::from_packed(entry.kind, Vec4::from_array(entry.value));
-            overrides.set(&entry.name, value);
+            if !is_parameter_shape(entry.value.shape()) {
+                return Err(D::Error::custom(format!(
+                    "unsupported particle parameter value shape `{}`",
+                    entry.value.shape().as_str()
+                )));
+            }
+            overrides.set(&entry.name, entry.value);
         }
         Ok(overrides)
     }
@@ -246,7 +197,7 @@ impl ParameterOverrides {
     }
 
     /// Override `name` with `value`, replacing any earlier override.
-    pub fn set(&mut self, name: &str, value: ParameterValue) {
+    pub fn set(&mut self, name: &str, value: Value) {
         let id = ParameterId::from_name(name);
         match self.entries.iter_mut().find(|(entry, _, _)| *entry == id) {
             Some(entry) => entry.2 = value,
@@ -255,11 +206,11 @@ impl ParameterOverrides {
     }
 
     /// The override for `id`, if any.
-    pub fn get(&self, id: ParameterId) -> Option<ParameterValue> {
+    pub fn get(&self, id: ParameterId) -> Option<Value> {
         self.entries
             .iter()
             .find(|(entry, _, _)| *entry == id)
-            .map(|(_, _, value)| *value)
+            .map(|(_, _, value)| value.clone())
     }
 
     /// Remove the override for `id`. Returns whether there was one.
@@ -280,8 +231,8 @@ impl ParameterOverrides {
     }
 
     /// Every override as `(name, value)`, in the order they were first set.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, ParameterValue)> {
-        self.entries.iter().map(|(_, name, value)| (name.as_str(), *value))
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.entries.iter().map(|(_, name, value)| (name.as_str(), value))
     }
 }
 
@@ -290,13 +241,13 @@ impl ParameterOverrides {
 pub(crate) enum OverrideIssue {
     /// The effect declares no parameter with this name.
     Undeclared(String),
-    /// The override's type differs from the declaration's.
+    /// The override's shape differs from the declaration's.
     TypeMismatch {
         name: String,
-        declared: ParameterKind,
-        given: ParameterKind,
+        declared: ValueShape,
+        given: ValueShape,
     },
-    /// The override holds a non-finite number.
+    /// The override holds a non-finite or out-of-range scalar.
     NonFinite(String),
 }
 
@@ -312,22 +263,25 @@ pub(crate) fn resolve_parameters(
     let mut issues = Vec::new();
     for decl in decls {
         let value = match overrides.get(decl.id()) {
-            Some(value) if value.kind() != decl.kind() => {
+            Some(value) if value.shape() != decl.shape() => {
                 issues.push(OverrideIssue::TypeMismatch {
                     name: decl.name.clone(),
-                    declared: decl.kind(),
-                    given: value.kind(),
+                    declared: decl.shape(),
+                    given: value.shape(),
                 });
-                decl.default
+                &decl.default
             }
-            Some(value) if !value.is_finite() => {
+            Some(value) if !is_valid_parameter_value(&value) => {
                 issues.push(OverrideIssue::NonFinite(decl.name.clone()));
-                decl.default
+                &decl.default
             }
-            Some(value) => value,
-            None => decl.default,
+            Some(value) => {
+                out.push(value_to_vec4(&value));
+                continue;
+            }
+            None => &decl.default,
         };
-        out.push(value.to_vec4());
+        out.push(value_to_vec4(value));
     }
     for (_, name, _) in &overrides.entries {
         if !decls.iter().any(|decl| decl.name == *name) {

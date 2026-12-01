@@ -1,12 +1,13 @@
 use super::*;
 
-use glam::{UVec2, Vec3, Vec4};
+use acacia_core::Color;
+use acacia_value::Value;
+use glam::{UVec2, Vec3};
 
 use crate::effect::{
     Burst, LimitVelocityModifier, NoiseModifier, SizeModifier, SubEmitterDesc, SubEmitterEventDesc,
     TextureSheetModifier,
 };
-use crate::parameters::ParameterValue;
 use acacia_curve::Curve;
 
 fn paths(report: &EffectReport, severity: Severity) -> Vec<&str> {
@@ -27,7 +28,7 @@ fn the_default_effect_is_clean() {
 #[test]
 fn bindings_must_name_a_declared_parameter_of_a_fitting_type() {
     let mut effect = ParticleEffect {
-        parameters: vec![ParameterDecl::new("tint", ParameterValue::Color(Vec4::ONE))],
+        parameters: vec![ParameterDecl::new("tint", Value::Color(Color::WHITE))],
         ..Default::default()
     };
     effect.initial.speed = ParticleValue::binding("missing");
@@ -46,9 +47,9 @@ fn bindings_must_name_a_declared_parameter_of_a_fitting_type() {
 fn parameter_declarations_need_unique_names_and_finite_defaults() {
     let effect = ParticleEffect {
         parameters: vec![
-            ParameterDecl::new("a", ParameterValue::Float(1.0)),
-            ParameterDecl::new("a", ParameterValue::Float(2.0)),
-            ParameterDecl::new("", ParameterValue::Vec3(Vec3::new(f32::NAN, 0.0, 0.0))),
+            ParameterDecl::new("a", Value::from_f32(1.0)),
+            ParameterDecl::new("a", Value::from_f32(2.0)),
+            ParameterDecl::new("", Value::Vec3(Vec3::new(f32::NAN, 0.0, 0.0))),
         ],
         ..Default::default()
     };

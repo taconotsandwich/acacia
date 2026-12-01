@@ -4,10 +4,10 @@ use glam::{Quat, Vec3};
 use super::{at, fields, handle};
 use crate::spatial::{emitter::EMITTER, fields::Fields, geometry::Pose, gizmo, handle::FieldValue};
 
-fn positions(points: &[[f64; 3]]) -> Fields {
+fn positions(points: &[[f32; 3]]) -> Fields {
     let items = points
         .iter()
-        .map(|value| PropertyValue::Vector3 { value: *value })
+        .map(|value| PropertyValue::vec3(Vec3::from_array(*value)))
         .collect();
     fields([("Positions", PropertyValue::Array { items })])
 }

@@ -60,7 +60,10 @@ fn headless_node_instance_override_workflow() {
             .with_argument("path", "gain".into())
             .with_argument(
                 "value",
-                object_value([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(0.5))]),
+                object_value([
+                    ("kind", "Value".into()),
+                    ("value", object_value([("float", EditorHostValue::F64(0.5))])),
+                ]),
             ),
     );
     assert!(edit.is_success(), "set value failed: {edit:?}");

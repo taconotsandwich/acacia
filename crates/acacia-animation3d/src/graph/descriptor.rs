@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::AssetId;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
+use acacia_value::Value;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -36,19 +37,58 @@ pub struct AnimationNodeId(pub u32);
 pub struct AnimationSlotId(pub u32);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum AnimationParameterDefault {
-    Float(f32),
-    Bool(bool),
-    Int(i32),
-    Trigger,
-    Vec3(Vec3),
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnimationParameterDescriptor {
     pub id: AnimationParameterId,
     pub name: String,
-    pub default_value: AnimationParameterDefault,
+    pub kind: ParameterKind,
+    pub default_value: Value,
+}
+
+impl AnimationParameterDescriptor {
+    pub fn float(id: AnimationParameterId, name: impl Into<String>, value: f32) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            kind: ParameterKind::Float,
+            default_value: Value::from_f32(value),
+        }
+    }
+
+    pub fn bool(id: AnimationParameterId, name: impl Into<String>, value: bool) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            kind: ParameterKind::Bool,
+            default_value: Value::Bool(value),
+        }
+    }
+
+    pub fn int(id: AnimationParameterId, name: impl Into<String>, value: i32) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            kind: ParameterKind::Int,
+            default_value: Value::Int(i64::from(value)),
+        }
+    }
+
+    pub fn trigger(id: AnimationParameterId, name: impl Into<String>) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            kind: ParameterKind::Trigger,
+            default_value: Value::Bool(false),
+        }
+    }
+
+    pub fn vec3(id: AnimationParameterId, name: impl Into<String>, value: Vec3) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            kind: ParameterKind::Vec3,
+            default_value: Value::Vec3(value),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -297,7 +337,7 @@ pub struct AnimationFBIKEffectorDescriptor {
     pub chain_depth: u16,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ParameterKind {
     Float,
     Bool,
@@ -340,6 +380,8 @@ pub enum DescriptorCompileError {
         expected: ParameterKind,
         actual: ParameterKind,
     },
+    #[error("animation parameter {id} has invalid default value for kind {kind:?}")]
+    InvalidParameterDefault { id: u32, kind: ParameterKind },
     #[error("cycle detected in animation graph descriptor")]
     CycleDetected,
     #[error("node {node} has invalid input: {reason}")]

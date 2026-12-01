@@ -8,9 +8,7 @@ use std::time::{Duration, Instant};
 
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};
-use acacia_animation3d::inspection::{
-    ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection, ParameterValue,
-};
+use acacia_animation3d::inspection::{ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection};
 use acacia_binary::typed_payload;
 use acacia_core::playback::{
     PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHandle, PlaybackHistoryEntry, PlaybackHistoryEvent,
@@ -25,6 +23,7 @@ use acacia_inspection::{
     GraphRevision, InspectionIdentity, InspectionProvider, InspectionRecord, InspectionRequest, InspectionSnapshot,
     PlaySessionId,
 };
+use acacia_value::Value;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
@@ -180,7 +179,7 @@ fn a_compiled_play_child_says_what_its_animators_are_doing() {
         "{graph:?}"
     );
     assert_eq!(graph.parameters[0].name, "mix");
-    assert_eq!(graph.parameters[0].value, ParameterValue::Float(0.25));
+    assert_eq!(graph.parameters[0].value, Value::from_f32(0.25));
     assert_eq!(history_of(&snapshot), Vec::new());
 
     let snapshot = run_until(&mut child, session, SPRITE_PLAYBACK_INSPECTION_DOMAIN, |snapshot| {

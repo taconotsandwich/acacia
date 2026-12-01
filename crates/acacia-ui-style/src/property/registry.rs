@@ -28,11 +28,11 @@ use acacia_ui_api::{
 };
 use cssparser::Parser;
 
-use crate::animation::AnimatableValue;
 use crate::computed::ComputedStyle;
 use crate::property::CssProperty;
 use crate::property::from_value::TypedValue;
 use crate::property::to_value::UiValueArena;
+use acacia_value::Value;
 
 bitflags::bitflags! {
     /// What must be redone when a property's computed value changes.
@@ -163,8 +163,8 @@ pub enum UiValueRefusal {
 /// How one longhand interpolates, and how a transition reads and writes it.
 pub struct UiAnimation {
     kind: UiInterpolation,
-    read: fn(&ComputedStyle) -> Option<AnimatableValue>,
-    write: fn(&mut ComputedStyle, &AnimatableValue),
+    read: fn(&ComputedStyle) -> Option<Value>,
+    write: fn(&mut ComputedStyle, &Value),
 }
 
 /// Everything the engine knows about one canonical longhand.
@@ -363,12 +363,12 @@ impl UiPropertyDescriptor {
 
     /// This longhand's current value as something a transition can move, when
     /// it interpolates and has a value to move this frame.
-    pub fn animatable_value(&self, style: &ComputedStyle) -> Option<AnimatableValue> {
+    pub fn animatable_value(&self, style: &ComputedStyle) -> Option<Value> {
         (self.animation.as_ref()?.read)(style)
     }
 
     /// Write an interpolated value back onto a computed style.
-    pub fn set_animatable_value(&self, style: &mut ComputedStyle, value: &AnimatableValue) {
+    pub fn set_animatable_value(&self, style: &mut ComputedStyle, value: &Value) {
         if let Some(animation) = &self.animation {
             (animation.write)(style, value);
         }

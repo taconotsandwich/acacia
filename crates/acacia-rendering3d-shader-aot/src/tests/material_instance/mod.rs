@@ -1,5 +1,8 @@
-use acacia_core::{AssetId, AssetRef, TextureColorSpace};
-use acacia_material::{MaterialInstanceDescriptor, MaterialProperty, MaterialPropertyValue, MaterialShader};
+use acacia_core::{AssetId, AssetRef, Color, TextureColorSpace};
+use acacia_material::{
+    MaterialInstanceDescriptor, MaterialProperty, MaterialPropertyKind, MaterialShader, MaterialTextureBinding,
+};
+use acacia_value::Value;
 
 use crate::compile_material_instance_descriptor;
 
@@ -15,34 +18,20 @@ fn shader() -> (AssetId, MaterialShader) {
             uniform_size: 32,
             uniform_visibility: acacia_rhi::ShaderStages::VERTEX | acacia_rhi::ShaderStages::FRAGMENT,
             properties: vec![
-                MaterialProperty::Color {
-                    name: "tint".to_string(),
-                    offset: 0,
-                    default: [1.0; 4],
-                },
-                MaterialProperty::Float {
-                    name: "rim_width".to_string(),
-                    offset: 16,
-                    default: 0.25,
-                },
-                MaterialProperty::Bool {
-                    name: "enabled".to_string(),
-                    offset: 20,
-                    default: true,
-                },
-                MaterialProperty::Sint {
-                    name: "mode".to_string(),
-                    offset: 24,
-                    default: -1,
-                },
-                MaterialProperty::Texture2d {
-                    name: "albedo_texture".to_string(),
-                    binding: 1,
-                    sampler_binding: 2,
-                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
-                    color_space: TextureColorSpace::Srgb,
-                    default: AssetRef::nil(),
-                },
+                MaterialProperty::uniform("tint", MaterialPropertyKind::Color, 0, Value::Color(Color::WHITE)),
+                MaterialProperty::uniform("rim_width", MaterialPropertyKind::Float, 16, Value::from_f32(0.25)),
+                MaterialProperty::uniform("enabled", MaterialPropertyKind::Bool, 20, Value::Bool(true)),
+                MaterialProperty::uniform("mode", MaterialPropertyKind::Int, 24, Value::Int(-1)),
+                MaterialProperty::texture_binding(
+                    "albedo_texture",
+                    AssetId::NIL,
+                    MaterialTextureBinding {
+                        binding: 1,
+                        sampler_binding: 2,
+                        visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                        color_space: TextureColorSpace::Srgb,
+                    },
+                ),
             ],
             samplers: Vec::new(),
             passes: Vec::new(),
@@ -52,13 +41,13 @@ fn shader() -> (AssetId, MaterialShader) {
 
 fn descriptor(shader_id: AssetId) -> MaterialInstanceDescriptor {
     serde_json::from_value(serde_json::json!({
-        "schema": 1,
+        "schema": 2,
         "shader": shader_id,
         "properties": {
-            "tint": [1.0, 0.5, 0.25, 1.0],
-            "rim_width": 2,
-            "mode": -4,
-            "albedo_texture": "44444444-4444-4444-4444-444444444444"
+            "tint": {"color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0}},
+            "rim_width": {"float": 2.0},
+            "mode": {"int": -4},
+            "albedo_texture": {"asset": "44444444-4444-4444-4444-444444444444"}
         }
     }))
     .unwrap()
@@ -89,18 +78,14 @@ fn compiler_bakes_overrides_defaults_and_texture_bindings() {
 fn compiler_rejects_unknown_and_mistyped_overrides() {
     let (shader_id, shader) = shader();
     let mut unknown = descriptor(shader_id);
-    unknown
-        .properties
-        .insert("not_declared".to_string(), MaterialPropertyValue::Bool(true));
+    unknown.properties.insert("not_declared".to_string(), Value::Bool(true));
     let error = compile_material_instance_descriptor(&unknown, shader_id, &shader).unwrap_err();
     assert!(error.contains("unknown property 'not_declared'"), "{error}");
 
     let mut wrong_type = descriptor(shader_id);
-    wrong_type
-        .properties
-        .insert("enabled".to_string(), MaterialPropertyValue::Integer(1));
+    wrong_type.properties.insert("enabled".to_string(), Value::Int(1));
     let error = compile_material_instance_descriptor(&wrong_type, shader_id, &shader).unwrap_err();
-    assert!(error.contains("requires a boolean"), "{error}");
+    assert!(error.contains("expected bool"), "{error}");
 }
 
 #[test]
@@ -111,7 +96,7 @@ fn compiler_digest_tracks_values_and_shader_schema() {
     let mut changed_values = descriptor(shader_id);
     changed_values
         .properties
-        .insert("rim_width".to_string(), MaterialPropertyValue::Float(3.0));
+        .insert("rim_width".to_string(), Value::from_f32(3.0));
     let changed_values = compile_material_instance_descriptor(&changed_values, shader_id, &shader).unwrap();
     assert_ne!(base.value_digest, changed_values.value_digest);
 
@@ -123,22 +108,22 @@ fn compiler_digest_tracks_values_and_shader_schema() {
 }
 
 #[test]
-fn compiler_accepts_integer_and_float_vector_elements() {
+fn compiler_accepts_canonical_color_and_rejects_out_of_range_integers() {
     let (shader_id, shader) = shader();
     let mut descriptor = descriptor(shader_id);
-    descriptor.properties.insert(
-        "tint".to_string(),
-        MaterialPropertyValue::Vector(vec![
-            acacia_material::MaterialNumber::Integer(1),
-            acacia_material::MaterialNumber::Float(0.5),
-            acacia_material::MaterialNumber::Integer(0),
-            acacia_material::MaterialNumber::Float(1.0),
-        ]),
-    );
+    descriptor
+        .properties
+        .insert("tint".to_string(), Value::Color(Color::new(1.0, 0.5, 0.0, 1.0)));
 
     let compiled = compile_material_instance_descriptor(&descriptor, shader_id, &shader).unwrap();
     assert_eq!(
         &compiled.uniform_words[..4],
-        &[1.0f32.to_bits(), 0.5f32.to_bits(), 0.0f32.to_bits(), 1.0f32.to_bits(),]
+        &[1.0f32.to_bits(), 0.5f32.to_bits(), 0.0f32.to_bits(), 1.0f32.to_bits()]
     );
+
+    descriptor
+        .properties
+        .insert("mode".to_string(), Value::Int(i64::from(i32::MAX) + 1));
+    let error = compile_material_instance_descriptor(&descriptor, shader_id, &shader).unwrap_err();
+    assert!(error.contains("out of i32 range"), "{error}");
 }

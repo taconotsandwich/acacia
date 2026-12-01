@@ -11,8 +11,10 @@ use acacia_inspection::{
     GraphRevision, InspectionProvider, InspectionProviderFactory, InspectionRecord, LINKED_INSPECTION_PROVIDERS,
     history_record, identity,
 };
+use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
+use crate::graph::descriptor::ParameterKind;
 use crate::graph::node::AnimationGraph;
 
 mod preview;
@@ -211,16 +213,8 @@ pub struct ChannelInspection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ParameterInspection {
     pub name: String,
-    pub value: ParameterValue,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub enum ParameterValue {
-    Float(f32),
-    Bool(bool),
-    Int(i32),
-    Trigger(bool),
-    Vec3([f32; 3]),
+    pub kind: ParameterKind,
+    pub value: Value,
 }
 
 #[cfg(test)]

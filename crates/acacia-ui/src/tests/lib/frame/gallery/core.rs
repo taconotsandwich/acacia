@@ -190,15 +190,15 @@ pub(super) fn bindings() {
     );
     let image = acacia_core::AssetId::new();
     for (name, value) in [
-        ("text", UiBindingValue::Text("Bound".into())),
-        ("input", UiBindingValue::Text("Edited".into())),
-        ("readonly", UiBindingValue::Boolean(true)),
-        ("checked", UiBindingValue::Boolean(true)),
-        ("enabled", UiBindingValue::Boolean(false)),
-        ("visible", UiBindingValue::Boolean(false)),
-        ("class", UiBindingValue::Text("ready".into())),
-        ("image", UiBindingValue::Asset(image)),
-        ("index", UiBindingValue::Integer(3)),
+        ("text", UiBindingValue::text("Bound".into())),
+        ("input", UiBindingValue::text("Edited".into())),
+        ("readonly", UiBindingValue::boolean(true)),
+        ("checked", UiBindingValue::boolean(true)),
+        ("enabled", UiBindingValue::boolean(false)),
+        ("visible", UiBindingValue::boolean(false)),
+        ("class", UiBindingValue::text("ready".into())),
+        ("image", UiBindingValue::asset(image)),
+        ("index", UiBindingValue::integer(3)),
         ("key", UiBindingValue::CollectionKey(UiSelectionKey::Integer(42))),
         ("keys", UiBindingValue::CollectionKeys(vec![UiSelectionKey::Integer(5)])),
     ] {

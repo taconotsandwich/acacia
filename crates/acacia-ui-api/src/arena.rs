@@ -170,3 +170,31 @@ const _: () = {
     assert!(core::mem::size_of::<UiSliceRef<UiStringRef>>() == 8);
     assert!(core::mem::align_of::<UiSliceRef<UiStringRef>>() == 4);
 };
+
+/// Decode UTF-8 text from `arena` for a wire string reference.
+pub(crate) fn resolve_str(arena: &[u8], reference: UiStringRef) -> Option<&str> {
+    if reference.is_empty() {
+        return (reference.offset == 0).then_some("");
+    }
+    let start = reference.offset as usize;
+    let end = start.checked_add(reference.byte_len as usize)?;
+    core::str::from_utf8(arena.get(start..end)?).ok()
+}
+
+/// Decode `reference.count()` ABI elements from `arena`.
+pub(crate) fn resolve_slice<T: AbiType>(arena: &[u8], reference: UiSliceRef<T>) -> Option<Vec<T>> {
+    if reference.is_empty() {
+        return (reference.offset() == 0).then(Vec::new);
+    }
+    let size = T::ABI_SIZE as usize;
+    let count = reference.count() as usize;
+    let start = reference.offset() as usize;
+    let end = start.checked_add(count.checked_mul(size)?)?;
+    let bytes = arena.get(start..end)?;
+    let mut items = Vec::with_capacity(count);
+    for index in 0..count {
+        let at = index * size;
+        items.push(T::abi_read(&bytes[at..at + size]).ok()?);
+    }
+    Some(items)
+}

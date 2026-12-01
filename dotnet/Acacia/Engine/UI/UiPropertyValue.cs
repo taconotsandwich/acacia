@@ -13,6 +13,34 @@ public readonly partial struct UiPropertyValue
     /// <summary>Byte length of the wire record.</summary>
     public const int ByteLength = 112;
 
+    /// <summary>
+    /// The canonical <see cref="global::Acacia.Engine.ValueShape"/> this property value projects onto,
+    /// or <see langword="null"/> for compound CSS values and non-<c>px</c>/non-<c>%</c> lengths.
+    /// </summary>
+    public global::Acacia.Engine.ValueShape? ValueShape => Kind switch
+    {
+        UiPropertyValueKind.Keyword => global::Acacia.Engine.ValueShape.Id,
+        UiPropertyValueKind.Boolean => global::Acacia.Engine.ValueShape.Bool,
+        UiPropertyValueKind.Integer => global::Acacia.Engine.ValueShape.Int,
+        UiPropertyValueKind.Number => global::Acacia.Engine.ValueShape.Float,
+        UiPropertyValueKind.LengthPercentage =>
+            TryGetLength(out var length)
+            && length.Unit is UiLengthPercentageUnit.Px or UiLengthPercentageUnit.Percent
+                ? global::Acacia.Engine.ValueShape.Length
+                : null,
+        UiPropertyValueKind.Angle => global::Acacia.Engine.ValueShape.Float,
+        UiPropertyValueKind.Duration => global::Acacia.Engine.ValueShape.Float,
+        UiPropertyValueKind.Color => global::Acacia.Engine.ValueShape.Color,
+        UiPropertyValueKind.AssetId => global::Acacia.Engine.ValueShape.Asset,
+        UiPropertyValueKind.String => global::Acacia.Engine.ValueShape.String,
+        UiPropertyValueKind.PropertyIdList => global::Acacia.Engine.ValueShape.List,
+        UiPropertyValueKind.AnimationNameList => global::Acacia.Engine.ValueShape.List,
+        UiPropertyValueKind.CollectionKey =>
+            TryGetKey(out var key) ? key.ValueShape : null,
+        UiPropertyValueKind.CollectionKeyList => global::Acacia.Engine.ValueShape.List,
+        _ => null,
+    };
+
     /// <summary>Where the payload starts in the wire record.</summary>
     private const int PayloadOffset = 8;
 

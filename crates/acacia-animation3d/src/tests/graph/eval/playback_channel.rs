@@ -77,11 +77,7 @@ fn bools(names: &[&str]) -> Vec<AnimationParameterDescriptor> {
     names
         .iter()
         .zip(1..)
-        .map(|(name, id)| AnimationParameterDescriptor {
-            id: AnimationParameterId(id),
-            name: (*name).into(),
-            default_value: AnimationParameterDefault::Bool(false),
-        })
+        .map(|(name, id)| AnimationParameterDescriptor::bool(AnimationParameterId(id), *name, false))
         .collect()
 }
 

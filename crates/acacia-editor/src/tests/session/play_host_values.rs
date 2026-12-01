@@ -40,7 +40,10 @@ fn playing_arrays() -> (EditorSession, SharedGame) {
 }
 
 fn number(value: f64) -> EditorHostValue {
-    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(value))])
+    object([
+        ("kind", "Value".into()),
+        ("value", object([("float", EditorHostValue::F64(value))])),
+    ])
 }
 
 fn request(api: &str, node: Uuid, path: &str) -> EditorHostRequest {

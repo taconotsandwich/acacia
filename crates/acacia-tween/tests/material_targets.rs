@@ -7,8 +7,8 @@ mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::World;
 use acacia_material::{
-    AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind as Kind, AuthoredMaterialStore, MaterialStore,
-    PbrMaterial, material_property_key,
+    AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialPropertyKind as Kind, MaterialStore, PbrMaterial,
+    material_property_key,
 };
 use acacia_render3d::MaterialId;
 use acacia_tween::{
@@ -230,13 +230,12 @@ fn preview_restores_override_presence_and_preserves_unrelated_properties() {
         let overrides = world.get_resource::<AuthoredMaterialOverrideStore>().unwrap();
         let set = overrides.get(id).unwrap();
         assert_eq!(
-            set.uniform(material_property_key("roughness"), Kind::Float).is_some(),
+            set.uniform_words(material_property_key("roughness"), Kind::Float)
+                .is_some(),
             overridden
         );
-        assert_eq!(
-            set.uniform(material_property_key("other"), Kind::Float).unwrap(),
-            &[0.125f32.to_bits()]
-        );
+        let (other_words, other_count) = set.uniform_words(material_property_key("other"), Kind::Float).unwrap();
+        assert_eq!(&other_words[..other_count], &[0.125f32.to_bits()]);
     }
 }
 
@@ -263,7 +262,7 @@ fn backward_seek_restores_override_state_captured_at_activation() {
             .unwrap()
             .get(id)
             .unwrap()
-            .uniform(material_property_key("roughness"), Kind::Float)
+            .uniform_words(material_property_key("roughness"), Kind::Float)
             .is_some()
     );
 }
@@ -392,11 +391,12 @@ fn replaced_override_resources_invalidate_prepared_targets_and_malformed_layouts
     let asset = store.get_mut(id).unwrap();
     std::sync::Arc::make_mut(&mut asset.shader)
         .properties
-        .push(acacia_material::MaterialProperty::Float {
-            name: "overlap".into(),
-            offset: 0,
-            default: 0.,
-        });
+        .push(acacia_material::MaterialProperty::uniform(
+            "overlap",
+            Kind::Float,
+            0,
+            acacia_value::Value::from_f32(0.),
+        ));
     assert_eq!(
         scalar(id, "roughness", 1.).play(&mut world).unwrap_err(),
         TweenError::InvalidComposition

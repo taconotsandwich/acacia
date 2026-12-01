@@ -105,27 +105,27 @@ public abstract class ProjectMaterial
     protected int GetInt(ulong propertyKey)
     {
         Span<uint> words = stackalloc uint[1];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Sint, words);
+        GetUniform(propertyKey, ProjectMaterialPropertyKind.Int, words);
         return unchecked((int)words[0]);
     }
 
     protected void SetInt(ulong propertyKey, int value)
     {
         ReadOnlySpan<uint> words = stackalloc uint[] { unchecked((uint)value) };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Sint, words);
+        SetUniform(propertyKey, ProjectMaterialPropertyKind.Int, words);
     }
 
     protected uint GetUInt(ulong propertyKey)
     {
         Span<uint> words = stackalloc uint[1];
-        GetUniform(propertyKey, ProjectMaterialPropertyKind.Uint, words);
+        GetUniform(propertyKey, ProjectMaterialPropertyKind.UInt, words);
         return words[0];
     }
 
     protected void SetUInt(ulong propertyKey, uint value)
     {
         ReadOnlySpan<uint> words = stackalloc uint[] { value };
-        SetUniform(propertyKey, ProjectMaterialPropertyKind.Uint, words);
+        SetUniform(propertyKey, ProjectMaterialPropertyKind.UInt, words);
     }
 
     protected bool GetBool(ulong propertyKey)
@@ -215,8 +215,9 @@ public abstract class ProjectMaterial
         Vec3 = 2,
         Vec4 = 3,
         Color = 4,
-        Sint = 5,
-        Uint = 6,
+        Int = 5,
+        UInt = 6,
         Bool = 7,
+        Texture = 8,
     }
 }

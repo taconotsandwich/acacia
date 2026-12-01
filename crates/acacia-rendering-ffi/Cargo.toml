@@ -19,6 +19,7 @@ acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-render = { path = "../acacia-render", default-features = false }
 acacia-binary = { path = "../acacia-binary" }
+acacia-value = { path = "../acacia-value", default-features = false }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = [] }
 glam.workspace = true
 serde.workspace = true

@@ -4,8 +4,8 @@ use crate::effect::{
     Burst, ColorModifier, DragModifier, GravityModifier, InheritVelocityModifier, InitialValues, SizeModifier,
     TextureSheetModifier,
 };
-use crate::parameters::ParameterValue;
 use crate::random::particle_seed;
+use acacia_value::Value;
 
 fn eval_ctx<'a>(effect: &'a CompiledEffect, parameters: &'a [Vec4]) -> EvalContext<'a> {
     EvalContext {
@@ -81,8 +81,8 @@ fn per_component_ranges_draw_each_component_independently() {
 fn bindings_read_their_parameter_slot_scaled_by_the_multiplier() {
     let effect = ParticleEffect {
         parameters: vec![
-            ParameterDecl::new("unused", ParameterValue::Bool(true)),
-            ParameterDecl::new("speed", ParameterValue::Float(3.0)),
+            ParameterDecl::new("unused", Value::Bool(true)),
+            ParameterDecl::new("speed", Value::from_f32(3.0)),
         ],
         initial: InitialValues {
             speed: ParticleValue::Binding {
@@ -238,7 +238,7 @@ fn max_lifetime_bounds_every_drawn_lifetime() {
     effect.initial.lifetime = ParticleValue::range(0.5, 3.0);
     assert_eq!(CompiledEffect::compile(&effect).max_lifetime, Some(3.0));
     effect.initial.lifetime = ParticleValue::binding("life");
-    effect.parameters = vec![ParameterDecl::new("life", ParameterValue::Float(1.0))];
+    effect.parameters = vec![ParameterDecl::new("life", Value::from_f32(1.0))];
     assert_eq!(CompiledEffect::compile(&effect).max_lifetime, None);
 }
 

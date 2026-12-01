@@ -25,7 +25,7 @@ mod rooms;
 mod sources;
 
 pub(super) fn double(value: f64) -> PropertyValue {
-    PropertyValue::Double { value }
+    PropertyValue::float(value)
 }
 
 pub(super) fn fields<const N: usize>(values: [(&str, PropertyValue); N]) -> Fields {
@@ -122,8 +122,8 @@ fn inspected_components_read_their_fields() {
         "components": [{
             "schema": {"componentType": {"stableId": source::SOURCE}},
             "properties": [
-                {"schema": {"path": "MaxDistance"}, "value": {"kind": "Double", "doubleValue": 12.5}},
-                {"schema": {"path": "ConeEnabled"}, "value": {"kind": "Bool", "boolValue": true}},
+                {"schema": {"path": "MaxDistance"}, "value": {"kind": "Value", "value": {"float": 12.5}}},
+                {"schema": {"path": "ConeEnabled"}, "value": {"kind": "Value", "value": {"bool": true}}},
             ],
         }],
     }));
@@ -137,8 +137,6 @@ fn inspected_components_read_their_fields() {
 
 #[test]
 fn a_dragged_value_is_stored_as_the_number_it_prints_as() {
-    let PropertyValue::Double { value } = FieldValue::Scalar(0.1).into() else {
-        panic!("a scalar is a double");
-    };
-    assert_eq!(value, 0.1);
+    let value = PropertyValue::from(FieldValue::Scalar(0.1)).as_f64();
+    assert_eq!(value, Some(0.1));
 }

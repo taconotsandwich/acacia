@@ -1,10 +1,10 @@
 use super::*;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
+use acacia_value::Value;
 use glam::{UVec2, Vec3, Vec4};
 
 use crate::events::CollisionMode;
-use crate::parameters::ParameterValue;
 use crate::sub_emitter::SubEmitterEvent;
 use crate::value::{ParticleColor, ParticleValue, RandomMode};
 use acacia_curve::Curve;
@@ -20,8 +20,8 @@ fn decode_ok(text: &str) -> ParticleEffect {
 fn sample_effect() -> ParticleEffect {
     let mut effect = ParticleEffect {
         parameters: vec![
-            ParameterDecl::new("intensity", ParameterValue::Float(2.0)),
-            ParameterDecl::new("tint", ParameterValue::Color(Vec4::new(1.0, 0.5, 0.0, 1.0))),
+            ParameterDecl::new("intensity", Value::from_f32(2.0)),
+            ParameterDecl::new("tint", Value::Color(Color::new(1.0, 0.5, 0.0, 1.0))),
         ],
         lifecycle: LifecycleConfig {
             duration: Some(2.0),
@@ -174,7 +174,7 @@ schema = 1
 
 [[parameters]]
 name = "power"
-default = { type = "Float", value = 3.0 }
+default = { float = 3.0 }
 
 [emission]
 rate_over_time = { mode = "Binding", parameter = "power", multiplier = 10.0 }

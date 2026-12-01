@@ -119,7 +119,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
     run_until_idle(&mut app);
     assert_eq!(
         binding(&app, entity, "inspector-title"),
-        Some(acacia_ui_mount::UiBindingValue::Text("Multiple Nodes".into()))
+        Some(acacia_ui_mount::UiBindingValue::text("Multiple Nodes".into()))
     );
     for (name, value) in [
         ("inspector-name-readonly", true),
@@ -128,7 +128,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
     ] {
         assert_eq!(
             binding(&app, entity, name),
-            Some(acacia_ui_mount::UiBindingValue::Boolean(value)),
+            Some(acacia_ui_mount::UiBindingValue::boolean(value)),
             "{name}"
         );
     }
@@ -141,7 +141,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
     run_until_idle(&mut app);
     assert_eq!(
         binding(&app, entity, "inspector-empty"),
-        Some(acacia_ui_mount::UiBindingValue::Boolean(true))
+        Some(acacia_ui_mount::UiBindingValue::boolean(true))
     );
     app.shutdown().unwrap();
     thread.stop().unwrap();

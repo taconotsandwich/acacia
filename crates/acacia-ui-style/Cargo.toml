@@ -18,6 +18,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-value = { path = "../acacia-value" }
+glam = { workspace = true }
 cssparser = { workspace = true }
 selectors = { workspace = true }
 precomputed-hash = "=0.1.1"

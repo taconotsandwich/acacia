@@ -121,21 +121,9 @@ fn compile_descriptor_builds_typed_graph() {
         source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:hero"),
         parameters: vec![
-            AnimationParameterDescriptor {
-                id: speed,
-                name: "speed".to_string(),
-                default_value: AnimationParameterDefault::Float(0.0),
-            },
-            AnimationParameterDescriptor {
-                id: grounded,
-                name: "grounded".to_string(),
-                default_value: AnimationParameterDefault::Bool(true),
-            },
-            AnimationParameterDescriptor {
-                id: jump,
-                name: "jump".to_string(),
-                default_value: AnimationParameterDefault::Trigger,
-            },
+            AnimationParameterDescriptor::float(speed, "speed", 0.0),
+            AnimationParameterDescriptor::bool(grounded, "grounded", true),
+            AnimationParameterDescriptor::trigger(jump, "jump"),
         ],
         slots: Vec::new(),
         nodes: vec![
@@ -208,26 +196,10 @@ fn compiled_parameter_layout_seeds_authored_defaults() {
         source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters: vec![
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(1),
-                name: "speed".to_string(),
-                default_value: AnimationParameterDefault::Float(1.25),
-            },
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(2),
-                name: "grounded".to_string(),
-                default_value: AnimationParameterDefault::Bool(true),
-            },
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(3),
-                name: "stance".to_string(),
-                default_value: AnimationParameterDefault::Int(-2),
-            },
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(4),
-                name: "look_target".to_string(),
-                default_value: AnimationParameterDefault::Vec3(Vec3::new(0.0, 1.4, 5.0)),
-            },
+            AnimationParameterDescriptor::float(AnimationParameterId(1), "speed", 1.25),
+            AnimationParameterDescriptor::bool(AnimationParameterId(2), "grounded", true),
+            AnimationParameterDescriptor::int(AnimationParameterId(3), "stance", -2),
+            AnimationParameterDescriptor::vec3(AnimationParameterId(4), "look_target", Vec3::new(0.0, 1.4, 5.0)),
         ],
         slots: Vec::new(),
         nodes: vec![AnimationNodeDescriptor::Clip {
@@ -259,11 +231,7 @@ fn compile_descriptor_allocates_look_at_state_per_chain_bone() {
     let descriptor = AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:look-at"),
-        parameters: vec![AnimationParameterDescriptor {
-            id: target,
-            name: "target".to_string(),
-            default_value: AnimationParameterDefault::Vec3(Vec3::Z),
-        }],
+        parameters: vec![AnimationParameterDescriptor::vec3(target, "target", Vec3::Z)],
         slots: Vec::new(),
         nodes: vec![
             AnimationNodeDescriptor::RestPose { id: rest_pose },
@@ -298,11 +266,7 @@ fn compile_descriptor_rejects_parameter_kind_mismatch() {
     let descriptor = AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
-        parameters: vec![AnimationParameterDescriptor {
-            id: speed,
-            name: "speed".to_string(),
-            default_value: AnimationParameterDefault::Bool(false),
-        }],
+        parameters: vec![AnimationParameterDescriptor::bool(speed, "speed", false)],
         slots: Vec::new(),
         nodes: vec![
             AnimationNodeDescriptor::Clip {

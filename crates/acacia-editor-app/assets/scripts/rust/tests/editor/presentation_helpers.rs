@@ -39,10 +39,7 @@ fn rows(editor: &WindowEditor) -> Vec<(UiSelectionKey, String)> {
             let text = record
                 .fields
                 .iter()
-                .find_map(|(field, value)| match value {
-                    UiBindingValue::Text(text) if *field == label => Some(text.clone()),
-                    _ => None,
-                })
+                .find_map(|(field, value)| (*field == label).then(|| value.as_text()).flatten().map(str::to_owned))
                 .unwrap();
             (record.key, text)
         })
@@ -101,7 +98,7 @@ fn presentation_helpers(backend: Backend) {
     );
     assert_eq!(
         editor.read(|document| presentation_binding(document, UiBindingId::from_name("caption"))),
-        Ok(Some(UiBindingValue::Text("managed title".into())))
+        Ok(Some(UiBindingValue::text("managed title".into())))
     );
     assert_eq!(
         editor.read(|document| presentation_text(document, detail)).as_deref(),

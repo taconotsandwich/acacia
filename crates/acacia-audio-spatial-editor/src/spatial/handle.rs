@@ -20,10 +20,8 @@ pub(crate) enum FieldValue {
 impl From<FieldValue> for PropertyValue {
     fn from(value: FieldValue) -> Self {
         match value {
-            FieldValue::Scalar(value) => PropertyValue::Double { value: decimal(value) },
-            FieldValue::Vector(value) => PropertyValue::Vector3 {
-                value: value.to_array().map(decimal),
-            },
+            FieldValue::Scalar(value) => PropertyValue::float(decimal(value)),
+            FieldValue::Vector(value) => PropertyValue::vec3(value),
         }
     }
 }

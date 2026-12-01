@@ -19,6 +19,7 @@ use acacia_ui_api::{
     UiRange, UiSliceRef, UiStateProperty, UiStringRef,
 };
 use acacia_ui_style::property::registry::UiProperty;
+use acacia_value::Value;
 
 use super::{owner, read, write};
 use crate::arena::{UiMessageArena, arena_slice, arena_str};
@@ -208,18 +209,26 @@ fn set_state(
         return Err(refused);
     }
     write(store, element, |state| match (property, &value) {
-        (UiPropertyId::TEXT, UiBindingValue::Text(text)) => set_presentation_text(state, element, text),
-        (UiPropertyId::VALUE, UiBindingValue::Text(text)) => {
+        (UiPropertyId::TEXT, UiBindingValue::Value(Value::String(text))) => set_presentation_text(state, element, text),
+        (UiPropertyId::VALUE, UiBindingValue::Value(Value::String(text))) => {
             if !is_text_input(state, element_of(state, element)?) {
                 return Err(UiCommandError::WrongValueKind);
             }
             set_presentation_text(state, element, text)
         }
-        (UiPropertyId::VALUE, UiBindingValue::Number(number)) => set_presentation_number(state, element, *number),
-        (UiPropertyId::CHECKED, UiBindingValue::Boolean(checked)) => set_presentation_checked(state, element, *checked),
-        (UiPropertyId::ENABLED, UiBindingValue::Boolean(enabled)) => set_presentation_enabled(state, element, *enabled),
-        (UiPropertyId::VISIBLE, UiBindingValue::Boolean(visible)) => set_presentation_visible(state, element, *visible),
-        (UiPropertyId::SELECTED_INDEX, UiBindingValue::Integer(index)) => {
+        (UiPropertyId::VALUE, UiBindingValue::Value(Value::Float(number))) => {
+            set_presentation_number(state, element, *number)
+        }
+        (UiPropertyId::CHECKED, UiBindingValue::Value(Value::Bool(checked))) => {
+            set_presentation_checked(state, element, *checked)
+        }
+        (UiPropertyId::ENABLED, UiBindingValue::Value(Value::Bool(enabled))) => {
+            set_presentation_enabled(state, element, *enabled)
+        }
+        (UiPropertyId::VISIBLE, UiBindingValue::Value(Value::Bool(visible))) => {
+            set_presentation_visible(state, element, *visible)
+        }
+        (UiPropertyId::SELECTED_INDEX, UiBindingValue::Value(Value::Int(index))) => {
             set_presentation_selected_index(state, element, Some(*index))
         }
         (UiPropertyId::SELECTED_KEY, UiBindingValue::CollectionKey(key)) => {

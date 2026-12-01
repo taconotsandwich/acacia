@@ -2,7 +2,7 @@ use crate::{TweenError, TweenOutcome, value_ops};
 use acacia_ecs::World;
 use acacia_material::{
     AuthoredMaterialIdentity, AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideStore,
-    AuthoredMaterialPropertyKind as PropertyKind, AuthoredMaterialStore, MaterialProperty, material_property_key,
+    AuthoredMaterialStore, MaterialProperty, MaterialPropertyKind as PropertyKind, material_property_key,
 };
 use acacia_render3d::MaterialId;
 use acacia_value::{Value, ValueShape};
@@ -32,13 +32,14 @@ impl AuthoredTarget {
             .iter()
             .find(|p| p.name() == name)
             .ok_or(TweenError::MissingBinding)?;
-        let (property_kind, offset) = match property {
-            MaterialProperty::Float { offset, .. } if shape == ValueShape::Float => (PropertyKind::Float, *offset),
-            MaterialProperty::Color { offset, .. } if shape == ValueShape::Vec4 => (PropertyKind::Color, *offset),
-            MaterialProperty::Vec4 { offset, .. } if shape == ValueShape::Vec4 => (PropertyKind::Vec4, *offset),
-            MaterialProperty::Vec3 { offset, .. } if shape == ValueShape::Vec4 => (PropertyKind::Vec3, *offset),
+        let property_kind = match (property.kind, shape) {
+            (PropertyKind::Float, ValueShape::Float) => PropertyKind::Float,
+            (PropertyKind::Color, ValueShape::Vec4) => PropertyKind::Color,
+            (PropertyKind::Vec4, ValueShape::Vec4) => PropertyKind::Vec4,
+            (PropertyKind::Vec3, ValueShape::Vec4) => PropertyKind::Vec3,
             _ => return Err(TweenError::TypeMismatch),
         };
+        let offset = property.offset;
         if offset % 4 != 0 {
             return Err(TweenError::MissingBinding);
         }
@@ -103,7 +104,8 @@ impl AuthoredTarget {
             .get_resource::<AuthoredMaterialOverrideStore>()
             .is_some_and(|store| {
                 store.get(id).is_some_and(|set| {
-                    set.binding_signature() == self.signature && set.uniform(self.key, self.property_kind).is_some()
+                    set.binding_signature() == self.signature
+                        && set.uniform_words(self.key, self.property_kind).is_some()
                 })
             })
     }
@@ -136,13 +138,22 @@ impl AuthoredTarget {
         {
             return Err(TweenOutcome::BindingInvalidated);
         }
-        let words = overrides
+        let override_buf;
+        let words = if let Some((words, count)) = overrides
             .as_ref()
             .and_then(|s| s.get(id))
             .filter(|s| s.binding_signature() == self.signature)
-            .and_then(|s| s.uniform(self.key, self.property_kind))
-            .or_else(|| asset.instance.uniform_words.get(range))
-            .ok_or(TweenOutcome::BindingInvalidated)?;
+            .and_then(|s| s.uniform_words(self.key, self.property_kind))
+        {
+            override_buf = words;
+            &override_buf[..count]
+        } else {
+            asset
+                .instance
+                .uniform_words
+                .get(range)
+                .ok_or(TweenOutcome::BindingInvalidated)?
+        };
         let mut parts = [0., 0., 0., 1.];
         for (index, word) in words.iter().enumerate() {
             parts[index] = f32::from_bits(*word);
@@ -188,15 +199,6 @@ impl AuthoredTarget {
 }
 
 fn numeric_range(property: &MaterialProperty) -> Option<(u64, u64)> {
-    let (offset, bytes) = match property {
-        MaterialProperty::Float { offset, .. }
-        | MaterialProperty::Sint { offset, .. }
-        | MaterialProperty::Uint { offset, .. }
-        | MaterialProperty::Bool { offset, .. } => (*offset, 4),
-        MaterialProperty::Vec2 { offset, .. } => (*offset, 8),
-        MaterialProperty::Vec3 { offset, .. } => (*offset, 12),
-        MaterialProperty::Vec4 { offset, .. } | MaterialProperty::Color { offset, .. } => (*offset, 16),
-        MaterialProperty::Texture2d { .. } => return None,
-    };
-    Some((offset.into(), bytes))
+    let words = property.kind.uniform_word_count()?;
+    Some((property.offset.into(), (words * 4) as u64))
 }

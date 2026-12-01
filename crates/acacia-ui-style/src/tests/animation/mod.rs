@@ -26,7 +26,11 @@ fn black() -> Color {
 }
 
 /// A segment moving one longhand from `start` to `end` over a second.
-fn segment(css_name: &str, start: AnimatableValue, end: AnimatableValue) -> Segment {
+fn color_val(c: Color) -> Value {
+    c.to_animatable().expect("color converts to Vec4")
+}
+
+fn segment(css_name: &str, start: Value, end: Value) -> Segment {
     Segment {
         property: longhand(css_name),
         start,
@@ -75,44 +79,41 @@ fn ease_monotonically_increasing() {
 
 #[test]
 fn interpolate_float() {
-    let a = AnimatableValue::Float(0.0);
-    let b = AnimatableValue::Float(10.0);
-    assert_eq!(interpolate(&a, &b, 0.0), AnimatableValue::Float(0.0));
-    assert_eq!(interpolate(&a, &b, 0.5), AnimatableValue::Float(5.0));
-    assert_eq!(interpolate(&a, &b, 1.0), AnimatableValue::Float(10.0));
+    let a = Value::Float(0.0);
+    let b = Value::Float(10.0);
+    assert_eq!(acacia_value::interpolate(&a, &b, 0.0), Value::Float(0.0));
+    assert_eq!(acacia_value::interpolate(&a, &b, 0.5), Value::Float(5.0));
+    assert_eq!(acacia_value::interpolate(&a, &b, 1.0), Value::Float(10.0));
 }
 
 #[test]
 fn interpolate_color() {
-    let a = AnimatableValue::Color(black());
-    let b = AnimatableValue::Color(white());
-    match interpolate(&a, &b, 0.5) {
-        AnimatableValue::Color(c) => {
-            assert!((c.r - 0.5).abs() < 1e-6);
-            assert!((c.g - 0.5).abs() < 1e-6);
-            assert!((c.b - 0.5).abs() < 1e-6);
-            assert!((c.a - 1.0).abs() < 1e-6);
+    let a = color_val(black());
+    let b = color_val(white());
+    match acacia_value::interpolate(&a, &b, 0.5) {
+        Value::Vec4(c) => {
+            assert!((c.x - 0.5).abs() < 1e-6);
+            assert!((c.y - 0.5).abs() < 1e-6);
+            assert!((c.z - 0.5).abs() < 1e-6);
+            assert!((c.w - 1.0).abs() < 1e-6);
         }
-        other => panic!("expected a colour, got {other:?}"),
+        other => panic!("expected a vec4 color representation, got {other:?}"),
     }
 }
 
-/// Two kinds cannot be blended, so the destination applies at once.
+/// Two kinds cannot be blended, so `acacia_value::interpolate` steps at the midpoint.
 #[test]
 fn mismatched_kinds_take_the_end_value() {
-    let a = AnimatableValue::Float(0.0);
-    let b = AnimatableValue::Color(white());
-    assert_eq!(interpolate(&a, &b, 0.5), b);
+    let a = Value::Float(0.0);
+    let b = color_val(white());
+    assert_eq!(acacia_value::interpolate(&a, &b, 0.5), b);
 }
 
 /// A percentage or `auto` has no pixel value this frame, so it is not
 /// something an animation can move.
 #[test]
 fn a_value_with_no_pixel_form_is_not_animatable() {
-    assert_eq!(
-        LengthPercentageAuto::Px(4.0).to_animatable(),
-        Some(AnimatableValue::Float(4.0))
-    );
+    assert_eq!(LengthPercentageAuto::Px(4.0).to_animatable(), Some(Value::Float(4.0)));
     assert_eq!(LengthPercentageAuto::Auto.to_animatable(), None);
     assert_eq!(LengthPercentageAuto::Percent(0.5).to_animatable(), None);
     assert_eq!(LengthPercentage::Percent(0.5).to_animatable(), None);
@@ -122,12 +123,12 @@ fn a_value_with_no_pixel_form_is_not_animatable() {
 
 #[test]
 fn a_segment_runs_from_its_start_to_its_end_and_stops_there() {
-    let moving = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
-    assert_eq!(moving.value_at(0.0), AnimatableValue::Float(0.0));
-    assert_eq!(moving.value_at(0.25), AnimatableValue::Float(25.0));
-    assert_eq!(moving.value_at(1.0), AnimatableValue::Float(100.0));
+    let moving = segment("width", Value::Float(0.0), Value::Float(100.0));
+    assert_eq!(moving.value_at(0.0), Value::Float(0.0));
+    assert_eq!(moving.value_at(0.25), Value::Float(25.0));
+    assert_eq!(moving.value_at(1.0), Value::Float(100.0));
     // Past the end it holds the end value rather than overshooting.
-    assert_eq!(moving.value_at(9.0), AnimatableValue::Float(100.0));
+    assert_eq!(moving.value_at(9.0), Value::Float(100.0));
     assert_eq!(moving.progress(9.0), 1.0);
 }
 
@@ -135,27 +136,27 @@ fn a_segment_runs_from_its_start_to_its_end_and_stops_there() {
 /// dividing by zero.
 #[test]
 fn a_segment_with_no_duration_is_already_finished() {
-    let mut instant = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
+    let mut instant = segment("width", Value::Float(0.0), Value::Float(100.0));
     for duration in [0.0, -0.0, -1.0, f32::NEG_INFINITY, f32::NAN] {
         instant.duration_secs = duration;
         assert_eq!(instant.progress(0.0), 1.0, "duration {duration}");
-        assert_eq!(instant.value_at(0.0), AnimatableValue::Float(100.0));
+        assert_eq!(instant.value_at(0.0), Value::Float(100.0));
     }
 }
 
 #[test]
 fn a_segment_with_infinite_duration_stays_at_its_start() {
-    let mut endless = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
+    let mut endless = segment("width", Value::Float(0.0), Value::Float(100.0));
     endless.duration_secs = f32::INFINITY;
     assert_eq!(endless.progress(f32::MAX), 0.0);
-    assert_eq!(endless.value_at(f32::MAX), AnimatableValue::Float(0.0));
+    assert_eq!(endless.value_at(f32::MAX), Value::Float(0.0));
 }
 
 #[test]
 fn a_segment_is_paced_by_its_own_timing_function() {
-    let mut eased = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
+    let mut eased = segment("width", Value::Float(0.0), Value::Float(100.0));
     eased.timing = Ease::EASE_IN;
-    let AnimatableValue::Float(value) = eased.value_at(0.5) else {
+    let Value::Float(value) = eased.value_at(0.5) else {
         panic!("a length segment holds a float");
     };
     assert!(value < 50.0, "ease-in is behind linear at the midpoint");
@@ -166,7 +167,7 @@ fn a_segment_is_paced_by_its_own_timing_function() {
 #[test]
 fn sampling_writes_the_value_onto_the_style() {
     let mut style = ComputedStyle::default();
-    let moving = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
+    let moving = segment("width", Value::Float(0.0), Value::Float(100.0));
 
     let sample = sample(&mut style, &moving, 0.5);
 
@@ -182,7 +183,7 @@ fn a_sampled_value_costs_what_its_row_declares() {
 
     let width = sample(
         &mut style,
-        &segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0)),
+        &segment("width", Value::Float(0.0), Value::Float(100.0)),
         0.5,
     );
     let row = registry::descriptor(longhand("width")).expect("width has a row");
@@ -191,11 +192,7 @@ fn a_sampled_value_costs_what_its_row_declares() {
 
     let color = sample(
         &mut style,
-        &segment(
-            "color",
-            AnimatableValue::Color(black()),
-            AnimatableValue::Color(white()),
-        ),
+        &segment("color", color_val(black()), color_val(white())),
         0.5,
     );
     assert_eq!(color.damage, UiDamage::PAINT);
@@ -206,7 +203,7 @@ fn a_sampled_value_costs_what_its_row_declares() {
 #[test]
 fn a_promoted_property_costs_nothing_until_it_stops() {
     let mut style = ComputedStyle::default();
-    let fade = segment("opacity", AnimatableValue::Float(1.0), AnimatableValue::Float(0.0));
+    let fade = segment("opacity", Value::Float(1.0), Value::Float(0.0));
 
     let moving = sample(&mut style, &fade, 0.25);
     assert_eq!(moving.damage, UiDamage::NONE);
@@ -228,8 +225,8 @@ fn a_segment_on_a_property_with_no_descriptor_stops_at_once() {
     let mut style = ComputedStyle::default();
     let unknown = Segment {
         property: UiPropertyId::new(60_000),
-        start: AnimatableValue::Float(0.0),
-        end: AnimatableValue::Float(1.0),
+        start: Value::Float(0.0),
+        end: Value::Float(1.0),
         duration_secs: 1.0,
         timing: Ease::Linear,
     };

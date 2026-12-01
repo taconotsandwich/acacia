@@ -13,7 +13,9 @@ window = ["dep:acacia-window"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve" }
+acacia-value = { path = "../acacia-value" }
 acacia-window = { path = "../acacia-window", optional = true }
 serde = { workspace = true }
 thiserror = { workspace = true }

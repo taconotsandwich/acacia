@@ -1,21 +1,37 @@
-use acacia_editor_rs::{field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::{UiEventId, UiEventPhase}};
+use acacia_editor_rs::{
+    EditorGui, FieldDrawer, FieldHandle, PropertyValue, field_drawer,
+    ui::{UiEventId, UiEventPhase},
+};
 #[derive(Default)]
 struct Range;
 #[field_drawer(drawer_attributes::RangeSlider)]
 impl FieldDrawer for Range {
-    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(),String> {
-        if field.component() != "script://Rust/drawer_game::Turret" || field.path() != "arc" || field.display_name() != "Arc" || field.argument::<String>("label")? != "Arc" || field.has_argument("snap") { return Err("Incorrect Rust field or arguments".into()); }
+    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
+        if field.component() != "script://Rust/drawer_game::Turret"
+            || field.path() != "arc"
+            || field.display_name() != "Arc"
+            || field.argument::<String>("label")? != "Arc"
+            || field.has_argument("snap")
+        {
+            return Err("Incorrect Rust field or arguments".into());
+        }
         let max = field.argument::<f64>("max")?;
-        if field.get_value()? != (PropertyValue::Double { value: 0.0 }) { return Err("Incorrect Rust field value".into()); }
+        if field.get_value()? != PropertyValue::float(0.0) {
+            return Err("Incorrect Rust field value".into());
+        }
         let field = field.clone();
         gui.load("assets/editor/Turret.html")?;
-        gui.on_action("turret-fire", move |_,gui,action| {
+        gui.on_action("turret-fire", move |_, gui, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-                assert!(field.set_value(PropertyValue::Array {items:vec![]}).is_err());
-                field.set_value(PropertyValue::Double {value:max})?;
-                if field.get_value()? != (PropertyValue::Double {value:max}) { return Err("Rust field did not change".into()); }
+                assert!(field.set_value(PropertyValue::Array { items: vec![] }).is_err());
+                field.set_value(PropertyValue::float(max))?;
+                if field.get_value()? != PropertyValue::float(max) {
+                    return Err("Rust field did not change".into());
+                }
                 let p = gui.presentation()?;
-                if let Some(status)=p.find_element("turret-status")? { p.set_text(status,"fired")?; }
+                if let Some(status) = p.find_element("turret-status")? {
+                    p.set_text(status, "fired")?;
+                }
             }
             Ok(())
         })
@@ -25,5 +41,7 @@ impl FieldDrawer for Range {
 struct Later;
 #[field_drawer(drawer_attributes::Alternate)]
 impl FieldDrawer for Later {
-    fn create_field_gui(&mut self, _: &EditorGui<Self>, _: &FieldHandle) -> Result<(),String> { Err("A later attribute must not win".into()) }
+    fn create_field_gui(&mut self, _: &EditorGui<Self>, _: &FieldHandle) -> Result<(), String> {
+        Err("A later attribute must not win".into())
+    }
 }

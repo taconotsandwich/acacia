@@ -321,11 +321,13 @@ fn import_animation_clip_3d(
         if end_time < start_time {
             return Err(field_error(format!("{prefix}.end_time"), "must not precede start_time"));
         }
+        let payload = tag.payload.unwrap_or(acacia_animation3d::TagPayload::None);
+        validate_tag_payload(&payload, &prefix)?;
         clip.tags.push(acacia_animation3d::AnimationTag {
             name: tag.name,
             start_time,
             end_time,
-            payload: tag.payload.unwrap_or(acacia_animation3d::TagPayload::None),
+            payload,
         });
     }
     for (index, marker) in file.sync_markers.into_iter().enumerate() {
@@ -404,6 +406,30 @@ fn resolve_compression(
     settings
         .resolve(&bone_names)
         .map_err(|error| field_error("compression", error.to_string()))
+}
+
+fn validate_tag_payload(payload: &acacia_animation3d::TagPayload, prefix: &str) -> Result<(), AssetRegistryError> {
+    if let acacia_animation3d::TagPayload::Map(values) = payload {
+        for (key, value) in values {
+            let valid = match value {
+                acacia_value::Value::Bool(_) | acacia_value::Value::String(_) | acacia_value::Value::Asset(_) => true,
+                acacia_value::Value::Int(n) => i32::try_from(*n).is_ok(),
+                acacia_value::Value::Float(v) => (*v as f32).is_finite(),
+                acacia_value::Value::Vec3(v) => v.is_finite(),
+                _ => false,
+            };
+            if !valid {
+                return Err(field_error(
+                    format!("{prefix}.payload.{key}"),
+                    format!(
+                        "unsupported or non-finite tag payload value `{}`",
+                        value.shape().as_str()
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

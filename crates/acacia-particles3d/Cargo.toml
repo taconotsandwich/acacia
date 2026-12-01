@@ -13,6 +13,7 @@ physics-3d = ["dep:acacia-physics3d"]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
+acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }

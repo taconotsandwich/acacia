@@ -292,12 +292,14 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string PropertyValueJson(string kind, string fieldName, string fieldValueJson) =>
+    private static string PropertyValueJson(string shape, string shapeValueJson) =>
         $$"""
         {
           "value": {
-            "kind": "{{kind}}",
-            "{{fieldName}}": {{fieldValueJson}}
+            "kind": "Value",
+            "value": {
+              "{{shape}}": {{shapeValueJson}}
+            }
           },
           "error": null,
           "message": "",
@@ -354,8 +356,10 @@ public sealed partial class EditorApiSurfaceTests
                       "options": []
                     },
                     "value": {
-                      "kind": "Double",
-                      "doubleValue": 0.75
+                      "kind": "Value",
+                      "value": {
+                        "float": 0.75
+                      }
                     },
                     "hasMultipleValues": false,
                     "isOverridden": false

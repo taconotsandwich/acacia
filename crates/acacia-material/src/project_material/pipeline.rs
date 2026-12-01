@@ -11,7 +11,7 @@ use acacia_gpu::{
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
-use crate::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialProperty, MaterialShader};
+use crate::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialShader};
 
 pub(super) fn surface_passes(shader: &MaterialShader) -> impl Iterator<Item = &MaterialPass> {
     shader
@@ -39,13 +39,10 @@ pub(super) fn create_material_layout(
         });
     }
     for property in &shader.properties {
-        if let MaterialProperty::Texture2d {
-            binding, visibility, ..
-        } = property
-        {
+        if let Some(texture) = property.texture {
             entries.push(BindGroupLayoutEntry {
-                binding: *binding,
-                visibility: *visibility,
+                binding: texture.binding,
+                visibility: texture.visibility,
                 ty: BindingType::Texture {
                     sample_type: TextureSampleType::Float { filterable: true },
                     view_dimension: TextureViewDimension::D2,

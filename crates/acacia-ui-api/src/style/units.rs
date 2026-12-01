@@ -52,6 +52,25 @@ impl UiLengthPercentage {
             unit: UiLengthPercentageUnit::Percent,
         }
     }
+
+    /// Project a pixel or percentage length into `acacia-value`'s canonical [`Length`](acacia_value::Length).
+    ///
+    /// Relative CSS units (`em`, `rem`, viewport units) return `None` until layout resolves them.
+    pub const fn to_value_length(self) -> Option<acacia_value::Length> {
+        match self.unit {
+            UiLengthPercentageUnit::Px => Some(acacia_value::Length::px(self.value)),
+            UiLengthPercentageUnit::Percent => Some(acacia_value::Length::percent(self.value)),
+            _ => None,
+        }
+    }
+
+    /// Construct a [`UiLengthPercentage`] from `acacia-value`'s canonical [`Length`](acacia_value::Length).
+    pub const fn from_value_length(length: acacia_value::Length) -> Self {
+        match length.unit {
+            acacia_value::LengthUnit::Px => Self::px(length.value),
+            acacia_value::LengthUnit::Percent => Self::percent(length.value),
+        }
+    }
 }
 
 crate::abi_record! {

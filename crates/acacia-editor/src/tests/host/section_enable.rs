@@ -40,7 +40,10 @@ fn section_enable_accepts_every_set_value_component_key() {
                 .with_argument("path", "weight".into())
                 .with_argument(
                     "value",
-                    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(2.0))]),
+                    object([
+                        ("kind", "Value".into()),
+                        ("value", object([("float", EditorHostValue::F64(2.0))])),
+                    ]),
                 ),
         );
         assert!(value.is_success(), "SetValue {key}: {value:?}");

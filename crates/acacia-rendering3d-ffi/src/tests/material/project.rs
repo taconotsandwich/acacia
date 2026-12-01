@@ -1,4 +1,4 @@
-use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind};
+use acacia_material::{AuthoredMaterialOverrideStore, MaterialPropertyKind};
 
 use super::*;
 
@@ -23,7 +23,7 @@ fn project_material_pending_uniform_override_round_trips_and_clears() {
                     hi,
                     binding_signature,
                     property_key,
-                    AuthoredMaterialPropertyKind::Float as u8,
+                    MaterialPropertyKind::Float as u8,
                     value.as_ptr(),
                     value.len(),
                 )
@@ -40,7 +40,7 @@ fn project_material_pending_uniform_override_round_trips_and_clears() {
                     hi,
                     binding_signature,
                     property_key,
-                    AuthoredMaterialPropertyKind::Float as u8,
+                    MaterialPropertyKind::Float as u8,
                     output.as_mut_ptr(),
                     output.len(),
                 )

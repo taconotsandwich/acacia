@@ -5,8 +5,8 @@ use glam::{Quat, Vec3};
 
 use crate::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use crate::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle, ParticleBackend,
-    ParticleEffect, SeedMode, StopBehavior,
+    EmitParams, EmitterState, FinishedAction, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, SeedMode,
+    StopBehavior,
 };
 
 crate::define_particle_system! {

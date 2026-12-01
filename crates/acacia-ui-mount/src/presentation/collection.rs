@@ -175,7 +175,7 @@ pub fn validate(
         }
         for (field, value) in &record.fields {
             let declared = state.collection_field(*field).ok_or(UiCommandError::WrongValueKind)?;
-            if value.kind() != declared.kind {
+            if value.kind() != Some(declared.kind) {
                 return Err(UiCommandError::WrongValueKind);
             }
             if let Some(refusal) = value.unwritable() {

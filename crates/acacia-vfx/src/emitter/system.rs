@@ -6,7 +6,9 @@
 use crate::compiled::CompiledEffect;
 use crate::effect::ParticleEffect;
 use crate::events::kit::ParticleEvents;
-use crate::parameters::{ParameterId, ParameterValue};
+use acacia_value::Value;
+
+use crate::parameters::{ParameterId, is_valid_parameter_value};
 use crate::random::fold_seed;
 use crate::simulate::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
@@ -96,12 +98,12 @@ pub fn playback_time<C: ParticleSystemComponent>(system: &C) -> f32 {
     system.core().playback.time
 }
 
-pub fn set_parameter<C: ParticleSystemComponent>(system: &mut C, name: &str, value: ParameterValue) {
+pub fn set_parameter<C: ParticleSystemComponent>(system: &mut C, name: &str, value: Value) {
     system.parameters_mut().set(name, value);
     system.core_mut().override_warned = false;
 }
 
-pub fn parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> Option<ParameterValue> {
+pub fn parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> Option<Value> {
     let core = system.core();
     if core.resolved_effect != Some(system.effect_ref().id()) {
         return None;
@@ -111,8 +113,8 @@ pub fn parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> Option<P
         system
             .parameters()
             .get(decl.id())
-            .filter(|value| value.kind() == decl.kind() && value.is_finite())
-            .unwrap_or(decl.default),
+            .filter(|value| value.shape() == decl.shape() && is_valid_parameter_value(value))
+            .unwrap_or_else(|| decl.default.clone()),
     )
 }
 

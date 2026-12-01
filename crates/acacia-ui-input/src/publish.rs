@@ -167,16 +167,17 @@ pub(super) fn invoke(
             if let Some((owner, value)) = controls::panels::invoke(state, control)
                 && let Some(stream) = stream
             {
-                let value = match value {
-                    acacia_ui_mount::UiBindingValue::Boolean(value) => UiValue::boolean(value),
-                    acacia_ui_mount::UiBindingValue::Number(value) => UiValue::new(UiValueData::Number(value)),
-                    acacia_ui_mount::UiBindingValue::Text(value) => {
-                        let Some(text) = stream.push_text(&value) else {
-                            return;
-                        };
-                        UiValue::text(text)
-                    }
-                    _ => return,
+                let value = if let Some(value) = value.as_bool() {
+                    UiValue::boolean(value)
+                } else if let Some(value) = value.as_number() {
+                    UiValue::new(UiValueData::Number(value))
+                } else if let Some(value) = value.as_text() {
+                    let Some(text) = stream.push_text(value) else {
+                        return;
+                    };
+                    UiValue::text(text)
+                } else {
+                    return;
                 };
                 push_ui_event(
                     Some(stream),

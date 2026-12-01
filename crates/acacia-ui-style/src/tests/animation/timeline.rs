@@ -15,7 +15,7 @@ fn animated(css_name: &str) -> UiPropertyId {
 
 /// A key at `offset` holding `value`, paced by whatever the animation says.
 fn key(offset: f32, value: f32) -> CurveKey<Value> {
-    Track::key(offset, AnimatableValue::Float(value), None)
+    Track::key(offset, Value::from_f32(value), None)
 }
 
 /// An opacity track that rises and then falls part way back, so that a run

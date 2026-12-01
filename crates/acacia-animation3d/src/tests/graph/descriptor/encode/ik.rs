@@ -16,10 +16,10 @@ fn ik_graph() -> AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:ik"),
         parameters: vec![
-            parameter(1, "target", AnimationParameterDefault::Vec3(Vec3::new(0.5, 1.5, 0.25))),
-            parameter(2, "pole", AnimationParameterDefault::Vec3(Vec3::new(0.0, 1.0, 2.0))),
-            parameter(3, "weight", AnimationParameterDefault::Float(1.0)),
-            parameter(4, "targetRotation", AnimationParameterDefault::Vec3(Vec3::ZERO)),
+            parameter(1, "target", ParameterKind::Vec3, Value::Vec3(Vec3::new(0.5, 1.5, 0.25))),
+            parameter(2, "pole", ParameterKind::Vec3, Value::Vec3(Vec3::new(0.0, 1.0, 2.0))),
+            parameter(3, "weight", ParameterKind::Float, Value::from_f32(1.0)),
+            parameter(4, "targetRotation", ParameterKind::Vec3, Value::Vec3(Vec3::ZERO)),
         ],
         slots: Vec::new(),
         nodes: vec![

@@ -16,6 +16,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-value = { path = "../acacia-value" }
 serde = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }

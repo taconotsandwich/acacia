@@ -4,13 +4,7 @@ use super::UiPresentationCommands;
 use acacia_ui_api::{
     UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiDocumentInstanceId, UiOptionCollectionKey, UiValue,
 };
-
-#[derive(Clone, PartialEq)]
-enum Value {
-    Text(String),
-    Bool(bool),
-    Number(f64),
-}
+use acacia_value::Value;
 
 #[derive(Clone, PartialEq)]
 pub struct UiCollectionRow {
@@ -34,7 +28,7 @@ impl UiCollectionRow {
     }
 
     pub fn text(mut self, name: &'static str, value: impl Into<String>) -> Self {
-        self.fields.push((name, Value::Text(value.into())));
+        self.fields.push((name, Value::String(value.into())));
         self
     }
 
@@ -44,7 +38,7 @@ impl UiCollectionRow {
     }
 
     pub fn number(mut self, name: &'static str, value: f64) -> Self {
-        self.fields.push((name, Value::Number(value)));
+        self.fields.push((name, Value::Float(value)));
         self
     }
 }
@@ -76,9 +70,10 @@ impl UiCollectionRows {
                     .map(|(name, value)| UiCollectionFieldValue {
                         field: UiCollectionFieldId::from_name(name),
                         value: match value {
-                            Value::Text(text) => commands.text_value(text),
+                            Value::String(text) => commands.text_value(text),
                             Value::Bool(value) => UiValue::boolean(*value),
-                            Value::Number(value) => UiValue::number(*value),
+                            Value::Float(value) => UiValue::number(*value),
+                            _ => UiValue::none(),
                         },
                     })
                     .collect();

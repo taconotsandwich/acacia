@@ -20,7 +20,7 @@ use crate::compiled::CompiledEffect;
 use crate::effect::{EmitterShapeDesc, ModifierDesc, ParticleEffect};
 use crate::emitter::ParticleBackend;
 use crate::events::{CollisionMode, ParticleDimension};
-use crate::parameters::ParameterDecl;
+use crate::parameters::{ParameterDecl, binds_to, is_valid_parameter_value};
 use crate::value::{ParticleColor, ParticleValue, ValueType};
 
 /// How serious a [`Diagnostic`] is.
@@ -150,11 +150,11 @@ impl Checker<'_> {
     fn binding(&mut self, path: &str, parameter: &str, components: usize) {
         match self.decls.iter().find(|decl| decl.name == parameter) {
             None => self.error(path, format!("binds to undeclared parameter `{parameter}`")),
-            Some(decl) if !decl.kind().binds_to(components) => self.error(
+            Some(decl) if !binds_to(decl.shape(), components) => self.error(
                 path,
                 format!(
-                    "binds to parameter `{parameter}` of type {:?}, which cannot drive a value with {components} component(s)",
-                    decl.kind()
+                    "binds to parameter `{parameter}` of shape {:?}, which cannot drive a value with {components} component(s)",
+                    decl.shape()
                 ),
             ),
             Some(_) => {}
@@ -221,8 +221,11 @@ impl Checker<'_> {
                     format!("parameter `{}` is declared twice", decl.name),
                 );
             }
-            if !decl.default.is_finite() {
-                self.error(format!("{path}.default"), "holds a non-finite number");
+            if !is_valid_parameter_value(&decl.default) {
+                self.error(
+                    format!("{path}.default"),
+                    "holds a non-finite, out-of-range, or unsupported parameter value",
+                );
             }
         }
     }

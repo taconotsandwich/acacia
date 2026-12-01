@@ -46,14 +46,14 @@ impl ProjectedRecord {
     fn text(&mut self, name: &str, value: &str) {
         self.record.fields.push((
             UiCollectionFieldId::from_name(name),
-            UiBindingValue::Text(value.to_owned()),
+            UiBindingValue::text(value.to_owned()),
         ));
     }
 
     fn boolean(&mut self, name: &str, value: bool) {
         self.record
             .fields
-            .push((UiCollectionFieldId::from_name(name), UiBindingValue::Boolean(value)));
+            .push((UiCollectionFieldId::from_name(name), UiBindingValue::boolean(value)));
     }
 }
 

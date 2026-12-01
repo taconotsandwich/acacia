@@ -1,4 +1,5 @@
 use acacia_core::AssetId;
+use acacia_value::Value;
 use glam::Vec3;
 
 use crate::graph::node::{AxisLimit, ChainIKSolver, FBIKRootBehavior};
@@ -6,7 +7,7 @@ use crate::pose::BoneMask;
 
 use super::{
     ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationGraphDescriptor, AnimationNodeDescriptor,
-    AnimationNodeId, AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, ParameterKind,
 };
 
 struct GraphWriter {
@@ -92,24 +93,43 @@ pub fn encode_animation_graph_descriptor(descriptor: &AnimationGraphDescriptor) 
 fn write_parameter_descriptor(writer: &mut GraphWriter, parameter: &AnimationParameterDescriptor) {
     writer.write_u32(parameter.id.0);
     writer.write_string(&parameter.name);
-    match &parameter.default_value {
-        AnimationParameterDefault::Float(value) => {
+    match (parameter.kind, &parameter.default_value) {
+        (ParameterKind::Float, Value::Float(value)) => {
             writer.write_u8(0);
-            writer.write_f32(*value);
+            writer.write_f32(*value as f32);
         }
-        AnimationParameterDefault::Bool(value) => {
+        (ParameterKind::Bool, Value::Bool(value)) => {
             writer.write_u8(1);
             writer.write_bool(*value);
         }
-        AnimationParameterDefault::Int(value) => {
+        (ParameterKind::Int, Value::Int(value)) => {
             writer.write_u8(2);
-            writer.write_i32(*value);
+            writer.write_i32(*value as i32);
         }
-        AnimationParameterDefault::Trigger => writer.write_u8(3),
-        AnimationParameterDefault::Vec3(value) => {
+        (ParameterKind::Trigger, _) => writer.write_u8(3),
+        (ParameterKind::Vec3, Value::Vec3(value)) => {
             writer.write_u8(4);
             write_vec3(writer, *value);
         }
+        (kind, _) => match kind {
+            ParameterKind::Float => {
+                writer.write_u8(0);
+                writer.write_f32(0.0);
+            }
+            ParameterKind::Bool => {
+                writer.write_u8(1);
+                writer.write_bool(false);
+            }
+            ParameterKind::Int => {
+                writer.write_u8(2);
+                writer.write_i32(0);
+            }
+            ParameterKind::Trigger => writer.write_u8(3),
+            ParameterKind::Vec3 => {
+                writer.write_u8(4);
+                write_vec3(writer, Vec3::ZERO);
+            }
+        },
     }
 }
 

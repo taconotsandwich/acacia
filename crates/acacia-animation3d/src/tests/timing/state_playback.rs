@@ -85,11 +85,11 @@ fn channel_scene() -> (App, Entity) {
     let graph = compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id,
-        parameters: vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "rate".into(),
-            default_value: AnimationParameterDefault::Float(1.0),
-        }],
+        parameters: vec![AnimationParameterDescriptor::float(
+            AnimationParameterId(1),
+            "rate",
+            1.0,
+        )],
         slots: Vec::new(),
         nodes: vec![
             clip_node(1, idle),

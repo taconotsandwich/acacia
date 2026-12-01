@@ -1,4 +1,4 @@
-use acacia_animation3d::components::{Animator3D, ParameterValue};
+use acacia_animation3d::components::Animator3D;
 use acacia_core::Entity;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_scripting_core::abi::{In, Out, required, utf8};
@@ -7,6 +7,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::access::{dispatch_component_command, query_owned_playback};
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, FfiVec3, StatusCode, report};
+use acacia_value::Value;
 
 use crate::commands::AnimationCommand;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
@@ -78,7 +79,7 @@ pub extern "C" fn acacia_animator3d_release_playback_owner(entity: FfiEntity, ow
     )
 }
 
-fn set_owned(entity: FfiEntity, owner: u64, name: &str, value: ParameterValue) -> StatusCode {
+fn set_owned(entity: FfiEntity, owner: u64, name: &str, value: Value) -> StatusCode {
     let owner = PlaybackOwner::from_raw(owner);
     if owner == PlaybackOwner::NONE {
         set_last_error("a parameter override needs an owner");
@@ -122,7 +123,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_float(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    set_owned(entity, owner, name, ParameterValue::Float(value))
+    set_owned(entity, owner, name, Value::from_f32(value))
 }
 
 /// Override a bool parameter until `owner` is released.
@@ -144,7 +145,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_bool(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    set_owned(entity, owner, name, ParameterValue::Bool(value != 0))
+    set_owned(entity, owner, name, Value::Bool(value != 0))
 }
 
 /// Override an int parameter until `owner` is released.
@@ -166,7 +167,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_int(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    set_owned(entity, owner, name, ParameterValue::Int(value))
+    set_owned(entity, owner, name, Value::Int(i64::from(value)))
 }
 
 /// Override a vec3 parameter until `owner` is released.
@@ -192,7 +193,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_vec3(
         Ok(value) => value,
         Err(err) => return report("value", err),
     };
-    let value = ParameterValue::Vec3(glam::Vec3::new(value.x, value.y, value.z));
+    let value = Value::Vec3(glam::Vec3::new(value.x, value.y, value.z));
     set_owned(entity, owner, name, value)
 }
 

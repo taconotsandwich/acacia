@@ -20,9 +20,7 @@ const DOOR_RADIUS: f64 = 1.0;
 const CROSSING: Vec3 = Vec3::new(20.0, 7.0, 0.0);
 
 fn text(value: &str) -> PropertyValue {
-    PropertyValue::String {
-        value: value.to_owned(),
-    }
+    PropertyValue::string(value)
 }
 
 fn attached(component: &str, fields: Fields) -> Attached {

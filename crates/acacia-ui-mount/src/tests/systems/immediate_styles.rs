@@ -95,8 +95,8 @@ fn immediate_style_does_not_start_or_sample_css_transitions() {
         index,
         vec![running(
             "opacity",
-            transition::AnimatableValue::Float(1.),
-            transition::AnimatableValue::Float(0.),
+            acacia_value::Value::Float(1.),
+            acacia_value::Value::Float(0.),
             0.,
         )],
     );

@@ -23,7 +23,7 @@ fn audio_source(cone: bool) -> Fields {
     fields([
         ("MinDistance", double(2.0)),
         ("MaxDistance", double(10.0)),
-        ("ConeEnabled", PropertyValue::Bool { value: cone }),
+        ("ConeEnabled", PropertyValue::bool(cone)),
         ("ConeInnerAngle", double(60.0)),
         ("ConeOuterAngle", double(120.0)),
     ])

@@ -24,9 +24,10 @@ use acacia_ecs::World;
 use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase, UiPropertyId};
 use acacia_ui_core::animation::AnimationState;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
-use acacia_ui_style::animation::{self, AnimatableValue, Composited};
+use acacia_ui_style::animation::{self, Composited};
 use acacia_ui_style::keyframes::{self, KeyframesRule};
 use acacia_ui_style::{ComputedStyle, MediaEnvironment, Stylesheet, UiDamage, units};
+use acacia_value::Value;
 
 use super::motion_events;
 use crate::action_stream::UiActionStream;
@@ -225,8 +226,8 @@ pub fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_secs: f64)
                 let carried = match sample.composited {
                     Composited::No => None,
                     Composited::Multiply(value) => Some(value),
-                    Composited::Done => match (moving, segment.end) {
-                        (true, AnimatableValue::Float(value)) => Some(value),
+                    Composited::Done => match (moving, &segment.end) {
+                        (true, Value::Float(value)) => Some(*value as f32),
                         _ => None,
                     },
                 };

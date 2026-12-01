@@ -34,8 +34,8 @@ pub fn finished_fade() -> transition::TransitionState {
     transition::TransitionState::new(
         transition::Segment {
             property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
-            start: transition::AnimatableValue::Float(0.0),
-            end: transition::AnimatableValue::Float(1.0),
+            start: acacia_value::Value::Float(0.0),
+            end: acacia_value::Value::Float(1.0),
             duration_secs: 0.1,
             timing: acacia_curve::Ease::Linear,
         },

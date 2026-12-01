@@ -226,8 +226,8 @@ fn a_running_transition_asks_for_frames_until_it_is_over() {
         0,
         vec![running(
             "opacity",
-            transition::AnimatableValue::Float(0.0),
-            transition::AnimatableValue::Float(1.0),
+            acacia_value::Value::Float(0.0),
+            acacia_value::Value::Float(1.0),
             0.0,
         )],
     );

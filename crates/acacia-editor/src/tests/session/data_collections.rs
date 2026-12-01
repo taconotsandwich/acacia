@@ -238,7 +238,7 @@ fn an_edit_that_stops_importing_marks_its_row_until_it_imports_again() {
     assert!(session.register_asset("assets/target.acaciadata").is_success());
     std::fs::write(
         project_dir.join("assets/look.acaciadata"),
-        "type = \"acacia.material.materialshader\"\nschema = 1\n\
+        "type = \"acacia.material.materialshader\"\nschema = 2\n\
          shader = \"project://assets/target.acaciadata\"\n",
     )
     .unwrap();

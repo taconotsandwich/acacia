@@ -86,7 +86,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
             acacia_ui_api::UiBindingId::from_name("inspector-error"),
         )
         .unwrap(),
-        Some(acacia_ui_mount::UiBindingValue::Text(String::new())),
+        Some(acacia_ui_mount::UiBindingValue::text(String::new())),
         "undo must hide feedback for the rejected value's obsolete edit stamp"
     );
     app.shutdown().unwrap();

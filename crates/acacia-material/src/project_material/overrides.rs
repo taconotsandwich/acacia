@@ -5,79 +5,15 @@ use acacia_core::AssetRef;
 use acacia_ecs::Resource;
 use acacia_image::Texture;
 use acacia_render3d::MaterialId;
+use acacia_value::Value;
 
-use crate::MaterialProperty;
-
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AuthoredMaterialPropertyKind {
-    Float = 0,
-    Vec2 = 1,
-    Vec3 = 2,
-    Vec4 = 3,
-    Color = 4,
-    Sint = 5,
-    Uint = 6,
-    Bool = 7,
-    Texture2d = 8,
-}
-
-impl AuthoredMaterialPropertyKind {
-    pub fn from_u8(value: u8) -> Option<Self> {
-        Some(match value {
-            0 => Self::Float,
-            1 => Self::Vec2,
-            2 => Self::Vec3,
-            3 => Self::Vec4,
-            4 => Self::Color,
-            5 => Self::Sint,
-            6 => Self::Uint,
-            7 => Self::Bool,
-            8 => Self::Texture2d,
-            _ => return None,
-        })
-    }
-
-    pub fn uniform_word_count(self) -> Option<usize> {
-        Some(match self {
-            Self::Float | Self::Sint | Self::Uint | Self::Bool => 1,
-            Self::Vec2 => 2,
-            Self::Vec3 => 3,
-            Self::Vec4 | Self::Color => 4,
-            Self::Texture2d => return None,
-        })
-    }
-
-    pub fn matches(self, property: &MaterialProperty) -> bool {
-        matches!(
-            (self, property),
-            (Self::Float, MaterialProperty::Float { .. })
-                | (Self::Vec2, MaterialProperty::Vec2 { .. })
-                | (Self::Vec3, MaterialProperty::Vec3 { .. })
-                | (Self::Vec4, MaterialProperty::Vec4 { .. })
-                | (Self::Color, MaterialProperty::Color { .. })
-                | (Self::Sint, MaterialProperty::Sint { .. })
-                | (Self::Uint, MaterialProperty::Uint { .. })
-                | (Self::Bool, MaterialProperty::Bool { .. })
-                | (Self::Texture2d, MaterialProperty::Texture2d { .. })
-        )
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum AuthoredMaterialOverrideValue {
-    Uniform {
-        kind: AuthoredMaterialPropertyKind,
-        words: [u32; 4],
-    },
-    Texture2d(AssetRef<Texture>),
-}
+use crate::MaterialPropertyKind;
 
 #[derive(Clone, Debug)]
 pub struct AuthoredMaterialOverrideSet {
     binding_signature: u64,
     revision: u64,
-    values: HashMap<u64, AuthoredMaterialOverrideValue>,
+    values: HashMap<u64, (MaterialPropertyKind, Value)>,
     reservation: Weak<()>,
 }
 
@@ -90,25 +26,27 @@ impl AuthoredMaterialOverrideSet {
         self.revision
     }
 
-    pub fn uniform(&self, property_key: u64, kind: AuthoredMaterialPropertyKind) -> Option<&[u32]> {
+    pub fn value(&self, property_key: u64, kind: MaterialPropertyKind) -> Option<&Value> {
         match self.values.get(&property_key)? {
-            AuthoredMaterialOverrideValue::Uniform {
-                kind: stored_kind,
-                words,
-            } if *stored_kind == kind => Some(&words[..kind.uniform_word_count()?]),
+            (stored_kind, value) if *stored_kind == kind => Some(value),
             _ => None,
         }
+    }
+
+    pub fn uniform_words(&self, property_key: u64, kind: MaterialPropertyKind) -> Option<([u32; 4], usize)> {
+        let value = self.value(property_key, kind)?;
+        kind.pack_uniform_words(value).ok()
     }
 
     pub fn texture(&self, property_key: u64) -> Option<AssetRef<Texture>> {
         match self.values.get(&property_key)? {
-            AuthoredMaterialOverrideValue::Texture2d(texture) => Some(*texture),
+            (MaterialPropertyKind::Texture, Value::Asset(id)) => Some(AssetRef::new(*id)),
             _ => None,
         }
     }
 
-    pub(crate) fn values(&self) -> impl Iterator<Item = (u64, &AuthoredMaterialOverrideValue)> {
-        self.values.iter().map(|(key, value)| (*key, value))
+    pub(crate) fn values(&self) -> impl Iterator<Item = (u64, MaterialPropertyKind, &Value)> {
+        self.values.iter().map(|(key, (kind, value))| (*key, *kind, value))
     }
 }
 
@@ -175,26 +113,28 @@ impl AuthoredMaterialOverrideStore {
         material: MaterialId,
         binding_signature: u64,
         property_key: u64,
-        kind: AuthoredMaterialPropertyKind,
+        kind: MaterialPropertyKind,
         words: &[u32],
     ) -> Result<bool, &'static str> {
-        let Some(expected_words) = kind.uniform_word_count() else {
+        let value = kind.unpack_uniform_words(words)?;
+        Ok(self.set(material, binding_signature, property_key, (kind, value)))
+    }
+
+    pub fn set_value(
+        &mut self,
+        material: MaterialId,
+        binding_signature: u64,
+        property_key: u64,
+        kind: MaterialPropertyKind,
+        value: Value,
+    ) -> Result<bool, &'static str> {
+        if kind == MaterialPropertyKind::Texture {
             return Err("texture properties must use the texture override API");
-        };
-        if words.len() != expected_words {
-            return Err("uniform property word count does not match its value kind");
         }
-        let mut inline_words = [0; 4];
-        inline_words[..words.len()].copy_from_slice(words);
-        Ok(self.set(
-            material,
-            binding_signature,
-            property_key,
-            AuthoredMaterialOverrideValue::Uniform {
-                kind,
-                words: inline_words,
-            },
-        ))
+        if value.shape() != kind.shape() {
+            return Err("override value does not match its value kind");
+        }
+        Ok(self.set(material, binding_signature, property_key, (kind, value)))
     }
 
     pub fn set_texture(
@@ -208,7 +148,7 @@ impl AuthoredMaterialOverrideStore {
             material,
             binding_signature,
             property_key,
-            AuthoredMaterialOverrideValue::Texture2d(texture),
+            (MaterialPropertyKind::Texture, Value::Asset(texture.id())),
         ))
     }
 
@@ -257,7 +197,7 @@ impl AuthoredMaterialOverrideStore {
         material: MaterialId,
         binding_signature: u64,
         property_key: u64,
-        value: AuthoredMaterialOverrideValue,
+        value: (MaterialPropertyKind, Value),
     ) -> bool {
         if self
             .entries
