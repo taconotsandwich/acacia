@@ -1,11 +1,35 @@
 use super::*;
 pub(crate) fn parse_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackComponent>, ()> {
+    let tracks = parse_track_list_prefix(input)?;
+    if !input.is_exhausted() {
+        return Err(());
+    }
+    Ok(tracks)
+}
+
+pub(crate) fn parse_track_list_prefix(input: &mut Parser<'_>) -> Result<Vec<TrackComponent>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
     }
     let mut tracks = Vec::new();
+    let mut track_count = 0usize;
     while !input.is_exhausted() {
-        if tracks.len() >= MAX_GRID_TRACKS {
+        let is_slash = {
+            let state = input.state();
+            let slash = input.try_parse(|i| i.expect_delim('/')).is_ok();
+            input.reset(&state);
+            slash
+        };
+        if is_slash {
+            break;
+        }
+        if let Ok(names) = input.try_parse(read_line_names) {
+            if !names.is_empty() {
+                tracks.push(TrackComponent::LineNames(names));
+            }
+            continue;
+        }
+        if track_count >= MAX_GRID_TRACKS {
             return Err(());
         }
         let track = if input.try_parse(|i| i.expect_function_matching("repeat")).is_ok() {
@@ -17,12 +41,33 @@ pub(crate) fn parse_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackCompon
         } else {
             TrackComponent::Single(read_track(input)?)
         };
+        track_count += 1;
         tracks.push(track);
     }
-    if tracks.is_empty() || !valid_track_template(&tracks) {
+    if track_count == 0 || !valid_track_template(&tracks) {
         return Err(());
     }
     Ok(tracks)
+}
+
+pub(crate) fn read_line_names(input: &mut Parser<'_>) -> Result<Vec<String>, ()> {
+    input.expect_square_bracket_block().map_err(|_| ())?;
+    input
+        .parse_nested_block(|inner| -> Result<Vec<String>, ParseError<()>> {
+            let mut names = Vec::new();
+            while !inner.is_exhausted() {
+                let ident = inner.expect_ident()?.as_ref().to_owned();
+                if matches!(
+                    ident.to_ascii_lowercase().as_str(),
+                    "inherit" | "initial" | "unset" | "revert" | "auto" | "span"
+                ) {
+                    return Err(ParseError::custom(()));
+                }
+                names.push(ident);
+            }
+            Ok(names)
+        })
+        .map_err(|_: ParseError<()>| ())
 }
 
 pub(crate) fn parse_auto_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackSize>, ()> {
@@ -57,7 +102,7 @@ fn read_repeat(input: &mut Parser<'_>) -> Result<TrackComponent, ()> {
     Ok(TrackComponent::Repeat { count, tracks })
 }
 
-fn read_track(input: &mut Parser<'_>) -> Result<TrackSize, ()> {
+pub(crate) fn read_track(input: &mut Parser<'_>) -> Result<TrackSize, ()> {
     if let Ok(name) = input.try_parse(|i| i.expect_function().cloned()) {
         return input
             .parse_nested_block(|inner| -> Result<_, ParseError<()>> {
@@ -107,14 +152,14 @@ fn read_breadth(input: &mut Parser<'_>) -> Result<TrackBreadth, ()> {
     Ok(match nonnegative_length(input)? {
         LengthPercentage::Px(value) => TrackBreadth::Px(value),
         LengthPercentage::Percent(value) => TrackBreadth::Percent(value),
+        LengthPercentage::Calc(_) => return Err(()),
     })
 }
 
 fn nonnegative_length(input: &mut Parser<'_>) -> Result<LengthPercentage, ()> {
     let result = parse_length_percentage(input)?;
-    let (LengthPercentage::Px(value) | LengthPercentage::Percent(value)) = result;
-    if !value.is_finite() || value < 0.0 {
-        return Err(());
+    match result {
+        LengthPercentage::Px(value) | LengthPercentage::Percent(value) if !value.is_finite() || value < 0.0 => Err(()),
+        LengthPercentage::Px(_) | LengthPercentage::Percent(_) | LengthPercentage::Calc(_) => Ok(result),
     }
-    Ok(result)
 }

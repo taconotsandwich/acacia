@@ -154,12 +154,20 @@ fn a_value_with_an_element_dependent_unit_is_not_read_where_it_is_written() {
 #[test]
 fn a_font_relative_value_the_grammar_refuses_is_reported() {
     let dom = TestDom::single("div").with_class("x");
-    let sheet = crate::parser::parse_stylesheet(".x { width: calc(2em + 10%); }")
+    let mixed = crate::parser::parse_stylesheet(".x { width: calc(2em + 10%); }")
         .expect("test css must parse");
+    let (mixed_style, mixed_diags) = resolve_style_with_diagnostics(&dom, 0, None, &[mixed]);
+    assert!(mixed_diags.is_empty());
+    let LengthPercentageAuto::Calc(calc_id) = mixed_style.width else {
+        panic!("expected mixed CalcId, got {:?}", mixed_style.width);
+    };
+    assert!((calc_id.evaluate(200.0) - 52.0).abs() < 1e-4);
 
-    let (style, diagnostics) = resolve_style_with_diagnostics(&dom, 0, None, &[sheet]);
+    let bad = crate::parser::parse_stylesheet(".x { width: calc(2em + 10); }")
+        .expect("test css must parse");
+    let (style, diagnostics) = resolve_style_with_diagnostics(&dom, 0, None, &[bad]);
 
     assert_eq!(style.width, LengthPercentageAuto::Auto);
     assert_eq!(diagnostics.len(), 1);
-    assert!(diagnostics[0].to_string().contains("calc(2em + 10%)"));
+    assert!(diagnostics[0].to_string().contains("calc(2em + 10)"));
 }

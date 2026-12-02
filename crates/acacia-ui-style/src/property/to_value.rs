@@ -49,10 +49,11 @@ pub(crate) fn keyword(spelling: &str) -> TypedValue<'static> {
 }
 
 /// A stored length in the unit it is stored in.
-fn length(value: LengthPercentage) -> UiLengthPercentage {
+fn length(value: LengthPercentage) -> Option<UiLengthPercentage> {
     match value {
-        LengthPercentage::Px(value) => UiLengthPercentage::px(value),
-        LengthPercentage::Percent(value) => UiLengthPercentage::percent(value),
+        LengthPercentage::Px(value) => Some(UiLengthPercentage::px(value)),
+        LengthPercentage::Percent(value) => Some(UiLengthPercentage::percent(value)),
+        LengthPercentage::Calc(_) => None,
     }
 }
 
@@ -64,11 +65,11 @@ fn color(value: Color) -> TypedValue<'static> {
     TypedValue::Color([value.r, value.g, value.b, value.a])
 }
 
-fn position(x: LengthPercentage, y: LengthPercentage) -> TypedValue<'static> {
-    TypedValue::Position(UiPosition2 {
-        x: length(x),
-        y: length(y),
-    })
+fn position(x: LengthPercentage, y: LengthPercentage) -> Option<TypedValue<'static>> {
+    Some(TypedValue::Position(UiPosition2 {
+        x: length(x)?,
+        y: length(y)?,
+    }))
 }
 
 // Payloads without a canonical ABI representation.
@@ -86,9 +87,14 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
+    GridPlacementSpec,
+    GridTemplateAreas,
     FontSizeFit,
     BackgroundSize,
     BackgroundRepeat,
+    ScrollbarColors,
+    ScrollSnapType,
+    ScrollSnapAlign,
     Sides<BorderImageWidthValue>,
     Vec<IterationCount>,
     Vec<PlaybackDirection>,
@@ -98,7 +104,13 @@ no_typed_form!(
 
 impl ToStyleValue for LengthPercentage {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(TypedValue::Length(length(*self)))
+        length(*self).map(TypedValue::Length)
+    }
+}
+
+impl ToStyleValue for CornerRadius {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        (self.x == self.y).then(|| self.x.to_typed_value()).flatten()
     }
 }
 
@@ -106,8 +118,14 @@ impl ToStyleValue for LengthPercentageAuto {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(match *self {
             Self::Auto => keyword("auto"),
+            Self::None => keyword("none"),
+            Self::MinContent => keyword("min-content"),
+            Self::MaxContent => keyword("max-content"),
+            Self::FitContent => keyword("fit-content"),
+            Self::Content => keyword("content"),
             Self::Px(value) => pixels(value),
             Self::Percent(value) => TypedValue::Length(UiLengthPercentage::percent(value)),
+            Self::Calc(_) => return None,
         })
     }
 }
@@ -265,7 +283,7 @@ impl ToStyleValue for ScrollbarLength {
     }
 }
 
-impl ToStyleValue for ScrollbarColor {
+impl ToStyleValue for AutoColor {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(match *self {
             Self::Auto => keyword("auto"),
@@ -278,15 +296,6 @@ impl ToStyleValue for ScrollbarColor {
 impl ToStyleValue for ScrollbarTransition {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         (*self == Self::default()).then(|| keyword("none"))
-    }
-}
-
-impl ToStyleValue for PlaceholderColor {
-    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(match *self {
-            Self::Auto => keyword("auto"),
-            Self::Color(value) => color(value),
-        })
     }
 }
 
@@ -351,7 +360,7 @@ impl ToStyleValue for AudioCue {
 impl ToStyleValue for BackgroundPosition {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         match (self.x, self.y) {
-            (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => Some(position(x, y)),
+            (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => position(x, y),
             _ => None,
         }
     }
@@ -367,11 +376,13 @@ impl ToStyleValue for Vec<TrackSize> {
 
 impl ToStyleValue for Vec<TrackComponent> {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(if self.is_empty() {
-            keyword("none")
-        } else {
-            TypedValue::Tracks(self.clone())
-        })
+        if self.is_empty() {
+            return Some(keyword("none"));
+        }
+        if self.iter().any(|c| matches!(c, TrackComponent::LineNames(_))) {
+            return None;
+        }
+        Some(TypedValue::Tracks(self.clone()))
     }
 }
 
@@ -379,8 +390,8 @@ impl ToStyleValue for GeneratedContent {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         match self {
             Self::Text(text) => Some(TypedValue::Text(text)),
-            // No box is not an empty one, and an `attr()` is never stored.
-            Self::None | Self::Attr(_) => None,
+            // No box is not an empty one, and unread attr()/parts are not stored.
+            Self::None | Self::Normal | Self::Attr(_) | Self::Parts(_) => None,
         }
     }
 }
@@ -396,13 +407,13 @@ impl ToStyleValue for Perspective {
 
 impl ToStyleValue for TransformOrigin {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(position(self.x, self.y))
+        position(self.x, self.y)
     }
 }
 
 impl ToStyleValue for Translate {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(position(self.x, self.y))
+        position(self.x, self.y)
     }
 }
 
@@ -420,6 +431,254 @@ impl ToStyleValue for OutlineStyle {
             Self::Solid => "solid",
             Self::Dotted => "dotted",
             Self::Dashed => "dashed",
+        }))
+    }
+}
+
+impl ToStyleValue for BorderStyle {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::None => "none",
+            Self::Hidden => "hidden",
+            Self::Solid => "solid",
+            Self::Dotted => "dotted",
+            Self::Dashed => "dashed",
+            Self::Double => "double",
+        }))
+    }
+}
+
+impl ToStyleValue for Float {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::None => "none",
+            Self::Left => "left",
+            Self::Right => "right",
+        }))
+    }
+}
+
+impl ToStyleValue for Clear {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::None => "none",
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Both => "both",
+        }))
+    }
+}
+
+impl ToStyleValue for VerticalAlign {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match *self {
+            Self::Baseline => keyword("baseline"),
+            Self::Top => keyword("top"),
+            Self::Middle => keyword("middle"),
+            Self::Bottom => keyword("bottom"),
+            Self::Sub => keyword("sub"),
+            Self::Super => keyword("super"),
+            Self::TextTop => keyword("text-top"),
+            Self::TextBottom => keyword("text-bottom"),
+            Self::Length(len) => TypedValue::Length(length(len)?),
+        })
+    }
+}
+
+impl ToStyleValue for BoxDecorationBreak {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Slice => "slice",
+            Self::Clone => "clone",
+        }))
+    }
+}
+
+impl ToStyleValue for Isolation {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Auto => "auto",
+            Self::Isolate => "isolate",
+        }))
+    }
+}
+
+impl ToStyleValue for MaskClip {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::BorderBox => "border-box",
+            Self::PaddingBox => "padding-box",
+            Self::ContentBox => "content-box",
+            Self::NoClip => "no-clip",
+        }))
+    }
+}
+
+impl ToStyleValue for TextDecorationSkipInk {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Auto => "auto",
+            Self::None => "none",
+        }))
+    }
+}
+
+impl ToStyleValue for ListStyleType {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Disc => "disc",
+            Self::Circle => "circle",
+            Self::Square => "square",
+            Self::Decimal => "decimal",
+            Self::None => "none",
+        }))
+    }
+}
+
+impl ToStyleValue for ListStylePosition {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Outside => "outside",
+            Self::Inside => "inside",
+        }))
+    }
+}
+
+impl ToStyleValue for ScrollbarWidth {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Auto => "auto",
+            Self::Thin => "thin",
+            Self::None => "none",
+        }))
+    }
+}
+
+impl ToStyleValue for ScrollbarGutter {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Auto => "auto",
+            Self::Stable => "stable",
+            Self::StableBothEdges => "stable both-edges",
+        }))
+    }
+}
+
+impl ToStyleValue for ScrollBehavior {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Auto => "auto",
+            Self::Smooth => "smooth",
+        }))
+    }
+}
+
+impl ToStyleValue for OverflowAnchor {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Auto => "auto",
+            Self::None => "none",
+        }))
+    }
+}
+
+impl ToStyleValue for ContainerType {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Normal => "normal",
+            Self::InlineSize => "inline-size",
+            Self::Size => "size",
+        }))
+    }
+}
+
+impl ToStyleValue for FlexDirection {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Row => "row",
+            Self::Column => "column",
+            Self::RowReverse => "row-reverse",
+            Self::ColumnReverse => "column-reverse",
+        }))
+    }
+}
+
+impl ToStyleValue for FlexWrap {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::NoWrap => "nowrap",
+            Self::Wrap => "wrap",
+            Self::WrapReverse => "wrap-reverse",
+        }))
+    }
+}
+
+impl ToStyleValue for JustifyContent {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::FlexStart => "flex-start",
+            Self::FlexEnd => "flex-end",
+            Self::Center => "center",
+            Self::SpaceBetween => "space-between",
+            Self::SpaceAround => "space-around",
+            Self::SpaceEvenly => "space-evenly",
+            Self::Normal => "normal",
+            Self::Start => "start",
+            Self::End => "end",
+            Self::Stretch => "stretch",
+        }))
+    }
+}
+
+impl ToStyleValue for AlignItems {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::FlexStart => "flex-start",
+            Self::FlexEnd => "flex-end",
+            Self::Center => "center",
+            Self::Stretch => "stretch",
+            Self::Baseline => "baseline",
+            Self::Normal => "normal",
+            Self::Start => "start",
+            Self::End => "end",
+            Self::SelfStart => "self-start",
+            Self::SelfEnd => "self-end",
+        }))
+    }
+}
+
+impl ToStyleValue for Option<AlignItems> {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match self {
+            None => Some(keyword("auto")),
+            Some(v) => v.to_typed_value(),
+        }
+    }
+}
+
+impl ToStyleValue for AlignContent {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::FlexStart => "flex-start",
+            Self::FlexEnd => "flex-end",
+            Self::Center => "center",
+            Self::SpaceBetween => "space-between",
+            Self::SpaceAround => "space-around",
+            Self::SpaceEvenly => "space-evenly",
+            Self::Stretch => "stretch",
+            Self::Normal => "normal",
+            Self::Start => "start",
+            Self::End => "end",
+        }))
+    }
+}
+
+impl ToStyleValue for FontStyle {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::Normal => "normal",
+            Self::Italic => "italic",
+            Self::Oblique => "oblique",
         }))
     }
 }

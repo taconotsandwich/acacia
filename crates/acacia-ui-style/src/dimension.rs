@@ -52,6 +52,12 @@ impl Angle {
         Self::from_degrees(turns * DEGREES_PER_TURN)
     }
 
+    /// `gradians` of a circle (400 per full turn) as an angle, unless the
+    /// degrees it works out to are not a finite number.
+    pub fn from_gradians(gradians: f32) -> Option<Self> {
+        Self::from_degrees(gradians * 0.9)
+    }
+
     /// The angle in degrees, which is how it is kept.
     pub fn degrees(self) -> f32 {
         self.degrees
@@ -134,11 +140,36 @@ pub(crate) fn in_angle_unit(value: f32, unit: &str) -> Option<Angle> {
         Angle::from_degrees(value)
     } else if unit.eq_ignore_ascii_case("rad") {
         Angle::from_radians(value)
+    } else if unit.eq_ignore_ascii_case("grad") {
+        Angle::from_gradians(value)
     } else if unit.eq_ignore_ascii_case("turn") {
         Angle::from_turns(value)
     } else {
         None
     }
+}
+
+/// Convert an authored absolute CSS length (`px`, `pt`, `pc`, `in`, `cm`, `mm`,
+/// `q`) into CSS logical pixels at 96 DPI.
+pub(crate) fn in_absolute_length_unit(value: f32, unit: &str) -> Option<f32> {
+    let px = if unit.eq_ignore_ascii_case("px") {
+        value
+    } else if unit.eq_ignore_ascii_case("in") {
+        value * 96.0
+    } else if unit.eq_ignore_ascii_case("cm") {
+        value * (96.0 / 2.54)
+    } else if unit.eq_ignore_ascii_case("mm") {
+        value * (96.0 / 25.4)
+    } else if unit.eq_ignore_ascii_case("q") {
+        value * (96.0 / 101.6)
+    } else if unit.eq_ignore_ascii_case("pt") {
+        value * (96.0 / 72.0)
+    } else if unit.eq_ignore_ascii_case("pc") {
+        value * 16.0
+    } else {
+        return None;
+    };
+    px.is_finite().then_some(px)
 }
 
 /// The duration in seconds that `value` written in `unit` stands for, when

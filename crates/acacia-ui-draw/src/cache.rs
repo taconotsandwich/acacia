@@ -109,6 +109,9 @@ pub(super) fn paint_filter_op(op: &FilterOp, current: Color) -> UiEffect {
         FilterOp::Grayscale(amount) => UiEffect::ColorMatrix(UiColorMatrix::grayscale(amount)),
         FilterOp::Opacity(amount) => UiEffect::ColorMatrix(UiColorMatrix::opacity(amount)),
         FilterOp::Saturate(amount) => UiEffect::ColorMatrix(UiColorMatrix::saturate(amount)),
+        FilterOp::Sepia(amount) => UiEffect::ColorMatrix(UiColorMatrix::sepia(amount)),
+        FilterOp::Invert(amount) => UiEffect::ColorMatrix(UiColorMatrix::invert(amount)),
+        FilterOp::HueRotate(angle) => UiEffect::ColorMatrix(UiColorMatrix::hue_rotate(angle.radians())),
         FilterOp::DropShadow(shadow) => UiEffect::DropShadow {
             offset: [shadow.offset_x, shadow.offset_y],
             deviation: shadow.deviation(),
@@ -295,7 +298,9 @@ pub(super) fn paint_node_cached(
     // A placeholder is derived display text shaped under the control's own node
     // index, so the node's shape paints muted while the hint is showing.
     let placeholder = acacia_ui_mount::systems::controls::placeholder_display_text(view, idx);
-    let placeholder_color = placeholder.map(|_| acacia_ui_mount::systems::controls::placeholder_color(style));
+    let placeholder_color = placeholder.map(|_| {
+        acacia_ui_mount::systems::controls::placeholder_color(style, view.nodes[idx as usize].placeholder_color)
+    });
     let field = focused_field.filter(|_| focused_node == Some(idx));
     let selection = field.map_or_else(TextSelection::default, |field| field.selection());
     let active_composition = field.and_then(TextFieldState::composition);

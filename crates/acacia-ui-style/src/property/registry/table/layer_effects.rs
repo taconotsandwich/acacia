@@ -39,6 +39,14 @@ macro_rules! rows_layer_effects {
             initial "none",
             kinds [Keyword, AssetId, String], editor control::TEXT, damage PAINT;
 
+        322, "isolation", Isolation -> isolation,
+            grammar keywords!(CssProperty::Isolation {
+                "auto" => Isolation::Auto,
+                "isolate" => Isolation::Isolate,
+            }),
+            initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
         }
     };
 }

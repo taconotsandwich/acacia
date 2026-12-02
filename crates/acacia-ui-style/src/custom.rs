@@ -18,7 +18,7 @@ use std::sync::{Arc, LazyLock};
 
 use cssparser::{ParseError, Parser, Token};
 
-use crate::specified::SpecifiedValue;
+use crate::specified::{CssWideKeyword, SpecifiedValue};
 
 /// The custom properties in scope on one element.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -190,11 +190,17 @@ fn resolve<'a>(
         return done.clone();
     }
     let value = declared.get(name)?;
-    let computed = substitute(value.css(), &mut |reference| match declared.get_key_value(reference) {
-        Some((declared_name, _)) => resolve(declared_name, declared, inherited, resolved),
-        None => inherited.get(reference).map(str::to_owned),
-    })
-    .ok();
+    let computed = match value.wide_keyword_kind() {
+        Some(CssWideKeyword::Initial) => None,
+        Some(CssWideKeyword::Inherit | CssWideKeyword::Unset | CssWideKeyword::Revert) => {
+            inherited.get(name).map(str::to_owned)
+        }
+        None => substitute(value.css(), &mut |reference| match declared.get_key_value(reference) {
+            Some((declared_name, _)) => resolve(declared_name, declared, inherited, resolved),
+            None => inherited.get(reference).map(str::to_owned),
+        })
+        .ok(),
+    };
     resolved.insert(name, computed.clone());
     computed
 }

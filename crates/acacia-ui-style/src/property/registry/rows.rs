@@ -14,10 +14,12 @@ macro_rules! keywords {
         $crate::property::registry::UiGrammar {
             parse: |input| {
                 let ident = input.expect_ident().map_err(|_| ())?;
-                match ident.as_ref() {
-                    $($css => Ok($wrap($value)),)+
-                    _ => Err(()),
-                }
+                $(
+                    if ident.eq_ignore_ascii_case($css) {
+                        return Ok($wrap($value));
+                    }
+                )+
+                Err(())
             },
             keywords: &[$($css),+],
             from_value: |value| {
@@ -42,10 +44,12 @@ macro_rules! keywords {
         $crate::property::registry::UiGrammar {
             parse: |input| {
                 let ident = input.expect_ident().map_err(|_| ())?;
-                match ident.as_ref() {
-                    $($css => Ok($value),)+
-                    _ => Err(()),
-                }
+                $(
+                    if ident.eq_ignore_ascii_case($css) {
+                        return Ok($value);
+                    }
+                )+
+                Err(())
             },
             keywords: &[$($css),+],
             from_value: |value| {
@@ -218,15 +222,28 @@ macro_rules! animation_fn {
     ([$($field:ident).+]) => {
         None
     };
-    ([$($field:ident).+] $kind:tt) => {
+    ([$($field:ident).+] $kind:ident $custom:expr) => {
+        Some({
+            let (read, write): (
+                fn(&$crate::computed::ComputedStyle) -> Option<::acacia_value::Value>,
+                fn(&mut $crate::computed::ComputedStyle, &::acacia_value::Value),
+            ) = $custom;
+            $crate::property::registry::UiAnimation {
+                kind: $crate::property::registry::UiInterpolation::$kind,
+                read,
+                write,
+            }
+        })
+    };
+    ([$($field:ident).+] $kind:ident) => {
         Some($crate::property::registry::UiAnimation {
             kind: $crate::property::registry::UiInterpolation::$kind,
             read: |style: &$crate::computed::ComputedStyle| {
-                $crate::animation::Animatable::to_animatable(style.$($field).+)
+                $crate::animation::Animatable::to_animatable(&style.$($field).+)
             },
             write: |style: &mut $crate::computed::ComputedStyle, value| {
                 style.$($field).+ =
-                    $crate::animation::Animatable::with_animatable(style.$($field).+, value);
+                    $crate::animation::Animatable::with_animatable(&style.$($field).+, value);
             },
         })
     };
@@ -289,7 +306,7 @@ macro_rules! properties {
             grammar $grammar:expr,
             initial $initial:literal,
             $(inherit $inherit:tt,)?
-            $(animate $animate:tt,)?
+            $(animate $animate:ident $(with $anim_custom:expr)?,)?
             $(apply $apply:expr,)?
             $(changed $changed:expr,)?
             $(read $read:expr,)?
@@ -310,7 +327,7 @@ macro_rules! properties {
                     $($crate::property::registry::UiDamage::$damage.bits())|+
                 ),
                 inherit: inherit_fn!([$($field).+] $($inherit)?),
-                animation: animation_fn!([$($field).+] $($animate)?),
+                animation: animation_fn!([$($field).+] $($animate $($anim_custom)?)?),
                 apply: apply_fn!([$variant, $($field).+] $($apply)?),
                 changed: changed_fn!([$($field).+] $($changed)?),
                 read: read_fn!([$variant, $($field).+] [$($apply)?] $($read)?),

@@ -245,11 +245,6 @@ fn a_condition_writes_itself_back_as_the_questions_it_asks() {
 #[test]
 fn a_condition_the_grammar_cannot_read_is_refused() {
     for written in [
-        // Media Queries Level 4 range syntax, which this reader does not
-        // implement: refusing it says so instead of applying the rules under
-        // it everywhere.
-        "(width >= 600px)",
-        "(600px < width < 900px)",
         "(min-width: 600)",
         "(min-width: 50%)",
         "(min-width: -1px)",
@@ -262,6 +257,13 @@ fn a_condition_the_grammar_cannot_read_is_refused() {
         "(min-width: 600px) and (hover: hover) or (pointer: fine)",
         "screen and (min-width: 600px) or (pointer: fine)",
         "(min-width: 600px) (max-width: 900px)",
+        "(width < = 600px)",
+        "(min-width >= 600px)",
+        "(400px < width > 800px)",
+        "(400px = width = 800px)",
+        "(orientation >= landscape)",
+        "(prefers-color-scheme: sepia)",
+        "(prefers-color-scheme = dark)",
         "not",
         "",
     ] {
@@ -270,6 +272,90 @@ fn a_condition_the_grammar_cannot_read_is_refused() {
             "`{written}` states no condition this runtime can answer"
         );
     }
+}
+
+#[test]
+fn prefers_color_scheme_matches_surface_scheme_and_tracks_facts() {
+    let dark_query = condition("(prefers-color-scheme: dark)");
+    let light_query = condition("(prefers-color-scheme: light)");
+    let any_query = condition("(prefers-color-scheme)");
+    assert_eq!(dark_query.facts(), MediaFacts::COLOR_SCHEME);
+    assert_eq!(any_query.facts(), MediaFacts::COLOR_SCHEME);
+
+    let light = MediaEnvironment::default();
+    let dark = MediaEnvironment {
+        color_scheme: ColorScheme::Dark,
+        ..Default::default()
+    };
+    assert!(light_query.matches(light));
+    assert!(!dark_query.matches(light));
+    assert!(dark_query.matches(dark));
+    assert!(!light_query.matches(dark));
+    assert!(any_query.matches(light) && any_query.matches(dark));
+    assert_eq!(light.changed(dark), MediaFacts::COLOR_SCHEME);
+    assert_eq!(dark_query.to_string(), "(prefers-color-scheme: dark)");
+    assert_eq!(condition(&dark_query.to_string()), dark_query);
+}
+
+#[test]
+fn level_4_range_syntax_evaluates_bounds_and_chained_ranges() {
+    let ge = condition("(width >= 600px)");
+    assert!(!ge.matches(sized(599.0, 600.0)));
+    assert!(ge.matches(sized(600.0, 600.0)));
+
+    let gt = condition("(width > 600px)");
+    assert!(!gt.matches(sized(600.0, 600.0)));
+    assert!(gt.matches(sized(601.0, 600.0)));
+    assert_eq!(gt.to_string(), "(width > 600px)");
+    assert_eq!(condition(&gt.to_string()), gt);
+
+    let lt = condition("(height < 400px)");
+    assert!(lt.matches(sized(600.0, 399.0)));
+    assert!(!lt.matches(sized(600.0, 400.0)));
+    assert_eq!(lt.to_string(), "(height < 400px)");
+
+    let eq = condition("(600px = width)");
+    assert!(eq.matches(sized(600.0, 600.0)));
+    assert!(!eq.matches(sized(601.0, 600.0)));
+
+    let between = condition("(400px < width < 800px)");
+    assert!(!between.matches(sized(400.0, 600.0)));
+    assert!(between.matches(sized(401.0, 600.0)));
+    assert!(between.matches(sized(799.0, 600.0)));
+    assert!(!between.matches(sized(800.0, 600.0)));
+    assert_eq!(condition(&between.to_string()), between);
+
+    let descending = condition("(800px >= width > 400px)");
+    assert!(!descending.matches(sized(400.0, 600.0)));
+    assert!(descending.matches(sized(401.0, 600.0)));
+    assert!(descending.matches(sized(800.0, 600.0)));
+    assert!(!descending.matches(sized(801.0, 600.0)));
+
+    let aspect = condition("(16/9 <= aspect-ratio <= 2/1)");
+    assert!(!aspect.matches(sized(1280.0, 1024.0)));
+    assert!(aspect.matches(sized(1920.0, 1080.0)));
+    assert!(aspect.matches(sized(1600.0, 800.0)));
+    assert!(!aspect.matches(sized(2000.0, 800.0)));
+
+    let res = condition("(resolution > 1.5dppx)");
+    assert!(!res.matches(MediaEnvironment::default()));
+    assert!(res.matches(MediaEnvironment {
+        resolution: 2.0,
+        ..Default::default()
+    }));
+}
+
+#[test]
+fn forgiving_comma_lists_preserve_valid_media_queries() {
+    assert_eq!(
+        condition("(unknown: 1), (width >= 600px)").to_string(),
+        "(min-width: 600px)"
+    );
+    assert_eq!(
+        condition("(min-width: 600px), (bad syntax)").to_string(),
+        "(min-width: 600px)"
+    );
+    assert_eq!(condition("(bad1), (bad2)").to_string(), "not all");
 }
 
 include!("container.rs");

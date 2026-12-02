@@ -74,7 +74,7 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
         .map(|entry| entry.name())
         .collect();
 
-    assert_eq!(declared, ["before", "after", "selection"]);
+    assert_eq!(declared, ["before", "after", "selection", "placeholder", "backdrop"]);
     // Declaring a name here promises an author a rule can be written against
     // it, so every one of them has to parse.
     for name in declared {

@@ -13,13 +13,13 @@ impl CanonicalSelector {
     }
 
     pub fn matches_in(&self, dom: &dyn DomAccess, node: u32, scope: u32) -> bool {
-        self.pseudo.is_none() && self.matches_compound(dom, node, 0, Some(scope))
+        self.pseudo.is_none() && self.matches_compound(dom, node, 0, Some(scope), None)
     }
 
     pub(crate) fn matches_pseudo(&self, dom: &dyn DomAccess, node: u32, pseudo: Option<PseudoElement>) -> bool {
         #[cfg(any(test, feature = "test-support"))]
         MATCH_ATTEMPTS.with(|attempts| attempts.set(attempts.get() + 1));
-        self.pseudo == pseudo && self.matches_compound(dom, node, 0, None)
+        self.pseudo == pseudo && self.matches_compound(dom, node, 0, None, None)
     }
 
     /// Selector match attempts on this thread since the previous call.
@@ -28,9 +28,20 @@ impl CanonicalSelector {
         MATCH_ATTEMPTS.with(|attempts| attempts.replace(0))
     }
 
-    fn matches_compound(&self, dom: &dyn DomAccess, node: u32, index: usize, scope: Option<u32>) -> bool {
+    fn matches_compound(
+        &self,
+        dom: &dyn DomAccess,
+        node: u32,
+        index: usize,
+        scope: Option<u32>,
+        anchor: Option<u32>,
+    ) -> bool {
         let compound = &self.compounds[index];
-        if !compound.simple.iter().all(|simple| simple.matches(dom, node, scope)) {
+        if !compound
+            .simple
+            .iter()
+            .all(|simple| simple.matches(dom, node, scope, anchor))
+        {
             return false;
         }
         let Some(relation) = compound.relation else {
@@ -41,7 +52,7 @@ impl CanonicalSelector {
             Relation::NextSibling | Relation::LaterSibling => previous_sibling(dom, node),
         };
         while let Some(node) = candidate {
-            if self.matches_compound(dom, node, index + 1, scope) {
+            if self.matches_compound(dom, node, index + 1, scope, anchor) {
                 return true;
             }
             candidate = match relation {
@@ -110,15 +121,15 @@ impl Compound {
                 Simple::State(class) if class.interaction().is_some_and(|state| changed.intersects(state)) => {
                     reads = true;
                 }
-                Simple::Not(selectors) => {
+                Simple::Not(selectors) | Simple::Is(selectors) | Simple::Where(selectors) => {
                     let inner = selectors
                         .iter()
                         .map(|selector| selector.state_reach(dom, node, changed))
                         .max()
                         .unwrap_or(StateReach::Nowhere);
                     match inner {
-                        StateReach::Nowhere => holds &= simple.matches(dom, node, None),
-                        // Asked of `node` itself, the negation reads the flip
+                        StateReach::Nowhere => holds &= simple.matches(dom, node, None, None),
+                        // Asked of `node` itself, the nested selector reads the flip
                         // the way a state written beside it would.
                         StateReach::Itself => reads = true,
                         // Asked of another element, which the rest of this
@@ -126,7 +137,19 @@ impl Compound {
                         _ => nested = nested.max(inner),
                     }
                 }
-                _ => holds &= simple.matches(dom, node, None),
+                Simple::NthOf { of, .. } => {
+                    let inner = of
+                        .iter()
+                        .map(|selector| selector.state_reach(dom, node, changed))
+                        .max()
+                        .unwrap_or(StateReach::Nowhere);
+                    if inner == StateReach::Nowhere {
+                        holds &= simple.matches(dom, node, None, None);
+                    } else {
+                        nested = nested.max(StateReach::Beside);
+                    }
+                }
+                _ => holds &= simple.matches(dom, node, None, None),
             }
         }
         let own = if reads && holds {
@@ -159,10 +182,70 @@ fn previous_sibling(dom: &dyn DomAccess, node: u32) -> Option<u32> {
     dom.child_at(parent, position.checked_sub(1)?)
 }
 
+fn next_sibling(dom: &dyn DomAccess, node: u32) -> Option<u32> {
+    let parent = dom.parent_idx(node)?;
+    let position = (0..dom.child_count(parent)).find(|&position| dom.child_at(parent, position) == Some(node))?;
+    dom.child_at(parent, position + 1)
+}
+
+fn any_descendant(dom: &dyn DomAccess, root: u32, predicate: &mut impl FnMut(u32) -> bool) -> bool {
+    let mut stack = Vec::new();
+    let count = dom.child_count(root);
+    for idx in (0..count).rev() {
+        if let Some(child) = dom.child_at(root, idx) {
+            stack.push(child);
+        }
+    }
+    while let Some(node) = stack.pop() {
+        if predicate(node) {
+            return true;
+        }
+        let child_count = dom.child_count(node);
+        for idx in (0..child_count).rev() {
+            if let Some(child) = dom.child_at(node, idx) {
+                stack.push(child);
+            }
+        }
+    }
+    false
+}
+
+fn relative_has_matches(dom: &dyn DomAccess, anchor: u32, rel: &RelativeHas, scope: Option<u32>) -> bool {
+    let mut check = |candidate| rel.selector.matches_compound(dom, candidate, 0, scope, Some(anchor));
+    match rel.hint {
+        HasHint::Child => (0..dom.child_count(anchor)).any(|i| dom.child_at(anchor, i).is_some_and(check)),
+        HasHint::Subtree => any_descendant(dom, anchor, &mut check),
+        HasHint::NextSibling => next_sibling(dom, anchor).is_some_and(check),
+        HasHint::NextSiblingSubtree => {
+            next_sibling(dom, anchor).is_some_and(|sib| check(sib) || any_descendant(dom, sib, &mut check))
+        }
+        HasHint::Sibling => {
+            let mut sib = next_sibling(dom, anchor);
+            while let Some(node) = sib {
+                if check(node) {
+                    return true;
+                }
+                sib = next_sibling(dom, node);
+            }
+            false
+        }
+        HasHint::SiblingSubtree => {
+            let mut sib = next_sibling(dom, anchor);
+            while let Some(node) = sib {
+                if check(node) || any_descendant(dom, node, &mut check) {
+                    return true;
+                }
+                sib = next_sibling(dom, node);
+            }
+            false
+        }
+    }
+}
+
 impl Simple {
-    fn matches(&self, dom: &dyn DomAccess, node: u32, scope: Option<u32>) -> bool {
+    fn matches(&self, dom: &dyn DomAccess, node: u32, scope: Option<u32>, anchor: Option<u32>) -> bool {
         match self {
-            Self::Type(name) => dom.tag(node) == name,
+            Self::Type(name) => dom.tag(node).eq_ignore_ascii_case(name),
             Self::Universal | Self::AnyNamespace | Self::NoNamespace => true,
             Self::Id(name) => dom.id(node) == Some(name.as_str()),
             Self::Class(name) => dom.classes(node).contains(name),
@@ -174,8 +257,24 @@ impl Simple {
             Self::Empty => !dom.has_content(node),
             Self::Not(selectors) => !selectors
                 .iter()
-                .any(|selector| selector.matches_compound(dom, node, 0, scope)),
+                .any(|selector| selector.matches_compound(dom, node, 0, scope, anchor)),
+            Self::Is(selectors) | Self::Where(selectors) => selectors
+                .iter()
+                .any(|selector| selector.matches_compound(dom, node, 0, scope, anchor)),
+            Self::Has(rels) => rels.iter().any(|rel| relative_has_matches(dom, node, rel, scope)),
             Self::Nth { kind, a, b, .. } => nth_matches(dom, node, *kind, *a, *b),
+            Self::NthOf { kind, a, b, of } => {
+                let matches_list = |candidate: u32| {
+                    of.iter()
+                        .any(|selector| selector.matches_compound(dom, candidate, 0, scope, anchor))
+                };
+                if !matches_list(node) {
+                    return false;
+                }
+                nth_matches_with(dom, node, *kind, *a, *b, matches_list)
+            }
+            Self::RelativeAnchor => anchor == Some(node),
+            Self::Invalid(_) => false,
             Self::State(state) => match state {
                 PseudoClass::Hover => dom.pseudo_state(node).contains(PseudoState::HOVER),
                 PseudoClass::Active => dom.pseudo_state(node).contains(PseudoState::ACTIVE),
@@ -196,6 +295,20 @@ impl Simple {
 }
 
 fn nth_matches(dom: &dyn DomAccess, node: u32, kind: NthKind, a: i32, b: i32) -> bool {
+    let type_filtered = matches!(kind, NthKind::OfType | NthKind::LastOfType | NthKind::OnlyOfType);
+    nth_matches_with(dom, node, kind, a, b, |child| {
+        !type_filtered || dom.tag(child).eq_ignore_ascii_case(dom.tag(node))
+    })
+}
+
+fn nth_matches_with(
+    dom: &dyn DomAccess,
+    node: u32,
+    kind: NthKind,
+    a: i32,
+    b: i32,
+    include: impl Fn(u32) -> bool,
+) -> bool {
     let mut position = 1_i64;
     let mut count = 1_i64;
     if let Some(parent) = dom.parent_idx(node) {
@@ -204,9 +317,7 @@ fn nth_matches(dom: &dyn DomAccess, node: u32, kind: NthKind, a: i32, b: i32) ->
             let Some(child) = dom.child_at(parent, index) else {
                 continue;
             };
-            if matches!(kind, NthKind::OfType | NthKind::LastOfType | NthKind::OnlyOfType)
-                && dom.tag(child) != dom.tag(node)
-            {
+            if !include(child) {
                 continue;
             }
             count += 1;

@@ -140,7 +140,7 @@ impl DomAccess for TestDom {
         self.nodes[idx as usize]
             .attributes
             .iter()
-            .find(|(attribute_name, _)| attribute_name == name)
+            .find(|(attribute_name, _)| attribute_name.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.as_str())
     }
     /// Every attribute a test document carries was written on it, so the two

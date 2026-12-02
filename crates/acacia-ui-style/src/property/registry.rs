@@ -63,13 +63,23 @@ impl UiDamage {
 pub enum UiInterpolation {
     /// The new value applies at once; nothing is blended.
     Discrete,
-    /// A unitless number is blended.
+    /// A unitless number or angle is blended.
     Number,
-    /// A pixel length is blended. Values with no pixel form for the current
-    /// frame (`auto`, a percentage) do not start a transition.
+    /// A length or percentage is blended. Values with no resolved form for the
+    /// current frame (`auto`, a mixed `calc()`) do not start a transition.
     Length,
     /// RGBA channels are blended.
     Color,
+    /// A 2D vector or coordinate pair is blended.
+    Vector,
+    /// A CSS `transform` operation list or matrix decomposition is blended.
+    Transform,
+    /// A CSS `filter` / `backdrop-filter` operation list is blended.
+    Filter,
+    /// A CSS shadow (`box-shadow` or `text-shadow`) is blended.
+    Shadow,
+    /// A CSS `clip-path` basic shape is blended.
+    ClipPath,
 }
 
 /// The control an editor offers for a property's value.
@@ -373,7 +383,30 @@ impl UiPropertyDescriptor {
             (animation.write)(style, value);
         }
     }
+
+    /// The canonical declaration representing this longhand's initial value.
+    pub(crate) fn initial_property(&self) -> CssProperty {
+        (self
+            .read
+            .expect("every longhand descriptor can read its computed value"))(&INITIAL_STYLE)
+    }
+
+    /// Copy this longhand's computed value from `src` onto `dst`.
+    pub(crate) fn copy_value_from(&self, dst: &mut ComputedStyle, src: &ComputedStyle) {
+        if let Some(read) = self.read {
+            (self.apply)(dst, &read(src));
+        } else if let Some(inherit) = self.inherit {
+            inherit(dst, src);
+        }
+    }
+
+    /// Reset this longhand on `style` to its initial value.
+    pub(crate) fn reset_to_initial(&self, style: &mut ComputedStyle) {
+        self.copy_value_from(style, &INITIAL_STYLE);
+    }
 }
+
+static INITIAL_STYLE: std::sync::LazyLock<ComputedStyle> = std::sync::LazyLock::new(ComputedStyle::default);
 
 // ---------------------------------------------------------------------------
 // Row expansion
@@ -471,6 +504,13 @@ pub fn descriptor_by_name(css_name: &str) -> Option<&'static UiPropertyDescripto
     table::DESCRIPTORS.iter().find(|descriptor| descriptor.name == css_name)
 }
 
+/// ASCII case-insensitive lookup of a canonical longhand for CSS parsing.
+pub(crate) fn descriptor_by_name_ascii_ci(css_name: &str) -> Option<&'static UiPropertyDescriptor> {
+    table::DESCRIPTORS
+        .iter()
+        .find(|descriptor| descriptor.name.eq_ignore_ascii_case(css_name))
+}
+
 /// The descriptor of the longhand `declaration` sets.
 pub fn descriptor_of(declaration: &CssProperty) -> &'static UiPropertyDescriptor {
     descriptor(declaration.id()).expect("every longhand declaration has a descriptor")
@@ -483,6 +523,11 @@ pub fn longhand_id(css_name: &str) -> Option<UiPropertyId> {
     descriptor_by_name(css_name).map(UiPropertyDescriptor::id)
 }
 
+/// ASCII case-insensitive lookup of a canonical longhand ID for CSS parsing.
+pub(crate) fn longhand_id_ascii_ci(css_name: &str) -> Option<UiPropertyId> {
+    descriptor_by_name_ascii_ci(css_name).map(UiPropertyDescriptor::id)
+}
+
 /// The CSS name of the canonical longhand `id` identifies, or `None` when no
 /// longhand carries that identifier.
 pub fn longhand_css_name(id: UiPropertyId) -> Option<&'static str> {
@@ -493,7 +538,14 @@ pub fn longhand_css_name(id: UiPropertyId) -> Option<&'static str> {
 ///
 /// A shorthand never reaches the cascade and never receives an identifier.
 pub fn is_shorthand(css_name: &str) -> bool {
-    crate::parser::shorthand::shorthand_expander(css_name).is_some()
+    crate::parser::shorthand::SHORTHANDS
+        .iter()
+        .any(|shorthand| shorthand.name == css_name)
+}
+
+/// Canonical lowercase CSS name of a shorthand, matched ASCII case-insensitively.
+pub(crate) fn shorthand_canonical_name(css_name: &str) -> Option<&'static str> {
+    crate::parser::shorthand::shorthand_canonical_name(css_name)
 }
 
 /// Every shorthand the parser expands into longhands.
@@ -507,17 +559,41 @@ pub fn shorthand_css_names() -> impl Iterator<Item = &'static str> {
 ///
 /// A name that is no shorthand writes nothing.
 pub fn shorthand_longhands(css_name: &str) -> Vec<UiPropertyId> {
+    if css_name == "all" {
+        return all_shorthand_longhands();
+    }
     crate::parser::shorthand::SHORTHANDS
         .iter()
         .find(|shorthand| shorthand.name == css_name)
-        .map(|shorthand| {
-            shorthand
-                .longhands
-                .iter()
-                .map(|name| longhand_id(name).expect("a shorthand writes canonical longhands"))
-                .collect()
-        })
+        .map(|shorthand| resolve_shorthand_longhands(shorthand.longhands))
         .unwrap_or_default()
+}
+
+/// ASCII case-insensitive shorthand longhand resolution for CSS parsing.
+pub(crate) fn shorthand_longhands_ascii_ci(css_name: &str) -> Vec<UiPropertyId> {
+    if css_name.eq_ignore_ascii_case("all") {
+        return all_shorthand_longhands();
+    }
+    crate::parser::shorthand::SHORTHANDS
+        .iter()
+        .find(|shorthand| shorthand.name.eq_ignore_ascii_case(css_name))
+        .map(|shorthand| resolve_shorthand_longhands(shorthand.longhands))
+        .unwrap_or_default()
+}
+
+fn all_shorthand_longhands() -> Vec<UiPropertyId> {
+    longhands()
+        .iter()
+        .filter(|descriptor| descriptor.name() != "direction")
+        .map(UiPropertyDescriptor::id)
+        .collect()
+}
+
+fn resolve_shorthand_longhands(names: &[&str]) -> Vec<UiPropertyId> {
+    names
+        .iter()
+        .map(|name| longhand_id(name).expect("a shorthand writes canonical longhands"))
+        .collect()
 }
 
 // ---------------------------------------------------------------------------

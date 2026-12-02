@@ -23,7 +23,7 @@ pub(crate) fn parse_timing_function<'i>(input: &mut Parser<'i>) -> Result<Ease, 
         return Ok(steps);
     }
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "ease" => Ok(Ease::EASE),
         "linear" => Ok(Ease::Linear),
         "ease-in" => Ok(Ease::EASE_IN),
@@ -77,7 +77,7 @@ fn read_steps(input: &mut Parser<'_>) -> Result<Ease, ()> {
 
 fn parse_step_position<'i>(input: &mut Parser<'i>) -> Result<StepPosition, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "jump-start" | "start" => Ok(StepPosition::JumpStart),
         "jump-end" | "end" => Ok(StepPosition::JumpEnd),
         "jump-none" => Ok(StepPosition::JumpNone),
@@ -301,7 +301,7 @@ pub(crate) fn parse_animation_direction<'i>(input: &mut Parser<'i>) -> Result<Ve
 
 fn parse_playback_direction<'i>(input: &mut Parser<'i>) -> Result<PlaybackDirection, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "normal" => Ok(PlaybackDirection::Normal),
         "reverse" => Ok(PlaybackDirection::Reverse),
         "alternate" => Ok(PlaybackDirection::Alternate),
@@ -328,7 +328,7 @@ fn parse_fill_mode<'i>(input: &mut Parser<'i>) -> Result<FillMode, ()> {
 /// shorthand has to read the two apart; every other spelling means one thing.
 fn parse_named_fill_mode<'i>(input: &mut Parser<'i>) -> Result<FillMode, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "forwards" => Ok(FillMode::Forwards),
         "backwards" => Ok(FillMode::Backwards),
         "both" => Ok(FillMode::Both),
@@ -343,7 +343,7 @@ pub(crate) fn parse_animation_play_state<'i>(input: &mut Parser<'i>) -> Result<V
 
 fn parse_play_state<'i>(input: &mut Parser<'i>) -> Result<PlayState, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "running" => Ok(PlayState::Running),
         "paused" => Ok(PlayState::Paused),
         _ => Err(()),

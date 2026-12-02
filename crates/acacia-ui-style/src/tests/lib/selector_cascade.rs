@@ -591,3 +591,282 @@ fn resolve_idempotent() {
         "Resolving twice should produce identical results"
     );
 }
+
+#[test]
+fn css_wide_keywords_and_all_shorthand_cascade_properly() {
+    let mut b = TestDom::multi();
+    let parent = b.add_node("div", None, &["parent"], None);
+    let child = b.add_node("div", None, &["child"], Some(parent));
+    let dom = b.build();
+
+    let sheet = parse_stylesheet(
+        r#"
+        .parent {
+            color: red;
+            margin-left: 14px;
+            font-size: 24px;
+            direction: rtl;
+            --accent: 8px;
+        }
+        .child {
+            color: initial;
+            margin-left: inherit;
+            padding: 6px;
+            padding-top: unset;
+            font-size: initial;
+            width: 2em;
+            --accent: initial;
+            height: var(--accent, 11px);
+        }
+        "#,
+    )
+    .unwrap();
+
+    let parent_style = resolve_style(&dom, parent, None, std::slice::from_ref(&sheet));
+    let child_style = resolve_style(&dom, child, Some(&parent_style), std::slice::from_ref(&sheet));
+
+    assert_eq!(
+        child_style.color,
+        acacia_core::Color::BLACK,
+        "`color: initial` resets inherited color"
+    );
+    assert_eq!(
+        child_style.margin.left,
+        LengthPercentageAuto::Px(14.0),
+        "`margin-left: inherit` inherits non-inherited property"
+    );
+    assert_eq!(
+        child_style.padding.top,
+        LengthPercentage::Px(0.0),
+        "`padding-top: unset` resets non-inherited property"
+    );
+    assert_eq!(
+        child_style.padding.right,
+        LengthPercentage::Px(6.0),
+        "sibling padding side remains intact"
+    );
+    assert_eq!(child_style.font_size, 16.0, "`font-size: initial` resets to 16px");
+    assert_eq!(
+        child_style.width,
+        LengthPercentageAuto::Px(32.0),
+        "`2em` reads the reset font-size"
+    );
+    assert_eq!(
+        child_style.height,
+        LengthPercentageAuto::Px(11.0),
+        "`--accent: initial` resets to guaranteed-invalid so var() uses fallback"
+    );
+
+    // `all: unset` resets non-inherited, inherits inherited, excludes `direction` and `--*`.
+    let sheet_all = parse_stylesheet(
+        r#"
+        .parent {
+            color: blue;
+            direction: rtl;
+            --keep: 12px;
+        }
+        .child {
+            color: green;
+            direction: ltr;
+            background-color: yellow;
+            all: unset;
+            width: var(--keep);
+        }
+        "#,
+    )
+    .unwrap();
+    let p_all = resolve_style(&dom, parent, None, std::slice::from_ref(&sheet_all));
+    let c_all = resolve_style(&dom, child, Some(&p_all), &[sheet_all]);
+    assert_eq!(c_all.color, acacia_core::Color::BLUE, "`all: unset` inherits `color`");
+    assert_eq!(
+        c_all.background_color,
+        acacia_core::Color::CLEAR,
+        "`all: unset` resets `background-color`"
+    );
+    assert_eq!(c_all.direction, Direction::Ltr, "`all` excludes `direction`");
+    assert_eq!(c_all.width, LengthPercentageAuto::Px(12.0), "`all` leaves `--*` alone");
+
+    // `body { margin: 0; } body.reverted { margin: revert; }` reverts back to UA 8px.
+    let body_dom = TestDom::single("body").with_class("reverted");
+    let body_sheet = parse_stylesheet("body { margin: 0; } body.reverted { margin: revert; }").unwrap();
+    let body_style = resolve_style(&body_dom, 0, None, &[body_sheet]);
+    assert_eq!(body_style.margin.top, LengthPercentageAuto::Px(8.0));
+}
+
+#[test]
+fn tags_attributes_and_keywords_match_ascii_case_insensitively() {
+    let mut dom = TestDom::single("BUTTON").with_attribute("data-role", "primary");
+    dom.nodes[0].pseudo_state = PseudoState::HOVER;
+    let sheet = parse_stylesheet(
+        r#"
+        button[DATA-ROLE="primary"]:HOVER {
+            DISPLAY: FLEX;
+            OVERFLOW: HIDDEN;
+            FONT-WEIGHT: BOLD;
+            TEXT-ALIGN: CENTER;
+        }
+        "#,
+    )
+    .unwrap();
+    let style = resolve_style(&dom, 0, None, &[sheet]);
+    assert_eq!(style.display, Display::Flex);
+    assert_eq!(style.overflow_x, Overflow::Hidden);
+    assert_eq!(style.overflow_y, Overflow::Hidden);
+    assert_eq!(style.font_weight, 700);
+    assert_eq!(style.text_align, TextAlign::Center);
+}
+
+#[test]
+fn aim1_new_properties_and_enums_cascade_and_inherit() {
+    let parent_dom = TestDom::single("div").with_inline_style(
+        "display: inline-block; position: sticky; float: left; clear: both; \
+         vertical-align: -2px; box-decoration-break: clone; isolation: isolate; \
+         accent-color: #ff0000; text-indent: 10%; text-underline-offset: 4px; \
+         text-decoration-skip-ink: none; list-style-type: decimal; list-style-position: inside; \
+         scrollbar-width: thin; scrollbar-color: #112233 #445566; scrollbar-gutter: stable both-edges; \
+         scroll-behavior: smooth; scroll-snap-type: y mandatory; scroll-snap-align: center start; \
+         overflow-anchor: none;",
+    );
+    let parent_style = resolve_style(&parent_dom, 0, None, &[]);
+    assert_eq!(parent_style.display, Display::InlineBlock);
+    assert_eq!(parent_style.position, Position::Sticky);
+    assert_eq!(parent_style.float, Float::Left);
+    assert_eq!(parent_style.clear, Clear::Both);
+    assert_eq!(
+        parent_style.vertical_align,
+        VerticalAlign::Length(LengthPercentage::Px(-2.0))
+    );
+    assert_eq!(parent_style.box_decoration_break, BoxDecorationBreak::Clone);
+    assert_eq!(parent_style.isolation, Isolation::Isolate);
+    assert!(matches!(parent_style.accent_color, AutoColor::Color(_)));
+    assert_eq!(parent_style.text_indent, LengthPercentage::Percent(10.0));
+    assert_eq!(parent_style.text_underline_offset, LengthPercentageAuto::Px(4.0));
+    assert_eq!(parent_style.text_decoration_skip_ink, TextDecorationSkipInk::None);
+    assert_eq!(parent_style.list_style_type, ListStyleType::Decimal);
+    assert_eq!(parent_style.list_style_position, ListStylePosition::Inside);
+    assert_eq!(parent_style.scrollbar_width, ScrollbarWidth::Thin);
+    assert!(matches!(parent_style.scrollbar_color, ScrollbarColors::Custom { .. }));
+    assert_eq!(parent_style.scrollbar_gutter, ScrollbarGutter::StableBothEdges);
+    assert_eq!(parent_style.scroll_behavior, ScrollBehavior::Smooth);
+    assert_eq!(
+        parent_style.scroll_snap_type,
+        ScrollSnapType::Typed {
+            axis: ScrollSnapAxis::Y,
+            strictness: ScrollSnapStrictness::Mandatory,
+        }
+    );
+    assert_eq!(
+        parent_style.scroll_snap_align,
+        ScrollSnapAlign {
+            block: ScrollSnapAlignValue::Center,
+            inline: ScrollSnapAlignValue::Start,
+        }
+    );
+    assert_eq!(parent_style.overflow_anchor, OverflowAnchor::None);
+
+    let child_dom = TestDom::single("span");
+    let child_style = resolve_style(&child_dom, 0, Some(&parent_style), &[]);
+    // Inherited properties flow down; non-inherited stay initial.
+    assert_eq!(child_style.accent_color, parent_style.accent_color);
+    assert_eq!(child_style.text_indent, parent_style.text_indent);
+    assert_eq!(child_style.text_decoration_skip_ink, TextDecorationSkipInk::None);
+    assert_eq!(child_style.list_style_type, ListStyleType::Decimal);
+    assert_eq!(child_style.list_style_position, ListStylePosition::Inside);
+    assert_eq!(child_style.scrollbar_width, ScrollbarWidth::Thin);
+    assert_eq!(child_style.scrollbar_color, parent_style.scrollbar_color);
+    assert_eq!(child_style.text_underline_offset, LengthPercentageAuto::Auto);
+    assert_eq!(child_style.scrollbar_gutter, ScrollbarGutter::Auto);
+    assert_eq!(child_style.float, Float::None);
+}
+
+#[test]
+fn is_where_has_nth_child_of_and_new_pseudo_elements_match_and_score_specificity() {
+    let mut builder = TestDom::multi();
+    let root = builder.add_node("div", None, &["wrapper"], None);
+    let first = builder.add_node("li", None, &["item", "hot"], Some(root));
+    let _mid = builder.add_node("li", None, &["divider"], Some(root));
+    let second = builder.add_node("li", Some("second"), &["item"], Some(root));
+    let badge = builder.add_node("span", None, &["badge"], Some(second));
+    let third = builder.add_node("li", None, &["item", "hot"], Some(root));
+    let _after = builder.add_node("p", None, &["tail"], Some(root));
+    let mut dom = builder.build();
+    dom.nodes[badge as usize].pseudo_state = PseudoState::HOVER;
+
+    let sheet = parse_stylesheet(
+        r#"
+        :is(#second, .missing, :unknown) { width: 100px; }
+        .item { width: 50px; }
+        :where(#second, .item) { width: 200px; color: red; }
+        li:has(> .badge:hover) { height: 77px; }
+        li:has(+ .tail) { min-width: 33px; }
+        li:has(~ .tail) { max-width: 99px; }
+        li:nth-child(2 of .item) { opacity: 0.4; }
+        li:nth-last-child(1 of .hot) { z-index: 9; }
+        div:has(.badge) { padding-top: 12px; }
+        "#,
+    )
+    .unwrap();
+
+    // `:is(#second, ...)` has ID specificity (1,0,0), beating `:where(#second, .item)` (0,0,0) and `.item` (0,1,0).
+    let s2 = resolve_style(&dom, second, None, std::slice::from_ref(&sheet));
+    assert_eq!(s2.width, LengthPercentageAuto::Px(100.0));
+    assert_eq!(s2.color, acacia_core::Color::RED);
+    assert_eq!(s2.height, LengthPercentageAuto::Px(77.0), ":has(> .badge:hover) matched");
+    assert_eq!(s2.max_width, LengthPercentageAuto::Px(99.0), ":has(~ .tail) matched");
+    assert_eq!(s2.opacity, 0.4, "second `.item` matched `:nth-child(2 of .item)`");
+
+    // `first` is matched by `:where(#second, .item)` with specificity 0, beaten by `.item`.
+    let s1 = resolve_style(&dom, first, None, std::slice::from_ref(&sheet));
+    assert_eq!(s1.width, LengthPercentageAuto::Px(50.0));
+    assert_eq!(s1.z_index, crate::property::ZIndex::Auto);
+
+    // `third` is the last `.hot` sibling and immediately precedes `.tail`.
+    let s3 = resolve_style(&dom, third, None, std::slice::from_ref(&sheet));
+    assert_eq!(s3.min_width, LengthPercentageAuto::Px(33.0), ":has(+ .tail) matched");
+    assert_eq!(
+        s3.z_index,
+        crate::property::ZIndex::Integer(9),
+        ":nth-last-child(1 of .hot) matched"
+    );
+
+    // `root` matches `div:has(.badge)` via descendant combinator; `badge` itself does not.
+    let sr = resolve_style(&dom, root, None, std::slice::from_ref(&sheet));
+    assert_eq!(sr.padding.top, crate::property::LengthPercentage::Px(12.0));
+
+    // `placeholder-color` property is retired; `::placeholder` and `::backdrop` parse and resolve cleanly.
+    assert!(longhand_id("placeholder-color").is_none());
+    let (_, diags) = parse_stylesheet_with_diagnostics(".x { placeholder-color: #9a9a9a; }");
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, crate::parser::CssDropReason::UnknownProperty);
+
+    let pseudo_sheet = parse_stylesheet(
+        r#"
+        input::placeholder { color: #00ff00; opacity: 0.75; }
+        dialog::backdrop { background-color: rgb(0 0 0 / 0.5); }
+        "#,
+    )
+    .unwrap();
+    let input_dom = TestDom::single("input");
+    let ph = StyleResolver::resolve_pseudo_element(
+        &input_dom,
+        0,
+        PseudoElement::Placeholder,
+        &ComputedStyle::default(),
+        std::slice::from_ref(&pseudo_sheet),
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .expect("::placeholder must resolve");
+    assert!((ph.color.g - 1.0).abs() < 1e-5 && (ph.opacity - 0.75).abs() < 1e-5);
+
+    let dialog_dom = TestDom::single("dialog");
+    let bd = StyleResolver::resolve_pseudo_element(
+        &dialog_dom,
+        0,
+        PseudoElement::Backdrop,
+        &ComputedStyle::default(),
+        &[pseudo_sheet],
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .expect("::backdrop must resolve");
+    assert!((bd.background_color.a - 0.5).abs() < 1e-4);
+}

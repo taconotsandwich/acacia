@@ -188,9 +188,6 @@ fn a_gradient_that_cannot_be_drawn_is_a_diagnostic_rather_than_a_value() {
         // A conic stop is a share of a turn, which a length is not.
         "conic-gradient(red 10px, blue)",
         "conic-gradient(from 10px, red, blue)",
-        // Neither is a gradient the paint path knows.
-        "repeating-conic-gradient(red, blue)",
-        "repeating-linear-gradient(red, blue)",
     ] {
         let css = format!(".x {{ background-image: {value}; }}");
         let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
@@ -199,6 +196,20 @@ fn a_gradient_that_cannot_be_drawn_is_a_diagnostic_rather_than_a_value() {
             "{value:?} should not have parsed"
         );
         assert!(!diagnostics.is_empty(), "{value:?} should say why");
+    }
+}
+
+#[test]
+fn repeating_gradients_preserve_repeating_flag_and_format() {
+    for value in [
+        "repeating-linear-gradient(45deg, red 0px, blue 20px)",
+        "repeating-radial-gradient(circle at 20% 30%, red 0px, blue 10px)",
+        "repeating-conic-gradient(from 90deg at 50% 50%, red 0deg, blue 45deg)",
+    ] {
+        let grad = gradient(value);
+        assert!(grad.repeating, "{value} sets repeating=true");
+        let prop = CssProperty::BackgroundImage(BackgroundImage::Gradient(grad));
+        assert!(prop.format_css().starts_with("repeating-"), "formats repeating prefix");
     }
 }
 
@@ -224,4 +235,53 @@ fn a_border_image_source_is_never_a_gradient() {
         inline_longhand("border-image-source", "url(frame.png)"),
         CssProperty::BorderImageSource("frame.png".to_string())
     );
+}
+
+#[test]
+fn gradients_parse_color_interpolation_methods_and_format() {
+    let grad = gradient("linear-gradient(in oklab, red, blue)");
+    assert_eq!(grad.color_space, GradientColorSpace::Oklab);
+    assert_eq!(grad.hue_interpolation, HueInterpolation::Shorter);
+    assert_eq!(
+        CssProperty::BackgroundImage(BackgroundImage::Gradient(grad)).format_css(),
+        "linear-gradient(180deg in oklab, #ff0000, #0000ff)"
+    );
+
+    let grad2 = gradient("linear-gradient(to right in oklch longer hue, red, blue)");
+    assert_eq!(grad2.color_space, GradientColorSpace::Oklch);
+    assert_eq!(grad2.hue_interpolation, HueInterpolation::Longer);
+    assert_eq!(
+        grad2.geometry,
+        GradientGeometry::Linear {
+            direction: degrees(90.0)
+        }
+    );
+    assert_eq!(
+        CssProperty::BackgroundImage(BackgroundImage::Gradient(grad2)).format_css(),
+        "linear-gradient(90deg in oklch longer hue, #ff0000, #0000ff)"
+    );
+
+    let grad3 = gradient("radial-gradient(in srgb-linear circle at 25% 75%, red, blue)");
+    assert_eq!(grad3.color_space, GradientColorSpace::SrgbLinear);
+    assert!(matches!(
+        grad3.geometry,
+        GradientGeometry::Radial {
+            shape: UiRadialGradientShape::Circle,
+            ..
+        }
+    ));
+
+    let grad4 = gradient("conic-gradient(from 45deg in hsl increasing hue, red, blue)");
+    assert_eq!(grad4.color_space, GradientColorSpace::Hsl);
+    assert_eq!(grad4.hue_interpolation, HueInterpolation::Increasing);
+
+    for bad in [
+        "linear-gradient(in oklch red, blue)",
+        "linear-gradient(in srgb longer hue, red, blue)",
+        "linear-gradient(in madeup, red, blue)",
+    ] {
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(&format!(".x {{ background-image: {bad}; }}"));
+        assert!(sheet.rules[0].declarations.is_empty(), "`{bad}` must fail");
+        assert!(!diags.is_empty());
+    }
 }

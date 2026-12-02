@@ -18,6 +18,7 @@ macro_rules! rows_text_paint {
                 at least 0.0),
             initial "0px",
             inherit yes,
+            animate Length,
             kinds [LengthPercentage], editor control::LENGTH, damage PAINT;
 
         361, "text-stroke-color", TextStrokeColor -> text_stroke_color,
@@ -25,6 +26,12 @@ macro_rules! rows_text_paint {
                 values ["currentcolor"]),
             initial "currentcolor",
             inherit yes,
+            animate Color with (
+                |style| $crate::animation::color_or_current_read(style.text_stroke_color, style.color),
+                |style, value| {
+                    $crate::animation::color_or_current_write(&mut style.text_stroke_color, style.color, value);
+                }
+            ),
             kinds [Keyword, Color], editor control::COLOR, damage PAINT;
 
         // A shadow is the glyphs the text already has, moved, blurred and
@@ -35,6 +42,7 @@ macro_rules! rows_text_paint {
             grammar grammar!(parse_text_shadow => CssProperty::TextShadow),
             initial "none",
             inherit yes,
+            animate Shadow,
             kinds [ShadowList], editor control::TEXT, damage PAINT;
 
         // The size a text is shaped at decides how wide and tall it is, so a
@@ -53,6 +61,22 @@ macro_rules! rows_text_paint {
                 "optimizeSpeed" => TextRendering::OptimizeSpeed,
                 "optimizeLegibility" => TextRendering::OptimizeLegibility,
                 "geometricPrecision" => TextRendering::GeometricPrecision,
+            }),
+            initial "auto",
+            inherit yes,
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
+        365, "text-underline-offset", TextUnderlineOffset -> text_underline_offset,
+            grammar grammar!(parse_length_percentage_auto => CssProperty::TextUnderlineOffset,
+                values ["auto"]),
+            initial "auto",
+            animate Length,
+            kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;
+
+        366, "text-decoration-skip-ink", TextDecorationSkipInk -> text_decoration_skip_ink,
+            grammar keywords!(CssProperty::TextDecorationSkipInk {
+                "auto" => TextDecorationSkipInk::Auto,
+                "none" => TextDecorationSkipInk::None,
             }),
             initial "auto",
             inherit yes,

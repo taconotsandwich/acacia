@@ -10,14 +10,15 @@ use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, Appearance, AudioCue, AudioCueSource, BackgroundBox, BoxSizing, ColorOrCurrent,
-    ContainerType, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
-    GeneratedContent, GridAutoFlow, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    MaskMode, OutlineStyle, Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection,
-    PointerEvents, Position, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarTrackPress,
-    ScrollbarVisibility, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow,
-    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    AlignContent, AlignItems, Appearance, AudioCue, AudioCueSource, AutoColor, BoxDecorationBreak, BoxSizing,
+    ColorOrCurrent, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap,
+    FontSizeFit, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec,
+    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState,
+    PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter,
+    ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlign, TextDecorationLine,
+    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -52,6 +53,8 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::Display(value) => fmt_display(*value).to_string(),
         CssProperty::FlexDirection(value) => fmt_flex_direction(*value).to_string(),
         CssProperty::JustifyContent(value) => fmt_justify_content(*value).to_string(),
+        CssProperty::JustifyItems(value) => fmt_align_items(*value).to_string(),
+        CssProperty::JustifySelf(value) => value.map_or_else(|| "auto".to_string(), |v| fmt_align_items(v).to_string()),
         CssProperty::AlignItems(value) => fmt_align_items(*value).to_string(),
         CssProperty::AlignSelf(value) => value.map_or_else(|| "auto".to_string(), |v| fmt_align_items(v).to_string()),
         CssProperty::FlexGrow(value) | CssProperty::FlexShrink(value) | CssProperty::HitTestAlpha(value) => {
@@ -74,12 +77,22 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::GridTemplateColumns(value) | CssProperty::GridTemplateRows(value) => {
             compound::fmt_track_components(value)
         }
-        CssProperty::GridColumn(value) | CssProperty::GridRow(value) => fmt_grid_span(value.start, value.end),
+        CssProperty::GridColumn(value) | CssProperty::GridRow(value) => fmt_grid_placement(value),
+        CssProperty::GridTemplateAreas(areas) => fmt_grid_template_areas(areas),
         CssProperty::GridAutoColumns(value) | CssProperty::GridAutoRows(value) => compound::fmt_track_sizes(value),
         CssProperty::GridAutoFlow(value) => fmt_grid_auto_flow(*value).to_string(),
         CssProperty::Position(Position::Static) => "static".to_string(),
         CssProperty::Position(Position::Relative) => "relative".to_string(),
         CssProperty::Position(Position::Absolute) => "absolute".to_string(),
+        CssProperty::Position(Position::Fixed) => "fixed".to_string(),
+        CssProperty::Position(Position::Sticky) => "sticky".to_string(),
+        CssProperty::Float(value) => compound::fmt_float(*value).to_string(),
+        CssProperty::Clear(value) => compound::fmt_clear(*value).to_string(),
+        CssProperty::VerticalAlign(value) => compound::fmt_vertical_align(*value),
+        CssProperty::BoxDecorationBreak(BoxDecorationBreak::Slice) => "slice".to_string(),
+        CssProperty::BoxDecorationBreak(BoxDecorationBreak::Clone) => "clone".to_string(),
+        CssProperty::Isolation(Isolation::Auto) => "auto".to_string(),
+        CssProperty::Isolation(Isolation::Isolate) => "isolate".to_string(),
         CssProperty::ZIndex(ZIndex::Auto) => "auto".to_string(),
         CssProperty::ZIndex(ZIndex::Integer(n)) => n.to_string(),
         CssProperty::Top(value) | CssProperty::Right(value) | CssProperty::Bottom(value) | CssProperty::Left(value) => {
@@ -103,18 +116,18 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         | CssProperty::BorderTopWidth(value)
         | CssProperty::BorderRightWidth(value)
         | CssProperty::BorderBottomWidth(value)
-        | CssProperty::BorderLeftWidth(value)
-        | CssProperty::BorderTopLeftRadius(value)
+        | CssProperty::BorderLeftWidth(value) => fmt_len(*value),
+        CssProperty::BorderTopLeftRadius(value)
         | CssProperty::BorderTopRightRadius(value)
         | CssProperty::BorderBottomRightRadius(value)
-        | CssProperty::BorderBottomLeftRadius(value) => fmt_len(*value),
-        CssProperty::Color(value)
-        | CssProperty::BackgroundColor(value)
-        | CssProperty::BorderTopColor(value)
-        | CssProperty::BorderRightColor(value)
-        | CssProperty::BorderBottomColor(value)
-        | CssProperty::BorderLeftColor(value)
-        | CssProperty::Fill(value) => fmt_color(*value),
+        | CssProperty::BorderBottomLeftRadius(value) => fmt_corner_radius(*value),
+        CssProperty::TextIndent(value) => fmt_len(*value),
+        CssProperty::BorderTopStyle(value)
+        | CssProperty::BorderRightStyle(value)
+        | CssProperty::BorderBottomStyle(value)
+        | CssProperty::BorderLeftStyle(value) => compound::fmt_border_style(*value).to_string(),
+        CssProperty::AccentColor(value) => fmt_auto_color(*value),
+        CssProperty::Color(value) | CssProperty::BackgroundColor(value) | CssProperty::Fill(value) => fmt_color(*value),
         CssProperty::FontFamily(value) => fmt_font_family(value),
         CssProperty::FontSize(value) => fmt_len(*value),
         CssProperty::FontWeight(value) => value.to_string(),
@@ -133,10 +146,20 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::TextDecorationLine(value) => fmt_text_decoration_line(*value),
         CssProperty::TextDecorationColor(value)
         | CssProperty::OutlineColor(value)
-        | CssProperty::TextStrokeColor(value) => fmt_color_or_current(*value),
+        | CssProperty::TextStrokeColor(value)
+        | CssProperty::BorderTopColor(value)
+        | CssProperty::BorderRightColor(value)
+        | CssProperty::BorderBottomColor(value)
+        | CssProperty::BorderLeftColor(value) => fmt_color_or_current(*value),
         CssProperty::TextDecorationThickness(TextDecorationThickness::Auto) => "auto".to_string(),
         CssProperty::TextDecorationThickness(TextDecorationThickness::Px(px)) => format!("{}px", fmt_num(*px)),
         CssProperty::TextDecorationStyle(value) => fmt_text_decoration_style(*value).to_string(),
+        CssProperty::TextUnderlineOffset(value) => fmt_len_auto(*value),
+        CssProperty::TextDecorationSkipInk(TextDecorationSkipInk::Auto) => "auto".to_string(),
+        CssProperty::TextDecorationSkipInk(TextDecorationSkipInk::None) => "none".to_string(),
+        CssProperty::ListStyleType(value) => compound::fmt_list_style_type(*value).to_string(),
+        CssProperty::ListStylePosition(ListStylePosition::Outside) => "outside".to_string(),
+        CssProperty::ListStylePosition(ListStylePosition::Inside) => "inside".to_string(),
         CssProperty::Direction(Direction::Auto) => "auto".to_string(),
         CssProperty::Direction(Direction::Ltr) => "ltr".to_string(),
         CssProperty::Direction(Direction::Rtl) => "rtl".to_string(),
@@ -144,8 +167,6 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::FontStyle(FontStyle::Normal) => "normal".to_string(),
         CssProperty::FontStyle(FontStyle::Italic) => "italic".to_string(),
         CssProperty::FontStyle(FontStyle::Oblique) => "oblique".to_string(),
-        CssProperty::PlaceholderColor(PlaceholderColor::Auto) => "auto".to_string(),
-        CssProperty::PlaceholderColor(PlaceholderColor::Color(color)) => fmt_color(*color),
         CssProperty::TextShadow(shadow) => fmt_text_shadow(*shadow),
         CssProperty::FontSizeFit(FontSizeFit::None) => "none".to_string(),
         CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) => format!("{}px {}px", fmt_num(*min), fmt_num(*max)),
@@ -161,21 +182,33 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::Visibility(Visibility::Visible) => "visible".to_string(),
         CssProperty::Visibility(Visibility::Hidden) => "hidden".to_string(),
         CssProperty::BackgroundImage(image) | CssProperty::MaskImage(image) => compound::fmt_background_image(image),
-        CssProperty::BackgroundSize(size) => compound::fmt_background_size(*size),
-        CssProperty::BackgroundPosition(pos) | CssProperty::ObjectPosition(pos) => {
+        CssProperty::BackgroundSize(size) | CssProperty::MaskSize(size) => compound::fmt_background_size(*size),
+        CssProperty::BackgroundPosition(pos) | CssProperty::MaskPosition(pos) | CssProperty::ObjectPosition(pos) => {
             compound::fmt_background_position(*pos)
         }
-        CssProperty::BackgroundRepeat(repeat) => compound::fmt_background_repeat(*repeat),
-        CssProperty::BackgroundClip(BackgroundBox::BorderBox) => "border-box".to_string(),
-        CssProperty::BackgroundClip(BackgroundBox::PaddingBox) => "padding-box".to_string(),
-        CssProperty::BackgroundClip(BackgroundBox::ContentBox) => "content-box".to_string(),
+        CssProperty::BackgroundRepeat(repeat) | CssProperty::MaskRepeat(repeat) => {
+            compound::fmt_background_repeat(*repeat)
+        }
+        CssProperty::BackgroundOrigin(value) | CssProperty::BackgroundClip(value) | CssProperty::MaskOrigin(value) => {
+            compound::fmt_background_box(*value).to_string()
+        }
+        CssProperty::MaskClip(value) => compound::fmt_mask_clip(*value).to_string(),
         CssProperty::ObjectFit(value) => fmt_object_fit(*value).to_string(),
         CssProperty::ImageRendering(UiImageSampler::Smooth) => "auto".to_string(),
         CssProperty::ImageRendering(UiImageSampler::Pixelated) => "pixelated".to_string(),
         CssProperty::BoxShadow(shadows) => compound::fmt_box_shadows(shadows),
         CssProperty::Content(GeneratedContent::None) => "none".to_string(),
+        CssProperty::Content(GeneratedContent::Normal) => "normal".to_string(),
         CssProperty::Content(GeneratedContent::Text(text)) => fmt_quoted_string(text),
         CssProperty::Content(GeneratedContent::Attr(name)) => format!("attr({name})"),
+        CssProperty::Content(GeneratedContent::Parts(parts)) => parts
+            .iter()
+            .map(|part| match part {
+                GeneratedContentPart::Text(text) => fmt_quoted_string(text),
+                GeneratedContentPart::Attr(name) => format!("attr({name})"),
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
         CssProperty::Transform(list) => compound::fmt_transform_list(list),
         CssProperty::TransformOrigin(origin) | CssProperty::PerspectiveOrigin(origin) => {
             format!("{} {}", fmt_len(origin.x), fmt_len(origin.y))
@@ -250,7 +283,23 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         | CssProperty::ScrollbarHoverTrackColor(value)
         | CssProperty::ScrollbarButtonColor(value)
         | CssProperty::ScrollbarHoverButtonColor(value)
-        | CssProperty::ScrollbarActiveButtonColor(value) => fmt_scrollbar_color(*value),
+        | CssProperty::ScrollbarActiveButtonColor(value) => fmt_auto_color(*value),
+        CssProperty::ScrollbarWidth(ScrollbarWidth::Auto) => "auto".to_string(),
+        CssProperty::ScrollbarWidth(ScrollbarWidth::Thin) => "thin".to_string(),
+        CssProperty::ScrollbarWidth(ScrollbarWidth::None) => "none".to_string(),
+        CssProperty::ScrollbarColor(ScrollbarColors::Auto) => "auto".to_string(),
+        CssProperty::ScrollbarColor(ScrollbarColors::Custom { thumb, track }) => {
+            format!("{} {}", fmt_color(*thumb), fmt_color(*track))
+        }
+        CssProperty::ScrollbarGutter(ScrollbarGutter::Auto) => "auto".to_string(),
+        CssProperty::ScrollbarGutter(ScrollbarGutter::Stable) => "stable".to_string(),
+        CssProperty::ScrollbarGutter(ScrollbarGutter::StableBothEdges) => "stable both-edges".to_string(),
+        CssProperty::ScrollBehavior(ScrollBehavior::Auto) => "auto".to_string(),
+        CssProperty::ScrollBehavior(ScrollBehavior::Smooth) => "smooth".to_string(),
+        CssProperty::ScrollSnapType(value) => compound::fmt_scroll_snap_type(*value),
+        CssProperty::ScrollSnapAlign(value) => compound::fmt_scroll_snap_align(*value),
+        CssProperty::OverflowAnchor(OverflowAnchor::Auto) => "auto".to_string(),
+        CssProperty::OverflowAnchor(OverflowAnchor::None) => "none".to_string(),
         CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::None) => "none".to_string(),
         CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::Triangle) => "triangle".to_string(),
         CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),
@@ -321,13 +370,50 @@ fn fmt_motion_and_cue_property(property: &CssProperty) -> String {
     }
 }
 
-fn fmt_grid_span(start: Option<i16>, end: Option<i16>) -> String {
-    match (start, end) {
-        (None, None) => "auto".to_string(),
-        (Some(s), None) => s.to_string(),
-        (None, Some(e)) => format!("auto / {e}"),
-        (Some(s), Some(e)) => format!("{s} / {e}"),
+fn fmt_corner_radius(value: CornerRadius) -> String {
+    if value.x == value.y {
+        fmt_len(value.x)
+    } else {
+        format!("{} {}", fmt_len(value.x), fmt_len(value.y))
     }
+}
+
+fn fmt_grid_edge(edge: &GridEdge) -> String {
+    match edge {
+        GridEdge::Auto => "auto".to_string(),
+        GridEdge::Line(line) => line.to_string(),
+        GridEdge::Span(span) => format!("span {span}"),
+        GridEdge::Named(name) => name.clone(),
+        GridEdge::NamedLine { index, name } => format!("{index} {name}"),
+        GridEdge::NamedSpan { count, name } => format!("span {count} {name}"),
+    }
+}
+
+fn fmt_grid_placement(spec: &GridPlacementSpec) -> String {
+    if spec.end == GridEdge::Auto {
+        fmt_grid_edge(&spec.start)
+    } else {
+        format!("{} / {}", fmt_grid_edge(&spec.start), fmt_grid_edge(&spec.end))
+    }
+}
+
+fn fmt_grid_template_areas(areas: &GridTemplateAreas) -> String {
+    if areas.0.is_empty() {
+        return "none".to_string();
+    }
+    areas
+        .0
+        .iter()
+        .map(|row| {
+            let line = row
+                .iter()
+                .map(|cell| cell.as_deref().unwrap_or("."))
+                .collect::<Vec<_>>()
+                .join(" ");
+            fmt_quoted_string(&line)
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn fmt_grid_auto_flow(flow: GridAutoFlow) -> &'static str {
@@ -603,6 +689,7 @@ pub(super) fn fmt_len(value: LengthPercentage) -> String {
     match value {
         LengthPercentage::Px(px) => format!("{}px", fmt_num(px)),
         LengthPercentage::Percent(pct) => format!("{}%", fmt_num(pct)),
+        LengthPercentage::Calc(id) => id.format_css(),
     }
 }
 
@@ -610,7 +697,13 @@ fn fmt_len_auto(value: LengthPercentageAuto) -> String {
     match value {
         LengthPercentageAuto::Px(px) => format!("{}px", fmt_num(px)),
         LengthPercentageAuto::Percent(pct) => format!("{}%", fmt_num(pct)),
+        LengthPercentageAuto::Calc(id) => id.format_css(),
         LengthPercentageAuto::Auto => "auto".to_string(),
+        LengthPercentageAuto::None => "none".to_string(),
+        LengthPercentageAuto::MinContent => "min-content".to_string(),
+        LengthPercentageAuto::MaxContent => "max-content".to_string(),
+        LengthPercentageAuto::FitContent => "fit-content".to_string(),
+        LengthPercentageAuto::Content => "content".to_string(),
     }
 }
 
@@ -734,6 +827,20 @@ fn fmt_display(v: Display) -> &'static str {
         Display::Flex => "flex",
         Display::Grid => "grid",
         Display::Block => "block",
+        Display::Inline => "inline",
+        Display::InlineBlock => "inline-block",
+        Display::InlineFlex => "inline-flex",
+        Display::InlineGrid => "inline-grid",
+        Display::FlowRoot => "flow-root",
+        Display::Contents => "contents",
+        Display::ListItem => "list-item",
+        Display::Table => "table",
+        Display::InlineTable => "inline-table",
+        Display::TableHeaderGroup => "table-header-group",
+        Display::TableRowGroup => "table-row-group",
+        Display::TableFooterGroup => "table-footer-group",
+        Display::TableRow => "table-row",
+        Display::TableCell => "table-cell",
         Display::None => "none",
     }
 }
@@ -755,6 +862,10 @@ fn fmt_justify_content(v: JustifyContent) -> &'static str {
         JustifyContent::SpaceBetween => "space-between",
         JustifyContent::SpaceAround => "space-around",
         JustifyContent::SpaceEvenly => "space-evenly",
+        JustifyContent::Normal => "normal",
+        JustifyContent::Start => "start",
+        JustifyContent::End => "end",
+        JustifyContent::Stretch => "stretch",
     }
 }
 
@@ -765,6 +876,11 @@ fn fmt_align_items(v: AlignItems) -> &'static str {
         AlignItems::Center => "center",
         AlignItems::Stretch => "stretch",
         AlignItems::Baseline => "baseline",
+        AlignItems::Normal => "normal",
+        AlignItems::Start => "start",
+        AlignItems::End => "end",
+        AlignItems::SelfStart => "self-start",
+        AlignItems::SelfEnd => "self-end",
     }
 }
 
@@ -785,6 +901,9 @@ fn fmt_align_content(v: AlignContent) -> &'static str {
         AlignContent::SpaceAround => "space-around",
         AlignContent::SpaceEvenly => "space-evenly",
         AlignContent::Stretch => "stretch",
+        AlignContent::Normal => "normal",
+        AlignContent::Start => "start",
+        AlignContent::End => "end",
     }
 }
 
@@ -795,10 +914,10 @@ fn fmt_scrollbar_length(v: ScrollbarLength) -> String {
     }
 }
 
-fn fmt_scrollbar_color(v: ScrollbarColor) -> String {
+fn fmt_auto_color(v: AutoColor) -> String {
     match v {
-        ScrollbarColor::Auto => "auto".to_string(),
-        ScrollbarColor::Color(c) => fmt_color(c),
+        AutoColor::Auto => "auto".to_string(),
+        AutoColor::Color(c) => fmt_color(c),
     }
 }
 

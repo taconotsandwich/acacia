@@ -9,7 +9,7 @@
 
 use super::*;
 use crate::dimension::{Angle, angle};
-use crate::transform::{Perspective, Scale, TransformList, TransformOp, TransformOrigin, Translate};
+use crate::transform::{Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
 
 /// The centre of an axis, which is what every omitted transform origin is.
 const CENTER: LengthPercentage = LengthPercentage::Percent(50.0);
@@ -93,10 +93,38 @@ fn match_transform_function<'i>(
         TransformOp::Scale(1.0, parse_number(input).map_err(|()| ParseError::custom(()))?)
     } else if name.eq_ignore_ascii_case("rotate") || name.eq_ignore_ascii_case("rotatez") {
         TransformOp::Rotate(angle(input).map_err(|()| ParseError::custom(()))?)
+    } else if name.eq_ignore_ascii_case("skew") {
+        let ax = angle(input).map_err(|()| ParseError::custom(()))?;
+        let ay = second_argument(input, angle)?.unwrap_or(Angle::ZERO);
+        skew_op(ax, ay)?
+    } else if name.eq_ignore_ascii_case("skewx") {
+        skew_op(angle(input).map_err(|()| ParseError::custom(()))?, Angle::ZERO)?
+    } else if name.eq_ignore_ascii_case("skewy") {
+        skew_op(Angle::ZERO, angle(input).map_err(|()| ParseError::custom(()))?)?
+    } else if name.eq_ignore_ascii_case("matrix") {
+        let mut affine = [0.0; 6];
+        for (index, entry) in affine.iter_mut().enumerate() {
+            if index > 0 {
+                comma(input)?;
+            }
+            *entry = parse_number(input).map_err(|()| ParseError::custom(()))?;
+        }
+        TransformOp::Matrix3d(Transform::from_affine(affine).matrix())
     } else {
         return Err(ParseError::custom(()));
     };
     Ok((op, None))
+}
+
+fn skew_op(ax: Angle, ay: Angle) -> Result<TransformOp, ParseError<()>> {
+    let tx = ax.radians().tan();
+    let ty = ay.radians().tan();
+    if !tx.is_finite() || !ty.is_finite() {
+        return Err(ParseError::custom(()));
+    }
+    Ok(TransformOp::Matrix3d(
+        Transform::from_affine([1.0, ty, tx, 1.0, 0.0, 0.0]).matrix(),
+    ))
 }
 
 /// The 3D function named `name` read from its arguments, or `None` when
@@ -168,7 +196,7 @@ fn comma<'i>(input: &mut Parser<'i>) -> Result<(), ParseError<()>> {
 fn parse_length<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     match parse_length_percentage(input)? {
         LengthPercentage::Px(value) => Ok(value),
-        LengthPercentage::Percent(_) => Err(()),
+        LengthPercentage::Percent(_) | LengthPercentage::Calc(_) => Err(()),
     }
 }
 
@@ -287,7 +315,7 @@ fn parse_origin_component<'i>(input: &mut Parser<'i>) -> Result<OriginComponent,
 fn match_origin_keyword(ident: &str) -> Option<OriginComponent> {
     let start = LengthPercentage::Percent(0.0);
     let end = LengthPercentage::Percent(100.0);
-    match ident {
+    match ident.to_ascii_lowercase().as_str() {
         "left" => Some(OriginComponent::Horizontal(start)),
         "right" => Some(OriginComponent::Horizontal(end)),
         "top" => Some(OriginComponent::Vertical(start)),

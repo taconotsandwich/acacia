@@ -16,12 +16,19 @@ macro_rules! rows_outline {
         240, "outline-width", OutlineWidth -> outline_width,
             grammar pixels!(parse_outline_width => CssProperty::OutlineWidth, at least 0.0),
             initial "0px",
+            animate Length,
             kinds [LengthPercentage], editor control::LENGTH, damage PAINT;
 
         241, "outline-color", OutlineColor -> outline_color,
             grammar grammar!(parse_color_or_current => CssProperty::OutlineColor,
                 values ["currentcolor"]),
             initial "currentcolor",
+            animate Color with (
+                |style| $crate::animation::color_or_current_read(style.outline_color, style.color),
+                |style, value| {
+                    $crate::animation::color_or_current_write(&mut style.outline_color, style.color, value);
+                }
+            ),
             kinds [Keyword, Color], editor control::COLOR, damage PAINT;
 
         242, "outline-style", OutlineStyle -> outline_style,
@@ -33,6 +40,7 @@ macro_rules! rows_outline {
         243, "outline-offset", OutlineOffset -> outline_offset,
             grammar pixels!(parse_outline_offset => CssProperty::OutlineOffset, at least f32::MIN),
             initial "0px",
+            animate Length,
             kinds [LengthPercentage], editor control::LENGTH, damage PAINT;
 
         }

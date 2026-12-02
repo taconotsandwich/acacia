@@ -99,11 +99,7 @@ pub fn style(view: MountedDom<'_>, node: u32, computed: &mut ComputedStyle) {
 }
 
 fn resolve(length: LengthPercentageAuto, extent: f32, auto: f32) -> f32 {
-    match length {
-        LengthPercentageAuto::Px(value) => value,
-        LengthPercentageAuto::Percent(value) => value * extent / 100.0,
-        LengthPercentageAuto::Auto => auto,
-    }
+    length.resolve_definite(extent).unwrap_or(auto)
 }
 
 fn extent(state: &MountedUiInstance, owner: u32) -> Option<f32> {
@@ -156,10 +152,7 @@ fn box_extra(state: &MountedUiInstance, owner: u32, pane: u32) -> f32 {
         .taffy_node
         .map(|id| state.layout_tree.content_box(id).0)
         .unwrap_or(0.0);
-    let resolve = |value: LengthPercentage| match value {
-        LengthPercentage::Px(value) => value,
-        LengthPercentage::Percent(value) => value * width / 100.0,
-    };
+    let resolve = |value: LengthPercentage| value.resolve(width);
     if axis(state.view(), owner) == 0 {
         resolve(style.padding.left)
             + resolve(style.padding.right)

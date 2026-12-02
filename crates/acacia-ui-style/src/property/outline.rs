@@ -28,3 +28,28 @@ impl OutlineStyle {
         !matches!(self, Self::None)
     }
 }
+
+/// CSS `border-*-style`: how a box's edge border is drawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BorderStyle {
+    /// No border is drawn.
+    #[default]
+    None,
+    /// Suppresses border drawing identically to `none` in flat boxes.
+    Hidden,
+    /// One unbroken stroke.
+    Solid,
+    /// A run of dots.
+    Dotted,
+    /// A run of dashes.
+    Dashed,
+    /// Two parallel strokes.
+    Double,
+}
+
+impl BorderStyle {
+    /// Whether a border in this style takes ink.
+    pub const fn draws(self) -> bool {
+        !matches!(self, Self::None | Self::Hidden)
+    }
+}

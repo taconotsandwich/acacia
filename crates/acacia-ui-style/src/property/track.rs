@@ -66,6 +66,7 @@ pub enum TrackRepeat {
 pub enum TrackComponent {
     Single(TrackSize),
     Repeat { count: TrackRepeat, tracks: Vec<TrackSize> },
+    LineNames(Vec<String>),
 }
 
 /// Validate the shared template grammar without expanding fixed repetitions.
@@ -96,6 +97,12 @@ pub fn valid_track_template(components: &[TrackComponent]) -> bool {
                     return false;
                 };
                 count
+            }
+            TrackComponent::LineNames(names) => {
+                if names.is_empty() {
+                    return false;
+                }
+                0
             }
         };
         let Some(total) = expanded.checked_add(additional) else {

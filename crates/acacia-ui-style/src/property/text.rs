@@ -322,3 +322,45 @@ pub enum TextRendering {
     OptimizeLegibility,
     GeometricPrecision,
 }
+
+/// CSS `text-decoration-skip-ink`: whether underlines and overlines avoid glyph descenders.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextDecorationSkipInk {
+    #[default]
+    Auto,
+    None,
+}
+
+/// CSS `list-style-type`: marker style for list items.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ListStyleType {
+    #[default]
+    Disc,
+    Circle,
+    Square,
+    Decimal,
+    None,
+}
+
+/// CSS `list-style-position`: placement of list markers relative to the principal box.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ListStylePosition {
+    #[default]
+    Outside,
+    Inside,
+}
+
+/// CSS `vertical-align`: inline-level or table-cell vertical alignment.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum VerticalAlign {
+    #[default]
+    Baseline,
+    Top,
+    Middle,
+    Bottom,
+    Sub,
+    Super,
+    TextTop,
+    TextBottom,
+    Length(super::LengthPercentage),
+}

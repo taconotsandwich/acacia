@@ -29,3 +29,13 @@ pub enum MaskMode {
     /// removes as much as an opaque black one.
     Luminance,
 }
+
+/// CSS `mask-clip`: which box, if any, clips the mask painting area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum MaskClip {
+    #[default]
+    BorderBox,
+    PaddingBox,
+    ContentBox,
+    NoClip,
+}

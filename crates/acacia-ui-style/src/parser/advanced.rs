@@ -1,30 +1,136 @@
 use super::*;
 /// `<grid-line> [ / <grid-line> ]?`, one grid item's area on one axis.
-///
-/// Omitting the second line leaves the end edge `auto`, which CSS reads as one
-/// track from the start edge, and lets `grid-column: auto` say the whole axis
-/// is up to automatic placement.
-pub(crate) fn parse_grid_line<'i>(input: &mut Parser<'i>) -> Result<GridLine, ()> {
+pub(crate) fn parse_grid_line<'i>(input: &mut Parser<'i>) -> Result<GridPlacementSpec, ()> {
     let start = parse_grid_line_value(input)?;
     let end = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
         parse_grid_line_value(input)?
     } else {
-        None
+        GridEdge::Auto
     };
-    Ok(GridLine { start, end })
+    Ok(GridPlacementSpec { start, end })
 }
 
-/// `auto | <integer>`, one edge of a grid item's area. `auto` is [`None`].
-///
-/// Grid lines are numbered from 1 at the start of the explicit grid and -1 at
-/// its end, so there is no line 0 and no fractional line: both are refused
-/// rather than silently rounded into a line the author did not write.
-pub(crate) fn parse_grid_line_value<'i>(input: &mut Parser<'i>) -> Result<Option<i16>, ()> {
+/// One edge of a CSS `<grid-line>` declaration:
+/// `auto | <custom-ident> | <integer> && <custom-ident>? | span && [ <integer> || <custom-ident> ]`.
+pub(crate) fn parse_grid_line_value<'i>(input: &mut Parser<'i>) -> Result<GridEdge, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
-        return Ok(None);
+        return Ok(GridEdge::Auto);
     }
-    let line = input.expect_integer().map_err(|_| ())?;
-    i16::try_from(line).ok().filter(|line| *line != 0).map(Some).ok_or(())
+    let mut span = false;
+    let mut number: Option<i16> = None;
+    let mut name: Option<String> = None;
+    while !input.is_exhausted() {
+        let state = input.state();
+        if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+            input.reset(&state);
+            break;
+        }
+        let Ok(token) = input.next() else {
+            break;
+        };
+        match token {
+            Token::Ident(ident) => {
+                if ident.eq_ignore_ascii_case("span") {
+                    if span {
+                        return Err(());
+                    }
+                    span = true;
+                } else if matches!(
+                    ident.to_ascii_lowercase().as_str(),
+                    "auto" | "inherit" | "initial" | "unset" | "revert" | "default"
+                ) || name.is_some()
+                {
+                    return Err(());
+                } else {
+                    name = Some(ident.as_ref().to_owned());
+                }
+            }
+            Token::Number {
+                int_value: Some(value), ..
+            } if *value != 0 => {
+                if number.is_some() {
+                    return Err(());
+                }
+                number = Some(i16::try_from(*value).map_err(|_| ())?);
+            }
+            _ => return Err(()),
+        }
+    }
+    match (span, number, name) {
+        (true, Some(n), None) if n > 0 => Ok(GridEdge::Span(n as u16)),
+        (true, None, Some(name)) => Ok(GridEdge::NamedSpan { count: 1, name }),
+        (true, Some(n), Some(name)) if n > 0 => Ok(GridEdge::NamedSpan { count: n as u16, name }),
+        (false, Some(n), None) => Ok(GridEdge::Line(n)),
+        (false, None, Some(name)) => Ok(GridEdge::Named(name)),
+        (false, Some(index), Some(name)) => Ok(GridEdge::NamedLine { index, name }),
+        _ => Err(()),
+    }
+}
+
+/// `none | <string>+`: CSS `grid-template-areas`.
+pub(crate) fn parse_grid_template_areas<'i>(input: &mut Parser<'i>) -> Result<GridTemplateAreas, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(GridTemplateAreas::default());
+    }
+    let mut rows = Vec::new();
+    while !input.is_exhausted() {
+        let raw = input.expect_string().map_err(|_| ())?.as_ref().to_owned();
+        rows.push(parse_grid_area_row(&raw)?);
+    }
+    build_grid_template_areas(rows)
+}
+
+pub(crate) fn parse_grid_area_row(raw: &str) -> Result<Vec<Option<String>>, ()> {
+    let mut cells = Vec::new();
+    for token in raw.split_ascii_whitespace() {
+        if token.bytes().all(|b| b == b'.') {
+            cells.push(None);
+        } else if token.chars().next().is_some_and(|c| !c.is_ascii_digit())
+            && token
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || !c.is_ascii())
+        {
+            cells.push(Some(token.to_owned()));
+        } else {
+            return Err(());
+        }
+    }
+    if cells.is_empty() { Err(()) } else { Ok(cells) }
+}
+
+pub(crate) fn build_grid_template_areas(rows: Vec<Vec<Option<String>>>) -> Result<GridTemplateAreas, ()> {
+    let Some(first) = rows.first() else {
+        return Err(());
+    };
+    let cols = first.len();
+    if cols == 0 || rows.iter().any(|row| row.len() != cols) {
+        return Err(());
+    }
+    let mut bounds: std::collections::BTreeMap<&str, (usize, usize, usize, usize, usize)> =
+        std::collections::BTreeMap::new();
+    for (r, row) in rows.iter().enumerate() {
+        for (c, cell) in row.iter().enumerate() {
+            if let Some(name) = cell.as_deref() {
+                let entry = bounds.entry(name).or_insert((r, r, c, c, 0));
+                entry.0 = entry.0.min(r);
+                entry.1 = entry.1.max(r);
+                entry.2 = entry.2.min(c);
+                entry.3 = entry.3.max(c);
+                entry.4 += 1;
+            }
+        }
+    }
+    for (name, (r0, r1, c0, c1, count)) in bounds {
+        if count != (r1 - r0 + 1) * (c1 - c0 + 1) {
+            return Err(());
+        }
+        for row in &rows[r0..=r1] {
+            if row[c0..=c1].iter().any(|cell| cell.as_deref() != Some(name)) {
+                return Err(());
+            }
+        }
+    }
+    Ok(GridTemplateAreas(rows))
 }
 
 /// `row | column | dense | row dense | column dense`.
@@ -34,7 +140,7 @@ pub(crate) fn parse_grid_line_value<'i>(input: &mut Parser<'i>) -> Result<Option
 pub(crate) fn parse_grid_auto_flow<'i>(input: &mut Parser<'i>) -> Result<GridAutoFlow, ()> {
     let column = {
         let ident = input.expect_ident().map_err(|_| ())?;
-        match ident.as_ref() {
+        match ident.to_ascii_lowercase().as_str() {
             "row" => false,
             "column" => true,
             "dense" => return Ok(GridAutoFlow::RowDense),
@@ -58,7 +164,7 @@ pub(crate) fn parse_grid_auto_flow<'i>(input: &mut Parser<'i>) -> Result<GridAut
 pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchAction, ()> {
     let mut next = {
         let ident = input.expect_ident().map_err(|_| ())?;
-        match ident.as_ref() {
+        match ident.to_ascii_lowercase().as_str() {
             "auto" => return Ok(TouchAction::Auto),
             "none" => return Ok(TouchAction::None),
             "manipulation" => return Ok(TouchAction::Manipulation),
@@ -84,7 +190,7 @@ pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchActi
             _ => pinch = true,
         }
         next = input
-            .try_parse(|input| input.expect_ident().map(|ident| ident.as_ref().to_owned()))
+            .try_parse(|input| input.expect_ident().map(|ident| ident.to_ascii_lowercase()))
             .ok();
     }
     Ok(match (pan_x, pan_y, pinch) {
@@ -203,7 +309,7 @@ fn parse_material_property_input<'i>(input: &mut Parser<'i>) -> Result<acacia_va
         return Ok(vec_val);
     }
     if let Ok(color) = input.try_parse(|i| -> Result<Color, ()> {
-        let c = crate::parser::values::parse_color(i)?;
+        let c = crate::parser::color::parse_color(i)?;
         i.expect_exhausted().map_err(|_| ())?;
         Ok(c)
     }) {
@@ -309,54 +415,76 @@ fn parse_cursor_keyword<'i>(input: &mut Parser<'i>) -> Result<Cursor, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     Cursor::KEYWORDS
         .into_iter()
-        .find(|(spelling, _)| *spelling == ident.as_ref())
+        .find(|(spelling, _)| ident.eq_ignore_ascii_case(spelling))
         .map(|(_, shape)| shape)
         .ok_or(())
 }
 
-/// `none | <string> | attr(<ident>)`: what a derived box holds.
-///
-/// The three answers are the three a box can be given: no box, a box holding
-/// the text the author wrote, and a box holding what the document gave one
-/// attribute of the owner. `attr()` names the attribute here and is read
-/// later, against the element the rule was written on, because the parser has
-/// no element. Anything else -- a counter, an image, a list of pieces -- is
-/// refused, so a rule asking for one is dropped with a diagnostic instead of
-/// deriving a box that shows something other than what was asked for.
+/// `normal | none | [ <string> | attr(<ident>) ]+`: what a derived box holds.
 pub(crate) fn parse_content<'i>(input: &mut Parser<'i>) -> Result<GeneratedContent, ()> {
-    if let Ok(text) = input.try_parse(|i| i.expect_string().map(|text| text.as_ref().to_owned())) {
-        return Ok(GeneratedContent::Text(text));
+    if input
+        .try_parse(|i| {
+            i.expect_ident_matching("normal").map_err(|_| ())?;
+            if i.is_exhausted() { Ok(()) } else { Err(()) }
+        })
+        .is_ok()
+    {
+        return Ok(GeneratedContent::Normal);
     }
-    if input.try_parse(|i| i.expect_function_matching("attr")).is_ok() {
-        let name = input
-            .parse_nested_block(|inner| {
-                inner
-                    .expect_ident()
-                    .map(|name| name.as_ref().to_owned())
-                    .map_err(|error| error.into())
-            })
-            .map_err(|_: ParseError<()>| ())?;
-        return Ok(GeneratedContent::Attr(name));
+    if input
+        .try_parse(|i| {
+            i.expect_ident_matching("none").map_err(|_| ())?;
+            if i.is_exhausted() { Ok(()) } else { Err(()) }
+        })
+        .is_ok()
+    {
+        return Ok(GeneratedContent::None);
     }
-    input
-        .expect_ident_matching("none")
-        .map(|()| GeneratedContent::None)
-        .map_err(|_| ())
+    let mut parts = Vec::new();
+    while !input.is_exhausted() {
+        if let Ok(text) = input.try_parse(|i| i.expect_string().map(|text| text.as_ref().to_owned())) {
+            parts.push(GeneratedContentPart::Text(text));
+        } else if input.try_parse(|i| i.expect_function_matching("attr")).is_ok() {
+            let name = input
+                .parse_nested_block(|inner| {
+                    inner
+                        .expect_ident()
+                        .map(|name| name.as_ref().to_owned())
+                        .map_err(|error| error.into())
+                })
+                .map_err(|_: ParseError<()>| ())?;
+            parts.push(GeneratedContentPart::Attr(name));
+        } else {
+            return Err(());
+        }
+    }
+    match parts.len() {
+        0 => Err(()),
+        1 => Ok(match parts.pop().unwrap() {
+            GeneratedContentPart::Text(text) => GeneratedContent::Text(text),
+            GeneratedContentPart::Attr(name) => GeneratedContent::Attr(name),
+        }),
+        _ => Ok(GeneratedContent::Parts(parts)),
+    }
 }
 
 pub(crate) fn parse_background_size<'i>(input: &mut Parser<'i>) -> Result<BackgroundSize, ()> {
-    let size = if input.try_parse(|i| i.expect_ident_matching("cover")).is_ok() {
-        BackgroundSize::Cover
+    let size = parse_background_size_inner(input)?;
+    background_value_complete(input).then_some(size).ok_or(())
+}
+
+pub(crate) fn parse_background_size_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundSize, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("cover")).is_ok() {
+        Ok(BackgroundSize::Cover)
     } else if input.try_parse(|i| i.expect_ident_matching("contain")).is_ok() {
-        BackgroundSize::Contain
+        Ok(BackgroundSize::Contain)
     } else {
         let width = parse_background_size_value(input)?;
         let height = input
             .try_parse(parse_background_size_value)
             .unwrap_or(BackgroundSizeValue::Auto);
-        BackgroundSize::Explicit { width, height }
-    };
-    background_value_complete(input).then_some(size).ok_or(())
+        Ok(BackgroundSize::Explicit { width, height })
+    }
 }
 
 fn parse_background_size_value<'i>(input: &mut Parser<'i>) -> Result<BackgroundSizeValue, ()> {
@@ -419,7 +547,7 @@ pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPos
 }
 
 fn parse_background_position_token<'i>(input: &mut Parser<'i>) -> Result<BackgroundPositionToken, ()> {
-    if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.as_ref().to_owned())) {
+    if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.to_ascii_lowercase())) {
         return match ident.as_str() {
             "left" => Ok(BackgroundPositionToken::Left),
             "right" => Ok(BackgroundPositionToken::Right),
@@ -545,27 +673,31 @@ fn parse_edge_offset_background_position(tokens: &[BackgroundPositionToken]) -> 
 }
 
 pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
-    let repeat = if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
-        BackgroundRepeat {
+    let repeat = parse_background_repeat_inner(input)?;
+    background_value_complete(input).then_some(repeat).ok_or(())
+}
+
+pub(crate) fn parse_background_repeat_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
+        Ok(BackgroundRepeat {
             x: UiBackgroundRepeatStyle::Repeat,
             y: UiBackgroundRepeatStyle::NoRepeat,
-        }
+        })
     } else if input.try_parse(|i| i.expect_ident_matching("repeat-y")).is_ok() {
-        BackgroundRepeat {
+        Ok(BackgroundRepeat {
             x: UiBackgroundRepeatStyle::NoRepeat,
             y: UiBackgroundRepeatStyle::Repeat,
-        }
+        })
     } else {
         let x = parse_background_repeat_style(input)?;
         let y = input.try_parse(parse_background_repeat_style).unwrap_or(x);
-        BackgroundRepeat { x, y }
-    };
-    background_value_complete(input).then_some(repeat).ok_or(())
+        Ok(BackgroundRepeat { x, y })
+    }
 }
 
 fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<UiBackgroundRepeatStyle, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "repeat" => Ok(UiBackgroundRepeatStyle::Repeat),
         "no-repeat" => Ok(UiBackgroundRepeatStyle::NoRepeat),
         "space" => Ok(UiBackgroundRepeatStyle::Space),
@@ -621,7 +753,7 @@ pub(crate) fn parse_single_box_shadow<'i>(input: &mut Parser<'i>) -> Result<BoxS
 pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension { value, ref unit, .. } if unit.eq_ignore_ascii_case("px") => Ok(value),
+        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit).ok_or(()),
         Token::Number { value: 0.0, .. } => Ok(0.0),
         _ => Err(()),
     }

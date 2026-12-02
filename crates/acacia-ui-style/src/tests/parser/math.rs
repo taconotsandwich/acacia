@@ -62,10 +62,10 @@ fn a_math_function_may_be_written_in_a_runtime_override() {
 fn a_math_function_of_the_wrong_dimension_is_reported() {
     for css in [
         "calc(1 + 2)",
-        "calc(100% - 20px)",
+        "calc(10deg + 20px)",
         "calc(10px * 2px)",
         "calc(10px / 0)",
-        "min(10px, 5%)",
+        "min(10px, 5s)",
     ] {
         let (sheet, diags) = parse_stylesheet_with_diagnostics(&format!(".x {{ width: {css}; }}"));
         assert!(sheet.rules[0].declarations.is_empty(), "{css}");
@@ -73,6 +73,47 @@ fn a_math_function_of_the_wrong_dimension_is_reported() {
         assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue, "{css}");
         assert_eq!(diags[0].property.as_deref(), Some("width"), "{css}");
     }
+}
+
+#[test]
+fn mixed_length_percentage_calc_expressions_and_physical_units_work() {
+    let CssProperty::Width(LengthPercentageAuto::Calc(calc_id)) = single_property(".x { width: calc(100% - 20px); }")
+    else {
+        panic!("expected mixed CalcId on width");
+    };
+    assert!((calc_id.evaluate(200.0) - 180.0).abs() < 1e-4);
+    assert_eq!(
+        CssProperty::Width(LengthPercentageAuto::Calc(calc_id)).format_css(),
+        "calc(100% - 20px)"
+    );
+
+    // Structural deduplication: parsing equivalent expressions reuses the same CalcId,
+    // and serde round-trips back to the same CalcId.
+    let CssProperty::Width(LengthPercentageAuto::Calc(calc_id2)) =
+        single_property(".x { width: calc(100% - 20px); }")
+    else {
+        panic!("expected CalcId");
+    };
+    assert_eq!(calc_id, calc_id2);
+    let bytes = postcard::to_allocvec(&LengthPercentage::Calc(calc_id)).unwrap();
+    let round_tripped: LengthPercentage = postcard::from_bytes(&bytes).unwrap();
+    assert_eq!(round_tripped, LengthPercentage::Calc(calc_id));
+
+    let CssProperty::Width(LengthPercentageAuto::Calc(min_id)) = single_property(".x { width: min(50%, 120px); }")
+    else {
+        panic!("expected min CalcId");
+    };
+    assert!((min_id.evaluate(400.0) - 120.0).abs() < 1e-4);
+    assert!((min_id.evaluate(100.0) - 50.0).abs() < 1e-4);
+
+    // Physical units convert cleanly at 96 DPI.
+    assert_eq!(single_property(".x { width: 1in; }"), CssProperty::Width(LengthPercentageAuto::Px(96.0)));
+    assert_eq!(single_property(".x { width: 12pt; }"), CssProperty::Width(LengthPercentageAuto::Px(16.0)));
+    assert_eq!(single_property(".x { width: 1pc; }"), CssProperty::Width(LengthPercentageAuto::Px(16.0)));
+    assert!(matches!(
+        single_property(".x { width: calc(2.54cm + 25.4mm + 101.6q); }"),
+        CssProperty::Width(LengthPercentageAuto::Px(px)) if (px - 288.0).abs() < 1e-2
+    ));
 }
 
 /// `auto` and the keywords around it still win where they are written: a math

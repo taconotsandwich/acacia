@@ -11,11 +11,12 @@ macro_rules! rows_transform {
         // afterwards, so a changed transform costs a repaint and no relayout.
         // It does not inherit -- the subtree is mapped by its ancestor's
         // matrix, which is a different thing from every descendant carrying a
-        // copy of it -- and it is discrete, because the engine has no
-        // interpolation kind that moves a list of operations.
+        // copy of it -- and it interpolates pairwise over matching operations
+        // or by matrix decomposition when the operation lists differ.
         230, "transform", Transform -> transform,
             grammar grammar!(parse_transform => CssProperty::Transform),
             initial "none",
+            animate Transform,
             kinds [TransformList], editor control::TEXT, damage PAINT;
 
         // The point every one of a box's transforms happens about. Percentages
@@ -25,6 +26,7 @@ macro_rules! rows_transform {
         231, "transform-origin", TransformOrigin -> transform_origin,
             grammar grammar!(parse_transform_origin => CssProperty::TransformOrigin),
             initial "50% 50%",
+            animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;
 
         // `translate`, `rotate` and `scale` are the three operations
@@ -34,16 +36,19 @@ macro_rules! rows_transform {
         232, "translate", Translate -> translate,
             grammar grammar!(parse_translate => CssProperty::Translate),
             initial "none",
+            animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;
 
         233, "scale", Scale -> scale,
             grammar grammar!(parse_scale => CssProperty::Scale),
             initial "none",
+            animate Vector,
             kinds [Number], editor control::TEXT, damage PAINT;
 
         234, "rotate", Rotate -> rotate,
             grammar grammar!(parse_rotate => CssProperty::Rotate),
             initial "none",
+            animate Number,
             kinds [Angle], editor control::TEXT, damage PAINT;
 
         }

@@ -397,6 +397,9 @@ enum UiFilterItemKind size=4 align=4 repr=u32 lifetime=inline
   variant Opacity = 4
   variant Saturate = 5
   variant DropShadow = 6
+  variant Sepia = 7
+  variant Invert = 8
+  variant HueRotate = 9
 
 union UiFilterItem size=48 align=4 discriminant=UiFilterItemKind payload_offset=4 payload_size=44 lifetime=inline
   variant Blur = 0 payload=UiLengthPercentage
@@ -406,6 +409,9 @@ union UiFilterItem size=48 align=4 discriminant=UiFilterItemKind payload_offset=
   variant Opacity = 4 payload=f32
   variant Saturate = 5 payload=f32
   variant DropShadow = 6 payload=UiDropShadow
+  variant Sepia = 7 payload=f32
+  variant Invert = 8 payload=f32
+  variant HueRotate = 9 payload=f32
 
 record UiFilterList size=8 align=4 lifetime=arena
   field items: UiSliceRef element=UiFilterItem offset=0 size=8 align=4 lifetime=arena

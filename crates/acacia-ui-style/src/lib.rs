@@ -29,6 +29,7 @@ pub use authoring::{
     STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION, keyword_identity, keyword_spellings,
     style_authoring_fragment,
 };
+pub use calc::{CalcId, LengthCalc, resolve_taffy_ptr};
 pub use cascade::{
     StructuralMatches, StyleContext, StyleResolver, any_rule_targets, condition_flip_readers, container_flip_readers,
     state_flip_reach, structural_matches,
@@ -40,7 +41,7 @@ pub use dimension::{Angle, parse_angle, parse_time};
 pub use env::EnvError;
 pub use keyframes::{Animation, KeyframeBlock, KeyframesRule, animations};
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
-pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerPrecision};
+pub use media::{ColorScheme, HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerPrecision};
 pub use parser::{
     CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet, parse_container_condition,
     parse_inline_style, parse_inline_style_with_diagnostics, parse_media_condition, parse_style_rule, parse_stylesheet,
@@ -53,18 +54,22 @@ pub use property::registry::{
 };
 pub use property::{
     AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AlignContent, AlignItems, Appearance, AudioCue, AudioCueSlot,
-    AudioCueSlotMeta, AudioCueSource, AudioCues, BackgroundBox, BackgroundImage, BackgroundPosition,
+    AudioCueSlotMeta, AudioCueSource, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
-    BorderImageWidthValue, BoxShadow, BoxSizing, ClipPath, ColorOrCurrent, ContainerType, Corners, CssProperty, Cursor,
-    CursorImage, Direction, Display, DropShadow, FillMode, FilterList, FilterOp, FlexDirection, FlexWrap, FontSizeFit,
-    FontStyle, GeneratedContent, Gradient, GradientGeometry, GradientStop, GridAutoFlow, GridLine, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, MaskMode, MaterialSource,
-    OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection,
-    PointerEvents, Position, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion, ScrollbarStyle,
-    ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ShapeRadius, Sides, TextAlign, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    BorderImageWidthValue, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear, ClipPath, ColorOrCurrent,
+    ContainerType, CornerRadius, Corners, CssProperty, Cursor, CursorImage, Direction, Display, DropShadow, FillMode,
+    FilterList, FilterOp, FlexDirection, FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent,
+    GeneratedContentPart, Gradient, GradientColorSpace, GradientGeometry, GradientStop, GridAutoFlow, GridEdge,
+    GridLine, GridPlacementSpec, GridTemplateAreas, HueInterpolation, Isolation, IterationCount, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, ListStylePosition, ListStyleType, MaskClip,
+    MaskMode, MaterialSource, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll,
+    PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue,
+    ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter,
+    ScrollbarLength, ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility,
+    ScrollbarWidth, ShapeRadius, Sides, TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, VerticalAlign,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};

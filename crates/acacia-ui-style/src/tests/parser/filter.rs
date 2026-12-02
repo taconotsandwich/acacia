@@ -97,20 +97,28 @@ fn an_amount_no_stronger_than_the_whole_is_clamped_to_it() {
 fn a_filter_function_the_engine_does_not_implement_is_refused() {
     // Refusing drops the whole declaration with a diagnostic. Applying the
     // half that was understood would be worse: an author who asked for an
-    // inverted blur would silently get the blur alone.
-    for refused in [
-        "hue-rotate(90deg)",
-        "invert(100%)",
-        "sepia(60%)",
-        "url(#sharpen)",
-        "blur(4px) invert(1)",
-        "",
-    ] {
+    // unsupported URL filter alongside a blur would silently get the blur alone.
+    for refused in ["url(#sharpen)", "blur(4px) url(#sharpen)", ""] {
         assert!(
             filter(refused).is_none(),
             "`filter: {refused}` is not a filter this engine draws"
         );
     }
+
+    assert_eq!(
+        filter("hue-rotate(90deg) invert(100%) sepia(60%) hue-rotate() invert() sepia() hue-rotate(0)")
+            .expect("CSS color filters parse")
+            .ops(),
+        &[
+            FilterOp::HueRotate(crate::dimension::Angle::from_degrees(90.0).unwrap()),
+            FilterOp::Invert(1.0),
+            FilterOp::Sepia(0.6),
+            FilterOp::HueRotate(crate::dimension::Angle::ZERO),
+            FilterOp::Invert(1.0),
+            FilterOp::Sepia(1.0),
+            FilterOp::HueRotate(crate::dimension::Angle::ZERO),
+        ]
+    );
 }
 
 #[test]

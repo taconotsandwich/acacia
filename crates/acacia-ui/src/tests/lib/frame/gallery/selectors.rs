@@ -38,6 +38,8 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (PseudoElement, "before"),
             (PseudoElement, "after"),
             (PseudoElement, "selection"),
+            (PseudoElement, "placeholder"),
+            (PseudoElement, "backdrop"),
         ],
     },
 ];
@@ -121,4 +123,20 @@ fn generated() {
         assert!(!world.resource::<UiDrawList>().text_instances.is_empty());
     }
     a_selection_rule_replaces_the_fill_the_runtime_would_have_drawn();
+    let placeholder_markup = r#"<html><head><style>
+        html, body { margin: 0; display: flex; }
+        #f { width: 120px; height: 24px; color: red; }
+        #f::placeholder { color: #00ff00; }
+        dialog::backdrop { background-color: rgb(0 0 0 / 0.5); }
+    </style></head><body><input id="f" type="text" placeholder="HI"></input><dialog></dialog></body></html>"#;
+    let (mut world, entity) = input_canvas(placeholder_markup, 200, 100);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    ui_paint_system(&mut world);
+    let field = node_index(&world, entity, "#f");
+    assert_eq!(
+        canvas(&world, entity).nodes[field as usize].placeholder_color,
+        Some(acacia_core::Color::GREEN)
+    );
 }

@@ -115,7 +115,7 @@ impl<'a> TypedValue<'a> {
     pub(crate) fn pixels(&self) -> Option<f32> {
         match self.length()? {
             LengthPercentage::Px(value) => Some(value),
-            LengthPercentage::Percent(_) => None,
+            LengthPercentage::Percent(_) | LengthPercentage::Calc(_) => None,
         }
     }
 
@@ -183,9 +183,14 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
+    GridPlacementSpec,
+    GridTemplateAreas,
     FontSizeFit,
     BackgroundSize,
     BackgroundRepeat,
+    ScrollbarColors,
+    ScrollSnapType,
+    ScrollSnapAlign,
     Sides<BorderImageWidthValue>,
     Vec<IterationCount>,
     Vec<PlaybackDirection>,
@@ -199,14 +204,36 @@ impl FromStyleValue for LengthPercentage {
     }
 }
 
+impl FromStyleValue for CornerRadius {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        LengthPercentage::from_typed_value(value).map(Self::circular)
+    }
+}
+
 impl FromStyleValue for LengthPercentageAuto {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         if value.is_keyword("auto") {
             return Some(Self::Auto);
         }
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
+        if value.is_keyword("min-content") {
+            return Some(Self::MinContent);
+        }
+        if value.is_keyword("max-content") {
+            return Some(Self::MaxContent);
+        }
+        if value.is_keyword("fit-content") {
+            return Some(Self::FitContent);
+        }
+        if value.is_keyword("content") {
+            return Some(Self::Content);
+        }
         match value.length()? {
             LengthPercentage::Px(value) => Some(Self::Px(value)),
             LengthPercentage::Percent(value) => Some(Self::Percent(value)),
+            LengthPercentage::Calc(id) => Some(Self::Calc(id)),
         }
     }
 }
@@ -346,6 +373,7 @@ impl FromStyleValue for LineHeight {
         match value.length()? {
             LengthPercentage::Px(value) => Some(Self::Px(value)),
             LengthPercentage::Percent(value) => Some(Self::Percent(value)),
+            LengthPercentage::Calc(_) => None,
         }
     }
 }
@@ -378,7 +406,7 @@ impl FromStyleValue for ScrollbarLength {
     }
 }
 
-impl FromStyleValue for ScrollbarColor {
+impl FromStyleValue for AutoColor {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         if value.is_keyword("auto") {
             return Some(Self::Auto);
@@ -392,15 +420,6 @@ impl FromStyleValue for ScrollbarColor {
 impl FromStyleValue for ScrollbarTransition {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         value.is_keyword("none").then(Self::default)
-    }
-}
-
-impl FromStyleValue for PlaceholderColor {
-    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        if value.is_keyword("auto") {
-            return Some(Self::Auto);
-        }
-        Some(Self::Color(value.color()?))
     }
 }
 
@@ -486,7 +505,7 @@ impl FromStyleValue for Vec<TrackSize> {
                 .iter()
                 .map(|track| match track {
                     TrackComponent::Single(size) => Some(*size),
-                    TrackComponent::Repeat { .. } => None,
+                    TrackComponent::Repeat { .. } | TrackComponent::LineNames(_) => None,
                 })
                 .collect(),
             _ => None,
@@ -564,6 +583,274 @@ impl FromStyleValue for OutlineStyle {
             _ if value.is_keyword("solid") => Some(Self::Solid),
             _ if value.is_keyword("dotted") => Some(Self::Dotted),
             _ if value.is_keyword("dashed") => Some(Self::Dashed),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for BorderStyle {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ if value.is_keyword("hidden") => Some(Self::Hidden),
+            _ if value.is_keyword("solid") => Some(Self::Solid),
+            _ if value.is_keyword("dotted") => Some(Self::Dotted),
+            _ if value.is_keyword("dashed") => Some(Self::Dashed),
+            _ if value.is_keyword("double") => Some(Self::Double),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for Float {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ if value.is_keyword("left") => Some(Self::Left),
+            _ if value.is_keyword("right") => Some(Self::Right),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for Clear {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ if value.is_keyword("left") => Some(Self::Left),
+            _ if value.is_keyword("right") => Some(Self::Right),
+            _ if value.is_keyword("both") => Some(Self::Both),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for VerticalAlign {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("baseline") => Some(Self::Baseline),
+            _ if value.is_keyword("top") => Some(Self::Top),
+            _ if value.is_keyword("middle") => Some(Self::Middle),
+            _ if value.is_keyword("bottom") => Some(Self::Bottom),
+            _ if value.is_keyword("sub") => Some(Self::Sub),
+            _ if value.is_keyword("super") => Some(Self::Super),
+            _ if value.is_keyword("text-top") => Some(Self::TextTop),
+            _ if value.is_keyword("text-bottom") => Some(Self::TextBottom),
+            _ => Some(Self::Length(value.length()?)),
+        }
+    }
+}
+
+impl FromStyleValue for BoxDecorationBreak {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("slice") => Some(Self::Slice),
+            _ if value.is_keyword("clone") => Some(Self::Clone),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for Isolation {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("auto") => Some(Self::Auto),
+            _ if value.is_keyword("isolate") => Some(Self::Isolate),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for MaskClip {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("border-box") => Some(Self::BorderBox),
+            _ if value.is_keyword("padding-box") => Some(Self::PaddingBox),
+            _ if value.is_keyword("content-box") => Some(Self::ContentBox),
+            _ if value.is_keyword("no-clip") => Some(Self::NoClip),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for TextDecorationSkipInk {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("auto") => Some(Self::Auto),
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for ListStyleType {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("disc") => Some(Self::Disc),
+            _ if value.is_keyword("circle") => Some(Self::Circle),
+            _ if value.is_keyword("square") => Some(Self::Square),
+            _ if value.is_keyword("decimal") => Some(Self::Decimal),
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for ListStylePosition {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("outside") => Some(Self::Outside),
+            _ if value.is_keyword("inside") => Some(Self::Inside),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for ScrollbarWidth {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("auto") => Some(Self::Auto),
+            _ if value.is_keyword("thin") => Some(Self::Thin),
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for ScrollbarGutter {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("auto") => Some(Self::Auto),
+            _ if value.is_keyword("stable") => Some(Self::Stable),
+            _ if value.is_keyword("stable both-edges") => Some(Self::StableBothEdges),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for ScrollBehavior {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("auto") => Some(Self::Auto),
+            _ if value.is_keyword("smooth") => Some(Self::Smooth),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for OverflowAnchor {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("auto") => Some(Self::Auto),
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for ContainerType {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("normal") => Some(Self::Normal),
+            _ if value.is_keyword("inline-size") => Some(Self::InlineSize),
+            _ if value.is_keyword("size") => Some(Self::Size),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for FlexDirection {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("row") => Some(Self::Row),
+            _ if value.is_keyword("column") => Some(Self::Column),
+            _ if value.is_keyword("row-reverse") => Some(Self::RowReverse),
+            _ if value.is_keyword("column-reverse") => Some(Self::ColumnReverse),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for FlexWrap {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("nowrap") => Some(Self::NoWrap),
+            _ if value.is_keyword("wrap") => Some(Self::Wrap),
+            _ if value.is_keyword("wrap-reverse") => Some(Self::WrapReverse),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for JustifyContent {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("flex-start") => Some(Self::FlexStart),
+            _ if value.is_keyword("flex-end") => Some(Self::FlexEnd),
+            _ if value.is_keyword("center") => Some(Self::Center),
+            _ if value.is_keyword("space-between") => Some(Self::SpaceBetween),
+            _ if value.is_keyword("space-around") => Some(Self::SpaceAround),
+            _ if value.is_keyword("space-evenly") => Some(Self::SpaceEvenly),
+            _ if value.is_keyword("normal") => Some(Self::Normal),
+            _ if value.is_keyword("start") => Some(Self::Start),
+            _ if value.is_keyword("end") => Some(Self::End),
+            _ if value.is_keyword("stretch") => Some(Self::Stretch),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for AlignItems {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("flex-start") => Some(Self::FlexStart),
+            _ if value.is_keyword("flex-end") => Some(Self::FlexEnd),
+            _ if value.is_keyword("center") => Some(Self::Center),
+            _ if value.is_keyword("stretch") => Some(Self::Stretch),
+            _ if value.is_keyword("baseline") => Some(Self::Baseline),
+            _ if value.is_keyword("normal") => Some(Self::Normal),
+            _ if value.is_keyword("start") => Some(Self::Start),
+            _ if value.is_keyword("end") => Some(Self::End),
+            _ if value.is_keyword("self-start") => Some(Self::SelfStart),
+            _ if value.is_keyword("self-end") => Some(Self::SelfEnd),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for Option<AlignItems> {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("auto") {
+            return Some(None);
+        }
+        AlignItems::from_typed_value(value).map(Some)
+    }
+}
+
+impl FromStyleValue for AlignContent {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("flex-start") => Some(Self::FlexStart),
+            _ if value.is_keyword("flex-end") => Some(Self::FlexEnd),
+            _ if value.is_keyword("center") => Some(Self::Center),
+            _ if value.is_keyword("space-between") => Some(Self::SpaceBetween),
+            _ if value.is_keyword("space-around") => Some(Self::SpaceAround),
+            _ if value.is_keyword("space-evenly") => Some(Self::SpaceEvenly),
+            _ if value.is_keyword("stretch") => Some(Self::Stretch),
+            _ if value.is_keyword("normal") => Some(Self::Normal),
+            _ if value.is_keyword("start") => Some(Self::Start),
+            _ if value.is_keyword("end") => Some(Self::End),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for FontStyle {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("normal") => Some(Self::Normal),
+            _ if value.is_keyword("italic") => Some(Self::Italic),
+            _ if value.is_keyword("oblique") => Some(Self::Oblique),
             _ => None,
         }
     }

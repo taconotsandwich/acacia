@@ -14,7 +14,7 @@ macro_rules! rows_generated {
         // nothing between one text and another to be part way through.
         220, "content", Content -> content,
             grammar grammar!(parse_content => CssProperty::Content),
-            initial "none",
+            initial "normal",
             kinds [String], editor control::TEXT, damage LAYOUT | PAINT;
 
         }

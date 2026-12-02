@@ -27,6 +27,8 @@ public enum UiPropertyId : uint
     OverscrollBehaviorY = 15,
     ScrollbarVisibility = 16,
     Appearance = 17,
+    Float = 18,
+    Clear = 19,
 
     FlexDirection = 20,
     FlexWrap = 21,
@@ -41,6 +43,8 @@ public enum UiPropertyId : uint
     RowGap = 30,
     ColumnGap = 31,
     Order = 32,
+    JustifyItems = 33,
+    JustifySelf = 34,
 
     GridTemplateColumns = 40,
     GridTemplateRows = 41,
@@ -49,6 +53,7 @@ public enum UiPropertyId : uint
     GridAutoColumns = 44,
     GridAutoRows = 45,
     GridAutoFlow = 46,
+    GridTemplateAreas = 47,
 
     Width = 60,
     Height = 61,
@@ -100,6 +105,7 @@ public enum UiPropertyId : uint
     BackgroundPosition = 153,
     BackgroundRepeat = 154,
     BackgroundClip = 155,
+    BackgroundOrigin = 156,
 
     Color = 170,
     FontFamily = 171,
@@ -121,7 +127,6 @@ public enum UiPropertyId : uint
     Direction = 186,
     TextTransform = 187,
     FontStyle = 188,
-    PlaceholderColor = 189,
 
     Opacity = 190,
     BoxShadow = 191,
@@ -160,6 +165,11 @@ public enum UiPropertyId : uint
 
     MaskImage = 260,
     MaskMode = 261,
+    MaskOrigin = 262,
+    MaskClip = 263,
+    MaskSize = 264,
+    MaskPosition = 265,
+    MaskRepeat = 266,
 
     Filter = 270,
     BackdropFilter = 271,
@@ -189,9 +199,13 @@ public enum UiPropertyId : uint
     ScrollbarButtonStep = 300,
     ScrollbarTrackPress = 301,
     ScrollbarTransition = 302,
+    ScrollbarWidth = 303,
+    ScrollbarColor = 304,
+    ScrollbarGutter = 305,
 
     MixBlendMode = 320,
     Material = 321,
+    Isolation = 322,
 
     Fill = 340,
     FillRule = 341,
@@ -201,6 +215,13 @@ public enum UiPropertyId : uint
     TextShadow = 362,
     FontSizeFit = 363,
     TextRendering = 364,
+    TextUnderlineOffset = 365,
+    TextDecorationSkipInk = 366,
+
+    ScrollBehavior = 380,
+    ScrollSnapType = 381,
+    ScrollSnapAlign = 382,
+    OverflowAnchor = 383,
 
     Perspective = 440,
     PerspectiveOrigin = 441,
@@ -239,6 +260,19 @@ public enum UiPropertyId : uint
     AudioCueAnimationCancel = 487,
 
     AudioCueVolume = 490,
+
+    BorderTopStyle = 500,
+    BorderRightStyle = 501,
+    BorderBottomStyle = 502,
+    BorderLeftStyle = 503,
+
+    VerticalAlign = 510,
+    TextIndent = 511,
+    ListStyleType = 512,
+    ListStylePosition = 513,
+
+    BoxDecorationBreak = 530,
+    AccentColor = 531,
 
     Text = 1000,
     Value = 1001,

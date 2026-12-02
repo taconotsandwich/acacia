@@ -1,8 +1,10 @@
 use crate::property::{
-    BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue,
-    BorderImageSliceValue, BorderImageWidthValue, BoxShadow, ClipPath, FilterList, FilterOp, GradientGeometry,
-    LinearDirection, ScrollbarMotion, ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent,
-    TrackRepeat, TrackSize,
+    BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize,
+    BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
+    FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, LinearDirection,
+    ListStyleType, MaskClip, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness,
+    ScrollSnapType, ScrollbarMotion, ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent,
+    TrackRepeat, TrackSize, VerticalAlign,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
@@ -54,6 +56,7 @@ pub(super) fn fmt_track_components(components: &[TrackComponent]) -> String {
                 };
                 format!("repeat({count}, {})", fmt_track_sizes(tracks))
             }
+            TrackComponent::LineNames(names) => format!("[{}]", names.join(" ")),
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -105,6 +108,8 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                 })
                 .collect::<Vec<_>>()
                 .join(", ");
+            let prefix = if grad.repeating { "repeating-" } else { "" };
+            let interp = fmt_gradient_interpolation(grad.color_space, grad.hue_interpolation);
             match grad.geometry {
                 GradientGeometry::Linear { direction } => {
                     let dir = match direction {
@@ -115,7 +120,7 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                             format!("to {v} {h}")
                         }
                     };
-                    format!("linear-gradient({dir}, {stops})")
+                    format!("{prefix}linear-gradient({dir}{interp}, {stops})")
                 }
                 GradientGeometry::Radial { shape, center } => {
                     let shape = match shape {
@@ -123,17 +128,46 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                         UiRadialGradientShape::Ellipse => "ellipse",
                     };
                     format!(
-                        "radial-gradient({shape} at {}, {stops})",
+                        "{prefix}radial-gradient({shape} at {}{interp}, {stops})",
                         fmt_background_position(center)
                     )
                 }
                 GradientGeometry::Conic { from, center } => format!(
-                    "conic-gradient(from {}deg at {}, {stops})",
+                    "{prefix}conic-gradient(from {}deg at {}{interp}, {stops})",
                     fmt_num(from.degrees()),
                     fmt_background_position(center)
                 ),
             }
         }
+    }
+}
+
+fn fmt_gradient_interpolation(space: GradientColorSpace, hue: HueInterpolation) -> String {
+    if space == GradientColorSpace::Srgb {
+        return String::new();
+    }
+    let space_str = match space {
+        GradientColorSpace::Srgb => "srgb",
+        GradientColorSpace::SrgbLinear => "srgb-linear",
+        GradientColorSpace::Oklab => "oklab",
+        GradientColorSpace::Oklch => "oklch",
+        GradientColorSpace::Hsl => "hsl",
+        GradientColorSpace::Hwb => "hwb",
+    };
+    let polar = matches!(
+        space,
+        GradientColorSpace::Oklch | GradientColorSpace::Hsl | GradientColorSpace::Hwb
+    );
+    if polar && hue != HueInterpolation::Shorter {
+        let hue_str = match hue {
+            HueInterpolation::Shorter => "shorter",
+            HueInterpolation::Longer => "longer",
+            HueInterpolation::Increasing => "increasing",
+            HueInterpolation::Decreasing => "decreasing",
+        };
+        format!(" in {space_str} {hue_str} hue")
+    } else {
+        format!(" in {space_str}")
     }
 }
 
@@ -177,6 +211,115 @@ pub(super) fn fmt_background_repeat(repeat: BackgroundRepeat) -> String {
         x.to_string()
     } else {
         format!("{x} {y}")
+    }
+}
+
+pub(super) fn fmt_border_style(v: BorderStyle) -> &'static str {
+    match v {
+        BorderStyle::None => "none",
+        BorderStyle::Hidden => "hidden",
+        BorderStyle::Solid => "solid",
+        BorderStyle::Dotted => "dotted",
+        BorderStyle::Dashed => "dashed",
+        BorderStyle::Double => "double",
+    }
+}
+
+pub(super) fn fmt_float(v: Float) -> &'static str {
+    match v {
+        Float::None => "none",
+        Float::Left => "left",
+        Float::Right => "right",
+    }
+}
+
+pub(super) fn fmt_clear(v: Clear) -> &'static str {
+    match v {
+        Clear::None => "none",
+        Clear::Left => "left",
+        Clear::Right => "right",
+        Clear::Both => "both",
+    }
+}
+
+pub(super) fn fmt_vertical_align(v: VerticalAlign) -> String {
+    match v {
+        VerticalAlign::Baseline => "baseline".to_string(),
+        VerticalAlign::Top => "top".to_string(),
+        VerticalAlign::Middle => "middle".to_string(),
+        VerticalAlign::Bottom => "bottom".to_string(),
+        VerticalAlign::Sub => "sub".to_string(),
+        VerticalAlign::Super => "super".to_string(),
+        VerticalAlign::TextTop => "text-top".to_string(),
+        VerticalAlign::TextBottom => "text-bottom".to_string(),
+        VerticalAlign::Length(len) => fmt_len(len),
+    }
+}
+
+pub(super) fn fmt_background_box(v: BackgroundBox) -> &'static str {
+    match v {
+        BackgroundBox::BorderBox => "border-box",
+        BackgroundBox::PaddingBox => "padding-box",
+        BackgroundBox::ContentBox => "content-box",
+    }
+}
+
+pub(super) fn fmt_mask_clip(v: MaskClip) -> &'static str {
+    match v {
+        MaskClip::BorderBox => "border-box",
+        MaskClip::PaddingBox => "padding-box",
+        MaskClip::ContentBox => "content-box",
+        MaskClip::NoClip => "no-clip",
+    }
+}
+
+pub(super) fn fmt_list_style_type(v: ListStyleType) -> &'static str {
+    match v {
+        ListStyleType::Disc => "disc",
+        ListStyleType::Circle => "circle",
+        ListStyleType::Square => "square",
+        ListStyleType::Decimal => "decimal",
+        ListStyleType::None => "none",
+    }
+}
+
+pub(super) fn fmt_scroll_snap_type(v: ScrollSnapType) -> String {
+    match v {
+        ScrollSnapType::None => "none".to_string(),
+        ScrollSnapType::Typed { axis, strictness } => {
+            let axis = match axis {
+                ScrollSnapAxis::X => "x",
+                ScrollSnapAxis::Y => "y",
+                ScrollSnapAxis::Block => "block",
+                ScrollSnapAxis::Inline => "inline",
+                ScrollSnapAxis::Both => "both",
+            };
+            match strictness {
+                ScrollSnapStrictness::Proximity => axis.to_string(),
+                ScrollSnapStrictness::Mandatory => format!("{axis} mandatory"),
+            }
+        }
+    }
+}
+
+fn fmt_scroll_snap_align_val(v: ScrollSnapAlignValue) -> &'static str {
+    match v {
+        ScrollSnapAlignValue::None => "none",
+        ScrollSnapAlignValue::Start => "start",
+        ScrollSnapAlignValue::End => "end",
+        ScrollSnapAlignValue::Center => "center",
+    }
+}
+
+pub(super) fn fmt_scroll_snap_align(v: ScrollSnapAlign) -> String {
+    if v.block == v.inline {
+        fmt_scroll_snap_align_val(v.block).to_string()
+    } else {
+        format!(
+            "{} {}",
+            fmt_scroll_snap_align_val(v.block),
+            fmt_scroll_snap_align_val(v.inline)
+        )
     }
 }
 
@@ -353,6 +496,9 @@ pub(super) fn fmt_filters(list: &FilterList) -> String {
             FilterOp::Grayscale(v) => format!("grayscale({})", fmt_num(*v)),
             FilterOp::Opacity(v) => format!("opacity({})", fmt_num(*v)),
             FilterOp::Saturate(v) => format!("saturate({})", fmt_num(*v)),
+            FilterOp::Sepia(v) => format!("sepia({})", fmt_num(*v)),
+            FilterOp::Invert(v) => format!("invert({})", fmt_num(*v)),
+            FilterOp::HueRotate(a) => format!("hue-rotate({}deg)", fmt_num(a.degrees())),
             FilterOp::DropShadow(s) => format!(
                 "drop-shadow({}px {}px {}px {})",
                 fmt_num(s.offset_x),

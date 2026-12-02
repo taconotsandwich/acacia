@@ -11,6 +11,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::ColorOrCurrent;
+use crate::dimension::Angle;
 
 /// How far outside its own content a blur reads, as a multiple of its radius.
 ///
@@ -40,6 +41,12 @@ pub enum FilterOp {
     /// Scale the distance from luminance by this multiplier; 0 is greyscale
     /// and above 1 is more colourful than the source.
     Saturate(f32),
+    /// Warm sepia tone in `[0, 1]`.
+    Sepia(f32),
+    /// Color inversion fraction in `[0, 1]`.
+    Invert(f32),
+    /// Hue rotation angle.
+    HueRotate(Angle),
     /// Draw a blurred, offset copy of the subtree's alpha in one colour
     /// beneath the subtree.
     DropShadow(DropShadow),
@@ -78,7 +85,14 @@ impl FilterOp {
             Self::DropShadow(shadow) => {
                 shadow.offset_x.abs().max(shadow.offset_y.abs()) + shadow.deviation() * BLUR_REACH
             }
-            Self::Brightness(_) | Self::Contrast(_) | Self::Grayscale(_) | Self::Opacity(_) | Self::Saturate(_) => 0.0,
+            Self::Brightness(_)
+            | Self::Contrast(_)
+            | Self::Grayscale(_)
+            | Self::Opacity(_)
+            | Self::Saturate(_)
+            | Self::Sepia(_)
+            | Self::Invert(_)
+            | Self::HueRotate(_) => 0.0,
         }
     }
 }

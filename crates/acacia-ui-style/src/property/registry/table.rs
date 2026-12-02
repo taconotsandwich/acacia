@@ -18,6 +18,7 @@ use crate::computed::ComputedStyle;
 use crate::parser::advanced::*;
 use crate::parser::animation::*;
 use crate::parser::clip_path::*;
+use crate::parser::color::*;
 use crate::parser::filter::*;
 use crate::parser::gradient::*;
 use crate::parser::grid_tracks::*;
@@ -80,9 +81,17 @@ mod drawing;
 #[macro_use]
 mod text_paint;
 #[macro_use]
+mod scroll_motion;
+#[macro_use]
 mod transform_3d;
 #[macro_use]
 mod audio_cues;
+#[macro_use]
+mod border_style;
+#[macro_use]
+mod typography;
+#[macro_use]
+mod decoration;
 use audio_cues::{cue_changed, read_cue};
 
 properties! {
@@ -112,7 +121,11 @@ properties! {
         rows_layer_effects,
         rows_drawing,
         rows_text_paint,
+        rows_scroll_motion,
         rows_transform_3d,
         rows_audio_cues,
+        rows_border_style,
+        rows_typography,
+        rows_decoration,
     ]
 }

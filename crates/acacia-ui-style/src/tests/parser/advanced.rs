@@ -136,7 +136,7 @@ fn parses_background_repeat_axis_forms() {
 fn rejects_background_values_without_supported_semantics() {
     for css in [
         ".x { background-size: -1px; }",
-        ".x { background-size: 10q; }",
+        ".x { background-size: 10bogus; }",
         ".x { background-repeat: repeat banana; }",
         ".x { background-position: left right top; }",
     ] {
@@ -361,51 +361,76 @@ fn touch_action_permissions_intersect() {
     );
 }
 
-/// A grid line is `auto` or a numbered line. Omitting the second line leaves
-/// the end edge automatic, which is CSS's one-track-from-the-start rule.
 #[test]
 fn parses_the_lines_a_grid_item_is_placed_between() {
     for (value, expected) in [
         (
             "auto",
-            GridLine {
-                start: None,
-                end: None,
+            GridPlacementSpec {
+                start: GridEdge::Auto,
+                end: GridEdge::Auto,
             },
         ),
         (
             "3",
-            GridLine {
-                start: Some(3),
-                end: None,
+            GridPlacementSpec {
+                start: GridEdge::Line(3),
+                end: GridEdge::Auto,
             },
         ),
         (
             "-2",
-            GridLine {
-                start: Some(-2),
-                end: None,
+            GridPlacementSpec {
+                start: GridEdge::Line(-2),
+                end: GridEdge::Auto,
             },
         ),
         (
             "2 / 4",
-            GridLine {
-                start: Some(2),
-                end: Some(4),
+            GridPlacementSpec {
+                start: GridEdge::Line(2),
+                end: GridEdge::Line(4),
             },
         ),
         (
             "auto / 4",
-            GridLine {
-                start: None,
-                end: Some(4),
+            GridPlacementSpec {
+                start: GridEdge::Auto,
+                end: GridEdge::Line(4),
             },
         ),
         (
             "2 / auto",
-            GridLine {
-                start: Some(2),
-                end: None,
+            GridPlacementSpec {
+                start: GridEdge::Line(2),
+                end: GridEdge::Auto,
+            },
+        ),
+        (
+            "span 2",
+            GridPlacementSpec {
+                start: GridEdge::Span(2),
+                end: GridEdge::Auto,
+            },
+        ),
+        (
+            "first / span 3 col",
+            GridPlacementSpec {
+                start: GridEdge::Named(String::from("first")),
+                end: GridEdge::NamedSpan {
+                    count: 3,
+                    name: String::from("col"),
+                },
+            },
+        ),
+        (
+            "2 header",
+            GridPlacementSpec {
+                start: GridEdge::NamedLine {
+                    index: 2,
+                    name: String::from("header"),
+                },
+                end: GridEdge::Auto,
             },
         ),
     ] {
@@ -419,10 +444,7 @@ fn parses_the_lines_a_grid_item_is_placed_between() {
 
 #[test]
 fn a_grid_line_that_names_no_line_is_refused() {
-    // Lines are numbered from 1 at the start of the explicit grid and -1 at its
-    // end, so there is no line 0 and no line between two of them: rounding one
-    // into the nearest line would place a box where nobody asked for it.
-    for value in ["0", "1.5", "2 / 0", "span 2", "first"] {
+    for value in ["0", "1.5", "2 / 0", "span 0", "span -1", "span"] {
         let css = format!(".x {{ grid-row: {value}; }}");
         let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
         assert!(
@@ -431,6 +453,37 @@ fn a_grid_line_that_names_no_line_is_refused() {
         );
         assert!(!diagnostics.is_empty(), "`grid-row: {value}` must say why");
     }
+}
+
+#[test]
+fn parses_grid_template_areas_and_line_names() {
+    assert_eq!(
+        single_property(r#".x { grid-template-areas: "header header" "nav main" ". footer"; }"#),
+        CssProperty::GridTemplateAreas(GridTemplateAreas(vec![
+            vec![Some(String::from("header")), Some(String::from("header"))],
+            vec![Some(String::from("nav")), Some(String::from("main"))],
+            vec![None, Some(String::from("footer"))],
+        ]))
+    );
+    // Non-rectangular / ragged area matrices are invalid.
+    for bad in [
+        r#".x { grid-template-areas: "a a" "a b"; }"#,
+        r#".x { grid-template-areas: "a . a"; }"#,
+        r#".x { grid-template-areas: "a a" "b"; }"#,
+    ] {
+        let (sheet, _) = parse_stylesheet_with_diagnostics(bad);
+        assert!(sheet.rules[0].declarations.is_empty(), "{bad} must be refused");
+    }
+    assert_eq!(
+        single_property(".x { grid-template-columns: [start] 100px [mid] 1fr [end]; }"),
+        CssProperty::GridTemplateColumns(vec![
+            TrackComponent::LineNames(vec![String::from("start")]),
+            TrackComponent::Single(TrackSize::single(TrackBreadth::Px(100.0))),
+            TrackComponent::LineNames(vec![String::from("mid")]),
+            TrackComponent::Single(TrackSize::single(TrackBreadth::Fr(1.0))),
+            TrackComponent::LineNames(vec![String::from("end")]),
+        ])
+    );
 }
 
 fn picture(url: &str, hotspot: Option<[f32; 2]>, fallback: Cursor) -> Cursor {

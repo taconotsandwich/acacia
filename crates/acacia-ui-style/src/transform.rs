@@ -452,10 +452,7 @@ pub enum BackfaceVisibility {
 }
 
 fn resolve(length: LengthPercentage, reference: f32) -> f32 {
-    match length {
-        LengthPercentage::Px(px) => px,
-        LengthPercentage::Percent(percent) => reference * percent / 100.0,
-    }
+    length.resolve(reference)
 }
 
 #[cfg(test)]

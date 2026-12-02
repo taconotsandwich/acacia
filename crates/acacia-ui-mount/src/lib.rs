@@ -38,8 +38,8 @@ pub use acacia_ui_core::{
 };
 use acacia_ui_core::{css_loader, dom};
 pub use acacia_ui_style::{
-    AudioCue, AudioCueSlot, AudioCueSource, AudioCues, HoverKind, MediaEnvironment, PointerPrecision, custom_state_id,
-    custom_state_name, intern_custom_state, keyword_identity, longhand_id,
+    AudioCue, AudioCueSlot, AudioCueSource, AudioCues, ColorScheme, HoverKind, MediaEnvironment, PointerPrecision,
+    custom_state_id, custom_state_name, intern_custom_state, keyword_identity, longhand_id,
 };
 pub use action_events::{
     UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionQueueExt, UiActionRecord, UiActionSink,

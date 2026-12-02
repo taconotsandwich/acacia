@@ -10,25 +10,48 @@ impl fmt::Display for CanonicalSelector {
 
 impl ToCss for CanonicalSelector {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
-        for (index, compound) in self.compounds.iter().enumerate().rev() {
-            for simple in &compound.simple {
-                simple.to_css(dest)?;
-            }
-            if index > 0 {
-                dest.write_str(match self.compounds[index - 1].relation {
-                    Some(Relation::Child) => " > ",
-                    Some(Relation::Descendant) => " ",
-                    Some(Relation::NextSibling) => " + ",
-                    Some(Relation::LaterSibling) => " ~ ",
-                    None => return Err(fmt::Error),
-                })?;
-            }
-        }
+        write_compounds(&self.compounds, dest, false)?;
         if let Some(pseudo) = self.pseudo {
             pseudo.to_css(dest)?;
         }
         Ok(())
     }
+}
+
+fn write_compounds<W: fmt::Write>(compounds: &[Compound], dest: &mut W, relative: bool) -> fmt::Result {
+    for (index, compound) in compounds.iter().enumerate().rev() {
+        let is_leading_anchor =
+            relative && index + 1 == compounds.len() && compound.simple.as_slice() == [Simple::RelativeAnchor];
+        if !is_leading_anchor {
+            for simple in &compound.simple {
+                simple.to_css(dest)?;
+            }
+        }
+        if index > 0 {
+            dest.write_str(match (is_leading_anchor, compounds[index - 1].relation) {
+                (true, Some(Relation::Child)) => "> ",
+                (true, Some(Relation::Descendant)) => "",
+                (true, Some(Relation::NextSibling)) => "+ ",
+                (true, Some(Relation::LaterSibling)) => "~ ",
+                (false, Some(Relation::Child)) => " > ",
+                (false, Some(Relation::Descendant)) => " ",
+                (false, Some(Relation::NextSibling)) => " + ",
+                (false, Some(Relation::LaterSibling)) => " ~ ",
+                (_, None) => return Err(fmt::Error),
+            })?;
+        }
+    }
+    Ok(())
+}
+
+fn write_selector_list<W: fmt::Write>(selectors: &[CanonicalSelector], dest: &mut W) -> fmt::Result {
+    for (index, selector) in selectors.iter().enumerate() {
+        if index != 0 {
+            dest.write_str(", ")?;
+        }
+        selector.to_css(dest)?;
+    }
+    Ok(())
 }
 
 impl ToCss for Simple {
@@ -80,11 +103,26 @@ impl ToCss for Simple {
             Self::State(state) => state.to_css(dest),
             Self::Not(nested) => {
                 dest.write_str(":not(")?;
-                for (index, selector) in nested.iter().enumerate() {
+                write_selector_list(nested, dest)?;
+                dest.write_str(")")
+            }
+            Self::Is(nested) => {
+                dest.write_str(":is(")?;
+                write_selector_list(nested, dest)?;
+                dest.write_str(")")
+            }
+            Self::Where(nested) => {
+                dest.write_str(":where(")?;
+                write_selector_list(nested, dest)?;
+                dest.write_str(")")
+            }
+            Self::Has(nested) => {
+                dest.write_str(":has(")?;
+                for (index, rel) in nested.iter().enumerate() {
                     if index != 0 {
                         dest.write_str(", ")?;
                     }
-                    selector.to_css(dest)?;
+                    write_compounds(&rel.selector.compounds, dest, true)?;
                 }
                 dest.write_str(")")
             }
@@ -109,6 +147,23 @@ impl ToCss for Simple {
                 }
                 Ok(())
             }
+            Self::NthOf { kind, a, b, of } => {
+                let name = match kind {
+                    NthKind::Child => ":nth-child(",
+                    NthKind::LastChild => ":nth-last-child(",
+                    NthKind::OnlyChild => ":only-child(",
+                    NthKind::OfType => ":nth-of-type(",
+                    NthKind::LastOfType => ":nth-last-of-type(",
+                    NthKind::OnlyOfType => ":only-of-type(",
+                };
+                dest.write_str(name)?;
+                selectors::parser::AnPlusB(*a, *b).to_css(dest)?;
+                dest.write_str(" of ")?;
+                write_selector_list(of, dest)?;
+                dest.write_str(")")
+            }
+            Self::RelativeAnchor => Ok(()),
+            Self::Invalid(raw) => dest.write_str(raw),
         }
     }
 }

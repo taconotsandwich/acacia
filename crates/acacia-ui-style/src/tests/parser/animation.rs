@@ -435,7 +435,13 @@ fn an_animation_name_is_an_identifier_or_a_string() {
         [None, Some("fade".to_owned()), Some("slide out".to_owned())],
         "`none` keeps its place, because the lists pair up by index"
     );
-    for value in ["initial", "inherit", "unset", "revert", "fade slide", "2s"] {
+    for value in ["initial", "inherit", "unset", "revert"] {
+        assert!(
+            presentation_declarations("animation-name", value).is_ok(),
+            "`{value}` is a CSS-wide keyword accepted on `animation-name`"
+        );
+    }
+    for value in ["fade, initial", "revert-layer", "fade slide", "2s"] {
         assert!(
             presentation_declarations("animation-name", value).is_err(),
             "`{value}` is not a name a `@keyframes` rule can be found by"

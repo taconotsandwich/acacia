@@ -1,5 +1,6 @@
 * { box-sizing: border-box; }
-body { width: 100%; height: 100%; margin: 0; background-color: #050505; color: #eeeeee; font-family: "JetBrains Mono"; font-size: 11px; scrollbar-size: 14px; scrollbar-thumb-size: 2px; scrollbar-hover-thumb-size: 6px; scrollbar-thumb-inset: 4px; scrollbar-track-inset: 16px; scrollbar-thumb-min-length: 16px; scrollbar-radius: 7px; scrollbar-thumb-color: #ffffff14; scrollbar-track-color: transparent; scrollbar-hover-track-color: #2c2c2c; scrollbar-button-shape: triangle; scrollbar-button-breadth: 8px; scrollbar-button-length: 6px; scrollbar-button-inset: 4px; scrollbar-button-radius: 1px; scrollbar-button-tip-radius: 1.474px; scrollbar-button-color: rgb(255 255 255 / 0.04268); scrollbar-hover-button-color: rgb(255 255 255 / 0.429); scrollbar-active-button-color: rgb(255 255 255 / 0.04268); scrollbar-active-button-shrink: 2px; scrollbar-button-step: 10px; scrollbar-track-press: drag; scrollbar-transition: thumb-size 150ms ease-out 150ms, thumb-length 150ms ease-out, button-color 150ms linear, button-width 150ms ease-out, button-height 150ms ease-out 150ms; placeholder-color: #868686; }
+body { width: 100%; height: 100%; margin: 0; background-color: #050505; color: #eeeeee; font-family: "JetBrains Mono"; font-size: 11px; scrollbar-size: 14px; scrollbar-thumb-size: 2px; scrollbar-hover-thumb-size: 6px; scrollbar-thumb-inset: 4px; scrollbar-track-inset: 16px; scrollbar-thumb-min-length: 16px; scrollbar-radius: 7px; scrollbar-thumb-color: #ffffff14; scrollbar-track-color: transparent; scrollbar-hover-track-color: #2c2c2c; scrollbar-button-shape: triangle; scrollbar-button-breadth: 8px; scrollbar-button-length: 6px; scrollbar-button-inset: 4px; scrollbar-button-radius: 1px; scrollbar-button-tip-radius: 1.474px; scrollbar-button-color: rgb(255 255 255 / 0.04268); scrollbar-hover-button-color: rgb(255 255 255 / 0.429); scrollbar-active-button-color: rgb(255 255 255 / 0.04268); scrollbar-active-button-shrink: 2px; scrollbar-button-step: 10px; scrollbar-track-press: drag; scrollbar-transition: thumb-size 150ms ease-out 150ms, thumb-length 150ms ease-out, button-color 150ms linear, button-width 150ms ease-out, button-height 150ms ease-out 150ms; }
+::placeholder { color: #868686; }
 #launcher { display: flex; flex-direction: column; width: 100%; height: 100%; }
 label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 button { padding: 0; border-width: 0; background-color: transparent; color: #eeeeee; }
@@ -63,7 +64,8 @@ option { height: 22px; flex-shrink: 0; padding: 0 7px; align-content: center; fo
 option:hover, option:active { background-color: #181818; }
 option:selected { background-color: #2b2b2b; font-weight: 700; }
 .field-box input, .filter-box input { flex-grow: 1; min-width: 0; height: 14px; padding: 0; border-width: 0; background-color: transparent; color: #eeeeee; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-.field-box input:focus, .filter-box input:focus { text-overflow: clip; placeholder-color: transparent; }
+.field-box input:focus, .filter-box input:focus { text-overflow: clip; }
+.field-box input:focus::placeholder, .filter-box input:focus::placeholder { color: transparent; }
 .create-form { display: flex; flex-direction: column; flex-shrink: 0; height: 72px; padding: 8px 8px 0; background-color: #050505; border-bottom-width: 1px; border-color: #202020; }
 .create-caption { height: 14px; flex-shrink: 0; align-content: center; font-size: 10px; color: #9a9a9a; }
 .create-caption.warn { color: #e8b339; }

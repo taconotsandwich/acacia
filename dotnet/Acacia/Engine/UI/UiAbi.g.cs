@@ -563,6 +563,9 @@ internal static class UiAbi
         internal const uint Opacity = 4;
         internal const uint Saturate = 5;
         internal const uint DropShadow = 6;
+        internal const uint Sepia = 7;
+        internal const uint Invert = 8;
+        internal const uint HueRotate = 9;
     }
     internal static class UiFilterItem
     {
@@ -576,6 +579,9 @@ internal static class UiAbi
         internal const uint Opacity = 4;
         internal const uint Saturate = 5;
         internal const uint DropShadow = 6;
+        internal const uint Sepia = 7;
+        internal const uint Invert = 8;
+        internal const uint HueRotate = 9;
     }
     internal static class UiFilterList
     {

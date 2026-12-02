@@ -53,6 +53,9 @@ pub(super) fn resolve<'a>(data: UiPropertyValueData, arena: &'a [u8]) -> Option<
                         UiFilterItemData::Grayscale(value) => FilterOp::Grayscale(nonnegative(value)?.min(1.0)),
                         UiFilterItemData::Opacity(value) => FilterOp::Opacity(nonnegative(value)?.min(1.0)),
                         UiFilterItemData::Saturate(value) => FilterOp::Saturate(nonnegative(value)?),
+                        UiFilterItemData::Sepia(value) => FilterOp::Sepia(nonnegative(value)?.min(1.0)),
+                        UiFilterItemData::Invert(value) => FilterOp::Invert(nonnegative(value)?.min(1.0)),
+                        UiFilterItemData::HueRotate(radians) => FilterOp::HueRotate(Angle::from_radians(radians)?),
                         UiFilterItemData::DropShadow(shadow) => FilterOp::DropShadow(paint::drop_shadow(shadow)?),
                     })
                 })

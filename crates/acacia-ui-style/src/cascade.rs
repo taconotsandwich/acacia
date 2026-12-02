@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
 mod structure;
@@ -14,7 +14,7 @@ use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
 use crate::pseudo::PseudoState;
 use crate::selector::{DomAccess, PseudoElement, StateReach};
-use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
+use crate::specified::{CssWideKeyword, Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
 /// Where a declaration came from, in the order the cascade weighs them.
@@ -45,6 +45,9 @@ table-column[sortable] { cursor: pointer; }
 /// The longhand `em` measures against, by the name its registry row states.
 static FONT_SIZE: LazyLock<UiPropertyId> =
     LazyLock::new(|| registry::longhand_id("font-size").expect("`font-size` is a longhand"));
+
+/// The `color` longhand resolved before `currentcolor`-referencing declarations.
+static COLOR: LazyLock<UiPropertyId> = LazyLock::new(|| registry::longhand_id("color").expect("`color` is a longhand"));
 
 static UA_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_CSS).expect("UA stylesheet must parse"));
@@ -94,11 +97,18 @@ impl MatchedDeclaration<'_> {
     /// included: a rule the author wrote could not have known what the runtime
     /// would decide. Everything the document said is ordered the way CSS orders
     /// it.
-    fn weight(&self) -> (u8, u8, CascadeOrigin, u32, usize) {
+    fn weight(&self) -> (u8, u8, u8, u32, usize) {
+        let origin_rank = match (self.origin, self.important) {
+            (CascadeOrigin::Presentation, _) => 2,
+            (CascadeOrigin::UserAgent, false) => 0,
+            (CascadeOrigin::Author, false) => 1,
+            (CascadeOrigin::Author, true) => 0,
+            (CascadeOrigin::UserAgent, true) => 1,
+        };
         (
             u8::from(self.origin == CascadeOrigin::Presentation),
             u8::from(self.important),
-            self.origin,
+            origin_rank,
             self.specificity,
             self.source_order,
         )
@@ -178,12 +188,13 @@ impl StyleResolver {
             &mut order,
         );
 
-        let (mut style, diagnostics) = cascade(matched, parent_style, scope);
+        let container = scope.containers.query_container(node_index, None);
+        let (mut style, diagnostics) = cascade_with_container(matched, parent_style, scope, container);
         // `content` belongs to a derived box, not to the element the box hangs
         // off. A rule that declares it on the element itself is read like any
         // other and then dropped here, so an element's own style always says
         // there is no box -- which is what the runtime asks it.
-        style.content = GeneratedContent::None;
+        style.content = GeneratedContent::Normal;
         (style, diagnostics)
     }
 
@@ -224,7 +235,8 @@ impl StyleResolver {
         if matched.is_empty() {
             return None;
         }
-        let mut style = cascade(matched, Some(element_style), scope).0;
+        let container = scope.containers.query_container(node_index, None);
+        let mut style = cascade_with_container(matched, Some(element_style), scope, container).0;
         // An authored `attr(name)` is read once, here, against the element the
         // rule was written on: the parser had no element and everything
         // downstream is handed a box rather than a document, so this is the
@@ -309,10 +321,20 @@ impl StyleResolver {
 /// an element and one of its pseudo-elements collect different declarations
 /// and then settle them in exactly the same order, against whatever they
 /// inherit from.
+#[cfg(test)]
 fn cascade(
+    matched: Vec<MatchedDeclaration<'_>>,
+    parent_style: Option<&ComputedStyle>,
+    scope: StyleContext<'_>,
+) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+    cascade_with_container(matched, parent_style, scope, None)
+}
+
+fn cascade_with_container(
     mut matched: Vec<MatchedDeclaration<'_>>,
     parent_style: Option<&ComputedStyle>,
     scope: StyleContext<'_>,
+    container: Option<crate::media::container::ContainerBox>,
 ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
     matched.sort_by_key(MatchedDeclaration::weight);
 
@@ -332,7 +354,16 @@ fn cascade(
         }
     }
     let environment = custom::environment(&style.custom_properties, &declared);
-    let declares = declared.keys().map(|name| (*name).to_owned()).collect();
+    let declares = declared
+        .iter()
+        .filter(|(_, value)| {
+            !matches!(
+                value.wide_keyword_kind(),
+                Some(CssWideKeyword::Inherit | CssWideKeyword::Unset)
+            )
+        })
+        .map(|(name, _)| (*name).to_owned())
+        .collect();
 
     // `em` is the element's own font size, so the winning `font-size` is
     // read first, against the font size the element inherited, and every
@@ -347,6 +378,7 @@ fn cascade(
             None => units::INITIAL_FONT_SIZE,
         },
         viewport: scope.media.viewport,
+        container,
         safe_area: scope.media.safe_area,
         keyboard_inset_bottom: scope.media.keyboard_inset_bottom,
     };
@@ -355,24 +387,45 @@ fn cascade(
         .iter()
         .copied()
         .find(|&index| matched[index].value.longhand() == Some(*FONT_SIZE));
-    if let Some(index) = font_size {
-        apply_declaration(
-            matched[index].value,
-            &environment,
-            &context,
-            &mut style,
-            &mut dependencies,
-            &mut diagnostics,
-        );
-    }
+    style.font_size = match font_size {
+        Some(index) => {
+            apply_declaration(
+                matched[index].value,
+                &environment,
+                &context,
+                &mut style,
+                parent_style,
+                &mut dependencies,
+                &mut diagnostics,
+            );
+            style.font_size
+        }
+        None => style.font_size,
+    };
     context.font_size = style.font_size;
     if parent_style.is_none() {
         style.root_font_size = style.font_size;
     }
     context.root_font_size = style.root_font_size;
 
+    let color_winner = winners
+        .iter()
+        .copied()
+        .find(|&index| matched[index].value.longhand() == Some(*COLOR));
+    if let Some(index) = color_winner {
+        apply_declaration(
+            matched[index].value,
+            &environment,
+            &context,
+            &mut style,
+            parent_style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
+
     for &index in &winners {
-        if Some(index) == font_size {
+        if Some(index) == font_size || Some(index) == color_winner {
             continue;
         }
         let value = matched[index].value;
@@ -384,11 +437,13 @@ fn cascade(
             &environment,
             &context,
             &mut style,
+            parent_style,
             &mut dependencies,
             &mut diagnostics,
         );
     }
 
+    style.sync_current_border_colors();
     style.custom_properties = environment;
     style.custom_dependencies = CustomDependencies::new(reads, declares);
     style.unit_dependencies = dependencies;
@@ -442,10 +497,11 @@ fn apply_declaration(
     environment: &CustomProperties,
     context: &units::Context,
     style: &mut ComputedStyle,
+    parent_style: Option<&ComputedStyle>,
     dependencies: &mut units::Dependencies,
     diagnostics: &mut Vec<StyleDiagnostic>,
 ) {
-    match value.apply_to_style(environment, context, style) {
+    match value.apply_to_style_in_cascade(environment, context, style, parent_style) {
         Ok(decl_deps) => {
             *dependencies = dependencies.union(decl_deps);
         }
@@ -544,11 +600,24 @@ pub fn container_flip_readers(
 /// takes is turned into a computed value.
 fn winning_declarations(matched: &[MatchedDeclaration<'_>]) -> Vec<usize> {
     let mut won: HashSet<&DeclarationTarget> = HashSet::with_capacity(matched.len());
+    let mut reverted_below: HashMap<&DeclarationTarget, CascadeOrigin> = HashMap::new();
     let mut winners = Vec::new();
     for (index, declaration) in matched.iter().enumerate().rev() {
-        if won.insert(declaration.value.target()) {
-            winners.push(index);
+        let target = declaration.value.target();
+        if won.contains(target) {
+            continue;
         }
+        if let Some(ceiling) = reverted_below.get(target)
+            && declaration.origin >= *ceiling
+        {
+            continue;
+        }
+        if declaration.value.wide_keyword_kind() == Some(CssWideKeyword::Revert) {
+            reverted_below.insert(target, declaration.origin);
+            continue;
+        }
+        won.insert(target);
+        winners.push(index);
     }
     winners.reverse();
     winners

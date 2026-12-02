@@ -457,3 +457,57 @@ fn measure_fn_sizes_leaf_at_constrained_width() {
         layout.width
     );
 }
+
+#[test]
+fn taffy_resolves_mixed_length_percentage_calc_expressions_on_layout() {
+    use acacia_ui_style::CustomProperties;
+    use acacia_ui_style::parser::parse_inline_style;
+    use acacia_ui_style::units;
+
+    let mut parent_style = ComputedStyle {
+        display: Display::Flex,
+        flex_direction: FlexDirection::Column,
+        width: LengthPercentageAuto::Px(400.0),
+        height: LengthPercentageAuto::Px(200.0),
+        ..Default::default()
+    };
+    for decl in parse_inline_style("padding-left: calc(10% + 4px);") {
+        decl.value
+            .apply_to_style(&CustomProperties::none(), &units::Context::default(), &mut parent_style)
+            .unwrap();
+    }
+
+    let mut child_style = ComputedStyle {
+        height: LengthPercentageAuto::Px(30.0),
+        ..Default::default()
+    };
+    for decl in parse_inline_style("width: calc(100% - 20px); max-width: min(50%, 150px);") {
+        decl.value
+            .apply_to_style(&CustomProperties::none(), &units::Context::default(), &mut child_style)
+            .unwrap();
+    }
+
+    let mut tree = LayoutTree::new();
+    let parent = tree.add_node(computed_to_taffy(&parent_style), 0);
+    let child = tree.add_node(computed_to_taffy(&child_style), 1);
+    tree.add_child(parent, child);
+    tree.compute(800.0, 600.0);
+
+    let child_rect = tree.layout(child);
+    // Padding percentages resolve against the containing block (800px) -> 80 + 4 = 84px.
+    // Child percentages resolve against parent's 400px content box:
+    // calc(100% - 20px) = 380px, clamped by min(50%, 150px) = 150px.
+    assert!((child_rect.x - 84.0).abs() < 0.01, "x={}", child_rect.x);
+    assert!((child_rect.width - 150.0).abs() < 0.01, "width={}", child_rect.width);
+
+    // Without max-width clamp, child spans calc(100% - 20px) = 380px.
+    child_style.max_width = LengthPercentageAuto::None;
+    tree.set_style(child, computed_to_taffy(&child_style));
+    tree.compute(800.0, 600.0);
+    let child_rect = tree.layout(child);
+    assert!(
+        (child_rect.width - 380.0).abs() < 0.01,
+        "unclamped width={}",
+        child_rect.width
+    );
+}

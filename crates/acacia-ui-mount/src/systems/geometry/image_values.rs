@@ -13,6 +13,7 @@ fn ui_image_length(value: LengthPercentage) -> UiImageLength {
     match value {
         LengthPercentage::Px(value) => UiImageLength::Px(value),
         LengthPercentage::Percent(value) => UiImageLength::Percent(value),
+        LengthPercentage::Calc(id) => UiImageLength::Px(id.evaluate(0.0)),
     }
 }
 

@@ -35,7 +35,7 @@ pub use motion::step;
 
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiPathVertex, UiRectInstance};
-use acacia_ui_style::{ComputedStyle, Display, ScrollbarColor, ScrollbarStyle, ScrollbarVisibility, Visibility};
+use acacia_ui_style::{AutoColor, ComputedStyle, Display, ScrollbarStyle, ScrollbarVisibility, Visibility};
 
 use crate::mounted::MountedUiInstance;
 use crate::systems::coordinates::{ChildSpace, absolute_node_coordinates, node_coordinates};
@@ -428,7 +428,7 @@ pub fn paint(view: ScrollView<'_>, node: u32, border_box: [f32; 4], mut push: im
 }
 
 /// The linear fill `color` paints, with `auto` painting `fallback`.
-fn fill(color: ScrollbarColor, fallback: [f32; 4]) -> [f32; 4] {
+fn fill(color: AutoColor, fallback: [f32; 4]) -> [f32; 4] {
     color
         .authored()
         .map_or(fallback, |color| crate::systems::geometry::linear_rgba(color, 1.0))

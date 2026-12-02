@@ -8,7 +8,8 @@ use acacia_core::Color;
 use cssparser::Parser;
 
 use super::advanced::parse_px_value;
-use super::values::{parse_color, parse_color_or_current, parse_length_percentage};
+use super::color::{parse_color, parse_color_or_current};
+use super::values::parse_length_percentage;
 use crate::property::{ColorOrCurrent, CssProperty, FontSizeFit, LengthPercentage, TextShadow};
 
 /// `text-stroke-width`: `<length [0,inf]>` in pixels.

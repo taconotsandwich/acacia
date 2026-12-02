@@ -1,8 +1,10 @@
+mod taffy_view;
+
 use acacia_core::Rect;
 use std::collections::{HashMap, HashSet};
-use taffy::TraversePartialTree as _;
 
 use crate::dirty::DirtyFlags;
+use taffy_view::LayoutTreeView;
 
 #[derive(Debug)]
 pub struct UiNodeData {
@@ -18,8 +20,26 @@ pub enum LayoutError {
     Taffy(#[from] taffy::TaffyError),
 }
 
+struct NodeSlot {
+    generation: u32,
+    node: Option<LayoutNode>,
+}
+
+struct LayoutNode {
+    style: taffy::Style,
+    data: UiNodeData,
+    children: Vec<taffy::NodeId>,
+    parent: Option<taffy::NodeId>,
+    hoisted_children: Vec<taffy::NodeId>,
+    cache: taffy::Cache,
+    unrounded_layout: taffy::Layout,
+    final_layout: taffy::Layout,
+    detailed_layout_info: taffy::DetailedLayoutInfo,
+}
+
 pub struct LayoutTree {
-    inner: taffy::TaffyTree<UiNodeData>,
+    slots: Vec<NodeSlot>,
+    free: Vec<usize>,
     root: Option<taffy::NodeId>,
     /// Each laid-out box with its edges on whole pixels of the root's space,
     /// as [`round_in_root_space`] puts them.
@@ -27,50 +47,93 @@ pub struct LayoutTree {
     changed: HashSet<taffy::NodeId>,
 }
 
-// SAFETY: taffy 0.8 packed the length types into `CompactLength`, a tagged
-// `*const ()`, which makes `taffy::Style` — and so `TaffyTree` — neither `Send`
-// nor `Sync` even though the tree is otherwise plain owned data with no
-// interior mutability. That pointer holds a real address in exactly one
-// variant, `calc()`, where it is an opaque application-supplied handle; every
-// other variant packs an f32 and a tag, or just a tag, into the pointer's bits.
-//
-// The workspace builds taffy without its `calc` feature, which compiles out
-// `CompactLength::calc` — the only constructor that stores an address — so no
-// value of these types can carry a pointer at all. The tagged pointer is then
-// pure integer payload, and the tree is safe to move and share between
-// threads. `UiNodeData` is `Send + Sync` on its own.
-//
-// Re-enabling `calc` invalidates this, and must be paired with a real `Send`
-// story for the handles it would introduce.
+// SAFETY: `taffy::Style` contains `taffy::CompactLength`, which carries a
+// `*const ()` only in its `calc()` / `fit_content_calc()` variants. Every calc
+// handle produced by `acacia_ui_layout::convert` is an integer `CalcId`
+// packed via `std::ptr::without_provenance` into `CalcId::to_taffy_ptr()` that
+// resolves purely against the `Send + Sync` global interner in
+// `acacia_ui_style`, never a borrowed or thread-local pointer. `UiNodeData`
+// and all tree storage fields are `Send + Sync` on their own.
 unsafe impl Send for LayoutTree {}
 // SAFETY: see the `Send` impl above.
 unsafe impl Sync for LayoutTree {}
 
+fn encode_id(index: usize, generation: u32) -> taffy::NodeId {
+    let raw = (u64::from(generation) << 32) | (index as u64 & 0xFFFF_FFFF);
+    taffy::NodeId::new(raw)
+}
+
+fn decode_id(id: taffy::NodeId) -> (usize, u32) {
+    let raw = u64::from(id);
+    let index = (raw & 0xFFFF_FFFF) as usize;
+    let generation = (raw >> 32) as u32;
+    (index, generation)
+}
+
 impl LayoutTree {
     pub fn new() -> Self {
-        let mut inner = taffy::TaffyTree::new();
-        // Taffy rounds a box's offset from its parent on its own but its size
-        // in the root's space, so boxes under a parent at a fraction of a
-        // pixel round apart; the tree rounds both in the root's space instead.
-        inner.disable_rounding();
         Self {
-            inner,
+            slots: Vec::new(),
+            free: Vec::new(),
             root: None,
             rounded: HashMap::new(),
             changed: HashSet::new(),
         }
     }
 
+    fn node(&self, id: taffy::NodeId) -> &LayoutNode {
+        let (index, generation) = decode_id(id);
+        let slot = &self.slots[index];
+        assert_eq!(slot.generation, generation, "stale layout node id");
+        slot.node.as_ref().expect("layout node should exist")
+    }
+
+    fn node_mut(&mut self, id: taffy::NodeId) -> &mut LayoutNode {
+        let (index, generation) = decode_id(id);
+        let slot = &mut self.slots[index];
+        assert_eq!(slot.generation, generation, "stale layout node id");
+        slot.node.as_mut().expect("layout node should exist")
+    }
+
+    fn mark_taffy_dirty(&mut self, node: taffy::NodeId) {
+        let mut cursor = Some(node);
+        while let Some(id) = cursor {
+            let entry = self.node_mut(id);
+            entry.cache.clear();
+            cursor = entry.parent;
+        }
+    }
+
     pub fn add_node(&mut self, style: taffy::Style, dom_index: u32) -> taffy::NodeId {
-        let data = UiNodeData {
-            dom_index,
-            dirty: DirtyFlags::all(),
-            size_revision: 0,
+        let layout_node = LayoutNode {
+            style,
+            data: UiNodeData {
+                dom_index,
+                dirty: DirtyFlags::all(),
+                size_revision: 0,
+            },
+            children: Vec::new(),
+            parent: None,
+            hoisted_children: Vec::new(),
+            cache: taffy::Cache::new(),
+            unrounded_layout: taffy::Layout::new(),
+            final_layout: taffy::Layout::new(),
+            detailed_layout_info: taffy::DetailedLayoutInfo::None,
         };
-        let node = self
-            .inner
-            .new_leaf_with_context(style, data)
-            .expect("new_leaf_with_context should not fail");
+        let node = if let Some(index) = self.free.pop() {
+            let slot = &mut self.slots[index];
+            let generation = slot.generation;
+            slot.node = Some(layout_node);
+            encode_id(index, generation)
+        } else {
+            let index = self.slots.len();
+            let generation = 1;
+            self.slots.push(NodeSlot {
+                generation,
+                node: Some(layout_node),
+            });
+            encode_id(index, generation)
+        };
         if self.root.is_none() {
             self.root = Some(node);
         }
@@ -82,7 +145,12 @@ impl LayoutTree {
     }
 
     pub fn add_child(&mut self, parent: taffy::NodeId, child: taffy::NodeId) {
-        self.inner.add_child(parent, child).expect("add_child should not fail");
+        if let Some(prev) = self.node(child).parent {
+            self.remove_child(prev, child);
+        }
+        self.node_mut(child).parent = Some(parent);
+        self.node_mut(parent).children.push(child);
+        self.mark_taffy_dirty(parent);
     }
 
     /// Replace `parent`'s children with `children`, in that order.
@@ -90,9 +158,18 @@ impl LayoutTree {
     /// The order children are attached in is the order the layout algorithms
     /// lay them out in, so this is how a derived visual order reaches taffy.
     pub fn set_children(&mut self, parent: taffy::NodeId, children: &[taffy::NodeId]) {
-        self.inner
-            .set_children(parent, children)
-            .expect("set_children should not fail");
+        let previous = std::mem::take(&mut self.node_mut(parent).children);
+        for old_child in previous {
+            self.node_mut(old_child).parent = None;
+        }
+        for &child in children {
+            if let Some(prev) = self.node(child).parent {
+                self.remove_child(prev, child);
+            }
+            self.node_mut(child).parent = Some(parent);
+        }
+        self.node_mut(parent).children = children.to_vec();
+        self.mark_taffy_dirty(parent);
     }
 
     /// Put `child` at `index` among `parent`'s children, moving the ones at or
@@ -103,17 +180,20 @@ impl LayoutTree {
     /// children keep the order the document gave them. An index past the end
     /// appends.
     pub fn insert_child_at(&mut self, parent: taffy::NodeId, index: usize, child: taffy::NodeId) {
-        let count = self.inner.child_count(parent);
-        self.inner
-            .insert_child_at_index(parent, index.min(count), child)
-            .expect("insert_child_at_index should not fail");
+        if let Some(prev) = self.node(child).parent {
+            self.remove_child(prev, child);
+        }
+        let count = self.node(parent).children.len();
+        self.node_mut(child).parent = Some(parent);
+        self.node_mut(parent).children.insert(index.min(count), child);
+        self.mark_taffy_dirty(parent);
     }
 
     /// Take `child` out of `parent`'s children, leaving the node itself alive.
     pub fn remove_child(&mut self, parent: taffy::NodeId, child: taffy::NodeId) {
-        self.inner
-            .remove_child(parent, child)
-            .expect("remove_child should not fail");
+        self.node_mut(parent).children.retain(|&entry| entry != child);
+        self.node_mut(child).parent = None;
+        self.mark_taffy_dirty(parent);
     }
 
     pub fn remove_node(&mut self, node: taffy::NodeId) {
@@ -122,26 +202,37 @@ impl LayoutTree {
         }
         self.rounded.remove(&node);
         self.changed.remove(&node);
-        self.inner.remove(node).expect("remove should not fail");
+        if let Some(parent) = self.node(node).parent {
+            self.node_mut(parent).children.retain(|&entry| entry != node);
+            self.mark_taffy_dirty(parent);
+        }
+        let children = std::mem::take(&mut self.node_mut(node).children);
+        for child in children {
+            self.node_mut(child).parent = None;
+        }
+        let (index, generation) = decode_id(node);
+        let slot = &mut self.slots[index];
+        assert_eq!(slot.generation, generation, "stale layout node id");
+        slot.node = None;
+        slot.generation = slot.generation.wrapping_add(1).max(1);
+        self.free.push(index);
     }
 
     pub fn set_style(&mut self, node: taffy::NodeId, style: taffy::Style) {
-        self.inner.set_style(node, style).expect("set_style should not fail");
+        self.node_mut(node).style = style;
+        self.mark_taffy_dirty(node);
     }
 
     pub fn mark_dirty(&mut self, node: taffy::NodeId, flags: DirtyFlags) {
-        let data = self.inner.get_node_context_mut(node).expect("node should exist");
-        data.dirty |= flags;
+        self.node_mut(node).data.dirty |= flags;
     }
 
     pub fn clear_dirty(&mut self, node: taffy::NodeId) {
-        let data = self.inner.get_node_context_mut(node).expect("node should exist");
-        data.dirty = DirtyFlags::empty();
+        self.node_mut(node).data.dirty = DirtyFlags::empty();
     }
 
     pub fn is_dirty(&self, node: taffy::NodeId, flags: DirtyFlags) -> bool {
-        let data = self.inner.get_node_context(node).expect("node should exist");
-        data.dirty.intersects(flags)
+        self.node(node).data.dirty.intersects(flags)
     }
 
     pub fn compute(&mut self, width: f32, height: f32) {
@@ -150,13 +241,7 @@ impl LayoutTree {
 
     /// Compute layout, sizing leaf nodes via `measure_fn`. The closure receives
     /// taffy's standard measure arguments (known dimensions, available space,
-    /// node id, node context, style) and returns the leaf's size. Text leaves
-    /// shape themselves at the candidate width through this hook; non-text
-    /// leaves return `Size::ZERO`.
-    ///
-    /// The text crate provides the closure (acacia-ui-layout must not depend on
-    /// it); the node context carried per leaf is [`UiNodeData`], so the closure
-    /// can map a measured node back to its DOM index.
+    /// node id, node context, style) and returns the leaf's size.
     pub fn compute_with_measure<F>(&mut self, width: f32, height: f32, mut measure_fn: F)
     where
         F: FnMut(
@@ -168,41 +253,33 @@ impl LayoutTree {
         ) -> taffy::Size<f32>,
     {
         if let Some(root) = self.root {
-            self.inner
-                .compute_layout_with_measure(
-                    root,
-                    taffy::Size {
-                        width: taffy::AvailableSpace::Definite(width),
-                        height: taffy::AvailableSpace::Definite(height),
-                    },
-                    // Since 0.14 the hook is handed the whole `LayoutInput` and
-                    // owns producing the `LayoutOutput`. Running the measured
-                    // size back through `compute_leaf_layout` is what taffy did
-                    // internally for leaves up to 0.13, so the leaf still gets
-                    // its style's size/min/max/padding/border applied on top of
-                    // the measurement. The `calc` feature is off, so the
-                    // resolver argument is never consulted.
-                    |input, node, context, style| {
-                        taffy::compute_leaf_layout(
-                            input,
-                            style,
-                            |_, _| 0.0,
-                            |known, available| measure_fn(known, available, node, context, style),
-                        )
-                    },
-                )
-                .expect("compute_layout should not fail");
-            let mut resized = Vec::new();
-            round_in_root_space(
-                &self.inner,
+            let mut view = LayoutTreeView {
+                tree: self,
+                measure_function: |input: taffy::LayoutInput,
+                                   node: taffy::NodeId,
+                                   context: Option<&mut UiNodeData>,
+                                   style: &taffy::Style| {
+                    taffy::compute_leaf_layout(input, style, acacia_ui_style::resolve_taffy_ptr, |known, available| {
+                        measure_fn(known, available, node, context, style)
+                    })
+                },
+            };
+            taffy::compute_root_layout(
+                &mut view,
                 root,
-                [0.0, 0.0],
-                &mut self.rounded,
-                &mut resized,
-                &mut self.changed,
+                taffy::Size {
+                    width: taffy::AvailableSpace::Definite(width),
+                    height: taffy::AvailableSpace::Definite(height),
+                },
             );
+            let mut rounded = std::mem::take(&mut self.rounded);
+            let mut changed = std::mem::take(&mut self.changed);
+            let mut resized = Vec::new();
+            round_in_root_space(self, root, [0.0, 0.0], &mut rounded, &mut resized, &mut changed);
+            self.rounded = rounded;
+            self.changed = changed;
             for node in resized {
-                let data = self.inner.get_node_context_mut(node).expect("node should exist");
+                let data = &mut self.node_mut(node).data;
                 data.size_revision = data
                     .size_revision
                     .checked_add(1)
@@ -213,7 +290,7 @@ impl LayoutTree {
 
     /// The children of `node`, in layout order.
     pub fn children(&self, node: taffy::NodeId) -> Vec<taffy::NodeId> {
-        self.inner.children(node).unwrap_or_default()
+        self.node(node).children.clone()
     }
 
     pub fn layout(&self, node: taffy::NodeId) -> Rect {
@@ -228,10 +305,6 @@ impl LayoutTree {
 
     /// The box a node lays its children out in: its border box less the
     /// border and padding the last layout gave it.
-    ///
-    /// This is what a container query measures, because it is the space a
-    /// child is sized against — a padded box that fits a 400px child is not a
-    /// 400px container.
     pub fn content_box(&self, node: taffy::NodeId) -> (f32, f32) {
         let layout = self.final_layout(node);
         let horizontal = layout.border.left + layout.border.right + layout.padding.left + layout.padding.right;
@@ -244,11 +317,6 @@ impl LayoutTree {
 
     /// How far a node's content box sits inside its border box: the border and
     /// padding the last layout resolved on the leading edges.
-    ///
-    /// A node's children are positioned by taffy and already carry this. A box
-    /// that holds content of its own instead of children -- a derived box and
-    /// the text its `content` names -- is not, so it is what puts its own
-    /// content inside its padding.
     pub fn content_origin(&self, node: taffy::NodeId) -> (f32, f32) {
         let layout = self.final_layout(node);
         (
@@ -258,11 +326,11 @@ impl LayoutTree {
     }
 
     /// The box the last layout gave `node`, rounded; one the root has never
-    /// reached keeps taffy's own, unrounded.
+    /// reached keeps its unrounded/initial layout.
     fn final_layout(&self, node: taffy::NodeId) -> &taffy::Layout {
         match self.rounded.get(&node) {
             Some(layout) => layout,
-            None => self.inner.layout(node).expect("node should exist"),
+            None => &self.node(node).final_layout,
         }
     }
 
@@ -277,11 +345,11 @@ impl LayoutTree {
     }
 
     pub fn node_data(&self, node: taffy::NodeId) -> &UiNodeData {
-        self.inner.get_node_context(node).expect("node should exist")
+        &self.node(node).data
     }
 
     pub fn node_data_mut(&mut self, node: taffy::NodeId) -> &mut UiNodeData {
-        self.inner.get_node_context_mut(node).expect("node should exist")
+        &mut self.node_mut(node).data
     }
 }
 
@@ -293,22 +361,16 @@ impl Default for LayoutTree {
 
 /// Rounds `node` and the boxes under it onto whole pixels of the root's space,
 /// given where its parent's unrounded box starts in that space.
-///
-/// Each edge goes to the pixel nearest where it is in the root's space, so two
-/// boxes that meet at one edge meet at one pixel, however far into a pixel
-/// their parents start. A location stays relative to the parent, as the
-/// difference of the two rounded corners, so adding them up along a chain
-/// lands on the rounded corner itself. Border and padding round the same way
-/// taffy rounds them.
 fn round_in_root_space(
-    tree: &taffy::TaffyTree<UiNodeData>,
+    tree: &LayoutTree,
     node: taffy::NodeId,
     parent: [f32; 2],
     rounded: &mut HashMap<taffy::NodeId, taffy::Layout>,
     resized: &mut Vec<taffy::NodeId>,
     changed: &mut HashSet<taffy::NodeId>,
 ) {
-    let exact = *tree.unrounded_layout(node);
+    let entry = tree.node(node);
+    let exact = entry.unrounded_layout;
     let x = parent[0] + exact.location.x;
     let y = parent[1] + exact.location.y;
     let (right, bottom) = (x + exact.size.width, y + exact.size.height);
@@ -346,7 +408,7 @@ fn round_in_root_space(
     }) {
         changed.insert(node);
     }
-    for child in tree.child_ids(node) {
+    for &child in &entry.children {
         round_in_root_space(tree, child, [x, y], rounded, resized, changed);
     }
 }

@@ -151,10 +151,10 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
 }
 
 #[test]
-fn an_inherited_placeholder_color_paints_the_hint_as_authored() {
+fn authored_placeholder_pseudo_element_paints_the_hint_as_authored() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-body { placeholder-color: #00ff00; }
+#f::placeholder { color: #00ff00; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="text" placeholder="NAME"></input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 300, 100);
@@ -167,7 +167,7 @@ body { placeholder-color: #00ff00; }
         glyphs
             .iter()
             .all(|glyph| glyph.color == [0.0, 1.0, 0.0, 1.0]),
-        "the authored colour replaces the muted text colour: {:?}",
+        "the authored ::placeholder colour replaces the muted text colour: {:?}",
         glyphs.first().map(|glyph| glyph.color)
     );
 }

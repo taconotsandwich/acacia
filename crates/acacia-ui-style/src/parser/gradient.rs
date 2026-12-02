@@ -61,44 +61,72 @@ pub(crate) fn parse_background_image<'i>(input: &mut Parser<'i>) -> Result<Backg
 /// `<gradient>`: one gradient function and its whole argument list.
 fn parse_gradient<'i>(input: &mut Parser<'i>) -> Result<Gradient, ()> {
     let name = input.expect_function().map_err(|_| ())?.as_ref().to_ascii_lowercase();
-    let function = match name.as_str() {
-        "linear-gradient" => GradientFunction::Linear,
-        "radial-gradient" => GradientFunction::Radial,
-        "conic-gradient" => GradientFunction::Conic,
+    let (function, repeating) = match name.as_str() {
+        "linear-gradient" => (GradientFunction::Linear, false),
+        "repeating-linear-gradient" => (GradientFunction::Linear, true),
+        "radial-gradient" => (GradientFunction::Radial, false),
+        "repeating-radial-gradient" => (GradientFunction::Radial, true),
+        "conic-gradient" => (GradientFunction::Conic, false),
+        "repeating-conic-gradient" => (GradientFunction::Conic, true),
         _ => return Err(()),
     };
     // A body that fails leaves its block unconsumed, which the nested parser
     // reports as an error of its own; both ways out are the same refusal.
     input
-        .parse_nested_block(|inner| Ok::<Option<Gradient>, ParseError<()>>(parse_gradient_body(inner, function).ok()))
+        .parse_nested_block(|inner| {
+            Ok::<Option<Gradient>, ParseError<()>>(parse_gradient_body(inner, function, repeating).ok())
+        })
         .map_err(|_: ParseError<()>| ())?
         .ok_or(())
 }
 
-fn parse_gradient_body<'i>(input: &mut Parser<'i>, function: GradientFunction) -> Result<Gradient, ()> {
-    let geometry = match function {
+fn parse_gradient_body<'i>(
+    input: &mut Parser<'i>,
+    function: GradientFunction,
+    repeating: bool,
+) -> Result<Gradient, ()> {
+    let (geometry, (color_space, hue_interpolation)) = match function {
         GradientFunction::Linear => parse_linear_geometry(input)?,
         GradientFunction::Radial => parse_radial_geometry(input)?,
         GradientFunction::Conic => parse_conic_geometry(input)?,
     };
     let stops = parse_color_stops(input, function)?;
-    Ok(Gradient { geometry, stops })
+    Ok(Gradient {
+        geometry,
+        stops,
+        repeating,
+        color_space,
+        hue_interpolation,
+    })
 }
 
-/// `[ <angle> | to <side-or-corner> ] ,` , or nothing at all.
+/// `[ [ <angle> | to <side-or-corner> ] || <color-interpolation-method> ] ,`, or nothing.
 ///
 /// The comma belongs to the prelude rather than to the stop list: without one
 /// there is no prelude, and an author who wrote a direction without it wrote a
 /// colour the colour grammar then refuses.
-fn parse_linear_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry, ()> {
-    let direction = input
-        .try_parse(|input| {
-            let direction = parse_linear_direction(input)?;
-            input.expect_comma().map_err(|_| ())?;
-            Ok::<LinearDirection, ()>(direction)
-        })
-        .unwrap_or_else(|()| to_bottom());
-    Ok(GradientGeometry::Linear { direction })
+fn parse_linear_geometry<'i>(
+    input: &mut Parser<'i>,
+) -> Result<(GradientGeometry, (GradientColorSpace, HueInterpolation)), ()> {
+    let prelude = input.try_parse(|input| {
+        let mut direction = input.try_parse(parse_linear_direction).ok();
+        let interp = input.try_parse(super::color::parse_color_interpolation_method).ok();
+        if direction.is_none() && interp.is_some() {
+            direction = input.try_parse(parse_linear_direction).ok();
+        }
+        if direction.is_none() && interp.is_none() {
+            return Err(());
+        }
+        input.expect_comma().map_err(|_| ())?;
+        Ok::<_, ()>((direction, interp))
+    });
+    let (direction, interp) = prelude.unwrap_or((None, None));
+    Ok((
+        GradientGeometry::Linear {
+            direction: direction.unwrap_or_else(to_bottom),
+        },
+        interp.unwrap_or_default(),
+    ))
 }
 
 fn parse_linear_direction<'i>(input: &mut Parser<'i>) -> Result<LinearDirection, ()> {
@@ -124,7 +152,7 @@ fn parse_linear_direction<'i>(input: &mut Parser<'i>) -> Result<LinearDirection,
 
 fn parse_gradient_side<'i>(input: &mut Parser<'i>) -> Result<GradientSide, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "top" => Ok(GradientSide::Top),
         "right" => Ok(GradientSide::Right),
         "bottom" => Ok(GradientSide::Bottom),
@@ -149,64 +177,96 @@ fn side_angle(side: GradientSide) -> Angle {
     Angle::from_degrees(degrees).unwrap_or(Angle::ZERO)
 }
 
-/// `[ circle | ellipse ]? [ at <position> ]? ,` , or nothing at all.
-fn parse_radial_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry, ()> {
+/// `[ [ circle | ellipse ]? [ at <position> ]? || <color-interpolation-method> ] ,` , or nothing.
+fn parse_radial_geometry<'i>(
+    input: &mut Parser<'i>,
+) -> Result<(GradientGeometry, (GradientColorSpace, HueInterpolation)), ()> {
     let prelude = input.try_parse(|input| {
-        let shape = input.try_parse(parse_radial_shape).ok();
-        let center = input
-            .try_parse(|input| {
-                input.expect_ident_matching("at").map_err(|_| ())?;
-                parse_position(input)
-            })
-            .ok();
-        if shape.is_none() && center.is_none() {
+        let mut shape_pos = parse_radial_shape_and_pos(input);
+        let interp = input.try_parse(super::color::parse_color_interpolation_method).ok();
+        if shape_pos.is_none() && interp.is_some() {
+            shape_pos = parse_radial_shape_and_pos(input);
+        }
+        if shape_pos.is_none() && interp.is_none() {
             return Err(());
         }
         input.expect_comma().map_err(|_| ())?;
-        Ok::<_, ()>((shape, center))
+        Ok::<_, ()>((shape_pos, interp))
     });
-    let (shape, center) = prelude.unwrap_or((None, None));
-    Ok(GradientGeometry::Radial {
-        shape: shape.unwrap_or_default(),
-        center: center.unwrap_or(BackgroundPosition::CENTER),
-    })
+    let (shape_pos, interp) = prelude.unwrap_or((None, None));
+    let (shape, center) = shape_pos.unwrap_or((None, None));
+    Ok((
+        GradientGeometry::Radial {
+            shape: shape.unwrap_or_default(),
+            center: center.unwrap_or(BackgroundPosition::CENTER),
+        },
+        interp.unwrap_or_default(),
+    ))
+}
+
+fn parse_radial_shape_and_pos<'i>(
+    input: &mut Parser<'i>,
+) -> Option<(Option<UiRadialGradientShape>, Option<BackgroundPosition>)> {
+    let shape = input.try_parse(parse_radial_shape).ok();
+    let center = input
+        .try_parse(|input| {
+            input.expect_ident_matching("at").map_err(|_| ())?;
+            parse_position(input)
+        })
+        .ok();
+    (shape.is_some() || center.is_some()).then_some((shape, center))
 }
 
 fn parse_radial_shape<'i>(input: &mut Parser<'i>) -> Result<UiRadialGradientShape, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "circle" => Ok(UiRadialGradientShape::Circle),
         "ellipse" => Ok(UiRadialGradientShape::Ellipse),
         _ => Err(()),
     }
 }
 
-/// `[ from <angle> ]? [ at <position> ]? ,` , or nothing at all.
-fn parse_conic_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry, ()> {
+/// `[ [ from <angle> ]? [ at <position> ]? || <color-interpolation-method> ] ,` , or nothing.
+fn parse_conic_geometry<'i>(
+    input: &mut Parser<'i>,
+) -> Result<(GradientGeometry, (GradientColorSpace, HueInterpolation)), ()> {
     let prelude = input.try_parse(|input| {
-        let from = input
-            .try_parse(|input| {
-                input.expect_ident_matching("from").map_err(|_| ())?;
-                crate::dimension::angle(input)
-            })
-            .ok();
-        let center = input
-            .try_parse(|input| {
-                input.expect_ident_matching("at").map_err(|_| ())?;
-                parse_position(input)
-            })
-            .ok();
-        if from.is_none() && center.is_none() {
+        let mut from_pos = parse_conic_from_and_pos(input);
+        let interp = input.try_parse(super::color::parse_color_interpolation_method).ok();
+        if from_pos.is_none() && interp.is_some() {
+            from_pos = parse_conic_from_and_pos(input);
+        }
+        if from_pos.is_none() && interp.is_none() {
             return Err(());
         }
         input.expect_comma().map_err(|_| ())?;
-        Ok::<_, ()>((from, center))
+        Ok::<_, ()>((from_pos, interp))
     });
-    let (from, center) = prelude.unwrap_or((None, None));
-    Ok(GradientGeometry::Conic {
-        from: from.unwrap_or(Angle::ZERO),
-        center: center.unwrap_or(BackgroundPosition::CENTER),
-    })
+    let (from_pos, interp) = prelude.unwrap_or((None, None));
+    let (from, center) = from_pos.unwrap_or((None, None));
+    Ok((
+        GradientGeometry::Conic {
+            from: from.unwrap_or(Angle::ZERO),
+            center: center.unwrap_or(BackgroundPosition::CENTER),
+        },
+        interp.unwrap_or_default(),
+    ))
+}
+
+fn parse_conic_from_and_pos<'i>(input: &mut Parser<'i>) -> Option<(Option<Angle>, Option<BackgroundPosition>)> {
+    let from = input
+        .try_parse(|input| {
+            input.expect_ident_matching("from").map_err(|_| ())?;
+            crate::dimension::angle(input)
+        })
+        .ok();
+    let center = input
+        .try_parse(|input| {
+            input.expect_ident_matching("at").map_err(|_| ())?;
+            parse_position(input)
+        })
+        .ok();
+    (from.is_some() || center.is_some()).then_some((from, center))
 }
 
 /// `<color-stop> [ , <color-stop> ]+`, the two-stop minimum included.
@@ -252,6 +312,6 @@ fn parse_angle_percentage<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage
     }
     match parse_length_percentage(input)? {
         LengthPercentage::Percent(percent) => Ok(LengthPercentage::Percent(percent)),
-        LengthPercentage::Px(_) => Err(()),
+        LengthPercentage::Px(_) | LengthPercentage::Calc(_) => Err(()),
     }
 }

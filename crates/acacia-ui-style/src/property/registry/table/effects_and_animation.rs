@@ -21,6 +21,7 @@ macro_rules! rows_effects_and_animation {
         191, "box-shadow", BoxShadow -> box_shadow,
             grammar grammar!(parse_box_shadow => CssProperty::BoxShadow),
             initial "none",
+            animate Shadow,
             kinds [ShadowList], editor control::TEXT, damage PAINT;
 
         // Declaring a transition changes nothing on screen by itself; the

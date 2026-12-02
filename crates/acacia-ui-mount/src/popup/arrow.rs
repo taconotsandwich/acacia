@@ -41,10 +41,7 @@ impl MountedUiInstance {
             (1, own.y, own.height, room.height)
         };
         let radii = &view.style(parent).border_radius;
-        let resolve = |radius: LengthPercentage| match radius {
-            LengthPercentage::Px(px) => px,
-            LengthPercentage::Percent(percent) => room.width * percent / 100.0,
-        };
+        let resolve = |radius: LengthPercentage| radius.resolve(room.width);
         let radii = acacia_ui_paint::clip::constrain_corner_radii(
             [radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left].map(|radius| [resolve(radius); 2]),
             room.width,

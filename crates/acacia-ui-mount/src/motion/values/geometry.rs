@@ -46,6 +46,7 @@ pub(super) fn length(state: &MountedUiInstance, index: u32, property: &CssProper
     match value {
         Length::Px(v) => Some(v),
         Length::Percent(v) => Some(v * basis(state, index, property)? / 100.),
+        Length::Calc(id) => Some(id.evaluate(basis(state, index, property)?)),
     }
 }
 
@@ -53,6 +54,7 @@ pub(super) fn auto_length(state: &MountedUiInstance, index: u32, property: &CssP
     match value {
         Auto::Px(v) => Some(v),
         Auto::Percent(v) => length(state, index, property, Length::Percent(v)),
+        Auto::Calc(id) => length(state, index, property, Length::Calc(id)),
         Auto::Auto => {
             let content = state.style(index).box_sizing == acacia_ui_style::BoxSizing::ContentBox;
             let size = own_size(state, index, content)?;
@@ -62,6 +64,7 @@ pub(super) fn auto_length(state: &MountedUiInstance, index: u32, property: &CssP
                 _ => None,
             }
         }
+        Auto::None | Auto::MinContent | Auto::MaxContent | Auto::FitContent | Auto::Content => None,
     }
 }
 
@@ -70,6 +73,7 @@ fn position_length(value: Length, size: Option<f32>) -> Option<f32> {
         Length::Px(v) => Some(v),
         Length::Percent(0.) => Some(0.),
         Length::Percent(v) => Some(size? * v / 100.),
+        Length::Calc(id) => Some(id.evaluate(size?)),
     }
 }
 

@@ -126,13 +126,15 @@ impl Side {
 /// What the element-dependent units are worth on one element.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Context {
-    /// The element's own computed font size, which `em` is a multiple of.
+    /// The element's own computed font size, which `em`, `ch`, `ex`, and `lh` derive from.
     pub font_size: f32,
-    /// The document root's computed font size, which `rem` is a multiple of.
+    /// The document root's computed font size, which `rem` and `rlh` derive from.
     pub root_font_size: f32,
     /// The box the document is laid out in, which the viewport units are
     /// hundredths of.
     pub viewport: Viewport,
+    /// Nearest query container box enclosing the element, for container query units (`cqw`, etc.).
+    pub container: Option<crate::media::container::ContainerBox>,
     /// The strips of that box the surface covers, which the safe-area
     /// environment values are worth.
     pub safe_area: SafeArea,
@@ -148,8 +150,32 @@ impl Default for Context {
             font_size: INITIAL_FONT_SIZE,
             root_font_size: INITIAL_FONT_SIZE,
             viewport: Viewport::ZERO,
+            container: None,
             safe_area: SafeArea::ZERO,
             keyboard_inset_bottom: 0.0,
+        }
+    }
+}
+
+impl Context {
+    fn container_width(&self) -> f32 {
+        match self.container {
+            Some(c)
+                if matches!(
+                    c.kind,
+                    crate::property::ContainerType::InlineSize | crate::property::ContainerType::Size
+                ) =>
+            {
+                c.width
+            }
+            _ => self.viewport.width,
+        }
+    }
+
+    fn container_height(&self) -> f32 {
+        match self.container {
+            Some(c) if c.kind == crate::property::ContainerType::Size => c.height,
+            _ => self.viewport.height,
         }
     }
 }
@@ -164,6 +190,7 @@ pub struct Dependencies {
     root_font: bool,
     viewport_width: bool,
     viewport_height: bool,
+    container: bool,
     safe_area: bool,
     keyboard_inset: bool,
 }
@@ -175,16 +202,17 @@ impl Dependencies {
             || self.root_font
             || self.viewport_width
             || self.viewport_height
+            || self.container
             || self.safe_area
             || self.keyboard_inset
     }
 
-    /// Whether it used `em`, which the element's own font size decides.
+    /// Whether it used a unit relative to the element's own font size (`em`, `ch`, `ex`, `lh`).
     pub fn font(self) -> bool {
         self.font
     }
 
-    /// Whether it used `rem`, which the root element's font size decides.
+    /// Whether it used a unit relative to the root element's font size (`rem`, `rlh`).
     pub fn root_font(self) -> bool {
         self.root_font
     }
@@ -197,6 +225,11 @@ impl Dependencies {
     /// Whether it used a unit the viewport's height decides.
     pub fn viewport_height(self) -> bool {
         self.viewport_height
+    }
+
+    /// Whether it used a container query length unit (`cqw`, `cqh`, etc.).
+    pub fn container(self) -> bool {
+        self.container
     }
 
     /// Whether it read a safe-area inset, which the surface decides.
@@ -232,6 +265,7 @@ impl Dependencies {
             root_font: self.root_font || other.root_font,
             viewport_width: self.viewport_width || other.viewport_width,
             viewport_height: self.viewport_height || other.viewport_height,
+            container: self.container || other.container,
             safe_area: self.safe_area || other.safe_area,
             keyboard_inset: self.keyboard_inset || other.keyboard_inset,
         }
@@ -239,8 +273,8 @@ impl Dependencies {
 
     fn with(self, unit: Unit) -> Self {
         match unit {
-            Unit::Em => Self { font: true, ..self },
-            Unit::Rem => Self {
+            Unit::Em | Unit::Ch | Unit::Ex | Unit::Lh => Self { font: true, ..self },
+            Unit::Rem | Unit::Rlh => Self {
                 root_font: true,
                 ..self
             },
@@ -252,9 +286,23 @@ impl Dependencies {
                 viewport_height: true,
                 ..self
             },
-            // Which axis is the shorter one is decided by both of them, so a
-            // change to either can change what these units are worth.
             Unit::ViewportShorter | Unit::ViewportLonger => Self {
+                viewport_width: true,
+                viewport_height: true,
+                ..self
+            },
+            Unit::ContainerWidth => Self {
+                container: true,
+                viewport_width: true,
+                ..self
+            },
+            Unit::ContainerHeight => Self {
+                container: true,
+                viewport_height: true,
+                ..self
+            },
+            Unit::ContainerMin | Unit::ContainerMax => Self {
+                container: true,
                 viewport_width: true,
                 viewport_height: true,
                 ..self
@@ -266,18 +314,34 @@ impl Dependencies {
 /// A unit the element decides the length of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Unit {
-    /// The element's own computed font size.
+    /// The element's own computed font size (`em`).
     Em,
-    /// The root element's computed font size.
+    /// Nominal advance width of `0` (`0.5em`).
+    Ch,
+    /// Nominal x-height (`0.5em`).
+    Ex,
+    /// Element's nominal line height (`1.2em`).
+    Lh,
+    /// The root element's computed font size (`rem`).
     Rem,
-    /// A hundredth of the viewport's width.
+    /// Root's nominal line height (`1.2rem`).
+    Rlh,
+    /// A hundredth of the viewport's width (`vw`, `dvw`, `svw`, `lvw`, `dvi`).
     ViewportWidth,
-    /// A hundredth of the viewport's height.
+    /// A hundredth of the viewport's height (`vh`, `dvh`, `svh`, `lvh`, `dvb`).
     ViewportHeight,
     /// A hundredth of the viewport's shorter axis.
     ViewportShorter,
     /// A hundredth of the viewport's longer axis.
     ViewportLonger,
+    /// A hundredth of the enclosing query container's width (`cqw`, `cqi`).
+    ContainerWidth,
+    /// A hundredth of the enclosing query container's height (`cqh`, `cqb`).
+    ContainerHeight,
+    /// Smaller container axis (`cqmin`).
+    ContainerMin,
+    /// Larger container axis (`cqmax`).
+    ContainerMax,
 }
 
 impl Unit {
@@ -286,16 +350,42 @@ impl Unit {
     fn named(written: &str) -> Option<Self> {
         if written.eq_ignore_ascii_case("em") {
             Some(Self::Em)
+        } else if written.eq_ignore_ascii_case("ch") {
+            Some(Self::Ch)
+        } else if written.eq_ignore_ascii_case("ex") {
+            Some(Self::Ex)
+        } else if written.eq_ignore_ascii_case("lh") {
+            Some(Self::Lh)
         } else if written.eq_ignore_ascii_case("rem") {
             Some(Self::Rem)
-        } else if written.eq_ignore_ascii_case("vw") {
+        } else if written.eq_ignore_ascii_case("rlh") {
+            Some(Self::Rlh)
+        } else if written.eq_ignore_ascii_case("vw")
+            || written.eq_ignore_ascii_case("dvw")
+            || written.eq_ignore_ascii_case("svw")
+            || written.eq_ignore_ascii_case("lvw")
+            || written.eq_ignore_ascii_case("dvi")
+        {
             Some(Self::ViewportWidth)
-        } else if written.eq_ignore_ascii_case("vh") {
+        } else if written.eq_ignore_ascii_case("vh")
+            || written.eq_ignore_ascii_case("dvh")
+            || written.eq_ignore_ascii_case("svh")
+            || written.eq_ignore_ascii_case("lvh")
+            || written.eq_ignore_ascii_case("dvb")
+        {
             Some(Self::ViewportHeight)
         } else if written.eq_ignore_ascii_case("vmin") {
             Some(Self::ViewportShorter)
         } else if written.eq_ignore_ascii_case("vmax") {
             Some(Self::ViewportLonger)
+        } else if written.eq_ignore_ascii_case("cqw") || written.eq_ignore_ascii_case("cqi") {
+            Some(Self::ContainerWidth)
+        } else if written.eq_ignore_ascii_case("cqh") || written.eq_ignore_ascii_case("cqb") {
+            Some(Self::ContainerHeight)
+        } else if written.eq_ignore_ascii_case("cqmin") {
+            Some(Self::ContainerMin)
+        } else if written.eq_ignore_ascii_case("cqmax") {
+            Some(Self::ContainerMax)
         } else {
             None
         }
@@ -305,11 +395,18 @@ impl Unit {
     fn pixels(self, value: f32, context: &Context) -> f32 {
         match self {
             Self::Em => value * context.font_size,
+            Self::Ch | Self::Ex => value * context.font_size * 0.5,
+            Self::Lh => value * context.font_size * 1.2,
             Self::Rem => value * context.root_font_size,
+            Self::Rlh => value * context.root_font_size * 1.2,
             Self::ViewportWidth => value * context.viewport.width / 100.0,
             Self::ViewportHeight => value * context.viewport.height / 100.0,
             Self::ViewportShorter => value * context.viewport.shorter() / 100.0,
             Self::ViewportLonger => value * context.viewport.longer() / 100.0,
+            Self::ContainerWidth => value * context.container_width() / 100.0,
+            Self::ContainerHeight => value * context.container_height() / 100.0,
+            Self::ContainerMin => value * context.container_width().min(context.container_height()) / 100.0,
+            Self::ContainerMax => value * context.container_width().max(context.container_height()) / 100.0,
         }
     }
 }

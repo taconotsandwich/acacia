@@ -25,10 +25,20 @@ impl Node {
                     Feature::Width(bound) | Feature::Height(bound) | Feature::AspectRatio(bound) => Some(bound),
                     Feature::Orientation(_) => None,
                     Feature::Resolution(bound) | Feature::SafeAreaInset(_, bound) if !container => Some(bound),
-                    Feature::Pointer(_) | Feature::Hover(_) | Feature::ReducedMotion(_) if !container => None,
+                    Feature::Pointer(_) | Feature::Hover(_) | Feature::ReducedMotion(_) | Feature::ColorScheme(_)
+                        if !container =>
+                    {
+                        None
+                    }
                     _ => return Err("container condition reads a non-size feature"),
                 };
-                if let Some(Bound::Min(value) | Bound::Max(value) | Bound::Exact(value)) = bound
+                if let Some(
+                    Bound::Min(value)
+                    | Bound::Max(value)
+                    | Bound::Exact(value)
+                    | Bound::Above(value)
+                    | Bound::Below(value),
+                ) = bound
                     && (!value.is_finite() || *value < 0.0)
                 {
                     return Err("condition bound must be finite and nonnegative");

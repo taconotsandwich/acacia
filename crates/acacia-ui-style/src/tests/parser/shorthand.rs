@@ -8,10 +8,22 @@ fn parse_per_side_border_colors() {
         .iter()
         .map(|d| d.parsed().unwrap().clone())
         .collect();
-    assert!(matches!(props[0], CssProperty::BorderTopColor(c) if (c.r - 1.0).abs() < 0.01));
-    assert!(matches!(props[1], CssProperty::BorderRightColor(c) if (c.g - 1.0).abs() < 0.01));
-    assert!(matches!(props[2], CssProperty::BorderBottomColor(c) if (c.b - 1.0).abs() < 0.01));
-    assert!(matches!(props[3], CssProperty::BorderLeftColor(c) if (c.r - 1.0).abs() < 0.01));
+    assert!(matches!(
+        props[0],
+        CssProperty::BorderTopColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 0.01
+    ));
+    assert!(matches!(
+        props[1],
+        CssProperty::BorderRightColor(ColorOrCurrent::Color(c)) if (c.g - 1.0).abs() < 0.01
+    ));
+    assert!(matches!(
+        props[2],
+        CssProperty::BorderBottomColor(ColorOrCurrent::Color(c)) if (c.b - 1.0).abs() < 0.01
+    ));
+    assert!(matches!(
+        props[3],
+        CssProperty::BorderLeftColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 0.01
+    ));
 }
 
 /// The four per-side colors a `border-color` expansion writes, in the
@@ -23,10 +35,10 @@ fn border_colors(css: &str) -> Vec<Color> {
         .into_iter()
         .enumerate()
         .map(|(index, property)| match (index, property) {
-            (0, CssProperty::BorderTopColor(c))
-            | (1, CssProperty::BorderRightColor(c))
-            | (2, CssProperty::BorderBottomColor(c))
-            | (3, CssProperty::BorderLeftColor(c)) => c,
+            (0, CssProperty::BorderTopColor(ColorOrCurrent::Color(c)))
+            | (1, CssProperty::BorderRightColor(ColorOrCurrent::Color(c)))
+            | (2, CssProperty::BorderBottomColor(ColorOrCurrent::Color(c)))
+            | (3, CssProperty::BorderLeftColor(ColorOrCurrent::Color(c))) => c,
             (_, other) => panic!("expected border color longhand {index}, got {other:?}"),
         })
         .collect()
@@ -441,4 +453,198 @@ fn parse_overflow_rejects_a_keyword_no_axis_accepts() {
         .declarations
         .iter()
         .all(|declaration| declaration.parsed().is_none()));
+}
+
+#[test]
+fn all_shorthand_accepts_only_css_wide_keywords_and_excludes_direction() {
+    for kw in ["initial", "inherit", "unset", "revert"] {
+        let decls = presentation_declarations("all", kw).expect("`all` accepts CSS-wide keywords");
+        let direction = crate::property::registry::longhand_id("direction").unwrap();
+        assert!(decls.iter().all(|d| d.longhand() != Some(direction)));
+    }
+    for invalid in ["10px", "auto", "none", "ltr"] {
+        assert_eq!(
+            presentation_declarations("all", invalid),
+            Err(crate::specified::PresentationRefusal::UnsupportedValue)
+        );
+    }
+}
+
+#[test]
+fn border_and_border_side_shorthands_expand_correctly() {
+    let props = properties(".x { border: 2px dashed red; }");
+    assert_eq!(props.len(), 12);
+    assert!(matches!(props[0], CssProperty::BorderTopWidth(LengthPercentage::Px(2.0))));
+    assert!(matches!(props[4], CssProperty::BorderTopStyle(BorderStyle::Dashed)));
+    assert!(matches!(
+        props[8],
+        CssProperty::BorderTopColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 1e-4
+    ));
+
+    let side = properties(".x { border-left: solid 3px #00ff00; }");
+    assert_eq!(
+        side,
+        vec![
+            CssProperty::BorderLeftWidth(LengthPercentage::Px(3.0)),
+            CssProperty::BorderLeftStyle(BorderStyle::Solid),
+            CssProperty::BorderLeftColor(ColorOrCurrent::Color(Color {
+                r: 0.0,
+                g: 1.0,
+                b: 0.0,
+                a: 1.0
+            })),
+        ]
+    );
+
+    let omitted = properties(".x { border-top: 2px solid; }");
+    assert_eq!(omitted[2], CssProperty::BorderTopColor(ColorOrCurrent::CurrentColor));
+
+    let bstyle = properties(".x { border-style: solid dotted; }");
+    assert_eq!(
+        bstyle,
+        vec![
+            CssProperty::BorderTopStyle(BorderStyle::Solid),
+            CssProperty::BorderRightStyle(BorderStyle::Dotted),
+            CssProperty::BorderBottomStyle(BorderStyle::Solid),
+            CssProperty::BorderLeftStyle(BorderStyle::Dotted),
+        ]
+    );
+}
+
+#[test]
+fn background_mask_and_font_shorthands_expand_and_validate_layers() {
+    let bg = properties(
+        ".x { background: repeating-linear-gradient(red, blue), url(\"bg.png\") center / cover white; }",
+    );
+    assert_eq!(bg.len(), 7);
+    assert!(matches!(bg[0], CssProperty::BackgroundColor(c) if (c.r - 1.0).abs() < 1e-4));
+    assert!(matches!(bg[1], CssProperty::BackgroundImage(BackgroundImage::Gradient(ref g)) if g.repeating));
+    assert!(properties(".x { background: red, url(\"bg.png\"); }").is_empty());
+
+    let bg_boxes = properties(".x { background: content-box; }");
+    assert!(bg_boxes.contains(&CssProperty::BackgroundOrigin(BackgroundBox::ContentBox)));
+    assert!(bg_boxes.contains(&CssProperty::BackgroundClip(BackgroundBox::ContentBox)));
+
+    let mask_props = properties(
+        ".x { mask: url(\"m.png\") 10px 20% / contain no-repeat luminance padding-box no-clip; }",
+    );
+    assert_eq!(mask_props.len(), 7);
+    assert!(mask_props.contains(&CssProperty::MaskMode(MaskMode::Luminance)));
+    assert!(mask_props.contains(&CssProperty::MaskOrigin(BackgroundBox::PaddingBox)));
+    assert!(mask_props.contains(&CssProperty::MaskClip(MaskClip::NoClip)));
+    assert!(mask_props.contains(&CssProperty::MaskSize(BackgroundSize::Contain)));
+
+    let font_props = properties(".x { font: italic small-caps bold 18px/1.5 \"Inter\", sans-serif; }");
+    assert_eq!(
+        font_props,
+        vec![
+            CssProperty::FontStyle(FontStyle::Italic),
+            CssProperty::FontWeight(700),
+            CssProperty::FontSize(LengthPercentage::Px(18.0)),
+            CssProperty::LineHeight(LineHeight::Number(1.5)),
+            CssProperty::FontFamily(String::from("Inter,sans-serif")),
+        ]
+    );
+}
+
+#[test]
+fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
+    assert_eq!(
+        properties(".x { inset: 1px auto; }"),
+        vec![
+            CssProperty::Top(LengthPercentageAuto::Px(1.0)),
+            CssProperty::Right(LengthPercentageAuto::Auto),
+            CssProperty::Bottom(LengthPercentageAuto::Px(1.0)),
+            CssProperty::Left(LengthPercentageAuto::Auto),
+        ]
+    );
+    assert_eq!(
+        properties(".x { flex-flow: wrap column-reverse; }"),
+        vec![
+            CssProperty::FlexDirection(FlexDirection::ColumnReverse),
+            CssProperty::FlexWrap(FlexWrap::Wrap),
+        ]
+    );
+    assert_eq!(
+        properties(".x { place-items: center; place-self: flex-end auto; place-content: center space-evenly; }"),
+        vec![
+            CssProperty::AlignItems(AlignItems::Center),
+            CssProperty::JustifyItems(AlignItems::Center),
+            CssProperty::AlignSelf(Some(AlignItems::FlexEnd)),
+            CssProperty::JustifySelf(None),
+            CssProperty::AlignContent(AlignContent::Center),
+            CssProperty::JustifyContent(JustifyContent::SpaceEvenly),
+        ]
+    );
+    assert_eq!(
+        properties(".x { grid-template: 40px 1fr / repeat(2, 100px); grid-area: 1 / 2 / 3; container: card / size; }"),
+        vec![
+            CssProperty::GridTemplateRows(vec![
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Px(40.0))),
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Fr(1.0))),
+            ]),
+            CssProperty::GridTemplateColumns(vec![TrackComponent::Repeat {
+                count: TrackRepeat::Count(2),
+                tracks: vec![TrackSize::single(TrackBreadth::Px(100.0))],
+            }]),
+            CssProperty::GridTemplateAreas(GridTemplateAreas::default()),
+            CssProperty::GridRow(GridPlacementSpec {
+                start: GridEdge::Line(1),
+                end: GridEdge::Line(3),
+            }),
+            CssProperty::GridColumn(GridPlacementSpec {
+                start: GridEdge::Line(2),
+                end: GridEdge::Auto,
+            }),
+            CssProperty::ContainerName(Some(String::from("card"))),
+            CssProperty::ContainerType(ContainerType::Size),
+        ]
+    );
+    assert_eq!(
+        properties(concat!(
+            ".x { border-radius: 10px 20px / 5px 15px 25px; ",
+            r#"grid-template: "head head" 40px "nav main" 1fr / 120px 1fr; "#,
+            "grid-area: head; place-content: stretch start; }",
+        )),
+        vec![
+            CssProperty::BorderTopLeftRadius(CornerRadius::elliptical(
+                LengthPercentage::Px(10.0),
+                LengthPercentage::Px(5.0),
+            )),
+            CssProperty::BorderTopRightRadius(CornerRadius::elliptical(
+                LengthPercentage::Px(20.0),
+                LengthPercentage::Px(15.0),
+            )),
+            CssProperty::BorderBottomRightRadius(CornerRadius::elliptical(
+                LengthPercentage::Px(10.0),
+                LengthPercentage::Px(25.0),
+            )),
+            CssProperty::BorderBottomLeftRadius(CornerRadius::elliptical(
+                LengthPercentage::Px(20.0),
+                LengthPercentage::Px(15.0),
+            )),
+            CssProperty::GridTemplateRows(vec![
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Px(40.0))),
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Fr(1.0))),
+            ]),
+            CssProperty::GridTemplateColumns(vec![
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Px(120.0))),
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Fr(1.0))),
+            ]),
+            CssProperty::GridTemplateAreas(GridTemplateAreas(vec![
+                vec![Some(String::from("head")), Some(String::from("head"))],
+                vec![Some(String::from("nav")), Some(String::from("main"))],
+            ])),
+            CssProperty::GridRow(GridPlacementSpec {
+                start: GridEdge::Named(String::from("head")),
+                end: GridEdge::Named(String::from("head")),
+            }),
+            CssProperty::GridColumn(GridPlacementSpec {
+                start: GridEdge::Named(String::from("head")),
+                end: GridEdge::Named(String::from("head")),
+            }),
+            CssProperty::AlignContent(AlignContent::Stretch),
+            CssProperty::JustifyContent(JustifyContent::Start),
+        ]
+    );
 }

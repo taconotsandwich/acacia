@@ -209,3 +209,230 @@ fn automatic_placement_and_flow_reach_computed_style() {
     let style = cascade_rule(".x { grid-auto-flow: column dense; }");
     assert_eq!(style.grid_auto_flow, crate::GridAutoFlow::ColumnDense);
 }
+
+#[test]
+fn important_inverts_user_agent_and_author_while_presentation_wins_all() {
+    let ua_normal = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.1").unwrap()[0].value,
+        important: false,
+        specificity: 100,
+        source_order: 0,
+        origin: CascadeOrigin::UserAgent,
+    };
+    let author_normal = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.2").unwrap()[0].value,
+        important: false,
+        specificity: 1,
+        source_order: 1,
+        origin: CascadeOrigin::Author,
+    };
+    let author_important = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.3").unwrap()[0].value,
+        important: true,
+        specificity: 1,
+        source_order: 2,
+        origin: CascadeOrigin::Author,
+    };
+    let ua_important = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.4").unwrap()[0].value,
+        important: true,
+        specificity: 1,
+        source_order: 3,
+        origin: CascadeOrigin::UserAgent,
+    };
+    let presentation_normal = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.5").unwrap()[0].value,
+        important: false,
+        specificity: 1,
+        source_order: 4,
+        origin: CascadeOrigin::Presentation,
+    };
+
+    assert!(ua_normal.weight() < author_normal.weight());
+    assert!(author_normal.weight() < author_important.weight());
+    assert!(author_important.weight() < ua_important.weight());
+    assert!(ua_important.weight() < presentation_normal.weight());
+}
+
+#[test]
+fn revert_rolls_back_to_lower_origin_or_unsets() {
+    let ua_display = crate::specified::presentation_declarations("display", "flex").unwrap();
+    let author_display = crate::specified::presentation_declarations("display", "grid").unwrap();
+    let author_revert = crate::specified::presentation_declarations("display", "revert").unwrap();
+    let pres_revert = crate::specified::presentation_declarations("display", "revert").unwrap();
+
+    // Author revert rolls back to UA declaration, ignoring earlier Author rules.
+    let (style, _) = cascade(
+        vec![
+            MatchedDeclaration {
+                value: &ua_display[0].value,
+                important: false,
+                specificity: 1,
+                source_order: 0,
+                origin: CascadeOrigin::UserAgent,
+            },
+            MatchedDeclaration {
+                value: &author_display[0].value,
+                important: false,
+                specificity: 10,
+                source_order: 1,
+                origin: CascadeOrigin::Author,
+            },
+            MatchedDeclaration {
+                value: &author_revert[0].value,
+                important: false,
+                specificity: 20,
+                source_order: 2,
+                origin: CascadeOrigin::Author,
+            },
+        ],
+        None,
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    assert_eq!(style.display, Display::Flex);
+
+    // Presentation revert rolls back to Author declaration.
+    let (style, _) = cascade(
+        vec![
+            MatchedDeclaration {
+                value: &ua_display[0].value,
+                important: false,
+                specificity: 1,
+                source_order: 0,
+                origin: CascadeOrigin::UserAgent,
+            },
+            MatchedDeclaration {
+                value: &author_display[0].value,
+                important: false,
+                specificity: 10,
+                source_order: 1,
+                origin: CascadeOrigin::Author,
+            },
+            MatchedDeclaration {
+                value: &pres_revert[0].value,
+                important: false,
+                specificity: u32::MAX,
+                source_order: 2,
+                origin: CascadeOrigin::Presentation,
+            },
+        ],
+        None,
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    assert_eq!(style.display, Display::Grid);
+}
+
+#[test]
+fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
+    use crate::parser::parse_inline_style;
+    use crate::property::{AutoColor, BackgroundImage, ColorOrCurrent, TextShadow};
+    use crate::specified::presentation_declarations;
+    use acacia_core::Color;
+
+    // Parent provides `color: red`; child sets `color: currentcolor` (keeps parent's color)
+    // plus properties referencing `currentcolor` directly and inside functions.
+    let parent_decls = parse_inline_style("color: #ff0000; border: 2px solid;");
+    let (parent_style, diags) = cascade(
+        parent_decls
+            .iter()
+            .enumerate()
+            .map(|(i, d)| MatchedDeclaration {
+                value: &d.value,
+                important: false,
+                specificity: 10,
+                source_order: i,
+                origin: CascadeOrigin::Author,
+            })
+            .collect(),
+        None,
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    assert!(diags.is_empty());
+    assert!((parent_style.color.r - 1.0).abs() < 1e-4);
+    assert!((parent_style.border_color.top.r - 1.0).abs() < 1e-4);
+    assert_eq!(parent_style.border_color_current, Sides::all(true));
+
+    let child_decls = parse_inline_style(
+        "color: currentcolor; background-color: currentcolor; fill: currentcolor; \
+         accent-color: currentcolor; box-shadow: 0 2px 4px currentcolor; \
+         text-shadow: 1px 2px currentcolor; \
+         border-color: color-mix(in srgb, currentcolor 50%, white); \
+         background-image: linear-gradient(currentcolor, black);",
+    );
+    let (child_style, diags) = cascade(
+        child_decls
+            .iter()
+            .enumerate()
+            .map(|(i, d)| MatchedDeclaration {
+                value: &d.value,
+                important: false,
+                specificity: 10,
+                source_order: i,
+                origin: CascadeOrigin::Author,
+            })
+            .collect(),
+        Some(&parent_style),
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    assert!(diags.is_empty(), "{diags:?}");
+    assert!((child_style.background_color.r - 1.0).abs() < 1e-4);
+    assert!((child_style.fill.r - 1.0).abs() < 1e-4);
+    assert!(matches!(child_style.accent_color, AutoColor::Color(c) if (c.r - 1.0).abs() < 1e-4));
+    assert_eq!(child_style.box_shadow.len(), 1);
+    assert!((child_style.box_shadow[0].color.r - 1.0).abs() < 1e-4);
+    assert!(matches!(
+        child_style.text_shadow,
+        TextShadow::Offset { color, .. } if (color.r - 1.0).abs() < 1e-4
+    ));
+    assert!((child_style.border_color.top.r - 1.0).abs() < 1e-4);
+    assert!((child_style.border_color.top.g - 0.5).abs() < 0.02);
+    assert_eq!(child_style.border_color_current, Sides::all(false));
+    if let BackgroundImage::Gradient(ref g) = child_style.background_image {
+        assert!((g.stops[0].color.r - 1.0).abs() < 1e-4);
+    } else {
+        panic!("expected gradient");
+    }
+
+    // `var(--c)` holding symbolic `currentcolor` evaluates against child's own `color`.
+    let var_parent_decls = parse_inline_style("--tint: currentcolor; color: red;");
+    let (var_parent, _) = cascade(
+        var_parent_decls
+            .iter()
+            .enumerate()
+            .map(|(i, d)| MatchedDeclaration {
+                value: &d.value,
+                important: false,
+                specificity: 10,
+                source_order: i,
+                origin: CascadeOrigin::Author,
+            })
+            .collect(),
+        None,
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    let var_child_decls = parse_inline_style("color: #0000ff; background-color: var(--tint);");
+    let (var_child, var_diags) = cascade(
+        var_child_decls
+            .iter()
+            .enumerate()
+            .map(|(i, d)| MatchedDeclaration {
+                value: &d.value,
+                important: false,
+                specificity: 10,
+                source_order: i,
+                origin: CascadeOrigin::Author,
+            })
+            .collect(),
+        Some(&var_parent),
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    assert!(var_diags.is_empty(), "{var_diags:?}");
+    assert!((var_child.background_color.b - 1.0).abs() < 1e-4);
+
+    // Invalid property with `currentcolor` is still refused eagerly.
+    assert!(presentation_declarations("width", "currentcolor").is_err());
+    assert!(presentation_declarations("background-color", "currentcolor garbage").is_err());
+    assert!(presentation_declarations("border-top-color", "currentcolor").is_ok());
+    let _ = Color::BLACK;
+    let _ = ColorOrCurrent::CurrentColor;
+}

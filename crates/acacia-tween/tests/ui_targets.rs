@@ -390,7 +390,7 @@ fn explicit_start_overrides_a_css_keyword_and_later_children_capture_only_on_act
     let target = TweenTarget::ui_float(canvas, first, property("max-width")).unwrap();
     assert_eq!(
         read(&world, canvas, first, "max-width"),
-        CssProperty::MaxWidth(Auto::Auto)
+        CssProperty::MaxWidth(Auto::None)
     );
     let sequence = TweenClip::from_to(target.clone(), 20., 40., 1., Default::default())
         .unwrap()
@@ -411,7 +411,7 @@ fn explicit_start_overrides_a_css_keyword_and_later_children_capture_only_on_act
     }
     assert_eq!(
         read(&world, canvas, first, "max-width"),
-        CssProperty::MaxWidth(Auto::Auto)
+        CssProperty::MaxWidth(Auto::None)
     );
     sequence.play(&mut world).unwrap();
     tick(&mut world, 1.5);

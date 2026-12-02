@@ -69,4 +69,16 @@ fn custom_states_serialize_names_and_pseudo_targets_keep_specificity() {
     assert!(!restored.matches(&DomTree::new(), 0));
     assert_eq!(decoded("#target:not(.a, #b)").specificity(), 2 << 20);
     assert_eq!(decoded("*|*").specificity(), 0);
+    assert_eq!(decoded(":is(#a, .b)").specificity(), 1 << 20);
+    assert_eq!(decoded(":where(#a, .b)").specificity(), 0);
+    assert_eq!(decoded("li:nth-child(2n of .item)").specificity(), (2 << 10) + 1);
+    assert_eq!(decoded("ul:has(> li)").specificity(), 2);
+    assert_eq!(
+        decoded("input::placeholder").pseudo_element(),
+        Some(PseudoElement::Placeholder)
+    );
+    assert_eq!(
+        decoded("dialog::backdrop").pseudo_element(),
+        Some(PseudoElement::Backdrop)
+    );
 }

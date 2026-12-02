@@ -26,21 +26,18 @@ impl ColorOrCurrent {
     }
 }
 
-/// `placeholder-color`: the colour a text field paints its placeholder in
-/// while it holds no text.
-///
-/// `auto` keeps the engine's own hint, the field's text colour at reduced
-/// alpha, so a field nobody styled still reads its placeholder as muted.
+/// A colour that may defer to `auto`, which leaves the choice to the engine
+/// (`scrollbar-*-color` and `accent-color`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub enum PlaceholderColor {
-    /// The field's own text colour, muted by the engine.
+pub enum AutoColor {
+    /// The engine's own colour.
     #[default]
     Auto,
-    /// An authored colour, painted as written.
+    /// An authored colour.
     Color(Color),
 }
 
-impl PlaceholderColor {
+impl AutoColor {
     /// The authored colour, or `None` where this is `auto`.
     pub fn authored(self) -> Option<Color> {
         match self {

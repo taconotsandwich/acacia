@@ -138,8 +138,8 @@ fn a_stream_with_nothing_element_dependent_is_left_as_it_was() {
 
 #[test]
 fn a_unit_that_is_not_font_relative_is_left_alone() {
-    assert_eq!(resolved("2ex 3px 4%", 20.0, 20.0), "2ex 3px 4%");
-    assert!(!dependencies("2ex").any());
+    assert_eq!(resolved("2ic 3px 4%", 20.0, 20.0), "2ic 3px 4%");
+    assert!(!dependencies("2ic").any());
 }
 
 #[test]
@@ -187,4 +187,51 @@ fn an_element_whose_font_size_is_the_initial_one_measures_em_at_that_size() {
     assert_eq!(context.font_size, INITIAL_FONT_SIZE);
     assert_eq!(context.root_font_size, INITIAL_FONT_SIZE);
     assert_eq!(resolve("1em", &context).unwrap().0, "16px");
+}
+
+#[test]
+fn extended_font_viewport_and_container_units_resolve_and_track_dependencies() {
+    let base = context(20.0, 10.0);
+    assert_eq!(resolved_in("2ch 2ex 1lh 1rlh", &base), "20px 20px 24px 12px");
+
+    let vp = viewport_context(800.0, 600.0);
+    assert_eq!(
+        resolved_in("10dvw 10dvh 10svw 10svh 10lvw 10lvh 10dvi 10dvb", &vp),
+        "80px 60px 80px 60px 80px 60px 80px 60px"
+    );
+    // Without an enclosing query container, `cqw`/`cqh` fall back to viewport.
+    assert_eq!(resolved_in("10cqw 10cqh", &vp), "80px 60px");
+
+    // With an inline-size container, `cqw`/`cqi` read container width and `cqh` falls back.
+    let inline_cq = Context {
+        viewport: Viewport {
+            width: 800.0,
+            height: 600.0,
+        },
+        container: Some(crate::media::container::ContainerBox {
+            width: 300.0,
+            height: 200.0,
+            kind: crate::property::ContainerType::InlineSize,
+        }),
+        ..Context::default()
+    };
+    assert_eq!(
+        resolved_in("10cqw 10cqi 10cqh 10cqmin 10cqmax", &inline_cq),
+        "30px 30px 60px 30px 60px"
+    );
+
+    // With a size container, both axes resolve from the container box.
+    let size_cq = Context {
+        container: Some(crate::media::container::ContainerBox {
+            width: 400.0,
+            height: 250.0,
+            kind: crate::property::ContainerType::Size,
+        }),
+        ..inline_cq
+    };
+    assert_eq!(
+        resolved_in("10cqw 10cqh 10cqi 10cqb 10cqmin 10cqmax", &size_cq),
+        "40px 25px 40px 25px 25px 40px"
+    );
+    assert!(dependencies("10cqw").container());
 }

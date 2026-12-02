@@ -4,18 +4,18 @@ fn color(value: Color) -> [f32; 4] {
     [value.r, value.g, value.b, value.a]
 }
 
-fn pair(x: LengthPercentage, y: LengthPercentage) -> UiPosition2 {
-    UiPosition2 {
-        x: length(x),
-        y: length(y),
-    }
+fn pair(x: LengthPercentage, y: LengthPercentage) -> Option<UiPosition2> {
+    Some(UiPosition2 {
+        x: length(x)?,
+        y: length(y)?,
+    })
 }
 
 /// A position both of whose axes are offsets from the near edge, which is
 /// the only kind the record holds.
 fn position(value: BackgroundPosition) -> Option<UiPosition2> {
     match (value.x, value.y) {
-        (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => Some(pair(x, y)),
+        (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => pair(x, y),
         _ => None,
     }
 }
@@ -46,6 +46,9 @@ pub(super) fn drop_shadow(value: DropShadow) -> UiDropShadow {
 }
 
 pub(super) fn gradient(value: &Gradient, out: &mut impl UiValueArena) -> Option<UiGradient> {
+    if value.repeating || value.color_space != GradientColorSpace::Srgb {
+        return None;
+    }
     let geometry = match value.geometry {
         GradientGeometry::Linear {
             direction: LinearDirection::Angle(angle),
@@ -70,14 +73,16 @@ pub(super) fn gradient(value: &Gradient, out: &mut impl UiValueArena) -> Option<
     let stops: Vec<_> = value
         .stops
         .iter()
-        .map(|stop| UiGradientStop {
-            color: color(stop.color),
-            position: match stop.position {
-                Some(position) => UiOptionLengthPercentage::some(length(position)),
-                None => UiOptionLengthPercentage::none(),
-            },
+        .map(|stop| {
+            Some(UiGradientStop {
+                color: color(stop.color),
+                position: match stop.position {
+                    Some(position) => UiOptionLengthPercentage::some(length(position)?),
+                    None => UiOptionLengthPercentage::none(),
+                },
+            })
         })
-        .collect();
+        .collect::<Option<_>>()?;
     Some(UiGradient {
         geometry: UiGradientGeometry::new(geometry),
         stops: out.push_slice(&stops),
@@ -87,7 +92,7 @@ pub(super) fn gradient(value: &Gradient, out: &mut impl UiValueArena) -> Option<
 /// A radius given as a length; one measured to a side has no record.
 fn radius(value: ShapeRadius) -> Option<UiLengthPercentage> {
     match value {
-        ShapeRadius::Length(value) => Some(length(value)),
+        ShapeRadius::Length(value) => length(value),
         ShapeRadius::ClosestSide | ShapeRadius::FarthestSide => None,
     }
 }
@@ -97,16 +102,16 @@ pub(super) fn clip(value: &ClipPath, out: &mut impl UiValueArena) -> Option<UiCl
         ClipPath::None => UiClipPathData::None,
         ClipPath::Inset { insets, radii } => UiClipPathData::Inset(UiClipInset {
             edges: UiEdgeSizes {
-                top: length(insets.top),
-                right: length(insets.right),
-                bottom: length(insets.bottom),
-                left: length(insets.left),
+                top: length(insets.top)?,
+                right: length(insets.right)?,
+                bottom: length(insets.bottom)?,
+                left: length(insets.left)?,
             },
             radii: UiCornerRadii {
-                top_left: pair(radii.top_left[0], radii.top_left[1]),
-                top_right: pair(radii.top_right[0], radii.top_right[1]),
-                bottom_right: pair(radii.bottom_right[0], radii.bottom_right[1]),
-                bottom_left: pair(radii.bottom_left[0], radii.bottom_left[1]),
+                top_left: pair(radii.top_left[0], radii.top_left[1])?,
+                top_right: pair(radii.top_right[0], radii.top_right[1])?,
+                bottom_right: pair(radii.bottom_right[0], radii.bottom_right[1])?,
+                bottom_left: pair(radii.bottom_left[0], radii.bottom_left[1])?,
             },
         }),
         ClipPath::Circle { radius: r, at } => UiClipPathData::Circle(UiClipCircle {
@@ -121,7 +126,10 @@ pub(super) fn clip(value: &ClipPath, out: &mut impl UiValueArena) -> Option<UiCl
             position: position(*at)?,
         }),
         ClipPath::Polygon { rule, points } => {
-            let points: Vec<_> = points.iter().map(|point| pair(point[0], point[1])).collect();
+            let points: Vec<_> = points
+                .iter()
+                .map(|point| pair(point[0], point[1]))
+                .collect::<Option<_>>()?;
             UiClipPathData::Polygon(UiClipPolygon {
                 points: out.push_slice(&points),
                 fill_rule: *rule,

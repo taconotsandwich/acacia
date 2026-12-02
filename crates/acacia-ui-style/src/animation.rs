@@ -8,93 +8,29 @@
 //! value only through [`sample`], so there is one interpolator and one damage
 //! path for every animated property.
 
+mod effects;
 pub mod timeline;
+mod transform;
+mod values;
 
-use acacia_core::Color;
 use acacia_curve::Ease;
 use acacia_ui_api::UiPropertyId;
 use acacia_value::Value;
-use glam::Vec4;
 
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
-use crate::property::{LengthPercentage, LengthPercentageAuto};
+pub(crate) use effects::filter_list_to_animatable;
+pub(crate) use values::{color_or_current_read, color_or_current_write};
 
-/// A computed-style value a transition can read and write.
+/// A computed-style value an animation or transition can read and write.
 ///
-/// A value that has no numeric form for the current frame (`auto`, a
-/// percentage that is only resolved during layout) reports `None` and its
-/// property does not start a transition.
-pub trait Animatable: Copy {
+/// A value that has no numeric form for the current frame (`auto`, a mixed
+/// `calc()`) reports `None` and its property does not start a transition.
+pub trait Animatable: Clone {
     /// This value as something interpolation can move, when it has one.
-    fn to_animatable(self) -> Option<Value>;
+    fn to_animatable(&self) -> Option<Value>;
     /// This value replaced by an interpolated one of the matching kind.
-    fn with_animatable(self, value: &Value) -> Self;
-}
-
-impl Animatable for f32 {
-    fn to_animatable(self) -> Option<Value> {
-        Some(Value::from_f32(self))
-    }
-
-    fn with_animatable(self, value: &Value) -> Self {
-        match value {
-            Value::Float(v) => *v as f32,
-            _ => self,
-        }
-    }
-}
-
-impl Animatable for Color {
-    fn to_animatable(self) -> Option<Value> {
-        // UI style animations blend resolved CSS sRGB channels directly (linear-in-sRGB),
-        // so carry them as `Value::Vec4` rather than linear-light `Value::Color`.
-        Some(Value::Vec4(Vec4::new(self.r, self.g, self.b, self.a)))
-    }
-
-    fn with_animatable(self, value: &Value) -> Self {
-        match value {
-            Value::Vec4(v) => Self {
-                r: v.x,
-                g: v.y,
-                b: v.z,
-                a: v.w,
-            },
-            _ => self,
-        }
-    }
-}
-
-impl Animatable for LengthPercentage {
-    fn to_animatable(self) -> Option<Value> {
-        match self {
-            Self::Px(px) => Some(Value::from_f32(px)),
-            Self::Percent(_) => None,
-        }
-    }
-
-    fn with_animatable(self, value: &Value) -> Self {
-        match value {
-            Value::Float(v) => Self::Px(*v as f32),
-            _ => self,
-        }
-    }
-}
-
-impl Animatable for LengthPercentageAuto {
-    fn to_animatable(self) -> Option<Value> {
-        match self {
-            Self::Px(px) => Some(Value::from_f32(px)),
-            Self::Percent(_) | Self::Auto => None,
-        }
-    }
-
-    fn with_animatable(self, value: &Value) -> Self {
-        match value {
-            Value::Float(v) => Self::Px(*v as f32),
-            _ => self,
-        }
-    }
+    fn with_animatable(&self, value: &Value) -> Self;
 }
 
 // ---------------------------------------------------------------------------
@@ -183,7 +119,7 @@ impl Segment {
             return self.start.clone();
         }
         let eased = self.timing.evaluate(self.progress(elapsed_secs));
-        acacia_value::interpolate(&self.start, &self.end, eased)
+        values::interpolate(&self.target, &self.start, &self.end, eased)
     }
 }
 

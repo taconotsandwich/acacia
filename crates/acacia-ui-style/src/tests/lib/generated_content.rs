@@ -53,6 +53,22 @@ fn content_parses_the_three_things_it_can_say() {
         .content,
         GeneratedContent::Text(String::from("authored"))
     );
+    assert_eq!(
+        resolve_slot(
+            &dom,
+            PseudoElement::Before,
+            r#"div::before { content: "[" attr(data-label) "]"; }"#
+        )
+        .expect("the rule derives a box")
+        .content,
+        GeneratedContent::Text(String::from("[authored]"))
+    );
+    assert_eq!(
+        resolve_slot(&dom, PseudoElement::Before, "div::before { content: normal; }")
+            .expect("normal parses cleanly")
+            .content,
+        GeneratedContent::Normal
+    );
 }
 
 #[test]
@@ -67,7 +83,7 @@ fn a_content_value_the_grammar_refuses_leaves_the_slot_with_the_initial_one() {
 
     assert_eq!(
         style.content,
-        GeneratedContent::None,
+        GeneratedContent::Normal,
         "a value the grammar refuses derives no box"
     );
     assert!(
@@ -105,7 +121,7 @@ fn an_element_carries_no_content_however_a_rule_declares_it() {
     let element = resolve_style(&dom, 0, None, std::slice::from_ref(&sheet));
     assert_eq!(
         element.content,
-        GeneratedContent::None,
+        GeneratedContent::Normal,
         "an element's own style always says there is no box"
     );
 
@@ -126,8 +142,14 @@ fn an_element_carries_no_content_however_a_rule_declares_it() {
 }
 
 #[test]
-fn only_the_three_pseudo_elements_the_engine_has_are_parsed() {
-    for selector in ["div::before", "div::after", "div::selection"] {
+fn only_the_supported_pseudo_elements_are_parsed() {
+    for selector in [
+        "div::before",
+        "div::after",
+        "div::selection",
+        "div::placeholder",
+        "div::backdrop",
+    ] {
         let sheet = parse_stylesheet(&format!("{selector} {{ color: red; }}"))
             .expect("test css must parse");
         assert_eq!(sheet.rules.len(), 1, "{selector} is one the engine has");
@@ -137,8 +159,6 @@ fn only_the_three_pseudo_elements_the_engine_has_are_parsed() {
         "div::first-line",
         "div::first-letter",
         "div::marker",
-        "div::placeholder",
-        "div::backdrop",
     ] {
         let (sheet, diagnostics) =
             parse_stylesheet_with_diagnostics(&format!("{selector} {{ color: red; }}"));

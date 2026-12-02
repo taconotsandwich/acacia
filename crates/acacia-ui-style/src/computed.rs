@@ -9,15 +9,17 @@ use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, Appearance, AudioCues, BackgroundBox, BackgroundImage, BackgroundPosition,
-    BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, ColorOrCurrent, ContainerType,
-    Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
-    GeneratedContent, GridAutoFlow, GridLine, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, MaskMode, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState,
-    PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
-    TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
+    BackgroundRepeat, BackgroundSize, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear,
+    ClipPath, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
+    FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec,
+    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
+    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
+    ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides,
+    TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize,
+    UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -109,6 +111,8 @@ pub struct ComputedStyle {
     pub display: Display,
     pub flex_direction: FlexDirection,
     pub justify_content: JustifyContent,
+    pub justify_items: AlignItems,
+    pub justify_self: Option<AlignItems>,
     pub align_items: AlignItems,
     pub align_self: Option<AlignItems>,
     pub flex_grow: f32,
@@ -116,6 +120,10 @@ pub struct ComputedStyle {
     pub flex_basis: LengthPercentageAuto,
     pub flex_wrap: FlexWrap,
     pub align_content: AlignContent,
+    pub float: Float,
+    pub clear: Clear,
+    pub vertical_align: VerticalAlign,
+    pub box_decoration_break: BoxDecorationBreak,
     /// CSS `row-gap`: the gap between flex lines, or between grid rows.
     pub row_gap: LengthPercentage,
     /// CSS `column-gap`: the gap between items within a flex line, or between
@@ -142,11 +150,18 @@ pub struct ComputedStyle {
     pub margin: Sides<LengthPercentageAuto>,
     pub padding: Sides<LengthPercentage>,
     pub border_width: Sides<LengthPercentage>,
+    pub border_style: Sides<BorderStyle>,
 
     pub color: Color,
+    pub accent_color: AutoColor,
     pub background_color: Color,
     pub border_color: Sides<Color>,
+    /// Whether each border side currently tracks the element's own `color` (`currentcolor`).
+    pub border_color_current: Sides<bool>,
     pub border_radius: Corners<LengthPercentage>,
+    /// Vertical corner radii for elliptical `border-radius` pairs; tracks
+    /// `border_radius` unless explicitly specified otherwise.
+    pub border_radius_y: Corners<LengthPercentage>,
 
     pub opacity: f32,
 
@@ -167,11 +182,13 @@ pub struct ComputedStyle {
     pub text_decoration_color: ColorOrCurrent,
     pub text_decoration_thickness: TextDecorationThickness,
     pub text_decoration_style: TextDecorationStyle,
+    pub text_indent: LengthPercentage,
+    pub text_underline_offset: LengthPercentageAuto,
+    pub text_decoration_skip_ink: TextDecorationSkipInk,
+    pub list_style_type: ListStyleType,
+    pub list_style_position: ListStylePosition,
     pub direction: Direction,
     pub text_transform: TextTransform,
-    /// The colour a text field paints its placeholder in. Inherited, so one
-    /// rule at the top of a screen styles the hint of every field under it.
-    pub placeholder_color: PlaceholderColor,
     /// How wide a stroke is drawn along each glyph's outline, in pixels, and in
     /// what colour. Both inherit, the way `color` does.
     pub text_stroke_width: f32,
@@ -242,6 +259,9 @@ pub struct ComputedStyle {
     /// placement instead of pinning every box into the grid's first cell.
     pub grid_column: GridLine,
     pub grid_row: GridLine,
+    pub grid_column_placement: GridPlacementSpec,
+    pub grid_row_placement: GridPlacementSpec,
+    pub grid_template_areas: GridTemplateAreas,
     /// CSS `grid-auto-columns` and `grid-auto-rows`: the sizes of the tracks a
     /// grid creates for items that land outside its template. Never empty — the
     /// initial is the one-entry list `auto` — and the list cycles when more
@@ -295,6 +315,8 @@ pub struct ComputedStyle {
     pub background_size: BackgroundSize,
     pub background_position: BackgroundPosition,
     pub background_repeat: BackgroundRepeat,
+    /// Which box the background positioning area resolves against.
+    pub background_origin: BackgroundBox,
     /// Which box the background colour and background image paint inside.
     pub background_clip: BackgroundBox,
     /// How a replaced element's own image is sized inside its box, and where
@@ -372,6 +394,20 @@ pub struct ComputedStyle {
     pub mask_image: BackgroundImage,
     /// CSS `mask-mode`: which channel of that image is read.
     pub mask_mode: MaskMode,
+    pub mask_origin: BackgroundBox,
+    pub mask_clip: MaskClip,
+    pub mask_size: BackgroundSize,
+    pub mask_position: BackgroundPosition,
+    pub mask_repeat: BackgroundRepeat,
+
+    pub scrollbar_width: ScrollbarWidth,
+    pub scrollbar_color: ScrollbarColors,
+    pub scrollbar_gutter: ScrollbarGutter,
+    pub scroll_behavior: ScrollBehavior,
+    pub scroll_snap_type: ScrollSnapType,
+    pub scroll_snap_align: ScrollSnapAlign,
+    pub overflow_anchor: OverflowAnchor,
+    pub isolation: Isolation,
 
     /// CSS `fill`: the colour that paints the inside of a drawn path,
     /// transparent -- no fill at all -- until one is given.
@@ -420,6 +456,8 @@ impl Default for ComputedStyle {
             display: Display::Block,
             flex_direction: FlexDirection::Row,
             justify_content: JustifyContent::FlexStart,
+            justify_items: AlignItems::Stretch,
+            justify_self: None,
             align_items: AlignItems::Stretch,
             align_self: None,
             flex_grow: 0.0,
@@ -427,6 +465,10 @@ impl Default for ComputedStyle {
             flex_basis: LengthPercentageAuto::Auto,
             flex_wrap: FlexWrap::NoWrap,
             align_content: AlignContent::Stretch,
+            float: Float::None,
+            clear: Clear::None,
+            vertical_align: VerticalAlign::Baseline,
+            box_decoration_break: BoxDecorationBreak::Slice,
             row_gap: LengthPercentage::Px(0.0),
             column_gap: LengthPercentage::Px(0.0),
             order: 0,
@@ -434,20 +476,24 @@ impl Default for ComputedStyle {
             width: LengthPercentageAuto::Auto,
             height: LengthPercentageAuto::Auto,
             min_width: LengthPercentageAuto::Auto,
-            max_width: LengthPercentageAuto::Auto,
+            max_width: LengthPercentageAuto::None,
             min_height: LengthPercentageAuto::Auto,
-            max_height: LengthPercentageAuto::Auto,
+            max_height: LengthPercentageAuto::None,
             box_sizing: BoxSizing::ContentBox,
             aspect_ratio: None,
 
             margin: Sides::all(LengthPercentageAuto::Px(0.0)),
             padding: Sides::all(LengthPercentage::Px(0.0)),
             border_width: Sides::all(LengthPercentage::Px(0.0)),
+            border_style: Sides::all(BorderStyle::None),
 
             color: Color::BLACK,
+            accent_color: AutoColor::Auto,
             background_color: Color::CLEAR,
             border_color: Sides::all(Color::BLACK),
+            border_color_current: Sides::all(true),
             border_radius: Corners::all(LengthPercentage::Px(0.0)),
+            border_radius_y: Corners::all(LengthPercentage::Px(0.0)),
 
             opacity: 1.0,
 
@@ -468,9 +514,13 @@ impl Default for ComputedStyle {
             text_decoration_color: ColorOrCurrent::CurrentColor,
             text_decoration_thickness: TextDecorationThickness::Auto,
             text_decoration_style: TextDecorationStyle::Solid,
+            text_indent: LengthPercentage::Px(0.0),
+            text_underline_offset: LengthPercentageAuto::Auto,
+            text_decoration_skip_ink: TextDecorationSkipInk::Auto,
+            list_style_type: ListStyleType::Disc,
+            list_style_position: ListStylePosition::Outside,
             direction: Direction::Auto,
             text_transform: TextTransform::None,
-            placeholder_color: PlaceholderColor::Auto,
             text_stroke_width: 0.0,
             text_stroke_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,
@@ -495,6 +545,9 @@ impl Default for ComputedStyle {
             grid_template_rows: Vec::new(),
             grid_column: GridLine { start: None, end: None },
             grid_row: GridLine { start: None, end: None },
+            grid_column_placement: GridPlacementSpec::default(),
+            grid_row_placement: GridPlacementSpec::default(),
+            grid_template_areas: GridTemplateAreas::default(),
             grid_auto_columns: vec![TrackSize::single(TrackBreadth::Auto)],
             grid_auto_rows: vec![TrackSize::single(TrackBreadth::Auto)],
             grid_auto_flow: GridAutoFlow::Row,
@@ -519,6 +572,7 @@ impl Default for ComputedStyle {
             background_size: BackgroundSize::default(),
             background_position: BackgroundPosition::default(),
             background_repeat: BackgroundRepeat::default(),
+            background_origin: BackgroundBox::PaddingBox,
             background_clip: BackgroundBox::default(),
             object_fit: UiObjectFit::default(),
             object_position: BackgroundPosition::CENTER,
@@ -526,7 +580,7 @@ impl Default for ComputedStyle {
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
 
-            content: GeneratedContent::None,
+            content: GeneratedContent::Normal,
             outline_width: 0.0,
             outline_color: ColorOrCurrent::CurrentColor,
             outline_style: OutlineStyle::None,
@@ -543,6 +597,19 @@ impl Default for ComputedStyle {
             clip_path: ClipPath::None,
             mask_image: BackgroundImage::None,
             mask_mode: MaskMode::default(),
+            mask_origin: BackgroundBox::BorderBox,
+            mask_clip: MaskClip::BorderBox,
+            mask_size: BackgroundSize::default(),
+            mask_position: BackgroundPosition::default(),
+            mask_repeat: BackgroundRepeat::default(),
+            scrollbar_width: ScrollbarWidth::Auto,
+            scrollbar_color: ScrollbarColors::Auto,
+            scrollbar_gutter: ScrollbarGutter::Auto,
+            scroll_behavior: ScrollBehavior::Auto,
+            scroll_snap_type: ScrollSnapType::None,
+            scroll_snap_align: ScrollSnapAlign::default(),
+            overflow_anchor: OverflowAnchor::Auto,
+            isolation: Isolation::Auto,
             fill: Color::CLEAR,
             fill_rule: UiFillRule::default(),
             filter: FilterList::NONE,
@@ -577,5 +644,21 @@ impl ComputedStyle {
     /// answer rather than from the two fields separately.
     pub fn overflow(&self) -> OverflowAxes {
         OverflowAxes::used(self.overflow_x, self.overflow_y)
+    }
+
+    /// Resolve any border sides still tracking `currentcolor` to `self.color`.
+    pub(crate) fn sync_current_border_colors(&mut self) {
+        if self.border_color_current.top {
+            self.border_color.top = self.color;
+        }
+        if self.border_color_current.right {
+            self.border_color.right = self.color;
+        }
+        if self.border_color_current.bottom {
+            self.border_color.bottom = self.color;
+        }
+        if self.border_color_current.left {
+            self.border_color.left = self.color;
+        }
     }
 }

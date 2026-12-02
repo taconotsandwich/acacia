@@ -2,29 +2,23 @@
 //!
 //! A math function parses into an expression tree whose leaves carry the
 //! dimension they were written with, and the tree is evaluated in that typed
-//! form. Nothing here writes a partial result back out as CSS for something
-//! else to read again: a `calc()` inside a `calc()` is one more node, not one
-//! more string.
-//!
-//! Evaluation is where the dimensions are checked. A sum only adds terms of one
-//! dimension, a product only scales by a number, and a quotient only divides by
-//! one, so `calc(10px + 5)` and `calc(2px * 3px)` have no value at all. Neither
-//! does a division by zero, nor an expression whose arithmetic leaves the
-//! finite numbers: every node is checked as it is evaluated, so an overflow is
-//! caught where it happens instead of being stored as an infinity.
-//!
-//! An angle and a time are dimensions here too, each normalized to the one
-//! unit the engine keeps it in, so `calc(1turn / 4)` is a quarter turn and
-//! `min(1s, 500ms)` is half a second. Mixing dimensions is refused the same
-//! way as anywhere else: `calc(1deg + 1s)` has no value.
-//!
-//! A length and a percentage are two dimensions here, so `calc(100% - 20px)`
-//! has no value either. A computed length in this engine is one number in one
-//! unit, and there is nowhere to keep a sum whose two halves resolve against
-//! different things; refusing it says so, where storing one half would quietly
-//! lose the other.
+//! form. Pure same-dimension expressions fold immediately (`px`, `%`, number,
+//! angle, time), while mixed pixel and percentage length expressions are
+//! interned as [`CalcId`] handles and evaluated against layout percentage bases.
+
+mod length_calc;
 
 use cssparser::{ParseError, Parser, Token};
+
+pub use length_calc::{CalcId, LengthCalc, resolve_taffy_ptr};
+
+/// Evaluated result of a CSS math function for a `<length-percentage>` consumer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum LengthResult {
+    Px(f32),
+    Percent(f32),
+    Mixed(CalcId),
+}
 
 /// A math result, in the one dimension it carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -192,6 +186,152 @@ pub(crate) fn parse<'i>(input: &mut Parser<'i>) -> Result<Value, ()> {
     input.try_parse(|input| parse_expression(input)?.evaluate().map_err(|_| ()))
 }
 
+/// Parse a math function as a `<length-percentage>`, retaining mixed `px` and
+/// `%` combinations as [`LengthResult::Mixed`] while folding pure constants.
+pub(crate) fn parse_length<'i>(input: &mut Parser<'i>) -> Result<LengthResult, ()> {
+    input.try_parse(|input| {
+        let expr = parse_expression(input)?;
+        match eval_length(&expr).map_err(|_| ())? {
+            EvalLength::Px(px) => Ok(LengthResult::Px(px)),
+            EvalLength::Percent(pct) => Ok(LengthResult::Percent(pct)),
+            EvalLength::Mixed(calc) => Ok(LengthResult::Mixed(length_calc::intern_calc(calc))),
+            EvalLength::Number(_) => Err(()),
+        }
+    })
+}
+
+enum EvalLength {
+    Number(f32),
+    Px(f32),
+    Percent(f32),
+    Mixed(LengthCalc),
+}
+
+impl EvalLength {
+    fn into_calc(self) -> Result<LengthCalc, MathError> {
+        match self {
+            Self::Px(px) => Ok(LengthCalc::Px(px)),
+            Self::Percent(pct) => Ok(LengthCalc::Percent(pct)),
+            Self::Mixed(calc) => Ok(calc),
+            Self::Number(_) => Err(MathError::Dimension),
+        }
+    }
+}
+
+fn eval_length(expr: &Expression) -> Result<EvalLength, MathError> {
+    match expr {
+        Expression::Leaf(value) => match *value {
+            Value::Number(v) if v.is_finite() => Ok(EvalLength::Number(v)),
+            Value::Px(v) if v.is_finite() => Ok(EvalLength::Px(v)),
+            Value::Percent(v) if v.is_finite() => Ok(EvalLength::Percent(v)),
+            Value::Deg(_) | Value::Seconds(_) => Err(MathError::Dimension),
+            _ => Err(MathError::NotFinite),
+        },
+        Expression::Sum(left, right) => combine_additive(eval_length(left)?, eval_length(right)?, true),
+        Expression::Difference(left, right) => combine_additive(eval_length(left)?, eval_length(right)?, false),
+        Expression::Product(left, right) => combine_scale(eval_length(left)?, eval_length(right)?),
+        Expression::Quotient(left, right) => combine_divide(eval_length(left)?, eval_length(right)?),
+        Expression::Minimum(left, right) => combine_minmax(eval_length(left)?, eval_length(right)?, true),
+        Expression::Maximum(left, right) => combine_minmax(eval_length(left)?, eval_length(right)?, false),
+        Expression::Clamped {
+            minimum,
+            value,
+            maximum,
+        } => {
+            let min_v = eval_length(minimum)?;
+            let val_v = eval_length(value)?;
+            let max_v = eval_length(maximum)?;
+            match (min_v, val_v, max_v) {
+                (EvalLength::Number(lo), EvalLength::Number(v), EvalLength::Number(hi)) => {
+                    check_finite(v.min(hi).max(lo)).map(EvalLength::Number)
+                }
+                (EvalLength::Px(lo), EvalLength::Px(v), EvalLength::Px(hi)) => {
+                    check_finite(v.min(hi).max(lo)).map(EvalLength::Px)
+                }
+                (EvalLength::Percent(lo), EvalLength::Percent(v), EvalLength::Percent(hi)) => {
+                    check_finite(v.min(hi).max(lo)).map(EvalLength::Percent)
+                }
+                (lo, v, hi) => Ok(EvalLength::Mixed(LengthCalc::Clamp {
+                    min: Box::new(lo.into_calc()?),
+                    val: Box::new(v.into_calc()?),
+                    max: Box::new(hi.into_calc()?),
+                })),
+            }
+        }
+    }
+}
+
+fn check_finite(v: f32) -> Result<f32, MathError> {
+    v.is_finite().then_some(v).ok_or(MathError::NotFinite)
+}
+
+fn combine_additive(left: EvalLength, right: EvalLength, add: bool) -> Result<EvalLength, MathError> {
+    let apply = |a: f32, b: f32| if add { a + b } else { a - b };
+    match (left, right) {
+        (EvalLength::Number(a), EvalLength::Number(b)) => check_finite(apply(a, b)).map(EvalLength::Number),
+        (EvalLength::Px(a), EvalLength::Px(b)) => check_finite(apply(a, b)).map(EvalLength::Px),
+        (EvalLength::Percent(a), EvalLength::Percent(b)) => check_finite(apply(a, b)).map(EvalLength::Percent),
+        (a, b) => {
+            let lc = Box::new(a.into_calc()?);
+            let rc = Box::new(b.into_calc()?);
+            Ok(EvalLength::Mixed(if add {
+                LengthCalc::Sum(lc, rc)
+            } else {
+                LengthCalc::Difference(lc, rc)
+            }))
+        }
+    }
+}
+
+fn combine_scale(left: EvalLength, right: EvalLength) -> Result<EvalLength, MathError> {
+    match (left, right) {
+        (EvalLength::Number(a), EvalLength::Number(b)) => check_finite(a * b).map(EvalLength::Number),
+        (EvalLength::Number(factor), EvalLength::Px(px)) | (EvalLength::Px(px), EvalLength::Number(factor)) => {
+            check_finite(px * factor).map(EvalLength::Px)
+        }
+        (EvalLength::Number(factor), EvalLength::Percent(pct))
+        | (EvalLength::Percent(pct), EvalLength::Number(factor)) => check_finite(pct * factor).map(EvalLength::Percent),
+        (EvalLength::Number(factor), EvalLength::Mixed(expr))
+        | (EvalLength::Mixed(expr), EvalLength::Number(factor)) => {
+            Ok(EvalLength::Mixed(LengthCalc::Scale(Box::new(expr), factor)))
+        }
+        _ => Err(MathError::Dimension),
+    }
+}
+
+fn combine_divide(left: EvalLength, right: EvalLength) -> Result<EvalLength, MathError> {
+    let EvalLength::Number(divisor) = right else {
+        return Err(MathError::Dimension);
+    };
+    if divisor == 0.0 {
+        return Err(MathError::DivideByZero);
+    }
+    match left {
+        EvalLength::Number(a) => check_finite(a / divisor).map(EvalLength::Number),
+        EvalLength::Px(a) => check_finite(a / divisor).map(EvalLength::Px),
+        EvalLength::Percent(a) => check_finite(a / divisor).map(EvalLength::Percent),
+        EvalLength::Mixed(expr) => Ok(EvalLength::Mixed(LengthCalc::Divide(Box::new(expr), divisor))),
+    }
+}
+
+fn combine_minmax(left: EvalLength, right: EvalLength, is_min: bool) -> Result<EvalLength, MathError> {
+    let pick = |a: f32, b: f32| if is_min { a.min(b) } else { a.max(b) };
+    match (left, right) {
+        (EvalLength::Number(a), EvalLength::Number(b)) => check_finite(pick(a, b)).map(EvalLength::Number),
+        (EvalLength::Px(a), EvalLength::Px(b)) => check_finite(pick(a, b)).map(EvalLength::Px),
+        (EvalLength::Percent(a), EvalLength::Percent(b)) => check_finite(pick(a, b)).map(EvalLength::Percent),
+        (a, b) => {
+            let lc = Box::new(a.into_calc()?);
+            let rc = Box::new(b.into_calc()?);
+            Ok(EvalLength::Mixed(if is_min {
+                LengthCalc::Min(lc, rc)
+            } else {
+                LengthCalc::Max(lc, rc)
+            }))
+        }
+    }
+}
+
 /// The expression tree of the math function written here, unevaluated. The
 /// parser is left where it was unless a tree is returned.
 pub(crate) fn parse_expression<'i>(input: &mut Parser<'i>) -> Result<Expression, ()> {
@@ -260,8 +400,8 @@ fn sum<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
 /// function, and by the same reading: `calc(1turn / 4)` and `90deg` are the
 /// same quarter turn.
 fn dimension_leaf(value: f32, unit: &str) -> Option<Value> {
-    if unit.eq_ignore_ascii_case("px") {
-        return Some(Value::Px(value));
+    if let Some(px) = crate::dimension::in_absolute_length_unit(value, unit) {
+        return Some(Value::Px(px));
     }
     if let Some(angle) = crate::dimension::in_angle_unit(value, unit) {
         return Some(Value::Deg(angle.degrees()));

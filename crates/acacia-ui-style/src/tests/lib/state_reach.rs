@@ -108,3 +108,18 @@ fn the_user_agent_sheet_reads_no_interaction_state() {
         );
     }
 }
+
+#[test]
+fn functional_selectors_propagate_interaction_reach() {
+    let (dom, [_body, panel, row, _label, _after]) = reach_dom(PseudoState::empty());
+    let hover = PseudoState::HOVER;
+    assert_eq!(reach(":is(.row:hover, #other) { color: red; }", &dom, row, hover), StateReach::Itself);
+    assert_eq!(
+        reach(":where(.panel:hover > .row) { color: red; }", &dom, panel, hover),
+        StateReach::Within
+    );
+    assert_eq!(
+        reach("div:nth-child(1 of .row:hover) { color: red; }", &dom, row, hover),
+        StateReach::Beside
+    );
+}

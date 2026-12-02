@@ -27,6 +27,7 @@ macro_rules! rows_background {
         153, "background-position", BackgroundPosition -> background_position,
             grammar grammar!(parse_background_position => CssProperty::BackgroundPosition),
             initial "0% 0%",
+            animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;
 
         // Two axes of repeat keywords have no canonical payload yet.
@@ -45,6 +46,15 @@ macro_rules! rows_background {
                 "content-box" => BackgroundBox::ContentBox,
             }),
             initial "border-box",
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
+        156, "background-origin", BackgroundOrigin -> background_origin,
+            grammar keywords!(CssProperty::BackgroundOrigin {
+                "border-box" => BackgroundBox::BorderBox,
+                "padding-box" => BackgroundBox::PaddingBox,
+                "content-box" => BackgroundBox::ContentBox,
+            }),
+            initial "padding-box",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         }

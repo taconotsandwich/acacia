@@ -17,9 +17,9 @@ use acacia_ui_api::motion::{
 };
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::{
-    ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment, PlayState,
-    PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver, Stylesheet, Viewport,
-    any_rule_targets, damage_between,
+    ColorScheme, ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment,
+    PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver, Stylesheet,
+    Viewport, any_rule_targets, damage_between,
 };
 
 use restyle::{
@@ -47,6 +47,8 @@ pub struct UiMediaPreferences {
     pub hover: HoverKind,
     /// Whether the reader asked for less motion.
     pub reduced_motion: bool,
+    /// The reader's preferred color scheme.
+    pub color_scheme: ColorScheme,
 }
 
 impl Resource for UiMediaPreferences {}
@@ -321,6 +323,7 @@ pub(crate) fn media_for_canvas(
         pointer: preferences.pointer,
         hover: preferences.hover,
         reduced_motion: preferences.reduced_motion,
+        color_scheme: preferences.color_scheme,
     }
 }
 
@@ -368,6 +371,7 @@ fn resolve_dirty_styles(
     // wrote a `::selection` rule in is asked this once rather than paying for
     // a resolve per element that could only ever answer with nothing.
     let selection_authored = any_rule_targets(&state.stylesheets, PseudoElement::Selection);
+    let placeholder_authored = any_rule_targets(&state.stylesheets, PseudoElement::Placeholder);
     // The same question for the two slots that are boxes, asked once each so a
     // document that derives no box never resolves one.
     let boxes_authored = PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
@@ -552,6 +556,11 @@ fn resolve_dirty_styles(
             state.nodes[i].selection_style = selection_style;
             state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
         }
+        let placeholder_color = placeholder_fragment_color(state, idx, media, placeholder_authored);
+        if state.nodes[i].placeholder_color != placeholder_color {
+            state.nodes[i].placeholder_color = placeholder_color;
+            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        }
     }
     if clipping_changed {
         super::scroll::invalidate_extents(state);
@@ -591,6 +600,36 @@ fn selection_fragment_style(
     Some(SelectionStyle {
         background: (fragment.background_color.a > 0.0).then_some(fragment.background_color),
         color: (fragment.color != element_style.color).then_some(fragment.color),
+    })
+}
+
+/// What a `::placeholder` rule says a control's hint text is drawn in, or
+/// `None` when no `::placeholder` rule targets `node`.
+fn placeholder_fragment_color(
+    state: &MountedUiInstance,
+    node: u32,
+    media: MediaEnvironment,
+    authored: bool,
+) -> Option<acacia_core::Color> {
+    if !authored || !state.dom().nodes[node as usize].is_element() {
+        return None;
+    }
+    let element_style = &state.nodes[node as usize].computed_style;
+    let containers = Containers::stored(state.dom(), &state.nodes);
+    let fragment = StyleResolver::resolve_pseudo_element(
+        &state.view(),
+        node,
+        PseudoElement::Placeholder,
+        element_style,
+        &state.stylesheets,
+        StyleContext {
+            media,
+            containers: &containers,
+        },
+    )?;
+    Some(acacia_core::Color {
+        a: fragment.color.a * fragment.opacity,
+        ..fragment.color
     })
 }
 
@@ -817,6 +856,7 @@ fn compile_animation_inputs(
         font_size: style.font_size,
         root_font_size: style.root_font_size,
         viewport: media.viewport,
+        container: None,
         safe_area: media.safe_area,
         keyboard_inset_bottom: media.keyboard_inset_bottom,
     };

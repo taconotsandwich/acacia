@@ -24,6 +24,7 @@ macro_rules! rows_image {
         211, "object-position", ObjectPosition -> object_position,
             grammar grammar!(parse_background_position => CssProperty::ObjectPosition),
             initial "50% 50%",
+            animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;
 
         // Sampling, not sizing, and it answers for every image the element
