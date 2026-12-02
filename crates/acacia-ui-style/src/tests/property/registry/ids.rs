@@ -314,6 +314,7 @@ fn shorthands_have_no_identifier_and_are_not_longhands() {
 #[test]
 fn every_shorthand_declares_the_longhands_its_expansion_writes() {
     let sample = [
+        ("all", "initial"),
         ("flex", "1 1 auto"),
         ("gap", "4px 8px"),
         ("overflow", "clip scroll"),

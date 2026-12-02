@@ -367,6 +367,7 @@ entry a53984a6-5a79-5877-923d-1b854ae808bd element table-header acacia-ui-core.e
 entry a6602264-3939-5e2a-a603-ef57ca3b6559 attribute data-bind-visible acacia-ui-core.attribute.data-bind-visible coverage=ui_bindings
 entry a674a4dc-e4d0-52ce-94e4-d08defaaa46e keyword text acacia-ui-style.keyword.text coverage=ui_style_cascade
 entry a6c02ca6-bd3a-561f-8992-6ae8c7632afe attribute data-bind-path acacia-ui-core.attribute.data-bind-path coverage=ui_bindings
+entry a742bd53-fc9d-5166-b9cc-41990ae89fae shorthand all acacia-ui-style.shorthand.all coverage=ui_style_cascade
 entry a79b1144-555c-5449-a2df-190d28afc4a9 attribute audio-cue-change acacia-ui-core.attribute.audio-cue-change coverage=ui_audio_cues
 entry a841565d-bbf7-516b-ac4c-d4b31ba215c5 property text-overflow acacia-ui-style.property.text-overflow coverage=ui_style_cascade
 entry a86a2c09-cc05-529d-925a-b2cd499dd9d3 property scrollbar-transition acacia-ui-style.property.scrollbar-transition coverage=ui_style_cascade

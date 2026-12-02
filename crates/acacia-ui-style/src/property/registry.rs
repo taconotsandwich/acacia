@@ -373,7 +373,30 @@ impl UiPropertyDescriptor {
             (animation.write)(style, value);
         }
     }
+
+    /// The canonical declaration representing this longhand's initial value.
+    pub(crate) fn initial_property(&self) -> CssProperty {
+        (self
+            .read
+            .expect("every longhand descriptor can read its computed value"))(&INITIAL_STYLE)
+    }
+
+    /// Copy this longhand's computed value from `src` onto `dst`.
+    pub(crate) fn copy_value_from(&self, dst: &mut ComputedStyle, src: &ComputedStyle) {
+        if let Some(read) = self.read {
+            (self.apply)(dst, &read(src));
+        } else if let Some(inherit) = self.inherit {
+            inherit(dst, src);
+        }
+    }
+
+    /// Reset this longhand on `style` to its initial value.
+    pub(crate) fn reset_to_initial(&self, style: &mut ComputedStyle) {
+        self.copy_value_from(style, &INITIAL_STYLE);
+    }
 }
+
+static INITIAL_STYLE: std::sync::LazyLock<ComputedStyle> = std::sync::LazyLock::new(ComputedStyle::default);
 
 // ---------------------------------------------------------------------------
 // Row expansion
@@ -468,7 +491,9 @@ impl UiProperty {
 /// The descriptor for the longhand named `css_name`, or `None` when the name
 /// is a shorthand or is not implemented.
 pub fn descriptor_by_name(css_name: &str) -> Option<&'static UiPropertyDescriptor> {
-    table::DESCRIPTORS.iter().find(|descriptor| descriptor.name == css_name)
+    table::DESCRIPTORS
+        .iter()
+        .find(|descriptor| descriptor.name.eq_ignore_ascii_case(css_name))
 }
 
 /// The descriptor of the longhand `declaration` sets.
@@ -496,6 +521,11 @@ pub fn is_shorthand(css_name: &str) -> bool {
     crate::parser::shorthand::shorthand_expander(css_name).is_some()
 }
 
+/// Canonical lowercase CSS name of a shorthand, matched ASCII case-insensitively.
+pub(crate) fn shorthand_canonical_name(css_name: &str) -> Option<&'static str> {
+    crate::parser::shorthand::shorthand_canonical_name(css_name)
+}
+
 /// Every shorthand the parser expands into longhands.
 pub fn shorthand_css_names() -> impl Iterator<Item = &'static str> {
     crate::parser::shorthand::SHORTHANDS
@@ -507,9 +537,16 @@ pub fn shorthand_css_names() -> impl Iterator<Item = &'static str> {
 ///
 /// A name that is no shorthand writes nothing.
 pub fn shorthand_longhands(css_name: &str) -> Vec<UiPropertyId> {
+    if css_name.eq_ignore_ascii_case("all") {
+        return longhands()
+            .iter()
+            .filter(|descriptor| descriptor.name() != "direction")
+            .map(UiPropertyDescriptor::id)
+            .collect();
+    }
     crate::parser::shorthand::SHORTHANDS
         .iter()
-        .find(|shorthand| shorthand.name == css_name)
+        .find(|shorthand| shorthand.name.eq_ignore_ascii_case(css_name))
         .map(|shorthand| {
             shorthand
                 .longhands

@@ -21,6 +21,11 @@ pub(crate) struct Shorthand {
 /// target.
 pub(crate) const SHORTHANDS: &[Shorthand] = &[
     Shorthand {
+        name: "all",
+        expand: expand_all,
+        longhands: &[],
+    },
+    Shorthand {
         name: "flex",
         expand: expand_flex,
         longhands: &["flex-grow", "flex-shrink", "flex-basis"],
@@ -182,8 +187,28 @@ fn expand_audio_cue_shorthand<'i>(
 pub(crate) fn shorthand_expander(name: &str) -> Option<ShorthandExpander> {
     SHORTHANDS
         .iter()
-        .find(|shorthand| shorthand.name == name)
+        .find(|shorthand| shorthand.name.eq_ignore_ascii_case(name))
         .map(|shorthand| shorthand.expand)
+}
+
+/// The canonical lowercase CSS name for `name`, when `name` is a shorthand.
+pub(crate) fn shorthand_canonical_name(name: &str) -> Option<&'static str> {
+    SHORTHANDS
+        .iter()
+        .find(|shorthand| shorthand.name.eq_ignore_ascii_case(name))
+        .map(|shorthand| shorthand.name)
+}
+
+fn expand_all<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    if ident.eq_ignore_ascii_case("initial") {
+        return Ok(crate::property::registry::longhands()
+            .iter()
+            .filter(|descriptor| descriptor.name() != "direction")
+            .map(|descriptor| descriptor.initial_property())
+            .collect());
+    }
+    Err(())
 }
 
 fn expand_flex<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {

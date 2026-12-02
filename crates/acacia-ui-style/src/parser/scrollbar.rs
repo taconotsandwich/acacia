@@ -51,7 +51,7 @@ fn slot(transition: &mut ScrollbarTransition, part: Part) -> &mut Option<Scrollb
 
 fn part<'i>(input: &mut Parser<'i>) -> Result<Part, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "thumb-size" => Ok(Part::ThumbSize),
         "thumb-length" => Ok(Part::ThumbLength),
         "button-color" => Ok(Part::ButtonColor),

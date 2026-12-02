@@ -162,7 +162,7 @@ fn previous_sibling(dom: &dyn DomAccess, node: u32) -> Option<u32> {
 impl Simple {
     fn matches(&self, dom: &dyn DomAccess, node: u32, scope: Option<u32>) -> bool {
         match self {
-            Self::Type(name) => dom.tag(node) == name,
+            Self::Type(name) => dom.tag(node).eq_ignore_ascii_case(name),
             Self::Universal | Self::AnyNamespace | Self::NoNamespace => true,
             Self::Id(name) => dom.id(node) == Some(name.as_str()),
             Self::Class(name) => dom.classes(node).contains(name),
@@ -205,7 +205,7 @@ fn nth_matches(dom: &dyn DomAccess, node: u32, kind: NthKind, a: i32, b: i32) ->
                 continue;
             };
             if matches!(kind, NthKind::OfType | NthKind::LastOfType | NthKind::OnlyOfType)
-                && dom.tag(child) != dom.tag(node)
+                && !dom.tag(child).eq_ignore_ascii_case(dom.tag(node))
             {
                 continue;
             }

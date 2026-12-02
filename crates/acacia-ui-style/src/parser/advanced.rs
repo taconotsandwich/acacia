@@ -34,7 +34,7 @@ pub(crate) fn parse_grid_line_value<'i>(input: &mut Parser<'i>) -> Result<Option
 pub(crate) fn parse_grid_auto_flow<'i>(input: &mut Parser<'i>) -> Result<GridAutoFlow, ()> {
     let column = {
         let ident = input.expect_ident().map_err(|_| ())?;
-        match ident.as_ref() {
+        match ident.to_ascii_lowercase().as_str() {
             "row" => false,
             "column" => true,
             "dense" => return Ok(GridAutoFlow::RowDense),
@@ -58,7 +58,7 @@ pub(crate) fn parse_grid_auto_flow<'i>(input: &mut Parser<'i>) -> Result<GridAut
 pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchAction, ()> {
     let mut next = {
         let ident = input.expect_ident().map_err(|_| ())?;
-        match ident.as_ref() {
+        match ident.to_ascii_lowercase().as_str() {
             "auto" => return Ok(TouchAction::Auto),
             "none" => return Ok(TouchAction::None),
             "manipulation" => return Ok(TouchAction::Manipulation),
@@ -84,7 +84,7 @@ pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchActi
             _ => pinch = true,
         }
         next = input
-            .try_parse(|input| input.expect_ident().map(|ident| ident.as_ref().to_owned()))
+            .try_parse(|input| input.expect_ident().map(|ident| ident.to_ascii_lowercase()))
             .ok();
     }
     Ok(match (pan_x, pan_y, pinch) {
@@ -309,7 +309,7 @@ fn parse_cursor_keyword<'i>(input: &mut Parser<'i>) -> Result<Cursor, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     Cursor::KEYWORDS
         .into_iter()
-        .find(|(spelling, _)| *spelling == ident.as_ref())
+        .find(|(spelling, _)| ident.eq_ignore_ascii_case(spelling))
         .map(|(_, shape)| shape)
         .ok_or(())
 }
@@ -419,7 +419,7 @@ pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPos
 }
 
 fn parse_background_position_token<'i>(input: &mut Parser<'i>) -> Result<BackgroundPositionToken, ()> {
-    if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.as_ref().to_owned())) {
+    if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.to_ascii_lowercase())) {
         return match ident.as_str() {
             "left" => Ok(BackgroundPositionToken::Left),
             "right" => Ok(BackgroundPositionToken::Right),
@@ -565,7 +565,7 @@ pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<Back
 
 fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<UiBackgroundRepeatStyle, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "repeat" => Ok(UiBackgroundRepeatStyle::Repeat),
         "no-repeat" => Ok(UiBackgroundRepeatStyle::NoRepeat),
         "space" => Ok(UiBackgroundRepeatStyle::Space),

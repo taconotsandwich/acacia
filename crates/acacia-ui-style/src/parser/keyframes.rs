@@ -116,7 +116,7 @@ fn keyframe_offset<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
         return (0.0..=1.0).contains(&fraction).then_some(fraction).ok_or(());
     }
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "from" => Ok(0.0),
         "to" => Ok(1.0),
         _ => Err(()),

@@ -159,7 +159,7 @@ pub(crate) fn parse_integer<'i>(input: &mut Parser<'i>) -> Result<i32, ()> {
 /// here, so the axes accept exactly the same keywords.
 pub(crate) fn parse_overflow<'i>(input: &mut Parser<'i>) -> Result<Overflow, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "visible" => Ok(Overflow::Visible),
         "hidden" => Ok(Overflow::Hidden),
         "clip" => Ok(Overflow::Clip),
@@ -173,7 +173,7 @@ pub(crate) fn parse_overflow<'i>(input: &mut Parser<'i>) -> Result<Overflow, ()>
 /// through here, so the axes accept exactly the same keywords.
 pub(crate) fn parse_overscroll<'i>(input: &mut Parser<'i>) -> Result<Overscroll, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "auto" => Ok(Overscroll::Auto),
         "contain" => Ok(Overscroll::Contain),
         "none" => Ok(Overscroll::None),
@@ -343,7 +343,7 @@ pub(crate) fn parse_single_font_family<'i>(input: &mut Parser<'i>) -> Result<Str
 
 pub(crate) fn parse_font_weight<'i>(input: &mut Parser<'i>) -> Result<u16, ()> {
     if let Ok(ident) = input.try_parse(|i| i.expect_ident_cloned()) {
-        return match ident.as_ref() {
+        return match ident.to_ascii_lowercase().as_str() {
             "normal" => Ok(400),
             "bold" => Ok(700),
             _ => Err(()),
@@ -368,7 +368,7 @@ enum DecorationKeyword {
 
 fn parse_decoration_keyword<'i>(input: &mut Parser<'i>) -> Result<DecorationKeyword, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "underline" => Ok(DecorationKeyword::Underline),
         "overline" => Ok(DecorationKeyword::Overline),
         "line-through" => Ok(DecorationKeyword::LineThrough),
@@ -472,7 +472,7 @@ pub(crate) fn parse_placeholder_color<'i>(input: &mut Parser<'i>) -> Result<Plac
 /// reads, which needs a parser it can rewind past.
 pub(crate) fn parse_outline_style<'i>(input: &mut Parser<'i>) -> Result<OutlineStyle, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "none" => Ok(OutlineStyle::None),
         "solid" => Ok(OutlineStyle::Solid),
         "dotted" => Ok(OutlineStyle::Dotted),
@@ -487,7 +487,7 @@ pub(crate) fn parse_outline_style<'i>(input: &mut Parser<'i>) -> Result<OutlineS
 /// shorthand reads, which needs a parser it can rewind past.
 pub(crate) fn parse_text_decoration_style<'i>(input: &mut Parser<'i>) -> Result<TextDecorationStyle, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "solid" => Ok(TextDecorationStyle::Solid),
         "double" => Ok(TextDecorationStyle::Double),
         "dotted" => Ok(TextDecorationStyle::Dotted),

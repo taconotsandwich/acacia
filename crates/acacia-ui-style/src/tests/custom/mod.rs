@@ -200,3 +200,14 @@ fn the_names_two_environments_disagree_on_are_the_ones_that_changed() {
     assert_eq!(before.difference(&after), ["--a", "--b", "--c"]);
     assert!(before.difference(&before).is_empty());
 }
+
+#[test]
+fn custom_properties_honor_initial_inherit_unset_and_revert() {
+    let env = environment_of(
+        &[("--a", "10px"), ("--b", "20px"), ("--c", "30px")],
+        ".x { --a: initial; --b: inherit; --c: unset; }",
+    );
+    assert_eq!(env.get("--a"), None, "`initial` resets to guaranteed-invalid");
+    assert_eq!(env.get("--b"), Some("20px"), "`inherit` keeps parent value");
+    assert_eq!(env.get("--c"), Some("30px"), "`unset` inherits on custom properties");
+}

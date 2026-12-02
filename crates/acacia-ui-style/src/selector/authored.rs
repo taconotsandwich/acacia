@@ -156,7 +156,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
     type Error = selectors::parser::SelectorParseErrorKind;
 
     fn parse_non_ts_pseudo_class(&self, name: &str) -> Result<PseudoClass, cssparser::ParseError<Self::Error>> {
-        match name {
+        match name.to_ascii_lowercase().as_str() {
             "hover" => Ok(PseudoClass::Hover),
             "active" => Ok(PseudoClass::Active),
             "focus" => Ok(PseudoClass::Focus),
@@ -188,7 +188,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
         parser: &mut Parser<'i>,
         _after_part: bool,
     ) -> Result<PseudoClass, cssparser::ParseError<Self::Error>> {
-        if name != "state" {
+        if !name.eq_ignore_ascii_case("state") {
             return Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             ));
@@ -204,7 +204,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
     /// against one is dropped with a diagnostic naming the selector instead of
     /// parsing into a rule that could never take effect.
     fn parse_pseudo_element(&self, name: &str) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
-        match name {
+        match name.to_ascii_lowercase().as_str() {
             "before" => Ok(PseudoElement::Before),
             "after" => Ok(PseudoElement::After),
             "selection" => Ok(PseudoElement::Selection),

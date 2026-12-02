@@ -287,7 +287,7 @@ fn parse_origin_component<'i>(input: &mut Parser<'i>) -> Result<OriginComponent,
 fn match_origin_keyword(ident: &str) -> Option<OriginComponent> {
     let start = LengthPercentage::Percent(0.0);
     let end = LengthPercentage::Percent(100.0);
-    match ident {
+    match ident.to_ascii_lowercase().as_str() {
         "left" => Some(OriginComponent::Horizontal(start)),
         "right" => Some(OriginComponent::Horizontal(end)),
         "top" => Some(OriginComponent::Vertical(start)),

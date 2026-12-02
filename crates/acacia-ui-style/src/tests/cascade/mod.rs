@@ -209,3 +209,115 @@ fn automatic_placement_and_flow_reach_computed_style() {
     let style = cascade_rule(".x { grid-auto-flow: column dense; }");
     assert_eq!(style.grid_auto_flow, crate::GridAutoFlow::ColumnDense);
 }
+
+#[test]
+fn important_inverts_user_agent_and_author_while_presentation_wins_all() {
+    let ua_normal = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.1").unwrap()[0].value,
+        important: false,
+        specificity: 100,
+        source_order: 0,
+        origin: CascadeOrigin::UserAgent,
+    };
+    let author_normal = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.2").unwrap()[0].value,
+        important: false,
+        specificity: 1,
+        source_order: 1,
+        origin: CascadeOrigin::Author,
+    };
+    let author_important = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.3").unwrap()[0].value,
+        important: true,
+        specificity: 1,
+        source_order: 2,
+        origin: CascadeOrigin::Author,
+    };
+    let ua_important = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.4").unwrap()[0].value,
+        important: true,
+        specificity: 1,
+        source_order: 3,
+        origin: CascadeOrigin::UserAgent,
+    };
+    let presentation_normal = MatchedDeclaration {
+        value: &crate::specified::presentation_declarations("opacity", "0.5").unwrap()[0].value,
+        important: false,
+        specificity: 1,
+        source_order: 4,
+        origin: CascadeOrigin::Presentation,
+    };
+
+    assert!(ua_normal.weight() < author_normal.weight());
+    assert!(author_normal.weight() < author_important.weight());
+    assert!(author_important.weight() < ua_important.weight());
+    assert!(ua_important.weight() < presentation_normal.weight());
+}
+
+#[test]
+fn revert_rolls_back_to_lower_origin_or_unsets() {
+    let ua_display = crate::specified::presentation_declarations("display", "flex").unwrap();
+    let author_display = crate::specified::presentation_declarations("display", "grid").unwrap();
+    let author_revert = crate::specified::presentation_declarations("display", "revert").unwrap();
+    let pres_revert = crate::specified::presentation_declarations("display", "revert").unwrap();
+
+    // Author revert rolls back to UA declaration, ignoring earlier Author rules.
+    let (style, _) = cascade(
+        vec![
+            MatchedDeclaration {
+                value: &ua_display[0].value,
+                important: false,
+                specificity: 1,
+                source_order: 0,
+                origin: CascadeOrigin::UserAgent,
+            },
+            MatchedDeclaration {
+                value: &author_display[0].value,
+                important: false,
+                specificity: 10,
+                source_order: 1,
+                origin: CascadeOrigin::Author,
+            },
+            MatchedDeclaration {
+                value: &author_revert[0].value,
+                important: false,
+                specificity: 20,
+                source_order: 2,
+                origin: CascadeOrigin::Author,
+            },
+        ],
+        None,
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    assert_eq!(style.display, Display::Flex);
+
+    // Presentation revert rolls back to Author declaration.
+    let (style, _) = cascade(
+        vec![
+            MatchedDeclaration {
+                value: &ua_display[0].value,
+                important: false,
+                specificity: 1,
+                source_order: 0,
+                origin: CascadeOrigin::UserAgent,
+            },
+            MatchedDeclaration {
+                value: &author_display[0].value,
+                important: false,
+                specificity: 10,
+                source_order: 1,
+                origin: CascadeOrigin::Author,
+            },
+            MatchedDeclaration {
+                value: &pres_revert[0].value,
+                important: false,
+                specificity: u32::MAX,
+                source_order: 2,
+                origin: CascadeOrigin::Presentation,
+            },
+        ],
+        None,
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    assert_eq!(style.display, Display::Grid);
+}

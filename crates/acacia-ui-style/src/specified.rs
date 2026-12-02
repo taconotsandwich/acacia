@@ -104,6 +104,34 @@ pub struct SpecifiedValue {
     references: Vec<String>,
 }
 
+/// A CSS-wide keyword that applies uniformly across properties.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CssWideKeyword {
+    Initial,
+    Inherit,
+    Unset,
+    Revert,
+}
+
+/// Parse `css` if the entire value is one CSS-wide keyword.
+pub(crate) fn parse_css_wide_keyword(css: &str) -> Option<CssWideKeyword> {
+    let mut parser = cssparser::Parser::new(css);
+    let ident = parser.expect_ident().ok()?;
+    let keyword = if ident.eq_ignore_ascii_case("initial") {
+        CssWideKeyword::Initial
+    } else if ident.eq_ignore_ascii_case("inherit") {
+        CssWideKeyword::Inherit
+    } else if ident.eq_ignore_ascii_case("unset") {
+        CssWideKeyword::Unset
+    } else if ident.eq_ignore_ascii_case("revert") {
+        CssWideKeyword::Revert
+    } else {
+        return None;
+    };
+    parser.expect_exhausted().ok()?;
+    Some(keyword)
+}
+
 /// How the cascade gets a specified value's typed value.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 enum Reading {
@@ -115,6 +143,8 @@ enum Reading {
     Deferred,
     /// A custom material property parsed eagerly where written.
     MaterialValue(acacia_value::Value),
+    /// One of the CSS-wide keywords resolved against inheritance/origin rules.
+    WideKeyword(CssWideKeyword),
 }
 
 impl SpecifiedValue {
@@ -168,6 +198,31 @@ impl SpecifiedValue {
             origin,
             reading: Reading::MaterialValue(value),
             references: Vec::new(),
+        }
+    }
+
+    fn wide_keyword(
+        target: DeclarationTarget,
+        css: &str,
+        origin: SpecifiedOrigin,
+        shorthand: Option<&str>,
+        keyword: CssWideKeyword,
+    ) -> Self {
+        Self {
+            target,
+            shorthand: shorthand.map(str::to_owned),
+            css: css.trim().to_owned(),
+            origin,
+            reading: Reading::WideKeyword(keyword),
+            references: Vec::new(),
+        }
+    }
+
+    /// The CSS-wide keyword this value carries, if any.
+    pub(crate) fn wide_keyword_kind(&self) -> Option<CssWideKeyword> {
+        match self.reading {
+            Reading::WideKeyword(keyword) => Some(keyword),
+            _ => None,
         }
     }
 
@@ -244,7 +299,7 @@ impl SpecifiedValue {
     pub fn parsed(&self) -> Option<&CssProperty> {
         match &self.reading {
             Reading::Parsed(parsed) => Some(parsed),
-            Reading::Deferred | Reading::MaterialValue(_) => None,
+            Reading::Deferred | Reading::MaterialValue(_) | Reading::WideKeyword(_) => None,
         }
     }
 
@@ -316,6 +371,17 @@ impl SpecifiedValue {
                     .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))
             }
             Reading::MaterialValue(_) => Err(self.refused(StyleRefusal::UnsupportedValue)),
+            Reading::WideKeyword(CssWideKeyword::Initial) => {
+                let property = self
+                    .longhand()
+                    .and_then(registry::descriptor)
+                    .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))?;
+                Ok(ComputedValue {
+                    value: Cow::Owned(property.initial_property()),
+                    dependencies: units::Dependencies::default(),
+                })
+            }
+            Reading::WideKeyword(_) => Err(self.refused(StyleRefusal::UnsupportedValue)),
         }
     }
 
@@ -336,7 +402,7 @@ impl SpecifiedValue {
                     .map(|value| (property, Cow::Owned(value), dependencies))
                     .map_err(|()| self.refused(StyleRefusal::UnsupportedValue))
             }
-            Reading::Parsed(_) => Err(self.refused(StyleRefusal::UnsupportedValue)),
+            Reading::Parsed(_) | Reading::WideKeyword(_) => Err(self.refused(StyleRefusal::UnsupportedValue)),
         }
     }
 
@@ -347,6 +413,20 @@ impl SpecifiedValue {
         context: &units::Context,
         style: &mut crate::computed::ComputedStyle,
     ) -> Result<units::Dependencies, Box<StyleDiagnostic>> {
+        self.apply_to_style_in_cascade(environment, context, style, None)
+    }
+
+    pub(crate) fn apply_to_style_in_cascade(
+        &self,
+        environment: &CustomProperties,
+        context: &units::Context,
+        style: &mut crate::computed::ComputedStyle,
+        parent_style: Option<&crate::computed::ComputedStyle>,
+    ) -> Result<units::Dependencies, Box<StyleDiagnostic>> {
+        if let Reading::WideKeyword(keyword) = &self.reading {
+            self.apply_wide_keyword(*keyword, style, parent_style);
+            return Ok(units::Dependencies::default());
+        }
         match &self.target {
             DeclarationTarget::Longhand(_) => {
                 let computed = self.compute(environment, context)?;
@@ -361,6 +441,51 @@ impl SpecifiedValue {
                 Ok(dependencies)
             }
             DeclarationTarget::Custom(_) => Ok(units::Dependencies::default()),
+        }
+    }
+
+    fn apply_wide_keyword(
+        &self,
+        keyword: CssWideKeyword,
+        style: &mut crate::computed::ComputedStyle,
+        parent_style: Option<&crate::computed::ComputedStyle>,
+    ) {
+        match &self.target {
+            DeclarationTarget::Longhand(id) => {
+                let Some(descriptor) = registry::descriptor(*id) else {
+                    return;
+                };
+                match keyword {
+                    CssWideKeyword::Initial => descriptor.reset_to_initial(style),
+                    CssWideKeyword::Inherit => match parent_style {
+                        Some(parent) => descriptor.copy_value_from(style, parent),
+                        None => descriptor.reset_to_initial(style),
+                    },
+                    CssWideKeyword::Unset | CssWideKeyword::Revert => {
+                        if descriptor.is_inherited() {
+                            match parent_style {
+                                Some(parent) => descriptor.copy_value_from(style, parent),
+                                None => descriptor.reset_to_initial(style),
+                            }
+                        } else {
+                            descriptor.reset_to_initial(style);
+                        }
+                    }
+                }
+            }
+            DeclarationTarget::MaterialProperty(property) => match keyword {
+                CssWideKeyword::Initial | CssWideKeyword::Unset => {
+                    style.material_properties.remove(property);
+                }
+                CssWideKeyword::Inherit | CssWideKeyword::Revert => {
+                    if let Some(value) = parent_style.and_then(|parent| parent.material_properties.get(property)) {
+                        style.material_properties.insert(property.clone(), value.clone());
+                    } else {
+                        style.material_properties.remove(property);
+                    }
+                }
+            },
+            DeclarationTarget::Custom(_) => {}
         }
     }
 
@@ -415,21 +540,48 @@ pub(crate) fn declarations(
     let asks_the_surface = env::uses(css).map_err(|_| PropertyError::UnsupportedValue)?;
     if name.starts_with("--") {
         let target = DeclarationTarget::Custom(name.to_owned());
-        let value = SpecifiedValue::deferred(target, css, origin, None, references);
+        let value = match parse_css_wide_keyword(css) {
+            Some(keyword) => SpecifiedValue::wide_keyword(target, css, origin, None, keyword),
+            None => SpecifiedValue::deferred(target, css, origin, None, references),
+        };
         return Ok(vec![Declaration { value, important }]);
     }
     if let Some(property) = strip_material_property(name) {
+        let target = DeclarationTarget::MaterialProperty(property.to_owned());
+        if let Some(keyword) = parse_css_wide_keyword(css) {
+            let value = SpecifiedValue::wide_keyword(target, css, origin, Some(name), keyword);
+            return Ok(vec![Declaration { value, important }]);
+        }
         if references.is_empty() && !asks_the_surface && !units::dependencies(css).any() {
             let parsed = crate::parser::advanced::parse_material_property_css(css)
                 .map_err(|()| PropertyError::UnsupportedValue)?;
             let value = SpecifiedValue::material_here(name, property, css, origin, parsed);
             return Ok(vec![Declaration { value, important }]);
         }
-        let target = DeclarationTarget::MaterialProperty(property.to_owned());
         let value = SpecifiedValue::deferred(target, css, origin, Some(name), references);
         return Ok(vec![Declaration { value, important }]);
     }
-    let shorthand = registry::is_shorthand(name).then_some(name);
+    let shorthand = registry::shorthand_canonical_name(name);
+    if let Some(keyword) = parse_css_wide_keyword(css) {
+        let longhands = match registry::longhand_id(name) {
+            Some(property) => vec![property],
+            None if shorthand.is_some() => registry::shorthand_longhands(name),
+            None => return Err(PropertyError::Unknown),
+        };
+        return Ok(longhands
+            .into_iter()
+            .map(|property| {
+                let value = if keyword == CssWideKeyword::Initial {
+                    let descriptor =
+                        registry::descriptor(property).expect("a resolved longhand identifier has a descriptor");
+                    SpecifiedValue::read_here(css, origin, shorthand, descriptor.initial_property())
+                } else {
+                    SpecifiedValue::wide_keyword(DeclarationTarget::Longhand(property), css, origin, shorthand, keyword)
+                };
+                Declaration { value, important }
+            })
+            .collect());
+    }
     // Component values that read no custom property, ask the surface nothing
     // and use no element-dependent unit say the same thing for every element,
     // so they are read where they are written. Where they were written does not

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
 mod structure;
@@ -14,7 +14,7 @@ use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
 use crate::pseudo::PseudoState;
 use crate::selector::{DomAccess, PseudoElement, StateReach};
-use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
+use crate::specified::{CssWideKeyword, Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
 /// Where a declaration came from, in the order the cascade weighs them.
@@ -94,11 +94,18 @@ impl MatchedDeclaration<'_> {
     /// included: a rule the author wrote could not have known what the runtime
     /// would decide. Everything the document said is ordered the way CSS orders
     /// it.
-    fn weight(&self) -> (u8, u8, CascadeOrigin, u32, usize) {
+    fn weight(&self) -> (u8, u8, u8, u32, usize) {
+        let origin_rank = match (self.origin, self.important) {
+            (CascadeOrigin::Presentation, _) => 2,
+            (CascadeOrigin::UserAgent, false) => 0,
+            (CascadeOrigin::Author, false) => 1,
+            (CascadeOrigin::Author, true) => 0,
+            (CascadeOrigin::UserAgent, true) => 1,
+        };
         (
             u8::from(self.origin == CascadeOrigin::Presentation),
             u8::from(self.important),
-            self.origin,
+            origin_rank,
             self.specificity,
             self.source_order,
         )
@@ -332,7 +339,16 @@ fn cascade(
         }
     }
     let environment = custom::environment(&style.custom_properties, &declared);
-    let declares = declared.keys().map(|name| (*name).to_owned()).collect();
+    let declares = declared
+        .iter()
+        .filter(|(_, value)| {
+            !matches!(
+                value.wide_keyword_kind(),
+                Some(CssWideKeyword::Inherit | CssWideKeyword::Unset)
+            )
+        })
+        .map(|(name, _)| (*name).to_owned())
+        .collect();
 
     // `em` is the element's own font size, so the winning `font-size` is
     // read first, against the font size the element inherited, and every
@@ -361,6 +377,7 @@ fn cascade(
             &environment,
             &context,
             &mut style,
+            parent_style,
             &mut dependencies,
             &mut diagnostics,
         );
@@ -384,6 +401,7 @@ fn cascade(
             &environment,
             &context,
             &mut style,
+            parent_style,
             &mut dependencies,
             &mut diagnostics,
         );
@@ -442,10 +460,11 @@ fn apply_declaration(
     environment: &CustomProperties,
     context: &units::Context,
     style: &mut ComputedStyle,
+    parent_style: Option<&ComputedStyle>,
     dependencies: &mut units::Dependencies,
     diagnostics: &mut Vec<StyleDiagnostic>,
 ) {
-    match value.apply_to_style(environment, context, style) {
+    match value.apply_to_style_in_cascade(environment, context, style, parent_style) {
         Ok(decl_deps) => {
             *dependencies = dependencies.union(decl_deps);
         }
@@ -544,11 +563,24 @@ pub fn container_flip_readers(
 /// takes is turned into a computed value.
 fn winning_declarations(matched: &[MatchedDeclaration<'_>]) -> Vec<usize> {
     let mut won: HashSet<&DeclarationTarget> = HashSet::with_capacity(matched.len());
+    let mut reverted_below: HashMap<&DeclarationTarget, CascadeOrigin> = HashMap::new();
     let mut winners = Vec::new();
     for (index, declaration) in matched.iter().enumerate().rev() {
-        if won.insert(declaration.value.target()) {
-            winners.push(index);
+        let target = declaration.value.target();
+        if won.contains(target) {
+            continue;
         }
+        if let Some(ceiling) = reverted_below.get(target)
+            && declaration.origin >= *ceiling
+        {
+            continue;
+        }
+        if declaration.value.wide_keyword_kind() == Some(CssWideKeyword::Revert) {
+            reverted_below.insert(target, declaration.origin);
+            continue;
+        }
+        won.insert(target);
+        winners.push(index);
     }
     winners.reverse();
     winners

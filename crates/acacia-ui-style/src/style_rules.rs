@@ -68,11 +68,17 @@ impl CandidateIndex {
 
     fn get(&self, dom: &dyn DomAccess, node: u32) -> Vec<SelectorIndex> {
         let mut candidates = self.unkeyed.clone();
+        let tag = dom.tag(node);
+        let tag_bucket = if tag.bytes().any(|b| b.is_ascii_uppercase()) {
+            self.tags.get(&tag.to_ascii_lowercase())
+        } else {
+            self.tags.get(tag)
+        };
         let buckets = dom
             .id(node)
             .and_then(|id| self.ids.get(id))
             .into_iter()
-            .chain(self.tags.get(dom.tag(node)))
+            .chain(tag_bucket)
             .chain(dom.classes(node).iter().filter_map(|class| self.classes.get(class)));
         for bucket in buckets {
             candidates.extend_from_slice(bucket);

@@ -39,14 +39,14 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
                 pseudo = Some(*slot);
                 continue;
             }
-            Component::LocalName(name) => Simple::Type(name.name.as_str().to_owned()),
+            Component::LocalName(name) => Simple::Type(name.name.as_str().to_ascii_lowercase()),
             Component::ID(name) => Simple::Id(name.as_str().to_owned()),
             Component::Class(name) => Simple::Class(name.as_str().to_owned()),
             Component::ExplicitUniversalType => Simple::Universal,
             Component::ExplicitAnyNamespace => Simple::AnyNamespace,
             Component::ExplicitNoNamespace => Simple::NoNamespace,
             Component::AttributeInNoNamespaceExists { local_name, .. } => Simple::Attribute {
-                name: local_name.as_str().to_owned(),
+                name: local_name.as_str().to_ascii_lowercase(),
                 wildcard_namespace: false,
                 operation: AttributeOperation::Exists,
             },
@@ -56,12 +56,12 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
                 value,
                 case_sensitivity,
             } => Simple::Attribute {
-                name: local_name.as_str().to_owned(),
+                name: local_name.as_str().to_ascii_lowercase(),
                 wildcard_namespace: false,
                 operation: operation(*operator, value.as_ref(), *case_sensitivity),
             },
             Component::AttributeOther(attribute) => Simple::Attribute {
-                name: attribute.local_name.as_str().to_owned(),
+                name: attribute.local_name.as_str().to_ascii_lowercase(),
                 wildcard_namespace: matches!(attribute.namespace, Some(selectors::attr::NamespaceConstraint::Any)),
                 operation: match &attribute.operation {
                     ParsedAttrSelectorOperation::Exists => AttributeOperation::Exists,

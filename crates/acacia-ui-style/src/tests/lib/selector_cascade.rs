@@ -591,3 +591,127 @@ fn resolve_idempotent() {
         "Resolving twice should produce identical results"
     );
 }
+
+#[test]
+fn css_wide_keywords_and_all_shorthand_cascade_properly() {
+    let mut b = TestDom::multi();
+    let parent = b.add_node("div", None, &["parent"], None);
+    let child = b.add_node("div", None, &["child"], Some(parent));
+    let dom = b.build();
+
+    let sheet = parse_stylesheet(
+        r#"
+        .parent {
+            color: red;
+            margin-left: 14px;
+            font-size: 24px;
+            direction: rtl;
+            --accent: 8px;
+        }
+        .child {
+            color: initial;
+            margin-left: inherit;
+            padding: 6px;
+            padding-top: unset;
+            font-size: initial;
+            width: 2em;
+            --accent: initial;
+            height: var(--accent, 11px);
+        }
+        "#,
+    )
+    .unwrap();
+
+    let parent_style = resolve_style(&dom, parent, None, std::slice::from_ref(&sheet));
+    let child_style = resolve_style(&dom, child, Some(&parent_style), std::slice::from_ref(&sheet));
+
+    assert_eq!(
+        child_style.color,
+        acacia_core::Color::BLACK,
+        "`color: initial` resets inherited color"
+    );
+    assert_eq!(
+        child_style.margin.left,
+        LengthPercentageAuto::Px(14.0),
+        "`margin-left: inherit` inherits non-inherited property"
+    );
+    assert_eq!(
+        child_style.padding.top,
+        LengthPercentage::Px(0.0),
+        "`padding-top: unset` resets non-inherited property"
+    );
+    assert_eq!(
+        child_style.padding.right,
+        LengthPercentage::Px(6.0),
+        "sibling padding side remains intact"
+    );
+    assert_eq!(child_style.font_size, 16.0, "`font-size: initial` resets to 16px");
+    assert_eq!(
+        child_style.width,
+        LengthPercentageAuto::Px(32.0),
+        "`2em` reads the reset font-size"
+    );
+    assert_eq!(
+        child_style.height,
+        LengthPercentageAuto::Px(11.0),
+        "`--accent: initial` resets to guaranteed-invalid so var() uses fallback"
+    );
+
+    // `all: unset` resets non-inherited, inherits inherited, excludes `direction` and `--*`.
+    let sheet_all = parse_stylesheet(
+        r#"
+        .parent {
+            color: blue;
+            direction: rtl;
+            --keep: 12px;
+        }
+        .child {
+            color: green;
+            direction: ltr;
+            background-color: yellow;
+            all: unset;
+            width: var(--keep);
+        }
+        "#,
+    )
+    .unwrap();
+    let p_all = resolve_style(&dom, parent, None, std::slice::from_ref(&sheet_all));
+    let c_all = resolve_style(&dom, child, Some(&p_all), &[sheet_all]);
+    assert_eq!(c_all.color, acacia_core::Color::BLUE, "`all: unset` inherits `color`");
+    assert_eq!(
+        c_all.background_color,
+        acacia_core::Color::CLEAR,
+        "`all: unset` resets `background-color`"
+    );
+    assert_eq!(c_all.direction, Direction::Ltr, "`all` excludes `direction`");
+    assert_eq!(c_all.width, LengthPercentageAuto::Px(12.0), "`all` leaves `--*` alone");
+
+    // `body { margin: 0; } body.reverted { margin: revert; }` reverts back to UA 8px.
+    let body_dom = TestDom::single("body").with_class("reverted");
+    let body_sheet = parse_stylesheet("body { margin: 0; } body.reverted { margin: revert; }").unwrap();
+    let body_style = resolve_style(&body_dom, 0, None, &[body_sheet]);
+    assert_eq!(body_style.margin.top, LengthPercentageAuto::Px(8.0));
+}
+
+#[test]
+fn tags_attributes_and_keywords_match_ascii_case_insensitively() {
+    let mut dom = TestDom::single("BUTTON").with_attribute("data-role", "primary");
+    dom.nodes[0].pseudo_state = PseudoState::HOVER;
+    let sheet = parse_stylesheet(
+        r#"
+        button[DATA-ROLE="primary"]:HOVER {
+            DISPLAY: FLEX;
+            OVERFLOW: HIDDEN;
+            FONT-WEIGHT: BOLD;
+            TEXT-ALIGN: CENTER;
+        }
+        "#,
+    )
+    .unwrap();
+    let style = resolve_style(&dom, 0, None, &[sheet]);
+    assert_eq!(style.display, Display::Flex);
+    assert_eq!(style.overflow_x, Overflow::Hidden);
+    assert_eq!(style.overflow_y, Overflow::Hidden);
+    assert_eq!(style.font_weight, 700);
+    assert_eq!(style.text_align, TextAlign::Center);
+}

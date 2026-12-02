@@ -124,7 +124,7 @@ fn parse_linear_direction<'i>(input: &mut Parser<'i>) -> Result<LinearDirection,
 
 fn parse_gradient_side<'i>(input: &mut Parser<'i>) -> Result<GradientSide, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "top" => Ok(GradientSide::Top),
         "right" => Ok(GradientSide::Right),
         "bottom" => Ok(GradientSide::Bottom),
@@ -174,7 +174,7 @@ fn parse_radial_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry,
 
 fn parse_radial_shape<'i>(input: &mut Parser<'i>) -> Result<UiRadialGradientShape, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
+    match ident.to_ascii_lowercase().as_str() {
         "circle" => Ok(UiRadialGradientShape::Circle),
         "ellipse" => Ok(UiRadialGradientShape::Ellipse),
         _ => Err(()),

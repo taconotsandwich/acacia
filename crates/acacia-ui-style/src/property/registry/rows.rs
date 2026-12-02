@@ -14,10 +14,12 @@ macro_rules! keywords {
         $crate::property::registry::UiGrammar {
             parse: |input| {
                 let ident = input.expect_ident().map_err(|_| ())?;
-                match ident.as_ref() {
-                    $($css => Ok($wrap($value)),)+
-                    _ => Err(()),
-                }
+                $(
+                    if ident.eq_ignore_ascii_case($css) {
+                        return Ok($wrap($value));
+                    }
+                )+
+                Err(())
             },
             keywords: &[$($css),+],
             from_value: |value| {
@@ -42,10 +44,12 @@ macro_rules! keywords {
         $crate::property::registry::UiGrammar {
             parse: |input| {
                 let ident = input.expect_ident().map_err(|_| ())?;
-                match ident.as_ref() {
-                    $($css => Ok($value),)+
-                    _ => Err(()),
-                }
+                $(
+                    if ident.eq_ignore_ascii_case($css) {
+                        return Ok($value);
+                    }
+                )+
+                Err(())
             },
             keywords: &[$($css),+],
             from_value: |value| {

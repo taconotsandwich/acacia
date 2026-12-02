@@ -442,3 +442,18 @@ fn parse_overflow_rejects_a_keyword_no_axis_accepts() {
         .iter()
         .all(|declaration| declaration.parsed().is_none()));
 }
+
+#[test]
+fn all_shorthand_accepts_only_css_wide_keywords_and_excludes_direction() {
+    for kw in ["initial", "inherit", "unset", "revert"] {
+        let decls = presentation_declarations("all", kw).expect("`all` accepts CSS-wide keywords");
+        let direction = crate::property::registry::longhand_id("direction").unwrap();
+        assert!(decls.iter().all(|d| d.longhand() != Some(direction)));
+    }
+    for invalid in ["10px", "auto", "none", "ltr"] {
+        assert_eq!(
+            presentation_declarations("all", invalid),
+            Err(crate::specified::PresentationRefusal::UnsupportedValue)
+        );
+    }
+}
