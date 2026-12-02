@@ -29,6 +29,7 @@ impl Inventory {
 
 pub(crate) struct RegistryState {
     pub inventory: Arc<Inventory>,
+    pub published_epoch: Arc<AtomicU64>,
     pub profiles: Vec<Weak<RwLock<ProfileData>>>,
     pub allow_unknown_types: bool,
     pending: Option<Pending>,
@@ -39,6 +40,7 @@ impl RegistryState {
     fn with_unknown_types(allow_unknown_types: bool) -> Self {
         Self {
             inventory: Arc::default(),
+            published_epoch: Arc::new(AtomicU64::new(0)),
             profiles: Vec::new(),
             allow_unknown_types,
             pending: None,
@@ -68,22 +70,26 @@ struct BindingState {
 
 pub struct ZoneType<T> {
     pub(crate) registry: Arc<RwLock<RegistryState>>,
+    published_epoch: Arc<AtomicU64>,
     schema: Arc<ZoneSchema>,
     state: Arc<BindingState>,
     marker: PhantomData<fn() -> T>,
     pub(crate) encode: fn(&T) -> Result<ZoneFieldBlock, ZoneError>,
-    pub(crate) decode: fn(&ZoneFieldBlock) -> Result<T, ZoneError>,
+    pub(crate) decode: fn(ZoneFieldBlock) -> Result<T, ZoneError>,
+    pub(crate) decode_ref: fn(&ZoneFieldBlock) -> Result<T, ZoneError>,
 }
 
 impl<T> Clone for ZoneType<T> {
     fn clone(&self) -> Self {
         Self {
             registry: self.registry.clone(),
+            published_epoch: self.published_epoch.clone(),
             schema: self.schema.clone(),
             state: self.state.clone(),
             marker: PhantomData,
             encode: self.encode,
             decode: self.decode,
+            decode_ref: self.decode_ref,
         }
     }
 }
@@ -95,6 +101,10 @@ impl<T> ZoneType<T> {
     }
 
     pub(crate) fn schema_unchecked(&self) -> &ZoneSchema {
+        &self.schema
+    }
+
+    pub(crate) fn schema_arc(&self) -> &Arc<ZoneSchema> {
         &self.schema
     }
 
@@ -110,15 +120,19 @@ impl<T> ZoneType<T> {
     }
 
     pub(crate) fn checked_slot(&self) -> Result<usize, ZoneError> {
-        let state = self.registry.read().expect("zone registry poisoned");
-        self.checked_slot_with(&state)
+        self.checked_epoch_and_slot().map(|(_, slot)| slot)
     }
 
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub(crate) fn checked_epoch_and_slot(&self) -> Result<(u64, usize), ZoneError> {
-        let state = self.registry.read().expect("zone registry poisoned");
-        let slot = self.checked_slot_with(&state)?;
-        Ok((state.inventory.epoch, slot))
+        let epoch = self.state.epoch.load(Ordering::Acquire);
+        let published = self.published_epoch.load(Ordering::Acquire);
+        if epoch == 0 || published != epoch {
+            return Err(
+                ZoneError::new(ZoneErrorCode::StaleBinding, "schema binding is pending or stale")
+                    .context(&self.schema.type_name, None),
+            );
+        }
+        Ok((epoch, self.state.slot.load(Ordering::Relaxed)))
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -127,18 +141,25 @@ impl<T> ZoneType<T> {
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub(crate) fn decode_value(&self, block: &ZoneFieldBlock) -> Result<T, ZoneError> {
+    pub(crate) fn decode_value(&self, block: ZoneFieldBlock) -> Result<T, ZoneError> {
         (self.decode)(block)
+    }
+
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn decode_block_ref(&self, block: &ZoneFieldBlock) -> Result<T, ZoneError> {
+        (self.decode_ref)(block)
     }
 
     fn typed<U: ZoneOverride>(self) -> ZoneType<U> {
         ZoneType {
             registry: self.registry,
+            published_epoch: self.published_epoch,
             schema: self.schema,
             state: self.state,
             marker: PhantomData,
             encode: U::encode_fields,
-            decode: U::decode_fields,
+            decode: |block| U::decode_fields(&block),
+            decode_ref: U::decode_fields,
         }
     }
 }
@@ -215,6 +236,7 @@ impl ZoneOverrideRegistry {
         })?;
         Ok(ZoneType {
             registry: self.state.clone(),
+            published_epoch: state.published_epoch.clone(),
             schema: inventory.schemas[slot].clone(),
             state: Arc::new(BindingState {
                 epoch: AtomicU64::new(inventory.epoch),
@@ -222,7 +244,8 @@ impl ZoneOverrideRegistry {
             }),
             marker: PhantomData,
             encode: |block| Ok(block.clone()),
-            decode: |block| Ok(block.clone()),
+            decode: Ok,
+            decode_ref: |block| Ok(block.clone()),
         })
     }
 
@@ -274,11 +297,13 @@ impl ZoneOverrideRegistry {
         pending.schemas.insert(schema.type_name.clone(), schema.clone());
         Ok(ZoneType {
             registry: self.state.clone(),
+            published_epoch: state.published_epoch.clone(),
             schema,
             state: binding,
             marker: PhantomData,
             encode: |block| Ok(block.clone()),
-            decode: |block| Ok(block.clone()),
+            decode: Ok,
+            decode_ref: |block| Ok(block.clone()),
         })
     }
 }
@@ -354,6 +379,7 @@ impl ZoneRegistration {
                 .store(inventory.slot(&name).expect("staged type published"), Ordering::Relaxed);
             binding.epoch.store(epoch, Ordering::Release);
         }
+        state.published_epoch.store(epoch, Ordering::Release);
         Ok(())
     }
 

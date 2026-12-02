@@ -43,7 +43,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     let mut schemas = Vec::new();
     let mut encoders = Vec::new();
     let mut decoders = Vec::new();
-    for field in &fields.named {
+    for (field_index, field) in fields.named.iter().enumerate() {
         let ident = field.ident.as_ref().expect("named field");
         let name = ident.to_string().trim_start_matches("r#").to_owned();
         let Type::Path(path) = &field.ty else {
@@ -179,16 +179,17 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
         };
         encoders.push(quote!(::acacia_zone::ZoneValue { overrides: self.#ident.overrides,
             value: ::acacia_zone::ZoneFieldValue::#kind(#encoded) }));
+        let index = syn::Index::from(field_index);
         let decoded = if kind_name == "Enum" {
             quote! {
-                match field.value {
-                    ::acacia_zone::ZoneFieldValue::Enum(value) => <#value_path>::try_from(value).map_err(|_| {
+                match &field.value {
+                    ::acacia_zone::ZoneFieldValue::Enum(value) => <#value_path>::try_from(*value).map_err(|_| {
                         ::acacia_zone::ZoneError {
                             code: ::acacia_zone::ZoneErrorCode::InvalidValue,
                             message: "enum value differs from codec".into(),
                             source: None,
                             profile: None,
-                            type_name: Some(Self::schema().type_name),
+                            type_name: Some(#type_name.into()),
                             field: Some(#name.into()),
                         }
                     })?,
@@ -197,50 +198,76 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                         message: "field value kind differs from codec".into(),
                         source: None,
                         profile: None,
-                        type_name: Some(Self::schema().type_name),
+                        type_name: Some(#type_name.into()),
                         field: Some(#name.into()),
                     }),
                 }
             }
         } else {
-            quote!(field.value.try_into()?)
+            let extract = if kind_name == "NameReference" {
+                quote!(value.clone())
+            } else {
+                quote!(*value)
+            };
+            quote! {
+                match &field.value {
+                    ::acacia_zone::ZoneFieldValue::#kind(value) => #extract,
+                    _ => return Err(::acacia_zone::ZoneError {
+                        code: ::acacia_zone::ZoneErrorCode::InvalidValue,
+                        message: "field value kind differs from codec".into(),
+                        source: None,
+                        profile: None,
+                        type_name: Some(#type_name.into()),
+                        field: Some(#name.into()),
+                    }),
+                }
+            }
         };
         decoders.push(quote! {
             #ident: {
-                let field = block.get(#name)?;
+                let field = &values[#index];
                 ::acacia_zone::ZoneValue { overrides: field.overrides, value: #decoded }
             }
         });
     }
     let ident = &input.ident;
-    let default_init = needs_default.then(|| quote!(let default = Self::default();));
+    let default_init = needs_default.then(|| quote!(let default = <#ident as ::core::default::Default>::default();));
     Ok(quote! {
-        impl ::acacia_zone::ZoneOverride for #ident {
-            fn schema() -> ::acacia_zone::ZoneSchema {
-                #default_init
-                ::acacia_zone::ZoneSchema {
-                    type_name: #type_name.into(),
-                    resolve_mode: ::acacia_zone::ZoneResolveMode::#mode,
-                    fields: vec![#(#schemas),*],
-                }
-            }
-            fn encode_fields(&self) -> Result<::acacia_zone::ZoneFieldBlock, ::acacia_zone::ZoneError> {
-                (Self::schema(), vec![#(#encoders),*]).try_into()
-            }
-            fn decode_fields(block: &::acacia_zone::ZoneFieldBlock) -> Result<Self, ::acacia_zone::ZoneError> {
-                if block.schema() != &Self::schema() {
-                    return Err(::acacia_zone::ZoneError { code: ::acacia_zone::ZoneErrorCode::SchemaConflict,
-                        message: "codec schema differs from field block".into(), source: None, profile: None,
-                        type_name: Some(Self::schema().type_name), field: None });
-                }
-                Ok(Self { #(#decoders),* })
-            }
-        }
         const _: () = {
+            static SCHEMA: ::acacia_zone::__private::OnceLock<::acacia_zone::__private::CachedZoneSchema> =
+                ::acacia_zone::__private::OnceLock::new();
+
+            #[inline]
+            fn cached_schema() -> &'static ::acacia_zone::__private::CachedZoneSchema {
+                SCHEMA.get_or_init(|| {
+                    #default_init
+                    ::acacia_zone::__private::cache_zone_schema(::acacia_zone::ZoneSchema {
+                        type_name: #type_name.into(),
+                        resolve_mode: ::acacia_zone::ZoneResolveMode::#mode,
+                        fields: vec![#(#schemas),*],
+                    })
+                })
+            }
+
+            impl ::acacia_zone::ZoneOverride for #ident {
+                fn schema() -> ::acacia_zone::ZoneSchema {
+                    cached_schema().schema.as_ref().clone()
+                }
+                fn encode_fields(&self) -> Result<::acacia_zone::ZoneFieldBlock, ::acacia_zone::ZoneError> {
+                    ::acacia_zone::__private::encode_derived_block(cached_schema(), vec![#(#encoders),*])
+                }
+                fn decode_fields(block: &::acacia_zone::ZoneFieldBlock) -> Result<Self, ::acacia_zone::ZoneError> {
+                    let values = ::acacia_zone::__private::verify_derived_block(cached_schema(), block)?;
+                    let _ = values;
+                    Ok(Self { #(#decoders),* })
+                }
+            }
+
             #[::acacia_zone::__private::linkme::distributed_slice(::acacia_zone::__private::NATIVE_ZONE_SCHEMAS)]
             #[linkme(crate = ::acacia_zone::__private::linkme)]
             static REGISTER: ::acacia_zone::__private::ZoneSchemaRecord = ::acacia_zone::__private::ZoneSchemaRecord {
-                owner: env!("CARGO_PKG_NAME"), encode: ::acacia_zone::__private::schema_bytes::<#ident>,
+                owner: env!("CARGO_PKG_NAME"),
+                encode: ::acacia_zone::__private::schema_bytes::<#ident>,
             };
         };
     })

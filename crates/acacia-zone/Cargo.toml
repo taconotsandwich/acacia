@@ -50,3 +50,8 @@ workspace = true
 name = "zone_budget"
 harness = false
 required-features = ["dimension-2d", "dimension-3d"]
+
+[[bench]]
+name = "zone_budget_wall"
+harness = false
+required-features = ["dimension-2d", "dimension-3d"]

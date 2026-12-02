@@ -35,7 +35,10 @@ pub mod __private {
     pub use acacia_core::AssetId;
     pub use acacia_scripting_core::zone_schema_records::{NATIVE_ZONE_SCHEMAS, ZoneSchemaRecord};
     pub use linkme;
+    pub use std::sync::OnceLock;
     pub use std::vec::Vec;
+
+    pub use crate::field_block::{CachedZoneSchema, cache_zone_schema, encode_derived_block, verify_derived_block};
 
     pub fn schema_bytes<T: crate::ZoneOverride>() -> Result<Vec<u8>, String> {
         let schema = T::schema();

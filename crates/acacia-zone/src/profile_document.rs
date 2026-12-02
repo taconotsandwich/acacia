@@ -181,6 +181,7 @@ impl TryFrom<(&ZoneType<ZoneFieldBlock>, &[u8])> for ZoneFieldBlock {
         let fields = value
             .as_array()
             .ok_or_else(|| invalid("field block must be a flat list"))?;
-        decode_fields(Arc::new(binding.schema()?.clone()), fields)
+        binding.checked_slot()?;
+        decode_fields(binding.schema_arc().clone(), fields)
     }
 }

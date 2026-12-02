@@ -59,35 +59,37 @@ impl ZoneFieldValue {
         }
     }
 
-    fn components(&self) -> Vec<f64> {
+    fn components_inline(&self) -> ([f64; 4], usize) {
         match self {
-            Self::I32(v) | Self::Enum(v) => vec![f64::from(*v)],
-            Self::U32(v) => vec![f64::from(*v)],
-            Self::F32(v) => vec![f64::from(*v)],
-            Self::Vec2(v) => v.to_array().map(f64::from).to_vec(),
-            Self::Vec3(v) => v.to_array().map(f64::from).to_vec(),
-            Self::Vec4(v) => v.to_array().map(f64::from).to_vec(),
-            Self::Color(c) => vec![f64::from(c.r), f64::from(c.g), f64::from(c.b), f64::from(c.a)],
-            _ => Vec::new(),
+            Self::I32(v) | Self::Enum(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
+            Self::U32(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
+            Self::F32(v) => ([f64::from(*v), 0.0, 0.0, 0.0], 1),
+            Self::Vec2(v) => ([f64::from(v.x), f64::from(v.y), 0.0, 0.0], 2),
+            Self::Vec3(v) => ([f64::from(v.x), f64::from(v.y), f64::from(v.z), 0.0], 3),
+            Self::Vec4(v) => ([f64::from(v.x), f64::from(v.y), f64::from(v.z), f64::from(v.w)], 4),
+            Self::Color(c) => ([f64::from(c.r), f64::from(c.g), f64::from(c.b), f64::from(c.a)], 4),
+            _ => ([0.0; 4], 0),
         }
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub(crate) fn lerp(&self, source: &Self, factor: f32) -> Self {
+    pub(crate) fn lerp_in_place(&mut self, source: &Self, factor: f32) {
         if factor == 0.0 {
-            return self.clone();
+            return;
         }
         if factor == 1.0 {
-            return source.clone();
+            self.clone_from(source);
+            return;
         }
+        let inv = 1.0 - factor;
         match (self, source) {
-            (Self::F32(a), Self::F32(b)) => Self::F32(a * (1.0 - factor) + b * factor),
-            (Self::Vec2(a), Self::Vec2(b)) => Self::Vec2(*a * (1.0 - factor) + *b * factor),
-            (Self::Vec3(a), Self::Vec3(b)) => Self::Vec3(*a * (1.0 - factor) + *b * factor),
-            (Self::Vec4(a), Self::Vec4(b)) => Self::Vec4(*a * (1.0 - factor) + *b * factor),
-            (Self::Color(a), Self::Color(b)) => Self::Color(Color::from_linear(
-                a.to_linear() * (1.0 - factor) + b.to_linear() * factor,
-            )),
+            (Self::F32(a), Self::F32(b)) => *a = *a * inv + *b * factor,
+            (Self::Vec2(a), Self::Vec2(b)) => *a = *a * inv + *b * factor,
+            (Self::Vec3(a), Self::Vec3(b)) => *a = *a * inv + *b * factor,
+            (Self::Vec4(a), Self::Vec4(b)) => *a = *a * inv + *b * factor,
+            (Self::Color(a), Self::Color(b)) => {
+                *a = Color::from_linear(a.to_linear() * inv + b.to_linear() * factor);
+            }
             _ => unreachable!("validated Lerp field kinds agree"),
         }
     }
@@ -235,7 +237,7 @@ impl ZoneFieldSchema {
         }
         if let Some(range) = self.range {
             range.validate()?;
-            if self.default_value.components().is_empty() {
+            if self.default_value.components_inline().1 == 0 {
                 return Err(invalid("range requires a numeric kind"));
             }
         }
@@ -260,7 +262,8 @@ impl ZoneFieldSchema {
         if value.kind() != self.value_kind {
             return Err(invalid("field value kind differs from schema"));
         }
-        for component in value.components() {
+        let (components, count) = value.components_inline();
+        for &component in &components[..count] {
             if !component.is_finite() {
                 return Err(invalid("field value must be finite"));
             }
