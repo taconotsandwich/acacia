@@ -7,12 +7,13 @@
 //! source parse; accepting an edit is the compiler's compile.
 
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex};
 
-use acacia_ui_api::UiAuthoringManifest;
+use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest};
 use acacia_ui_compiler::source::resolve_ui_source;
 use acacia_ui_compiler::{
-    UiDocumentDescription, UiSourceDocument, compile_ui_source, describe_ui_source, parse_ui_source,
+    UiDocumentDescription, UiSourceDocument, assemble_authoring_manifest, compile_ui_source, describe_ui_source,
+    parse_ui_source,
 };
 
 use super::UiDocumentError;
@@ -35,10 +36,11 @@ const EDITED_DOCUMENT: &str = "ui document";
 /// A document that does not compile is still described, so an inspector shows
 /// the author what they wrote while the diagnostics say what to fix.
 pub fn describe(path: Option<&Path>, markup: &str) -> Result<UiDocumentDescription, UiDocumentError> {
+    let manifest = authoring_manifest()?;
     Ok(describe_ui_source(
         &document_name(path),
         resolved_source(path, markup)?,
-        authoring_manifest()?,
+        &manifest,
     ))
 }
 
@@ -47,12 +49,9 @@ pub(crate) fn compile(
     path: Option<&Path>,
     markup: &str,
 ) -> Result<acacia_ui_compiler::CompiledUiDocument, UiDocumentError> {
-    compile_ui_source(
-        &document_name(path),
-        &resolved_source(path, markup)?,
-        authoring_manifest()?,
-    )
-    .map_err(UiDocumentError::Compile)
+    let manifest = authoring_manifest()?;
+    compile_ui_source(&document_name(path), &resolved_source(path, markup)?, &manifest)
+        .map_err(UiDocumentError::Compile)
 }
 
 /// Accept `markup` only if the importer would compile it.
@@ -74,15 +73,26 @@ fn resolved_source(path: Option<&Path>, markup: &str) -> Result<UiSourceDocument
     }
 }
 
+type CachedManifest = (Vec<UiAuthoringFragment>, Arc<UiAuthoringManifest>);
+
 /// The manifest this editor build authors against.
 ///
 /// It is the importer's own assembly, not a second one: `acacia-import` and
 /// the editor read the same `acacia-ui-authoring` selection, so the editor
-/// accepts exactly the documents the project's import accepts.
-pub fn authoring_manifest() -> Result<&'static UiAuthoringManifest, UiDocumentError> {
-    static MANIFEST: OnceLock<Result<UiAuthoringManifest, String>> = OnceLock::new();
-    MANIFEST
-        .get_or_init(|| acacia_ui_authoring::ui_authoring_manifest().map_err(|error| error.to_string()))
-        .as_ref()
-        .map_err(|error| UiDocumentError::Manifest(error.clone()))
+/// accepts exactly the documents the project's import accepts. Re-assembles if
+/// additional package fragments were registered after an earlier read.
+pub fn authoring_manifest() -> Result<Arc<UiAuthoringManifest>, UiDocumentError> {
+    static MANIFEST: Mutex<Option<CachedManifest>> = Mutex::new(None);
+    let fragments = acacia_ui_authoring::selected_ui_authoring_fragments();
+    let mut cache = MANIFEST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((cached_fragments, manifest)) = cache.as_ref()
+        && *cached_fragments == fragments
+    {
+        return Ok(Arc::clone(manifest));
+    }
+    let manifest = Arc::new(
+        assemble_authoring_manifest(&fragments).map_err(|error| UiDocumentError::Manifest(error.to_string()))?,
+    );
+    *cache = Some((fragments, Arc::clone(&manifest)));
+    Ok(manifest)
 }

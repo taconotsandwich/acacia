@@ -230,10 +230,8 @@ pub struct ComputedStyle {
     /// by. `None` is `none`; a named box still answers the queries that name
     /// no container.
     pub container_name: Option<String>,
-    /// CSS `pointer-events`. Not inherited: the value states what happens to
-    /// this box and to what it contains, and hit testing carries that answer
-    /// down the tree, so a box inside one that lets nothing through is out of
-    /// reach whatever it says for itself.
+    /// CSS `pointer-events`. Inherited: `None` skips hitting this element
+    /// while still traversing descendants that specify `Auto`.
     pub pointer_events: PointerEvents,
     /// CSS `appearance`: whether native controls paint their default parts.
     /// Not inherited, so an authored container does not restyle nested controls.

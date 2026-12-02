@@ -1,4 +1,4 @@
-//! Painting what a script drew into a `<ui-draw>` element.
+//! Painting what a script drew into a `<canvas>` element.
 //!
 //! Shapes go through the vector path's own fill and stroke, so a rectangle or
 //! path a script draws is antialiased exactly as an authored `vector-path` is.
@@ -111,7 +111,7 @@ fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UiDrawItem) -> Sh
     shaper.shape(fonts, &PreparedText::verbatim(&item.data), attributes, width)
 }
 
-/// Emit the draw list of the `<ui-draw>` element at `idx`, if it holds one,
+/// Emit the draw list of the `<canvas>` element at `idx`, if it holds one,
 /// from the top left of its border box at `layout`.
 pub(super) fn append_draw_list(
     geometry: &mut NodeGeometry,

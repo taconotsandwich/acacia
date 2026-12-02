@@ -19,6 +19,7 @@ use super::{
 pub struct UiElementTemplateDescriptor {
     key: String,
     tag: String,
+    attributes: Vec<(String, String)>,
     id_base: String,
     class_name: String,
     text: String,
@@ -35,6 +36,7 @@ impl UiElementTemplateDescriptor {
             id_base: key.clone(),
             key,
             tag,
+            attributes: Vec::new(),
             class_name: String::new(),
             text: String::new(),
             css: String::new(),
@@ -46,6 +48,11 @@ impl UiElementTemplateDescriptor {
         validate_template_name(&id_base)?;
         self.id_base = id_base;
         Ok(self)
+    }
+
+    pub fn with_attribute(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        self.attributes.push((name.into(), value.into()));
+        self
     }
 
     pub fn with_class(mut self, class_name: impl Into<String>) -> Self {
@@ -69,6 +76,10 @@ impl UiElementTemplateDescriptor {
 
     pub fn tag(&self) -> &str {
         &self.tag
+    }
+
+    pub fn attributes(&self) -> &[(String, String)] {
+        &self.attributes
     }
 
     pub fn id_base(&self) -> &str {
@@ -195,18 +206,20 @@ fn builtin_descriptors() -> Vec<UiElementTemplateDescriptor> {
         ),
         descriptor(
             "toggle",
-            "toggle",
+            "input",
             "acacia-ui-toggle",
             "",
             ".acacia-ui-toggle { box-sizing: border-box; width: 20px; height: 20px; background-color: rgba(255, 255, 255, 0.12); border-width: 1px; border-style: solid; border-color: rgba(255, 255, 255, 0.4); border-radius: 3px; }\n",
-        ),
+        )
+        .with_attribute("type", "checkbox"),
         descriptor(
             "slider",
-            "slider",
+            "input",
             "acacia-ui-slider",
             "",
             ".acacia-ui-slider { width: 160px; height: 6px; background-color: rgba(255, 255, 255, 0.25); border-radius: 3px; }\n",
-        ),
+        )
+        .with_attribute("type", "range"),
         descriptor(
             "video",
             "video",
@@ -307,6 +320,13 @@ fn template_markup(template: &UiElementTemplateDescriptor, id: &str) -> String {
     let mut markup = format!("<{tag} {LOCAL_ID_ATTRIBUTE}=\"{id}\" id=\"{id}\"");
     if !template.class_name().is_empty() {
         markup.push_str(&format!(" class=\"{}\"", escape_text(template.class_name())));
+    }
+    for (name, value) in template.attributes() {
+        markup.push_str(&format!(" {name}=\"{}\"", escape_text(value)));
+    }
+    if acacia_ui_compiler::authored_element_is_void(tag) {
+        markup.push_str(">\n");
+        return markup;
     }
     markup.push('>');
     markup.push_str(&escape_text(template.text()));

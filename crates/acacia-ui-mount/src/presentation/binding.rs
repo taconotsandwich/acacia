@@ -281,7 +281,7 @@ pub fn writable(state: &MountedUiInstance, element: u32, target: UiPropertyId) -
         }
         UiPropertyId::CHECKED => control.is_some_and(ControlKind::is_two_state),
         UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => control == Some(ControlKind::TextInput),
-        UiPropertyId::EXPANDED => matches!(state.view().node(element).tag.as_str(), "foldout" | "split-view"),
+        UiPropertyId::EXPANDED => matches!(state.view().node(element).tag.as_str(), "details" | "split-view"),
         UiPropertyId::IMAGE => state.view().node(element).tag == "img",
         UiPropertyId::PATH_DATA | UiPropertyId::STROKE_WIDTH => state.view().node(element).tag == "vector-path",
         UiPropertyId::VISIBLE | UiPropertyId::ENABLED | UiPropertyId::KEY_CLAIMS | UiPropertyId::CLASS => {

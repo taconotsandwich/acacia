@@ -153,7 +153,7 @@ pub enum UiCompileErrorKind {
     },
     #[error("{} is declared twice by the component '{component}'", slot(.name))]
     DuplicateSlot { component: String, name: Option<String> },
-    #[error("<ui-slot> is only read inside a <ui-component>")]
+    #[error("<slot> is only read inside a <ui-component>")]
     SlotOutsideComponent,
     #[error("<ui-fill> is only read directly inside a <ui-use>")]
     FillOutsideInstance,
@@ -186,7 +186,7 @@ pub enum UiCompileErrorKind {
     MissingItemKey { name: String },
     #[error("data-item-key is written '$key', not '{value}'")]
     InvalidItemKey { value: String },
-    #[error("data-item-key is only read on the root of a <ui-template>")]
+    #[error("data-item-key is only read on the root of a <template>")]
     ItemKeyOutsideTemplate,
     #[error("{attribute} reads '{value}', which only an item template holds")]
     ItemReferenceOutsideTemplate { attribute: String, value: String },

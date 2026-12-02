@@ -17,31 +17,14 @@ pub enum Appearance {
     None,
 }
 
-/// Which of a box and its descendants the pointer may hit.
+/// Whether the pointer may hit this element's own box.
 ///
-/// The four values are one policy, not two independent switches: a box states
-/// whether it catches the pointer itself and whether what it contains may. A
-/// box that catches nothing and lets its children through is `BoxNone`, which
-/// is what a decorative overlay wants; `BoxOnly` is the reverse, a box that
-/// answers for everything drawn inside it.
+/// Inherited: setting `none` on an ancestor propagates `none` down to
+/// descendants unless a descendant overrides it with `auto`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PointerEvents {
     Auto,
     None,
-    BoxOnly,
-    BoxNone,
-}
-
-impl PointerEvents {
-    /// Whether the box itself is hit-testable.
-    pub const fn hits_box(self) -> bool {
-        matches!(self, PointerEvents::Auto | PointerEvents::BoxOnly)
-    }
-
-    /// Whether what the box contains may be hit-tested.
-    pub const fn hits_children(self) -> bool {
-        matches!(self, PointerEvents::Auto | PointerEvents::BoxNone)
-    }
 }
 
 /// What a pointer may select in a box.

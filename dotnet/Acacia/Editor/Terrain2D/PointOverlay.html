@@ -10,7 +10,7 @@ button { height: 24px; flex-grow: 1; padding: 2px 4px; background-color: #2b3038
 button.selected { background-color: #23547a; color: #ffffff; border-color: #45a5ed; }
 button:hover { background-color: #38414c; }
 button.selected:hover { background-color: #2c638b; }
-toggle { width: 22px; height: 22px; }
+input[type="checkbox"] { width: 22px; height: 22px; }
 </style>
 </head>
 <body data-acacia-id="point-overlay">
@@ -21,6 +21,6 @@ toggle { width: 22px; height: 22px; }
 <button data-acacia-id="point-continuous">Continuous</button>
 <button data-acacia-id="point-broken">Broken</button>
 </div>
-<div class="row"><label class="label">Corner</label><toggle data-acacia-id="point-corner" /></div>
+<div class="row"><label class="label">Corner</label><input type="checkbox" data-acacia-id="point-corner"></div>
 </body>
 </html>

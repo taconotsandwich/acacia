@@ -12,8 +12,8 @@ struct PresentationDom {
 struct PresentationNode {
     tag: String,
     pseudo_state: PseudoState,
+    checked: bool,
     indeterminate: bool,
-    selected: bool,
     placeholder_shown: bool,
     parent: Option<u32>,
     children: Vec<u32>,
@@ -24,8 +24,8 @@ impl PresentationNode {
         Self {
             tag: tag.to_owned(),
             pseudo_state: PseudoState::empty(),
+            checked: false,
             indeterminate: false,
-            selected: false,
             placeholder_shown: false,
             parent,
             children: Vec::new(),
@@ -55,13 +55,13 @@ impl PresentationDom {
         self
     }
 
-    fn with_indeterminate(mut self, idx: u32) -> Self {
-        self.nodes[idx as usize].indeterminate = true;
+    fn with_checked(mut self, idx: u32) -> Self {
+        self.nodes[idx as usize].checked = true;
         self
     }
 
-    fn with_selected(mut self, idx: u32) -> Self {
-        self.nodes[idx as usize].selected = true;
+    fn with_indeterminate(mut self, idx: u32) -> Self {
+        self.nodes[idx as usize].indeterminate = true;
         self
     }
 
@@ -93,11 +93,11 @@ impl DomAccess for PresentationDom {
     fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
         self.nodes[idx as usize].children.get(position).copied()
     }
+    fn is_checked(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].checked
+    }
     fn is_indeterminate(&self, idx: u32) -> bool {
         self.nodes[idx as usize].indeterminate
-    }
-    fn is_selected(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].selected
     }
     fn is_placeholder_shown(&self, idx: u32) -> bool {
         self.nodes[idx as usize].placeholder_shown
@@ -166,14 +166,15 @@ fn focus_within_answers_for_the_element_the_focus_is_inside() {
 #[test]
 fn the_control_states_are_read_from_the_tree_rather_than_from_a_flag() {
     let mixed = PresentationDom::one("input").with_indeterminate(0);
-    let chosen = PresentationDom::one("option").with_selected(0);
+    let chosen = PresentationDom::one("option").with_checked(0);
     let empty = PresentationDom::one("input").with_placeholder_shown(0);
     let plain = PresentationDom::one("input");
 
     assert!(state_matches(&mixed, 0, ":indeterminate"));
-    assert!(state_matches(&chosen, 0, ":selected"));
+    assert!(state_matches(&chosen, 0, ":checked"));
     assert!(state_matches(&empty, 0, ":placeholder-shown"));
-    for selector in [":indeterminate", ":selected", ":placeholder-shown"] {
+    assert!(match_selector_text(&chosen, 0, ":selected").is_err());
+    for selector in [":indeterminate", ":checked", ":placeholder-shown"] {
         assert!(
             !state_matches(&plain, 0, selector),
             "a control in none of these states matches {selector}"

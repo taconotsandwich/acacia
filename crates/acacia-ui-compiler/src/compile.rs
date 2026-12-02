@@ -105,7 +105,7 @@ pub(crate) struct DocumentBuilder<'a> {
     pub(crate) documents: Vec<String>,
     pub(crate) instances: Vec<CompiledComponentInstance>,
     pub(crate) components: ComponentDefinitions,
-    /// Every `<ui-template>` the document declares, read before compiling.
+    /// Every `<template>` the document declares, read before compiling.
     pub(crate) templates: ItemTemplateDefinitions,
     /// The item template whose body is being compiled, when one is.
     ///

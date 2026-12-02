@@ -1,7 +1,7 @@
 const COLLECTION_MARKUP: &str = r#"<html><head>
 <style>html, body { margin: 0; padding: 0; } #list { width: 180px; height: 40px; overflow-y: scroll; }
 .row { display: block; width: 160px; height: 20px; }</style>
-<ui-template name="row"><div id="row" class="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div></ui-template>
+<template name="row"><div id="row" class="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div></template>
 </head><body><div id="list" data-items="rows" data-item-template="row"></div></body></html>"#;
 
 fn collection_instance(world: &World, canvas: Entity) -> acacia_ui_api::UiDocumentInstanceId {

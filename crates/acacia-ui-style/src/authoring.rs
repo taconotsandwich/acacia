@@ -44,7 +44,6 @@ const PSEUDO_CLASSES: &[&str] = &[
     "checked",
     "indeterminate",
     "disabled",
-    "selected",
     "placeholder-shown",
     "state",
 ];

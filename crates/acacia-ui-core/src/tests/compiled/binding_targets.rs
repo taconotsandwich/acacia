@@ -2,7 +2,7 @@ use super::*;
 use crate::compiled::{CompiledItemBinding, CompiledItemSource, CompiledItemTemplate};
 
 fn disclosure() -> CompiledUiDocumentParts {
-    let (mut parts, named) = document_parts(&["foldout"]);
+    let (mut parts, named) = document_parts(&["details"]);
     let CompiledNodeKind::Element(element) = &mut parts.nodes[1].kind else {
         unreachable!()
     };

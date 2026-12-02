@@ -95,16 +95,42 @@ impl CompiledBindingSurface<'_> {
             UiPropertyId::STROKE_WIDTH => (tag == "vector-path").then_some(Kind::Number),
             UiPropertyId::VISIBLE | UiPropertyId::ENABLED => Some(Kind::Boolean),
             UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => {
-                matches!(tag, "input" | "textarea").then_some(Kind::Boolean)
+                let text_input = tag == "textarea"
+                    || (tag == "input"
+                        && !matches!(
+                            self.input_type.map(str::to_ascii_lowercase).as_deref(),
+                            Some("checkbox" | "radio" | "range")
+                        ));
+                text_input.then_some(Kind::Boolean)
             }
             UiPropertyId::VALUE => match tag {
-                "input" if self.input_type == Some("number") => Some(Kind::Number),
+                "input"
+                    if matches!(
+                        self.input_type.map(str::to_ascii_lowercase).as_deref(),
+                        Some("number" | "range")
+                    ) =>
+                {
+                    Some(Kind::Number)
+                }
+                "input"
+                    if matches!(
+                        self.input_type.map(str::to_ascii_lowercase).as_deref(),
+                        Some("checkbox" | "radio")
+                    ) =>
+                {
+                    None
+                }
                 "input" | "textarea" => Some(Kind::Text),
-                "slider" | "progress" | "split-view" => Some(Kind::Number),
+                "progress" | "split-view" => Some(Kind::Number),
                 _ => None,
             },
-            UiPropertyId::CHECKED => matches!(tag, "toggle" | "radio").then_some(Kind::Boolean),
-            UiPropertyId::EXPANDED => matches!(tag, "foldout" | "split-view").then_some(Kind::Boolean),
+            UiPropertyId::CHECKED => (tag == "input"
+                && matches!(
+                    self.input_type.map(str::to_ascii_lowercase).as_deref(),
+                    Some("checkbox" | "radio")
+                ))
+            .then_some(Kind::Boolean),
+            UiPropertyId::EXPANDED => matches!(tag, "details" | "split-view").then_some(Kind::Boolean),
             UiPropertyId::IMAGE => (tag == "img").then_some(Kind::Asset),
             UiPropertyId::SELECTED_INDEX => Some(Kind::Integer),
             UiPropertyId::SELECTED_KEY => Some(Kind::CollectionKey),

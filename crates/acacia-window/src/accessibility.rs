@@ -66,6 +66,14 @@ pub enum WindowAccessibilityRole {
     TabPanel,
     Disclosure,
     Splitter,
+    Heading,
+    Link,
+    Navigation,
+    Main,
+    Banner,
+    ContentInfo,
+    Complementary,
+    Region,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

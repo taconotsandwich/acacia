@@ -22,9 +22,9 @@ html, body { margin: 0; padding: 0; }
 list-view { width: 180px; height: 60px; overflow-y: scroll; }
 .row { display: block; height: 20px; }
 button { width: 160px; height: 20px; }
-</style><ui-template name="row"><div class="row" data-item-key="$key">
+</style><template name="row"><div class="row" data-item-key="$key">
 <button id="edit" data-bind-text="$item.label">Edit</button>
-</div></ui-template></head><body>
+</div></template></head><body>
 <label id="title" data-bind-text="caption">authored title</label>
 <label id="note">authored note</label>
 <list-view id="view" data-items="rows" data-item-template="row" item-height="20"></list-view>

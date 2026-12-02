@@ -7,12 +7,12 @@ pub const LIME: Color = Color::new(0.0, 1.0, 0.0, 1.0);
 pub const RED: Color = Color::new(1.0, 0.0, 0.0, 1.0);
 pub const WHITE: Color = Color::WHITE;
 
-/// A `<ui-draw>` element 100 pixels square, its top left at (10, 20).
+/// A `<canvas>` element 100 pixels square, its top left at (10, 20).
 pub const DOC: &str = r#"<html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
-ui-draw { display: block; margin-left: 10px; margin-top: 20px; width: 100px; height: 100px; }
+canvas { display: block; margin-left: 10px; margin-top: 20px; width: 100px; height: 100px; }
 .bold { font-weight: 700; }
-</style></head><body><ui-draw id="draw"></ui-draw><div id="box"></div></body></html>"#;
+</style></head><body><canvas id="draw"></canvas><div id="box"></div></body></html>"#;
 
 pub fn item(kind: UiDrawKind, bounds: [f32; 4], fill: Color, data: &str) -> UiDrawItem {
     UiDrawItem {
@@ -39,9 +39,9 @@ pub fn replace(
     replace_presentation_draw_list(state, element, items)
 }
 
-/// Only a `<ui-draw>` element holds a draw list, and a list paint could not
+/// Only a `<canvas>` element holds a draw list, and a list paint could not
 /// draw is refused whole, leaving what the element drew before.
-pub fn only_a_ui_draw_element_takes_a_list_it_can_draw() {
+pub fn only_a_canvas_element_takes_a_list_it_can_draw() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
     let kept = vec![item(UiDrawKind::Rect, [0.0, 0.0, 10.0, 10.0], LIME, "")];
     assert_eq!(replace(&mut world, entity, "draw", kept.clone()), Ok(true));

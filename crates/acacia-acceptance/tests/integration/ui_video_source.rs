@@ -22,7 +22,10 @@ use acacia_ui_editor::ui_document::{
 const DOCUMENT_PATH: &str = "assets/ui/hud.html";
 
 fn register_video_authoring() {
-    acacia_ui_authoring::register_ui_authoring_fragment(acacia_video::video_authoring_fragment);
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        acacia_ui_authoring::register_ui_authoring_fragment(acacia_video::video_authoring_fragment);
+    });
 }
 
 #[test]
@@ -79,14 +82,14 @@ const DOCUMENT: &str = r#"<!doctype html>
       <ui-param name="caption" default="idle"></ui-param>
       <panel data-acacia-id="frame" class="meter">
         <label data-acacia-id="reading" data-bind-text="status">$caption</label>
-        <ui-slot name="readout"></ui-slot>
-        <ui-slot></ui-slot>
+        <slot name="readout"></slot>
+        <slot></slot>
       </panel>
     </ui-component>
     <panel data-acacia-id="hud" id="hud">
       <ui-use component="meter" caption="ready">
         <ui-fill slot="readout">
-          <slider data-acacia-id="level" data-bind-value="volume"></slider>
+          <input type="range" data-acacia-id="level" data-bind-value="volume">
         </ui-fill>
         <video data-acacia-id="clip" playback-speed="1.5"></video>
       </ui-use>
@@ -109,7 +112,7 @@ const NOTE: &str = r#"<label data-acacia-id="note">note</label>"#;
 fn shipped_bytes(markup: &str) -> Vec<u8> {
     register_video_authoring();
     let manifest = authoring_manifest().expect("this build selected the UI package");
-    compile_ui_document(DOCUMENT_PATH, markup, manifest)
+    compile_ui_document(DOCUMENT_PATH, markup, &manifest)
         .expect("the authored document compiles")
         .to_bytes()
 }
@@ -207,7 +210,7 @@ fn an_authored_component_expands_into_what_the_import_ships() {
     // reaches the default one, and a use site fills only its own expansion.
     assert_eq!(
         children_of(&document, "frame"),
-        [vec!["label", "slider", "video"], vec!["label", "label"]],
+        [vec!["label", "input", "video"], vec!["label", "label"]],
         "the definition decides the order and each use site decides the content"
     );
 }
@@ -282,6 +285,7 @@ fn the_bound_values_and_the_package_element_survive_the_trip() {
 
 #[test]
 fn an_edit_to_the_component_body_reaches_every_expansion() {
+    register_video_authoring();
     let edited = insert_element(None, DOCUMENT, "reading", InsertPosition::After, NOTE)
         .expect("a label may stand beside the one it follows");
 
@@ -294,13 +298,14 @@ fn an_edit_to_the_component_body_reaches_every_expansion() {
     assert_eq!(scopes_of(&document, "note"), [vec![0], vec![1]]);
     assert_eq!(
         children_of(&document, "frame")[0],
-        ["label", "label", "slider", "video"],
+        ["label", "label", "input", "video"],
         "the added element stands where it was written, before the slots"
     );
 }
 
 #[test]
 fn an_edit_at_a_use_site_reaches_only_the_expansion_holding_it() {
+    register_video_authoring();
     let edited = set_text(None, DOCUMENT, "footer", "done").expect("a leaf label's text is writable");
 
     assert_eq!(
@@ -319,6 +324,7 @@ fn an_edit_at_a_use_site_reaches_only_the_expansion_holding_it() {
 
 #[test]
 fn an_edit_and_its_inverse_return_the_document_and_its_bytes() {
+    register_video_authoring();
     let inserted = insert_element(None, DOCUMENT, "reading", InsertPosition::After, NOTE)
         .expect("a label may stand beside the one it follows");
     let restored = delete_element(None, &inserted, "note").expect("what was inserted can be removed");

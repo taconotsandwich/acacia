@@ -8,7 +8,7 @@
 .retarget-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
 .retarget-mapping { display: flex; flex-direction: column; flex-shrink: 0; border-bottom-width: 1px; border-style: solid; border-color: #343434; padding: 4px 0; }
 </style></head><body>
-<ui-template name="retarget-mapping">
+<template name="retarget-mapping">
   <div class="retarget-mapping" data-item-key="$key">
     <div class="retarget-row"><label>Source</label><button id="retarget-bone-source" class="flat-button retarget-asset" data-action="retarget-bone-source" data-bind-text="$item.source" focusable="false"></button><label>Target</label><button id="retarget-bone-target" class="flat-button retarget-asset" data-action="retarget-bone-target" data-bind-text="$item.target" focusable="false"></button></div>
     <div class="retarget-row">
@@ -19,8 +19,8 @@
       <button id="retarget-remove" class="flat-button destructive" data-action="retarget-remove" focusable="false">Remove</button>
     </div>
   </div>
-</ui-template>
-<ui-template name="retarget-chain">
+</template>
+<template name="retarget-chain">
   <div class="retarget-mapping" data-item-key="$key">
     <div class="retarget-row"><label>Source root</label><button id="retarget-chain-source-root" class="flat-button retarget-asset" data-action="retarget-chain-source-root" data-bind-text="$item.source-root" focusable="false"></button><label>Tip</label><button id="retarget-chain-source-tip" class="flat-button retarget-asset" data-action="retarget-chain-source-tip" data-bind-text="$item.source-tip" focusable="false"></button></div>
     <div class="retarget-row"><label>Target root</label><button id="retarget-chain-target-root" class="flat-button retarget-asset" data-action="retarget-chain-target-root" data-bind-text="$item.target-root" focusable="false"></button><label>Tip</label><button id="retarget-chain-target-tip" class="flat-button retarget-asset" data-action="retarget-chain-target-tip" data-bind-text="$item.target-tip" focusable="false"></button></div>
@@ -33,10 +33,10 @@
       <button id="retarget-chain-remove" class="flat-button destructive" data-action="retarget-chain-remove" focusable="false">Remove</button>
     </div>
   </div>
-</ui-template>
-<ui-template name="retarget-diagnostic">
+</template>
+<template name="retarget-diagnostic">
   <label id="retarget-diagnostic" class="retarget-status" data-item-key="$key" data-bind-text="$item.message"></label>
-</ui-template>
+</template>
 <ui-component name="retarget-new">
   <div class="retarget-row retarget-new" data-bind-visible="retarget-closed"><input id="retarget-create-name" placeholder="Retarget map name" data-bind-value="retarget-create-name"><button id="retarget-create" class="flat-button" data-action="retarget-create" focusable="false">Create retarget map</button><button id="retarget-open" class="flat-button" data-action="retarget-open" data-bind-visible="retarget-selected" focusable="false">Open selected map</button></div>
 </ui-component>

@@ -103,14 +103,6 @@ pub trait DomAccess {
         false
     }
 
-    /// Whether the element is one of the records its parent has selected,
-    /// answering `:selected`. What is selected is held by the element that
-    /// selects, so this is a question about the parent that the child is the
-    /// answer to. Defaults to `false`.
-    fn is_selected(&self, _idx: u32) -> bool {
-        false
-    }
-
     /// Whether the field is showing its placeholder rather than text it holds,
     /// answering `:placeholder-shown`. The hint is derived per frame and never
     /// enters the document, so nothing but the runtime can answer this.

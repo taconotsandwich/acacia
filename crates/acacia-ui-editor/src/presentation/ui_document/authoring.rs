@@ -77,7 +77,7 @@ pub(super) fn ui_document_authoring_rows(
         return rows;
     };
     let offered = crate::ui_document::ui_package_element_controls(
-        manifest,
+        &manifest,
         // The registry an insertion actually uses, so a tag the inspector says
         // carries chrome is a tag that inserts with it.
         &UiElementTemplateRegistry::with_builtins(),

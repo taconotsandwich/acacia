@@ -10,7 +10,7 @@ impl UiPresentationCommands {
         self.arena.push_str(text)
     }
 
-    /// Replace everything the `<ui-draw>` element `element` draws with
+    /// Replace everything the `<canvas>` element `element` draws with
     /// `records`. Shapes paint in this order and text paints over them.
     pub fn replace_draw_list(&mut self, element: UiElementId, records: &[UiDrawRecord]) -> UiCommandId {
         let command = self.claim();

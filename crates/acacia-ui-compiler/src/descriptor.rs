@@ -264,7 +264,7 @@ pub struct UiComponentSlotDescription {
     /// The name a `<ui-fill slot>` supplies it by, or `None` for the default
     /// slot.
     pub name: Option<String>,
-    /// The authored lines the `<ui-slot>` covers.
+    /// The authored lines the `<slot>` covers.
     pub range: UiSourceRange,
 }
 

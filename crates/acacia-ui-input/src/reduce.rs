@@ -62,12 +62,17 @@ pub(crate) enum PressFocus {
 
 /// How a press at `from` affects keyboard focus:
 /// - Any enabled focusable control (including buttons, toggles, radios, tabs,
-///   and foldout headers) or focusable element focuses with pointer modality.
+///   and disclosure summaries) or focusable element focuses with pointer modality.
+/// - A press on a `<label>` delegates focus targeting to its enabled,
+///   displayed labeled control.
 /// - An element written `focusable="false"` or an open popup boundary stops
 ///   the walk and preserves the current focus.
 /// - Reaching the root without encountering a focusable or focus-preserving
 ///   element blurs focus on a primary press.
 pub(crate) fn press_focus(view: MountedDom<'_>, from: u32) -> PressFocus {
+    if let Some(labeled) = controls::label::activatable_target(view, from) {
+        return press_focus(view, labeled);
+    }
     let mut current = Some(from);
     while let Some(node) = current {
         if focus::is_focusable(view, node) {

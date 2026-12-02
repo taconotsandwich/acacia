@@ -7,7 +7,7 @@ use crate::action_events::UiActionQueueExt;
 /// button, and a disabled input, which holds no keyboard focus at all.
 fn focus_state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><input id="first" type="text"></input><slider id="dial" min="0" max="10" value="4"></slider><input id="second" type="text"></input><button id="press">Press</button><input id="off" type="text" disabled="true"></input></body></html>"#,
+        r#"<html><body><input id="first" type="text"><input id="dial" type="range" min="0" max="10" value="4"><input id="second" type="text"><button id="press">Press</button><input id="off" type="text" disabled="true"></body></html>"#,
     )
 }
 
@@ -180,7 +180,7 @@ fn sequential_movement_walks_authored_order_and_wraps() {
 #[test]
 fn sequential_movement_takes_the_place_an_element_named() {
     let mut state = mounted(
-        r#"<html><body><input id="first" type="text"></input><input id="skipped" type="text" tab-index="-1"></input><button id="last" tab-index="1">Press</button></body></html>"#,
+        r#"<html><body><input id="first" type="text"></input><input id="skipped" type="text" tabindex="-1"></input><button id="last" tabindex="1">Press</button></body></html>"#,
     );
     let canvas = focus_canvas();
     let first = node(&state, "first");

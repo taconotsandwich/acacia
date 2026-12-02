@@ -24,33 +24,30 @@ fn attribute_names(document: &CompiledUiDocument) -> Vec<&str> {
 
 #[test]
 fn an_attribute_no_selected_package_declares_is_refused() {
-    let errors = compile(&document("", r#"<div aria-label="Play" titel="x"></div>"#))
+    let errors = compile(&document("", r#"<div aria-bogus="Play" titel="x"></div>"#))
         .expect_err("neither attribute is one the engine reads");
 
     assert_eq!(
         kinds(&errors),
         [
             UiCompileErrorKind::UnknownAttribute {
-                name: "aria-label".into()
+                name: "aria-bogus".into()
             },
             UiCompileErrorKind::UnknownAttribute { name: "titel".into() },
         ]
     );
-    assert_eq!(errors.errors()[0].kind.rejected_value(), Some("aria-label"));
+    assert_eq!(errors.errors()[0].kind.rejected_value(), Some("aria-bogus"));
 }
 
 #[test]
 fn declared_attributes_are_kept_for_the_runtime() {
     let compiled = compile(&document(
         "",
-        r#"<div accessibility-label="Play" popup-flip="false" context-menu="none"></div>"#,
+        r#"<div aria-label="Play" popup-flip="false" context-menu="none"></div>"#,
     ))
     .expect("every attribute is declared");
 
-    assert_eq!(
-        attribute_names(&compiled),
-        ["accessibility-label", "popup-flip", "context-menu"]
-    );
+    assert_eq!(attribute_names(&compiled), ["aria-label", "popup-flip", "context-menu"]);
 }
 
 #[test]

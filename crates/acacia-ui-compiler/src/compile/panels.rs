@@ -23,16 +23,16 @@ impl DocumentBuilder<'_> {
                 (panes != 2 || stray_text)
                     .then_some("write exactly two direct content panes and put text inside them".to_owned())
             }
-            "foldout" => {
-                let headers = element
+            "details" => {
+                let summaries = element
                     .children
                     .iter()
                     .filter(|id| {
                         matches!(&self.nodes[id.index() as usize].kind,
-                    CompiledNodeKind::Element(child) if self.strings.get(child.tag) == Some("header"))
+                    CompiledNodeKind::Element(child) if self.strings.get(child.tag) == Some("summary"))
                     })
                     .count();
-                (headers != 1).then_some("write exactly one direct <header> for the disclosure".to_owned())
+                (summaries != 1).then_some("write exactly one direct <summary> for the disclosure".to_owned())
             }
             _ => None,
         };

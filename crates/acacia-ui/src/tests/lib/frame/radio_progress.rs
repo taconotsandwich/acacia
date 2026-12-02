@@ -3,11 +3,15 @@ mod radio_progress {
 
     const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-radio-group { display: flex; width: 160px; height: 20px; }
-radio, button { width: 40px; height: 20px; }
+fieldset { display: flex; width: 160px; height: 20px; margin: 0; padding: 0; border-width: 0; }
+input, button { width: 40px; height: 20px; }
 progress { width: 100px; height: 10px; }
 </style></head><body>
-<radio-group id="group"><radio id="a" value="a" checked></radio><radio id="b" value="b" disabled></radio><radio id="c" value="c" checked></radio></radio-group>
+<fieldset id="group">
+<input id="a" type="radio" name="choice" value="a" checked>
+<input id="b" type="radio" name="choice" value="b" disabled>
+<input id="c" type="radio" name="choice" value="c" checked>
+</fieldset>
 <button id="after"></button><progress id="bar" min="0" max="10" value="4"></progress>
 </body></html>"#;
 
@@ -25,7 +29,6 @@ progress { width: 100px; height: 10px; }
         let (mut world, canvas) = navigation_world(PAGE);
         let first = node_index(&world, canvas, "#a");
         let last = node_index(&world, canvas, "#c");
-        let group = node_index(&world, canvas, "#group");
         assert!(!checked(&world, canvas, "#a"));
         assert!(checked(&world, canvas, "#c"));
         hold_keys(&mut world, &["Tab"]);
@@ -51,7 +54,7 @@ progress { width: 100px; height: 10px; }
         assert!(!checked(&world, canvas, "#c"));
         assert_eq!(
             addressed_change(&world, UiPropertyId::VALUE),
-            vec![(canvas, group)]
+            vec![(canvas, first)]
         );
         hold_keys(&mut world, &[]);
         hold_keys(&mut world, &["ArrowRight"]);
@@ -65,7 +68,7 @@ progress { width: 100px; height: 10px; }
         );
         assert_eq!(
             addressed_change(&world, UiPropertyId::VALUE),
-            vec![(canvas, group)]
+            vec![(canvas, last)]
         );
         hold_keys(&mut world, &[]);
         hold_keys(&mut world, &["Tab"]);
@@ -156,5 +159,38 @@ progress { width: 100px; height: 10px; }
             state.geometry_cache.get(bar).unwrap().control_rects[0].size[0],
             100.0
         );
+    }
+
+    #[test]
+    pub(super) fn radios_scope_to_form_and_nameless_radios_stay_independent() {
+        let markup = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
+        form { display: flex; width: 100px; height: 20px; }
+        input { width: 20px; height: 20px; }
+        </style></head><body>
+        <form id="f1">
+          <input id="r1" type="radio" name="g" checked>
+          <input id="r2" type="radio" name="g">
+        </form>
+        <form id="f2">
+          <input id="r3" type="radio" name="g" checked>
+          <input id="u1" type="radio" checked>
+          <input id="u2" type="radio">
+        </form>
+        </body></html>"#;
+        let (mut world, canvas) = navigation_world(markup);
+        let r2 = node_index(&world, canvas, "#r2");
+        let u2 = node_index(&world, canvas, "#u2");
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            let state = store.get_mut(canvas).unwrap();
+            assert_eq!(controls::radio::select(state, r2), Some((r2, "on".to_owned())));
+            assert_eq!(controls::radio::select(state, u2), Some((u2, "on".to_owned())));
+        }
+        assert!(!checked(&world, canvas, "#r1"), "same-name radio in same form unchecks");
+        assert!(checked(&world, canvas, "#r2"));
+        assert!(checked(&world, canvas, "#r3"), "same name in other form stays checked");
+        assert!(checked(&world, canvas, "#u1"), "nameless radios never group even inside a form");
+        assert!(checked(&world, canvas, "#u2"));
     }
 }

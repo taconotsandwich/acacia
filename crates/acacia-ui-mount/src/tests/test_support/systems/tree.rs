@@ -4,7 +4,7 @@ use acacia_ui_api::UiCollectionId;
 pub const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
 tree-view { width: 200px; height: 100px; }
-</style><ui-template name="row"><div id="row" data-item-key="$key" data-bind-text="$key"></div></ui-template>
+</style><template name="row"><div id="row" data-item-key="$key" data-bind-text="$key"></div></template>
 </head><body><tree-view id="tree" selection-mode="multiple" item-height="20" overscan="1" data-items="rows" data-item-template="row"></tree-view>
 <tree-view id="other" item-height="20" data-items="rows" data-item-template="row"></tree-view></body></html>"#;
 

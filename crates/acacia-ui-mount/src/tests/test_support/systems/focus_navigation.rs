@@ -1,5 +1,5 @@
 // Where focus goes when nobody touches it. Tab walks the order the elements
-// were written in, with `tab-index` naming a place ahead of it and a negative
+// were written in, with `tabindex` naming a place ahead of it and a negative
 // index taking an element out of the walk without taking away its ability to
 // hold focus at all. The arrows walk the laid-out order instead -- the nearest
 // element that way -- unless the author named where a direction goes, which
@@ -15,7 +15,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #skipped { width: 50px; height: 40px; }
 #three { width: 50px; height: 40px; }
 #promoted { width: 50px; height: 40px; }
-</style></head><body><div id="one" focusable></div><div id="skipped" tab-index="-1"></div><div id="three" focusable></div><div id="promoted" focusable tab-index="1"></div></body></html>"#;
+</style></head><body><div id="one" focusable></div><div id="skipped" tabindex="-1"></div><div id="three" focusable></div><div id="promoted" focusable tabindex="1"></div></body></html>"#;
 
 /// A page with a dialog over it that is up from the start, so both walks are
 /// the dialog's for as long as it stands.

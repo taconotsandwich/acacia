@@ -12,8 +12,8 @@ const COMPONENT_DOCUMENT: &str = concat!(
     "<ui-component name=\"row\">",
     "<ui-param name=\"caption\" default=\"none\"></ui-param>",
     "<ui-param name=\"count\" type=\"number\"></ui-param>",
-    "<panel><label>$caption</label><ui-slot></ui-slot>",
-    "<ui-slot name=\"footer\"></ui-slot></panel>",
+    "<panel><label>$caption</label><slot></slot>",
+    "<slot name=\"footer\"></slot></panel>",
     "</ui-component>",
     "<ui-use data-acacia-id=\"row-use\" component=\"row\" count=\"3\">",
     "<ui-fill slot=\"footer\"><label data-acacia-id=\"foot\">foot</label></ui-fill>",
@@ -138,7 +138,7 @@ fn the_elements_this_build_declares_are_reported_from_the_manifest() {
     let pairs = authoring_pairs(&authoring_rows(COMPONENT_DOCUMENT, "row-use"));
     let manifest = crate::ui_document::authoring_manifest().expect("this build imports UI");
     let declared = crate::ui_document::ui_package_element_controls(
-        manifest,
+        &manifest,
         &crate::ui_document::UiElementTemplateRegistry::with_builtins(),
     );
     let templated = declared.iter().filter(|element| element.templated).count();

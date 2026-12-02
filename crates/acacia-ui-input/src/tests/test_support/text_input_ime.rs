@@ -4,7 +4,7 @@ pub const FIELD_AND_BOX_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 #away { position: absolute; left: 0; top: 40px; width: 240px; height: 40px; }
-</style></head><body><input id="f" type="text"></input><div id="away" tab-index="-1"></div></body></html>"#;
+</style></head><body><input id="f" type="text"></input><div id="away" tabindex="-1"></div></body></html>"#;
 
 /// Do what the window backend does with the commands a frame queued: record
 /// them as the window's state and drop them, so the next frame asks only for

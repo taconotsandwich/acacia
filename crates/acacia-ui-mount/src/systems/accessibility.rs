@@ -183,6 +183,14 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
         UiSemanticRole::Row => WindowAccessibilityRole::Row,
         UiSemanticRole::Cell => WindowAccessibilityRole::Cell,
         UiSemanticRole::ColumnHeader => WindowAccessibilityRole::ColumnHeader,
+        UiSemanticRole::Heading => WindowAccessibilityRole::Heading,
+        UiSemanticRole::Link => WindowAccessibilityRole::Link,
+        UiSemanticRole::Navigation => WindowAccessibilityRole::Navigation,
+        UiSemanticRole::Main => WindowAccessibilityRole::Main,
+        UiSemanticRole::Banner => WindowAccessibilityRole::Banner,
+        UiSemanticRole::ContentInfo => WindowAccessibilityRole::ContentInfo,
+        UiSemanticRole::Complementary => WindowAccessibilityRole::Complementary,
+        UiSemanticRole::Region => WindowAccessibilityRole::Region,
     }
 }
 

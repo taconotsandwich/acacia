@@ -1,7 +1,7 @@
 //! Moving focus without a pointer.
 //!
 //! Two orders answer where focus goes next. Tab walks the authored one: the
-//! order elements were written in, with `tab-index` naming a place ahead of it
+//! order elements were written in, with `tabindex` naming a place ahead of it
 //! and a negative index taking an element out of the walk without taking away
 //! its ability to hold focus at all. The arrow keys walk the laid-out one: the
 //! nearest element that way, preferring the one most in line with where focus
@@ -206,7 +206,7 @@ fn canvas_order(
 }
 
 /// The authored order within `scope`: everything that can hold focus and was
-/// not written out of the walk, with a place named by `tab-index` coming ahead
+/// not written out of the walk, with a place named by `tabindex` coming ahead
 /// of everything that named none. The stops `after` gives for an element come
 /// where that element is, once what it holds is walked, as if written there
 /// naming no place.

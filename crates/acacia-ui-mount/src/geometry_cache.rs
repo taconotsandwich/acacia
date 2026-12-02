@@ -24,7 +24,7 @@ pub struct NineSliceGeometry {
 ///
 /// The glyphs replay inside a layer of their own composited through `effect`,
 /// so the shadow is of those glyphs alone and not of the rest of the node's
-/// text, such as what a script drew into a `<ui-draw>`.
+/// text, such as what a script drew into a `<canvas>`.
 #[derive(Debug, Clone)]
 pub struct TextEffect {
     /// Where the casting glyphs sit in [`NodeGeometry::text`].

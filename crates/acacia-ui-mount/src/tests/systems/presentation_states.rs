@@ -14,3 +14,8 @@ pub(super) fn an_indeterminate_control_is_neither_checked_nor_unchecked() {
 pub(super) fn a_selected_rule_follows_the_selection_the_parent_holds() {
     crate::test_support::systems::a_selected_rule_follows_the_selection_the_parent_holds();
 }
+
+#[test]
+pub(super) fn selection_reflects_onto_option_checked_and_aria_selected_items() {
+    crate::test_support::systems::selection_reflects_onto_option_checked_and_aria_selected_items();
+}

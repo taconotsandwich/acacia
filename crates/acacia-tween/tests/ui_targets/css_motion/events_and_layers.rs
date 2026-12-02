@@ -226,7 +226,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         #t { width: 20px; height: 20px; background-color: transparent; transition: background-color 1s linear; }
         #t:checked { background-color: red; }
-        </style></head><body><toggle id="t"></toggle></body></html>"#,
+        </style></head><body><input id="t" type="checkbox"></body></html>"#,
     );
     let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
         Arc::new(doc),

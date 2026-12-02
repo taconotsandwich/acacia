@@ -296,8 +296,6 @@ pub(super) const KEYWORDS: &[&str] = &[
     "border-box",
     "both",
     "bottom",
-    "box-none",
-    "box-only",
     "break-all",
     "break-spaces",
     "break-word",

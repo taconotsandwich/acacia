@@ -8,8 +8,8 @@ use acacia_ui_api::UiBlendMode;
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::{
-    BackgroundImage, ClipPath, ComputedStyle, Display, Float, Isolation, MaterialSource, Perspective, Position,
-    PseudoElement, Scale, Translate, ZIndex,
+    BackgroundImage, ClipPath, ComputedStyle, Display, Float, Isolation, MaterialSource, Perspective, PointerEvents,
+    Position, PseudoElement, Scale, Translate, ZIndex,
 };
 
 use super::boxes::{containing_block_width, has_nonzero_radii, padding_paint_box};
@@ -344,7 +344,7 @@ impl<'a> CollectorContext<'a> {
             coordinates,
             local_clips: Vec::new(),
             content_clips: clips_since(&descendant_clips, sc_depth),
-            reachable: reachable && style.pointer_events.hits_box(),
+            reachable: reachable && style.pointer_events != PointerEvents::None,
         };
 
         let mut scope = PaintScope {
@@ -371,7 +371,7 @@ impl<'a> CollectorContext<'a> {
             },
         };
         let child_space = ChildSpace::from(coordinates);
-        let child_reachable = reachable && style.pointer_events.hits_children();
+        let child_reachable = reachable;
         let content_min_depth = sc_depth;
 
         self.push_pseudo(
@@ -450,7 +450,7 @@ impl<'a> CollectorContext<'a> {
             coordinates,
             local_clips,
             content_clips: content_clips.clone(),
-            reachable: reachable && style.pointer_events.hits_box(),
+            reachable: reachable && style.pointer_events != PointerEvents::None,
         };
 
         let mut scope = PaintScope {
@@ -475,7 +475,7 @@ impl<'a> CollectorContext<'a> {
             },
         };
         let child_space = ChildSpace::from(coordinates);
-        let child_reachable = reachable && style.pointer_events.hits_children();
+        let child_reachable = reachable;
 
         self.push_pseudo(
             idx,
@@ -654,7 +654,7 @@ impl<'a> CollectorContext<'a> {
             coordinates,
             local_clips,
             content_clips: content_clips.clone(),
-            reachable: reachable && style.pointer_events.hits_box(),
+            reachable: reachable && style.pointer_events != PointerEvents::None,
         };
 
         let next_cb = TraversalCb {
@@ -671,7 +671,7 @@ impl<'a> CollectorContext<'a> {
             },
         };
         let child_space = ChildSpace::from(coordinates);
-        let child_reachable = reachable && style.pointer_events.hits_children();
+        let child_reachable = reachable;
 
         if self.tree.node(idx).is_text() {
             let entry = InlineEntry::TextNode(placement);

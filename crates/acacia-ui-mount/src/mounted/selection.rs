@@ -46,16 +46,51 @@ impl MountedUiInstance {
             for option in crate::systems::controls::select::options(self.view(), idx) {
                 self.mark_dirty(option, DirtyFlags::STYLE_DIRTY);
             }
+        } else {
+            self.sync_selection_aria(idx);
         }
         self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
-        // `:selected` is a question a child answers about its parent, so a new
-        // selection restyles the children and nothing else. The element that
-        // selects is not one of them: what it has selected changed, not what it
-        // is.
         let children: Vec<u32> = self.dom().element_children(idx).collect();
         for child in children {
             self.mark_dirty(child, DirtyFlags::STYLE_DIRTY);
         }
         true
+    }
+
+    pub(crate) fn sync_selection_aria(&mut self, owner: u32) {
+        if crate::systems::controls::select::is_select(self.view(), owner) {
+            return;
+        }
+        let is_tabs = self.dom.nodes[owner as usize].tag == "tabs";
+        let is_keyed_view = self.keyed_view(owner).is_some();
+        let owner_tag = self.dom.nodes[owner as usize].tag.as_str();
+        let is_table = owner_tag == "table";
+        let children: Vec<u32> = self.dom.element_children(owner).collect();
+        for child in children {
+            let participates = if is_tabs {
+                self.dom.nodes[child as usize].tag == "tab"
+            } else if is_keyed_view {
+                self.nodes[child as usize].item_key.is_some()
+            } else {
+                !is_table
+            };
+            if !participates {
+                continue;
+            }
+            let selected = self.view().is_selected(child);
+            self.sync_aria_selected_node(child, selected);
+        }
+    }
+
+    fn sync_aria_selected_node(&mut self, child: u32, selected: bool) {
+        if selected {
+            self.set_value_at(child, "aria-selected", "true");
+        } else if self.view().value(child, "aria-selected").is_some_and(|v| v != "false") {
+            if self.dom.nodes[child as usize].attribute("aria-selected").is_some() {
+                self.set_value_at(child, "aria-selected", "false");
+            } else {
+                self.clear_value_at(child, "aria-selected");
+            }
+        }
     }
 }

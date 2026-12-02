@@ -1,7 +1,7 @@
 //! Item templates and the elements that project them.
 //!
 //! A collection is authored in three places and compiled into one shape here:
-//! a `<ui-template>` states what one record looks like, an element states
+//! a `<template>` states what one record looks like, an element states
 //! which collection it repeats and which template it repeats, and the binding
 //! attributes inside the template state where each value comes from. None of
 //! that survives as text -- a name becomes an identity, a field becomes a
@@ -20,7 +20,7 @@ use crate::compiled::binding::CompiledBindingKind;
 use crate::compiled::node::CompiledNodeId;
 use crate::compiled::strings::CompiledStringId;
 
-/// One compiled `<ui-template>`.
+/// One compiled `<template>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledItemTemplate {
     /// The name `data-item-template` names it by.

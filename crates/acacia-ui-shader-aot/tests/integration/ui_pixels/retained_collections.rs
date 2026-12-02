@@ -49,7 +49,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 .row {{ width: 56px; min-height: 12px; background-color: #245634; }}
 .row:nth-child(even) {{ background-color: #563424; }}
 {css}
-</style><ui-template name="row">{template}</ui-template></head><body>{view}</body></html>"#,
+</style><template name="row">{template}</template></head><body>{view}</body></html>"#,
             css = self.css,
             template = self.template,
         )

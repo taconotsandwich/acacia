@@ -152,6 +152,16 @@ pub(super) fn placed_coordinates(
             parent.origin,
             sticky_offset(view, layout_tree, inline_layout, idx, layout, style),
         )
+    } else if style.display == Display::TableCell
+        && let Some(taffy_parent) = node
+            .taffy_node
+            .and_then(|id| layout_tree.parent(id))
+            .map(|parent| layout_tree.node_data(parent).dom_index)
+        && view.parent(idx) != Some(taffy_parent)
+    {
+        let origin = absolute_node_coordinates(view, layout_tree, inline_layout, taffy_parent)
+            .map_or(parent.origin, |coords| coords.child_origin);
+        (origin, [0.0, 0.0])
     } else {
         (parent.origin, [0.0, 0.0])
     };

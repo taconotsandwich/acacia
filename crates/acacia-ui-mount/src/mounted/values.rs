@@ -254,14 +254,37 @@ impl MountedUiInstance {
         {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         }
-        // These five are the values a selector asks about, so writing one is a
-        // restyle of the element and everything under it: `checked` answers
-        // `:checked` and `:indeterminate`, `indeterminate` answers
-        // `:indeterminate` for a control holding a number, `disabled` answers
-        // `:disabled`, `placeholder` decides whether a field is showing a hint,
-        // and a child's `value` is the key its parent's selection names it by.
-        // Every other value is control state no rule can match on.
-        if matches!(name, "checked" | "indeterminate" | "disabled" | "placeholder" | "value") {
+        // These values are the ones selectors or selection-key comparisons read,
+        // so writing one restyles the element and everything under it.
+        if matches!(
+            name,
+            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
+        ) {
+            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
+        if name == "value"
+            && let Some(parent) = self.dom.nodes[idx as usize].parent
+        {
+            let selection = &self.nodes[parent as usize].selection;
+            if selection.index.is_some() || !selection.keys.is_empty() {
+                self.sync_selection_aria(parent);
+            }
+        }
+        true
+    }
+
+    pub(crate) fn clear_value_at(&mut self, idx: u32, name: &str) -> bool {
+        let values = &mut self.nodes[idx as usize].values;
+        let Some(pos) = values.iter().position(|(slot, _)| slot == name) else {
+            return false;
+        };
+        values.remove(pos);
+        self.structural_readers.input_changed(idx);
+        self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+        if matches!(
+            name,
+            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
+        ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
         true

@@ -5,9 +5,9 @@
 //! the canvases on a window compete for focus instead of each keeping one of
 //! their own, and the canvas that took it last is the one that has it.
 //!
-//! What may hold it is authored. `focusable` states it outright, `tab-index`
+//! What may hold it is authored. `focusable` states it outright, `tabindex`
 //! implies it, and an enabled native control has it without being asked. A
-//! subtree written as a `focus-scope` groups what is inside it: `default-focus`
+//! subtree written as a `focus-scope` groups what is inside it: `autofocus`
 //! names the element the scope starts on, and a scope written `modal` keeps
 //! focus inside itself for as long as it is there, off every canvas mounted
 //! outside it as well, handing focus back to wherever it took it from once it
@@ -34,10 +34,10 @@ pub mod settle;
 const FOCUSABLE: &str = "focusable";
 
 /// Where an element sits in the authored order.
-const TAB_INDEX: &str = "tab-index";
+const TAB_INDEX: &str = "tabindex";
 
 /// The element a scope starts focus on.
-const DEFAULT_FOCUS: &str = "default-focus";
+const DEFAULT_FOCUS: &str = "autofocus";
 
 /// The subtree that is a focus scope of its own.
 const FOCUS_SCOPE: &str = "focus-scope";
@@ -100,8 +100,8 @@ pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
                 || (view.nodes[node as usize].item_key.is_some()
                     && view
                         .parent(node)
-                        .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "list-view" | "table-view")))
-                || (view.node(node).tag == "table-column" && matches!(view.value(node, "sortable"), Some("" | "true")))
+                        .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "list-view" | "table")))
+                || (view.node(node).tag == "th" && matches!(view.value(node, "sortable"), Some("" | "true")))
                 || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
         }
     }
@@ -133,12 +133,17 @@ pub(crate) fn scope_kind(view: MountedDom<'_>, node: u32) -> Option<UiFocusScope
 
 /// The element a scope starts focus on: the first focusable element inside it
 /// that says so, or failing that the first focusable element inside it at all.
+/// Whether `node` carries the `autofocus` attribute (any value except `"false"`).
+pub(crate) fn has_autofocus(view: MountedDom<'_>, node: u32) -> bool {
+    boolean(view, node, DEFAULT_FOCUS).unwrap_or(false)
+}
+
 pub(crate) fn default_focus(view: MountedDom<'_>, scope: u32) -> Option<u32> {
     let mut fallback = None;
     let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
         if is_focusable(view, node) {
-            if boolean(view, node, DEFAULT_FOCUS).unwrap_or(false) {
+            if has_autofocus(view, node) {
                 return Some(node);
             }
             fallback = fallback.or(Some(node));

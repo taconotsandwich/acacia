@@ -12,7 +12,7 @@ const FIELD_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #f { width: 150px; height: 24px; }
 #holder { width: 150px; height: 24px; }
-</style></head><body><input id="f" value="abc"><div id="holder" tab-index="0"></div></body></html>"#;
+</style></head><body><input id="f" value="abc"><div id="holder" tabindex="0"></div></body></html>"#;
 
 const IN_FIELD: [f32; 2] = [10.0, 10.0];
 const ON_HOLDER: [f32; 2] = [10.0, 34.0];

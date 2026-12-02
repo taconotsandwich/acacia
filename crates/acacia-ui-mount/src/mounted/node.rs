@@ -76,7 +76,7 @@ pub struct MountedNode {
     /// Last resolved intrinsic pixel dimensions `[width, height]` for replaced
     /// elements (`<img>`, `<video>`, `<vector-path>`, dynamic/element images).
     pub(crate) last_replaced_size: Option<[f32; 2]>,
-    /// What a script drew into this `<ui-draw>` element, when it drew anything.
+    /// What a script drew into this `<canvas>` element, when it drew anything.
     pub draw_list: Option<Box<crate::presentation::DrawList>>,
     /// The vector image this `<img>`'s `src` names, while it names one.
     pub vector_image: Option<Box<VectorImageSource>>,

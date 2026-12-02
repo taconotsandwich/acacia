@@ -8,7 +8,7 @@
 .ik-value { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ik-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
 </style></head><body>
-<ui-template name="ik-row">
+<template name="ik-row">
   <div class="ik-row" data-item-key="$key" data-bind-class="$item.class">
     <label data-bind-text="$item.label"></label>
     <input id="ik-text" data-bind-visible="$item.is-text" data-bind-value="$item.value">
@@ -18,10 +18,10 @@
     <button id="ik-add" class="flat-button" data-action="ik-add" data-bind-visible="$item.is-list" focusable="false">Add</button>
     <button id="ik-remove" class="flat-button destructive" data-action="ik-remove" data-bind-visible="$item.removable" focusable="false">Remove</button>
   </div>
-</ui-template>
-<ui-template name="ik-issue">
+</template>
+<template name="ik-issue">
   <label id="ik-issue" class="ik-status" data-item-key="$key" data-bind-text="$item.message"></label>
-</ui-template>
+</template>
 <ui-component name="ik-offer">
   <div class="ik-row" data-bind-visible="ik-can-open"><button id="ik-edit" class="flat-button" data-action="ik-edit" focusable="false">Edit Inverse Kinematics</button></div>
 </ui-component>

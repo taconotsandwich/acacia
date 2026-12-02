@@ -1,36 +1,37 @@
 use super::*;
 #[test]
 fn control_kind_classifies_by_tag() {
-    for (tag, kind) in [
-        ("button", Some(ControlKind::Button)),
-        ("toggle", Some(ControlKind::Toggle)),
-        ("radio", Some(ControlKind::Radio)),
-        ("slider", Some(ControlKind::Slider)),
-        ("input", Some(ControlKind::TextInput)),
-        // A group arranges radios and a bar only reports; nothing presses
+    for (tag, attrs, kind) in [
+        ("button", &[][..], Some(ControlKind::Button)),
+        ("input", &[("type", "checkbox")][..], Some(ControlKind::Toggle)),
+        ("input", &[("type", "radio")][..], Some(ControlKind::Radio)),
+        ("input", &[("type", "range")][..], Some(ControlKind::Slider)),
+        ("input", &[][..], Some(ControlKind::TextInput)),
+        ("textarea", &[][..], Some(ControlKind::TextInput)),
+        // A fieldset arranges radios and a bar only reports; nothing presses
         // either, so neither is a control the input path drives.
-        ("radio-group", None),
-        ("progress", None),
-        ("div", None),
+        ("fieldset", &[][..], None),
+        ("progress", &[][..], None),
+        ("div", &[][..], None),
     ] {
-        let state = mounted(tag, &[]);
+        let state = mounted(tag, attrs);
         assert_eq!(control_kind(state.view(), CONTROL), kind, "<{tag}>");
     }
 }
 
 #[test]
 fn is_checked_treats_present_non_false_as_on() {
-    assert!(!mounted("toggle", &[]).is_checked(CONTROL));
-    assert!(mounted("toggle", &[("checked", "true")]).is_checked(CONTROL));
-    assert!(mounted("toggle", &[("checked", "checked")]).is_checked(CONTROL));
-    assert!(!mounted("toggle", &[("checked", "false")]).is_checked(CONTROL));
+    assert!(!mounted("input", &[("type", "checkbox")]).is_checked(CONTROL));
+    assert!(mounted("input", &[("type", "checkbox"), ("checked", "true")]).is_checked(CONTROL));
+    assert!(mounted("input", &[("type", "checkbox"), ("checked", "checked")]).is_checked(CONTROL));
+    assert!(!mounted("input", &[("type", "checkbox"), ("checked", "false")]).is_checked(CONTROL));
 }
 
-/// A toggle the instance wrote reads as toggled while the document it mounted
-/// keeps saying what the author wrote.
+/// A checkbox the instance wrote reads as checked while the document it
+/// mounted keeps saying what the author wrote.
 #[test]
 fn a_written_checked_value_shadows_the_authored_one() {
-    let mut state = mounted("toggle", &[("checked", "false")]);
+    let mut state = mounted("input", &[("type", "checkbox"), ("checked", "false")]);
     assert!(state.set_value_at(CONTROL, "checked", "true"));
     assert!(state.is_checked(CONTROL));
     assert_eq!(
@@ -41,14 +42,18 @@ fn a_written_checked_value_shadows_the_authored_one() {
 }
 
 #[test]
-fn a_control_range_defaults_to_the_unit_interval() {
-    let state = mounted("slider", &[]);
-    assert_eq!(control_range(state.view(), CONTROL), (0.0, 1.0));
+fn a_range_input_defaults_to_zero_through_hundred_at_midpoint() {
+    let state = mounted("input", &[("type", "range")]);
+    assert_eq!(control_range(state.view(), CONTROL), (0.0, 100.0));
+    assert_eq!(control_value(state.view(), CONTROL), 50.0);
 }
 
 #[test]
 fn a_control_value_clamps_into_its_range() {
-    let mut state = mounted("slider", &[("min", "10"), ("max", "20"), ("value", "100")]);
+    let mut state = mounted(
+        "input",
+        &[("type", "range"), ("min", "10"), ("max", "20"), ("value", "100")],
+    );
     assert_eq!(control_value(state.view(), CONTROL), 20.0);
     state.set_value_at(CONTROL, "value", "-5");
     assert_eq!(control_value(state.view(), CONTROL), 10.0);
@@ -58,17 +63,20 @@ fn a_control_value_clamps_into_its_range() {
 
 #[test]
 fn slider_fraction_is_zero_for_degenerate_range() {
-    let state = mounted("slider", &[("min", "5"), ("max", "5")]);
+    let state = mounted("input", &[("type", "range"), ("min", "5"), ("max", "5")]);
     assert_eq!(slider_fraction(state.view(), CONTROL), 0.0);
 }
 
 #[test]
 fn slider_rejects_non_finite_numeric_attributes() {
-    let state = mounted("slider", &[("min", "NaN"), ("max", "inf"), ("value", "-inf")]);
+    let state = mounted(
+        "input",
+        &[("type", "range"), ("min", "NaN"), ("max", "inf"), ("value", "-inf")],
+    );
 
-    assert_eq!(control_range(state.view(), CONTROL), (0.0, 1.0));
-    assert_eq!(control_value(state.view(), CONTROL), 0.0);
-    assert_eq!(slider_fraction(state.view(), CONTROL), 0.0);
+    assert_eq!(control_range(state.view(), CONTROL), (0.0, 100.0));
+    assert_eq!(control_value(state.view(), CONTROL), 50.0);
+    assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
 }
 
 #[test]
@@ -76,8 +84,13 @@ fn slider_math_stays_finite_when_f32_range_span_overflows() {
     let min = -3.4e38_f32;
     let max = 3.4e38_f32;
     let state = mounted(
-        "slider",
-        &[("min", &min.to_string()), ("max", &max.to_string()), ("value", "0")],
+        "input",
+        &[
+            ("type", "range"),
+            ("min", &min.to_string()),
+            ("max", &max.to_string()),
+            ("value", "0"),
+        ],
     );
 
     assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
@@ -116,7 +129,7 @@ fn a_progress_bar_written_indeterminate_shows_that_instead_of_its_value() {
 
 #[test]
 fn only_a_progress_bar_has_a_progress_display() {
-    let state = mounted("slider", &[("value", "0.5")]);
+    let state = mounted("input", &[("type", "range"), ("value", "0.5")]);
     assert_eq!(progress::display(state.view(), CONTROL), None);
 }
 

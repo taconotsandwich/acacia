@@ -8,8 +8,9 @@ pub fn tabs_owner(view: MountedDom<'_>, tab: u32) -> Option<u32> {
     view.parent(tab).filter(|&parent| view.node(parent).tag == "tabs")
 }
 
-pub fn foldout_owner(view: MountedDom<'_>, header: u32) -> Option<u32> {
-    view.parent(header).filter(|&parent| view.node(parent).tag == "foldout")
+pub fn details_owner(view: MountedDom<'_>, summary: u32) -> Option<u32> {
+    view.parent(summary)
+        .filter(|&parent| view.node(parent).tag == "details")
 }
 
 pub fn tabs(view: MountedDom<'_>, owner: u32) -> Vec<u32> {
@@ -108,11 +109,11 @@ pub fn is_selected(view: MountedDom<'_>, node: u32) -> Option<bool> {
 }
 
 pub fn expanded(view: MountedDom<'_>, owner: u32) -> bool {
-    view.value(owner, "expanded").is_some_and(|value| value != "false")
+    view.value(owner, "open").is_some_and(|value| value != "false")
 }
 
 pub fn set_expanded(state: &mut MountedUiInstance, owner: u32, value: bool) -> bool {
-    state.set_value_at(owner, "expanded", if value { "true" } else { "false" })
+    state.set_value_at(owner, "open", if value { "true" } else { "false" })
 }
 
 // This gate is derived independently from the caller's visibility override.
@@ -121,7 +122,7 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
     let mut current = node;
     while let Some(parent) = view.parent(current) {
         match view.node(parent).tag.as_str() {
-            "foldout" if view.node(current).tag != "header" && !expanded(view, parent) => {
+            "details" if view.node(current).tag != "summary" && !expanded(view, parent) => {
                 return false;
             }
             "tabs"
@@ -149,15 +150,15 @@ pub(crate) fn selection_changed(state: &mut MountedUiInstance, owner: u32) {
 
 pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str) {
     match (state.view().node(owner).tag.as_str(), name) {
-        ("foldout", "expanded") => {
+        ("details", "open") => {
             state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
-            let header = state
+            let summary = state
                 .view()
                 .children(owner)
                 .iter()
                 .copied()
-                .find(|&node| state.view().node(node).tag == "header");
-            restore_hidden_focus(state, owner, header);
+                .find(|&node| state.view().node(node).tag == "summary");
+            restore_hidden_focus(state, owner, summary);
         }
         ("tabs", "value") => {
             let selection = MountedSelection {
@@ -186,7 +187,7 @@ fn restore_hidden_focus(state: &mut MountedUiInstance, owner: u32, fallback: Opt
 pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBindingValue)> {
     if super::split::is_split(state.view(), control) {
         let expanded = !super::split::expanded(state.view(), control);
-        state.set_value_at(control, "expanded", if expanded { "true" } else { "false" });
+        state.set_value_at(control, "open", if expanded { "true" } else { "false" });
         return Some((
             control,
             UiBindingValue::number(f64::from(super::control_value(state.view(), control))),
@@ -209,7 +210,7 @@ pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBin
         };
         return Some((owner, UiBindingValue::text(text)));
     }
-    let owner = foldout_owner(state.view(), control)?;
+    let owner = details_owner(state.view(), control)?;
     let value = !expanded(state.view(), owner);
     set_expanded(state, owner, value);
     Some((owner, UiBindingValue::boolean(value)))

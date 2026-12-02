@@ -10,21 +10,21 @@
 .pose-mask-bone { flex-grow: 2; flex-basis: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
 .pose-mask-bone.selected { background-color: #2b2b2b; }
 </style></head><body>
-<ui-template name="pose-preview-state">
+<template name="pose-preview-state">
   <div class="pose-preview-row" data-item-key="$key">
     <label class="pose-preview-state" data-bind-text="$item.label"></label>
     <button id="pose-preview-play" class="flat-button" data-action="pose-preview-play" focusable="false">Play</button>
     <button id="pose-preview-then" class="flat-button" data-action="pose-preview-then" data-bind-enabled="$item.can-follow" focusable="false">Then</button>
     <button id="pose-preview-reveal" class="flat-button" data-action="pose-preview-reveal" data-bind-enabled="$item.can-reveal" focusable="false">Reveal</button>
   </div>
-</ui-template>
-<ui-template name="pose-preview-parameter">
+</template>
+<template name="pose-preview-parameter">
   <div class="pose-preview-row" data-item-key="$key">
     <label class="pose-preview-state" data-bind-text="$item.label"></label>
     <input id="pose-preview-parameter" data-bind-value="$item.value">
   </div>
-</ui-template>
-<ui-template name="pose-layer">
+</template>
+<template name="pose-layer">
   <div class="pose-preview-row" data-item-key="$key">
     <label class="pose-preview-state" data-bind-text="$item.label"></label>
     <button id="pose-layer-up" class="flat-button" data-action="pose-layer-up" data-bind-enabled="$item.can-up" focusable="false">Up</button>
@@ -32,14 +32,14 @@
     <button id="pose-layer-mask" class="flat-button" data-action="pose-layer-mask" data-bind-enabled="$item.can-mask" focusable="false">Mask</button>
     <button id="pose-layer-reveal" class="flat-button" data-action="pose-layer-reveal" focusable="false">Reveal</button>
   </div>
-</ui-template>
-<ui-template name="pose-mask-bone">
+</template>
+<template name="pose-mask-bone">
   <div class="pose-preview-row" data-item-key="$key">
     <button id="pose-mask-bone" class="flat-button pose-mask-bone" data-action="pose-mask-bone" data-bind-class="$item.class" focusable="false"><label data-bind-text="$item.label"></label></button>
     <input id="pose-mask-weight" data-bind-value="$item.weight">
     <button id="pose-mask-spread" class="flat-button" data-action="pose-mask-spread" data-bind-enabled="$item.has-children" focusable="false">Apply Below</button>
   </div>
-</ui-template>
+</template>
 <ui-component name="pose-preview-panel">
   <div id="pose-preview-panel" class="pose-preview-panel" data-bind-visible="pose-preview-offered">
     <div class="pose-preview-row" data-bind-visible="pose-mask-open">

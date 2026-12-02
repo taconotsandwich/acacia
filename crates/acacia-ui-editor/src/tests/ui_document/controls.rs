@@ -19,8 +19,8 @@ const COMPONENTS: &str = r#"<html>
       <ui-param name="count" type="number"></ui-param>
       <panel>
         <label>$caption</label>
-        <ui-slot></ui-slot>
-        <ui-slot name="footer"></ui-slot>
+        <slot></slot>
+        <slot name="footer"></slot>
       </panel>
     </ui-component>
     <ui-use component="row" count="3">
@@ -35,8 +35,8 @@ const COMPONENTS: &str = r#"<html>
 /// One element of each surface a binding can drive.
 const SURFACES: &str = r#"<html>
   <body>
-    <slider data-acacia-id="volume"></slider>
-    <toggle data-acacia-id="mute"></toggle>
+    <input type="range" data-acacia-id="volume">
+    <input type="checkbox" data-acacia-id="mute">
     <img data-acacia-id="avatar" src="project://assets/ui/avatar.png" />
     <label data-acacia-id="title" data-bind-text="score">Title</label>
   </body>
@@ -230,7 +230,7 @@ fn an_element_that_uses_no_component_offers_no_parameters_and_no_slots() {
 #[test]
 fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
     let manifest = authoring_manifest().expect("this editor build authors UI documents");
-    let controls = ui_package_element_controls(manifest, &UiElementTemplateRegistry::with_builtins());
+    let controls = ui_package_element_controls(&manifest, &UiElementTemplateRegistry::with_builtins());
 
     let offered = controls.iter().map(|control| control.tag.as_str()).collect::<Vec<_>>();
     let mountable = manifest

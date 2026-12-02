@@ -582,8 +582,6 @@ fn fmt_pointer_events(value: PointerEvents) -> &'static str {
     match value {
         PointerEvents::Auto => "auto",
         PointerEvents::None => "none",
-        PointerEvents::BoxOnly => "box-only",
-        PointerEvents::BoxNone => "box-none",
     }
 }
 

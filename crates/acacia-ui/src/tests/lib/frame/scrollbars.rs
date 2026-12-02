@@ -155,7 +155,7 @@ fn pressing_the_track_pages_toward_the_press() {
 
 #[test]
 fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
-    let under = r#"<div id="under" tab-index="0" style="top: 0; width: 100px; height: 100px;"></div>"#;
+    let under = r#"<div id="under" tabindex="0" style="top: 0; width: 100px; height: 100px;"></div>"#;
     let (mut world, entity) = bar_canvas("", under);
     let under = node_index(&world, entity, "#under");
 
@@ -189,7 +189,7 @@ fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
 
 #[test]
 fn a_page_key_scrolls_the_box_the_focus_sits_in() {
-    let focusable = r#"<div id="under" tab-index="0" style="top: 0; width: 60px; height: 100px;"></div>"#;
+    let focusable = r#"<div id="under" tabindex="0" style="top: 0; width: 60px; height: 100px;"></div>"#;
     let (mut world, entity) = bar_canvas("", focusable);
 
     pointer_at(&mut world, [30.0, 20.0], &["LeftButton"]);
@@ -242,7 +242,7 @@ fn a_thumb_is_let_go_of_where_the_pointer_let_go_of_it() {
 
 #[test]
 fn arrows_are_left_to_what_moves_the_focus() {
-    let focusable = r#"<div id="under" tab-index="0" style="top: 0; width: 60px; height: 100px;"></div>"#;
+    let focusable = r#"<div id="under" tabindex="0" style="top: 0; width: 60px; height: 100px;"></div>"#;
     let (mut world, entity) = bar_canvas("", focusable);
 
     pointer_at(&mut world, [30.0, 20.0], &["LeftButton"]);

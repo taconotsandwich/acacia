@@ -51,8 +51,11 @@ fn visit(instance: &MountedUiInstance, index: u32, parent: Option<usize>, out: &
         return;
     }
     let style = view.style(index);
-    if style.display == Display::None || !crate::systems::controls::split::shown(view, index) {
-        // Out of layout, paint and hit testing, and out of semantics with them.
+    if style.display == Display::None
+        || !crate::systems::controls::split::shown(view, index)
+        || is_aria_hidden(view, index)
+    {
+        // Out of layout, paint, hit testing, or explicitly aria-hidden.
         return;
     }
     let included = if style.visibility == Visibility::Hidden {
@@ -77,9 +80,15 @@ fn node_for(instance: &MountedUiInstance, index: u32, parent: Option<UiElementId
     let view = instance.view();
     let role = role_of(instance, index);
     let state = state_of(instance, index, role);
+    let level = if role == UiSemanticRole::Heading {
+        heading_level(view.node(index).tag.as_str())
+            .or_else(|| instance.nodes[index as usize].item_depth.map(|depth| depth + 1))
+    } else {
+        instance.nodes[index as usize].item_depth.map(|depth| depth + 1)
+    };
     UiSemanticNode {
         table: super::table::info(instance, index),
-        level: instance.nodes[index as usize].item_depth.map(|depth| depth + 1),
+        level,
         id: instance.identify(index),
         node: index,
         role,
@@ -177,7 +186,7 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
         Some(ControlKind::Select) => return UiSemanticRole::ComboBox,
         Some(ControlKind::Option) => return UiSemanticRole::Option,
         Some(ControlKind::Tab) => return UiSemanticRole::Tab,
-        Some(ControlKind::FoldoutHeader) => return UiSemanticRole::Disclosure,
+        Some(ControlKind::Disclosure) => return UiSemanticRole::Disclosure,
         Some(ControlKind::SplitView) => return UiSemanticRole::Splitter,
         None => {}
     }
@@ -198,6 +207,9 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
     if view.node(index).tag == "img" {
         return UiSemanticRole::Image;
     }
+    if let Some(role) = html_semantic_role(view, index) {
+        return role;
+    }
     // Text an element carries itself is what a reader announces; a box that
     // only arranges other elements is announced as the group it is.
     let carries_text = view.children(index).iter().all(|child| !view.node(*child).is_element())
@@ -211,14 +223,68 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
     }
 }
 
+fn html_semantic_role(view: MountedDom<'_>, index: u32) -> Option<UiSemanticRole> {
+    match view.node(index).tag.as_str() {
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => Some(UiSemanticRole::Heading),
+        "a" if view.value(index, "href").is_some() => Some(UiSemanticRole::Link),
+        "nav" => Some(UiSemanticRole::Navigation),
+        "main" => Some(UiSemanticRole::Main),
+        "header" => Some(UiSemanticRole::Banner),
+        "footer" => Some(UiSemanticRole::ContentInfo),
+        "aside" => Some(UiSemanticRole::Complementary),
+        "section" => Some(UiSemanticRole::Region),
+        _ => None,
+    }
+}
+
+fn heading_level(tag: &str) -> Option<u32> {
+    match tag {
+        "h1" => Some(1),
+        "h2" => Some(2),
+        "h3" => Some(3),
+        "h4" => Some(4),
+        "h5" => Some(5),
+        "h6" => Some(6),
+        _ => None,
+    }
+}
+
+fn is_aria_hidden(view: MountedDom<'_>, index: u32) -> bool {
+    aria_bool(view, index, "aria-hidden") == Some(true)
+}
+
+fn aria_bool(view: MountedDom<'_>, index: u32, name: &str) -> Option<bool> {
+    let raw = view.value(index, name)?.trim();
+    if raw.eq_ignore_ascii_case("true") {
+        Some(true)
+    } else if raw.eq_ignore_ascii_case("false") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// What the element is called.
 ///
-/// An authored `accessibility-label` always wins. An image falls back to its
-/// `alt` text, and everything but a text input -- whose text is its value, not
-/// its name -- falls back to the text it carries.
+/// An authored `aria-label` always wins, followed by associated `<label>`
+/// text for labelable controls. An image falls back to its `alt` text, and
+/// roles that support naming from content gather subtree text (never exposing a
+/// text input's or password's typed value as its name).
 fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<String> {
     if let Some(label) = authored(view, index, LABEL_ATTRIBUTE) {
         return Some(label);
+    }
+    let associated_labels = crate::systems::controls::label::labels_for_control(view, index);
+    if !associated_labels.is_empty() {
+        let combined = associated_labels
+            .into_iter()
+            .filter_map(|label| accessible_subtree_text(view, label, Some(index)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let collapsed = collapse_whitespace(&combined);
+        if !collapsed.is_empty() {
+            return Some(collapsed);
+        }
     }
     if crate::systems::controls::field_variant::is_password(view, index) {
         return None;
@@ -229,7 +295,89 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     if role == UiSemanticRole::TextInput {
         return None;
     }
-    view.direct_text_content(index).filter(|text| !text.trim().is_empty())
+    role.supports_name_from_content()
+        .then(|| accessible_subtree_text(view, index, None))
+        .flatten()
+}
+
+fn accessible_subtree_text(view: MountedDom<'_>, index: u32, excluding: Option<u32>) -> Option<String> {
+    let mut out = String::new();
+    let mut need_space = false;
+    collect_accessible_text(view, index, false, excluding, &mut out, &mut need_space);
+    let collapsed = collapse_whitespace(&out);
+    (!collapsed.is_empty()).then_some(collapsed)
+}
+
+fn collect_accessible_text(
+    view: MountedDom<'_>,
+    node: u32,
+    is_descendant: bool,
+    excluding: Option<u32>,
+    out: &mut String,
+    need_space: &mut bool,
+) {
+    if Some(node) == excluding {
+        return;
+    }
+    if view.node(node).is_text() {
+        if let Some(text) = view.text(node)
+            && !text.is_empty()
+        {
+            push_inline_text(out, text, need_space);
+        }
+        return;
+    }
+    let style = view.style(node);
+    if style.display == Display::None
+        || !crate::systems::controls::split::shown(view, node)
+        || is_aria_hidden(view, node)
+    {
+        return;
+    }
+    let visible = style.visibility != Visibility::Hidden;
+    if visible {
+        if is_descendant && let Some(label) = authored(view, node, LABEL_ATTRIBUTE) {
+            push_atomic_text(out, &label, need_space);
+            return;
+        }
+        if view.node(node).tag == "img" {
+            if let Some(alt) = authored(view, node, "alt") {
+                push_atomic_text(out, &alt, need_space);
+            }
+            return;
+        }
+        if !matches!(view.node(node).tag.as_str(), "input" | "textarea")
+            && let Some(text) = view.nodes[node as usize].text.as_deref()
+        {
+            if !text.is_empty() {
+                push_inline_text(out, text, need_space);
+            }
+            return;
+        }
+    }
+    for &child in view.children(node) {
+        collect_accessible_text(view, child, true, excluding, out, need_space);
+    }
+}
+
+fn push_inline_text(out: &mut String, text: &str, need_space: &mut bool) {
+    if *need_space && !text.starts_with(char::is_whitespace) && !out.is_empty() && !out.ends_with(char::is_whitespace) {
+        out.push(' ');
+    }
+    *need_space = false;
+    out.push_str(text);
+}
+
+fn push_atomic_text(out: &mut String, text: &str, need_space: &mut bool) {
+    if !out.is_empty() && !out.ends_with(char::is_whitespace) {
+        out.push(' ');
+    }
+    out.push_str(text);
+    *need_space = true;
+}
+
+fn collapse_whitespace(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The value the element holds.
@@ -283,11 +431,24 @@ fn number(view: MountedDom<'_>, index: u32) -> UiSemanticValue {
 fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> UiSemanticState {
     let view = instance.view();
     let two_state = matches!(role, UiSemanticRole::CheckBox | UiSemanticRole::Radio);
+    let aria_checked = view.value(index, "aria-checked").map(str::trim);
+    let checked = match aria_checked {
+        Some(value) if value.eq_ignore_ascii_case("true") => true,
+        Some(value) if value.eq_ignore_ascii_case("false") || value.eq_ignore_ascii_case("mixed") => false,
+        _ => two_state && view.is_checked(index),
+    };
+    let indeterminate = match aria_checked {
+        Some(value) if value.eq_ignore_ascii_case("mixed") => true,
+        Some(value) if value.eq_ignore_ascii_case("true") || value.eq_ignore_ascii_case("false") => false,
+        _ => (two_state || role == UiSemanticRole::Progress) && view.is_indeterminate(index),
+    };
     UiSemanticState {
-        disabled: is_within_disabled_control(view, index) || view.is_disabled(index),
+        disabled: is_within_disabled_control(view, index)
+            || view.is_disabled(index)
+            || aria_bool(view, index, "aria-disabled") == Some(true),
         read_only: control_kind(view, index) == Some(ControlKind::TextInput)
             && crate::systems::controls::text_field_policy(instance, index).read_only,
-        selected: view.is_selected(index),
+        selected: aria_bool(view, index, "aria-selected").unwrap_or_else(|| view.is_selected(index)),
         orientation: matches!(role, UiSemanticRole::Splitter | UiSemanticRole::TabList).then(|| {
             if view.value(index, "orientation") == Some("vertical") {
                 acacia_window::WindowAccessibilityOrientation::Vertical
@@ -295,11 +456,11 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
                 acacia_window::WindowAccessibilityOrientation::Horizontal
             }
         }),
-        expanded: view.nodes[index as usize]
-            .item_expanded
+        expanded: aria_bool(view, index, "aria-expanded")
+            .or(view.nodes[index as usize].item_expanded)
             .or_else(|| {
-                crate::systems::controls::panels::foldout_owner(view, index)
-                    .filter(|_| view.node(index).tag == "header")
+                crate::systems::controls::panels::details_owner(view, index)
+                    .filter(|_| view.node(index).tag == "summary")
                     .map(|owner| crate::systems::controls::panels::expanded(view, owner))
             })
             .or_else(|| {
@@ -311,8 +472,8 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
                 (role == UiSemanticRole::Splitter).then(|| crate::systems::controls::split::expanded(view, index))
             }),
         focused: instance.focused_node == Some(index),
-        checked: two_state && view.is_checked(index),
-        indeterminate: (two_state || role == UiSemanticRole::Progress) && view.is_indeterminate(index),
+        checked,
+        indeterminate,
     }
 }
 

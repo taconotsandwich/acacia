@@ -52,7 +52,8 @@ fn the_cursor_row_offers_every_shape_and_no_two_alike() {
 #[test]
 fn the_interaction_policy_rows_offer_exactly_their_closed_sets() {
     let events = descriptor_by_name("pointer-events").expect("`pointer-events` has a descriptor");
-    assert_eq!(events.keywords(), ["auto", "none", "box-only", "box-none"]);
+    assert_eq!(events.keywords(), ["auto", "none"]);
+    assert!(events.is_inherited());
     let select = descriptor_by_name("user-select").expect("`user-select` has a descriptor");
     assert_eq!(select.keywords(), ["auto", "none", "text", "all"]);
 
@@ -70,23 +71,29 @@ fn the_interaction_policy_rows_offer_exactly_their_closed_sets() {
     }
 }
 
-/// `pointer-events` answers two questions at once -- may the box be hit, and
-/// may what it contains be hit -- and the four values are the four answers, so
-/// no combination is left unauthorable and none is spelled twice.
 #[test]
-fn every_pointer_events_value_answers_for_the_box_and_for_its_children() {
+fn removed_pointer_events_keywords_are_rejected() {
     let row = descriptor_by_name("pointer-events").expect("`pointer-events` has a descriptor");
-    let answers: Vec<(bool, bool)> = row
-        .keywords()
-        .iter()
-        .map(|keyword| {
-            let parsed = row
-                .parse_value(keyword)
-                .unwrap_or_else(|error| panic!("`pointer-events: {keyword}` must parse: {error}"));
+    for removed in ["box-none", "box-only"] {
+        assert!(
+            row.parse_value(removed).is_err(),
+            "`pointer-events: {removed}` must be rejected"
+        );
+    }
+    assert_eq!(
+        row.parse_value("auto").map(|value| {
             let mut style = ComputedStyle::default();
-            row.apply(&mut style, &parsed);
-            (style.pointer_events.hits_box(), style.pointer_events.hits_children())
-        })
-        .collect();
-    assert_eq!(answers, [(true, true), (false, false), (true, false), (false, true)]);
+            row.apply(&mut style, &value);
+            style.pointer_events
+        }),
+        Ok(crate::PointerEvents::Auto)
+    );
+    assert_eq!(
+        row.parse_value("none").map(|value| {
+            let mut style = ComputedStyle::default();
+            row.apply(&mut style, &value);
+            style.pointer_events
+        }),
+        Ok(crate::PointerEvents::None)
+    );
 }

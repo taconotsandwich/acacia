@@ -302,7 +302,7 @@ crate::abi_union! {
             TrySetTreeExpanded = 24 (arguments: UiCommandTreeKeyFlag),
             /// Materialize and focus a keyed record local element.
             TryFocusCollectionItem = 25 (arguments: UiCommandCollectionFocus),
-            /// Replace everything one `<ui-draw>` element draws.
+            /// Replace everything one `<canvas>` element draws.
             ReplaceDrawList = 26 (arguments: UiCommandDrawList),
             /// Put text in place of a text field's selection, as typing does.
             TryReplaceSelection = 27 (arguments: UiCommandTargetText),

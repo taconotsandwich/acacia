@@ -18,7 +18,7 @@ pub(crate) const PARAM_TAG: &str = "ui-param";
 pub(crate) const USE_TAG: &str = "ui-use";
 
 /// The tag that declares where a component holds projected content.
-pub(crate) const SLOT_TAG: &str = "ui-slot";
+pub(crate) const SLOT_TAG: &str = "slot";
 
 /// The tag that supplies one slot's content at a use site.
 pub(crate) const FILL_TAG: &str = "ui-fill";
@@ -117,7 +117,7 @@ pub(crate) struct ComponentSlot {
     /// The name a `<ui-fill slot>` supplies it by, or `None` for the default
     /// slot, which holds whatever a use site writes without naming a slot.
     pub(crate) name: Option<String>,
-    /// The authored lines the `<ui-slot>` covers.
+    /// The authored lines the `<slot>` covers.
     pub(crate) range: UiSourceRange,
 }
 
@@ -436,7 +436,7 @@ fn report_stray_params(source: &UiSourceDocument, errors: &mut Vec<(UiSourceRang
     }
 }
 
-/// Report every `<ui-slot>` and `<ui-fill>` written where nothing reads it.
+/// Report every `<slot>` and `<ui-fill>` written where nothing reads it.
 fn report_stray_slots(source: &UiSourceDocument, errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>) {
     for index in source.elements_by_tag(SLOT_TAG) {
         let Some(node) = source.node(index) else {

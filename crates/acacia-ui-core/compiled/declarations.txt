@@ -33,8 +33,6 @@ schema_version 4
 4 visibility 0401 hidden
 5 pointer-events 0500 auto
 5 pointer-events 0501 none
-5 pointer-events 0502 box-only
-5 pointer-events 0503 box-none
 6 cursor 0600 auto
 6 cursor 0601 default
 6 cursor 0602 pointer

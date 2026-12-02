@@ -73,8 +73,8 @@ fn semantic_locator_checks_real_state_and_click_uses_production_pointer_routing(
         "test.html",
         r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
-</style></head><body><toggle id="choice"></toggle></body></html>"#,
+input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
+</style></head><body><input id="choice" type="checkbox"></body></html>"#,
         &manifest,
     )
     .unwrap();

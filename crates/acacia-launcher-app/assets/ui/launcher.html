@@ -1,7 +1,7 @@
 <html>
 <head><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="launcher.css"></head>
 <body>
-  <ui-template name="project-card">
+  <template name="project-card">
     <button id="project-card" class="project-card" data-bind-class="$item.class" data-item-key="$key" data-action="project-select" focusable="false">
       <div id="card-body" class="card-body" data-bind-class="$item.validity">
         <div class="card-bar"></div>
@@ -10,8 +10,8 @@
         <label class="card-status" data-bind-text="$item.status"></label>
       </div>
     </button>
-  </ui-template>
-  <ui-template name="package-card">
+  </template>
+  <template name="package-card">
     <div class="package-card" data-bind-class="$item.class" data-item-key="$key">
       <div class="package-bar"></div>
       <div class="package-labels">
@@ -22,12 +22,12 @@
       <button id="package-toggle" class="flat-button package-toggle" data-bind-class="$item.toggle" data-action="package" data-bind-enabled="$item.editable" data-bind-visible="$item.action-visible" focusable="false"><img class="add-icon" src="project://assets/ui/icons/plus-circle.png"><img class="remove-icon" src="project://assets/ui/icons/minus-circle.png"><label data-bind-text="$item.action"></label></button>
       <ui-use component="bound-tooltip" text="$item.tooltip" anchor="package-toggle"></ui-use>
     </div>
-  </ui-template>
-  <ui-template name="template-chip">
+  </template>
+  <template name="template-chip">
     <button id="template-chip" class="chip" data-bind-class="$item.class" data-item-key="$key" data-action="template" data-bind-text="$item.label" focusable="false"></button>
-  </ui-template>
+  </template>
   <div id="launcher">
-    <div class="bar"><label class="title stretch">Local projects</label><button id="new-project" class="flat-button prominent" data-action="new-project" focusable="false"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><button id="refresh" class="flat-button icon" data-action="refresh" accessibility-label="Refresh project list" focusable="false"><img src="project://assets/ui/icons/arrow-path.png"><ui-use component="tooltip" text="Refresh project list"></ui-use></button></div>
+    <div class="bar"><label class="title stretch">Local projects</label><button id="new-project" class="flat-button prominent" data-action="new-project" focusable="false"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><button id="refresh" class="flat-button icon" data-action="refresh" aria-label="Refresh project list" focusable="false"><img src="project://assets/ui/icons/arrow-path.png"><ui-use component="tooltip" text="Refresh project list"></ui-use></button></div>
     <div class="workspace">
       <div class="sidebar">
         <div class="bar cover"><label class="title header-title">Projects</label><label class="dim stretch" data-bind-text="project-root"></label></div>

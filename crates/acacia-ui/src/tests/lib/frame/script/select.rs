@@ -37,7 +37,7 @@ fn script_select_writes_and_reads_the_same_canonical_option_record() {
 #[test]
 fn collection_options_preserve_key_selection_and_handles_through_script_reorder() {
     use acacia_ui_api::UiCollectionId;
-    let html = r#"<html><head><ui-template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></ui-template></head><body><select id="pick" data-items="choices" data-item-template="choice"></select></body></html>"#;
+    let html = r#"<html><head><template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></template></head><body><select id="pick" data-items="choices" data-item-template="choice"></select></body></html>"#;
     let (mut world, canvas) = world(html);
     let instance = collection_instance(&world, canvas);
     let collection = UiCollectionId::from_name("choices");

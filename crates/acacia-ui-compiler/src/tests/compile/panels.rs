@@ -6,8 +6,8 @@ fn tab_keys_and_disclosure_headers_are_unambiguous() {
         "<tabs><tab value='a'>A</tab><tab value='a'>B</tab></tabs>",
         "<tabs><tab value='a'>A</tab><panel value='b'>B</panel></tabs>",
         "<tabs value='missing'><tab value='a'>A</tab></tabs>",
-        "<foldout><panel>Body</panel></foldout>",
-        "<foldout><header>A</header><header>B</header></foldout>",
+        "<details><p>Body</p></details>",
+        "<details><summary>A</summary><summary>B</summary></details>",
         "<split-view><panel></panel></split-view>",
         "<split-view><panel></panel><panel></panel><panel></panel></split-view>",
         "<split-view>stray text<panel></panel><panel></panel></split-view>",
@@ -24,8 +24,8 @@ fn tab_keys_and_disclosure_headers_are_unambiguous() {
 }
 
 #[test]
-fn intrinsic_tab_selection_and_foldout_boolean_values_compile() {
-    let document = compile("<tabs data-bind-selected-index='selected'><tab value='a'>A</tab><panel value='a'>Body</panel></tabs><foldout data-bind-expanded='expanded'><header>Details</header><panel>Body</panel></foldout>").unwrap();
+fn intrinsic_tab_selection_and_details_boolean_values_compile() {
+    let document = compile("<tabs data-bind-selected-index='selected'><tab value='a'>A</tab><panel value='a'>Body</panel></tabs><details data-bind-expanded='expanded'><summary>Details</summary><panel>Body</panel></details>").unwrap();
     let bytes = document.to_bytes();
     acacia_ui_core::CompiledUiDocument::from_bytes(&bytes).unwrap();
 }
@@ -37,7 +37,7 @@ fn split_fraction_and_expansion_are_distinct_typed_bindings() {
     )
     .unwrap();
     acacia_ui_core::CompiledUiDocument::from_bytes(&compiled.to_bytes()).unwrap();
-    assert!(compile("<foldout data-bind-value='ratio'><header>Details</header></foldout>").is_err());
+    assert!(compile("<details data-bind-value='ratio'><summary>Details</summary></details>").is_err());
     assert!(compile("<div data-bind-expanded='expanded'></div>").is_err());
     assert!(
         compile(

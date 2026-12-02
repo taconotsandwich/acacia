@@ -44,11 +44,17 @@ impl<'a> MountedDom<'a> {
         attributes
     }
 
-    /// Whether this control is checked. A `checked` value counts as checked
-    /// unless it is exactly `"false"` or `"mixed"`, so authored `checked`,
-    /// `checked="true"` and `checked="checked"` are all on while the native
-    /// toggle path writes an explicit `"true"`/`"false"`.
+    /// Whether this control is checked (`checked` attribute or selected `<option>`).
+    ///
+    /// A `checked` value counts as checked unless it is exactly `"false"` or
+    /// `"mixed"`, so authored `checked`, `checked="true"`, and
+    /// `checked="checked"` are all on while the native toggle path writes an
+    /// explicit `"true"`/`"false"`. An `<option>` inside a `<select>` matches
+    /// `:checked` when selected.
     pub fn is_checked(self, idx: u32) -> bool {
+        if crate::systems::controls::select::option_owner(self, idx).is_some() {
+            return self.is_selected(idx);
+        }
         matches!(self.value(idx, "checked"), Some(value) if value != "false" && value != "mixed")
     }
 
@@ -141,7 +147,7 @@ impl<'a> MountedDom<'a> {
             if let Some(text) = self.nodes[idx as usize].text.as_deref() {
                 return Some(text.to_owned());
             }
-            if self.node(idx).tag == "input" {
+            if self.node(idx).tag == "input" && crate::systems::controls::is_text_input(self, idx) {
                 return self.value(idx, "value").map(str::to_owned);
             }
         }

@@ -108,7 +108,7 @@ fn reinstalling_outer_lines_keeps_an_embedded_contexts_independent_shape() {
     html,body { margin:0; width:100%; height:100%; }
     #outer { width:500px; } #outer.narrow { width:400px; }
     #chart { width:180px; height:24px; }
-    </style><ui-template name="bar"><div id="bar" data-item-key="$key"></div></ui-template></head>
+    </style><template name="bar"><div id="bar" data-item-key="$key"></div></template></head>
     <body><div id="outer">before <div id="chart" data-items="frames" data-item-template="bar"></div> after</div></body></html>"#;
     let (mut world, entity) = fixture_with(markup, 0);
     let nested = node_index(&world, entity, "#chart");

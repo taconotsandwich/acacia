@@ -123,7 +123,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
         "<html><head><style></style></head><body>\
          <ui-component name=\"card\">\
          <ui-param name=\"tone\" default=\"calm\"></ui-param>\
-         <div><ui-slot></ui-slot></div>\
+         <div><slot></slot></div>\
          </ui-component>\
          <ui-use component=\"card\"><span>hi</span></ui-use>\
          </body></html>",
@@ -140,7 +140,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
             ("ui-component", UiAuthoredElementRole::Definition),
             ("ui-param", UiAuthoredElementRole::Definition),
             ("div", UiAuthoredElementRole::Mounted),
-            ("ui-slot", UiAuthoredElementRole::Definition),
+            ("slot", UiAuthoredElementRole::Definition),
             ("ui-use", UiAuthoredElementRole::Definition),
             ("span", UiAuthoredElementRole::Mounted),
         ],
@@ -154,7 +154,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
         .collect();
     assert_eq!(
         named,
-        ["ui-component", "ui-param", "div", "ui-slot", "ui-use", "span"],
+        ["ui-component", "ui-param", "div", "slot", "ui-use", "span"],
         "the document's own frame is the only thing an author never names"
     );
 }
@@ -194,10 +194,10 @@ fn an_attribute_is_described_as_identity_binding_or_authored() {
 
 #[test]
 fn an_attribute_no_package_declares_is_described_as_undeclared() {
-    let description = describe("<html><body><div aria-label=\"hi\"></div></body></html>");
+    let description = describe("<html><body><div aria-bogus=\"hi\"></div></body></html>");
 
     let attribute = element(&description, "div")
-        .attribute("aria-label")
+        .attribute("aria-bogus")
         .expect("an attribute is described whether or not it is declared");
     assert_eq!(attribute.role, UiAttributeRole::Authored);
     assert_eq!(
@@ -214,8 +214,8 @@ fn a_component_describes_its_parameters_and_the_places_it_holds_content() {
         "<ui-param name=\"tone\" default=\"calm\"></ui-param>\n",
         "<ui-param name=\"count\" type=\"number\"></ui-param>\n",
         "<div>\n",
-        "<header><ui-slot name=\"head\"></ui-slot></header>\n",
-        "<ui-slot></ui-slot>\n",
+        "<header><slot name=\"head\"></slot></header>\n",
+        "<slot></slot>\n",
         "</div>\n",
         "</ui-component>\n",
         "</body>\n</html>\n"
@@ -413,7 +413,7 @@ fn a_document_that_does_not_compile_is_described_all_the_same() {
 fn an_element_answers_what_a_binding_can_drive_on_it() {
     let description = describe(concat!(
         "<html><body>",
-        "<slider></slider><label>hi</label>",
+        "<input type=\"range\"><label>hi</label>",
         "<panel selection-mode=\"multiple\"></panel>",
         "</body></html>"
     ));
@@ -427,9 +427,9 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
     };
 
     assert_eq!(
-        carries("slider", UiPropertyId::VALUE),
+        carries("input", UiPropertyId::VALUE),
         Some(CompiledBindingKind::Number),
-        "a slider's value is the number it holds"
+        "a range input's value is the number it holds"
     );
     assert_eq!(
         carries("label", UiPropertyId::VALUE),

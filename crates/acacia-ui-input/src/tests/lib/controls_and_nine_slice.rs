@@ -8,7 +8,7 @@ fn native_slider_secondary_buttons_do_not_change_the_value() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s" value="0.5"></slider></body></html>"#;
+</style></head><body><input id="s" type="range" value="50"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#s");
     for button in ["RightButton", "MiddleButton"] {
@@ -17,20 +17,20 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         pointer_frame(&mut world, [95.0, 5.0], &[]);
         assert_eq!(
             canvas(&world, entity).value_at(slider, "value"),
-            Some("0.5")
+            Some("50")
         );
     }
     pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).value_at(slider, "value"),
-        Some("0.75")
+        Some("75")
     );
     pointer_frame(&mut world, [75.0, 5.0], &["LeftButton", "RightButton"]);
     pointer_frame(&mut world, [75.0, 5.0], &["RightButton"]);
     pointer_frame(&mut world, [95.0, 5.0], &["RightButton"]);
     assert_eq!(
         canvas(&world, entity).value_at(slider, "value"),
-        Some("0.75")
+        Some("75")
     );
 }
 
@@ -39,7 +39,7 @@ fn native_slider_drag_clamps_to_range() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s" min="10" max="20"></slider></body></html>"#;
+</style></head><body><input id="s" type="range" min="10" max="20"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 
@@ -77,11 +77,11 @@ fn native_slider_held_still_keeps_a_value_written_meanwhile() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s"></slider></body></html>"#;
+</style></head><body><input id="s" type="range"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
     pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.75"));
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("75"));
 
     acacia_ui_mount::systems::controls::set_control_value(
         world
@@ -89,17 +89,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .get_mut(entity)
             .unwrap(),
         s,
-        0.25,
+        25.0,
     );
-    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.25"));
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("25"));
     pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).value_at(s, "value"),
-        Some("0.25"),
+        Some("25"),
         "a pointer at rest moves nothing"
     );
     pointer_frame(&mut world, [95.0, 5.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.95"));
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("95"));
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn native_slider_pointer_write_stays_finite_for_extreme_f32_endpoints() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s" min="-3.4e38" max="3.4e38"></slider></body></html>"#;
+</style></head><body><input id="s" type="range" min="-3.4e38" max="3.4e38"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#s");
 
@@ -139,7 +139,7 @@ fn native_slider_click_focuses_and_non_focusable_click_blurs_it() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 #other { width: 40px; height: 10px; }
-</style></head><body><slider id="s"></slider><panel id="other"></panel></body></html>"#;
+</style></head><body><input id="s" type="range"><panel id="other"></panel></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 
@@ -164,7 +164,7 @@ fn native_slider_focus_does_not_request_window_text_input() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s"></slider></body></html>"#;
+</style></head><body><input id="s" type="range"></body></html>"#;
     let (mut world, _entity) = input_canvas(doc, 200, 200);
 
     pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
@@ -250,8 +250,8 @@ fn native_slider_honors_step_attribute_on_drag_and_keys() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #quantized, #continuous { width: 100px; height: 10px; }
 </style></head><body>
-<slider id="quantized" min="0" max="10" step="0.5" value="2"></slider>
-<slider id="continuous" min="0" max="100" step="any" value="50"></slider>
+<input id="quantized" type="range" min="0" max="10" step="0.5" value="2">
+<input id="continuous" type="range" min="0" max="100" step="any" value="50">
 </body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let quantized = node_index(&world, entity, "#quantized");

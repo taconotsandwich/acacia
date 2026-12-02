@@ -488,8 +488,8 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let css = "#image { display: none; } ui-draw { display: block; position: absolute; left: 0; top: 0; width: 64px; height: 64px; }";
-    let mut world = authored(css, r#"<ui-draw id="draw"></ui-draw>"#, false, SIZE);
+    let css = "#image { display: none; } canvas { display: block; position: absolute; left: 0; top: 0; width: 64px; height: 64px; }";
+    let mut world = authored(css, r#"<canvas id="draw"></canvas>"#, false, SIZE);
     let shape = |kind, bounds, fill: [f32; 4], data: &str| acacia_ui_mount::UiDrawItem {
         kind,
         fill_rule: acacia_ui_api::UiFillRule::NonZero,

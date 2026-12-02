@@ -60,7 +60,7 @@ html,body { margin:0; width:100%; height:100%; }
 #chart:not(:empty) + #inspector { color:blue; --tone:blue; }
 #reader { background-color:var(--tone); }
 #pinned { color:green; --tone:green; }
-</style><ui-template name="bar"><div class="bar" id="bar" data-item-key="$key"></div></ui-template></head><body>
+</style><template name="bar"><div class="bar" id="bar" data-item-key="$key"></div></template></head><body>
 <div id="chart" data-items="frames" data-item-template="bar"></div>
 <div id="inspector"><span id="reader"><span id="inherited">reader</span></span>
 <span id="pinned"><span id="shielded">shielded</span></span></div>

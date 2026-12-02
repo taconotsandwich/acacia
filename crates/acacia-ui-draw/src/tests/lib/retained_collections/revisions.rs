@@ -141,23 +141,23 @@ fn structural_selection_readers_follow_the_selected_tabs_key() {
             "</style>",
             r#"
         #selection-reader { color:red; }
-        #panel:selected + #selection-reader { color:blue; }</style>
+        #selected-tab[aria-selected="true"] ~ #selection-reader { color:blue; }</style>
     "#,
         )
         .replace(
             "</body>",
             r#"
-        <tabs><tab id="selected-tab" value="one">One</tab><tab value="two">Two</tab>
+        <tabs id="tabs" value="one"><tab id="selected-tab" value="one">One</tab><tab value="two">Two</tab>
         <div id="panel" value="one"></div>
         <div id="selection-reader" value="two">Reader</div></tabs></body>
     "#,
         );
     let (mut world, entity) = fixture_with(&markup, 0);
-    let tab = node_index(&world, entity, "#selected-tab");
+    let tabs = node_index(&world, entity, "#tabs");
     let reader = node_index(&world, entity, "#selection-reader");
     let color = canvas(&world, entity).style(reader).color;
     assert_eq!([color.r, color.g, color.b], [0.0, 0.0, 1.0]);
-    state_mut(&mut world, entity).set_value_at(tab, "value", "changed");
+    state_mut(&mut world, entity).set_value_at(tabs, "value", "two");
     settle(&mut world);
     let color = canvas(&world, entity).style(reader).color;
     assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
@@ -212,7 +212,7 @@ html,body { margin:0; width:100%; height:100%; }
 #line { width:100%; font-size:16px; line-height:20px; }
 #edge.wide { padding-left:20px; border-right-width:3px; }
 #box { display: inline-block; width:20px; height:20px; } #box.wide { width:80px; height:40px; }
-</style><ui-template name="bar"><div id="bar" data-item-key="$key"></div></ui-template>
+</style><template name="bar"><div id="bar" data-item-key="$key"></div></template>
 </head><body><div id="line">before <span id="edge">middle words</span><div id="box"></div> after</div>
 <div id="chart" data-items="frames" data-item-template="bar"></div></body></html>"#;
 

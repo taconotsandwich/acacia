@@ -222,7 +222,7 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
 const HALF_SLIDER: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s" value="0.5"></slider></body></html>"#;
+</style></head><body><input id="s" type="range" value="50"></body></html>"#;
 
 fn slider_value(world: &World, entity: acacia_core::Entity, slider: u32) -> f32 {
     canvas(world, entity)
@@ -243,7 +243,7 @@ fn a_held_slider_lands_where_the_release_happened() {
 
     let value = slider_value(&world, entity, slider);
     assert!(
-        (value - 0.9).abs() < 1e-3,
+        (value - 90.0).abs() < 1e-3,
         "the knob should end where the pointer let go, got {value}"
     );
 }
@@ -257,12 +257,12 @@ fn a_release_without_travel_leaves_a_held_slider_where_it_is() {
     pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
     pointer_frame(&mut world, [70.0, 5.0], &[]);
     let value = slider_value(&world, entity, slider);
-    assert!((value - 0.7).abs() < 1e-3, "got {value}");
+    assert!((value - 70.0).abs() < 1e-3, "got {value}");
 
     pointer_frame(&mut world, [20.0, 5.0], &[]);
     let value = slider_value(&world, entity, slider);
     assert!(
-        (value - 0.7).abs() < 1e-3,
+        (value - 70.0).abs() < 1e-3,
         "a pointer that let go moves nothing, got {value}"
     );
 }
@@ -288,7 +288,7 @@ fn a_held_slider_follows_a_whole_burst_of_moves_that_ends_in_its_release() {
 
         let value = slider_value(&world, entity, slider);
         assert!(
-            (value - 0.96).abs() < 1e-3,
+            (value - 96.0).abs() < 1e-3,
             "pressed in a frame of its own: {press_alone}; the knob should end where \
              the burst let go, got {value}"
         );

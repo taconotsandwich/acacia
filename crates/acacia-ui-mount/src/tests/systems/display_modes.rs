@@ -92,9 +92,9 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
         #s { width: 100px; height: 10px; accent-color: #00ff00; }
         #p { width: 100px; height: 10px; accent-color: #0000ff; }
     </style></head><body>
-        <toggle id="t" checked></toggle>
-        <toggle id="t-auto" checked></toggle>
-        <slider id="s" min="0" max="100" value="50"></slider>
+        <input id="t" type="checkbox" checked>
+        <input id="t-auto" type="checkbox" checked>
+        <input id="s" type="range" min="0" max="100" value="50">
         <progress id="p" max="100" value="50"></progress>
     </body></html>"#;
 

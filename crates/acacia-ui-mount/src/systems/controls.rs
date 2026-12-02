@@ -1,5 +1,6 @@
 //! Native control interaction: the pointer/keyboard behaviour and rendered
-//! decoration for `<toggle>`, `<slider>`, `<input>`, and `<button>` controls.
+//! decoration for `<input type="checkbox">`, `<input type="range">`, `<input>`,
+//! and `<button>` controls.
 //!
 //! This module is deliberately scripting-free. Control state lives on the
 //! mounted instance -- `checked`/`value`/`min`/`max` as mounted values, the
@@ -29,6 +30,7 @@ pub(crate) use field::{
     control_display_ranges, control_display_text, remove_control_display_shape, text_input_caret, text_input_line,
     text_origin_x,
 };
+pub mod label;
 mod number;
 pub mod progress;
 pub mod select;
@@ -88,14 +90,12 @@ pub struct TextInputPaintState<'a> {
     pub composition_range: Option<std::ops::Range<usize>>,
 }
 
-/// The interactive control kinds recognised by the native input path. The tag
-/// vocabulary matches the authoring templates (`toggle`/`slider`/`input`/
-/// `radio`) and the runtime `<button>` element.
+/// The interactive control kinds recognised by the native input path, mapping
+/// HTML `<input type="checkbox|radio|range">` variants, text inputs,
+/// `<button>`, `<select>`, `<option>`, `<tab>`, and `<details>` disclosures.
 ///
-/// `<radio-group>` and `<progress>` are control elements an author writes but
-/// not kinds: a group arranges the radios it contains and takes no input of its
-/// own, and a bar only reports. Neither is something a press can land on, which
-/// is what this classification decides.
+/// `<progress>` only reports without taking input, which is what this
+/// classification decides.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ControlKind {
     Button,
@@ -106,7 +106,7 @@ pub enum ControlKind {
     Select,
     Option,
     Tab,
-    FoldoutHeader,
+    Disclosure,
     SplitView,
 }
 
@@ -118,17 +118,24 @@ impl ControlKind {
     }
 }
 
+fn input_control_kind(input_type: Option<&str>) -> ControlKind {
+    match input_type {
+        Some(value) if value.eq_ignore_ascii_case("checkbox") => ControlKind::Toggle,
+        Some(value) if value.eq_ignore_ascii_case("radio") => ControlKind::Radio,
+        Some(value) if value.eq_ignore_ascii_case("range") => ControlKind::Slider,
+        _ => ControlKind::TextInput,
+    }
+}
+
 /// Classify a mounted node as an interactive control, or `None` for a plain
 /// element.
 pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
     match view.node(idx).tag.as_str() {
         "tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
-        "header" if panels::foldout_owner(view, idx).is_some() => Some(ControlKind::FoldoutHeader),
+        "summary" if panels::details_owner(view, idx).is_some() => Some(ControlKind::Disclosure),
         "button" => Some(ControlKind::Button),
-        "toggle" => Some(ControlKind::Toggle),
-        "radio" => Some(ControlKind::Radio),
-        "slider" => Some(ControlKind::Slider),
-        "input" | "textarea" => Some(ControlKind::TextInput),
+        "input" => Some(input_control_kind(view.value(idx, "type"))),
+        "textarea" => Some(ControlKind::TextInput),
         "select" => Some(ControlKind::Select),
         "option" => Some(ControlKind::Option),
         "split-view" => Some(ControlKind::SplitView),
@@ -192,8 +199,7 @@ pub fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u
 pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if (control_kind(view, idx).is_some()
-            || matches!(view.node(idx).tag.as_str(), "radio-group" | "tabs" | "foldout"))
+        if (control_kind(view, idx).is_some() || matches!(view.node(idx).tag.as_str(), "fieldset" | "tabs" | "details"))
             && view.is_disabled(idx)
         {
             return true;

@@ -3,113 +3,130 @@ use acacia_ui_api::UiCollectionFieldId;
 use acacia_ui_core::compiled::table::{CompiledColumnWidth, CompiledTable, CompiledTableColumn};
 
 impl DocumentBuilder<'_> {
-    pub(super) fn compile_table_header(
-        &mut self,
-        source: &UiSourceDocument,
-        index: u32,
-        table: CompiledNodeId,
-        range: UiSourceRange,
-    ) -> CompiledNodeId {
-        let tag = self.strings.intern("table-header");
-        let header = self.push(
-            CompiledNode {
-                parent: Some(table),
-                instance: self.expansion.instance,
-                kind: CompiledNodeKind::Element(CompiledElement {
-                    tag,
-                    dom_id: None,
-                    local_id: None,
-                    classes: Vec::new(),
-                    attributes: Vec::new(),
-                    inline_style: Vec::new(),
-                    on_events: 0,
-                    stop_events: 0,
-                    children: Vec::new(),
-                }),
-            },
-            range,
-        );
-        let children = self.compile_children(source, index, header);
-        if let CompiledNodeKind::Element(node) = &mut self.nodes[header.index() as usize].kind {
-            node.children = children;
-        }
-        header
-    }
-
-    pub(super) fn record_table(&mut self, view: CompiledNodeId, header: CompiledNodeId, range: UiSourceRange) {
-        if let Err(reason) = self.table_columns(view, header).map(|columns| {
+    pub(super) fn record_table(&mut self, view: CompiledNodeId, range: UiSourceRange) {
+        let Some(template_idx) = self
+            .collection_views
+            .iter()
+            .find(|known| known.element == view)
+            .map(|known| known.template)
+        else {
+            self.error(
+                range,
+                UiCompileErrorKind::InvalidTable {
+                    reason: "table requires a collection and row template".to_owned(),
+                },
+            );
+            return;
+        };
+        let header = match self.table_header_row(view) {
+            Ok(header) => header,
+            Err(reason) => {
+                self.error(range, UiCompileErrorKind::InvalidTable { reason });
+                return;
+            }
+        };
+        if let Err(reason) = self.table_columns(template_idx, header).map(|columns| {
             self.tables.push(CompiledTable { view, header, columns });
         }) {
             self.error(range, UiCompileErrorKind::InvalidTable { reason });
         }
     }
 
-    fn table_columns(&self, view: CompiledNodeId, header: CompiledNodeId) -> Result<Vec<CompiledTableColumn>, String> {
-        let view = self
-            .collection_views
-            .iter()
-            .find(|known| known.element == view)
-            .ok_or("table-view requires a collection and row template")?;
-        let root = self.item_templates[view.template as usize].root;
-        let row = self.table_element(root, "table-row")?;
-        let header = self.table_element(header, "table-header")?;
-        let header_children = self.table_children(header);
+    fn table_header_row(&self, view: CompiledNodeId) -> Result<CompiledNodeId, String> {
+        let table = self.table_element(view, "table")?;
+        let mut headers = Vec::new();
+        for child_id in self.table_children(table) {
+            if self.table_element(child_id, "thead").is_ok() {
+                headers.push(child_id);
+            } else if let Ok(tbody) = self.table_element(child_id, "tbody")
+                && self.table_children(tbody).is_empty()
+            {
+                continue;
+            } else {
+                return Err("virtual table expects <thead> and optional empty <tbody>".to_owned());
+            }
+        }
+        let [thead_id] = headers.as_slice() else {
+            return Err("virtual table requires one <thead>".to_owned());
+        };
+        let thead = self.table_element(*thead_id, "thead")?;
+        let thead_rows = self.table_children(thead);
+        let [header_id] = thead_rows.as_slice() else {
+            return Err("<thead> must contain one header <tr>".to_owned());
+        };
+        let _ = self.table_element(*header_id, "tr")?;
+        Ok(*header_id)
+    }
+
+    fn table_columns(&mut self, template_idx: u32, header: CompiledNodeId) -> Result<Vec<CompiledTableColumn>, String> {
+        let root = self.item_templates[template_idx as usize].root;
+        let row = self.table_element(root, "tr")?;
+        let header_node = self.table_element(header, "tr")?;
+        let header_children = self.table_children(header_node);
         let row_children = self.table_children(row);
         if header_children.is_empty() || header_children.len() != row_children.len() {
             return Err("every column requires exactly one matching cell".to_owned());
         }
+        let mut explicit_names: Vec<String> = Vec::new();
+        let mut used_ids: Vec<CompiledStringId> = Vec::new();
         let mut columns = Vec::new();
-        for &id in &header_children {
-            let node = self.table_element(id, "table-column")?;
-            let name = self
-                .table_attribute(node, "name")
+        for (col_idx, (&th_id, &td_id)) in header_children.iter().zip(&row_children).enumerate() {
+            let th_node = self.table_element(th_id, "th")?;
+            let th_name = self.table_attribute(th_node, "name").map(str::to_owned);
+            let field_name = self
+                .table_attribute(th_node, "field")
                 .filter(|name| is_authoring_identity(name))
-                .ok_or("column requires a valid name")?;
-            if columns
-                .iter()
-                .any(|column: &CompiledTableColumn| self.strings.get(column.name) == Some(name))
-            {
-                return Err(format!("column '{name}' is declared twice"));
+                .ok_or("column requires a field read by its row template")?
+                .to_owned();
+            let width_spec = self
+                .table_attribute(th_node, "column-width")
+                .unwrap_or("1fr")
+                .to_owned();
+            let sortable_attr = self.table_attribute(th_node, "sortable").map(str::to_owned);
+
+            let td_node = self.table_element(td_id, "td")?;
+            let td_name = self.table_attribute(td_node, "name").map(str::to_owned);
+
+            if let Some(name) = &th_name {
+                if !is_authoring_identity(name) {
+                    return Err("column requires a valid name".to_owned());
+                }
+                if explicit_names.iter().any(|known| known == name) {
+                    return Err(format!("column '{name}' is declared twice"));
+                }
+                match &td_name {
+                    Some(cell_name) if cell_name != name => {
+                        return Err(format!("column '{name}' requires one matching td"));
+                    }
+                    None if row_children.iter().enumerate().any(|(other_idx, &other)| {
+                        other_idx != col_idx
+                            && self
+                                .table_element(other, "td")
+                                .is_ok_and(|cell| self.table_attribute(cell, "name") == Some(name.as_str()))
+                    }) =>
+                    {
+                        return Err("table cells must follow authored column order".to_owned());
+                    }
+                    _ => {}
+                }
+                explicit_names.push(name.clone());
             }
-            let field = self
-                .table_attribute(node, "field")
-                .filter(|name| is_authoring_identity(name))
-                .ok_or("column requires a field read by its row template")?;
-            let field = UiCollectionFieldId::from_name(field);
+
+            let field = UiCollectionFieldId::from_name(&field_name);
             if !self.item_bindings.iter().any(|binding| {
-                binding.template == view.template
+                binding.template == template_idx
                     && binding.source == acacia_ui_core::compiled::CompiledItemSource::Field(field)
             }) {
                 return Err("column field is not read by its row template".to_owned());
             }
-            let width = self.table_attribute(node, "column-width").unwrap_or("1fr");
-            let width = match width.strip_suffix("fr") {
+            let width = match width_spec.strip_suffix("fr") {
                 Some(value) => value.parse().ok().map(CompiledColumnWidth::Fraction),
-                None => width.parse().ok().map(CompiledColumnWidth::Fixed),
+                None => width_spec.parse().ok().map(CompiledColumnWidth::Fixed),
             }
             .filter(|width| width.is_valid())
             .ok_or("column-width requires a positive finite number or fraction")?;
-            let cells: Vec<_> = row_children
-                .iter()
-                .filter(|&&child| {
-                    self.table_element(child, "table-cell")
-                        .is_ok_and(|cell| self.table_attribute(cell, "name") == Some(name))
-                })
-                .copied()
-                .collect();
-            if cells.len() != 1 {
-                return Err(format!("column '{name}' requires one matching table-cell"));
-            }
-            if cells[0] != row_children[columns.len()] {
-                return Err("table cells must follow authored column order".to_owned());
-            }
-            let name = node
-                .attributes
-                .iter()
-                .find(|attribute| self.strings.get(attribute.name) == Some("name"))
-                .unwrap()
-                .value;
-            let sortable = match self.table_attribute(node, "sortable") {
+
+            let sortable = match sortable_attr.as_deref() {
                 None | Some("false") => false,
                 Some("" | "true") => true,
                 Some(_) => return Err("sortable must be true or false".to_owned()),
@@ -128,16 +145,46 @@ impl DocumentBuilder<'_> {
             {
                 return Err("sortable column requires a scalar field".to_owned());
             }
+
+            let name = self.unique_column_name(
+                th_name.as_deref().or(td_name.as_deref()),
+                &field_name,
+                col_idx,
+                &used_ids,
+            );
+            used_ids.push(name);
             columns.push(CompiledTableColumn {
                 name,
-                header: id,
-                cell: cells[0],
+                header: th_id,
+                cell: td_id,
                 field,
                 width,
                 sortable,
             });
         }
         Ok(columns)
+    }
+
+    fn unique_column_name(
+        &mut self,
+        explicit: Option<&str>,
+        field_name: &str,
+        col_idx: usize,
+        used: &[CompiledStringId],
+    ) -> CompiledStringId {
+        let base = explicit.unwrap_or(field_name);
+        let candidate = self.strings.intern(base);
+        if !used.contains(&candidate) {
+            return candidate;
+        }
+        let mut suffix = col_idx;
+        loop {
+            let id = self.strings.intern(&format!("{field_name}-{suffix}"));
+            if !used.contains(&id) {
+                return id;
+            }
+            suffix += 1;
+        }
     }
 
     fn table_children(&self, element: &CompiledElement) -> Vec<CompiledNodeId> {

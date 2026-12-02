@@ -37,7 +37,7 @@ fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
         concat!(
             "<link rel=ui-component href=badge.html>\n",
             "<ui-component name=card>\n",
-            "<div><ui-use component=badge></ui-use><ui-slot></ui-slot></div>\n",
+            "<div><ui-use component=badge></ui-use><slot></slot></div>\n",
             "</ui-component>"
         ),
     );

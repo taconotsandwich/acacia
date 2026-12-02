@@ -96,7 +96,7 @@ pub struct CompiledUiDocumentParts {
     pub binding_slots: Vec<CompiledBindingSlot>,
     /// Every compiled binding, in document order.
     pub bindings: Vec<CompiledBinding>,
-    /// Every `<ui-template>` the document declares, in authored order.
+    /// Every `<template>` the document declares, in authored order.
     pub item_templates: Vec<CompiledItemTemplate>,
     /// Every binding inside an item template, in template order.
     pub item_bindings: Vec<CompiledItemBinding>,

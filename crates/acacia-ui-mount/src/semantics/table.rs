@@ -23,12 +23,29 @@ pub fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
             .any(|table| table.view == state.collection_views[view].element)
     {
         return match tag {
-            "table-row" => Some(UiSemanticRole::Row),
-            "table-cell" => Some(UiSemanticRole::Cell),
+            "tr" => Some(UiSemanticRole::Row),
+            "td" => Some(UiSemanticRole::Cell),
             _ => None,
         };
     }
+    match tag {
+        "table" => return Some(UiSemanticRole::Table),
+        "tr" if has_static_table_ancestor(state, node) => return Some(UiSemanticRole::Row),
+        "th" if has_static_table_ancestor(state, node) => return Some(UiSemanticRole::ColumnHeader),
+        "td" if has_static_table_ancestor(state, node) => return Some(UiSemanticRole::Cell),
+        _ => {}
+    }
     None
+}
+
+fn has_static_table_ancestor(state: &MountedUiInstance, mut node: u32) -> bool {
+    while let Some(parent) = state.view().parent(node) {
+        if state.view().node(parent).tag == "table" {
+            return !state.tables.iter().any(|table| table.view == parent);
+        }
+        node = parent;
+    }
+    false
 }
 
 pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {

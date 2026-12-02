@@ -1,4 +1,4 @@
-//! What a script draws into a `<ui-draw>` element.
+//! What a script draws into a `<canvas>` element.
 //!
 //! A draw list is replaced whole, never edited: a script hands over every item
 //! the element paints, and the element keeps that list -- painting it each time
@@ -14,7 +14,7 @@ use acacia_ui_text::ShapedText;
 use crate::MountedUiInstance;
 
 /// The element a script draws into.
-pub const DRAW_ELEMENT: &str = "ui-draw";
+pub const DRAW_ELEMENT: &str = "canvas";
 
 /// One item a script draws, in the element's own pixels from the top left of
 /// its border box. Colours are straight-alpha sRGB, as a style colour is.
@@ -93,7 +93,7 @@ pub struct DrawShapes {
 /// Replace everything `element` draws with `items`, reporting whether that
 /// changed what it draws.
 ///
-/// Only a `<ui-draw>` element holds a draw list, and a list paint could not
+/// Only a `<canvas>` element holds a draw list, and a list paint could not
 /// draw is refused whole rather than drawn in part.
 pub fn replace_presentation_draw_list(
     state: &mut MountedUiInstance,

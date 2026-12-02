@@ -8,13 +8,20 @@ fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> 
         .unwrap_or(default)
 }
 
-/// An attribute-driven control's `(min, max)` range, defaulting to `0.0..=1.0`
-/// to match the C# `Slider` control. A `max` below `min` collapses to a
-/// zero-width range.
+/// An attribute-driven control's `(min, max)` range: `-f32::MAX..=f32::MAX`
+/// for numeric text fields, `0.0..=100.0` for `<input type="range">` per HTML,
+/// and `0.0..=1.0` otherwise. A `max` below `min` collapses to a zero-width
+/// range.
 pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
-    let field = super::field_variant::is_numeric(view, idx);
-    let min = parse_value_f32(view, idx, "min", if field { -f32::MAX } else { 0.0 });
-    let max = parse_value_f32(view, idx, "max", if field { f32::MAX } else { 1.0 });
+    let (default_min, default_max) = if super::field_variant::is_numeric(view, idx) {
+        (-f32::MAX, f32::MAX)
+    } else if super::control_kind(view, idx) == Some(super::ControlKind::Slider) {
+        (0.0, 100.0)
+    } else {
+        (0.0, 1.0)
+    };
+    let min = parse_value_f32(view, idx, "min", default_min);
+    let max = parse_value_f32(view, idx, "max", default_max);
     let (min, max) = acacia_ui_controls::normalize(min, max);
     if super::split::is_split(view, idx) {
         (min.clamp(0.0, 1.0), max.clamp(0.0, 1.0))
@@ -24,7 +31,8 @@ pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
 }
 
 /// An attribute-driven control's current value, clamped into its range. Absent
-/// `value` reads as `min`.
+/// `value` reads as the midpoint `(min + max) * 0.5` for `<input type="range">`,
+/// `0.5` for split views, `0.0` for numeric text inputs, and `min` otherwise.
 pub fn control_value(view: MountedDom<'_>, idx: u32) -> f32 {
     let (min, max) = control_range(view, idx);
     if super::split::is_split(view, idx) && !super::split::expanded(view, idx) {
@@ -34,6 +42,8 @@ pub fn control_value(view: MountedDom<'_>, idx: u32) -> f32 {
         0.5
     } else if super::field_variant::is_numeric(view, idx) {
         0.0
+    } else if super::control_kind(view, idx) == Some(super::ControlKind::Slider) {
+        ((f64::from(min) + f64::from(max)) * 0.5) as f32
     } else {
         min
     };
