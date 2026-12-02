@@ -2,11 +2,12 @@
 //! its way out, and the room route it takes to each listener.
 
 mod model;
-mod show;
+pub(crate) mod show;
 
 use std::time::Instant;
 
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
+use acacia_zone_editor::debugger::window::ZoneQueryDebuggerWindow;
 
 use crate::live::views::{Refresh, Shown};
 use acacia_audio_session_editor::document::action_text;
@@ -24,6 +25,7 @@ pub struct AudioVoiceGraphWindow {
     gui: Option<EditorGui<Self>>,
     live: Option<LiveLink>,
     view: VoiceGraphView,
+    debugger_status: String,
     refresh: Refresh,
     shown: Shown,
 }
@@ -39,6 +41,24 @@ impl EditorWindow for AudioVoiceGraphWindow {
                 window.view.voice_field = text;
                 window.refresh.hurry();
             }
+            Ok(())
+        })?;
+        gui.on_action("voice-graph-listener", |window, _, action| {
+            if let Some(text) = action_text(&action)? {
+                window.view.listener_field = text;
+                window.refresh.hurry();
+            }
+            Ok(())
+        })?;
+        gui.on_action("voice-graph-inspect-zone", |window, _, _| {
+            window.debugger_status = match window.view.selected_listener_query() {
+                Ok(request) => match ZoneQueryDebuggerWindow::open_for_query(request) {
+                    Ok(_) => "Opened Zone Query Debugger for active listener.".to_owned(),
+                    Err(error) => error,
+                },
+                Err(message) => message,
+            };
+            window.refresh.hurry();
             Ok(())
         })
     }
@@ -62,6 +82,9 @@ impl EditorWindow for AudioVoiceGraphWindow {
                 ("voice_graph_status", &text.status),
                 ("voice_graph_windows", &text.windows),
                 ("voice_graph_voices", &text.voices),
+                ("voice_graph_listeners", &text.listeners),
+                ("voice_graph_debugger_status", &self.debugger_status),
+                ("voice_graph_reverb_sends", &text.reverb_sends),
             ],
         )
     }

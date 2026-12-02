@@ -40,6 +40,7 @@ pub use event::{
     virtual_behavior,
 };
 pub use mixer::BusCpuCost;
+pub use mixer::reverb_telemetry::{ReverbBusSlotTelemetry, ReverbSendTelemetry};
 pub use output_mode::AudioOutputMode;
 pub use processor::{
     AudioPlugin, AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessorRegistry,

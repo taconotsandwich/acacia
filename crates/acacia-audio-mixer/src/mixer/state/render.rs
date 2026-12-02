@@ -185,6 +185,7 @@ impl MixerEngine {
         self.prepare_hdr(frames, sample_rate, dispatch_sample);
         self.sync_reflections();
         self.render_voice_pass(frames, channels, sample_rate, dispatch_sample);
+        self.publish_reverb_telemetry();
         self.render_bus_pass(frames, channels, sample_rate, dispatch_sample);
         self.render_output_pass(output, sample_count);
     }

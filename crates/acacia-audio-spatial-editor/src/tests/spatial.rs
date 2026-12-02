@@ -11,10 +11,13 @@ use super::{
     scene, source,
 };
 
+#[path = "spatial/diagnostics.rs"]
+mod diagnostics;
 #[path = "spatial/emitters.rs"]
 mod emitters;
 #[path = "spatial/materials.rs"]
 mod materials;
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "spatial/paths.rs"]
 mod paths;
 #[path = "spatial/reflections.rs"]
@@ -33,10 +36,7 @@ pub(super) fn fields<const N: usize>(values: [(&str, PropertyValue); N]) -> Fiel
 }
 
 pub(super) fn at(position: Vec3) -> Pose {
-    Pose {
-        position,
-        rotation: Quat::IDENTITY,
-    }
+    Pose::from_tr(position, Quat::IDENTITY)
 }
 
 /// A ray straight down +Z through `point`.

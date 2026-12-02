@@ -8,6 +8,14 @@
       <input id="voice-graph-voice" />
       <label>Voices, each with the room routes and buses it goes through</label>
       <label id="voice-graph-voices" data-bind-text="voice_graph_voices"></label>
+      <label>Listeners: dimension, zone layers, winning room, and zone sends</label>
+      <label id="voice-graph-listeners" data-bind-text="voice_graph_listeners"></label>
+      <label>Listener slot for Zone Query Debugger (blank = first active)</label>
+      <input id="voice-graph-listener" />
+      <button id="voice-graph-inspect-zone">Inspect Listener in Zone Debugger</button>
+      <label id="voice-graph-debugger-status" data-bind-text="voice_graph_debugger_status"></label>
+      <label>Reverb bus slots (up to 8), fades, retiring slots, and portal routes</label>
+      <label id="voice-graph-reverb-sends" data-bind-text="voice_graph_reverb_sends"></label>
     </div>
   </body>
 </html>

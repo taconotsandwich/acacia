@@ -5,6 +5,7 @@ use acacia_audio_spatial::VoicePathsInternal;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
+use super::super::spatial::{ListenerRoomSnapshot, RoomPortalSnapshot, SpatialRoomSnapshot, VoicePortalRouteSnapshot};
 use crate::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::SpatialCommand;
@@ -51,6 +52,9 @@ impl AudioState {
             graphs_empty &= graph_3d.is_empty();
         }
         if graphs_empty && self.lanes.spatial.paths.is_empty() && !self.has_voice_emitters() {
+            if !self.lanes.spatial.snapshot.is_empty() {
+                self.lanes.spatial.snapshot = SpatialRoomSnapshot::default();
+            }
             return;
         }
         let listeners = self.listeners();
@@ -58,6 +62,64 @@ impl AudioState {
         let mask_2d = dimension_listener_mask(&listeners, GeometryDimension::TwoD);
         #[cfg(feature = "dimension-3d")]
         let mask_3d = dimension_listener_mask(&listeners, GeometryDimension::ThreeD);
+        let mut snapshot = SpatialRoomSnapshot::default();
+        for (slot, listener) in listeners.iter().filter(|(_, listener)| listener.enabled) {
+            let dimension = listeners.zone_filter(slot).dimension;
+            let (room, priority) = match dimension {
+                GeometryDimension::TwoD => {
+                    #[cfg(feature = "dimension-2d")]
+                    {
+                        graph_2d
+                            .room_priority_at(listener.state.position.truncate())
+                            .map_or((None, None), |(name, priority)| (Some(name.to_owned()), Some(priority)))
+                    }
+                    #[cfg(not(feature = "dimension-2d"))]
+                    {
+                        (None, None)
+                    }
+                }
+                GeometryDimension::ThreeD => {
+                    #[cfg(feature = "dimension-3d")]
+                    {
+                        graph_3d
+                            .room_priority_at(listener.state.position)
+                            .map_or((None, None), |(name, priority)| (Some(name.to_owned()), Some(priority)))
+                    }
+                    #[cfg(not(feature = "dimension-3d"))]
+                    {
+                        (None, None)
+                    }
+                }
+            };
+            snapshot.listener_rooms.push(ListenerRoomSnapshot {
+                listener: slot,
+                dimension,
+                room,
+                priority,
+            });
+        }
+        #[cfg(feature = "dimension-2d")]
+        for portal in graph_2d.inspect_portals() {
+            snapshot.portals.push(RoomPortalSnapshot {
+                dimension: GeometryDimension::TwoD,
+                name: portal.name.clone(),
+                front_room: portal.front_room.clone(),
+                back_room: portal.back_room.clone(),
+                openness: portal.openness,
+                active: portal.active,
+            });
+        }
+        #[cfg(feature = "dimension-3d")]
+        for portal in graph_3d.inspect_portals() {
+            snapshot.portals.push(RoomPortalSnapshot {
+                dimension: GeometryDimension::ThreeD,
+                name: portal.name.clone(),
+                front_room: portal.front_room.clone(),
+                back_room: portal.back_room.clone(),
+                openness: portal.openness,
+                active: portal.active,
+            });
+        }
         let mut updates = Vec::new();
         for (&voice, tracked) in self.tracked_voices.iter() {
             if tracked.monitor.read().state.is_terminal() {
@@ -87,6 +149,27 @@ impl AudioState {
                             if part.0[slot].is_some() {
                                 merged.0[slot] = part.0[slot];
                             }
+                            if (sel.mask & (1 << slot)) != 0
+                                && let Some(listener) = listeners.get(slot)
+                            {
+                                let l_pos = listener.state.position.truncate();
+                                let s_pos = emitter
+                                    .map_or(position, |item| item.nearest_position(listener.state.position))
+                                    .truncate();
+                                if let Some((route, portals)) = graph_2d.route_with_portals(s_pos, l_pos, diffraction) {
+                                    snapshot.routes.push(VoicePortalRouteSnapshot {
+                                        voice,
+                                        listener: slot,
+                                        dimension: GeometryDimension::TwoD,
+                                        source_room: graph_2d.room_at(s_pos).map(str::to_owned),
+                                        listener_room: graph_2d.room_at(l_pos).map(str::to_owned),
+                                        portals,
+                                        openness: route.openness,
+                                        angle_degrees: route.angle_degrees,
+                                        transmission_gain: part.0[slot].map_or(route.openness, |vp| vp.gain),
+                                    });
+                                }
+                            }
                         }
                     }
                 }
@@ -105,6 +188,25 @@ impl AudioState {
                             if part.0[slot].is_some() {
                                 merged.0[slot] = part.0[slot];
                             }
+                            if (sel.mask & (1 << slot)) != 0
+                                && let Some(listener) = listeners.get(slot)
+                            {
+                                let l_pos = listener.state.position;
+                                let s_pos = emitter.map_or(position, |item| item.nearest_position(l_pos));
+                                if let Some((route, portals)) = graph_3d.route_with_portals(s_pos, l_pos, diffraction) {
+                                    snapshot.routes.push(VoicePortalRouteSnapshot {
+                                        voice,
+                                        listener: slot,
+                                        dimension: GeometryDimension::ThreeD,
+                                        source_room: graph_3d.room_at(s_pos).map(str::to_owned),
+                                        listener_room: graph_3d.room_at(l_pos).map(str::to_owned),
+                                        portals,
+                                        openness: route.openness,
+                                        angle_degrees: route.angle_degrees,
+                                        transmission_gain: part.0[slot].map_or(route.openness, |vp| vp.gain),
+                                    });
+                                }
+                            }
                         }
                     }
                 }
@@ -114,6 +216,8 @@ impl AudioState {
                 updates.push((voice, paths));
             }
         }
+        snapshot.routes.sort_by_key(|route| (route.voice.0, route.listener));
+        self.lanes.spatial.snapshot = snapshot;
         for (voice_id, paths) in updates {
             let command = AudioCommand::Spatial(SpatialCommand::SetVoicePaths { voice_id, paths });
             if self.send_control(command).is_ok() {

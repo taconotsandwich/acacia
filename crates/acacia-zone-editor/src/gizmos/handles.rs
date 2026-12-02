@@ -498,7 +498,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray3D) -> Option<ZoneDragResu
                     .max(safe_abs(handle.scale.z)),
                 _ => safe_abs(handle.scale.x).max(safe_abs(handle.scale.z)),
             };
-            let world_r = t.abs().max(MIN_EXTENT);
+            let world_r = t.max(MIN_EXTENT);
             let local_r = (world_r / max_scale).max(MIN_EXTENT);
             match next_shape {
                 ZoneShape3D::Sphere { ref mut radius }

@@ -196,6 +196,8 @@ fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
         register_multi_position_emitter_descriptor,
     };
     use acacia_audio::{register_audio_listener3d_descriptor, register_audio_source3d_descriptor};
+    let mut world = acacia_ecs::World::new();
+    acacia_zone::Zones::install(&mut world);
     let mut registry = acacia_node::NodeComponentRegistry::new();
     acacia_zone::Zones::register_zone3d_descriptor(&mut registry);
     register_audio_source3d_descriptor(&mut registry);
@@ -211,6 +213,7 @@ fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
             // What the product's manifest builder harvests: a node made in the
             // editor is stored with what the registered defaults hold.
             let mut component = descriptor.component_descriptor.clone();
+            component.enableable = world.component_is_enableable(descriptor.type_id);
             let defaults = descriptor.default_fn.as_ref().expect("a default factory");
             let defaults = serde_json::to_value(defaults().unwrap()).unwrap();
             for field in &mut component.fields {

@@ -27,7 +27,6 @@ shell = [
     "dep:acacia-audio-session-editor",
     "acacia-audio-session-editor/shell",
     "dep:acacia-audio-spatial-editor",
-    "acacia-audio-spatial-editor/shell",
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
@@ -65,7 +64,7 @@ acacia-audio-media-editor = { path = "../acacia-audio-media-editor", default-fea
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
 acacia-audio-monitor-editor = { path = "../acacia-audio-monitor-editor", default-features = false, optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
-acacia-audio-spatial-editor = { path = "../acacia-audio-spatial-editor", default-features = false, optional = true }
+acacia-audio-spatial-editor = { path = "../acacia-audio-spatial-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", features = ["host"], optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
@@ -85,6 +84,7 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The audio package's features the editor app turns on with its editor.
 acacia-audio = { path = "../acacia-audio", features = ["test-support", "authoring", "dimension-2d", "dimension-3d"] }
 acacia-zone = { path = "../acacia-zone", features = ["authoring", "dimension-2d", "dimension-3d"] }
+acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, features = ["host"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }

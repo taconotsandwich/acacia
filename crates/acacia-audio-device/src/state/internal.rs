@@ -180,6 +180,10 @@ pub trait AudioStateInternal: Sized {
     /// Apply device losses the stream threads reported. Runs each frame.
     fn service_secondary_outputs(&mut self);
 
+    fn spatial_snapshot(&self) -> &super::spatial::SpatialRoomSnapshot;
+
+    fn room_issues(&self) -> &[String];
+
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     fn set_room_issues(&mut self, issues: Vec<String>);
 
@@ -484,6 +488,14 @@ impl AudioStateInternal for AudioState {
 
     fn service_secondary_outputs(&mut self) {
         AudioState::service_secondary_outputs(self)
+    }
+
+    fn spatial_snapshot(&self) -> &super::spatial::SpatialRoomSnapshot {
+        self.lanes.spatial.snapshot()
+    }
+
+    fn room_issues(&self) -> &[String] {
+        AudioState::room_issues(self)
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

@@ -27,6 +27,8 @@ use acacia_audio_spatial::{spatial::ListenerState, spatial::listeners::AudioList
 mod emitters;
 #[path = "reflections.rs"]
 mod reflections;
+#[path = "spatial_inspection.rs"]
+mod spatial_inspection;
 #[path = "surfaces.rs"]
 mod surfaces;
 

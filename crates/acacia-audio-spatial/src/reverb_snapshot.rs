@@ -259,7 +259,7 @@ struct PreparedRoomRow<G> {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[derive(Debug, Clone)]
-struct PreparedDimension<G> {
+pub(crate) struct PreparedDimension<G> {
     soft: Box<[PreparedSoftRow<G>]>,
     rooms: Box<[PreparedRoomRow<G>]>,
 }
@@ -276,24 +276,28 @@ impl<G> Default for PreparedDimension<G> {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[derive(Debug, Clone, Copy, Default)]
-struct NormalizedItem {
-    priority: i32,
-    factor: f64,
-    bus_slot: u8,
-    level: f32,
-    fade_seconds: f32,
+pub(crate) struct NormalizedItem {
+    pub(crate) priority: i32,
+    pub(crate) factor: f64,
+    pub(crate) bus_slot: u8,
+    pub(crate) level: f32,
+    pub(crate) fade_seconds: f32,
+    pub(crate) blend_distance: f32,
+    pub(crate) layers: u32,
+    pub(crate) listener_mask: u8,
+    pub(crate) from_room: bool,
 }
 
 /// Real-time-safe prepared audio reverb send snapshot evaluated per audio callback block.
 #[derive(Debug, Clone)]
 pub struct PreparedAudioReverbZones {
-    buses: [Option<BusId>; MAX_REVERB_BUSES],
+    pub(crate) buses: [Option<BusId>; MAX_REVERB_BUSES],
     #[cfg(feature = "dimension-2d")]
-    dim_2d: PreparedDimension<ZoneGeometry2D>,
+    pub(crate) dim_2d: PreparedDimension<ZoneGeometry2D>,
     #[cfg(feature = "dimension-3d")]
-    dim_3d: PreparedDimension<ZoneGeometry3D>,
+    pub(crate) dim_3d: PreparedDimension<ZoneGeometry3D>,
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    scratch: Box<[NormalizedItem]>,
+    pub(crate) scratch: Box<[NormalizedItem]>,
     recorded: RecordedAudioReverbZones,
 }
 
@@ -747,7 +751,7 @@ impl PreparedAudioReverbZones {
                 match filter.dimension {
                     GeometryDimension::TwoD => {
                         #[cfg(feature = "dimension-2d")]
-                        evaluate_dimension(
+                        evaluate_dimension_with(
                             &self.dim_2d,
                             &mut self.scratch,
                             listener.state.position.truncate(),
@@ -759,11 +763,12 @@ impl PreparedAudioReverbZones {
                             },
                             &mut out.levels[slot],
                             &mut out.fades,
+                            None::<&mut fn(&NormalizedItem, f64)>,
                         );
                     }
                     GeometryDimension::ThreeD => {
                         #[cfg(feature = "dimension-3d")]
-                        evaluate_dimension(
+                        evaluate_dimension_with(
                             &self.dim_3d,
                             &mut self.scratch,
                             listener.state.position,
@@ -775,6 +780,7 @@ impl PreparedAudioReverbZones {
                             },
                             &mut out.levels[slot],
                             &mut out.fades,
+                            None::<&mut fn(&NormalizedItem, f64)>,
                         );
                     }
                 }
@@ -795,7 +801,7 @@ impl PreparedAudioReverbZones {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[allow(clippy::too_many_arguments)]
-fn evaluate_dimension<G, P: Copy>(
+pub(crate) fn evaluate_dimension_with<G, P: Copy, F: FnMut(&NormalizedItem, f64)>(
     dim: &PreparedDimension<G>,
     scratch: &mut [NormalizedItem],
     point: P,
@@ -804,6 +810,7 @@ fn evaluate_dimension<G, P: Copy>(
     mut project: impl FnMut(&G, P) -> (bool, f32),
     out_levels: &mut [f64; MAX_REVERB_BUSES],
     out_fades: &mut [Option<f32>; MAX_REVERB_BUSES],
+    mut on_contribution: Option<&mut F>,
 ) {
     let mut winning_room: Option<NormalizedItem> = None;
     for room in &dim.rooms {
@@ -822,6 +829,10 @@ fn evaluate_dimension<G, P: Copy>(
                 bus_slot: payload.bus_slot,
                 level: payload.level,
                 fade_seconds: payload.fade_seconds,
+                blend_distance: payload.blend_distance,
+                layers: payload.layers,
+                listener_mask: payload.listener_mask,
+                from_room: true,
             });
         }
         break;
@@ -863,6 +874,10 @@ fn evaluate_dimension<G, P: Copy>(
             bus_slot: p.bus_slot,
             level: p.level,
             fade_seconds: p.fade_seconds,
+            blend_distance: p.blend_distance,
+            layers: p.layers,
+            listener_mask: p.listener_mask,
+            from_room: false,
         };
         len += 1;
     }
@@ -889,6 +904,9 @@ fn evaluate_dimension<G, P: Copy>(
                 let slot = usize::from(item.bus_slot);
                 out_levels[slot] += weight * f64::from(item.level);
                 out_fades[slot] = Some(out_fades[slot].map_or(item.fade_seconds, |prev| prev.max(item.fade_seconds)));
+                if let Some(ref mut cb) = on_contribution {
+                    cb(item, weight);
+                }
             }
         }
         remaining *= 1.0 - coverage.min(1.0);

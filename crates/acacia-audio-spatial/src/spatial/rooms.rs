@@ -228,11 +228,23 @@ struct Region<S: RoomSpace> {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(super) struct Edge<S: RoomSpace> {
+    pub(super) name: String,
     pub(super) a: usize,
     pub(super) b: usize,
     pub(super) openness: f32,
     pub(super) geometry: S::Geometry,
     pub(super) center: S::Point,
+}
+
+/// Authored portal state resolved inside a [`RoomGraph`].
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoomPortalInfo {
+    pub name: String,
+    pub front_room: Option<String>,
+    pub back_room: Option<String>,
+    pub openness: f32,
+    pub active: bool,
 }
 
 /// Rooms and the portals that connect them in one spatial dimension. Volumes sharing
@@ -242,6 +254,7 @@ pub struct RoomGraph<S: RoomSpace> {
     names: Vec<String>,
     regions: Vec<Region<S>>,
     edges: Vec<Edge<S>>,
+    portals: Vec<RoomPortalInfo>,
     issues: Vec<String>,
     walls: Vec<Option<OcclusionParams>>,
 }
@@ -253,6 +266,7 @@ impl<S: RoomSpace> Default for RoomGraph<S> {
             names: Vec::new(),
             regions: Vec::new(),
             edges: Vec::new(),
+            portals: Vec::new(),
             issues: Vec::new(),
             walls: Vec::new(),
         }
@@ -355,16 +369,24 @@ impl<S: RoomSpace> RoomGraph<S> {
         };
         let front = side(&portal.front_room);
         let back = side(&portal.back_room);
-        if let (Some(a), Some(b)) = (front, back)
-            && portal.openness > 0.0
-        {
-            self.edges.push(Edge {
-                a,
-                b,
+        if let (Some(a), Some(b)) = (front, back) {
+            self.portals.push(RoomPortalInfo {
+                name: portal.name.clone(),
+                front_room: portal.front_room.clone(),
+                back_room: portal.back_room.clone(),
                 openness: portal.openness,
-                geometry: geometry.clone(),
-                center,
+                active: portal.openness > 0.0,
             });
+            if portal.openness > 0.0 {
+                self.edges.push(Edge {
+                    name: portal.name.clone(),
+                    a,
+                    b,
+                    openness: portal.openness,
+                    geometry: geometry.clone(),
+                    center,
+                });
+            }
         }
     }
 
@@ -398,6 +420,17 @@ impl<S: RoomSpace> RoomGraph<S> {
         }
     }
 
+    pub fn room_priority_at(&self, position: S::Point) -> Option<(&str, i32)> {
+        self.regions
+            .iter()
+            .find(|region| S::contains(&region.geometry, position))
+            .map(|region| (self.names[region.node - 1].as_str(), region.priority))
+    }
+
+    pub fn inspect_portals(&self) -> &[RoomPortalInfo] {
+        &self.portals
+    }
+
     pub fn room_index_at(&self, position: S::Point) -> Option<usize> {
         self.regions
             .iter()
@@ -418,6 +451,16 @@ impl<S: RoomSpace> RoomGraph<S> {
         listener: S::Point,
         settings: &AudioDiffractionSettings,
     ) -> Option<RoomRoute<S::Point>> {
+        self.route_with_portals(source, listener, settings)
+            .map(|(route, _)| route)
+    }
+
+    pub fn route_with_portals(
+        &self,
+        source: S::Point,
+        listener: S::Point,
+        settings: &AudioDiffractionSettings,
+    ) -> Option<(RoomRoute<S::Point>, Vec<String>)> {
         let (from, to) = (self.node_at(source), self.node_at(listener));
         if from == to {
             return None;
@@ -427,7 +470,7 @@ impl<S: RoomSpace> RoomGraph<S> {
             0 => self.names.len() + 1,
             limit => usize::from(limit),
         };
-        route::shortest(&self.edges, (from, source), (to, listener), hops)
+        route::shortest_with_portals(&self.edges, (from, source), (to, listener), hops)
     }
 
     pub fn path(&self, source: S::Point, listener: S::Point, settings: &AudioDiffractionSettings) -> Option<VoicePath> {

@@ -104,7 +104,7 @@ fn a_box_rooms_gizmo_and_rows_give_the_same_extents() {
     // A drag stops at the least size the runtime takes.
     editor.gesture(along_y([1.0, 0.0, 11.0]), along_y([1.0, 0.0, 2.0]));
     let row = editor.row(ZONE, "Size");
-    assert!(close(channels(&row), [12.0, 10.0, 0.02]), "{row:?}");
+    assert!(close(channels(&row), [12.0, 10.0, 0.01]), "{row:?}");
     editor.stop();
 }
 
@@ -173,5 +173,87 @@ fn a_portals_gizmo_and_rows_give_the_same_bounds_and_show_its_openness() {
     assert!(closed < open, "{closed} against {open}");
     editor.undo();
     assert_eq!(brightness(&editor.drawn()), open);
+    editor.stop();
+}
+
+#[test]
+fn audio_bus_scope_provider_drives_zone_profile_reverb_send_picker_and_missing_target_diagnostic() {
+    let dir = tempfile::tempdir().unwrap();
+    let mixer_path = dir
+        .path()
+        .join(acacia_audio_session_editor::document::MIXER_SETTINGS_PATH);
+    std::fs::create_dir_all(mixer_path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &mixer_path,
+        "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"ReverbHall\"\n",
+    )
+    .unwrap();
+
+    crate::initialize_editor_registry();
+
+    let (has_provider, choices) = acacia_zone_editor::name_scope::registered_choices(Some(dir.path()), "audio.bus");
+    assert!(has_provider);
+    assert!(choices.iter().any(|choice| choice.value == "ReverbHall"));
+    assert!(choices.iter().any(|choice| choice.value == "Master"));
+
+    let profile_path = dir.path().join("hall_send.acaciadata");
+    std::fs::write(
+        &profile_path,
+        r#"type = "acacia.zone.zoneprofile"
+
+[[overrides]]
+type_name = "acacia.audio.ReverbSend"
+fields = [{ name = "bus", overrides = true, value = "MissingHall" }]
+"#,
+    )
+    .unwrap();
+
+    let rows = acacia_zone_editor::profile::inspector::inspector_fields_with_providers(
+        dir.path(),
+        &profile_path,
+        acacia_zone_editor::name_scope::registered_providers(),
+    );
+    let bus_row = rows
+        .iter()
+        .find(|row| row.field_key == "zone.value:acacia.audio.ReverbSend:bus")
+        .unwrap_or_else(|| panic!("expected ReverbSend bus field row, got: {rows:?}"));
+    assert_eq!(bus_row.editor_kind, "enum");
+    assert!(bus_row.option_values.contains(&"ReverbHall".to_string()));
+    assert!(
+        rows.iter()
+            .any(|row| { row.name.contains("[Diagnostic]") && row.value.contains("MissingHall") })
+    );
+}
+
+#[test]
+fn disabled_zone_on_room_stops_drawing_gizmo_and_scaled_room_preserves_node_scale() {
+    let _turn = managed_session_turn();
+    let editor = Spatial::open(|session| {
+        let node = place_with(
+            session,
+            "scaled_room",
+            [2.0, 0.0, 0.0],
+            &[(ROOM, &[]), (ZONE, &[("Shape", "Box"), ("Size", "2 2 2")])],
+        );
+        assert!(
+            session
+                .set_node_transform_3d(&node, [2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [3.0, 2.0, 1.0])
+                .is_success()
+        );
+    });
+    let room_node = editor.node("scaled_room");
+    editor.select(&room_node);
+    // Authored Size [2,2,2] * scale [3,2,1] draws box of size [6,4,2] (half-extents [3,2,1]).
+    assert!(draws_box(&editor.drawn(), [2.0, 0.0, 0.0], [3.0, 2.0, 1.0]));
+
+    // Disabling Zone3D stops drawing bounds cleanly.
+    let node_disable = room_node.clone();
+    let disabled = editor.session(move |session| session.set_section_enabled_on_node(&node_disable, ZONE, false));
+    assert!(disabled.is_success(), "{disabled:?}");
+    assert!(editor.drawn().is_empty());
+    let node_enable = room_node.clone();
+    let enabled = editor.session(move |session| session.set_section_enabled_on_node(&node_enable, ZONE, true));
+    assert!(enabled.is_success(), "{enabled:?}");
+    assert!(draws_box(&editor.drawn(), [2.0, 0.0, 0.0], [3.0, 2.0, 1.0]));
     editor.stop();
 }

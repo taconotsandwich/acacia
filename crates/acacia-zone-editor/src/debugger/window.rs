@@ -1,12 +1,13 @@
 //! Dockable `Zone Query Debugger` window and structured view model.
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use acacia_editor_protocol::routes::api::{
     EDITOR_APPLICATION_PLAY_INSPECT, EDITOR_APPLICATION_PLAY_INSPECTION_SESSION,
 };
 use acacia_editor_rs::ui::presentation::{UiCollectionField, UiCollectionKey, UiCollectionRecord};
-use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
+use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
 use acacia_zone::ZoneLayerMask;
 use serde_json::json;
 
@@ -96,6 +97,8 @@ impl ZoneQueryDebuggerModel {
     }
 }
 
+static PENDING_QUERY_REQUEST: Mutex<Option<ZoneDebugQueryRequest>> = Mutex::new(None);
+
 /// Interactive window displaying live Play or Session fallback zone query results.
 #[derive(Default)]
 pub struct ZoneQueryDebuggerWindow {
@@ -112,12 +115,14 @@ pub struct ZoneQueryDebuggerWindow {
 impl EditorWindow for ZoneQueryDebuggerWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
+        self.take_pending_query();
         gui.load(DOCUMENT)?;
         let _ = gui.on_action("zone-debugger-refresh", |window, _, _| window.refresh());
         self.refresh()
     }
 
     fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+        self.take_pending_query();
         self.refresh()
     }
 
@@ -127,6 +132,22 @@ impl EditorWindow for ZoneQueryDebuggerWindow {
 }
 
 impl ZoneQueryDebuggerWindow {
+    /// Opens or focuses the debugger window pre-populated with a specific query.
+    pub fn open_for_query(request: ZoneDebugQueryRequest) -> Result<WindowHandle, String> {
+        if let Ok(mut pending) = PENDING_QUERY_REQUEST.lock() {
+            *pending = Some(request);
+        }
+        EditorWindows::open::<Self>()
+    }
+
+    fn take_pending_query(&mut self) {
+        if let Ok(mut pending) = PENDING_QUERY_REQUEST.lock()
+            && let Some(request) = pending.take()
+        {
+            self.request = request;
+        }
+    }
+
     fn refresh(&self) -> Result<(), String> {
         let Some(gui) = &self.gui else {
             return Ok(());

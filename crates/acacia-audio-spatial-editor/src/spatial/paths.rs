@@ -1,51 +1,77 @@
-//! The way sound takes from the selected source to each listener, worked out
-//! by the room graph the runtime routes voices with, from the same components.
-//! The graph takes the default diffraction settings: the runtime's are live
-//! values with no authored home.
+//! Acoustic paths from the selected source to each listener in either 2D or 3D,
+//! resolved through `RoomGraph2D` / `RoomGraph3D` with co-located enabled
+//! `Zone2D` / `Zone3D` geometries at real world position, rotation, and scale.
 
+#[cfg(feature = "dimension-2d")]
+use acacia_audio::spatial::rooms::RoomGraph2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio::spatial::rooms::RoomGraph3D;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio::{
     AudioDiffractionSettings, AudioPortal, AudioRoom, AudioSurfaceMaterial, OcclusionParams,
     spatial::{
         paths::VoicePath,
-        rooms::{RoomGraph3D, RoomRoute3D},
+        rooms::{RoomGraph, RoomRoute, RoomSpace},
     },
 };
+#[cfg(feature = "dimension-2d")]
+use acacia_zone::{ZoneGeometry2D, ZoneShape2D};
+#[cfg(feature = "dimension-3d")]
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_session_editor::document::{host, parse_valid};
 
+#[cfg(all(test, feature = "dimension-3d"))]
+use super::geometry::Pose;
+use super::geometry::Segment;
+#[cfg(feature = "dimension-3d")]
+use super::room::{authored_shape, is_portal_shape_3d};
+#[cfg(feature = "dimension-2d")]
+use super::room::{authored_shape_2d, is_portal_shape_2d};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::{
     fields::Fields,
-    geometry::{Color, Pose, Segment},
-    room::{PORTAL, ROOM, ZONE_3D, authored_shape},
+    geometry::{Color, WorldPose},
+    room::{PORTAL, ROOM, ZONE_2D, ZONE_3D},
     scene::{self, Attached},
-    source::LISTENER,
+    source::{LISTENER, LISTENER_2D},
 };
 
-/// Source and listener share a space.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 const DIRECT: Color = [0.9, 0.9, 0.9, 1.0];
-/// Around the corners of the portals.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 const DIFFRACTED: Color = [1.0, 0.8, 0.2, 1.0];
-/// Straight through the walls.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 const TRANSMITTED: Color = [0.3, 0.7, 1.0, 1.0];
-/// No way at all: this listener hears nothing.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 const BLOCKED: Color = [0.7, 0.15, 0.15, 1.0];
 
-/// The world's rooms and portals where the runtime would place them, and its
-/// listeners.
+/// Placed 2D and 3D rooms, portals, and listeners in the open world.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[derive(Default)]
 pub(super) struct Placed {
-    rooms: Vec<(AudioRoom, i32, ZoneGeometry3D)>,
-    portals: Vec<(AudioPortal, ZoneGeometry3D)>,
-    listeners: Vec<Vec3>,
+    #[cfg(feature = "dimension-2d")]
+    rooms_2d: Vec<(AudioRoom, i32, ZoneGeometry2D)>,
+    #[cfg(feature = "dimension-2d")]
+    portals_2d: Vec<(AudioPortal, ZoneGeometry2D)>,
+    #[cfg(feature = "dimension-2d")]
+    listeners_2d: Vec<Vec2>,
+    #[cfg(feature = "dimension-3d")]
+    rooms_3d: Vec<(AudioRoom, i32, ZoneGeometry3D)>,
+    #[cfg(feature = "dimension-3d")]
+    portals_3d: Vec<(AudioPortal, ZoneGeometry3D)>,
+    #[cfg(feature = "dimension-3d")]
+    listeners_3d: Vec<Vec3>,
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn optional(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.to_owned())
 }
 
-/// The fields of a room the graph reads. The mix fields stay empty.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn authored_room(fields: &Fields) -> AudioRoom {
     AudioRoom {
         name: fields.text("Name").to_owned(),
@@ -55,6 +81,7 @@ fn authored_room(fields: &Fields) -> AudioRoom {
     }
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn authored_portal(fields: &Fields) -> AudioPortal {
     AudioPortal {
         name: fields.text("Name").to_owned(),
@@ -64,72 +91,175 @@ fn authored_portal(fields: &Fields) -> AudioPortal {
     }
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl Placed {
-    /// Take in one node's attached components at `pose`. A node without spatial
-    /// audio components adds nothing.
+    /// Add one 3D node's spatial components using full world pose and scale.
+    #[cfg(all(test, feature = "dimension-3d"))]
     pub(super) fn add_node(&mut self, attached: &[Attached], pose: Pose) {
-        let zone = attached
-            .iter()
-            .find(|component| component.component == ZONE_3D)
-            .map(|component| &component.fields);
-        for component in attached {
+        self.add_node_world(attached, WorldPose::ThreeD(pose));
+    }
+
+    /// Add one 2D or 3D node's spatial components using full world pose and scale.
+    pub(super) fn add_node_world(&mut self, attached: &[Attached], pose: WorldPose) {
+        let find_enabled = |id: &str| {
+            attached
+                .iter()
+                .find(|entry| entry.component == id && entry.enabled)
+                .map(|entry| &entry.fields)
+        };
+        let zone_2d = find_enabled(ZONE_2D);
+        let zone_3d = find_enabled(ZONE_3D);
+        let conflicted = zone_2d.is_some() && zone_3d.is_some();
+
+        for component in attached.iter().filter(|entry| entry.enabled) {
             match component.component.as_str() {
-                ROOM => {
-                    let Some(zone_fields) = zone else {
-                        continue;
-                    };
-                    let shape = authored_shape(zone_fields);
-                    if matches!(shape, ZoneShape3D::Global) {
-                        continue;
+                ROOM if !conflicted => match pose {
+                    WorldPose::TwoD(pose2d) => {
+                        #[cfg(feature = "dimension-2d")]
+                        {
+                            let Some(zone_fields) = zone_2d else { continue };
+                            let shape = authored_shape_2d(zone_fields);
+                            if matches!(shape, ZoneShape2D::Global) {
+                                continue;
+                            }
+                            if let Ok(geom) =
+                                ZoneGeometry2D::prepare(&shape, pose2d.position, pose2d.rotation, pose2d.scale)
+                            {
+                                let priority = zone_fields.scalar("Priority") as i32;
+                                self.rooms_2d.push((authored_room(&component.fields), priority, geom));
+                            }
+                        }
+                        #[cfg(not(feature = "dimension-2d"))]
+                        let _ = pose2d;
                     }
-                    if let Ok(geometry) = ZoneGeometry3D::prepare(&shape, pose.position, pose.rotation, Vec3::ONE) {
-                        let priority = zone_fields.scalar("Priority") as i32;
-                        self.rooms.push((authored_room(&component.fields), priority, geometry));
+                    WorldPose::ThreeD(pose3d) => {
+                        #[cfg(feature = "dimension-3d")]
+                        {
+                            let Some(zone_fields) = zone_3d else { continue };
+                            let shape = authored_shape(zone_fields);
+                            if matches!(shape, ZoneShape3D::Global) {
+                                continue;
+                            }
+                            if let Ok(geom) =
+                                ZoneGeometry3D::prepare(&shape, pose3d.position, pose3d.rotation, pose3d.scale)
+                            {
+                                let priority = zone_fields.scalar("Priority") as i32;
+                                self.rooms_3d.push((authored_room(&component.fields), priority, geom));
+                            }
+                        }
+                        #[cfg(not(feature = "dimension-3d"))]
+                        let _ = pose3d;
+                    }
+                },
+                PORTAL if !conflicted => match pose {
+                    WorldPose::TwoD(pose2d) => {
+                        #[cfg(feature = "dimension-2d")]
+                        {
+                            let Some(zone_fields) = zone_2d else { continue };
+                            let shape = authored_shape_2d(zone_fields);
+                            if !is_portal_shape_2d(&shape) {
+                                continue;
+                            }
+                            if let Ok(geom) =
+                                ZoneGeometry2D::prepare(&shape, pose2d.position, pose2d.rotation, pose2d.scale)
+                            {
+                                self.portals_2d.push((authored_portal(&component.fields), geom));
+                            }
+                        }
+                        #[cfg(not(feature = "dimension-2d"))]
+                        let _ = pose2d;
+                    }
+                    WorldPose::ThreeD(pose3d) => {
+                        #[cfg(feature = "dimension-3d")]
+                        {
+                            let Some(zone_fields) = zone_3d else { continue };
+                            let shape = authored_shape(zone_fields);
+                            if !is_portal_shape_3d(&shape) {
+                                continue;
+                            }
+                            if let Ok(geom) =
+                                ZoneGeometry3D::prepare(&shape, pose3d.position, pose3d.rotation, pose3d.scale)
+                            {
+                                self.portals_3d.push((authored_portal(&component.fields), geom));
+                            }
+                        }
+                        #[cfg(not(feature = "dimension-3d"))]
+                        let _ = pose3d;
+                    }
+                },
+                #[cfg(feature = "dimension-3d")]
+                LISTENER => {
+                    if let WorldPose::ThreeD(pose3d) = pose {
+                        self.listeners_3d.push(pose3d.position);
                     }
                 }
-                PORTAL => {
-                    let Some(zone_fields) = zone else {
-                        continue;
-                    };
-                    let shape = authored_shape(zone_fields);
-                    if !matches!(shape, ZoneShape3D::Box { .. } | ZoneShape3D::Sphere { .. }) {
-                        continue;
-                    }
-                    if let Ok(geometry) = ZoneGeometry3D::prepare(&shape, pose.position, pose.rotation, Vec3::ONE) {
-                        self.portals.push((authored_portal(&component.fields), geometry));
+                #[cfg(feature = "dimension-2d")]
+                LISTENER_2D => {
+                    if let WorldPose::TwoD(pose2d) = pose {
+                        self.listeners_2d.push(pose2d.position);
                     }
                 }
-                LISTENER => self.listeners.push(pose.position),
                 _ => {}
             }
         }
     }
 
-    /// The way from `source` to each listener. `transmission` says what the
-    /// material a room's walls name lets through.
+    #[cfg(all(test, feature = "dimension-2d"))]
+    pub(super) fn add_node_2d(&mut self, attached: &[Attached], pose: crate::spatial::geometry::Pose2D) {
+        self.add_node_world(attached, WorldPose::TwoD(pose));
+    }
+
+    #[cfg(feature = "dimension-3d")]
     pub(super) fn ways(&self, source: Vec3, transmission: impl FnMut(&str) -> Option<OcclusionParams>) -> Vec<Segment> {
         let rooms: Vec<_> = self
-            .rooms
+            .rooms_3d
             .iter()
             .map(|(room, priority, at)| (room, *priority, at))
             .collect();
-        let portals: Vec<_> = self.portals.iter().map(|(door, at)| (door, at)).collect();
+        let portals: Vec<_> = self.portals_3d.iter().map(|(door, at)| (door, at)).collect();
         let mut graph = RoomGraph3D::new(&rooms, &portals);
         graph.resolve_walls(&rooms, transmission);
         let settings = AudioDiffractionSettings::default();
-        self.listeners
+        self.listeners_3d
             .iter()
-            .flat_map(|listener| way(&graph, source, *listener, &settings))
+            .flat_map(|listener| way_segments(&graph, source, *listener, &settings, |p| p))
+            .collect()
+    }
+
+    #[cfg(feature = "dimension-2d")]
+    pub(super) fn ways_2d(
+        &self,
+        source: Vec2,
+        transmission: impl FnMut(&str) -> Option<OcclusionParams>,
+    ) -> Vec<Segment> {
+        let rooms: Vec<_> = self
+            .rooms_2d
+            .iter()
+            .map(|(room, priority, at)| (room, *priority, at))
+            .collect();
+        let portals: Vec<_> = self.portals_2d.iter().map(|(door, at)| (door, at)).collect();
+        let mut graph = RoomGraph2D::new(&rooms, &portals);
+        graph.resolve_walls(&rooms, transmission);
+        let settings = AudioDiffractionSettings::default();
+        self.listeners_2d
+            .iter()
+            .flat_map(|listener| way_segments(&graph, source, *listener, &settings, |p| p.extend(0.0)))
             .collect()
     }
 }
 
-/// The lines of the one way the graph takes. Straight unless it goes around.
-fn way(graph: &RoomGraph3D, source: Vec3, listener: Vec3, settings: &AudioDiffractionSettings) -> Vec<Segment> {
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+fn way_segments<S: RoomSpace>(
+    graph: &RoomGraph<S>,
+    source: S::Point,
+    listener: S::Point,
+    settings: &AudioDiffractionSettings,
+    lift: impl Fn(S::Point) -> Vec3,
+) -> Vec<Segment> {
     let straight = |color| {
         vec![Segment {
-            from: source,
-            to: listener,
+            from: lift(source),
+            to: lift(listener),
             color,
         }]
     };
@@ -141,12 +271,12 @@ fn way(graph: &RoomGraph3D, source: Vec3, listener: Vec3, settings: &AudioDiffra
     }
     let around = graph
         .route(source, listener, settings)
-        .filter(|route| path == through_portals(route, source, settings));
+        .filter(|route| path == through_portals::<S>(route, source, settings));
     let Some(route) = around else {
         return straight(TRANSMITTED);
     };
-    let mut from = source;
-    let stops = route.crossings.into_iter().chain([listener]);
+    let mut from = lift(source);
+    let stops = route.crossings.into_iter().map(&lift).chain([lift(listener)]);
     stops
         .map(|to| Segment {
             from: std::mem::replace(&mut from, to),
@@ -156,13 +286,15 @@ fn way(graph: &RoomGraph3D, source: Vec3, listener: Vec3, settings: &AudioDiffra
         .collect()
 }
 
-/// What the graph publishes when it takes `route`. Telling this from the way
-/// through the walls by a single field would fail on a straight route, which
-/// has no offset either.
-fn through_portals(route: &RoomRoute3D, source: Vec3, settings: &AudioDiffractionSettings) -> VoicePath {
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+fn through_portals<S: RoomSpace>(
+    route: &RoomRoute<S::Point>,
+    source: S::Point,
+    settings: &AudioDiffractionSettings,
+) -> VoicePath {
     VoicePath {
         gain: route.openness,
-        offset: route.virtual_position - source,
+        offset: S::lift_offset(S::sub(route.virtual_position, source)),
         occlusion: OcclusionParams {
             occlusion: 0.0,
             obstruction: settings.obstruction(route.angle_degrees),
@@ -170,8 +302,7 @@ fn through_portals(route: &RoomRoute3D, source: Vec3, settings: &AudioDiffractio
     }
 }
 
-/// What the material document `reference` names lets through. One no asset
-/// answers is no wall, as it is to the runtime.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn transmission(reference: &str) -> Option<OcclusionParams> {
     let asset = match reference.strip_prefix("project://") {
         Some(key) => host::asset_at_path(key.split('#').next().unwrap_or(key)),
@@ -183,17 +314,37 @@ fn transmission(reference: &str) -> Option<OcclusionParams> {
     Some(material.transmission)
 }
 
-/// The way from `source` to each listener of the open world.
-pub(crate) fn from_source(source: Vec3) -> Result<Vec<Segment>, String> {
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+fn collect_world_placed() -> Result<Placed, String> {
     let mut placed = Placed::default();
     for node in scene::world()? {
         let interesting = node
             .attached
             .iter()
-            .any(|attached| [ROOM, PORTAL, LISTENER].contains(&attached.component.as_str()));
-        if interesting && let Some(pose) = scene::pose_of(&node.node)? {
-            placed.add_node(&node.attached, pose);
+            .any(|attached| [ROOM, PORTAL, LISTENER, LISTENER_2D].contains(&attached.component.as_str()));
+        if interesting && let Some(pose) = scene::world_pose_of(&node.node)? {
+            placed.add_node_world(&node.attached, pose);
         }
     }
-    Ok(placed.ways(source, transmission))
+    Ok(placed)
+}
+
+#[cfg(feature = "dimension-3d")]
+pub(crate) fn from_source_3d(source: Vec3) -> Result<Vec<Segment>, String> {
+    Ok(collect_world_placed()?.ways(source, transmission))
+}
+
+#[cfg(not(feature = "dimension-3d"))]
+pub(crate) fn from_source_3d(_source: Vec3) -> Result<Vec<Segment>, String> {
+    Ok(Vec::new())
+}
+
+#[cfg(feature = "dimension-2d")]
+pub(crate) fn from_source_2d(source: Vec2) -> Result<Vec<Segment>, String> {
+    Ok(collect_world_placed()?.ways_2d(source, transmission))
+}
+
+#[cfg(not(feature = "dimension-2d"))]
+pub(crate) fn from_source_2d(_source: Vec2) -> Result<Vec<Segment>, String> {
+    Ok(Vec::new())
 }

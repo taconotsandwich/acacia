@@ -164,6 +164,7 @@ pub enum VoiceSampleSource {
 pub struct MixerEngine {
     pub command_position: acacia_audio_capture_api::RenderPosition,
     pub reverb_sends: Box<acacia_audio_spatial::PreparedAudioReverbZones>,
+    pub reverb_telemetry: Arc<super::reverb_telemetry::ReverbSendTelemetry>,
     pub transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
     pub graph: Box<BusGraph>,
     pub compensation: Option<Box<super::compensation::LatencyCompensation>>,
@@ -227,9 +228,11 @@ impl MixerEngine {
         let virtual_voices = (config.virtual_voices as usize)
             .max(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))
             .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
+        let reverb_telemetry = super::reverb_telemetry::ReverbSendTelemetry::new(memory)?;
         let mut state = Self {
             command_position: Default::default(),
             reverb_sends: Box::default(),
+            reverb_telemetry,
             transitions: std::iter::repeat_with(|| None).take(virtual_voices).collect(),
             graph,
             compensation: None,

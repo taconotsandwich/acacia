@@ -1,19 +1,25 @@
-//! The gizmos of rooms and portals: their bounds come from the node's
-//! co-located enabled `Zone3D` component in the node's world position and rotation.
+//! The gizmos of rooms and portals: their bounds reuse `acacia-zone-editor`'s
+//! shared 2D and 3D shape wireframes and handle draggers from the node's
+//! co-located enabled `Zone2D` or `Zone3D` component in world space (with scale).
 
 use acacia_editor_protocol::viewport::ToolShape;
-use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
-use glam::Vec3;
+use acacia_zone::{ZoneShape2D, ZoneShape3D};
+use acacia_zone_editor::gizmos::{
+    geometry::{GizmoPrimitive, build_zone_2d_gizmos, build_zone_3d_gizmos},
+    handles::{ZoneHandleKind, build_handles_2d, build_handles_3d},
+};
+use glam::{Vec2, Vec3};
 
 use super::{
     fields::Fields,
-    geometry::{Color, Pose},
+    geometry::{Color, Pose, Pose2D, WorldPose},
     gizmo::Gizmo,
     handle::{Drag, Handle},
 };
 
 pub(crate) const ROOM: &str = "acacia.audio.AudioRoom";
 pub(crate) const PORTAL: &str = "acacia.audio.AudioPortal";
+pub(crate) const ZONE_2D: &str = "acacia.zone.Zone2D";
 pub(crate) const ZONE_3D: &str = "acacia.zone.Zone3D";
 
 const SHAPE: &str = "Shape";
@@ -23,33 +29,111 @@ const HALF_HEIGHT: &str = "HalfHeight";
 const POINTS: &str = "Points";
 const OPENNESS: &str = "Openness";
 
-/// Default extents matching `ZoneShape3D::decode_group` when fields are omitted.
-const DEFAULT_SIZE: Vec3 = Vec3::ONE;
+const DEFAULT_SIZE_2D: Vec2 = Vec2::ONE;
+const DEFAULT_SIZE_3D: Vec3 = Vec3::ONE;
 const DEFAULT_RADIUS: f32 = 0.5;
 const DEFAULT_HALF_HEIGHT: f32 = 0.5;
-/// The least a radius or half-extent drags to: `ZoneShape3D::validate` requires `> 0`.
-const SMALLEST: f32 = 0.01;
 
 const ROOM_COLOR: Color = [0.35, 0.85, 0.55, 1.0];
 const OPEN_PORTAL: Color = [0.95, 0.6, 0.95, 1.0];
 const CLOSED_PORTAL: Color = [0.4, 0.25, 0.4, 1.0];
+const INVALID_PORTAL: Color = [0.95, 0.25, 0.25, 0.95];
 
-pub(crate) fn room(zone: Option<&Fields>, pose: Pose) -> Gizmo {
-    zone.map_or_else(Gizmo::default, |zone| bounds(zone, pose, ROOM_COLOR, true))
+/// Co-located zone fields resolved for an `AudioRoom` or `AudioPortal` node.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ZoneAttachment<'a> {
+    pub(crate) zone_2d: Option<(&'a Fields, bool)>,
+    pub(crate) zone_3d: Option<(&'a Fields, bool)>,
 }
 
-/// A portal's bounds, dimmer the more closed it is. Its rooms are names, with
-/// no place in the scene until the rooms are resolved.
+impl<'a> ZoneAttachment<'a> {
+    pub(crate) fn from_attached(attached: &'a [super::scene::Attached]) -> Self {
+        let find = |id: &str| {
+            attached
+                .iter()
+                .find(|entry| entry.component == id)
+                .map(|entry| (&entry.fields, entry.enabled))
+        };
+        Self {
+            zone_2d: find(ZONE_2D),
+            zone_3d: find(ZONE_3D),
+        }
+    }
+
+    pub(crate) fn has_conflict(self) -> bool {
+        matches!((self.zone_2d, self.zone_3d), (Some((_, true)), Some((_, true))))
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn room(zone: Option<&Fields>, pose: Pose) -> Gizmo {
+    room_for(
+        ZoneAttachment {
+            zone_2d: None,
+            zone_3d: zone.map(|fields| (fields, true)),
+        },
+        WorldPose::ThreeD(pose),
+    )
+}
+
+pub(crate) fn room_for(zones: ZoneAttachment<'_>, pose: WorldPose) -> Gizmo {
+    bounds_for(zones, pose, ROOM_COLOR, false)
+}
+
+/// A portal's bounds, dimmer the more closed it is.
+#[cfg(test)]
 pub(crate) fn portal(fields: &Fields, zone: Option<&Fields>, pose: Pose) -> Gizmo {
-    let Some(zone) = zone else {
-        return Gizmo::default();
-    };
+    portal_for(
+        fields,
+        ZoneAttachment {
+            zone_2d: None,
+            zone_3d: zone.map(|entry| (entry, true)),
+        },
+        WorldPose::ThreeD(pose),
+    )
+}
+
+pub(crate) fn portal_for(fields: &Fields, zones: ZoneAttachment<'_>, pose: WorldPose) -> Gizmo {
     let openness = fields.scalar(OPENNESS).clamp(0.0, 1.0);
     let mut color = CLOSED_PORTAL;
     for (channel, open) in color.iter_mut().zip(OPEN_PORTAL) {
         *channel += (open - *channel) * openness;
     }
-    bounds(zone, pose, color, false)
+    bounds_for(zones, pose, color, true)
+}
+
+/// The `Zone2D` shape as authored on the node.
+pub(crate) fn authored_shape_2d(zone: &Fields) -> ZoneShape2D {
+    match zone.text(SHAPE) {
+        "Rect" => {
+            let mut size = zone.vec2(SIZE);
+            if size == Vec2::ZERO {
+                size = DEFAULT_SIZE_2D;
+            }
+            ZoneShape2D::Rect { size }
+        }
+        "Circle" => {
+            let mut radius = zone.scalar(RADIUS);
+            if radius == 0.0 {
+                radius = DEFAULT_RADIUS;
+            }
+            ZoneShape2D::Circle { radius }
+        }
+        "Capsule" => {
+            let mut radius = zone.scalar(RADIUS);
+            if radius == 0.0 {
+                radius = DEFAULT_RADIUS;
+            }
+            ZoneShape2D::Capsule {
+                radius,
+                half_height: zone.scalar(HALF_HEIGHT),
+            }
+        }
+        "Polygon" => ZoneShape2D::Polygon {
+            points: zone.vec2s(POINTS),
+        },
+        _ => ZoneShape2D::Global,
+    }
 }
 
 /// The `Zone3D` shape as authored on the node.
@@ -58,7 +142,7 @@ pub(crate) fn authored_shape(zone: &Fields) -> ZoneShape3D {
         "Box" => {
             let mut size = zone.vector(SIZE);
             if size == Vec3::ZERO {
-                size = DEFAULT_SIZE;
+                size = DEFAULT_SIZE_3D;
             }
             ZoneShape3D::Box { size }
         }
@@ -97,157 +181,157 @@ pub(crate) fn authored_shape(zone: &Fields) -> ZoneShape3D {
     }
 }
 
-fn bounds(zone: &Fields, pose: Pose, color: Color, allow_all_shapes: bool) -> Gizmo {
-    let mut gizmo = Gizmo::default();
+pub(crate) fn is_portal_shape_2d(shape: &ZoneShape2D) -> bool {
+    matches!(shape, ZoneShape2D::Rect { .. } | ZoneShape2D::Circle { .. })
+}
+
+pub(crate) fn is_portal_shape_3d(shape: &ZoneShape3D) -> bool {
+    matches!(shape, ZoneShape3D::Box { .. } | ZoneShape3D::Sphere { .. })
+}
+
+fn bounds_for(zones: ZoneAttachment<'_>, pose: WorldPose, color: Color, portal_only: bool) -> Gizmo {
+    if zones.has_conflict() {
+        return Gizmo::default();
+    }
+    match pose {
+        WorldPose::TwoD(pose2d) => {
+            let Some((zone, true)) = zones.zone_2d else {
+                return Gizmo::default();
+            };
+            bounds_2d(zone, pose2d, color, portal_only)
+        }
+        WorldPose::ThreeD(pose3d) => {
+            let Some((zone, true)) = zones.zone_3d else {
+                return Gizmo::default();
+            };
+            bounds_3d(zone, pose3d, color, portal_only)
+        }
+    }
+}
+
+fn bounds_2d(zone: &Fields, pose: Pose2D, color: Color, portal_only: bool) -> Gizmo {
+    let shape = authored_shape_2d(zone);
+    if matches!(shape, ZoneShape2D::Global) {
+        return Gizmo::default();
+    }
+    let valid_portal = !portal_only || is_portal_shape_2d(&shape);
+    let draw_color = if valid_portal { color } else { INVALID_PORTAL };
+    let Ok(zone_gizmo) = build_zone_2d_gizmos(&shape, pose.position, pose.rotation, pose.scale, 0.0, 0.0) else {
+        return Gizmo::default();
+    };
+    let shapes = zone_gizmo
+        .primitives
+        .into_iter()
+        .filter_map(|prim| primitive_to_tool_shape(prim, draw_color))
+        .collect();
+    if !valid_portal {
+        return Gizmo {
+            shapes,
+            handles: Vec::new(),
+        };
+    }
+    let handles = build_handles_2d(&shape, pose.position, pose.rotation, pose.scale, 0.0)
+        .into_iter()
+        .filter(|handle| !matches!(handle.kind, ZoneHandleKind::BlendDistance))
+        .map(|handle| Handle {
+            component: ZONE_2D,
+            path: handle.path.clone(),
+            at: handle.position.extend(0.0),
+            drag: Drag::Zone2D(Box::new(handle)),
+        })
+        .collect();
+    Gizmo { shapes, handles }
+}
+
+fn bounds_3d(zone: &Fields, pose: Pose, color: Color, portal_only: bool) -> Gizmo {
     let shape = authored_shape(zone);
-    let center = pose.position;
-    match shape {
-        ZoneShape3D::Global => {}
-        ZoneShape3D::Box { size } => {
-            gizmo.shapes.push(ToolShape::WireBox {
-                center: center.to_array(),
-                rotation: Some(pose.rotation.to_array()),
-                size: size.to_array(),
-                color,
-                overlay: true,
-            });
-            for (index, local_axis) in Vec3::AXES.into_iter().enumerate() {
-                let axis = pose.direction(local_axis);
-                gizmo.handles.push(Handle {
-                    component: ZONE_3D,
-                    path: SIZE.to_owned(),
-                    at: center + axis * (size[index] * 0.5),
-                    drag: Drag::Extent {
-                        origin: center,
-                        axis,
-                        index,
-                        extents: size,
-                        scale: 2.0,
-                        min: SMALLEST,
-                    },
-                });
-            }
-        }
-        ZoneShape3D::Sphere { radius } => {
-            gizmo.shapes.push(ToolShape::WireSphere {
-                center: center.to_array(),
-                rotation: Some(pose.rotation.to_array()),
-                radius,
-                color,
-                overlay: true,
-            });
-            let axis = pose.direction(Vec3::X);
-            gizmo.handles.push(Handle {
-                component: ZONE_3D,
-                path: RADIUS.to_owned(),
-                at: center + axis * radius,
-                drag: Drag::Distance {
-                    origin: center,
-                    axis,
-                    min: SMALLEST,
-                    max: f32::MAX,
-                },
-            });
-        }
-        ZoneShape3D::Capsule { radius, half_height } if allow_all_shapes => {
-            draw_capsule(&mut gizmo, pose, radius, half_height, color);
-        }
-        ZoneShape3D::Cylinder { radius, half_height } if allow_all_shapes => {
-            draw_cylinder(&mut gizmo, pose, radius, half_height, color);
-        }
-        ZoneShape3D::ConvexHull { .. } if allow_all_shapes => {
-            if let Ok(geom) = ZoneGeometry3D::prepare(&shape, center, pose.rotation, Vec3::ONE)
-                && let Some(aabb) = geom.bounds()
-            {
-                let midpoint = (aabb.min + aabb.max) * 0.5;
-                let size = aabb.max - aabb.min;
-                gizmo.shapes.push(ToolShape::WireBox {
-                    center: midpoint.to_array(),
-                    rotation: None,
-                    size: size.to_array(),
-                    color,
-                    overlay: true,
-                });
-            }
-        }
-        ZoneShape3D::Capsule { .. } | ZoneShape3D::Cylinder { .. } | ZoneShape3D::ConvexHull { .. } => {}
+    if matches!(shape, ZoneShape3D::Global) {
+        return Gizmo::default();
     }
-    gizmo
+    let valid_portal = !portal_only || is_portal_shape_3d(&shape);
+    let draw_color = if valid_portal { color } else { INVALID_PORTAL };
+    let Ok(zone_gizmo) = build_zone_3d_gizmos(&shape, pose.position, pose.rotation, pose.scale, 0.0) else {
+        return Gizmo::default();
+    };
+    let shapes = zone_gizmo
+        .primitives
+        .into_iter()
+        .filter_map(|prim| primitive_to_tool_shape(prim, draw_color))
+        .collect();
+    if !valid_portal {
+        return Gizmo {
+            shapes,
+            handles: Vec::new(),
+        };
+    }
+    let mut zone_handles: Vec<_> = build_handles_3d(&shape, pose.position, pose.rotation, pose.scale, 0.0)
+        .into_iter()
+        .filter(|handle| !matches!(handle.kind, ZoneHandleKind::BlendDistance))
+        .collect();
+    // Present positive-axis box faces first (+X, +Y, +Z), then negative faces.
+    zone_handles.sort_by_key(|handle| match handle.kind {
+        ZoneHandleKind::BoxSizeAxis { axis, sign } => (0u8, if sign > 0.0 { 0u8 } else { 1u8 }, axis),
+        _ => (1u8, 0u8, 0usize),
+    });
+    let handles = zone_handles
+        .into_iter()
+        .map(|handle| Handle {
+            component: ZONE_3D,
+            path: handle.path.clone(),
+            at: handle.position,
+            drag: Drag::Zone3D(Box::new(handle)),
+        })
+        .collect();
+    Gizmo { shapes, handles }
 }
 
-fn draw_capsule(gizmo: &mut Gizmo, pose: Pose, radius: f32, half_height: f32, color: Color) {
-    let up = pose.direction(Vec3::Y);
-    let side = pose.direction(Vec3::X);
-    let forward = pose.direction(Vec3::Z);
-    for sign in [-1.0_f32, 1.0] {
-        gizmo.shapes.push(ToolShape::WireSphere {
-            center: (pose.position + up * (sign * half_height)).to_array(),
-            rotation: Some(pose.rotation.to_array()),
+fn primitive_to_tool_shape(prim: GizmoPrimitive, color: Color) -> Option<ToolShape> {
+    match prim {
+        GizmoPrimitive::Line { from, to, overlay, .. } => Some(ToolShape::Line {
+            from,
+            to,
+            color,
+            overlay,
+        }),
+        GizmoPrimitive::WireBox {
+            center,
+            rotation,
+            size,
+            overlay,
+            ..
+        } => Some(ToolShape::WireBox {
+            center,
+            rotation,
+            size,
+            color,
+            overlay,
+        }),
+        GizmoPrimitive::WireSphere {
+            center,
+            rotation,
+            radius,
+            overlay,
+            ..
+        } => Some(ToolShape::WireSphere {
+            center,
+            rotation: Some(rotation),
             radius,
             color,
-            overlay: true,
-        });
-    }
-    for dir in [side, -side, forward, -forward] {
-        let offset = dir * radius;
-        gizmo.shapes.push(ToolShape::Line {
-            from: (pose.position + offset - up * half_height).to_array(),
-            to: (pose.position + offset + up * half_height).to_array(),
-            color,
-            overlay: true,
-        });
-    }
-    push_cylindrical_handles(gizmo, pose, radius, half_height, 0.0);
-}
-
-fn draw_cylinder(gizmo: &mut Gizmo, pose: Pose, radius: f32, half_height: f32, color: Color) {
-    let up = pose.direction(Vec3::Y);
-    let side = pose.direction(Vec3::X);
-    let forward = pose.direction(Vec3::Z);
-    for sign in [-1.0_f32, 1.0] {
-        gizmo.shapes.push(ToolShape::WireDisc {
-            center: (pose.position + up * (sign * half_height)).to_array(),
-            normal: up.to_array(),
+            overlay,
+        }),
+        GizmoPrimitive::WireDisc {
+            center,
+            normal,
+            radius,
+            overlay,
+            ..
+        } => Some(ToolShape::WireDisc {
+            center,
+            normal,
             radius,
             color,
-            overlay: true,
-        });
+            overlay,
+        }),
+        GizmoPrimitive::ScreenSquare { .. } => None,
     }
-    for dir in [side, -side, forward, -forward] {
-        let offset = dir * radius;
-        gizmo.shapes.push(ToolShape::Line {
-            from: (pose.position + offset - up * half_height).to_array(),
-            to: (pose.position + offset + up * half_height).to_array(),
-            color,
-            overlay: true,
-        });
-    }
-    push_cylindrical_handles(gizmo, pose, radius, half_height, SMALLEST);
-}
-
-fn push_cylindrical_handles(gizmo: &mut Gizmo, pose: Pose, radius: f32, half_height: f32, min_half_height: f32) {
-    let side = pose.direction(Vec3::X);
-    let up = pose.direction(Vec3::Y);
-    gizmo.handles.push(Handle {
-        component: ZONE_3D,
-        path: RADIUS.to_owned(),
-        at: pose.position + side * radius,
-        drag: Drag::Distance {
-            origin: pose.position,
-            axis: side,
-            min: SMALLEST,
-            max: f32::MAX,
-        },
-    });
-    gizmo.handles.push(Handle {
-        component: ZONE_3D,
-        path: HALF_HEIGHT.to_owned(),
-        at: pose.position + up * half_height,
-        drag: Drag::Distance {
-            origin: pose.position,
-            axis: up,
-            min: min_half_height,
-            max: f32::MAX,
-        },
-    });
 }

@@ -3,6 +3,7 @@
 
 pub mod ambisonic;
 pub mod geometry;
+pub mod reverb_inspect;
 pub mod reverb_send;
 pub mod reverb_snapshot;
 pub mod schema;
@@ -13,6 +14,7 @@ mod spatial_params;
 pub use acacia_zone::ZoneLayerMask;
 pub use ambisonic::{AmbisonicOptions, AmbisonicSpace};
 pub use geometry::{GeometryDimension, GeometryOcclusionOptions, GeometryOcclusionState, GeometryOcclusionStatus};
+pub use reverb_inspect::{ListenerReverbInspection, ReverbZoneContribution};
 pub use reverb_send::{AudioReverbSend, AudioZoneBindings, MAX_LISTENER_MASK, MAX_REVERB_BUSES, ZoneOverrides};
 pub use reverb_snapshot::{
     MAX_PARRY_STACK_DEPTH, PreparedAudioReverbZones, PreparedAudioReverbZonesInternal, RecordedAudioReverbZones,
@@ -56,6 +58,8 @@ pub use spatial::occlusion::RecordedOcclusionFilterInternal;
 pub use spatial::paths::{VoicePathInternal, VoicePathsInternal};
 pub use spatial::renderers::PreparedSpatializersInternal;
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub use spatial::rooms::RoomPortalInfo;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub use spatial::rooms::emitters::RoomGraphInternal;
 

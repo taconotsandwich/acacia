@@ -550,6 +550,7 @@ impl AudioState {
         );
         self.tracked_audio_sources.clear();
         self.reverb_sends.clear();
+        self.lanes.spatial.clear_runtime();
         self.source_poses.clear();
         self.master_volume = 1.0;
         self.speed_of_sound = config.speed_of_sound;

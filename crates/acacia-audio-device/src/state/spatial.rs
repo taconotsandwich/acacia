@@ -5,7 +5,8 @@ use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 use acacia_audio_spatial::{
-    schema::AudioDiffractionSettings, spatial::cone::DirectionalCone, spatial::occlusion::OcclusionParams,
+    GeometryDimension, schema::AudioDiffractionSettings, spatial::cone::DirectionalCone,
+    spatial::occlusion::OcclusionParams,
 };
 use acacia_audio_voice::voice::source::VoiceState;
 
@@ -105,12 +106,70 @@ impl AudioState {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListenerRoomSnapshot {
+    pub listener: usize,
+    pub dimension: GeometryDimension,
+    pub room: Option<String>,
+    pub priority: Option<i32>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoomPortalSnapshot {
+    pub dimension: GeometryDimension,
+    pub name: String,
+    pub front_room: Option<String>,
+    pub back_room: Option<String>,
+    pub openness: f32,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VoicePortalRouteSnapshot {
+    pub voice: VoiceId,
+    pub listener: usize,
+    pub dimension: GeometryDimension,
+    pub source_room: Option<String>,
+    pub listener_room: Option<String>,
+    pub portals: Vec<String>,
+    pub openness: f32,
+    pub angle_degrees: f32,
+    pub transmission_gain: f32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SpatialRoomSnapshot {
+    pub listener_rooms: Vec<ListenerRoomSnapshot>,
+    pub portals: Vec<RoomPortalSnapshot>,
+    pub routes: Vec<VoicePortalRouteSnapshot>,
+}
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+impl SpatialRoomSnapshot {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.listener_rooms.is_empty() && self.portals.is_empty() && self.routes.is_empty()
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct SpatialState {
     /// Only voices with a route; absent means no route was published.
     paths: HashMap<VoiceId, VoicePaths>,
     issues: Vec<String>,
+    snapshot: SpatialRoomSnapshot,
     diffraction: AudioDiffractionSettings,
+}
+
+impl SpatialState {
+    pub(crate) fn snapshot(&self) -> &SpatialRoomSnapshot {
+        &self.snapshot
+    }
+
+    pub(crate) fn clear_runtime(&mut self) {
+        self.paths.clear();
+        self.issues.clear();
+        self.snapshot = SpatialRoomSnapshot::default();
+    }
 }
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]

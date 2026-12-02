@@ -63,6 +63,7 @@ impl MixerEngineInternal for MixerEngine {
                 self.graph.buses.iter().map(|bus| Ok(Arc::clone(&bus.meter))),
                 self.render_scratch.memory(),
             )?,
+            reverb_telemetry: Arc::clone(&self.reverb_telemetry),
             limits: self.render_limits,
             mix_layout: Arc::clone(&self.mix_layout),
             sample_rate: self.output_sample_rate,
@@ -101,6 +102,7 @@ impl MixerEngineInternal for MixerEngine {
         self.speed_of_sound = self.default_speed_of_sound;
         self.listeners = ListenerSet::default();
         self.reverb_sends.clear();
+        self.reverb_telemetry.clear();
         self.clock.set_paused(false);
         self.graph.reset();
         if let Some(compensation) = &mut self.compensation {

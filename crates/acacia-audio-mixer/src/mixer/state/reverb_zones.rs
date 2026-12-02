@@ -58,6 +58,13 @@ impl MixerEngine {
             voice.prepare_reverb(&mix, &self.listeners, sample_rate, frames, compensation_budget);
         }
     }
+
+    pub(super) fn publish_reverb_telemetry(&self) {
+        self.reverb_telemetry.publish(
+            self.reverb_sends.buses(),
+            self.active_voices.slots().iter().flatten().map(|voice| &voice.reverb),
+        );
+    }
 }
 
 impl ActiveVoice {

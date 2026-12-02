@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use acacia_editor_rs::{PropertyValue, value::Value};
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use super::handle::FieldValue;
 
@@ -52,12 +52,35 @@ impl Fields {
         self.0.get(path).and_then(PropertyValue::as_vec3).unwrap_or(Vec3::ZERO)
     }
 
+    pub(crate) fn vec2(&self, path: &str) -> Vec2 {
+        match self.0.get(path).and_then(PropertyValue::as_value) {
+            Some(Value::Vec2(v)) => *v,
+            Some(Value::Vec3(v)) => Vec2::new(v[0], v[1]),
+            _ => Vec2::ZERO,
+        }
+    }
+
     /// The vectors of the list at `path`; none for a field that is no list.
     pub(crate) fn vectors(&self, path: &str) -> Vec<Vec3> {
         let Some(items) = self.0.get(path).and_then(PropertyValue::as_items) else {
             return Vec::new();
         };
         items.iter().map(|item| item.as_vec3().unwrap_or(Vec3::ZERO)).collect()
+    }
+
+    /// The 2D vectors of the list at `path`; none for a field that is no list.
+    pub(crate) fn vec2s(&self, path: &str) -> Vec<Vec2> {
+        let Some(items) = self.0.get(path).and_then(PropertyValue::as_items) else {
+            return Vec::new();
+        };
+        items
+            .iter()
+            .filter_map(|item| match item.as_value() {
+                Some(Value::Vec2(v)) => Some(*v),
+                Some(Value::Vec3(v)) => Some(Vec2::new(v[0], v[1])),
+                _ => None,
+            })
+            .collect()
     }
 }
 

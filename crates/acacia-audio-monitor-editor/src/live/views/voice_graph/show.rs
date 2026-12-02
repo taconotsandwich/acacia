@@ -4,8 +4,12 @@
 
 use std::fmt::Write;
 
+use acacia_audio::GeometryDimension;
 use acacia_audio::spatial::paths::VoicePath;
-use acacia_audio::{AudioInspection, BusHdrInspection, MixInspection, VoiceContributionInspection, VoiceId};
+use acacia_audio::{
+    AudioInspection, BusHdrInspection, ListenerSpatialInspection, MixInspection, ReverbBusSlotInspection,
+    VoiceContributionInspection, VoiceId,
+};
 
 use crate::live::views::analysis::Units;
 
@@ -128,4 +132,160 @@ pub fn voices_text(snapshot: &AudioInspection, only: Option<VoiceId>) -> String 
         let _ = write!(text, "\n{} more voices not shown.", chosen.len() - shown);
     }
     text
+}
+
+fn dimension_label(dimension: GeometryDimension) -> &'static str {
+    match dimension {
+        GeometryDimension::TwoD => "2D",
+        GeometryDimension::ThreeD => "3D",
+    }
+}
+
+fn listener_rows(listener: &ListenerSpatialInspection) -> Vec<String> {
+    let room_text = match (&listener.winning_room, listener.room_priority) {
+        (Some(room), Some(priority)) => format!("room '{room}' (priority {priority})"),
+        (Some(room), None) => format!("room '{room}'"),
+        (None, _) => "outdoors".to_owned(),
+    };
+    let mut rows = vec![format!(
+        "Listener {}: {} at [{:.2}, {:.2}, {:.2}], layers {:#x}, {room_text}",
+        listener.index,
+        dimension_label(listener.dimension),
+        listener.position[0],
+        listener.position[1],
+        listener.position[2],
+        listener.zone_layers,
+    )];
+    for contribution in &listener.contributions {
+        let origin = if contribution.from_room { "Room" } else { "Zone" };
+        rows.push(format!(
+            concat!(
+                "  {} send -> {} (slot {}): target {:.2}, level {:.2}, ",
+                "weight {:.2} (raw {:.2}), fade {:.2}s, blend {:.2}, layers {:#x}",
+            ),
+            origin,
+            contribution.bus_name,
+            contribution.bus_slot,
+            contribution.contribution,
+            contribution.level,
+            contribution.normalized_weight,
+            contribution.raw_weight,
+            contribution.fade_seconds,
+            contribution.blend_distance,
+            contribution.layers,
+        ));
+    }
+    for target in &listener.bus_targets {
+        rows.push(format!(
+            "  Slot {} ({}) target {:.2}",
+            target.slot, target.bus_name, target.target_level
+        ));
+    }
+    rows
+}
+
+/// Active audio listeners, their dimension/zone layers, winning room, and eligible sends.
+pub fn listeners_text(snapshot: &AudioInspection) -> String {
+    if let Some(spatial) = &snapshot.spatial
+        && !spatial.listeners.is_empty()
+    {
+        let mut lines = Vec::new();
+        for listener in &spatial.listeners {
+            if lines.len() >= MAX_ROWS {
+                break;
+            }
+            lines.extend(listener_rows(listener));
+        }
+        return lines.join("\n");
+    }
+    if snapshot.listeners.is_empty() {
+        return "No active audio listener.".to_owned();
+    }
+    snapshot
+        .listeners
+        .iter()
+        .filter(|entry| entry.listener.enabled)
+        .map(|entry| {
+            let pos = entry.listener.state.position;
+            format!(
+                "Listener {}: 3D at [{:.2}, {:.2}, {:.2}], layers 0xffffffff, outdoors",
+                entry.index, pos.x, pos.y, pos.z,
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn reverb_slot_row(slot: &ReverbBusSlotInspection) -> String {
+    let bus_label = slot
+        .bus_name
+        .as_deref()
+        .map(str::to_owned)
+        .or_else(|| slot.bus.map(|id| format!("Bus {}", id.0)))
+        .unwrap_or_else(|| "Unmapped".to_owned());
+    let state = if slot.retiring {
+        format!(
+            "retiring (voices {}, drain {} frames)",
+            slot.retiring_voices, slot.drain_frames
+        )
+    } else if slot.fade_active {
+        format!(
+            "active, fading ({}/{} samples, {:.2}s)",
+            slot.fade_elapsed_samples, slot.fade_duration_samples, slot.fade_seconds
+        )
+    } else {
+        format!("active (voices {})", slot.active_voices)
+    };
+    format!(
+        "Slot {} -> {bus_label}: {state} | target {:.2}, current {:.2}",
+        slot.slot, slot.target_level, slot.current_level
+    )
+}
+
+/// Reverb return bus slots (`<= 8`), live fades, retiring slots, portals, and issues.
+pub fn reverb_sends_text(snapshot: &AudioInspection) -> String {
+    let Some(spatial) = &snapshot.spatial else {
+        return "No active reverb sends or rooms.".to_owned();
+    };
+    let mut lines = Vec::new();
+    for slot in &spatial.reverb_slots {
+        lines.push(reverb_slot_row(slot));
+    }
+    for portal in &spatial.portals {
+        let front = portal.front_room.as_deref().unwrap_or("outdoors");
+        let back = portal.back_room.as_deref().unwrap_or("outdoors");
+        let status = if portal.active { "active" } else { "closed" };
+        lines.push(format!(
+            "Portal '{}' [{}]: {front} <-> {back}, open {:.2} ({status})",
+            portal.name,
+            dimension_label(portal.dimension),
+            portal.openness
+        ));
+    }
+    for route in &spatial.portal_routes {
+        let src = route.source_room.as_deref().unwrap_or("outdoors");
+        let dst = route.listener_room.as_deref().unwrap_or("outdoors");
+        lines.push(format!(
+            concat!(
+                "Portal route Voice {} -> Listener {} [{}]: ",
+                "{} -> {} via [{}], open {:.2}, angle {:.1} deg, gain {:.2}",
+            ),
+            route.voice.0,
+            route.listener,
+            dimension_label(route.dimension),
+            src,
+            dst,
+            route.portals.join(", "),
+            route.openness,
+            route.angle_degrees,
+            route.transmission_gain,
+        ));
+    }
+    for issue in &spatial.issues {
+        lines.push(format!("Issue: {issue}"));
+    }
+    if lines.is_empty() {
+        return "No active reverb sends or rooms.".to_owned();
+    }
+    lines.join("\n")
 }

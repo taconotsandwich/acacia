@@ -28,12 +28,12 @@ struct Step<P> {
     previous: usize,
 }
 
-pub(super) fn shortest<S: RoomSpace>(
+pub(super) fn shortest_with_portals<S: RoomSpace>(
     edges: &[Edge<S>],
     (from, source): (usize, S::Point),
     (to, listener): (usize, S::Point),
     hops: usize,
-) -> Option<RoomRoute<S::Point>> {
+) -> Option<(RoomRoute<S::Point>, Vec<String>)> {
     let mut steps = vec![Step {
         edge: 0,
         node: from,
@@ -80,7 +80,8 @@ pub(super) fn shortest<S: RoomSpace>(
         index = steps[index].previous;
     }
     portals.reverse();
-    Some(measure(&portals, source, listener))
+    let portal_names = portals.iter().map(|edge| edge.name.clone()).collect();
+    Some((measure(&portals, source, listener), portal_names))
 }
 
 fn measure<S: RoomSpace>(portals: &[&Edge<S>], source: S::Point, listener: S::Point) -> RoomRoute<S::Point> {

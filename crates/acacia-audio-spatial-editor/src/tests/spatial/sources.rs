@@ -94,10 +94,7 @@ fn a_cone_handle_gives_the_full_angle_around_forward() {
 
 #[test]
 fn a_turned_source_draws_and_drags_along_its_own_axes() {
-    let pose = Pose {
-        position: Vec3::new(0.0, 0.0, 4.0),
-        rotation: Quat::from_rotation_y(FRAC_PI_2),
-    };
+    let pose = Pose::from_tr(Vec3::new(0.0, 0.0, 4.0), Quat::from_rotation_y(FRAC_PI_2));
     let gizmo = source::source(&audio_source(true), pose);
     // The node's X turns to world -Z, and its Z, the cone's forward, to +X.
     let max = handle(&gizmo, "MaxDistance");
@@ -122,10 +119,7 @@ fn a_preview_moves_the_gizmo_without_a_write() {
 
 #[test]
 fn a_listener_draws_forward_and_up_and_offers_no_handle() {
-    let pose = Pose {
-        position: Vec3::X,
-        rotation: Quat::from_rotation_y(FRAC_PI_2),
-    };
+    let pose = Pose::from_tr(Vec3::X, Quat::from_rotation_y(FRAC_PI_2));
     let gizmo = gizmo::of(LISTENER, &Fields::default(), pose).unwrap();
     assert!(gizmo.handles.is_empty());
     assert_eq!(gizmo.shapes.len(), 2);

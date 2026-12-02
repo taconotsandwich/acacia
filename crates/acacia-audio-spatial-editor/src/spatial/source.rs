@@ -3,17 +3,19 @@
 //! same axis the runtime's cone reads.
 
 use acacia_editor_protocol::viewport::ToolShape;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use super::{
     fields::Fields,
-    geometry::{Color, Pose},
+    geometry::{Color, Pose, Pose2D},
     gizmo::Gizmo,
     handle::{Drag, Handle},
 };
 
 pub(crate) const SOURCE: &str = "acacia.audio.AudioSource3D";
+pub(crate) const SOURCE_2D: &str = "acacia.audio.AudioSource2D";
 pub(crate) const LISTENER: &str = "acacia.audio.AudioListener3D";
+pub(crate) const LISTENER_2D: &str = "acacia.audio.AudioListener2D";
 
 const MIN_COLOR: Color = [0.45, 0.8, 1.0, 1.0];
 const MAX_COLOR: Color = [0.2, 0.45, 0.9, 1.0];
@@ -121,6 +123,85 @@ pub(crate) fn listener(pose: Pose) -> Gizmo {
     };
     Gizmo {
         shapes: vec![axis(Vec3::Z, FORWARD_COLOR), axis(Vec3::Y, UP_COLOR)],
+        handles: Vec::new(),
+    }
+}
+
+pub(crate) fn source_2d(fields: &Fields, pose: Pose2D) -> Gizmo {
+    let mut gizmo = Gizmo::default();
+    let min = fields.scalar("MinDistance");
+    let max = fields.scalar("MaxDistance");
+    let center = pose.position.extend(0.0);
+    for (radius, color) in [(min, MIN_COLOR), (max, MAX_COLOR)] {
+        gizmo.shapes.push(ToolShape::WireDisc {
+            center: center.to_array(),
+            normal: [0.0, 0.0, 1.0],
+            radius,
+            color,
+            overlay: true,
+        });
+    }
+    let axis = pose.direction(Vec2::X).extend(0.0);
+    let distance = |path: &str, at: f32, lo: f32, hi: f32| Handle {
+        component: SOURCE_2D,
+        path: path.to_owned(),
+        at: center + axis * at,
+        drag: Drag::Distance {
+            origin: center,
+            axis,
+            min: lo,
+            max: hi,
+        },
+    };
+    gizmo.handles.push(distance("MinDistance", min, NEAREST, max));
+    gizmo.handles.push(distance("MaxDistance", max, min, f32::MAX));
+    if fields.flag("ConeEnabled") {
+        let inner = fields.scalar("ConeInnerAngle");
+        let outer = fields.scalar("ConeOuterAngle");
+        let length = max.max(AXIS_LENGTH);
+        let forward = pose.direction(Vec2::Y).extend(0.0);
+        let side = pose.direction(Vec2::X).extend(0.0);
+        let mut wedge = |path: &str, angle: f32, lo: f32, hi: f32, color: Color| {
+            let half = (angle * 0.5).to_radians();
+            let tip_center = center + forward * (half.cos() * length);
+            let span = half.sin() * length;
+            for edge in [side, -side] {
+                gizmo.shapes.push(ToolShape::Line {
+                    from: center.to_array(),
+                    to: (tip_center + edge * span).to_array(),
+                    color,
+                    overlay: true,
+                });
+            }
+            gizmo.handles.push(Handle {
+                component: SOURCE_2D,
+                path: path.to_owned(),
+                at: tip_center + side * span,
+                drag: Drag::Angle {
+                    origin: center,
+                    forward,
+                    side,
+                    min: lo,
+                    max: hi,
+                },
+            });
+        };
+        wedge("ConeInnerAngle", inner, 0.0, outer, INNER_COLOR);
+        wedge("ConeOuterAngle", outer, inner, FULL_CIRCLE, OUTER_COLOR);
+    }
+    gizmo
+}
+
+pub(crate) fn listener_2d(pose: Pose2D) -> Gizmo {
+    let origin = pose.position.extend(0.0);
+    let axis = |dir: Vec2, color: Color| ToolShape::Line {
+        from: origin.to_array(),
+        to: pose.point(dir * AXIS_LENGTH).extend(0.0).to_array(),
+        color,
+        overlay: true,
+    };
+    Gizmo {
+        shapes: vec![axis(Vec2::Y, FORWARD_COLOR), axis(Vec2::X, UP_COLOR)],
         handles: Vec::new(),
     }
 }

@@ -5,11 +5,11 @@ use glam::Vec3;
 use super::{at, double, fields};
 use crate::spatial::{
     fields::Fields,
-    geometry::{Pose, Segment},
+    geometry::{Pose, Pose2D, Segment},
     paths::Placed,
-    room::{PORTAL, ROOM, ZONE_3D},
+    room::{PORTAL, ROOM, ZONE_2D, ZONE_3D},
     scene::Attached,
-    source::{LISTENER, SOURCE},
+    source::{LISTENER, LISTENER_2D, SOURCE},
 };
 
 const HALL: Vec3 = Vec3::ZERO;
@@ -30,6 +30,7 @@ fn shape(name: &str) -> PropertyValue {
 fn attached(component: &str, fields: Fields) -> Attached {
     Attached {
         component: component.to_owned(),
+        enabled: true,
         fields,
     }
 }
@@ -186,4 +187,77 @@ fn a_component_the_graph_does_not_read_adds_nothing() {
     let mut placed = Placed::default();
     placed.add_node(&[attached(SOURCE, Fields::default())], at(YARD));
     assert!(placed.ways(HALL, no_material).is_empty());
+}
+
+#[test]
+fn scaled_3d_and_2d_rooms_and_portals_route_acoustic_paths() {
+    // 3D room uses node scale: radius 1.0 scaled 12x contains listener at x = 8.0.
+    let mut placed_3d = Placed::default();
+    placed_3d.add_node(
+        &[
+            attached(ROOM, fields([("Name", text("ScaledHall"))])),
+            attached(ZONE_3D, fields([("Shape", shape("Sphere")), ("Radius", double(1.0))])),
+        ],
+        Pose {
+            position: HALL,
+            rotation: glam::Quat::IDENTITY,
+            scale: Vec3::splat(12.0),
+        },
+    );
+    placed_3d.add_node(&[attached(LISTENER, Fields::default())], at(Vec3::new(8.0, 0.0, 0.0)));
+    placed_3d.add_node(&[attached(LISTENER, Fields::default())], at(Vec3::new(20.0, 0.0, 0.0)));
+    let ways_3d = placed_3d.ways(HALL, no_material);
+    assert_eq!(ways_3d.len(), 2);
+    assert_ne!(
+        ways_3d[0].color, ways_3d[1].color,
+        "listener at x=8 is inside scaled 12m hall while x=20 is outdoors"
+    );
+
+    // 2D rooms + open portal use RoomGraph2D and Zone2D scale cleanly.
+    let mut placed_2d = Placed::default();
+    placed_2d.add_node_2d(
+        &[
+            attached(ROOM, fields([("Name", text("Hall2D"))])),
+            attached(
+                ZONE_2D,
+                fields([
+                    ("Shape", shape("Rect")),
+                    ("Size", PropertyValue::vec2(glam::Vec2::new(4.0, 4.0))),
+                ]),
+            ),
+        ],
+        Pose2D {
+            position: glam::Vec2::ZERO,
+            rotation: 0.0,
+            scale: glam::Vec2::new(2.0, 2.0),
+        },
+    );
+    placed_2d.add_node_2d(
+        &[
+            attached(ROOM, fields([("Name", text("Yard2D"))])),
+            attached(ZONE_2D, fields([("Shape", shape("Circle")), ("Radius", double(5.0))])),
+        ],
+        Pose2D::from_tr(glam::Vec2::new(30.0, 0.0), 0.0),
+    );
+    placed_2d.add_node_2d(
+        &[
+            attached(
+                PORTAL,
+                fields([
+                    ("Name", text("Gate2D")),
+                    ("FrontRoom", text("Hall2D")),
+                    ("BackRoom", text("Yard2D")),
+                    ("Openness", double(1.0)),
+                ]),
+            ),
+            attached(ZONE_2D, fields([("Shape", shape("Circle")), ("Radius", double(1.0))])),
+        ],
+        Pose2D::from_tr(glam::Vec2::new(15.0, 6.0), 0.0),
+    );
+    placed_2d.add_node_2d(
+        &[attached(LISTENER_2D, Fields::default())],
+        Pose2D::from_tr(glam::Vec2::new(30.0, 0.0), 0.0),
+    );
+    let ways_2d = placed_2d.ways_2d(glam::Vec2::ZERO, no_material);
+    assert_eq!(ways_2d.len(), 2, "diffracted 2D route bends through portal crossing");
 }

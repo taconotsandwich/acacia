@@ -51,6 +51,25 @@ impl FadeState {
         self.advance_frames(1)
     }
 
+    /// Total duration of this fade envelope in samples (`0` if instant).
+    pub fn duration_samples(&self) -> u32 {
+        self.duration
+    }
+
+    /// Samples elapsed within the current fade envelope.
+    pub fn elapsed_samples(&self) -> u32 {
+        self.elapsed.min(self.duration)
+    }
+
+    /// Normalized linear progress (`0.0..=1.0`, `1.0` when complete or instant).
+    pub fn progress(&self) -> f32 {
+        if !self.active || self.duration == 0 {
+            1.0
+        } else {
+            (self.elapsed as f32 / self.duration as f32).clamp(0.0, 1.0)
+        }
+    }
+
     pub fn advance_frames(&mut self, frames: u32) -> f32 {
         if !self.active {
             return self.current;

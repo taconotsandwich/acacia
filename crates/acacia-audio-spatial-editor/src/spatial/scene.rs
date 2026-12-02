@@ -4,18 +4,22 @@
 use acacia_editor_protocol::routes::api::{
     INSPECTION_INSPECTOR_INSPECT, INSPECTION_INSPECTOR_SET_VALUE, WORLD_SELECTION_ACTIVE,
     WORLD_WORLD_NODES_GET_CHILDREN, WORLD_WORLD_NODES_GET_NODE, WORLD_WORLD_NODES_GET_ROOT_NODES,
-    WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+    WORLD_WORLD_NODES_GET_TRANSFORM2_D, WORLD_WORLD_NODES_GET_TRANSFORM3_D,
 };
 use acacia_editor_rs::{EditorContext, PropertyValue};
 use serde_json::{Value, json};
 
-use super::{fields::Fields, geometry::Pose, handle::FieldValue};
-use acacia_core::NodePose3D;
+use super::{
+    fields::Fields,
+    geometry::{Pose, Pose2D, WorldPose},
+    handle::FieldValue,
+};
 
 /// One component a node holds and its values.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Attached {
     pub(crate) component: String,
+    pub(crate) enabled: bool,
     pub(crate) fields: Fields,
 }
 
@@ -23,7 +27,7 @@ pub(crate) struct Attached {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Selected {
     pub(crate) node: String,
-    pub(crate) pose: Pose,
+    pub(crate) pose: WorldPose,
     pub(crate) attached: Vec<Attached>,
 }
 
@@ -47,12 +51,13 @@ pub(crate) fn inspected(node: &str) -> Result<Vec<Attached>, String> {
     Ok(attached(&inspected))
 }
 
-/// The active selected node, when it has a place in the 3D world.
+/// The active selected node, when it has a 2D or 3D place in the world.
 pub(crate) fn selected() -> Result<Option<Selected>, String> {
     let Some(node) = active()? else {
         return Ok(None);
     };
-    let Some(pose) = pose(&EditorContext::current()?, &node)? else {
+    let context = EditorContext::current()?;
+    let Some(pose) = world_pose(&context, &node)? else {
         return Ok(None);
     };
     Ok(Some(Selected {
@@ -87,19 +92,39 @@ fn gather(context: &EditorContext, listed: &Value, nodes: &mut Vec<WorldNode>) -
     Ok(())
 }
 
-/// The world pose of `node`. `None` when it has no 3D transform.
-pub(crate) fn pose_of(node: &str) -> Result<Option<Pose>, String> {
-    pose(&EditorContext::current()?, node)
+/// The 2D or 3D world pose of `node`.
+pub(crate) fn world_pose_of(node: &str) -> Result<Option<WorldPose>, String> {
+    world_pose(&EditorContext::current()?, node)
+}
+
+fn world_pose(context: &EditorContext, node: &str) -> Result<Option<WorldPose>, String> {
+    if let Some(p3) = pose(context, node)? {
+        return Ok(Some(WorldPose::ThreeD(p3)));
+    }
+    Ok(pose_2d(context, node)?.map(WorldPose::TwoD))
 }
 
 /// The world pose of `node`. `None` when it has no 3D transform. An ancestor
 /// with none adds nothing, as in the scene view.
 fn pose(context: &EditorContext, node: &str) -> Result<Option<Pose>, String> {
+    pose_chain(context, node, WORLD_WORLD_NODES_GET_TRANSFORM3_D, Pose::composed)
+}
+
+fn pose_2d(context: &EditorContext, node: &str) -> Result<Option<Pose2D>, String> {
+    pose_chain(context, node, WORLD_WORLD_NODES_GET_TRANSFORM2_D, Pose2D::composed)
+}
+
+fn pose_chain<T: serde::de::DeserializeOwned, P>(
+    context: &EditorContext,
+    node: &str,
+    route: &str,
+    compose: impl FnOnce(Vec<T>) -> P,
+) -> Result<Option<P>, String> {
     let read = |node: &str| {
         context
-            .invoke(WORLD_WORLD_NODES_GET_TRANSFORM3_D, json!({ "node": node }))
+            .invoke(route, json!({ "node": node }))
             .ok()
-            .and_then(|value| serde_json::from_value::<NodePose3D>(value).ok())
+            .and_then(|value| serde_json::from_value::<T>(value).ok())
     };
     let Some(own) = read(node) else {
         return Ok(None);
@@ -109,7 +134,7 @@ fn pose(context: &EditorContext, node: &str) -> Result<Option<Pose>, String> {
     loop {
         let info = context.invoke(WORLD_WORLD_NODES_GET_NODE, json!({ "node": current }))?;
         let Some(parent) = info["parent"].as_str() else {
-            return Ok(Some(Pose::composed(chain)));
+            return Ok(Some(compose(chain)));
         };
         chain.extend(read(parent));
         current = parent.to_owned();
@@ -125,6 +150,7 @@ pub(crate) fn attached(inspected: &Value) -> Vec<Attached> {
         .iter()
         .filter_map(|component| {
             let name = component["schema"]["componentType"]["stableId"].as_str()?;
+            let enabled = component["enabled"].as_bool().unwrap_or(true);
             let properties = component["properties"].as_array().unwrap_or(&empty);
             let fields = properties.iter().filter_map(|property| {
                 let path = property["schema"]["path"].as_str()?;
@@ -133,6 +159,7 @@ pub(crate) fn attached(inspected: &Value) -> Vec<Attached> {
             });
             Some(Attached {
                 component: name.to_owned(),
+                enabled,
                 fields: Fields::new(fields),
             })
         })

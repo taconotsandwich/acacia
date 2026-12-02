@@ -70,6 +70,7 @@ impl EditorWindow for AudioProfilerWindow {
                 ("profiler_voices", &text.voices),
                 ("profiler_events", &text.events),
                 ("profiler_banks", &text.banks),
+                ("profiler_spatial", &text.spatial),
             ],
         )
     }

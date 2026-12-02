@@ -43,21 +43,39 @@ impl SpatialTool {
 
     /// The gizmos of `selected`, showing the drag in progress.
     fn gizmos(&self, selected: &Selected) -> Vec<Gizmo> {
-        let zone = selected
+        let preview_zone_2d = selected
+            .attached
+            .iter()
+            .find(|attached| attached.component == super::room::ZONE_2D)
+            .map(|attached| {
+                (
+                    self.previewed(&selected.node, &attached.component, &attached.fields)
+                        .unwrap_or_else(|| attached.fields.clone()),
+                    attached.enabled,
+                )
+            });
+        let preview_zone_3d = selected
             .attached
             .iter()
             .find(|attached| attached.component == super::room::ZONE_3D)
             .map(|attached| {
-                self.previewed(&selected.node, &attached.component, &attached.fields)
-                    .unwrap_or_else(|| attached.fields.clone())
+                (
+                    self.previewed(&selected.node, &attached.component, &attached.fields)
+                        .unwrap_or_else(|| attached.fields.clone()),
+                    attached.enabled,
+                )
             });
+        let zones = super::room::ZoneAttachment {
+            zone_2d: preview_zone_2d.as_ref().map(|(fields, en)| (fields, *en)),
+            zone_3d: preview_zone_3d.as_ref().map(|(fields, en)| (fields, *en)),
+        };
         selected
             .attached
             .iter()
             .filter_map(|attached| {
                 let previewed = self.previewed(&selected.node, &attached.component, &attached.fields);
                 let fields = previewed.as_ref().unwrap_or(&attached.fields);
-                gizmo::of_with_zone(&attached.component, fields, zone.as_ref(), selected.pose)
+                gizmo::of_world(&attached.component, fields, zones, selected.pose)
             })
             .collect()
     }
@@ -87,7 +105,7 @@ impl SpatialTool {
     "acacia-audio.spatial",
     name = "Spatial Audio",
     icon = "package://acacia-audio/spatial/gizmo.png",
-    dimensions = ["3d"]
+    dimensions = ["2d", "3d"]
 )]
 impl EditorTool for SpatialTool {
     fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, String> {
@@ -131,9 +149,22 @@ impl EditorTool for SpatialTool {
                 cross(handle.at, self.eye, HANDLE_COLOR, &mut handle_segments);
             }
         }
-        let holds_source = |attached: &scene::Attached| attached.component == source::SOURCE;
-        if selected.attached.iter().any(holds_source) {
-            handle_segments.extend(paths::from_source(selected.pose.position)?);
+        let is_source_3d = selected
+            .attached
+            .iter()
+            .any(|attached| attached.component == source::SOURCE);
+        let is_source_2d = selected
+            .attached
+            .iter()
+            .any(|attached| attached.component == source::SOURCE_2D);
+        match (selected.pose, is_source_3d, is_source_2d) {
+            (super::geometry::WorldPose::ThreeD(pose), true, _) => {
+                handle_segments.extend(paths::from_source_3d(pose.position)?);
+            }
+            (super::geometry::WorldPose::TwoD(pose), _, true) => {
+                handle_segments.extend(paths::from_source_2d(pose.position)?);
+            }
+            _ => {}
         }
         for segment in handle_segments {
             draw.line(segment.from.to_array(), segment.to.to_array(), segment.color, true)?;
