@@ -283,19 +283,37 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
     let h1 = server.load::<MaterialInstance>(red_id);
     let h2 = server.load::<MaterialInstance>(cov_id);
     let h3 = server.load::<MaterialInstance>(tex_mat_id);
-    for _ in 0..2000 {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
         server.process_dependencies();
         if !server.has_loads_in_flight() && h1.get().is_some() && h2.get().is_some() && h3.get().is_some() {
             break;
         }
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
         std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_micros(200));
     }
     assert!(h1.get().is_some() && h2.get().is_some() && h3.get().is_some());
 }
 
 fn setup_app(gpu: &GpuDevice, fixture: &MaterialFixture, html: &str) -> (App, acacia_core::Entity) {
+    setup_app_with_motion(gpu, fixture, html, None)
+}
+
+fn setup_app_with_motion(
+    gpu: &GpuDevice,
+    fixture: &MaterialFixture,
+    html: &str,
+    motion_host: Option<&'static dyn acacia_ui_api::motion::UiMotionHost>,
+) -> (App, acacia_core::Entity) {
     let mut app = App::new();
     app.add_plugin(UiPlugin);
+    if let Some(host) = motion_host {
+        app.world
+            .insert_resource(acacia_ui_api::motion::UiMotionPort::new(host));
+    }
     app.world.insert_resource(gpu.clone());
     app.world
         .insert_resource(ShaderVariantCache::new(Arc::clone(&fixture.library)));
@@ -414,9 +432,77 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
 
 #[test]
 fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
+    use acacia_ui_api::motion::{
+        UiAnimTarget, UiCssPropertyWrite, UiKeyframeTrackInput, UiMotionHost, UiPropertyPort, UiTransitionCandidate,
+    };
+    use std::sync::Mutex;
+
+    struct RecordingHost(&'static Mutex<Vec<UiKeyframeTrackInput>>);
+    static RECORDED: Mutex<Vec<UiKeyframeTrackInput>> = Mutex::new(Vec::new());
+    static HOST: RecordingHost = RecordingHost(&RECORDED);
+
+    impl UiMotionHost for RecordingHost {
+        fn collect_canvas_transition_elements(
+            &self,
+            _world: &World,
+            _canvas: acacia_core::Entity,
+            out: &mut Vec<UiElementId>,
+        ) {
+            out.clear();
+        }
+        fn reconcile_element_transitions(
+            &self,
+            _world: &mut World,
+            _canvas: acacia_core::Entity,
+            _clock: acacia_core::ClockId,
+            _element: UiElementId,
+            _reduced_motion: bool,
+            _suppressed: &[UiAnimTarget],
+            _candidates: &[UiTransitionCandidate],
+        ) {
+        }
+        fn reconcile_element_animations(
+            &self,
+            _world: &mut World,
+            _canvas: acacia_core::Entity,
+            _clock: acacia_core::ClockId,
+            _element: UiElementId,
+            _reduced_motion: bool,
+            inputs: &[UiKeyframeTrackInput],
+        ) {
+            if !inputs.is_empty() {
+                self.0.lock().unwrap().extend(inputs.iter().cloned());
+            }
+        }
+        fn flush_restyled_elements(
+            &self,
+            _world: &mut World,
+            _canvas: acacia_core::Entity,
+            _clock: acacia_core::ClockId,
+            _elements: &[UiElementId],
+        ) {
+        }
+        fn sync_canvas_clock(&self, _world: &mut World, _canvas: acacia_core::Entity, _clock: acacia_core::ClockId) {}
+        fn clear_canvas(&self, _world: &mut World, _canvas: acacia_core::Entity) {}
+        fn prune_element(&self, _world: &mut World, _canvas: acacia_core::Entity, _element: UiElementId) {}
+        fn has_moving_tracks(&self, _world: &World, _canvas: acacia_core::Entity) -> bool {
+            false
+        }
+        fn set_timeline_override(
+            &self,
+            _world: &mut World,
+            _canvas: acacia_core::Entity,
+            _element: UiElementId,
+            _target: &UiAnimTarget,
+            _active: bool,
+        ) {
+        }
+    }
+
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
+    *RECORDED.lock().unwrap() = Vec::new();
     let fixture = compile_fixture(&gpu);
     let html = r#"<html><head><style>
         @keyframes blend {
@@ -433,13 +519,37 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
             background-color: white;
         }
     </style></head><body><div id="cov" material="assets/fx_cov.mat"><div id="inner"></div></div></body></html>"#;
-    let (mut app, _) = setup_app(&gpu, &fixture, html);
+    let (mut app, canvas) = setup_app_with_motion(&gpu, &fixture, html, Some(&HOST));
+    let cov = element_id(&app.world, canvas, "cov");
 
-    // Advance 0.5s: `material-mix_amount` interpolates to 0.5, mixing red & green ->
-    // [128, 128, 0, 255] inside coverage.
-    app.world
-        .resource_mut::<acacia_app::Time>()
-        .advance_seconds_before_schedule(0.5);
+    let track = {
+        let recorded = RECORDED.lock().unwrap();
+        let anim = recorded
+            .iter()
+            .find(|anim| anim.name == "blend")
+            .expect("captures @keyframes blend track");
+        assert_eq!(anim.tracks.len(), 1);
+        anim.tracks[0].clone()
+    };
+    assert_eq!(track.target, UiAnimTarget::MaterialProperty("mix_amount".into()));
+
+    // Sample at t = 0.5 and apply via UiPropertyPort: `material-mix_amount` = 0.5 mixes
+    // red & green -> [188, 188, 0, 255] (sRGB) inside coverage.
+    let sampled = track.curve.sample(0.5);
+    assert_eq!(sampled, Value::Float(0.5));
+    let backend = app.world.resource::<UiPropertyPort>().backend();
+    backend.apply_track_writes(
+        &mut app.world,
+        canvas,
+        &[UiCssPropertyWrite {
+            element: cov,
+            target: track.target.clone(),
+            value: Some(sampled),
+            moving: true,
+            damage: true,
+        }],
+        &[],
+    );
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
 

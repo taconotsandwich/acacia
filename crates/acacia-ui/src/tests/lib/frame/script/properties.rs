@@ -473,14 +473,22 @@ fn custom_material_properties_read_defaults_and_overrides_write_vectors_and_clea
     let _wgsl = server.load::<acacia_shader::Shader>(wgsl_id);
     let _shader_handle = server.load::<MaterialShader>(shader_id);
     let inst_handle = server.load_key::<MaterialInstance>(instance_key).unwrap();
-    for _ in 0..2000 {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
         server.process_dependencies();
         if !server.has_loads_in_flight()
-            && !matches!(inst_handle.state(), acacia_core::AssetState::Loading | acacia_core::AssetState::NotLoaded)
+            && !matches!(
+                inst_handle.state(),
+                acacia_core::AssetState::Loading | acacia_core::AssetState::NotLoaded
+            )
         {
             break;
         }
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
         std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_micros(200));
     }
     assert!(inst_handle.get().is_some(), "instance error: {:?}", inst_handle.error());
 

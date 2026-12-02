@@ -33,7 +33,7 @@ acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-shader-test-support = { path = "../acacia-shader-test-support" }
 acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
-acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"] }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-ui-draw = { path = "../acacia-ui-draw" }
