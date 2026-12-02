@@ -356,6 +356,15 @@ impl SpecifiedValue {
         environment: &CustomProperties,
         context: &units::Context,
     ) -> Result<ComputedValue<'_>, Box<StyleDiagnostic>> {
+        self.compute_with_color(environment, context, acacia_core::Color::BLACK)
+    }
+
+    pub(crate) fn compute_with_color(
+        &self,
+        environment: &CustomProperties,
+        context: &units::Context,
+        current_color: acacia_core::Color,
+    ) -> Result<ComputedValue<'_>, Box<StyleDiagnostic>> {
         match &self.reading {
             Reading::Parsed(parsed) => Ok(ComputedValue {
                 value: Cow::Borrowed(parsed),
@@ -363,12 +372,20 @@ impl SpecifiedValue {
             }),
             Reading::Deferred => {
                 let (css, dependencies) = self.resolve_deferred(environment, context)?;
-                self.read(&css)
-                    .map(|value| ComputedValue {
-                        value: Cow::Owned(value),
-                        dependencies,
+                let parsed = self
+                    .read(&css)
+                    .or_else(|| {
+                        let resolved = crate::parser::color::substitute_currentcolor(
+                            &css,
+                            &crate::parser::color::format_resolved_color(current_color),
+                        )?;
+                        self.read(&resolved)
                     })
-                    .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))
+                    .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))?;
+                Ok(ComputedValue {
+                    value: Cow::Owned(parsed),
+                    dependencies,
+                })
             }
             Reading::MaterialValue(_) => Err(self.refused(StyleRefusal::UnsupportedValue)),
             Reading::WideKeyword(CssWideKeyword::Initial) => {
@@ -429,7 +446,7 @@ impl SpecifiedValue {
         }
         match &self.target {
             DeclarationTarget::Longhand(_) => {
-                let computed = self.compute(environment, context)?;
+                let computed = self.compute_with_color(environment, context, style.color)?;
                 registry::apply(style, &computed.value);
                 Ok(computed.dependencies)
             }
@@ -563,9 +580,9 @@ pub(crate) fn declarations(
     }
     let shorthand = registry::shorthand_canonical_name(name);
     if let Some(keyword) = parse_css_wide_keyword(css) {
-        let longhands = match registry::longhand_id(name) {
+        let longhands = match registry::longhand_id_ascii_ci(name) {
             Some(property) => vec![property],
-            None if shorthand.is_some() => registry::shorthand_longhands(name),
+            None if shorthand.is_some() => registry::shorthand_longhands_ascii_ci(name),
             None => return Err(PropertyError::Unknown),
         };
         return Ok(longhands
@@ -589,17 +606,29 @@ pub(crate) fn declarations(
     // for exactly the values an author would have been refused for at compile
     // time.
     if references.is_empty() && !asks_the_surface && !units::dependencies(css).any() {
-        return Ok(parse_property_value(name, css)?
-            .into_iter()
-            .map(|parsed| Declaration {
-                value: SpecifiedValue::read_here(css, origin, shorthand, parsed),
-                important,
-            })
-            .collect());
+        match parse_property_value(name, css) {
+            Ok(parsed) => {
+                return Ok(parsed
+                    .into_iter()
+                    .map(|parsed| Declaration {
+                        value: SpecifiedValue::read_here(css, origin, shorthand, parsed),
+                        important,
+                    })
+                    .collect());
+            }
+            Err(error) => {
+                let Some(probed) = crate::parser::color::substitute_currentcolor(css, "rgb(0, 0, 0)") else {
+                    return Err(error);
+                };
+                // Validate the rest of the property syntax with a placeholder colour, then
+                // defer evaluation until cascade resolves the element's `color`.
+                parse_property_value(name, &probed)?;
+            }
+        }
     }
-    let longhands = match registry::longhand_id(name) {
+    let longhands = match registry::longhand_id_ascii_ci(name) {
         Some(property) => vec![property],
-        None if shorthand.is_some() => registry::shorthand_longhands(name),
+        None if shorthand.is_some() => registry::shorthand_longhands_ascii_ci(name),
         None => return Err(PropertyError::Unknown),
     };
     Ok(longhands

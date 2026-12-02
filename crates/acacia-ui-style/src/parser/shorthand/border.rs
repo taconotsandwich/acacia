@@ -34,7 +34,7 @@ pub(super) fn expand_border_style<'i>(input: &mut Parser<'i>) -> Result<Vec<CssP
 pub(super) fn expand_border_color<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
-        match input.try_parse(parse_color) {
+        match input.try_parse(parse_color_or_current) {
             Ok(v) => values.push(v),
             Err(()) => break,
         }
@@ -51,7 +51,7 @@ pub(super) fn expand_border_color<'i>(input: &mut Parser<'i>) -> Result<Vec<CssP
     ])
 }
 
-fn parse_border_line<'i>(input: &mut Parser<'i>) -> Result<(LengthPercentage, BorderStyle, Color), ()> {
+fn parse_border_line<'i>(input: &mut Parser<'i>) -> Result<(LengthPercentage, BorderStyle, ColorOrCurrent), ()> {
     let mut width = None;
     let mut style = None;
     let mut color = None;
@@ -69,7 +69,7 @@ fn parse_border_line<'i>(input: &mut Parser<'i>) -> Result<(LengthPercentage, Bo
             continue;
         }
         if color.is_none()
-            && let Ok(v) = input.try_parse(parse_color)
+            && let Ok(v) = input.try_parse(parse_color_or_current)
         {
             color = Some(v);
             continue;
@@ -82,7 +82,7 @@ fn parse_border_line<'i>(input: &mut Parser<'i>) -> Result<(LengthPercentage, Bo
     Ok((
         width.unwrap_or(LengthPercentage::Px(0.0)),
         style.unwrap_or(BorderStyle::None),
-        color.unwrap_or(Color::BLACK),
+        color.unwrap_or(ColorOrCurrent::CurrentColor),
     ))
 }
 
@@ -108,7 +108,7 @@ pub(super) fn expand_border_side<'i>(
     input: &mut Parser<'i>,
     wrap_w: fn(LengthPercentage) -> CssProperty,
     wrap_s: fn(BorderStyle) -> CssProperty,
-    wrap_c: fn(Color) -> CssProperty,
+    wrap_c: fn(ColorOrCurrent) -> CssProperty,
 ) -> Result<Vec<CssProperty>, ()> {
     let (width, style, color) = parse_border_line(input)?;
     Ok(vec![wrap_w(width), wrap_s(style), wrap_c(color)])

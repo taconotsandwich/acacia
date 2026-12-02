@@ -52,6 +52,12 @@ impl Angle {
         Self::from_degrees(turns * DEGREES_PER_TURN)
     }
 
+    /// `gradians` of a circle (400 per full turn) as an angle, unless the
+    /// degrees it works out to are not a finite number.
+    pub fn from_gradians(gradians: f32) -> Option<Self> {
+        Self::from_degrees(gradians * 0.9)
+    }
+
     /// The angle in degrees, which is how it is kept.
     pub fn degrees(self) -> f32 {
         self.degrees
@@ -134,6 +140,8 @@ pub(crate) fn in_angle_unit(value: f32, unit: &str) -> Option<Angle> {
         Angle::from_degrees(value)
     } else if unit.eq_ignore_ascii_case("rad") {
         Angle::from_radians(value)
+    } else if unit.eq_ignore_ascii_case("grad") {
+        Angle::from_gradians(value)
     } else if unit.eq_ignore_ascii_case("turn") {
         Angle::from_turns(value)
     } else {

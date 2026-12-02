@@ -128,13 +128,7 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         | CssProperty::BorderBottomStyle(value)
         | CssProperty::BorderLeftStyle(value) => compound::fmt_border_style(*value).to_string(),
         CssProperty::AccentColor(value) => fmt_auto_color(*value),
-        CssProperty::Color(value)
-        | CssProperty::BackgroundColor(value)
-        | CssProperty::BorderTopColor(value)
-        | CssProperty::BorderRightColor(value)
-        | CssProperty::BorderBottomColor(value)
-        | CssProperty::BorderLeftColor(value)
-        | CssProperty::Fill(value) => fmt_color(*value),
+        CssProperty::Color(value) | CssProperty::BackgroundColor(value) | CssProperty::Fill(value) => fmt_color(*value),
         CssProperty::FontFamily(value) => fmt_font_family(value),
         CssProperty::FontSize(value) => fmt_len(*value),
         CssProperty::FontWeight(value) => value.to_string(),
@@ -153,7 +147,11 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::TextDecorationLine(value) => fmt_text_decoration_line(*value),
         CssProperty::TextDecorationColor(value)
         | CssProperty::OutlineColor(value)
-        | CssProperty::TextStrokeColor(value) => fmt_color_or_current(*value),
+        | CssProperty::TextStrokeColor(value)
+        | CssProperty::BorderTopColor(value)
+        | CssProperty::BorderRightColor(value)
+        | CssProperty::BorderBottomColor(value)
+        | CssProperty::BorderLeftColor(value) => fmt_color_or_current(*value),
         CssProperty::TextDecorationThickness(TextDecorationThickness::Auto) => "auto".to_string(),
         CssProperty::TextDecorationThickness(TextDecorationThickness::Px(px)) => format!("{}px", fmt_num(*px)),
         CssProperty::TextDecorationStyle(value) => fmt_text_decoration_style(*value).to_string(),

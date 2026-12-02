@@ -156,6 +156,8 @@ pub struct ComputedStyle {
     pub accent_color: AutoColor,
     pub background_color: Color,
     pub border_color: Sides<Color>,
+    /// Whether each border side currently tracks the element's own `color` (`currentcolor`).
+    pub border_color_current: Sides<bool>,
     pub border_radius: Corners<LengthPercentage>,
     /// Vertical corner radii for elliptical `border-radius` pairs; tracks
     /// `border_radius` unless explicitly specified otherwise.
@@ -492,6 +494,7 @@ impl Default for ComputedStyle {
             accent_color: AutoColor::Auto,
             background_color: Color::CLEAR,
             border_color: Sides::all(Color::BLACK),
+            border_color_current: Sides::all(true),
             border_radius: Corners::all(LengthPercentage::Px(0.0)),
             border_radius_y: Corners::all(LengthPercentage::Px(0.0)),
 
@@ -645,5 +648,21 @@ impl ComputedStyle {
     /// answer rather than from the two fields separately.
     pub fn overflow(&self) -> OverflowAxes {
         OverflowAxes::used(self.overflow_x, self.overflow_y)
+    }
+
+    /// Resolve any border sides still tracking `currentcolor` to `self.color`.
+    pub(crate) fn sync_current_border_colors(&mut self) {
+        if self.border_color_current.top {
+            self.border_color.top = self.color;
+        }
+        if self.border_color_current.right {
+            self.border_color.right = self.color;
+        }
+        if self.border_color_current.bottom {
+            self.border_color.bottom = self.color;
+        }
+        if self.border_color_current.left {
+            self.border_color.left = self.color;
+        }
     }
 }

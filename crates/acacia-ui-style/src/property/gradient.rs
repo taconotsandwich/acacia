@@ -75,6 +75,28 @@ pub struct GradientStop {
     pub position: Option<LengthPercentage>,
 }
 
+/// The colour space a gradient or `color-mix()` interpolates its stops in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GradientColorSpace {
+    #[default]
+    Srgb,
+    SrgbLinear,
+    Oklab,
+    Oklch,
+    Hsl,
+    Hwb,
+}
+
+/// How hue angles interpolate across a polar colour space (`oklch`, `hsl`, `hwb`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HueInterpolation {
+    #[default]
+    Shorter,
+    Longer,
+    Increasing,
+    Decreasing,
+}
+
 /// An authored gradient: where its colour line runs, and the colours along it.
 ///
 /// The stop list is never shortened or reordered here. Two stops are the
@@ -86,6 +108,10 @@ pub struct Gradient {
     pub geometry: GradientGeometry,
     pub stops: Vec<GradientStop>,
     pub repeating: bool,
+    #[serde(default)]
+    pub color_space: GradientColorSpace,
+    #[serde(default)]
+    pub hue_interpolation: HueInterpolation,
 }
 
 /// The computed value of `background-image`, and of `mask-image`, which is

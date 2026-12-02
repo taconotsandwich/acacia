@@ -210,7 +210,7 @@ fn refuses_a_property_the_style_registry_does_not_define() {
     assert!(set_stylesheet_property(css, "#hud", "z-index", "3").is_ok());
     assert!(set_stylesheet_property(css, "#hud", "margin", "4px").is_ok());
 
-    for property in ["", "  ", "wiggle", "-width", "float", "Width"] {
+    for property in ["", "  ", "wiggle", "-width", "writing-mode", "Width"] {
         assert!(
             set_stylesheet_property(css, "#hud", property, "1px").is_err(),
             "`{property}` is not a property this engine implements"

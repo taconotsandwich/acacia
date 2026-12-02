@@ -309,7 +309,7 @@ fn parse_material_property_input<'i>(input: &mut Parser<'i>) -> Result<acacia_va
         return Ok(vec_val);
     }
     if let Ok(color) = input.try_parse(|i| -> Result<Color, ()> {
-        let c = crate::parser::values::parse_color(i)?;
+        let c = crate::parser::color::parse_color(i)?;
         i.expect_exhausted().map_err(|_| ())?;
         Ok(c)
     }) {

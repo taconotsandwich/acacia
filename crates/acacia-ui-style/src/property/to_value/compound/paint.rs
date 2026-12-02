@@ -46,7 +46,7 @@ pub(super) fn drop_shadow(value: DropShadow) -> UiDropShadow {
 }
 
 pub(super) fn gradient(value: &Gradient, out: &mut impl UiValueArena) -> Option<UiGradient> {
-    if value.repeating {
+    if value.repeating || value.color_space != GradientColorSpace::Srgb {
         return None;
     }
     let geometry = match value.geometry {

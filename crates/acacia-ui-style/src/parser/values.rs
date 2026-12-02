@@ -259,113 +259,6 @@ pub(crate) fn parse_z_index<'i>(input: &mut Parser<'i>) -> Result<ZIndex, ()> {
     input.expect_integer().map(ZIndex::Integer).map_err(|_| ())
 }
 
-pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
-    let token = input.next().map_err(|_| ())?;
-    match token {
-        Token::Hash(value) | Token::IDHash(value) => {
-            let (r, g, b, a) = cssparser::color::parse_hash_color(value.as_bytes()).map_err(|_| ())?;
-            Ok(Color {
-                r: f32::from(r) / 255.0,
-                g: f32::from(g) / 255.0,
-                b: f32::from(b) / 255.0,
-                a,
-            })
-        }
-        Token::Ident(name) => {
-            if name.eq_ignore_ascii_case("transparent") {
-                return Ok(Color::CLEAR);
-            }
-            let (r, g, b) = cssparser::color::parse_named_color(name).map_err(|_| ())?;
-            Ok(Color {
-                r: f32::from(r) / 255.0,
-                g: f32::from(g) / 255.0,
-                b: f32::from(b) / 255.0,
-                a: 1.0,
-            })
-        }
-        Token::Function(name) if name.eq_ignore_ascii_case("rgb") || name.eq_ignore_ascii_case("rgba") => input
-            .parse_nested_block(|input| {
-                let r = input.expect_number()?;
-                input.try_parse(|i| i.expect_comma()).ok();
-                let g = input.expect_number()?;
-                input.try_parse(|i| i.expect_comma()).ok();
-                let b = input.expect_number()?;
-                let a = if input.try_parse(|i| i.expect_comma()).is_ok()
-                    || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
-                {
-                    parse_alpha_value(input)
-                } else {
-                    1.0
-                };
-                Ok(Color {
-                    r: r / 255.0,
-                    g: g / 255.0,
-                    b: b / 255.0,
-                    a,
-                })
-            })
-            .map_err(|_: ParseError<()>| ()),
-        Token::Function(name) if name.eq_ignore_ascii_case("hsl") || name.eq_ignore_ascii_case("hsla") => input
-            .parse_nested_block(|input| {
-                let h = input.expect_number()?;
-                input.try_parse(|i| i.expect_comma()).ok();
-                let s = input.expect_percentage()?;
-                input.try_parse(|i| i.expect_comma()).ok();
-                let l = input.expect_percentage()?;
-                let a = if input.try_parse(|i| i.expect_comma()).is_ok()
-                    || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
-                {
-                    parse_alpha_value(input)
-                } else {
-                    1.0
-                };
-                let (r, g, b) = hsl_to_rgb(h, s, l);
-                Ok(Color { r, g, b, a })
-            })
-            .map_err(|_: ParseError<()>| ()),
-        _ => Err(()),
-    }
-}
-
-/// A colour's alpha after its `,` or `/`: a number, or a percentage of
-/// opaque, as CSS Color 4 allows both.
-fn parse_alpha_value(input: &mut Parser<'_>) -> f32 {
-    input
-        .try_parse(|i| i.expect_percentage())
-        .or_else(|_| input.expect_number())
-        .unwrap_or(1.0)
-}
-
-/// Convert HSL to RGB.
-///
-/// * `h` - hue in degrees (0-360)
-/// * `s` - saturation as a unit value (0.0-1.0, from `expect_percentage`)
-/// * `l` - lightness as a unit value (0.0-1.0, from `expect_percentage`)
-///
-/// Returns (r, g, b) each in 0.0-1.0.
-pub(crate) fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
-    let h = ((h % 360.0) + 360.0) % 360.0;
-    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
-    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-    let m = l - c / 2.0;
-
-    let (r1, g1, b1) = if h < 60.0 {
-        (c, x, 0.0)
-    } else if h < 120.0 {
-        (x, c, 0.0)
-    } else if h < 180.0 {
-        (0.0, c, x)
-    } else if h < 240.0 {
-        (0.0, x, c)
-    } else if h < 300.0 {
-        (x, 0.0, c)
-    } else {
-        (c, 0.0, x)
-    };
-
-    (r1 + m, g1 + m, b1 + m)
-}
-
 pub(crate) fn parse_font_family<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     let mut families = Vec::new();
 
@@ -455,16 +348,6 @@ pub(crate) fn parse_text_decoration_line<'i>(input: &mut Parser<'i>) -> Result<T
         return Err(());
     }
     Ok(line)
-}
-
-/// `currentcolor | <color>`, the grammar of every property whose colour may
-/// defer to the element's own `color`: `text-decoration-color` and
-/// `outline-color` both read it.
-pub(crate) fn parse_color_or_current<'i>(input: &mut Parser<'i>) -> Result<ColorOrCurrent, ()> {
-    if input.try_parse(|i| i.expect_ident_matching("currentcolor")).is_ok() {
-        return Ok(ColorOrCurrent::CurrentColor);
-    }
-    parse_color(input).map(ColorOrCurrent::Color)
 }
 
 /// CSS `outline-width`: `<length [0,inf]>`.

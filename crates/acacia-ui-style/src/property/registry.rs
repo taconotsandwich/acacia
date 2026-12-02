@@ -491,6 +491,11 @@ impl UiProperty {
 /// The descriptor for the longhand named `css_name`, or `None` when the name
 /// is a shorthand or is not implemented.
 pub fn descriptor_by_name(css_name: &str) -> Option<&'static UiPropertyDescriptor> {
+    table::DESCRIPTORS.iter().find(|descriptor| descriptor.name == css_name)
+}
+
+/// ASCII case-insensitive lookup of a canonical longhand for CSS parsing.
+pub(crate) fn descriptor_by_name_ascii_ci(css_name: &str) -> Option<&'static UiPropertyDescriptor> {
     table::DESCRIPTORS
         .iter()
         .find(|descriptor| descriptor.name.eq_ignore_ascii_case(css_name))
@@ -508,6 +513,11 @@ pub fn longhand_id(css_name: &str) -> Option<UiPropertyId> {
     descriptor_by_name(css_name).map(UiPropertyDescriptor::id)
 }
 
+/// ASCII case-insensitive lookup of a canonical longhand ID for CSS parsing.
+pub(crate) fn longhand_id_ascii_ci(css_name: &str) -> Option<UiPropertyId> {
+    descriptor_by_name_ascii_ci(css_name).map(UiPropertyDescriptor::id)
+}
+
 /// The CSS name of the canonical longhand `id` identifies, or `None` when no
 /// longhand carries that identifier.
 pub fn longhand_css_name(id: UiPropertyId) -> Option<&'static str> {
@@ -518,7 +528,9 @@ pub fn longhand_css_name(id: UiPropertyId) -> Option<&'static str> {
 ///
 /// A shorthand never reaches the cascade and never receives an identifier.
 pub fn is_shorthand(css_name: &str) -> bool {
-    crate::parser::shorthand::shorthand_expander(css_name).is_some()
+    crate::parser::shorthand::SHORTHANDS
+        .iter()
+        .any(|shorthand| shorthand.name == css_name)
 }
 
 /// Canonical lowercase CSS name of a shorthand, matched ASCII case-insensitively.
@@ -537,24 +549,41 @@ pub fn shorthand_css_names() -> impl Iterator<Item = &'static str> {
 ///
 /// A name that is no shorthand writes nothing.
 pub fn shorthand_longhands(css_name: &str) -> Vec<UiPropertyId> {
+    if css_name == "all" {
+        return all_shorthand_longhands();
+    }
+    crate::parser::shorthand::SHORTHANDS
+        .iter()
+        .find(|shorthand| shorthand.name == css_name)
+        .map(|shorthand| resolve_shorthand_longhands(shorthand.longhands))
+        .unwrap_or_default()
+}
+
+/// ASCII case-insensitive shorthand longhand resolution for CSS parsing.
+pub(crate) fn shorthand_longhands_ascii_ci(css_name: &str) -> Vec<UiPropertyId> {
     if css_name.eq_ignore_ascii_case("all") {
-        return longhands()
-            .iter()
-            .filter(|descriptor| descriptor.name() != "direction")
-            .map(UiPropertyDescriptor::id)
-            .collect();
+        return all_shorthand_longhands();
     }
     crate::parser::shorthand::SHORTHANDS
         .iter()
         .find(|shorthand| shorthand.name.eq_ignore_ascii_case(css_name))
-        .map(|shorthand| {
-            shorthand
-                .longhands
-                .iter()
-                .map(|name| longhand_id(name).expect("a shorthand writes canonical longhands"))
-                .collect()
-        })
+        .map(|shorthand| resolve_shorthand_longhands(shorthand.longhands))
         .unwrap_or_default()
+}
+
+fn all_shorthand_longhands() -> Vec<UiPropertyId> {
+    longhands()
+        .iter()
+        .filter(|descriptor| descriptor.name() != "direction")
+        .map(UiPropertyDescriptor::id)
+        .collect()
+}
+
+fn resolve_shorthand_longhands(names: &[&str]) -> Vec<UiPropertyId> {
+    names
+        .iter()
+        .map(|name| longhand_id(name).expect("a shorthand writes canonical longhands"))
+        .collect()
 }
 
 // ---------------------------------------------------------------------------

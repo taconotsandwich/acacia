@@ -633,3 +633,111 @@ fn an_oblique_angle_is_dropped_rather_than_read_as_the_bare_keyword() {
     assert!(sheet.rules[0].declarations.is_empty());
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn parses_css_color_4_spaces_and_syntaxes() {
+    let close = |c: Color, expected: [f32; 4]| {
+        (c.r - expected[0]).abs() < 0.02
+            && (c.g - expected[1]).abs() < 0.02
+            && (c.b - expected[2]).abs() < 0.02
+            && (c.a - expected[3]).abs() < 0.02
+    };
+
+    for (css, expected) in [
+        ("rgb(100%, 0%, 50%)", [1.0, 0.0, 0.5, 1.0]),
+        ("rgb(100% 0 50% / 50%)", [1.0, 0.0, 0.5, 0.5]),
+        ("rgb(none 255 none)", [0.0, 1.0, 0.0, 1.0]),
+        ("hsl(120deg, 100%, 50%)", [0.0, 1.0, 0.0, 1.0]),
+        ("hsl(200grad 100 50 / 0.25)", [0.0, 1.0, 1.0, 0.25]),
+        ("hsl(none 100% 50%)", [1.0, 0.0, 0.0, 1.0]),
+        ("hwb(0deg 0% 0%)", [1.0, 0.0, 0.0, 1.0]),
+        ("hwb(120deg 20% 20% / 50%)", [0.2, 0.8, 0.2, 0.5]),
+        ("oklab(1 0 0)", [1.0, 1.0, 1.0, 1.0]),
+        ("oklab(0 0 0 / 0.4)", [0.0, 0.0, 0.0, 0.4]),
+        ("oklch(0.62796 0.25768 29.23deg)", [1.0, 0.0, 0.0, 1.0]),
+        ("oklch(0.45201 0.31321 264.05deg)", [0.0, 0.0, 1.0, 1.0]),
+        ("color(srgb 1 0.5 0 / 80%)", [1.0, 0.5, 0.0, 0.8]),
+        ("color(srgb-linear 1 0 0)", [1.0, 0.0, 0.0, 1.0]),
+        ("color(srgb-linear 0.21404 0.21404 0.21404)", [0.5, 0.5, 0.5, 1.0]),
+    ] {
+        match inline_longhand("color", css) {
+            CssProperty::Color(c) => assert!(close(c, expected), "`{css}` parsed to {c:?}"),
+            other => panic!("expected Color from `{css}`, got {other:?}"),
+        }
+    }
+
+    for invalid in [
+        "rgb(100%, 0, 0)",
+        "hwb(0deg, 0%, 0%)",
+        "color(unknown-space 1 0 0)",
+        "rgb(255 0 0, 0.5)",
+    ] {
+        assert!(
+            properties(&format!(".x {{ color: {invalid}; }}")).is_empty(),
+            "`{invalid}` must be refused"
+        );
+    }
+}
+
+#[test]
+fn parses_color_mix_spaces_and_hue_interpolation() {
+    let close = |c: Color, expected: [f32; 4]| {
+        (c.r - expected[0]).abs() < 0.02
+            && (c.g - expected[1]).abs() < 0.02
+            && (c.b - expected[2]).abs() < 0.02
+            && (c.a - expected[3]).abs() < 0.02
+    };
+
+    for (css, expected) in [
+        ("color-mix(in srgb, red, blue)", [0.5, 0.0, 0.5, 1.0]),
+        ("color-mix(in srgb, 25% red, blue)", [0.25, 0.0, 0.75, 1.0]),
+        ("color-mix(in srgb, red 20%, blue 20%)", [0.5, 0.0, 0.5, 0.4]),
+        ("color-mix(in srgb-linear, red, black)", [0.735, 0.0, 0.0, 1.0]),
+        (
+            "color-mix(in hsl shorter hue, hsl(120deg 100% 50%), hsl(240deg 100% 50%))",
+            [0.0, 1.0, 1.0, 1.0],
+        ),
+        (
+            "color-mix(in hsl longer hue, hsl(120deg 100% 50%), hsl(240deg 100% 50%))",
+            [1.0, 0.0, 0.0, 1.0],
+        ),
+        (
+            "color-mix(in hsl increasing hue, hsl(240deg 100% 50%), hsl(120deg 100% 50%))",
+            [1.0, 0.0, 0.0, 1.0],
+        ),
+        (
+            "color-mix(in hsl decreasing hue, hsl(120deg 100% 50%), hsl(240deg 100% 50%))",
+            [1.0, 0.0, 0.0, 1.0],
+        ),
+        // Powerless hue on white carries forward red's hue cleanly.
+        ("color-mix(in hsl, red, white)", [0.875, 0.625, 0.625, 1.0]),
+        // Recursive color-mix (`lime` is #00ff00, whereas CSS `green` is #008000).
+        (
+            "color-mix(in srgb, color-mix(in srgb, red, lime), white)",
+            [0.75, 0.75, 0.5, 1.0],
+        ),
+    ] {
+        match inline_longhand("color", css) {
+            CssProperty::Color(c) => assert!(close(c, expected), "`{css}` -> {c:?}"),
+            other => panic!("expected Color from `{css}`, got {other:?}"),
+        }
+    }
+
+    // Oklab interpolation differs from sRGB interpolation.
+    let CssProperty::Color(oklab_mix) = inline_longhand("color", "color-mix(in oklab, red, blue)") else {
+        panic!("expected oklab color-mix");
+    };
+    assert!(oklab_mix.r > 0.5 && oklab_mix.b > 0.5);
+
+    for invalid in [
+        "color-mix(in srgb longer hue, red, blue)",
+        "color-mix(in oklch longer, red, blue)",
+        "color-mix(in srgb, red 0%, blue 0%)",
+        "color-mix(in srgb, red 150%, blue)",
+    ] {
+        assert!(
+            properties(&format!(".x {{ color: {invalid}; }}")).is_empty(),
+            "`{invalid}` must be refused"
+        );
+    }
+}

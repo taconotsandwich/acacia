@@ -1,9 +1,10 @@
 use crate::property::{
     BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize,
     BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
-    FilterList, FilterOp, Float, GradientGeometry, LinearDirection, ListStyleType, MaskClip, ScrollSnapAlign,
-    ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarMotion, ScrollbarTransition,
-    ShapeRadius, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
+    FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, LinearDirection,
+    ListStyleType, MaskClip, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness,
+    ScrollSnapType, ScrollbarMotion, ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent,
+    TrackRepeat, TrackSize, VerticalAlign,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
@@ -108,6 +109,7 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                 .collect::<Vec<_>>()
                 .join(", ");
             let prefix = if grad.repeating { "repeating-" } else { "" };
+            let interp = fmt_gradient_interpolation(grad.color_space, grad.hue_interpolation);
             match grad.geometry {
                 GradientGeometry::Linear { direction } => {
                     let dir = match direction {
@@ -118,7 +120,7 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                             format!("to {v} {h}")
                         }
                     };
-                    format!("{prefix}linear-gradient({dir}, {stops})")
+                    format!("{prefix}linear-gradient({dir}{interp}, {stops})")
                 }
                 GradientGeometry::Radial { shape, center } => {
                     let shape = match shape {
@@ -126,17 +128,46 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                         UiRadialGradientShape::Ellipse => "ellipse",
                     };
                     format!(
-                        "{prefix}radial-gradient({shape} at {}, {stops})",
+                        "{prefix}radial-gradient({shape} at {}{interp}, {stops})",
                         fmt_background_position(center)
                     )
                 }
                 GradientGeometry::Conic { from, center } => format!(
-                    "{prefix}conic-gradient(from {}deg at {}, {stops})",
+                    "{prefix}conic-gradient(from {}deg at {}{interp}, {stops})",
                     fmt_num(from.degrees()),
                     fmt_background_position(center)
                 ),
             }
         }
+    }
+}
+
+fn fmt_gradient_interpolation(space: GradientColorSpace, hue: HueInterpolation) -> String {
+    if space == GradientColorSpace::Srgb {
+        return String::new();
+    }
+    let space_str = match space {
+        GradientColorSpace::Srgb => "srgb",
+        GradientColorSpace::SrgbLinear => "srgb-linear",
+        GradientColorSpace::Oklab => "oklab",
+        GradientColorSpace::Oklch => "oklch",
+        GradientColorSpace::Hsl => "hsl",
+        GradientColorSpace::Hwb => "hwb",
+    };
+    let polar = matches!(
+        space,
+        GradientColorSpace::Oklch | GradientColorSpace::Hsl | GradientColorSpace::Hwb
+    );
+    if polar && hue != HueInterpolation::Shorter {
+        let hue_str = match hue {
+            HueInterpolation::Shorter => "shorter",
+            HueInterpolation::Longer => "longer",
+            HueInterpolation::Increasing => "increasing",
+            HueInterpolation::Decreasing => "decreasing",
+        };
+        format!(" in {space_str} {hue_str} hue")
+    } else {
+        format!(" in {space_str}")
     }
 }
 

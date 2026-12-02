@@ -8,10 +8,22 @@ fn parse_per_side_border_colors() {
         .iter()
         .map(|d| d.parsed().unwrap().clone())
         .collect();
-    assert!(matches!(props[0], CssProperty::BorderTopColor(c) if (c.r - 1.0).abs() < 0.01));
-    assert!(matches!(props[1], CssProperty::BorderRightColor(c) if (c.g - 1.0).abs() < 0.01));
-    assert!(matches!(props[2], CssProperty::BorderBottomColor(c) if (c.b - 1.0).abs() < 0.01));
-    assert!(matches!(props[3], CssProperty::BorderLeftColor(c) if (c.r - 1.0).abs() < 0.01));
+    assert!(matches!(
+        props[0],
+        CssProperty::BorderTopColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 0.01
+    ));
+    assert!(matches!(
+        props[1],
+        CssProperty::BorderRightColor(ColorOrCurrent::Color(c)) if (c.g - 1.0).abs() < 0.01
+    ));
+    assert!(matches!(
+        props[2],
+        CssProperty::BorderBottomColor(ColorOrCurrent::Color(c)) if (c.b - 1.0).abs() < 0.01
+    ));
+    assert!(matches!(
+        props[3],
+        CssProperty::BorderLeftColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 0.01
+    ));
 }
 
 /// The four per-side colors a `border-color` expansion writes, in the
@@ -23,10 +35,10 @@ fn border_colors(css: &str) -> Vec<Color> {
         .into_iter()
         .enumerate()
         .map(|(index, property)| match (index, property) {
-            (0, CssProperty::BorderTopColor(c))
-            | (1, CssProperty::BorderRightColor(c))
-            | (2, CssProperty::BorderBottomColor(c))
-            | (3, CssProperty::BorderLeftColor(c)) => c,
+            (0, CssProperty::BorderTopColor(ColorOrCurrent::Color(c)))
+            | (1, CssProperty::BorderRightColor(ColorOrCurrent::Color(c)))
+            | (2, CssProperty::BorderBottomColor(ColorOrCurrent::Color(c)))
+            | (3, CssProperty::BorderLeftColor(ColorOrCurrent::Color(c))) => c,
             (_, other) => panic!("expected border color longhand {index}, got {other:?}"),
         })
         .collect()
@@ -464,7 +476,10 @@ fn border_and_border_side_shorthands_expand_correctly() {
     assert_eq!(props.len(), 12);
     assert!(matches!(props[0], CssProperty::BorderTopWidth(LengthPercentage::Px(2.0))));
     assert!(matches!(props[4], CssProperty::BorderTopStyle(BorderStyle::Dashed)));
-    assert!(matches!(props[8], CssProperty::BorderTopColor(c) if (c.r - 1.0).abs() < 1e-4));
+    assert!(matches!(
+        props[8],
+        CssProperty::BorderTopColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 1e-4
+    ));
 
     let side = properties(".x { border-left: solid 3px #00ff00; }");
     assert_eq!(
@@ -472,14 +487,17 @@ fn border_and_border_side_shorthands_expand_correctly() {
         vec![
             CssProperty::BorderLeftWidth(LengthPercentage::Px(3.0)),
             CssProperty::BorderLeftStyle(BorderStyle::Solid),
-            CssProperty::BorderLeftColor(Color {
+            CssProperty::BorderLeftColor(ColorOrCurrent::Color(Color {
                 r: 0.0,
                 g: 1.0,
                 b: 0.0,
                 a: 1.0
-            }),
+            })),
         ]
     );
+
+    let omitted = properties(".x { border-top: 2px solid; }");
+    assert_eq!(omitted[2], CssProperty::BorderTopColor(ColorOrCurrent::CurrentColor));
 
     let bstyle = properties(".x { border-style: solid dotted; }");
     assert_eq!(

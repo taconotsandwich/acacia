@@ -68,7 +68,7 @@ fn a_unit_of_another_dimension_is_neither() {
 #[test]
 fn a_unit_this_engine_does_not_read_is_refused_rather_than_guessed() {
     assert_eq!(
-        parse_angle("100grad"),
+        parse_angle("100gon"),
         None,
         "an angle unit with no reading here is no angle, not a hundred degrees"
     );
@@ -137,4 +137,12 @@ fn a_reading_takes_the_whole_value_and_nothing_more() {
     assert_eq!(parse_angle("45deg banana"), None);
     assert_eq!(parse_time("1s 2s"), None);
     assert_eq!(parse_time(""), None);
+}
+
+#[test]
+fn grad_angles_convert_across_units_and_calc() {
+    assert_eq!(degrees("100grad"), 90.0);
+    assert_eq!(degrees("200GRAD"), 180.0);
+    assert_eq!(degrees("400grad"), 360.0);
+    assert_eq!(degrees("calc(100grad * 2)"), 180.0);
 }

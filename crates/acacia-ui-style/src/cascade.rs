@@ -46,6 +46,9 @@ table-column[sortable] { cursor: pointer; }
 static FONT_SIZE: LazyLock<UiPropertyId> =
     LazyLock::new(|| registry::longhand_id("font-size").expect("`font-size` is a longhand"));
 
+/// The `color` longhand resolved before `currentcolor`-referencing declarations.
+static COLOR: LazyLock<UiPropertyId> = LazyLock::new(|| registry::longhand_id("color").expect("`color` is a longhand"));
+
 static UA_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_CSS).expect("UA stylesheet must parse"));
 
@@ -371,7 +374,32 @@ fn cascade(
         .iter()
         .copied()
         .find(|&index| matched[index].value.longhand() == Some(*FONT_SIZE));
-    if let Some(index) = font_size {
+    style.font_size = match font_size {
+        Some(index) => {
+            apply_declaration(
+                matched[index].value,
+                &environment,
+                &context,
+                &mut style,
+                parent_style,
+                &mut dependencies,
+                &mut diagnostics,
+            );
+            style.font_size
+        }
+        None => style.font_size,
+    };
+    context.font_size = style.font_size;
+    if parent_style.is_none() {
+        style.root_font_size = style.font_size;
+    }
+    context.root_font_size = style.root_font_size;
+
+    let color_winner = winners
+        .iter()
+        .copied()
+        .find(|&index| matched[index].value.longhand() == Some(*COLOR));
+    if let Some(index) = color_winner {
         apply_declaration(
             matched[index].value,
             &environment,
@@ -382,14 +410,9 @@ fn cascade(
             &mut diagnostics,
         );
     }
-    context.font_size = style.font_size;
-    if parent_style.is_none() {
-        style.root_font_size = style.font_size;
-    }
-    context.root_font_size = style.root_font_size;
 
     for &index in &winners {
-        if Some(index) == font_size {
+        if Some(index) == font_size || Some(index) == color_winner {
             continue;
         }
         let value = matched[index].value;
@@ -407,6 +430,7 @@ fn cascade(
         );
     }
 
+    style.sync_current_border_colors();
     style.custom_properties = environment;
     style.custom_dependencies = CustomDependencies::new(reads, declares);
     style.unit_dependencies = dependencies;

@@ -168,11 +168,22 @@ fn block_style(block: &KeyframeBlock, base: &ComputedStyle, context: &units::Con
     let mut style = base.clone();
     let mut declares_timing = false;
     for declaration in &block.declarations {
+        if declaration.longhand() == Some(*COLOR) {
+            let _ = declaration
+                .value
+                .apply_to_style(&base.custom_properties, context, &mut style);
+        }
+    }
+    for declaration in &block.declarations {
         declares_timing |= declaration.longhand() == Some(*ANIMATION_TIMING_FUNCTION);
+        if declaration.longhand() == Some(*COLOR) {
+            continue;
+        }
         let _ = declaration
             .value
             .apply_to_style(&base.custom_properties, context, &mut style);
     }
+    style.sync_current_border_colors();
     // `animation-timing-function` inside a keyframe paces the movement away
     // from that key, in place of the one the animation states. It is a list
     // like every other, and a key is one moment, so the first entry is the one
@@ -228,6 +239,9 @@ fn filled(mut keys: Vec<CurveKey<Value>>, target: &AnimationTarget, base: &Compu
 /// differently from every other longhand it may declare.
 static ANIMATION_TIMING_FUNCTION: std::sync::LazyLock<UiPropertyId> =
     std::sync::LazyLock::new(|| registry::longhand_id("animation-timing-function").expect("a canonical longhand"));
+
+static COLOR: std::sync::LazyLock<UiPropertyId> =
+    std::sync::LazyLock::new(|| registry::longhand_id("color").expect("a canonical longhand"));
 
 #[cfg(test)]
 #[path = "tests/keyframes/mod.rs"]

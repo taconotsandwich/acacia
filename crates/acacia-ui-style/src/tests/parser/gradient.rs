@@ -236,3 +236,52 @@ fn a_border_image_source_is_never_a_gradient() {
         CssProperty::BorderImageSource("frame.png".to_string())
     );
 }
+
+#[test]
+fn gradients_parse_color_interpolation_methods_and_format() {
+    let grad = gradient("linear-gradient(in oklab, red, blue)");
+    assert_eq!(grad.color_space, GradientColorSpace::Oklab);
+    assert_eq!(grad.hue_interpolation, HueInterpolation::Shorter);
+    assert_eq!(
+        CssProperty::BackgroundImage(BackgroundImage::Gradient(grad)).format_css(),
+        "linear-gradient(180deg in oklab, #ff0000, #0000ff)"
+    );
+
+    let grad2 = gradient("linear-gradient(to right in oklch longer hue, red, blue)");
+    assert_eq!(grad2.color_space, GradientColorSpace::Oklch);
+    assert_eq!(grad2.hue_interpolation, HueInterpolation::Longer);
+    assert_eq!(
+        grad2.geometry,
+        GradientGeometry::Linear {
+            direction: degrees(90.0)
+        }
+    );
+    assert_eq!(
+        CssProperty::BackgroundImage(BackgroundImage::Gradient(grad2)).format_css(),
+        "linear-gradient(90deg in oklch longer hue, #ff0000, #0000ff)"
+    );
+
+    let grad3 = gradient("radial-gradient(in srgb-linear circle at 25% 75%, red, blue)");
+    assert_eq!(grad3.color_space, GradientColorSpace::SrgbLinear);
+    assert!(matches!(
+        grad3.geometry,
+        GradientGeometry::Radial {
+            shape: UiRadialGradientShape::Circle,
+            ..
+        }
+    ));
+
+    let grad4 = gradient("conic-gradient(from 45deg in hsl increasing hue, red, blue)");
+    assert_eq!(grad4.color_space, GradientColorSpace::Hsl);
+    assert_eq!(grad4.hue_interpolation, HueInterpolation::Increasing);
+
+    for bad in [
+        "linear-gradient(in oklch red, blue)",
+        "linear-gradient(in srgb longer hue, red, blue)",
+        "linear-gradient(in madeup, red, blue)",
+    ] {
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(&format!(".x {{ background-image: {bad}; }}"));
+        assert!(sheet.rules[0].declarations.is_empty(), "`{bad}` must fail");
+        assert!(!diags.is_empty());
+    }
+}

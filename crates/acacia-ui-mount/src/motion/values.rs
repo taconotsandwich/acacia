@@ -196,16 +196,14 @@ pub(super) fn read(
         UiPropertyValueShape::Position => geometry::position(state, index, &parsed, metrics).map(Value::Vec2),
         UiPropertyValueShape::Color { linear } => {
             let color = match parsed {
-                CssProperty::Color(v)
-                | CssProperty::BackgroundColor(v)
-                | CssProperty::Fill(v)
+                CssProperty::Color(v) | CssProperty::BackgroundColor(v) | CssProperty::Fill(v) => v,
+                CssProperty::OutlineColor(v)
+                | CssProperty::TextDecorationColor(v)
+                | CssProperty::TextStrokeColor(v)
                 | CssProperty::BorderTopColor(v)
                 | CssProperty::BorderRightColor(v)
                 | CssProperty::BorderBottomColor(v)
-                | CssProperty::BorderLeftColor(v) => v,
-                CssProperty::OutlineColor(v)
-                | CssProperty::TextDecorationColor(v)
-                | CssProperty::TextStrokeColor(v) => v.resolve(style.color),
+                | CssProperty::BorderLeftColor(v) => v.resolve(style.color),
                 _ => return None,
             };
             if linear {

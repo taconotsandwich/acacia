@@ -17,6 +17,7 @@ pub(crate) mod advanced;
 pub(crate) mod animation;
 mod at_rule;
 pub(crate) mod clip_path;
+pub(crate) mod color;
 pub(crate) mod filter;
 pub(crate) mod gradient;
 pub(crate) mod grid_tracks;
@@ -29,6 +30,7 @@ pub(crate) mod values;
 
 use advanced::*;
 use animation::*;
+use color::*;
 use values::*;
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -509,7 +511,7 @@ fn parse_property<'i>(name: &str, input: &mut Parser<'i>) -> Result<Vec<CssPrope
     if let Some(expand) = shorthand::shorthand_expander(name) {
         return expand(input).map_err(|()| PropertyError::UnsupportedValue);
     }
-    let descriptor = registry::descriptor_by_name(name).ok_or(PropertyError::Unknown)?;
+    let descriptor = registry::descriptor_by_name_ascii_ci(name).ok_or(PropertyError::Unknown)?;
     descriptor
         .parse(input)
         .map(|property| vec![property])

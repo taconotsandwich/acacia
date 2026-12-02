@@ -80,10 +80,10 @@ pub enum CssProperty {
     AccentColor(AutoColor),
     BackgroundColor(Color),
 
-    BorderTopColor(Color),
-    BorderRightColor(Color),
-    BorderBottomColor(Color),
-    BorderLeftColor(Color),
+    BorderTopColor(ColorOrCurrent),
+    BorderRightColor(ColorOrCurrent),
+    BorderBottomColor(ColorOrCurrent),
+    BorderLeftColor(ColorOrCurrent),
 
     BorderTopLeftRadius(CornerRadius),
     BorderTopRightRadius(CornerRadius),
