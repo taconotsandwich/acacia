@@ -188,8 +188,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     let draw_list = world.resource::<UiDrawList>();
     let rects = &draw_list.rect_instances;
-    assert_eq!(rects.len(), 2, "the ring and the child's fill: {rects:?}");
-    assert_eq!(rects[0].position, [8.0, 8.0], "the ring is drawn first");
+    assert_eq!(rects.len(), 2, "the child's fill and the ring: {rects:?}");
+    assert_eq!(rects[0].position, [10.0, 10.0], "the child fill paints before the ring");
+    assert_eq!(rects[1].position, [8.0, 8.0], "the ring paints on top in step 10");
 
     let batch_of = |instance: u32| {
         draw_list
@@ -202,18 +203,19 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
             })
             .expect("every instance is drawn by some batch")
     };
-    let ring_clip = draw_list.scissor(batch_of(0));
+    let child_clip = draw_list.scissor(batch_of(0));
+    assert_eq!(
+        child_clip,
+        Some([10, 10, 40, 20]),
+        "the box's overflow clip cuts what the box holds"
+    );
+    let ring_clip = draw_list.scissor(batch_of(1));
     let uncut = match ring_clip {
         None => true,
         Some([x, y, w, h]) => x <= 8 && y <= 8 && x + w >= 52 && y + h >= 32,
     };
     assert!(
         uncut,
-        "the box's own clip must not cut the ring outside it: {ring_clip:?}"
-    );
-    assert_eq!(
-        draw_list.scissor(batch_of(1)),
-        Some([10, 10, 40, 20]),
-        "while that same clip still cuts what the box holds"
+        "while the box's own clip must not cut the ring outside it: {ring_clip:?}"
     );
 }

@@ -44,7 +44,7 @@ fn ui_block_preserves_ids_zero_through_eighteen_and_reserved_entries() {
         .iter()
         .filter(|row| EventBlock::base(row.id) == EventBlock::UI)
         .collect();
-    assert_eq!(ui_rows.len(), 44);
+    assert_eq!(ui_rows.len(), 45);
 
     for phase in [EventPhase::Start, EventPhase::End, EventPhase::Cancel] {
         let row = lookup_event_row(EventId::UI_KEY, phase).expect("UI_KEY phase should be published");

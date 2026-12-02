@@ -192,7 +192,10 @@ pub struct UiTransitionCandidate {
 pub struct UiCssPropertyWrite {
     pub element: UiElementId,
     pub target: UiAnimTarget,
-    /// `Some(value)` writes the property; `None` restores an absent custom material parameter.
+    /// Cascade layer producing this write (`CssAnimation` vs `CssTransition`).
+    pub layer: UiPropertyWriteLayer,
+    /// `Some(value)` writes the property; `None` restores the cascaded style
+    /// or clears an absent custom material parameter.
     pub value: Option<Value>,
     /// True while the driving animation/transition on this property is still running.
     pub moving: bool,
@@ -378,6 +381,12 @@ mod ecs_ports {
             element: UiElementId,
             target: &UiAnimTarget,
         ) -> bool;
+
+        /// Interpolate two animated values according to `target`'s CSS rules.
+        fn interpolate_target(&self, target: &UiAnimTarget, from: &Value, to: &Value, progress: f32) -> Value {
+            let _ = target;
+            acacia_value::interpolate(from, to, progress)
+        }
 
         fn apply_track_writes(
             &self,

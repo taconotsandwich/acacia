@@ -45,6 +45,7 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
                 overflow: hidden;
                 background-color: #1c2430;
                 border-width: 2px;
+                border-style: solid;
                 border-color: #46607a;
                 border-radius: 6px;
             }

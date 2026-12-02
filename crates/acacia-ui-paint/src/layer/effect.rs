@@ -146,6 +146,22 @@ pub enum UiMaterialRef {
     Asset(acacia_core::AssetId),
 }
 
+/// Where a CSS `mask-image` is positioned and clipped relative to a layer's
+/// canvas bounds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UiMaskPlacement {
+    /// Mask positioning box (`mask-origin`) in element-local coordinates.
+    pub local_origin: [f32; 4],
+    /// Mask painting clip box (`mask-clip`) in element-local coordinates, or
+    /// `None` for `no-clip`.
+    pub local_clip: Option<[f32; 4]>,
+    /// Matrix projecting canvas coordinates back into element-local space.
+    pub canvas_to_local: [f32; 16],
+    /// `mask-size`, `mask-position`, and `mask-repeat` resolved with background
+    /// layout semantics.
+    pub layout: crate::instance::UiBackgroundImageLayout,
+}
+
 /// Custom UI material pass specification carried by [`UiEffect::Shader`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct UiShaderEffect {

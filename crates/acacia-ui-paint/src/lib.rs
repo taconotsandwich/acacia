@@ -58,7 +58,7 @@ pub use instance::{
 };
 pub use layer::{
     COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite, UiLayerId,
-    UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, UiMaskSource, UiMaterialRef, UiShaderEffect,
+    UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, UiMaskPlacement, UiMaskSource, UiMaterialRef, UiShaderEffect,
     padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
 };
 pub use material::UiMaterialGpuCache;

@@ -9,6 +9,7 @@ pub mod custom;
 pub mod custom_state;
 pub mod dimension;
 pub mod env;
+mod important;
 pub mod keyframes;
 pub mod media;
 pub mod parser;
@@ -24,7 +25,7 @@ pub mod transition;
 pub mod units;
 
 pub use acacia_ui_api::{UiPropertyId, UiStateId};
-pub use animation::{AnimationTarget, Composited, Sample, Segment};
+pub use animation::{AnimationTarget, Composited, Sample, Segment, interpolate};
 pub use authoring::{
     STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION, keyword_identity, keyword_spellings,
     style_authoring_fragment,
@@ -39,6 +40,7 @@ pub use custom::{CustomDependencies, CustomProperties};
 pub use custom_state::{custom_state_id, custom_state_name, intern_custom_state};
 pub use dimension::{Angle, parse_angle, parse_time};
 pub use env::EnvError;
+pub use important::has_important_author_declaration;
 pub use keyframes::{Animation, KeyframeBlock, KeyframesRule, animations};
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
 pub use media::{ColorScheme, HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerPrecision};

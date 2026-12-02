@@ -51,6 +51,7 @@ pub struct UiLayerPlan {
     /// by how far its effect reads.
     pub bounds: [f32; 4],
     pub mask_bounds: [f32; 4],
+    pub mask_placement: Option<super::UiMaskPlacement>,
     /// Raster pixels per canvas unit; large surfaces are sampled at this scale.
     pub raster_scale: [f32; 2],
     /// The corner of the surface the layer occupies, in pixels.
@@ -207,6 +208,7 @@ pub fn ui_layer_plans(
             boundary_clip: layers.boundary_clip(layer),
             bounds: fit.bounds,
             mask_bounds: bounds,
+            mask_placement: layers.mask_placement(layer).cloned(),
             raster_scale: fit.scale,
             content: fit.content,
             surface: fit.surface,

@@ -6,7 +6,7 @@ fn authored_colors_stay_encoded_in_styles_and_decode_for_every_painted_primitive
         <style>
         html, body { margin: 0; width: 100%; height: 100%; }
         #swatch { width: 180px; height: 40px; color: #80808080;
-            background-color: #80808080; border-width: 2px; border-color: #80808080;
+            background-color: #80808080; border-width: 2px; border-style: solid; border-color: #80808080;
             outline: 2px solid #80808080; box-shadow: 0px 0px 4px #80808080;
             font-size: 16px; text-decoration: underline; }
         </style><div id="swatch">Color coverage</div>"#,

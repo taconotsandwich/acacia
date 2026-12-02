@@ -166,7 +166,7 @@ fn inset_shadow_respects_spread_offset_and_inner_padding_clip() {
         &gpu,
         "inset 0 0 0 4px #ff0000",
         10,
-        "border-width: 4px; border-color: #0000ff;",
+        "border-width: 4px; border-style: solid; border-color: #0000ff;",
     );
     assert_pixel(&bordered, [21, 32], [0, 0, 255, 255], 1);
     assert_pixel(&bordered, [25, 32], [255, 0, 0, 255], 1);

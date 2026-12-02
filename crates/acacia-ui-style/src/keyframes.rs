@@ -143,7 +143,7 @@ pub fn compile(
         let (style, timing) = block_declarations_style(&declarations, base, context);
         for target in declared_targets(&declarations) {
             let value = match &target {
-                AnimationTarget::Longhand(id) => registry::descriptor(*id).and_then(|d| d.animatable_value(&style)),
+                AnimationTarget::Longhand(id) => registry::descriptor(*id).and_then(|d| d.keyframe_value(&style)),
                 AnimationTarget::MaterialProperty(name) => style.material_properties.get(name).cloned(),
             };
             let Some(value) = value else {
@@ -221,11 +221,19 @@ fn block_declarations_style(
 /// Multiple declarations for the same longhand at one offset - across duplicate
 /// blocks or through a shorthand - produce one key holding what was last
 /// specified, which is what [`block_declarations_style`] already settled.
+fn is_non_animatable_longhand(id: UiPropertyId) -> bool {
+    registry::descriptor(id)
+        .is_some_and(|row| row.name().starts_with("animation-") || row.name().starts_with("transition-"))
+}
+
 fn declared_targets(declarations: &[crate::specified::Declaration]) -> Vec<AnimationTarget> {
     let mut targets: Vec<AnimationTarget> = declarations
         .iter()
         .filter_map(|declaration| match declaration.target() {
-            crate::specified::DeclarationTarget::Longhand(id) => Some(AnimationTarget::Longhand(*id)),
+            crate::specified::DeclarationTarget::Longhand(id) if !is_non_animatable_longhand(*id) => {
+                Some(AnimationTarget::Longhand(*id))
+            }
+            crate::specified::DeclarationTarget::Longhand(_) => None,
             crate::specified::DeclarationTarget::MaterialProperty(name) => {
                 Some(AnimationTarget::MaterialProperty(name.clone()))
             }
@@ -241,7 +249,7 @@ fn declared_targets(declarations: &[crate::specified::Declaration]) -> Vec<Anima
 fn filled(mut keys: Vec<CurveKey<Value>>, target: &AnimationTarget, base: &ComputedStyle) -> Vec<CurveKey<Value>> {
     keys.sort_by(|left, right| left.time.total_cmp(&right.time));
     let underlying = match target {
-        AnimationTarget::Longhand(id) => registry::descriptor(*id).and_then(|row| row.animatable_value(base)),
+        AnimationTarget::Longhand(id) => registry::descriptor(*id).and_then(|row| row.keyframe_value(base)),
         AnimationTarget::MaterialProperty(name) => base.material_properties.get(name).cloned(),
     };
     let Some(underlying) = underlying else {

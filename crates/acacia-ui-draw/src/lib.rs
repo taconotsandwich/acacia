@@ -9,13 +9,13 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect,
     UiGradientDrawInstance, UiGradientMask, UiGradientQuad, UiGradientStopGpu, UiImageInstance, UiImagePlacement,
-    UiImageSource, UiLayerId, UiMaskMode, UiMaskSource, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList,
-    UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    UiImageSource, UiLayerId, UiMaskMode, UiMaskPlacement, UiMaskSource, UiOverlayDrawList, UiRectInstance,
+    UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue, BorderImageWidthValue, ComputedStyle,
-    Display, FilterOp, LengthPercentage, MaskMode, OutlineStyle, PseudoElement, TextAlign, TextDecorationStyle,
-    Visibility,
+    Display, FilterOp, LengthPercentage, MaskClip, MaskMode, OutlineStyle, PseudoElement, TextAlign,
+    TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
@@ -24,10 +24,14 @@ use acacia_ui_mount::canvas_state::{TextMeasureKey, UiDebugHighlight};
 use acacia_ui_mount::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect};
 use acacia_ui_mount::mounted::generated::GeneratedBoxes;
 use acacia_ui_mount::mounted::{MountedDom, UiDocumentStore};
-use acacia_ui_mount::systems::geometry::boxes::{PaintedBox, background_paint_box, sides_px};
-use acacia_ui_mount::systems::geometry::clip_path::clip_path_shape;
+use acacia_ui_mount::systems::geometry::boxes::{
+    PaintedBox, background_paint_box, constrained_corner_radii, constrained_elliptical_corner_radii,
+    containing_block_width, content_paint_box, has_elliptical_radii, has_nonzero_radii, padding_paint_box, paint_box,
+    scalar_corner_radii,
+};
+use acacia_ui_mount::systems::geometry::clip_path::{clip_path_shape, transform_clip_shape};
 use acacia_ui_mount::systems::geometry::image_values::{
-    image_quad, ui_background_image_layout, ui_image_sampler, ui_object_image_layout,
+    image_quad, ui_background_image_layout, ui_image_sampler, ui_mask_image_layout, ui_object_image_layout,
 };
 pub(crate) use acacia_ui_mount::systems::geometry::linear_rgba;
 use acacia_ui_mount::systems::geometry::resolve_lp;
@@ -40,6 +44,7 @@ use acacia_ui_mount::systems::coordinates::ChildSpace;
 use acacia_ui_mount::systems::{layout::canvas_screen_rect, ui_frame_context};
 
 mod background;
+mod border;
 mod builder;
 mod cache;
 mod decoration;
@@ -52,19 +57,18 @@ mod nine_slice;
 mod outline;
 mod path;
 mod selection;
+mod stacking;
 mod system;
 mod vector;
 
 use background::emit_background_image;
+use border::emit_borders_to_geo;
 use builder::DrawListBuilder;
 use cache::paint_node_cached;
-use generated_text::paint_generated_box;
 use geometry::{
-    ReplacedImage, SelectedRun, TextPositioning, constrain_corner_radii, emit_node_geometry_with_opacity,
-    replay_geometry_with_opacity, replay_geometry_with_style, replay_outline_with_opacity,
+    ReplacedImage, SelectedRun, TextPositioning, emit_node_geometry_with_opacity, replay_geometry_with_opacity,
+    replay_geometry_with_style, replay_outline_with_opacity,
 };
-#[cfg(test)]
-use geometry::{constrained_corner_radii, emit_borders_to_geo};
 use nine_slice::build_nine_slice;
 mod world_text;
 use outline::push_outline;

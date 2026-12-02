@@ -65,6 +65,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
   width: 100px;
   height: 60px;
   border-width: 10px;
+  border-style: solid;
   border-color: rgba(0, 0, 255, 1);
   padding: 5px;
   border-radius: 12px;
@@ -121,13 +122,39 @@ fn a_content_box_background_stops_at_the_inside_of_the_padding() {
 /// the wrong rectangle.
 #[test]
 fn a_clipped_background_image_is_painted_inside_the_same_box() {
-    let doc = clipped_doc("content-box", r#"background-image: url("frames/mat.png");"#);
+    let doc = clipped_doc(
+        "content-box",
+        r#"background-origin: content-box; background-image: url("frames/mat.png");"#,
+    );
     let (mut world, _entity) = input_canvas(&doc, 200, 200);
     ui_paint_system(&mut world);
 
     let painted = painted_image_quads(&world);
     assert_eq!(painted.len(), 1, "one backdrop: {painted:?}");
     assert_eq!(painted[0].0, [15.0, 15.0, 70.0, 30.0]);
+}
+
+#[test]
+fn background_origin_positions_independently_of_background_clip() {
+    let doc = clipped_doc(
+        "content-box",
+        r#"background-origin: padding-box; background-image: url("frames/mat.png");"#,
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_image_quads(&world);
+    assert_eq!(painted.len(), 1);
+    assert_eq!(painted[0].0, [10.0, 10.0, 80.0, 40.0]);
+
+    let list = world.resource::<UiDrawList>();
+    let img_batch = list
+        .batches
+        .iter()
+        .find(|batch| batch.kind == BatchKind::Image)
+        .unwrap();
+    let clip = list.clips.rect(img_batch.clip).unwrap();
+    assert_eq!(clip, [15.0, 15.0, 70.0, 30.0]);
 }
 
 /// An element whose clip has collapsed one axis paints no background at all --
@@ -142,6 +169,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
   width: 20px;
   height: 60px;
   border-width: 10px;
+  border-style: solid;
   border-color: rgba(0, 0, 255, 1);
   background-color: rgba(255, 0, 0, 1);
   background-image: url("frames/mat.png");

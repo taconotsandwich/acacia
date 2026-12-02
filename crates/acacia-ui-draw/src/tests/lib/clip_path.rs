@@ -203,3 +203,126 @@ fn overflow_hidden_with_border_radius_and_rotation_emit_stencil_clip_shapes() {
     ));
     assert!(!draw_list.clips.is_rectangular(rotated_clip));
 }
+
+#[test]
+fn overflow_hidden_clips_to_rounded_padding_box_in_draw_and_hit_test() {
+    let doc = concat!(
+        "<style>",
+        "html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }",
+        "#clipper { position: absolute; left: 0; top: 0; width: 60px; height: 40px;",
+        " border-width: 10px; border-style: solid; border-color: #0000ff;",
+        " border-radius: 20px / 14px; overflow: hidden; }",
+        "#child { width: 80px; height: 60px; background-color: #ff0000; }",
+        "</style>",
+        "<div id=\"clipper\"><div id=\"child\"></div></div>",
+    );
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let clipper = node_index(&world, entity, "#clipper");
+    let child = node_index(&world, entity, "#child");
+    let draw_list = world.resource::<UiDrawList>();
+    let child_clip = draw_list.batches.last().expect("child batch").clip;
+    assert_eq!(
+        draw_list.clips.shape(child_clip),
+        &acacia_ui_paint::ClipShape::RoundedRect {
+            rect: [10.0, 10.0, 60.0, 40.0],
+            radii: [[10.0, 4.0]; 4],
+        },
+        "overflow: hidden must clip to the padding box inset by border width and border radius"
+    );
+
+    let state = canvas(&world, entity);
+    assert_eq!(hit_test_canvas_at(&state, [40.0, 30.0]), Some(child));
+    assert_eq!(
+        hit_test_canvas_at(&state, [5.0, 30.0]),
+        Some(clipper),
+        "border strip sits outside padding-box overflow clip so parent takes the hit"
+    );
+    assert_eq!(
+        hit_test_canvas_at(&state, [11.0, 11.0]),
+        Some(clipper),
+        "corner clipped by inset [10,4] padding-box radius misses child while staying inside parent [20,14] corner"
+    );
+    assert_ne!(
+        hit_test_canvas_at(&state, [2.0, 2.0]),
+        Some(clipper),
+        "point outside elliptical [20,14] border-radius must miss box"
+    );
+}
+
+#[test]
+fn hit_test_respects_elliptical_border_radius_and_transformed_clip_path() {
+    let doc = concat!(
+        "<style>",
+        "html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }",
+        "#card { position: absolute; left: 0; top: 0; width: 100px; height: 60px;",
+        " border-radius: 30px / 15px; background-color: #ff0000; }",
+        "#diamond { position: absolute; left: 10px; top: 80px; width: 80px; height: 80px;",
+        " clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);",
+        " transform: rotate(30deg) scale(2.0, 1.0); background-color: #00ff00; }",
+        "#sheared { position: absolute; left: 120px; top: 20px; width: 60px; height: 60px;",
+        " clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);",
+        " transform: matrix3d(1, 0, 0, 0, 0.5, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); background-color: #0000ff; }",
+        "</style>",
+        "<div id=\"card\"></div><div id=\"diamond\"></div><div id=\"sheared\"></div>",
+    );
+    let (mut world, entity) = input_canvas(doc, 300, 300);
+    ui_paint_system(&mut world);
+
+    let card = node_index(&world, entity, "#card");
+    let diamond = node_index(&world, entity, "#diamond");
+    let sheared = node_index(&world, entity, "#sheared");
+    let state = canvas(&world, entity);
+
+    assert_eq!(hit_test_canvas_at(&state, [50.0, 30.0]), Some(card));
+    assert_eq!(
+        hit_test_canvas_at(&state, [20.0, 3.0]),
+        Some(card),
+        "inside elliptical border-radius arc should hit even near horizontal edge"
+    );
+    assert_ne!(
+        hit_test_canvas_at(&state, [3.0, 3.0]),
+        Some(card),
+        "outside elliptical border-radius with overflow: visible must miss"
+    );
+
+    let draw_list = world.resource::<UiDrawList>();
+    let diamond_clip = draw_list
+        .batches
+        .iter()
+        .find(|batch| {
+            draw_list.clips.contains(batch.clip, [50.0, 120.0]) && !draw_list.clips.contains(batch.clip, [150.0, 50.0])
+        })
+        .expect("diamond clip batch")
+        .clip;
+    let sheared_clip = draw_list
+        .batches
+        .iter()
+        .find(|batch| {
+            draw_list.clips.contains(batch.clip, [150.0, 50.0]) && !draw_list.clips.contains(batch.clip, [50.0, 120.0])
+        })
+        .expect("sheared clip batch")
+        .clip;
+    assert!(matches!(
+        draw_list.clips.shape(sheared_clip),
+        acacia_ui_paint::ClipShape::Transformed { .. } | acacia_ui_paint::ClipShape::Polygon { .. }
+    ));
+
+    for y in (80..=160).step_by(8) {
+        for x in (0..=140).step_by(8) {
+            let pt = [x as f32 + 0.5, y as f32 + 0.5];
+            let hit = hit_test_canvas_at(&state, pt) == Some(diamond);
+            let drawn = draw_list.clips.contains(diamond_clip, pt);
+            assert_eq!(hit, drawn, "rotated+scaled clip-path hit/draw parity failed at {pt:?}");
+        }
+    }
+    for y in (15..=85).step_by(7) {
+        for x in (110..=195).step_by(7) {
+            let pt = [x as f32 + 0.5, y as f32 + 0.5];
+            let hit = hit_test_canvas_at(&state, pt) == Some(sheared);
+            let drawn = draw_list.clips.contains(sheared_clip, pt);
+            assert_eq!(hit, drawn, "matrix3d sheared clip-path hit/draw parity failed at {pt:?}");
+        }
+    }
+}

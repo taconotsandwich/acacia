@@ -202,6 +202,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_TRANSITION, End, S::Bool, Kind::None),
         row(Id::UI_TRANSITION, Cancel, S::Bool, Kind::None),
         row(Id::UI_ANIMATION, Start, S::Bool, Kind::None),
+        row(Id::UI_ANIMATION, Update, S::Bool, Kind::None),
         row(Id::UI_ANIMATION, End, S::Bool, Kind::None),
         row(Id::UI_ANIMATION, Cancel, S::Bool, Kind::None),
         row(Id::UI_LAYOUT, End, S::Bool, Kind::None),

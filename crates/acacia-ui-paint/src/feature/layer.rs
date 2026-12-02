@@ -556,17 +556,20 @@ fn mask_view<'a>(
     extent: [f32; 2],
 ) -> Option<&'a acacia_gpu::api::TextureView> {
     uniform.mask_uv = mask_uv_bounds(plan, extent);
+    uniform.mask_dest = [plan.bounds[0], plan.bounds[1], extent[0], extent[1]];
     let Some((source, _)) = effect.mask.as_ref() else {
         uniform.params[1] = 0.0;
         return None;
     };
-    match source {
+    let (view, natural_size) = match source {
         crate::layer::UiMaskSource::Image(image) => {
             let view = gpu_buffers.image_source_view(image);
             if view.is_none() {
                 uniform.params[1] = 0.0;
+                return None;
             }
-            view
+            let size = gpu_buffers.image_source_size(image).map(|[w, h]| [w as f32, h as f32]);
+            (view, size)
         }
         crate::layer::UiMaskSource::Gradient(grad_mask) => {
             if let Some((stop_start, stop_count)) = gpu_buffers.mask_stop_range(&grad_mask.gradient)
@@ -583,12 +586,28 @@ fn mask_view<'a>(
                     grad_mask.gradient.color_space().shader_code(),
                     0,
                 ];
+                (None, Some(grad_mask.size))
             } else {
                 uniform.params[1] = 0.0;
+                return None;
             }
-            None
         }
+    };
+    if let Some(placement) = &plan.mask_placement {
+        let origin_size = [placement.local_origin[2], placement.local_origin[3]];
+        let natural = natural_size.unwrap_or(origin_size);
+        let (tile_origin, tile_size, tile_spacing, repeat_mode) =
+            crate::upload::resolved_background_tiles(placement.layout, natural, origin_size);
+        uniform.mask_inverse = placement.canvas_to_local;
+        uniform.mask_origin = placement.local_origin;
+        uniform.mask_clip = placement.local_clip.unwrap_or([0.0; 4]);
+        uniform.mask_tile_origin = tile_origin;
+        uniform.mask_tile_size = tile_size;
+        uniform.mask_tile_spacing = tile_spacing;
+        uniform.mask_repeat_mode = repeat_mode;
+        uniform.mask_flags = [1, u32::from(placement.local_clip.is_some()), 0, 0];
     }
+    view
 }
 
 fn projected_clip_scissor(

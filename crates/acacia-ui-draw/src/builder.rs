@@ -179,6 +179,28 @@ impl DrawListBuilder {
         self.enter_clip(clip);
     }
 
+    pub(super) fn clip_depth(&self) -> usize {
+        self.open_clips.len()
+    }
+
+    pub(super) fn pop_clips_to(&mut self, depth: usize) {
+        if self.open_clips.len() > depth {
+            self.open_clips.truncate(depth);
+            let clip = self.open_clips.last().copied().unwrap_or(ClipId::ROOT);
+            self.enter_clip(clip);
+        }
+    }
+
+    pub(super) fn with_clips<R>(&mut self, shapes: &[ClipShape], f: impl FnOnce(&mut Self) -> R) -> R {
+        let depth = self.clip_depth();
+        for shape in shapes {
+            self.push_clip_shape(shape.clone());
+        }
+        let result = f(self);
+        self.pop_clips_to(depth);
+        result
+    }
+
     /// Isolate everything pushed from here until the matching
     /// [`Self::pop_layer`] into a layer of its own.
     ///
@@ -201,6 +223,10 @@ impl DrawListBuilder {
         self.open_layers.push(layer);
         self.current_layer = layer;
         layer
+    }
+
+    pub(super) fn set_layer_mask_placement(&mut self, layer: UiLayerId, placement: UiMaskPlacement) {
+        self.draw_list.layers.set_mask_placement(layer, placement);
     }
 
     /// Close the innermost open layer at the batch the walk has reached.
@@ -291,6 +317,19 @@ impl DrawListBuilder {
 
     pub(super) fn push_rect(&mut self, rect: UiRectInstance) {
         self.ensure_batch(BatchKind::Rect);
+        self.draw_list.rect_instances.push(rect);
+    }
+
+    pub(super) fn push_rect_with_border(
+        &mut self,
+        rect: UiRectInstance,
+        border: Option<acacia_ui_paint::UiRectBorder>,
+    ) {
+        self.ensure_batch(BatchKind::Rect);
+        if let Some(border) = border {
+            let index = self.draw_list.rect_instances.len();
+            self.draw_list.rect_borders.insert(index, border);
+        }
         self.draw_list.rect_instances.push(rect);
     }
 

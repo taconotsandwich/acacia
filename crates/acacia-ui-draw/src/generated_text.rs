@@ -31,6 +31,7 @@ pub(super) fn emit_own_text_geometry(
 /// index and a derived box has none, so it is emitted every time its owner is
 /// drawn. It draws only itself -- a derived box holds no children.
 pub(super) fn paint_generated_box(
+    view: MountedDom<'_>,
     generated: &GeneratedBoxes,
     layout_tree: &LayoutTree,
     owner: u32,
@@ -61,9 +62,17 @@ pub(super) fn paint_generated_box(
             .transform
             .map_rect([absolute.x, absolute.y, absolute.width, absolute.height]),
     );
+    let cb_width = acacia_ui_mount::systems::geometry::boxes::generated_containing_block_width(
+        view,
+        layout_tree,
+        owner,
+        style,
+        absolute.width,
+    );
     let geometry = emit_node_geometry_with_opacity(
         style,
         &absolute,
+        cb_width,
         None,
         style.opacity,
         TextPositioning::Flow,
@@ -74,7 +83,7 @@ pub(super) fn paint_generated_box(
     // A derived box draws its own outline outside itself, in the clip it is
     // drawn in, exactly as its owner does.
     replay_outline_with_opacity(&geometry, builder, 1.0);
-    replay_geometry_with_style(&geometry, Some((style, &absolute)), builder, 1.0);
+    replay_geometry_with_style(&geometry, Some((style, &absolute, coordinates.transform)), builder, 1.0);
 
     // The box's own text, in the box's content box: a derived box holds text
     // rather than a text child, so there is no child taffy could have put

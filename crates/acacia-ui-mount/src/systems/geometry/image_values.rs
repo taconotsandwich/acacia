@@ -7,7 +7,7 @@ use acacia_ui_style::{
     BackgroundImage, BackgroundPositionAxis, BackgroundSize, BackgroundSizeValue, ComputedStyle, LengthPercentage,
 };
 
-use super::boxes::background_paint_box;
+use super::boxes::{containing_block_width, content_paint_box, paint_box};
 
 fn ui_image_length(value: LengthPercentage) -> UiImageLength {
     match value {
@@ -32,8 +32,12 @@ fn ui_background_position_axis(value: BackgroundPositionAxis) -> UiBackgroundPos
     }
 }
 
-pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
-    let size = match style.background_size {
+fn image_layout(
+    size: BackgroundSize,
+    position: acacia_ui_style::BackgroundPosition,
+    repeat: acacia_ui_style::BackgroundRepeat,
+) -> UiBackgroundImageLayout {
+    let size = match size {
         BackgroundSize::Explicit { width, height } => UiBackgroundSize::Explicit {
             width: ui_background_size_value(width),
             height: ui_background_size_value(height),
@@ -44,11 +48,27 @@ pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLay
     UiBackgroundImageLayout {
         size,
         position: [
-            ui_background_position_axis(style.background_position.x),
-            ui_background_position_axis(style.background_position.y),
+            ui_background_position_axis(position.x),
+            ui_background_position_axis(position.y),
         ],
-        repeat: [style.background_repeat.x, style.background_repeat.y],
+        repeat: [repeat.x, repeat.y],
     }
+}
+
+/// CSS `background-size`, `background-position`, and `background-repeat`
+/// translated into paint's tiled background descriptor.
+pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+    image_layout(
+        style.background_size,
+        style.background_position,
+        style.background_repeat,
+    )
+}
+
+/// CSS `mask-size`, `mask-position`, and `mask-repeat` translated into paint's
+/// tiled image descriptor.
+pub fn ui_mask_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+    image_layout(style.mask_size, style.mask_position, style.mask_repeat)
 }
 
 pub fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
@@ -93,19 +113,20 @@ impl crate::MountedUiInstance {
             .ok_or(crate::UiHandleRefusal::UnsupportedValue)?;
         let style = self.style(index);
         let view = self.view();
+        let cb_width = containing_block_width(view, &self.layout_tree, index, width);
+        let bounds = acacia_core::Rect {
+            x: 0.,
+            y: 0.,
+            width,
+            height,
+        };
         if background {
             let natural = match &style.background_image {
                 BackgroundImage::Url(key) => metrics.and_then(|m| m.asset_size(key)),
                 _ => None,
             }
             .unwrap_or([0.; 2]);
-            let bounds = acacia_core::Rect {
-                x: 0.,
-                y: 0.,
-                width,
-                height,
-            };
-            let area = background_paint_box(style, &bounds, [0.; 4]).rect;
+            let area = paint_box(style, style.background_origin, &bounds, cb_width).rect;
             Ok(ui_background_image_layout(style).position_offset(natural, [area.width, area.height]))
         } else {
             let natural = if let Some(source) = view.image_source(index) {
@@ -117,7 +138,8 @@ impl crate::MountedUiInstance {
                 None
             }
             .unwrap_or([0.; 2]);
-            Ok(ui_object_image_layout(style).position_offset(natural, [width, height]))
+            let area = content_paint_box(style, &bounds, cb_width).rect;
+            Ok(ui_object_image_layout(style).position_offset(natural, [area.width, area.height]))
         }
     }
 }

@@ -3,25 +3,40 @@ use acacia_ui_api::{UiBackgroundRepeatStyle, UiObjectFit};
 use super::fit::{fit_size, has_proportions, place_axis, resolve_image_length};
 use crate::instance::{UiBackgroundImageLayout, UiBackgroundSize, UiBackgroundSizeValue, UiImageGpuInstance};
 
-pub(super) fn resolve_background_image_layout(
-    instance: &mut UiImageGpuInstance,
+pub(crate) fn resolved_background_tiles(
     layout: UiBackgroundImageLayout,
     natural_size: [f32; 2],
-) {
-    let area = instance.size;
+    area: [f32; 2],
+) -> ([f32; 2], [f32; 2], [f32; 2], [u32; 2]) {
     let tile_size = background_tile_size(layout, natural_size, area);
     let positions = [
         place_axis(layout.position[0], area[0], tile_size[0]),
         place_axis(layout.position[1], area[1], tile_size[1]),
     ];
+    let mut tile_origin = [0.0; 2];
+    let mut tile_spacing = [0.0; 2];
+    let mut repeat_mode = [0; 2];
     for axis in 0..2 {
         let (origin, spacing, repeating) =
             resolve_background_repeat_axis(layout.repeat[axis], area[axis], tile_size[axis], positions[axis]);
-        instance.tile_origin[axis] = origin;
-        instance.tile_size[axis] = tile_size[axis];
-        instance.tile_spacing[axis] = spacing;
-        instance.repeat_mode[axis] = u32::from(repeating);
+        tile_origin[axis] = origin;
+        tile_spacing[axis] = spacing;
+        repeat_mode[axis] = u32::from(repeating);
     }
+    (tile_origin, tile_size, tile_spacing, repeat_mode)
+}
+
+pub(super) fn resolve_background_image_layout(
+    instance: &mut UiImageGpuInstance,
+    layout: UiBackgroundImageLayout,
+    natural_size: [f32; 2],
+) {
+    let (tile_origin, tile_size, tile_spacing, repeat_mode) =
+        resolved_background_tiles(layout, natural_size, instance.size);
+    instance.tile_origin = tile_origin;
+    instance.tile_size = tile_size;
+    instance.tile_spacing = tile_spacing;
+    instance.repeat_mode = repeat_mode;
 }
 
 impl UiBackgroundImageLayout {
@@ -29,6 +44,11 @@ impl UiBackgroundImageLayout {
     /// Uses the renderer's sizing, including round-repeat aspect adjustment.
     pub fn position_offset(self, natural: [f32; 2], area: [f32; 2]) -> [f32; 2] {
         super::fit::place(self.position, area, background_tile_size(self, natural, area))
+    }
+
+    /// Concrete tile dimensions in logical pixels across `area`.
+    pub fn tile_size(self, natural: [f32; 2], area: [f32; 2]) -> [f32; 2] {
+        background_tile_size(self, natural, area)
     }
 }
 

@@ -18,7 +18,7 @@ use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 const HOST_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { position: absolute; left: 10%; top: 10%; width: 50%; height: 50%;
-  box-sizing: border-box; padding: 10px; border-width: 2px; border-color: #000000; }
+  box-sizing: border-box; padding: 10px; border-width: 2px; border-style: solid; border-color: #000000; }
 #scroller { position: absolute; left: 600px; top: 0; width: 100px; height: 100px; overflow: auto; }
 #spacer { width: 100px; height: 80px; }
 #inner { width: 100px; height: 60px; }

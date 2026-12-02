@@ -234,3 +234,113 @@ fn compositor_opacity_promotion_reduced_motion_and_unresolvable_auto_behave_iden
     assert_close(h.opacity("#op"), 0.0);
     assert_close(h.bg("#bg").r, 1.0);
 }
+
+#[test]
+fn expanded_css_properties_and_percent_lengths_transition_smoothly() {
+    let mut h = UiAppHarness::new(
+        r#"<html><head><style>
+        #el {
+            position: relative;
+            left: 0%;
+            top: 0px;
+            margin-left: 0px;
+            padding-left: 0px;
+            border-left-width: 0px;
+            border-left-style: solid;
+            min-width: 10px;
+            max-width: 100px;
+            flex-grow: 0;
+            flex-basis: 0%;
+            row-gap: 0px;
+            font-weight: 400;
+            line-height: 20px;
+            letter-spacing: 0px;
+            outline-width: 0px;
+            outline-offset: -4px;
+            outline-color: rgb(0, 0, 0);
+            translate: 0px 0%;
+            scale: 1 1;
+            rotate: 0deg;
+            transform: translate(0px, 0px) scale(1);
+            box-shadow: 0px 0px 0px 0px rgb(0, 0, 0);
+            filter: blur(0px);
+            backdrop-filter: brightness(1);
+            transition: all 1s linear;
+        }
+        #el.next {
+            left: 50%;
+            top: 40px;
+            margin-left: 20px;
+            padding-left: 16px;
+            border-left-width: 8px;
+            min-width: 50px;
+            max-width: 200px;
+            flex-grow: 2;
+            flex-basis: 50%;
+            row-gap: 12px;
+            font-weight: 800;
+            line-height: 40px;
+            letter-spacing: 6px;
+            outline-width: 4px;
+            outline-offset: 4px;
+            outline-color: rgb(255, 0, 0);
+            translate: 40px 50%;
+            scale: 3 5;
+            rotate: 90deg;
+            transform: translate(20px, 10px) scale(3);
+            box-shadow: 10px 20px 8px 4px rgb(0, 255, 0);
+            filter: blur(8px);
+            backdrop-filter: brightness(2);
+        }
+        </style></head><body><div id="el">text</div></body></html>"#,
+    );
+
+    h.set_class("#el", "next", true);
+    h.step(0.0);
+    h.step(0.5);
+
+    let s = h
+        .world()
+        .resource::<UiDocumentStore>()
+        .get(h.canvas)
+        .unwrap()
+        .style(h.node("#el"))
+        .clone();
+    assert_eq!(s.inset.left, Auto::Percent(25.0));
+    assert_eq!(s.inset.top, Auto::Px(20.0));
+    assert_eq!(s.margin.left, Auto::Px(10.0));
+    assert_eq!(s.padding.left, acacia_ui_style::LengthPercentage::Px(8.0));
+    assert_eq!(s.border_width.left, acacia_ui_style::LengthPercentage::Px(4.0));
+    assert_eq!(s.min_width, Auto::Px(30.0));
+    assert_eq!(s.max_width, Auto::Px(150.0));
+    assert_close(s.flex_grow, 1.0);
+    assert_eq!(s.flex_basis, Auto::Percent(25.0));
+    assert_eq!(s.row_gap, acacia_ui_style::LengthPercentage::Px(6.0));
+    assert_eq!(s.font_weight, 600);
+    assert_eq!(s.line_height, acacia_ui_style::LineHeight::Px(30.0));
+    assert_close(s.letter_spacing.resolve(), 3.0);
+    assert_close(s.outline_width, 2.0);
+    assert_close(s.outline_offset, 0.0);
+    assert_close(s.outline_color.resolve(s.color).r, 0.5);
+    assert_eq!(s.translate.x, acacia_ui_style::LengthPercentage::Px(20.0));
+    assert_eq!(s.translate.y, acacia_ui_style::LengthPercentage::Percent(25.0));
+    assert_close(s.scale.x, 2.0);
+    assert_close(s.scale.y, 3.0);
+    assert_close(s.rotate.degrees(), 45.0);
+    assert_eq!(
+        s.transform.ops(),
+        &[
+            acacia_ui_style::TransformOp::Translate(
+                acacia_ui_style::LengthPercentage::Px(10.0),
+                acacia_ui_style::LengthPercentage::Px(5.0),
+            ),
+            acacia_ui_style::TransformOp::Scale(2.0, 2.0),
+        ]
+    );
+    assert_eq!(s.box_shadow.len(), 1);
+    assert_close(s.box_shadow[0].offset_x, 5.0);
+    assert_close(s.box_shadow[0].blur_radius, 4.0);
+    assert_close(s.box_shadow[0].color.g, 0.5);
+    assert_eq!(s.filter.ops(), &[acacia_ui_style::FilterOp::Blur(4.0)]);
+    assert_eq!(s.backdrop_filter.ops(), &[acacia_ui_style::FilterOp::Brightness(1.5)]);
+}

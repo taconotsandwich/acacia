@@ -29,13 +29,14 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     let opacity_subj = opacity_id().get();
     let fade_subj = UiActionId::from_name("fade").get();
 
-    // 1. Delayed transition starts at 0.5s and ends at 1.5s; stop-propagation blocks #outer from hearing #box.
+    // 1. Delayed transition emits Start on transitionrun (mount) and End at 1.5s;
+    //    stop-propagation blocks #outer from hearing #box.
     h.set_class("#box", "dim", true);
-    assert_eq!(h.step(0.1), []);
     assert_eq!(
-        h.step(0.5),
+        h.step(0.1),
         [(box_node, UiEventId::Transition, UiEventPhase::Start, opacity_subj)]
     );
+    assert_eq!(h.step(0.5), []);
     assert_eq!(h.step(0.5), []);
     assert_eq!(
         h.step(0.6),
@@ -45,11 +46,11 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
 
     // 2. Canceling an underway transition (removing transition mid-flight) emits Cancel and starts no new track.
     h.set_class("#box", "faint", true);
-    assert_eq!(h.step(0.0), []);
     assert_eq!(
-        h.step(0.6),
+        h.step(0.0),
         [(box_node, UiEventId::Transition, UiEventPhase::Start, opacity_subj)]
     );
+    assert_eq!(h.step(0.6), []);
     h.set_class("#box", "notr", true);
     h.set_class("#box", "faint", false);
     h.set_class("#box", "dim", false);
@@ -428,6 +429,101 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
     assert!(!stroke_w.is_active(h.world()));
     assert!(!stroke_c.is_active(h.world()));
     assert!(!pos_h.is_active(h.world()));
+}
+
+#[test]
+fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_update() {
+    let mut h = UiAppHarness::new(
+        r#"<html><head><style>
+        #tr { opacity: 1; transition: opacity 1s linear 0.5s; }
+        #tr.dim { opacity: 0; }
+        @keyframes pulse { from { opacity: 0; } to { opacity: 1; } }
+        #multi, #frac, #single, #neg { opacity: 1; }
+        #multi.on { animation: pulse 1s linear 3; }
+        #frac.on { animation: pulse 1s linear 2.5; }
+        #single.on { animation: pulse 1s linear 1; }
+        #neg.on { animation: pulse 1s linear -1.5s 3; }
+        </style></head><body>
+        <div id="tr" data-on="transition"></div>
+        <div id="multi" data-on="animation"></div>
+        <div id="frac" data-on="animation"></div>
+        <div id="single" data-on="animation"></div>
+        <div id="neg" data-on="animation"></div>
+        </body></html>"#,
+    );
+
+    let tr_node = h.node("#tr");
+    let multi_node = h.node("#multi");
+    let frac_node = h.node("#frac");
+    let single_node = h.node("#single");
+    let neg_node = h.node("#neg");
+    let op_subj = opacity_id().get();
+    let pulse_subj = UiActionId::from_name("pulse").get();
+
+    // Delayed transition fires Start on mount (transitionrun) and Cancel when interrupted before delay expires.
+    h.set_class("#tr", "dim", true);
+    assert_eq!(
+        h.step(0.0),
+        [(tr_node, UiEventId::Transition, UiEventPhase::Start, op_subj)]
+    );
+    assert_eq!(h.step(0.2), []);
+    h.set_class("#tr", "dim", false);
+    assert_eq!(
+        h.step(0.0),
+        [
+            (tr_node, UiEventId::Transition, UiEventPhase::Cancel, op_subj),
+            (tr_node, UiEventId::Transition, UiEventPhase::Start, op_subj),
+        ]
+    );
+    h.set_class("#tr", "dim", true);
+    assert_eq!(
+        h.step(0.0),
+        [
+            (tr_node, UiEventId::Transition, UiEventPhase::Cancel, op_subj),
+            (tr_node, UiEventId::Transition, UiEventPhase::Start, op_subj),
+        ]
+    );
+
+    // Multi-iteration and fractional-iteration animations emit Update per iteration boundary (not on End).
+    h.set_class("#multi", "on", true);
+    h.set_class("#frac", "on", true);
+    h.set_class("#single", "on", true);
+    h.set_class("#neg", "on", true);
+    let t0 = h.step(0.0);
+    assert!(t0.contains(&(multi_node, UiEventId::Animation, UiEventPhase::Start, pulse_subj)));
+    assert!(t0.contains(&(frac_node, UiEventId::Animation, UiEventPhase::Start, pulse_subj)));
+    assert!(t0.contains(&(single_node, UiEventId::Animation, UiEventPhase::Start, pulse_subj)));
+    assert!(t0.contains(&(neg_node, UiEventId::Animation, UiEventPhase::Start, pulse_subj)));
+    assert!(!t0.iter().any(|ev| ev.2 == UiEventPhase::Update));
+
+    // At t = 1.0: multi & frac complete iteration 0 -> Update; single completes -> End (no Update);
+    // neg started at 1.5 so at t = 1.0 local = 2.5 -> iteration 2 Update!
+    let t1 = h.step(1.0);
+    assert!(t1.contains(&(multi_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t1.contains(&(frac_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t1.contains(&(single_node, UiEventId::Animation, UiEventPhase::End, pulse_subj)));
+    assert!(!t1.contains(&(single_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t1.contains(&(neg_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+
+    // At t = 1.5: neg reaches 3.0 -> End (no extra Update).
+    let t15 = h.step(0.5);
+    assert!(t15.contains(&(neg_node, UiEventId::Animation, UiEventPhase::End, pulse_subj)));
+    assert!(!t15.contains(&(neg_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+
+    // At t = 2.0: multi & frac hit iteration 2 -> Update.
+    let t2 = h.step(0.5);
+    assert!(t2.contains(&(multi_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t2.contains(&(frac_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+
+    // At t = 2.5: frac ends cleanly with NO Update coinciding with End.
+    let t25 = h.step(0.5);
+    assert!(t25.contains(&(frac_node, UiEventId::Animation, UiEventPhase::End, pulse_subj)));
+    assert!(!t25.contains(&(frac_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+
+    // At t = 3.0: multi ends cleanly with NO Update coinciding with End.
+    let t3 = h.step(0.5);
+    assert!(t3.contains(&(multi_node, UiEventId::Animation, UiEventPhase::End, pulse_subj)));
+    assert!(!t3.contains(&(multi_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
 }
 
 #[test]

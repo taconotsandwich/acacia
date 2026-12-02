@@ -46,7 +46,10 @@ fn a_gradient_paints_inside_the_box_background_clip_named() {
     assert_eq!(painted[0].size, [100.0, 60.0]);
     assert_eq!(painted[0].corner_radii, [12.0; 4], "the element's contour");
 
-    let doc = clipped_doc("content-box", &format!("background-image: {TO_RIGHT};"));
+    let doc = clipped_doc(
+        "content-box",
+        &format!("background-origin: content-box; background-image: {TO_RIGHT};"),
+    );
     let (mut world, _entity) = input_canvas(&doc, 200, 200);
     ui_paint_system(&mut world);
 
@@ -83,16 +86,34 @@ fn a_gradient_and_a_url_are_the_same_layer() {
 /// each texel the ramp yields.
 #[test]
 fn opacity_multiplies_into_the_colour_a_gradient_samples_with() {
-    let doc = clipped_doc(
-        "border-box",
-        &format!("opacity: 0.5; background-image: {TO_RIGHT};"),
-    );
-    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    let single = panels_doc(&format!(
+        r#"<div style="width: 80px; opacity: 0.5; background-image: {TO_RIGHT};"></div>"#
+    ));
+    let (mut world, _entity) = input_canvas(&single, 200, 200);
     ui_paint_system(&mut world);
 
     let painted = painted_gradients(&world);
     assert_eq!(painted.len(), 1, "one gradient: {painted:?}");
     assert_eq!(painted[0].color, [1.0, 1.0, 1.0, 0.5]);
+
+    // When a box combines multiple overlapping primitives (background fill + border + gradient),
+    // CSS group opacity isolates the box into an offscreen layer instead of double-blending.
+    let multi = clipped_doc("border-box", &format!("opacity: 0.5; background-image: {TO_RIGHT};"));
+    let (mut world, _entity) = input_canvas(&multi, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_gradients(&world);
+    assert_eq!(painted.len(), 1, "one gradient in group layer: {painted:?}");
+    assert_eq!(painted[0].color, [1.0, 1.0, 1.0, 1.0]);
+    let list = world.resource::<UiDrawList>();
+    assert!(
+        list.layers
+            .chains()
+            .any(|(_, chain)| chain.contains(&acacia_ui_paint::UiEffect::ColorMatrix(
+                acacia_ui_paint::UiColorMatrix::opacity(0.5)
+            ))),
+        "multi-primitive translucent box isolates group opacity layer"
+    );
 }
 
 /// Two elements whose stops agree share one stop slice in `gradient_stops`

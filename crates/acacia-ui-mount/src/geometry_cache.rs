@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::{
-    NineSliceSource, UiColorMatrix, UiEffect, UiGradientQuad, UiImageInstance, UiRectInstance, UiShadowInstance,
-    UiTextInstance,
+    NineSliceSource, UiColorMatrix, UiEffect, UiGradientQuad, UiImageInstance, UiRectBorder, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
 };
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order
@@ -81,8 +81,11 @@ impl TextEffect {
 /// replay their geometry without recomputing it from style + layout.
 #[derive(Debug, Clone, Default)]
 pub struct NodeGeometry {
+    pub cb_width: f32,
+    pub replaced_vector: bool,
     pub shadows: Vec<UiShadowInstance>,
     pub rects: Vec<UiRectInstance>,
+    pub rect_borders: HashMap<usize, UiRectBorder>,
     pub path_vertices: Vec<acacia_ui_paint::UiPathVertex>,
     /// Authored gradient backgrounds, drawn after the background colour and
     /// before any image, which is the order CSS paints an element's background
@@ -113,10 +116,21 @@ pub struct NodeGeometry {
 impl NodeGeometry {
     pub fn append(&mut self, mut other: NodeGeometry) {
         let first_text = self.text.len();
+        let rect_offset = self.rects.len();
+        if self.cb_width == 0.0 {
+            self.cb_width = other.cb_width;
+        }
+        self.replaced_vector |= other.replaced_vector;
+        self.rect_borders.extend(
+            other
+                .rect_borders
+                .drain()
+                .map(|(index, border)| (index + rect_offset, border)),
+        );
         for (target, source, offset) in [
             (&mut self.text_baselines, &other.text_baselines, self.text.len()),
             (&mut self.text_sdf_ranges, &other.text_sdf_ranges, self.text.len()),
-            (&mut self.rect_baselines, &other.rect_baselines, self.rects.len()),
+            (&mut self.rect_baselines, &other.rect_baselines, rect_offset),
             (
                 &mut self.control_rect_baselines,
                 &other.control_rect_baselines,
@@ -241,7 +255,21 @@ impl NodeGeometry {
                 r
             })
             .collect();
+        let rect_borders = self
+            .rect_borders
+            .iter()
+            .map(|(&index, border)| {
+                let mut border = *border;
+                for color in &mut border.colors {
+                    color[3] *= opacity;
+                }
+                (index, border)
+            })
+            .collect();
         NodeGeometry {
+            cb_width: self.cb_width,
+            replaced_vector: self.replaced_vector,
+            rect_borders,
             text_baselines: self.text_baselines.clone(),
             text_sdf_ranges: self.text_sdf_ranges.clone(),
             rect_baselines: self.rect_baselines.clone(),
