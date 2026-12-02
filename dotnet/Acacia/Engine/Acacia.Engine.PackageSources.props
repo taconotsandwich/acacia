@@ -144,6 +144,7 @@
     <Compile Include="NodePose.cs" />
     <Compile Include="PhysicsGuards.cs" />
     <Compile Include="PlayModeRuntime.Callbacks.cs" />
+    <Compile Include="PlayModeRuntime.FfiMetrics.cs" />
     <Compile Include="PlayModeRuntime.cs" />
     <Compile Include="PlayerSettings.cs" />
     <Compile Include="PluginError.cs" />

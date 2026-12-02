@@ -24,6 +24,7 @@ mod dispatch;
 pub use dispatch::{LiveOutcome, RequestOutcome, dispatch_line, dispatch_request};
 mod editor;
 mod game_view;
+mod profiler;
 pub use capture::{LiveSurface, render_frame};
 pub use editor::{build_scripts, reload_scripts, scrub_timeline, select_asset, select_dock_panel};
 pub use game_view::{

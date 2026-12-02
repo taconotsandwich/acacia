@@ -128,17 +128,26 @@ impl FrameFacts {
 /// one it details.
 #[derive(PartialEq)]
 struct ProfilerView {
+    target: acacia_editor::presentation::EditorProfilerTarget,
     enabled: bool,
+    gpu_profiling: bool,
+    detail_level: acacia_profiler::DetailLevel,
     follow_live: bool,
     frames: usize,
     newest: Option<u64>,
     detail: Option<u64>,
+    counters: usize,
+    gauges: usize,
+    target_note: Option<String>,
 }
 
 impl ProfilerView {
     fn of(update: &ProfilerPanelUpdate) -> Self {
         Self {
+            target: update.target,
             enabled: update.enabled,
+            gpu_profiling: update.config.gpu_profiling,
+            detail_level: update.config.detail_level,
             follow_live: update.follow_live,
             frames: update.snapshot.summaries.len(),
             newest: update.snapshot.summaries.last().map(|summary| summary.frame_number),
@@ -147,6 +156,9 @@ impl ProfilerView {
                 .selected_frame
                 .as_ref()
                 .map(|detail| detail.frame_number),
+            counters: update.counters.len(),
+            gauges: update.gauges.len(),
+            target_note: update.target_note.clone(),
         }
     }
 }

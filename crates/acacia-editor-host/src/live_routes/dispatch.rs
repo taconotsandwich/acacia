@@ -126,6 +126,8 @@ fn dispatch_host(
         }
         HostRoute::Package(route) => package_routes::dispatch_live(services, route, request)
             .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
+        HostRoute::Diagnostics(route) => super::profiler::dispatch_live(services, route, request)
+            .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),

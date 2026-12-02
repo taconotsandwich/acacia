@@ -85,6 +85,8 @@ mod nodes;
 pub(crate) mod package_routes;
 #[path = "package_test_support.rs"]
 mod package_test_support;
+#[path = "profiler.rs"]
+mod profiler;
 #[path = "project_package_recovery.rs"]
 mod project_package_recovery;
 #[path = "project_package_transaction.rs"]

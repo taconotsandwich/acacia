@@ -547,4 +547,116 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("acacia-ui", enabled[0].GetString());
         Assert.Equal("acacia-rendering2d", enabled[1].GetString());
     }
+
+    [Fact]
+    public void NativeEditorHost_MapsEditorProfilerRoutes()
+    {
+        var transport = new RecordingTransport();
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Target"] = """
+            {
+              "value": "PlayMode",
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Config"] = """
+            {
+              "value": {
+                "enabled": true,
+                "detailLevel": "Detailed",
+                "gpuProfiling": true,
+                "ringBufferCapacity": 600
+              },
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        const string frameJson = """
+            {
+              "frameNumber": 9,
+              "totalUs": 2500.0,
+              "phases": {
+                "earlyUpdateUs": 100.0,
+                "fixedUpdateUs": 0.0,
+                "updateUs": 1500.0,
+                "lateUpdateUs": 200.0,
+                "preRenderUs": 100.0,
+                "renderUs": 500.0,
+                "postRenderUs": 100.0,
+                "fixedUpdateIterations": 1
+              },
+              "systems": [
+                { "name": "render", "phase": "Render", "durationUs": 500.0, "threadIndex": 0 }
+              ],
+              "spans": [
+                { "name": "frame", "startUs": 0.0, "durationUs": 2500.0, "depth": 0, "threadId": 1 }
+              ],
+              "counters": [
+                { "name": "drawCalls", "value": 42 }
+              ],
+              "gauges": [
+                { "name": "fps", "value": 60.0 }
+              ],
+              "gpuPasses": [
+                { "name": "main", "durationUs": 400.0 }
+              ]
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.GetSnapshot"] = $$"""
+            {
+              "value": {
+                "summaries": [{ "frameNumber": 9, "totalUs": 2500.0 }],
+                "selectedDetail": {{frameJson}}
+              },
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.GetFrame"] = $$"""
+            { "value": {{frameJson}}, "error": null, "message": "", "refreshHints": [] }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.GetFrames"] = $$"""
+            { "value": [{{frameJson}}], "error": null, "message": "", "refreshHints": [] }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Clear"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Pause"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Resume"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.ExportChromeTrace"] = """
+            { "value": "[]", "error": null, "message": "", "refreshHints": [] }
+            """;
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            Assert.Equal(ProfilerTarget.PlayMode, EditorProfiler.Target);
+            EditorProfiler.Target = ProfilerTarget.Remote;
+            var cfg = EditorProfiler.Config;
+            Assert.True(cfg.Enabled);
+            Assert.Equal(ProfilerDetailLevel.Detailed, cfg.DetailLevel);
+            Assert.True(cfg.GpuProfiling);
+            Assert.Equal(600, cfg.RingBufferCapacity);
+            EditorProfiler.Config = cfg;
+
+            var snap = EditorProfiler.GetSnapshot(9);
+            Assert.Single(snap.Summaries);
+            Assert.NotNull(snap.SelectedDetail);
+            Assert.Equal(42UL, snap.SelectedDetail!.Counters[0].Value);
+            Assert.Equal(60.0, snap.SelectedDetail.Gauges[0].Value);
+
+            var frame = EditorProfiler.GetFrame(9);
+            Assert.Equal("render", frame.Systems[0].Name);
+            var frames = EditorProfiler.GetFrames(new ProfilerFrameRange(9, 9));
+            Assert.Single(frames);
+            EditorProfiler.Clear();
+            EditorProfiler.Pause();
+            EditorProfiler.Resume();
+            Assert.Equal("[]", EditorProfiler.ExportChromeTrace(new ProfilerFrameRange(9, 9)));
+        }
+
+        Assert.Contains(transport.RequestJsons, json =>
+            RequestApi(json) == "Acacia.Editor.Diagnostics.EditorProfiler.Target"
+            && json.Contains("\"Remote\"", StringComparison.Ordinal));
+    }
 }

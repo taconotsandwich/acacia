@@ -37,9 +37,10 @@ managed_fn! {
     // Frees, shutdowns and the editor's `void` entries. They take no pointer,
     // so the type is safe.
     extern "C" fn(),
-    // Bootstrap, version, reload-mode and play-phase entries, safe for the
-    // same reason.
+    // Bootstrap, version, reload-mode, FFI toggle, and play-phase entries, safe
+    // for the same reason.
     extern "C" fn() -> i32,
+    extern "C" fn(i32) -> i32,
     // Play-mode result release.
     unsafe extern "C" fn(*mut u8),
     // Editor live-host binding: the dispatch, report, plugin error and plugin
@@ -52,6 +53,7 @@ managed_fn! {
     ),
     // Error and handler readers that copy into a caller buffer.
     unsafe extern "C" fn(*mut u8, i32) -> i32,
+    unsafe extern "C" fn(*mut u8, i32, i32) -> i32,
     // Terrain probe results in the script-cs tests.
     unsafe extern "C" fn(*mut f32, i32) -> i32,
     // Script dispatch packets.

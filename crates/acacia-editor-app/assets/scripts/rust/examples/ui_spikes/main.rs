@@ -199,6 +199,7 @@ impl Session {
                 snapshot,
                 follow_live: true,
                 enabled: true,
+                ..ProfilerPanelUpdate::default()
             });
     }
 

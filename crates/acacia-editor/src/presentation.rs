@@ -87,8 +87,21 @@ impl ReferencePicker {
     }
 }
 
+/// Which process / world the editor Profiler panel and routes inspect.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum EditorProfilerTarget {
+    #[default]
+    EditorViewport,
+    PlayMode,
+    Remote,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProfilerView {
+    pub target: EditorProfilerTarget,
+    pub target_pinned: bool,
+    pub gpu_profiling: bool,
+    pub detail_level: acacia_profiler::DetailLevel,
     pub selected: Option<u64>,
     pub follow_live: bool,
 }
@@ -96,6 +109,10 @@ pub struct ProfilerView {
 impl Default for ProfilerView {
     fn default() -> Self {
         Self {
+            target: EditorProfilerTarget::EditorViewport,
+            target_pinned: false,
+            gpu_profiling: false,
+            detail_level: acacia_profiler::DetailLevel::Standard,
             selected: None,
             follow_live: true,
         }
@@ -106,6 +123,38 @@ impl ProfilerView {
     pub fn select_frame(&mut self, frame: u64) {
         self.selected = Some(frame);
         self.follow_live = false;
+    }
+
+    /// Switches target explicitly (pinning it against automatic Play switches)
+    /// and clears stale frame selection when the target changes so frame IDs
+    /// from different processes never collide.
+    pub fn set_target(&mut self, target: EditorProfilerTarget, pinned: bool) {
+        if self.target != target {
+            self.selected = None;
+            self.target = target;
+        }
+        self.target_pinned = pinned;
+    }
+
+    /// Auto-switches between `EditorViewport` and `PlayMode` on Play transitions
+    /// unless pinned by the user or inspecting a `Remote` player.
+    pub fn auto_switch_play(&mut self, play_active: bool) -> bool {
+        if self.target_pinned || self.target == EditorProfilerTarget::Remote {
+            return false;
+        }
+        let next = if play_active {
+            if self.target == EditorProfilerTarget::EditorViewport {
+                EditorProfilerTarget::PlayMode
+            } else {
+                return false;
+            }
+        } else if self.target == EditorProfilerTarget::PlayMode {
+            EditorProfilerTarget::EditorViewport
+        } else {
+            return false;
+        };
+        self.set_target(next, false);
+        true
     }
 }
 
