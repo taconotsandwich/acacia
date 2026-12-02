@@ -511,3 +511,36 @@ fn taffy_resolves_mixed_length_percentage_calc_expressions_on_layout() {
         child_rect.width
     );
 }
+
+#[test]
+fn converts_full_css_display_modes() {
+    for (css, expected_display) in [
+        (Display::Block, taffy::Display::Block),
+        (Display::Inline, taffy::Display::Block),
+        (Display::ListItem, taffy::Display::Block),
+        (Display::Flex, taffy::Display::Flex),
+        (Display::InlineFlex, taffy::Display::Flex),
+        (Display::Grid, taffy::Display::Grid),
+        (Display::InlineGrid, taffy::Display::Grid),
+        (Display::FlowRoot, taffy::Display::FlowRoot),
+        (Display::InlineBlock, taffy::Display::FlowRoot),
+        (Display::Table, taffy::Display::FlowRoot),
+        (Display::InlineTable, taffy::Display::FlowRoot),
+        (Display::TableCell, taffy::Display::FlowRoot),
+        (Display::TableRow, taffy::Display::Flex),
+        (Display::None, taffy::Display::None),
+        (Display::Contents, taffy::Display::None),
+    ] {
+        let converted = computed_to_taffy(&ComputedStyle {
+            display: css,
+            ..Default::default()
+        });
+        assert_eq!(converted.display, expected_display, "for {css:?}");
+    }
+    let table_row = computed_to_taffy(&ComputedStyle {
+        display: Display::TableRow,
+        flex_direction: FlexDirection::Column,
+        ..Default::default()
+    });
+    assert_eq!(table_row.flex_direction, taffy::FlexDirection::Row);
+}

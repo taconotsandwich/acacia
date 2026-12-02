@@ -71,6 +71,12 @@ impl MountedUiInstance {
         if let Some(owner) = self.inline_layout.context_root(root) {
             root = owner;
         }
+        while self.nodes[root as usize].computed_style.display == acacia_ui_style::Display::Contents {
+            let Some(parent) = self.dom.nodes[root as usize].parent else {
+                break;
+            };
+            root = parent;
+        }
         let mut nodes = HashSet::new();
         let mut stack = vec![root];
         while let Some(node) = stack.pop() {
@@ -119,33 +125,21 @@ impl MountedUiInstance {
         let mut lists = HashMap::new();
         for &node in &nodes {
             let mut children = Vec::new();
+            if self.nodes[node as usize].computed_style.display == acacia_ui_style::Display::Contents {
+                if let Some(context) = self.inline_layout.contexts.get(&node) {
+                    let boxes = context_box_children(self, node);
+                    lists.insert(context.taffy_node, boxes);
+                }
+                if let Some(taffy_node) = self.nodes[node as usize].taffy_node {
+                    lists.insert(taffy_node, Vec::new());
+                }
+                continue;
+            }
             if let Some(context) = self.inline_layout.contexts.get(&node) {
                 children.push(context.taffy_node);
-                let boxes = self
-                    .inline_layout
-                    .box_owner
-                    .iter()
-                    .filter_map(|(&child, &owner)| (owner == node).then_some(child));
-                let mut boxes: Vec<_> = boxes.collect();
-                // Inline box order follows the DOM, including nested spans.
-                boxes.sort_by_key(|&child| source_position(self, node, child));
-                lists.insert(
-                    context.taffy_node,
-                    boxes
-                        .into_iter()
-                        .filter_map(|child| self.nodes[child as usize].taffy_node)
-                        .collect::<Vec<_>>(),
-                );
+                lists.insert(context.taffy_node, context_box_children(self, node));
             } else if !self.inline_layout.manages(node) {
-                children.extend(
-                    self.dom.nodes[node as usize]
-                        .children
-                        .iter()
-                        .filter(|child| {
-                            !self.inline_layout.manages(**child) && !self.inline_layout.box_owner.contains_key(child)
-                        })
-                        .filter_map(|&child| self.nodes[child as usize].taffy_node),
-                );
+                append_flat_taffy_children(self, &self.dom.nodes[node as usize].children, &mut children);
             }
             self.generated.bracket(node, &mut children);
             lists.insert(self.nodes[node as usize].taffy_node.unwrap(), children);
@@ -165,6 +159,51 @@ impl MountedUiInstance {
                 self.layout_tree.node_data(parent).dom_index,
             ));
             self.layout_tree.set_children(parent, &children);
+        }
+    }
+}
+
+fn context_box_children(state: &MountedUiInstance, root: u32) -> Vec<taffy::NodeId> {
+    let mut boxes: Vec<_> = state
+        .inline_layout
+        .box_owner
+        .iter()
+        .filter_map(|(&child, &owner)| (owner == root).then_some(child))
+        .collect();
+    // Inline box order follows the DOM, including nested spans.
+    boxes.sort_by_key(|&child| source_position(state, root, child));
+    boxes
+        .into_iter()
+        .filter_map(|child| state.nodes[child as usize].taffy_node)
+        .collect()
+}
+
+pub(crate) fn append_flat_taffy_children(
+    state: &MountedUiInstance,
+    ordered_children: &[u32],
+    out: &mut Vec<taffy::NodeId>,
+) {
+    for &child in ordered_children {
+        if state.inline_layout.manages(child) || state.inline_layout.box_owner.contains_key(&child) {
+            continue;
+        }
+        if state.nodes[child as usize].computed_style.display == acacia_ui_style::Display::Contents {
+            if let Some(before) = state.generated.get(child, acacia_ui_style::PseudoElement::Before) {
+                out.push(before.taffy_node);
+            }
+            if let Some(context) = state.inline_layout.contexts.get(&child) {
+                out.push(context.taffy_node);
+            } else {
+                let grand = state
+                    .visual_order
+                    .children(child, &state.dom.nodes[child as usize].children);
+                append_flat_taffy_children(state, grand, out);
+            }
+            if let Some(after) = state.generated.get(child, acacia_ui_style::PseudoElement::After) {
+                out.push(after.taffy_node);
+            }
+        } else if let Some(taffy) = state.nodes[child as usize].taffy_node {
+            out.push(taffy);
         }
     }
 }

@@ -37,11 +37,9 @@ pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
         let Some(taffy_parent) = state.nodes[parent as usize].taffy_node else {
             continue;
         };
-        let mut children: Vec<taffy::NodeId> = visual
-            .children(parent, &state.dom.nodes[parent as usize].children)
-            .iter()
-            .filter_map(|child| state.nodes[*child as usize].taffy_node)
-            .collect();
+        let ordered = visual.children(parent, &state.dom.nodes[parent as usize].children);
+        let mut children = Vec::with_capacity(ordered.len());
+        crate::systems::inline_layout::structure::append_flat_taffy_children(state, ordered, &mut children);
         // The traversal is derived from the document, which says nothing about
         // derived boxes. They are put back where their slots name, so a box
         // whose owner reordered its children still brackets them.
@@ -59,4 +57,5 @@ pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
 /// fragments rather than a box of its own.
 fn owns_its_children(state: &MountedUiInstance, node: u32) -> bool {
     !state.inline_layout.formats(node)
+        && state.nodes[node as usize].computed_style.display != acacia_ui_style::Display::Contents
 }

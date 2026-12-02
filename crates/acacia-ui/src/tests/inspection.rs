@@ -106,7 +106,7 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
         <html><head><style>
             html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             #hud { width: 320px; height: 120px; overflow: hidden; background-color: #102030; }
-            #play-btn { width: 140px; height: 40px; padding-left: 8px; color: #ff0000; }
+            #play-btn { width: 140px; height: 40px; padding-left: 8px; border-width: 0; color: #ff0000; }
             #hidden-lbl { display: none; }
             #off-btn { width: 80px; height: 24px; }
         </style></head><body>

@@ -93,6 +93,19 @@ pub fn node_coordinates(
     parent: ChildSpace,
 ) -> Option<NodeCoordinates> {
     let node = &view.nodes[idx as usize];
+    if node.computed_style.display == acacia_ui_style::Display::Contents {
+        return Some(NodeCoordinates {
+            border_box: Rect {
+                x: parent.origin[0],
+                y: parent.origin[1],
+                width: 0.0,
+                height: 0.0,
+            },
+            child_origin: parent.origin,
+            transform: parent.transform,
+            perspective: parent.perspective,
+        });
+    }
     let layout = inline_layout
         .node_box(idx)
         .or_else(|| node.taffy_node.map(|node| layout_tree.layout(node)))?;

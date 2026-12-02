@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 mod structure;
 pub use structure::{StructuralMatches, structural_matches};
@@ -31,15 +31,83 @@ enum CascadeOrigin {
 }
 
 const UA_CSS: &str = r#"
-html, body, div, section, article, nav, aside, header, footer, main { display: block; }
+html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
+section, article, nav, aside, header, footer, main, figure, figcaption,
+blockquote, pre, form, fieldset, hr, address, details, summary,
+panel, foldout, tabs, split-view, dialog, scroll-view, radio-group,
+tab, option, tooltip, context-menu { display: block; }
+li { display: list-item; }
+img, video, vector-path, ui-draw, input-prompt,
+toggle, slider, radio, progress, button, input, select, textarea { display: inline-block; }
 head, style, script, link, meta, title { display: none; }
+
 body { margin: 8px; }
+h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; }
+h2 { font-size: 1.5em; font-weight: 700; margin: 0.83em 0; }
+h3 { font-size: 1.17em; font-weight: 700; margin: 1em 0; }
+h4 { font-size: 1em; font-weight: 700; margin: 1.33em 0; }
+h5 { font-size: 0.83em; font-weight: 700; margin: 1.67em 0; }
+h6 { font-size: 0.67em; font-weight: 700; margin: 2.33em 0; }
+p, ul, ol, dl, pre, blockquote, figure { margin: 1em 0; }
+blockquote, figure { margin-left: 40px; margin-right: 40px; }
+ul, ol { padding-left: 40px; }
+dd { margin-left: 40px; }
+strong, b { font-weight: 700; }
+em, i { font-style: italic; }
+u { text-decoration-line: underline; }
+s { text-decoration-line: line-through; }
+small { font-size: 0.83em; }
+code, pre { font-family: monospace; }
+pre { white-space: pre; }
+a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
+hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
+
 slider, input { touch-action: none; }
 list-view, tree-view, table-view { display: block; overflow-y: auto; }
 table-header, table-row { display: flex; flex-direction: row; }
 table-header { min-height: 24px; flex-shrink: 0; }
 table-column, table-cell { display: block; overflow: hidden; }
 table-column[sortable] { cursor: pointer; }
+"#;
+
+const UA_CONTROL_DEFAULTS_CSS: &str = r#"
+button {
+    box-sizing: border-box;
+    background-color: #efefef;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #767676;
+    border-radius: 2px;
+    padding: 1px 6px;
+    color: #000000;
+    cursor: default;
+}
+input, textarea {
+    background-color: #ffffff;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #767676;
+    border-radius: 2px;
+    padding: 1px 2px;
+    color: #000000;
+    cursor: text;
+}
+select {
+    box-sizing: border-box;
+    background-color: #efefef;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #767676;
+    border-radius: 2px;
+    padding: 1px 4px;
+    color: #000000;
+}
+input[type="checkbox"], input[type="radio"], input[type="range"] {
+    padding: 0;
+    border-width: 0;
+    background-color: transparent;
+    cursor: default;
+}
 "#;
 
 /// The longhand `em` measures against, by the name its registry row states.
@@ -49,8 +117,20 @@ static FONT_SIZE: LazyLock<UiPropertyId> =
 /// The `color` longhand resolved before `currentcolor`-referencing declarations.
 static COLOR: LazyLock<UiPropertyId> = LazyLock::new(|| registry::longhand_id("color").expect("`color` is a longhand"));
 
+/// Controls with `appearance: none` strip replaceable UA control chrome.
+static APPEARANCE: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("appearance").expect("`appearance` is a longhand"));
+
 static UA_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_CSS).expect("UA stylesheet must parse"));
+
+static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
+    crate::parser::parse_stylesheet(UA_CONTROL_DEFAULTS_CSS).expect("UA control defaults stylesheet must parse")
+});
+
+pub(crate) fn ua_stylesheets() -> [&'static Stylesheet; 2] {
+    [&*UA_STYLESHEET, &*UA_CONTROL_DEFAULTS_STYLESHEET]
+}
 
 pub struct StyleResolver;
 
@@ -87,6 +167,7 @@ struct MatchedDeclaration<'a> {
     specificity: u32,
     source_order: usize,
     origin: CascadeOrigin,
+    replaceable_ua_control: bool,
 }
 
 impl MatchedDeclaration<'_> {
@@ -153,6 +234,18 @@ impl StyleResolver {
         Self::collect_matches(
             &UA_STYLESHEET,
             CascadeOrigin::UserAgent,
+            false,
+            dom,
+            node_index,
+            None,
+            scope,
+            &mut matched,
+            &mut order,
+        );
+        Self::collect_matches(
+            &UA_CONTROL_DEFAULTS_STYLESHEET,
+            CascadeOrigin::UserAgent,
+            true,
             dom,
             node_index,
             None,
@@ -166,6 +259,7 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::Author,
+                false,
                 dom,
                 node_index,
                 None,
@@ -224,6 +318,7 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::Author,
+                false,
                 dom,
                 node_index,
                 Some(slot),
@@ -257,6 +352,7 @@ impl StyleResolver {
     fn collect_matches<'a>(
         stylesheet: &'a Stylesheet,
         origin: CascadeOrigin,
+        replaceable_ua_control: bool,
         dom: &dyn DomAccess,
         node_index: u32,
         slot: Option<PseudoElement>,
@@ -284,6 +380,7 @@ impl StyleResolver {
                         specificity: spec,
                         source_order: *order,
                         origin,
+                        replaceable_ua_control,
                     });
                     *order += 1;
                 }
@@ -308,6 +405,7 @@ impl StyleResolver {
                 specificity: u32::MAX,
                 source_order: *order,
                 origin,
+                replaceable_ua_control: false,
             });
             *order += 1;
         }
@@ -340,37 +438,10 @@ fn cascade_with_container(
 
     let mut style = parent_style.map(ComputedStyle::inherited_from).unwrap_or_default();
     let mut diagnostics = Vec::new();
-    let winners = winning_declarations(&matched);
+    let mut winners = winning_declarations(&matched);
 
-    // Custom properties are resolved before anything reads them: a
-    // longhand's value can name one, and one can name another.
-    let mut declared: BTreeMap<&str, &SpecifiedValue> = BTreeMap::new();
-    let mut reads: BTreeSet<String> = BTreeSet::new();
-    for &index in &winners {
-        let value = matched[index].value;
-        reads.extend(value.references().iter().cloned());
-        if let Some(name) = value.custom_property() {
-            declared.insert(name, value);
-        }
-    }
-    let environment = custom::environment(&style.custom_properties, &declared);
-    let declares = declared
-        .iter()
-        .filter(|(_, value)| {
-            !matches!(
-                value.wide_keyword_kind(),
-                Some(CssWideKeyword::Inherit | CssWideKeyword::Unset)
-            )
-        })
-        .map(|(name, _)| (*name).to_owned())
-        .collect();
+    let (mut environment, mut reads, mut declares) = custom_environment(&style.custom_properties, &matched, &winners);
 
-    // `em` is the element's own font size, so the winning `font-size` is
-    // read first, against the font size the element inherited, and every
-    // other declaration is read against what it settled on. `rem` is the
-    // root's font size, which the root element settles for its whole
-    // subtree; in the root's own `font-size` it is still the initial font
-    // size, because that declaration is what decides it.
     let mut context = units::Context {
         font_size: style.font_size,
         root_font_size: match parent_style {
@@ -383,6 +454,34 @@ fn cascade_with_container(
         keyboard_inset_bottom: scope.media.keyboard_inset_bottom,
     };
     let mut dependencies = units::Dependencies::default();
+
+    let appearance_winner = winners
+        .iter()
+        .copied()
+        .find(|&index| matched[index].value.longhand() == Some(*APPEARANCE));
+    if let Some(index) = appearance_winner {
+        apply_declaration(
+            matched[index].value,
+            &environment,
+            &context,
+            &mut style,
+            parent_style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+        if style.appearance == Appearance::None {
+            matched.retain(|declaration| !declaration.replaceable_ua_control);
+            winners = winning_declarations(&matched);
+            (environment, reads, declares) = custom_environment(&style.custom_properties, &matched, &winners);
+        }
+    }
+
+    // `em` is the element's own font size, so the winning `font-size` is
+    // read first, against the font size the element inherited, and every
+    // other declaration is read against what it settled on. `rem` is the
+    // root's font size, which the root element settles for its whole
+    // subtree; in the root's own `font-size` it is still the initial font
+    // size, because that declaration is what decides it.
     let font_size = winners
         .iter()
         .copied()
@@ -429,7 +528,7 @@ fn cascade_with_container(
             continue;
         }
         let value = matched[index].value;
-        if value.custom_property().is_some() {
+        if value.longhand() == Some(*APPEARANCE) || value.custom_property().is_some() {
             continue;
         }
         apply_declaration(
@@ -448,6 +547,36 @@ fn cascade_with_container(
     style.custom_dependencies = CustomDependencies::new(reads, declares);
     style.unit_dependencies = dependencies;
     (style, diagnostics)
+}
+
+/// Custom properties are resolved before anything reads them: a
+/// longhand's value can name one, and one can name another.
+fn custom_environment<'a>(
+    inherited: &Arc<CustomProperties>,
+    matched: &[MatchedDeclaration<'a>],
+    winners: &[usize],
+) -> (Arc<CustomProperties>, BTreeSet<String>, BTreeSet<String>) {
+    let mut declared: BTreeMap<&str, &SpecifiedValue> = BTreeMap::new();
+    let mut reads: BTreeSet<String> = BTreeSet::new();
+    for &index in winners {
+        let value = matched[index].value;
+        reads.extend(value.references().iter().cloned());
+        if let Some(name) = value.custom_property() {
+            declared.insert(name, value);
+        }
+    }
+    let environment = custom::environment(inherited, &declared);
+    let declares = declared
+        .iter()
+        .filter(|(_, value)| {
+            !matches!(
+                value.wide_keyword_kind(),
+                Some(CssWideKeyword::Inherit | CssWideKeyword::Unset)
+            )
+        })
+        .map(|(name, _)| (*name).to_owned())
+        .collect();
+    (environment, reads, declares)
 }
 
 /// Whether any rule in these stylesheets is written for one pseudo-element.
@@ -481,7 +610,8 @@ pub fn state_flip_reach(
     node: u32,
     changed: PseudoState,
 ) -> StateReach {
-    std::iter::once(&*UA_STYLESHEET)
+    ua_stylesheets()
+        .into_iter()
         .chain(stylesheets)
         .flat_map(|sheet| &sheet.rules)
         .flat_map(|rule| &rule.selectors)

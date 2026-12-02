@@ -5,13 +5,13 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::canvas_state::{InlineContextState, InlineLayoutState};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
-mod cache;
+pub(crate) mod cache;
 mod collect;
 mod format;
 mod geometry;
 mod inputs;
 mod install;
-mod structure;
+pub(crate) mod structure;
 
 pub(crate) use cache::FormatCache;
 pub(crate) use inputs::style_changed;
@@ -216,7 +216,6 @@ fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
     match style.display {
         Display::Block
         | Display::Grid
-        | Display::InlineGrid
         | Display::FlowRoot
         | Display::ListItem
         | Display::Table
@@ -225,13 +224,19 @@ fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
         | Display::TableFooterGroup
         | Display::TableRow
         | Display::TableCell => true,
-        Display::Flex | Display::InlineFlex => {
+        Display::Flex => {
             matches!(
                 style.flex_direction,
                 FlexDirection::Column | FlexDirection::ColumnReverse
             ) && style.align_items == AlignItems::Stretch
         }
-        Display::Inline | Display::InlineBlock | Display::InlineTable | Display::Contents | Display::None => false,
+        Display::Inline
+        | Display::InlineBlock
+        | Display::InlineFlex
+        | Display::InlineGrid
+        | Display::InlineTable
+        | Display::Contents
+        | Display::None => false,
     }
 }
 
@@ -310,7 +315,7 @@ pub(super) fn queue_moved_ownership(state: &mut MountedUiInstance, resolved: &[u
         .filter(|&node| ownership_moved(state, node))
         .collect();
     state.pending_layout_structure.extend(&moved);
-    !moved.is_empty()
+    !moved.is_empty() || !state.pending_layout_structure.is_empty()
 }
 
 fn ownership_moved(state: &MountedUiInstance, node: u32) -> bool {
@@ -351,7 +356,9 @@ fn collect_context_content(view: MountedDom<'_>, element: u32, root: u32, discov
     for &child in view.children(element) {
         if view.node(child).is_text() {
             discovery.managed_by.insert(child, root);
-        } else if is_inline_text_element(&view.node(child).tag) {
+        } else if view.style(child).display == acacia_ui_style::Display::Contents
+            || is_inline_text_element(&view.node(child).tag)
+        {
             discovery.managed_by.insert(child, root);
             collect_context_content(view, child, root, discovery);
         } else {

@@ -27,7 +27,7 @@ macro_rules! rows_box_and_stacking {
                 "table-cell" => Display::TableCell,
                 "none" => Display::None,
             }),
-            initial "block",
+            initial "inline",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
         2, "position", Position -> position,

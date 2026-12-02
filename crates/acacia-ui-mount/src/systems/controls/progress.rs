@@ -13,7 +13,7 @@ use acacia_ui_controls::ProgressDisplay;
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::MountedDom;
 
-use super::{CONTROL_ACCENT, control_range, control_value, fill_rect, paint_color};
+use super::{control_accent, control_range, control_value, fill_rect, paint_color};
 
 /// The tag a progress bar is written with.
 const PROGRESS_TAG: &str = "progress";
@@ -57,7 +57,7 @@ pub(super) fn append_parts(geo: &mut NodeGeometry, view: MountedDom<'_>, idx: u3
     if width <= 0.0 || layout.height <= 0.0 {
         return;
     }
-    let mut fill = CONTROL_ACCENT;
+    let mut fill = control_accent(view.style(idx));
     fill[3] *= weight;
     geo.control_rects.push(fill_rect(
         layout.x,

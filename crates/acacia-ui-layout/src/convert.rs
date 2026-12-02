@@ -69,20 +69,17 @@ fn convert_sides_lp(sides: &Sides<LengthPercentage>) -> taffy::Rect<taffy::Lengt
 
 fn convert_display(display: &Display) -> taffy::Display {
     match display {
-        Display::Flex | Display::InlineFlex => taffy::Display::Flex,
+        Display::Flex | Display::InlineFlex | Display::TableRow => taffy::Display::Flex,
         Display::Grid | Display::InlineGrid => taffy::Display::Grid,
+        Display::FlowRoot | Display::InlineBlock | Display::Table | Display::InlineTable | Display::TableCell => {
+            taffy::Display::FlowRoot
+        }
         Display::Block
         | Display::Inline
-        | Display::InlineBlock
-        | Display::FlowRoot
         | Display::ListItem
-        | Display::Table
-        | Display::InlineTable
         | Display::TableHeaderGroup
         | Display::TableRowGroup
-        | Display::TableFooterGroup
-        | Display::TableRow
-        | Display::TableCell => taffy::Display::Block,
+        | Display::TableFooterGroup => taffy::Display::Block,
         Display::None | Display::Contents => taffy::Display::None,
     }
 }
@@ -324,7 +321,11 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         display: convert_display(&style.display),
         overflow: convert_overflow(style.overflow()),
 
-        flex_direction: convert_flex_direction(&style.flex_direction),
+        flex_direction: if style.display == Display::TableRow {
+            taffy::FlexDirection::Row
+        } else {
+            convert_flex_direction(&style.flex_direction)
+        },
         flex_wrap: convert_flex_wrap(&style.flex_wrap),
         justify_content: convert_justify_content(&style.justify_content),
         justify_items: convert_align_items(&style.justify_items),

@@ -453,7 +453,7 @@ pub struct ComputedStyle {
 impl Default for ComputedStyle {
     fn default() -> Self {
         Self {
-            display: Display::Block,
+            display: Display::Inline,
             flex_direction: FlexDirection::Row,
             justify_content: JustifyContent::FlexStart,
             justify_items: AlignItems::Stretch,

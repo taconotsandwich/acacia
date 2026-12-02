@@ -103,6 +103,30 @@ pub fn settle(state: &mut MountedUiInstance) {
                 })
         };
         let new = space.and_then(|(space, parent_revision)| {
+            if state.style(node).display == acacia_ui_style::Display::Contents {
+                let border = Rect {
+                    x: space.origin[0],
+                    y: space.origin[1],
+                    width: 0.0,
+                    height: 0.0,
+                };
+                return Some(Placement {
+                    local: rect_key(Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 0.0,
+                        height: 0.0,
+                    }),
+                    parent_space: (parent, parent_revision),
+                    drawing: DrawingInputs {
+                        border: rect_key(border),
+                        content: None,
+                        fragments: Vec::new(),
+                    },
+                    child_origin: space.origin.map(f32::to_bits),
+                    child_revision: 0,
+                });
+            }
             let local = state.inline_layout.node_box(node).or_else(|| {
                 state.nodes[node as usize]
                     .taffy_node
