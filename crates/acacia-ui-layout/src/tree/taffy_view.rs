@@ -204,6 +204,72 @@ impl<MeasureFunction> LayoutTreeView<'_, MeasureFunction>
 where
     MeasureFunction: FnMut(LayoutInput, taffy::NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
 {
+    fn flex_basis_parent_size(&self, node_id: taffy::NodeId, parent_size: Size<Option<f32>>) -> Option<f32> {
+        let Some(parent_id) = self.tree.node(node_id).parent else {
+            return parent_size.width;
+        };
+        let parent_style = &self.tree.node(parent_id).style;
+        if parent_style.display == taffy::Display::Flex {
+            match parent_style.flex_direction {
+                taffy::FlexDirection::Row | taffy::FlexDirection::RowReverse => parent_size.width,
+                taffy::FlexDirection::Column | taffy::FlexDirection::ColumnReverse => parent_size.height,
+            }
+        } else {
+            parent_size.width
+        }
+    }
+
+    fn resolve_node_box(&mut self, node_id: taffy::NodeId, parent_size: Size<Option<f32>>) {
+        if self.tree.node(node_id).calc.is_none() {
+            return;
+        }
+        let flex_basis_parent = self.flex_basis_parent_size(node_id, parent_size);
+        let entry = self.tree.node_mut(node_id);
+        if let Some(calc) = entry.calc.as_deref() {
+            calc.resolve_box(&mut entry.style, parent_size, flex_basis_parent);
+        }
+    }
+
+    fn resolve_container_and_children(&mut self, node_id: taffy::NodeId, inputs: LayoutInput) {
+        let inner_size = compute_node_inner_size(&self.tree.node(node_id).style, inputs);
+        let entry = self.tree.node_mut(node_id);
+        if let Some(calc) = entry.calc.as_deref() {
+            calc.resolve_container(&mut entry.style, inner_size);
+        }
+        let flex_basis_parent = if entry.style.display == taffy::Display::Flex {
+            match entry.style.flex_direction {
+                taffy::FlexDirection::Row | taffy::FlexDirection::RowReverse => inner_size.width,
+                taffy::FlexDirection::Column | taffy::FlexDirection::ColumnReverse => inner_size.height,
+            }
+        } else {
+            inner_size.width
+        };
+        let child_count = entry.children.len();
+        for i in 0..child_count {
+            let child_id = self.tree.node(node_id).children[i];
+            let child = self.tree.node_mut(child_id);
+            if let Some(calc) = child.calc.as_deref() {
+                calc.resolve_box(&mut child.style, inner_size, flex_basis_parent);
+            }
+        }
+    }
+
+    fn resolve_oof_candidates(&mut self, output: &LayoutOutput) {
+        let Some(area) = output.oof_positioning_area else {
+            return;
+        };
+        let oof_parent_size = Size {
+            width: Some(area.size.width),
+            height: Some(area.size.height),
+        };
+        for &candidate in output.oof_candidates.as_slice() {
+            let entry = self.tree.node_mut(candidate.node);
+            if let Some(calc) = entry.calc.as_deref() {
+                calc.resolve_box(&mut entry.style, oof_parent_size, oof_parent_size.width);
+            }
+        }
+    }
+
     fn compute_child_layout_inner(
         &mut self,
         node_id: taffy::NodeId,
@@ -218,9 +284,14 @@ where
             return compute_hidden_layout(self, node_id);
         }
 
+        self.resolve_node_box(node_id, inputs.parent_size);
+
         let output = compute_cached_layout(self, node_id, inputs, |view, node_id, inputs| {
             let display_mode = view.tree.node(node_id).style.display;
             let has_children = view.child_count(node_id) > 0;
+            if has_children && display_mode != taffy::Display::None {
+                view.resolve_container_and_children(node_id, inputs);
+            }
 
             let mut output = match (display_mode, has_children) {
                 (taffy::Display::None, _) => {
@@ -260,6 +331,7 @@ where
                         }
                     }
                 }
+                view.resolve_oof_candidates(&output);
                 compute_oof_layout(view, node_id, &mut output);
                 if !deferred.is_empty() {
                     output.oof_candidates.append(&mut deferred);
@@ -333,13 +405,114 @@ where
     }
 
     #[inline]
-    fn resolve_calc_value(&self, val: *const (), basis: f32) -> f32 {
-        acacia_ui_style::resolve_taffy_ptr(val, basis)
-    }
-
-    #[inline]
     fn compute_child_layout(&mut self, node_id: taffy::NodeId, inputs: LayoutInput) -> LayoutOutput {
         self.compute_child_layout_inner(node_id, inputs, None)
+    }
+}
+
+fn compute_node_inner_size(style: &taffy::Style, inputs: LayoutInput) -> Size<Option<f32>> {
+    use taffy::{MaybeResolve, ResolveOrZero};
+
+    let parent_size = inputs.parent_size;
+    let padding = style.padding.resolve_or_zero(parent_size.width, |_, _| 0.0);
+    let border = style.border.resolve_or_zero(parent_size.width, |_, _| 0.0);
+    let pb_sum = Size {
+        width: padding.left + padding.right + border.left + border.right,
+        height: padding.top + padding.bottom + border.top + border.bottom,
+    };
+    let gutter_x = if matches!(style.overflow.y, Overflow::Scroll) {
+        style.scrollbar_width
+    } else {
+        0.0
+    };
+    let gutter_y = if matches!(style.overflow.x, Overflow::Scroll) {
+        style.scrollbar_width
+    } else {
+        0.0
+    };
+    let content_inset = Size {
+        width: pb_sum.width + gutter_x,
+        height: pb_sum.height + gutter_y,
+    };
+    let box_adj = if style.box_sizing == BoxSizing::ContentBox {
+        pb_sum
+    } else {
+        Size::ZERO
+    };
+    let apply_ar = |s: Size<Option<f32>>| match (s.width, s.height, style.aspect_ratio) {
+        (Some(w), None, Some(r)) if r > 0.0 => Size {
+            width: Some(w),
+            height: Some(w / r),
+        },
+        (None, Some(h), Some(r)) if r > 0.0 => Size {
+            width: Some(h * r),
+            height: Some(h),
+        },
+        _ => s,
+    };
+    let add_adj = |s: Size<Option<f32>>| Size {
+        width: s.width.map(|w| w + box_adj.width),
+        height: s.height.map(|h| h + box_adj.height),
+    };
+    let min_size = add_adj(apply_ar(style.min_size.maybe_resolve(parent_size, |_, _| 0.0)));
+    let max_size = add_adj(apply_ar(style.max_size.maybe_resolve(parent_size, |_, _| 0.0)));
+    let clamp = |v: Option<f32>, lo: Option<f32>, hi: Option<f32>| {
+        v.map(|x| {
+            let x = hi.map_or(x, |h| x.min(h));
+            lo.map_or(x, |l| x.max(l))
+        })
+    };
+    let style_size = if inputs.sizing_mode == taffy::SizingMode::InherentSize {
+        add_adj(apply_ar(style.size.maybe_resolve(parent_size, |_, _| 0.0)))
+    } else {
+        Size::NONE
+    };
+    let clamped_style = Size {
+        width: clamp(style_size.width, min_size.width, max_size.width),
+        height: clamp(style_size.height, min_size.height, max_size.height),
+    };
+    let min_max_definite = |lo: Option<f32>, hi: Option<f32>| match (lo, hi) {
+        (Some(l), Some(h)) if h <= l => Some(l),
+        _ => None,
+    };
+    let is_block_kind = matches!(style.display, taffy::Display::Block | taffy::Display::FlowRoot);
+    let mut outer_width = inputs
+        .known_dimensions
+        .width
+        .or(min_max_definite(min_size.width, max_size.width))
+        .or(clamped_style.width);
+    if outer_width.is_none()
+        && is_block_kind
+        && style.float == taffy::Float::None
+        && inputs.sizing_mode == taffy::SizingMode::InherentSize
+        && let AvailableSpace::Definite(avail_w) = inputs.available_space.width
+    {
+        let m_left = style.margin.left.resolve_or_zero(parent_size.width, |_, _| 0.0);
+        let m_right = style.margin.right.resolve_or_zero(parent_size.width, |_, _| 0.0);
+        outer_width = clamp(
+            Some((avail_w - m_left - m_right).max(0.0)),
+            min_size.width,
+            max_size.width,
+        );
+    }
+    let outer_width = outer_width.map(|w| w.max(pb_sum.width));
+
+    let known_height = if is_block_kind {
+        inputs
+            .known_dimensions
+            .height
+            .filter(|_| inputs.known_dimensions_are_definite.height)
+    } else {
+        inputs.known_dimensions.height
+    };
+    let outer_height = known_height
+        .or(min_max_definite(min_size.height, max_size.height))
+        .or(clamped_style.height)
+        .map(|h| h.max(pb_sum.height));
+
+    Size {
+        width: outer_width.map(|w| (w - content_inset.width).max(0.0)),
+        height: outer_height.map(|h| (h - content_inset.height).max(0.0)),
     }
 }
 

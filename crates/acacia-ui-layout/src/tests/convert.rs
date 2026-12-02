@@ -1,0 +1,110 @@
+use super::computed_to_taffy;
+use acacia_ui_style::{
+    AlignContent, AlignItems, ComputedStyle, GridEdge, GridPlacementSpec, GridTemplateAreas, JustifyContent,
+    LengthPercentageAuto, TrackBreadth, TrackComponent, TrackSize,
+};
+use taffy::prelude::TaffyMaxContent;
+
+#[test]
+fn converts_grid_areas_spans_named_lines_and_alignment() {
+    let mut style = ComputedStyle {
+        justify_content: JustifyContent::Start,
+        justify_items: AlignItems::SelfEnd,
+        justify_self: Some(AlignItems::SelfStart),
+        align_items: AlignItems::Normal,
+        align_content: AlignContent::End,
+        max_width: LengthPercentageAuto::None,
+        min_width: LengthPercentageAuto::MinContent,
+        flex_basis: LengthPercentageAuto::Content,
+        grid_template_columns: vec![
+            TrackComponent::LineNames(vec![String::from("left")]),
+            TrackComponent::Single(TrackSize::single(TrackBreadth::Px(100.0))),
+            TrackComponent::LineNames(vec![String::from("right")]),
+        ],
+        grid_template_areas: GridTemplateAreas(vec![
+            vec![Some(String::from("head")), Some(String::from("head"))],
+            vec![None, Some(String::from("main"))],
+        ]),
+        grid_column_placement: GridPlacementSpec {
+            start: GridEdge::Span(2),
+            end: GridEdge::Named(String::from("right")),
+        },
+        ..Default::default()
+    };
+    style.grid_row_placement = GridPlacementSpec {
+        start: GridEdge::Named(String::from("head")),
+        end: GridEdge::Named(String::from("head")),
+    };
+
+    let taffy = computed_to_taffy(&style);
+    assert_eq!(taffy.justify_content, taffy::JustifyContent::START);
+    assert_eq!(taffy.justify_items, taffy::AlignItems::SELF_END);
+    assert_eq!(taffy.justify_self, Some(taffy::AlignItems::SELF_START));
+    assert_eq!(taffy.align_items, taffy::AlignItems::NORMAL);
+    assert_eq!(taffy.align_content, taffy::AlignContent::END);
+    assert_eq!(taffy.max_size.width, taffy::LengthPercentageAuto::auto());
+    assert_eq!(taffy.min_size.width, taffy::LengthPercentageAuto::auto());
+    assert_eq!(taffy.flex_basis, taffy::Dimension::auto());
+    assert_eq!(taffy.grid_template_columns.len(), 1);
+    assert_eq!(
+        taffy
+            .grid_template_column_names
+            .iter()
+            .map(|names| names.iter().map(String::as_str).collect::<Vec<_>>())
+            .collect::<Vec<_>>(),
+        vec![vec!["left"], vec!["right"]]
+    );
+    let areas = taffy.grid_template_areas.as_ref().expect("grid areas");
+    assert_eq!((areas.row_count, areas.column_count, areas.areas.len()), (2, 2, 2));
+    assert_eq!(taffy.grid_column.start, taffy::GridPlacement::Span(2));
+    assert_eq!(
+        taffy.grid_column.end,
+        taffy::GridPlacement::NamedLine("right".into(), 0)
+    );
+}
+
+#[test]
+fn direction_rtl_maps_to_taffy_rtl_and_reverses_flex_row_order() {
+    let mut tree: taffy::TaffyTree<()> = taffy::TaffyTree::new();
+    let parent_style = ComputedStyle {
+        display: acacia_ui_style::Display::Flex,
+        direction: acacia_ui_style::Direction::Rtl,
+        width: LengthPercentageAuto::Px(200.0),
+        height: LengthPercentageAuto::Px(40.0),
+        ..ComputedStyle::default()
+    };
+    let converted = computed_to_taffy(&parent_style);
+    assert_eq!(converted.direction, taffy::Direction::Rtl);
+    let c1 = tree
+        .new_leaf(taffy::Style {
+            size: taffy::Size {
+                width: taffy::Dimension::length(50.0),
+                height: taffy::Dimension::length(20.0),
+            },
+            ..Default::default()
+        })
+        .unwrap();
+    let c2 = tree
+        .new_leaf(taffy::Style {
+            size: taffy::Size {
+                width: taffy::Dimension::length(70.0),
+                height: taffy::Dimension::length(20.0),
+            },
+            ..Default::default()
+        })
+        .unwrap();
+    let root = tree.new_with_children(converted.into(), &[c1, c2]).unwrap();
+    tree.compute_layout(root, taffy::Size::MAX_CONTENT).unwrap();
+    let l1 = tree.layout(c1).unwrap();
+    let l2 = tree.layout(c2).unwrap();
+    assert!(
+        (l1.location.x - 150.0).abs() < 0.01,
+        "expected c1 at x=150 in RTL, got {}",
+        l1.location.x
+    );
+    assert!(
+        (l2.location.x - 80.0).abs() < 0.01,
+        "expected c2 at x=80 in RTL, got {}",
+        l2.location.x
+    );
+}

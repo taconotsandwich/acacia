@@ -1,4 +1,4 @@
-//! Interned mixed length-percentage `calc()` expressions and Taffy handles.
+//! Interned mixed length-percentage `calc()` expressions.
 
 use std::collections::HashMap;
 use std::num::NonZeroU32;
@@ -197,29 +197,6 @@ impl CalcId {
             .get(index)
             .map_or_else(|| "0px".to_string(), LengthCalc::format_top_level)
     }
-
-    /// Encode as an 8-byte-aligned non-null opaque pointer handle for `taffy`'s `CompactLength::calc`.
-    pub fn to_taffy_ptr(self) -> *const () {
-        // Shift left by 3 bits so the low 3 tag bits required by Taffy's
-        // `CompactLength::calc` are always zero and the handle stays non-null.
-        let addr = (self.0.get() as usize) << 3;
-        std::ptr::without_provenance(addr)
-    }
-
-    /// Decode an opaque handle produced by [`Self::to_taffy_ptr`].
-    pub fn from_taffy_ptr(ptr: *const ()) -> Option<Self> {
-        let addr = ptr.addr();
-        if addr == 0 || (addr & 0b111) != 0 {
-            return None;
-        }
-        let raw = u32::try_from(addr >> 3).ok()?;
-        NonZeroU32::new(raw).map(Self)
-    }
-}
-
-/// Evaluate an opaque Taffy `calc()` pointer produced by [`CalcId::to_taffy_ptr`].
-pub fn resolve_taffy_ptr(ptr: *const (), basis: f32) -> f32 {
-    CalcId::from_taffy_ptr(ptr).map_or(0.0, |id| id.evaluate(basis))
 }
 
 impl Serialize for CalcId {

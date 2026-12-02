@@ -197,6 +197,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/render_textures.rs",
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/resize.rs",
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/retained_collections.rs",
+    "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/rounded_clips_and_borders.rs",
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/shadows.rs",
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/small_images.rs",
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/streaming.rs",
@@ -580,6 +581,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-ui-shader-aot/tests/integration/ui_pixels/render_textures.rs", &["gpu.ui-pixels"]),
     ("crates/acacia-ui-shader-aot/tests/integration/ui_pixels/resize.rs", &["gpu.ui-pixels"]),
     ("crates/acacia-ui-shader-aot/tests/integration/ui_pixels/retained_collections.rs", &["gpu.ui-pixels"]),
+    (
+        "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/rounded_clips_and_borders.rs",
+        &["gpu.ui-pixels"],
+    ),
     ("crates/acacia-ui-shader-aot/tests/integration/ui_pixels/shadows.rs", &["gpu.ui-pixels"]),
     ("crates/acacia-ui-shader-aot/tests/integration/ui_pixels/small_images.rs", &["gpu.ui-pixels"]),
     ("crates/acacia-ui-shader-aot/tests/integration/ui_pixels/streaming.rs", &["gpu.ui-pixels"]),

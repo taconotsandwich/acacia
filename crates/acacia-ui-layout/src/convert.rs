@@ -1,74 +1,101 @@
+use crate::calc_style::{
+    LayoutStyle, NodeCalc, components_have_calc, convert_track_list_with, convert_track_sizing_with, tracks_have_calc,
+};
 use acacia_ui_style::{
-    AlignContent, AlignItems, BoxSizing, Clear, ComputedStyle, Direction, Display, FlexDirection, FlexWrap, Float,
-    GridAutoFlow, GridEdge, GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, Overflow, OverflowAxes, Position, ScrollbarGutter, ScrollbarWidth, Sides, TrackBreadth,
-    TrackComponent, TrackRepeat, TrackSize,
+    AlignContent, AlignItems, BoxSizing, CalcId, Clear, ComputedStyle, Direction, Display, FlexDirection, FlexWrap,
+    Float, GridAutoFlow, GridEdge, GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, Overflow, OverflowAxes, Position, ScrollbarGutter, ScrollbarWidth, Sides, TrackComponent,
+    TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
 pub const DEFAULT_SCROLLBAR_WIDTH: f32 = 12.0;
 pub const THIN_SCROLLBAR_WIDTH: f32 = 6.0;
 
-fn convert_lpa(value: &LengthPercentageAuto) -> taffy::LengthPercentageAuto {
+fn convert_lpa_slot(
+    value: &LengthPercentageAuto,
+    calc_placeholder: taffy::LengthPercentageAuto,
+) -> (taffy::LengthPercentageAuto, Option<CalcId>) {
     match value {
-        LengthPercentageAuto::Px(v) => taffy::LengthPercentageAuto::length(*v),
-        LengthPercentageAuto::Percent(v) => taffy::LengthPercentageAuto::percent(*v / 100.0),
-        LengthPercentageAuto::Calc(id) => taffy::LengthPercentageAuto::calc(id.to_taffy_ptr()),
+        LengthPercentageAuto::Px(v) => (taffy::LengthPercentageAuto::length(*v), None),
+        LengthPercentageAuto::Percent(v) => (taffy::LengthPercentageAuto::percent(*v / 100.0), None),
+        LengthPercentageAuto::Calc(id) => (calc_placeholder, Some(*id)),
         LengthPercentageAuto::Auto
         | LengthPercentageAuto::None
         | LengthPercentageAuto::MinContent
         | LengthPercentageAuto::MaxContent
         | LengthPercentageAuto::FitContent
-        | LengthPercentageAuto::Content => taffy::LengthPercentageAuto::auto(),
+        | LengthPercentageAuto::Content => (taffy::LengthPercentageAuto::auto(), None),
     }
 }
 
-fn convert_lp(value: &LengthPercentage) -> taffy::LengthPercentage {
+fn convert_lp_slot(value: &LengthPercentage) -> (taffy::LengthPercentage, Option<CalcId>) {
     match value {
-        LengthPercentage::Px(v) => taffy::LengthPercentage::length(*v),
-        LengthPercentage::Percent(v) => taffy::LengthPercentage::percent(*v / 100.0),
-        LengthPercentage::Calc(id) => taffy::LengthPercentage::calc(id.to_taffy_ptr()),
+        LengthPercentage::Px(v) => (taffy::LengthPercentage::length(*v), None),
+        LengthPercentage::Percent(v) => (taffy::LengthPercentage::percent(*v / 100.0), None),
+        LengthPercentage::Calc(id) => (taffy::LengthPercentage::length(0.0), Some(*id)),
     }
 }
 
-fn convert_dimension(value: &LengthPercentageAuto) -> taffy::Dimension {
+fn convert_dimension_slot(value: &LengthPercentageAuto) -> (taffy::Dimension, Option<CalcId>) {
     match value {
-        LengthPercentageAuto::Px(v) => taffy::Dimension::length(*v),
-        LengthPercentageAuto::Percent(v) => taffy::Dimension::percent(*v / 100.0),
-        LengthPercentageAuto::Calc(id) => taffy::Dimension::calc(id.to_taffy_ptr()),
+        LengthPercentageAuto::Px(v) => (taffy::Dimension::length(*v), None),
+        LengthPercentageAuto::Percent(v) => (taffy::Dimension::percent(*v / 100.0), None),
+        LengthPercentageAuto::Calc(id) => (taffy::Dimension::auto(), Some(*id)),
         LengthPercentageAuto::Auto
         | LengthPercentageAuto::None
         | LengthPercentageAuto::MinContent
         | LengthPercentageAuto::MaxContent
         | LengthPercentageAuto::FitContent
-        | LengthPercentageAuto::Content => taffy::Dimension::auto(),
+        | LengthPercentageAuto::Content => (taffy::Dimension::auto(), None),
     }
 }
 
-fn convert_margin_side(value: &LengthPercentageAuto) -> taffy::LengthPercentageAuto {
-    convert_lpa(value)
+fn convert_sides_lpa_slots(
+    sides: &Sides<LengthPercentageAuto>,
+    calc_placeholder: taffy::LengthPercentageAuto,
+) -> (taffy::Rect<taffy::LengthPercentageAuto>, taffy::Rect<Option<CalcId>>) {
+    let (left, calc_left) = convert_lpa_slot(&sides.left, calc_placeholder);
+    let (right, calc_right) = convert_lpa_slot(&sides.right, calc_placeholder);
+    let (top, calc_top) = convert_lpa_slot(&sides.top, calc_placeholder);
+    let (bottom, calc_bottom) = convert_lpa_slot(&sides.bottom, calc_placeholder);
+    (
+        taffy::Rect {
+            left,
+            right,
+            top,
+            bottom,
+        },
+        taffy::Rect {
+            left: calc_left,
+            right: calc_right,
+            top: calc_top,
+            bottom: calc_bottom,
+        },
+    )
 }
 
-fn convert_padding_side(value: &LengthPercentage) -> taffy::LengthPercentage {
-    convert_lp(value)
-}
-
-fn convert_sides_lpa(sides: &Sides<LengthPercentageAuto>) -> taffy::Rect<taffy::LengthPercentageAuto> {
-    taffy::Rect {
-        left: convert_margin_side(&sides.left),
-        right: convert_margin_side(&sides.right),
-        top: convert_margin_side(&sides.top),
-        bottom: convert_margin_side(&sides.bottom),
-    }
-}
-
-fn convert_sides_lp(sides: &Sides<LengthPercentage>) -> taffy::Rect<taffy::LengthPercentage> {
-    taffy::Rect {
-        left: convert_padding_side(&sides.left),
-        right: convert_padding_side(&sides.right),
-        top: convert_padding_side(&sides.top),
-        bottom: convert_padding_side(&sides.bottom),
-    }
+fn convert_sides_lp_slots(
+    sides: &Sides<LengthPercentage>,
+) -> (taffy::Rect<taffy::LengthPercentage>, taffy::Rect<Option<CalcId>>) {
+    let (left, calc_left) = convert_lp_slot(&sides.left);
+    let (right, calc_right) = convert_lp_slot(&sides.right);
+    let (top, calc_top) = convert_lp_slot(&sides.top);
+    let (bottom, calc_bottom) = convert_lp_slot(&sides.bottom);
+    (
+        taffy::Rect {
+            left,
+            right,
+            top,
+            bottom,
+        },
+        taffy::Rect {
+            left: calc_left,
+            right: calc_right,
+            top: calc_top,
+            bottom: calc_bottom,
+        },
+    )
 }
 
 fn convert_float(float: Float) -> taffy::Float {
@@ -211,67 +238,14 @@ fn convert_overflow_axis(overflow: Overflow) -> taffy::Overflow {
 /// implicit tracks share it: `grid-template-*` wraps it in a template
 /// component, `grid-auto-*` hands it to taffy as-is.
 fn convert_track_sizing(track: &TrackSize) -> taffy::TrackSizingFunction {
-    let min = match track.min {
-        TrackBreadth::Px(value) => taffy::MinTrackSizingFunction::length(value),
-        TrackBreadth::Percent(value) => taffy::MinTrackSizingFunction::percent(value / 100.0),
-        TrackBreadth::MinContent => taffy::MinTrackSizingFunction::min_content(),
-        TrackBreadth::MaxContent => taffy::MinTrackSizingFunction::max_content(),
-        TrackBreadth::Auto | TrackBreadth::Fr(_) | TrackBreadth::FitContent(_) => taffy::MinTrackSizingFunction::auto(),
-    };
-    let max = match track.max {
-        TrackBreadth::Px(value) => taffy::MaxTrackSizingFunction::length(value),
-        TrackBreadth::Percent(value) => taffy::MaxTrackSizingFunction::percent(value / 100.0),
-        TrackBreadth::Fr(value) => taffy::MaxTrackSizingFunction::fr(value),
-        TrackBreadth::MinContent => taffy::MaxTrackSizingFunction::min_content(),
-        TrackBreadth::MaxContent => taffy::MaxTrackSizingFunction::max_content(),
-        TrackBreadth::Auto => taffy::MaxTrackSizingFunction::auto(),
-        TrackBreadth::FitContent(LengthPercentage::Px(value)) => taffy::MaxTrackSizingFunction::fit_content_px(value),
-        TrackBreadth::FitContent(LengthPercentage::Percent(value)) => {
-            taffy::MaxTrackSizingFunction::fit_content_percent(value / 100.0)
-        }
-        TrackBreadth::FitContent(LengthPercentage::Calc(id)) => {
-            taffy::MaxTrackSizingFunction::fit_content_calc(id.to_taffy_ptr())
-        }
-    };
-    taffy::TrackSizingFunction { min, max }
+    convert_track_sizing_with(track, &|_| taffy::MaxTrackSizingFunction::fit_content_percent(1.0))
 }
 
 /// Template tracks and optional per-line name vectors for taffy.
 fn convert_track_list<S: taffy::CheapCloneStr>(
     components: &[TrackComponent],
 ) -> (Vec<taffy::GridTemplateComponent<S>>, Vec<Vec<S>>) {
-    let mut tracks = Vec::new();
-    let mut names = vec![Vec::new()];
-    for component in components {
-        match component {
-            TrackComponent::LineNames(list) => {
-                names
-                    .last_mut()
-                    .unwrap()
-                    .extend(list.iter().map(|name| S::from(name.as_str())));
-            }
-            TrackComponent::Single(track) => {
-                tracks.push(taffy::GridTemplateComponent::Single(convert_track_sizing(track)));
-                names.push(Vec::new());
-            }
-            TrackComponent::Repeat { count, tracks: rep } => {
-                tracks.push(taffy::GridTemplateComponent::Repeat(taffy::GridTemplateRepetition {
-                    count: match count {
-                        TrackRepeat::Count(count) => taffy::RepetitionCount::Count(*count),
-                        TrackRepeat::AutoFill => taffy::RepetitionCount::AutoFill,
-                        TrackRepeat::AutoFit => taffy::RepetitionCount::AutoFit,
-                    },
-                    tracks: rep.iter().map(convert_track_sizing).collect(),
-                    line_names: Vec::new(),
-                }));
-                names.push(Vec::new());
-            }
-        }
-    }
-    if names.iter().all(Vec::is_empty) {
-        names.clear();
-    }
-    (tracks, names)
+    convert_track_list_with(components, |_| taffy::MaxTrackSizingFunction::fit_content_percent(1.0))
 }
 
 fn convert_grid_areas<S: taffy::CheapCloneStr>(areas: &GridTemplateAreas) -> Option<taffy::GridTemplateAreas<S>> {
@@ -352,11 +326,11 @@ pub fn establishes_fixed_containing_block(style: &ComputedStyle) -> bool {
         || !style.backdrop_filter.is_none()
 }
 
-pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
+pub fn computed_to_taffy(style: &ComputedStyle) -> LayoutStyle {
     computed_to_taffy_for_element(style, false)
 }
 
-pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -> taffy::Style {
+pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -> LayoutStyle {
     let (grid_template_columns, grid_template_column_names) = convert_track_list(&style.grid_template_columns);
     let (grid_template_rows, grid_template_row_names) = convert_track_list(&style.grid_template_rows);
     let overflow = style.overflow();
@@ -371,25 +345,65 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
     };
     let mut padding = style.padding.clone();
     let mut width = style.width;
+    let mut start_extra_gutter = 0.0;
     if style.scrollbar_gutter == ScrollbarGutter::StableBothEdges && scrollbar_width > 0.0 && overflow.y.scrolls() {
         let start_edge = if style.direction == Direction::Rtl {
             &mut padding.right
         } else {
             &mut padding.left
         };
-        if let LengthPercentage::Px(value) = start_edge {
-            *start_edge = LengthPercentage::Px(*value + scrollbar_width);
-            // In content-box sizing, Taffy keeps the outer border-box unchanged for its built-in
-            // `scrollbar_width` gutter on the inline-end edge, whereas extra inline-start padding
-            // would expand `box_sizing_adjustment`. Trim an explicit `Px` width symmetrically.
-            if style.box_sizing == BoxSizing::ContentBox
-                && let LengthPercentageAuto::Px(w) = width
-            {
-                width = LengthPercentageAuto::Px((w - scrollbar_width).max(0.0));
+        match start_edge {
+            LengthPercentage::Px(value) => {
+                *start_edge = LengthPercentage::Px(*value + scrollbar_width);
+                // In content-box sizing, Taffy keeps the outer border-box unchanged for its built-in
+                // `scrollbar_width` gutter on the inline-end edge, whereas extra inline-start padding
+                // would expand `box_sizing_adjustment`. Trim an explicit `Px` width symmetrically.
+                if style.box_sizing == BoxSizing::ContentBox
+                    && let LengthPercentageAuto::Px(w) = width
+                {
+                    width = LengthPercentageAuto::Px((w - scrollbar_width).max(0.0));
+                }
             }
+            LengthPercentage::Calc(_) => {
+                start_extra_gutter = scrollbar_width;
+            }
+            LengthPercentage::Percent(_) => {}
         }
     }
-    taffy::Style {
+
+    let (flex_basis, calc_flex_basis) = convert_dimension_slot(&style.flex_basis);
+    let (taffy_width, calc_width) = convert_dimension_slot(&width);
+    let (taffy_height, calc_height) = convert_dimension_slot(&style.height);
+    let (min_width, calc_min_width) = convert_lpa_slot(&style.min_width, taffy::LengthPercentageAuto::auto());
+    let (min_height, calc_min_height) = convert_lpa_slot(&style.min_height, taffy::LengthPercentageAuto::auto());
+    let (max_width, calc_max_width) = convert_lpa_slot(&style.max_width, taffy::LengthPercentageAuto::auto());
+    let (max_height, calc_max_height) = convert_lpa_slot(&style.max_height, taffy::LengthPercentageAuto::auto());
+    let (taffy_margin, calc_margin) = convert_sides_lpa_slots(&style.margin, taffy::LengthPercentageAuto::length(0.0));
+    let (mut taffy_padding, calc_padding_ids) = convert_sides_lp_slots(&padding);
+    let (taffy_border, calc_border) = convert_sides_lp_slots(&style.border_width);
+    let (taffy_inset, calc_inset) = convert_sides_lpa_slots(&style.inset, taffy::LengthPercentageAuto::auto());
+    let (column_gap, calc_column_gap) = convert_lp_slot(&style.column_gap);
+    let (row_gap, calc_row_gap) = convert_lp_slot(&style.row_gap);
+
+    let (left_extra, right_extra) = if style.direction == Direction::Rtl {
+        (0.0, start_extra_gutter)
+    } else {
+        (start_extra_gutter, 0.0)
+    };
+    if calc_padding_ids.left.is_some() && left_extra > 0.0 {
+        taffy_padding.left = taffy::LengthPercentage::length(left_extra);
+    }
+    if calc_padding_ids.right.is_some() && right_extra > 0.0 {
+        taffy_padding.right = taffy::LengthPercentage::length(right_extra);
+    }
+    let calc_padding = taffy::Rect {
+        left: calc_padding_ids.left.map(|id| (id, left_extra)),
+        right: calc_padding_ids.right.map(|id| (id, right_extra)),
+        top: calc_padding_ids.top.map(|id| (id, 0.0)),
+        bottom: calc_padding_ids.bottom.map(|id| (id, 0.0)),
+    };
+
+    let taffy_style = taffy::Style {
         display: convert_display(&style.display),
         item_is_replaced: is_replaced,
         direction: convert_direction(style.direction),
@@ -411,37 +425,37 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
 
         flex_grow: style.flex_grow,
         flex_shrink: style.flex_shrink,
-        flex_basis: convert_dimension(&style.flex_basis),
+        flex_basis,
 
         size: taffy::Size {
-            width: convert_dimension(&width),
-            height: convert_dimension(&style.height),
+            width: taffy_width,
+            height: taffy_height,
         },
         // 0.14 narrowed min_size/max_size from `Dimension` to
         // `LengthPercentageAuto`; px/percent/auto map across unchanged.
         min_size: taffy::Size {
-            width: convert_lpa(&style.min_width),
-            height: convert_lpa(&style.min_height),
+            width: min_width,
+            height: min_height,
         },
         max_size: taffy::Size {
-            width: convert_lpa(&style.max_width),
-            height: convert_lpa(&style.max_height),
+            width: max_width,
+            height: max_height,
         },
         box_sizing: convert_box_sizing(&style.box_sizing),
         // Already reduced to one width-to-height number by the grammar, and
         // `auto` is the same absence of a ratio taffy spells `None`.
         aspect_ratio: style.aspect_ratio,
 
-        margin: convert_sides_lpa(&style.margin),
-        padding: convert_sides_lp(&padding),
-        border: convert_sides_lp(&style.border_width),
+        margin: taffy_margin,
+        padding: taffy_padding,
+        border: taffy_border,
 
         // Taffy's gap size is (inline, block): its width is the space between
         // columns and its height the space between rows, so each axis longhand
         // maps to exactly one taffy field.
         gap: taffy::Size {
-            width: convert_lp(&style.column_gap),
-            height: convert_lp(&style.row_gap),
+            width: column_gap,
+            height: row_gap,
         },
 
         grid_template_columns,
@@ -472,122 +486,35 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
             Position::Fixed => taffy::Position::Fixed,
             Position::Sticky => taffy::Position::Sticky,
         },
-        inset: convert_sides_lpa(&style.inset),
+        inset: taffy_inset,
 
         ..Default::default()
-    }
+    };
+
+    let node_calc = NodeCalc {
+        width: calc_width,
+        height: calc_height,
+        flex_basis: calc_flex_basis,
+        min_width: calc_min_width,
+        min_height: calc_min_height,
+        max_width: calc_max_width,
+        max_height: calc_max_height,
+        margin: calc_margin,
+        padding: calc_padding,
+        border: calc_border,
+        inset: calc_inset,
+        column_gap: calc_column_gap,
+        row_gap: calc_row_gap,
+        grid_template_columns: components_have_calc(&style.grid_template_columns)
+            .then(|| style.grid_template_columns.clone()),
+        grid_template_rows: components_have_calc(&style.grid_template_rows).then(|| style.grid_template_rows.clone()),
+        grid_auto_columns: tracks_have_calc(&style.grid_auto_columns).then(|| style.grid_auto_columns.clone()),
+        grid_auto_rows: tracks_have_calc(&style.grid_auto_rows).then(|| style.grid_auto_rows.clone()),
+    };
+
+    LayoutStyle::with_calc(taffy_style, node_calc)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::computed_to_taffy;
-    use acacia_ui_style::{
-        AlignContent, AlignItems, ComputedStyle, GridEdge, GridPlacementSpec, GridTemplateAreas, JustifyContent,
-        LengthPercentageAuto, TrackBreadth, TrackComponent, TrackSize,
-    };
-    use taffy::prelude::TaffyMaxContent;
-
-    #[test]
-    fn converts_grid_areas_spans_named_lines_and_alignment() {
-        let mut style = ComputedStyle {
-            justify_content: JustifyContent::Start,
-            justify_items: AlignItems::SelfEnd,
-            justify_self: Some(AlignItems::SelfStart),
-            align_items: AlignItems::Normal,
-            align_content: AlignContent::End,
-            max_width: LengthPercentageAuto::None,
-            min_width: LengthPercentageAuto::MinContent,
-            flex_basis: LengthPercentageAuto::Content,
-            grid_template_columns: vec![
-                TrackComponent::LineNames(vec![String::from("left")]),
-                TrackComponent::Single(TrackSize::single(TrackBreadth::Px(100.0))),
-                TrackComponent::LineNames(vec![String::from("right")]),
-            ],
-            grid_template_areas: GridTemplateAreas(vec![
-                vec![Some(String::from("head")), Some(String::from("head"))],
-                vec![None, Some(String::from("main"))],
-            ]),
-            grid_column_placement: GridPlacementSpec {
-                start: GridEdge::Span(2),
-                end: GridEdge::Named(String::from("right")),
-            },
-            ..Default::default()
-        };
-        style.grid_row_placement = GridPlacementSpec {
-            start: GridEdge::Named(String::from("head")),
-            end: GridEdge::Named(String::from("head")),
-        };
-
-        let taffy = computed_to_taffy(&style);
-        assert_eq!(taffy.justify_content, taffy::JustifyContent::START);
-        assert_eq!(taffy.justify_items, taffy::AlignItems::SELF_END);
-        assert_eq!(taffy.justify_self, Some(taffy::AlignItems::SELF_START));
-        assert_eq!(taffy.align_items, taffy::AlignItems::NORMAL);
-        assert_eq!(taffy.align_content, taffy::AlignContent::END);
-        assert_eq!(taffy.max_size.width, taffy::LengthPercentageAuto::auto());
-        assert_eq!(taffy.min_size.width, taffy::LengthPercentageAuto::auto());
-        assert_eq!(taffy.flex_basis, taffy::Dimension::auto());
-        assert_eq!(taffy.grid_template_columns.len(), 1);
-        assert_eq!(
-            taffy
-                .grid_template_column_names
-                .iter()
-                .map(|names| names.iter().map(String::as_str).collect::<Vec<_>>())
-                .collect::<Vec<_>>(),
-            vec![vec!["left"], vec!["right"]]
-        );
-        let areas = taffy.grid_template_areas.expect("grid areas");
-        assert_eq!((areas.row_count, areas.column_count, areas.areas.len()), (2, 2, 2));
-        assert_eq!(taffy.grid_column.start, taffy::GridPlacement::Span(2));
-        assert_eq!(
-            taffy.grid_column.end,
-            taffy::GridPlacement::NamedLine("right".into(), 0)
-        );
-    }
-
-    #[test]
-    fn direction_rtl_maps_to_taffy_rtl_and_reverses_flex_row_order() {
-        let mut tree: taffy::TaffyTree<()> = taffy::TaffyTree::new();
-        let parent_style = ComputedStyle {
-            display: acacia_ui_style::Display::Flex,
-            direction: acacia_ui_style::Direction::Rtl,
-            width: LengthPercentageAuto::Px(200.0),
-            height: LengthPercentageAuto::Px(40.0),
-            ..ComputedStyle::default()
-        };
-        let converted = computed_to_taffy(&parent_style);
-        assert_eq!(converted.direction, taffy::Direction::Rtl);
-        let c1 = tree
-            .new_leaf(taffy::Style {
-                size: taffy::Size {
-                    width: taffy::Dimension::length(50.0),
-                    height: taffy::Dimension::length(20.0),
-                },
-                ..Default::default()
-            })
-            .unwrap();
-        let c2 = tree
-            .new_leaf(taffy::Style {
-                size: taffy::Size {
-                    width: taffy::Dimension::length(70.0),
-                    height: taffy::Dimension::length(20.0),
-                },
-                ..Default::default()
-            })
-            .unwrap();
-        let root = tree.new_with_children(converted, &[c1, c2]).unwrap();
-        tree.compute_layout(root, taffy::Size::MAX_CONTENT).unwrap();
-        let l1 = tree.layout(c1).unwrap();
-        let l2 = tree.layout(c2).unwrap();
-        assert!(
-            (l1.location.x - 150.0).abs() < 0.01,
-            "expected c1 at x=150 in RTL, got {}",
-            l1.location.x
-        );
-        assert!(
-            (l2.location.x - 80.0).abs() < 0.01,
-            "expected c2 at x=80 in RTL, got {}",
-            l2.location.x
-        );
-    }
-}
+#[path = "tests/convert.rs"]
+mod tests;
