@@ -1,0 +1,124 @@
+use acacia_core::{AssetId, Color, NodePose3D};
+use glam::{Mat4, Quat, Vec2, Vec3};
+
+use crate::{
+    GizmoCap, GizmoCodecError, GizmoCommandDecoder, GizmoCommandEncoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup,
+    GizmoLineStyle, GizmoPrimitiveBatch, GizmoStyle, Gizmos2D, Gizmos3D, unpack_depth_mode_tag, unpack_line_style,
+};
+
+#[test]
+fn binary_stream_roundtrip_3d_and_2d() {
+    let icon_id = AssetId::from_stable_name("test://gizmo/icon");
+    let mut enc3 = GizmoCommandEncoder::new(false);
+    enc3.push_style(
+        GizmoStyle::default()
+            .with_color(Color::WHITE)
+            .with_line_width(3.0)
+            .with_depth_mode(GizmoDepthMode::Overlay)
+            .with_line_style(GizmoLineStyle::Dashed)
+            .with_cap(GizmoCap::Arrow)
+            .with_group(GizmoGroup::NAVIGATION),
+    );
+    enc3.push_matrix(Mat4::from_translation(Vec3::new(0.0, 2.0, 0.0)));
+    enc3.line_3d(Vec3::ZERO, Vec3::X, Color::RED);
+    enc3.box_3d(NodePose3D::IDENTITY, Vec3::ONE, false, Color::GREEN);
+    enc3.sphere_3d(Vec3::ZERO, 1.0, true, Color::BLUE);
+    enc3.icon(Vec3::ZERO, icon_id, 20.0, Color::WHITE);
+    enc3.label(Vec3::Y, "nav_node", 14.0, Color::WHITE);
+    enc3.pop_matrix();
+    enc3.pop_style();
+
+    let mut g3 = Gizmos3D::new();
+    GizmoCommandDecoder::decode_3d(enc3.as_bytes(), &mut g3).expect("valid 3d stream");
+    let mut batch3 = GizmoPrimitiveBatch::default();
+    g3.collect_into(&GizmoConfigStore::new(), &mut batch3);
+    assert!(batch3.segments.len() >= 13);
+    assert!(!batch3.triangles.is_empty());
+    assert_eq!(batch3.icons.len(), 1);
+    assert_eq!(batch3.icons[0].asset_id, icon_id);
+    assert_eq!(batch3.labels.len(), 1);
+    assert_eq!(batch3.labels[0].text, "nav_node");
+    assert_eq!(batch3.labels[0].font_size_px, 14.0);
+    assert_eq!(unpack_depth_mode_tag(batch3.segments[0].style_flags), 2);
+    assert_eq!(
+        unpack_line_style(batch3.segments[0].style_flags),
+        GizmoLineStyle::Dashed
+    );
+
+    let mut enc2 = GizmoCommandEncoder::new(true);
+    enc2.line_2d(Vec2::ZERO, Vec2::ONE, Color::RED);
+    enc2.circle_2d(Vec2::ZERO, 2.0, false, Color::GREEN);
+    enc2.rect_2d(Vec2::ZERO, Vec2::splat(4.0), 0.25, true, Color::BLUE);
+    enc2.polyline_2d(&[Vec2::ZERO, Vec2::X, Vec2::Y], true, Color::YELLOW);
+
+    let mut g2 = Gizmos2D::new();
+    GizmoCommandDecoder::decode_2d(enc2.as_bytes(), &mut g2).expect("valid 2d stream");
+    assert!(g2.segment_count() >= 5);
+    assert_eq!(g2.triangle_count(), 2);
+}
+
+#[test]
+fn decoder_rejects_malformed_and_unbalanced_streams() {
+    let mut g3 = Gizmos3D::new();
+    assert_eq!(
+        GizmoCommandDecoder::decode_3d(&[1, 2, 3], &mut g3),
+        Err(GizmoCodecError::TruncatedHeader)
+    );
+
+    let mut enc2 = GizmoCommandEncoder::new(true);
+    enc2.line_2d(Vec2::ZERO, Vec2::X, Color::WHITE);
+    assert!(matches!(
+        GizmoCommandDecoder::decode_3d(enc2.as_bytes(), &mut g3),
+        Err(GizmoCodecError::DimensionMismatch {
+            expected_2d: false,
+            actual_2d: true
+        })
+    ));
+
+    let mut enc_nan = GizmoCommandEncoder::new(false);
+    enc_nan.line_3d(Vec3::new(f32::NAN, 0.0, 0.0), Vec3::X, Color::WHITE);
+    assert_eq!(
+        GizmoCommandDecoder::decode_3d(enc_nan.as_bytes(), &mut g3),
+        Err(GizmoCodecError::NonFiniteFloat)
+    );
+
+    let mut enc_unbalanced = GizmoCommandEncoder::new(false);
+    enc_unbalanced.push_style(GizmoStyle::default());
+    assert_eq!(
+        GizmoCommandDecoder::decode_3d(enc_unbalanced.as_bytes(), &mut g3),
+        Err(GizmoCodecError::UnbalancedStack {
+            style_depth: 1,
+            matrix_depth: 0
+        })
+    );
+
+    let mut enc_under = GizmoCommandEncoder::new(false);
+    enc_under.pop_style();
+    assert_eq!(
+        GizmoCommandDecoder::decode_3d(enc_under.as_bytes(), &mut g3),
+        Err(GizmoCodecError::StackUnderflow)
+    );
+    let _ = Quat::IDENTITY;
+}
+
+#[test]
+fn decoder_composes_nested_matrices_and_preserves_label_font_size() {
+    let mut enc = GizmoCommandEncoder::new(false);
+    enc.push_matrix(Mat4::from_translation(Vec3::new(10.0, 0.0, 0.0)));
+    enc.push_matrix(Mat4::from_translation(Vec3::new(0.0, 5.0, 0.0)));
+    enc.line_3d(Vec3::ZERO, Vec3::Z, Color::WHITE);
+    enc.label(Vec3::ZERO, "sized", 22.0, Color::WHITE);
+    enc.pop_matrix();
+    enc.pop_matrix();
+
+    let mut g3 = Gizmos3D::new();
+    GizmoCommandDecoder::decode_3d(enc.as_bytes(), &mut g3).expect("nested matrices decode");
+    let mut batch = GizmoPrimitiveBatch::default();
+    g3.collect_into(&GizmoConfigStore::new(), &mut batch);
+    assert_eq!(batch.segments.len(), 1);
+    assert_eq!(&batch.segments[0].a[..3], &[10.0, 5.0, 0.0]);
+    assert_eq!(&batch.segments[0].b[..3], &[10.0, 5.0, 1.0]);
+    assert_eq!(batch.labels.len(), 1);
+    assert_eq!(batch.labels[0].position, Vec3::new(10.0, 5.0, 0.0));
+    assert_eq!(batch.labels[0].font_size_px, 22.0);
+}

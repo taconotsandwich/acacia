@@ -2786,8 +2786,12 @@ dependencies = [
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
+ "acacia-ecs",
+ "bytemuck",
  "glam 0.34.2",
+ "serde",
 ]
 
 [[package]]

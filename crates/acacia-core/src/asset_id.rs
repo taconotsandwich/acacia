@@ -44,8 +44,16 @@ impl AssetId {
         AssetId(crate::__private::fresh_uuid())
     }
 
-    pub fn from_uuid(uuid: Uuid) -> AssetId {
+    pub const fn from_uuid(uuid: Uuid) -> AssetId {
         AssetId(uuid)
+    }
+
+    pub const fn from_bytes(bytes: [u8; 16]) -> AssetId {
+        AssetId(Uuid::from_bytes(bytes))
+    }
+
+    pub const fn as_bytes(&self) -> &[u8; 16] {
+        self.0.as_bytes()
     }
 
     pub fn uuid(&self) -> Uuid {
