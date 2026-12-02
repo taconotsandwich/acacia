@@ -114,6 +114,13 @@ pub struct UiShaderEffect {
     pub properties: Vec<(String, acacia_value::Value)>,
 }
 
+/// What source supplies coverage or luminance for a layer mask.
+#[derive(Debug, Clone, PartialEq)]
+pub enum UiMaskSource {
+    Image(UiImageSource),
+    Gradient(crate::gradient::UiGradientMask),
+}
+
 /// One step of a layer's effect chain.
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEffect {
@@ -121,10 +128,10 @@ pub enum UiEffect {
     Blur(f32),
     /// Transform the colour, then scale the alpha.
     ColorMatrix(UiColorMatrix),
-    /// Scale the alpha by a mask image, read over the layer's own bounds so
-    /// the mask covers the subtree rather than any one box of it.
+    /// Scale the alpha by a mask image or analytic gradient, read over the
+    /// layer's mask bounds so the mask covers the subtree rather than any one box.
     Mask {
-        source: UiImageSource,
+        source: UiMaskSource,
         mode: UiMaskMode,
     },
     /// Start from the parent's paint preceding this layer rather than from
@@ -162,14 +169,21 @@ impl UiEffect {
 
     /// The image this step samples, or `None` when it samples none.
     ///
-    /// Everything that resolves images for a frame reads this, so a mask is
-    /// asked of the asset server and measured on the GPU by the very code that
-    /// answers for a background image, and a dynamic source used as a mask
-    /// needs nothing of its own.
+    /// Everything that resolves images for a frame reads this, so a texture mask
+    /// is asked of the asset server and measured on the GPU by the very code
+    /// that answers for a background image. Analytic gradient masks need no
+    /// texture resolution at all.
     pub fn image_source(&self) -> Option<&UiImageSource> {
         match self {
-            Self::Mask { source, .. } => Some(source),
-            Self::Blur(_)
+            Self::Mask {
+                source: UiMaskSource::Image(image),
+                ..
+            } => Some(image),
+            Self::Mask {
+                source: UiMaskSource::Gradient(_),
+                ..
+            }
+            | Self::Blur(_)
             | Self::ColorMatrix(_)
             | Self::Backdrop
             | Self::DropShadow { .. }
@@ -184,7 +198,7 @@ impl UiEffect {
 pub struct UiLayerComposite {
     pub color: UiColorTransform,
     pub alpha: f32,
-    pub mask: Option<(UiImageSource, UiMaskMode)>,
+    pub mask: Option<(UiMaskSource, UiMaskMode)>,
     pub blend: UiBlendMode,
 }
 

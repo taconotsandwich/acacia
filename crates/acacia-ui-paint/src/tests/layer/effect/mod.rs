@@ -1,5 +1,6 @@
 use super::*;
 use crate::instance::UiImageSource;
+use crate::layer::UiMaskSource;
 use acacia_ui_api::UiBlendMode;
 
 /// The colour a folded transform leaves behind.
@@ -18,7 +19,7 @@ fn close(left: [f32; 3], right: [f32; 3]) -> bool {
 
 fn mask(mode: UiMaskMode) -> UiEffect {
     UiEffect::Mask {
-        source: UiImageSource::Asset("mask.png".to_string()),
+        source: UiMaskSource::Image(UiImageSource::Asset("mask.png".to_string())),
         mode,
     }
 }
@@ -36,7 +37,7 @@ fn an_unfiltered_layer_is_composited_exactly_as_it_was_drawn() {
 
 #[test]
 fn a_mask_reaches_the_composite_with_the_mode_it_is_read_by() {
-    let source = UiImageSource::Asset("mask.png".to_string());
+    let source = UiMaskSource::Image(UiImageSource::Asset("mask.png".to_string()));
     let (_, alpha) = UiEffectPass::ordered(&[mask(UiMaskMode::Alpha)]);
     let (_, luminance) = UiEffectPass::ordered(&[mask(UiMaskMode::Luminance)]);
     assert_eq!(alpha.mask, Some((source.clone(), UiMaskMode::Alpha)));

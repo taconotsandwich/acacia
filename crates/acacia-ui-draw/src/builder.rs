@@ -453,26 +453,40 @@ impl DrawListBuilder {
         }
     }
 
-    /// Close the last batch and hand over the draw list, rasterizing every
-    /// gradient it collected into `ramps` on the way out.
+    /// Close the last batch and pack gradient colour stops into the draw list's
+    /// shared stop table on the way out.
     ///
-    /// Two elements whose stops agree get the same row, however differently
-    /// their colour lines run, so a list repeating one gradient rasterizes it
-    /// once.
-    pub(super) fn finish(mut self, ramps: &mut UiGradientRamps) -> UiDrawList {
+    /// Two elements whose normalized stops match share the same range in
+    /// `gradient_stops`, however differently their colour lines run.
+    pub(super) fn finish(mut self) -> UiDrawList {
         self.flush_active();
-        self.draw_list.gradient_instances = self
-            .gradient_sources
-            .iter()
-            .map(|quad| UiGradientDrawInstance {
+        let mut ranges: HashMap<Box<[u8]>, (u32, u32)> = HashMap::new();
+        for quad in &self.gradient_sources {
+            let key = quad.gradient.stops_key();
+            let (stop_start, stop_count) = if let Some(&range) = ranges.get(&key) {
+                range
+            } else {
+                let start = self.draw_list.gradient_stops.len() as u32;
+                let stops = quad.gradient.stops();
+                let count = stops.len() as u32;
+                self.draw_list
+                    .gradient_stops
+                    .extend(stops.iter().copied().map(UiGradientStopGpu::from));
+                ranges.insert(key, (start, count));
+                (start, count)
+            };
+            self.draw_list.gradient_instances.push(UiGradientDrawInstance {
                 position: quad.position,
                 size: quad.size,
                 corner_radii: quad.corner_radii,
                 color: quad.color,
                 geometry: quad.gradient.geometry(),
-                ramp_row: ramps.row(&quad.gradient),
-            })
-            .collect();
+                stop_start,
+                stop_count,
+                repeating: quad.gradient.is_repeating(),
+                color_space: quad.gradient.color_space(),
+            });
+        }
         self.draw_list
     }
 }

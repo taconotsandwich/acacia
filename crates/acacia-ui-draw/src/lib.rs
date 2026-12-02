@@ -8,9 +8,9 @@ use acacia_ui_api::UiImageSampler;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect,
-    UiGradientDrawInstance, UiGradientQuad, UiGradientRamps, UiImageInstance, UiImagePlacement, UiImageSource,
-    UiLayerId, UiMaskMode, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
-    UiWorldSpaceDrawList,
+    UiGradientDrawInstance, UiGradientMask, UiGradientQuad, UiGradientStopGpu, UiImageInstance, UiImagePlacement,
+    UiImageSource, UiLayerId, UiMaskMode, UiMaskSource, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList,
+    UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue, BorderImageWidthValue, ComputedStyle,

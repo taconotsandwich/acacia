@@ -187,7 +187,7 @@ fn a_mask_names_an_image_the_frame_still_has_to_resolve() {
     draw_list.layers.set_chain(
         layer,
         vec![crate::UiEffect::Mask {
-            source: UiImageSource::Asset("cutout".to_string()),
+            source: crate::UiMaskSource::Image(UiImageSource::Asset("cutout".to_string())),
             mode: crate::UiMaskMode::Alpha,
         }],
     );
@@ -208,7 +208,7 @@ fn an_image_used_as_both_a_mask_and_a_picture_is_collected_once() {
     draw_list.layers.set_chain(
         layer,
         vec![crate::UiEffect::Mask {
-            source: UiImageSource::Asset("hero".to_string()),
+            source: crate::UiMaskSource::Image(UiImageSource::Asset("hero".to_string())),
             mode: crate::UiMaskMode::Luminance,
         }],
     );

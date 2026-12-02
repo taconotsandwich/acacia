@@ -178,11 +178,6 @@ pub enum UiImageSource {
     Asset(String),
     /// A per-frame source one mounted element owns.
     Dynamic(crate::dynamic_source::UiDynamicSourceId),
-    /// Every gradient ramp the UI has rasterized, stacked in one texture. There
-    /// is at most one, so it names itself.
-    GradientRamps,
-    /// One gradient rasterized at one size, which is how a gradient masks.
-    Gradient(crate::gradient::UiGradientImage),
 }
 
 impl UiImageSource {
@@ -191,7 +186,7 @@ impl UiImageSource {
     pub fn asset_key(&self) -> Option<&str> {
         match self {
             Self::Asset(key) => Some(key.as_str()),
-            Self::Dynamic(_) | Self::GradientRamps | Self::Gradient(_) => None,
+            Self::Dynamic(_) => None,
         }
     }
 }
@@ -220,6 +215,28 @@ pub struct UiImageDrawInstance {
 /// ramp it samples by row, so the whole frame's gradients share one texture and
 /// one bind group. What is left is the part a ramp deliberately does not
 /// record: where the colour line runs inside this particular box.
+/// One gradient colour stop stored in the GPU gradient-stop storage buffer.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct UiGradientStopGpu {
+    /// Un-premultiplied authored sRGB RGBA (`0..=1`).
+    pub color: [f32; 4],
+    /// Position along the normalized gradient colour line.
+    pub offset: f32,
+    pub _padding: [f32; 3],
+}
+
+impl From<crate::gradient::NormalizedStop> for UiGradientStopGpu {
+    fn from(stop: crate::gradient::NormalizedStop) -> Self {
+        Self {
+            color: stop.color,
+            offset: stop.position,
+            _padding: [0.0; 3],
+        }
+    }
+}
+
+/// One gradient quad with resolved stop-buffer range and interpolation metadata.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UiGradientDrawInstance {
     pub position: [f32; 2],
@@ -227,22 +244,21 @@ pub struct UiGradientDrawInstance {
     /// Per-corner radii, so a gradient background is bounded by the same
     /// rounded box a flat one is.
     pub corner_radii: [f32; 4],
-    /// Multiplied into every texel the ramp yields, which is where opacity
-    /// arrives.
+    /// Multiplied into every evaluated gradient sample (element opacity).
     pub color: [f32; 4],
     /// Where the colour line runs inside the quad.
     pub geometry: crate::gradient::GradientGeometry,
-    /// The row of the ramp texture this gradient was rasterized into.
-    pub ramp_row: u32,
+    /// First index into the frame's [`UiGradientStopGpu`] storage buffer.
+    pub stop_start: u32,
+    /// Number of stops belonging to this gradient.
+    pub stop_count: u32,
+    /// Whether the stops repeat periodically along the line.
+    pub repeating: bool,
+    /// Color space in which stops are interpolated.
+    pub color_space: crate::gradient::GradientColorSpace,
 }
 
-/// One gradient quad as paint emits it, before a ramp row exists for it.
-///
-/// The whole normalized gradient travels with the quad because a row is not a
-/// property of the element: rows are handed out by the store while a frame's
-/// draw list is assembled, and a quad cached across frames has to be able to
-/// ask for its row again. What the store answers becomes the
-/// [`UiGradientDrawInstance`] this turns into.
+/// One gradient quad as paint emits it, before stops are packed into the frame buffer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UiGradientQuad {
     pub position: [f32; 2],
@@ -250,8 +266,7 @@ pub struct UiGradientQuad {
     /// Per-corner radii, so a gradient background is bounded by the same
     /// rounded box a flat one is.
     pub corner_radii: [f32; 4],
-    /// Multiplied into every texel the ramp yields, which is where opacity
-    /// arrives.
+    /// Multiplied into every evaluated gradient sample (element opacity).
     pub color: [f32; 4],
     pub gradient: crate::gradient::NormalizedGradient,
 }
@@ -265,12 +280,7 @@ pub const UI_GRADIENT_RADIAL: u32 = 1;
 /// A conic gradient's colour line: a direction to measure an angle from.
 pub const UI_GRADIENT_CONIC: u32 = 2;
 
-/// GPU-ready gradient instance.
-///
-/// The colour line is resolved against the quad on the CPU, so the shader is
-/// left with one projection, distance or angle and a texture read. Every
-/// geometry is the same instance because they differ only in how `origin` and
-/// `extent` are read, which is one branch rather than another pipeline.
+/// GPU-ready gradient instance evaluated analytically from `gradient_stops`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiGradientGpuInstance {
@@ -286,9 +296,15 @@ pub struct UiGradientGpuInstance {
     pub extent: [f32; 2],
     /// [`UI_GRADIENT_LINEAR`], [`UI_GRADIENT_RADIAL`] or [`UI_GRADIENT_CONIC`].
     pub kind: u32,
-    /// The row of the ramp texture this gradient was rasterized into.
-    pub ramp_row: u32,
-    pub _padding: [u32; 2],
+    /// Start index into `gradient_stops` storage buffer.
+    pub stop_start: u32,
+    /// Number of stops for this gradient.
+    pub stop_count: u32,
+    /// `1` when repeating (`fract`), `0` when clamped.
+    pub repeating: u32,
+    /// [`crate::gradient::GradientColorSpace::shader_code`].
+    pub color_space: u32,
+    pub _padding: [u32; 3],
 }
 
 /// GPU-ready image instance. Background fitting is resolved on the CPU once
@@ -374,6 +390,17 @@ pub struct UiCompositeUniform {
     pub color: [[f32; 4]; 3],
     /// `[alpha multiplier, mask mode, blend mode, 0]`.
     pub params: [f32; 4],
+    /// `[origin.x, origin.y, extent.x, extent.y]` for an analytic gradient mask.
+    pub mask_gradient_line: [f32; 4],
+    /// `[mask_box_width, mask_box_height]` in canvas pixels.
+    pub mask_gradient_size: [f32; 2],
+    /// Gradient geometry kind (`UI_GRADIENT_*`).
+    pub mask_gradient_kind: u32,
+    /// Non-zero when the gradient mask repeats.
+    pub mask_gradient_repeating: u32,
+    /// `[stop_start, stop_count, color_space, 0]`. When `stop_count > 0`, the
+    /// mask evaluates analytically from `gradient_stops`.
+    pub mask_gradient_stops: [u32; 4],
 }
 
 /// Which way one half of a separable blur walks.
@@ -400,6 +427,11 @@ impl UiCompositeUniform {
             mask_uv: [0.0, 0.0, 1.0, 1.0],
             color: effect.color,
             params: [effect.alpha, effect.mask_mode(), effect.blend.shader_code(), 0.0],
+            mask_gradient_line: [0.0; 4],
+            mask_gradient_size: [0.0; 2],
+            mask_gradient_kind: 0,
+            mask_gradient_repeating: 0,
+            mask_gradient_stops: [0; 4],
         }
     }
 }

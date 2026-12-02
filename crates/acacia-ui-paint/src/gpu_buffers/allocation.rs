@@ -13,7 +13,16 @@ impl UiGpuBuffers {
             sources: HashMap::new(),
             bound_text_layout: None,
             filter_uniforms: acacia_render::FilterUniforms::new("ui_layer_filter_uniforms"),
+            mask_stop_ranges: HashMap::new(),
         }
+    }
+
+    pub fn set_mask_stop_ranges(&mut self, ranges: HashMap<Box<[u8]>, (u32, u32)>) {
+        self.mask_stop_ranges = ranges;
+    }
+
+    pub fn mask_stop_range(&self, gradient: &crate::gradient::NormalizedGradient) -> Option<(u32, u32)> {
+        self.mask_stop_ranges.get(&gradient.stops_key()).copied()
     }
 
     /// What the current frame writes and draws through.
@@ -86,6 +95,17 @@ impl UiGpuBuffers {
             gradient_count,
             pipeline_res,
         )
+    }
+
+    pub fn ensure_gradient_stops(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        stop_count: usize,
+        pipeline_res: &UiPipelineRes,
+    ) -> Result<bool, acacia_gpu::GpuError> {
+        self.frames
+            .current_mut()
+            .ensure_gradient_stops(gpu, stop_count, pipeline_res)
     }
 
     pub fn ensure_atlas(

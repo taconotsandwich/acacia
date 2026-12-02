@@ -1,6 +1,12 @@
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
-use acacia_ui_paint::{UiDrawList, UiGradientRamps, UiOverlayDrawList};
+use acacia_ui_api::{UiAngle, UiImageSampler, UiRadialGradientShape};
+use acacia_ui_paint::{
+    BatchKind, ClipId, GradientColorSpace, GradientGeometry, GradientStop, NormalizedGradient, UiBatch,
+    UiCanvasDrawEntry, UiDrawList, UiEffect, UiGradientDrawInstance, UiGradientMask, UiGradientStopGpu, UiLayerId,
+    UiMaskMode, UiMaskSource, UiOverlayDrawList,
+};
+use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::{CanvasMode, SIZE, assert_pixel, gallery, pixel, render_configured};
 
@@ -42,10 +48,8 @@ fn authored(gpu: &GpuDevice, css: &str, markup: &str) -> Vec<u8> {
     let mut authored = gallery::authored(&css, markup, false, SIZE);
     let list = authored.remove_resource::<UiDrawList>().unwrap();
     let entries = authored.remove_resource::<UiOverlayDrawList>().unwrap();
-    let ramps = authored.remove_resource::<UiGradientRamps>().unwrap();
     render_configured(gpu, list, TextureFormat::Rgba8UnormSrgb, CanvasMode::Overlay, |world| {
         world.insert_resource(entries);
-        world.insert_resource(ramps);
     })
 }
 
@@ -131,4 +135,214 @@ fn a_radial_gradient_draws_its_centre_and_edge_stops_radially() {
     assert_pixel(&shifted, [24, 32], RED, 1);
     assert_pixel(&shifted, [36, 32], BLUE, 1);
     assert_pixel(&shifted, [16, 56], BLUE, 1);
+}
+
+fn render_gradient(gpu: &GpuDevice, gradient: &NormalizedGradient) -> Vec<u8> {
+    let mut list = UiDrawList::new();
+    let stop_start = list.gradient_stops.len() as u32;
+    list.gradient_stops
+        .extend(gradient.stops().iter().copied().map(UiGradientStopGpu::from));
+    list.gradient_instances.push(UiGradientDrawInstance {
+        position: [0.0, 0.0],
+        size: [SIZE as f32, SIZE as f32],
+        corner_radii: [0.0; 4],
+        color: [1.0; 4],
+        geometry: gradient.geometry(),
+        stop_start,
+        stop_count: gradient.stops().len() as u32,
+        repeating: gradient.is_repeating(),
+        color_space: gradient.color_space(),
+    });
+    list.batches.push(UiBatch {
+        kind: BatchKind::Gradient,
+        instance_start: 0,
+        instance_count: 1,
+        clip: ClipId::ROOT,
+        image_source: None,
+        image_sampler: UiImageSampler::default(),
+        transform: None,
+        view_slot: 0,
+    });
+    render_configured(gpu, list, TextureFormat::Rgba8UnormSrgb, CanvasMode::Overlay, |world| {
+        world.insert_resource(UiOverlayDrawList {
+            entries: vec![UiCanvasDrawEntry {
+                entity: acacia_core::Entity::new(0, 1),
+                target_window: PRIMARY_WINDOW_ID,
+                sort_layer: 0,
+                sort_order: 0,
+                target_camera: None,
+                world_placement: None,
+                view_index: 0,
+                view_count: 1,
+                layout_size: [SIZE as f32, SIZE as f32],
+                screen_rect: None,
+                pixels_per_unit: 1.0,
+                world_size: [0.0, 0.0],
+                depth_test: false,
+                face_camera: false,
+                batch_start: 0,
+                batch_count: 1,
+            }],
+        });
+    })
+}
+
+#[test]
+fn repeating_gradient_wraps_periods_analytically_on_gpu() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let geometry = GradientGeometry::Linear {
+        angle: UiAngle::radians(std::f32::consts::FRAC_PI_2),
+    };
+    let gradient = NormalizedGradient::normalize_with(
+        geometry,
+        &[
+            GradientStop {
+                color: [1.0, 0.0, 0.0, 1.0],
+                position: Some(0.0),
+            },
+            GradientStop {
+                color: [1.0, 0.0, 0.0, 1.0],
+                position: Some(0.25),
+            },
+            GradientStop {
+                color: [0.0, 0.0, 1.0, 1.0],
+                position: Some(0.25),
+            },
+            GradientStop {
+                color: [0.0, 0.0, 1.0, 1.0],
+                position: Some(0.5),
+            },
+        ],
+        true,
+        GradientColorSpace::Srgb,
+    )
+    .unwrap();
+    let pixels = render_gradient(&gpu, &gradient);
+    // Period is 32px: [0..16) red, [16..32) blue, [32..48) red, [48..64) blue.
+    assert_pixel(&pixels, [8, 32], RED, 1);
+    assert_pixel(&pixels, [24, 32], BLUE, 1);
+    assert_pixel(&pixels, [40, 32], RED, 1);
+    assert_pixel(&pixels, [56, 32], BLUE, 1);
+}
+
+#[test]
+fn gradient_interpolation_color_spaces_render_distinctly_on_gpu() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let geometry = GradientGeometry::Linear {
+        angle: UiAngle::radians(std::f32::consts::FRAC_PI_2),
+    };
+    let stops = [
+        GradientStop {
+            color: [1.0, 0.0, 0.0, 1.0],
+            position: None,
+        },
+        GradientStop {
+            color: [0.0, 0.0, 1.0, 1.0],
+            position: None,
+        },
+    ];
+    let srgb = NormalizedGradient::normalize_with(geometry, &stops, false, GradientColorSpace::Srgb).unwrap();
+    let lin = NormalizedGradient::normalize_with(geometry, &stops, false, GradientColorSpace::SrgbLinear).unwrap();
+    let oklch = NormalizedGradient::normalize_with(geometry, &stops, false, GradientColorSpace::Oklch).unwrap();
+
+    let p_srgb = pixel(&render_gradient(&gpu, &srgb), [32, 32]);
+    let p_lin = pixel(&render_gradient(&gpu, &lin), [32, 32]);
+    let p_lch = pixel(&render_gradient(&gpu, &oklch), [32, 32]);
+
+    assert!(
+        p_srgb[0] < p_lin[0],
+        "srgb-linear midpoint brighter than srgb: {p_srgb:?} vs {p_lin:?}"
+    );
+    assert!(
+        p_lch[1] > p_srgb[1] || p_lch[0] != p_srgb[0],
+        "oklch sweeps hue cleanly: {p_lch:?}"
+    );
+}
+
+#[test]
+fn analytic_gradient_mask_applies_before_and_with_filter_chain() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mask_grad = NormalizedGradient::normalize(
+        GradientGeometry::Radial {
+            shape: UiRadialGradientShape::Circle,
+            center: [0.5, 0.5],
+        },
+        &[
+            GradientStop {
+                color: [1.0, 1.0, 1.0, 1.0],
+                position: Some(0.4),
+            },
+            GradientStop {
+                color: [0.0, 0.0, 0.0, 0.0],
+                position: Some(0.4),
+            },
+        ],
+    )
+    .unwrap();
+    let mut list = UiDrawList::new();
+    let layer = list.layers.open(UiLayerId::ROOT, 0, 3.0);
+    list.layers.set_chain(
+        layer,
+        vec![
+            UiEffect::Mask {
+                source: UiMaskSource::Gradient(UiGradientMask::new(mask_grad, [64.0, 64.0]).unwrap()),
+                mode: UiMaskMode::Alpha,
+            },
+            UiEffect::Blur(1.0),
+        ],
+    );
+    list.rect_instances.push(acacia_ui_paint::UiRectInstance::solid(
+        [0.0, 0.0],
+        [64.0, 64.0],
+        [1.0, 0.0, 0.0, 1.0],
+    ));
+    list.batches.push(UiBatch {
+        kind: BatchKind::Rect,
+        instance_start: 0,
+        instance_count: 1,
+        clip: ClipId::ROOT,
+        image_source: None,
+        image_sampler: UiImageSampler::default(),
+        transform: None,
+        view_slot: 0,
+    });
+    list.layers.grow(layer, [0.0, 0.0, 64.0, 64.0]);
+    list.layers.close(layer, 1);
+
+    let pixels = render_configured(
+        &gpu,
+        list,
+        TextureFormat::Rgba8UnormSrgb,
+        CanvasMode::Overlay,
+        |world| {
+            world.insert_resource(UiOverlayDrawList {
+                entries: vec![UiCanvasDrawEntry {
+                    entity: acacia_core::Entity::new(0, 1),
+                    target_window: PRIMARY_WINDOW_ID,
+                    sort_layer: 0,
+                    sort_order: 0,
+                    target_camera: None,
+                    world_placement: None,
+                    view_index: 0,
+                    view_count: 1,
+                    layout_size: [SIZE as f32, SIZE as f32],
+                    screen_rect: None,
+                    pixels_per_unit: 1.0,
+                    world_size: [0.0, 0.0],
+                    depth_test: false,
+                    face_camera: false,
+                    batch_start: 0,
+                    batch_count: 1,
+                }],
+            });
+        },
+    );
+    assert_pixel(&pixels, [32, 32], RED, 2);
+    assert_pixel(&pixels, [4, 4], [0, 0, 0, 255], 2);
 }

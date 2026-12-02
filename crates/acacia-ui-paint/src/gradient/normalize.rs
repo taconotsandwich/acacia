@@ -7,16 +7,26 @@
 //! comes out is ascending, complete and spans the line, so nothing downstream
 //! carries a special case.
 
-use super::{GradientGeometry, GradientStop, NormalizedGradient, NormalizedStop};
+use super::{GradientColorSpace, GradientGeometry, GradientStop, NormalizedGradient, NormalizedStop};
 
 impl NormalizedGradient {
     /// The canonical form of the gradient `geometry` and `stops` describe, or
     /// `None` when the author gave fewer than the two stops a gradient needs.
     pub fn normalize(geometry: GradientGeometry, stops: &[GradientStop]) -> Option<Self> {
+        Self::normalize_with(geometry, stops, false, GradientColorSpace::Srgb)
+    }
+
+    /// Canonicalize `stops` with explicit repeating and color interpolation controls.
+    pub fn normalize_with(
+        geometry: GradientGeometry,
+        stops: &[GradientStop],
+        repeating: bool,
+        color_space: GradientColorSpace,
+    ) -> Option<Self> {
         if stops.len() < 2 {
             return None;
         }
-        let placed = placed_positions(stops);
+        let placed = placed_positions(stops, repeating);
         let mut normalized: Vec<NormalizedStop> = stops
             .iter()
             .zip(resolved_positions(&placed))
@@ -26,10 +36,14 @@ impl NormalizedGradient {
             })
             .collect();
         collapse(&mut normalized);
-        span_the_line(&mut normalized);
+        if !repeating {
+            span_the_line(&mut normalized);
+        }
         Some(Self {
             geometry,
             stops: normalized,
+            repeating,
+            color_space,
         })
     }
 }
@@ -47,19 +61,30 @@ fn canonical(value: f32) -> f32 {
     value.clamp(0.0, 1.0) + 0.0
 }
 
+fn canonical_position(value: f32, repeating: bool) -> f32 {
+    if repeating {
+        if value.is_finite() { value + 0.0 } else { 0.0 }
+    } else {
+        canonical(value)
+    }
+}
+
 /// The authored positions, with the two ends pinned and the sequence made
 /// non-decreasing.
 ///
 /// An unplaced first or last stop sits at the end of the line it is nearest,
 /// and a stop placed before the one ahead of it takes that one's position
 /// instead -- which is how CSS spells a hard edge that was authored backwards.
-fn placed_positions(stops: &[GradientStop]) -> Vec<Option<f32>> {
-    let mut placed: Vec<Option<f32>> = stops.iter().map(|stop| stop.position.map(canonical)).collect();
+fn placed_positions(stops: &[GradientStop], repeating: bool) -> Vec<Option<f32>> {
+    let mut placed: Vec<Option<f32>> = stops
+        .iter()
+        .map(|stop| stop.position.map(|p| canonical_position(p, repeating)))
+        .collect();
     let last = placed.len() - 1;
     placed[0] = Some(placed[0].unwrap_or(0.0));
     placed[last] = Some(placed[last].unwrap_or(1.0));
 
-    let mut reached = 0.0;
+    let mut reached = placed[0].unwrap_or(0.0);
     for slot in &mut placed {
         if let Some(position) = *slot {
             reached = position.max(reached);

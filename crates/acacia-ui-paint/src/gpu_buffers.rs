@@ -8,15 +8,14 @@ use acacia_ui_api::UiImageSampler;
 use crate::clip::{ClipTree, UiClipMaskUniform};
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
-    UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiShadowInstance,
-    UiTextGpuInstance,
+    UiCompositeUniform, UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectInstance,
+    UiShadowInstance, UiTextGpuInstance,
 };
 use crate::pipeline::UiPipelineRes;
 
 mod allocation;
 mod dynamic;
 mod frame;
-mod gradients;
 pub(crate) mod images;
 mod path;
 mod planar;
@@ -27,9 +26,8 @@ pub use frame::UiFrameBuffers;
 const INSTANCE_SIZE: usize = 48;
 const TEXT_INSTANCE_SIZE: usize = std::mem::size_of::<UiTextGpuInstance>();
 const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
-/// A gradient instance carries a colour line and a ramp row on top of the
-/// rounded box every background shares, so it has a stride of its own.
 const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UiGradientGpuInstance>();
+const GRADIENT_STOP_SIZE: usize = std::mem::size_of::<UiGradientStopGpu>();
 /// Rect instances carry per-corner radii and per-side border widths, so they
 /// are wider than the shared 48-byte text/shadow/image instance stride.
 const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();
@@ -169,6 +167,9 @@ pub struct UiGpuBuffers {
     /// rebuilt when its layout is replaced.
     bound_text_layout: Option<acacia_gpu::api::BindGroupLayout>,
     pub filter_uniforms: acacia_render::FilterUniforms,
+    /// `(stop_start, stop_count)` ranges for analytic gradient masks of the current frame,
+    /// keyed by `NormalizedGradient::stops_key()`.
+    mask_stop_ranges: HashMap<Box<[u8]>, (u32, u32)>,
 }
 
 #[derive(Default)]
@@ -179,6 +180,7 @@ struct UiUploadCache {
     shadow_bytes: Vec<u8>,
     image_bytes: Vec<u8>,
     gradient_bytes: Vec<u8>,
+    gradient_stops_bytes: Vec<u8>,
     clip_mask_bytes: Vec<u8>,
 }
 
@@ -190,6 +192,7 @@ impl UiUploadCache {
         self.shadow_bytes.clear();
         self.image_bytes.clear();
         self.gradient_bytes.clear();
+        self.gradient_stops_bytes.clear();
         self.clip_mask_bytes.clear();
     }
 }

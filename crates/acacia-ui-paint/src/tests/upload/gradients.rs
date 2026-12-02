@@ -1,40 +1,47 @@
 use super::*;
 use acacia_ui_api::{UiAngle, UiRadialGradientShape};
 
-use crate::gradient::GradientGeometry;
+use crate::gradient::{GradientColorSpace, GradientGeometry};
 use crate::instance::{
     UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
+    UiGradientStopGpu,
 };
 
-fn draw_instance(geometry: GradientGeometry, ramp_row: u32) -> UiGradientDrawInstance {
+fn draw_instance(geometry: GradientGeometry, stop_start: u32, stop_count: u32) -> UiGradientDrawInstance {
     UiGradientDrawInstance {
         position: [10.0, 20.0],
         size: [100.0, 60.0],
         corner_radii: [4.0, 5.0, 6.0, 7.0],
         color: [1.0, 1.0, 1.0, 0.5],
         geometry,
-        ramp_row,
+        stop_start,
+        stop_count,
+        repeating: false,
+        color_space: GradientColorSpace::Srgb,
     }
 }
 
-/// The instance the shader reads is 80 bytes with nothing implicit in it: the
-/// WGSL struct mirrors these offsets, so a field added on one side without the
-/// other stops matching here rather than in a frame nobody looks at.
+/// Both the GPU gradient instance (96 bytes) and stop element (32 bytes) match
+/// the WGSL storage buffer layouts without implicit padding.
 #[test]
-fn a_gradient_instance_is_the_size_its_shader_reads() {
-    assert_eq!(std::mem::size_of::<UiGradientGpuInstance>(), 80);
+fn gradient_gpu_structs_match_shader_storage_layouts() {
+    assert_eq!(std::mem::size_of::<UiGradientGpuInstance>(), 96);
+    assert_eq!(std::mem::size_of::<UiGradientStopGpu>(), 32);
+    assert_eq!(std::mem::offset_of!(UiGradientStopGpu, color), 0);
+    assert_eq!(std::mem::offset_of!(UiGradientStopGpu, offset), 16);
+    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, stop_start), 68);
+    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, stop_count), 72);
+    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, repeating), 76);
+    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, color_space), 80);
 }
 
-/// Everything the box decides is resolved before the GPU sees it: the quad, the
-/// colour line placed in that quad, and which of the two ways to read it. The
-/// ramp row is carried through untouched, because the store already decided it.
 #[test]
-fn a_gradient_reaches_the_gpu_with_its_line_already_placed() {
+fn a_gradient_reaches_the_gpu_with_its_line_and_stop_range() {
     let mut out = Vec::new();
-    gradient_gpu_instances_into(
-        &[draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 7)],
-        &mut out,
-    );
+    let mut inst = draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 7, 3);
+    inst.repeating = true;
+    inst.color_space = GradientColorSpace::Oklab;
+    gradient_gpu_instances_into(&[inst], &mut out);
 
     assert_eq!(out.len(), 1);
     let instance = out[0];
@@ -43,14 +50,15 @@ fn a_gradient_reaches_the_gpu_with_its_line_already_placed() {
     assert_eq!(instance.corner_radii, [4.0, 5.0, 6.0, 7.0]);
     assert_eq!(instance.color, [1.0, 1.0, 1.0, 0.5]);
     assert_eq!(instance.kind, UI_GRADIENT_LINEAR);
-    assert_eq!(instance.ramp_row, 7, "the store's row, not a new one");
+    assert_eq!(instance.stop_start, 7);
+    assert_eq!(instance.stop_count, 3);
+    assert_eq!(instance.repeating, 1);
+    assert_eq!(instance.color_space, GradientColorSpace::Oklab.shader_code());
     assert_eq!(instance.origin, [50.0, 60.0], "an upright line starts low");
     assert_eq!(instance.extent, [0.0, -60.0], "and ends high");
-    assert_eq!(instance._padding, [0, 0]);
+    assert_eq!(instance._padding, [0, 0, 0]);
 }
 
-/// The two geometries share an instance and a pipeline, and are told apart by
-/// the one field that says how to read the line.
 #[test]
 fn a_radial_gradient_is_the_same_instance_read_differently() {
     let mut out = Vec::new();
@@ -61,17 +69,17 @@ fn a_radial_gradient_is_the_same_instance_read_differently() {
                 center: [0.5, 0.5],
             },
             3,
+            2,
         )],
         &mut out,
     );
 
     assert_eq!(out[0].kind, UI_GRADIENT_RADIAL);
     assert_eq!(out[0].origin, [50.0, 30.0], "the centre of the box");
-    assert_eq!(out[0].ramp_row, 3);
+    assert_eq!(out[0].stop_start, 3);
+    assert_eq!(out[0].stop_count, 2);
 }
 
-/// A conic gradient is a third reading of the same instance: around its
-/// centre, from the direction it starts in.
 #[test]
 fn a_conic_gradient_is_read_around_its_centre() {
     let mut out = Vec::new();
@@ -82,6 +90,7 @@ fn a_conic_gradient_is_read_around_its_centre() {
                 center: [0.25, 0.5],
             },
             2,
+            4,
         )],
         &mut out,
     );
@@ -89,16 +98,15 @@ fn a_conic_gradient_is_read_around_its_centre() {
     assert_eq!(out[0].kind, UI_GRADIENT_CONIC);
     assert_eq!(out[0].origin, [25.0, 30.0], "the centre it was given");
     assert_eq!(out[0].extent, [0.0, -1.0], "starting straight up");
-    assert_eq!(out[0].ramp_row, 2);
+    assert_eq!(out[0].stop_start, 2);
+    assert_eq!(out[0].stop_count, 4);
 }
 
-/// The destination is scratch that lives across frames, so a frame that drew
-/// no gradients must leave nothing of the last one behind.
 #[test]
 fn a_frame_without_gradients_clears_the_scratch() {
     let mut out = Vec::new();
     gradient_gpu_instances_into(
-        &[draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 0)],
+        &[draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 0, 2)],
         &mut out,
     );
     assert_eq!(out.len(), 1);

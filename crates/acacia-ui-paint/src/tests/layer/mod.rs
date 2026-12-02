@@ -168,7 +168,7 @@ fn a_layer_that_drew_no_batches_is_composited_by_nobody() {
 
 fn cutout(mode: UiMaskMode) -> UiEffect {
     UiEffect::Mask {
-        source: crate::instance::UiImageSource::Asset("cutout".to_string()),
+        source: crate::layer::UiMaskSource::Image(crate::instance::UiImageSource::Asset("cutout".to_string())),
         mode,
     }
 }

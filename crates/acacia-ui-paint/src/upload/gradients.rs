@@ -1,13 +1,4 @@
 //! Resolving a gradient draw instance against its own quad.
-//!
-//! A gradient reaches upload as a quad, a colour line described in the terms
-//! the author wrote it in, and the ramp row its colours were rasterized into.
-//! What the shader needs instead is that line placed in the quad, because the
-//! placement is what the box decides: the same gradient is a different line in
-//! a wide element than in a tall one, and neither the ramp nor the authored
-//! description knows the size. Resolving it here rather than in the shader also
-//! keeps every geometry on one pipeline -- a projection, a distance and an
-//! angle measure read the same two vectors.
 
 use crate::gradient::GradientGeometry;
 use crate::instance::{
@@ -34,7 +25,10 @@ fn gradient_gpu_instance(instance: &UiGradientDrawInstance) -> UiGradientGpuInst
             GradientGeometry::Radial { .. } => UI_GRADIENT_RADIAL,
             GradientGeometry::Conic { .. } => UI_GRADIENT_CONIC,
         },
-        ramp_row: instance.ramp_row,
-        _padding: [0; 2],
+        stop_start: instance.stop_start,
+        stop_count: instance.stop_count,
+        repeating: u32::from(instance.repeating),
+        color_space: instance.color_space.shader_code(),
+        _padding: [0; 3],
     }
 }

@@ -5,7 +5,8 @@ use acacia_ui_api::UiImageSampler;
 
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
-    UiGradientDrawInstance, UiImageDrawInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiGradientDrawInstance, UiGradientStopGpu, UiImageDrawInstance, UiImageSource, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 use crate::layer::UiLayerTree;
 
@@ -17,9 +18,7 @@ pub enum BatchKind {
     Text,
     Shadow,
     Image,
-    /// A run of gradient quads, all sampling the one ramp texture the UI
-    /// rasterizes for itself. Its instances are their own list, so a gradient
-    /// never shares a buffer with the images the catalog loaded.
+    /// A run of analytic gradient quads reading stops from `gradient_stops`.
     Gradient,
 }
 
@@ -97,11 +96,10 @@ pub struct UiDrawList {
     pub rect_baselines: HashMap<usize, f32>,
     pub shadow_instances: Vec<UiShadowInstance>,
     pub image_instances: Vec<UiImageDrawInstance>,
-    /// Gradient quads, each naming the ramp row it samples and the colour line
-    /// it samples along. They are their own list because a gradient carries
-    /// geometry no other primitive has and samples a texture the UI rasterized
-    /// for itself rather than one the catalog loaded.
+    /// Gradient quads, each naming its colour line and stop range in [`Self::gradient_stops`].
     pub gradient_instances: Vec<UiGradientDrawInstance>,
+    /// Normalized sRGB gradient colour stops referenced by `gradient_instances`.
+    pub gradient_stops: Vec<UiGradientStopGpu>,
     /// Nine-slice source descriptors, keyed by the index into `batches` of the
     /// owning `Image` batch. Only nine-slice batches appear here; plain image
     /// batches (a single full-image quad) are absent and use the resolved atlas
@@ -224,6 +222,7 @@ impl UiDrawList {
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
             gradient_instances: Vec::new(),
+            gradient_stops: Vec::new(),
             nine_slice: HashMap::new(),
         }
     }
@@ -241,6 +240,7 @@ impl UiDrawList {
         self.shadow_instances.clear();
         self.image_instances.clear();
         self.gradient_instances.clear();
+        self.gradient_stops.clear();
         self.nine_slice.clear();
     }
 

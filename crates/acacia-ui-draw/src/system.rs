@@ -9,15 +9,8 @@ pub fn ui_paint_system(world: &mut World) {
     let selection_highlight = world
         .get_resource::<UiDebugHighlight>()
         .and_then(|highlight| highlight.rect.map(|rect| (rect, highlight.color, highlight.thickness)));
-    // The rasterized ramps outlive the frame that filled them: a row a gradient
-    // was given is still its row next frame, so the store is a resource rather
-    // than something the draw list carries. Paint is the first to want one, so
-    // paint is where it starts existing.
-    if !world.resources().contains::<UiGradientRamps>() {
-        world.insert_resource(UiGradientRamps::new());
-    }
     // The image masks `hit-test-alpha` reads are asked for here and built by
-    // the upload, so they too outlive a frame.
+    // the upload, so they outlive a frame.
     if !world.resources().contains::<acacia_ui_paint::UiImageCoverage>() {
         world.insert_resource(acacia_ui_paint::UiImageCoverage::default());
     }
@@ -162,11 +155,7 @@ pub fn ui_paint_system(world: &mut World) {
         super::world_text::append_world_text(prepared_world_text, &mut overlay_builder, list, &mut next_view_index);
     }
 
-    let Some(mut gradient_ramps) = resources.borrow_mut::<UiGradientRamps>() else {
-        return;
-    };
-    let draw_list = overlay_builder.finish(&mut gradient_ramps);
-    drop(gradient_ramps);
+    let draw_list = overlay_builder.finish();
     if let Some(mut existing) = resources.borrow_mut::<UiDrawList>() {
         *existing = draw_list;
     }

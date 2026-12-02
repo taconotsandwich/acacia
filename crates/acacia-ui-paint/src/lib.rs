@@ -46,20 +46,20 @@ pub use feature::{
 };
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use gradient::{
-    GradientGeometry, GradientLine, GradientRampKey, GradientStop, NormalizedGradient, NormalizedStop, RAMP_WIDTH,
-    UiGradientImage, UiGradientRamps,
+    GradientColorSpace, GradientGeometry, GradientLine, GradientStop, NormalizedGradient, NormalizedStop,
+    UiGradientMask,
 };
 pub use instance::{
     UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout, UiBackgroundPositionAxis,
     UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis, UiCompositeUniform, UiGradientDrawInstance,
-    UiGradientGpuInstance, UiGradientQuad, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
-    UiImagePlacement, UiImageSource, UiObjectImageLayout, UiRectInstance, UiShadowInstance, UiTextGpuInstance,
-    UiTextInstance,
+    UiGradientGpuInstance, UiGradientQuad, UiGradientStopGpu, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance,
+    UiImageLength, UiImagePlacement, UiImageSource, UiObjectImageLayout, UiRectInstance, UiShadowInstance,
+    UiTextGpuInstance, UiTextInstance,
 };
 pub use layer::{
     COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite, UiLayerId,
-    UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, UiMaterialRef, UiShaderEffect, padded_surface_size,
-    ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
+    UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, UiMaskSource, UiMaterialRef, UiShaderEffect,
+    padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
 };
 pub use material::UiMaterialGpuCache;
 pub use paint_list::PaintList;

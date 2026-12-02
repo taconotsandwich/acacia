@@ -1,12 +1,10 @@
 use super::*;
-mod cache;
-mod image;
+mod evaluate;
 mod line;
 mod normalize;
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
-const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
 fn linear() -> GradientGeometry {

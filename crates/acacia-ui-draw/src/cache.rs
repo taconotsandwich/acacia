@@ -36,8 +36,8 @@ fn mask_effect(style: &ComputedStyle, border_box: [f32; 2]) -> Option<UiEffect> 
     let source = match &style.mask_image {
         BackgroundImage::None => return None,
         BackgroundImage::Url(key) if key.is_empty() => return None,
-        BackgroundImage::Url(key) => UiImageSource::Asset(key.clone()),
-        BackgroundImage::Gradient(gradient) => super::background::gradient_image(gradient, border_box)?,
+        BackgroundImage::Url(key) => UiMaskSource::Image(UiImageSource::Asset(key.clone())),
+        BackgroundImage::Gradient(gradient) => super::background::gradient_mask(gradient, border_box)?,
     };
     let mode = match style.mask_mode {
         MaskMode::Luminance => UiMaskMode::Luminance,

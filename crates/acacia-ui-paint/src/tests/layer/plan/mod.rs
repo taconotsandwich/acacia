@@ -284,7 +284,7 @@ fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
     list.layers.set_chain(
         layer,
         vec![UiEffect::Mask {
-            source: UiImageSource::Asset("mask.png".to_string()),
+            source: crate::layer::UiMaskSource::Image(UiImageSource::Asset("mask.png".to_string())),
             mode: UiMaskMode::Luminance,
         }],
     );
@@ -339,7 +339,7 @@ fn a_trailing_colour_step_is_applied_by_the_composite() {
     let mut list = draw_list(4);
     let layer = list.layers.open(UiLayerId::ROOT, 0, 6.0);
     let mask = UiEffect::Mask {
-        source: UiImageSource::Asset("mask.png".to_string()),
+        source: crate::layer::UiMaskSource::Image(UiImageSource::Asset("mask.png".to_string())),
         mode: UiMaskMode::Alpha,
     };
     list.layers.set_chain(

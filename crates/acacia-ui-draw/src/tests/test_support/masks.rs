@@ -11,23 +11,25 @@ pub fn quarter_fill_doc(from: &str) -> String {
 /// visible, read at the middle of each, well away from the stop's edge.
 pub fn filled_quarters(draw_list: &UiDrawList) -> Vec<&'static str> {
     let (source, _) = only_mask(draw_list);
-    let UiImageSource::Gradient(image) = source else {
-        panic!("a gradient mask is drawn as an image of its own, not {source:?}");
+    let acacia_ui_paint::UiMaskSource::Gradient(mask) = source else {
+        panic!("a gradient mask is stored as an analytic gradient mask, not {source:?}");
     };
-    assert_eq!(image.size(), [100, 60], "one texel for each pixel of the box");
-    let texels = image.rasterize();
+    assert_eq!(mask.size, [100.0, 60.0], "evaluated over the element box");
     let quarters = [
-        ("top right", [75, 15]),
-        ("bottom right", [75, 45]),
-        ("bottom left", [25, 45]),
-        ("top left", [25, 15]),
+        ("top right", [75.5, 15.5]),
+        ("bottom right", [75.5, 45.5]),
+        ("bottom left", [25.5, 45.5]),
+        ("top left", [25.5, 15.5]),
     ];
     quarters
         .into_iter()
-        .filter(|(name, [column, row])| {
-            let alpha = texels[((row * image.size()[0] + column) * 4 + 3) as usize];
-            assert!(alpha == 0 || alpha == 255, "{name} is a hard stop's side: {alpha}");
-            alpha == 255
+        .filter(|(name, point)| {
+            let alpha = mask.gradient.evaluate_at(mask.size, *point)[3];
+            assert!(
+                alpha <= 1e-4 || alpha >= 1.0 - 1e-4,
+                "{name} is a hard stop's side: {alpha}"
+            );
+            alpha > 0.5
         })
         .map(|(name, _)| name)
         .collect()
@@ -46,7 +48,7 @@ div { position: absolute; background-color: rgb(255, 0, 0); }
 </body></html>"#;
 
 /// The mask of the one layer the frame isolated.
-pub(crate) fn only_mask(draw_list: &UiDrawList) -> (UiImageSource, UiMaskMode) {
+pub(crate) fn only_mask(draw_list: &UiDrawList) -> (acacia_ui_paint::UiMaskSource, UiMaskMode) {
     let mut chains = draw_list.layers.chains();
     let (_, chain) = chains.next().expect("one layer carries an effect");
     assert!(chains.next().is_none(), "and only one does");
