@@ -183,6 +183,8 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
+    GridPlacementSpec,
+    GridTemplateAreas,
     FontSizeFit,
     BackgroundSize,
     BackgroundRepeat,
@@ -202,10 +204,31 @@ impl FromStyleValue for LengthPercentage {
     }
 }
 
+impl FromStyleValue for CornerRadius {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        LengthPercentage::from_typed_value(value).map(Self::circular)
+    }
+}
+
 impl FromStyleValue for LengthPercentageAuto {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         if value.is_keyword("auto") {
             return Some(Self::Auto);
+        }
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
+        if value.is_keyword("min-content") {
+            return Some(Self::MinContent);
+        }
+        if value.is_keyword("max-content") {
+            return Some(Self::MaxContent);
+        }
+        if value.is_keyword("fit-content") {
+            return Some(Self::FitContent);
+        }
+        if value.is_keyword("content") {
+            return Some(Self::Content);
         }
         match value.length()? {
             LengthPercentage::Px(value) => Some(Self::Px(value)),
@@ -489,7 +512,7 @@ impl FromStyleValue for Vec<TrackSize> {
                 .iter()
                 .map(|track| match track {
                     TrackComponent::Single(size) => Some(*size),
-                    TrackComponent::Repeat { .. } => None,
+                    TrackComponent::Repeat { .. } | TrackComponent::LineNames(_) => None,
                 })
                 .collect(),
             _ => None,
@@ -775,6 +798,10 @@ impl FromStyleValue for JustifyContent {
             _ if value.is_keyword("space-between") => Some(Self::SpaceBetween),
             _ if value.is_keyword("space-around") => Some(Self::SpaceAround),
             _ if value.is_keyword("space-evenly") => Some(Self::SpaceEvenly),
+            _ if value.is_keyword("normal") => Some(Self::Normal),
+            _ if value.is_keyword("start") => Some(Self::Start),
+            _ if value.is_keyword("end") => Some(Self::End),
+            _ if value.is_keyword("stretch") => Some(Self::Stretch),
             _ => None,
         }
     }
@@ -788,6 +815,11 @@ impl FromStyleValue for AlignItems {
             _ if value.is_keyword("center") => Some(Self::Center),
             _ if value.is_keyword("stretch") => Some(Self::Stretch),
             _ if value.is_keyword("baseline") => Some(Self::Baseline),
+            _ if value.is_keyword("normal") => Some(Self::Normal),
+            _ if value.is_keyword("start") => Some(Self::Start),
+            _ if value.is_keyword("end") => Some(Self::End),
+            _ if value.is_keyword("self-start") => Some(Self::SelfStart),
+            _ if value.is_keyword("self-end") => Some(Self::SelfEnd),
             _ => None,
         }
     }
@@ -812,6 +844,9 @@ impl FromStyleValue for AlignContent {
             _ if value.is_keyword("space-around") => Some(Self::SpaceAround),
             _ if value.is_keyword("space-evenly") => Some(Self::SpaceEvenly),
             _ if value.is_keyword("stretch") => Some(Self::Stretch),
+            _ if value.is_keyword("normal") => Some(Self::Normal),
+            _ if value.is_keyword("start") => Some(Self::Start),
+            _ if value.is_keyword("end") => Some(Self::End),
             _ => None,
         }
     }

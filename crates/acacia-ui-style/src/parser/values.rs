@@ -24,6 +24,61 @@ pub(crate) fn parse_length_percentage_auto<'i>(input: &mut Parser<'i>) -> Result
     }
 }
 
+fn parse_intrinsic_size<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
+    if let Ok(kind) = input.try_parse(|i| -> Result<LengthPercentageAuto, ()> {
+        let ident = i.expect_ident().map_err(|_| ())?;
+        match ident.to_ascii_lowercase().as_str() {
+            "min-content" => Ok(LengthPercentageAuto::MinContent),
+            "max-content" => Ok(LengthPercentageAuto::MaxContent),
+            "fit-content" => Ok(LengthPercentageAuto::FitContent),
+            _ => Err(()),
+        }
+    }) {
+        return Ok(kind);
+    }
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(v) => Ok(LengthPercentageAuto::Px(v)),
+        LengthPercentage::Percent(v) => Ok(LengthPercentageAuto::Percent(v)),
+    }
+}
+
+pub(crate) fn parse_sizing_length<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(LengthPercentageAuto::Auto);
+    }
+    parse_intrinsic_size(input)
+}
+
+pub(crate) fn parse_max_sizing_length<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(LengthPercentageAuto::None);
+    }
+    parse_intrinsic_size(input)
+}
+
+pub(crate) fn parse_flex_basis<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("content")).is_ok() {
+        return Ok(LengthPercentageAuto::Content);
+    }
+    parse_sizing_length(input)
+}
+
+pub(crate) fn parse_corner_radius<'i>(input: &mut Parser<'i>) -> Result<CornerRadius, ()> {
+    let x = parse_length_percentage(input)?;
+    if matches!(x, LengthPercentage::Px(v) | LengthPercentage::Percent(v) if v < 0.0) {
+        return Err(());
+    }
+    let y = if let Ok(second) = input.try_parse(parse_length_percentage) {
+        if matches!(second, LengthPercentage::Px(v) | LengthPercentage::Percent(v) if v < 0.0) {
+            return Err(());
+        }
+        second
+    } else {
+        x
+    };
+    Ok(CornerRadius::elliptical(x, y))
+}
+
 pub(crate) fn parse_length_percentage<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
     let math = input.try_parse(|input| match calc::parse(input)? {
         calc::Value::Px(value) => Ok(LengthPercentage::Px(value)),
@@ -113,15 +168,15 @@ pub(crate) fn parse_flex_components<'i>(input: &mut Parser<'i>) -> Result<(f32, 
             let basis = if input.is_exhausted() {
                 LengthPercentageAuto::Percent(0.0)
             } else {
-                parse_length_percentage_auto(input)?
+                parse_flex_basis(input)?
             };
             return Ok((grow, shrink, basis));
         }
-        let basis = parse_length_percentage_auto(input)?;
+        let basis = parse_flex_basis(input)?;
         return Ok((grow, 1.0, basis));
     }
 
-    let basis = parse_length_percentage_auto(input)?;
+    let basis = parse_flex_basis(input)?;
     Ok((1.0, 1.0, basis))
 }
 
@@ -596,6 +651,10 @@ pub(crate) fn parse_justify_content<'i>(input: &mut Parser<'i>) -> Result<Justif
         "space-between" => Ok(JustifyContent::SpaceBetween),
         "space-around" => Ok(JustifyContent::SpaceAround),
         "space-evenly" => Ok(JustifyContent::SpaceEvenly),
+        "normal" => Ok(JustifyContent::Normal),
+        "start" => Ok(JustifyContent::Start),
+        "end" => Ok(JustifyContent::End),
+        "stretch" => Ok(JustifyContent::Stretch),
         _ => Err(()),
     }
 }
@@ -608,6 +667,11 @@ pub(crate) fn parse_align_items<'i>(input: &mut Parser<'i>) -> Result<AlignItems
         "center" => Ok(AlignItems::Center),
         "stretch" => Ok(AlignItems::Stretch),
         "baseline" => Ok(AlignItems::Baseline),
+        "normal" => Ok(AlignItems::Normal),
+        "start" => Ok(AlignItems::Start),
+        "end" => Ok(AlignItems::End),
+        "self-start" => Ok(AlignItems::SelfStart),
+        "self-end" => Ok(AlignItems::SelfEnd),
         _ => Err(()),
     }
 }
@@ -629,6 +693,9 @@ pub(crate) fn parse_align_content<'i>(input: &mut Parser<'i>) -> Result<AlignCon
         "space-around" => Ok(AlignContent::SpaceAround),
         "space-evenly" => Ok(AlignContent::SpaceEvenly),
         "stretch" => Ok(AlignContent::Stretch),
+        "normal" => Ok(AlignContent::Normal),
+        "start" => Ok(AlignContent::Start),
+        "end" => Ok(AlignContent::End),
         _ => Err(()),
     }
 }

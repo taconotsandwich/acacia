@@ -569,16 +569,64 @@ fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
                 count: TrackRepeat::Count(2),
                 tracks: vec![TrackSize::single(TrackBreadth::Px(100.0))],
             }]),
-            CssProperty::GridRow(GridLine {
-                start: Some(1),
-                end: Some(3),
+            CssProperty::GridTemplateAreas(GridTemplateAreas::default()),
+            CssProperty::GridRow(GridPlacementSpec {
+                start: GridEdge::Line(1),
+                end: GridEdge::Line(3),
             }),
-            CssProperty::GridColumn(GridLine {
-                start: Some(2),
-                end: None,
+            CssProperty::GridColumn(GridPlacementSpec {
+                start: GridEdge::Line(2),
+                end: GridEdge::Auto,
             }),
             CssProperty::ContainerName(Some(String::from("card"))),
             CssProperty::ContainerType(ContainerType::Size),
+        ]
+    );
+    assert_eq!(
+        properties(concat!(
+            ".x { border-radius: 10px 20px / 5px 15px 25px; ",
+            r#"grid-template: "head head" 40px "nav main" 1fr / 120px 1fr; "#,
+            "grid-area: head; place-content: stretch start; }",
+        )),
+        vec![
+            CssProperty::BorderTopLeftRadius(CornerRadius::elliptical(
+                LengthPercentage::Px(10.0),
+                LengthPercentage::Px(5.0),
+            )),
+            CssProperty::BorderTopRightRadius(CornerRadius::elliptical(
+                LengthPercentage::Px(20.0),
+                LengthPercentage::Px(15.0),
+            )),
+            CssProperty::BorderBottomRightRadius(CornerRadius::elliptical(
+                LengthPercentage::Px(10.0),
+                LengthPercentage::Px(25.0),
+            )),
+            CssProperty::BorderBottomLeftRadius(CornerRadius::elliptical(
+                LengthPercentage::Px(20.0),
+                LengthPercentage::Px(15.0),
+            )),
+            CssProperty::GridTemplateRows(vec![
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Px(40.0))),
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Fr(1.0))),
+            ]),
+            CssProperty::GridTemplateColumns(vec![
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Px(120.0))),
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Fr(1.0))),
+            ]),
+            CssProperty::GridTemplateAreas(GridTemplateAreas(vec![
+                vec![Some(String::from("head")), Some(String::from("head"))],
+                vec![Some(String::from("nav")), Some(String::from("main"))],
+            ])),
+            CssProperty::GridRow(GridPlacementSpec {
+                start: GridEdge::Named(String::from("head")),
+                end: GridEdge::Named(String::from("head")),
+            }),
+            CssProperty::GridColumn(GridPlacementSpec {
+                start: GridEdge::Named(String::from("head")),
+                end: GridEdge::Named(String::from("head")),
+            }),
+            CssProperty::AlignContent(AlignContent::Stretch),
+            CssProperty::JustifyContent(JustifyContent::Start),
         ]
     );
 }

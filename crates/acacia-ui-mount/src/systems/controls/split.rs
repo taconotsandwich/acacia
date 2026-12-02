@@ -102,7 +102,12 @@ fn resolve(length: LengthPercentageAuto, extent: f32, auto: f32) -> f32 {
     match length {
         LengthPercentageAuto::Px(value) => value,
         LengthPercentageAuto::Percent(value) => value * extent / 100.0,
-        LengthPercentageAuto::Auto => auto,
+        LengthPercentageAuto::Auto
+        | LengthPercentageAuto::None
+        | LengthPercentageAuto::MinContent
+        | LengthPercentageAuto::MaxContent
+        | LengthPercentageAuto::FitContent
+        | LengthPercentageAuto::Content => auto,
     }
 }
 

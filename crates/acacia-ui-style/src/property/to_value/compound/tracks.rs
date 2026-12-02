@@ -11,6 +11,7 @@ pub(super) fn flatten(components: &[TrackComponent]) -> Vec<UiTrack> {
     for component in components {
         match component {
             TrackComponent::Single(size) => push_size(&mut records, &mut ranges, *size),
+            TrackComponent::LineNames(_) => {}
             TrackComponent::Repeat { count, .. } => records.push(UiTrack {
                 repeat: UiTrackRepeat::new(match *count {
                     TrackRepeat::Count(count) => UiTrackRepeatData::Count(u32::from(count)),

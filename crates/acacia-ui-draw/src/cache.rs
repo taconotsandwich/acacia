@@ -109,6 +109,51 @@ pub(super) fn paint_filter_op(op: &FilterOp, current: Color) -> UiEffect {
         FilterOp::Grayscale(amount) => UiEffect::ColorMatrix(UiColorMatrix::grayscale(amount)),
         FilterOp::Opacity(amount) => UiEffect::ColorMatrix(UiColorMatrix::opacity(amount)),
         FilterOp::Saturate(amount) => UiEffect::ColorMatrix(UiColorMatrix::saturate(amount)),
+        FilterOp::Sepia(amount) => {
+            let u = 1.0 - amount.clamp(0.0, 1.0);
+            UiEffect::ColorMatrix(UiColorMatrix {
+                color: [
+                    [0.393 + 0.607 * u, 0.769 - 0.769 * u, 0.189 - 0.189 * u, 0.0],
+                    [0.349 - 0.349 * u, 0.686 + 0.314 * u, 0.168 - 0.168 * u, 0.0],
+                    [0.272 - 0.272 * u, 0.534 - 0.534 * u, 0.131 + 0.869 * u, 0.0],
+                ],
+                alpha: 1.0,
+            })
+        }
+        FilterOp::Invert(amount) => {
+            let a = amount.clamp(0.0, 1.0);
+            let s = 1.0 - 2.0 * a;
+            UiEffect::ColorMatrix(UiColorMatrix {
+                color: [[s, 0.0, 0.0, a], [0.0, s, 0.0, a], [0.0, 0.0, s, a]],
+                alpha: 1.0,
+            })
+        }
+        FilterOp::HueRotate(angle) => {
+            let (sin, cos) = angle.radians().sin_cos();
+            UiEffect::ColorMatrix(UiColorMatrix {
+                color: [
+                    [
+                        0.213 + cos * 0.787 - sin * 0.213,
+                        0.715 - cos * 0.715 - sin * 0.715,
+                        0.072 - cos * 0.072 + sin * 0.928,
+                        0.0,
+                    ],
+                    [
+                        0.213 - cos * 0.213 + sin * 0.143,
+                        0.715 + cos * 0.285 + sin * 0.140,
+                        0.072 - cos * 0.072 - sin * 0.283,
+                        0.0,
+                    ],
+                    [
+                        0.213 - cos * 0.213 - sin * 0.787,
+                        0.715 - cos * 0.715 + sin * 0.715,
+                        0.072 + cos * 0.928 + sin * 0.072,
+                        0.0,
+                    ],
+                ],
+                alpha: 1.0,
+            })
+        }
         FilterOp::DropShadow(shadow) => UiEffect::DropShadow {
             offset: [shadow.offset_x, shadow.offset_y],
             deviation: shadow.deviation(),

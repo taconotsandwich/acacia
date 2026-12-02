@@ -17,7 +17,7 @@
 use std::collections::HashMap;
 
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
-use acacia_ui_style::{ComputedStyle, GeneratedContent, PseudoElement, damage_between};
+use acacia_ui_style::{ComputedStyle, PseudoElement, damage_between};
 use acacia_ui_text::ShapedText;
 
 use super::MountedUiInstance;
@@ -118,7 +118,7 @@ impl MountedUiInstance {
     /// declare.
     pub fn reconcile_generated_box(&mut self, owner: u32, slot: PseudoElement, style: Option<ComputedStyle>) -> bool {
         let wanted = style
-            .filter(|style| style.content != GeneratedContent::None)
+            .filter(|style| style.content.derives_box())
             // Only an element owns derived boxes. A text run is content
             // itself, so there is no box of its own for one to sit inside.
             .filter(|_| self.dom.nodes[owner as usize].is_element());

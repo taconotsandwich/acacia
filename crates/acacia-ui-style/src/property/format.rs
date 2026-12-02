@@ -11,14 +11,15 @@ use crate::property::registry::descriptor;
 use super::declaration::CssProperty;
 use super::{
     AlignContent, AlignItems, Appearance, AudioCue, AudioCueSource, AutoColor, BoxDecorationBreak, BoxSizing,
-    ColorOrCurrent, ContainerType, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit,
-    FontStyle, GeneratedContent, GridAutoFlow, Isolation, IterationCount, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor,
-    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior,
-    ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility,
-    ScrollbarWidth, TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    ColorOrCurrent, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap,
+    FontSizeFit, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec,
+    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlaceholderColor,
+    PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors,
+    ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlign,
+    TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak,
+    ZIndex,
 };
 use crate::MaterialSource;
 
@@ -77,7 +78,8 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::GridTemplateColumns(value) | CssProperty::GridTemplateRows(value) => {
             compound::fmt_track_components(value)
         }
-        CssProperty::GridColumn(value) | CssProperty::GridRow(value) => fmt_grid_span(value.start, value.end),
+        CssProperty::GridColumn(value) | CssProperty::GridRow(value) => fmt_grid_placement(value),
+        CssProperty::GridTemplateAreas(areas) => fmt_grid_template_areas(areas),
         CssProperty::GridAutoColumns(value) | CssProperty::GridAutoRows(value) => compound::fmt_track_sizes(value),
         CssProperty::GridAutoFlow(value) => fmt_grid_auto_flow(*value).to_string(),
         CssProperty::Position(Position::Static) => "static".to_string(),
@@ -115,12 +117,12 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         | CssProperty::BorderTopWidth(value)
         | CssProperty::BorderRightWidth(value)
         | CssProperty::BorderBottomWidth(value)
-        | CssProperty::BorderLeftWidth(value)
-        | CssProperty::BorderTopLeftRadius(value)
+        | CssProperty::BorderLeftWidth(value) => fmt_len(*value),
+        CssProperty::BorderTopLeftRadius(value)
         | CssProperty::BorderTopRightRadius(value)
         | CssProperty::BorderBottomRightRadius(value)
-        | CssProperty::BorderBottomLeftRadius(value)
-        | CssProperty::TextIndent(value) => fmt_len(*value),
+        | CssProperty::BorderBottomLeftRadius(value) => fmt_corner_radius(*value),
+        CssProperty::TextIndent(value) => fmt_len(*value),
         CssProperty::BorderTopStyle(value)
         | CssProperty::BorderRightStyle(value)
         | CssProperty::BorderBottomStyle(value)
@@ -201,8 +203,17 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::ImageRendering(UiImageSampler::Pixelated) => "pixelated".to_string(),
         CssProperty::BoxShadow(shadows) => compound::fmt_box_shadows(shadows),
         CssProperty::Content(GeneratedContent::None) => "none".to_string(),
+        CssProperty::Content(GeneratedContent::Normal) => "normal".to_string(),
         CssProperty::Content(GeneratedContent::Text(text)) => fmt_quoted_string(text),
         CssProperty::Content(GeneratedContent::Attr(name)) => format!("attr({name})"),
+        CssProperty::Content(GeneratedContent::Parts(parts)) => parts
+            .iter()
+            .map(|part| match part {
+                GeneratedContentPart::Text(text) => fmt_quoted_string(text),
+                GeneratedContentPart::Attr(name) => format!("attr({name})"),
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
         CssProperty::Transform(list) => compound::fmt_transform_list(list),
         CssProperty::TransformOrigin(origin) | CssProperty::PerspectiveOrigin(origin) => {
             format!("{} {}", fmt_len(origin.x), fmt_len(origin.y))
@@ -364,13 +375,50 @@ fn fmt_motion_and_cue_property(property: &CssProperty) -> String {
     }
 }
 
-fn fmt_grid_span(start: Option<i16>, end: Option<i16>) -> String {
-    match (start, end) {
-        (None, None) => "auto".to_string(),
-        (Some(s), None) => s.to_string(),
-        (None, Some(e)) => format!("auto / {e}"),
-        (Some(s), Some(e)) => format!("{s} / {e}"),
+fn fmt_corner_radius(value: CornerRadius) -> String {
+    if value.x == value.y {
+        fmt_len(value.x)
+    } else {
+        format!("{} {}", fmt_len(value.x), fmt_len(value.y))
     }
+}
+
+fn fmt_grid_edge(edge: &GridEdge) -> String {
+    match edge {
+        GridEdge::Auto => "auto".to_string(),
+        GridEdge::Line(line) => line.to_string(),
+        GridEdge::Span(span) => format!("span {span}"),
+        GridEdge::Named(name) => name.clone(),
+        GridEdge::NamedLine { index, name } => format!("{index} {name}"),
+        GridEdge::NamedSpan { count, name } => format!("span {count} {name}"),
+    }
+}
+
+fn fmt_grid_placement(spec: &GridPlacementSpec) -> String {
+    if spec.end == GridEdge::Auto {
+        fmt_grid_edge(&spec.start)
+    } else {
+        format!("{} / {}", fmt_grid_edge(&spec.start), fmt_grid_edge(&spec.end))
+    }
+}
+
+fn fmt_grid_template_areas(areas: &GridTemplateAreas) -> String {
+    if areas.0.is_empty() {
+        return "none".to_string();
+    }
+    areas
+        .0
+        .iter()
+        .map(|row| {
+            let line = row
+                .iter()
+                .map(|cell| cell.as_deref().unwrap_or("."))
+                .collect::<Vec<_>>()
+                .join(" ");
+            fmt_quoted_string(&line)
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn fmt_grid_auto_flow(flow: GridAutoFlow) -> &'static str {
@@ -654,6 +702,11 @@ fn fmt_len_auto(value: LengthPercentageAuto) -> String {
         LengthPercentageAuto::Px(px) => format!("{}px", fmt_num(px)),
         LengthPercentageAuto::Percent(pct) => format!("{}%", fmt_num(pct)),
         LengthPercentageAuto::Auto => "auto".to_string(),
+        LengthPercentageAuto::None => "none".to_string(),
+        LengthPercentageAuto::MinContent => "min-content".to_string(),
+        LengthPercentageAuto::MaxContent => "max-content".to_string(),
+        LengthPercentageAuto::FitContent => "fit-content".to_string(),
+        LengthPercentageAuto::Content => "content".to_string(),
     }
 }
 
@@ -812,6 +865,10 @@ fn fmt_justify_content(v: JustifyContent) -> &'static str {
         JustifyContent::SpaceBetween => "space-between",
         JustifyContent::SpaceAround => "space-around",
         JustifyContent::SpaceEvenly => "space-evenly",
+        JustifyContent::Normal => "normal",
+        JustifyContent::Start => "start",
+        JustifyContent::End => "end",
+        JustifyContent::Stretch => "stretch",
     }
 }
 
@@ -822,6 +879,11 @@ fn fmt_align_items(v: AlignItems) -> &'static str {
         AlignItems::Center => "center",
         AlignItems::Stretch => "stretch",
         AlignItems::Baseline => "baseline",
+        AlignItems::Normal => "normal",
+        AlignItems::Start => "start",
+        AlignItems::End => "end",
+        AlignItems::SelfStart => "self-start",
+        AlignItems::SelfEnd => "self-end",
     }
 }
 
@@ -842,6 +904,9 @@ fn fmt_align_content(v: AlignContent) -> &'static str {
         AlignContent::SpaceAround => "space-around",
         AlignContent::SpaceEvenly => "space-evenly",
         AlignContent::Stretch => "stretch",
+        AlignContent::Normal => "normal",
+        AlignContent::Start => "start",
+        AlignContent::End => "end",
     }
 }
 

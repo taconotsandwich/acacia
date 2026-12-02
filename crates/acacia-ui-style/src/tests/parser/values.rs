@@ -279,12 +279,33 @@ fn parses_align_content_keywords() {
         ("space-around", AlignContent::SpaceAround),
         ("space-evenly", AlignContent::SpaceEvenly),
         ("stretch", AlignContent::Stretch),
+        ("normal", AlignContent::Normal),
+        ("start", AlignContent::Start),
+        ("end", AlignContent::End),
     ] {
         match inline_longhand("align-content", value) {
             CssProperty::AlignContent(actual) => assert_eq!(actual, expected, "{value}"),
             other => panic!("expected AlignContent, got {other:?}"),
         }
     }
+    assert_eq!(
+        inline_longhand("width", "fit-content"),
+        CssProperty::Width(LengthPercentageAuto::FitContent)
+    );
+    assert_eq!(
+        inline_longhand("max-width", "none"),
+        CssProperty::MaxWidth(LengthPercentageAuto::None)
+    );
+    assert_eq!(
+        inline_longhand("flex-basis", "content"),
+        CssProperty::FlexBasis(LengthPercentageAuto::Content)
+    );
+    assert_eq!(
+        inline_longhand("justify-self", "self-start"),
+        CssProperty::JustifySelf(Some(AlignItems::SelfStart))
+    );
+    assert!(parse_stylesheet_with_diagnostics(".x { max-width: auto; }").0.rules[0].declarations.is_empty());
+    assert!(parse_stylesheet_with_diagnostics(".x { width: none; }").0.rules[0].declarations.is_empty());
 }
 
 #[test]

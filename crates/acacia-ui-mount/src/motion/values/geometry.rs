@@ -62,6 +62,7 @@ pub(super) fn auto_length(state: &MountedUiInstance, index: u32, property: &CssP
                 _ => None,
             }
         }
+        Auto::None | Auto::MinContent | Auto::MaxContent | Auto::FitContent | Auto::Content => None,
     }
 }
 

@@ -161,15 +161,18 @@ pub(super) fn declaration(shape: UiPropertyValueShape, property: UiPropertyId, v
         | CssProperty::BorderRightWidth(Length::Px(v))
         | CssProperty::BorderBottomWidth(Length::Px(v))
         | CssProperty::BorderLeftWidth(Length::Px(v))
-        | CssProperty::BorderTopLeftRadius(Length::Px(v))
-        | CssProperty::BorderTopRightRadius(Length::Px(v))
-        | CssProperty::BorderBottomLeftRadius(Length::Px(v))
-        | CssProperty::BorderBottomRightRadius(Length::Px(v))
         | CssProperty::RowGap(Length::Px(v))
         | CssProperty::ColumnGap(Length::Px(v))
         | CssProperty::FontSize(Length::Px(v))
         | CssProperty::LineHeight(acacia_ui_style::LineHeight::Px(v))
         | CssProperty::TextDecorationThickness(acacia_ui_style::TextDecorationThickness::Px(v)) => *v >= 0.,
+        CssProperty::BorderTopLeftRadius(r)
+        | CssProperty::BorderTopRightRadius(r)
+        | CssProperty::BorderBottomLeftRadius(r)
+        | CssProperty::BorderBottomRightRadius(r) => match r.x {
+            Length::Px(v) => v >= 0.,
+            _ => true,
+        },
         _ => true,
     };
     valid.then_some(parsed)
@@ -237,20 +240,13 @@ fn scalar(state: &MountedUiInstance, index: u32, style: &ComputedStyle, parsed: 
         | Right(v) | Bottom(v) | Left(v) | MarginTop(v) | MarginRight(v) | MarginBottom(v) | MarginLeft(v) => {
             geometry::auto_length(state, index, parsed, v)?
         }
-        PaddingTop(v)
-        | PaddingRight(v)
-        | PaddingBottom(v)
-        | PaddingLeft(v)
-        | BorderTopWidth(v)
-        | BorderRightWidth(v)
-        | BorderBottomWidth(v)
-        | BorderLeftWidth(v)
-        | BorderTopLeftRadius(v)
-        | BorderTopRightRadius(v)
-        | BorderBottomLeftRadius(v)
-        | BorderBottomRightRadius(v)
-        | RowGap(v)
-        | ColumnGap(v) => geometry::length(state, index, parsed, v)?,
+        PaddingTop(v) | PaddingRight(v) | PaddingBottom(v) | PaddingLeft(v) | BorderTopWidth(v)
+        | BorderRightWidth(v) | BorderBottomWidth(v) | BorderLeftWidth(v) | RowGap(v) | ColumnGap(v) => {
+            geometry::length(state, index, parsed, v)?
+        }
+        BorderTopLeftRadius(r) | BorderTopRightRadius(r) | BorderBottomLeftRadius(r) | BorderBottomRightRadius(r) => {
+            geometry::length(state, index, parsed, r.x)?
+        }
         _ => return None,
     })
 }

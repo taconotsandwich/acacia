@@ -85,7 +85,13 @@ impl Animatable for LengthPercentageAuto {
     fn to_animatable(self) -> Option<Value> {
         match self {
             Self::Px(px) => Some(Value::from_f32(px)),
-            Self::Percent(_) | Self::Auto => None,
+            Self::Percent(_)
+            | Self::Auto
+            | Self::None
+            | Self::MinContent
+            | Self::MaxContent
+            | Self::FitContent
+            | Self::Content => None,
         }
     }
 

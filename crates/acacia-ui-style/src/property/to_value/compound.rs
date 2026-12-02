@@ -117,6 +117,9 @@ fn filter(op: FilterOp) -> UiFilterItem {
         FilterOp::Grayscale(value) => UiFilterItemData::Grayscale(value),
         FilterOp::Opacity(value) => UiFilterItemData::Opacity(value),
         FilterOp::Saturate(value) => UiFilterItemData::Saturate(value),
+        FilterOp::Sepia(value) => UiFilterItemData::Sepia(value),
+        FilterOp::Invert(value) => UiFilterItemData::Invert(value),
+        FilterOp::HueRotate(angle) => UiFilterItemData::HueRotate(angle.radians()),
         FilterOp::DropShadow(shadow) => UiFilterItemData::DropShadow(paint::drop_shadow(shadow)),
     })
 }

@@ -12,14 +12,14 @@ use crate::property::{
     AlignContent, AlignItems, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundRepeat, BackgroundSize, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear,
     ClipPath, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
-    FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow, GridLine, Isolation, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip,
-    MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor,
-    PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign, ScrollSnapType,
-    ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides, TextAlign,
-    TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow,
-    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize,
-    UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec,
+    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
+    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior,
+    ScrollSnapAlign, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility,
+    ScrollbarWidth, Sides, TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TrackBreadth, TrackComponent, TrackSize, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -157,6 +157,9 @@ pub struct ComputedStyle {
     pub background_color: Color,
     pub border_color: Sides<Color>,
     pub border_radius: Corners<LengthPercentage>,
+    /// Vertical corner radii for elliptical `border-radius` pairs; tracks
+    /// `border_radius` unless explicitly specified otherwise.
+    pub border_radius_y: Corners<LengthPercentage>,
 
     pub opacity: f32,
 
@@ -257,6 +260,9 @@ pub struct ComputedStyle {
     /// placement instead of pinning every box into the grid's first cell.
     pub grid_column: GridLine,
     pub grid_row: GridLine,
+    pub grid_column_placement: GridPlacementSpec,
+    pub grid_row_placement: GridPlacementSpec,
+    pub grid_template_areas: GridTemplateAreas,
     /// CSS `grid-auto-columns` and `grid-auto-rows`: the sizes of the tracks a
     /// grid creates for items that land outside its template. Never empty — the
     /// initial is the one-entry list `auto` — and the list cycles when more
@@ -471,9 +477,9 @@ impl Default for ComputedStyle {
             width: LengthPercentageAuto::Auto,
             height: LengthPercentageAuto::Auto,
             min_width: LengthPercentageAuto::Auto,
-            max_width: LengthPercentageAuto::Auto,
+            max_width: LengthPercentageAuto::None,
             min_height: LengthPercentageAuto::Auto,
-            max_height: LengthPercentageAuto::Auto,
+            max_height: LengthPercentageAuto::None,
             box_sizing: BoxSizing::ContentBox,
             aspect_ratio: None,
 
@@ -487,6 +493,7 @@ impl Default for ComputedStyle {
             background_color: Color::CLEAR,
             border_color: Sides::all(Color::BLACK),
             border_radius: Corners::all(LengthPercentage::Px(0.0)),
+            border_radius_y: Corners::all(LengthPercentage::Px(0.0)),
 
             opacity: 1.0,
 
@@ -539,6 +546,9 @@ impl Default for ComputedStyle {
             grid_template_rows: Vec::new(),
             grid_column: GridLine { start: None, end: None },
             grid_row: GridLine { start: None, end: None },
+            grid_column_placement: GridPlacementSpec::default(),
+            grid_row_placement: GridPlacementSpec::default(),
+            grid_template_areas: GridTemplateAreas::default(),
             grid_auto_columns: vec![TrackSize::single(TrackBreadth::Auto)],
             grid_auto_rows: vec![TrackSize::single(TrackBreadth::Auto)],
             grid_auto_flow: GridAutoFlow::Row,
@@ -571,7 +581,7 @@ impl Default for ComputedStyle {
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
 
-            content: GeneratedContent::None,
+            content: GeneratedContent::Normal,
             outline_width: 0.0,
             outline_color: ColorOrCurrent::CurrentColor,
             outline_style: OutlineStyle::None,

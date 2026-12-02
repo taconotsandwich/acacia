@@ -407,7 +407,7 @@ pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool 
 }
 
 fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
-    use acacia_ui_style::LengthPercentageAuto::Auto;
+    use acacia_ui_style::LengthPercentageAuto::{Auto, None};
     [
         style.width,
         style.height,
@@ -417,7 +417,7 @@ fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
         style.max_height,
     ]
     .into_iter()
-    .all(|size| size == Auto)
+    .all(|size| matches!(size, Auto | None))
 }
 
 fn node_depth(view: MountedDom<'_>, mut node: u32) -> usize {

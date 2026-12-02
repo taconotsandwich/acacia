@@ -7,47 +7,49 @@ macro_rules! rows_sizing {
         $cb! { [$($rest),*] $($rows)*
 
         60, "width", Width -> width,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::Width, values ["auto"]),
+            grammar grammar!(parse_sizing_length => CssProperty::Width,
+                values ["auto", "min-content", "max-content", "fit-content"]),
             initial "auto",
             animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         61, "height", Height -> height,
-            grammar grammar!(parse_length_percentage_auto => CssProperty::Height, values ["auto"]),
+            grammar grammar!(parse_sizing_length => CssProperty::Height,
+                values ["auto", "min-content", "max-content", "fit-content"]),
             initial "auto",
             animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         62, "min-width", MinWidth -> min_width,
             grammar grammar!(
-                parse_length_percentage_auto => CssProperty::MinWidth,
-                values ["auto"]
+                parse_sizing_length => CssProperty::MinWidth,
+                values ["auto", "min-content", "max-content", "fit-content"]
             ),
             initial "auto",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         63, "min-height", MinHeight -> min_height,
             grammar grammar!(
-                parse_length_percentage_auto => CssProperty::MinHeight,
-                values ["auto"]
+                parse_sizing_length => CssProperty::MinHeight,
+                values ["auto", "min-content", "max-content", "fit-content"]
             ),
             initial "auto",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         64, "max-width", MaxWidth -> max_width,
             grammar grammar!(
-                parse_length_percentage_auto => CssProperty::MaxWidth,
-                values ["auto"]
+                parse_max_sizing_length => CssProperty::MaxWidth,
+                values ["none", "min-content", "max-content", "fit-content"]
             ),
-            initial "auto",
+            initial "none",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         65, "max-height", MaxHeight -> max_height,
             grammar grammar!(
-                parse_length_percentage_auto => CssProperty::MaxHeight,
-                values ["auto"]
+                parse_max_sizing_length => CssProperty::MaxHeight,
+                values ["none", "min-content", "max-content", "fit-content"]
             ),
-            initial "auto",
+            initial "none",
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         // Decides what the six sizing longhands above measure, so it damages

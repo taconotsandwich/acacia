@@ -85,10 +85,10 @@ pub enum CssProperty {
     BorderBottomColor(Color),
     BorderLeftColor(Color),
 
-    BorderTopLeftRadius(LengthPercentage),
-    BorderTopRightRadius(LengthPercentage),
-    BorderBottomRightRadius(LengthPercentage),
-    BorderBottomLeftRadius(LengthPercentage),
+    BorderTopLeftRadius(CornerRadius),
+    BorderTopRightRadius(CornerRadius),
+    BorderBottomRightRadius(CornerRadius),
+    BorderBottomLeftRadius(CornerRadius),
 
     Opacity(f32),
 
@@ -180,8 +180,9 @@ pub enum CssProperty {
 
     GridTemplateColumns(Vec<TrackComponent>),
     GridTemplateRows(Vec<TrackComponent>),
-    GridColumn(GridLine),
-    GridRow(GridLine),
+    GridColumn(GridPlacementSpec),
+    GridRow(GridPlacementSpec),
+    GridTemplateAreas(GridTemplateAreas),
     /// `grid-auto-columns` / `grid-auto-rows`: the sizing functions the tracks
     /// a grid creates outside its template take, cycled once the list runs out.
     /// `auto` is that list with one entry rather than a keyword, so every value

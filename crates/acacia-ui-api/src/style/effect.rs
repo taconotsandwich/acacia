@@ -132,6 +132,12 @@ crate::abi_union! {
             Saturate = 5 (amount: f32),
             /// Drop shadow beneath the filtered content.
             DropShadow = 6 (shadow: UiDropShadow),
+            /// Sepia tone amount in `[0, 1]`.
+            Sepia = 7 (amount: f32),
+            /// Color inversion amount in `[0, 1]`.
+            Invert = 8 (amount: f32),
+            /// Hue rotation angle in radians.
+            HueRotate = 9 (radians: f32),
         }
     }
 }

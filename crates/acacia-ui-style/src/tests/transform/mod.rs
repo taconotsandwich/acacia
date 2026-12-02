@@ -267,19 +267,22 @@ fn an_origin_is_written_as_keywords_or_lengths_and_only_keywords_may_be_reversed
 fn a_transform_function_the_engine_does_not_implement_is_refused() {
     let row = descriptor_by_name("transform").expect("`transform` is a longhand");
 
-    for refused in [
-        "matrix(1, 0, 0, 1, 0, 0)",
-        "translate(10px, 20px) skew(4deg)",
-        "scale()",
-        "rotate(4)",
-        "translate(10px 20px)",
-        "",
-    ] {
+    for refused in ["scale()", "rotate(4)", "translate(10px 20px)", ""] {
         assert!(
             row.parse_value(refused).is_err(),
             "`transform: {refused}` is not a transform this engine draws"
         );
     }
+
+    assert!(row.parse_value("matrix(1, 0, 0, 1, 0, 0)").is_ok());
+    assert!(row.parse_value("translate(10px, 20px) skew(4deg)").is_ok());
+    assert!(row.parse_value("skewX(15deg) skewY(-10deg)").is_ok());
+    assert_eq!(
+        styled(&[("transform", "matrix(1, 0, 0, 1, 10, 20)")]).transform,
+        TransformList::new(vec![TransformOp::Matrix3d(
+            Transform::from_affine([1.0, 0.0, 0.0, 1.0, 10.0, 20.0]).matrix()
+        )])
+    );
 }
 
 #[test]

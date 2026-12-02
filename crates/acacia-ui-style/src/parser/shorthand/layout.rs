@@ -110,7 +110,10 @@ fn align_content_to_justify_content(align: AlignContent) -> Option<JustifyConten
         AlignContent::SpaceBetween => Some(JustifyContent::SpaceBetween),
         AlignContent::SpaceAround => Some(JustifyContent::SpaceAround),
         AlignContent::SpaceEvenly => Some(JustifyContent::SpaceEvenly),
-        AlignContent::Stretch => None,
+        AlignContent::Stretch => Some(JustifyContent::Stretch),
+        AlignContent::Normal => Some(JustifyContent::Normal),
+        AlignContent::Start => Some(JustifyContent::Start),
+        AlignContent::End => Some(JustifyContent::End),
     }
 }
 
@@ -139,7 +142,7 @@ pub(super) fn expand_place_self<'i>(input: &mut Parser<'i>) -> Result<Vec<CssPro
     Ok(vec![CssProperty::AlignSelf(align), CssProperty::JustifySelf(justify)])
 }
 
-/// `grid-template: none | <'grid-template-rows'> / <'grid-template-columns'>`.
+/// `grid-template: none | <'grid-template-rows'> / <'grid-template-columns'> | [ <line-names>? <string> <track-size>? <line-names>? ]+ [ / <explicit-track-list> ]?`.
 pub(super) fn expand_grid_template<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     if input
         .try_parse(|i| {
@@ -151,7 +154,11 @@ pub(super) fn expand_grid_template<'i>(input: &mut Parser<'i>) -> Result<Vec<Css
         return Ok(vec![
             CssProperty::GridTemplateRows(Vec::new()),
             CssProperty::GridTemplateColumns(Vec::new()),
+            CssProperty::GridTemplateAreas(GridTemplateAreas::default()),
         ]);
+    }
+    if let Ok(expanded) = input.try_parse(expand_grid_template_with_areas) {
+        return Ok(expanded);
     }
     let rows = super::super::grid_tracks::parse_track_list_prefix(input)?;
     input.expect_delim('/').map_err(|_| ())?;
@@ -159,6 +166,47 @@ pub(super) fn expand_grid_template<'i>(input: &mut Parser<'i>) -> Result<Vec<Css
     Ok(vec![
         CssProperty::GridTemplateRows(rows),
         CssProperty::GridTemplateColumns(cols),
+        CssProperty::GridTemplateAreas(GridTemplateAreas::default()),
+    ])
+}
+
+fn expand_grid_template_with_areas<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let mut rows = Vec::new();
+    let mut area_rows = Vec::new();
+    while !input.is_exhausted() {
+        while let Ok(names) = input.try_parse(super::super::grid_tracks::read_line_names) {
+            if !names.is_empty() {
+                rows.push(TrackComponent::LineNames(names));
+            }
+        }
+        if input.is_exhausted() {
+            break;
+        }
+        let state = input.state();
+        if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+            input.reset(&state);
+            break;
+        }
+        let raw = input.expect_string().map_err(|_| ())?.as_ref().to_owned();
+        area_rows.push(super::super::advanced::parse_grid_area_row(&raw)?);
+        let size = input
+            .try_parse(super::super::grid_tracks::read_track)
+            .unwrap_or_else(|()| TrackSize::single(TrackBreadth::Auto));
+        rows.push(TrackComponent::Single(size));
+    }
+    if area_rows.is_empty() {
+        return Err(());
+    }
+    let areas = super::super::advanced::build_grid_template_areas(area_rows)?;
+    let cols = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+        super::super::grid_tracks::parse_track_list(input)?
+    } else {
+        Vec::new()
+    };
+    Ok(vec![
+        CssProperty::GridTemplateRows(rows),
+        CssProperty::GridTemplateColumns(cols),
+        CssProperty::GridTemplateAreas(areas),
     ])
 }
 
@@ -172,19 +220,28 @@ pub(super) fn expand_grid_area<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProp
         }
         lines.push(parse_grid_line_value(input)?);
     }
+    let named_fallback = |edge: &GridEdge| match edge {
+        GridEdge::Named(name) => GridEdge::Named(name.clone()),
+        _ => GridEdge::Auto,
+    };
     let (row_start, col_start, row_end, col_end) = match lines.as_slice() {
-        [rs] => (*rs, None, None, None),
-        [rs, cs] => (*rs, *cs, None, None),
-        [rs, cs, re] => (*rs, *cs, *re, None),
-        [rs, cs, re, ce] => (*rs, *cs, *re, *ce),
+        [rs] => {
+            let cs = named_fallback(rs);
+            let re = named_fallback(rs);
+            let ce = named_fallback(&cs);
+            (rs.clone(), cs, re, ce)
+        }
+        [rs, cs] => (rs.clone(), cs.clone(), named_fallback(rs), named_fallback(cs)),
+        [rs, cs, re] => (rs.clone(), cs.clone(), re.clone(), named_fallback(cs)),
+        [rs, cs, re, ce] => (rs.clone(), cs.clone(), re.clone(), ce.clone()),
         _ => return Err(()),
     };
     Ok(vec![
-        CssProperty::GridRow(GridLine {
+        CssProperty::GridRow(GridPlacementSpec {
             start: row_start,
             end: row_end,
         }),
-        CssProperty::GridColumn(GridLine {
+        CssProperty::GridColumn(GridPlacementSpec {
             start: col_start,
             end: col_end,
         }),

@@ -55,6 +55,7 @@ pub(super) fn fmt_track_components(components: &[TrackComponent]) -> String {
                 };
                 format!("repeat({count}, {})", fmt_track_sizes(tracks))
             }
+            TrackComponent::LineNames(names) => format!("[{}]", names.join(" ")),
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -464,6 +465,9 @@ pub(super) fn fmt_filters(list: &FilterList) -> String {
             FilterOp::Grayscale(v) => format!("grayscale({})", fmt_num(*v)),
             FilterOp::Opacity(v) => format!("opacity({})", fmt_num(*v)),
             FilterOp::Saturate(v) => format!("saturate({})", fmt_num(*v)),
+            FilterOp::Sepia(v) => format!("sepia({})", fmt_num(*v)),
+            FilterOp::Invert(v) => format!("invert({})", fmt_num(*v)),
+            FilterOp::HueRotate(a) => format!("hue-rotate({}deg)", fmt_num(a.degrees())),
             FilterOp::DropShadow(s) => format!(
                 "drop-shadow({}px {}px {}px {})",
                 fmt_num(s.offset_x),

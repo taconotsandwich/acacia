@@ -5,7 +5,7 @@
 # it, and its commit states the break; a new row does not.
 #
 # <property id> <css name> <stored bytes> <authored value>
-schema_version 1
+schema_version 2
 1 display 0102 block
 1 display 0100 flex
 1 display 0101 grid
@@ -114,20 +114,38 @@ schema_version 1
 22 justify-content 1603 space-between
 22 justify-content 1604 space-around
 22 justify-content 1605 space-evenly
+22 justify-content 1606 normal
+22 justify-content 1607 start
+22 justify-content 1608 end
+22 justify-content 1609 stretch
 23 align-items 1703 stretch
 23 align-items 1700 flex-start
 23 align-items 1701 flex-end
 23 align-items 1702 center
 23 align-items 1704 baseline
+23 align-items 1705 normal
+23 align-items 1706 start
+23 align-items 1707 end
+23 align-items 1708 self-start
+23 align-items 1709 self-end
 24 align-self 1800 auto
 24 align-self 180100 flex-start
 24 align-self 180101 flex-end
 24 align-self 180102 center
 24 align-self 180103 stretch
 24 align-self 180104 baseline
+24 align-self 180105 normal
+24 align-self 180106 start
+24 align-self 180107 end
+24 align-self 180108 self-start
+24 align-self 180109 self-end
 25 flex-grow 1900000000 0
 26 flex-shrink 1a0000803f 1
 27 flex-basis 1b02 auto
+27 flex-basis 1b07 content
+27 flex-basis 1b04 min-content
+27 flex-basis 1b05 max-content
+27 flex-basis 1b06 fit-content
 29 align-content 1d06 stretch
 29 align-content 1d00 flex-start
 29 align-content 1d01 flex-end
@@ -135,6 +153,9 @@ schema_version 1
 29 align-content 1d03 space-between
 29 align-content 1d04 space-around
 29 align-content 1d05 space-evenly
+29 align-content 1d07 normal
+29 align-content 1d08 start
+29 align-content 1d09 end
 30 row-gap 1e0000000000 normal
 31 column-gap 1f0000000000 normal
 32 order 2000 0
@@ -143,12 +164,22 @@ schema_version 1
 33 justify-items 2101 flex-end
 33 justify-items 2102 center
 33 justify-items 2104 baseline
+33 justify-items 2105 normal
+33 justify-items 2106 start
+33 justify-items 2107 end
+33 justify-items 2108 self-start
+33 justify-items 2109 self-end
 34 justify-self 2200 auto
 34 justify-self 220100 flex-start
 34 justify-self 220101 flex-end
 34 justify-self 220102 center
 34 justify-self 220103 stretch
 34 justify-self 220104 baseline
+34 justify-self 220105 normal
+34 justify-self 220106 start
+34 justify-self 220107 end
+34 justify-self 220108 self-start
+34 justify-self 220109 self-end
 40 grid-template-columns 2800 none
 41 grid-template-rows 2900 none
 42 grid-column 2a0000 auto
@@ -160,12 +191,31 @@ schema_version 1
 46 grid-auto-flow 2e02 dense
 46 grid-auto-flow 2e02 row dense
 46 grid-auto-flow 2e03 column dense
+47 grid-template-areas 2f00 none
 60 width 3c02 auto
+60 width 3c04 min-content
+60 width 3c05 max-content
+60 width 3c06 fit-content
 61 height 3d02 auto
+61 height 3d04 min-content
+61 height 3d05 max-content
+61 height 3d06 fit-content
 62 min-width 3e02 auto
+62 min-width 3e04 min-content
+62 min-width 3e05 max-content
+62 min-width 3e06 fit-content
 63 min-height 3f02 auto
-64 max-width 4002 auto
-65 max-height 4102 auto
+63 min-height 3f04 min-content
+63 min-height 3f05 max-content
+63 min-height 3f06 fit-content
+64 max-width 4003 none
+64 max-width 4004 min-content
+64 max-width 4005 max-content
+64 max-width 4006 fit-content
+65 max-height 4103 none
+65 max-height 4104 min-content
+65 max-height 4105 max-content
+65 max-height 4106 fit-content
 66 box-sizing 4200 content-box
 66 box-sizing 4201 border-box
 67 aspect-ratio 4300 auto
@@ -193,10 +243,10 @@ schema_version 1
 121 border-right-color 790000000000000000000000000000803f black
 122 border-bottom-color 7a0000000000000000000000000000803f black
 123 border-left-color 7b0000000000000000000000000000803f black
-130 border-top-left-radius 82010000000000 0px
-131 border-top-right-radius 83010000000000 0px
-132 border-bottom-right-radius 84010000000000 0px
-133 border-bottom-left-radius 85010000000000 0px
+130 border-top-left-radius 820100000000000000000000 0px
+131 border-top-right-radius 830100000000000000000000 0px
+132 border-bottom-right-radius 840100000000000000000000 0px
+133 border-bottom-left-radius 850100000000000000000000 0px
 140 border-image-source 8c0100 none
 141 border-image-slice 8d01010000c842010000c842010000c842010000c84200 100%
 142 border-image-width 8e0102020202 auto
@@ -282,7 +332,7 @@ schema_version 1
 212 image-rendering d40100 auto
 212 image-rendering d40100 smooth
 212 image-rendering d40101 pixelated
-220 content dc0100 none
+220 content dc0103 normal
 230 transform e60100 none
 231 transform-origin e70101000048420100004842 50% 50%
 232 translate e80100000000000000000000 none

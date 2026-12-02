@@ -66,7 +66,7 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
     Shorthand {
         name: "grid-template",
         expand: layout::expand_grid_template,
-        longhands: &["grid-template-rows", "grid-template-columns"],
+        longhands: &["grid-template-rows", "grid-template-columns", "grid-template-areas"],
     },
     Shorthand {
         name: "grid-area",

@@ -6,6 +6,7 @@
 //! `grayscale(1)` and parsing never has to ask the cascade what was meant.
 
 use super::*;
+use crate::dimension::{Angle, angle};
 use crate::property::{ColorOrCurrent, DropShadow, FilterList, FilterOp};
 
 /// `none | <filter-function>+`: what a box's drawn subtree is passed through.
@@ -51,6 +52,9 @@ fn read_filter_function<'i>(name: &str, input: &mut Parser<'i>) -> Result<Filter
         "grayscale" => FilterOp::Grayscale(amount(input, 1.0)?.min(1.0)),
         "opacity" => FilterOp::Opacity(amount(input, 1.0)?.min(1.0)),
         "saturate" => FilterOp::Saturate(amount(input, 1.0)?),
+        "sepia" => FilterOp::Sepia(amount(input, 1.0)?.min(1.0)),
+        "invert" => FilterOp::Invert(amount(input, 1.0)?.min(1.0)),
+        "hue-rotate" => FilterOp::HueRotate(hue_angle(input)?),
         "drop-shadow" => FilterOp::DropShadow(drop_shadow(input)?),
         _ => return Err(ParseError::custom(())),
     };
@@ -118,4 +122,20 @@ fn amount<'i>(input: &mut Parser<'i>, omitted: f32) -> Result<f32, ParseError<()
         return Err(ParseError::custom(()));
     }
     Ok(value)
+}
+
+fn hue_angle<'i>(input: &mut Parser<'i>) -> Result<Angle, ParseError<()>> {
+    if input.is_exhausted() {
+        return Ok(Angle::ZERO);
+    }
+    if input
+        .try_parse(|i| match i.next() {
+            Ok(Token::Number { value, .. }) if *value == 0.0 => Ok(()),
+            _ => Err(()),
+        })
+        .is_ok()
+    {
+        return Ok(Angle::ZERO);
+    }
+    angle(input).map_err(|()| ParseError::custom(()))
 }

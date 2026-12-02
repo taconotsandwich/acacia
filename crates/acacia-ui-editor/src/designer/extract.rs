@@ -183,6 +183,11 @@ fn designer_length(length: LengthPercentageAuto) -> DesignerLength {
     match length {
         LengthPercentageAuto::Px(px) => DesignerLength::Px(px),
         LengthPercentageAuto::Percent(pct) => DesignerLength::Percent(pct),
-        LengthPercentageAuto::Auto => DesignerLength::Auto,
+        LengthPercentageAuto::Auto
+        | LengthPercentageAuto::None
+        | LengthPercentageAuto::MinContent
+        | LengthPercentageAuto::MaxContent
+        | LengthPercentageAuto::FitContent
+        | LengthPercentageAuto::Content => DesignerLength::Auto,
     }
 }

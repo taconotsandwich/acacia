@@ -489,6 +489,7 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
         [
             "grid-column",
             "grid-row",
+            "grid-template-areas",
             "border-image-slice",
             "border-image-width",
             "background-size",

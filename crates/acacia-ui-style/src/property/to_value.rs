@@ -86,6 +86,8 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
+    GridPlacementSpec,
+    GridTemplateAreas,
     FontSizeFit,
     BackgroundSize,
     BackgroundRepeat,
@@ -105,10 +107,21 @@ impl ToStyleValue for LengthPercentage {
     }
 }
 
+impl ToStyleValue for CornerRadius {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        (self.x == self.y).then(|| self.x.to_typed_value()).flatten()
+    }
+}
+
 impl ToStyleValue for LengthPercentageAuto {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(match *self {
             Self::Auto => keyword("auto"),
+            Self::None => keyword("none"),
+            Self::MinContent => keyword("min-content"),
+            Self::MaxContent => keyword("max-content"),
+            Self::FitContent => keyword("fit-content"),
+            Self::Content => keyword("content"),
             Self::Px(value) => pixels(value),
             Self::Percent(value) => TypedValue::Length(UiLengthPercentage::percent(value)),
         })
@@ -370,11 +383,13 @@ impl ToStyleValue for Vec<TrackSize> {
 
 impl ToStyleValue for Vec<TrackComponent> {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(if self.is_empty() {
-            keyword("none")
-        } else {
-            TypedValue::Tracks(self.clone())
-        })
+        if self.is_empty() {
+            return Some(keyword("none"));
+        }
+        if self.iter().any(|c| matches!(c, TrackComponent::LineNames(_))) {
+            return None;
+        }
+        Some(TypedValue::Tracks(self.clone()))
     }
 }
 
@@ -382,8 +397,8 @@ impl ToStyleValue for GeneratedContent {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         match self {
             Self::Text(text) => Some(TypedValue::Text(text)),
-            // No box is not an empty one, and an `attr()` is never stored.
-            Self::None | Self::Attr(_) => None,
+            // No box is not an empty one, and unread attr()/parts are not stored.
+            Self::None | Self::Normal | Self::Attr(_) | Self::Parts(_) => None,
         }
     }
 }
@@ -614,6 +629,10 @@ impl ToStyleValue for JustifyContent {
             Self::SpaceBetween => "space-between",
             Self::SpaceAround => "space-around",
             Self::SpaceEvenly => "space-evenly",
+            Self::Normal => "normal",
+            Self::Start => "start",
+            Self::End => "end",
+            Self::Stretch => "stretch",
         }))
     }
 }
@@ -626,6 +645,11 @@ impl ToStyleValue for AlignItems {
             Self::Center => "center",
             Self::Stretch => "stretch",
             Self::Baseline => "baseline",
+            Self::Normal => "normal",
+            Self::Start => "start",
+            Self::End => "end",
+            Self::SelfStart => "self-start",
+            Self::SelfEnd => "self-end",
         }))
     }
 }
@@ -649,6 +673,9 @@ impl ToStyleValue for AlignContent {
             Self::SpaceAround => "space-around",
             Self::SpaceEvenly => "space-evenly",
             Self::Stretch => "stretch",
+            Self::Normal => "normal",
+            Self::Start => "start",
+            Self::End => "end",
         }))
     }
 }

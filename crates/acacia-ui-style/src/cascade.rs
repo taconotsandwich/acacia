@@ -190,7 +190,7 @@ impl StyleResolver {
         // off. A rule that declares it on the element itself is read like any
         // other and then dropped here, so an element's own style always says
         // there is no box -- which is what the runtime asks it.
-        style.content = GeneratedContent::None;
+        style.content = GeneratedContent::Normal;
         (style, diagnostics)
     }
 

@@ -42,6 +42,11 @@ pub enum LengthPercentageAuto {
     Px(f32),
     Percent(f32),
     Auto,
+    None,
+    MinContent,
+    MaxContent,
+    FitContent,
+    Content,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -123,6 +128,10 @@ pub enum JustifyContent {
     SpaceBetween,
     SpaceAround,
     SpaceEvenly,
+    Normal,
+    Start,
+    End,
+    Stretch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,6 +141,11 @@ pub enum AlignItems {
     Center,
     Stretch,
     Baseline,
+    Normal,
+    Start,
+    End,
+    SelfStart,
+    SelfEnd,
 }
 
 /// CSS `box-sizing`: whether a definite `width`/`height` (and the min and max
@@ -160,6 +174,9 @@ pub enum AlignContent {
     SpaceAround,
     SpaceEvenly,
     Stretch,
+    Normal,
+    Start,
+    End,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -390,6 +407,25 @@ impl<T: Clone> Corners<T> {
     }
 }
 
+/// Elliptical corner radius pair `(horizontal, vertical)` for `border-*-radius`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CornerRadius {
+    pub x: LengthPercentage,
+    pub y: LengthPercentage,
+}
+
+impl CornerRadius {
+    pub const ZERO: Self = Self::circular(LengthPercentage::Px(0.0));
+
+    pub const fn circular(radius: LengthPercentage) -> Self {
+        Self { x: radius, y: radius }
+    }
+
+    pub const fn elliptical(x: LengthPercentage, y: LengthPercentage) -> Self {
+        Self { x, y }
+    }
+}
+
 /// Where a grid item sits on one axis. `None` is CSS `auto`: the item states
 /// nothing about that edge and automatic placement decides it, so an item whose
 /// two edges are both `auto` is placed entirely by [`GridAutoFlow`].
@@ -398,6 +434,45 @@ pub struct GridLine {
     pub start: Option<i16>,
     pub end: Option<i16>,
 }
+
+/// One CSS `<grid-line>` endpoint on an axis.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum GridEdge {
+    #[default]
+    Auto,
+    Line(i16),
+    Span(u16),
+    Named(String),
+    NamedLine {
+        index: i16,
+        name: String,
+    },
+    NamedSpan {
+        count: u16,
+        name: String,
+    },
+}
+
+impl GridEdge {
+    /// Numeric explicit line index when this edge names a bare integer line.
+    pub fn as_numeric_line(&self) -> Option<i16> {
+        match *self {
+            Self::Line(line) => Some(line),
+            _ => None,
+        }
+    }
+}
+
+/// Full CSS `grid-column` / `grid-row` start-and-end placement specification.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct GridPlacementSpec {
+    pub start: GridEdge,
+    pub end: GridEdge,
+}
+
+/// CSS `grid-template-areas` grid cell matrix (`Vec` of rows; empty = `none`).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct GridTemplateAreas(pub Vec<Vec<Option<String>>>);
 
 /// CSS `grid-auto-flow`: the axis automatic placement fills first, and whether
 /// it packs densely.
@@ -473,18 +548,23 @@ impl Default for BorderImage {
     }
 }
 
+/// One piece of a multi-token CSS `content` value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GeneratedContentPart {
+    Text(String),
+    Attr(String),
+}
+
 /// What a derived box's `content` says it holds.
 ///
-/// A box exists because its `content` is not `None`: that is the whole
-/// condition, so the value decides both whether the runtime keeps a derived
+/// A box exists because its `content` is neither `None` nor `Normal`: that is the
+/// whole condition, so the value decides both whether the runtime keeps a derived
 /// box and what the box shows. The computed value is always resolved text --
 /// an authored `attr(name)` is read while the style is computed, so nothing
 /// downstream re-reads the document.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub enum GeneratedContent {
-    /// No box. The initial value, and what every element that no rule names a
-    /// pseudo-element on computes.
-    #[default]
+    /// Explicit `none`: no box.
     None,
     /// One box holding this text.
     Text(String),
@@ -493,16 +573,30 @@ pub enum GeneratedContent {
     /// [`crate::StyleResolver::resolve_pseudo_element`] reads the attribute as
     /// it stores the style, so a stored `content` is never one of these.
     Attr(String),
+    /// Initial `normal`: computes to no box on `::before`/`::after` and normal
+    /// children elsewhere.
+    #[default]
+    Normal,
+    /// Multi-token list of strings and `attr()` entries before attribute resolution.
+    Parts(Vec<GeneratedContentPart>),
 }
 
 impl GeneratedContent {
+    /// Whether this `content` produces a derived box on `::before` / `::after`.
+    pub fn derives_box(&self) -> bool {
+        !matches!(self, Self::None | Self::Normal)
+    }
+
     /// The text a box holds, or `None` when there is no box.
     ///
     /// An unread `attr()` is not text: it is the name of an attribute nobody
     /// has looked up yet, and no stored style holds one.
     pub fn text(&self) -> Option<&str> {
         match self {
-            GeneratedContent::None | GeneratedContent::Attr(_) => Option::None,
+            GeneratedContent::None
+            | GeneratedContent::Normal
+            | GeneratedContent::Attr(_)
+            | GeneratedContent::Parts(_) => Option::None,
             GeneratedContent::Text(text) => Some(text),
         }
     }
@@ -514,9 +608,23 @@ impl GeneratedContent {
     /// keeps one rule -- content that is not `none` is a box -- instead of a
     /// second one about attributes, and an author who wants the box only where
     /// the attribute is writes the attribute selector that says so.
-    pub fn resolve_attr(self, attribute: impl FnOnce(&str) -> Option<String>) -> Self {
+    pub fn resolve_attr(self, mut attribute: impl FnMut(&str) -> Option<String>) -> Self {
         match self {
             GeneratedContent::Attr(name) => GeneratedContent::Text(attribute(&name).unwrap_or_default()),
+            GeneratedContent::Parts(parts) => {
+                let mut combined = String::new();
+                for part in parts {
+                    match part {
+                        GeneratedContentPart::Text(text) => combined.push_str(&text),
+                        GeneratedContentPart::Attr(name) => {
+                            if let Some(value) = attribute(&name) {
+                                combined.push_str(&value);
+                            }
+                        }
+                    }
+                }
+                GeneratedContent::Text(combined)
+            }
             resolved => resolved,
         }
     }

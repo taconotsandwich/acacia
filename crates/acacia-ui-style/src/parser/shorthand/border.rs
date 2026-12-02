@@ -114,13 +114,29 @@ pub(super) fn expand_border_side<'i>(
     Ok(vec![wrap_w(width), wrap_s(style), wrap_c(color)])
 }
 
+fn parse_nonnegative_radii<'i>(input: &mut Parser<'i>) -> Result<[LengthPercentage; 4], ()> {
+    let values = parse_shorthand_lp(input)?;
+    for value in &values {
+        if matches!(value, LengthPercentage::Px(v) | LengthPercentage::Percent(v) if *v < 0.0) {
+            return Err(());
+        }
+    }
+    let (tl, tr, br, bl) = expand_four(values)?;
+    Ok([tl, tr, br, bl])
+}
+
 pub(super) fn expand_border_radius<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
-    let (tl, tr, br, bl) = expand_four(parse_shorthand_lp(input)?)?;
+    let x = parse_nonnegative_radii(input)?;
+    let y = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+        parse_nonnegative_radii(input)?
+    } else {
+        x
+    };
     Ok(vec![
-        CssProperty::BorderTopLeftRadius(tl),
-        CssProperty::BorderTopRightRadius(tr),
-        CssProperty::BorderBottomRightRadius(br),
-        CssProperty::BorderBottomLeftRadius(bl),
+        CssProperty::BorderTopLeftRadius(CornerRadius::elliptical(x[0], y[0])),
+        CssProperty::BorderTopRightRadius(CornerRadius::elliptical(x[1], y[1])),
+        CssProperty::BorderBottomRightRadius(CornerRadius::elliptical(x[2], y[2])),
+        CssProperty::BorderBottomLeftRadius(CornerRadius::elliptical(x[3], y[3])),
     ])
 }
 

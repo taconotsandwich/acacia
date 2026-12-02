@@ -49,6 +49,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (44, "grid-auto-columns", "40px 80px"),
     (45, "grid-auto-rows", "min-content"),
     (46, "grid-auto-flow", "column dense"),
+    (47, "grid-template-areas", "\"a a\" \"b c\""),
     (60, "width", "10px"),
     (61, "height", "20px"),
     (62, "min-width", "1px"),
