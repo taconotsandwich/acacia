@@ -104,6 +104,7 @@ pub(super) fn invoke_pointer(
         }
         return false;
     }
+    let target = controls::label::activatable_target(state.view(), target).unwrap_or(target);
     if control_kind(state.view(), target) == Some(ControlKind::TextInput) {
         invoke_text_input(
             state,

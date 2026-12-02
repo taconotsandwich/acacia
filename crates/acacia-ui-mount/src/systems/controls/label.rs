@@ -1,0 +1,88 @@
+use crate::mounted::MountedDom;
+
+use super::{control_kind, is_within_disabled_control, panels, split};
+
+/// Whether `idx` is an HTML labelable element.
+pub(crate) fn is_labelable(view: MountedDom<'_>, idx: u32) -> bool {
+    matches!(
+        view.node(idx).tag.as_str(),
+        "button" | "input" | "progress" | "select" | "textarea"
+    )
+}
+
+/// The labelable control associated with a `<label>` element (`for="id"`, or
+/// the first labelable descendant when `for` is absent).
+pub fn labeled_control(view: MountedDom<'_>, label: u32) -> Option<u32> {
+    if view.node(label).tag != "label" {
+        return None;
+    }
+    if let Some(target_id) = view.value(label, "for") {
+        if target_id.is_empty() {
+            return None;
+        }
+        let target = (0..view.len() as u32).find(|&node| view.node(node).id.as_deref() == Some(target_id))?;
+        return is_labelable(view, target).then_some(target);
+    }
+    first_labelable_descendant(view, label)
+}
+
+fn first_labelable_descendant(view: MountedDom<'_>, root: u32) -> Option<u32> {
+    let mut stack: Vec<u32> = view.children(root).iter().rev().copied().collect();
+    while let Some(node) = stack.pop() {
+        if is_labelable(view, node) {
+            return Some(node);
+        }
+        stack.extend(view.children(node).iter().rev().copied());
+    }
+    None
+}
+
+/// Every displayed `<label>` in document order associated with `control`.
+pub fn labels_for_control(view: MountedDom<'_>, control: u32) -> Vec<u32> {
+    if !is_labelable(view, control) {
+        return Vec::new();
+    }
+    (0..view.len() as u32)
+        .filter(|&idx| {
+            view.node(idx).tag == "label"
+                && view.is_displayed(idx)
+                && panels::shown(view, idx)
+                && split::shown(view, idx)
+                && !is_aria_hidden(view, idx)
+                && labeled_control(view, idx) == Some(control)
+        })
+        .collect()
+}
+
+fn is_aria_hidden(view: MountedDom<'_>, idx: u32) -> bool {
+    let mut current = Some(idx);
+    while let Some(node) = current {
+        if matches!(view.value(node, "aria-hidden"), Some(value) if value.trim().eq_ignore_ascii_case("true")) {
+            return true;
+        }
+        current = view.parent(node);
+    }
+    false
+}
+
+/// Starting from a hit node, resolve the enabled, displayed control that a
+/// surrounding `<label>` activates, unless the hit already landed inside a
+/// nested control or `data-action` element.
+pub fn activatable_target(view: MountedDom<'_>, start: u32) -> Option<u32> {
+    let mut current = Some(start);
+    while let Some(idx) = current {
+        if control_kind(view, idx).is_some() || view.node(idx).attribute("data-action").is_some() {
+            return None;
+        }
+        if view.node(idx).tag == "label" {
+            let target = labeled_control(view, idx)?;
+            return (!is_within_disabled_control(view, target)
+                && view.is_displayed(target)
+                && panels::shown(view, target)
+                && split::shown(view, target))
+            .then_some(target);
+        }
+        current = view.parent(idx);
+    }
+    None
+}

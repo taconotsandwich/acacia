@@ -29,7 +29,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
   <button id="button"></button>
   <input id="toggle" type="checkbox">
   <input id="slider" type="range">
-  <div id="holder" tab-index="-1"><div id="part"></div><div id="quiet" focusable="false"></div><div id="menu"><div id="row"></div></div></div>
+  <div id="holder" tabindex="-1"><div id="part"></div><div id="quiet" focusable="false"></div><div id="menu"><div id="row"></div></div></div>
   <div id="plain"></div>
 </body></html>"#;
 
@@ -280,4 +280,51 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     );
     release_at(&mut world, [20.0, 20.0]);
     let _ = front;
+}
+
+#[test]
+fn clicking_label_focuses_and_activates_associated_control_without_double_toggling() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#for-lbl { position: absolute; left: 0; top: 0; width: 100px; height: 20px; }
+#chk { position: absolute; left: 120px; top: 0; width: 20px; height: 20px; }
+#wrap-lbl { position: absolute; left: 0; top: 30px; width: 150px; height: 20px; display: flex; }
+#wrap-chk { width: 20px; height: 20px; }
+#wrap-txt { width: 100px; height: 20px; }
+#name-lbl { position: absolute; left: 0; top: 60px; width: 80px; height: 20px; }
+#name-input { position: absolute; left: 90px; top: 60px; width: 100px; height: 20px; }
+#dis-lbl { position: absolute; left: 0; top: 90px; width: 100px; height: 20px; }
+#dis-chk { position: absolute; left: 120px; top: 90px; width: 20px; height: 20px; }
+</style></head><body>
+  <label id="for-lbl" for="chk">External Toggle</label>
+  <input id="chk" type="checkbox">
+  <label id="wrap-lbl"><input id="wrap-chk" type="checkbox"><span id="wrap-txt">Wrap</span></label>
+  <label id="name-lbl" for="name-input">Name</label>
+  <input id="name-input" type="text">
+  <label id="dis-lbl" for="dis-chk">Disabled</label>
+  <input id="dis-chk" type="checkbox" disabled>
+</body></html>"#;
+    let (mut world, entity) = navigation_world(doc);
+    let chk = node_index(&world, entity, "#chk");
+    let wrap_chk = node_index(&world, entity, "#wrap-chk");
+    let name_input = node_index(&world, entity, "#name-input");
+    let dis_chk = node_index(&world, entity, "#dis-chk");
+
+    click_at(&mut world, [40.0, 10.0]);
+    assert_eq!(focused(&world, entity), Some(chk));
+    assert!(canvas(&world, entity).is_checked(chk));
+
+    click_at(&mut world, [50.0, 40.0]);
+    assert_eq!(focused(&world, entity), Some(wrap_chk));
+    assert!(canvas(&world, entity).is_checked(wrap_chk));
+
+    click_at(&mut world, [10.0, 40.0]);
+    assert!(!canvas(&world, entity).is_checked(wrap_chk));
+
+    click_at(&mut world, [20.0, 70.0]);
+    assert_eq!(focused(&world, entity), Some(name_input));
+
+    click_at(&mut world, [20.0, 100.0]);
+    assert_ne!(focused(&world, entity), Some(dis_chk));
+    assert!(!canvas(&world, entity).is_checked(dis_chk));
 }

@@ -392,7 +392,7 @@ fn find_default_focus(state: &MountedUiInstance) -> Option<u32> {
     let view = state.view();
     for (idx, _) in state.dom().nodes.iter().enumerate() {
         let node = idx as u32;
-        if view.value(node, "default-focus").is_some() && is_focusable(view, node) && may_take(view, Some(node)) {
+        if crate::systems::focus::has_autofocus(view, node) && is_focusable(view, node) && may_take(view, Some(node)) {
             return Some(node);
         }
     }

@@ -28,22 +28,22 @@ mod tree;
 use acacia_ui_api::UiElementId;
 
 /// The authored attribute that names an element's role.
-pub const ROLE_ATTRIBUTE: &str = "accessibility-role";
+pub const ROLE_ATTRIBUTE: &str = "role";
 
 /// The authored attribute that names an element.
-pub const LABEL_ATTRIBUTE: &str = "accessibility-label";
+pub const LABEL_ATTRIBUTE: &str = "aria-label";
 
 /// The authored attribute that describes an element beyond its name.
-pub const DESCRIPTION_ATTRIBUTE: &str = "accessibility-description";
+pub const DESCRIPTION_ATTRIBUTE: &str = "aria-description";
 
 /// The authored attribute that states an element's value.
-pub const VALUE_ATTRIBUTE: &str = "accessibility-value";
+pub const VALUE_ATTRIBUTE: &str = "aria-valuetext";
 
 /// What kind of thing an element is.
 ///
 /// The engine derives a role from what the element actually is -- the control
 /// the input path drives, the picture the painter draws, the text it carries --
-/// and an author names one explicitly with `accessibility-role`.
+/// and an author names one explicitly with `role`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UiSemanticRole {
     /// The mounted document itself.
@@ -83,6 +83,14 @@ pub enum UiSemanticRole {
     Row,
     Cell,
     ColumnHeader,
+    Heading,
+    Link,
+    Navigation,
+    Main,
+    Banner,
+    ContentInfo,
+    Complementary,
+    Region,
 }
 
 impl UiSemanticRole {
@@ -112,36 +120,72 @@ impl UiSemanticRole {
         Self::Row,
         Self::Cell,
         Self::ColumnHeader,
+        Self::Heading,
+        Self::Link,
+        Self::Navigation,
+        Self::Main,
+        Self::Banner,
+        Self::ContentInfo,
+        Self::Complementary,
+        Self::Region,
     ];
 
-    /// The name `accessibility-role` uses for this role.
+    /// The WAI-ARIA role name `role` uses for this role.
     pub fn authored_name(self) -> &'static str {
         match self {
             Self::Document => "document",
             Self::Group => "group",
             Self::Label => "label",
-            Self::Image => "image",
+            Self::Image => "img",
             Self::Button => "button",
             Self::CheckBox => "checkbox",
             Self::Radio => "radio",
             Self::Slider => "slider",
-            Self::TextInput => "text-input",
-            Self::Progress => "progress",
+            Self::TextInput => "textbox",
+            Self::Progress => "progressbar",
             Self::ComboBox => "combobox",
             Self::ListBox => "listbox",
             Self::Option => "option",
             Self::Tab => "tab",
-            Self::TabList => "tab-list",
-            Self::TabPanel => "tab-panel",
+            Self::TabList => "tablist",
+            Self::TabPanel => "tabpanel",
             Self::Disclosure => "disclosure",
-            Self::Splitter => "splitter",
+            Self::Splitter => "separator",
             Self::Tree => "tree",
-            Self::TreeItem => "tree-item",
+            Self::TreeItem => "treeitem",
             Self::Table => "table",
             Self::Row => "row",
             Self::Cell => "cell",
-            Self::ColumnHeader => "column-header",
+            Self::ColumnHeader => "columnheader",
+            Self::Heading => "heading",
+            Self::Link => "link",
+            Self::Navigation => "navigation",
+            Self::Main => "main",
+            Self::Banner => "banner",
+            Self::ContentInfo => "contentinfo",
+            Self::Complementary => "complementary",
+            Self::Region => "region",
         }
+    }
+
+    /// Whether this role derives its accessible name from its subtree contents
+    /// when no explicit `aria-label` or associated `<label>` supplies one.
+    pub fn supports_name_from_content(self) -> bool {
+        matches!(
+            self,
+            Self::Label
+                | Self::Button
+                | Self::CheckBox
+                | Self::Radio
+                | Self::Option
+                | Self::Tab
+                | Self::Disclosure
+                | Self::TreeItem
+                | Self::Cell
+                | Self::ColumnHeader
+                | Self::Heading
+                | Self::Link
+        )
     }
 
     /// The role `name` stands for, or `None` when it names none. An authored
@@ -149,7 +193,11 @@ impl UiSemanticRole {
     /// derives from what it is, so a misspelling never erases a control's
     /// meaning.
     pub fn from_authored(name: &str) -> Option<Self> {
-        Self::ALL.iter().copied().find(|role| role.authored_name() == name)
+        let trimmed = name.trim();
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|role| role.authored_name().eq_ignore_ascii_case(trimmed))
     }
 }
 
@@ -205,7 +253,7 @@ pub enum UiSemanticValue {
     /// The element holds no value.
     #[default]
     None,
-    /// A string: an authored `accessibility-value`, or a text input's text.
+    /// A string: an authored `aria-valuetext`, or a text input's text.
     Text(String),
     /// A two-state control's state.
     Toggle(bool),

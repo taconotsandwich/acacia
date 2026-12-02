@@ -120,7 +120,7 @@ pub fn clear_presentation_focus(
 /// Move focus one step in `direction`, reporting where it landed.
 ///
 /// This is the move a key makes, asked for by name. `Next` and `Previous` walk
-/// the authored order, with `tab-index` naming a place ahead of it and a
+/// the authored order, with `tabindex` naming a place ahead of it and a
 /// negative index out of it; the four directions walk the laid-out one, or
 /// whatever `navigation-left` and its three siblings name instead. A modal
 /// scope owns both, so a move never leaves an open dialog. Where the walk comes

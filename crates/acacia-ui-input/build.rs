@@ -44,7 +44,7 @@ fn render_markup(rows: &[Vec<(String, String)>]) -> String {
             let down_r = (r + 1).min(rows.len() - 1);
             let up_c = c.min(rows[up_r].len() - 1);
             let down_c = c.min(rows[down_r].len() - 1);
-            let default_attr = if r == 0 && c == 0 { " default-focus" } else { "" };
+            let default_attr = if r == 0 && c == 0 { " autofocus" } else { "" };
             let escaped_key = escape_xml(key_attr);
             let escaped_label = escape_xml(label);
             let _ = write!(

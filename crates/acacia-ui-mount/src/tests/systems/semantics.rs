@@ -59,7 +59,7 @@ pub(super) fn an_author_states_the_meaning_the_engine_cannot_derive() {
 fn a_role_name_the_engine_does_not_publish_leaves_the_derived_one() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-</style></head><body><button accessibility-role="banner">Go</button></body></html>"#;
+</style></head><body><button role="unknown-role">Go</button></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let tree = semantics(&mut world, entity);
 
@@ -101,4 +101,100 @@ fn the_tree_is_derived_again_only_when_a_node_says_it_moved() {
 
     let tree = semantics(&mut world, entity);
     assert_eq!(named(&tree, "Goodbye").role, UiSemanticRole::Label);
+}
+
+#[test]
+fn headings_links_landmarks_labels_subtree_names_and_aria_states() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+</style></head><body>
+<header id="hdr">Top</header>
+<nav id="nav">Menu</nav>
+<main id="main">
+  <h1 id="h1">One</h1>
+  <h3 id="h3"><span>Nested</span> Heading</h3>
+  <h6 id="h6">Six</h6>
+  <a id="lnk" href="/next"><span>Go</span> Next</a>
+  <a id="anchor">Plain</a>
+  <button id="save">
+    <span aria-hidden="true">*</span><span>Save</span>
+    <span style="display: none">hidden</span><span>File</span>
+  </button>
+  <label for="user">Username</label>
+  <input id="user" type="text">
+  <label><input id="agree" type="checkbox"> <span>Accept</span> Terms</label>
+  <input id="pw" type="password" value="secret">
+  <label for="pw">Password</label>
+  <button id="panel-btn" aria-expanded="false" aria-disabled="true">Panel</button>
+  <div id="custom-opt" role="option" aria-selected="true">Opt</div>
+  <div id="tri" role="checkbox" aria-checked="mixed">Mixed</div>
+  <div id="aria-gone" aria-hidden="true"><button id="aria-gone-child">HiddenChild</button></div>
+  <div id="html-gone" hidden><button id="html-gone-child">AttrHiddenChild</button></div>
+</main>
+<aside id="aside">Side</aside>
+<section id="sec">Sec</section>
+<footer id="ftr">Foot</footer>
+</body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 400, 400);
+    let tree = semantics(&mut world, entity);
+
+    let by_id = |id: &str| {
+        let node = node_index(&world, entity, &format!("#{id}"));
+        tree.iter().find(|n| n.node == node)
+    };
+
+    assert_eq!(by_id("hdr").unwrap().role, UiSemanticRole::Banner);
+    assert_eq!(by_id("nav").unwrap().role, UiSemanticRole::Navigation);
+    assert_eq!(by_id("main").unwrap().role, UiSemanticRole::Main);
+    assert_eq!(by_id("aside").unwrap().role, UiSemanticRole::Complementary);
+    assert_eq!(by_id("sec").unwrap().role, UiSemanticRole::Region);
+    assert_eq!(by_id("ftr").unwrap().role, UiSemanticRole::ContentInfo);
+
+    let h1 = by_id("h1").unwrap();
+    assert_eq!(h1.role, UiSemanticRole::Heading);
+    assert_eq!(h1.level, Some(1));
+    assert_eq!(h1.name.as_deref(), Some("One"));
+
+    let h3 = by_id("h3").unwrap();
+    assert_eq!(h3.role, UiSemanticRole::Heading);
+    assert_eq!(h3.level, Some(3));
+    assert_eq!(h3.name.as_deref(), Some("Nested Heading"));
+
+    let h6 = by_id("h6").unwrap();
+    assert_eq!(h6.role, UiSemanticRole::Heading);
+    assert_eq!(h6.level, Some(6));
+
+    let lnk = by_id("lnk").unwrap();
+    assert_eq!(lnk.role, UiSemanticRole::Link);
+    assert_eq!(lnk.name.as_deref(), Some("Go Next"));
+    assert_eq!(by_id("anchor").unwrap().role, UiSemanticRole::Label);
+
+    assert_eq!(by_id("save").unwrap().name.as_deref(), Some("Save File"));
+    assert_eq!(by_id("user").unwrap().name.as_deref(), Some("Username"));
+
+    let agree = by_id("agree").unwrap();
+    assert_eq!(agree.role, UiSemanticRole::CheckBox);
+    assert_eq!(agree.name.as_deref(), Some("Accept Terms"));
+
+    let pw = by_id("pw").unwrap();
+    assert_eq!(pw.name.as_deref(), Some("Password"));
+
+    let panel_btn = by_id("panel-btn").unwrap();
+    assert_eq!(panel_btn.state.expanded, Some(false));
+    assert!(panel_btn.state.disabled);
+    assert!(panel_btn.actions.is_empty());
+
+    let custom_opt = by_id("custom-opt").unwrap();
+    assert_eq!(custom_opt.role, UiSemanticRole::Option);
+    assert!(custom_opt.state.selected);
+
+    let tri = by_id("tri").unwrap();
+    assert_eq!(tri.role, UiSemanticRole::CheckBox);
+    assert!(!tri.state.checked);
+    assert!(tri.state.indeterminate);
+
+    assert!(by_id("aria-gone").is_none());
+    assert!(by_id("aria-gone-child").is_none());
+    assert!(by_id("html-gone").is_none());
+    assert!(by_id("html-gone-child").is_none());
 }

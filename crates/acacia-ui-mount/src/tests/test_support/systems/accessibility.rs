@@ -79,9 +79,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #go { width: 40px; height: 20px; }
 #off { width: 40px; height: 20px; }
 </style></head><body>
-<input id="mute" type="checkbox" accessibility-label="mute">
-<input id="volume" type="range" accessibility-label="volume" min="0" max="10" value="4">
-<input id="name" accessibility-label="name">
-<button id="go" accessibility-label="go" data-action="start">Go</button>
-<button id="off" accessibility-label="off" data-action="stop" disabled="true">Off</button>
+<input id="mute" type="checkbox" aria-label="mute">
+<input id="volume" type="range" aria-label="volume" min="0" max="10" value="4">
+<input id="name" aria-label="name">
+<button id="go" aria-label="go" data-action="start">Go</button>
+<button id="off" aria-label="off" data-action="stop" disabled="true">Off</button>
 </body></html>"#;

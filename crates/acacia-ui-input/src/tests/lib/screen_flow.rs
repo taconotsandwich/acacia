@@ -16,7 +16,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; display: flex; flex-direction: column; }
         #top-ok, #top-select { width: 200px; height: 40px; }
     </style></head><body>
-        <button id="top-ok" default-focus data-action="top_ok">OK</button>
+        <button id="top-ok" autofocus data-action="top_ok">OK</button>
         <select id="top-select"><option value="1" selected>One</option><option value="2">Two</option></select>
     </body></html>"#,
     );

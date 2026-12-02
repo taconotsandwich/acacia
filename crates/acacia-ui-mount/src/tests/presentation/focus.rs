@@ -180,7 +180,7 @@ fn sequential_movement_walks_authored_order_and_wraps() {
 #[test]
 fn sequential_movement_takes_the_place_an_element_named() {
     let mut state = mounted(
-        r#"<html><body><input id="first" type="text"></input><input id="skipped" type="text" tab-index="-1"></input><button id="last" tab-index="1">Press</button></body></html>"#,
+        r#"<html><body><input id="first" type="text"></input><input id="skipped" type="text" tabindex="-1"></input><button id="last" tabindex="1">Press</button></body></html>"#,
     );
     let canvas = focus_canvas();
     let first = node(&state, "first");

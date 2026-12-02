@@ -179,6 +179,14 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
         WindowAccessibilityRole::Row => Role::Row,
         WindowAccessibilityRole::Cell => Role::Cell,
         WindowAccessibilityRole::ColumnHeader => Role::ColumnHeader,
+        WindowAccessibilityRole::Heading => Role::Heading,
+        WindowAccessibilityRole::Link => Role::Link,
+        WindowAccessibilityRole::Navigation => Role::Navigation,
+        WindowAccessibilityRole::Main => Role::Main,
+        WindowAccessibilityRole::Banner => Role::Banner,
+        WindowAccessibilityRole::ContentInfo => Role::ContentInfo,
+        WindowAccessibilityRole::Complementary => Role::Complementary,
+        WindowAccessibilityRole::Region => Role::Region,
     }
 }
 

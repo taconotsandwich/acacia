@@ -248,10 +248,6 @@ const POPUP_ATTRIBUTES: &[&str] = &[
 /// derived fact it replaces, so an author states a meaning the engine cannot
 /// derive rather than repeating one it can.
 const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
-    "accessibility-role",
-    "accessibility-label",
-    "accessibility-description",
-    "accessibility-value",
     "role",
     "aria-label",
     "aria-description",
@@ -270,9 +266,7 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
 const FOCUS_ATTRIBUTES: &[&str] = &[
     "focusable",
     "key-claims",
-    "tab-index",
     "tabindex",
-    "default-focus",
     "autofocus",
     "focus-scope",
     "navigation-left",

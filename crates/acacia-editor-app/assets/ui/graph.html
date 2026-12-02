@@ -167,7 +167,7 @@
   <button id="graph-create-option" class="graph-option" data-action="graph-create-option" data-item-key="$key" data-bind-class="$item.class" focusable="false"><label class="graph-option-label" data-bind-text="$item.label"></label><label class="graph-option-category" data-bind-text="$item.category"></label></button>
 </template>
 <template name="graph-enum-option-row">
-  <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" data-item-key="$key" data-bind-class="$item.class" default-focus="true"><label class="graph-option-label" data-bind-class="$item.tone" data-bind-text="$item.label"></label></button>
+  <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" data-item-key="$key" data-bind-class="$item.class" autofocus><label class="graph-option-label" data-bind-class="$item.tone" data-bind-text="$item.label"></label></button>
 </template>
 <template name="graph-context-row">
   <div id="menu-row" class="menu-row" data-item-key="$key">
@@ -180,7 +180,7 @@
   </div>
 </template>
 <ui-component name="graph-panel">
-  <div id="graph-panel" class="panel" focusable="true" tab-index="-1">
+  <div id="graph-panel" class="panel" focusable="true" tabindex="-1">
     <div class="graph-toolbar">
       <button id="graph-create" class="flat-button prominent" data-action="graph-create" data-bind-enabled="graph-selected" focusable="false"><img class="graph-nudge" src="project://assets/ui/icons/plus.png"><label>Node</label><ui-use component="tooltip" text="Create a node at the view centre (Space)"></ui-use></button>
       <button id="graph-delete" class="flat-button graph-icon destructive" data-action="graph-delete" data-bind-enabled="graph-selected" focusable="false"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Delete selected graph elements"></ui-use></button>
@@ -190,8 +190,8 @@
       <button id="graph-zoom-in" class="flat-button graph-icon" data-action="graph-zoom-in" data-bind-enabled="graph-selected" focusable="false"><img src="project://assets/ui/icons/plus.png"><ui-use component="tooltip" text="Zoom in"></ui-use></button>
       <button id="graph-frame" class="flat-button" data-action="graph-frame" data-bind-enabled="graph-selected" focusable="false"><img class="graph-nudge" src="project://assets/ui/icons/arrows-pointing-in.png"><label>Frame</label><ui-use component="tooltip" text="Frame selection (F)"></ui-use></button>
       <div class="graph-separator"></div>
-      <div class="flat-toggle-wrap"><input id="graph-snap" type="checkbox" class="flat-toggle" data-bind-checked="graph-snap" data-bind-enabled="graph-selected" focusable="false" accessibility-label="Snap to grid"><img src="project://assets/ui/icons/squares-2x2.png"><ui-use component="tooltip" anchor="graph-snap" text="Snap to grid"></ui-use></div>
-      <div class="flat-toggle-wrap"><input id="graph-map" type="checkbox" class="flat-toggle" data-bind-checked="graph-map" data-bind-enabled="graph-selected" focusable="false" accessibility-label="Minimap"><img src="project://assets/ui/icons/map.png"><ui-use component="tooltip" anchor="graph-map" text="Minimap"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="graph-snap" type="checkbox" class="flat-toggle" data-bind-checked="graph-snap" data-bind-enabled="graph-selected" focusable="false" aria-label="Snap to grid"><img src="project://assets/ui/icons/squares-2x2.png"><ui-use component="tooltip" anchor="graph-snap" text="Snap to grid"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="graph-map" type="checkbox" class="flat-toggle" data-bind-checked="graph-map" data-bind-enabled="graph-selected" focusable="false" aria-label="Minimap"><img src="project://assets/ui/icons/map.png"><ui-use component="tooltip" anchor="graph-map" text="Minimap"></ui-use></div>
       <button id="graph-region-up" class="flat-button graph-icon" data-action="graph-region-up" data-bind-visible="graph-nested" focusable="false"><img src="project://assets/ui/icons/chevron-up.png"><ui-use component="tooltip" text="Leave this region"></ui-use></button>
       <div id="graph-crumbs" class="graph-crumbs" data-items="graph-crumbs" data-item-template="graph-crumb-row" data-bind-visible="graph-nested"></div>
       <div class="graph-stretch"></div>
@@ -199,7 +199,7 @@
       <div id="graph-toolbar-rule"></div>
     </div>
     <div class="graph-body">
-    <div id="graph-canvas" tab-index="0" accessibility-label="Graph canvas">
+    <div id="graph-canvas" tabindex="0" aria-label="Graph canvas">
       <label class="empty-state" data-bind-visible="graph-empty">Select a type = "Graph" .acaciadata asset to begin authoring.</label>
       <div id="graph-grid" class="graph-layer" data-items="graph-grid" data-item-template="graph-wire-row"></div>
       <div id="graph-surface" class="graph-layer" data-bind-visible="graph-selected">
@@ -209,14 +209,14 @@
         <div id="graph-guides" class="graph-layer" data-items="graph-guides" data-item-template="graph-wire-row"></div>
       </div>
       <div id="graph-marquee" data-bind-visible="graph-marquee"></div>
-      <button id="graph-minimap" data-bind-visible="graph-map-visible" accessibility-label="Graph minimap">
+      <button id="graph-minimap" data-bind-visible="graph-map-visible" aria-label="Graph minimap">
         <div id="graph-minimap-nodes" class="graph-layer" data-items="graph-minimap-nodes" data-item-template="graph-minimap-row"></div>
         <div id="graph-minimap-viewport"></div>
       </button>
       <div id="graph-menu-anchor"></div>
       <context-menu id="graph-create-popup" class="graph-popover" popup-placement="bottom" modal="true">
         <div class="graph-create-head">
-          <input id="graph-create-filter" placeholder="Search or type a node kind" data-bind-value="graph-create-filter" default-focus="true">
+          <input id="graph-create-filter" placeholder="Search or type a node kind" data-bind-value="graph-create-filter" autofocus>
           <button id="graph-create-exact" class="flat-button prominent" data-action="graph-create-exact" data-bind-enabled="graph-create-has-filter" focusable="false"><img src="project://assets/ui/icons/plus.png"><ui-use component="tooltip" text="Create exact descriptor kind"></ui-use></button>
         </div>
         <div class="graph-create-separator"></div>
@@ -233,7 +233,7 @@
       <div id="graph-variables" class="graph-side-rows" data-items="graph-variables" data-item-template="graph-item-row"></div>
       <label class="graph-side-title" data-bind-visible="graph-side-plane">Points</label>
       <div id="graph-plane-ranges" class="graph-side-rows" data-items="graph-plane-ranges" data-item-template="graph-item-row"></div>
-      <button id="graph-point-plane" class="graph-plane" data-bind-class="graph-plane-class" data-bind-visible="graph-side-plane" focusable="false" accessibility-label="Point placement">
+      <button id="graph-point-plane" class="graph-plane" data-bind-class="graph-plane-class" data-bind-visible="graph-side-plane" focusable="false" aria-label="Point placement">
         <div id="graph-plane-points" class="graph-plane-points" data-items="graph-plane-points" data-item-template="graph-plane-point-row"></div>
       </button>
     </div>

@@ -30,6 +30,7 @@ pub(crate) use field::{
     control_display_ranges, control_display_text, remove_control_display_shape, text_input_caret, text_input_line,
     text_origin_x,
 };
+pub mod label;
 mod number;
 pub mod progress;
 pub mod select;

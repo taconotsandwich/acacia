@@ -71,7 +71,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
     <label class="task-label" data-bind-text="$item.label"></label>
     <div id="task-track" class="task-track"><div id="task-fill" class="task-fill"></div></div>
     <label class="task-message" data-bind-text="$item.message"></label>
-    <button id="task-cancel" class="task-cancel" data-action="task-cancel" data-bind-visible="$item.running" focusable="false" accessibility-label="Cancel task"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Cancel task"></ui-use></button>
+    <button id="task-cancel" class="task-cancel" data-action="task-cancel" data-bind-visible="$item.running" focusable="false" aria-label="Cancel task"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Cancel task"></ui-use></button>
   </div>
 </template>
 <template name="debugger-row">
@@ -86,14 +86,14 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 <!-- Slint's LogPanel: a toolbar of icon buttons and the command field, the
      entries, and the selected entry's detail pane. -->
 <ui-component name="log-panel">
-  <div id="log-panel" class="panel" focusable="true" tab-index="-1">
+  <div id="log-panel" class="panel" focusable="true" tabindex="-1">
     <div class="log-toolbar">
-      <button id="log-clear" class="flat-button" data-action="log-clear" focusable="false" accessibility-label="Clear log"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Clear log"></ui-use></button>
-      <button id="log-help" class="flat-button" data-action="log-help" focusable="false" accessibility-label="List available commands"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="List available commands"></ui-use></button>
+      <button id="log-clear" class="flat-button" data-action="log-clear" focusable="false" aria-label="Clear log"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Clear log"></ui-use></button>
+      <button id="log-help" class="flat-button" data-action="log-help" focusable="false" aria-label="List available commands"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="List available commands"></ui-use></button>
       <label class="log-levels">Levels</label>
-      <div class="flat-toggle-wrap"><input id="log-info" type="checkbox" class="flat-toggle" data-bind-checked="log-info" focusable="false" accessibility-label="Show info messages"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="tooltip" anchor="log-info" text="Show info messages"></ui-use></div>
-      <div class="flat-toggle-wrap"><input id="log-warn" type="checkbox" class="flat-toggle" data-bind-checked="log-warn" focusable="false" accessibility-label="Show warning messages"><img src="project://assets/ui/icons/exclamation-triangle.png"><ui-use component="tooltip" anchor="log-warn" text="Show warning messages"></ui-use></div>
-      <div class="flat-toggle-wrap"><input id="log-error" type="checkbox" class="flat-toggle" data-bind-checked="log-error" focusable="false" accessibility-label="Show error messages"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" anchor="log-error" text="Show error messages"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="log-info" type="checkbox" class="flat-toggle" data-bind-checked="log-info" focusable="false" aria-label="Show info messages"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="tooltip" anchor="log-info" text="Show info messages"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="log-warn" type="checkbox" class="flat-toggle" data-bind-checked="log-warn" focusable="false" aria-label="Show warning messages"><img src="project://assets/ui/icons/exclamation-triangle.png"><ui-use component="tooltip" anchor="log-warn" text="Show warning messages"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="log-error" type="checkbox" class="flat-toggle" data-bind-checked="log-error" focusable="false" aria-label="Show error messages"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" anchor="log-error" text="Show error messages"></ui-use></div>
       <div class="mono-check-wrap"><input id="log-collapse" type="checkbox" class="mono-check" data-bind-checked="log-collapse" focusable="false"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><ui-use component="tooltip" anchor="log-collapse" text="Collapse duplicate entries" align="start"></ui-use></div>
       <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
     </div>
@@ -109,17 +109,17 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </ui-component>
 <ui-component name="tasks-panel">
-  <div id="tasks-panel" class="panel" focusable="true" tab-index="-1">
+  <div id="tasks-panel" class="panel" focusable="true" tabindex="-1">
     <div class="panel-scope preview-scope"><label>Tasks</label><label>Imports, builds, and saves</label></div>
     <label class="empty-state activity-empty" data-bind-visible="no-tasks">No queued tasks</label>
     <list-view id="tasks" data-items="tasks" data-item-template="task-row" item-height="20" overscan="3" data-bind-visible="has-tasks"></list-view>
     <div class="tasks-footer" data-bind-visible="has-tasks">
-      <button id="tasks-clear" class="flat-button" data-action="tasks-clear" focusable="false" accessibility-label="Clear finished tasks"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove completed, failed, and cancelled tasks"></ui-use></button>
+      <button id="tasks-clear" class="flat-button" data-action="tasks-clear" focusable="false" aria-label="Clear finished tasks"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove completed, failed, and cancelled tasks"></ui-use></button>
     </div>
   </div>
 </ui-component>
 <ui-component name="debugger-panel">
-  <div id="debugger-panel" class="panel" focusable="true" tab-index="-1">
+  <div id="debugger-panel" class="panel" focusable="true" tabindex="-1">
     <div class="panel-scope preview-scope"><label>Debugger</label><label data-bind-text="debugger-session"></label></div>
     <label class="empty-state activity-empty" data-bind-visible="no-debugger">No runtime diagnostics</label>
     <div class="debugger-columns" data-bind-visible="has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
@@ -127,7 +127,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </ui-component>
 <ui-component name="input-debugger-panel">
-  <div id="input-debugger-panel" class="panel" focusable="true" tab-index="-1">
+  <div id="input-debugger-panel" class="panel" focusable="true" tabindex="-1">
     <div class="panel-scope preview-scope"><label>Input Debugger</label><label data-bind-text="input-debugger-status"></label></div>
     <div class="debugger-columns"><div class="debugger-icon"></div><label class="debugger-scope">User / Kind</label><label class="debugger-signal">Name</label><label class="debugger-state">State</label><label class="debugger-detail">Details</label></div>
     <list-view id="input-debugger" data-items="input-debugger" data-item-template="debugger-row" item-height="20" overscan="3"></list-view>

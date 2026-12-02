@@ -50,7 +50,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 80px; height: 24px; }
 #away { width: 60px; height: 24px; }
 #wrap:focus-within { color: #00ff00; }
-</style></head><body><div id="wrap"><input id="f"></input></div><div id="away" tab-index="-1"></div></body></html>"#;
+</style></head><body><div id="wrap"><input id="f"></input></div><div id="away" tabindex="-1"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let wrap = node_index(&world, entity, "#wrap");
     assert!(is_red(canvas(&world, entity).style(wrap)));

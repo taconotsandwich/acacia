@@ -34,10 +34,10 @@ pub fn an_author_states_the_meaning_the_engine_cannot_derive() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #play { width: 40px; height: 20px; }
 </style></head><body><div id="play"
-     accessibility-role="button"
-     accessibility-label="Play"
-     accessibility-description="starts the song"
-     accessibility-value="ready">x</div></body></html>"#;
+     role="button"
+     aria-label="Play"
+     aria-description="starts the song"
+     aria-valuetext="ready">x</div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let tree = semantics(&mut world, entity);
     let stated = named(&tree, "Play");
@@ -56,10 +56,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #name { width: 100px; height: 20px; }
 #off { width: 40px; height: 20px; }
 </style></head><body>
-<input id="mute" type="checkbox" accessibility-label="mute">
-<input id="volume" type="range" accessibility-label="volume" min="0" max="10" value="4">
-<input id="name" accessibility-label="name">
-<button id="off" accessibility-label="off" disabled="true">Go</button>
+<input id="mute" type="checkbox" aria-label="mute">
+<input id="volume" type="range" aria-label="volume" min="0" max="10" value="4">
+<input id="name" aria-label="name">
+<button id="off" aria-label="off" disabled="true">Go</button>
 </body></html>"#;
 
 pub fn only_what_the_runtime_can_carry_out_is_offered() {

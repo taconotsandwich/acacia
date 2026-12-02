@@ -1,5 +1,5 @@
 // Where focus goes when nobody touches it. Tab walks the order the elements
-// were written in, with `tab-index` naming a place ahead of it and a negative
+// were written in, with `tabindex` naming a place ahead of it and a negative
 // index taking an element out of the walk without taking away its ability to
 // hold focus at all. The arrows walk the laid-out order instead -- the nearest
 // element that way -- unless the author named where a direction goes, which

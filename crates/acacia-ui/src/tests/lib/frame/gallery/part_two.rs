@@ -224,7 +224,7 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
     let base = spawn_gallery_canvas(
         &mut app,
         r#"<html><body>
-            <button id="play" default-focus>Play</button>
+            <button id="play" autofocus>Play</button>
             <input-prompt id="prompt-submit" action="UI/Submit" />
             <input-prompt id="prompt-ps" action="UI/Submit" scheme="PlayStation" />
         </body></html>"#,
@@ -232,7 +232,7 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
     let modal = spawn_gallery_canvas(
         &mut app,
         r#"<html><body>
-            <button id="resume" default-focus>Resume</button>
+            <button id="resume" autofocus>Resume</button>
         </body></html>"#,
     );
     app.update();

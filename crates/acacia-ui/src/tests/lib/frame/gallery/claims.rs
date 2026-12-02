@@ -137,10 +137,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::accessibility,
         entries: &[
-            (Attribute, "accessibility-description"),
-            (Attribute, "accessibility-label"),
-            (Attribute, "accessibility-role"),
-            (Attribute, "accessibility-value"),
             (Attribute, "aria-checked"),
             (Attribute, "aria-description"),
             (Attribute, "aria-disabled"),
@@ -208,14 +204,12 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         assert: core::focus,
         entries: &[
             (Attribute, "autofocus"),
-            (Attribute, "default-focus"),
             (Attribute, "focus-scope"),
             (Attribute, "focusable"),
             (Attribute, "navigation-down"),
             (Attribute, "navigation-left"),
             (Attribute, "navigation-right"),
             (Attribute, "navigation-up"),
-            (Attribute, "tab-index"),
             (Attribute, "tabindex"),
         ],
     },

@@ -123,10 +123,15 @@ fn every_accessibility_attribute_the_semantic_tree_reads_is_authorable() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
 
     for stated in [
-        "accessibility-role",
-        "accessibility-label",
-        "accessibility-description",
-        "accessibility-value",
+        "role",
+        "aria-label",
+        "aria-description",
+        "aria-valuetext",
+        "aria-expanded",
+        "aria-selected",
+        "aria-checked",
+        "aria-disabled",
+        "aria-hidden",
     ] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
@@ -139,8 +144,8 @@ fn every_focus_attribute_the_focus_model_reads_is_authorable() {
     for stated in [
         "focusable",
         "key-claims",
-        "tab-index",
-        "default-focus",
+        "tabindex",
+        "autofocus",
         "focus-scope",
         "navigation-left",
         "navigation-right",

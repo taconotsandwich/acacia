@@ -10,13 +10,13 @@ fn screen_stack_push_replace_pop_restores_focus_and_visibility() {
     );
     let modal_doc = crate::test_support::document(
         r#"<html><body>
-            <button id="resume" default-focus>Resume</button>
+            <button id="resume" autofocus>Resume</button>
             <button id="quit">Quit</button>
         </body></html>"#,
     );
     let sub_doc = crate::test_support::document(
         r#"<html><body>
-            <button id="apply" default-focus>Apply</button>
+            <button id="apply" autofocus>Apply</button>
         </body></html>"#,
     );
 
