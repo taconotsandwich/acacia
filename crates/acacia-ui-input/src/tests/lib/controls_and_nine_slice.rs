@@ -134,7 +134,7 @@ pub(crate) fn native_slider_keys_step_the_value() {
 }
 
 #[test]
-fn native_slider_click_focuses_and_click_elsewhere_keeps_it() {
+fn native_slider_click_focuses_and_non_focusable_click_blurs_it() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
@@ -151,12 +151,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     pointer_frame(&mut world, [50.0, 5.0], &[]);
 
-    // A press on what takes no focus leaves it where it was, as Slint's does.
     pointer_frame(&mut world, [120.0, 5.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).focused_node,
-        Some(s),
-        "clicking outside the slider should keep its focus"
+        None,
+        "clicking a non-focusable panel blurs focus"
     );
 }
 

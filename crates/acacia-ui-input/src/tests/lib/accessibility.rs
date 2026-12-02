@@ -176,3 +176,22 @@ fn a_client_may_only_act_on_what_it_was_told() {
         "and neither may change what the window means"
     );
 }
+
+#[test]
+fn invoking_a_text_input_through_accessibility_focuses_and_selects_all() {
+    let (mut world, entity) = accessible_canvas(
+        "<html><body><input id='field' value='alpha'></body></html>",
+        200,
+        100,
+        1.0,
+    );
+    publish(&mut world).expect("the first frame states everything");
+    let id = platform_id(&world, entity, "field");
+    let field = node_index(&world, entity, "#field");
+
+    ask(&mut world, id, WindowAccessibilityRequest::Invoke);
+    let state = canvas(&world, entity);
+    assert_eq!(state.focused_node, Some(field));
+    assert!(state.focus_visible);
+    assert_eq!(state.selection().range(), 0..5);
+}

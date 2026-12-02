@@ -47,41 +47,38 @@ pub(crate) fn lowest_common_ancestor(view: MountedDom<'_>, a: u32, b: u32) -> Op
     None
 }
 
-/// The element a press at `from` focuses, if the press moves focus at all.
-///
-/// Slint's focus rules: a press focuses what takes focus on a click -- a text
-/// field, a slider, a select, an element written to hold focus -- and nothing
-/// else. Its buttons, toggles, radios and tabs keep their focus scope out of
-/// the press, so a press on one moves focus nowhere, and a press on an open
-/// popup moves it to nothing the popup was written inside. Where nothing takes
-/// focus, it stays where it was: a press never clears it.
-///
-/// An element written `focusable="false"` takes the press the way Slint's
-/// touch area does, so the press reaches no focus scope it sits in either.
-pub(crate) fn press_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
+/// What a pointer press at `from` should do to keyboard focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PressFocus {
+    /// Focus this element with pointer modality.
+    Focus(u32),
+    /// Preserve existing focus (explicit `focusable="false"` or inside an open
+    /// popup, so toolbar buttons and popup items do not steal focus).
+    Preserve,
+    /// Neither `from` nor any ancestor accepts focus, so a primary press
+    /// clears focus on an unlocked window.
+    Blur,
+}
+
+/// How a press at `from` affects keyboard focus:
+/// - Any enabled focusable control (including buttons, toggles, radios, tabs,
+///   and foldout headers) or focusable element focuses with pointer modality.
+/// - An element written `focusable="false"` or an open popup boundary stops
+///   the walk and preserves the current focus.
+/// - Reaching the root without encountering a focusable or focus-preserving
+///   element blurs focus on a primary press.
+pub(crate) fn press_focus(view: MountedDom<'_>, from: u32) -> PressFocus {
     let mut current = Some(from);
     while let Some(node) = current {
-        if matches!(
-            control_kind(view, node),
-            Some(
-                ControlKind::Button
-                    | ControlKind::Toggle
-                    | ControlKind::Radio
-                    | ControlKind::Tab
-                    | ControlKind::FoldoutHeader
-            )
-        ) {
-            return None;
-        }
         if focus::is_focusable(view, node) {
-            return Some(node);
+            return PressFocus::Focus(node);
         }
         if focus::written_unfocusable(view, node) || view.is_open_popup(node) {
-            return None;
+            return PressFocus::Preserve;
         }
         current = view.parent(node);
     }
-    None
+    PressFocus::Blur
 }
 
 /// Recompute every node's interaction state from what the pointer and focus

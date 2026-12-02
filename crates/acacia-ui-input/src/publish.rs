@@ -53,6 +53,33 @@ pub(super) fn keyboard_target(
     .then_some((target, keyboard.modifiers))
 }
 
+fn invoke_text_input(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    target: u32,
+    modality: focus::UiFocusModality,
+) {
+    if focus::is_focusable(state.view(), target)
+        && focus::may_take(state.view(), Some(target))
+        && let Some(previous) = focus::seat_focus(state, Some(target), modality)
+    {
+        focus::push_focus_change(
+            stream,
+            canvas,
+            window,
+            modifiers,
+            previous.map(|node| UiActionSource::new(state, node)),
+            Some(UiActionSource::new(state, target)),
+        );
+    }
+    if modality == focus::UiFocusModality::Keyboard && state.focused_node == Some(target) {
+        controls::field_edit::apply_op(state, target, acacia_ui_text::TextFieldOp::SelectAll);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn invoke_pointer(
     state: &mut MountedUiInstance,
@@ -77,6 +104,18 @@ pub(super) fn invoke_pointer(
         }
         return false;
     }
+    if control_kind(state.view(), target) == Some(ControlKind::TextInput) {
+        invoke_text_input(
+            state,
+            stream,
+            canvas,
+            window,
+            modifiers,
+            target,
+            focus::UiFocusModality::Pointer,
+        );
+        return true;
+    }
     invoke(state, stream, canvas, window, modifiers, target);
     true
 }
@@ -91,6 +130,15 @@ pub(super) fn invoke(
     target: u32,
 ) {
     if control_kind(state.view(), target) == Some(ControlKind::TextInput) {
+        invoke_text_input(
+            state,
+            stream,
+            canvas,
+            window,
+            modifiers,
+            target,
+            focus::UiFocusModality::Keyboard,
+        );
         return;
     }
     // The authored `data-action` name is the semantic command an invocation

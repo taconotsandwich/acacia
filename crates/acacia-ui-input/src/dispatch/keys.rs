@@ -138,11 +138,16 @@ pub(super) fn route(
         typed.navigated = navigate::apply(state, stream.as_deref_mut(), window, modifiers, navigation);
     }
 
-    if let Some(target) = command(state, stream, routed, keys)
-        && keys.active_osk_canvas == Some(entity)
-        && let Some(osk_key) = state.view().value(target, "data-osk-key")
-    {
-        typed.osk_key = Some(osk_key.to_owned());
+    let previous_focus = state.focused_node;
+    if let Some(target) = command(state, stream, routed, keys) {
+        if state.focused_node != previous_focus {
+            typed.navigated = true;
+        }
+        if keys.active_osk_canvas == Some(entity)
+            && let Some(osk_key) = state.view().value(target, "data-osk-key")
+        {
+            typed.osk_key = Some(osk_key.to_owned());
+        }
     }
     typed
 }

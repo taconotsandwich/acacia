@@ -70,12 +70,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         Some("h")
     );
 
-    // Clicking on what takes no focus keeps the input's.
+    // Clicking a non-focusable area blurs the input.
     pointer_frame(&mut world, [180.0, 14.0], &["LeftButton"]);
     assert_eq!(
         canvas(&world, entity).focused_node,
-        Some(f),
-        "clicking outside the input should keep its focus"
+        None,
+        "clicking outside the input on non-focusable body blurs its focus"
     );
 }
 

@@ -137,11 +137,11 @@ impl PopupStack {
 
     /// Take the presses a light-dismiss popup takes from what they landed on.
     ///
-    /// A press away from an open menu closes it and goes nowhere else: nothing
-    /// under it is pressed, focused, dragged or given a context menu of its
-    /// own. A press on a popup, on what one was opened against or in the area
-    /// one is the context menu of keeps its target. Hover is read before this,
-    /// so the pointer stays over what it is over.
+    /// Swallow presses targeting behind a modal light-dismiss popup overlay.
+    ///
+    /// Non-modal light-dismiss popups (such as menus or HTML `popover="auto"`)
+    /// close on outside press while letting the press continue to whatever it
+    /// landed on underneath.
     pub(super) fn take_presses(
         &self,
         view: MountedDom<'_>,
@@ -149,7 +149,11 @@ impl PopupStack {
         pointers: &[UiInputPointerFrame],
         targets: &mut [Option<u32>],
     ) {
-        if !self.frames.iter().any(|frame| frame.takes_presses) {
+        if !self
+            .frames
+            .iter()
+            .any(|frame| frame.takes_presses && frame.behavior.modal)
+        {
             return;
         }
         for (pointer, target) in pointers.iter().zip(targets.iter_mut()) {
@@ -210,16 +214,16 @@ pub(super) struct PressWitness {
     pressed: bool,
     /// Whether any canvas saw it go down inside an open popup.
     on_popup: bool,
-    /// Whether the press raised a popup of its own. A secondary press that
-    /// opened a context menu is not a press away from the popups: it is what
-    /// put one of them there.
-    raised: bool,
+    /// Popup opened or repositioned by this frame's context-menu press, so
+    /// re-opening the same context menu keeps it up while dismissing other
+    /// light-dismiss popups that were already open.
+    raised: Option<(acacia_core::Entity, u32)>,
 }
 
 impl PressWitness {
-    /// Whether the frame's press landed away from every popup the window has.
+    /// Whether the frame's press landed away from open popups.
     fn away(&self) -> bool {
-        self.pressed && !self.on_popup && !self.raised
+        self.pressed && !self.on_popup
     }
 }
 
@@ -246,7 +250,8 @@ pub(super) fn dismiss(
     let mut closed_by_escape = false;
     for frame in &stack.frames {
         let by_escape = escaped && frame.behavior.dismiss_on_escape;
-        let by_press = away && frame.behavior.dismiss_on_click_away;
+        let by_press =
+            away && frame.behavior.dismiss_on_click_away && presses.raised != Some((frame.canvas, frame.node));
         if !by_escape && !by_press {
             if frame.tooltip {
                 continue;
@@ -483,7 +488,7 @@ fn context_menu(
     opening.anchor = UiPopupAnchor::Point(position);
     opening.within = Some(target);
     manager::open_as(state, stream, canvas, menu, opening, modifiers);
-    witness.raised = true;
+    witness.raised = Some((canvas, menu));
 }
 
 /// The context menu `target` belongs to, innermost first.

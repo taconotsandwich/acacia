@@ -126,25 +126,45 @@ pub(super) fn press(
 ) -> bool {
     let pointer = &primary.frame;
     let mut focused = false;
-    if pointer.down.is_some() && !primary.over_disabled(state.view()) {
-        let target = primary
-            .hovered
-            .and_then(|hovered| reduce::press_target(state.view(), hovered));
-        // A modal scope keeps focus, so a press that lands outside one
-        // moves focus nowhere.
-        let target = target.filter(|&node| !covered && focus::may_take(state.view(), Some(node)));
-        if let Some(target) = target
-            && let Some(previous) = focus::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
-        {
-            focused = true;
-            push_focus_change(
-                stream.as_deref_mut(),
-                routed.canvas,
-                routed.window,
-                routed.modifiers,
-                previous.map(|node| UiActionSource::new(state, node)),
-                Some(UiActionSource::new(state, target)),
-            );
+    if pointer.down.is_some()
+        && !primary.over_disabled(state.view())
+        && let Some(hovered) = primary.hovered
+    {
+        match reduce::press_focus(state.view(), hovered) {
+            reduce::PressFocus::Focus(target) => {
+                // A modal scope keeps focus, so a press that lands outside one
+                // moves focus nowhere.
+                if !covered
+                    && focus::may_take(state.view(), Some(target))
+                    && let Some(previous) = focus::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
+                {
+                    focused = true;
+                    push_focus_change(
+                        stream.as_deref_mut(),
+                        routed.canvas,
+                        routed.window,
+                        routed.modifiers,
+                        previous.map(|node| UiActionSource::new(state, node)),
+                        Some(UiActionSource::new(state, target)),
+                    );
+                }
+            }
+            reduce::PressFocus::Preserve => {}
+            reduce::PressFocus::Blur => {
+                if pointer.down == Some(UiPointerButton::Primary) && !covered && focus::may_take(state.view(), None) {
+                    focused = true;
+                    if let Some(Some(previous)) = focus::seat_focus(state, None, focus::UiFocusModality::Pointer) {
+                        push_focus_change(
+                            stream.as_deref_mut(),
+                            routed.canvas,
+                            routed.window,
+                            routed.modifiers,
+                            Some(UiActionSource::new(state, previous)),
+                            None,
+                        );
+                    }
+                }
+            }
         }
     }
 

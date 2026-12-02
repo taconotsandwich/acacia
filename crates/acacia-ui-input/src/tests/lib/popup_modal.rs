@@ -141,7 +141,7 @@ fn a_press_on_a_popup_is_not_a_press_away_from_it() {
 }
 
 #[test]
-fn a_press_away_from_a_menu_closes_it_and_reaches_nothing_else() {
+fn a_press_away_from_a_menu_closes_it_and_passes_through() {
     let (mut world, canvas) = navigation_world(MODAL_DOC);
     let opener = node_index(&world, canvas, "#opener");
     let menu = raise(
@@ -155,14 +155,24 @@ fn a_press_away_from_a_menu_closes_it_and_reaches_nothing_else() {
     press_at(&mut world, AT_OPENER);
     assert!(
         !up(&world, canvas, menu),
-        "a press away from a menu closes it"
+        "a press away from a non-modal light-dismiss menu closes it"
     );
     assert_eq!(
         addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
-        Vec::new(),
-        "and the press that closed it reached nothing under it"
+        vec![(canvas, opener)],
+        "the outside press passes through to the underlying control"
     );
-    assert_eq!(focused(&world, canvas), None, "nor moved focus there");
+    assert_eq!(
+        focused(&world, canvas),
+        Some(opener),
+        "and moves pointer focus to the pressed button"
+    );
+    release_at(&mut world, AT_OPENER);
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        vec![(canvas, opener)],
+        "and releasing on the underlying button clicks it"
+    );
     assert_eq!(
         over(&world, canvas),
         Some(opener),
@@ -171,7 +181,7 @@ fn a_press_away_from_a_menu_closes_it_and_reaches_nothing_else() {
 }
 
 #[test]
-fn a_secondary_press_away_from_a_menu_raises_no_menu_of_its_own() {
+fn a_secondary_press_away_from_a_menu_closes_it_and_opens_the_new_context_menu() {
     let (mut world, canvas) = navigation_world(MODAL_DOC);
     let context = node_index(&world, canvas, "#context");
     let menu = raise(
@@ -185,11 +195,11 @@ fn a_secondary_press_away_from_a_menu_raises_no_menu_of_its_own() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, AT_OPENER, &["RightButton"]);
     assert!(
         !up(&world, canvas, menu),
-        "a right press away from a menu closes it"
+        "a right press away from a non-modal menu closes it"
     );
     assert!(
-        !up(&world, canvas, context),
-        "and opens nothing, not even the context menu of what it landed on"
+        up(&world, canvas, context),
+        "and opens the context menu for what was right-clicked underneath"
     );
 }
 
