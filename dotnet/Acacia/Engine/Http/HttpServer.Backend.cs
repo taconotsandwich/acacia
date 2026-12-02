@@ -1,4 +1,4 @@
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using System.Collections.ObjectModel;
 
 namespace Acacia.Engine.Http;
@@ -320,7 +320,7 @@ internal sealed class MissingHttpServerBackend : IHttpServerBackend
         _ = worldPump;
         _ = cancellationToken;
         throw new PlatformNotSupportedException(
-            "ServerHttp requires an `acacia build --server` binary with the acacia-http package.");
+            "ServerHttp requires an `acacia build --server` binary with the acacia-http-server package.");
     }
 
     public ValueTask StopAsync(CancellationToken cancellationToken)
@@ -337,7 +337,7 @@ internal sealed class MissingHttpServerBackend : IHttpServerBackend
     {
         _ = ready;
         throw new PlatformNotSupportedException(
-            "ServerHttp requires an `acacia build --server` binary with the acacia-http package.");
+            "ServerHttp requires an `acacia build --server` binary with the acacia-http-server package.");
     }
 
     public HttpServerStats GetStats() => HttpServerStats.Empty;

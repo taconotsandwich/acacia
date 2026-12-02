@@ -130,8 +130,8 @@ pub use acacia_cloth_runtime as cloth;
 pub use acacia_collections as collections;
 #[cfg(feature = "acacia-environment3d")]
 pub use acacia_environment as environment;
-#[cfg(feature = "acacia-http")]
-pub use acacia_http as http;
+#[cfg(feature = "acacia-http-server")]
+pub use acacia_http_server as http_server;
 #[cfg(feature = "acacia-navigation")]
 pub use acacia_navigation as navigation;
 

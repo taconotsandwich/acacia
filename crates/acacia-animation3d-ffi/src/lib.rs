@@ -360,6 +360,15 @@ mod timing_tests;
 pub mod commands;
 mod registration;
 pub use registration::register;
+#[cfg(feature = "test-fixtures")]
+mod test_fixtures;
+#[cfg(feature = "test-fixtures")]
+pub use test_fixtures::{
+    acacia_test_animation_begin_script, acacia_test_animation_catalog_unloadable, acacia_test_animation_end_script,
+    acacia_test_animation_load_graph, acacia_test_animation_load_montage, acacia_test_animation_load_pose_clip,
+    acacia_test_animation_load_sprite_clip, acacia_test_animation_step, acacia_test_animation_world_install,
+    acacia_test_animation_world_uninstall, acacia_test_animator3d_attach,
+};
 #[cfg(feature = "rendering3d")]
 pub mod blend_shapes;
 pub mod conversions;
@@ -455,6 +464,28 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animator3d_play_state,
         acacia_animator3d_then_state,
         acacia_animator3d_seek_state,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_world_install,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_world_uninstall,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_step,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_begin_script,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_end_script,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_catalog_unloadable,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_load_sprite_clip,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_load_pose_clip,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_load_montage,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animation_load_graph,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animator3d_attach,
     ],
 }
 

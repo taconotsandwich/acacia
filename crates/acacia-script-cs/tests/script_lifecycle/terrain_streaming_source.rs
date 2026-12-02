@@ -4,7 +4,7 @@
 
 use super::super::{build_and_get_paths, setup_world_with_fixture_dispatcher, shared_host};
 use super::ProbeExports;
-use acacia_terrain::TerrainStreamingSource;
+use acacia_terrain3d_ffi::test_support::TerrainStreamingSource;
 
 const FOUND: i32 = 1;
 const SAME_AS_OF: i32 = 2;

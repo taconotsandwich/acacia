@@ -14,7 +14,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
     let mut manifest = read_toml(&manifest_path);
     let mut packages = vec![
         "acacia-networking",
-        "acacia-http",
+        "acacia-http-server",
         "acacia-platform-build",
         "acacia-platform-linux",
     ];
@@ -42,7 +42,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
             "acacia-app",
             "acacia-script-rs",
             "acacia-net",
-            "acacia-http",
+            "acacia-http-server",
         ] {
             cargo["dependencies"][dependency]["path"] =
                 Value::String(workspace.join("crates").join(dependency).to_string_lossy().into_owned());

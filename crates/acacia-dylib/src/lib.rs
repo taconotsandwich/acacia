@@ -240,7 +240,7 @@ macro_rules! __plugin_hook {
 
 /// Managed import names owned by the engine's dedicated resolvers.
 pub fn is_engine_import_name(name: &str) -> bool {
-    matches!(name, "acacia_ffi" | "acacia_net" | "acacia_http")
+    matches!(name, "acacia_ffi" | "acacia_net" | "acacia_http_server")
 }
 
 /// Helper to derive the platform-specific dynamic library filename.

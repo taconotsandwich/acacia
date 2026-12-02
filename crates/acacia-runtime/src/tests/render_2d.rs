@@ -302,11 +302,12 @@ fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
 fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
     let ffi_exports_src = include_str!("../ffi_exports.rs");
     let supplemental_src = include_str!("../ffi_exports/supplemental.rs");
+    let package_ffi_src = include_str!("../../../acacia-script-cs/src/package_ffi.rs");
     let generated_src = include_str!("../../../../bindings/output/ffi_retain.rs");
-    let http_src = include_str!("../../../acacia-http-ffi/src/lib.rs");
+    let http_src = include_str!("../../../acacia-http-server-ffi/src/lib.rs");
     let (_, http_exports) = http_src
         .split_once("acacia_scripting_core::domain_ffi_exports! {")
-        .expect("http-ffi must own its domain export table");
+        .expect("http-server-ffi must own its domain export table");
 
     assert!(
         ffi_exports_src.contains("#[path = \"ffi_exports/supplemental.rs\"]\nmod supplemental;"),
@@ -356,14 +357,12 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
     }
 
     assert_eq!(
-        supplemental_src
-            .matches("retain!(acacia_http_ffi::retain_domain_ffi_exports);")
-            .count(),
+        package_ffi_src.matches("acacia_http_server_ffi::register();").count(),
         1,
-        "supplemental retention must retain the http-ffi domain table exactly once"
+        "package_ffi must register the http-server-ffi domain table once"
     );
     for symbol in [
-        "acacia_http_abi_v1",
+        "acacia_http_server_abi_v1",
         "acacia_http_server_register_pump_callback",
         "acacia_http_server_register_route",
         "acacia_http_server_clear_routes",
@@ -384,15 +383,15 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
             http_exports
                 .lines()
                 .any(|line| line.trim().strip_suffix(',') == Some(symbol)),
-            "http-ffi domain export table must own unmodeled symbol `{symbol}`"
+            "http-server-ffi domain export table must own unmodeled symbol `{symbol}`"
         );
         assert!(
             !supplemental_src.contains(symbol),
-            "supplemental retention must use the http-ffi domain table for `{symbol}`"
+            "supplemental retention must not duplicate http-server-ffi symbol `{symbol}`"
         );
         assert!(
             !ffi_exports_src.contains(symbol) && !generated_src.contains(symbol),
-            "http-ffi symbol `{symbol}` must not overlap runtime or generated retention"
+            "http-server-ffi symbol `{symbol}` must not overlap runtime or generated retention"
         );
     }
 

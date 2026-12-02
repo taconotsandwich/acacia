@@ -55,7 +55,7 @@ internal static class NativeLibraryResolver
         "acacia_clear_error",
     ];
     private const uint HttpAbiV1 = 0x41434831;
-    private const string HttpAbiMarker = "acacia_http_abi_v1";
+    private const string HttpAbiMarker = "acacia_http_server_abi_v1";
     private static readonly string[] HttpAbiExports =
     [
         "acacia_http_server_register_pump_callback",
@@ -270,7 +270,7 @@ internal static class NativeLibraryResolver
         if (libraryName == "acacia_net")
             return ResolveAuthenticatedNetLibrary(searchPath);
 
-        if (libraryName == "acacia_http")
+        if (libraryName == "acacia_http_server")
             return ResolveHttpLibrary(searchPath);
 
         if (libraryName == "acacia_ffi")
@@ -419,13 +419,13 @@ internal static class NativeLibraryResolver
             return mainProgram;
         }
         if (!NativeLibrary.TryLoad(
-                "acacia_http",
+                "acacia_http_server",
                 typeof(NativeMethods).Assembly,
                 searchPath,
                 out IntPtr sidecar))
         {
             throw new DllNotFoundException(
-                "Could not load an acacia_http library with HTTP ABI v1.");
+                "Could not load an acacia_http_server library with HTTP server ABI v1.");
         }
 
         try
@@ -446,14 +446,14 @@ internal static class NativeLibraryResolver
             || !NativeLibrary.TryGetExport(handle, HttpAbiMarker, out IntPtr marker))
         {
             throw new BadImageFormatException(
-                "Loaded acacia_http library does not expose HTTP ABI v1.");
+                "Loaded acacia_http_server library does not expose HTTP server ABI v1.");
         }
 
         uint version = ((delegate* unmanaged[Cdecl]<uint>)marker)();
         if (version != HttpAbiV1)
         {
             throw new BadImageFormatException(
-                $"Loaded acacia_http library reported ABI 0x{version:X8}; "
+                $"Loaded acacia_http_server library reported ABI 0x{version:X8}; "
                 + $"expected 0x{HttpAbiV1:X8}.");
         }
 
@@ -462,7 +462,7 @@ internal static class NativeLibraryResolver
             if (!NativeLibrary.TryGetExport(handle, export, out _))
             {
                 throw new BadImageFormatException(
-                    $"Loaded acacia_http library is missing required ABI v1 export '{export}'.");
+                    $"Loaded acacia_http_server library is missing required ABI v1 export '{export}'.");
             }
         }
     }

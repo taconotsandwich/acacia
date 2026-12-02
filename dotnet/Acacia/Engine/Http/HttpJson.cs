@@ -1,4 +1,4 @@
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
@@ -140,7 +140,9 @@ public static class HttpTypeRegistry
             if (active is null || !ReferenceEquals(activeContext, context))
                 throw new InvalidOperationException("The specified gameplay JSON scope is not active.");
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
             AcaciaHttp.ReleaseGameplayAssembly(context);
+#endif
             active.Clear();
             s_collectibleScopes.Remove(context);
             s_activeGameplayContext = null;

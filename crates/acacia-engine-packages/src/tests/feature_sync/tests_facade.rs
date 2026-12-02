@@ -79,9 +79,9 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "acacia-tilemap?/navigation-2d",
             ],
         ),
-        // http likewise reaches its crate only through scripting in the
+        // http-server likewise reaches its crate only through scripting in the
         // runtime; the facade links it directly.
-        ("acacia-http", &["acacia-core", "dep:acacia-http"]),
+        ("acacia-http-server", &["acacia-core", "dep:acacia-http-server"]),
         // collections is the same shape as http.
         (
             "acacia-collections",

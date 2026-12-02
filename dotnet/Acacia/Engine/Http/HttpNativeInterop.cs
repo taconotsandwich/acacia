@@ -1,4 +1,4 @@
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -114,7 +114,7 @@ internal struct FfiHttpStats
 
 internal static partial class HttpNativeMethods
 {
-    private const string LibraryName = "acacia_http";
+    private const string LibraryName = "acacia_http_server";
 
     static HttpNativeMethods()
     {

@@ -341,8 +341,8 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     }
 }
 
-#[cfg(feature = "acacia-physics3d")]
-use acacia_physics3d::Rigidbody3D;
+#[cfg(all(feature = "acacia-physics3d", feature = "test-support"))]
+use acacia_physics3d_ffi::test_support::Rigidbody3D;
 
 /// Without the physics package the physics crate is not linked, and the world
 /// still holds a native component under the rigidbody's name that scripts must
@@ -353,6 +353,7 @@ use acacia_physics3d::Rigidbody3D;
 #[component(enableable)]
 struct Rigidbody3D {}
 
+#[cfg(any(not(feature = "acacia-physics3d"), feature = "test-support"))]
 #[test]
 fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     let (assembly_dll, _) = build_and_get_paths();

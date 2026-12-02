@@ -146,6 +146,8 @@ pub const LINKED_PACKAGES: &[&str] = &[
     "acacia-networking",
     #[cfg(feature = "acacia-http")]
     "acacia-http",
+    #[cfg(feature = "acacia-http-server")]
+    "acacia-http-server",
     #[cfg(feature = "acacia-persistence")]
     "acacia-persistence",
     #[cfg(feature = "acacia-behavior")]

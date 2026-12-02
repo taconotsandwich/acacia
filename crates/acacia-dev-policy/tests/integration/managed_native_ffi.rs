@@ -69,7 +69,7 @@ printf '{"reason":"build-finished","success":true}\n'
             .unwrap();
         assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
         let staged = root.join("target/acacia-dev").join(output);
-        for name in ["acacia_http.dll", "acacia_net.dll", "acacia_runtime.dll"] {
+        for name in ["acacia_http_server.dll", "acacia_net.dll", "acacia_runtime.dll"] {
             assert_eq!(fs::read(staged.join(name)).unwrap(), b"native fixture");
         }
         assert_eq!(staged.join("test_plugin.dll").exists(), plugin);

@@ -44,7 +44,6 @@ default = [
     "acacia-navigation2d",
     "acacia-navigation3d",
     "acacia-networking",
-    "acacia-http",
     "acacia-persistence",
     "acacia-behavior",
     "acacia-collections",
@@ -199,10 +198,6 @@ acacia-navigation3d = [
 acacia-networking = [
     "acacia-core",
     "acacia-import/acacia-networking",
-]
-acacia-http = [
-    "acacia-core",
-    "acacia-import/acacia-http",
 ]
 acacia-persistence = [
     "acacia-core",

@@ -14,7 +14,7 @@ camera-3d = ["dimension-3d", "acacia-tween/camera-3d"]
 material = ["acacia-tween/material"]
 ui = ["acacia-tween/ui"]
 measurement = ["acacia-tween/measurement"]
-test-fixtures = []
+test-fixtures = ["dep:acacia-render2d", "dep:acacia-render3d"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -25,6 +25,8 @@ acacia-events = { path = "../acacia-events", default-features = false, features 
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-tween = { path = "../acacia-tween", features = ["script-bridge"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 glam.workspace = true
 serde_json.workspace = true
 

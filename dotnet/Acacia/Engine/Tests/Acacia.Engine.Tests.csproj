@@ -83,9 +83,9 @@
     <AcaciaNetCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_net.dll</AcaciaNetCdylibName>
     <AcaciaNetCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_net.dylib</AcaciaNetCdylibName>
     <AcaciaNetCdylibName Condition="'$(AcaciaNetCdylibName)' == ''">libacacia_net.so</AcaciaNetCdylibName>
-    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_http.dll</AcaciaHttpCdylibName>
-    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_http.dylib</AcaciaHttpCdylibName>
-    <AcaciaHttpCdylibName Condition="'$(AcaciaHttpCdylibName)' == ''">libacacia_http.so</AcaciaHttpCdylibName>
+    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_http_server.dll</AcaciaHttpCdylibName>
+    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_http_server.dylib</AcaciaHttpCdylibName>
+    <AcaciaHttpCdylibName Condition="'$(AcaciaHttpCdylibName)' == ''">libacacia_http_server.so</AcaciaHttpCdylibName>
     <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_runtime.dll</AcaciaRuntimeCdylibName>
     <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_runtime.dylib</AcaciaRuntimeCdylibName>
     <AcaciaRuntimeCdylibName Condition="'$(AcaciaRuntimeCdylibName)' == ''">libacacia_runtime.so</AcaciaRuntimeCdylibName>
@@ -108,12 +108,12 @@
   </Target>
   <Target Name="BuildAcaciaHttpCdylib" BeforeTargets="StageAcaciaHttpCdylib"
           Condition="'$(AcaciaSkipNativeBuild)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
-    <Exec Command="cargo build -p acacia-http-cdylib --features acacia-http/script-bridge"
+    <Exec Command="cargo build -p acacia-http-server-cdylib"
           WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
   </Target>
   <Target Name="StageAcaciaHttpCdylib" AfterTargets="CopyFilesToOutputDirectory">
     <Error Condition="!Exists('$(AcaciaHttpCdylib)')"
-           Text="Required acacia-http cdylib was not found at $(AcaciaHttpCdylib). $(AcaciaNativeStagingHint)" />
+           Text="Required acacia-http-server cdylib was not found at $(AcaciaHttpCdylib). $(AcaciaNativeStagingHint)" />
     <Copy SourceFiles="$(AcaciaHttpCdylib)"
           DestinationFolder="$(OutputPath)"
           SkipUnchangedFiles="true" />

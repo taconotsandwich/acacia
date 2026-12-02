@@ -160,10 +160,10 @@ acacia-render3d	integration	shader_registry	+shader-authoring
 acacia-rendering3d-editor	integration	tween_preview	+tweening
 acacia-script-cs	integration	nativeaot_hosting	+dotnet
 acacia-script-cs	script_lifecycle	audio_processors	all(+acacia-audio,+test-support)
-acacia-script-cs	script_lifecycle	behavior_lifecycle	+acacia-behavior
+acacia-script-cs	script_lifecycle	behavior_lifecycle	all(+acacia-behavior,+test-support)
 acacia-script-cs	script_lifecycle	network	all(+acacia-networking,+test-support)
 acacia-script-cs	script_lifecycle	teleport	+dimension-3d
-acacia-script-cs	script_lifecycle	terrain	+acacia-terrain3d
+acacia-script-cs	script_lifecycle	terrain	all(+acacia-terrain3d,+test-support)
 acacia-script-cs	script_lifecycle	ui_presentation	all(+acacia-ui,+test-support)
 acacia-script-rs	integration	persistence_interop	+persistence
 acacia-shader	integration	graph_authoring	+graph-authoring

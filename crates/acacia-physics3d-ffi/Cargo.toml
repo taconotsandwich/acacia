@@ -6,6 +6,7 @@ publish = false
 
 [features]
 default = []
+test-support = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

@@ -1,0 +1,15 @@
+[package]
+name = "acacia-http-server-cdylib"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "acacia_http_server"
+crate-type = ["cdylib"]
+
+[dependencies]
+acacia-http-server-ffi = { path = "../acacia-http-server-ffi" }
+
+[lints]
+workspace = true

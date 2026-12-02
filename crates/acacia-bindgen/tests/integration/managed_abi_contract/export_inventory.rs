@@ -3,7 +3,9 @@ use std::fs;
 use std::path::Path;
 
 use super::managed_imports::ManagedImport;
-use super::supplemental_retention::{domain_table_exports, parse_supplemental_retention};
+use super::supplemental_retention::{
+    domain_table_exports, parse_package_ffi_unmodeled_exports, parse_supplemental_retention,
+};
 
 struct ExcludedManagedImport {
     path: &'static str,
@@ -53,7 +55,10 @@ const DYNAMICALLY_RESOLVED_EXPORTS: &[(&str, &str)] = &[
         "acacia_ffi_main_program_marker",
         "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
     ),
-    ("acacia_http_abi_v1", "dotnet/Acacia/Engine/NativeLibraryResolver.cs"),
+    (
+        "acacia_http_server_abi_v1",
+        "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
+    ),
     (
         "acacia_http_server_status",
         "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
@@ -94,7 +99,7 @@ pub(super) fn validate_managed_export_inventory(
             return errors;
         }
     };
-    let supplemental =
+    let mut supplemental =
         match parse_supplemental_retention(&supplemental_source, &|module| domain_table_exports(root, module)) {
             Ok(symbols) => symbols,
             Err(error) => {
@@ -109,6 +114,13 @@ pub(super) fn validate_managed_export_inventory(
                 lines.len()
             ));
         }
+    }
+    if supplemental
+        .rust_entry_points
+        .contains_key("acacia_script_cs::package_ffi::register")
+        && let Err(error) = parse_package_ffi_unmodeled_exports(root, generated_references, &mut supplemental.exports)
+    {
+        errors.push(format!("package FFI retention parser failed: {error}"));
     }
 
     let runtime_imports = select_runtime_imports(root, imports, &mut errors);
@@ -218,7 +230,7 @@ fn validate_library_constants(root: &Path, errors: &mut Vec<String>) {
         ),
         (
             "dotnet/Acacia/Engine/Http/HttpNativeInterop.cs",
-            "const string LibraryName = \"acacia_http\";",
+            "const string LibraryName = \"acacia_http_server\";",
         ),
         (
             "dotnet/Acacia/Editor/NativeEditorHost.cs",

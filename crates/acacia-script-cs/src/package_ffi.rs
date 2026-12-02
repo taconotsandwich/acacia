@@ -1,8 +1,6 @@
 pub fn register() {
     #[cfg(feature = "acacia-tweening")]
     acacia_tween_ffi::register();
-    #[cfg(all(feature = "acacia-tweening", feature = "test-fixtures"))]
-    crate::test_fixtures::tween::retain_domain_ffi_exports();
     #[cfg(feature = "acacia-behavior")]
     acacia_behavior_ffi::register();
     #[cfg(feature = "acacia-audio")]
@@ -46,8 +44,8 @@ pub fn register() {
     acacia_ui_ffi::register();
     #[cfg(feature = "acacia-persistence")]
     acacia_persistence_ffi::register();
-    #[cfg(feature = "acacia-http")]
-    acacia_http_ffi::register();
+    #[cfg(feature = "acacia-http-server")]
+    acacia_http_server_ffi::register();
     #[cfg(feature = "acacia-networking")]
     acacia_net::ffi::register();
     #[cfg(feature = "acacia-terrain2d")]
@@ -68,10 +66,14 @@ pub fn register() {
     acacia_physics3d_ffi::register();
     #[cfg(feature = "acacia-physics2d")]
     acacia_physics2d_ffi::register();
-    #[cfg(all(
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d",
-        feature = "test-fixtures"
-    ))]
-    crate::retain_domain_ffi_exports();
+}
+
+/// Run the package FFI registration an engine host runs when it builds
+/// [`crate::ScriptingPlugin`]. The managed engine tests load the runtime
+/// library without building an app, so they call this once on load.
+#[cfg(feature = "test-fixtures")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_package_ffi_register() {
+    register();
 }

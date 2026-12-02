@@ -10,6 +10,13 @@ pub mod mesh_renderer;
 pub mod overlays;
 mod registration;
 mod render_pipeline;
+#[cfg(feature = "test-fixtures")]
+mod tween_test_fixtures;
+#[cfg(feature = "test-fixtures")]
+pub use tween_test_fixtures::{
+    acacia_test_tween_material_change, acacia_test_tween_material_install, acacia_test_tween_material_override_present,
+    acacia_test_tween_material_property_key,
+};
 pub mod trail_renderer;
 use camera::{
     acacia_camera3d_add_overlay, acacia_camera3d_clear_overlays, acacia_camera3d_cut, acacia_camera3d_get,
@@ -166,6 +173,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_trail_renderer3d_set_start_color,
         acacia_trail_renderer3d_set_start_width,
         acacia_trail_renderer3d_set_time,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_material_property_key,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_material_install,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_material_change,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_material_override_present,
     ],
 }
 
