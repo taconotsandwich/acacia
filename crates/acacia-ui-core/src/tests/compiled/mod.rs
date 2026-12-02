@@ -67,6 +67,7 @@ fn document_parts(components: &[&str]) -> (CompiledUiDocumentParts, Vec<Compiled
         root: BODY,
         rules: Vec::new(),
         keyframes: Vec::new(),
+        font_faces: Vec::new(),
         stylesheet_links: Vec::new(),
         local_ids: vec![CompiledLocalId { name, element: LABEL }],
         text_slots: vec![CompiledTextSlot {

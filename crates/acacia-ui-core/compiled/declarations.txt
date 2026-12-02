@@ -267,6 +267,8 @@ schema_version 4
 172 font-size ac010000008041 16px
 173 font-weight ad019003 400
 174 line-height ae0100 normal
+175 text-align af0104 start
+175 text-align af0105 end
 175 text-align af0100 left
 175 text-align af0101 center
 175 text-align af0102 right
@@ -298,8 +300,8 @@ schema_version 4
 185 text-decoration-style b90102 dotted
 185 text-decoration-style b90103 dashed
 185 text-decoration-style b90104 wavy
-186 direction ba0100 auto
 186 direction ba0101 ltr
+186 direction ba0100 auto
 186 direction ba0102 rtl
 187 text-transform bb0100 none
 187 text-transform bb0101 uppercase
@@ -507,6 +509,12 @@ schema_version 4
 512 list-style-type 800404 none
 513 list-style-position 810400 outside
 513 list-style-position 810401 inside
+514 unicode-bidi 820400 normal
+514 unicode-bidi 820401 embed
+514 unicode-bidi 820402 isolate
+514 unicode-bidi 820403 bidi-override
+514 unicode-bidi 820404 isolate-override
+514 unicode-bidi 820405 plaintext
 530 box-decoration-break 920400 slice
 530 box-decoration-break 920401 clone
 531 accent-color 930400 auto

@@ -99,7 +99,7 @@ pub enum CssProperty {
     LetterSpacing(TextSpacing),
     WordSpacing(TextSpacing),
 
-    TextAlign(TextAlign),
+    TextAlign(TextAlignSpec),
     WhiteSpace(WhiteSpace),
     OverflowWrap(OverflowWrap),
     WordBreak(WordBreak),
@@ -367,4 +367,6 @@ pub enum CssProperty {
     AudioCueAnimationCancel(AudioCue),
     /// `audio-cue-volume`: inherited gain multiplier applied to audio cues on this element.
     AudioCueVolume(f32),
+    /// `unicode-bidi`: bidirectional embedding/isolation algorithm control.
+    UnicodeBidi(UnicodeBidi),
 }

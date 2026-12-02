@@ -72,15 +72,17 @@ struct RunKey {
     font_weight: fontdb::Weight,
     font_size: f32,
     metadata: usize,
+    underline_offset_bits: Option<u32>,
 }
 
 impl RunKey {
-    fn of(glyph: &ShapedGlyph) -> Self {
+    fn of(glyph: &ShapedGlyph, underline_offset_bits: Option<u32>) -> Self {
         Self {
             font_id: glyph.font_id,
             font_weight: glyph.font_weight,
             font_size: glyph.font_size,
             metadata: glyph.metadata,
+            underline_offset_bits,
         }
     }
 }
@@ -91,12 +93,24 @@ impl RunKey {
 /// A glyph whose face cannot be read draws no rule: it rasterizes nothing
 /// either, so there is no text under it to mark.
 pub fn line_runs(glyphs: &[ShapedGlyph], baseline: f32, font_system: &mut FontSystem) -> Vec<DecorationRun> {
+    line_runs_with_offsets(glyphs, baseline, font_system, |_, _| None)
+}
+
+/// Like [`line_runs`], applying an optional per-run resolved `text-underline-offset`
+/// (in logical pixels downward from the baseline) instead of font metrics.
+pub fn line_runs_with_offsets(
+    glyphs: &[ShapedGlyph],
+    baseline: f32,
+    font_system: &mut FontSystem,
+    underline_offset: impl Fn(usize, &ShapedGlyph) -> Option<f32>,
+) -> Vec<DecorationRun> {
     let mut runs: Vec<DecorationRun> = Vec::new();
     let mut open: Option<RunKey> = None;
     let mut cached: Option<(RunKey, Option<FaceMetrics>)> = None;
 
-    for glyph in glyphs {
-        let key = RunKey::of(glyph);
+    for (glyph_idx, glyph) in glyphs.iter().enumerate() {
+        let custom_offset = underline_offset(glyph_idx, glyph);
+        let key = RunKey::of(glyph, custom_offset.map(f32::to_bits));
         if open == Some(key) {
             let run = runs.last_mut().expect("an open run was pushed");
             let start = run.x.min(glyph.layout_x);
@@ -120,11 +134,15 @@ pub fn line_runs(glyphs: &[ShapedGlyph], baseline: f32, font_system: &mut FontSy
         };
         open = Some(key);
         let em = glyph.font_size;
+        let underline_top = match custom_offset {
+            Some(offset_px) => baseline + offset_px,
+            None => baseline - face.underline_offset * em,
+        };
         runs.push(DecorationRun {
             metadata: glyph.metadata,
             x: glyph.layout_x,
             width: glyph.advance_width,
-            underline_top: baseline - face.underline_offset * em,
+            underline_top,
             line_through_top: baseline - face.strikeout_offset * em,
             overline_top: baseline - face.ascent * em,
             underline_thickness: face.underline_thickness * em,

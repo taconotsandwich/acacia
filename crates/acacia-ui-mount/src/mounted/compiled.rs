@@ -4,7 +4,7 @@ use acacia_ui_core::compiled::{
 };
 use acacia_ui_core::dom::{DomNode, DomTree};
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
-use acacia_ui_style::{StyleRule, Stylesheet};
+use acacia_ui_style::{FontFaceRule, StyleRule, Stylesheet};
 mod collection;
 mod table;
 pub use collection::{UiCollectionField, UiCollectionView, UiItemBinding, UiItemTemplate};
@@ -282,6 +282,7 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
     Stylesheet {
         rules: rules.into(),
         keyframes: compiled_keyframes(compiled),
+        font_faces: compiled_font_faces(compiled),
     }
 }
 
@@ -304,6 +305,19 @@ fn compiled_keyframes(compiled: &CompiledUiDocument) -> Vec<KeyframesRule> {
                     declarations: block.declarations.clone(),
                 })
                 .collect(),
+        })
+        .collect()
+}
+
+fn compiled_font_faces(compiled: &CompiledUiDocument) -> Vec<FontFaceRule> {
+    compiled
+        .font_faces()
+        .iter()
+        .map(|face| FontFaceRule {
+            family: compiled.string(face.family).to_owned(),
+            src: compiled.string(face.src).to_owned(),
+            weight: face.weight,
+            style: face.style,
         })
         .collect()
 }

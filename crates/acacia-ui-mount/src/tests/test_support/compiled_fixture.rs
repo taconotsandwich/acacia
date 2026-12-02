@@ -43,6 +43,7 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
         .collect();
     let mut rules = Vec::new();
     let mut keyframes = Vec::new();
+    let mut font_faces = Vec::new();
     for sheet in sheets {
         for rule in sheet.rules {
             for selector in rule.selectors {
@@ -68,6 +69,12 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
                     .collect(),
             }
         }));
+        font_faces.extend(sheet.font_faces.into_iter().map(|face| CompiledFontFace {
+            family: strings.intern(&face.family),
+            src: strings.intern(&face.src),
+            weight: face.weight,
+            style: face.style,
+        }));
     }
     let local_ids = dom
         .nodes
@@ -86,6 +93,7 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
         root: CompiledNodeId::new(dom.root),
         rules,
         keyframes,
+        font_faces,
         text_slots,
         local_ids,
         instances: Vec::new(),

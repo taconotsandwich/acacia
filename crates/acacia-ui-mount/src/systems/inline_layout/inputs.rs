@@ -93,8 +93,12 @@ pub(crate) fn style_changed(state: &mut MountedUiInstance, node: u32, old: &Comp
         || old.overflow_wrap != new.overflow_wrap
         || old.word_break != new.word_break
         || old.direction != new.direction
+        || old.unicode_bidi != new.unicode_bidi
         || old.text_overflow != new.text_overflow
+        || old.overflow().x != new.overflow().x
         || old.text_align != new.text_align
+        || old.text_indent != new.text_indent
+        || old.text_underline_offset != new.text_underline_offset
         || old.vertical_align != new.vertical_align;
     let edges_changed = old.margin != new.margin
         || old.padding != new.padding

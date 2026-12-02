@@ -47,7 +47,7 @@ fn the_measure_key_records_the_elision() {
         "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
         "body { flex-direction: column; }",
         "div { display: flex; width: 60px; font-size: 16px; line-height: 20px; ",
-        "white-space: nowrap; }",
+        "overflow: hidden; white-space: nowrap; }",
         "#b { text-overflow: ellipsis; }",
         "</style>",
         "<div id=\"a\">aaaaaaaaaaaaaaaaaaaa</div><div id=\"b\">aaaaaaaaaaaaaaaaaaaa</div>"
@@ -83,7 +83,7 @@ fn an_inline_span_is_cut_with_the_box_it_flows_in() {
         "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
         "body { flex-direction: column; }",
         "div { display: flex; width: 60px; font-size: 16px; line-height: 20px; ",
-        "white-space: nowrap; text-overflow: ellipsis; }",
+        "overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }",
         "</style>",
         "<div id=\"t\">aa<span id=\"s\">bbbbbbbbbbbbbbbb</span></div>"
     );
@@ -114,4 +114,28 @@ fn an_inline_span_is_cut_with_the_box_it_flows_in() {
         line_width(&shape.lines[0]) <= 60.0 + 0.01,
         "the span's own line should end inside the box"
     );
+}
+
+#[test]
+fn text_overflow_ellipsis_does_not_elide_when_overflow_is_visible() {
+    let html = concat!(
+        "<style>",
+        "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
+        "body { flex-direction: column; }",
+        "div { display: flex; width: 60px; font-size: 16px; line-height: 20px; ",
+        "white-space: nowrap; text-overflow: ellipsis; overflow: visible; }",
+        "</style>",
+        "<div id=\"t\">aaaaaaaaaaaaaaaaaaaa</div><div id=\"e\">\u{2026}</div>"
+    );
+    let (world, entity) = input_canvas(html, 640, 320);
+    let target = node_index(&world, entity, "#t");
+    let e = node_index(&world, entity, "#e");
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let text = state.dom().nodes[target as usize].children[0];
+    let shape = state.shaped_text.get(&text).unwrap();
+    let e_shape = state.shaped_text.get(&state.dom().nodes[e as usize].children[0]).unwrap();
+    let eid = ellipsis_id(e_shape);
+    assert_eq!(shape.lines[0].glyphs.len(), "aaaaaaaaaaaaaaaaaaaa".len());
+    assert!(!shape.lines[0].glyphs.iter().any(|g| g.glyph_id == eid));
 }

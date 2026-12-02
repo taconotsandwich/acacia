@@ -56,6 +56,8 @@ strong, b { font-weight: 700; }
 em, i { font-style: italic; }
 u { text-decoration-line: underline; }
 s { text-decoration-line: line-through; }
+bdi { unicode-bidi: isolate; }
+bdo { unicode-bidi: bidi-override; }
 small { font-size: 0.83em; }
 code, pre { font-family: monospace; }
 pre { white-space: pre; }
@@ -284,6 +286,12 @@ impl StyleResolver {
 
         let container = scope.containers.query_container(node_index, None);
         let (mut style, diagnostics) = cascade_with_container(matched, parent_style, scope, container);
+        if let Some(parent) = parent_style
+            && !stops_text_decoration_propagation(&style)
+        {
+            let has_own_line = !style.text_decoration_line.is_none();
+            style.propagate_text_decoration_from(parent, has_own_line);
+        }
         // `content` belongs to a derived box, not to the element the box hangs
         // off. A rule that declares it on the element itself is read like any
         // other and then dropped here, so an element's own style always says
@@ -332,6 +340,10 @@ impl StyleResolver {
         }
         let container = scope.containers.query_container(node_index, None);
         let mut style = cascade_with_container(matched, Some(element_style), scope, container).0;
+        if matches!(slot, PseudoElement::Before | PseudoElement::After) && !stops_text_decoration_propagation(&style) {
+            let has_own_line = !style.text_decoration_line.is_none();
+            style.propagate_text_decoration_from(element_style, has_own_line);
+        }
         // An authored `attr(name)` is read once, here, against the element the
         // rule was written on: the parser had no element and everything
         // downstream is handed a box rather than a document, so this is the
@@ -543,10 +555,19 @@ fn cascade_with_container(
     }
 
     style.sync_current_border_colors();
+    style.text_align = style.text_align_spec.resolve(style.direction);
     style.custom_properties = environment;
     style.custom_dependencies = CustomDependencies::new(reads, declares);
     style.unit_dependencies = dependencies;
     (style, diagnostics)
+}
+
+fn stops_text_decoration_propagation(style: &ComputedStyle) -> bool {
+    matches!(
+        style.display,
+        Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
+    ) || style.float != Float::None
+        || matches!(style.position, Position::Absolute | Position::Fixed)
 }
 
 /// Custom properties are resolved before anything reads them: a

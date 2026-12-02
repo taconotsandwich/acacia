@@ -1,7 +1,8 @@
 use acacia_ui_style::{
-    AlignContent, AlignItems, BoxSizing, Clear, ComputedStyle, Display, FlexDirection, FlexWrap, Float, GridAutoFlow,
-    GridEdge, GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    Overflow, OverflowAxes, Position, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    AlignContent, AlignItems, BoxSizing, Clear, ComputedStyle, Direction, Display, FlexDirection, FlexWrap, Float,
+    GridAutoFlow, GridEdge, GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, Overflow, OverflowAxes, Position, Sides, TrackBreadth, TrackComponent, TrackRepeat,
+    TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
@@ -98,6 +99,13 @@ fn convert_display(display: &Display) -> taffy::Display {
         | Display::TableRowGroup
         | Display::TableFooterGroup => taffy::Display::Block,
         Display::None | Display::Contents => taffy::Display::None,
+    }
+}
+
+fn convert_direction(dir: Direction) -> taffy::Direction {
+    match dir {
+        Direction::Rtl => taffy::Direction::Rtl,
+        Direction::Ltr | Direction::Auto => taffy::Direction::Ltr,
     }
 }
 
@@ -336,6 +344,7 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
     let (grid_template_rows, grid_template_row_names) = convert_track_list(&style.grid_template_rows);
     taffy::Style {
         display: convert_display(&style.display),
+        direction: convert_direction(style.direction),
         overflow: convert_overflow(style.overflow()),
 
         flex_direction: if style.display == Display::TableRow {
@@ -424,6 +433,7 @@ mod tests {
         AlignContent, AlignItems, ComputedStyle, GridEdge, GridPlacementSpec, GridTemplateAreas, JustifyContent,
         LengthPercentageAuto, TrackBreadth, TrackComponent, TrackSize,
     };
+    use taffy::prelude::TaffyMaxContent;
 
     #[test]
     fn converts_grid_areas_spans_named_lines_and_alignment() {
@@ -480,6 +490,52 @@ mod tests {
         assert_eq!(
             taffy.grid_column.end,
             taffy::GridPlacement::NamedLine("right".into(), 0)
+        );
+    }
+
+    #[test]
+    fn direction_rtl_maps_to_taffy_rtl_and_reverses_flex_row_order() {
+        let mut tree: taffy::TaffyTree<()> = taffy::TaffyTree::new();
+        let parent_style = ComputedStyle {
+            display: acacia_ui_style::Display::Flex,
+            direction: acacia_ui_style::Direction::Rtl,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(40.0),
+            ..ComputedStyle::default()
+        };
+        let converted = computed_to_taffy(&parent_style);
+        assert_eq!(converted.direction, taffy::Direction::Rtl);
+        let c1 = tree
+            .new_leaf(taffy::Style {
+                size: taffy::Size {
+                    width: taffy::Dimension::length(50.0),
+                    height: taffy::Dimension::length(20.0),
+                },
+                ..Default::default()
+            })
+            .unwrap();
+        let c2 = tree
+            .new_leaf(taffy::Style {
+                size: taffy::Size {
+                    width: taffy::Dimension::length(70.0),
+                    height: taffy::Dimension::length(20.0),
+                },
+                ..Default::default()
+            })
+            .unwrap();
+        let root = tree.new_with_children(converted, &[c1, c2]).unwrap();
+        tree.compute_layout(root, taffy::Size::MAX_CONTENT).unwrap();
+        let l1 = tree.layout(c1).unwrap();
+        let l2 = tree.layout(c2).unwrap();
+        assert!(
+            (l1.location.x - 150.0).abs() < 0.01,
+            "expected c1 at x=150 in RTL, got {}",
+            l1.location.x
+        );
+        assert!(
+            (l2.location.x - 80.0).abs() < 0.01,
+            "expected c2 at x=80 in RTL, got {}",
+            l2.location.x
         );
     }
 }

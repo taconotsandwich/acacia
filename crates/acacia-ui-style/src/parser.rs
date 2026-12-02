@@ -5,6 +5,7 @@ use cssparser::{
     QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser, Token,
 };
 
+use crate::font_face::FontFaceRule;
 use crate::keyframes::KeyframesRule;
 use crate::media::container::{ContainerCondition, QueryContainers};
 use crate::media::parse::{container_condition, media_condition};
@@ -19,6 +20,7 @@ mod at_rule;
 pub(crate) mod clip_path;
 pub(crate) mod color;
 pub(crate) mod filter;
+mod font_face;
 pub(crate) mod gradient;
 pub(crate) mod grid_tracks;
 mod keyframes;
@@ -168,6 +170,8 @@ pub struct Stylesheet {
     /// no style rules and match no element: an element runs one by naming it in
     /// `animation-name`.
     pub keyframes: Vec<KeyframesRule>,
+    /// The `@font-face` rules declared by the sheet, in authored order.
+    pub font_faces: Vec<FontFaceRule>,
 }
 
 pub fn parse_stylesheet(css: &str) -> Result<Stylesheet, StyleParseError> {
@@ -203,10 +207,12 @@ pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagn
     diagnostics.append(&mut rule_parser.diagnostics);
     diagnostics.sort_by_key(|d| (d.location.line, d.location.column));
     let keyframes = std::mem::take(&mut rule_parser.keyframes);
+    let font_faces = std::mem::take(&mut rule_parser.font_faces);
     (
         Stylesheet {
             rules: rules.into(),
             keyframes,
+            font_faces,
         },
         diagnostics,
     )
@@ -398,6 +404,8 @@ struct TopLevelParser {
     /// returned because an at-rule that heads no style rules has nothing to
     /// hand back through the rule iterator.
     keyframes: Vec<KeyframesRule>,
+    /// The `@font-face` rules read so far, in authored order.
+    font_faces: Vec<FontFaceRule>,
 }
 
 type CssParseError = ParseError<DropPayload>;

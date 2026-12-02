@@ -172,7 +172,14 @@ fn a_right_to_left_line_is_cut_at_its_left_edge() {
     let mut fs = FontSystem::new();
     let ellipsis = ellipsis_glyph_id(&mut fs);
     let text = "אבגדהוזחטיכלמנסעפצקרשת";
-    let elided = shape_overflowing(&mut fs, text, nowrap(), LineOverflow::Ellipsis { width: 60.0 }, 500.0);
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let attributes = TextAttributes {
+        breaks: nowrap(),
+        direction: Direction::Rtl,
+        overflow: LineOverflow::Ellipsis { width: 60.0 },
+        ..TextAttributes::default()
+    };
+    let elided = shaper.shape(&mut fs, &verbatim(text), attributes, 500.0);
 
     let line = &elided.lines[0];
     assert!(line.rtl, "the text should shape as a right-to-left line");

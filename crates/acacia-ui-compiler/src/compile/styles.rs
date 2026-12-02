@@ -1,7 +1,9 @@
 //! Compiling authored CSS: inline `<style>` blocks, `style` attributes, and
 //! the links to stylesheets that stay separate assets.
 
-use acacia_ui_core::compiled::{CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
+use acacia_ui_core::compiled::{
+    CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
+};
 use acacia_ui_style::{CssDiagnostic, parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics};
 
 use crate::compile::DocumentBuilder;
@@ -43,6 +45,17 @@ impl DocumentBuilder<'_> {
                             declarations: block.declarations.clone(),
                         })
                         .collect(),
+                });
+            }
+            for face in &stylesheet.font_faces {
+                let rebased = self.resource_href(&face.src, range);
+                let family = self.strings.intern(&face.family);
+                let src = self.strings.intern(&rebased);
+                self.font_faces.push(CompiledFontFace {
+                    family,
+                    src,
+                    weight: face.weight,
+                    style: face.style,
                 });
             }
         }

@@ -5,7 +5,9 @@ use acacia_core::AssetId;
 use acacia_core::Rect;
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_style::{ComputedStyle, Direction, FontStyle, PseudoElement, TextTransform, WhiteSpace};
+use acacia_ui_style::{
+    ComputedStyle, Direction, FontStyle, PseudoElement, TextAlign, TextTransform, UnicodeBidi, WhiteSpace,
+};
 use acacia_ui_text::{BreakPolicy, Font};
 
 use acacia_ui_core::CompiledUiDocument;
@@ -59,6 +61,14 @@ pub struct TextMeasureKey {
     /// is picked against the box width, which `width_bucket` then holds even
     /// for text that shapes unbounded.
     pub font_size_fit: Option<[u32; 2]>,
+    /// CSS `unicode-bidi` shaping override/isolate mode.
+    pub unicode_bidi: UnicodeBidi,
+    /// Resolved CSS `text-align` (`justify` affects inter-word glyph layout).
+    pub text_align: TextAlign,
+    /// CSS `text-indent` evaluated at widths 0 and 100 (`(px, pct/calc)` fingerprint).
+    pub text_indent_bits: [u32; 2],
+    /// Resolved CSS `text-underline-offset` in pixels (`None` for `auto`).
+    pub text_underline_offset_bits: Option<u32>,
     /// The runs of a field's displayed text a script put a class on, by source
     /// bytes, with the weight each shapes in. Their colour and decoration are
     /// drawn rather than shaped, so they are not part of the key.
@@ -105,9 +115,24 @@ impl Default for UiDocumentAssets {
 // UiFontAssets: packaged font files keyed by AssetId
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FontFaceLoadKey {
+    pub family: String,
+    pub src: String,
+    pub weight: u16,
+    pub style: FontStyle,
+}
+
+#[derive(Clone)]
+pub struct FontFaceLoad {
+    pub handle: Handle<Font>,
+    pub registered: bool,
+}
+
 pub struct UiFontAssets {
     pub handles: HashMap<AssetId, Handle<Font>>,
     pub registered: HashMap<AssetId, bool>,
+    pub font_faces: HashMap<FontFaceLoadKey, FontFaceLoad>,
     pub catalog_scanned: bool,
 }
 
@@ -118,6 +143,7 @@ impl UiFontAssets {
         Self {
             handles: HashMap::new(),
             registered: HashMap::new(),
+            font_faces: HashMap::new(),
             catalog_scanned: false,
         }
     }

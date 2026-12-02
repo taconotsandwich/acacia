@@ -14,10 +14,10 @@ pub use elements::is_authoring_identity;
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingSlot, CompiledCollectionField, CompiledCollectionView, CompiledComponentInstance,
-    CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate, CompiledKeyframes, CompiledLocalId, CompiledNode,
-    CompiledNodeId, CompiledPackageElement, CompiledPackageRequirement, CompiledSource, CompiledSourceLocation,
-    CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
-    CompiledUiDocumentParts,
+    CompiledFontFace, CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate, CompiledKeyframes,
+    CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement, CompiledPackageRequirement, CompiledSource,
+    CompiledSourceLocation, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot,
+    CompiledUiDocument, CompiledUiDocumentParts,
 };
 
 use crate::compile::component::{ComponentDefinitions, collect_definitions};
@@ -135,6 +135,7 @@ pub(crate) struct DocumentBuilder<'a> {
     pub(crate) package_elements: Vec<CompiledPackageElement>,
     pub(crate) rules: Vec<CompiledStyleRule>,
     pub(crate) keyframes: Vec<CompiledKeyframes>,
+    pub(crate) font_faces: Vec<CompiledFontFace>,
     pub(crate) links: Vec<CompiledStringId>,
     pub(crate) errors: Vec<UiCompileError>,
     /// Problems found before compiling, waiting to be reported in order.
@@ -195,6 +196,7 @@ impl<'a> DocumentBuilder<'a> {
             package_elements: Vec::new(),
             rules: Vec::new(),
             keyframes: Vec::new(),
+            font_faces: Vec::new(),
             links: Vec::new(),
             errors: Vec::new(),
             pending: Vec::new(),
@@ -248,6 +250,7 @@ impl<'a> DocumentBuilder<'a> {
             root,
             rules: self.rules,
             keyframes: self.keyframes,
+            font_faces: self.font_faces,
             stylesheet_links: self.links,
             local_ids: self.local_ids,
             text_slots: self.text_slots,

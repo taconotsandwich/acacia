@@ -6,7 +6,7 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::TextRendering;
 use acacia_ui_text::{AtlasRegion, Font, FontSystem, GlyphAtlas, GlyphQuad, ShapedText};
 
-use crate::canvas_state::UiFontAssets;
+use crate::canvas_state::{FontFaceLoad, FontFaceLoadKey, UiFontAssets};
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 /// Smallest target scale the raster path divides by. Window scale factors are
@@ -19,7 +19,7 @@ const MIN_TARGET_SCALE: f32 = 0.0001;
 // ---------------------------------------------------------------------------
 
 pub fn ui_font_asset_sync_system(world: &mut World) {
-    let (loaded_fonts, pending_fonts) = {
+    let (loaded_fonts, loaded_faces, pending_fonts) = {
         let resources = world.resources();
         let Some(server) = resources.borrow::<AssetServer>() else {
             return;
@@ -37,6 +37,21 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
                     .or_insert_with(|| server.load::<Font>(asset_id));
             }
             font_assets.catalog_scanned = true;
+        }
+
+        if let Some(store) = resources.borrow::<UiDocumentStore>() {
+            for (_entity, state) in store.iter() {
+                for inline in state.stylesheets.iter().take(state.inline_stylesheet_count) {
+                    queue_font_faces(&server, font_assets, &inline.font_faces, None);
+                }
+                for (idx, sheet) in state.external_stylesheets.iter().enumerate() {
+                    let Some(sheet) = sheet.as_ref() else {
+                        continue;
+                    };
+                    let base = state.external_css_keys.get(idx).map(String::as_str);
+                    queue_font_faces(&server, font_assets, &sheet.font_faces, base);
+                }
+            }
         }
 
         world.query_each::<&crate::text_renderer::TextRenderer, IncludeInactive, ()>(|(_, renderer)| {
@@ -69,7 +84,27 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
             font_assets.registered.insert(*id, true);
             loaded.push(asset.bytes.clone());
         }
-        (loaded, pending)
+        let mut faces = Vec::new();
+        for (key, entry) in font_assets.font_faces.iter_mut() {
+            if entry.registered {
+                continue;
+            }
+            match entry.handle.state() {
+                AssetState::NotLoaded | AssetState::Loading => {
+                    pending = true;
+                    continue;
+                }
+                AssetState::Failed | AssetState::Missing => continue,
+                AssetState::Loaded => {}
+            }
+            let Some(asset) = entry.handle.get() else {
+                pending = true;
+                continue;
+            };
+            entry.registered = true;
+            faces.push((key.family.clone(), key.weight, key.style, asset.bytes.clone()));
+        }
+        (loaded, faces, pending)
     };
 
     let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
@@ -80,6 +115,9 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
     for bytes in loaded_fonts {
         changed |= font_system.register_font_data(bytes);
     }
+    for (family, weight, style, bytes) in loaded_faces {
+        changed |= font_system.register_font_face(&family, weight, style, bytes);
+    }
     if !changed {
         return;
     }
@@ -88,6 +126,40 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
         return;
     };
     mark_all_text_dirty(store);
+}
+
+fn queue_font_faces(
+    server: &AssetServer,
+    font_assets: &mut UiFontAssets,
+    faces: &[acacia_ui_style::FontFaceRule],
+    stylesheet_key: Option<&str>,
+) {
+    for face in faces {
+        let resolved_src = stylesheet_key
+            .and_then(|key| crate::systems::canvas_sync::resolve_css_href(key, &face.src))
+            .unwrap_or_else(|| face.src.clone());
+        if resolved_src.is_empty() {
+            continue;
+        }
+        let key = FontFaceLoadKey {
+            family: face.family.clone(),
+            src: resolved_src,
+            weight: face.weight,
+            style: face.style,
+        };
+        if font_assets.font_faces.contains_key(&key) {
+            continue;
+        }
+        if let Ok(handle) = server.load_key::<Font>(&key.src) {
+            font_assets.font_faces.insert(
+                key,
+                FontFaceLoad {
+                    handle,
+                    registered: false,
+                },
+            );
+        }
+    }
 }
 
 fn is_font_entry(entry: &CatalogEntry) -> bool {

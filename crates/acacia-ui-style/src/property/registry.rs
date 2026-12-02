@@ -584,7 +584,7 @@ pub(crate) fn shorthand_longhands_ascii_ci(css_name: &str) -> Vec<UiPropertyId> 
 fn all_shorthand_longhands() -> Vec<UiPropertyId> {
     longhands()
         .iter()
-        .filter(|descriptor| descriptor.name() != "direction")
+        .filter(|descriptor| !matches!(descriptor.name(), "direction" | "unicode-bidi"))
         .map(UiPropertyDescriptor::id)
         .collect()
 }
@@ -621,6 +621,7 @@ pub fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
     // The root's font size is settled for the whole document: `rem` is worth
     // the same on every element under it, however deep.
     style.root_font_size = parent.root_font_size;
+    style.text_align = style.text_align_spec.resolve(style.direction);
     style
 }
 

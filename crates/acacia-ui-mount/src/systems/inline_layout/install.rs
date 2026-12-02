@@ -149,7 +149,9 @@ pub(super) fn install_context(
 
     // The context root is the block container these lines belong to, so it is
     // the one whose `text-overflow` every shape in it was cut with.
-    let overflow = super::super::layout::line_overflow(state.style(root).text_overflow, context_layout.width);
+    let root_style = state.style(root);
+    let overflow =
+        super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, context_layout.width);
     // The base direction is the block container's too: it is what the lines of
     // this context were shaped under, whatever direction a span inside states.
     let direction = super::super::layout::text_direction(state.style(root));

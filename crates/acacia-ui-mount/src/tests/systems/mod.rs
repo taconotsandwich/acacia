@@ -54,6 +54,7 @@ include!("outline.rs");
 include!("text_direction.rs");
 include!("text_transform.rs");
 include!("font_style.rs");
+include!("text_css.rs");
 include!("custom_properties.rs");
 include!("font_relative_units.rs");
 include!("viewport_units.rs");

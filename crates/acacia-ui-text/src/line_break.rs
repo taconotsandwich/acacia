@@ -1,5 +1,6 @@
 use acacia_ui_style::{OverflowWrap, WhiteSpace, WordBreak};
 use unicode_linebreak::{BreakClass, BreakOpportunity, break_property, linebreaks};
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};
 
@@ -95,20 +96,54 @@ pub(crate) fn suppress_word_opportunities(text: &PreparedText) -> Option<Prepare
         .filter(|(offset, kind)| *kind == BreakOpportunity::Allowed && is_inside_a_word(prepared, *offset))
         .map(|(offset, _)| offset)
         .collect();
-    if suppressed.is_empty() {
+    insert_markers(text, &suppressed, WORD_JOINER)
+}
+
+/// Forbid soft line break opportunities inside a `white-space: nowrap | pre`
+/// span mixed inside a wrapping paragraph.
+pub(crate) fn forbid_breaks(text: &PreparedText) -> Option<PreparedText> {
+    let prepared = text.as_str();
+    let offsets: Vec<usize> = linebreaks(prepared)
+        .filter(|(offset, kind)| *kind == BreakOpportunity::Allowed && !prepared[..*offset].ends_with('\n'))
+        .map(|(offset, _)| offset)
+        .collect();
+    insert_markers(text, &offsets, WORD_JOINER)
+}
+
+/// Insert zero-width break opportunities between adjacent non-whitespace
+/// graphemes for `word-break: break-all` spans inside a wrapping buffer.
+pub(crate) fn allow_cluster_breaks(text: &PreparedText) -> Option<PreparedText> {
+    let prepared = text.as_str();
+    let mut offsets = Vec::new();
+    let mut prev_break_ok = false;
+    for (offset, grapheme) in prepared.grapheme_indices(true) {
+        let is_newline = grapheme == "\n" || grapheme == "\r\n" || grapheme == "\r";
+        let is_synthetic = grapheme.chars().all(|ch| ch == '\u{2060}' || ch == '\u{200b}');
+        let is_space = grapheme.chars().all(char::is_whitespace);
+        let cur_ok = !is_newline && !is_synthetic && !is_space;
+        if offset > 0 && prev_break_ok && cur_ok {
+            offsets.push(offset);
+        }
+        prev_break_ok = cur_ok;
+    }
+    insert_markers(text, &offsets, "\u{200b}")
+}
+
+fn insert_markers(text: &PreparedText, offsets: &[usize], marker: &str) -> Option<PreparedText> {
+    if offsets.is_empty() {
         return None;
     }
-
+    let prepared = text.as_str();
     let mut builder = PreparedTextBuilder::new(text.source());
     let mut start = 0;
-    for offset in suppressed {
+    for &offset in offsets {
         if start < offset {
             builder.push(text.source_range(start..offset), &prepared[start..offset]);
         }
-        // The joiner stands for no source bytes: it is not something the author
-        // wrote, so no caret position and no selection may land on it.
+        // The synthetic marker stands for no source bytes: no caret or
+        // selection may land on it.
         let seam = text.source_offset(offset);
-        builder.push(seam..seam, WORD_JOINER);
+        builder.push(seam..seam, marker);
         start = offset;
     }
     if start < prepared.len() {

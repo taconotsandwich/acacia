@@ -9,6 +9,7 @@ pub mod custom;
 pub mod custom_state;
 pub mod dimension;
 pub mod env;
+pub mod font_face;
 pub mod keyframes;
 pub mod media;
 pub mod parser;
@@ -39,6 +40,7 @@ pub use custom::{CustomDependencies, CustomProperties};
 pub use custom_state::{custom_state_id, custom_state_name, intern_custom_state};
 pub use dimension::{Angle, parse_angle, parse_time};
 pub use env::EnvError;
+pub use font_face::FontFaceRule;
 pub use keyframes::{Animation, KeyframeBlock, KeyframesRule, animations};
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
 pub use media::{ColorScheme, HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerPrecision};
@@ -66,10 +68,10 @@ pub use property::{
     PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis,
     ScrollSnapStrictness, ScrollSnapType, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
     ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ScrollbarWidth,
-    ShapeRadius, Sides, TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    ShapeRadius, Sides, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
     TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, VerticalAlign,
-    Visibility, WhiteSpace, WordBreak, ZIndex,
+    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UnicodeBidi, UserSelect,
+    VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};

@@ -14,7 +14,7 @@ use super::{mark_canvas_layout_dirty, ui_frame_context};
 mod collections;
 pub mod geometry;
 mod text;
-pub(in crate::systems) use text::{font_style, line_overflow};
+pub(in crate::systems) use text::{font_style, line_overflow, resolve_text_indent, resolve_underline_offset};
 use text::{measure_text_node, reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths};
 pub use text::{text_direction, text_measure_key, width_bucket};
 mod tables;

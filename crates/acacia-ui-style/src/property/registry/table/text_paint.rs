@@ -70,6 +70,7 @@ macro_rules! rows_text_paint {
             grammar grammar!(parse_length_percentage_auto => CssProperty::TextUnderlineOffset,
                 values ["auto"]),
             initial "auto",
+            inherit yes,
             animate Length,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;
 

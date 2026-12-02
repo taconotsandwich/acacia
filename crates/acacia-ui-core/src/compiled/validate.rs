@@ -440,6 +440,10 @@ impl Checker<'_> {
         for keyframes in &self.parts.keyframes {
             self.string(keyframes.name)?;
         }
+        for face in &self.parts.font_faces {
+            self.string(face.family)?;
+            self.string(face.src)?;
+        }
         for link in &self.parts.stylesheet_links {
             self.string(*link)?;
         }

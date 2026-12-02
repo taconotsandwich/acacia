@@ -1,4 +1,4 @@
-use acacia_ui_style::Direction;
+use acacia_ui_style::{Direction, UnicodeBidi};
 
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};
 
@@ -7,9 +7,16 @@ const LEFT_TO_RIGHT_MARK: char = '\u{200e}';
 /// U+200F RIGHT-TO-LEFT MARK: its right-to-left counterpart.
 const RIGHT_TO_LEFT_MARK: char = '\u{200f}';
 
-/// Whether `character` is one of the marks [`directed_text`] writes.
+/// Whether `character` is one of the synthetic bidirectional marks or controls
+/// inserted during preparation.
 pub(crate) fn is_direction_mark(character: char) -> bool {
-    matches!(character, LEFT_TO_RIGHT_MARK | RIGHT_TO_LEFT_MARK)
+    matches!(
+        character,
+        LEFT_TO_RIGHT_MARK
+            | RIGHT_TO_LEFT_MARK
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+    )
 }
 
 /// `text` with a direction mark at the head of every paragraph it opens, or
@@ -73,6 +80,110 @@ pub(crate) fn directed_text(text: &PreparedText, direction: Direction, lead: boo
         builder.push(at..at, mark);
     }
     Some(builder.finish())
+}
+
+/// Wrap `text` in synthetic Unicode bidirectional isolate/embedding/override
+/// control characters matching CSS `unicode-bidi` and `direction`.
+pub(crate) fn wrap_unicode_bidi(
+    text: &PreparedText,
+    direction: Direction,
+    unicode_bidi: UnicodeBidi,
+) -> Option<PreparedText> {
+    if text.is_empty() || unicode_bidi == UnicodeBidi::Normal {
+        return None;
+    }
+    if unicode_bidi == UnicodeBidi::Plaintext {
+        return Some(wrap_paragraphs_with(text, "\u{2068}", "\u{2069}"));
+    }
+    let (prefix, suffix) = match unicode_bidi {
+        UnicodeBidi::Normal | UnicodeBidi::Plaintext => unreachable!(),
+        UnicodeBidi::Embed => (
+            match direction {
+                Direction::Rtl => "\u{202b}",
+                Direction::Ltr | Direction::Auto => "\u{202a}",
+            },
+            "\u{202c}",
+        ),
+        UnicodeBidi::Isolate => (
+            match direction {
+                Direction::Rtl => "\u{2067}",
+                Direction::Ltr => "\u{2066}",
+                Direction::Auto => "\u{2068}",
+            },
+            "\u{2069}",
+        ),
+        UnicodeBidi::BidiOverride => (
+            match direction {
+                Direction::Rtl => "\u{202e}",
+                Direction::Ltr | Direction::Auto => "\u{202d}",
+            },
+            "\u{202c}",
+        ),
+        UnicodeBidi::IsolateOverride => (
+            match direction {
+                Direction::Rtl => "\u{2067}\u{202e}",
+                Direction::Ltr => "\u{2066}\u{202d}",
+                Direction::Auto => "\u{2068}\u{202d}",
+            },
+            "\u{202c}\u{2069}",
+        ),
+    };
+    Some(wrap_whole(text, prefix, suffix))
+}
+
+fn wrap_whole(text: &PreparedText, prefix: &str, suffix: &str) -> PreparedText {
+    let mut builder = PreparedTextBuilder::new(text.source());
+    let start_src = text.source_offset(0);
+    builder.push(start_src..start_src, prefix);
+    let prepared = text.as_str();
+    for run in text.runs() {
+        builder.push(run.source.clone(), &prepared[run.prepared.clone()]);
+    }
+    let end_src = text.source_offset(prepared.len());
+    builder.push(end_src..end_src, suffix);
+    builder.finish()
+}
+
+fn wrap_paragraphs_with(text: &PreparedText, prefix: &str, suffix: &str) -> PreparedText {
+    let prepared = text.as_str();
+    let mut builder = PreparedTextBuilder::new(text.source());
+    let mut open = true;
+    let start_src = text.source_offset(0);
+    builder.push(start_src..start_src, prefix);
+    for run in text.runs() {
+        if run.prepared.is_empty() {
+            builder.push(run.source.clone(), "");
+            continue;
+        }
+        let mut cursor = run.prepared.start;
+        while cursor < run.prepared.end {
+            if !open {
+                let at = text.source_offset(cursor);
+                builder.push(at..at, prefix);
+                open = true;
+            }
+            let slice = &prepared[cursor..run.prepared.end];
+            if let Some(nl) = slice.find('\n') {
+                let nl_pos = cursor + nl;
+                if cursor < nl_pos {
+                    builder.push(text.source_range(cursor..nl_pos), &prepared[cursor..nl_pos]);
+                }
+                let at_nl = text.source_offset(nl_pos);
+                builder.push(at_nl..at_nl, suffix);
+                builder.push(text.source_range(nl_pos..nl_pos + 1), "\n");
+                open = false;
+                cursor = nl_pos + 1;
+            } else {
+                builder.push(text.source_range(cursor..run.prepared.end), slice);
+                cursor = run.prepared.end;
+            }
+        }
+    }
+    if open {
+        let end_src = text.source_offset(prepared.len());
+        builder.push(end_src..end_src, suffix);
+    }
+    builder.finish()
 }
 
 #[cfg(test)]

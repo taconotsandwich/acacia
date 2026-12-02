@@ -398,10 +398,13 @@ fn resolve_dirty_styles(
             .map(|pi| state.nodes[pi as usize].computed_style.clone());
 
         let mut computed = if state.dom().nodes[i].is_text() {
-            parent_style
-                .as_ref()
-                .map(acacia_ui_style::ComputedStyle::inherited_from)
-                .unwrap_or_default()
+            if let Some(parent) = parent_style.as_ref() {
+                let mut s = acacia_ui_style::ComputedStyle::inherited_from(parent);
+                s.propagate_text_decoration_from(parent, false);
+                s
+            } else {
+                acacia_ui_style::ComputedStyle::default()
+            }
         } else {
             let (computed, refused) = {
                 let containers = Containers::stored(state.dom(), &state.nodes);

@@ -79,6 +79,12 @@ pub(crate) fn collect(
                     declarations(&block.declarations, collect_audio_cues, &mut references);
                 }
             }
+            for face in document.font_faces() {
+                let src = document.string(face.src);
+                if !src.is_empty() {
+                    references.push(src.to_owned());
+                }
+            }
         }
         if let Some(sheet) = server
             .get_handle::<CascadingStyleSheets>(id)
@@ -90,6 +96,17 @@ pub(crate) fn collect(
             for keyframes in &sheet.stylesheet.keyframes {
                 for block in &keyframes.blocks {
                     declarations(&block.declarations, collect_audio_cues, &mut references);
+                }
+            }
+            let base = server.id_to_path(id);
+            for face in &sheet.stylesheet.font_faces {
+                if let Some(resolved) = base
+                    .as_deref()
+                    .and_then(|key| acacia_ui_mount::systems::canvas_sync::resolve_css_href(key, &face.src))
+                {
+                    references.push(resolved);
+                } else if !face.src.is_empty() {
+                    references.push(face.src.clone());
                 }
             }
         }

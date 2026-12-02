@@ -22,6 +22,8 @@ pub(super) struct PlacedGlyph {
     pub(super) span_descent: f32,
     pub(super) vertical_align: VerticalAlign,
     pub(super) delta_y: Option<f32>,
+    pub(super) is_word_separator: bool,
+    pub(super) underline_offset: Option<f32>,
     pub(super) glyph: ShapedGlyph,
 }
 
@@ -39,7 +41,7 @@ struct NodeShapeLine {
     baseline: f32,
     source_line: usize,
     rtl: bool,
-    glyphs: Vec<ShapedGlyph>,
+    glyphs: Vec<(ShapedGlyph, Option<f32>)>,
 }
 
 #[derive(Clone, Copy)]
@@ -52,6 +54,8 @@ pub(super) struct LineBox {
     pub(super) min_height: f32,
     pub(super) baseline: Option<f32>,
     pub(super) has_content: bool,
+    pub(super) forced_break: bool,
+    pub(super) rtl_indent: f32,
 }
 
 impl LineBox {
@@ -65,6 +69,8 @@ impl LineBox {
             min_height: 0.0,
             baseline: None,
             has_content: false,
+            forced_break: false,
+            rtl_indent: 0.0,
         }
     }
 }
@@ -175,9 +181,25 @@ impl LineResolver<'_> {
 
     fn apply_line_alignment(&mut self) {
         let align = self.state.style(self.root).text_align;
-        for (line_index, line) in self.lines.iter().enumerate() {
-            let remaining = if self.width.is_finite() {
-                (self.width - line.width).max(0.0)
+        let line_count = self.lines.len();
+        for line_index in 0..line_count {
+            let line = self.lines[line_index];
+            let avail = if self.width.is_finite() {
+                (self.width - line.rtl_indent).max(0.0)
+            } else {
+                f32::INFINITY
+            };
+            if align == TextAlign::Justify && avail.is_finite() && line_index + 1 < line_count && !line.forced_break {
+                justify_inline_line(
+                    &mut self.glyphs,
+                    &mut self.boxes,
+                    &mut self.empty_fragments,
+                    line_index,
+                    avail,
+                );
+            }
+            let remaining = if avail.is_finite() {
+                (avail - line.width).max(0.0)
             } else {
                 0.0
             };
@@ -286,17 +308,21 @@ impl LineResolver<'_> {
                     rtl: placed.line_rtl,
                     glyphs: Vec::new(),
                 });
-            entry.glyphs.push(placed.glyph);
+            entry.glyphs.push((placed.glyph, placed.underline_offset));
         }
         let mut per_node: HashMap<u32, Vec<(usize, ShapedLine)>> = HashMap::new();
         for ((node, line), mut shape_line) in shape_lines {
-            shape_line.glyphs.sort_by(|left, right| left.x.total_cmp(&right.x));
+            shape_line.glyphs.sort_by(|left, right| left.0.x.total_cmp(&right.0.x));
             let line_box = self.lines[line];
+            let offsets: Vec<Option<f32>> = shape_line.glyphs.iter().map(|(_, off)| *off).collect();
+            let glyphs: Vec<ShapedGlyph> = shape_line.glyphs.into_iter().map(|(g, _)| g).collect();
+            let decorations =
+                decoration::line_runs_with_offsets(&glyphs, shape_line.baseline, font_system, |idx, _| offsets[idx]);
             per_node.entry(node).or_default().push((
                 line,
                 ShapedLine {
-                    decorations: decoration::line_runs(&shape_line.glyphs, shape_line.baseline, font_system),
-                    glyphs: shape_line.glyphs,
+                    decorations,
+                    glyphs,
                     source_line: shape_line.source_line,
                     rtl: shape_line.rtl,
                     top: line_box.y,
@@ -344,6 +370,105 @@ impl LineResolver<'_> {
             node_boxes,
             fragments,
             shapes,
+        }
+    }
+}
+
+fn justify_inline_line(
+    glyphs: &mut [PlacedGlyph],
+    boxes: &mut [PlacedBox],
+    empty_fragments: &mut [(u32, usize, Rect)],
+    line_index: usize,
+    target_width: f32,
+) {
+    #[derive(Clone, Copy)]
+    enum Entry {
+        Glyph(usize, f32, f32, bool, Option<(usize, usize)>, u32),
+        Box(usize, f32, f32),
+        Empty(usize, f32),
+    }
+    impl Entry {
+        fn x(&self) -> f32 {
+            match *self {
+                Self::Glyph(_, x, _, _, _, _) | Self::Box(_, x, _) | Self::Empty(_, x) => x,
+            }
+        }
+    }
+
+    let mut entries = Vec::new();
+    for (idx, g) in glyphs.iter().enumerate() {
+        if g.line == line_index {
+            let x = g.glyph.layout_x;
+            entries.push(Entry::Glyph(
+                idx,
+                x,
+                x + g.glyph.advance_width,
+                g.is_word_separator,
+                Some((g.glyph.source_start, g.glyph.source_end)),
+                g.node,
+            ));
+        }
+    }
+    for (idx, b) in boxes.iter().enumerate() {
+        if b.line == line_index {
+            entries.push(Entry::Box(idx, b.rect.x, b.rect.x + b.rect.width));
+        }
+    }
+    for (idx, (_, l, rect)) in empty_fragments.iter().enumerate() {
+        if *l == line_index {
+            entries.push(Entry::Empty(idx, rect.x));
+        }
+    }
+    entries.sort_by(|a, b| a.x().total_cmp(&b.x()));
+    let is_word_content = |e: &Entry| matches!(e, Entry::Glyph(_, _, _, false, _, _) | Entry::Box(_, _, _));
+    let Some(first) = entries.iter().position(is_word_content) else {
+        return;
+    };
+    let Some(last) = entries.iter().rposition(is_word_content) else {
+        return;
+    };
+    if first >= last {
+        return;
+    }
+    let last_right = match entries[last] {
+        Entry::Glyph(_, _, end, _, _, _) | Entry::Box(_, _, end) => end,
+        Entry::Empty(_, x) => x,
+    };
+    let slack = (target_width - last_right).max(0.0);
+    if slack <= 0.5 {
+        return;
+    }
+    let mut gap_indices = Vec::new();
+    let mut prev_cluster: Option<(u32, Option<(usize, usize)>)> = None;
+    for (pos, entry) in entries.iter().enumerate().take(last).skip(first + 1) {
+        if let Entry::Glyph(_, _, _, true, range, node) = *entry {
+            let key = (node, range);
+            if prev_cluster != Some(key) {
+                gap_indices.push(pos);
+                prev_cluster = Some(key);
+            }
+        } else {
+            prev_cluster = None;
+        }
+    }
+    if gap_indices.is_empty() {
+        return;
+    }
+    let delta = slack / gap_indices.len() as f32;
+    let is_gap: Vec<bool> = (0..entries.len()).map(|pos| gap_indices.contains(&pos)).collect();
+    let mut shift = 0.0f32;
+    for (pos, entry) in entries.iter().enumerate() {
+        match *entry {
+            Entry::Glyph(idx, _, _, _, _, _) => {
+                glyphs[idx].glyph.layout_x += shift;
+                glyphs[idx].glyph.x += shift;
+                if is_gap[pos] {
+                    glyphs[idx].glyph.advance_width += delta;
+                    shift += delta;
+                }
+            }
+            Entry::Box(idx, _, _) => boxes[idx].rect.x += shift,
+            Entry::Empty(idx, _) => empty_fragments[idx].2.x += shift,
         }
     }
 }

@@ -69,6 +69,8 @@ struct Key {
     alignment: acacia_ui_style::TextAlign,
     /// Every box on the lines, with its size, margins, vertical-align, and baseline.
     boxes: Vec<BoxKey>,
+    direction: acacia_ui_style::Direction,
+    text_indent_bits: [u32; 2],
 }
 
 impl Key {
@@ -78,7 +80,7 @@ impl Key {
         let root_style = state.style(root);
         let container_height = super::collect::definite_content_height(state, root, width).to_bits();
         let dir = super::super::layout::text_direction(root_style);
-        let overflow = super::super::layout::line_overflow(root_style.text_overflow, width);
+        let overflow = super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, width);
         let read_styled = |node: u32, text: &str, style: &acacia_ui_style::ComputedStyle| {
             super::super::layout::text_measure_key(node, 0, text, style, dir, overflow)
         };
@@ -90,6 +92,11 @@ impl Key {
             owners: Vec::new(),
             alignment: root_style.text_align,
             boxes: Vec::new(),
+            direction: dir,
+            text_indent_bits: [
+                root_style.text_indent.resolve(0.0).to_bits(),
+                root_style.text_indent.resolve(100.0).to_bits(),
+            ],
         };
         for item in items {
             match item {

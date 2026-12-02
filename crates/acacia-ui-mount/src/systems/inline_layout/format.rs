@@ -1,8 +1,9 @@
 use acacia_core::Rect;
-use acacia_ui_style::{FontSizeFit, PseudoElement, TextOverflow};
+use acacia_ui_style::{Direction, FontSizeFit, PseudoElement, TextAlign, TextOverflow};
 use acacia_ui_text::{
-    BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow, PreparedText, ShapedLine,
-    ShapedText, ShapingSpan, TextShaper, fitted_size, prepare_inline_fragments,
+    BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow, PreparedText,
+    RichShapingOptions, RichSpan, ShapedLine, ShapedText, ShapingSpan, TextShaper, fitted_size,
+    prepare_inline_fragments,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -142,6 +143,16 @@ fn format_scaled(
     let root_style = state.style(root);
     let default_line_height = root_style.line_height.resolve(root_style.font_size * scale);
     let owner_spans = compute_owner_spans(state, root, &items);
+    let root_indent = super::super::layout::resolve_text_indent(root_style, width) * scale;
+    let root_rtl = super::super::layout::text_direction(root_style) == Direction::Rtl;
+    let mut first_line = LineBox::empty();
+    if root_indent != 0.0 {
+        if root_rtl {
+            first_line.rtl_indent = root_indent;
+        } else {
+            first_line.width = root_indent;
+        }
+    }
     let mut formatter = Formatter {
         state,
         root,
@@ -150,7 +161,7 @@ fn format_scaled(
         default_line_height,
         scale,
         elide,
-        lines: vec![LineBox::empty()],
+        lines: vec![first_line],
         glyphs: Vec::new(),
         boxes: Vec::new(),
         owner_spans,
@@ -296,6 +307,7 @@ impl Formatter<'_> {
         let line = self.current_line_mut();
         line.min_height = line.min_height.max(br_lh);
         line.has_content = true;
+        line.forced_break = true;
         self.start_line();
     }
 
@@ -304,7 +316,7 @@ impl Formatter<'_> {
         let metrics = super::edges::box_metrics(self.state, node, [width, height], self.width);
         let (lead_m, lead_bp, tail_bp, tail_m, _, _) = self.edge_run_summary(&eff_owners, global_idx, global_idx, true);
         let total_w = lead_m + lead_bp + metrics.margin_left + width + metrics.margin_right + tail_bp + tail_m;
-        if self.current_line().width > 0.0 && total_w > self.remaining_width() {
+        if self.current_line().has_content && total_w > self.remaining_width() {
             self.start_line();
         }
         let line = self.lines.len() - 1;
@@ -361,7 +373,7 @@ impl Formatter<'_> {
             self.state,
             items,
             InlinePreparation {
-                starts_after_content: self.current_line().width > 0.0,
+                starts_after_content: self.current_line().has_content,
                 preserve_trailing_space: followed_by_box,
             },
         );
@@ -392,9 +404,23 @@ impl Formatter<'_> {
         }
     }
 
+    fn push_shaped_lines(&mut self, items: &[InlineItem], lines: Vec<ShapedLine>) {
+        let mut prev_source = None;
+        for (line_offset, shaped_line) in lines.into_iter().enumerate() {
+            if line_offset > 0 {
+                if prev_source.is_some_and(|prev| prev != shaped_line.source_line) {
+                    self.current_line_mut().forced_break = true;
+                }
+                self.start_line();
+            }
+            prev_source = Some(shaped_line.source_line);
+            self.push_shaped_line(items, shaped_line, 0.0, 0.0);
+        }
+    }
+
     fn place_unified_text_group(&mut self, items: &[InlineItem], font_system: &mut FontSystem) {
         let mut shape = self.shape_items(items, self.remaining_width(), font_system);
-        if wrapped(&shape) && self.current_line().width > 0.0 {
+        if wrapped(&shape) && self.current_line().has_content {
             self.start_line();
             shape = self.shape_items(items, self.width, font_system);
         }
@@ -410,12 +436,27 @@ impl Formatter<'_> {
             }
             return;
         }
-        for (line_offset, shaped_line) in shape.lines.into_iter().enumerate() {
-            if line_offset > 0 {
-                self.start_line();
+        if shape.lines.len() > 1
+            && self.remaining_width() < self.width
+            && let Some((_, mut tail)) = split_items_after_line(items, &shape.lines[0])
+        {
+            let mut lines = shape.lines.into_iter();
+            let first = lines.next().expect("shape has lines");
+            let next_source = lines.next().map(|line| line.source_line);
+            let first_source = first.source_line;
+            self.push_shaped_line(items, first, 0.0, 0.0);
+            if next_source.is_some_and(|next| next != first_source) {
+                self.current_line_mut().forced_break = true;
             }
-            self.push_shaped_line(items, shaped_line, 0.0, 0.0);
+            trim_leading_space(&mut tail);
+            if !tail.is_empty() {
+                self.start_line();
+                let rest = self.shape_items(&tail, self.width, font_system);
+                self.push_shaped_lines(&tail, rest.lines);
+            }
+            return;
         }
+        self.push_shaped_lines(items, shape.lines);
     }
 
     fn place_edged_slice(
@@ -433,7 +474,7 @@ impl Formatter<'_> {
             let (lm, lbp, rbp, rm, _, _) = self.edge_run_summary(owners, global_start, global_end, true);
             if lm + lbp + rbp + rm > 0.0 {
                 let total = lm + lbp + rbp + rm;
-                if self.current_line().width > 0.0 && total > self.remaining_width() {
+                if self.current_line().has_content && total > self.remaining_width() {
                     self.start_line();
                 }
                 let line = self.lines.len() - 1;
@@ -473,7 +514,7 @@ impl Formatter<'_> {
         loop {
             let (lead_m, lead_bp, tail_bp, tail_m, clone_l, clone_r) =
                 self.edge_run_summary(owners, global_start, global_end, is_first_piece);
-            if self.current_line().width > 0.0 {
+            if self.current_line().has_content {
                 let first_lead = if is_first_piece { lead_m + lead_bp } else { clone_l };
                 let avail_no_close = (self.remaining_width() - first_lead - clone_r).max(0.0);
                 let probe = self.shape_items(&remaining_owned, avail_no_close, font_system);
@@ -556,10 +597,15 @@ impl Formatter<'_> {
             if num_lines == 0 {
                 break;
             }
+            let mut prev_source_line = None;
             for (line_offset, shaped_line) in shape.lines.into_iter().enumerate() {
                 if line_offset > 0 {
+                    if prev_source_line.is_some_and(|prev| prev != shaped_line.source_line) {
+                        self.current_line_mut().forced_break = true;
+                    }
                     self.start_line();
                 }
+                prev_source_line = Some(shaped_line.source_line);
                 let line = self.lines.len() - 1;
                 let (m_l, b_l, b_r, m_r) = self.record_line_owner_edges(
                     owners,
@@ -594,18 +640,27 @@ impl Formatter<'_> {
         for mut glyph in shaped_line.glyphs {
             let item_idx = glyph.metadata;
             glyph.metadata = 0;
-            let (node, raw_owners, pseudo) = match items.get(item_idx) {
+            let (node, raw_owners, pseudo, item_text) = match items.get(item_idx) {
                 Some(InlineItem::Text {
-                    node, owners, pseudo, ..
-                }) => (*node, owners.clone(), *pseudo),
+                    node,
+                    owners,
+                    pseudo,
+                    text,
+                }) => (*node, owners.clone(), *pseudo, Some(text.source())),
                 _ => continue,
             };
+            let is_word_separator = item_text
+                .and_then(|s| s.get(glyph.source_start..glyph.source_end))
+                .is_some_and(|s| !s.is_empty() && s.chars().all(is_inline_word_separator));
             let va_owner = if pseudo.is_none() && self.state.dom().node(node).is_text() {
                 raw_owners.last().copied().unwrap_or(self.root)
             } else {
                 node
             };
             let va_style = item_style(self.state, va_owner, pseudo);
+            let item_own_style = item_style(self.state, node, pseudo);
+            let underline_offset =
+                super::super::layout::resolve_underline_offset(item_own_style, item_own_style.font_size * self.scale);
             let p_style = parent_style(self.state, self.root, &raw_owners, va_owner, pseudo);
             let parent_fs = p_style.font_size * self.scale;
             let span_lh = va_style.line_height.resolve(va_style.font_size * self.scale);
@@ -631,6 +686,8 @@ impl Formatter<'_> {
                 span_descent: line_span_descent,
                 vertical_align: va_style.vertical_align,
                 delta_y,
+                is_word_separator,
+                underline_offset,
                 glyph,
             });
         }
@@ -657,7 +714,7 @@ impl Formatter<'_> {
             };
         }
         let wbr_text = PreparedText::verbatim("\u{200B}");
-        let spans: Vec<ShapingSpan<'_>> = items
+        let spans: Vec<RichSpan<'_>> = items
             .iter()
             .enumerate()
             .filter_map(|(item_idx, item)| match item {
@@ -667,31 +724,47 @@ impl Formatter<'_> {
                     }
                     let style = item_style(self.state, *node, *pseudo);
                     let font_size = style.font_size * self.scale;
-                    Some(ShapingSpan {
-                        text,
-                        family: (style.font_family != "sans-serif").then_some(style.font_family.as_str()),
-                        font_size,
-                        line_height: style.line_height.resolve(font_size),
-                        weight: style.font_weight,
-                        style: font_style(style),
-                        letter_spacing: style.letter_spacing.resolve(),
-                        word_spacing: style.word_spacing.resolve(),
-                        metadata: item_idx,
+                    Some(RichSpan {
+                        span: ShapingSpan {
+                            text,
+                            family: Some(style.font_family.as_str()),
+                            font_size,
+                            line_height: style.line_height.resolve(font_size),
+                            weight: style.font_weight,
+                            style: font_style(style),
+                            letter_spacing: style.letter_spacing.resolve(),
+                            word_spacing: style.word_spacing.resolve(),
+                            metadata: item_idx,
+                        },
+                        white_space: style.white_space,
+                        word_break: style.word_break,
+                        overflow_wrap: style.overflow_wrap,
+                        direction: style.direction,
+                        unicode_bidi: style.unicode_bidi,
+                        underline_offset: super::super::layout::resolve_underline_offset(style, font_size),
                     })
                 }
                 InlineItem::Wbr { node, .. } => {
                     let style = self.state.style(*node);
                     let font_size = style.font_size * self.scale;
-                    Some(ShapingSpan {
-                        text: &wbr_text,
-                        family: None,
-                        font_size,
-                        line_height: style.line_height.resolve(font_size),
-                        weight: style.font_weight,
-                        style: font_style(style),
-                        letter_spacing: 0.0,
-                        word_spacing: 0.0,
-                        metadata: item_idx,
+                    Some(RichSpan {
+                        span: ShapingSpan {
+                            text: &wbr_text,
+                            family: None,
+                            font_size,
+                            line_height: style.line_height.resolve(font_size),
+                            weight: style.font_weight,
+                            style: font_style(style),
+                            letter_spacing: 0.0,
+                            word_spacing: 0.0,
+                            metadata: item_idx,
+                        },
+                        white_space: style.white_space,
+                        word_break: style.word_break,
+                        overflow_wrap: style.overflow_wrap,
+                        direction: style.direction,
+                        unicode_bidi: style.unicode_bidi,
+                        underline_offset: None,
                     })
                 }
                 InlineItem::Break { .. } | InlineItem::Box { .. } => None,
@@ -706,21 +779,41 @@ impl Formatter<'_> {
         } else {
             width.max(0.0)
         };
-        shaper.shape_rich(
+        let mut shaped = shaper.shape_rich_styled(
             font_system,
             &spans,
-            self.breaks,
-            super::super::layout::text_direction(root_style),
-            overflow,
+            RichShapingOptions {
+                breaks: self.breaks,
+                direction: super::super::layout::text_direction(root_style),
+                overflow,
+                text_align: TextAlign::Left,
+                text_indent: 0.0,
+            },
             width,
-        )
+        );
+        for line in &mut shaped.lines {
+            if line.rtl {
+                let min_x = line.glyphs.iter().map(|g| g.layout_x).fold(f32::INFINITY, f32::min);
+                if min_x.is_finite() && min_x != 0.0 {
+                    for g in &mut line.glyphs {
+                        g.layout_x -= min_x;
+                        g.x -= min_x;
+                    }
+                    for dec in &mut line.decorations {
+                        dec.x -= min_x;
+                    }
+                }
+            }
+        }
+        shaped
     }
 
     fn line_overflow(&self, width: f32) -> LineOverflow {
-        match self.state.style(self.root).text_overflow {
-            TextOverflow::Ellipsis if self.elide => LineOverflow::Ellipsis { width: width.max(0.0) },
-            _ => LineOverflow::Clip,
+        if !self.elide {
+            return LineOverflow::Clip;
         }
+        let style = self.state.style(self.root);
+        super::super::layout::line_overflow(style.text_overflow, style.overflow().x, width)
     }
 
     fn start_line(&mut self) {
@@ -728,7 +821,8 @@ impl Formatter<'_> {
     }
 
     fn remaining_width(&self) -> f32 {
-        (self.width - self.current_line().width).max(0.0)
+        let cur = self.current_line();
+        (self.width - cur.rtl_indent - cur.width).max(0.0)
     }
 
     fn current_line(&self) -> &LineBox {
@@ -860,4 +954,11 @@ pub(super) fn shaped_line_width(line: &ShapedLine) -> f32 {
         .iter()
         .map(|glyph| glyph.layout_x + glyph.advance_width)
         .fold(0.0, f32::max)
+}
+
+fn is_inline_word_separator(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{0020}' | '\u{00a0}' | '\u{1361}' | '\u{10100}' | '\u{10101}' | '\u{1039f}' | '\u{1091f}'
+    )
 }

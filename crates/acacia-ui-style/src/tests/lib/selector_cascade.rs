@@ -774,7 +774,7 @@ fn aim1_new_properties_and_enums_cascade_and_inherit() {
     assert_eq!(child_style.list_style_position, ListStylePosition::Inside);
     assert_eq!(child_style.scrollbar_width, ScrollbarWidth::Thin);
     assert_eq!(child_style.scrollbar_color, parent_style.scrollbar_color);
-    assert_eq!(child_style.text_underline_offset, LengthPercentageAuto::Auto);
+    assert_eq!(child_style.text_underline_offset, LengthPercentageAuto::Px(4.0));
     assert_eq!(child_style.scrollbar_gutter, ScrollbarGutter::Auto);
     assert_eq!(child_style.float, Float::None);
 }

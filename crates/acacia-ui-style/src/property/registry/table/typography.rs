@@ -40,6 +40,18 @@ macro_rules! rows_typography {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
+        514, "unicode-bidi", UnicodeBidi -> unicode_bidi,
+            grammar keywords!(CssProperty::UnicodeBidi {
+                "normal" => UnicodeBidi::Normal,
+                "embed" => UnicodeBidi::Embed,
+                "isolate" => UnicodeBidi::Isolate,
+                "bidi-override" => UnicodeBidi::BidiOverride,
+                "isolate-override" => UnicodeBidi::IsolateOverride,
+                "plaintext" => UnicodeBidi::Plaintext,
+            }),
+            initial "normal",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
         }
     };
 }
