@@ -76,3 +76,61 @@ include!("events.rs");
 include!("queries.rs");
 include!("layers.rs");
 include!("enablement.rs");
+
+#[test]
+fn inspection_provider_captures_2d_bodies_colliders_joints_and_step_stats() {
+    use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
+    use acacia_physics_core::inspection::{PHYSICS_INSPECTION_DOMAIN, decode_physics_inspection};
+    use acacia_physics2d::components::{Joint2D, JointType2D};
+
+    let mut app = make_app();
+    app.add_resource(FixedTimestep {
+        fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        max_iterations: 1,
+        ..FixedTimestep::new()
+    });
+    let a = spawn_dynamic(&mut app, Vec2::ZERO);
+    let b = spawn_dynamic(&mut app, Vec2::new(2.0, 0.0));
+    let joint = app.world.spawn();
+    app.world.insert(
+        joint,
+        Joint2D {
+            body_a: a,
+            body_b: b,
+            joint_type: JointType2D::Fixed,
+            anchor_a: Vec2::ZERO,
+            anchor_b: Vec2::ZERO,
+            break_force: None,
+            break_torque: None,
+            enable_collision: false,
+            broken: false,
+        },
+    );
+
+    app.update();
+
+    let registry = InspectionRegistry::from_linked();
+    let session = PlaySessionId::fresh();
+    let reply = registry
+        .answer_capture(
+            Some(session),
+            1,
+            InspectionRequest {
+                session,
+                domain: PHYSICS_INSPECTION_DOMAIN.to_owned(),
+                query: Vec::new(),
+            },
+            &app.world,
+        )
+        .expect("expected capture reply");
+    let snapshot = decode_physics_inspection(&reply.records[0].payload).expect("decode physics inspection");
+    let dim2 = snapshot.dim2.expect("dim2 snapshot");
+    assert_eq!(dim2.dimension, 2);
+    assert_eq!(dim2.total_bodies, 2);
+    assert_eq!(dim2.active_bodies + dim2.sleeping_bodies, dim2.total_bodies);
+    assert_eq!(dim2.colliders, 2);
+    assert_eq!(dim2.joints, 1);
+    assert!(dim2.step.steps >= 1);
+    assert_eq!(dim2.worlds.len(), 1);
+}

@@ -116,7 +116,15 @@ fn serve(
                     cancellation,
                     error: None,
                 };
-                let outcome = runtime.invoke(*invocation, &mut progress);
+                let outcome = {
+                    let _span = tracing::info_span!(
+                        target: "acacia::import",
+                        "worker_execute_request",
+                        request_id,
+                    )
+                    .entered();
+                    runtime.invoke(*invocation, &mut progress)
+                };
                 let completed = input.complete(request_id);
                 progress.finish()?;
                 if let Err(message) = completed {

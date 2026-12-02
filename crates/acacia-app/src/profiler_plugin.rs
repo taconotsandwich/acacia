@@ -5,8 +5,8 @@ use web_time::Instant;
 
 use acacia_ecs::Phase;
 use acacia_ecs::resource::Resource;
-use acacia_ecs::schedule::{enable_profiling, take_frame_timings};
-use acacia_profiler::{FrameRecord, PhaseTimings, ProfilerConfig, ProfilerState, SystemTiming};
+use acacia_ecs::schedule::{enable_profiling, set_profiling_detail, take_frame_timings};
+use acacia_profiler::{PhaseTimings, ProfilerConfig, ProfilerDetailLevel, ProfilerFrame, ProfilerState, SystemTiming};
 
 use crate::App;
 use crate::plugin::Plugin;
@@ -28,7 +28,10 @@ struct ProfilerFrameCounter {
 }
 impl Resource for ProfilerFrameCounter {}
 
-struct ProfilerSchedulerState(bool);
+struct ProfilerSchedulerState {
+    enabled: bool,
+    detail_level: ProfilerDetailLevel,
+}
 impl Resource for ProfilerSchedulerState {}
 
 /// Staging area for delayed GPU timings, keyed by their original frame number.
@@ -58,35 +61,34 @@ pub fn profiler_frame_number(world: &acacia_ecs::World) -> Option<u64> {
 /// Plugin that collects per-frame timing data from the ECS scheduler.
 ///
 /// Inserts `ProfilerConfigRes` and `ProfilerStateRes` as resources and
-/// registers an exclusive system in `EarlyUpdate` that transfers the
-/// previous frame's timing data into the profiler ring buffer.
+/// registers exclusive systems in `EarlyUpdate` that sync configuration
+/// and finalize the previous frame's timing data into the profiler ring buffer.
 ///
 /// When the `profiler-gpu` feature is enabled, also inserts
 /// `PendingGpuPassTimings` so that the render system can deposit
-/// resolved GPU timings for inclusion in each `FrameRecord`.
+/// resolved GPU timings for inclusion in each `ProfilerFrame`.
 pub struct ProfilerPlugin;
 
 impl Plugin for ProfilerPlugin {
     fn build(&self, app: &mut App) {
         let config = ProfilerConfig::default();
         let enabled = config.enabled;
+        let detail_level = config.detail_level;
         let capacity = config.ring_buffer_capacity;
 
         app.add_resource(ProfilerConfigRes(config));
         app.add_resource(ProfilerStateRes(ProfilerState::new(capacity)));
         app.add_resource(ProfilerFrameCounter::default());
-        app.add_resource(ProfilerSchedulerState(enabled));
+        app.add_resource(ProfilerSchedulerState { enabled, detail_level });
 
         #[cfg(feature = "profiler-gpu")]
         {
             app.add_resource(PendingGpuPassTimings(Vec::new()));
         }
 
-        enable_profiling(enabled);
-        #[cfg(feature = "profiler-tracy")]
-        acacia_profiler::tracy::set_enabled(enabled);
+        sync_runtime_state(enabled, detail_level);
         if !enabled {
-            let _ = take_frame_timings();
+            drain_stale_data(app.world_mut());
         }
 
         app.add_exclusive_system(Phase::EarlyUpdate, profiler_sync_scheduler);
@@ -94,31 +96,70 @@ impl Plugin for ProfilerPlugin {
     }
 }
 
+trait WorldAccessExt {
+    fn world_mut(&mut self) -> &mut acacia_ecs::World;
+}
+
+impl WorldAccessExt for App {
+    fn world_mut(&mut self) -> &mut acacia_ecs::World {
+        &mut self.world
+    }
+}
+
+fn sync_runtime_state(enabled: bool, detail_level: ProfilerDetailLevel) {
+    enable_profiling(enabled);
+    set_profiling_detail(detail_level);
+    acacia_profiler::scope::set_enabled(enabled && detail_level == ProfilerDetailLevel::Detailed);
+    #[cfg(feature = "profiler-tracy")]
+    acacia_profiler::tracy::set_enabled(enabled);
+}
+
+fn drain_stale_data(world: &mut acacia_ecs::World) {
+    let _ = take_frame_timings();
+    acacia_profiler::scope::reset_thread_state();
+    #[cfg(feature = "profiler-gpu")]
+    if let Some(pending) = world.get_resource_mut::<PendingGpuPassTimings>() {
+        pending.0.clear();
+    }
+    #[cfg(not(feature = "profiler-gpu"))]
+    let _ = world;
+}
+
 fn profiler_sync_scheduler(world: &mut acacia_ecs::World) {
-    let enabled = world.resource::<ProfilerConfigRes>().0.enabled;
+    let (enabled, detail_level) = {
+        let config = &world.resource::<ProfilerConfigRes>().0;
+        (config.enabled, config.detail_level)
+    };
     // The scheduler chooses its profiled path before EarlyUpdate. An enable
     // transition here takes effect on the next frame, so this frame has no ID.
-    let active = world.resource::<ProfilerSchedulerState>().0 && enabled;
+    let active = world.resource::<ProfilerSchedulerState>().enabled && enabled;
     let counter = world.resource_mut::<ProfilerFrameCounter>();
     counter.previous = counter.current.take();
     if active {
         counter.current = Some(counter.next);
         counter.next += 1;
     }
-    let state = world.resource_mut::<ProfilerSchedulerState>();
-    if state.0 != enabled {
-        enable_profiling(enabled);
-        #[cfg(feature = "profiler-tracy")]
-        acacia_profiler::tracy::set_enabled(enabled);
+
+    let changed = {
+        let state = world.resource_mut::<ProfilerSchedulerState>();
+        let changed = state.enabled != enabled || state.detail_level != detail_level;
+        state.enabled = enabled;
+        state.detail_level = detail_level;
+        changed
+    };
+    if changed {
+        sync_runtime_state(enabled, detail_level);
         if !enabled {
-            let _ = take_frame_timings();
+            drain_stale_data(world);
         }
-        state.0 = enabled;
     }
 }
 
 fn profiler_finalize(world: &mut acacia_ecs::World) {
-    let enabled = world.resource::<ProfilerConfigRes>().0.enabled;
+    let (enabled, detail_level) = {
+        let config = &world.resource::<ProfilerConfigRes>().0;
+        (config.enabled, config.detail_level)
+    };
     if !enabled {
         return;
     }
@@ -126,9 +167,11 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
     #[cfg(feature = "profiler-tracy")]
     acacia_profiler::tracy::frame_mark();
 
-    // Anchor custom-span start times to this frame's collection point so
-    // SpanRecord.start_us is frame-relative (used by the Chrome/Perfetto export).
-    acacia_profiler::scope::set_frame_origin(Instant::now());
+    if detail_level == ProfilerDetailLevel::Detailed {
+        // Anchor custom-span start times to this frame's collection point so
+        // SpanRecord.start_us is frame-relative (used by the Chrome/Perfetto export).
+        acacia_profiler::scope::set_frame_origin(Instant::now());
+    }
 
     if let (Some(timing_data), Some(frame_number)) = (
         take_frame_timings(),
@@ -143,7 +186,7 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
             pre_render: dur_from_us(timing_data.phase_us[4]),
             render: dur_from_us(timing_data.phase_us[5]),
             post_render: dur_from_us(timing_data.phase_us[6]),
-            fixed_update_iterations: 0,
+            fixed_update_iterations: timing_data.fixed_update_iterations,
         };
 
         let systems: Vec<SystemTiming> = timing_data
@@ -152,25 +195,33 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
             .map(|st| SystemTiming {
                 name: st.name,
                 phase: st.phase,
+                start_us: st.start_us,
                 duration_us: st.duration_us,
                 thread_index: st.thread_index,
+                exclusive: st.exclusive,
             })
             .collect();
 
-        // Drain the custom spans (`scope!()` / ScopeGuard) recorded on this
-        // thread since the last frame. Empty when nothing is instrumented.
-        let spans = acacia_profiler::scope::take_spans();
+        let (spans, dropped_spans, counters, gauges) = if detail_level == ProfilerDetailLevel::Detailed {
+            let samples = acacia_profiler::scope::take_thread_samples();
+            (samples.spans, samples.dropped_spans, samples.counters, samples.gauges)
+        } else {
+            (Vec::new(), 0, Vec::new(), Vec::new())
+        };
 
-        let record = FrameRecord {
+        let frame = ProfilerFrame {
             frame_number,
             total_us: timing_data.total_us,
+            dropped_spans,
             phases,
             systems,
             spans,
+            counters,
+            gauges,
             gpu_passes: vec![],
         };
 
-        world.resource_mut::<ProfilerStateRes>().0.push(record);
+        world.resource_mut::<ProfilerStateRes>().0.push(frame);
     }
 
     #[cfg(feature = "profiler-gpu")]
@@ -180,6 +231,33 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
         for frame in timings {
             state.append_gpu_passes(frame.frame_number, frame.passes);
         }
+    }
+}
+
+#[cfg(test)]
+pub(crate) struct TestProfilerLockGuard {
+    _lock: std::sync::MutexGuard<'static, ()>,
+    prev_enabled: bool,
+}
+
+#[cfg(test)]
+impl Drop for TestProfilerLockGuard {
+    fn drop(&mut self) {
+        acacia_profiler::scope::reset_thread_state();
+        acacia_profiler::scope::set_enabled(self.prev_enabled);
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn lock_profiler_for_test(enabled: bool) -> TestProfilerLockGuard {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let prev = acacia_profiler::scope::is_enabled();
+    acacia_profiler::scope::reset_thread_state();
+    acacia_profiler::scope::set_enabled(enabled);
+    TestProfilerLockGuard {
+        _lock: guard,
+        prev_enabled: prev,
     }
 }
 

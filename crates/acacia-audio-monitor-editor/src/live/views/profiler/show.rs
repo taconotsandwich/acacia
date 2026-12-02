@@ -142,6 +142,9 @@ pub fn events_text(snapshot: &AudioInspection) -> String {
     let Some(events) = &snapshot.events else {
         return "The game runs no events.".to_owned();
     };
+    if events.instances.is_empty() {
+        return "The game runs no events.".to_owned();
+    }
     rows(
         events.instances.len(),
         "events",

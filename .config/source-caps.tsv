@@ -7,7 +7,7 @@
 # the source, replace a satisfied count with -, and delete rows with
 .agents/skills/acacia-check/scripts/covering.sh	-	1
 .config/just/ci/common.sh	-	15
-.config/just/ci/fixture.sh	-	7
+.config/just/ci/fixture.sh	-	4
 .config/just/ci/inputs.sh	-	8
 .config/just/ci/output.sh	-	2
 bindings/output/ffi_acacia_audio_plugin_api.rs	-	1
@@ -415,7 +415,7 @@ crates/acacia-editor-app/tests/integration/photometric_exposure.rs	-	1
 crates/acacia-editor-build/src/tests/mod.rs	-	1
 crates/acacia-editor-cli/src/tests/editor/mod.rs	-	3
 crates/acacia-editor-client/src/tests/proxy/mod.rs	-	4
-crates/acacia-editor-host/src/agentic/events.rs	-	6
+crates/acacia-editor-host/src/agentic/events.rs	-	5
 crates/acacia-editor-host/src/agentic/jobs/builtin.rs	-	7
 crates/acacia-editor-host/src/agentic/output.rs	-	1
 crates/acacia-editor-host/src/editor_services/build_pipeline.rs	-	1
@@ -951,7 +951,6 @@ dotnet/Acacia/Editor/AssetImportWorkerBootstrap.cs	-	1
 dotnet/Acacia/Editor/AssetPostprocessing.cs	-	1
 dotnet/Acacia/Editor/Authoring.cs	-	6
 dotnet/Acacia/Editor/CallbackEditorHostTransport.cs	-	1
-dotnet/Acacia/Editor/Diagnostics.cs	-	7
 dotnet/Acacia/Editor/EditorApi.cs	-	3
 dotnet/Acacia/Editor/EditorAssets.cs	-	6
 dotnet/Acacia/Editor/EditorDeclarations.cs	-	10
@@ -964,7 +963,7 @@ dotnet/Acacia/Editor/EditorPluginBootstrap.cs	-	2
 dotnet/Acacia/Editor/EditorPluginLiveHost.cs	-	1
 dotnet/Acacia/Editor/EditorPluginLoadContext.cs	-	1
 dotnet/Acacia/Editor/EditorPluginStartupSession.cs	-	16
-dotnet/Acacia/Editor/EditorRoutes.g.cs	-	48
+dotnet/Acacia/Editor/EditorRoutes.g.cs	-	49
 dotnet/Acacia/Editor/EditorToolHost.cs	-	2
 dotnet/Acacia/Editor/EditorWindowStateStore.cs	-	8
 dotnet/Acacia/Editor/Gizmos.cs	-	3
@@ -983,7 +982,6 @@ dotnet/Acacia/Editor/Terrain2D/Terrain2DShapeTool.Drawing.cs	-	1
 dotnet/Acacia/Editor/Terrain2D/Terrain2DShapeTool.Pointer.cs	-	3
 dotnet/Acacia/Editor/Terrain2D/Terrain2DShapeTool.cs	-	1
 dotnet/Acacia/Editor/Tests/AgenticToolTests.cs	-	20
-dotnet/Acacia/Editor/Tests/DiagnosticEventTests.cs	-	3
 dotnet/Acacia/Editor/Tests/EditorActionReadCallersTests.cs	-	1
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.ComponentEditors.cs	-	1
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.Declarations.cs	-	4
@@ -1080,9 +1078,7 @@ dotnet/Acacia/Engine/AudioInputTypes.cs	-	7
 dotnet/Acacia/Engine/AudioInspection.cs	-	10
 dotnet/Acacia/Engine/AudioInspectionReader.cs	-	21
 dotnet/Acacia/Engine/AudioListeners.cs	-	6
-dotnet/Acacia/Engine/AudioLiveCodec.cs	-	25
 dotnet/Acacia/Engine/AudioLiveEdit.cs	-	4
-dotnet/Acacia/Engine/AudioLiveUpdate.cs	-	16
 dotnet/Acacia/Engine/AudioMemory.cs	-	5
 dotnet/Acacia/Engine/AudioMidiSampler.cs	-	8
 dotnet/Acacia/Engine/AudioMix.cs	-	1
@@ -1378,7 +1374,6 @@ dotnet/Acacia/Engine/Tests/AudioGranularTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioInputTests.cs	-	20
 dotnet/Acacia/Engine/Tests/AudioInspectionTests.cs	-	6
 dotnet/Acacia/Engine/Tests/AudioListenerTests.cs	-	12
-dotnet/Acacia/Engine/Tests/AudioLiveUpdateTests.cs	-	26
 dotnet/Acacia/Engine/Tests/AudioMixerSettingsTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioModulationTests.cs	-	19
 dotnet/Acacia/Engine/Tests/AudioOscillatorTests.cs	-	1

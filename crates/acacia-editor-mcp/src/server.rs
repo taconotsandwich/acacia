@@ -6,7 +6,7 @@
 //! stay where they are.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, ListToolsResult,
@@ -15,6 +15,7 @@ use rmcp::model::{
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::{Value, json};
+use tracing::Instrument;
 
 use crate::tools;
 use acacia_editor_client::EditorClient;
@@ -90,31 +91,48 @@ impl ServerHandler for EditorMcpServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        let started = Instant::now();
         let name = request.name.into_owned();
-        let mut arguments = Value::Object(request.arguments.unwrap_or_default());
-        if self.read_only && name == "editor.run" {
-            arguments["readOnly"] = json!(true);
-        }
-        let request = match tools::build_request(&name, &arguments) {
-            Ok(request) => request,
-            Err(message) => {
-                return Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into());
+        let span = tracing::info_span!(
+            target: "acacia::mcp",
+            "mcp_call_tool",
+            tool = %name,
+        );
+        async move {
+            let mut arguments = Value::Object(request.arguments.unwrap_or_default());
+            if self.read_only && name == "editor.run" {
+                arguments["readOnly"] = json!(true);
             }
-        };
-        let operation = async {
-            let mut proxy = self.proxy.fork();
-            tools::call_tool(&mut proxy, &name, &request).await
-        };
-        // Poll cancellation and the deadline before the operation. Timeout's
-        // inner-first polling could submit an expired edit when a connection
-        // becomes ready together with the deadline.
-        let result = tokio::select! {
-            biased;
-            _ = context.ct.cancelled() => return Ok(interrupted("cancelled")),
-            _ = tokio::time::sleep(REQUEST_TIMEOUT) => return Ok(interrupted("timed out after 35 seconds")),
-            result = operation => result,
-        };
-        Ok(result.into())
+            let request = match tools::build_request(&name, &arguments) {
+                Ok(request) => request,
+                Err(message) => {
+                    return Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into());
+                }
+            };
+            let operation = async {
+                let mut proxy = self.proxy.fork();
+                tools::call_tool(&mut proxy, &name, &request).await
+            };
+            // Poll cancellation and the deadline before the operation. Timeout's
+            // inner-first polling could submit an expired edit when a connection
+            // becomes ready together with the deadline.
+            let result = tokio::select! {
+                biased;
+                _ = context.ct.cancelled() => return Ok(interrupted("cancelled")),
+                _ = tokio::time::sleep(REQUEST_TIMEOUT) => return Ok(interrupted("timed out after 35 seconds")),
+                result = operation => result,
+            };
+            tracing::info!(
+                target: "acacia::mcp",
+                tool = %name,
+                elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
+                is_error = result.is_error.unwrap_or(false),
+                "mcp tool call completed"
+            );
+            Ok(result.into())
+        }
+        .instrument(span)
+        .await
     }
 }
 

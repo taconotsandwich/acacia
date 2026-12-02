@@ -2,6 +2,7 @@ use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D, Mut};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::{Affine3A, Quat, Vec3};
 
 use crate::components::Rigidbody3D;
@@ -23,7 +24,9 @@ pub fn physics_writeback(
     mut query: WritebackQuery<'_>,
     physics_world: Res<PhysicsWorld3D>,
     parent_transforms: Res<PhysicsParentTransformCache3D>,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim3, PhysicsPhase::Writeback);
     for (entity, rb, mut transform, mut global_transform, maybe_parent) in query.iter_mut() {
         if rb.body_type == BodyType::Static {
             continue;

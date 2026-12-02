@@ -36,7 +36,7 @@ fn settings() -> BTreeMap<&'static str, &'static str> {
     BTreeMap::from([
         ("ACACIA_CONTAINER_GPU", "1"),
         ("ACACIA_HEADLESS", "0"),
-        ("ACACIA_PROFILE_INTERVAL", "1"),
+        ("ACACIA_PROFILE_INTERVAL", "0.25"),
         ("ACACIA_REGISTRY_TLS_VERIFY", "true"),
         ("ACACIA_SERVER_BINARY", "AcaciaServer"),
     ])

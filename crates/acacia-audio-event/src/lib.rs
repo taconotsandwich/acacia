@@ -10,20 +10,20 @@ pub mod event;
 
 pub mod inspection;
 pub use inspection::{
-    AudioBeatInspection, AudioBuiltinParameterInspection, AudioEventInspection, AudioEventParameterInspection,
-    AudioEventsInspection, AudioInspection, AudioListenerInspection, AudioObjectInspection, AudioPluginInspection,
-    AudioProcessorInspection, AudioProcessorsInspection, BusAnalysisInspection, DeliveryInspection,
-    HapticBusInspection, LoudnessInspection, MAX_AUDIO_INSPECTION_BYTES, MAX_SPECTRUM_BANDS, MixInspection,
-    OutputInspection, ReflectInspection, SecondaryOutputInspection, SpectrumInspection, SyncInspection,
-    VoiceContributionInspection, VoicePathInspection,
+    AUDIO_EDIT_RESULT_ENTITY, AUDIO_INSPECTION_DOMAIN, AUDIO_SNAPSHOT_ENTITY, AudioBeatInspection,
+    AudioBuiltinParameterInspection, AudioEventInspection, AudioEventParameterInspection, AudioEventsInspection,
+    AudioInspection, AudioInspectionProvider, AudioListenerInspection, AudioLiveCaptureResource, AudioObjectInspection,
+    AudioPluginInspection, AudioProcessorInspection, AudioProcessorsInspection, BusAnalysisInspection,
+    DeliveryInspection, HapticBusInspection, LoudnessInspection, MAX_AUDIO_INSPECTION_BYTES, MAX_AUDIO_LIVE_EDIT_BYTES,
+    MAX_SPECTRUM_BANDS, MixInspection, OutputInspection, ReflectInspection, STALE_AUDIO_RUNTIME_PREFIX,
+    ScopedAudioEdit, SecondaryOutputInspection, SpectrumInspection, SyncInspection, VoiceContributionInspection,
+    VoicePathInspection, apply_audio_command_json, apply_audio_command_result, audio_inspection_provider,
+    audio_runtime_id, capture_audio_inspection, decode_audio_command_records, decode_audio_inspection_record,
+    encode_audio_edit, encode_scoped_audio_edit, ensure_linked_audio_inspection_registered,
+    is_stale_audio_runtime_error,
 };
 pub mod live_update;
-pub use live_update::{
-    AudioLiveCaptureHost, AudioLiveCommand, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult, AudioLiveErrorCode,
-    AudioLiveOutcome, AudioLiveRequest, AudioLiveResponse, AudioLiveSession, MAX_AUDIO_LIVE_REQUEST_BYTES,
-};
-#[cfg(not(target_arch = "wasm32"))]
-pub use live_update::{AudioLiveUpdate, AudioLiveUpdateOptions, AudioLiveUpdateStatus};
+pub use live_update::{AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult};
 
 pub mod plugin;
 mod session;

@@ -105,9 +105,20 @@ impl Board {
                 Some(posted) => {
                     let changed = posted.status != job.status
                         || job.result.is_some()
-                        || (job.cancellation_requested && !posted.cancellation_requested);
+                        || (job.cancellation_requested && !posted.cancellation_requested)
+                        || (posted.started_at_ms.is_none() && job.started_at_ms.is_some())
+                        || (posted.duration_ms != job.duration_ms && job.duration_ms.is_some());
                     posted.status = job.status;
                     posted.cancellation_requested |= job.cancellation_requested;
+                    if posted.queued_at_ms == 0 {
+                        posted.queued_at_ms = job.queued_at_ms;
+                    }
+                    if posted.started_at_ms.is_none() {
+                        posted.started_at_ms = job.started_at_ms;
+                    }
+                    if job.duration_ms.is_some() {
+                        posted.duration_ms = job.duration_ms;
+                    }
                     if job.result.is_some() {
                         posted.result = job.result;
                     }

@@ -20,7 +20,8 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project" }
-acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor", features = ["trace"] }
+tracing.workspace = true
 acacia-import-cli = { path = "../acacia-import-cli", default-features = false, optional = true }
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", default-features = false, optional = true }

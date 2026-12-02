@@ -42,6 +42,7 @@ impl WorkerClient {
         canceled: Arc<AtomicBool>,
         deadline: Instant,
     ) -> Result<Self, String> {
+        let _span = tracing::info_span!(target: "acacia::test_runner", "test_worker_spawn").entered();
         if canceled.load(std::sync::atomic::Ordering::Acquire) {
             return Err("test worker startup canceled".into());
         }

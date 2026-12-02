@@ -146,8 +146,8 @@ impl StoragePool {
         self.update_measurements();
         #[cfg(feature = "profiler")]
         {
-            acacia_profiler::scope::counter("tween_spare_storage_bytes", self.retained_bytes as u64);
-            acacia_profiler::scope::counter("tween_spare_storage_limit_bytes", self.byte_limit as u64);
+            acacia_profiler::scope::gauge_static("tween_spare_storage_bytes", self.retained_bytes as f64);
+            acacia_profiler::scope::gauge_static("tween_spare_storage_limit_bytes", self.byte_limit as f64);
         }
     }
 }

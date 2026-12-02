@@ -15,13 +15,18 @@ authoring = [
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-inspection = { path = "../acacia-inspection" }
 bitflags.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
 serde = { workspace = true, features = ["derive"] }
+uuid.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time = "=1.1.0"
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }

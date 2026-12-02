@@ -277,6 +277,12 @@ pub struct AgenticJob {
     pub cancellation_requested: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub result: Option<Value>,
+    #[serde(default)]
+    pub queued_at_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<f64>,
 }
 
 pub fn request(api: &str, arguments: Value) -> Result<crate::EditorHostRequest, String> {

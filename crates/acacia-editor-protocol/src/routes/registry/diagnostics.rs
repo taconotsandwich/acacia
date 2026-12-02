@@ -91,4 +91,181 @@ route_group! {
         refresh: [],
         notes: [],
     }
+    DIAGNOSTICS_EDITOR_PROFILER_TARGET => DiagnosticsEditorProfilerTarget {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.Target",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerTarget),
+        ),
+        description: "Read or set the active profiler inspection target.",
+        arguments: [
+            (
+                "value",
+                "\"EditorViewport\" | \"PlayMode\" | \"Remote\"",
+                false,
+                "Target profiler source to select; omitted reads the active target."
+            ),
+        ],
+        result: "\"EditorViewport\" | \"PlayMode\" | \"Remote\"",
+        requirements: [],
+        refresh: [],
+        notes: ["Setting a target pins it against automatic Play switches and clears frame selection."],
+    }
+    DIAGNOSTICS_EDITOR_PROFILER_CONFIG => DiagnosticsEditorProfilerConfig {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.Config",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerConfig),
+        ),
+        description: "Read or update the active profiler target configuration.",
+        arguments: [
+            (
+                "value",
+                "object { enabled?: bool, \
+                 detailLevel?: \"Minimal\" | \"Standard\" | \"Detailed\", \
+                 gpuProfiling?: bool, ringBufferCapacity?: u64 }",
+                false,
+                "Profiler configuration fields to update; omitted reads current config."
+            ),
+        ],
+        result: "object { enabled: bool, \
+                 detailLevel: \"Minimal\" | \"Standard\" | \"Detailed\", \
+                 gpuProfiling: bool, ringBufferCapacity: u64 }",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT => DiagnosticsEditorProfilerGetSnapshot {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.GetSnapshot",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetSnapshot),
+        ),
+        description: "Capture frame summaries and selected frame detail from the active profiler target.",
+        arguments: [
+            ("frameId", "u64", false, "Frame number to detail; omitted selects the latest frame."),
+        ],
+        result: "object { target: \"EditorViewport\" | \"PlayMode\" | \"Remote\", \
+                 summaries: list<object { frameNumber: u64, totalUs: f64 }>, \
+                 selectedFrame: object { frameNumber: u64, totalUs: f64, droppedSpans: u64, \
+                 phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, \
+                 lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, \
+                 fixedUpdateIterations: u64 }, \
+                 systems: list<object { name: string, phase: string, startUs: f64, \
+                 durationUs: f64, threadIndex: u64, exclusive: bool }>, \
+                 spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, \
+                 counters: list<object { name: string, value: i64 }>, \
+                 gauges: list<object { name: string, value: f64 }>, \
+                 gpuPasses: list<object { name: string, durationUs: f64 }> } | null }",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    DIAGNOSTICS_EDITOR_PROFILER_GET_FRAME => DiagnosticsEditorProfilerGetFrame {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.GetFrame",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetFrame),
+        ),
+        description: "Read detailed telemetry for one captured frame on the active profiler target.",
+        arguments: [
+            ("frameId", "u64", true, "Frame number to read."),
+        ],
+        result: "object { frameNumber: u64, totalUs: f64, droppedSpans: u64, \
+                 phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, \
+                 lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, \
+                 fixedUpdateIterations: u64 }, \
+                 systems: list<object { name: string, phase: string, startUs: f64, \
+                 durationUs: f64, threadIndex: u64, exclusive: bool }>, \
+                 spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, \
+                 counters: list<object { name: string, value: i64 }>, \
+                 gauges: list<object { name: string, value: f64 }>, \
+                 gpuPasses: list<object { name: string, durationUs: f64 }> }",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    DIAGNOSTICS_EDITOR_PROFILER_GET_FRAMES => DiagnosticsEditorProfilerGetFrames {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.GetFrames",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetFrames),
+        ),
+        description: "Read detailed telemetry for an inclusive frame range on the active profiler target.",
+        arguments: [
+            ("range", "object { startFrame: u64, endFrame: u64 }", true, "Inclusive frame range."),
+        ],
+        result: "list<object { frameNumber: u64, totalUs: f64, droppedSpans: u64, \
+                 phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, \
+                 lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, \
+                 fixedUpdateIterations: u64 }, \
+                 systems: list<object { name: string, phase: string, startUs: f64, \
+                 durationUs: f64, threadIndex: u64, exclusive: bool }>, \
+                 spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, \
+                 counters: list<object { name: string, value: i64 }>, \
+                 gauges: list<object { name: string, value: f64 }>, \
+                 gpuPasses: list<object { name: string, durationUs: f64 }> }>",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    DIAGNOSTICS_EDITOR_PROFILER_CLEAR => DiagnosticsEditorProfilerClear {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.Clear",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerClear),
+        ),
+        description: "Clear captured frames on the active profiler target.",
+        arguments: [],
+        result: "command result",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    DIAGNOSTICS_EDITOR_PROFILER_PAUSE => DiagnosticsEditorProfilerPause {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.Pause",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerPause),
+        ),
+        description: "Pause profiler sample recording on the active profiler target.",
+        arguments: [],
+        result: "command result",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    DIAGNOSTICS_EDITOR_PROFILER_RESUME => DiagnosticsEditorProfilerResume {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.Resume",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerResume),
+        ),
+        description: "Resume profiler sample recording on the active profiler target.",
+        arguments: [],
+        result: "command result",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    DIAGNOSTICS_EDITOR_PROFILER_EXPORT_CHROME_TRACE => DiagnosticsEditorProfilerExportChromeTrace {
+        api: "Acacia.Editor.Diagnostics.EditorProfiler.ExportChromeTrace",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerExportChromeTrace),
+        ),
+        description: "Export captured frames from the active profiler target as Chrome trace JSON.",
+        arguments: [
+            (
+                "range",
+                "object { startFrame: u64, endFrame: u64 }",
+                false,
+                "Optional inclusive frame range; omitted exports all captured frames."
+            ),
+        ],
+        result: "string",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
 }

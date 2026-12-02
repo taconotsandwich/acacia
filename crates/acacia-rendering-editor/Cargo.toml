@@ -17,6 +17,7 @@ host = [
     "dep:acacia-image",
     "dep:acacia-node",
     "dep:acacia-profiler",
+    "acacia-profiler?/export",
     "dep:acacia-shader",
     "dep:acacia-window",
     "dep:acacia-editor",

@@ -4,8 +4,9 @@
 //! after the physics step completes.
 
 use acacia_core::PhysicsEventPhase;
-use acacia_ecs::system::param::{EventWriter, ResMut};
+use acacia_ecs::system::param::{EventWriter, Res, ResMut};
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase, ValueShape, entity_to_u64};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
 use crate::resources::PhysicsWorld3D;
@@ -79,7 +80,9 @@ pub fn physics_publish_events_3d(
     mut trigger_writer: EventWriter<TriggerEvent3D>,
     mut joint_broken_writer: EventWriter<JointBrokenEvent3D>,
     mut engine_events: Option<ResMut<EngineEventQueue>>,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim3, PhysicsPhase::Publish);
     for ev in physics_world.drain_collision_events() {
         if let Some(queue) = engine_events.as_deref_mut() {
             push_collision_3d(queue, &ev);

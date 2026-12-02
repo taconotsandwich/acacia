@@ -26,10 +26,35 @@ pub struct EditorSurfaceMetrics {
     pub game_view: Option<RenderBufferMetrics>,
 }
 
+#[derive(Clone, Debug)]
 pub struct ProfilerPanelUpdate {
     pub snapshot: ProfilerSnapshot,
+    pub target: acacia_profiler::ProfilerTarget,
+    pub config: acacia_profiler::ProfilerConfig,
     pub follow_live: bool,
     pub enabled: bool,
+    pub counters: Vec<crate::profiler_metrics_projection::CounterRow>,
+    pub gauges: Vec<crate::profiler_metrics_projection::GaugeRow>,
+    pub target_note: Option<String>,
+}
+
+impl Default for ProfilerPanelUpdate {
+    fn default() -> Self {
+        Self {
+            snapshot: ProfilerSnapshot {
+                target: acacia_profiler::ProfilerTarget::EditorViewport,
+                summaries: Vec::new(),
+                selected_frame: None,
+            },
+            target: acacia_profiler::ProfilerTarget::EditorViewport,
+            config: acacia_profiler::ProfilerConfig::default(),
+            follow_live: true,
+            enabled: false,
+            counters: Vec::new(),
+            gauges: Vec::new(),
+            target_note: None,
+        }
+    }
 }
 
 pub struct EditorFrameUpdate {
@@ -66,12 +91,18 @@ impl RenderCoordinator {
         let profiler_visible = dock.is_profiler_visible();
         let input_visible = dock.is_panel_visible(acacia_editor::panels::INPUT_DEBUGGER);
         session.set_play_input_view(input_visible);
+        session.sync_profiler_target_with_play();
+        let active_target = session.presentation().profiler.target;
         // The engine's profiler config is the one record of whether frames are
         // captured; a profiler that records nothing has none to follow, and a
         // hidden scene view draws no frames worth following.
-        let profiling = self.profiling_enabled();
-        let profiler_drives_render =
-            viewport_visible && profiler_visible && profiling && session.presentation().profiler.follow_live;
+        let viewport_config = self.profiler_config();
+        let profiling = viewport_config.enabled;
+        let profiler_drives_render = viewport_visible
+            && profiler_visible
+            && active_target == acacia_profiler::ProfilerTarget::EditorViewport
+            && profiling
+            && session.presentation().profiler.follow_live;
         let stepping = play_should_step_state(session.play_session_state());
         let fly_dir = input.fly_dir();
         let shared_game_view_surface =
@@ -144,12 +175,73 @@ impl RenderCoordinator {
             },
         });
         surfaces.play_error = surfaces.play_error.or(step_error);
+        session.sync_profiler_target_with_play();
         let profiler = profiler_visible.then(|| {
-            let view = &session.presentation().profiler;
-            ProfilerPanelUpdate {
-                snapshot: self.profiler_snapshot(if view.follow_live { None } else { view.selected }),
-                follow_live: view.follow_live,
-                enabled: profiling,
+            let (target, selected, follow_live, view_gpu, view_detail) = {
+                let view = &session.presentation().profiler;
+                (
+                    view.target,
+                    if view.follow_live { None } else { view.selected },
+                    view.follow_live,
+                    view.gpu_profiling,
+                    view.detail_level,
+                )
+            };
+            match target {
+                acacia_profiler::ProfilerTarget::EditorViewport => {
+                    let snapshot = self.profiler_snapshot(selected);
+                    let (counters, gauges) = crate::profiler_metrics_projection::extract_counters_and_gauges(
+                        snapshot.selected_frame.as_ref(),
+                    );
+                    ProfilerPanelUpdate {
+                        snapshot,
+                        target,
+                        config: viewport_config.clone(),
+                        follow_live,
+                        enabled: viewport_config.enabled,
+                        counters,
+                        gauges,
+                        target_note: None,
+                    }
+                }
+                acacia_profiler::ProfilerTarget::PlayMode | acacia_profiler::ProfilerTarget::Remote => {
+                    match session.tick_inspected_profiler(target, selected) {
+                        Ok((config, snapshot)) => {
+                            let (counters, gauges) = crate::profiler_metrics_projection::extract_counters_and_gauges(
+                                snapshot.selected_frame.as_ref(),
+                            );
+                            ProfilerPanelUpdate {
+                                snapshot,
+                                enabled: config.enabled,
+                                config,
+                                target,
+                                follow_live,
+                                counters,
+                                gauges,
+                                target_note: None,
+                            }
+                        }
+                        Err(note) => ProfilerPanelUpdate {
+                            snapshot: ProfilerSnapshot {
+                                target,
+                                summaries: Vec::new(),
+                                selected_frame: None,
+                            },
+                            target,
+                            config: acacia_profiler::ProfilerConfig {
+                                enabled: false,
+                                detail_level: view_detail,
+                                gpu_profiling: view_gpu,
+                                ring_buffer_capacity: viewport_config.ring_buffer_capacity,
+                            },
+                            follow_live,
+                            enabled: false,
+                            counters: Vec::new(),
+                            gauges: Vec::new(),
+                            target_note: Some(note),
+                        },
+                    }
+                }
             }
         });
         EditorFrameUpdate {

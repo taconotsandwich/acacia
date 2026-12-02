@@ -18,13 +18,19 @@ pub fn identity(entity: Uuid, graph_revision: Option<GraphRevision>) -> Inspecti
     }
 }
 
+/// Encode one domain-level summary [`InspectionRecord`] under [`Uuid::nil()`].
+pub fn summary_record(payload: Vec<u8>) -> InspectionRecord {
+    InspectionRecord {
+        identity: identity(Uuid::nil(), None),
+        payload,
+    }
+}
+
 /// Encode a shared [`PlaybackHistory`] summary record under [`Uuid::nil()`].
 pub fn history_record(history: &PlaybackHistory) -> Result<InspectionRecord, String> {
-    Ok(InspectionRecord {
-        identity: identity(Uuid::nil(), None),
-        payload: typed_payload::encode(PLAYBACK_HISTORY_PAYLOAD, &history.entries())
-            .map_err(|error| error.to_string())?,
-    })
+    Ok(summary_record(
+        typed_payload::encode(PLAYBACK_HISTORY_PAYLOAD, &history.entries()).map_err(|error| error.to_string())?,
+    ))
 }
 
 /// One domain's way of reading and commanding a running world for an inspector.

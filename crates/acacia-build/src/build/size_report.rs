@@ -11,6 +11,8 @@
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
+use acacia_editor_protocol::build::{BundleSizeGroup, BundleSizeSummary};
+
 use super::BuildContext;
 use crate::platform::TargetPlatform;
 
@@ -51,18 +53,45 @@ struct BundleScan {
     total_bytes: u64,
 }
 
-/// Print the bundle size report. Never fails the build.
-pub(super) fn step_size_report(ctx: &BuildContext, bundle_dir: &Path, options: &SizeReportOptions) {
+impl BundleScan {
+    fn to_summary(&self) -> BundleSizeSummary {
+        BundleSizeSummary {
+            root: self.root.display().to_string(),
+            exe_bytes: self.exe_bytes,
+            staticlib_bytes: self.staticlib_bytes,
+            scripts_bytes: self.scripts_bytes,
+            data_bytes: self.data_bytes,
+            groups: self
+                .groups
+                .iter()
+                .map(|group| BundleSizeGroup {
+                    name: group.name.clone(),
+                    bytes: group.bytes,
+                })
+                .collect(),
+            other_bytes: self.other_bytes,
+            total_bytes: self.total_bytes,
+        }
+    }
+}
+
+/// Print the bundle size report and return its structured summary. Never fails the build.
+pub(super) fn step_size_report(
+    ctx: &BuildContext,
+    bundle_dir: &Path,
+    options: &SizeReportOptions,
+) -> Option<BundleSizeSummary> {
     let layout = resolve_layout(bundle_dir, &ctx.product_name(), ctx.target);
     let scan = match scan_bundle(&layout) {
         Ok(scan) => scan,
         Err(error) => {
             eprintln!("warning: bundle size report skipped: {error}");
-            return;
+            return None;
         }
     };
 
     print_full_table(&scan, options);
+    Some(scan.to_summary())
 }
 
 /// Locate the executable, scripts, and data paths for whichever layout the

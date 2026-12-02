@@ -115,6 +115,7 @@ default	-	-	acacia-paths	-	-	300	none	none
 default	-	-	acacia-persistence-editor	test|-p|acacia-persistence-editor|--features|runtime	-	600	none	none
 default	-	-	acacia-play-child	-	-	600	play-child	none
 default	-	-	acacia-post	test|-p|acacia-post|--features|post3d	-	600	none	none
+default	-	-	acacia-process-supervisor	test|-p|acacia-process-supervisor|--features|trace	-	600	none	none
 default	-	-	acacia-project	-	-	300	none	none
 default	-	-	acacia-render	-	-	1200	none	gpu-adapter
 default	-	-	acacia-rendering-editor	test|-p|acacia-rendering-editor|--features|runtime,host,test-support,test-control,rendering3d-test-support,ui-test-support,import-worker-fixtures	-	1200	import-worker-play-child	gpu-adapter

@@ -31,13 +31,15 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-inspection = { path = "../acacia-inspection" }
+acacia-inspection = { path = "../acacia-inspection", features = ["profiler", "remote"] }
+acacia-profiler = { path = "../acacia-profiler" }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-rendering", "acacia-ui"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }

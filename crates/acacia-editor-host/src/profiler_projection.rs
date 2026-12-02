@@ -1,4 +1,4 @@
-use acacia_profiler::{FrameDetail, FrameSummary};
+use acacia_profiler::{ProfilerFrame, ProfilerFrameSummary};
 const FRAME_BUDGET_US: f64 = 16_600.0;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -45,7 +45,7 @@ fn fmt_ms(us: f64) -> String {
 
 /// Timeline bars for the recent frames. Heights normalize to the tallest frame
 /// in the window; over-budget frames flag red; `selected` marks the pinned bar.
-pub fn frame_summary_rows(summaries: &[FrameSummary], selected: Option<u64>) -> Vec<FrameSummaryRow> {
+pub fn frame_summary_rows(summaries: &[ProfilerFrameSummary], selected: Option<u64>) -> Vec<FrameSummaryRow> {
     let max_us = summaries.iter().map(|s| s.total_us).fold(0.0_f64, f64::max).max(1.0);
     summaries
         .iter()
@@ -59,7 +59,7 @@ pub fn frame_summary_rows(summaries: &[FrameSummary], selected: Option<u64>) -> 
 }
 
 /// The 7 scheduler phases with bars normalized to the longest phase.
-pub fn phase_rows(detail: &FrameDetail) -> Vec<PhaseRow> {
+pub fn phase_rows(detail: &ProfilerFrame) -> Vec<PhaseRow> {
     let max_us = detail.phases.iter().map(|(_, us)| us).fold(0.0_f64, f64::max).max(1.0);
     detail
         .phases
@@ -73,7 +73,7 @@ pub fn phase_rows(detail: &FrameDetail) -> Vec<PhaseRow> {
 }
 
 /// Per-system timings, longest-first, bars normalized to the longest system.
-pub fn system_rows(detail: &FrameDetail) -> Vec<SystemRow> {
+pub fn system_rows(detail: &ProfilerFrame) -> Vec<SystemRow> {
     let mut systems = detail.systems.clone();
     systems.sort_by(|a, b| {
         b.duration_us
@@ -93,7 +93,7 @@ pub fn system_rows(detail: &FrameDetail) -> Vec<SystemRow> {
 }
 
 /// Custom spans in recorded order, depth preserved for tree indentation.
-pub fn span_rows(detail: &FrameDetail) -> Vec<SpanRow> {
+pub fn span_rows(detail: &ProfilerFrame) -> Vec<SpanRow> {
     detail
         .spans
         .iter()
@@ -106,7 +106,7 @@ pub fn span_rows(detail: &FrameDetail) -> Vec<SpanRow> {
 }
 
 /// GPU pass timings.
-pub fn gpu_pass_rows(detail: &FrameDetail) -> Vec<GpuPassRow> {
+pub fn gpu_pass_rows(detail: &ProfilerFrame) -> Vec<GpuPassRow> {
     detail
         .gpu_passes
         .iter()
@@ -118,7 +118,7 @@ pub fn gpu_pass_rows(detail: &FrameDetail) -> Vec<GpuPassRow> {
 }
 
 /// Selected-frame summary line, e.g. "Frame 1234 | 16.20 ms (61 fps)".
-pub fn profiler_status(detail: &FrameDetail) -> String {
+pub fn profiler_status(detail: &ProfilerFrame) -> String {
     let ms = detail.total_us / 1000.0;
     let fps = if detail.total_us > 0.0 {
         1_000_000.0 / detail.total_us

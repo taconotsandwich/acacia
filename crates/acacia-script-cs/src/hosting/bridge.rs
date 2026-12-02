@@ -10,6 +10,8 @@ use crate::dispatch::ScriptDispatcher;
 mod assembly_lifecycle;
 #[path = "bridge/callback.rs"]
 mod callback;
+#[path = "bridge/ffi_metrics.rs"]
+mod ffi_metrics;
 #[path = "bridge/input_handlers.rs"]
 mod input_handlers;
 pub use input_handlers::InputHandlerInfo;

@@ -133,6 +133,38 @@ fn run_watches_on_request_and_never_during_a_smoke_run() {
     assert!(Cli::try_parse_from(["acacia", "run", "--watch", "--smoke-seconds", "1"]).is_err());
 }
 
+#[cfg(feature = "run")]
+#[test]
+fn run_parses_optional_inspect_address() {
+    let default_inspect = Cli::try_parse_from(["acacia", "run", "--inspect", "--target", "web"])
+        .expect("run --inspect --target web should parse");
+    assert!(matches!(
+        default_inspect.command,
+        Commands::Run {
+            inspect: Some(ref addr),
+            target: Some(ref target),
+            ..
+        } if addr == "127.0.0.1:0" && target == "web"
+    ));
+
+    let explicit = Cli::try_parse_from(["acacia", "run", "--inspect", "127.0.0.1:9100"])
+        .expect("run --inspect <addr:port> should parse");
+    assert!(matches!(
+        explicit.command,
+        Commands::Run { inspect: Some(ref addr), .. } if addr == "127.0.0.1:9100"
+    ));
+
+    let equals = Cli::try_parse_from(["acacia", "run", "--inspect=127.0.0.1:9200"])
+        .expect("run --inspect=<addr:port> should parse");
+    assert!(matches!(
+        equals.command,
+        Commands::Run { inspect: Some(ref addr), .. } if addr == "127.0.0.1:9200"
+    ));
+
+    let none = Cli::try_parse_from(["acacia", "run"]).expect("run without --inspect should parse");
+    assert!(matches!(none.command, Commands::Run { inspect: None, .. }));
+}
+
 #[cfg(feature = "import")]
 #[test]
 fn import_model_subcommand_parses() {
@@ -284,10 +316,35 @@ fn help_uses_the_canonical_command_name_for_windows_executable_paths() {
             .err()
             .expect("help stops parsing");
         assert_eq!(help.kind(), clap::error::ErrorKind::DisplayHelp);
-        assert!(help.to_string().contains("Usage: acacia <COMMAND>"));
+        assert!(help.to_string().contains("Usage: acacia [OPTIONS] <COMMAND>"));
         let help = Cli::try_parse_from([executable, "pkg", "--help"])
             .err()
             .expect("subcommand help stops parsing");
-        assert!(help.to_string().contains("Usage: acacia pkg <COMMAND>"));
+        assert!(help.to_string().contains("Usage: acacia pkg [OPTIONS] <COMMAND>"));
     }
+}
+
+#[test]
+fn global_trace_out_parses_across_subcommands() {
+    let before = Cli::try_parse_from(["acacia", "--trace-out", "/tmp/cli.trace.json", "doctor"]).unwrap();
+    assert_eq!(before.trace_out, Some(PathBuf::from("/tmp/cli.trace.json")));
+    assert!(matches!(before.command, Commands::Doctor { .. }));
+
+    let after = Cli::try_parse_from(["acacia", "check", "--trace-out=/tmp/check.trace.json", "--json"]).unwrap();
+    assert_eq!(after.trace_out, Some(PathBuf::from("/tmp/check.trace.json")));
+    assert!(matches!(after.command, Commands::Check(args) if args.json));
+}
+
+#[cfg(feature = "build")]
+#[test]
+fn build_accepts_json_flag() {
+    let cli = Cli::try_parse_from(["acacia", "build", "--json"]).unwrap();
+    assert!(matches!(cli.command, Commands::Build { json: true, .. }));
+}
+
+#[cfg(feature = "import")]
+#[test]
+fn import_accepts_json_flag() {
+    let cli = Cli::try_parse_from(["acacia", "import", "--json"]).unwrap();
+    assert!(matches!(cli.command, Commands::Import { json: true, .. }));
 }

@@ -13643,6 +13643,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Apply one UTF-8 JSON audio live-edit command on the control thread; read and release the result handle with acacia_audio_inspection_read and acacia_audio_inspection_release.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_inspection_command")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_inspection_command_native(IntPtr data, uint length, IntPtr @out);
+
+    internal static StatusCode acacia_audio_inspection_command(IntPtr data, uint length, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_inspection_command_native(data, length, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_inspection_command_native(data, length, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_inspection_command", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_inspection_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_inspection_release_native(ulong handle);
@@ -13661,174 +13685,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_inspection_release", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Create a transport-independent live-update session owned by the current world. Token is 32..256 ASCII bytes.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_live_session_create")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_live_session_create_native(IntPtr token, uint length, IntPtr @out);
-
-    internal static StatusCode acacia_audio_live_session_create(IntPtr token, uint length, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_live_session_create_native(token, length, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_live_session_create_native(token, length, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_live_session_create", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Dispatch one bounded UTF-8 JSON request on the control thread and retain its response.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_live_session_process")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_live_session_process_native(ulong id, IntPtr data, uint length);
-
-    internal static StatusCode acacia_audio_live_session_process(ulong id, IntPtr data, uint length)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_live_session_process_native(id, data, length);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_live_session_process_native(id, data, length);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_live_session_process", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Read retained response without dispatching again. Returns required length or -1; no partial writes.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_live_session_read")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_live_session_read_native(ulong id, IntPtr @out, uint capacity);
-
-    internal static int acacia_audio_live_session_read(ulong id, IntPtr @out, uint capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_live_session_read_native(id, @out, capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_live_session_read_native(id, @out, capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_live_session_read", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Release a live-update session or TCP server, closing its sockets.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_live_release")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_live_release_native(ulong id);
-
-    internal static StatusCode acacia_audio_live_release(ulong id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_live_release_native(id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_live_release_native(id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_live_release", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Bind a native TCP server from UTF-8 JSON options. Explicit polling only. Not supported on web.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_live_bind")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_live_bind_native(IntPtr data, uint length, IntPtr @out);
-
-    internal static StatusCode acacia_audio_live_bind(IntPtr data, uint length, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_live_bind_native(data, length, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_live_bind_native(data, length, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_live_bind", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Run one bounded TCP poll on the control thread.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_live_poll")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_live_poll_native(ulong id);
-
-    internal static StatusCode acacia_audio_live_poll(ulong id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_live_poll_native(id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_live_poll_native(id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_live_poll", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Read server status as UTF-8 JSON without polling. Returns required length or -1; no partial writes.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_live_status")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_live_status_native(ulong id, IntPtr @out, uint capacity);
-
-    internal static int acacia_audio_live_status(ulong id, IntPtr @out, uint capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_live_status_native(id, @out, capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_live_status_native(id, @out, capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_live_status", __ffiStart);
         }
     }
 
@@ -32591,6 +32447,50 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_profiler_end_scope", __ffiStart);
+        }
+    }
+
+    /// <summary>Add a signed delta to a named profiling counter for the current frame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_profiler_counter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_profiler_counter_native(IntPtr name_ptr, uint name_len, long delta);
+
+    internal static StatusCode acacia_profiler_counter(IntPtr name_ptr, uint name_len, long delta)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_profiler_counter_native(name_ptr, name_len, delta);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_profiler_counter_native(name_ptr, name_len, delta);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_profiler_counter", __ffiStart);
+        }
+    }
+
+    /// <summary>Set a named profiling gauge to a finite floating-point sample for the current frame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_profiler_gauge")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_profiler_gauge_native(IntPtr name_ptr, uint name_len, double value);
+
+    internal static StatusCode acacia_profiler_gauge(IntPtr name_ptr, uint name_len, double value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_profiler_gauge_native(name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_profiler_gauge_native(name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_profiler_gauge", __ffiStart);
         }
     }
 

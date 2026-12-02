@@ -58,6 +58,25 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
         duration: Duration::from_millis(1250),
         warnings: vec![],
         errors: vec![],
+        stages: vec![BuildStageTiming {
+            stage: "compile_runtime".into(),
+            component: "runtime".into(),
+            action: "compile engine runtime".into(),
+            duration_ms: 950.5,
+        }],
+        bundle_size: Some(BundleSizeSummary {
+            root: "build/MyGame".into(),
+            exe_bytes: 4096,
+            staticlib_bytes: None,
+            scripts_bytes: 2048,
+            data_bytes: 1024,
+            groups: vec![BundleSizeGroup {
+                name: "groups/default.group".into(),
+                bytes: 512,
+            }],
+            other_bytes: 128,
+            total_bytes: 7296,
+        }),
     };
     let value = serde_json::to_value(&report).unwrap();
     assert_eq!(value["profile"], "linux-dev");
@@ -69,6 +88,17 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
         invalid["durationMs"] = bad;
         assert!(serde_json::from_value::<BuildReport>(invalid).is_err());
     }
+    let legacy = json!({
+        "profile": "linux-dev",
+        "result": "Succeeded",
+        "outputPath": "",
+        "durationMs": 250.0,
+        "warnings": [],
+        "errors": []
+    });
+    let decoded: BuildReport = serde_json::from_value(legacy).unwrap();
+    assert!(decoded.stages.is_empty());
+    assert!(decoded.bundle_size.is_none());
 }
 
 #[test]

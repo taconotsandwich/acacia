@@ -24,6 +24,7 @@ profiler = ["acacia-ecs/profiler"]
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 serde_json.workspace = true
 insta.workspace = true

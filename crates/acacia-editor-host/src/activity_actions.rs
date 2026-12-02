@@ -35,12 +35,87 @@ impl EditorServices {
         self.session().borrow_mut().presentation_mut().profiler.follow_live = enabled;
     }
 
+    pub fn set_profiler_target(&self, target: acacia_profiler::ProfilerTarget) {
+        self.session().borrow_mut().set_profiler_target(target);
+    }
+
     pub fn set_profiling_enabled(&self, enabled: bool) {
-        self.render().set_profiling_enabled(enabled);
+        let target = self.session().borrow().profiler_target();
+        match target {
+            acacia_profiler::ProfilerTarget::EditorViewport => {
+                self.render().set_profiling_enabled(enabled);
+            }
+            acacia_profiler::ProfilerTarget::PlayMode | acacia_profiler::ProfilerTarget::Remote => {
+                let _ = self.session().borrow_mut().command_profiler_enabled(target, enabled);
+            }
+        }
+    }
+
+    pub fn set_profiler_gpu_enabled(&self, enabled: bool) {
+        let target = {
+            let mut session = self.session().borrow_mut();
+            session.set_profiler_gpu_enabled(enabled);
+            session.profiler_target()
+        };
+        match target {
+            acacia_profiler::ProfilerTarget::EditorViewport => {
+                self.render().set_profiler_gpu_enabled(enabled);
+            }
+            acacia_profiler::ProfilerTarget::PlayMode | acacia_profiler::ProfilerTarget::Remote => {
+                let mut session = self.session().borrow_mut();
+                let mut cfg = session.inspect_profiler_config(target).unwrap_or_else(|_| {
+                    let view = &session.presentation().profiler;
+                    acacia_profiler::ProfilerConfig {
+                        enabled: false,
+                        detail_level: view.detail_level,
+                        gpu_profiling: enabled,
+                        ring_buffer_capacity: self.render().profiler_config().ring_buffer_capacity,
+                    }
+                });
+                cfg.gpu_profiling = enabled;
+                let _ = session.command_profiler_config(target, cfg);
+            }
+        }
+    }
+
+    pub fn set_profiler_detail_level(&self, level: acacia_profiler::ProfilerDetailLevel) {
+        let target = {
+            let mut session = self.session().borrow_mut();
+            session.set_profiler_detail_level(level);
+            session.profiler_target()
+        };
+        match target {
+            acacia_profiler::ProfilerTarget::EditorViewport => {
+                self.render().set_profiler_detail_level(level);
+            }
+            acacia_profiler::ProfilerTarget::PlayMode | acacia_profiler::ProfilerTarget::Remote => {
+                let mut session = self.session().borrow_mut();
+                let mut cfg = session.inspect_profiler_config(target).unwrap_or_else(|_| {
+                    let view = &session.presentation().profiler;
+                    acacia_profiler::ProfilerConfig {
+                        enabled: false,
+                        detail_level: level,
+                        gpu_profiling: view.gpu_profiling,
+                        ring_buffer_capacity: self.render().profiler_config().ring_buffer_capacity,
+                    }
+                });
+                cfg.detail_level = level;
+                let _ = session.command_profiler_config(target, cfg);
+            }
+        }
     }
 
     pub fn prepare_trace_export(&self) -> TraceExport {
-        TraceExport(self.render().trace_snapshot())
+        let target = self.session().borrow().profiler_target();
+        let json = match target {
+            acacia_profiler::ProfilerTarget::EditorViewport => self.render().trace_snapshot(),
+            acacia_profiler::ProfilerTarget::PlayMode | acacia_profiler::ProfilerTarget::Remote => self
+                .session()
+                .borrow_mut()
+                .inspect_profiler_chrome_trace(target, 0, u64::MAX)
+                .unwrap_or_else(|_| "[]".to_owned()),
+        };
+        TraceExport(json)
     }
 
     pub fn export_trace(&self, trace: TraceExport, path: &Path) {

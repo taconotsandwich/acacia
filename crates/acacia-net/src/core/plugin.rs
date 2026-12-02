@@ -242,6 +242,10 @@ fn do_build(app: &mut App, state: PluginState) {
     );
     let factory = EndpointFactory::new(state.transport, state.auth);
     let (handle, owner) = runtime::create(factory, state.same_thread);
+    #[cfg(target_arch = "wasm32")]
+    acacia_inspection::register_linked_provider(acacia_inspection::InspectionProviderFactory(
+        crate::inspection::net_inspection_provider,
+    ));
     let net = NetworkSession::new(handle.clone(), owner.clone());
 
     for installer in state.declarations {

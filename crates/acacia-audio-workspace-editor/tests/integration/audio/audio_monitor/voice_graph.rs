@@ -19,19 +19,16 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
     });
 
     let game = Game::start(editor.project.path());
-    game.borrow_mut()
-        .state
-        .set_bus_hdr(
-            BusId(0),
-            Some(HdrConfig {
-                threshold_db: -12.0,
-                ratio: 4.0,
-                attack_seconds: 0.0,
-                release_seconds: 0.0,
-                release_mode: HdrReleaseMode::Exponential,
-            }),
-        )
-        .unwrap();
+    game.borrow_mut().set_bus_hdr(
+        BusId(0),
+        Some(HdrConfig {
+            threshold_db: -12.0,
+            ratio: 4.0,
+            attack_seconds: 0.0,
+            release_seconds: 0.0,
+            release_mode: HdrReleaseMode::Exponential,
+        }),
+    );
     let voice = game.borrow_mut().hold(0.5);
     editor.enter_play();
     let row = format!("Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB", voice.0);

@@ -15,6 +15,7 @@ pub(super) mod inspection;
 pub(super) mod jobs;
 pub(super) mod launcher;
 pub(super) mod packages;
+pub mod profiler;
 pub(super) mod undo;
 pub(super) mod world;
 pub(super) mod world_document;

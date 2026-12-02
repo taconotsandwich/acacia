@@ -14,7 +14,7 @@ name = "acacia_net"
 # Game-layer modules.
 default = ["replication", "native-script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
 replication = []
-script-replication = ["replication", "prediction", "interpolation", "authority", "rpc", "dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "dep:acacia-binary", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/managed", "acacia-script-fields/managed"]
+script-replication = ["replication", "prediction", "interpolation", "authority", "rpc", "dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "acacia-binary/std", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/managed", "acacia-script-fields/managed"]
 native-script-replication = ["script-replication", "dep:acacia-script-rs"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
@@ -59,7 +59,8 @@ insecure-skip-verify = ["quic"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-binary = { path = "../acacia-binary", default-features = false, optional = true }
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }

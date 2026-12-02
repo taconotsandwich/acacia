@@ -9,14 +9,15 @@ use std::{
 };
 
 use acacia_app::App;
-use acacia_audio::{
-    AudioLiveContext, AudioLiveEdit, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
+use acacia_audio::{AudioLiveEdit, AudioPlugin};
+use acacia_inspection::{
+    InspectToken, InspectionRegistry, PlaySessionId, RemoteEndpoint, RemoteInspectConfig, RemoteInspectionServer,
 };
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::live::{LiveClient, LiveEndpoint, LiveOptions, LiveStatus};
+use crate::live::{LiveClient, LiveOptions, LiveStatus};
 
-const TOKEN: &str = "12345678901234567890123456789012";
+const TOKEN_HEX: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const PATIENCE: Duration = Duration::from_secs(20);
 const CALLS: usize = 200;
 
@@ -53,6 +54,10 @@ impl SilentPeer {
     }
 }
 
+fn token() -> InspectToken {
+    InspectToken::from_hex(TOKEN_HEX).unwrap()
+}
+
 fn options() -> LiveOptions {
     LiveOptions {
         inspect_every: Duration::from_millis(30),
@@ -69,14 +74,7 @@ pub fn stalled_peer(timed: bool) -> Responsiveness {
 
 fn stalled_peer_checked(timed: bool) -> Responsiveness {
     let mut peer = SilentPeer::new();
-    let mut client = LiveClient::connect(
-        LiveEndpoint {
-            address: peer.address(),
-            token: TOKEN.into(),
-        },
-        options(),
-    )
-    .unwrap();
+    let mut client = LiveClient::connect(RemoteEndpoint::Tcp(peer.address()), token(), options()).unwrap();
 
     acacia_benchmark_support::wait_until("the silent peer did not stall", Some(PATIENCE), || {
         peer.accept();
@@ -144,10 +142,10 @@ pub fn inspection_pacing(timed: bool) -> InspectionPacing {
 }
 
 struct Service {
-    _app: App,
-    state: AudioState,
-    mixer: AudioMixer,
-    service: AudioLiveUpdate,
+    app: App,
+    server: RemoteInspectionServer,
+    frame: u64,
+    requests: u64,
 }
 
 impl Service {
@@ -155,43 +153,27 @@ impl Service {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
-        let state = app.world.remove_resource::<AudioState>().unwrap();
-        let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
-        let service = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-            token: TOKEN.into(),
-            ..Default::default()
-        })
+        let server = RemoteInspectionServer::bind(
+            RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token()),
+            PlaySessionId::fresh(),
+            InspectionRegistry::from_linked(),
+        )
         .unwrap();
         Self {
-            _app: app,
-            state,
-            mixer,
-            service,
+            app,
+            server,
+            frame: 0,
+            requests: 0,
         }
     }
 
     fn poll(&mut self) {
-        let mut context = AudioLiveContext {
-            audio: &mut self.state,
-            mixer: &mut self.mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
-        };
-        self.service.poll(&mut context).unwrap();
+        self.frame += 1;
+        self.requests += self.server.drain(&mut self.app.world, self.frame) as u64;
     }
 
     fn pace(&mut self, options: LiveOptions, span: Duration, timed: bool) -> Pace {
-        let mut client = LiveClient::connect(
-            LiveEndpoint {
-                address: self.service.status().address,
-                token: TOKEN.into(),
-            },
-            options,
-        )
-        .unwrap();
+        let mut client = LiveClient::connect(self.server.endpoint(), token(), options).unwrap();
 
         acacia_benchmark_support::wait_until("the first inspection did not arrive", Some(PATIENCE), || {
             if client.observation().is_some() {
@@ -205,7 +187,7 @@ impl Service {
         });
         assert!(matches!(client.status(), LiveStatus::Connected { .. }));
         let first_sequence = client.observation().unwrap().sequence;
-        let requests = self.service.status().requests;
+        let requests = self.requests;
         let started = timed.then(Instant::now);
         acacia_benchmark_support::wait_until("inspections did not keep arriving", Some(PATIENCE), || {
             self.poll();
@@ -220,7 +202,7 @@ impl Service {
             None
         });
         let elapsed = started.map_or(Duration::ZERO, |started| started.elapsed());
-        let requests = self.service.status().requests - requests;
+        let requests = self.requests - requests;
         assert!(client.observation().unwrap().sequence > first_sequence);
         Pace { requests, elapsed }
     }

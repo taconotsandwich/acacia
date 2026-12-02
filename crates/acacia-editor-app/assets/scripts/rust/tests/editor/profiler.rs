@@ -1,12 +1,16 @@
 use super::activity::{rows, show, source};
 use super::*;
-use acacia_editor_host::render_coordinator::tick::ProfilerPanelUpdate;
+use acacia_editor_host::{
+    profiler_metrics_projection::{CounterRow, GaugeRow},
+    render_coordinator::tick::ProfilerPanelUpdate,
+};
 use acacia_editor_ui::{
     platform::{EditorPlatform, PlatformRequest},
     profiler::EditorProfiler,
 };
 use acacia_profiler::{
-    FrameDetail, FrameSummary, GpuPassTiming, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming,
+    GpuPassTiming, PhaseTimings, ProfilerConfig, ProfilerDetailLevel, ProfilerFrame, ProfilerFrameSummary,
+    ProfilerSnapshot, ProfilerTarget, SpanRecord, SystemTiming,
 };
 
 #[test]
@@ -19,19 +23,23 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
-            summaries: vec![FrameSummary {
+            target: ProfilerTarget::EditorViewport,
+            summaries: vec![ProfilerFrameSummary {
                 frame_number: frame,
                 total_us: 20_000.0,
             }],
-            selected_detail: Some(FrameDetail {
+            selected_frame: Some(ProfilerFrame {
                 frame_number: frame,
                 total_us: 20_000.0,
+                dropped_spans: 0,
                 phases: PhaseTimings::default(),
                 systems: vec![SystemTiming {
                     name: "render".into(),
                     phase: "Render".into(),
+                    start_us: 0.0,
                     duration_us: 1_000.0,
                     thread_index: 0,
+                    exclusive: false,
                 }],
                 spans: vec![SpanRecord {
                     name: "nested work".into(),
@@ -40,9 +48,12 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
                     duration_us: 10.0,
                     thread_id: 0,
                 }],
+                counters: vec![],
+                gauges: vec![],
                 gpu_passes: vec![],
             }),
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
@@ -115,14 +126,16 @@ fn a_profiler_update_republishes_only_the_profiler_panel() {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries: (0..3)
-                .map(|frame_number| FrameSummary {
+                .map(|frame_number| ProfilerFrameSummary {
                     frame_number,
                     total_us: 1_000.0,
                 })
                 .collect(),
-            selected_detail: None,
+            selected_frame: None,
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
 
@@ -160,17 +173,19 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
     show(&mut app, "profiler");
     // Any four frames in a row hold one of each length, so the tallest is
     // always 4 ms and a frame's bar keeps its height while it is shown.
-    let summary = |frame: u64| FrameSummary {
+    let summary = |frame: u64| ProfilerFrameSummary {
         frame_number: frame,
         total_us: 1_000.0 * (frame % 4 + 1) as f64,
     };
-    let update = |summaries: Vec<FrameSummary>, detail: Option<FrameDetail>| ProfilerPanelUpdate {
+    let update = |summaries: Vec<ProfilerFrameSummary>, detail: Option<ProfilerFrame>| ProfilerPanelUpdate {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries,
-            selected_detail: detail,
+            selected_frame: detail,
         },
+        ..ProfilerPanelUpdate::default()
     };
     for end in 4..=13 {
         app.world
@@ -196,12 +211,15 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
     };
     app.world.resource_mut::<EditorProfiler>().receive(update(
         (8..12).map(summary).collect(),
-        Some(FrameDetail {
+        Some(ProfilerFrame {
             frame_number: 11,
             total_us: 6_000.0,
+            dropped_spans: 0,
             phases,
             systems: vec![],
             spans: vec![],
+            counters: vec![],
+            gauges: vec![],
             gpu_passes: vec![],
         }),
     ));
@@ -226,7 +244,7 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
 fn frames_stand_at_their_heights_on_the_update_they_arrive() {
     let (mut app, thread, canvas) = service_fixture();
     show(&mut app, "profiler");
-    let summary = |frame: u64| FrameSummary {
+    let summary = |frame: u64| ProfilerFrameSummary {
         frame_number: frame,
         total_us: 1_000.0 * (frame % 5 + 1) as f64,
     };
@@ -235,9 +253,11 @@ fn frames_stand_at_their_heights_on_the_update_they_arrive() {
             enabled: true,
             follow_live: true,
             snapshot: ProfilerSnapshot {
+                target: ProfilerTarget::EditorViewport,
                 summaries: (0..end).map(summary).collect(),
-                selected_detail: None,
+                selected_frame: None,
             },
+            ..ProfilerPanelUpdate::default()
         });
         app.update();
         for frame in 0..end {
@@ -277,14 +297,16 @@ fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries: (0..240)
-                .map(|frame| FrameSummary {
+                .map(|frame| ProfilerFrameSummary {
                     frame_number: frame,
                     total_us: 10_000.0,
                 })
                 .collect(),
-            selected_detail: None,
+            selected_frame: None,
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
     let bars: Vec<_> = (0..240u64)
@@ -316,22 +338,27 @@ fn detail_columns_grow_from_their_least_widths() {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
-            summaries: vec![FrameSummary {
+            target: ProfilerTarget::EditorViewport,
+            summaries: vec![ProfilerFrameSummary {
                 frame_number: 3,
                 total_us: 1_000.0,
             }],
-            selected_detail: Some(FrameDetail {
+            selected_frame: Some(ProfilerFrame {
                 frame_number: 3,
                 total_us: 1_000.0,
+                dropped_spans: 0,
                 phases: PhaseTimings::default(),
                 systems: vec![],
                 spans: vec![],
+                counters: vec![],
+                gauges: vec![],
                 gpu_passes: vec![GpuPassTiming {
                     name: "main".into(),
                     duration_us: 100.0,
                 }],
             }),
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
@@ -350,32 +377,119 @@ fn a_long_duration_shows_whole_from_its_right_edge() {
     let system = |name: &str, duration_us: f64| SystemTiming {
         name: name.into(),
         phase: "Render".into(),
+        start_us: 0.0,
         duration_us,
         thread_index: 0,
+        exclusive: false,
     };
     app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
-            summaries: vec![FrameSummary {
+            target: ProfilerTarget::EditorViewport,
+            summaries: vec![ProfilerFrameSummary {
                 frame_number: 5,
                 total_us: 40_000.0,
             }],
-            selected_detail: Some(FrameDetail {
+            selected_frame: Some(ProfilerFrame {
                 frame_number: 5,
                 total_us: 40_000.0,
+                dropped_spans: 0,
                 phases: PhaseTimings::default(),
                 systems: vec![system("render", 35_510.0), system("cull", 1_000.0)],
                 spans: vec![],
+                counters: vec![],
+                gauges: vec![],
                 gpu_passes: vec![],
             }),
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     let [long, short] = ["0", "1"].map(|key| item_rect(&app, canvas, "profiler-systems", key, "profiler-duration"));
     assert!(long.width.get() > 56.0, "35.510 ms is {} px wide", long.width.get());
     assert_eq!(long.x + long.width.get(), short.x + short.width.get());
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
+    let (mut app, thread, canvas) = service_fixture();
+    show(&mut app, "profiler");
+    run_until_idle(&mut app);
+
+    let play_btn = source(&app, canvas, "profiler-target-play");
+    finish_field(
+        &mut app,
+        canvas,
+        play_btn,
+        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+    );
+    assert_eq!(
+        thread.handle().read().snapshot.presentation.profiler.target,
+        ProfilerTarget::PlayMode
+    );
+    assert!(thread.handle().read().snapshot.presentation.profiler.target_pinned);
+
+    let detail_btn = source(&app, canvas, "profiler-detail-detailed");
+    finish_field(
+        &mut app,
+        canvas,
+        detail_btn,
+        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+    );
+    assert_eq!(
+        thread.handle().read().snapshot.presentation.profiler.detail_level,
+        ProfilerDetailLevel::Detailed
+    );
+
+    let gpu_toggle = source(&app, canvas, "profiler-gpu-toggle");
+    {
+        use acacia_ui_mount::UiActionQueueExt;
+        let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+        stream.begin_frame();
+        assert!(stream.push_ui_action(
+            canvas,
+            gpu_toggle,
+            0,
+            acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::VALUE),
+            acacia_ui_api::UiActionModifiers::EMPTY,
+            acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
+                acacia_ui_api::UiValue::boolean(true),
+            )),
+        ));
+    }
+    run_until_idle(&mut app);
+    assert!(thread.handle().read().snapshot.presentation.profiler.gpu_profiling);
+
+    app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
+        enabled: true,
+        follow_live: true,
+        target: ProfilerTarget::PlayMode,
+        config: ProfilerConfig {
+            enabled: true,
+            detail_level: ProfilerDetailLevel::Detailed,
+            gpu_profiling: true,
+            ring_buffer_capacity: 600,
+        },
+        counters: vec![CounterRow {
+            name: "drawCalls".into(),
+            value_text: "42".into(),
+        }],
+        gauges: vec![GaugeRow {
+            name: "fps".into(),
+            value: 60.0,
+            value_text: "60".into(),
+        }],
+        ..ProfilerPanelUpdate::default()
+    });
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
+
+    assert_eq!(rows(&app, canvas, "profiler-counters").len(), 1);
+    assert_eq!(rows(&app, canvas, "profiler-gauges").len(), 1);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

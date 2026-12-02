@@ -8,8 +8,14 @@ use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError as CliError;
+use crate::run::RunInspectConfig;
 
-pub(super) fn run_android(project_dir: &Path, profile: BuildProfile, smoke: Option<Duration>) -> Result<(), CliError> {
+pub(super) fn run_android(
+    project_dir: &Path,
+    profile: BuildProfile,
+    smoke: Option<Duration>,
+    inspect: Option<&RunInspectConfig>,
+) -> Result<(), CliError> {
     // 1. Build: emits the Gradle project, native `.so`, packed data, and the
     //    asset-extraction manifest. Android is a client target, so never a server build.
     cmd_build(project_dir, profile, TargetPlatform::Android, ImportRole::Client).map_err(CliError::from)?;
@@ -41,10 +47,25 @@ pub(super) fn run_android(project_dir: &Path, profile: BuildProfile, smoke: Opti
     let adb = resolve_adb()?;
     let serial = select_device(&adb)?;
     adb_install(&adb, serial.as_deref(), &apk)?;
+    let forwarded_inspect = if let Some(inspect) = inspect {
+        let port = resolve_concrete_inspect_port(inspect.listen_addr.port())?;
+        let token_hex = inspect.token.to_hex();
+        adb_forward_inspect(&adb, serial.as_deref(), port)?;
+        adb_push_inspect_env(&adb, serial.as_deref(), &app_id, port, &token_hex)?;
+        Some((port, token_hex))
+    } else {
+        None
+    };
     if smoke.is_some() {
         let _ = adb_logcat_clear(&adb, serial.as_deref());
     }
     adb_launch(&adb, serial.as_deref(), &app_id)?;
+    if let Some((port, token_hex)) = forwarded_inspect {
+        eprintln!(
+            "{} 127.0.0.1:{port} {token_hex}",
+            acacia_inspection::ENDPOINT_LOG_PREFIX
+        );
+    }
 
     eprintln!("launched {app_id}/android.app.NativeActivity");
     if let Some(duration) = smoke {
@@ -232,6 +253,48 @@ fn run_adb_step(mut cmd: Command, label: &str) -> Result<(), CliError> {
         return Err(CliError::Other(format!("`{label}` failed with {status}")));
     }
     Ok(())
+}
+
+fn resolve_concrete_inspect_port(requested: u16) -> Result<u16, CliError> {
+    if requested != 0 {
+        return Ok(requested);
+    }
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
+    Ok(listener.local_addr()?.port())
+}
+
+fn adb_forward_inspect(adb: &Path, serial: Option<&str>, port: u16) -> Result<(), CliError> {
+    let mut cmd = Command::new(adb);
+    if let Some(serial) = serial {
+        cmd.arg("-s").arg(serial);
+    }
+    cmd.arg("forward").arg(format!("tcp:{port}")).arg(format!("tcp:{port}"));
+    run_adb_step(cmd, "adb forward inspect")
+}
+
+fn adb_push_inspect_env(
+    adb: &Path,
+    serial: Option<&str>,
+    app_id: &str,
+    port: u16,
+    token_hex: &str,
+) -> Result<(), CliError> {
+    let script = format!(
+        "mkdir -p files && printf '%s\\n' \
+         'ACACIA_INSPECT_LISTEN=127.0.0.1:{port}' \
+         'ACACIA_INSPECT_TOKEN={token_hex}' > files/acacia_inspect.env"
+    );
+    let mut cmd = Command::new(adb);
+    if let Some(serial) = serial {
+        cmd.arg("-s").arg(serial);
+    }
+    cmd.arg("shell")
+        .arg("run-as")
+        .arg(app_id)
+        .arg("sh")
+        .arg("-c")
+        .arg(script);
+    run_adb_step(cmd, "adb push inspect env")
 }
 
 fn android_smoke(adb: &Path, serial: Option<&str>, app_id: &str, duration: Duration) -> Result<(), CliError> {

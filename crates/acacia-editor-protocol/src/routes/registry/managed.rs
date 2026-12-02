@@ -32,13 +32,6 @@ managed_routes! {
     BUILD_BUILD_PIPELINE_CLEAN => "Acacia.Editor.Build.BuildPipeline.Clean";
     EDITOR_EVENTS_SUBSCRIBE => "Acacia.Editor.EditorEvents.Subscribe";
     EDITOR_EVENTS_UNSUBSCRIBE => "Acacia.Editor.EditorEvents.Unsubscribe";
-    DIAGNOSTICS_EDITOR_PROFILER_CONFIG => "Acacia.Editor.Diagnostics.EditorProfiler.Config";
-    DIAGNOSTICS_EDITOR_PROFILER_GET_FRAME => "Acacia.Editor.Diagnostics.EditorProfiler.GetFrame";
-    DIAGNOSTICS_EDITOR_PROFILER_GET_FRAMES => "Acacia.Editor.Diagnostics.EditorProfiler.GetFrames";
-    DIAGNOSTICS_EDITOR_PROFILER_CLEAR => "Acacia.Editor.Diagnostics.EditorProfiler.Clear";
-    DIAGNOSTICS_EDITOR_PROFILER_PAUSE => "Acacia.Editor.Diagnostics.EditorProfiler.Pause";
-    DIAGNOSTICS_EDITOR_PROFILER_RESUME => "Acacia.Editor.Diagnostics.EditorProfiler.Resume";
-    DIAGNOSTICS_EDITOR_PROFILER_EXPORT_CHROME_TRACE => "Acacia.Editor.Diagnostics.EditorProfiler.ExportChromeTrace";
     REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_TYPES => "Acacia.Editor.Reflection.EditorReflection.GetInspectableTypes";
     REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_MEMBERS => "Acacia.Editor.Reflection.EditorReflection.GetInspectableMembers";
     REFLECTION_EDITOR_REFLECTION_BUILD_COMPONENT_SCHEMA => "Acacia.Editor.Reflection.EditorReflection.BuildComponentSchema";

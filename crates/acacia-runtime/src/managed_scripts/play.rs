@@ -98,6 +98,9 @@ pub fn setup_managed_play(
         .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
     let setup_lease = play_lease.clone();
     app.world.insert_resource(play_dispatcher);
+    if let Ok(hooks) = host.resolve_ffi_metrics_hooks(&engine_bridge_dll) {
+        app.world.insert_resource(hooks);
+    }
     app.world.insert_resource(ManagedCoreClrRuntimeResource {
         host,
         engine_dll: engine_bridge_dll.clone(),

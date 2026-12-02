@@ -238,6 +238,20 @@ internal static partial class NativeEditorHostWire
                         : EditorHostWireValue.Null(),
                     ["includeCollapsed"] = EditorHostWireValue.Bool(typed.IncludeCollapsed),
                 }),
+            ProfilerConfig typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["enabled"] = EditorHostWireValue.Bool(typed.Enabled),
+                    ["detailLevel"] = EditorHostWireValue.String(typed.DetailLevel.ToString()),
+                    ["gpuProfiling"] = EditorHostWireValue.Bool(typed.GpuProfiling),
+                    ["ringBufferCapacity"] = EditorHostWireValue.I64(typed.RingBufferCapacity),
+                }),
+            ProfilerFrameRange typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["startFrame"] = EditorHostWireValue.U64(typed.StartFrame),
+                    ["endFrame"] = EditorHostWireValue.U64(typed.EndFrame),
+                }),
             LauncherSettings typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {

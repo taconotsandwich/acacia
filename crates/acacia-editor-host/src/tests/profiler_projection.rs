@@ -15,23 +15,28 @@ fn phases(update_us: f64, render_us: f64) -> PhaseTimings {
     }
 }
 
-fn detail() -> FrameDetail {
-    FrameDetail {
+fn detail() -> ProfilerFrame {
+    ProfilerFrame {
         frame_number: 42,
         total_us: 16_000.0,
+        dropped_spans: 0,
         phases: phases(4000.0, 10000.0),
         systems: vec![
             SystemTiming {
                 name: "movement".into(),
                 phase: "Update".into(),
+                start_us: 0.0,
                 duration_us: 1500.0,
                 thread_index: 0,
+                exclusive: false,
             },
             SystemTiming {
                 name: "render_prep".into(),
                 phase: "PreRender".into(),
+                start_us: 1500.0,
                 duration_us: 3000.0,
                 thread_index: 0,
+                exclusive: false,
             },
         ],
         spans: vec![
@@ -50,6 +55,8 @@ fn detail() -> FrameDetail {
                 thread_id: 0,
             },
         ],
+        counters: vec![],
+        gauges: vec![],
         gpu_passes: vec![],
     }
 }
@@ -57,11 +64,11 @@ fn detail() -> FrameDetail {
 #[test]
 fn frame_summary_rows_normalize_mark_budget_and_selection() {
     let summaries = vec![
-        FrameSummary {
+        ProfilerFrameSummary {
             frame_number: 1,
             total_us: 8_000.0,
         },
-        FrameSummary {
+        ProfilerFrameSummary {
             frame_number: 2,
             total_us: 20_000.0,
         },
@@ -82,7 +89,7 @@ fn frame_summary_rows_normalize_mark_budget_and_selection() {
 fn frame_selection_preserves_the_full_capture_identity() {
     let frame = u64::MAX - 1;
     let rows = frame_summary_rows(
-        &[FrameSummary {
+        &[ProfilerFrameSummary {
             frame_number: frame,
             total_us: 10.0,
         }],

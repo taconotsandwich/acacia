@@ -545,3 +545,67 @@ fn write_response(stream: &mut TcpStream, response: ResponseSpec) {
 fn _assert_cached_import_is_send(value: CachedImport) -> impl Send {
     value
 }
+
+#[test]
+fn http_action_cache_tracks_hits_misses_stores_and_bytes() {
+    let object = b"telemetry cached object".to_vec();
+    let record = fixture_record(&object);
+    let descriptor = descriptor_bytes(&record, &object);
+    let action_digest = record.action.sha256();
+    let object_digest = hash_bytes(&object);
+
+    let temp = tempfile::tempdir().expect("tempdir");
+    let local_obj_path = temp.path().join("local.obj");
+    std::fs::write(&local_obj_path, &object).expect("write local object");
+    let savepoint_dir = temp.path().join("savepoint");
+    std::fs::create_dir(&savepoint_dir).expect("create savepoint");
+
+    let server = MockServer::start(vec![
+        ExpectedRequest::get(format!("/actions/sha256/{action_digest}"), ResponseSpec::status(404)),
+        ExpectedRequest::put(
+            format!("/objects/sha256/{object_digest}"),
+            object.clone(),
+            ResponseSpec::status(201),
+        ),
+        ExpectedRequest::put(
+            format!("/actions/sha256/{action_digest}"),
+            descriptor.clone(),
+            ResponseSpec::status(201),
+        ),
+        ExpectedRequest::get(
+            format!("/actions/sha256/{action_digest}"),
+            ResponseSpec::ok_json(descriptor.clone()),
+        ),
+        ExpectedRequest::get(
+            format!("/objects/sha256/{object_digest}"),
+            ResponseSpec::ok_object(object.clone()),
+        ),
+    ]);
+
+    let transport = HttpActionCacheTransport::new(server.endpoint(), None).expect("transport");
+    assert!(
+        transport
+            .fetch(&record.action, &empty_manifest(), &savepoint_dir)
+            .expect("miss")
+            .is_none()
+    );
+    transport
+        .store(&record, std::slice::from_ref(&local_obj_path))
+        .expect("store");
+    assert!(
+        transport
+            .fetch(&record.action, &empty_manifest(), &savepoint_dir)
+            .expect("hit")
+            .is_some()
+    );
+
+    let stats = transport.stats();
+    assert_eq!(stats.misses, 1);
+    assert_eq!(stats.hits, 1);
+    assert_eq!(stats.stores, 1);
+    assert_eq!(stats.bytes_uploaded, (object.len() + descriptor.len()) as u64);
+    assert_eq!(stats.bytes_downloaded, (object.len() + descriptor.len()) as u64);
+    assert!(stats.fetch_ms >= 0.0);
+    assert!(stats.store_ms >= 0.0);
+    server.finish();
+}

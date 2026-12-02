@@ -1,5 +1,8 @@
 #![cfg(unix)]
 
+#[cfg(feature = "trace")]
+mod trace;
+
 use std::{
     fs, io,
     os::unix::process::CommandExt,

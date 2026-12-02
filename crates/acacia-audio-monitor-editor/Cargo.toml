@@ -22,6 +22,7 @@ shell = [
     "acacia-audio-session-editor/shell",
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
+    "dep:acacia-inspection",
     "dep:acacia-loader",
     "dep:acacia-paths",
     "dep:acacia-script-rs",
@@ -41,6 +42,7 @@ acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control", optional 
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-inspection = { path = "../acacia-inspection", features = ["remote"], optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }

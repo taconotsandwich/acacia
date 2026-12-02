@@ -15,10 +15,10 @@ fn player_runs_from_its_bundle_directory_and_propagates_failures() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("payload"), "data").unwrap();
     let path = executable(directory.path(), "test -f payload");
-    run_executable(&path, None, &|| false).unwrap();
+    run_executable(&path, None, None, &|| false).unwrap();
     let path = executable(directory.path(), "exit 23");
     assert!(
-        run_executable(&path, None, &|| false)
+        run_executable(&path, None, None, &|| false)
             .unwrap_err()
             .to_string()
             .contains("23")
@@ -30,10 +30,10 @@ fn player_runs_from_its_bundle_directory_and_propagates_failures() {
 fn smoke_requires_a_live_player_and_stops_it_after_the_deadline() {
     let directory = tempfile::tempdir().unwrap();
     let path = executable(directory.path(), "exit 0");
-    assert!(run_executable(&path, Some(Duration::from_secs(1)), &|| false).is_err());
+    assert!(run_executable(&path, Some(Duration::from_secs(1)), None, &|| false).is_err());
     let path = executable(directory.path(), "exec sleep 30");
     let started = Instant::now();
-    run_executable(&path, Some(Duration::from_millis(50)), &|| false).unwrap();
+    run_executable(&path, Some(Duration::from_millis(50)), None, &|| false).unwrap();
     assert!(started.elapsed() < Duration::from_secs(5));
 }
 
@@ -44,6 +44,6 @@ fn cross_target_run_fails_before_building() {
     } else {
         TargetPlatform::Windows
     };
-    let error = run_desktop(Path::new("/missing-project"), BuildProfile::Dev, target, None).unwrap_err();
+    let error = run_desktop(Path::new("/missing-project"), BuildProfile::Dev, target, None, None).unwrap_err();
     assert!(error.to_string().contains("cannot run target"));
 }

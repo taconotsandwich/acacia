@@ -36,7 +36,10 @@ fn imports_assets_through_the_project_service() {
         ProjectImportService::open_with_worker(project.path(), HostPluginRole::Client, &target, Path::new(&worker))
             .expect("open fixture import service");
 
-    assert_eq!(import_project(&import_service).expect("import assets"), 1);
+    let (imported, report) = import_service.import_all_report().expect("import assets");
+    assert_eq!(imported.len(), 1);
+    assert_eq!(report.executed_count, 1);
+    assert!(report.total_ms >= 0.0);
 
     let store = acacia_asset::ProjectImportStore::open(project.path()).expect("open import store");
     assert!(store.manifest(&target).is_some());

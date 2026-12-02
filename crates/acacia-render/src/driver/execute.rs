@@ -94,6 +94,9 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
         None,
     );
 
+    #[cfg(feature = "profiler")]
+    emit_pipeline_statistics_gauges(&pipelines, world);
+
     world.insert_resource(gpu);
     world.insert_resource(pool);
     world.insert_resource(buffer_pool);
@@ -107,3 +110,31 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
         .ok_or_else(|| "the GPU frame was not submitted".to_string())?;
     Ok(())
 }
+
+#[cfg(feature = "profiler")]
+fn emit_pipeline_statistics_gauges(pipelines: &PipelineCache, world: &World) {
+    let is_detailed = world
+        .get_resource::<acacia_app::ProfilerConfigRes>()
+        .is_some_and(|config| {
+            config.0.enabled && config.0.detail_level == acacia_profiler::ProfilerDetailLevel::Detailed
+        });
+    if !is_detailed {
+        return;
+    }
+    let stats = pipelines.statistics();
+    acacia_profiler::scope::gauge_static("gpu.pso_render_builds", stats.render_builds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_compute_builds", stats.compute_builds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_hits", stats.hits as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_draw_misses", stats.draw_misses as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_draw_stall_ns", stats.draw_stall_nanoseconds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_compile_ns", stats.compile_nanoseconds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_queued", stats.queued as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_pending_lookups", stats.pending_lookups as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_shader_builds", stats.shader_builds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_shader_hits", stats.shader_hits as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_live_shader_modules", stats.live_shader_modules as f64);
+}
+
+#[cfg(all(test, feature = "profiler"))]
+#[path = "../tests/driver/execute.rs"]
+mod tests;

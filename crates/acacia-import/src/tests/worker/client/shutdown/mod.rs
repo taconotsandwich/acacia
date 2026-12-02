@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn failed_retirement_remains_visible_after_the_pool_becomes_idle() {
-    let pool = Arc::new(PoolShared::new(1));
+    let pool = Arc::new(PoolShared::new(1, 0));
     let retirement = pool.retirement();
     retirement.defer();
     retirement.complete(Err("driver retained a pipe after root exit".into()));
@@ -20,7 +20,7 @@ fn failed_retirement_remains_visible_after_the_pool_becomes_idle() {
 
 #[test]
 fn retirement_wait_is_bounded_when_an_active_request_never_returns() {
-    let pool = Arc::new(PoolShared::new(1));
+    let pool = Arc::new(PoolShared::new(1, 0));
     let retirement = pool.retirement();
     let started = Instant::now();
     assert!(pool.wait_for_retirements(started + Duration::from_millis(40)).is_err());

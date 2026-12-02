@@ -38,6 +38,14 @@ fn a_step_that_waits_for_cargo_s_lock_past_its_timeout_passes() {
     assert_step(&output, "lock.waiter", "passed", "");
     let waited = lock_wait(&logs.join("lock.waiter.log"));
     assert!(waited > 10, "only {waited}s of waiting did not count");
+    let steps_json: Value = serde_json::from_str(&fs::read_to_string(logs.join("steps.json")).unwrap()).unwrap();
+    let waiter = steps_json["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "lock.waiter")
+        .unwrap();
+    assert!(waiter["lock_wait_seconds"].as_u64().unwrap() > 10, "{waiter}");
 }
 
 #[test]

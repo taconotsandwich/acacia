@@ -20,6 +20,12 @@ impl TestRunner {
         request: &TestRunRequest,
         mut event: impl FnMut(TestEvent),
     ) -> Result<TestRunReport, TestFailure> {
+        let _span = tracing::info_span!(
+            target: "acacia::test_runner",
+            "test_run",
+            project = %request.project.display(),
+        )
+        .entered();
         let project = request.project.canonicalize().map_err(infrastructure)?;
         let run_id = uuid::Uuid::new_v4().to_string();
         let canceled = Arc::new(AtomicBool::new(false));

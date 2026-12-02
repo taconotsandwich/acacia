@@ -179,7 +179,7 @@ pub trait AnimationInspecting {
 
 impl AnimationInspecting for EditorSession {
     fn animation_inspection_source(&self) -> Option<AnimationInspectionSource> {
-        self.play_inspection_session()
+        self.active_inspection_session()
             .map(AnimationInspectionSource::Playing)
             .or_else(|| open_animation_preview(self).map(AnimationInspectionSource::Preview))
     }
@@ -246,7 +246,7 @@ fn ensure_animation_source(
     source: AnimationInspectionSource,
 ) -> Result<(), AnimationInspectionError> {
     let running = match source {
-        AnimationInspectionSource::Playing(session) => editor.play_inspection_session() == Some(session),
+        AnimationInspectionSource::Playing(session) => editor.active_inspection_session() == Some(session),
         AnimationInspectionSource::Preview(owner) => open_animation_preview(editor) == Some(owner),
     };
     if running {

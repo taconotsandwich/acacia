@@ -3,13 +3,22 @@ use super::*;
 #[test]
 fn progress_reports_component_boundaries_and_optional_measurement() {
     let mut output = Vec::new();
-    {
+    let stages = {
         let mut progress = BuildProgress::new(&mut output, PLAYER_BUILD_STAGE_COUNT + 1);
 
         progress.run(BuildStage::CompileShaders, || Ok(())).unwrap();
         progress.run(BuildStage::CompileRuntime, || Ok(())).unwrap();
         progress.run(BuildStage::MeasureBundle, || Ok(())).unwrap();
-    }
+        progress.into_stages()
+    };
+
+    assert_eq!(stages.len(), 3);
+    assert_eq!(stages[0].stage, "compile_shaders");
+    assert_eq!(stages[0].component, "rendering");
+    assert_eq!(stages[0].action, "compile shader library");
+    assert!(stages[0].duration_ms >= 0.0);
+    assert_eq!(stages[1].stage, "compile_runtime");
+    assert_eq!(stages[2].stage, "measure_bundle");
 
     let output = String::from_utf8(output).unwrap();
     assert!(output.contains("[build 1/16] rendering: compile shader library"));

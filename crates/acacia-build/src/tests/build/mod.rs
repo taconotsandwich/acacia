@@ -327,3 +327,24 @@ include!("shader_validation_tests.rs");
 include!("shader_validation_material_tests.rs");
 
 include!("input_scheme_tests.rs");
+
+#[test]
+fn build_project_report_outcome_returns_structured_failure_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let (report, outcome) = build_project_report_outcome(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        ImportRole::Client,
+        BuildOptions::default(),
+    );
+    assert!(outcome.is_err());
+    assert_eq!(report.profile.0, "linux-dev");
+    assert_eq!(report.result, acacia_editor_protocol::build::BuildResultKind::Failed);
+    assert_eq!(report.output_path, "");
+    assert!(!report.errors.is_empty());
+    assert!(report.bundle_size.is_none());
+    let json = serde_json::to_value(&report).unwrap();
+    let decoded: acacia_editor_protocol::build::BuildReport = serde_json::from_value(json).unwrap();
+    assert_eq!(decoded, report);
+}

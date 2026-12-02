@@ -171,7 +171,11 @@ pub struct StdioClient {
 
 impl StdioClient {
     pub async fn connect(socket: &Path) -> Self {
-        let mut process = McpProcess::start(socket, &[]);
+        Self::connect_with_options(socket, &[]).await
+    }
+
+    pub async fn connect_with_options(socket: &Path, options: &[&str]) -> Self {
+        let mut process = McpProcess::start(socket, options);
         let reader = BufReader::new(process.child.stdout.take().unwrap());
         let writer = process.child.stdin.take();
         let mut client = Self {

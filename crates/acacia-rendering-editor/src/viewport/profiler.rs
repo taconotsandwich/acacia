@@ -1,5 +1,5 @@
 use acacia_app::{ProfilerConfigRes, ProfilerStateRes};
-use acacia_profiler::{ProfilerSnapshot, trace_export::export_chrome_trace};
+use acacia_profiler::{ProfilerSnapshot, ProfilerTarget, trace_export::export_chrome_trace};
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
@@ -20,8 +20,9 @@ impl ViewportRenderer {
         match self.app.world.get_resource::<ProfilerStateRes>() {
             Some(state) => state.0.snapshot(selected, MAX_PROFILER_SUMMARIES),
             None => ProfilerSnapshot {
+                target: ProfilerTarget::EditorViewport,
                 summaries: Vec::new(),
-                selected_detail: None,
+                selected_frame: None,
             },
         }
     }
@@ -78,7 +79,7 @@ impl ViewportRenderer {
     /// Export the captured frames as a Chrome/Perfetto trace JSON string.
     pub fn export_trace(&self) -> String {
         match self.app.world.get_resource::<ProfilerStateRes>() {
-            Some(state) => export_chrome_trace(&state.0),
+            Some(state) => export_chrome_trace(&state.0, None),
             None => String::new(),
         }
     }

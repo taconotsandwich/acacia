@@ -3,8 +3,8 @@ source: crates/acacia-acceptance/tests/integration/route_registry/route_schema.r
 expression: value
 ---
 {
-  "describedRouteCount": 206,
-  "registeredRouteCount": 206,
+  "describedRouteCount": 215,
+  "registeredRouteCount": 215,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -3792,6 +3792,141 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<ConsoleCommand>",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.Target",
+      "arguments": [
+        {
+          "name": "value",
+          "required": false,
+          "type": "\"EditorViewport\" | \"PlayMode\" | \"Remote\""
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "\"EditorViewport\" | \"PlayMode\" | \"Remote\"",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.Config",
+      "arguments": [
+        {
+          "name": "value",
+          "required": false,
+          "type": "object { enabled?: bool, detailLevel?: \"Minimal\" | \"Standard\" | \"Detailed\", gpuProfiling?: bool, ringBufferCapacity?: u64 }"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { enabled: bool, detailLevel: \"Minimal\" | \"Standard\" | \"Detailed\", gpuProfiling: bool, ringBufferCapacity: u64 }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.GetSnapshot",
+      "arguments": [
+        {
+          "name": "frameId",
+          "required": false,
+          "type": "u64"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { target: \"EditorViewport\" | \"PlayMode\" | \"Remote\", summaries: list<object { frameNumber: u64, totalUs: f64 }>, selectedFrame: object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> } | null }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.GetFrame",
+      "arguments": [
+        {
+          "name": "frameId",
+          "required": true,
+          "type": "u64"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.GetFrames",
+      "arguments": [
+        {
+          "name": "range",
+          "required": true,
+          "type": "object { startFrame: u64, endFrame: u64 }"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "list<object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> }>",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.Clear",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.Pause",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.Resume",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Diagnostics.EditorProfiler.ExportChromeTrace",
+      "arguments": [
+        {
+          "name": "range",
+          "required": false,
+          "type": "object { startFrame: u64, endFrame: u64 }"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "string",
       "surfaces": [
         "host"
       ]

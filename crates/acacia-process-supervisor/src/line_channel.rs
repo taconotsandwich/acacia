@@ -47,6 +47,7 @@ impl LineChannel {
     /// child reads end of input as soon as this side closes or exits.
     #[cfg(unix)]
     pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, String> {
+        crate::trace_env::propagate_trace_env(command);
         let local = |error: std::io::Error| format!("process channel socket: {error}");
         let (ours, theirs) = UnixStream::pair().map_err(local)?;
         let theirs_out = theirs.try_clone().map_err(local)?;
@@ -83,6 +84,7 @@ impl LineChannel {
     /// Start `command` and speak to it over its standard input and output.
     #[cfg(not(unix))]
     pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, String> {
+        crate::trace_env::propagate_trace_env(command);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let (mut process, containment) = ProcessContainment::spawn(command)
             .map_err(|error| format!("process {:?} could not be started: {error}", command.get_program()))?;

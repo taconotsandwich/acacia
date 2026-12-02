@@ -68,3 +68,23 @@ fn project_tests_are_a_distinct_service_without_extra_arguments() {
         Err(ArgError::Unexpected(OsString::from("unexpected")))
     );
 }
+
+#[test]
+fn parse_with_trace_extracts_trace_out_before_or_after_command() {
+    assert_eq!(
+        Command::parse_with_trace(["--trace-out", "/tmp/play.json"]),
+        Ok((Command::Serve, Some(PathBuf::from("/tmp/play.json"))))
+    );
+    assert_eq!(
+        Command::parse_with_trace([EMIT_SCRIPT_MANIFESTS, "out.json", "--trace-out=/tmp/play2.json"]),
+        Ok((
+            Command::EmitScriptManifests(PathBuf::from("out.json")),
+            Some(PathBuf::from("/tmp/play2.json")),
+        ))
+    );
+    assert_eq!(Command::parse_with_trace(["--trace-out"]), Err(ArgError::MissingPath));
+    assert_eq!(
+        Command::parse_with_trace(["--trace-out", "/tmp/play.json", "--bad"]),
+        Err(ArgError::Unexpected(OsString::from("--bad")))
+    );
+}

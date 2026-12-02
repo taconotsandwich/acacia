@@ -4,38 +4,77 @@ use crate::{
 };
 use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionThread};
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
-use std::{path::Path, time::Duration};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 
 pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliError> {
-    let manifest = component_manifest_for_project(project)?;
+    let _span = tracing::info_span!(target: "acacia::editor_host", "editor_host_startup").entered();
+    let started = Instant::now();
+    let manifest = {
+        let _manifest_span = tracing::info_span!(target: "acacia::editor_host", "load_component_manifest").entered();
+        component_manifest_for_project(project)?
+    };
+    tracing::info!(
+        target: "acacia::editor_host",
+        milestone = "manifest_loaded",
+        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
+        "editor host manifest loaded"
+    );
     let project = project.map(Path::canonicalize).transpose()?;
-    let thread = SessionThread::spawn_services(move || {
-        let mut session = session_with_manifest(manifest);
-        if let Some(project) = project {
-            let response = acacia_editor::host::EditorHost.dispatch(
-                &mut session,
-                EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
-                    .with_argument("path", project.display().to_string().into()),
-            );
-            if let Some(error) = response.error {
-                return Err(error.message);
+    let thread = {
+        let _spawn_span = tracing::info_span!(target: "acacia::editor_host", "spawn_session_thread").entered();
+        SessionThread::spawn_services(move || {
+            let mut session = session_with_manifest(manifest);
+            if let Some(project) = project {
+                let response = acacia_editor::host::EditorHost.dispatch(
+                    &mut session,
+                    EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+                        .with_argument("path", project.display().to_string().into()),
+                );
+                if let Some(error) = response.error {
+                    return Err(error.message);
+                }
             }
-        }
-        EditorServices::headless(session)
-    })
-    .map_err(|error| EditorCliError::Other(error.to_string()))?;
+            EditorServices::headless(session)
+        })
+        .map_err(|error| EditorCliError::Other(error.to_string()))?
+    };
+    tracing::info!(
+        target: "acacia::editor_host",
+        milestone = "session_started",
+        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
+        "editor host session started"
+    );
     let handle = thread.handle();
-    handle
-        .with_services(|services| services.initialize_extensions(true))
-        .ok_or_else(|| EditorCliError::Other("Headless host stopped during startup".into()))?
-        .map_err(EditorCliError::Other)?;
+    {
+        let _ext_span = tracing::info_span!(target: "acacia::editor_host", "initialize_extensions").entered();
+        handle
+            .with_services(|services| services.initialize_extensions(true))
+            .ok_or_else(|| EditorCliError::Other("Headless host stopped during startup".into()))?
+            .map_err(EditorCliError::Other)?;
+    }
+    tracing::info!(
+        target: "acacia::editor_host",
+        milestone = "extensions_initialized",
+        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
+        "editor host extensions initialized"
+    );
     handle.run_frames(Duration::from_millis(50), std::task::Waker::noop().clone());
+    tracing::info!(
+        target: "acacia::editor_host",
+        milestone = "startup_complete",
+        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
+        "editor host startup settled"
+    );
     Ok(thread)
 }
 
 /// Serve a persistent session until asked to stop, or until it has gone
 /// `idle_timeout` with no client and no work.
 pub fn serve_headless(project: &Path, socket: &Path, idle_timeout: Option<Duration>) -> Result<(), EditorCliError> {
+    let _span = tracing::info_span!(target: "acacia::editor_host", "editor_host_serve").entered();
     let thread = start(Some(project))?;
     let handle = thread.handle();
     let control = handle.start_control(socket.to_owned())?;

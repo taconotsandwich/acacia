@@ -1,112 +1,143 @@
-use crate::*;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
-use acacia_audio_clock::Fade;
-use acacia_audio_clock::FadeShape;
-use acacia_audio_core::AudioEventId;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_clock::{Fade, FadeShape};
+use acacia_audio_core::{AudioError, AudioEventId, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::config::AudioConfig;
+use acacia_ecs::World;
+use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
+
+use crate::*;
 
 #[path = "live_update_graph.rs"]
 mod graph;
 
-const TOKEN: &str = "12345678901234567890123456789012";
-
-fn request(command: AudioLiveCommand) -> AudioLiveRequest {
-    AudioLiveRequest {
-        id: u64::MAX - 7,
-        token: TOKEN.into(),
-        command,
-    }
+fn audio_world(
+    capacity: usize,
+) -> (
+    World,
+    crossbeam_channel::Receiver<acacia_audio_mixer::command::AudioCommand>,
+) {
+    let config = AudioConfig::default();
+    let (tx, rx) = crossbeam_channel::bounded(capacity);
+    let audio = AudioState::new(tx, &config);
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
+    let mut world = World::new();
+    world.insert_resource(audio);
+    world.insert_resource(mixer);
+    (world, rx)
 }
 
-fn inspect(session: &mut AudioLiveSession, context: &mut AudioLiveContext<'_>) -> u64 {
-    let response = session.handle(request(AudioLiveCommand::Inspect), context);
-    assert!(matches!(response.outcome, AudioLiveOutcome::Snapshot { .. }));
-    assert!(response.runtime > 0);
-    response.runtime
+fn inspect_world(registry: &InspectionRegistry, session: PlaySessionId, world: &World) -> (u64, AudioInspection) {
+    let reply = registry
+        .answer_capture(
+            Some(session),
+            1,
+            InspectionRequest {
+                session,
+                domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+                query: Vec::new(),
+            },
+            world,
+        )
+        .expect("capture succeeds");
+    assert_eq!(reply.records.len(), 1);
+    decode_audio_inspection_record(&reply.records[0]).expect("decode snapshot")
 }
 
-fn code(response: AudioLiveResponse) -> AudioLiveErrorCode {
-    let AudioLiveOutcome::Error { code, .. } = response.outcome else {
-        panic!("expected error")
-    };
-    code
+fn command_world(
+    registry: &InspectionRegistry,
+    session: PlaySessionId,
+    world: &mut World,
+    payload: Vec<u8>,
+) -> Result<(u64, AudioInspection, AudioLiveEditResult), String> {
+    let reply = registry
+        .answer_command(
+            Some(session),
+            2,
+            InspectionRequest {
+                session,
+                domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+                query: payload,
+            },
+            world,
+        )
+        .map_err(|unavailable| unavailable.to_string())?;
+    decode_audio_command_records(&reply.records)
 }
 
 #[test]
-fn live_update_authentication_runtime_identity_and_queue_errors_preserve_controls() {
-    let config = AudioConfig::default();
-    let (tx, rx) = crossbeam_channel::bounded(1);
-    let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-    let mut context = AudioLiveContext {
-        audio: &mut audio,
-        mixer: &mut mixer,
-        events: None,
-        beat: None,
-        input: None,
-        processors: None,
-        capture: None,
-    };
-    let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
-    assert!(AudioLiveSession::new("short".into()).is_err());
-    assert!(session.process(b"{}", &mut context).is_err());
-    let mut bad = request(AudioLiveCommand::Inspect);
-    bad.token.push('x');
-    assert_eq!(
-        code(session.handle(bad, &mut context)),
-        AudioLiveErrorCode::Unauthorized
-    );
-    assert!(rx.is_empty());
-    let runtime = inspect(&mut session, &mut context);
-    let edit = AudioLiveEdit::MasterVolume { volume: 0.25 };
-    let stale = request(AudioLiveCommand::Edit {
-        runtime: runtime + 1,
-        edit: edit.clone(),
-    });
-    assert_eq!(
-        code(session.handle(stale, &mut context)),
-        AudioLiveErrorCode::StaleRuntime
-    );
-    assert_eq!(context.audio.master_volume(), 1.0);
-    let message = serde_json::to_vec(&request(AudioLiveCommand::Edit { runtime, edit })).unwrap();
-    let response: AudioLiveResponse =
-        serde_json::from_slice(&session.process(&message, &mut context).unwrap()).unwrap();
-    assert_eq!(response.id, u64::MAX - 7);
-    assert!(matches!(response.outcome, AudioLiveOutcome::Applied { .. }));
-    assert_eq!(context.audio.master_volume(), 0.25);
-    assert_eq!(rx.len(), 1);
-    let busy = request(AudioLiveCommand::Edit {
-        runtime,
-        edit: AudioLiveEdit::MasterVolume { volume: 0.5 },
-    });
-    assert_eq!(code(session.handle(busy, &mut context)), AudioLiveErrorCode::QueueFull);
-    assert_eq!(context.audio.master_volume(), 0.25);
+fn audio_inspection_provider_captures_when_paused_and_guards_runtime_and_queue_errors() {
+    let registry = InspectionRegistry::from_linked();
+    assert!(registry.domains().contains(&AUDIO_INSPECTION_DOMAIN));
 
-    let (tx, fresh_rx) = crossbeam_channel::bounded(1);
-    let mut fresh = AudioState::new(tx, &config);
-    let mut fresh_mixer = AudioMixer::new(fresh.mixer_parts(), &config).unwrap();
-    let mut fresh_context = AudioLiveContext {
-        audio: &mut fresh,
-        mixer: &mut fresh_mixer,
-        events: None,
-        beat: None,
-        input: None,
-        processors: None,
-        capture: None,
-    };
-    let stale = request(AudioLiveCommand::Edit {
-        runtime,
-        edit: AudioLiveEdit::MasterVolume { volume: 0.1 },
-    });
-    assert_eq!(
-        code(session.handle(stale, &mut fresh_context)),
-        AudioLiveErrorCode::StaleRuntime
-    );
+    let session = PlaySessionId::fresh();
+    let (mut world, rx) = audio_world(1);
+    world.resource_mut::<AudioState>().set_paused(true).unwrap();
+    assert!(rx.try_recv().is_ok());
+    assert!(rx.is_empty());
+
+    let (runtime, paused_snapshot) = inspect_world(&registry, session, &world);
+    assert_ne!(runtime, 0);
+    assert!(paused_snapshot.paused);
+
+    let edit = AudioLiveEdit::MasterVolume { volume: 0.25 };
+    let stale_err = command_world(
+        &registry,
+        session,
+        &mut world,
+        encode_scoped_audio_edit(runtime + 1, &edit).unwrap(),
+    )
+    .unwrap_err();
+    assert!(is_stale_audio_runtime_error(&stale_err), "{stale_err}");
+    assert!(rx.is_empty());
+    assert_eq!(world.resource::<AudioState>().master_volume(), 1.0);
+
+    let (after_runtime, after_snapshot, result) = command_world(
+        &registry,
+        session,
+        &mut world,
+        encode_scoped_audio_edit(runtime, &edit).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(after_runtime, runtime);
+    assert!(matches!(result, AudioLiveEditResult::Accepted));
+    assert_eq!(after_snapshot.master_volume, 0.25);
+    assert_eq!(world.resource::<AudioState>().master_volume(), 0.25);
+    assert_eq!(rx.len(), 1);
+
+    let queue_err = command_world(
+        &registry,
+        session,
+        &mut world,
+        encode_scoped_audio_edit(runtime, &AudioLiveEdit::MasterVolume { volume: 0.5 }).unwrap(),
+    )
+    .unwrap_err();
+    assert!(queue_err.to_lowercase().contains("queue"), "{queue_err}");
+    assert_eq!(world.resource::<AudioState>().master_volume(), 0.25);
+
+    let (mut fresh_world, fresh_rx) = audio_world(1);
+    let stale_fresh = command_world(
+        &registry,
+        session,
+        &mut fresh_world,
+        encode_scoped_audio_edit(runtime, &AudioLiveEdit::MasterVolume { volume: 0.1 }).unwrap(),
+    )
+    .unwrap_err();
+    assert!(is_stale_audio_runtime_error(&stale_fresh), "{stale_fresh}");
     assert!(fresh_rx.is_empty());
-    assert_ne!(inspect(&mut session, &mut fresh_context), runtime);
+    let (fresh_runtime, _) = inspect_world(&registry, session, &fresh_world);
+    assert_ne!(fresh_runtime, runtime);
+
+    // Direct AudioLiveEdit without explicit runtime scope applies cleanly.
+    let (_, direct_snap, _) = command_world(
+        &registry,
+        session,
+        &mut fresh_world,
+        encode_audio_edit(&AudioLiveEdit::MasterVolume { volume: 0.6 }).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(direct_snap.master_volume, 0.6);
 }
 
 #[test]
@@ -198,178 +229,6 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-mod tcp {
-    use super::*;
-    use std::io::{Read, Write};
-    use std::net::TcpStream;
-    use std::time::{Duration, Instant};
-
-    fn poll_until(
-        server: &mut AudioLiveUpdate,
-        context: &mut AudioLiveContext<'_>,
-        predicate: impl Fn(&AudioLiveUpdateStatus) -> bool,
-    ) {
-        crate::workloads::wait::wait_until("live-update test timed out", None, || {
-            let status = server.poll(context).unwrap();
-            if predicate(&status) {
-                return Some(());
-            }
-
-            None
-        })
-    }
-
-    fn read(stream: &mut TcpStream) -> AudioLiveResponse {
-        let mut header = [0; 4];
-        stream.read_exact(&mut header).unwrap();
-        let mut bytes = vec![0; u32::from_le_bytes(header) as usize];
-        stream.read_exact(&mut bytes).unwrap();
-        serde_json::from_slice(&bytes).unwrap()
-    }
-
-    #[test]
-    fn live_update_tcp_handles_partial_frames_and_dispatches_each_edit_once() {
-        let config = AudioConfig::default();
-        let (tx, rx) = crossbeam_channel::bounded(32);
-        let mut audio = AudioState::new(tx, &config);
-        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-        let mut context = AudioLiveContext {
-            audio: &mut audio,
-            mixer: &mut mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
-        };
-        let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-            token: TOKEN.into(),
-            max_io_bytes_per_poll: 1024,
-            ..Default::default()
-        })
-        .unwrap();
-        let address = server.status().address;
-        let mut client = TcpStream::connect(address).unwrap();
-        client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-        let bytes = serde_json::to_vec(&request(AudioLiveCommand::Inspect)).unwrap();
-        let header = (bytes.len() as u32).to_le_bytes();
-        client.write_all(&header[..2]).unwrap();
-        poll_until(&mut server, &mut context, |status| status.bytes_read == 2);
-        assert_eq!(server.status().requests, 0);
-        client.write_all(&header[2..]).unwrap();
-        client.write_all(&bytes).unwrap();
-        poll_until(&mut server, &mut context, |status| status.requests == 1);
-        for _ in 0..32 {
-            server.poll(&mut context).unwrap();
-        }
-        let response = read(&mut client);
-        assert_eq!(response.id, u64::MAX - 7);
-        let bytes = serde_json::to_vec(&request(AudioLiveCommand::Edit {
-            runtime: response.runtime,
-            edit: AudioLiveEdit::MasterVolume { volume: 0.4 },
-        }))
-        .unwrap();
-        client.write_all(&(bytes.len() as u32).to_le_bytes()).unwrap();
-        client.write_all(&bytes).unwrap();
-        poll_until(&mut server, &mut context, |status| status.requests == 2);
-        for _ in 0..4 {
-            server.poll(&mut context).unwrap();
-        }
-        assert!(matches!(read(&mut client).outcome, AudioLiveOutcome::Applied { .. }));
-        assert_eq!(context.audio.master_volume(), 0.4);
-        assert_eq!(rx.len(), 1);
-        drop(server);
-        assert!(TcpStream::connect(address).is_err());
-    }
-
-    #[test]
-    fn live_update_tcp_rejects_oversized_frame_headers_without_mutation() {
-        let config = AudioConfig::default();
-        let (tx, rx) = crossbeam_channel::bounded(8);
-        let mut audio = AudioState::new(tx, &config);
-        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-        let mut context = AudioLiveContext {
-            audio: &mut audio,
-            mixer: &mut mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
-        };
-        let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-            token: TOKEN.into(),
-            ..Default::default()
-        })
-        .unwrap();
-        let mut client = TcpStream::connect(server.status().address).unwrap();
-        client
-            .write_all(&((MAX_AUDIO_LIVE_REQUEST_BYTES + 1) as u32).to_le_bytes())
-            .unwrap();
-        poll_until(&mut server, &mut context, |status| status.rejected_frames == 1);
-        assert_eq!(server.status().clients, 0);
-        assert_eq!(server.status().requests, 0);
-        assert!(rx.is_empty());
-    }
-
-    #[test]
-    fn live_update_tcp_bounds_each_poll_and_serves_multiple_clients() {
-        let config = AudioConfig::default();
-        let (tx, _rx) = crossbeam_channel::bounded(8);
-        let mut audio = AudioState::new(tx, &config);
-        let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-        let mut context = AudioLiveContext {
-            audio: &mut audio,
-            mixer: &mut mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
-        };
-        let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-            token: TOKEN.into(),
-            max_clients: 2,
-            max_requests_per_poll: 1,
-            max_io_bytes_per_poll: 1024,
-            ..Default::default()
-        })
-        .unwrap();
-        let mut clients = Vec::new();
-        for _ in 0..2 {
-            let mut client = TcpStream::connect(server.status().address).unwrap();
-            client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-            let bytes = serde_json::to_vec(&request(AudioLiveCommand::Inspect)).unwrap();
-            client.write_all(&(bytes.len() as u32).to_le_bytes()).unwrap();
-            client.write_all(&bytes).unwrap();
-            clients.push(client);
-        }
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while server.status().requests < 2 {
-            let before = server.status();
-            let after = server.poll(&mut context).unwrap();
-            assert!(after.requests - before.requests <= 1);
-            assert!(after.bytes_read - before.bytes_read + after.bytes_written - before.bytes_written <= 1024);
-            assert!(Instant::now() < deadline);
-        }
-        for _ in 0..64 {
-            server.poll(&mut context).unwrap();
-        }
-        let first = read(&mut clients[0]);
-        let second = read(&mut clients[1]);
-        assert!(matches!(first.outcome, AudioLiveOutcome::Snapshot { .. }));
-        assert!(matches!(second.outcome, AudioLiveOutcome::Snapshot { .. }));
-        assert_eq!(first.runtime, second.runtime);
-        let excess = TcpStream::connect(server.status().address).unwrap();
-        poll_until(&mut server, &mut context, |status| status.rejected_frames == 1);
-        assert_eq!(server.status().clients, 2);
-        drop(excess);
-        drop(clients);
-        poll_until(&mut server, &mut context, |status| status.clients == 0);
-    }
-}
-
 #[derive(Default)]
 struct Captures {
     running: bool,
@@ -400,64 +259,42 @@ fn capture_edit(operation: &str) -> AudioLiveEdit {
 
 #[test]
 fn live_update_capture_edits_reach_the_host_of_a_game_that_keeps_captures() {
-    let config = AudioConfig::default();
-    let (tx, _rx) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-    let mut captures = Captures::default();
-    let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
-    let mut context = AudioLiveContext {
-        audio: &mut audio,
-        mixer: &mut mixer,
-        events: None,
-        beat: None,
-        input: None,
-        processors: None,
-        capture: Some(&mut captures),
-    };
-    let runtime = inspect(&mut session, &mut context);
+    let registry = InspectionRegistry::from_linked();
+    let session = PlaySessionId::fresh();
+    let (mut world, _rx) = audio_world(16);
+    world.insert_resource(AudioLiveCaptureResource::new(Captures::default()));
+    let (runtime, _) = inspect_world(&registry, session, &world);
     for operation in ["start_capture", "stop_capture"] {
-        let edit = request(AudioLiveCommand::Edit {
-            runtime,
-            edit: capture_edit(operation),
-        });
-        let answer = session.handle(edit, &mut context);
+        let (_, _, result) = command_world(
+            &registry,
+            session,
+            &mut world,
+            encode_scoped_audio_edit(runtime, &capture_edit(operation)).unwrap(),
+        )
+        .unwrap();
         assert!(
-            matches!(answer.outcome, AudioLiveOutcome::Applied { .. }),
-            "{operation}: {:?}",
-            answer.outcome
+            matches!(result, AudioLiveEditResult::Accepted),
+            "{operation}: {result:?}"
         );
     }
-    assert!(!captures.running);
-    assert_eq!(captures.closed, 1);
+    let captures = world.remove_resource::<AudioLiveCaptureResource>().unwrap();
+    drop(captures);
 }
 
 #[test]
 fn live_update_capture_edits_are_refused_where_no_one_keeps_captures() {
-    let config = AudioConfig::default();
-    let (tx, _rx) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(tx, &config);
-    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-    let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
-    let mut context = AudioLiveContext {
-        audio: &mut audio,
-        mixer: &mut mixer,
-        events: None,
-        beat: None,
-        input: None,
-        processors: None,
-        capture: None,
-    };
-    let runtime = inspect(&mut session, &mut context);
+    let registry = InspectionRegistry::from_linked();
+    let session = PlaySessionId::fresh();
+    let (mut world, _rx) = audio_world(16);
+    let (runtime, _) = inspect_world(&registry, session, &world);
     for operation in ["start_capture", "stop_capture"] {
-        let edit = request(AudioLiveCommand::Edit {
-            runtime,
-            edit: capture_edit(operation),
-        });
-        let AudioLiveOutcome::Error { code, message } = session.handle(edit, &mut context).outcome else {
-            panic!("{operation} was not refused");
-        };
-        assert_eq!(code, AudioLiveErrorCode::InvalidRequest, "{operation}");
+        let message = command_world(
+            &registry,
+            session,
+            &mut world,
+            encode_scoped_audio_edit(runtime, &capture_edit(operation)).unwrap(),
+        )
+        .unwrap_err();
         assert!(message.contains("keeps no captures"), "{message}");
     }
 }

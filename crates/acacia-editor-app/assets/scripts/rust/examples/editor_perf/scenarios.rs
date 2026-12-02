@@ -9,7 +9,9 @@ use std::collections::BTreeMap;
 use acacia_app::App;
 use acacia_editor_host::render_coordinator::tick::ProfilerPanelUpdate;
 use acacia_editor_host::viewport_input::DragMode;
-use acacia_profiler::{FrameDetail, FrameSummary, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming};
+use acacia_profiler::{
+    PhaseTimings, ProfilerFrame, ProfilerFrameSummary, ProfilerSnapshot, ProfilerTarget, SpanRecord, SystemTiming,
+};
 use acacia_ui_api::UiElementId;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent, WindowWheel, WindowWheelPhase,
@@ -417,7 +419,7 @@ fn profiler_update(index: usize) -> ProfilerPanelUpdate {
     let newest = 1_000 + index as u64;
     let cost = |frame: u64| 8_000.0 + (frame * 37 % 4_000) as f64;
     let summaries = (newest - 119..=newest)
-        .map(|frame_number| FrameSummary {
+        .map(|frame_number| ProfilerFrameSummary {
             frame_number,
             total_us: cost(frame_number),
         })
@@ -426,8 +428,10 @@ fn profiler_update(index: usize) -> ProfilerPanelUpdate {
         .map(|system| SystemTiming {
             name: format!("system_{system:02}"),
             phase: PHASES[system as usize % PHASES.len()].into(),
+            start_us: system as f64 * 50.0,
             duration_us: ((newest + system) * 13 % 500) as f64,
             thread_index: 0,
+            exclusive: false,
         })
         .collect();
     let spans = (0..16u64)
@@ -443,15 +447,20 @@ fn profiler_update(index: usize) -> ProfilerPanelUpdate {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries,
-            selected_detail: Some(FrameDetail {
+            selected_frame: Some(ProfilerFrame {
                 frame_number: newest,
                 total_us: cost(newest),
+                dropped_spans: 0,
                 phases: PhaseTimings::default(),
                 systems,
                 spans,
+                counters: Vec::new(),
+                gauges: Vec::new(),
                 gpu_passes: Vec::new(),
             }),
         },
+        ..ProfilerPanelUpdate::default()
     }
 }

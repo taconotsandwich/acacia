@@ -591,3 +591,36 @@ fn assert_panic_payload(payload: Box<dyn std::any::Any + Send>, expected: &'stat
         Some(expected)
     );
 }
+
+#[test]
+fn import_all_report_captures_phase_action_and_worker_spawn_telemetry() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project.path().canonicalize().expect("canonical project");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create assets");
+    std::fs::write(asset_dir.join("a.txt"), b"hello telemetry").expect("write asset");
+
+    let service = fixture_service_with_packages(&project_root, [], WorkerPoolConfig::default());
+    let (outcomes, first_report) = service.import_all_report().expect("first import report");
+    assert_eq!(outcomes.len(), 1);
+    assert_eq!(first_report.executed_count, 1);
+    assert_eq!(first_report.skipped_count, 0);
+    assert_eq!(first_report.worker_spawns, 1);
+    assert!(first_report.planning_ms >= 0.0);
+    assert!(first_report.publish_ms >= 0.0);
+    assert!(first_report.total_ms >= 0.0);
+    assert_eq!(first_report.actions.len(), 1);
+    assert_eq!(first_report.actions[0].source_path, "a.txt");
+    assert!(!first_report.actions[0].cache_hit);
+    assert!(first_report.actions[0].output_bytes > 0);
+    assert!(first_report.actions[0].duration_ms >= 0.0);
+
+    let (second_outcomes, second_report) = service.import_all_report().expect("second import report");
+    assert_eq!(second_outcomes.len(), 1);
+    assert_eq!(second_report.executed_count, 0);
+    assert_eq!(second_report.skipped_count, 1);
+    assert_eq!(second_report.worker_spawns, 0);
+    assert_eq!(second_report.actions.len(), 1);
+    assert!(!second_report.actions[0].cache_hit);
+    assert_eq!(second_report.actions[0].output_bytes, first_report.actions[0].output_bytes);
+}

@@ -5,20 +5,20 @@ use std::collections::HashMap;
 use std::f32::consts::PI;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioInspection,
-    AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer,
-    AudioPlugin, AudioState, Fade, PlayOptions, VoiceId,
+    AudioLiveCaptureHost, AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, Fade,
+    PlayOptions, VoiceId,
 };
+use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
 
-use acacia_audio_session_editor::live::{
-    LiveClient, LiveCommandState, LiveEndpoint, LiveObservation, LiveOptions, LiveStatus,
-};
+use acacia_audio_session_editor::live::{LiveClient, LiveCommandState, LiveObservation, LiveOptions, LiveStatus};
 
 use super::LiveSource;
 
@@ -26,17 +26,25 @@ pub const RATE: usize = 48_000;
 /// A frame of the game's render, at a tenth of a second to the frame so readings
 /// come quickly.
 const FRAME: usize = RATE / 10;
-const TOKEN: &str = "12345678901234567890123456789012";
+const TOKEN_HEX: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 /// The most a test waits for the game and the client to agree.
 const PATIENCE: Duration = Duration::from_secs(20);
 
+fn token() -> InspectToken {
+    InspectToken::from_hex(TOKEN_HEX).unwrap()
+}
+
+type CaptureState = (Arc<AtomicBool>, Arc<Mutex<Vec<f32>>>);
+
 pub struct Game {
-    _app: App,
+    app: App,
     pub state: AudioState,
     pub mixer: AudioMixer,
-    service: AudioLiveUpdate,
+    server: RemoteInspectionServer,
+    frame_count: u64,
     voices: Vec<VoiceId>,
-    captures: Option<Captures>,
+    capturing: Option<CaptureState>,
+    played: Vec<f32>,
 }
 
 /// Keeps captures as Play does, on the frame, and what was played meanwhile.
@@ -45,13 +53,15 @@ struct Captures {
     options: AudioCommandCaptureOptions,
     running: Option<AudioCommandCapture>,
     written: u32,
-    played: Vec<f32>,
+    active: Arc<AtomicBool>,
+    played: Arc<Mutex<Vec<f32>>>,
 }
 
 impl AudioLiveCaptureHost for Captures {
     fn start(&mut self, audio: &AudioState) -> Result<(), AudioError> {
         self.running = Some(audio.capture_commands(self.options)?);
-        self.played.clear();
+        self.played.lock().unwrap().clear();
+        self.active.store(true, Ordering::Release);
         Ok(())
     }
 
@@ -60,6 +70,7 @@ impl AudioLiveCaptureHost for Captures {
             name: "live update",
             reason: "no capture is running",
         })?;
+        self.active.store(false, Ordering::Release);
         capture.stop();
         std::fs::create_dir_all(&self.directory).unwrap();
         self.written += 1;
@@ -79,43 +90,48 @@ impl Game {
         app.add_plugin(AudioPlugin::without_output());
         let state = app.world.remove_resource::<AudioState>().unwrap();
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
-        let service = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-            token: TOKEN.to_owned(),
-            ..AudioLiveUpdateOptions::default()
-        })
+        let server = RemoteInspectionServer::bind(
+            RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token()),
+            PlaySessionId::fresh(),
+            InspectionRegistry::from_linked(),
+        )
         .unwrap();
         Self {
-            _app: app,
+            app,
             state,
             mixer,
-            service,
+            server,
+            frame_count: 0,
             voices: Vec::new(),
-            captures: None,
+            capturing: None,
+            played: Vec::new(),
         }
     }
 
     /// Answer capture edits, keeping the logs where the project's are read from.
     pub fn keep_captures(&mut self, project: &Path, options: AudioCommandCaptureOptions) {
-        self.captures = Some(Captures {
+        let active = Arc::new(AtomicBool::new(false));
+        let played = Arc::new(Mutex::new(Vec::new()));
+        self.app.world.insert_resource(AudioLiveCaptureResource::new(Captures {
             directory: crate::live::views::recording::captures_dir(project),
             options,
             running: None,
             written: 0,
-            played: Vec::new(),
-        });
+            active: Arc::clone(&active),
+            played: Arc::clone(&played),
+        }));
+        self.capturing = Some((active, played));
     }
 
     /// What the game played through its last capture.
     pub fn captured_sound(&self) -> &[f32] {
-        &self.captures.as_ref().unwrap().played
+        &self.played
     }
 
     pub fn client(&self) -> LiveClient {
         LiveClient::connect(
-            LiveEndpoint {
-                address: self.service.status().address,
-                token: TOKEN.to_owned(),
-            },
+            self.server.endpoint(),
+            token(),
             LiveOptions {
                 inspect_every: Duration::from_millis(20),
                 stall_after: Duration::from_secs(10),
@@ -155,23 +171,31 @@ impl Game {
         }
     }
 
-    /// One frame of the game: its sound, then its service.
+    /// One frame of the game: its sound, then its remote inspection server.
     pub fn frame(&mut self) {
         let sound = self.state.render(FRAME).unwrap();
-        if let Some(captures) = self.captures.as_mut().filter(|host| host.running.is_some()) {
-            captures.played.extend_from_slice(&sound);
+        if let Some((active, played)) = &self.capturing
+            && active.load(Ordering::Acquire)
+        {
+            played.lock().unwrap().extend_from_slice(&sound);
         }
         self.state.reconcile_voices();
-        let mut context = AudioLiveContext {
-            audio: &mut self.state,
-            mixer: &mut self.mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: self.captures.as_mut().map(|host| host as &mut dyn AudioLiveCaptureHost),
-        };
-        self.service.poll(&mut context).unwrap();
+        self.frame_count += 1;
+        let state = std::mem::replace(&mut self.state, {
+            let (tx, _) = crossbeam_channel::bounded(1);
+            AudioState::new(tx, &AudioConfig::default())
+        });
+        let config = AudioConfig::default();
+        let placeholder_mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
+        let mixer = std::mem::replace(&mut self.mixer, placeholder_mixer);
+        self.app.world.insert_resource(state);
+        self.app.world.insert_resource(mixer);
+        self.server.drain(&mut self.app.world, self.frame_count);
+        self.state = self.app.world.remove_resource::<AudioState>().unwrap();
+        self.mixer = self.app.world.remove_resource::<AudioMixer>().unwrap();
+        if let Some((_, played)) = &self.capturing {
+            self.played = played.lock().unwrap().clone();
+        }
     }
 
     /// Run the game and the client until `done`.

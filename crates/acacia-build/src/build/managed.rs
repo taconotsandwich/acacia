@@ -46,6 +46,12 @@ pub(super) fn managed_engine_package_defines_for_build(
 }
 
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutput, CliError> {
+    let _span = tracing::info_span!(
+        target: "acacia::build",
+        "step_compile_csharp",
+        target = ctx.target.as_str(),
+    )
+    .entered();
     let project_tests = ctx.test_host.is_some();
     let output_dir = if ctx.target == TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")

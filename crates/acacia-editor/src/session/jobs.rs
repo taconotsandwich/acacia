@@ -1,9 +1,17 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use super::{
     EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession,
     merge_refresh_hints,
 };
+
+fn unix_time_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct EditorJobId(pub(super) u64);
@@ -40,7 +48,7 @@ pub enum EditorJobStatus {
     Cancelled,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct EditorJobSnapshot {
     pub id: EditorJobId,
     pub kind: EditorJobKind,
@@ -51,6 +59,9 @@ pub struct EditorJobSnapshot {
     pub error_kind: Option<EditorCommandErrorKind>,
     /// What a finished job produced, for whoever follows it.
     pub result: Option<serde_json::Value>,
+    pub queued_at_ms: u64,
+    pub started_at_ms: Option<u64>,
+    pub duration_ms: Option<f64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -91,6 +102,7 @@ impl EditorJobRequest {
 pub(super) struct JobDomain {
     snapshots: Vec<EditorJobSnapshot>,
     operations: Vec<(EditorJobId, EditorJobOperation)>,
+    started_at: HashMap<EditorJobId, Instant>,
     next_id: u64,
 }
 
@@ -99,6 +111,7 @@ impl Default for JobDomain {
         Self {
             snapshots: Vec::new(),
             operations: Vec::new(),
+            started_at: HashMap::new(),
             next_id: 1,
         }
     }
@@ -130,6 +143,9 @@ impl JobDomain {
             message: format!("Queued {label}."),
             error_kind: None,
             result: None,
+            queued_at_ms: unix_time_ms(),
+            started_at_ms: None,
+            duration_ms: None,
         });
         self.operations.push((id, request.operation));
         id
@@ -175,8 +191,11 @@ impl JobDomain {
             );
         }
 
+        let started_at_ms = unix_time_ms();
         job.status = EditorJobStatus::Running;
         job.message = format!("Running {}.", job.label);
+        job.started_at_ms = Some(started_at_ms);
+        self.started_at.insert(id, Instant::now());
         EditorCommandResult::succeeded(
             format!("Started job {}.", id.as_u64()),
             "jobs",
@@ -211,6 +230,10 @@ impl JobDomain {
     }
 
     fn complete(&mut self, id: EditorJobId, message: impl Into<String>) -> EditorCommandResult {
+        let duration_ms = self
+            .started_at
+            .get(&id)
+            .map_or(0.0, |started| started.elapsed().as_secs_f64() * 1000.0);
         let Some(job) = self.job_mut(id) else {
             return Self::missing_job(id);
         };
@@ -222,6 +245,8 @@ impl JobDomain {
         job.progress_percent = 100;
         job.message = message.into();
         job.error_kind = None;
+        job.duration_ms = Some(duration_ms);
+        self.started_at.remove(&id);
         EditorCommandResult::succeeded(
             format!("Completed job {}.", id.as_u64()),
             "jobs",
@@ -235,6 +260,10 @@ impl JobDomain {
         error_kind: EditorCommandErrorKind,
         message: impl Into<String>,
     ) -> EditorCommandResult {
+        let duration_ms = self
+            .started_at
+            .get(&id)
+            .map_or(0.0, |started| started.elapsed().as_secs_f64() * 1000.0);
         let Some(job) = self.job_mut(id) else {
             return Self::missing_job(id);
         };
@@ -246,6 +275,8 @@ impl JobDomain {
         job.status = EditorJobStatus::Failed;
         job.message = message.clone();
         job.error_kind = Some(error_kind.clone());
+        job.duration_ms = Some(duration_ms);
+        self.started_at.remove(&id);
         EditorCommandResult::failed(
             message,
             "jobs",
@@ -255,6 +286,10 @@ impl JobDomain {
     }
 
     fn cancel(&mut self, id: EditorJobId) -> EditorCommandResult {
+        let duration_ms = self
+            .started_at
+            .get(&id)
+            .map_or(0.0, |started| started.elapsed().as_secs_f64() * 1000.0);
         let Some(job) = self.job_mut(id) else {
             return Self::missing_job(id);
         };
@@ -264,6 +299,8 @@ impl JobDomain {
 
         job.status = EditorJobStatus::Cancelled;
         job.message = format!("Cancelled {}.", job.label);
+        job.duration_ms = Some(duration_ms);
+        self.started_at.remove(&id);
         EditorCommandResult::succeeded(
             format!("Cancelled job {}.", id.as_u64()),
             "jobs",
@@ -282,6 +319,7 @@ impl JobDomain {
         }) {
             self.snapshots.retain(|job| job.id != id);
             self.operations.retain(|(job_id, _)| *job_id != id);
+            self.started_at.remove(&id);
         }
     }
 
@@ -294,6 +332,7 @@ impl JobDomain {
             .collect();
         self.snapshots.retain(|job| active.contains(&job.id));
         self.operations.retain(|(id, _)| active.contains(id));
+        self.started_at.retain(|id, _| active.contains(id));
         EditorCommandResult::succeeded("Cleared finished jobs.", "jobs", vec![EditorRefreshHint::Jobs])
     }
 

@@ -25,7 +25,6 @@ native-plugin-embedded = ["std", "dep:acacia-dylib", "acacia-dylib/host"]
 hot-reload = ["native-plugin-dylib", "acacia-dylib/hot-reload"]
 profiler = ["std", "dep:acacia-profiler", "acacia-ecs/profiler", "dep:web-time"]
 profiler-gpu = ["profiler", "acacia-profiler?/profiler-gpu"]
-profiler-detailed = ["profiler", "acacia-profiler?/profiler-detailed"]
 profiler-tracy = ["profiler", "acacia-profiler?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-gpu", "profiler-tracy", "acacia-profiler?/profiler-tracy-gpu"]
 

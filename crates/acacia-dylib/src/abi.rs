@@ -52,6 +52,8 @@ pub const PROFILER_SERVICE: &CStr = c"acacia.profiler";
 pub struct ProfilerV1 {
     pub begin_scope: unsafe extern "C" fn(name: *const c_char),
     pub end_scope: unsafe extern "C" fn(),
+    pub counter: unsafe extern "C" fn(name: *const c_char, delta: i64),
+    pub gauge: unsafe extern "C" fn(name: *const c_char, value: f64),
 }
 
 /// The editor service's name. Only the editor process offers it, at version 1, so

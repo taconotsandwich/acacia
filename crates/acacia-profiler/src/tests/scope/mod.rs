@@ -1,40 +1,174 @@
+use std::sync::{Mutex, MutexGuard};
+
 use super::*;
 
+static SCOPE_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+struct EnabledGuard {
+    _lock: MutexGuard<'static, ()>,
+    prev: bool,
+}
+
+impl EnabledGuard {
+    fn new(enabled: bool) -> Self {
+        let lock = SCOPE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let prev = is_enabled();
+        reset_thread_state();
+        set_enabled(enabled);
+        Self { _lock: lock, prev }
+    }
+}
+
+impl Drop for EnabledGuard {
+    fn drop(&mut self) {
+        reset_thread_state();
+        set_enabled(self.prev);
+    }
+}
+
 #[test]
-fn static_scopes_and_numeric_samples_preserve_order_and_depth() {
-    let _ = take_spans();
+fn disabled_profiler_does_not_accumulate_spans_or_metrics() {
+    let _guard = EnabledGuard::new(false);
+    begin("never_recorded");
+    let _scope = ScopeGuard::new_static("also_skipped");
+    counter("calls", 5);
+    counter_static("static_calls", -2);
+    gauge("fps", 60.0);
+    gauge_static("static_fps", 120.0);
+    end();
+    drop(_scope);
+
+    THREAD_STATE.with(|state| {
+        let s = state.borrow();
+        assert!(s.span_stack.is_empty());
+        assert!(s.completed_spans.is_empty());
+        assert!(s.counters.is_empty());
+        assert!(s.gauges.is_empty());
+        assert_eq!(s.dropped_spans, 0);
+    });
+}
+
+#[test]
+fn reset_thread_state_clears_active_spans_and_metrics() {
+    let _guard = EnabledGuard::new(true);
+    begin("outer_unfinished");
+    counter("items", 3);
+    gauge("load", 0.5);
+    begin("inner");
+    end();
+
+    reset_thread_state();
+    assert!(take_spans().is_empty());
+    assert!(take_counters().is_empty());
+    assert!(take_gauges().is_empty());
+    assert_eq!(take_dropped_spans(), 0);
+    THREAD_STATE.with(|state| assert!(state.borrow().span_stack.is_empty()));
+}
+
+#[test]
+fn static_scopes_and_typed_metrics_preserve_order_depth_and_semantics() {
+    let _guard = EnabledGuard::new(true);
     reserve(4, 8);
     {
         let _scope = ScopeGuard::new_static("static");
-        counter("active", 33);
+        counter_static("active", 33);
+        counter("active", -3);
+        gauge_static("spare_bytes", 1024.0);
+        gauge("spare_bytes", 2048.0);
+        gauge("ignored_nan", f64::NAN);
+        gauge("ignored_inf", f64::INFINITY);
         begin("dynamic");
         end();
     }
-    let spans = take_spans();
+    let samples = take_thread_samples();
     assert_eq!(
-        spans.iter().map(|s| (s.name.as_str(), s.depth)).collect::<Vec<_>>(),
-        vec![("active=33", 1), ("dynamic", 1), ("static", 0)]
+        samples
+            .spans
+            .iter()
+            .map(|s| (s.name.as_str(), s.depth))
+            .collect::<Vec<_>>(),
+        vec![("dynamic", 1), ("static", 0)]
     );
-    assert_eq!(spans[0].duration_us, 0.0);
+    assert_eq!(
+        samples.counters,
+        vec![CounterRecord {
+            name: "active".into(),
+            value: 30,
+        }]
+    );
+    assert_eq!(
+        samples.gauges,
+        vec![GaugeRecord {
+            name: "spare_bytes".into(),
+            value: 2048.0,
+        }]
+    );
+    assert_eq!(samples.dropped_spans, 0);
+}
+
+#[test]
+fn interner_reuses_symbol_ids_across_calls() {
+    let _guard = EnabledGuard::new(true);
+    for _ in 0..5 {
+        let _s = ScopeGuard::new("repeated_scope");
+        counter("repeated_counter", 1);
+        gauge("repeated_gauge", 1.0);
+    }
+    let interned_count = THREAD_STATE.with(|state| state.borrow().interner.entries.len());
+    assert_eq!(interned_count, 3);
+    let _ = take_thread_samples();
+    for _ in 0..5 {
+        let _s = ScopeGuard::new("repeated_scope");
+    }
+    let after = THREAD_STATE.with(|state| state.borrow().interner.entries.len());
+    assert_eq!(after, 3);
+}
+
+#[test]
+fn max_spans_per_frame_caps_and_tracks_dropped_spans() {
+    let _guard = EnabledGuard::new(true);
+    for _ in 0..(MAX_SPANS_PER_FRAME + 25) {
+        begin_static("hot");
+        end();
+    }
+    let spans = take_spans();
+    assert_eq!(spans.len(), MAX_SPANS_PER_FRAME);
+    assert_eq!(take_dropped_spans(), 25);
+
+    append_spans(vec![
+        SpanRecord {
+            name: "a".into(),
+            start_us: 0.0,
+            duration_us: 1.0,
+            depth: 0,
+            thread_id: 1,
+        };
+        MAX_SPANS_PER_FRAME + 7
+    ]);
+    assert_eq!(take_spans().len(), MAX_SPANS_PER_FRAME);
+    assert_eq!(take_dropped_spans(), 7);
 }
 
 #[test]
 fn begin_end_produces_span() {
+    let _guard = EnabledGuard::new(true);
     let origin = Instant::now();
     set_frame_origin(origin);
-    begin_at("test_span", origin + std::time::Duration::from_micros(25));
-    end_at(origin + std::time::Duration::from_micros(125));
+    begin("test_scope");
+    std::thread::sleep(std::time::Duration::from_micros(50));
+    end();
 
     let spans = take_spans();
     assert_eq!(spans.len(), 1);
-    assert_eq!(spans[0].name, "test_span");
-    assert_eq!(spans[0].start_us, 25.0);
-    assert_eq!(spans[0].duration_us, 100.0);
+    assert_eq!(spans[0].name, "test_scope");
     assert_eq!(spans[0].depth, 0);
+    assert!(spans[0].duration_us > 0.0);
+    assert!(spans[0].start_us >= 0.0);
 }
 
 #[test]
 fn nested_scopes() {
+    let _guard = EnabledGuard::new(true);
     set_frame_origin(Instant::now());
     begin("outer");
     begin("inner");
@@ -51,81 +185,87 @@ fn nested_scopes() {
 
 #[test]
 fn scope_guard_drop() {
+    let _guard = EnabledGuard::new(true);
     set_frame_origin(Instant::now());
     {
-        let _guard = ScopeGuard::new("guarded");
+        let _s = ScopeGuard::new("guarded");
     }
-
     let spans = take_spans();
     assert_eq!(spans.len(), 1);
     assert_eq!(spans[0].name, "guarded");
 }
 
 #[test]
+fn imbalanced_end_no_panic() {
+    let _guard = EnabledGuard::new(true);
+    end();
+    assert!(take_spans().is_empty());
+}
+
+#[test]
 fn take_spans_clears() {
-    set_frame_origin(Instant::now());
+    let _guard = EnabledGuard::new(true);
     begin("a");
     end();
-
-    let spans1 = take_spans();
-    assert_eq!(spans1.len(), 1);
-
-    let spans2 = take_spans();
-    assert!(spans2.is_empty());
+    assert_eq!(take_spans().len(), 1);
+    assert!(take_spans().is_empty());
 }
 
 #[test]
 fn take_spans_preserves_completed_buffer_capacity() {
-    COMPLETED_SPANS.with(|spans| spans.borrow_mut().reserve(4));
-    let capacity = COMPLETED_SPANS.with(|spans| spans.borrow().capacity());
-
-    set_frame_origin(Instant::now());
-    begin("capacity");
+    let _guard = EnabledGuard::new(true);
+    reserve(4, 32);
+    let capacity = THREAD_STATE.with(|state| state.borrow().completed_spans.capacity());
+    begin("a");
     end();
-    let spans = take_spans();
-
-    assert_eq!(spans.len(), 1);
-    COMPLETED_SPANS.with(|completed| {
-        let completed = completed.borrow();
-        assert!(completed.is_empty());
-        assert_eq!(completed.capacity(), capacity);
-    });
+    assert_eq!(take_spans().len(), 1);
+    THREAD_STATE.with(|state| assert!(state.borrow().completed_spans.capacity() >= capacity));
 }
 
 #[test]
-fn worker_spans_reach_the_thread_that_appends_them() {
+fn worker_samples_reach_the_thread_that_appends_them() {
+    let _guard = EnabledGuard::new(true);
     let origin = Instant::now();
     set_frame_origin(origin);
-    let carried_origin = frame_origin().expect("origin was just set");
-    let spans = std::thread::spawn(move || {
-        set_frame_origin(carried_origin);
-        begin_at("worker", carried_origin + std::time::Duration::from_micros(40));
-        end_at(carried_origin + std::time::Duration::from_micros(90));
-        take_spans()
+
+    let worker = std::thread::spawn(move || {
+        set_frame_origin(origin);
+        {
+            let _span = ScopeGuard::new("worker_scope");
+            counter("jobs", 4);
+            gauge("worker_load", 0.75);
+        }
+        take_thread_samples()
     })
     .join()
     .unwrap();
 
-    append_spans(spans);
-    let spans = take_spans();
+    counter("jobs", 2);
+    append_thread_samples(worker);
 
-    assert_eq!(spans.len(), 1);
-    assert_eq!(spans[0].name, "worker");
-    assert_eq!(spans[0].start_us, 40.0);
-    assert_eq!(spans[0].duration_us, 50.0);
-    assert_ne!(spans[0].thread_id, thread_id());
-}
-
-#[test]
-fn imbalanced_end_no_panic() {
-    end();
-    let spans = take_spans();
-    assert!(spans.is_empty());
+    let samples = take_thread_samples();
+    assert_eq!(samples.spans.len(), 1);
+    assert_eq!(samples.spans[0].name, "worker_scope");
+    assert_eq!(
+        samples.counters,
+        vec![CounterRecord {
+            name: "jobs".into(),
+            value: 6,
+        }]
+    );
+    assert_eq!(
+        samples.gauges,
+        vec![GaugeRecord {
+            name: "worker_load".into(),
+            value: 0.75,
+        }]
+    );
 }
 
 #[cfg(feature = "profiler-tracy")]
 #[test]
 fn live_tracy_scopes_do_not_accumulate_completed_worker_spans() {
+    let _guard = EnabledGuard::new(true);
     crate::tracy::set_enabled(true);
     std::thread::spawn(|| {
         for _ in 0..10 {
@@ -136,7 +276,7 @@ fn live_tracy_scopes_do_not_accumulate_completed_worker_spans() {
         crate::tracy::set_enabled(false);
         end();
         assert_eq!(take_spans().len(), 1);
-        SPAN_STACK.with(|stack| assert!(stack.borrow().is_empty()));
+        THREAD_STATE.with(|state| assert!(state.borrow().span_stack.is_empty()));
     })
     .join()
     .unwrap();

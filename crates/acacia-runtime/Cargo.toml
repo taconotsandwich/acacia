@@ -23,6 +23,24 @@ acacia-terrain2d = [
     "acacia-terrain-runtime/render-2d",
     "acacia-script-cs?/acacia-terrain2d",
 ]
+profiler = [
+    "acacia-app/profiler",
+    "acacia-ecs/profiler",
+    "acacia-render?/profiler",
+    "acacia-tween?/profiler",
+    "acacia-script-cs?/profiler",
+    "acacia-script-rs?/profiler",
+    "dep:acacia-profiler",
+    "dep:acacia-inspection",
+    "acacia-inspection?/profiler",
+]
+profiler-gpu = [
+    "profiler",
+    "acacia-app/profiler-gpu",
+    "acacia-render?/profiler-gpu",
+    "acacia-profiler?/profiler-gpu",
+    "acacia-inspection?/profiler-gpu",
+]
 profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 project-tests = []
@@ -59,6 +77,7 @@ default = [
     "gamepad",
     "hot-reload",
     "env-filter",
+    "profiler",
     "parallel",
     "input-maps",
     "platform-accessibility",
@@ -75,7 +94,9 @@ default = [
     "audio-qoa",
     "audio-convolution",
     "audio-analysis",
+    "remote-inspection",
 ]
+remote-inspection = ["dep:acacia-inspection", "acacia-inspection/remote"]
 scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
@@ -613,6 +634,7 @@ acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
+acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
@@ -636,6 +658,7 @@ acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
@@ -701,14 +724,20 @@ wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
 web-sys = { workspace = true, features = [
+    "BinaryType",
+    "CloseEvent",
     "console",
     "Document",
     "Element",
+    "ErrorEvent",
     "HtmlCanvasElement",
+    "Location",
+    "MessageEvent",
     "Request",
     "RequestInit",
     "RequestMode",
     "Response",
+    "WebSocket",
     "Window",
 ] }
 

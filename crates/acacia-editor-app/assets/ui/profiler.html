@@ -1,7 +1,11 @@
 <html><head><link rel="ui-component" href="tooltip.html"><style>
-.profiler-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 8px; background-color: #111111; }
-.profiler-toolbar .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
+.profiler-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: #111111; overflow-x: auto; overflow-y: hidden; }
+.profiler-toolbar .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; font-size: 11px; cursor: pointer; }
 .profiler-toolbar .flat-button:active { background-color: #2b2b2b; }
+.profiler-toolbar .flat-button.active { background-color: #2b2b2b; }
+.profiler-toolbar .flat-toggle { font-size: 11px; gap: 4px; }
+.profiler-toolbar-group { display: flex; flex-direction: row; align-items: center; gap: 2px; flex-shrink: 0; }
+.profiler-toolbar-sep { width: 1px; height: 14px; flex-shrink: 0; background-color: #343434; }
 .profiler-chart { position: relative; height: 54px; flex-shrink: 0; border-radius: 2px; background-color: #000000; }
 #profiler-frames { display: flex; flex-direction: row; height: 100%; padding: 2px; }
 .profiler-frame { position: relative; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; height: 50px; padding: 0; background-color: transparent; }
@@ -60,11 +64,13 @@
 .profiler-frame.over-budget .profiler-bar { background-color: #ff6b6b; }
 .profiler-frame.selected .profiler-bar { background-color: #eeeeee; }
 .profiler-empty { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; align-content: center; color: #9a9a9a; pointer-events: none; }
-.profiler-scroll { flex-grow: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; }
-.profiler-columns { display: flex; flex-direction: row; width: 100%; min-width: 636px; height: 100%; padding: 2px; gap: 4px; }
+.profiler-scroll { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; }
+.profiler-columns { display: flex; flex-direction: row; width: 100%; min-width: 636px; flex-grow: 1; min-height: 80px; padding: 2px; gap: 4px; }
+.profiler-metrics { display: flex; flex-direction: row; width: 100%; min-width: 636px; height: 96px; flex-shrink: 0; padding: 2px; gap: 4px; border-width: 1px 0 0 0; border-color: #202020; }
 .profiler-column { display: flex; flex-direction: column; flex-grow: 1; flex-shrink: 1; flex-basis: 120px; min-width: 120px; }
 .profiler-column.profiler-phases { width: 220px; flex-grow: 0; flex-shrink: 0; flex-basis: auto; }
 .profiler-column.profiler-systems { min-width: 160px; flex-grow: 3; flex-basis: 160px; }
+.profiler-column.profiler-metric-column { min-width: 160px; flex-grow: 1; flex-basis: 0; }
 .profiler-column.uncaptured { flex-basis: 132px; }
 .profiler-column list-view { flex-grow: 1; min-height: 0; }
 .profiler-heading { height: 20px; flex-shrink: 0; padding-left: 4px; align-content: center; color: #9a9a9a; font-size: 11px; font-weight: 700; }
@@ -110,19 +116,44 @@
     <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
   </div>
 </ui-template>
-<!-- Slint's ProfilerPanel: the recording controls, a sparkline of recent
-     frames, and the selected frame's phases, systems, spans and GPU passes. -->
+<ui-template name="profiler-counter">
+  <div class="profiler-row" data-item-key="$key">
+    <label class="profiler-name" data-bind-text="$item.name"></label>
+    <div class="profiler-duration"><label data-bind-text="$item.value"></label></div>
+  </div>
+</ui-template>
+<ui-template name="profiler-gauge">
+  <div class="profiler-row" data-item-key="$key">
+    <label class="profiler-name" data-bind-text="$item.name"></label>
+    <div class="profiler-duration"><label data-bind-text="$item.value"></label></div>
+  </div>
+</ui-template>
+<!-- Slint's ProfilerPanel: the recording controls, target & detail selectors,
+     sparkline of recent frames, and frame phases, systems, spans, GPU passes, counters and gauges. -->
 <ui-component name="profiler-panel">
   <div id="profiler-panel" class="panel" focusable="true" tab-index="-1">
     <div class="panel-scope preview-scope"><label>Profiler</label><label id="profiler-status" data-bind-text="profiler-status"></label></div>
     <div class="profiler-toolbar">
       <toggle id="profiler-enabled" class="flat-toggle" data-bind-checked="profiler-enabled" focusable="false" accessibility-label="Record profiling samples"><img src="project://assets/ui/icons/video-camera.png"><ui-use component="tooltip" text="Record profiling samples"></ui-use></toggle>
       <toggle id="profiler-live" class="flat-toggle" data-bind-checked="profiler-live" focusable="false" accessibility-label="Follow live frames"><img src="project://assets/ui/icons/signal.png"><ui-use component="tooltip" text="Follow live frames"></ui-use></toggle>
+      <toggle id="profiler-gpu-toggle" class="flat-toggle" data-bind-checked="profiler-gpu-enabled" focusable="false" accessibility-label="Collect GPU pass timings"><label>GPU</label><ui-use component="tooltip" text="Collect GPU render pass timings"></ui-use></toggle>
       <button id="profiler-export" class="flat-button" data-action="profiler-export" focusable="false" accessibility-label="Export profiler trace"><img src="project://assets/ui/icons/arrow-down-tray.png"><ui-use component="tooltip" text="Export profiler trace"></ui-use></button>
+      <div class="profiler-toolbar-sep"></div>
+      <div class="profiler-toolbar-group">
+        <button id="profiler-target-viewport" class="flat-button" data-action="profiler-target-viewport" data-bind-class="profiler-target-viewport" focusable="false"><label>Viewport</label><ui-use component="tooltip" text="Inspect editor viewport"></ui-use></button>
+        <button id="profiler-target-play" class="flat-button" data-action="profiler-target-play" data-bind-class="profiler-target-play" focusable="false"><label>Play</label><ui-use component="tooltip" text="Inspect local play session"></ui-use></button>
+        <button id="profiler-target-remote" class="flat-button" data-action="profiler-target-remote" data-bind-class="profiler-target-remote" focusable="false"><label>Remote</label><ui-use component="tooltip" text="Inspect connected remote runtime"></ui-use></button>
+      </div>
+      <div class="profiler-toolbar-sep"></div>
+      <div class="profiler-toolbar-group">
+        <button id="profiler-detail-minimal" class="flat-button" data-action="profiler-detail-minimal" data-bind-class="profiler-detail-minimal" focusable="false"><label>Minimal</label><ui-use component="tooltip" text="Phase totals only"></ui-use></button>
+        <button id="profiler-detail-standard" class="flat-button" data-action="profiler-detail-standard" data-bind-class="profiler-detail-standard" focusable="false"><label>Standard</label><ui-use component="tooltip" text="Phases and top-level systems"></ui-use></button>
+        <button id="profiler-detail-detailed" class="flat-button" data-action="profiler-detail-detailed" data-bind-class="profiler-detail-detailed" focusable="false"><label>Detailed</label><ui-use component="tooltip" text="Systems, spans, counters, gauges, and GPU passes"></ui-use></button>
+      </div>
     </div>
     <div class="profiler-chart">
       <div id="profiler-frames" data-items="profiler-frames" data-item-template="profiler-frame"></div>
-      <label class="profiler-empty" data-bind-visible="profiler-empty">No frames captured. Enable Profiling and run or render a frame.</label>
+      <label class="profiler-empty" data-bind-visible="profiler-empty" data-bind-text="profiler-empty-text">No frames captured. Enable Profiling and run or render a frame.</label>
     </div>
     <div class="profiler-scroll">
       <div class="profiler-columns">
@@ -130,6 +161,10 @@
         <div class="profiler-column profiler-systems"><label class="profiler-heading">Systems</label><list-view id="profiler-systems" data-items="profiler-systems" data-item-template="profiler-system" item-height="20" overscan="3"></list-view></div>
         <div class="profiler-column"><label class="profiler-heading">Spans</label><list-view id="profiler-spans" data-items="profiler-spans" data-item-template="profiler-span" item-height="20" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-spans">No spans recorded</label></div>
         <div class="profiler-column" data-bind-class="profiler-gpu-class"><label class="profiler-heading">GPU</label><list-view id="profiler-gpu" data-items="profiler-gpu" data-item-template="profiler-gpu" item-height="20" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-gpu">No GPU timing captured</label></div>
+      </div>
+      <div class="profiler-metrics">
+        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Counters</label><list-view id="profiler-counters" data-items="profiler-counters" data-item-template="profiler-counter" item-height="20" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-counters">No counters recorded</label></div>
+        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Gauges</label><list-view id="profiler-gauges" data-items="profiler-gauges" data-item-template="profiler-gauge" item-height="20" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-gauges">No gauges recorded</label></div>
       </div>
     </div>
   </div>

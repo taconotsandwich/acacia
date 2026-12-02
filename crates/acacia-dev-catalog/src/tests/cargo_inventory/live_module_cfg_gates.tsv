@@ -151,6 +151,7 @@ acacia-post	integration	ssao_kernel_property	+post3d
 acacia-post	integration	ssao_temporal_reproject	+post3d
 acacia-post	integration	ssr_ray_property	+post3d
 acacia-post	integration	ssr_temporal_reproject	+post3d
+acacia-process-supervisor	integration	trace	+trace
 acacia-render	integration	shader_registry	+shader-authoring
 acacia-render2d	integration	light2d_mrt	+lighting-2d
 acacia-render2d	integration	pipeline_registration	+render

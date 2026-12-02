@@ -39,31 +39,31 @@ impl InspectionTransport for PlayDomain {
 
 impl InspectionTransport for EditorSession {
     fn session(&self) -> Option<PlaySessionId> {
-        self.play.session()
+        self.active_inspection_session()
     }
 
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
-        self.play.capture(request)
+        self.inspect_active(request)
     }
 
     fn command(&mut self, request: InspectionRequest) -> InspectionReply {
-        self.play.command(request)
+        self.command_active(request)
     }
 }
 
 impl EditorSession {
     /// The running Play session, for a request to name. `None` outside Play.
     pub fn play_inspection_session(&self) -> Option<PlaySessionId> {
-        InspectionTransport::session(self)
+        self.play.session()
     }
 
     /// Ask the running Play session for a domain's snapshot.
     pub fn inspect_play(&mut self, request: InspectionRequest) -> InspectionReply {
-        InspectionTransport::capture(self, request)
+        self.play.capture(request)
     }
 
     /// Hand a domain of the running Play session a command.
     pub fn command_play(&mut self, request: InspectionRequest) -> InspectionReply {
-        InspectionTransport::command(self, request)
+        self.play.command(request)
     }
 }

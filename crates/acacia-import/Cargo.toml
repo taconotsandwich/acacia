@@ -58,6 +58,7 @@ default = [
 ]
 import-worker = [
     "acacia-ui",
+    "acacia-process-supervisor/trace",
     "dep:acacia-dylib",
     "dep:acacia-engine-packages",
     "dep:acacia-script-cs",

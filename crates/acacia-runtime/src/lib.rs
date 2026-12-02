@@ -32,6 +32,10 @@ mod ffi_exports;
 mod graphics;
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 pub use graphics::graphics_backend_override;
+#[cfg(feature = "remote-inspection")]
+mod inspect_remote;
+#[cfg(all(feature = "remote-inspection", not(target_arch = "wasm32")))]
+pub use inspect_remote::RemoteInspectionPlugin;
 mod logging;
 #[cfg(any(
     not(target_arch = "wasm32"),
@@ -502,9 +506,10 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     }
     // Extract APK-bundled assets to internal storage before `build_app` boots
     // the project, since boot reads asset data and managed scripts from there.
-    let overrides = process_overrides();
+    let mut overrides = process_overrides();
+    android::prepare_inspect_overrides(&android_app, &mut overrides);
     let boot = match android::prepare_assets(&android_app, &overrides) {
-        Some(data_dir) => AppBoot::at(data_dir),
+        Some(data_dir) => AppBoot::at(data_dir).overrides(overrides),
         None => AppBoot::default().overrides(overrides),
     };
     let app = match build_app(boot) {
@@ -517,6 +522,18 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     if let Err(err) = acacia_winit::run_android(app, android_app) {
         tracing::error!("acacia runtime failed: {err}");
     }
+}
+
+#[cfg(feature = "profiler")]
+pub fn linked_profiler_inspection_registry() -> acacia_inspection::InspectionRegistry {
+    acacia_inspection::InspectionRegistry::from_linked()
+}
+
+#[cfg(feature = "profiler")]
+pub fn profiler_frame_count(world: &acacia_ecs::World) -> usize {
+    world
+        .get_resource::<acacia_app::ProfilerStateRes>()
+        .map_or(0, |state| state.0.len())
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

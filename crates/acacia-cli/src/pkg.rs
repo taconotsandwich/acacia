@@ -20,6 +20,7 @@ mod override_path;
 pub use override_path::cmd_pkg_override_path;
 
 pub fn cmd_pkg_install(project_dir: &Path) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "pkg_install").entered();
     let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
     let overrides = LocalOverrides::load(project_dir).map_err(pkg_err)?;
 
@@ -82,6 +83,7 @@ pub fn cmd_pkg_add(
     branch: Option<&str>,
     is_path: bool,
 ) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "pkg_add", package = name_or_url).entered();
     let dep = if is_path {
         PackageDependency::Path {
             path: PathBuf::from(name_or_url),
@@ -173,6 +175,7 @@ pub fn cmd_pkg_add(
 }
 
 pub fn cmd_pkg_remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "pkg_remove", package = name).entered();
     // Check if any other package depends on this one
     let lockfile_path = project_dir.join("packages.lock");
     if lockfile_path.exists() {
@@ -219,6 +222,7 @@ pub fn cmd_pkg_remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
 }
 
 pub fn cmd_pkg_update(project_dir: &Path, name: Option<&str>) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "pkg_update").entered();
     let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
     let overrides = LocalOverrides::load(project_dir).map_err(pkg_err)?;
     let deps = convert_raw_deps(&manifest.packages)?;
@@ -271,6 +275,7 @@ pub fn cmd_pkg_update(project_dir: &Path, name: Option<&str>) -> Result<(), CliE
 }
 
 pub fn cmd_pkg_list(project_dir: &Path) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "pkg_list").entered();
     let lockfile_path = project_dir.join("packages.lock");
     if !lockfile_path.exists() {
         eprintln!("no packages.lock found");
@@ -302,6 +307,7 @@ pub fn cmd_pkg_list(project_dir: &Path) -> Result<(), CliError> {
 }
 
 pub fn cmd_pkg_new(name: &str) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "pkg_new", package = name).entered();
     let dir = Path::new(name);
     if dir.exists() {
         return Err(CliError::Other(format!("directory '{}' already exists", dir.display())));
@@ -388,6 +394,7 @@ fn run_git(package_dir: &Path, args: &[&str], label: &str) -> Result<bool, CliEr
 }
 
 pub fn cmd_pkg_publish(package_dir: &Path, version: &str) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "pkg_publish", version).entered();
     // 1. Validate package.toml
     let manifest = PackageManifest::load(package_dir).map_err(pkg_err)?;
     eprintln!(

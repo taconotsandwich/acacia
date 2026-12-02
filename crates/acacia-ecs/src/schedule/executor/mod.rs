@@ -22,6 +22,12 @@ use std::time::Instant;
 use web_time::Instant;
 
 #[cfg(feature = "std")]
+pub(super) type FrameOrigin = Option<Instant>;
+
+#[cfg(not(feature = "std"))]
+pub(super) type FrameOrigin = Option<()>;
+
+#[cfg(feature = "std")]
 struct Stopwatch(Instant);
 
 #[cfg(feature = "std")]
@@ -32,6 +38,10 @@ impl Stopwatch {
 
     fn elapsed_us(&self) -> f64 {
         self.0.elapsed().as_secs_f64() * 1_000_000.0
+    }
+
+    fn since_us(&self, origin: Instant) -> f64 {
+        self.0.saturating_duration_since(origin).as_secs_f64() * 1_000_000.0
     }
 }
 
@@ -49,12 +59,17 @@ impl Stopwatch {
     fn elapsed_us(&self) -> f64 {
         0.0
     }
+
+    fn since_us(&self, _origin: ()) -> f64 {
+        0.0
+    }
 }
 
 /// One system's time in a profiled run.
 #[derive(Debug)]
 pub struct NodeTiming {
     pub name: String,
+    pub start_us: f64,
     pub duration_us: f64,
     /// 0 when the system ran outside the rayon pool, on the schedule thread;
     /// otherwise one more than the rayon worker's index.

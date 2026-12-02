@@ -9,9 +9,9 @@ use std::{
 fn help_and_version_work_without_a_project_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
     for (arguments, usage) in [
-        (&["--help"][..], "Usage: acacia <COMMAND>"),
+        (&["--help"][..], "Usage: acacia [OPTIONS] <COMMAND>"),
         (&["check", "--help"][..], "Usage: acacia check"),
-        (&["pkg", "--help"][..], "Usage: acacia pkg <COMMAND>"),
+        (&["pkg", "--help"][..], "Usage: acacia pkg [OPTIONS] <COMMAND>"),
     ] {
         let (stdout, stderr) = finished(run_cli(directory.path(), arguments), 0, arguments);
         assert!(stdout.contains(usage), "acacia {arguments:?} stdout: {stdout}");
@@ -83,6 +83,7 @@ enabled = []
     let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["checked"], 3);
+    assert!(report["duration_ms"].as_f64().is_some_and(|ms| ms >= 0.0), "{report}");
     let errors = report["errors"].as_array().unwrap();
     assert_eq!(errors.len(), 2, "{report}");
     assert!(errors[0].as_str().unwrap().contains("first.acacia"));
@@ -107,10 +108,12 @@ fn doctor_reports_missing_required_tools_without_modifying_the_project() {
     let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["ready"], false);
+    assert!(report["duration_ms"].as_f64().is_some_and(|ms| ms >= 0.0), "{report}");
     let checks = report["checks"].as_array().unwrap();
     let cargo = checks.iter().find(|check| check["name"] == "cargo").unwrap();
     assert_eq!(cargo["available"], false);
     assert_eq!(cargo["required"], true);
+    assert!(cargo["duration_ms"].as_f64().is_some_and(|ms| ms >= 0.0), "{cargo}");
     let dotnet = checks.iter().find(|check| check["name"] == "dotnet").unwrap();
     assert_eq!(dotnet["required"], false);
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
@@ -134,6 +137,8 @@ fn run_cli(directory: &Path, arguments: &[&str]) -> Output {
         .current_dir(directory)
         .env("PATH", directory)
         .env("NO_COLOR", "1")
+        .env_remove(acacia_process_supervisor::TRACE_OUT_ENV)
+        .env_remove(acacia_process_supervisor::TRACE_EPOCH_NS_ENV)
         .stdin(Stdio::null())
         .args(arguments);
     acacia_process_supervisor::run_captured(
@@ -143,6 +148,35 @@ fn run_cli(directory: &Path, arguments: &[&str]) -> Output {
         &|| false,
     )
     .unwrap_or_else(|error| panic!("{error}"))
+}
+
+#[test]
+fn trace_out_writes_chrome_trace_json_for_cli_doctor() {
+    let directory = tempfile::tempdir().unwrap();
+    let trace_path = directory.path().join("doctor.trace.json");
+    let trace_arg = trace_path.to_str().unwrap();
+    let arguments = ["--trace-out", trace_arg, "doctor", "--json"];
+    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert!(report["duration_ms"].as_f64().is_some_and(|ms| ms >= 0.0), "{report}");
+
+    let trace_raw = fs::read_to_string(&trace_path).expect("trace JSON written on CLI exit");
+    let trace_doc: serde_json::Value = serde_json::from_str(&trace_raw).unwrap();
+    let events = trace_doc["traceEvents"].as_array().expect("traceEvents array");
+    assert!(
+        events
+            .iter()
+            .any(|event| event["name"] == "doctor" && event["ph"] == "X"),
+        "{events:?}"
+    );
+    assert!(
+        events
+            .iter()
+            .filter(|event| event["name"] == "doctor_probe" && event["ph"] == "X")
+            .count()
+            >= 4,
+        "{events:?}"
+    );
 }
 
 #[cfg(unix)]

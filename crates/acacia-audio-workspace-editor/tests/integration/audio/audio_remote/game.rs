@@ -1,15 +1,17 @@
-//! A game this editor did not start: real audio and a real service at an address
-//! the window is told, polled from this thread as the game's frames would.
+//! A game this editor did not start: real audio and an authenticated
+//! `RemoteInspectionServer` at an address the window is told, polled from
+//! this thread as the game's frames would.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioClip, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveUpdate,
-    AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, PlayOptions, VoiceId,
+    AudioClip, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlugin, AudioState,
+    PlayOptions, VoiceId,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::parse_document;
+use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
 use crate::*;
 
@@ -17,10 +19,8 @@ const RATE: usize = 48_000;
 
 /// One run of the game's audio.
 struct Run {
-    state: AudioState,
-    mixer: AudioMixer,
-    events: AudioEvents,
-    _app: App,
+    app: App,
+    frame_count: u64,
 }
 
 impl Run {
@@ -29,83 +29,75 @@ impl Run {
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
         app.add_resource(load_mixer(authored).unwrap());
         app.add_plugin(AudioPlugin::without_output());
-        let state = app.world.remove_resource::<AudioState>().unwrap();
-        let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
-        let events = app.world.remove_resource::<AudioEvents>().unwrap();
-        Self {
-            state,
-            mixer,
-            events,
-            _app: app,
-        }
+        Self { app, frame_count: 0 }
     }
 }
 
 pub(super) struct Game {
     authored: String,
-    token: String,
+    token: InspectToken,
     run: Run,
-    service: Option<AudioLiveUpdate>,
+    server: Option<RemoteInspectionServer>,
 }
 
-fn bind(address: Option<SocketAddr>, token: &str) -> AudioLiveUpdate {
-    let defaults = AudioLiveUpdateOptions::default();
-    AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-        address: address.unwrap_or(defaults.address),
-        token: token.to_owned(),
-        ..defaults
-    })
+fn bind(address: Option<SocketAddr>, token: InspectToken) -> RemoteInspectionServer {
+    RemoteInspectionServer::bind(
+        RemoteInspectConfig::new(address.unwrap_or_else(|| "127.0.0.1:0".parse().unwrap()), token),
+        PlaySessionId::fresh(),
+        InspectionRegistry::from_linked(),
+    )
     .unwrap()
 }
 
 impl Game {
-    pub(super) fn start(authored: &str, token: &str) -> Self {
+    pub(super) fn start(authored: &str, token_hex: &str) -> Self {
+        let token = InspectToken::from_hex(token_hex).unwrap();
         Self {
             authored: authored.to_owned(),
-            token: token.to_owned(),
+            token: token.clone(),
             run: Run::new(authored),
-            service: Some(bind(None, token)),
+            server: Some(bind(None, token)),
         }
     }
 
     pub(super) fn address(&self) -> SocketAddr {
-        self.service.as_ref().unwrap().status().address
+        self.server.as_ref().unwrap().local_addr()
     }
 
     /// The process ends and starts again: everything goes, the address stays.
     pub(super) fn restart(&mut self) {
         let address = self.address();
-        self.service = None;
-        self.service = Some(bind(Some(address), &self.token));
+        self.server = None;
+        self.server = Some(bind(Some(address), self.token.clone()));
         self.run = Run::new(&self.authored);
     }
 
-    /// The service stays up while the audio it serves starts over, as when the
+    /// The server stays up while the audio it serves starts over, as when the
     /// game reloads its audio between one request and the next.
     pub(super) fn reload_audio(&mut self) {
         self.run = Run::new(&self.authored);
     }
 
-    /// A tenth of a second of the game: its sound, then its service.
+    /// A tenth of a second of the game: its sound, then its inspection server.
     pub(super) fn frame(&mut self) {
         let run = &mut self.run;
-        run.state.render(RATE / 10).unwrap();
-        run.state.reconcile_voices();
-        let mut context = AudioLiveContext {
-            audio: &mut run.state,
-            mixer: &mut run.mixer,
-            events: Some(&mut run.events),
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
-        };
-        self.service.as_mut().unwrap().poll(&mut context).unwrap();
+        {
+            let state = run.app.world.resource_mut::<AudioState>();
+            state.render(RATE / 10).unwrap();
+            state.reconcile_voices();
+        }
+        run.frame_count += 1;
+        if let Some(server) = &self.server {
+            server.drain(&mut run.app.world, run.frame_count);
+        }
     }
 
     pub(super) fn volume(&self, bus: &str) -> f32 {
-        let run = &self.run;
-        let mix = AudioInspection::capture(&run.state, &run.mixer, Some(&run.events), None);
+        let world = &self.run.app.world;
+        let state = world.resource::<AudioState>();
+        let mixer = world.resource::<AudioMixer>();
+        let events = world.resource::<AudioEvents>();
+        let mix = AudioInspection::capture(&state, &mixer, Some(&events), None);
         mix.buses.iter().find(|held| held.path == bus).unwrap().volume
     }
 
@@ -119,12 +111,22 @@ impl Game {
             looping: true,
             ..Default::default()
         };
-        self.run.state.play(&clip, &options).unwrap()
+        self.run
+            .app
+            .world
+            .resource_mut::<AudioState>()
+            .play(&clip, &options)
+            .unwrap()
     }
 
     /// An instance of the event a document declares.
     pub(super) fn event(&mut self, document: &str) -> AudioEventId {
         let definition: AudioEventDefinition = parse_document(document).unwrap();
-        self.run.events.create(Arc::new(definition)).unwrap()
+        self.run
+            .app
+            .world
+            .resource_mut::<AudioEvents>()
+            .create(Arc::new(definition))
+            .unwrap()
     }
 }

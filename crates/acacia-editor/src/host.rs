@@ -11,6 +11,7 @@ mod queries;
 pub mod route_args;
 #[path = "host/routes/mod.rs"]
 mod routes;
+pub use routes::profiler as profiler_routes;
 #[path = "host/values.rs"]
 mod values;
 

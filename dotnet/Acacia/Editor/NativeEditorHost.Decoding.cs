@@ -421,6 +421,112 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "message"));
     }
 
+    private static ProfilerConfig ProfilerConfigValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ProfilerConfig(
+            RequiredBool(fields, "enabled"),
+            RequiredEnum<ProfilerDetailLevel>(fields, "detailLevel"),
+            RequiredBool(fields, "gpuProfiling"),
+            checked((int)RequiredU64(fields, "ringBufferCapacity")));
+    }
+
+    private static PhaseTimings PhaseTimingsValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new PhaseTimings(
+            RequiredF64(fields, "earlyUpdateUs"),
+            RequiredF64(fields, "fixedUpdateUs"),
+            RequiredF64(fields, "updateUs"),
+            RequiredF64(fields, "lateUpdateUs"),
+            RequiredF64(fields, "preRenderUs"),
+            RequiredF64(fields, "renderUs"),
+            RequiredF64(fields, "postRenderUs"),
+            RequiredU64(fields, "fixedUpdateIterations"));
+    }
+
+    private static SystemTiming SystemTimingValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new SystemTiming(
+            RequiredString(fields, "name"),
+            RequiredString(fields, "phase"),
+            RequiredF64(fields, "startUs"),
+            RequiredF64(fields, "durationUs"),
+            checked((int)RequiredU64(fields, "threadIndex")),
+            RequiredBool(fields, "exclusive"));
+    }
+
+    private static SpanRecord SpanRecordValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new SpanRecord(
+            RequiredString(fields, "name"),
+            RequiredF64(fields, "startUs"),
+            RequiredF64(fields, "durationUs"),
+            checked((uint)RequiredU64(fields, "depth")),
+            RequiredU64(fields, "threadId"));
+    }
+
+    private static CounterRecord CounterRecordValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new CounterRecord(
+            RequiredString(fields, "name"),
+            RequiredI64(fields, "value"));
+    }
+
+    private static GaugeRecord GaugeRecordValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new GaugeRecord(
+            RequiredString(fields, "name"),
+            RequiredF64(fields, "value"));
+    }
+
+    private static GpuPassTiming GpuPassTimingValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new GpuPassTiming(
+            RequiredString(fields, "name"),
+            RequiredF64(fields, "durationUs"));
+    }
+
+    private static ProfilerFrameSummary ProfilerFrameSummaryValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ProfilerFrameSummary(
+            RequiredU64(fields, "frameNumber"),
+            RequiredF64(fields, "totalUs"));
+    }
+
+    private static ProfilerFrame ProfilerFrameValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ProfilerFrame(
+            RequiredU64(fields, "frameNumber"),
+            RequiredF64(fields, "totalUs"),
+            checked((uint)RequiredU64(fields, "droppedSpans")),
+            PhaseTimingsValue(RequiredValue(fields, "phases")),
+            RequiredList(fields, "systems").Select(SystemTimingValue).ToArray(),
+            RequiredList(fields, "spans").Select(SpanRecordValue).ToArray(),
+            RequiredList(fields, "counters").Select(CounterRecordValue).ToArray(),
+            RequiredList(fields, "gauges").Select(GaugeRecordValue).ToArray(),
+            RequiredList(fields, "gpuPasses").Select(GpuPassTimingValue).ToArray());
+    }
+
+    private static ProfilerSnapshot ProfilerSnapshotValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        var target = RequiredEnum<ProfilerTarget>(fields, "target");
+        var summaries = RequiredList(fields, "summaries").Select(ProfilerFrameSummaryValue).ToArray();
+        var selected = fields.TryGetValue("selectedFrame", out var frame)
+            && frame.Kind != EditorHostWireValueKind.Null
+            ? ProfilerFrameValue(frame)
+            : null;
+        return new ProfilerSnapshot(target, summaries, selected);
+    }
+
     private static EnginePackageState EnginePackageStateValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();

@@ -13,7 +13,10 @@ use std::any::Any;
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_ecs::Resource;
+use acacia_ecs::{Resource, World};
+use acacia_physics_core::inspection::{
+    PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
+};
 use glam::Vec2;
 use hashbrown::HashMap;
 
@@ -115,6 +118,16 @@ impl PhysicsWorld2D {
     /// Number of tracked rigid bodies.
     pub fn body_count(&self) -> usize {
         self.backend.body_count()
+    }
+
+    /// Number of sleeping rigid bodies.
+    pub fn sleeping_body_count(&self) -> usize {
+        self.backend.sleeping_body_count()
+    }
+
+    /// Number of active (awake) rigid bodies.
+    pub fn active_body_count(&self) -> usize {
+        self.body_count().saturating_sub(self.sleeping_body_count())
     }
 
     /// Number of tracked colliders.
@@ -371,6 +384,64 @@ impl PhysicsWorlds2D {
             w.step(dt);
         }
     }
+
+    /// Build a deterministic `"acacia.physics"` inspection summary across all 2D worlds.
+    pub fn inspection_snapshot(&self, step: PhysicsStepStats) -> PhysicsDimensionInspection {
+        let mut entries: Vec<(u32, &PhysicsWorld2D)> = self.worlds.iter().map(|(id, world)| (id.0, world)).collect();
+        entries.sort_by_key(|(id, _)| *id);
+
+        let mut active_bodies = 0u64;
+        let mut sleeping_bodies = 0u64;
+        let mut total_bodies = 0u64;
+        let mut colliders = 0u64;
+        let mut joints = 0u64;
+        let mut worlds = Vec::with_capacity(entries.len());
+
+        for (world_id, world) in entries {
+            let total = world.body_count() as u64;
+            let sleeping = (world.sleeping_body_count() as u64).min(total);
+            let active = total.saturating_sub(sleeping);
+            let collider_count = world.collider_count() as u64;
+            let joint_count = world.joint_count() as u64;
+
+            active_bodies = active_bodies.saturating_add(active);
+            sleeping_bodies = sleeping_bodies.saturating_add(sleeping);
+            total_bodies = total_bodies.saturating_add(total);
+            colliders = colliders.saturating_add(collider_count);
+            joints = joints.saturating_add(joint_count);
+
+            worlds.push(PhysicsWorldSummary {
+                world_id,
+                active_bodies: active,
+                sleeping_bodies: sleeping,
+                total_bodies: total,
+                colliders: collider_count,
+                joints: joint_count,
+            });
+        }
+
+        PhysicsDimensionInspection {
+            dimension: 2,
+            active_bodies,
+            sleeping_bodies,
+            total_bodies,
+            colliders,
+            joints,
+            step,
+            worlds,
+        }
+    }
+}
+
+/// Registers the 2D physics reader in [`acacia_physics_core::inspection::PhysicsInspectionState`].
+pub fn register_physics2d_inspection(world: &mut World) {
+    configure_physics_inspection(world, |state| {
+        state.register_2d(Arc::new(|world, step| {
+            world
+                .get_resource::<PhysicsWorlds2D>()
+                .map(|worlds| worlds.inspection_snapshot(step))
+        }));
+    });
 }
 
 #[cfg(test)]

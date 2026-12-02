@@ -54,10 +54,14 @@ mod nodes;
 #[path = "session/play/mod.rs"]
 mod play;
 mod preview_sessions;
+#[path = "session/profiler.rs"]
+mod profiler;
 #[path = "session/project_context.rs"]
 mod project_context;
 #[path = "session/query_facts.rs"]
 mod query_facts;
+#[path = "session/remote_inspection.rs"]
+pub mod remote_inspection;
 mod rename;
 #[path = "session/scripts.rs"]
 mod scripts;
@@ -91,6 +95,7 @@ pub use preview_sessions::{
     UnsavedPreview,
 };
 pub use project_context::ProjectReplacementError;
+pub use remote_inspection::{RemoteInspectionConnector, RemoteInspectionSession, RemoteInspectionStatus};
 use scripts::ScriptDomain;
 pub use scripts::{ScriptChangePolicy, ScriptReloadState};
 use workspace::WorkspaceDomain;
@@ -210,6 +215,9 @@ pub struct EditorSession {
     jobs: JobDomain,
     scripts: ScriptDomain,
     play: PlayDomain,
+    profiler_play_active: bool,
+    headless_profiler_config: acacia_profiler::ProfilerConfig,
+    remote_inspection: RemoteInspectionSession,
     previews: PreviewDomain,
     /// The packages' own state.
     domains: SessionDomains,
@@ -244,6 +252,9 @@ impl Default for EditorSession {
             jobs: JobDomain::default(),
             scripts: ScriptDomain::default(),
             play: PlayDomain::default(),
+            profiler_play_active: false,
+            headless_profiler_config: acacia_profiler::ProfilerConfig::default(),
+            remote_inspection: RemoteInspectionSession::default(),
             previews: PreviewDomain::default(),
             domains: SessionDomains::default(),
             pending_package_refresh_recovery: None,

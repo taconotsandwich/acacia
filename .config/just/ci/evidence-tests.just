@@ -104,7 +104,7 @@ _test-evidence:
             check jq -e '.outcome=="passed" and (.attempts|length)==1 and .evidence_errors==[]' "$directory/retained.json"
         done
     done
-    for mutation in run source image attempt contract malformed extra missing start incomplete duplicate metrics; do
+    for mutation in run source image attempt contract malformed extra missing start incomplete duplicate metrics phases io pressure; do
         fixture "$mutation"
         path=$directory/results/attempt/result.json
         case $mutation in
@@ -120,11 +120,22 @@ _test-evidence:
             incomplete) atomic "$directory/execution.json" jq -n '{container_id:"container-fixture",attempts:["attempt","lost-attempt"],errors:[]}' ;;
             duplicate) cp -a "$directory/results/attempt" "$directory/results/extra" ;;
             metrics) atomic "$path" jq '.metrics=[]' "$path" ;;
+            phases) atomic "$path" jq '.phases.workload_seconds=-1' "$path" ;;
+            io) atomic "$path" jq '.io_accounting={rbytes:-1,wbytes:0,rios:0,wios:0}' "$path" ;;
+            pressure) atomic "$path" jq '.pressure_accounting={cpu:{some_total_usec:"bad"},memory:null,io:null}' "$path" ;;
         esac
         ci collect worker >/dev/null
         check jq -e '.outcome=="infrastructure-failed" and (.evidence_errors|length)>0' "$directory/retained.json"
         ci cleanup worker >/dev/null
     done
+    fixture non-null-accounting
+    atomic "$directory/results/attempt/result.json" jq '
+      .io_accounting={rbytes:1024,wbytes:2048,rios:4,wios:8} |
+      .pressure_accounting={cpu:{some_total_usec:10,full_total_usec:0},memory:{some_total_usec:5,full_total_usec:2},io:null}
+    ' "$directory/results/attempt/result.json"
+    ci collect worker >/dev/null
+    check jq -e '.outcome=="passed" and (.attempts|length)==1 and .evidence_errors==[]' "$directory/retained.json"
+    ci cleanup worker >/dev/null
     for fault in find sha256sum stat; do
         fixture "collect-$fault"
         CI_EVIDENCE_FAULT=$fault

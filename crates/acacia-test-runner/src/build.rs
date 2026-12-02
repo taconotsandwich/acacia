@@ -22,6 +22,12 @@ pub fn project_image(
     overrides: &acacia_build::EnvOverrides,
     canceled: &Arc<AtomicBool>,
 ) -> Result<TestImage, TestFailure> {
+    let _span = tracing::info_span!(
+        target: "acacia::test_runner",
+        "test_build_project_image",
+        project = %project.display(),
+    )
+    .entered();
     let deadline = request.deadline()?;
     let should_cancel = || canceled.load(Ordering::Acquire);
     acacia_process_supervisor::check_cancellation("build project tests", Some(deadline), &should_cancel)

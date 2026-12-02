@@ -18,6 +18,7 @@ tracing.workspace = true
 rapier2d.workspace = true
 
 [dev-dependencies]
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-physics2d = { path = "../acacia-physics2d", features = ["authoring"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed", "dimension-2d"] }
 serde_json.workspace = true

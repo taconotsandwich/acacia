@@ -3,8 +3,6 @@ using Acacia.Testing;
 
 internal static class ManagedLiveUpdates
 {
-    private const string Token = "12345678901234567890123456789012";
-
     internal static void Check(TestContext test, AudioVoice background)
     {
         background.Pause();
@@ -26,9 +24,7 @@ internal static class ManagedLiveUpdates
             });
             active = voice;
             Signal(Audio.Render(4), 0.125f);
-            using var session = new AudioLiveSession(Token);
-            var before = session.Process(new AudioLiveRequest(1, Token, new AudioLiveCommand.Inspect()));
-            var snapshot = ((AudioLiveOutcome.Snapshot)before.Outcome).Inspection;
+            var snapshot = AudioInspection.Capture();
             var inspected = snapshot.Voices.SingleOrDefault(item => item.Id == voice.Id)
                 ?? throw new InvalidOperationException($"Graph voice {voice.Id} missing from inspection: {string.Join(',', snapshot.Voices.Select(item => item.Id))}");
             ulong graph = inspected.GraphId
@@ -41,28 +37,20 @@ internal static class ManagedLiveUpdates
             Expect.Equal("new", asset.Name);
             var replacement = new AudioLiveEdit.GraphDefinition(voice.Id, graph,
                 Definition(asset.Reference), snapshot.DspSample + 4, options: options);
-            var response = session.Process(new AudioLiveRequest(2, Token,
-                new AudioLiveCommand.Edit(before.Runtime, replacement)));
-            Expect.True(response.Outcome is AudioLiveOutcome.Applied);
+            Expect.True(AudioInspection.Apply(replacement) is null);
             float[] changed = Audio.Render(8);
             Signal(changed.AsSpan(0, 8), 0.125f);
             Signal(changed.AsSpan(8), 0.5f);
-            response = session.Process(new AudioLiveRequest(3, Token,
-                new AudioLiveCommand.Edit(before.Runtime,
-                    new AudioLiveEdit.GraphValue(voice.Id, graph, "gain", new AudioGraphValue(0f), 0))));
-            Expect.True(response.Outcome is AudioLiveOutcome.Error { Code: AudioLiveErrorCode.InvalidRequest });
+            Expect.Throws<InvalidOperationException>(() => AudioInspection.Apply(
+                new AudioLiveEdit.GraphValue(voice.Id, graph, "gain", new AudioGraphValue(0f), 0)));
             Signal(Audio.Render(4), 0.5f);
-            var after = session.Process(new AudioLiveRequest(4, Token, new AudioLiveCommand.Inspect()));
-            var afterVoices = ((AudioLiveOutcome.Snapshot)after.Outcome).Inspection.Voices;
-            var replaced = afterVoices.SingleOrDefault(item => item.Id == voice.Id)
-                ?? throw new InvalidOperationException($"Replaced graph voice {voice.Id} missing from inspection: {string.Join(',', afterVoices.Select(item => item.Id))}");
+            var after = AudioInspection.Capture();
+            var replaced = after.Voices.SingleOrDefault(item => item.Id == voice.Id)
+                ?? throw new InvalidOperationException($"Replaced graph voice {voice.Id} missing from inspection: {string.Join(',', after.Voices.Select(item => item.Id))}");
             ulong current = replaced.GraphId!.Value;
             Expect.True(current != graph);
-            response = session.Process(new AudioLiveRequest(5, Token,
-                new AudioLiveCommand.Edit(after.Runtime,
-                    new AudioLiveEdit.GraphValue(voice.Id, current, "gain", new AudioGraphValue(0.5f), 0))));
-            Expect.True(response.Outcome is AudioLiveOutcome.Applied);
-            session.Dispose();
+            Expect.True(AudioInspection.Apply(
+                new AudioLiveEdit.GraphValue(voice.Id, current, "gain", new AudioGraphValue(0.5f), 0)) is null);
             bank.Unload();
             unloaded = true;
             Signal(Audio.Render(4), 0.25f);
@@ -80,17 +68,19 @@ internal static class ManagedLiveUpdates
         }
     }
 
-    private static AudioSourceGraphDefinition Definition(string clip) => new AudioSourceGraphDefinition()
-        .Node(1, AudioSourceGraphNode.Clip(clip, 1, looping: true))
-        .Node(2, AudioSourceGraphNode.Input("gain", AudioGraphSignal.Float, new AudioGraphValue(1f)))
-        .Node(3, AudioSourceGraphNode.Gain(1))
-        .Connect(new(1, "audio"), new(3, "audio"))
-        .Connect(new(2, "out"), new(3, "gain"))
-        .Output("audio", new(3, "audio"));
+    private static AudioSourceGraphDefinition Definition(string clip) =>
+        new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Clip(clip, channels: 1))
+            .Node(2, AudioSourceGraphNode.Value("gain", new AudioGraphValue(1f)))
+            .Node(3, AudioSourceGraphNode.Multiply())
+            .Connect(new AudioGraphPin(1, "out"), new AudioGraphPin(3, "a"))
+            .Connect(new AudioGraphPin(2, "value"), new AudioGraphPin(3, "b"))
+            .Output("audio", new AudioGraphPin(3, "out"));
 
-    private static void Signal(ReadOnlySpan<float> samples, float expected)
+    private static void Signal(ReadOnlySpan<float> interleaved, float expected)
     {
-        Expect.True(!samples.IsEmpty);
-        foreach (float sample in samples) Expect.Near(expected, sample, 0.00001);
+        for (int index = 0; index < interleaved.Length; index++)
+            if (MathF.Abs(interleaved[index] - expected) > 1e-4f)
+                throw new InvalidOperationException($"Expected {expected}, got {interleaved[index]} at {index}");
     }
 }

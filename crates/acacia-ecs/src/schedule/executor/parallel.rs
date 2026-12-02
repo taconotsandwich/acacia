@@ -8,24 +8,22 @@ use crate::world_access::WorldAccess;
 use super::run::{flush_commands_range, run_native_node, run_world_node};
 use super::*;
 
-type Completion = std::thread::Result<(usize, Option<NodeTiming>, WorkerSpans)>;
+type Completion = std::thread::Result<(usize, Option<NodeTiming>, WorkerSamples)>;
 
-/// Profiler spans a worker recorded while running a system, carried back to
-/// the schedule thread, whose buffer the frame's profiler drains.
+/// Profiler samples (spans, dropped counts, counters, gauges) a worker recorded
+/// while running a system, carried back to the schedule thread.
 #[cfg(feature = "profiler")]
-type WorkerSpans = Vec<acacia_profiler::SpanRecord>;
+type WorkerSamples = acacia_profiler::scope::ThreadFrameSamples;
 #[cfg(not(feature = "profiler"))]
-type WorkerSpans = ();
+type WorkerSamples = ();
 
-/// The schedule thread's frame origin, which workers record spans against.
-/// Without the profiler there is none.
-type FrameOrigin = Option<std::time::Instant>;
-
-fn frame_origin<const PROFILED: bool>() -> FrameOrigin {
+fn resolve_frame_origin<const PROFILED: bool>(frame_origin: FrameOrigin) -> FrameOrigin {
     #[cfg(feature = "profiler")]
     if PROFILED {
-        return acacia_profiler::scope::frame_origin();
+        return frame_origin.or_else(acacia_profiler::scope::frame_origin);
     }
+    #[cfg(not(feature = "profiler"))]
+    let _ = frame_origin;
     None
 }
 
@@ -33,39 +31,40 @@ fn run_worker_node<const PROFILED: bool>(
     node: &ExecutionNode,
     cell: WorldAccess<'_>,
     origin: FrameOrigin,
-) -> (Option<NodeTiming>, WorkerSpans) {
+    collect_spans: bool,
+) -> (Option<NodeTiming>, WorkerSamples) {
     #[cfg(feature = "profiler")]
-    if PROFILED {
+    if PROFILED && collect_spans {
         if let Some(origin) = origin {
             acacia_profiler::scope::set_frame_origin(origin);
         }
-        // Spans from unprofiled frames are never collected; drop them so
-        // this system's spans travel alone.
-        drop(acacia_profiler::scope::take_spans());
+        // Samples from unprofiled frames or lower detail levels are discarded
+        // so this system's samples travel alone.
+        drop(acacia_profiler::scope::take_thread_samples());
     }
-    let timing = run_native_node::<PROFILED>(node, cell);
-    (timing, take_worker_spans::<PROFILED>(origin))
+    let timing = run_native_node::<PROFILED>(node, cell, origin);
+    (timing, take_worker_samples::<PROFILED>(collect_spans))
 }
 
 #[cfg(feature = "profiler")]
-fn take_worker_spans<const PROFILED: bool>(_origin: FrameOrigin) -> WorkerSpans {
-    if PROFILED {
-        acacia_profiler::scope::take_spans()
+fn take_worker_samples<const PROFILED: bool>(collect_spans: bool) -> WorkerSamples {
+    if PROFILED && collect_spans {
+        acacia_profiler::scope::take_thread_samples()
     } else {
-        Vec::new()
+        WorkerSamples::default()
     }
 }
 
 #[cfg(not(feature = "profiler"))]
-fn take_worker_spans<const PROFILED: bool>(_origin: FrameOrigin) -> WorkerSpans {}
+fn take_worker_samples<const PROFILED: bool>(_collect_spans: bool) -> WorkerSamples {}
 
-fn absorb_worker_spans(spans: WorkerSpans) {
+fn absorb_worker_samples(samples: WorkerSamples, collect_spans: bool) {
     #[cfg(feature = "profiler")]
-    if !spans.is_empty() {
-        acacia_profiler::scope::append_spans(spans);
+    if collect_spans {
+        acacia_profiler::scope::append_thread_samples(samples);
     }
     #[cfg(not(feature = "profiler"))]
-    let () = spans;
+    let ((), _) = (samples, collect_spans);
 }
 
 pub(super) struct ParallelExecutionScratch {
@@ -134,6 +133,8 @@ impl PhaseExecutor {
     pub(super) fn run_parallel_graph<const PROFILED: bool>(
         &mut self,
         world: &mut World,
+        frame_origin: FrameOrigin,
+        collect_spans: bool,
         timings: &mut Vec<NodeTiming>,
     ) {
         let PhaseExecutor {
@@ -164,7 +165,7 @@ impl PhaseExecutor {
         let mut completed_count = 0;
         let mut active_workers = 0;
         let mut flush_start = 0;
-        let origin = frame_origin::<PROFILED>();
+        let origin = resolve_frame_origin::<PROFILED>(frame_origin);
 
         while completed_count < node_count {
             let barrier = {
@@ -216,7 +217,15 @@ impl PhaseExecutor {
                             {
                                 *last_dispatched_worker_runs += 1;
                             }
-                            spawn_parallel_node::<PROFILED>(scope, index, nodes, cell, origin, sender.clone());
+                            spawn_parallel_node::<PROFILED>(
+                                scope,
+                                index,
+                                nodes,
+                                cell,
+                                origin,
+                                collect_spans,
+                                sender.clone(),
+                            );
                         }
 
                         if let Some((index, is_worker)) = local_node {
@@ -227,7 +236,7 @@ impl PhaseExecutor {
                                     *last_local_worker_runs += 1;
                                 }
                             }
-                            timings.extend(run_native_node::<PROFILED>(&nodes[index], cell));
+                            timings.extend(run_native_node::<PROFILED>(&nodes[index], cell, origin));
                             complete_node(index, graph, remaining);
                             completed_count += 1;
                             continue;
@@ -239,9 +248,9 @@ impl PhaseExecutor {
                         let completed = receive_completion(receiver);
                         active_workers -= 1;
                         let completed = match completed {
-                            Ok((index, timing, spans)) => {
+                            Ok((index, timing, samples)) => {
                                 timings.extend(timing);
-                                absorb_worker_spans(spans);
+                                absorb_worker_samples(samples, collect_spans);
                                 index
                             }
                             Err(payload) => resume_unwind(payload),
@@ -257,7 +266,7 @@ impl PhaseExecutor {
                 break;
             };
             flush_commands_range(nodes, world, flush_start, index);
-            timings.extend(run_world_node::<PROFILED>(&nodes[index], world));
+            timings.extend(run_world_node::<PROFILED>(&nodes[index], world, origin));
             flush_start = index + 1;
             complete_node(index, graph, remaining);
             completed_count += 1;
@@ -304,12 +313,13 @@ fn spawn_parallel_node<'scope, const PROFILED: bool>(
     nodes: &'scope [ExecutionNode],
     cell: WorldAccess<'scope>,
     origin: FrameOrigin,
+    collect_spans: bool,
     sender: SyncSender<Completion>,
 ) {
     scope.spawn(move |_| {
         let result = catch_unwind(AssertUnwindSafe(|| {
-            let (timing, spans) = run_worker_node::<PROFILED>(&nodes[index], cell, origin);
-            (index, timing, spans)
+            let (timing, samples) = run_worker_node::<PROFILED>(&nodes[index], cell, origin, collect_spans);
+            (index, timing, samples)
         }));
         let _ = sender.send(result);
     });

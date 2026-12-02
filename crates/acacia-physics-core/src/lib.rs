@@ -8,6 +8,7 @@ pub mod collider;
 pub mod config;
 pub mod events;
 pub mod force_buffer;
+pub mod inspection;
 pub mod joint;
 pub mod material;
 pub mod math;

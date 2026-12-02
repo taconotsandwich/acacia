@@ -189,5 +189,18 @@ fn a_bad_address_or_unknown_argument_is_refused() {
     assert!(parse(&["--htp"], None).is_err());
     assert!(parse(&["--socket"], None).is_err());
     assert!(parse(&["--project"], None).is_err());
+    assert!(parse(&["--trace-out"], None).is_err());
     assert!(parse_options(arguments(&["--host=wrong", "--socket=x"]), None, None, None).is_err());
+}
+
+#[test]
+fn trace_out_option_parses_both_separate_and_equals_forms() {
+    assert_eq!(
+        parse(&["--trace-out", "/tmp/mcp.trace.json"], None).unwrap().trace_out,
+        Some(PathBuf::from("/tmp/mcp.trace.json"))
+    );
+    assert_eq!(
+        parse(&["--trace-out=/tmp/mcp2.trace.json"], None).unwrap().trace_out,
+        Some(PathBuf::from("/tmp/mcp2.trace.json"))
+    );
 }

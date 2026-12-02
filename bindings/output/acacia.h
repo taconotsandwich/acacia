@@ -3354,14 +3354,8 @@ acacia_status_code acacia_audio_ambisonic_decoding_matrix(uint8_t format, const 
 acacia_status_code acacia_audio_clip_buffered(const float* samples, uint32_t len, uint32_t sample_rate, uint16_t channels, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_inspection_capture(uint64_t* out);
 int32_t acacia_audio_inspection_read(uint64_t handle, uint8_t* out, uint32_t capacity);
+acacia_status_code acacia_audio_inspection_command(const uint8_t* data, uint32_t length, uint64_t* out);
 acacia_status_code acacia_audio_inspection_release(uint64_t handle);
-acacia_status_code acacia_audio_live_session_create(const uint8_t* token, uint32_t length, uint64_t* out);
-acacia_status_code acacia_audio_live_session_process(uint64_t id, const uint8_t* data, uint32_t length);
-int32_t acacia_audio_live_session_read(uint64_t id, uint8_t* out, uint32_t capacity);
-acacia_status_code acacia_audio_live_release(uint64_t id);
-acacia_status_code acacia_audio_live_bind(const uint8_t* data, uint32_t length, uint64_t* out);
-acacia_status_code acacia_audio_live_poll(uint64_t id);
-int32_t acacia_audio_live_status(uint64_t id, uint8_t* out, uint32_t capacity);
 acacia_status_code acacia_audio_clip_get_ambisonic_format(uint64_t handle, uint8_t* format, uint8_t* present);
 acacia_status_code acacia_audio_clip_with_ambisonic_format(uint64_t handle, int32_t format, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_voice_get_ambisonic_options(uint32_t voice, acacia_audio_ambisonic_options* options, uint8_t* present);
@@ -4231,6 +4225,8 @@ acacia_status_code acacia_probe_volume_set(acacia_entity entity, const acacia_pr
 int32_t acacia_probe_volume_data_values(uint64_t handle, uint32_t* out_dimensions, uint16_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_profiler_begin_scope(const uint8_t* name_ptr, uint32_t name_len);
 acacia_status_code acacia_profiler_end_scope(void);
+acacia_status_code acacia_profiler_counter(const uint8_t* name_ptr, uint32_t name_len, int64_t delta);
+acacia_status_code acacia_profiler_gauge(const uint8_t* name_ptr, uint32_t name_len, double value);
 acacia_status_code acacia_reflection_probe_get(acacia_entity entity, acacia_reflection_probe* out);
 acacia_status_code acacia_reflection_probe_set(acacia_entity entity, const acacia_reflection_probe* data);
 int32_t acacia_reflection_probe_data_values(uint64_t handle, uint32_t* out_dimensions, uint16_t* out_ptr, int32_t out_len);

@@ -55,6 +55,7 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
@@ -78,7 +79,15 @@ acacia-terrain2d = [
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/render-2d",
 ]
-profiler-tracy = ["std", "acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
+profiler = [
+    "std",
+    "dep:acacia-profiler",
+    "acacia-app/profiler",
+    "acacia-ecs/profiler",
+    "acacia-render?/profiler",
+    "acacia-tween?/profiler",
+]
+profiler-tracy = ["profiler", "acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 # `default` and `std` are hand-managed (like acacia-runtime's): `default` is the
 # windowed-3D game skeleton, and `std` restores the core tier's standard-library

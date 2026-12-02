@@ -104,6 +104,8 @@ impl EditorServices {
             duration: report.duration,
             warnings: Vec::new(),
             errors: report.errors,
+            stages: Vec::new(),
+            bundle_size: None,
         })
     }
 }

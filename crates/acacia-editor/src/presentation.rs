@@ -89,6 +89,10 @@ impl ReferencePicker {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProfilerView {
+    pub target: acacia_profiler::ProfilerTarget,
+    pub target_pinned: bool,
+    pub gpu_profiling: bool,
+    pub detail_level: acacia_profiler::ProfilerDetailLevel,
     pub selected: Option<u64>,
     pub follow_live: bool,
 }
@@ -96,6 +100,10 @@ pub struct ProfilerView {
 impl Default for ProfilerView {
     fn default() -> Self {
         Self {
+            target: acacia_profiler::ProfilerTarget::EditorViewport,
+            target_pinned: false,
+            gpu_profiling: acacia_profiler::ProfilerConfig::default().gpu_profiling,
+            detail_level: acacia_profiler::ProfilerDetailLevel::Standard,
             selected: None,
             follow_live: true,
         }
@@ -106,6 +114,39 @@ impl ProfilerView {
     pub fn select_frame(&mut self, frame: u64) {
         self.selected = Some(frame);
         self.follow_live = false;
+    }
+
+    /// Switches target explicitly (pinning it against automatic Play switches)
+    /// and clears stale frame selection when the target changes so frame IDs
+    /// from different processes never collide.
+    pub fn set_target(&mut self, target: acacia_profiler::ProfilerTarget, pinned: bool) {
+        if self.target != target {
+            self.selected = None;
+            self.target = target;
+        }
+        self.target_pinned = pinned;
+    }
+
+    /// Auto-switches between `EditorViewport` and `PlayMode` on Play transitions
+    /// unless pinned by the user or inspecting a `Remote` player.
+    pub fn auto_switch_play(&mut self, play_active: bool) -> bool {
+        use acacia_profiler::ProfilerTarget;
+        if self.target_pinned || self.target == ProfilerTarget::Remote {
+            return false;
+        }
+        let next = if play_active {
+            if self.target == ProfilerTarget::EditorViewport {
+                ProfilerTarget::PlayMode
+            } else {
+                return false;
+            }
+        } else if self.target == ProfilerTarget::PlayMode {
+            ProfilerTarget::EditorViewport
+        } else {
+            return false;
+        };
+        self.set_target(next, false);
+        true
     }
 }
 

@@ -77,6 +77,16 @@ fn scan_app_layout_reads_contents_tree() {
     assert_eq!(scan.groups.len(), 1);
     assert_eq!(scan.groups[0].name, "groups/default.group");
     assert_eq!(scan.groups[0].bytes, 700);
+
+    let summary = scan.to_summary();
+    assert_eq!(summary.exe_bytes, 4_000);
+    assert_eq!(summary.scripts_bytes, 9_000);
+    assert_eq!(summary.data_bytes, 1_000);
+    assert_eq!(summary.other_bytes, 420);
+    assert_eq!(summary.total_bytes, 14_420);
+    assert_eq!(summary.groups.len(), 1);
+    assert_eq!(summary.groups[0].name, "groups/default.group");
+    assert_eq!(summary.groups[0].bytes, 700);
 }
 
 #[test]

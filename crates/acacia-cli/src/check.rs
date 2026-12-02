@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use clap::Args;
 use serde::Serialize;
@@ -40,9 +41,12 @@ pub struct CheckArgs {
 struct CheckReport {
     checked: usize,
     errors: Vec<String>,
+    duration_ms: f64,
 }
 
 pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "check").entered();
+    let started = Instant::now();
     if args.watch {
         return rerun_on_change(&watched_inputs(&args)?);
     }
@@ -54,6 +58,7 @@ pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
             Err(error) => report.errors.push(error.to_string()),
         }
         report.checked = 1;
+        report.duration_ms = started.elapsed().as_secs_f64() * 1000.0;
         return finish(report, args.json);
     }
     let path = args.path.as_deref().unwrap_or(&args.project);
@@ -62,6 +67,7 @@ pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
     } else {
         record(&mut report, cmd_validate_node(path, args.path_label.as_deref()));
     }
+    report.duration_ms = started.elapsed().as_secs_f64() * 1000.0;
     finish(report, args.json)
 }
 

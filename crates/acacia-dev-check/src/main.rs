@@ -7,12 +7,16 @@ mod complexity;
 mod external_texture;
 mod mutants;
 mod nostd_host_probe;
+mod profile_run;
 mod tasks;
 mod toolchain;
 
 fn main() -> ExitCode {
     acacia_dev_support::drop_cargo_run_environment();
     let args = env::args().skip(1).collect::<Vec<_>>();
+    if args.first().map(String::as_str) == Some("profile-run") {
+        return profile_run::run(args.into_iter().skip(1).collect());
+    }
     acacia_dev_support::task_exit(run(args))
 }
 

@@ -66,6 +66,7 @@ pub mod presentation;
 
 pub mod input_focus;
 
+pub mod profiler_metrics_projection;
 pub mod profiler_projection;
 
 #[cfg(test)]

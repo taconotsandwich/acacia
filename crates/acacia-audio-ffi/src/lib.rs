@@ -358,11 +358,8 @@ pub use events::event::{
     acacia_audio_remove_concurrency, acacia_audio_set_global_parameter,
 };
 pub use events::inspection::{
-    acacia_audio_inspection_capture, acacia_audio_inspection_read, acacia_audio_inspection_release,
-};
-pub use events::live_update::{
-    acacia_audio_live_bind, acacia_audio_live_poll, acacia_audio_live_release, acacia_audio_live_session_create,
-    acacia_audio_live_session_process, acacia_audio_live_session_read, acacia_audio_live_status,
+    acacia_audio_inspection_capture, acacia_audio_inspection_command, acacia_audio_inspection_read,
+    acacia_audio_inspection_release,
 };
 pub use events::modulator_control::{
     acacia_audio_bus_get_modulator, acacia_audio_bus_set_modulator, acacia_audio_modulator_get,

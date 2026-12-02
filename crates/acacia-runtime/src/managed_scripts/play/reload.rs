@@ -136,7 +136,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             return Err(format!("reload complete failed with code {complete}"));
         }
 
-        let (dispatcher, data_dispatcher, play_dispatcher) = {
+        let (dispatcher, data_dispatcher, play_dispatcher, ffi_hooks) = {
             let runtime = world
                 .get_resource::<ManagedCoreClrRuntimeResource>()
                 .ok_or_else(|| "CoreCLR runtime was removed during script reload".to_string())?;
@@ -149,11 +149,15 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
                 .host
                 .resolve_play_dispatcher(&engine_dll)
                 .map_err(|error| format!("failed to re-resolve play dispatcher: {error}"))?;
-            (dispatcher, data_dispatcher, play_dispatcher)
+            let ffi_hooks = runtime.host.resolve_ffi_metrics_hooks(&engine_dll).ok();
+            (dispatcher, data_dispatcher, play_dispatcher, ffi_hooks)
         };
         world.insert_resource(dispatcher);
         world.insert_resource(data_dispatcher);
         world.insert_resource(play_dispatcher);
+        if let Some(hooks) = ffi_hooks {
+            world.insert_resource(hooks);
+        }
 
         acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation)
             .ok_or_else(|| "failed to enter world pointer while activating script reload".to_string())??;
