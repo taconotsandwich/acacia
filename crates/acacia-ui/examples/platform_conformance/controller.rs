@@ -1,7 +1,7 @@
 use acacia_input::{
     ActionId, ActionPhase, ActionType, ActionValue, ActionValueType, ControlBindingKind, DeviceId,
     InputContextDescriptor, InputResource, QueuedInputEvent,
-    mapping::{ActionDef, ActionMap, Binding, BindingSource},
+    mapping::{ActionDef, ActionMap, Binding, BindingSource, ControlScheme},
     provider::{ControlInfo, DeviceInfo, MockProvider},
 };
 use {
@@ -50,14 +50,19 @@ fn mapped_navigation(fixture: &mut Fixture) {
         }],
     );
     input.action_maps.maps.insert("ui".into(), map);
+    input.action_maps.schemes.push(ControlScheme {
+        name: "Gamepad".into(),
+        requires: vec!["Gamepad".into()],
+        default: false,
+    });
     let context = input
         .primary_mut()
         .context_stack
         .push(InputContextDescriptor {
             name: "secondary_ui".into(),
-            priority: 10,
+            priority: 150,
             map: "ui".into(),
-            blocking: acacia_input::InputBlocking::None,
+            blocking: acacia_input::InputBlocking::BoundControls,
         })
         .expect("input context should fit");
 
@@ -129,7 +134,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
     }
     input.set_provider(Box::new(provider));
     input.poll_tick(1.0 / 60.0).unwrap();
-    assert_eq!(input.primary().active_scheme.as_deref(), Some("gamepad"));
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("Gamepad"));
     let action = input
         .primary()
         .pending_action_events

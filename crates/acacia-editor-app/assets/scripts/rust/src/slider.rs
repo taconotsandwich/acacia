@@ -194,7 +194,7 @@ impl Slider {
             }
             (UiEventId::Click, UiEventPhase::End) if self.clicked => {
                 self.clicked = false;
-                if pointer.click_count == 2 {
+                if pointer.click_count >= 2 && pointer.click_count.is_multiple_of(2) {
                     self.draft = acacia_ui_controls::format_display(context.value, 3);
                     self.focus = Some(format!("{}-input", self.id));
                     Some(self.edit.transition(ValueEvent::OpenInput, context))
