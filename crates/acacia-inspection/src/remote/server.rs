@@ -1,0 +1,506 @@
+//! Opt-in authenticated TCP and WebSocket server + world-thread drain helper.
+
+use std::collections::VecDeque;
+use std::io;
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use acacia_app::FrameDemand;
+use acacia_ecs::World;
+use thiserror::Error;
+
+use crate::{InspectionRegistry, InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
+
+use super::socket_io::WireStream;
+use super::wire::{
+    ENDPOINT_LOG_PREFIX, InspectToken, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION, RemoteEndpoint,
+    RemoteWireError, WireMessage, parse_inspect_socket_addr,
+};
+
+const ACCEPT_POLL_TICK: Duration = Duration::from_millis(15);
+const IO_POLL_TICK: Duration = Duration::from_millis(15);
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
+const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+const DEFAULT_MAX_QUEUE: usize = 256;
+
+/// Configuration for [`RemoteInspectionServer`].
+#[derive(Clone, Debug)]
+pub struct RemoteInspectConfig {
+    pub listen_addr: SocketAddr,
+    pub token: InspectToken,
+    pub max_queue: usize,
+}
+
+impl RemoteInspectConfig {
+    pub fn new(listen_addr: SocketAddr, token: InspectToken) -> Self {
+        Self {
+            listen_addr,
+            token,
+            max_queue: DEFAULT_MAX_QUEUE,
+        }
+    }
+
+    /// Resolve server settings from optional `ACACIA_INSPECT_LISTEN` and `ACACIA_INSPECT_TOKEN` strings.
+    /// Returns `Ok(None)` when `listen_var` is `None` or empty so remote inspection stays inert by default.
+    pub fn from_env(listen_var: Option<&str>, token_var: Option<&str>) -> Result<Option<Self>, RemoteWireError> {
+        let Some(raw_listen) = listen_var.map(str::trim).filter(|s| !s.is_empty()) else {
+            return Ok(None);
+        };
+        let listen_addr = parse_inspect_socket_addr(Some(raw_listen))?;
+        let token = match token_var.map(str::trim).filter(|s| !s.is_empty()) {
+            Some(hex) => InspectToken::from_hex(hex)?,
+            None => InspectToken::generate(),
+        };
+        Ok(Some(Self::new(listen_addr, token)))
+    }
+}
+
+/// Parse an optional CLI `--inspect [addr:port]` value into a [`SocketAddr`].
+pub fn parse_inspect_arg(spec: Option<&str>) -> Result<SocketAddr, RemoteWireError> {
+    parse_inspect_socket_addr(spec)
+}
+
+#[derive(Debug, Error)]
+pub enum RemoteServerError {
+    #[error("failed to bind remote inspection listener on {addr}: {source}")]
+    Bind { addr: SocketAddr, source: io::Error },
+    #[error(transparent)]
+    Wire(#[from] RemoteWireError),
+}
+
+type WakerCallback = Arc<dyn Fn() + Send + Sync>;
+
+struct QueuedRequest {
+    is_command: bool,
+    request: InspectionRequest,
+    reply_tx: Sender<QueuedOutcome>,
+}
+
+struct QueuedOutcome {
+    reply: InspectionReply,
+}
+
+struct ServerShared {
+    session: PlaySessionId,
+    token: InspectToken,
+    max_queue: usize,
+    queue: Mutex<VecDeque<QueuedRequest>>,
+    waker: Mutex<Option<WakerCallback>>,
+    stop: AtomicBool,
+}
+
+impl ServerShared {
+    fn wake(&self) {
+        if let Some(waker) = self.waker.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            waker();
+        }
+    }
+
+    fn enqueue(&self, req: QueuedRequest) -> Result<(), QueuedRequest> {
+        let mut queue = self.queue.lock().unwrap_or_else(|e| e.into_inner());
+        if queue.len() >= self.max_queue {
+            return Err(req);
+        }
+        queue.push_back(req);
+        drop(queue);
+        self.wake();
+        Ok(())
+    }
+}
+
+struct ServerInner {
+    local_addr: SocketAddr,
+    shared: Arc<ServerShared>,
+    registry: Mutex<InspectionRegistry>,
+    accept_thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl Drop for ServerInner {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+impl ServerInner {
+    fn shutdown(&self) {
+        if self.shared.stop.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        if let Ok(mut guard) = self.shared.queue.lock() {
+            while let Some(item) = guard.pop_front() {
+                let _ = item.reply_tx.send(QueuedOutcome {
+                    reply: Err(InspectionUnavailable::SessionEnded {
+                        detail: "remote inspection server shut down".to_owned(),
+                    }),
+                });
+            }
+        }
+        if let Some(handle) = self.accept_thread.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Authenticated TCP and WebSocket remote inspection server drained against a [`World`].
+#[derive(Clone)]
+pub struct RemoteInspectionServer {
+    inner: Arc<ServerInner>,
+}
+
+impl acacia_ecs::Resource for RemoteInspectionServer {}
+
+impl RemoteInspectionServer {
+    /// Bind the remote inspection listener using `registry` and `session`.
+    pub fn bind(
+        config: RemoteInspectConfig,
+        session: PlaySessionId,
+        registry: InspectionRegistry,
+    ) -> Result<Self, RemoteServerError> {
+        let listener = TcpListener::bind(config.listen_addr).map_err(|source| RemoteServerError::Bind {
+            addr: config.listen_addr,
+            source,
+        })?;
+        let local_addr = listener.local_addr().map_err(|source| RemoteServerError::Bind {
+            addr: config.listen_addr,
+            source,
+        })?;
+        listener
+            .set_nonblocking(true)
+            .map_err(|source| RemoteServerError::Bind {
+                addr: local_addr,
+                source,
+            })?;
+        let shared = Arc::new(ServerShared {
+            session,
+            token: config.token,
+            max_queue: config.max_queue.max(1),
+            queue: Mutex::new(VecDeque::new()),
+            waker: Mutex::new(None),
+            stop: AtomicBool::new(false),
+        });
+        let thread_shared = Arc::clone(&shared);
+        let accept_thread = std::thread::Builder::new()
+            .name("acacia-inspect-listen".to_owned())
+            .spawn(move || accept_loop(listener, thread_shared))
+            .expect("spawn remote inspection listener");
+        Ok(Self {
+            inner: Arc::new(ServerInner {
+                local_addr,
+                shared,
+                registry: Mutex::new(registry),
+                accept_thread: Mutex::new(Some(accept_thread)),
+            }),
+        })
+    }
+
+    /// Bind using all inspection providers registered via [`crate::LINKED_INSPECTION_PROVIDERS`].
+    pub fn bind_linked(config: RemoteInspectConfig, session: PlaySessionId) -> Result<Self, RemoteServerError> {
+        Self::bind(config, session, InspectionRegistry::from_linked())
+    }
+
+    pub fn local_addr(&self) -> SocketAddr {
+        self.inner.local_addr
+    }
+
+    pub fn endpoint(&self) -> RemoteEndpoint {
+        RemoteEndpoint::Tcp(self.inner.local_addr)
+    }
+
+    pub fn token(&self) -> &InspectToken {
+        &self.inner.shared.token
+    }
+
+    pub fn session(&self) -> PlaySessionId {
+        self.inner.shared.session
+    }
+
+    /// Standard endpoint announcement string (`ACACIA_INSPECT_ENDPOINT <addr:port> <token>`).
+    pub fn endpoint_announcement(&self) -> String {
+        format!("{ENDPOINT_LOG_PREFIX} {} {}", self.local_addr(), self.token().to_hex())
+    }
+
+    /// Register a waker called whenever a new inspection request arrives.
+    pub fn set_waker(&self, waker: impl Fn() + Send + Sync + 'static) {
+        *self.inner.shared.waker.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(waker));
+    }
+
+    /// Wake the runtime's [`FrameDemand`] whenever remote inspection requests arrive.
+    pub fn attach_frame_demand(&self, demand: FrameDemand) {
+        self.set_waker(move || demand.request_update());
+    }
+
+    /// Answer only queued capture requests using a shared `&World` borrow (for paused frames).
+    /// Command requests remain queued for the next [`Self::drain`] call.
+    pub fn drain_captures(&self, world: &World, frame: u64) -> usize {
+        let mut captures = Vec::new();
+        {
+            let mut queue = self.inner.shared.queue.lock().unwrap_or_else(|e| e.into_inner());
+            let mut deferred = VecDeque::new();
+            while let Some(item) = queue.pop_front() {
+                if item.is_command {
+                    deferred.push_back(item);
+                } else {
+                    captures.push(item);
+                }
+            }
+            *queue = deferred;
+        }
+        if captures.is_empty() {
+            return 0;
+        }
+        let registry = self.inner.registry.lock().unwrap_or_else(|e| e.into_inner());
+        let session = Some(self.inner.shared.session);
+        let count = captures.len();
+        for item in captures {
+            let reply = registry.answer_capture(session, frame, item.request, world);
+            let _ = item.reply_tx.send(QueuedOutcome { reply });
+        }
+        count
+    }
+
+    /// Answer all queued capture and command requests against `&mut World`.
+    pub fn drain(&self, world: &mut World, frame: u64) -> usize {
+        let items: Vec<_> = {
+            let mut queue = self.inner.shared.queue.lock().unwrap_or_else(|e| e.into_inner());
+            queue.drain(..).collect()
+        };
+        if items.is_empty() {
+            return 0;
+        }
+        let registry = self.inner.registry.lock().unwrap_or_else(|e| e.into_inner());
+        let session = Some(self.inner.shared.session);
+        let count = items.len();
+        for item in items {
+            let reply = if item.is_command {
+                registry.answer_command(session, frame, item.request, world)
+            } else {
+                registry.answer_capture(session, frame, item.request, world)
+            };
+            let _ = item.reply_tx.send(QueuedOutcome { reply });
+        }
+        count
+    }
+
+    /// Stop accepting new connections and terminate active client threads.
+    pub fn shutdown(&self) {
+        self.inner.shutdown();
+    }
+}
+
+fn accept_loop(listener: TcpListener, shared: Arc<ServerShared>) {
+    let mut conns: Vec<JoinHandle<()>> = Vec::new();
+    while !shared.stop.load(Ordering::Relaxed) {
+        conns.retain(|handle| !handle.is_finished());
+        match listener.accept() {
+            Ok((stream, _)) => {
+                // BSD/macOS inherits the non-blocking flag from the listener.
+                let _ = stream.set_nonblocking(false);
+                let conn_shared = Arc::clone(&shared);
+                if let Ok(handle) = std::thread::Builder::new()
+                    .name("acacia-inspect-conn".to_owned())
+                    .spawn(move || handle_connection(stream, conn_shared))
+                {
+                    conns.push(handle);
+                }
+            }
+            Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                std::thread::sleep(ACCEPT_POLL_TICK);
+            }
+            Err(_) => break,
+        }
+    }
+    for handle in conns {
+        let _ = handle.join();
+    }
+}
+
+fn detect_transport(stream: TcpStream, shared: &ServerShared) -> Option<WireStream> {
+    let _ = stream.set_read_timeout(Some(IO_POLL_TICK));
+    let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
+    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
+    let mut prefix = [0u8; 4];
+    while !shared.stop.load(Ordering::Relaxed) {
+        match stream.peek(&mut prefix) {
+            Ok(0) => return None,
+            Ok(n) if n >= 4 => {
+                return if &prefix == b"GET " {
+                    match tungstenite::accept(stream) {
+                        Ok(socket) => Some(WireStream::from_websocket(socket)),
+                        Err(_) => None,
+                    }
+                } else {
+                    Some(WireStream::from_tcp(stream))
+                };
+            }
+            Ok(_) => {
+                if Instant::now() >= deadline {
+                    return Some(WireStream::from_tcp(stream));
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+                ) =>
+            {
+                if Instant::now() >= deadline {
+                    return None;
+                }
+            }
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
+fn handle_connection(stream: TcpStream, shared: Arc<ServerShared>) {
+    let Some(mut wire) = detect_transport(stream, &shared) else {
+        return;
+    };
+    if wire.configure_timeouts(IO_POLL_TICK, WRITE_TIMEOUT).is_err() {
+        return;
+    }
+
+    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
+    loop {
+        if shared.stop.load(Ordering::Relaxed) {
+            return;
+        }
+        match wire.poll_recv(MAX_HANDSHAKE_FRAME_BYTES) {
+            Ok(Some(WireMessage::ClientHello {
+                protocol_version,
+                token,
+            })) => {
+                if !authenticate(&mut wire, &shared, protocol_version, &token) {
+                    return;
+                }
+                break;
+            }
+            Ok(Some(_)) => {
+                let _ = wire.send(&WireMessage::AuthRejected {
+                    reason: "expected ClientHello".to_owned(),
+                });
+                return;
+            }
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    return;
+                }
+            }
+            Err(_) => return,
+        }
+    }
+
+    let mut pending: Vec<(u64, Receiver<QueuedOutcome>)> = Vec::new();
+    while !shared.stop.load(Ordering::Relaxed) {
+        let mut idx = 0;
+        while idx < pending.len() {
+            match pending[idx].1.try_recv() {
+                Ok(outcome) => {
+                    let (seq, _) = pending.swap_remove(idx);
+                    if wire
+                        .send(&WireMessage::Reply {
+                            seq,
+                            reply: outcome.reply,
+                        })
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+                Err(TryRecvError::Empty) => idx += 1,
+                Err(TryRecvError::Disconnected) => {
+                    let (seq, _) = pending.swap_remove(idx);
+                    let _ = wire.send(&WireMessage::Reply {
+                        seq,
+                        reply: Err(InspectionUnavailable::SessionEnded {
+                            detail: "remote inspection server stopped".to_owned(),
+                        }),
+                    });
+                }
+            }
+        }
+
+        match wire.poll_recv(MAX_FRAME_BYTES) {
+            Ok(Some(WireMessage::ClientHello {
+                protocol_version,
+                token,
+            })) => {
+                if !authenticate(&mut wire, &shared, protocol_version, &token) {
+                    return;
+                }
+            }
+            Ok(Some(WireMessage::Ping { seq })) => {
+                if wire.send(&WireMessage::Pong { seq }).is_err() {
+                    return;
+                }
+            }
+            Ok(Some(WireMessage::Capture { seq, request })) => {
+                if !enqueue_for_world(&mut wire, &shared, &mut pending, seq, false, request) {
+                    return;
+                }
+            }
+            Ok(Some(WireMessage::Command { seq, request })) => {
+                if !enqueue_for_world(&mut wire, &shared, &mut pending, seq, true, request) {
+                    return;
+                }
+            }
+            Ok(Some(_)) | Ok(None) => {}
+            Err(_) => return,
+        }
+    }
+}
+
+fn authenticate(wire: &mut WireStream, shared: &ServerShared, protocol_version: u16, token: &[u8; 32]) -> bool {
+    if protocol_version != PROTOCOL_VERSION {
+        let _ = wire.send(&WireMessage::AuthRejected {
+            reason: format!("unsupported protocol version {protocol_version}"),
+        });
+        return false;
+    }
+    if !shared.token.verify(token) {
+        let _ = wire.send(&WireMessage::AuthRejected {
+            reason: "invalid bearer token".to_owned(),
+        });
+        return false;
+    }
+    wire.send(&WireMessage::ServerHello {
+        protocol_version: PROTOCOL_VERSION,
+        session: shared.session,
+    })
+    .is_ok()
+}
+
+fn enqueue_for_world(
+    wire: &mut WireStream,
+    shared: &ServerShared,
+    pending: &mut Vec<(u64, Receiver<QueuedOutcome>)>,
+    seq: u64,
+    is_command: bool,
+    request: InspectionRequest,
+) -> bool {
+    let (reply_tx, reply_rx) = mpsc::channel();
+    let queued = QueuedRequest {
+        is_command,
+        request,
+        reply_tx,
+    };
+    if shared.enqueue(queued).is_err() {
+        return wire
+            .send(&WireMessage::Reply {
+                seq,
+                reply: Err(InspectionUnavailable::ProviderFailed {
+                    domain: "acacia.inspection".to_owned(),
+                    detail: "remote inspection server queue full".to_owned(),
+                }),
+            })
+            .is_ok();
+    }
+    pending.push((seq, reply_rx));
+    true
+}

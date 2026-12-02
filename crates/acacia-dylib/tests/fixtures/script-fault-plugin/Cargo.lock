@@ -158,6 +158,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-inspection"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "linkme",
+ "serde",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-loader"
 version = "0.1.0"
 dependencies = [
@@ -167,6 +181,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-engine-identity",
+ "acacia-inspection",
  "hashlink",
  "serde",
  "thiserror",

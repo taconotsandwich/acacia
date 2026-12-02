@@ -1,14 +1,17 @@
-//! The client against the real service, on this thread as a game's frame would
-//! run it, and against peers that misbehave as a real one might.
+//! Tests for [`LiveClient`] against [`RemoteInspectionServer`] and misbehaving peers.
 
-use std::net::{SocketAddr, TcpStream};
-use std::path::Path;
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use acacia_audio::{
-    AudioConfig, AudioLiveContext, AudioLiveEdit, AudioLiveErrorCode, AudioLiveOutcome, AudioLiveRequest,
-    AudioLiveResponse, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioState,
+use acacia_app::App;
+use acacia_audio::{AudioConfig, AudioLiveEdit, AudioMixer, AudioState};
+use acacia_inspection::remote::{read_frame, write_frame};
+use acacia_inspection::{
+    InspectToken, InspectionRegistry, MAX_HANDSHAKE_FRAME_BYTES, PlaySessionId, RemoteEndpoint, RemoteInspectConfig,
+    RemoteInspectionServer, WireMessage,
 };
 
 use super::*;
@@ -16,9 +19,17 @@ use super::*;
 #[path = "live_peers.rs"]
 mod peers;
 
-const TOKEN: &str = "12345678901234567890123456789012";
-const OTHER_TOKEN: &str = "abcdefghijklmnopqrstuvwxyz012345";
+const TOKEN_HEX: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const OTHER_TOKEN_HEX: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 const PATIENCE: Duration = Duration::from_secs(20);
+
+fn token() -> InspectToken {
+    InspectToken::from_hex(TOKEN_HEX).unwrap()
+}
+
+fn other_token() -> InspectToken {
+    InspectToken::from_hex(OTHER_TOKEN_HEX).unwrap()
+}
 
 fn quick() -> LiveOptions {
     LiveOptions {
@@ -29,17 +40,14 @@ fn quick() -> LiveOptions {
     }
 }
 
-fn endpoint(address: SocketAddr, token: &str) -> LiveEndpoint {
-    LiveEndpoint {
-        address,
-        token: token.to_owned(),
-    }
+fn endpoint(address: SocketAddr) -> RemoteEndpoint {
+    RemoteEndpoint::Tcp(address)
 }
 
-/// The audio of one game, as far as the service can tell.
+/// The audio world of one game, as far as `"acacia.audio"` can observe and edit it.
 struct Audio {
-    state: AudioState,
-    mixer: AudioMixer,
+    app: App,
+    frame: u64,
     _commands: crossbeam_channel::Receiver<acacia_audio::AudioCommand>,
 }
 
@@ -49,33 +57,37 @@ impl Audio {
         let (tx, rx) = crossbeam_channel::bounded(capacity);
         let state = AudioState::new(tx, &config);
         let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
+        let mut app = App::new();
+        app.world.insert_resource(state);
+        app.world.insert_resource(mixer);
         Self {
-            state,
-            mixer,
+            app,
+            frame: 0,
             _commands: rx,
         }
     }
 
-    fn poll(&mut self, service: &mut AudioLiveUpdate) -> usize {
-        let mut context = AudioLiveContext {
-            audio: &mut self.state,
-            mixer: &mut self.mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
-        };
-        service.poll(&mut context).unwrap().clients
+    fn master_volume(&self) -> f32 {
+        self.app.world.resource::<AudioState>().master_volume()
+    }
+
+    fn poll(&mut self, server: &RemoteInspectionServer) -> usize {
+        self.frame += 1;
+        server.drain(&mut self.app.world, self.frame)
     }
 }
 
-fn service() -> AudioLiveUpdate {
-    AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-        token: TOKEN.to_owned(),
-        ..AudioLiveUpdateOptions::default()
-    })
+fn server_on(addr: SocketAddr, tok: InspectToken) -> RemoteInspectionServer {
+    RemoteInspectionServer::bind(
+        RemoteInspectConfig::new(addr, tok),
+        PlaySessionId::fresh(),
+        InspectionRegistry::from_linked(),
+    )
     .unwrap()
+}
+
+fn service() -> RemoteInspectionServer {
+    server_on("127.0.0.1:0".parse().unwrap(), token())
 }
 
 /// Run a game's frames until the client shows what is asked for.
@@ -107,12 +119,12 @@ fn inspections_keep_arriving_with_configured_and_zero_intervals() {
 #[test]
 fn an_accepted_edit_is_not_an_observed_one() {
     let mut audio = Audio::with_queue(16);
-    let mut service = service();
+    let server = service();
     let mut client = LiveClient::connect(
-        endpoint(service.status().address, TOKEN),
+        endpoint(server.local_addr()),
+        token(),
         LiveOptions {
-            // Long enough that the answer to an edit lands well before the
-            // next inspection.
+            // Long enough that the answer to an edit lands well before the next inspection.
             inspect_every: Duration::from_millis(500),
             ..quick()
         },
@@ -126,7 +138,7 @@ fn an_accepted_edit_is_not_an_observed_one() {
     run_until(
         &mut client,
         || {
-            audio.poll(&mut service);
+            audio.poll(&server);
         },
         "an observation",
         |client| client.observation().is_some(),
@@ -139,7 +151,7 @@ fn an_accepted_edit_is_not_an_observed_one() {
     run_until(
         &mut client,
         || {
-            audio.poll(&mut service);
+            audio.poll(&server);
         },
         "the acceptance",
         |client| !matches!(client.command(id), Some(LiveCommandState::Pending)),
@@ -159,7 +171,7 @@ fn an_accepted_edit_is_not_an_observed_one() {
     run_until(
         &mut client,
         || {
-            audio.poll(&mut service);
+            audio.poll(&server);
         },
         "a later observation",
         |client| matches!(client.command(id), Some(LiveCommandState::Observed { .. })),
@@ -177,25 +189,24 @@ fn an_accepted_edit_is_not_an_observed_one() {
 fn an_edit_made_from_a_runtime_that_has_gone_is_refused() {
     let mut first = Audio::with_queue(16);
     let mut restarted = Audio::with_queue(16);
-    let mut service = service();
-    let mut client = LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
+    let server = service();
+    let mut client = LiveClient::connect(endpoint(server.local_addr()), token(), quick()).unwrap();
     run_until(
         &mut client,
         || {
-            first.poll(&mut service);
+            first.poll(&server);
         },
         "the first runtime",
         |client| client.observation().is_some(),
     );
     let runtime = observed_runtime(&client).unwrap();
 
-    // The game's audio restarts behind the same service, and the edit is made
-    // from what was last seen.
+    // The game's audio restarts behind the same server, and the edit targets the gone runtime.
     let id = client.send(volume()).unwrap();
     run_until(
         &mut client,
         || {
-            restarted.poll(&mut service);
+            restarted.poll(&server);
         },
         "the refusal",
         |client| !matches!(client.command(id), Some(LiveCommandState::Pending)),
@@ -204,20 +215,20 @@ fn an_edit_made_from_a_runtime_that_has_gone_is_refused() {
         matches!(
             client.command(id),
             Some(LiveCommandState::Rejected {
-                code: AudioLiveErrorCode::StaleRuntime,
+                stale_runtime: true,
                 ..
             })
         ),
         "{:?}",
         client.command(id)
     );
-    assert_eq!(restarted.state.master_volume(), 1.0);
-    assert_eq!(first.state.master_volume(), 1.0);
+    assert_eq!(restarted.master_volume(), 1.0);
+    assert_eq!(first.master_volume(), 1.0);
 
     run_until(
         &mut client,
         || {
-            restarted.poll(&mut service);
+            restarted.poll(&server);
         },
         "the new runtime",
         |client| observed_runtime(client).is_some_and(|seen| seen != runtime),
@@ -229,23 +240,23 @@ fn an_edit_made_from_a_runtime_that_has_gone_is_refused() {
     run_until(
         &mut client,
         || {
-            restarted.poll(&mut service);
+            restarted.poll(&server);
         },
         "the edit going through",
         |client| !matches!(client.command(id), Some(LiveCommandState::Pending)),
     );
-    assert_eq!(restarted.state.master_volume(), 0.5);
+    assert_eq!(restarted.master_volume(), 0.5);
 }
 
 #[test]
 fn a_full_queue_is_reported_and_not_retried() {
     let mut audio = Audio::with_queue(1);
-    let mut service = service();
-    let mut client = LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
+    let server = service();
+    let mut client = LiveClient::connect(endpoint(server.local_addr()), token(), quick()).unwrap();
     run_until(
         &mut client,
         || {
-            audio.poll(&mut service);
+            audio.poll(&server);
         },
         "an observation",
         |client| client.observation().is_some(),
@@ -255,7 +266,7 @@ fn a_full_queue_is_reported_and_not_retried() {
     run_until(
         &mut client,
         || {
-            audio.poll(&mut service);
+            audio.poll(&server);
         },
         "the queue filling",
         |client| !matches!(client.command(taken), Some(LiveCommandState::Pending)),
@@ -269,7 +280,7 @@ fn a_full_queue_is_reported_and_not_retried() {
     run_until(
         &mut client,
         || {
-            audio.poll(&mut service);
+            audio.poll(&server);
         },
         "the queue refusing",
         |client| !matches!(client.command(refused), Some(LiveCommandState::Pending)),
@@ -278,21 +289,21 @@ fn a_full_queue_is_reported_and_not_retried() {
         matches!(
             client.command(refused),
             Some(LiveCommandState::Rejected {
-                code: AudioLiveErrorCode::QueueFull,
-                ..
-            })
+                stale_runtime: false,
+                message,
+            }) if message.to_lowercase().contains("queue")
         ),
         "{:?}",
         client.command(refused)
     );
-    assert_eq!(audio.state.master_volume(), 0.5, "Nothing else was applied");
+    assert_eq!(audio.master_volume(), 0.5, "Nothing else was applied");
 
     // The queue being full is the edit's trouble, not the connection's.
     let sequence = client.observation().unwrap().sequence;
     run_until(
         &mut client,
         || {
-            audio.poll(&mut service);
+            audio.poll(&server);
         },
         "inspection carrying on",
         |client| client.observation().unwrap().sequence > sequence,
@@ -302,87 +313,67 @@ fn a_full_queue_is_reported_and_not_retried() {
 
 #[test]
 fn a_refused_token_is_not_offered_again() {
-    let mut audio = Audio::with_queue(16);
-    let mut service = service();
-    let mut client = LiveClient::connect(endpoint(service.status().address, OTHER_TOKEN), quick()).unwrap();
+    let connections = Arc::new(AtomicUsize::new(0));
+    let counted = connections.clone();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            counted.fetch_add(1, Ordering::SeqCst);
+            let _ = read_frame(&mut stream, MAX_HANDSHAKE_FRAME_BYTES);
+            let _ = write_frame(
+                &mut stream,
+                &WireMessage::AuthRejected {
+                    reason: "invalid bearer token".to_owned(),
+                },
+            );
+        }
+    });
+
+    let mut client = LiveClient::connect(endpoint(address), other_token(), quick()).unwrap();
     run_until(
         &mut client,
-        || {
-            audio.poll(&mut service);
-        },
+        || {},
         "the refusal",
         |client| matches!(client.status(), LiveStatus::Refused { .. }),
     );
     assert!(client.observation().is_none());
-    let requests = service.status().requests;
     for _ in 0..200 {
-        audio.poll(&mut service);
         client.update();
         sleep(Duration::from_millis(1));
     }
-    assert_eq!(service.status().requests, requests);
+    assert_eq!(connections.load(Ordering::SeqCst), 1);
     assert!(matches!(client.status(), LiveStatus::Refused { .. }));
-}
 
-fn publish(project: &Path, address: SocketAddr, token: &str) {
-    let path = endpoint_path(project);
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(
-        path,
-        serde_json::to_vec(&serde_json::json!({ "address": address, "token": token })).unwrap(),
-    )
-    .unwrap();
-}
-
-#[test]
-fn the_endpoint_format_is_the_one_play_writes() {
-    let project = tempfile::tempdir().unwrap();
-    assert_eq!(read_endpoint(project.path()).unwrap(), None);
-    let path = project.path().join("caches").join("audio_live.json");
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, br#"{"address":"127.0.0.1:4000","token":"secret"}"#).unwrap();
-    assert_eq!(path, endpoint_path(project.path()));
-    assert_eq!(
-        read_endpoint(project.path()).unwrap(),
-        Some(endpoint("127.0.0.1:4000".parse().unwrap(), "secret"))
-    );
-    assert!(!format!("{:?}", endpoint("127.0.0.1:4000".parse().unwrap(), "secret")).contains("secret"));
-    std::fs::write(&path, b"not json").unwrap();
-    assert!(read_endpoint(project.path()).unwrap_err().contains("audio_live.json"));
-}
-
-#[test]
-fn a_followed_project_survives_play_restarting() {
-    let project = tempfile::tempdir().unwrap();
-    let mut client = LiveClient::follow_project(project.path(), quick()).unwrap();
+    // And against the real server, wrong token ends in Refused cleanly too.
+    let real = service();
+    let mut rejected = LiveClient::connect(endpoint(real.local_addr()), other_token(), quick()).unwrap();
     run_until(
-        &mut client,
+        &mut rejected,
         || {},
-        "the client finding nothing",
-        |client| client.status() == &LiveStatus::Waiting { reason: None },
+        "real server refusal",
+        |client| matches!(client.status(), LiveStatus::Refused { .. }),
     );
-    let lost = client.send(volume());
-    assert!(lost.is_err(), "Nothing has been inspected");
+}
 
-    // Play.
+#[test]
+fn a_remote_client_survives_disconnect_and_loses_offline_edits() {
     let mut audio = Audio::with_queue(16);
-    let mut first = service();
-    publish(project.path(), first.status().address, TOKEN);
+    let first = service();
+    let address = first.local_addr();
+    let mut client = LiveClient::connect(endpoint(address), token(), quick()).unwrap();
     run_until(
         &mut client,
         || {
-            audio.poll(&mut first);
+            audio.poll(&first);
         },
-        "the first Play",
+        "the first service",
         |client| client.observation().is_some(),
     );
     let first_runtime = observed_runtime(&client).unwrap();
-    let first_clients = audio.poll(&mut first);
-    assert_eq!(first_clients, 1);
 
-    // Stop. What is on the wire is lost rather than sent to the next game.
-    std::fs::remove_file(endpoint_path(project.path())).unwrap();
-    let address = first.status().address;
+    // Stopping drops the socket; offline edits fail as Lost rather than replaying.
     drop(first);
     run_until(
         &mut client,
@@ -399,43 +390,36 @@ fn a_followed_project_survives_play_restarting() {
     );
     assert!(TcpStream::connect(address).is_err());
 
-    // Play again, on a new port with a new token.
-    let mut audio = Audio::with_queue(16);
-    let mut options = AudioLiveUpdateOptions {
-        token: OTHER_TOKEN.to_owned(),
-        ..AudioLiveUpdateOptions::default()
-    };
-    options.max_clients = 1;
-    let mut second = AudioLiveUpdate::bind(options).unwrap();
-    publish(project.path(), second.status().address, OTHER_TOKEN);
+    // Starting a new game instance on the same endpoint and token brings the client back live.
+    let mut audio2 = Audio::with_queue(16);
+    let second = server_on(address, token());
     run_until(
         &mut client,
         || {
-            audio.poll(&mut second);
+            audio2.poll(&second);
         },
         "the second Play",
         |client| observed_runtime(client).is_some_and(|runtime| runtime != first_runtime),
     );
+    assert!(matches!(client.status(), LiveStatus::Connected { .. }));
+    assert_eq!(audio2.master_volume(), 1.0, "Offline edit was not replayed");
 
-    // Dropping the client closes the service's end too.
     drop(client);
-
-    acacia_benchmark_support::wait_until("The connection stayed open", Some(PATIENCE), || {
-        (audio.poll(&mut second) == 0).then_some(())
-    });
+    // Draining after drop completes immediately with no lingering request.
+    assert_eq!(audio2.poll(&second), 0);
 }
 
 #[test]
 fn edits_and_inspections_both_progress_when_inspections_exceed_the_interval() {
     let mut audio = Audio::with_queue(16);
-    let mut service = service();
-    let mut client = LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
+    let server = service();
+    let mut client = LiveClient::connect(endpoint(server.local_addr()), token(), quick()).unwrap();
     let poll_delay = quick().inspect_every + Duration::from_millis(20);
     run_until(
         &mut client,
         || {
             sleep(poll_delay);
-            audio.poll(&mut service);
+            audio.poll(&server);
         },
         "a slow first observation",
         |client| client.observation().is_some(),
@@ -445,7 +429,7 @@ fn edits_and_inspections_both_progress_when_inspections_exceed_the_interval() {
     let deadline = Instant::now() + Duration::from_secs(2);
     while Instant::now() < deadline {
         sleep(poll_delay);
-        audio.poll(&mut service);
+        audio.poll(&server);
         client.update();
         if matches!(client.command(id), Some(LiveCommandState::Observed { .. })) {
             break;
@@ -457,5 +441,5 @@ fn edits_and_inspections_both_progress_when_inspections_exceed_the_interval() {
         client.command(id)
     );
     assert!(client.observation().unwrap().sequence > first_sequence);
-    assert_eq!(audio.state.master_volume(), 0.5);
+    assert_eq!(audio.master_volume(), 0.5);
 }

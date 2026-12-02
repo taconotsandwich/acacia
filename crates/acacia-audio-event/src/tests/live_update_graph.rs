@@ -242,16 +242,8 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
     assert!(matches!(missing.apply(&mut context), Err(AudioError::InvalidGraph(_))));
     assert_eq!(identity(&context, voice), original);
     assert!(rx.is_empty());
-    let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
-    let runtime = inspect(&mut session, &mut context);
-    let bytes = serde_json::to_vec(&request(AudioLiveCommand::Edit {
-        runtime,
-        edit: edit.clone(),
-    }))
-    .unwrap();
-    let response: AudioLiveResponse = serde_json::from_slice(&session.process(&bytes, &mut context).unwrap()).unwrap();
-    assert!(matches!(response.outcome, AudioLiveOutcome::Applied { .. }));
-    drop(session);
+    let result = edit.apply(&mut context).unwrap();
+    assert!(matches!(result, AudioLiveEditResult::Accepted));
     banks.unload(bank).unwrap();
     let replacement = identity(&context, voice);
     assert_ne!(replacement, original);

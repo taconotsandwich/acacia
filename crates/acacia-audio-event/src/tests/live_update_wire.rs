@@ -197,61 +197,29 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
             fade,
         },
     ];
-    let requests: Vec<_> = edits
-        .into_iter()
-        .map(|edit| AudioLiveRequest {
-            id: u64::MAX,
-            token: "12345678901234567890123456789012".into(),
-            command: AudioLiveCommand::Edit {
-                runtime: u64::MAX - 1,
-                edit,
-            },
-        })
-        .collect();
-    for request in &requests {
-        let bytes = serde_json::to_vec(request).unwrap();
-        let decoded: AudioLiveRequest = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(serde_json::to_vec(&decoded).unwrap(), bytes);
+    let edits: Vec<AudioLiveEdit> = edits;
+    for edit in &edits {
+        let bytes = encode_audio_edit(edit).unwrap();
+        let decoded: AudioLiveEdit = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(encode_audio_edit(&decoded).unwrap(), bytes);
+        let scoped = encode_scoped_audio_edit(u64::MAX - 1, edit).unwrap();
+        let decoded_scoped: ScopedAudioEdit = serde_json::from_slice(&scoped).unwrap();
+        assert_eq!(decoded_scoped.runtime, u64::MAX - 1);
     }
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(32);
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-    let responses: Vec<_> = [
-        AudioLiveOutcome::Snapshot {
-            snapshot: Box::new(AudioInspection::capture(&audio, &mixer, None, None)),
-        },
-        AudioLiveOutcome::Applied {
-            result: AudioLiveEditResult::Accepted,
-        },
-        AudioLiveOutcome::Applied {
-            result: AudioLiveEditResult::Effect { handle: effect },
-        },
-        AudioLiveOutcome::Error {
-            code: AudioLiveErrorCode::Unauthorized,
-            message: "authentication failed".into(),
-        },
-        AudioLiveOutcome::Error {
-            code: AudioLiveErrorCode::StaleRuntime,
-            message: "inspect again".into(),
-        },
-        AudioLiveOutcome::Error {
-            code: AudioLiveErrorCode::InvalidRequest,
-            message: "invalid value".into(),
-        },
-        AudioLiveOutcome::Error {
-            code: AudioLiveErrorCode::QueueFull,
-            message: "queue full".into(),
-        },
-    ]
-    .into_iter()
-    .map(|outcome| AudioLiveResponse {
-        id: u64::MAX,
-        runtime: u64::MAX - 1,
-        outcome,
-    })
-    .collect();
-    let fixture = serde_json::json!({"requests": requests, "responses": responses});
+    let snapshot = AudioInspection::capture(&audio, &mixer, None, None);
+    let results = vec![
+        AudioLiveEditResult::Accepted,
+        AudioLiveEditResult::Effect { handle: effect },
+    ];
+    let fixture = serde_json::json!({
+        "edits": edits,
+        "snapshot": snapshot,
+        "results": results,
+    });
     if let Ok(path) = std::env::var("ACACIA_UPDATE_AUDIO_LIVE_FIXTURE") {
         std::fs::write(path, serde_json::to_vec(&fixture).unwrap()).unwrap();
     } else {

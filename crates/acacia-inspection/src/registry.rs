@@ -12,8 +12,34 @@ use crate::{
 pub struct InspectionProviderFactory(pub fn() -> Box<dyn InspectionProvider>);
 
 /// Every inspection provider factory linked into the current executable.
+#[cfg(not(target_arch = "wasm32"))]
 #[linkme::distributed_slice]
 pub static LINKED_INSPECTION_PROVIDERS: [InspectionProviderFactory];
+
+/// Empty fallback on `wasm32` targets where linker sections are unsupported;
+/// plugins register providers at initialization via [`register_linked_provider`].
+#[cfg(target_arch = "wasm32")]
+pub static LINKED_INSPECTION_PROVIDERS: [InspectionProviderFactory; 0] = [];
+
+#[cfg(target_arch = "wasm32")]
+static RUNTIME_INSPECTION_PROVIDERS: std::sync::Mutex<Vec<InspectionProviderFactory>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Register an [`InspectionProviderFactory`] at runtime for targets without
+/// linker-section distributed slices (such as `wasm32`). Safe to call repeatedly
+/// across plugins or tests; duplicate domains overwrite deterministically when
+/// [`InspectionRegistry::from_linked`] sorts and inserts them.
+pub fn register_linked_provider(factory: InspectionProviderFactory) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        RUNTIME_INSPECTION_PROVIDERS
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .push(factory);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = factory;
+}
 
 /// The set of domain [`InspectionProvider`]s serving a running session.
 #[derive(Default)]
@@ -72,6 +98,13 @@ impl InspectionRegistry {
             .iter()
             .map(|factory| (factory.0)())
             .collect();
+        #[cfg(target_arch = "wasm32")]
+        {
+            let guard = RUNTIME_INSPECTION_PROVIDERS
+                .lock()
+                .unwrap_or_else(|err| err.into_inner());
+            linked.extend(guard.iter().map(|factory| (factory.0)()));
+        }
         linked.sort_by(|left, right| left.domain().cmp(right.domain()));
         for provider in linked {
             self.register_boxed(provider);

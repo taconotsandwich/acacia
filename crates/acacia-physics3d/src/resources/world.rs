@@ -1,7 +1,11 @@
 use std::any::Any;
 
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform3D, Resource};
+use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_physics_core::PhysicsMaterial;
+use acacia_physics_core::inspection::{
+    PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
+};
 use glam::{Quat, Vec3};
 
 use crate::backend::PhysicsBackend3D;
@@ -10,7 +14,6 @@ use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
 use crate::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use crate::resources::config::PhysicsConfig3D;
 use crate::resources::force_buffer::ForceEntry3D;
-use acacia_physics_core::PhysicsMaterial;
 
 /// The engine-facing physics simulation resource.
 ///
@@ -112,6 +115,16 @@ impl PhysicsWorld3D {
     /// Number of tracked rigid bodies.
     pub fn body_count(&self) -> usize {
         self.backend.body_count()
+    }
+
+    /// Number of sleeping rigid bodies.
+    pub fn sleeping_body_count(&self) -> usize {
+        self.backend.sleeping_body_count()
+    }
+
+    /// Number of active (awake) rigid bodies.
+    pub fn active_body_count(&self) -> usize {
+        self.body_count().saturating_sub(self.sleeping_body_count())
     }
 
     /// Number of tracked colliders.
@@ -389,9 +402,47 @@ impl PhysicsWorld3D {
     pub fn backend_as_any_mut(&mut self) -> &mut dyn Any {
         self.backend.as_any_mut()
     }
+
+    /// Build a `"acacia.physics"` inspection summary for the 3D physics world.
+    pub fn inspection_snapshot(&self, step: PhysicsStepStats) -> PhysicsDimensionInspection {
+        let total = self.body_count() as u64;
+        let sleeping = (self.sleeping_body_count() as u64).min(total);
+        let active = total.saturating_sub(sleeping);
+        let colliders = self.collider_count() as u64;
+        let joints = self.joint_count() as u64;
+
+        PhysicsDimensionInspection {
+            dimension: 3,
+            active_bodies: active,
+            sleeping_bodies: sleeping,
+            total_bodies: total,
+            colliders,
+            joints,
+            step,
+            worlds: vec![PhysicsWorldSummary {
+                world_id: 0,
+                active_bodies: active,
+                sleeping_bodies: sleeping,
+                total_bodies: total,
+                colliders,
+                joints,
+            }],
+        }
+    }
 }
 
 impl Resource for PhysicsWorld3D {}
+
+/// Registers the 3D physics reader in [`acacia_physics_core::inspection::PhysicsInspectionState`].
+pub fn register_physics3d_inspection(world: &mut World) {
+    configure_physics_inspection(world, |state| {
+        state.register_3d(std::sync::Arc::new(|world, step| {
+            world
+                .get_resource::<PhysicsWorld3D>()
+                .map(|physics_world| physics_world.inspection_snapshot(step))
+        }));
+    });
+}
 
 #[cfg(test)]
 #[path = "../tests/resources/world/mod.rs"]

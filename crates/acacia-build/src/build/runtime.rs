@@ -291,6 +291,9 @@ pub(super) fn build_features_cargo_features(
         // Engine and script profiler instrumentation. Dev-only: release games
         // compile with `--no-default-features` and never link acacia-profiler.
         list.push("profiler".to_string());
+        // Authenticated TCP/WebSocket remote inspection hook. Dev-only;
+        // inert unless --inspect or ACACIA_INSPECT_LISTEN is configured.
+        list.push("remote-inspection".to_string());
     }
     if release {
         // Static release log ceiling: tracing keeps the least verbose

@@ -8,6 +8,7 @@ use acacia_core::{BodyType, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, Mut, World};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::Vec2;
 
 use crate::components::{PrevGlobalTransform2D, Rigidbody2D};
@@ -46,7 +47,9 @@ pub fn physics_writeback_2d(
     worlds: Res<PhysicsWorlds2D>,
     parent_transforms: Res<PhysicsParentTransformCache2D>,
     mut commands: Commands,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Writeback);
     for (entity, rb, mut transform, mut global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
         if rb.body_type == BodyType::Static {
             continue;

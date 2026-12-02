@@ -13,12 +13,14 @@ use acacia_process_supervisor::ProcessContainment;
 use wait_timeout::ChildExt;
 
 use crate::error::RunError;
+use crate::run::RunInspectConfig;
 
 pub(super) fn run_desktop(
     project: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
     smoke: Option<Duration>,
+    inspect: Option<&RunInspectConfig>,
 ) -> Result<(), RunError> {
     if !target.is_native_host() {
         return Err(RunError::Other(format!(
@@ -36,7 +38,7 @@ pub(super) fn run_desktop(
     let signal = Arc::clone(&canceled);
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))
         .map_err(|error| RunError::Other(format!("cannot install run interrupt handler: {error}")))?;
-    run_executable(&executable, smoke, &|| canceled.load(Ordering::Relaxed))
+    run_executable(&executable, smoke, inspect, &|| canceled.load(Ordering::Relaxed))
 }
 
 fn packaged_executable(context: &BuildContext) -> PathBuf {
@@ -62,7 +64,12 @@ impl Drop for RunningPlayer {
     }
 }
 
-fn run_executable(executable: &Path, smoke: Option<Duration>, canceled: &dyn Fn() -> bool) -> Result<(), RunError> {
+fn run_executable(
+    executable: &Path,
+    smoke: Option<Duration>,
+    inspect: Option<&RunInspectConfig>,
+    canceled: &dyn Fn() -> bool,
+) -> Result<(), RunError> {
     if !executable.is_file() {
         return Err(RunError::Other(format!(
             "packaged player not found: {}",
@@ -74,6 +81,11 @@ fn run_executable(executable: &Path, smoke: Option<Duration>, canceled: &dyn Fn(
         .ok_or_else(|| RunError::Other("player has no working directory".into()))?;
     let mut command = Command::new(executable);
     command.current_dir(directory);
+    if let Some(inspect) = inspect {
+        command
+            .env(acacia_inspection::ENV_INSPECT_LISTEN, inspect.listen_addr.to_string())
+            .env(acacia_inspection::ENV_INSPECT_TOKEN, inspect.token.to_hex());
+    }
     eprintln!("running player: {}", executable.display());
     let (child, containment) =
         ProcessContainment::spawn(&mut command).map_err(|error| RunError::Other(error.to_string()))?;

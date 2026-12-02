@@ -30,6 +30,8 @@ mod memory;
 pub use memory::{ResidentFootprint, ResidentMemory, ResidentMemorySnapshot};
 #[cfg(feature = "hot-reload")]
 pub mod hot_reload;
+#[cfg(feature = "std")]
+pub mod inspection;
 pub mod loader;
 #[cfg(feature = "std")]
 pub mod plugin;

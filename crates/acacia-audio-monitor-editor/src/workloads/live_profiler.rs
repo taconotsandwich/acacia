@@ -4,9 +4,11 @@ use std::{hint::black_box, sync::Arc, time::Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioInspection, AudioLiveCommand, AudioLiveContext, AudioLiveEdit, AudioLiveOutcome, AudioLiveRequest,
-    AudioLiveResponse, AudioLiveSession, AudioMixer, AudioPlugin, AudioState, PlayOptions,
+    AUDIO_INSPECTION_DOMAIN, AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
+    PlayOptions, decode_audio_inspection_record,
 };
+use acacia_inspection::remote::{decode_frame, encode_frame};
+use acacia_inspection::{InspectionRegistry, InspectionRequest, MAX_FRAME_BYTES, PlaySessionId, WireMessage};
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::live::views::{
@@ -18,7 +20,6 @@ use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveObs
 pub const VOICES: usize = 256;
 pub const LOOKS: usize = 50;
 const RATE: usize = 48_000;
-const TOKEN: &str = "12345678901234567890123456789012";
 
 pub fn empty_inspection() -> AudioInspection {
     let mut app = App::new();
@@ -30,11 +31,11 @@ pub fn empty_inspection() -> AudioInspection {
 }
 
 pub struct ProfilerWorkload {
-    _app: App,
-    state: AudioState,
-    mixer: AudioMixer,
-    session: AudioLiveSession,
-    request: Vec<u8>,
+    app: App,
+    registry: InspectionRegistry,
+    session: PlaySessionId,
+    request: InspectionRequest,
+    frame: u64,
 }
 
 impl ProfilerWorkload {
@@ -42,41 +43,42 @@ impl ProfilerWorkload {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
-        let mut state = app.world.remove_resource::<AudioState>().unwrap();
-        let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
-        for voice in 0..VOICES {
-            let hz = 200.0 + voice as f32;
-            let samples: Arc<[f32]> = (0..RATE / 5)
-                .map(|frame| 0.001 * (2.0 * std::f32::consts::PI * hz * frame as f32 / RATE as f32).sin())
-                .collect();
-            let frames = samples.len();
-            let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
-            state
-                .play(
-                    &clip,
-                    &PlayOptions {
-                        looping: true,
-                        ..Default::default()
-                    },
-                )
-                .unwrap();
+        {
+            let state = app.world.resource_mut::<AudioState>();
+            for voice in 0..VOICES {
+                let hz = 200.0 + voice as f32;
+                let samples: Arc<[f32]> = (0..RATE / 5)
+                    .map(|frame| 0.001 * (2.0 * std::f32::consts::PI * hz * frame as f32 / RATE as f32).sin())
+                    .collect();
+                let frames = samples.len();
+                let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
+                state
+                    .play(
+                        &clip,
+                        &PlayOptions {
+                            looping: true,
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap();
+            }
+            black_box(state.render(RATE / 10).unwrap());
+            state.reconcile_voices();
+            state.reset_costs();
         }
-        black_box(state.render(RATE / 10).unwrap());
-        state.reconcile_voices();
-        state.reset_costs();
-        mixer.reset_costs();
-        let request = serde_json::to_vec(&AudioLiveRequest {
-            id: 1,
-            token: TOKEN.into(),
-            command: AudioLiveCommand::Inspect,
-        })
-        .unwrap();
+        app.world.resource::<AudioMixer>().reset_costs();
+        let session = PlaySessionId::fresh();
+        let request = InspectionRequest {
+            session,
+            domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+            query: Vec::new(),
+        };
         Self {
-            _app: app,
-            state,
-            mixer,
-            session: AudioLiveSession::new(TOKEN.into()).unwrap(),
+            app,
+            registry: InspectionRegistry::from_linked(),
+            session,
             request,
+            frame: 0,
         }
     }
 
@@ -84,16 +86,11 @@ impl ProfilerWorkload {
     pub fn inspect(&mut self) -> Vec<u8> {
         let mut answer = Vec::new();
         for _ in 0..LOOKS {
-            let mut context = AudioLiveContext {
-                audio: &mut self.state,
-                mixer: &mut self.mixer,
-                events: None,
-                beat: None,
-                input: None,
-                processors: None,
-                capture: None,
-            };
-            answer = black_box(self.session.process(black_box(&self.request), &mut context).unwrap());
+            self.frame += 1;
+            let reply =
+                self.registry
+                    .answer_capture(Some(self.session), self.frame, self.request.clone(), &self.app.world);
+            answer = black_box(encode_frame(&WireMessage::Reply { seq: self.frame, reply }).unwrap());
         }
         answer
     }
@@ -101,15 +98,15 @@ impl ProfilerWorkload {
 
 /// Fifty editor-side wire decodes of one fixed inspection.
 pub fn decode(answer: &[u8]) -> AudioInspection {
-    let mut response = None;
+    let mut message = None;
     for _ in 0..LOOKS {
-        response = Some(black_box(
-            serde_json::from_slice::<AudioLiveResponse>(black_box(answer)).unwrap(),
-        ));
+        message = Some(black_box(decode_frame(black_box(answer), MAX_FRAME_BYTES).unwrap()));
     }
-    match response.unwrap().outcome {
-        AudioLiveOutcome::Snapshot { snapshot } => *snapshot,
-        outcome => panic!("inspection returned {outcome:?}"),
+    match message.unwrap() {
+        WireMessage::Reply {
+            reply: Ok(snapshot), ..
+        } => decode_audio_inspection_record(&snapshot.records[0]).unwrap().1,
+        other => panic!("inspection returned {other:?}"),
     }
 }
 

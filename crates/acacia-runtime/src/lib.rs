@@ -32,6 +32,10 @@ mod ffi_exports;
 mod graphics;
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 pub use graphics::graphics_backend_override;
+#[cfg(feature = "remote-inspection")]
+mod inspect_remote;
+#[cfg(all(feature = "remote-inspection", not(target_arch = "wasm32")))]
+pub use inspect_remote::RemoteInspectionPlugin;
 mod logging;
 #[cfg(any(
     not(target_arch = "wasm32"),
@@ -502,9 +506,10 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     }
     // Extract APK-bundled assets to internal storage before `build_app` boots
     // the project, since boot reads asset data and managed scripts from there.
-    let overrides = process_overrides();
+    let mut overrides = process_overrides();
+    android::prepare_inspect_overrides(&android_app, &mut overrides);
     let boot = match android::prepare_assets(&android_app, &overrides) {
-        Some(data_dir) => AppBoot::at(data_dir),
+        Some(data_dir) => AppBoot::at(data_dir).overrides(overrides),
         None => AppBoot::default().overrides(overrides),
     };
     let app = match build_app(boot) {

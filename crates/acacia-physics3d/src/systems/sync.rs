@@ -5,6 +5,7 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Added, Changed, With, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::components::Collider3D as EcsCollider;
 use crate::components::{ColliderProps3D, Rigidbody3D};
@@ -57,15 +58,22 @@ type ChangedColliderQuery<'w> =
 type ChangedPropsQuery<'w> =
     Query<'w, (Entity, Option<&'static EcsCollider>, &'static ColliderProps3D), Active, Changed<ColliderProps3D>>;
 
+type SyncQueries3D<'w> = (
+    SyncQuery<'w>,
+    ChildColliderQuery<'w>,
+    ChangedColliderQuery<'w>,
+    ChangedPropsQuery<'w>,
+    AddedBodyColliderQuery<'w>,
+);
+
 pub fn physics_sync(
-    query: SyncQuery<'_>,
-    child_collider_query: ChildColliderQuery<'_>,
-    changed_collider_query: ChangedColliderQuery<'_>,
-    changed_props_query: ChangedPropsQuery<'_>,
-    added_body_collider_query: AddedBodyColliderQuery<'_>,
+    queries: SyncQueries3D<'_>,
     mut physics_world: ResMut<PhysicsWorld3D>,
     config: Res<PhysicsConfig3D>,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim3, PhysicsPhase::Sync);
+    let (query, child_collider_query, changed_collider_query, changed_props_query, added_body_collider_query) = queries;
     let parent_map: HashMap<_, _> = child_collider_query
         .iter()
         .filter_map(|(entity, _collider, _props, _transform, parent)| parent.map(|parent| (entity, parent.0)))

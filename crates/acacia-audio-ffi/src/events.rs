@@ -11,7 +11,6 @@ use crate::value::status_from_audio_error;
 pub mod clock;
 pub mod event;
 pub mod inspection;
-pub mod live_update;
 pub mod modulator_control;
 pub mod notices;
 mod output;

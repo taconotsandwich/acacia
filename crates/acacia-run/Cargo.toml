@@ -233,9 +233,11 @@ acacia-physics = [
 [dependencies]
 acacia-build = { path = "../acacia-build", default-features = false }
 acacia-fs = { path = "../acacia-fs" }
+acacia-inspection = { path = "../acacia-inspection", features = ["remote"] }
 acacia-project = { path = "../acacia-project" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 ctrlc.workspace = true
+tungstenite.workspace = true
 wait-timeout = "=0.2.1"
 thiserror.workspace = true
 

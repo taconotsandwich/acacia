@@ -12,15 +12,9 @@ public readonly record struct AudioLiveTarget
     public AudioLiveTarget(AudioVoiceId voice) { Kind = AudioEffectTargetKind.Voice; NativeId = voice.NativeValue; }
 }
 
-public abstract record AudioLiveCommand
-{
-    private AudioLiveCommand() { }
-    public sealed record Inspect : AudioLiveCommand;
-    public sealed record Edit(ulong Runtime, AudioLiveEdit Operation) : AudioLiveCommand;
-}
-
 public abstract record AudioLiveEdit
 {
+    public const int MaximumEditBytes = 256 * 1024;
     private AudioLiveEdit() { }
     public sealed record GraphDefinition : AudioLiveEdit
     {
@@ -97,27 +91,4 @@ public abstract record AudioLiveEdit
     public sealed record Tempo(double Bpm) : AudioLiveEdit;
     public sealed record GraphValue(AudioVoiceId Voice, ulong GraphId, string Name, AudioGraphValue Value, ulong At) : AudioLiveEdit;
     public sealed record GraphTrigger(AudioVoiceId Voice, ulong GraphId, string Name, ulong At) : AudioLiveEdit;
-}
-
-public sealed record AudioLiveRequest(ulong Id, string Token, AudioLiveCommand Command)
-{
-    public const int MaximumBytes = 256 * 1024;
-    public byte[] ToJson() => AudioLiveCodec.Write(this);
-    public override string ToString() => $"AudioLiveRequest {{ Id = {Id}, Command = {Command} }}";
-}
-
-public enum AudioLiveErrorCode { Unauthorized, StaleRuntime, InvalidRequest, QueueFull }
-
-public abstract record AudioLiveOutcome
-{
-    private AudioLiveOutcome() { }
-    public sealed record Snapshot(AudioInspection Inspection) : AudioLiveOutcome;
-    /// <summary>Accepted by the control API; rendering may not have applied it yet.</summary>
-    public sealed record Applied(AudioEffect? AddedEffect = null) : AudioLiveOutcome;
-    public sealed record Error(AudioLiveErrorCode Code, string Message) : AudioLiveOutcome;
-}
-
-public sealed record AudioLiveResponse(ulong Id, ulong Runtime, AudioLiveOutcome Outcome)
-{
-    public static AudioLiveResponse FromJson(ReadOnlySpan<byte> bytes) => AudioLiveCodec.Read(bytes);
 }

@@ -8,11 +8,13 @@ use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError as CliError;
+use crate::run::RunInspectConfig;
 
 pub(super) fn run_ios_simulator(
     project_dir: &Path,
     profile: BuildProfile,
     smoke: Option<Duration>,
+    inspect: Option<&RunInspectConfig>,
 ) -> Result<(), CliError> {
     if !cfg!(target_os = "macos") {
         return Err(CliError::Other(format!(
@@ -47,7 +49,7 @@ pub(super) fn run_ios_simulator(
     let simulator = select_ios_simulator(&xcrun)?;
     boot_ios_simulator(&xcrun, &simulator)?;
     simctl_install(&xcrun, &simulator.udid, &app)?;
-    simctl_launch(&xcrun, &simulator.udid, &bundle_id)?;
+    simctl_launch(&xcrun, &simulator.udid, &bundle_id, inspect)?;
     eprintln!("launched {bundle_id} on {} ({})", simulator.name, simulator.udid);
 
     if let Some(duration) = smoke {
@@ -247,12 +249,25 @@ fn simctl_install(xcrun: &Path, udid: &str, app: &Path) -> Result<(), CliError> 
     Ok(())
 }
 
-fn simctl_launch(xcrun: &Path, udid: &str, bundle_id: &str) -> Result<(), CliError> {
-    let output = Command::new(xcrun)
-        .arg("simctl")
-        .arg("launch")
-        .arg(udid)
-        .arg(bundle_id)
+fn simctl_launch(
+    xcrun: &Path,
+    udid: &str,
+    bundle_id: &str,
+    inspect: Option<&RunInspectConfig>,
+) -> Result<(), CliError> {
+    let mut cmd = Command::new(xcrun);
+    cmd.arg("simctl").arg("launch").arg(udid).arg(bundle_id);
+    if let Some(inspect) = inspect {
+        cmd.env(
+            format!("SIMCTL_CHILD_{}", acacia_inspection::ENV_INSPECT_LISTEN),
+            inspect.listen_addr.to_string(),
+        )
+        .env(
+            format!("SIMCTL_CHILD_{}", acacia_inspection::ENV_INSPECT_TOKEN),
+            inspect.token.to_hex(),
+        );
+    }
+    let output = cmd
         .output()
         .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl launch`: {err}")))?;
     if !output.status.success() {

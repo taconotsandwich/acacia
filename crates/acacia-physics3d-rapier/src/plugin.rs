@@ -10,7 +10,7 @@ use acacia_physics3d::{
     TriggerEvent3D, character_clear_deactivated, character_move, joint_break_check, joint_sync, physics_cleanup,
     physics_debug_draw, physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
     register_character_controller_descriptor, register_collider_descriptor, register_collider_props_descriptor,
-    register_rigidbody_descriptor,
+    register_physics3d_inspection, register_rigidbody_descriptor,
 };
 
 use crate::backend::RapierBackend3D;
@@ -52,6 +52,7 @@ impl Plugin for PhysicsPlugin3D {
         app.add_resource(CharacterMotionBuffer3D::new());
         app.add_resource(DebugDrawBuffer3D::new());
         app.add_resource(PhysicsDebugConfig3D::default());
+        register_physics3d_inspection(&mut app.world);
 
         app.add_event::<CollisionEvent3D>();
         app.add_event::<TriggerEvent3D>();

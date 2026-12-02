@@ -427,7 +427,7 @@ fn a_game_that_will_not_capture_is_said_to() {
     link.commands.insert(
         1,
         LiveCommandState::Rejected {
-            code: acacia_audio::AudioLiveErrorCode::InvalidRequest,
+            stale_runtime: false,
             message: "this game keeps no captures".to_owned(),
         },
     );

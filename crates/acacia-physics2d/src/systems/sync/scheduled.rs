@@ -1,5 +1,6 @@
 use acacia_core::BodyType;
-use acacia_ecs::system::param::ResMut;
+use acacia_ecs::system::param::{Res, ResMut};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::resources::PhysicsWorlds2D;
 
@@ -13,7 +14,9 @@ pub fn physics_sync_2d(
     mut worlds: ResMut<PhysicsWorlds2D>,
 
     mut scratch: ResMut<PhysicsSyncScratch2D>,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Sync);
     let (bodies, changed_colliders, children, parents, rigidbodies) = queries;
     let scratch = &mut *scratch;
     // Build routing snapshot first so we can mutate worlds without holding the

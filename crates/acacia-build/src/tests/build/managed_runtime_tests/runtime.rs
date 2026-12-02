@@ -160,6 +160,7 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
     let mut dev = release;
     dev.push("env-filter".to_string());
     dev.push("profiler".to_string());
+    dev.push("remote-inspection".to_string());
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS),
         dev
@@ -226,6 +227,14 @@ fn env_filter_is_dev_only_and_never_a_release_feature() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
         .iter()
         .any(|f| f == "env-filter"));
+    assert!(
+        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
+            .iter()
+            .any(|f| f == "remote-inspection")
+    );
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
+        .iter()
+        .any(|f| f == "remote-inspection"));
 }
 
 #[test]

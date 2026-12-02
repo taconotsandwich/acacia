@@ -572,3 +572,57 @@ fn buffered_force_at_point_acts_for_one_step() {
         "torque persisted: {first:?} -> {second:?}"
     );
 }
+
+#[test]
+fn inspection_provider_captures_3d_active_sleeping_colliders_joints_and_step_stats() {
+    use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
+    use acacia_physics_core::inspection::{PHYSICS_INSPECTION_DOMAIN, decode_physics_inspection};
+    use acacia_physics3d::{Joint3D, JointType3D};
+
+    let mut app = ticking_app();
+    let a = spawn_body(&mut app, Vec3::ZERO);
+    let b = spawn_body(&mut app, Vec3::new(3.0, 0.0, 0.0));
+    let joint = app.world.spawn();
+    app.world.insert(
+        joint,
+        Joint3D {
+            body_a: a,
+            body_b: b,
+            joint_type: JointType3D::Fixed,
+            anchor_a: Vec3::ZERO,
+            anchor_b: Vec3::ZERO,
+            break_force: None,
+            break_torque: None,
+            enable_collision: false,
+            broken: false,
+        },
+    );
+
+    app.update();
+    app.world.resource_mut::<PhysicsWorld3D>().sleep(b);
+
+    let registry = InspectionRegistry::from_linked();
+    let session = PlaySessionId::fresh();
+    let reply = registry
+        .answer_capture(
+            Some(session),
+            1,
+            InspectionRequest {
+                session,
+                domain: PHYSICS_INSPECTION_DOMAIN.to_owned(),
+                query: Vec::new(),
+            },
+            &app.world,
+        )
+        .expect("expected capture reply");
+    let snapshot = decode_physics_inspection(&reply.records[0].payload).expect("decode physics inspection");
+    let dim3 = snapshot.dim3.expect("dim3 snapshot");
+    assert_eq!(dim3.dimension, 3);
+    assert_eq!(dim3.total_bodies, 2);
+    assert_eq!(dim3.sleeping_bodies, 1);
+    assert_eq!(dim3.active_bodies, 1);
+    assert_eq!(dim3.colliders, 2);
+    assert_eq!(dim3.joints, 1);
+    assert!(dim3.step.steps >= 1);
+    assert_eq!(dim3.worlds.len(), 1);
+}

@@ -214,6 +214,17 @@ macro_rules! define_rapier_core_impl {
                 self.entity_to_body.len()
             }
 
+            pub fn sleeping_body_count(&self) -> usize {
+                self.entity_to_body
+                    .values()
+                    .filter(|&&handle| {
+                        self.rigid_body_set
+                            .get(handle)
+                            .is_some_and(RigidBody::is_sleeping)
+                    })
+                    .count()
+            }
+
             pub fn collider_count(&self) -> usize {
                 self.entity_to_collider.len()
             }

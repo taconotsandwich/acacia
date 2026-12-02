@@ -87,6 +87,11 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// Number of tracked rigid bodies.
     fn body_count(&self) -> usize;
 
+    /// Number of sleeping rigid bodies.
+    fn sleeping_body_count(&self) -> usize {
+        0
+    }
+
     /// Number of tracked colliders.
     fn collider_count(&self) -> usize;
 

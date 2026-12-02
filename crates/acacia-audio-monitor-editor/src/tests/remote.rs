@@ -2,15 +2,17 @@
 //! game's frame would run it. Every token here is a generated test value.
 
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioEventDefinition, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit,
-    AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
+    AudioConfig, AudioEventDefinition, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer,
+    AudioPlugin, AudioState,
 };
 use acacia_audio_mixer::config::db_to_linear;
+use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
 
 use super::*;
@@ -20,8 +22,8 @@ use acacia_audio_session_editor::live::LiveOptions;
 #[path = "remote/places.rs"]
 mod places;
 
-const TOKEN: &str = "12345678901234567890123456789012";
-const OTHER_TOKEN: &str = "abcdefghijklmnopqrstuvwxyz012345";
+const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const OTHER_TOKEN: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 const PATIENCE: Duration = Duration::from_secs(20);
 
 const MIXER: &str = r#"type = "AudioMixerSettings"
@@ -73,7 +75,8 @@ struct Audio {
     state: AudioState,
     mixer: AudioMixer,
     events: AudioEvents,
-    _app: App,
+    app: App,
+    frame_count: u64,
 }
 
 impl Audio {
@@ -89,23 +92,31 @@ impl Audio {
             state,
             mixer,
             events,
-            _app: app,
+            app,
+            frame_count: 0,
         }
     }
 
-    fn frame(&mut self, service: &mut AudioLiveUpdate) {
+    fn frame(&mut self, game: &RemoteInspectionServer) {
         self.state.render(4_800).unwrap();
         self.state.reconcile_voices();
-        let mut context = AudioLiveContext {
-            audio: &mut self.state,
-            mixer: &mut self.mixer,
-            events: Some(&mut self.events),
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
+        self.frame_count += 1;
+        let placeholder_state = {
+            let (tx, _) = crossbeam_channel::bounded(1);
+            AudioState::new(tx, &AudioConfig::default())
         };
-        service.poll(&mut context).unwrap();
+        let placeholder_mixer = AudioMixer::new(placeholder_state.mixer_parts(), &AudioConfig::default()).unwrap();
+        let placeholder_events = AudioEvents::new(&placeholder_state, 1, 1).unwrap();
+        let state = std::mem::replace(&mut self.state, placeholder_state);
+        let mixer = std::mem::replace(&mut self.mixer, placeholder_mixer);
+        let events = std::mem::replace(&mut self.events, placeholder_events);
+        self.app.world.insert_resource(state);
+        self.app.world.insert_resource(mixer);
+        self.app.world.insert_resource(events);
+        game.drain(&mut self.app.world, self.frame_count);
+        self.state = self.app.world.remove_resource::<AudioState>().unwrap();
+        self.mixer = self.app.world.remove_resource::<AudioMixer>().unwrap();
+        self.events = self.app.world.remove_resource::<AudioEvents>().unwrap();
     }
 
     fn snapshot(&self) -> AudioInspection {
@@ -118,12 +129,20 @@ impl Audio {
     }
 }
 
-fn service(token: &str) -> AudioLiveUpdate {
-    AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-        token: token.to_owned(),
-        ..AudioLiveUpdateOptions::default()
-    })
+fn service_on(addr: Option<SocketAddr>, tok: &str) -> RemoteInspectionServer {
+    RemoteInspectionServer::bind(
+        RemoteInspectConfig::new(
+            addr.unwrap_or_else(|| "127.0.0.1:0".parse().unwrap()),
+            InspectToken::from_hex(tok).unwrap(),
+        ),
+        PlaySessionId::fresh(),
+        InspectionRegistry::from_linked(),
+    )
     .unwrap()
+}
+
+fn service(tok: &str) -> RemoteInspectionServer {
+    service_on(None, tok)
 }
 
 fn texts() -> Texts {
@@ -140,7 +159,7 @@ fn no_asset(_: &AudioEventInspection) -> Result<String, String> {
 fn run_until(
     session: &mut RemoteSession,
     audio: &mut Audio,
-    game: &mut AudioLiveUpdate,
+    game: &RemoteInspectionServer,
     what: &str,
     done: impl Fn(&RemoteSession) -> bool,
 ) {
@@ -156,9 +175,9 @@ fn run_until(
     });
 }
 
-fn connected(audio: &mut Audio, game: &mut AudioLiveUpdate) -> RemoteSession {
+fn connected(audio: &mut Audio, game: &RemoteInspectionServer) -> RemoteSession {
     let mut session = RemoteSession::default();
-    let address = game.status().address.to_string();
+    let address = game.local_addr().to_string();
     session.connect(&address, TOKEN, quick()).unwrap();
     run_until(&mut session, audio, game, "the first report", |session| {
         session.observation().is_some()
@@ -193,8 +212,8 @@ fn an_edit_still_unanswered_names_the_file_its_base_is_read_from() {
     let mut audio = Audio::new();
     let definition: AudioEventDefinition = toml::from_str(places::EVENT).unwrap();
     let event = audio.events.create(Arc::new(definition)).unwrap();
-    let mut game = service(TOKEN);
-    let mut session = connected(&mut audio, &mut game);
+    let game = service(TOKEN);
+    let mut session = connected(&mut audio, &game);
     let observation = session.observation().unwrap().clone();
     let list = controls(&observation.snapshot);
     let key = format!("event footstep {} surface", event.0);
@@ -208,20 +227,20 @@ fn an_edit_still_unanswered_names_the_file_its_base_is_read_from() {
 #[test]
 fn a_voice_played_on_the_real_game_keeps_nothing() {
     let mut audio = Audio::new();
-    let mut game = service(TOKEN);
+    let game = service(TOKEN);
     let clip = acacia_audio::AudioClip::buffered(vec![0.25; 4_800].into(), 48_000, 1, 4_800, 0.1);
     let options = acacia_audio::PlayOptions {
         looping: true,
         ..Default::default()
     };
     let voice = audio.state.play(&clip, &options).unwrap();
-    let mut session = connected(&mut audio, &mut game);
-    run_until(&mut session, &mut audio, &mut game, "the voice shows", |session| {
+    let mut session = connected(&mut audio, &game);
+    run_until(&mut session, &mut audio, &game, "the voice shows", |session| {
         let mix = &session.observation().unwrap().snapshot;
         mix.voices.iter().any(|held| held.id == voice)
     });
     play(&mut session, &format!("voice {}", voice.0), "0.5");
-    run_until(&mut session, &mut audio, &mut game, "it plays", |session| {
+    run_until(&mut session, &mut audio, &game, "it plays", |session| {
         session.notes_text().contains("A voice lasts")
     });
     assert!(session.changes().is_empty());
@@ -231,11 +250,11 @@ fn a_voice_played_on_the_real_game_keeps_nothing() {
 #[test]
 fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
     let mut audio = Audio::new();
-    let mut game = service(TOKEN);
-    let address = game.status().address;
-    let mut session = connected(&mut audio, &mut game);
+    let game = service(TOKEN);
+    let address = game.local_addr();
+    let mut session = connected(&mut audio, &game);
     play(&mut session, "bus Music", "-6.5");
-    run_until(&mut session, &mut audio, &mut game, "it is kept", |session| {
+    run_until(&mut session, &mut audio, &game, "it is kept", |session| {
         session.changes().len() == 1
     });
     let first_run = runtime_of(&session);
@@ -264,19 +283,14 @@ fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
 
     let mut audio = Audio::new();
     let before = audio.volume("Music");
-    let mut game = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-        address,
-        token: TOKEN.to_owned(),
-        ..AudioLiveUpdateOptions::default()
-    })
-    .unwrap();
-    run_until(&mut session, &mut audio, &mut game, "the new run reports", |session| {
+    let game = service_on(Some(address), TOKEN);
+    run_until(&mut session, &mut audio, &game, "the new run reports", |session| {
         session.observation().unwrap().runtime != first_run && session.status_text() == "Live."
     });
     run_until(
         &mut session,
         &mut audio,
-        &mut game,
+        &game,
         "the gap's edit is answered",
         |session| !session.notes_text().is_empty(),
     );
@@ -287,7 +301,7 @@ fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
 
     play(&mut session, "bus Music", "-9");
     let second_run = runtime_of(&session);
-    run_until(&mut session, &mut audio, &mut game, "the row moves", |session| {
+    run_until(&mut session, &mut audio, &game, "the row moves", |session| {
         session.changes()[0].value == number(-9.0)
     });
     assert_eq!(session.changes().len(), 1);
@@ -304,8 +318,8 @@ fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
 #[test]
 fn a_wrong_token_is_refused_and_keeps_nothing() {
     let mut audio = Audio::new();
-    let mut game = service(TOKEN);
-    let address = game.status().address.to_string();
+    let game = service(TOKEN);
+    let address = game.local_addr().to_string();
     let mut session = RemoteSession::default();
 
     assert!(
@@ -318,8 +332,8 @@ fn a_wrong_token_is_refused_and_keeps_nothing() {
     assert_eq!(session.status_text(), "Not connected.");
 
     session.connect(&address, OTHER_TOKEN, quick()).unwrap();
-    run_until(&mut session, &mut audio, &mut game, "the refusal", |session| {
-        session.status_text().contains("authentication failed")
+    run_until(&mut session, &mut audio, &game, "the refusal", |session| {
+        session.status_text().contains("invalid bearer token")
     });
     let before = audio.volume("Music");
     let edit = AudioLiveEdit::MasterVolume { volume: 0.5 };
@@ -329,12 +343,12 @@ fn a_wrong_token_is_refused_and_keeps_nothing() {
     assert!(!session.status_text().contains(OTHER_TOKEN));
 
     session.connect(&address, TOKEN, quick()).unwrap();
-    run_until(&mut session, &mut audio, &mut game, "the right token", |session| {
+    run_until(&mut session, &mut audio, &game, "the right token", |session| {
         session.observation().is_some()
     });
     assert_eq!(audio.volume("Music"), before);
     play(&mut session, "bus Music", "-6.5");
-    run_until(&mut session, &mut audio, &mut game, "it is kept", |session| {
+    run_until(&mut session, &mut audio, &game, "it is kept", |session| {
         session.changes().len() == 1
     });
 }
@@ -342,28 +356,24 @@ fn a_wrong_token_is_refused_and_keeps_nothing() {
 #[test]
 fn an_edit_the_restarted_game_refuses_keeps_nothing_until_played_again() {
     let mut first = Audio::new();
-    let mut game = service(TOKEN);
-    let mut session = connected(&mut first, &mut game);
+    let game = service(TOKEN);
+    let mut session = connected(&mut first, &game);
     let first_run = runtime_of(&session);
     play(&mut session, "bus Music", "-6.5");
 
     let mut restarted = Audio::new();
     let before = restarted.volume("Music");
-    run_until(&mut session, &mut restarted, &mut game, "the refusal", |session| {
+    run_until(&mut session, &mut restarted, &game, "the refusal", |session| {
         session.notes_text().contains("restarted before")
     });
     assert!(session.changes().is_empty());
     assert_eq!(restarted.volume("Music"), before);
 
-    run_until(
-        &mut session,
-        &mut restarted,
-        &mut game,
-        "the new run reports",
-        |session| session.observation().unwrap().runtime != first_run,
-    );
+    run_until(&mut session, &mut restarted, &game, "the new run reports", |session| {
+        session.observation().unwrap().runtime != first_run
+    });
     play(&mut session, "bus Music", "-6.5");
-    run_until(&mut session, &mut restarted, &mut game, "it is kept", |session| {
+    run_until(&mut session, &mut restarted, &game, "it is kept", |session| {
         session.changes().len() == 1
     });
     assert_eq!(session.changes()[0].runtime, runtime_of(&session));

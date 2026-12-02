@@ -1,5 +1,6 @@
 use acacia_ecs::FixedTimestep;
 use acacia_ecs::system::param::{Res, ResMut};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::resources::{ForceBuffer3D, PhysicsConfig3D, PhysicsWorld3D};
 
@@ -8,7 +9,9 @@ pub fn physics_step(
     config: Res<PhysicsConfig3D>,
     mut force_buffer: ResMut<ForceBuffer3D>,
     fixed_timestep: Option<Res<FixedTimestep>>,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim3, PhysicsPhase::Solve);
     for entry in force_buffer.drain_entries() {
         physics_world.apply_force_entry(&entry);
     }

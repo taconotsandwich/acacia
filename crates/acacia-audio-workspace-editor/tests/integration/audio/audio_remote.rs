@@ -14,8 +14,8 @@ use crate::*;
 use game::Game;
 
 const WINDOW: &str = "acacia-audio.remote";
-const TOKEN: &str = "12345678901234567890123456789012";
-const OTHER_TOKEN: &str = "abcdefghijklmnopqrstuvwxyz012345";
+const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const OTHER_TOKEN: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
 const AUTHORED: &str = r#"# The project's mix, as its author left it.
 type = "AudioMixerSettings"
@@ -229,7 +229,7 @@ fn a_refused_token_connects_to_nothing_and_a_restart_replays_nothing() {
     let game = RefCell::new(Game::start(AUTHORED, TOKEN));
 
     connect(&mut editor, &game, OTHER_TOKEN);
-    settle_on(&mut editor, &game, "remote_status", "authentication failed");
+    settle_on(&mut editor, &game, "remote_status", "invalid bearer token");
     editor.type_into("remote-control", "bus Music");
     editor.type_into("remote-value", "-6.5");
     editor.click("remote-play");
