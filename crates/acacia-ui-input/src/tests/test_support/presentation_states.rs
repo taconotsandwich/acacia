@@ -18,7 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s:focus { color: #0000ff; }
 #f:focus-visible { color: #00ff00; }
 #s:focus-visible { color: #00ff00; }
-</style></head><body><input id="f"></input><slider id="s"></slider></body></html>"#;
+</style></head><body><input id="f"><input id="s" type="range"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let field = node_index(&world, entity, "#f");
     let slider = node_index(&world, entity, "#s");

@@ -12,15 +12,15 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 
 use super::{ControlKind, control_kind, is_within_disabled_control};
 
-/// The tag an author groups radios with.
-const GROUP_TAG: &str = "radio-group";
+/// The tag an author groups form controls with.
+const FORM_TAG: &str = "form";
 
-/// The `<radio-group>` `node` was written in, or `None` when it was written in
-/// none.
-fn group_element(view: MountedDom<'_>, node: u32) -> Option<u32> {
+/// The nearest ancestor `<form>` `node` was written in, or `None` when it was
+/// written outside any `<form>`.
+fn form_owner(view: MountedDom<'_>, node: u32) -> Option<u32> {
     let mut current = view.parent(node);
     while let Some(idx) = current {
-        if view.node(idx).tag == GROUP_TAG {
+        if view.node(idx).tag == FORM_TAG {
             return Some(idx);
         }
         current = view.parent(idx);
@@ -30,29 +30,26 @@ fn group_element(view: MountedDom<'_>, node: u32) -> Option<u32> {
 
 /// Every radio in the same group as `radio`, in document order.
 ///
-/// A group is what the author wrote around its members and on them: the radios
-/// under the nearest `<radio-group>` -- or under the document itself, when
-/// there is no group element -- that carry the same `name`. A nested group is a
-/// group of its own, so the walk stops where one begins.
+/// A group is the radios under the nearest ancestor `<form>` -- or under the
+/// document root when there is no `<form>` -- that carry the same non-empty
+/// `name`. Nameless radios do not group.
 pub fn members(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
-    let group = group_element(view, radio);
-    let name = view.value(radio, "name").filter(|name| !name.is_empty());
-    if group.is_none() && name.is_none() {
+    let Some(name) = view.value(radio, "name").filter(|name| !name.is_empty()) else {
         return vec![radio];
-    }
-    let scope = group.unwrap_or_else(|| view.root());
+    };
+    let scope = form_owner(view, radio).unwrap_or_else(|| view.root());
     let mut found = Vec::new();
     collect(view, scope, name, &mut found);
     found
 }
 
-fn collect(view: MountedDom<'_>, node: u32, name: Option<&str>, out: &mut Vec<u32>) {
+fn collect(view: MountedDom<'_>, node: u32, name: &str, out: &mut Vec<u32>) {
     for &child in view.children(node) {
-        if view.node(child).tag == GROUP_TAG {
+        if view.node(child).tag == FORM_TAG {
             continue;
         }
         if control_kind(view, child) == Some(ControlKind::Radio) {
-            if view.value(child, "name").filter(|name| !name.is_empty()) == name {
+            if view.value(child, "name") == Some(name) {
                 out.push(child);
             }
             continue;
@@ -108,11 +105,7 @@ pub fn select(state: &mut MountedUiInstance, radio: u32) -> Option<(u32, String)
         return None;
     };
     let chosen = members[index];
-    // An author names what a group reports by writing `value` on its members; a
-    // member written without one reports nothing, not the text it is labelled
-    // with.
-    let value = view.value(chosen, "value").unwrap_or_default().to_owned();
-    let addressed = group_element(view, chosen).unwrap_or(chosen);
+    let value = view.value(chosen, "value").unwrap_or("on").to_owned();
     super::set_checked(state, chosen, true);
-    Some((addressed, value))
+    Some((chosen, value))
 }

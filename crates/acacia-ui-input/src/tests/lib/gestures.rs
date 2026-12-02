@@ -82,7 +82,7 @@ fn a_tap_flips_a_native_toggle_the_way_a_click_does() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }
-</style></head><body><toggle id="t" data-action="confirm"></toggle></body></html>"#;
+</style></head><body><input id="t" type="checkbox" data-action="confirm"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let toggle = node_index(&world, entity, "#t");
 
@@ -338,7 +338,7 @@ fn a_native_slider_owns_the_drag_a_finger_starts_on_it() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s"></slider></body></html>"#;
+</style></head><body><input id="s" type="range"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#s");
 
@@ -358,7 +358,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .parse()
         .unwrap();
     assert!(
-        (value - 0.9).abs() < 1e-3,
+        (value - 90.0).abs() < 1e-3,
         "the finger drags the slider itself, got {value}"
     );
 }

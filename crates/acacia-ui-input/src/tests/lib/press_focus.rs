@@ -27,8 +27,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body>
   <input id="field"></input>
   <button id="button"></button>
-  <toggle id="toggle"></toggle>
-  <slider id="slider"></slider>
+  <input id="toggle" type="checkbox">
+  <input id="slider" type="range">
   <div id="holder" tab-index="-1"><div id="part"></div><div id="quiet" focusable="false"></div><div id="menu"><div id="row"></div></div></div>
   <div id="plain"></div>
 </body></html>"#;

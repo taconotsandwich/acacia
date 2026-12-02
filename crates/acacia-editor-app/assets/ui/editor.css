@@ -39,26 +39,26 @@ body {
 button { background-color: #111111; color: #eeeeee; padding: 4px 10px; border-width: 0; }
 button:hover { background-color: #181818; }
 button:disabled { color: #9a9a9a; }
-toggle { appearance: none; position: relative; min-width: 18px; height: 20px; padding-left: 22px; border-radius: 2px; cursor: pointer; }
-toggle:empty { padding-left: 0; }
-toggle:hover { background-color: #181818; }
-toggle:disabled { background-color: transparent; }
-toggle:disabled { color: #838383; cursor: default; }
-toggle::before { content: ""; position: absolute; left: 4px; top: 50%; margin-top: -4px; width: 8px; height: 8px; border-width: 1px; border-style: solid; border-color: #eeeeee; }
-toggle:checked::after { content: ""; position: absolute; left: 7px; top: 50%; margin-top: -1px; width: 2px; height: 2px; background-color: #eeeeee; }
-toggle:disabled::before { border-color: #838383; }
-toggle:disabled::after { background-color: #838383; }
+input[type="checkbox"] { appearance: none; position: relative; min-width: 18px; height: 20px; padding: 0 0 0 22px; border-width: 0; background-color: transparent; border-radius: 2px; cursor: pointer; }
+input[type="checkbox"]:empty { padding-left: 0; }
+input[type="checkbox"]:hover { background-color: #181818; }
+input[type="checkbox"]:disabled { background-color: transparent; }
+input[type="checkbox"]:disabled { color: #838383; cursor: default; }
+input[type="checkbox"]::before { content: ""; position: absolute; left: 4px; top: 50%; margin-top: -4px; width: 8px; height: 8px; border-width: 1px; border-style: solid; border-color: #eeeeee; }
+input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 7px; top: 50%; margin-top: -1px; width: 2px; height: 2px; background-color: #eeeeee; }
+input[type="checkbox"]:disabled::before { border-color: #838383; }
+input[type="checkbox"]:disabled::after { background-color: #838383; }
 .slider-host { position: relative; height: 22px; }
-.flat-slider { appearance: none; position: relative; width: 100%; height: 100%; padding: 0 6px; cursor: ew-resize; pointer-events: box-only; }
+input[type="range"].flat-slider { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0 6px; border-width: 0; background-color: transparent; cursor: ew-resize; }
 input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; text-align: center; background-color: #0c0c0c; border-radius: 2px; }
-.slider-track { position: absolute; left: 6px; right: 6px; top: 50%; height: 4px; transform: translateY(-50%); }
+.slider-track { position: absolute; left: 6px; right: 6px; top: 50%; height: 4px; transform: translateY(-50%); pointer-events: none; }
 .slider-track::before { content: ""; position: absolute; width: 100%; height: 4px; background-color: #0c0c0c; border-width: 1px; border-style: solid; border-color: #202020; border-radius: 2px; }
-.slider-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: 2px; background-color: #eeeeee; }
-.slider-knob { position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); width: 12px; height: 12px; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; background-color: #eeeeee; }
-.flat-slider:hover .slider-track::before, .flat-slider:focus .slider-track::before { border-color: #ffffff; }
-.flat-slider:hover .slider-knob, .flat-slider:focus .slider-knob { background-color: #ffffff; }
-.flat-slider:disabled .slider-knob, .flat-slider:disabled .slider-fill { background-color: #838383; }
-.flat-slider:disabled { cursor: default; }
+.slider-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: 2px; background-color: #eeeeee; pointer-events: none; }
+.slider-knob { position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); width: 12px; height: 12px; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; background-color: #eeeeee; pointer-events: none; }
+input[type="range"].flat-slider:hover + .slider-track::before, input[type="range"].flat-slider:focus + .slider-track::before { border-color: #ffffff; }
+input[type="range"].flat-slider:hover + .slider-track .slider-knob, input[type="range"].flat-slider:focus + .slider-track .slider-knob { background-color: #ffffff; }
+input[type="range"].flat-slider:disabled + .slider-track .slider-knob, input[type="range"].flat-slider:disabled + .slider-track .slider-fill { background-color: #838383; }
+input[type="range"].flat-slider:disabled { cursor: default; }
 .workspace { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
 .panel { position: absolute; display: flex; flex-direction: column; background-color: #0a0a0a; }
 .panel-title { height: 24px; padding: 5px 8px; background-color: #111111; font-weight: 700; }
@@ -137,7 +137,7 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .viewport-overlay-title { height: 20px; padding: 0 6px; align-content: center; color: #9a9a9a; font-size: 11px; white-space: nowrap; }
 .viewport-overlay-content { width: 240px; height: 120px; flex-shrink: 0; }
 
-input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1px; border-style: solid; border-color: #343434; padding: 2px 6px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1px; border-style: solid; border-color: #343434; padding: 2px 6px; }
 input::selection { background-color: #0078d4; }
 #asset-body { position: relative; display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
 #folders { width: 150px; flex-shrink: 0; }
@@ -232,12 +232,13 @@ input::selection { background-color: #0078d4; }
 #inspector-name.readonly { background-color: #0a0a0a; color: #9a9a9a; }
 #inspector-name:focus { border-color: #ffffff; }
 #inspector-overrides { position: absolute; right: 72px; top: 2px; height: 22px; }
-.inspector-icon-toggle { position: absolute; top: 2px; width: 22px; min-width: 22px; height: 22px; padding: 3px; background-color: #ffffff0a; }
-.inspector-icon-toggle::before, .inspector-icon-toggle::after { display: none; }
-.inspector-icon-toggle img { width: 16px; height: 16px; pointer-events: none; }
-.inspector-icon-toggle:checked { background-color: #2b2b2b; }
-#inspector-lock { right: 44px; }
-#inspector-debug { right: 12px; }
+.inspector-icon-wrap { position: absolute; top: 2px; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 3px; }
+.inspector-icon-wrap.inspector-lock { right: 44px; }
+.inspector-icon-wrap.inspector-debug { right: 12px; }
+input[type="checkbox"].inspector-icon-toggle { appearance: none; position: absolute; left: 0; top: 0; width: 100%; min-width: 22px; height: 100%; padding: 0; border-width: 0; background-color: #ffffff0a; }
+input[type="checkbox"].inspector-icon-toggle::before, input[type="checkbox"].inspector-icon-toggle::after { display: none; }
+.inspector-icon-wrap img { width: 16px; height: 16px; pointer-events: none; }
+input[type="checkbox"].inspector-icon-toggle:checked { background-color: #2b2b2b; }
 .inspector-asset-meta { position: absolute; left: 0; top: 26px; width: 100%; height: 65px; font-size: 10px; }
 .inspector-asset-meta > label { position: absolute; height: 18px; align-content: center; color: #9a9a9a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .inspector-meta-label { left: 46px; width: 34px; }
@@ -345,16 +346,16 @@ input::selection { background-color: #0078d4; }
 .field-channels { gap: 2px; align-items: center; }
 .field-channel { position: relative; flex-grow: 1; width: 0; min-width: 0; height: 20px; }
 .field-channel label { position: absolute; left: 0; top: 0; width: 14px; height: 20px; align-content: center; text-align: center; font-size: 10px; color: #9a9a9a; z-index: 1; }
-.inspector-field input { height: 20px; padding: 0 2px; overflow: hidden; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
+.inspector-field input.field-value, .inspector-field .field-channel input { height: 20px; padding: 0 2px; overflow: hidden; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
 .inspector-field .field-channel input { width: 100%; min-width: 0; padding: 0 1px 0 13px; }
-.inspector-field input:focus { border-color: #ffffff; }
-.inspector-field.invalid input { border-color: #ff6b6b; }
+.inspector-field input.field-value:focus, .inspector-field .field-channel input:focus { border-color: #ffffff; }
+.inspector-field.invalid input.field-value, .inspector-field.invalid .field-channel input { border-color: #ff6b6b; }
 .inspector-field input.readonly, .inspector-field input.ranged-readonly { background-color: #0a0a0a; color: #9a9a9a; }
 .field-fixed { height: 20px; padding: 0 5px; align-content: center; border-width: 1px; border-style: solid; border-color: #202020; border-radius: 2px; background-color: #0a0a0a; color: #eeeeee; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .field-swatch { width: 14px; height: 14px; margin-right: 4px; align-self: center; flex-shrink: 0; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 0; }
 .field-swatch.css-color { width: 16px; height: 16px; margin-right: 8px; }
-toggle#field-toggle { width: 22px; height: 26px; flex-shrink: 0; }
-toggle#field-toggle::before { width: 6px; height: 6px; }
+input[type="checkbox"]#field-toggle { width: 22px; height: 26px; flex-shrink: 0; }
+input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 #field-picker { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; font-size: 11px; text-align: left; }
 #field-picker > * { flex-shrink: 0; }
 #field-picker > .field-picker-icon, #field-picker > .field-picker-value, #field-picker > .field-picker-chevron { pointer-events: none; }
@@ -559,11 +560,14 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .panel-scope label:first-child { font-weight: 700; }
 .panel-scope label:last-child { color: #9a9a9a; font-size: 11px; }
 .empty-state { flex-grow: 1; text-align: center; align-content: center; color: #9a9a9a; }
-.flat-toggle { min-width: 28px; height: 22px; padding: 3px 6px; border-radius: 2px; background-color: #ffffff0a; flex-shrink: 0; cursor: pointer; }
-.flat-toggle::before, .flat-toggle::after { display: none; }
-.flat-toggle img { width: 16px; height: 16px; pointer-events: none; }
-.flat-toggle:hover { background-color: #181818; }
-.flat-toggle:active, .flat-toggle:checked { background-color: #2b2b2b; }
+.flat-toggle-wrap { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; min-width: 28px; height: 22px; padding: 3px 6px; flex-shrink: 0; }
+input[type="checkbox"].flat-toggle { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: 2px; background-color: #ffffff0a; cursor: pointer; }
+input[type="checkbox"].flat-toggle::before, input[type="checkbox"].flat-toggle::after { display: none; }
+.flat-toggle-wrap img { width: 16px; height: 16px; pointer-events: none; }
+.flat-toggle-wrap label { pointer-events: none; }
+input[type="checkbox"].flat-toggle:hover { background-color: #181818; }
+input[type="checkbox"].flat-toggle:active, input[type="checkbox"].flat-toggle:checked { background-color: #2b2b2b; }
+input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cursor: default; }
 
 .menu-bar { display: flex; flex-direction: row; align-items: stretch; height: 40px; flex-shrink: 0; gap: 10px; background-color: #050505; }
 .menu-bar button { padding: 4px 11px 6px; border-radius: 3px; background-color: transparent; color: #ffffff; font-size: 12px; }

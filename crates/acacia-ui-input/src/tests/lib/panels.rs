@@ -104,8 +104,8 @@ crate::test_support::panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_v
     }
 
     #[test]
-    pub(crate) fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() {
-crate::test_support::panels::foldout_header_activation_and_boolean_binding_share_expanded_and_focus();
+    pub(crate) fn details_summary_activation_and_boolean_binding_share_open_and_focus() {
+crate::test_support::panels::details_summary_activation_and_boolean_binding_share_open_and_focus();
 }
 
     #[test]

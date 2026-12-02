@@ -141,7 +141,7 @@ impl<'a> MountedDom<'a> {
             if let Some(text) = self.nodes[idx as usize].text.as_deref() {
                 return Some(text.to_owned());
             }
-            if self.node(idx).tag == "input" {
+            if self.node(idx).tag == "input" && crate::systems::controls::is_text_input(self, idx) {
                 return self.value(idx, "value").map(str::to_owned);
             }
         }

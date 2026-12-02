@@ -51,7 +51,7 @@ pub fn an_indeterminate_control_is_neither_checked_nor_unchecked() {
 #t { color: #ff0000; }
 #t:indeterminate { color: #00ff00; }
 #t:checked { color: #0000ff; }
-</style></head><body><toggle id="t" checked="mixed"></toggle></body></html>"#,
+</style></head><body><input id="t" type="checkbox" checked="mixed"></body></html>"#,
     );
     let toggle = state.dom().query_selector("#t").expect("toggle");
     assert!(

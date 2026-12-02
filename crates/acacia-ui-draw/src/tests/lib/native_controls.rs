@@ -9,7 +9,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
   border-width: 4px;
   border-image: url("frame.png") 4 fill / 4px;
 }
-</style></head><body><toggle id="t" checked="true"></toggle></body></html>"#;
+</style></head><body><input id="t" type="checkbox" checked="true"></body></html>"#;
     let (mut world, _entity) = input_canvas(doc, 200, 200);
 
     ui_paint_system(&mut world);

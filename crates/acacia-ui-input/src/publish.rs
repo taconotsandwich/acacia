@@ -44,7 +44,7 @@ pub(super) fn keyboard_target(
                     | ControlKind::Toggle
                     | ControlKind::Radio
                     | ControlKind::Tab
-                    | ControlKind::FoldoutHeader
+                    | ControlKind::Disclosure
                     | ControlKind::SplitView
             )
         ))
@@ -201,7 +201,7 @@ pub(super) fn invoke(
         // it. What changed is the group's one value, so that is what is
         // published -- once, however many members the reduction turned off.
         Some(ControlKind::Radio) => select_radio(state, stream, canvas, window, modifiers, control),
-        Some(ControlKind::Tab | ControlKind::FoldoutHeader | ControlKind::SplitView) => {
+        Some(ControlKind::Tab | ControlKind::Disclosure | ControlKind::SplitView) => {
             if let Some((owner, value)) = controls::panels::invoke(state, control)
                 && let Some(stream) = stream
             {

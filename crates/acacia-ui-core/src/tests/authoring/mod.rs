@@ -18,16 +18,7 @@ fn names(kind: UiAuthoringEntryKind) -> Vec<String> {
 fn the_control_elements_the_control_surface_owns_are_authorable() {
     let elements = names(UiAuthoringEntryKind::Element);
 
-    for control in [
-        "button",
-        "input",
-        "textarea",
-        "toggle",
-        "slider",
-        "radio",
-        "radio-group",
-        "progress",
-    ] {
+    for control in ["button", "input", "textarea", "progress", "details", "summary"] {
         assert!(elements.iter().any(|name| name == control), "{control}");
     }
 }

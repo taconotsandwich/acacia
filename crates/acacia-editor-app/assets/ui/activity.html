@@ -3,13 +3,14 @@
 .log-toolbar .flat-button, .tasks-footer .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
 .log-toolbar .flat-button:active, .tasks-footer .flat-button:active { background-color: #2b2b2b; }
 .log-levels { flex-shrink: 0; color: #9a9a9a; font-size: 10px; font-weight: 700; }
-.mono-check { position: relative; display: flex; flex-direction: row; align-items: center; min-width: 86px; height: 22px; padding: 0 0 0 22px; border-radius: 2px; background-color: transparent; flex-shrink: 0; cursor: pointer; }
-.mono-check:hover { background-color: #181818; }
-.mono-check::before, .mono-check::after { display: none; }
+.mono-check-wrap { position: relative; display: flex; flex-direction: row; align-items: center; min-width: 86px; height: 22px; padding: 0 0 0 22px; flex-shrink: 0; }
+input[type="checkbox"].mono-check { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: 2px; background-color: transparent; cursor: pointer; }
+input[type="checkbox"].mono-check:hover { background-color: #181818; }
+input[type="checkbox"].mono-check::before, input[type="checkbox"].mono-check::after { display: none; }
 .mono-box { position: absolute; left: 4px; top: 7px; width: 8px; height: 8px; border-width: 1px; border-style: solid; border-color: #eeeeee; pointer-events: none; }
 .mono-dot { position: absolute; left: 2px; top: 2px; width: 2px; height: 2px; background-color: #eeeeee; display: none; }
-.mono-check:checked .mono-dot { display: block; }
-.mono-check label { white-space: nowrap; pointer-events: none; }
+input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block; }
+.mono-check-wrap label { white-space: nowrap; pointer-events: none; }
 #console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 0 2px; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 12px; }
 #console-command:focus { border-color: #ffffff; }
 #logs, #tasks, #debugger, #input-debugger, #input-trace { flex-grow: 1; min-height: 0; }
@@ -90,10 +91,10 @@
       <button id="log-clear" class="flat-button" data-action="log-clear" focusable="false" accessibility-label="Clear log"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Clear log"></ui-use></button>
       <button id="log-help" class="flat-button" data-action="log-help" focusable="false" accessibility-label="List available commands"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="List available commands"></ui-use></button>
       <label class="log-levels">Levels</label>
-      <toggle id="log-info" class="flat-toggle" data-bind-checked="log-info" focusable="false" accessibility-label="Show info messages"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="tooltip" text="Show info messages"></ui-use></toggle>
-      <toggle id="log-warn" class="flat-toggle" data-bind-checked="log-warn" focusable="false" accessibility-label="Show warning messages"><img src="project://assets/ui/icons/exclamation-triangle.png"><ui-use component="tooltip" text="Show warning messages"></ui-use></toggle>
-      <toggle id="log-error" class="flat-toggle" data-bind-checked="log-error" focusable="false" accessibility-label="Show error messages"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Show error messages"></ui-use></toggle>
-      <toggle id="log-collapse" class="mono-check" data-bind-checked="log-collapse" focusable="false"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><ui-use component="tooltip" text="Collapse duplicate entries" align="start"></ui-use></toggle>
+      <div class="flat-toggle-wrap"><input id="log-info" type="checkbox" class="flat-toggle" data-bind-checked="log-info" focusable="false" accessibility-label="Show info messages"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="tooltip" anchor="log-info" text="Show info messages"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="log-warn" type="checkbox" class="flat-toggle" data-bind-checked="log-warn" focusable="false" accessibility-label="Show warning messages"><img src="project://assets/ui/icons/exclamation-triangle.png"><ui-use component="tooltip" anchor="log-warn" text="Show warning messages"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="log-error" type="checkbox" class="flat-toggle" data-bind-checked="log-error" focusable="false" accessibility-label="Show error messages"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" anchor="log-error" text="Show error messages"></ui-use></div>
+      <div class="mono-check-wrap"><input id="log-collapse" type="checkbox" class="mono-check" data-bind-checked="log-collapse" focusable="false"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><ui-use component="tooltip" anchor="log-collapse" text="Collapse duplicate entries" align="start"></ui-use></div>
       <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
     </div>
     <list-view id="logs" data-items="logs" data-item-template="log-row" selection-mode="single" item-height="20" overscan="3"></list-view>

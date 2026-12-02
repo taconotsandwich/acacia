@@ -35,8 +35,8 @@ const COMPONENTS: &str = r#"<html>
 /// One element of each surface a binding can drive.
 const SURFACES: &str = r#"<html>
   <body>
-    <slider data-acacia-id="volume"></slider>
-    <toggle data-acacia-id="mute"></toggle>
+    <input type="range" data-acacia-id="volume">
+    <input type="checkbox" data-acacia-id="mute">
     <img data-acacia-id="avatar" src="project://assets/ui/avatar.png" />
     <label data-acacia-id="title" data-bind-text="score">Title</label>
   </body>

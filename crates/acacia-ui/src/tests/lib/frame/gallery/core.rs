@@ -392,7 +392,7 @@ pub(super) fn bindings() {
         r#"<html><body>
 <label id="text" data-bind-text="text"></label>
 <input id="input" data-bind-value="input" data-bind-readonly="readonly">
-<toggle id="toggle" data-bind-checked="checked" data-bind-enabled="enabled"></toggle>
+<input id="toggle" type="checkbox" data-bind-checked="checked" data-bind-enabled="enabled">
 <div id="panel" data-bind-visible="visible" data-bind-class="class"></div>
 <img id="image" data-bind-image="image">
 <div id="single" selection-mode="single" data-bind-selected-index="index" data-bind-selected-key="key"></div>
@@ -490,7 +490,7 @@ pub(super) fn input_prompts() {
 
 pub(super) fn widgets() {
     acacia_ui_input::test_support::panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_header();
-    acacia_ui_input::test_support::panels::foldout_header_activation_and_boolean_binding_share_expanded_and_focus();
+    acacia_ui_input::test_support::panels::details_summary_activation_and_boolean_binding_share_open_and_focus();
     acacia_ui_input::test_support::panels::tabs_use_only_the_authored_orientation_and_report_accessibility_selection();
     split_views::split_allocates_authored_panes_without_adding_a_document_node();
     split_views::pointer_grab_preserves_its_offset_clamps_and_does_not_collapse_on_release();

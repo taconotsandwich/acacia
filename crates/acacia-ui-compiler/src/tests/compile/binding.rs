@@ -165,12 +165,12 @@ fn a_slot_carries_the_kind_its_target_and_element_decide() {
     );
     assert_eq!(kind(r#"<input data-bind-value="a">"#), CompiledBindingKind::Text);
     assert_eq!(
-        kind(r#"<slider data-bind-value="a"></slider>"#),
+        kind(r#"<input type="range" data-bind-value="a">"#),
         CompiledBindingKind::Number,
         "one attribute, and the element decides what it carries"
     );
     assert_eq!(
-        kind(r#"<toggle data-bind-checked="a"></toggle>"#),
+        kind(r#"<input type="checkbox" data-bind-checked="a">"#),
         CompiledBindingKind::Boolean
     );
     assert_eq!(kind(r#"<img data-bind-image="a">"#), CompiledBindingKind::Asset);
@@ -243,7 +243,7 @@ fn a_selection_binding_needs_the_mode_it_drives() {
 fn one_binding_name_carries_one_kind() {
     let errors = body(concat!(
         "<label data-bind-text=\"score\">0</label>",
-        "<toggle data-bind-checked=\"score\"></toggle>"
+        "<input type=\"checkbox\" data-bind-checked=\"score\">"
     ))
     .expect_err("one write cannot be text here and a boolean there");
 

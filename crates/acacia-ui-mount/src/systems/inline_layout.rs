@@ -522,9 +522,6 @@ fn is_replaced_or_control(tag: &str) -> bool {
             | "input"
             | "select"
             | "textarea"
-            | "toggle"
-            | "slider"
-            | "radio"
             | "progress"
     )
 }

@@ -107,7 +107,7 @@ pub(super) fn apply(
     if matches!(step, UiFocusDirection::Left | UiFocusDirection::Right)
         && state
             .focused_node
-            .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::FoldoutHeader))
+            .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Disclosure))
     {
         return false;
     }

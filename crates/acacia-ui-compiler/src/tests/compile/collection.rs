@@ -125,7 +125,7 @@ fn one_field_carries_one_kind_across_every_template_that_reads_it() {
     let markup = "<ui-template name=\"row\">\
          <div data-item-key=\"$key\">\
          <label data-bind-text=\"$item.label\"></label>\
-         <toggle data-bind-checked=\"$item.label\"></toggle>\
+         <input type=\"checkbox\" data-bind-checked=\"$item.label\">\
          </div>\
          </ui-template>";
     let errors = compile(&document(markup, LIST)).expect_err("one name cannot carry two kinds");
@@ -144,7 +144,7 @@ fn one_field_carries_one_kind_across_every_template_that_reads_it() {
 fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
     let markup = "<ui-template name=\"row\">\
          <div data-item-key=\"$key\">\
-         <slider data-bind-value=\"$key\"></slider>\
+         <input type=\"range\" data-bind-value=\"$key\">\
          </div>\
          </ui-template>";
     let errors = compile(&document(markup, LIST)).expect_err("a key is not a number");

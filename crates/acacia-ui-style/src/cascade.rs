@@ -34,11 +34,11 @@ const UA_CSS: &str = r#"
 html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
-optgroup, panel, foldout, tabs, split-view, dialog, scroll-view, radio-group,
+optgroup, panel, tabs, split-view, dialog, scroll-view,
 tab, option, tooltip, context-menu { display: block; }
 li { display: list-item; }
 img, video, vector-path, ui-draw, canvas, input-prompt,
-toggle, slider, radio, progress, button, input, select, textarea { display: inline-block; }
+progress, button, input, select, textarea { display: inline-block; }
 head, style, script, link, meta, title, template, colgroup, col { display: none; }
 [hidden] { display: none; }
 
@@ -81,7 +81,7 @@ tr { display: table-row; }
 th, td { display: table-cell; vertical-align: middle; }
 th { font-weight: 700; text-align: center; }
 
-slider, input { touch-action: none; }
+input { touch-action: none; }
 list-view, tree-view, table-view { position: relative; display: block; overflow-y: auto; }
 table-header, table-row { display: flex; flex-direction: row; }
 table-header { min-height: 24px; flex-shrink: 0; }

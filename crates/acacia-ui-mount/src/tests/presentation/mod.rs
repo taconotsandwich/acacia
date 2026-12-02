@@ -43,7 +43,7 @@ fn state() -> MountedUiInstance {
 /// selection modes an element can declare.
 fn controls_state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><toggle id="switch"></toggle><slider id="volume" min="0" max="10" value="4"></slider><button id="go" disabled="true">Go</button><div id="menu" selection-mode="single"></div><div id="tags" selection-mode="multiple"></div><div id="plain"></div></body></html>"#,
+        r#"<html><body><input id="switch" type="checkbox"><input id="volume" type="range" min="0" max="10" value="4"><button id="go" disabled="true">Go</button><div id="menu" selection-mode="single"></div><div id="tags" selection-mode="multiple"></div><div id="plain"></div></body></html>"#,
     )
 }
 

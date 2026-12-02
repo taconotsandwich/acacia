@@ -2,7 +2,7 @@ pub fn native_slider_click_on_track_sets_value() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s"></slider></body></html>"#;
+</style></head><body><input id="s" type="range"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 
@@ -13,8 +13,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .parse()
         .unwrap();
     assert!(
-        (value - 0.75).abs() < 1e-3,
-        "click at 75% of the track should set value ~0.75, got {value}"
+        (value - 75.0).abs() < 1e-3,
+        "click at 75% of the track should set value ~75, got {value}"
     );
 }
 
@@ -106,7 +106,7 @@ pub(crate) fn stepped_slider_value(key: &str) -> String {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
-</style></head><body><slider id="s" min="0" max="100"></slider></body></html>"#;
+</style></head><body><input id="s" type="range" min="0" max="100"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 

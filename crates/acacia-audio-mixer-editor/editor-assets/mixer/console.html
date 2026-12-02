@@ -10,7 +10,7 @@
       .mixer-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
       .mixer-row input { width: 110px; }
       .mixer-results label { flex-shrink: 0; white-space: pre-wrap; }
-      slider { display: block; width: 280px; height: 16px; }
+      input[type="range"] { display: block; width: 280px; height: 16px; }
     </style>
   </head>
   <body>
@@ -32,7 +32,7 @@
           <div class="mixer-row">
             <label>Bus (blank for Master)</label>
             <input id="mixer-console-bus" />
-            <slider id="mixer-console-bus-fader" min="-80" max="12" accessibility-label="Bus fader"></slider>
+            <input id="mixer-console-bus-fader" type="range" min="-80" max="12" accessibility-label="Bus fader">
           </div>
           <div class="mixer-row">
             <button id="mixer-console-mute">Mute</button>
@@ -43,7 +43,7 @@
           <div class="mixer-row">
             <label>VCA</label>
             <input id="mixer-console-vca" />
-            <slider id="mixer-console-vca-fader" min="-80" max="12" accessibility-label="VCA fader"></slider>
+            <input id="mixer-console-vca-fader" type="range" min="-80" max="12" accessibility-label="VCA fader">
           </div>
           <div class="mixer-row">
             <button id="mixer-console-apply">Apply</button>

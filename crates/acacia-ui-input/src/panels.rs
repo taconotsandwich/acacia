@@ -40,8 +40,8 @@ pub(super) fn keyboard(
             }
             publish::invoke(state, stream, canvas, state.target_window, keyboard.modifiers, target);
         }
-        Some(ControlKind::FoldoutHeader) => {
-            let Some(owner) = controls::panels::foldout_owner(state.view(), node) else {
+        Some(ControlKind::Disclosure) => {
+            let Some(owner) = controls::panels::details_owner(state.view(), node) else {
                 return;
             };
             let desired = match keyboard.navigation {

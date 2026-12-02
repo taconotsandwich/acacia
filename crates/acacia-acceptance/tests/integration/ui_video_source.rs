@@ -86,7 +86,7 @@ const DOCUMENT: &str = r#"<!doctype html>
     <panel data-acacia-id="hud" id="hud">
       <ui-use component="meter" caption="ready">
         <ui-fill slot="readout">
-          <slider data-acacia-id="level" data-bind-value="volume"></slider>
+          <input type="range" data-acacia-id="level" data-bind-value="volume">
         </ui-fill>
         <video data-acacia-id="clip" playback-speed="1.5"></video>
       </ui-use>
@@ -207,7 +207,7 @@ fn an_authored_component_expands_into_what_the_import_ships() {
     // reaches the default one, and a use site fills only its own expansion.
     assert_eq!(
         children_of(&document, "frame"),
-        [vec!["label", "slider", "video"], vec!["label", "label"]],
+        [vec!["label", "input", "video"], vec!["label", "label"]],
         "the definition decides the order and each use site decides the content"
     );
 }
@@ -294,7 +294,7 @@ fn an_edit_to_the_component_body_reaches_every_expansion() {
     assert_eq!(scopes_of(&document, "note"), [vec![0], vec![1]]);
     assert_eq!(
         children_of(&document, "frame")[0],
-        ["label", "label", "slider", "video"],
+        ["label", "label", "input", "video"],
         "the added element stands where it was written, before the slots"
     );
 }

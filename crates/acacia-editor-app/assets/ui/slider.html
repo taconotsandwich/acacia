@@ -9,12 +9,11 @@
     <ui-param name="editing"></ui-param>
     <ui-param name="draft"></ui-param>
     <div id="$id-host" class="slider-host">
-      <slider id="$id" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$sliding" accessibility-label="$label">
-        <div class="slider-track">
-          <div id="$id-fill" class="slider-fill"></div>
-          <div id="$id-knob" class="slider-knob"></div>
-        </div>
-      </slider>
+      <input id="$id" type="range" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$sliding" accessibility-label="$label">
+      <div class="slider-track">
+        <div id="$id-fill" class="slider-fill"></div>
+        <div id="$id-knob" class="slider-knob"></div>
+      </div>
       <input id="$id-input" class="slider-input" data-bind-visible="$editing" data-bind-value="$draft" accessibility-label="$label">
     </div>
   </ui-component>

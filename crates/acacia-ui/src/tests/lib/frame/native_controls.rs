@@ -21,8 +21,8 @@ fn checked_descendant_style_invalidates_cached_paint_geometry() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 40px; height: 20px; }
 #inner { width: 20px; height: 20px; }
-#t:checked #inner { background-color: red; }
-</style></head><body><toggle id="t"><span id="inner"></span></toggle></body></html>"#;
+#t:checked + #inner { background-color: red; }
+</style></head><body><input id="t" type="checkbox"><span id="inner"></span></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let inner = node_index(&world, entity, "#inner");
     ui_paint_system(&mut world);

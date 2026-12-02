@@ -1,5 +1,6 @@
 //! Native control interaction: the pointer/keyboard behaviour and rendered
-//! decoration for `<toggle>`, `<slider>`, `<input>`, and `<button>` controls.
+//! decoration for `<input type="checkbox">`, `<input type="range">`, `<input>`,
+//! and `<button>` controls.
 //!
 //! This module is deliberately scripting-free. Control state lives on the
 //! mounted instance -- `checked`/`value`/`min`/`max` as mounted values, the
@@ -106,7 +107,7 @@ pub enum ControlKind {
     Select,
     Option,
     Tab,
-    FoldoutHeader,
+    Disclosure,
     SplitView,
 }
 
@@ -118,17 +119,24 @@ impl ControlKind {
     }
 }
 
+fn input_control_kind(input_type: Option<&str>) -> ControlKind {
+    match input_type {
+        Some(value) if value.eq_ignore_ascii_case("checkbox") => ControlKind::Toggle,
+        Some(value) if value.eq_ignore_ascii_case("radio") => ControlKind::Radio,
+        Some(value) if value.eq_ignore_ascii_case("range") => ControlKind::Slider,
+        _ => ControlKind::TextInput,
+    }
+}
+
 /// Classify a mounted node as an interactive control, or `None` for a plain
 /// element.
 pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
     match view.node(idx).tag.as_str() {
         "tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
-        "header" if panels::foldout_owner(view, idx).is_some() => Some(ControlKind::FoldoutHeader),
+        "summary" if panels::details_owner(view, idx).is_some() => Some(ControlKind::Disclosure),
         "button" => Some(ControlKind::Button),
-        "toggle" => Some(ControlKind::Toggle),
-        "radio" => Some(ControlKind::Radio),
-        "slider" => Some(ControlKind::Slider),
-        "input" | "textarea" => Some(ControlKind::TextInput),
+        "input" => Some(input_control_kind(view.value(idx, "type"))),
+        "textarea" => Some(ControlKind::TextInput),
         "select" => Some(ControlKind::Select),
         "option" => Some(ControlKind::Option),
         "split-view" => Some(ControlKind::SplitView),
@@ -192,8 +200,7 @@ pub fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u
 pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if (control_kind(view, idx).is_some()
-            || matches!(view.node(idx).tag.as_str(), "radio-group" | "tabs" | "foldout"))
+        if (control_kind(view, idx).is_some() || matches!(view.node(idx).tag.as_str(), "fieldset" | "tabs" | "details"))
             && view.is_disabled(idx)
         {
             return true;

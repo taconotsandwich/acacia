@@ -56,8 +56,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #name { width: 100px; height: 20px; }
 #off { width: 40px; height: 20px; }
 </style></head><body>
-<toggle id="mute" accessibility-label="mute"></toggle>
-<slider id="volume" accessibility-label="volume" min="0" max="10" value="4"></slider>
+<input id="mute" type="checkbox" accessibility-label="mute">
+<input id="volume" type="range" accessibility-label="volume" min="0" max="10" value="4">
 <input id="name" accessibility-label="name">
 <button id="off" accessibility-label="off" disabled="true">Go</button>
 </body></html>"#;

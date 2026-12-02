@@ -26,7 +26,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #field { width: 70px; height: 40px; }
 #level { width: 70px; height: 40px; }
 #after { width: 60px; height: 40px; }
-</style></head><body><input id="field" type="text" value="ab"></input><slider id="level" min="0" max="10" value="5"></slider><div id="after" focusable></div></body></html>"#;
+</style></head><body><input id="field" type="text" value="ab"><input id="level" type="range" min="0" max="10" value="5"><div id="after" focusable></div></body></html>"#;
 
 /// Where each element of the pages above is, and where the canvas holds nothing
 /// -- the pointer parks there while the keys do the work, so nothing it hovers

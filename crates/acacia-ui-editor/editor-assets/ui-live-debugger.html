@@ -29,6 +29,16 @@
   color: #eeeeee;
   font-size: 11px;
 }
+.ui-debug-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+.ui-debug-toggle input {
+  width: 16px;
+  height: 16px;
+}
 .ui-debug-btn:hover {
   border-color: #666666;
 }
@@ -137,12 +147,8 @@
       <button id="ui-debug-canvas" class="ui-debug-btn" data-action="ui-debug-canvas" focusable="false">
         <label data-bind-text="ui_debug_canvas_label"></label>
       </button>
-      <toggle id="ui-debug-hidden" data-bind-checked="ui_debug_include_hidden" data-action="ui-debug-hidden" focusable="false">
-        <label>Hidden</label>
-      </toggle>
-      <toggle id="ui-debug-initial" data-bind-checked="ui_debug_show_initial" data-action="ui-debug-initial" focusable="false">
-        <label>Initial CSS</label>
-      </toggle>
+      <div class="ui-debug-toggle"><input id="ui-debug-hidden" type="checkbox" data-bind-checked="ui_debug_include_hidden" data-action="ui-debug-hidden" focusable="false"><label>Hidden</label></div>
+      <div class="ui-debug-toggle"><input id="ui-debug-initial" type="checkbox" data-bind-checked="ui_debug_show_initial" data-action="ui-debug-initial" focusable="false"><label>Initial CSS</label></div>
       <input id="ui-debug-filter" class="ui-debug-filter" placeholder="Filter CSS..." data-bind-value="ui_debug_style_filter">
     </div>
     <label id="ui-debug-status" class="ui-debug-status" data-bind-text="ui_debug_status"></label>

@@ -26,12 +26,12 @@ const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 body { display: flex; flex-direction: column; }
 input { box-sizing: border-box; width: 200px; height: 32px; }
-button, toggle { width: 100px; height: 32px; }
+button, #toggle { width: 100px; height: 32px; }
 </style></head><body>
-<input id="field" accessibility-label="Name" type="text"></input>
+<input id="field" accessibility-label="Name" type="text">
 <button id="first" accessibility-label="First" data-action="first"></button>
 <button id="second" accessibility-label="Second" data-action="second"></button>
-<toggle id="toggle" accessibility-label="Enabled"></toggle>
+<input id="toggle" type="checkbox" accessibility-label="Enabled">
 </body></html>"#;
 
 pub struct Fixture {

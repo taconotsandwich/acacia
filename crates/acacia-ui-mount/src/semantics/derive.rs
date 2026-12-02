@@ -177,7 +177,7 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
         Some(ControlKind::Select) => return UiSemanticRole::ComboBox,
         Some(ControlKind::Option) => return UiSemanticRole::Option,
         Some(ControlKind::Tab) => return UiSemanticRole::Tab,
-        Some(ControlKind::FoldoutHeader) => return UiSemanticRole::Disclosure,
+        Some(ControlKind::Disclosure) => return UiSemanticRole::Disclosure,
         Some(ControlKind::SplitView) => return UiSemanticRole::Splitter,
         None => {}
     }
@@ -298,8 +298,8 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
         expanded: view.nodes[index as usize]
             .item_expanded
             .or_else(|| {
-                crate::systems::controls::panels::foldout_owner(view, index)
-                    .filter(|_| view.node(index).tag == "header")
+                crate::systems::controls::panels::details_owner(view, index)
+                    .filter(|_| view.node(index).tag == "summary")
                     .map(|owner| crate::systems::controls::panels::expanded(view, owner))
             })
             .or_else(|| {

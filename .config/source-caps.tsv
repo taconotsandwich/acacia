@@ -886,7 +886,6 @@ crates/acacia-ui/src/tests/lib/frame/canvas_mount/mod.rs	-	1
 crates/acacia-ui/src/tests/lib/frame/gallery/core.rs	-	7
 crates/acacia-ui/src/tests/lib/frame/gallery/selectors.rs	-	4
 crates/acacia-ui/src/tests/lib/frame/gallery/styles.rs	-	2
-crates/acacia-ui/src/tests/lib/frame/radio_progress.rs	-	1
 crates/acacia-ui/src/tests/lib/frame/script/collections.rs	-	1
 crates/acacia-ui/src/tests/lib/frame/script/keyed.rs	-	3
 crates/acacia-ui/src/tests/lib/frame/script/parity.rs	-	1

@@ -7,7 +7,7 @@ use crate::action_events::UiActionQueueExt;
 /// button, and a disabled input, which holds no keyboard focus at all.
 fn focus_state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><input id="first" type="text"></input><slider id="dial" min="0" max="10" value="4"></slider><input id="second" type="text"></input><button id="press">Press</button><input id="off" type="text" disabled="true"></input></body></html>"#,
+        r#"<html><body><input id="first" type="text"><input id="dial" type="range" min="0" max="10" value="4"><input id="second" type="text"><button id="press">Press</button><input id="off" type="text" disabled="true"></body></html>"#,
     )
 }
 

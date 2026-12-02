@@ -34,7 +34,7 @@ const STEPPED_KEYS: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #dial { width: 70px; height: 40px; }
 #stepper { width: 70px; height: 40px; }
-</style></head><body><slider id="dial" min="0" max="10" value="5"></slider><div id="stepper" data-action="stepper" data-shortcut="arrowright"></div></body></html>"#;
+</style></head><body><input id="dial" type="range" min="0" max="10" value="5"><div id="stepper" data-action="stepper" data-shortcut="arrowright"></div></body></html>"#;
 
 /// A button turned off next to one that is not, and a toggle a chord flips.
 const OFF_COMMANDS: &str = r#"<html><head><style>
@@ -42,7 +42,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #off { width: 60px; height: 40px; }
 #on { width: 60px; height: 40px; }
 #flip { width: 60px; height: 40px; }
-</style></head><body><button id="off" disabled data-action="off" data-shortcut="ctrl+KeyS"></button><button id="on" data-action="on" data-shortcut="ctrl+KeyD"></button><toggle id="flip" data-shortcut="ctrl+KeyT"></toggle></body></html>"#;
+</style></head><body><button id="off" disabled data-action="off" data-shortcut="ctrl+KeyS"></button><button id="on" data-action="on" data-shortcut="ctrl+KeyD"></button><input id="flip" type="checkbox" data-shortcut="ctrl+KeyT"></body></html>"#;
 
 /// Where the elements of the pages above sit.
 const AT_INNER: [f32; 2] = [100.0, 20.0];

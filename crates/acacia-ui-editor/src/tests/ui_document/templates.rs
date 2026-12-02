@@ -78,12 +78,12 @@ fn inserts_body_level_template_when_parent_is_empty() {
 #[test]
 fn inserts_control_templates_with_runtime_tags_and_css() {
     // The three controls added for the full insertion vocabulary use the
-    // element tags the runtime recognizes (`input`/`toggle`/`slider`), a
+    // element tags the runtime recognizes (`input` with HTML `type`), a
     // stable authoring id, and their own authoring CSS rule.
-    for (key, tag, class) in [
-        ("input", "input", "acacia-ui-input"),
-        ("toggle", "toggle", "acacia-ui-toggle"),
-        ("slider", "slider", "acacia-ui-slider"),
+    for (key, tag, class, attr) in [
+        ("input", "input", "acacia-ui-input", None),
+        ("toggle", "input", "acacia-ui-toggle", Some("type=\"checkbox\"")),
+        ("slider", "input", "acacia-ui-slider", Some("type=\"range\"")),
     ] {
         let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", key).unwrap();
 
@@ -92,6 +92,9 @@ fn inserts_control_templates_with_runtime_tags_and_css() {
         assert!(edited.contains(&format!("<{tag}")));
         assert!(edited.contains(&format!("class=\"{class}\"")));
         assert!(edited.contains(&format!(".{class}")));
+        if let Some(attr) = attr {
+            assert!(edited.contains(attr), "{edited}");
+        }
 
         // The control shows up in the outline under its parent.
         let inserted = outline(&edited)

@@ -323,7 +323,8 @@ fn checked_pseudo_class_matches_checked_control() {
     let css = ".toggle:checked { background-color: red; }";
     let sheet = parse_stylesheet(css).unwrap();
 
-    let checked = TestDom::single("toggle")
+    let checked = TestDom::single("input")
+        .with_attribute("type", "checkbox")
         .with_class("toggle")
         .with_checked(true);
     let style = resolve_style(&checked, 0, None, std::slice::from_ref(&sheet));
@@ -333,7 +334,9 @@ fn checked_pseudo_class_matches_checked_control() {
         style.background_color
     );
 
-    let unchecked = TestDom::single("toggle").with_class("toggle");
+    let unchecked = TestDom::single("input")
+        .with_attribute("type", "checkbox")
+        .with_class("toggle");
     let style = resolve_style(&unchecked, 0, None, &[sheet]);
     assert!(
         style.background_color.r.abs() < 0.01,
@@ -366,10 +369,10 @@ fn disabled_pseudo_class_matches_disabled_control() {
 
 #[test]
 fn checked_and_disabled_compose_with_combinators() {
-    // DOM: form > toggle(checked, disabled)
+    // DOM: form > input(checked, disabled)
     let mut b = TestDom::multi();
     let form = b.add_node("form", None, &[], None);
-    let toggle = b.add_node("toggle", None, &["t"], Some(form));
+    let toggle = b.add_node("input", None, &["t"], Some(form));
     b.set_control(toggle, true, true);
     let dom = b.build();
 

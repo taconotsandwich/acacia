@@ -2,10 +2,12 @@
 fn authored_control_appearance_keeps_toggle_input_and_checked_children() {
     let doc = r#"<html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
-#custom { appearance: none; width: 24px; height: 24px; pointer-events: box-only; }
-#mark { width: 12px; height: 12px; background-color: transparent; }
-#custom:checked #mark { background-color: red; }
-</style></head><body><toggle id="custom"><div id="mark"></div></toggle></body></html>"#;
+#wrap { position: relative; width: 24px; height: 24px; }
+#custom { appearance: none; position: absolute; left: 0; top: 0; width: 24px; height: 24px; }
+#mark { position: absolute; left: 0; top: 0; width: 12px; height: 12px; background-color: transparent;
+  pointer-events: none; }
+#custom:checked + #mark { background-color: red; }
+</style></head><body><div id="wrap"><input id="custom" type="checkbox"><div id="mark"></div></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let custom = node_index(&world, entity, "#custom");
     let mark = node_index(&world, entity, "#mark");
@@ -29,7 +31,7 @@ fn authored_control_appearance_keeps_slider_drag_and_keys_inside_its_content_tra
     let doc = r#"<html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 #custom { appearance: none; box-sizing: border-box; width: 100px; height: 22px; padding: 0 6px; }
-</style></head><body><slider id="custom" min="0" max="100"></slider></body></html>"#;
+</style></head><body><input id="custom" type="range" min="0" max="100"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#custom");
     for (x, value) in [(6.0, "0"), (28.0, "25"), (94.0, "100"), (160.0, "100")] {
@@ -81,7 +83,7 @@ fn restoring_native_appearance_repaints_control_decoration() {
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 #custom { appearance: none; width: 24px; height: 24px; }
 #custom:checked { appearance: auto; }
-</style></head><body><toggle id="custom"></toggle></body></html>"#;
+</style></head><body><input id="custom" type="checkbox"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let custom = node_index(&world, entity, "#custom");
     ui_paint_system(&mut world);

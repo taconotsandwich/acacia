@@ -58,7 +58,7 @@ pub fn native_disabled_toggle_ignores_click() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }
-</style></head><body><toggle id="t" disabled="true"></toggle></body></html>"#;
+</style></head><body><input id="t" type="checkbox" disabled="true"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let t = node_index(&world, entity, "#t");
 
@@ -86,7 +86,7 @@ pub fn native_checked_toggle_restyles_with_checked_rule() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }
 #t:checked { background-color: red; }
-</style></head><body><toggle id="t"></toggle></body></html>"#;
+</style></head><body><input id="t" type="checkbox"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let t = node_index(&world, entity, "#t");
 

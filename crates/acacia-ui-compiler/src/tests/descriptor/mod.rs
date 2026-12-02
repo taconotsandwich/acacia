@@ -413,7 +413,7 @@ fn a_document_that_does_not_compile_is_described_all_the_same() {
 fn an_element_answers_what_a_binding_can_drive_on_it() {
     let description = describe(concat!(
         "<html><body>",
-        "<slider></slider><label>hi</label>",
+        "<input type=\"range\"><label>hi</label>",
         "<panel selection-mode=\"multiple\"></panel>",
         "</body></html>"
     ));
@@ -427,9 +427,9 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
     };
 
     assert_eq!(
-        carries("slider", UiPropertyId::VALUE),
+        carries("input", UiPropertyId::VALUE),
         Some(CompiledBindingKind::Number),
-        "a slider's value is the number it holds"
+        "a range input's value is the number it holds"
     );
     assert_eq!(
         carries("label", UiPropertyId::VALUE),

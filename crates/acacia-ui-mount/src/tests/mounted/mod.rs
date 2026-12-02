@@ -199,12 +199,15 @@ fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
 #[test]
 fn a_written_toggle_matches_checked_while_the_document_keeps_what_was_authored() {
     let mut dom = DomTree::new();
-    let switch = dom.add_node(dom.root, "toggle");
+    let switch = dom.add_node(dom.root, "input");
+    dom.nodes[switch as usize]
+        .attributes
+        .push(("type".to_owned(), "checkbox".to_owned()));
     dom.nodes[switch as usize]
         .attributes
         .push(("checked".to_owned(), "false".to_owned()));
     let mut state = mount_built(dom);
-    let sheet = parse_stylesheet("toggle:checked { opacity: 0.5; }").expect("test css must parse");
+    let sheet = parse_stylesheet("input:checked { opacity: 0.5; }").expect("test css must parse");
     let opacity = |state: &MountedUiInstance| {
         StyleResolver::resolve(
             &state.view(),

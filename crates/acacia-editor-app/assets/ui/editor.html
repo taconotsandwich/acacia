@@ -100,7 +100,7 @@
         </button>
         <label class="field-badge" data-bind-visible="$item.badge-visible" data-bind-text="$item.badge"></label>
         <label id="field-modified" class="field-modified" data-bind-visible="$item.modified">Modified</label>
-        <toggle id="field-section-enabled" focusable="false" data-bind-visible="$item.section-toggle" data-bind-enabled="$item.section-editable" data-bind-checked="$item.section-enabled"></toggle>
+        <input id="field-section-enabled" type="checkbox" focusable="false" data-bind-visible="$item.section-toggle" data-bind-enabled="$item.section-editable" data-bind-checked="$item.section-enabled">
         <ui-use component="bound-tooltip" text="$item.section-tooltip" anchor="field-section-enabled" align="start"></ui-use>
         <button id="field-menu" class="icon-button" data-action="inspector-component-menu" data-bind-visible="$item.removable" focusable="false"><img src="project://assets/ui/icons/ellipsis-vertical.png"><ui-use component="tooltip" text="Component actions"></ui-use></button>
         <button id="field-help" class="icon-button" data-action="inspector-help" data-bind-visible="$item.has-help" focusable="false"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="Open reference page"></ui-use></button>
@@ -145,11 +145,11 @@
         <label id="field-name" class="field-name" data-bind-class="$item.foldout-depth" data-bind-text="$item.name"></label>
         <ui-use component="bound-tooltip" text="$item.name-tooltip" anchor="field-name" align="start"></ui-use>
         <div id="field-swatch" class="field-swatch" data-bind-class="$item.swatch-class" data-bind-visible="$item.color"></div>
-        <slider id="field-range" class="flat-slider field-range" min="0" max="1" data-bind-value="$item.range-value" data-bind-visible="$item.range" data-bind-enabled="$item.editable" accessibility-label="Value within its range"><div class="slider-track"><div id="field-range-fill" class="slider-fill"></div><div id="field-range-knob" class="slider-knob"></div></div></slider>
+        <div class="slider-host field-range" data-bind-visible="$item.range"><input id="field-range" type="range" class="flat-slider" min="0" max="1" data-bind-value="$item.range-value" data-bind-enabled="$item.editable" accessibility-label="Value within its range"><div class="slider-track"><div id="field-range-fill" class="slider-fill"></div><div id="field-range-knob" class="slider-knob"></div></div></div>
         <input id="field-value" class="field-value" data-bind-class="$item.value-tone" data-bind-visible="$item.scalar" data-bind-readonly="$item.readonly" data-bind-digits-only="$item.digits-only" data-bind-value="$item.value">
         <label id="field-fixed" class="field-value field-fixed" data-bind-visible="$item.fixed" data-bind-text="$item.value"></label>
         <ui-use component="bound-tooltip" text="$item.value-tooltip" anchor="field-fixed" align="start"></ui-use>
-        <toggle id="field-toggle" focusable="false" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked"></toggle>
+        <input id="field-toggle" type="checkbox" focusable="false" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked">
         <ui-use component="bound-tooltip" text="$item.tooltip" anchor="field-toggle" align="start"></ui-use>
         <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-class="$item.picker-kind" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-drop="asset" focusable="false">
           <div class="asset-icon field-picker-icon" data-bind-class="$item.picker-icon" data-bind-visible="$item.picker-icon-visible"></div>
@@ -354,13 +354,13 @@
         <ui-use component="build-panel"></ui-use>
         <div id="inspector-panel" class="panel" focusable="true" tab-index="-1">
           <div class="inspector-target" data-bind-class="inspector-target-class">
-            <toggle id="inspector-enabled" focusable="false" data-bind-visible="inspector-enabled-visible" data-bind-enabled="inspector-enabled-editable" data-bind-checked="inspector-enabled"></toggle>
+            <input id="inspector-enabled" type="checkbox" focusable="false" data-bind-visible="inspector-enabled-visible" data-bind-enabled="inspector-enabled-editable" data-bind-checked="inspector-enabled">
             <ui-use component="bound-tooltip" text="inspector-enabled-tooltip" anchor="inspector-enabled" align="start"></ui-use>
             <div class="asset-icon inspector-icon" data-bind-class="inspector-icon"></div>
             <input id="inspector-name" data-bind-visible="inspector-has-selection" data-bind-class="inspector-name-class" data-bind-readonly="inspector-name-readonly" data-bind-value="inspector-title">
             <button id="inspector-overrides" class="flat-button" data-action="inspector-overrides" data-bind-visible="inspector-overrides" focusable="false">Overrides<ui-use component="tooltip" text="Manage node asset overrides"></ui-use></button>
-            <toggle id="inspector-lock" class="inspector-icon-toggle" focusable="false" data-bind-visible="inspector-has-selection" data-bind-checked="inspector-locked" accessibility-label="Lock Inspector"><img src="project://assets/ui/icons/lock-closed.png"><ui-use component="bound-tooltip" text="inspector-lock-tooltip"></ui-use></toggle>
-            <toggle id="inspector-debug" class="inspector-icon-toggle" focusable="false" data-bind-visible="inspector-has-selection" data-bind-checked="inspector-debug" accessibility-label="Debug Inspector"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="bound-tooltip" text="inspector-debug-tooltip"></ui-use></toggle>
+            <div class="inspector-icon-wrap inspector-lock" data-bind-visible="inspector-has-selection"><input id="inspector-lock" type="checkbox" class="inspector-icon-toggle" focusable="false" data-bind-checked="inspector-locked" accessibility-label="Lock Inspector"><img src="project://assets/ui/icons/lock-closed.png"><ui-use component="bound-tooltip" anchor="inspector-lock" text="inspector-lock-tooltip"></ui-use></div>
+            <div class="inspector-icon-wrap inspector-debug" data-bind-visible="inspector-has-selection"><input id="inspector-debug" type="checkbox" class="inspector-icon-toggle" focusable="false" data-bind-checked="inspector-debug" accessibility-label="Debug Inspector"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="bound-tooltip" anchor="inspector-debug" text="inspector-debug-tooltip"></ui-use></div>
             <div class="inspector-asset-meta" data-bind-visible="inspector-asset">
               <label class="inspector-meta-label inspector-type-label">Type</label>
               <div id="inspector-type" class="inspector-readonly"><label data-bind-text="inspector-type"></label><ui-use component="bound-tooltip" text="inspector-type" align="start"></ui-use></div>

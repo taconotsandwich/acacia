@@ -28,7 +28,7 @@ pub fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_
     assert_eq!(focused(&world, entity), Some(node_index(&world, entity, "#inside-a")));
 }
 
-pub fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() {
+pub fn details_summary_activation_and_boolean_binding_share_open_and_focus() {
     let (mut world, entity) = navigation_world(PAGE);
     let fold = node_index(&world, entity, "#fold");
     let header = node_index(&world, entity, "#heading");
@@ -53,7 +53,7 @@ pub fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() 
     )
     .unwrap();
     assert_eq!(state.focused_node, Some(header));
-    assert_eq!(state.dom().node(fold).attribute("expanded"), Some(""));
+    assert_eq!(state.dom().node(fold).attribute("open"), Some(""));
     settle_documents(&mut world);
     let tree = semantics(&mut world, entity);
     let semantic = tree.iter().find(|node| node.node == header).unwrap();
@@ -83,9 +83,9 @@ html, body { width:100%; height:100%; margin:0; padding:0; }
 tabs { display:flex; flex-wrap:wrap; width:180px; }
 tab { width:60px; height:20px; }
 panel { width:180px; height:25px; }
-foldout, header { width:180px; }
-header, button { height:20px; }
+details, summary { width:180px; }
+summary, button { height:20px; }
 </style></head><body>
 <tabs id="tabs" value="b" data-bind-selected-key="chosen"><tab id="a" value="a">A</tab><tab id="disabled" value="disabled" disabled>D</tab><tab id="b" value="b">B</tab><panel id="pa" value="a"><button id="inside-a">A content</button></panel><panel id="pb" value="b"><button id="inside-b">B content</button></panel></tabs>
-<foldout id="fold" expanded data-bind-expanded="expanded"><header id="heading">Details</header><panel id="content"><button id="inside">Details content</button></panel></foldout>
+<details id="fold" open data-bind-expanded="expanded"><summary id="heading">Details</summary><panel id="content"><button id="inside">Details content</button></panel></details>
 </body></html>"#;

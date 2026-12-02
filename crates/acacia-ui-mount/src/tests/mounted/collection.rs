@@ -11,7 +11,7 @@ const MARKUP: &str = r#"<html><head><ui-template name="row">
     <div id="row" data-item-key="$key" class="authored">
         <label id="label" data-bind-text="$item.label">placeholder</label>
         <input id="field" type="text" data-bind-value="$item.label"></input>
-        <toggle id="toggle" data-bind-checked="$item.checked"></toggle>
+        <input id="toggle" type="checkbox" data-bind-checked="$item.checked">
         <span id="position" data-bind-text="$index"></span>
     </div></ui-template></head><body>
     <div id="list" selection-mode="multiple" data-items="rows" data-item-template="row"></div>

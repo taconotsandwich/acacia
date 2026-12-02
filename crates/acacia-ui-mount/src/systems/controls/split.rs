@@ -18,7 +18,7 @@ pub fn axis(view: MountedDom<'_>, node: u32) -> usize {
     usize::from(view.value(node, "orientation") == Some("vertical"))
 }
 pub fn expanded(view: MountedDom<'_>, node: u32) -> bool {
-    view.value(node, "expanded") != Some("false")
+    view.value(node, "open") != Some("false")
 }
 
 pub fn panes(view: MountedDom<'_>, owner: u32) -> Option<[u32; 2]> {
@@ -172,13 +172,13 @@ pub fn set_value(state: &mut MountedUiInstance, owner: u32, wanted: f32) -> Opti
     }
     let (min, max) = range(state, owner);
     let value = wanted.clamp(min, max);
-    let changed = state.set_value_at(owner, "expanded", "true");
+    let changed = state.set_value_at(owner, "open", "true");
     let changed = state.set_value_at(owner, "value", &acacia_ui_controls::format_canonical(value)) || changed;
     changed.then_some(value)
 }
 
 pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str) {
-    if !is_split(state.view(), owner) || !matches!(name, "value" | "expanded" | "orientation" | "min" | "max") {
+    if !is_split(state.view(), owner) || !matches!(name, "value" | "open" | "orientation" | "min" | "max") {
         return;
     }
     state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);

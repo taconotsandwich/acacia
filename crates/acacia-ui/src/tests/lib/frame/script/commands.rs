@@ -6,10 +6,10 @@
 /// run and the two selection modes an element can declare.
 const CONTROLS: &str = concat!(
     r#"<html><body>"#,
-    r#"<toggle id="switch"></toggle>"#,
-    r#"<slider id="volume" min="0" max="10" value="4"></slider>"#,
+    r#"<input id="switch" type="checkbox">"#,
+    r#"<input id="volume" type="range" min="0" max="10" value="4">"#,
     r#"<button id="go">Go</button>"#,
-    r#"<input id="field" type="text"></input>"#,
+    r#"<input id="field" type="text">"#,
     r#"<label id="caption">old</label>"#,
     r#"<div id="group"><span>one</span><span>two</span></div>"#,
     r#"<div id="menu" selection-mode="single"></div>"#,
@@ -21,8 +21,8 @@ const CONTROLS: &str = concat!(
 const BOUND: &str = concat!(
     r#"<html><body>"#,
     r#"<label id="score" data-bind-text="score">0</label>"#,
-    r#"<toggle id="mute" data-bind-checked="muted"></toggle>"#,
-    r#"<slider id="volume" min="0" max="10" value="4" data-bind-value="level"></slider>"#,
+    r#"<input id="mute" type="checkbox" data-bind-checked="muted">"#,
+    r#"<input id="volume" type="range" min="0" max="10" value="4" data-bind-value="level">"#,
     r#"</body></html>"#,
 );
 
