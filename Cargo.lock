@@ -6741,6 +6741,8 @@ dependencies = [
  "acacia-node",
  "criterion",
  "glam 0.34.2",
+ "parry2d",
+ "parry3d",
  "serde",
  "toml",
 ]
