@@ -71,6 +71,10 @@ fn write_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> O
     Some(value)
 }
 
+fn control_step(view: MountedDom<'_>, idx: u32) -> Option<f32> {
+    acacia_ui_controls::parse_step(view.value(idx, "step"))
+}
+
 /// Map a pointer x (canvas space) onto the slider track and write the resulting
 /// clamped value back to the `value` attribute. Pointer positions outside the
 /// track clamp to `min`/`max`, which is what gives click-on-track and
@@ -79,8 +83,10 @@ pub fn set_slider_value_from_pointer(state: &mut MountedUiInstance, idx: u32, po
     let rect = absolute_layout_rect(state, idx)?;
     let node = state.nodes[idx as usize].taffy_node?;
     let rect = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
-    let (min, max) = control_range(state.view(), idx);
-    let value = acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
+    let view = state.view();
+    let (min, max) = control_range(view, idx);
+    let step = control_step(view, idx);
+    let value = acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max, step);
     write_control_value(state, idx, value)
 }
 
@@ -103,6 +109,7 @@ pub fn set_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) ->
 pub fn step_slider_value(state: &mut MountedUiInstance, idx: u32, op: acacia_ui_controls::StepOp) -> Option<f32> {
     let view = state.view();
     let (min, max) = control_range(view, idx);
-    let stepped = acacia_ui_controls::step_value(control_value(view, idx), min, max, op);
+    let step = control_step(view, idx);
+    let stepped = acacia_ui_controls::step_value(control_value(view, idx), min, max, step, op);
     write_control_value(state, idx, stepped)
 }

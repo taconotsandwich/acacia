@@ -74,7 +74,7 @@ impl ValueEdit {
             }
             ValueEvent::CloseInput => self.editing = false,
             ValueEvent::Step(op) => {
-                effect.commit = changed_value(step_value(context.value, min, max, op), context.value);
+                effect.commit = changed_value(step_value(context.value, min, max, None, op), context.value);
             }
             ValueEvent::Move(_) => {}
         }

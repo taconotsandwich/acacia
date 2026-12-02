@@ -243,3 +243,40 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 pub(crate) fn native_button_click_still_dispatches_click_event() {
     crate::test_support::native_button_click_still_dispatches_click_event();
 }
+
+#[test]
+fn native_slider_honors_step_attribute_on_drag_and_keys() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+#quantized, #continuous { width: 100px; height: 10px; }
+</style></head><body>
+<slider id="quantized" min="0" max="10" step="0.5" value="2"></slider>
+<slider id="continuous" min="0" max="100" step="any" value="50"></slider>
+</body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let quantized = node_index(&world, entity, "#quantized");
+    let continuous = node_index(&world, entity, "#continuous");
+
+    pointer_frame(&mut world, [23.0, 5.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("2.5"));
+    pointer_frame(&mut world, [61.0, 5.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("6"));
+    pointer_frame(&mut world, [61.0, 5.0], &[]);
+
+    key_frame(&mut world, [61.0, 5.0], &["ArrowRight"]);
+    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("6.5"));
+    key_frame(&mut world, [61.0, 5.0], &["ArrowDown"]);
+    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("6"));
+    key_frame(&mut world, [61.0, 5.0], &["PageUp"]);
+    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("10"));
+    key_frame(&mut world, [61.0, 5.0], &["PageDown"]);
+    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("5"));
+
+    pointer_frame(&mut world, [37.0, 15.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).value_at(continuous, "value"), Some("37"));
+    pointer_frame(&mut world, [37.0, 15.0], &[]);
+    key_frame(&mut world, [37.0, 15.0], &["ArrowUp"]);
+    assert_eq!(canvas(&world, entity).value_at(continuous, "value"), Some("38"));
+    key_frame(&mut world, [37.0, 15.0], &["PageUp"]);
+    assert_eq!(canvas(&world, entity).value_at(continuous, "value"), Some("48"));
+}
