@@ -85,25 +85,25 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. A pass is live only if it writes the output, reads it, is kept
-   (`PassBuilder::keep`, `RenderGraph::keep_texture`) or has side effects
-   (`set_side_effect`), or feeds a live pass. A pruned pass whose write
-   nothing reads fails compilation with `OrphanWriter`, so an unconsumed
-   feature is a reported error, not silently dropped work.
+1. A pass is live if it writes or reads the output, is kept
+   (`PassBuilder::keep`, `RenderGraph::keep_texture`), has side effects
+   (`set_side_effect`) or feeds a live pass; an unread write in a pruned
+   pass fails with `OrphanWriter` instead of silently dropping work.
 2. A later writer of a resource waits for every reader since the previous
    writer. Passes may record in parallel (`parallel`), but they submit in
    one topological order, the same as serial recording.
 3. A pass sampling a multisampled depth gets a nearest-sample resolve
    inserted before it; without `DepthResolveGpu` that is
    `DepthResolveUnavailable`, never a wrong read.
-4. Concrete features live downstream, so the crate never names one:
-   packages register constructors, and every player applies a baked
-   renderer through `apply_authored_pipeline`.
+4. Features live downstream: packages register constructors and players
+   apply baked renderers with `apply_authored_pipeline`.
 5. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
 6. Captures render at full scale and never jitter.
 7. `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
    keeps `acacia-editor`, `acacia-editor-host` and `acacia-editor-app` out.
+8. The compiled-plan cache retains up to 8 graph shapes and evicts the
+   least recently used.
 
 ## Dependencies
 

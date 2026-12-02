@@ -79,7 +79,7 @@ pub struct RenderGraph {
     pub(crate) kept: Vec<String>,
     /// What the last run kept, until the caller takes it.
     pub(crate) kept_textures: Vec<(String, GpuTextureId)>,
-    pub(crate) compiled_cache: Option<CompiledGraphCache>,
+    pub(crate) compiled_cache: Vec<CompiledGraphCache>,
     pub(crate) recording_executor: ReadyExecutor<PassJob, acacia_gpu::api::CommandBuffer>,
 }
 
@@ -110,7 +110,7 @@ impl RenderGraph {
             world_ui_interleaved: false,
             kept: Vec::new(),
             kept_textures: Vec::new(),
-            compiled_cache: None,
+            compiled_cache: Vec::new(),
             recording_executor: ReadyExecutor::default(),
         }
     }
