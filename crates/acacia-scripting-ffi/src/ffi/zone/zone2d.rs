@@ -1,81 +1,235 @@
-//! A `Zone2D`'s authored fields across the scripting boundary.
+//! A `Zone2D`'s authored fields and point buffer across the scripting boundary.
 
-use acacia_scripting_core::abi::{In, Out};
-use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode};
+use acacia_core::AssetId;
+use acacia_ecs::{Entity, World};
+use acacia_loader::Handle;
+use acacia_scripting_core::abi::{ArgError, In, Out, query_out_slice, slice};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode, report};
 use acacia_zone::{Zone2D, ZoneShape2D};
+use glam::Vec2;
 
-use super::{check_zone_fields, invalid_shape, profile_bytes, read_zone, set_zone};
+use super::{
+    FNV_OFFSET, ZoneFfiComponent, ZoneRevisions, combine_revision, fnv_write, invalid_shape, profile_bytes, read_zone,
+    read_zone_with_world, set_zone, zone_error,
+};
 
 const MISSING: &str = "entity has no Zone2D";
 
-/// Check `data`, returning the shape it names.
-fn decode(data: &FfiZone2D) -> Result<ZoneShape2D, StatusCode> {
-    let shape = match data.shape {
+fn revision_of(world: &World, entity: Entity, zone: &Zone2D) -> u64 {
+    let seq = world
+        .get_resource::<ZoneRevisions>()
+        .map_or(0, |revisions| revisions.seq_2d(entity));
+    let mut hash = FNV_OFFSET;
+    match &zone.shape {
+        ZoneShape2D::Global => fnv_write(&mut hash, &[0]),
+        ZoneShape2D::Rect { size } => {
+            fnv_write(&mut hash, &[1]);
+            fnv_write(&mut hash, &size.x.to_bits().to_le_bytes());
+            fnv_write(&mut hash, &size.y.to_bits().to_le_bytes());
+        }
+        ZoneShape2D::Circle { radius } => {
+            fnv_write(&mut hash, &[2]);
+            fnv_write(&mut hash, &radius.to_bits().to_le_bytes());
+        }
+        ZoneShape2D::Capsule { radius, half_height } => {
+            fnv_write(&mut hash, &[3]);
+            fnv_write(&mut hash, &radius.to_bits().to_le_bytes());
+            fnv_write(&mut hash, &half_height.to_bits().to_le_bytes());
+        }
+        ZoneShape2D::Polygon { points } => {
+            fnv_write(&mut hash, &[4]);
+            fnv_write(&mut hash, &(points.len() as u64).to_le_bytes());
+            for p in points {
+                fnv_write(&mut hash, &p.x.to_bits().to_le_bytes());
+                fnv_write(&mut hash, &p.y.to_bits().to_le_bytes());
+            }
+        }
+    }
+    fnv_write(&mut hash, &zone.priority.to_le_bytes());
+    fnv_write(&mut hash, &zone.blend_distance.to_bits().to_le_bytes());
+    fnv_write(&mut hash, &zone.weight.to_bits().to_le_bytes());
+    fnv_write(&mut hash, &zone.layers.to_le_bytes());
+    fnv_write(&mut hash, zone.profile.id().uuid().as_bytes());
+    combine_revision(seq, hash)
+}
+
+pub(super) fn decode_shape_2d(
+    shape: FfiZoneShape2D,
+    size: Vec2,
+    radius: f32,
+    half_height: f32,
+    points: &[Vec2],
+) -> Result<ZoneShape2D, StatusCode> {
+    if shape != FfiZoneShape2D::POLYGON && !points.is_empty() {
+        return invalid_shape("points span must be empty when shape is not Polygon");
+    }
+    let decoded = match shape {
         FfiZoneShape2D::GLOBAL => ZoneShape2D::Global,
-        FfiZoneShape2D::RECT => ZoneShape2D::Rect,
-        FfiZoneShape2D::CIRCLE => ZoneShape2D::Circle,
-        _ => return invalid_shape("shape must be 0 (Global), 1 (Rect) or 2 (Circle)"),
+        FfiZoneShape2D::RECT => ZoneShape2D::Rect { size },
+        FfiZoneShape2D::CIRCLE => ZoneShape2D::Circle { radius },
+        FfiZoneShape2D::CAPSULE => ZoneShape2D::Capsule { radius, half_height },
+        FfiZoneShape2D::POLYGON => ZoneShape2D::Polygon {
+            points: points.to_vec(),
+        },
+        _ => return invalid_shape("shape must be 0..=4 (Global, Rect, Circle, Capsule, Polygon)"),
     };
-    check_zone_fields(
-        data.rect_size.is_finite() && data.rect_size.min_element() >= 0.0,
-        "rect_size",
-        data.circle_radius,
-        "circle_radius",
-        data.blend_distance,
-        data.weight,
-    )?;
+    decoded.validate().map_err(zone_error)?;
+    Ok(decoded)
+}
+
+fn decode(data: &FfiZone2D, points: &[Vec2]) -> Result<ZoneShape2D, StatusCode> {
+    let shape = decode_shape_2d(data.shape, data.size, data.radius, data.half_height, points)?;
+    let probe = Zone2D {
+        shape: shape.clone(),
+        priority: data.priority,
+        blend_distance: data.blend_distance,
+        weight: data.weight,
+        layers: data.layers,
+        profile: Handle::new(AssetId::NIL),
+    };
+    probe.validate().map_err(zone_error)?;
     Ok(shape)
 }
 
-fn encode(zone: &Zone2D) -> FfiZone2D {
+fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
+    let (shape, size, radius, half_height, point_count) = match &zone.shape {
+        ZoneShape2D::Global => (FfiZoneShape2D::GLOBAL, Vec2::ZERO, 0.0, 0.0, 0),
+        ZoneShape2D::Rect { size } => (FfiZoneShape2D::RECT, *size, 0.0, 0.0, 0),
+        ZoneShape2D::Circle { radius } => (FfiZoneShape2D::CIRCLE, Vec2::ZERO, *radius, 0.0, 0),
+        ZoneShape2D::Capsule { radius, half_height } => (FfiZoneShape2D::CAPSULE, Vec2::ZERO, *radius, *half_height, 0),
+        ZoneShape2D::Polygon { points } => (
+            FfiZoneShape2D::POLYGON,
+            Vec2::ZERO,
+            0.0,
+            0.0,
+            u32::try_from(points.len()).unwrap_or(u32::MAX),
+        ),
+    };
     FfiZone2D {
         profile: profile_bytes(&zone.profile),
-        rect_size: zone.rect_size,
-        circle_radius: zone.circle_radius,
+        revision: revision_of(world, entity, zone),
+        size,
+        radius,
+        half_height,
+        point_count,
         priority: zone.priority,
         blend_distance: zone.blend_distance,
         weight: zone.weight,
         layers: zone.layers,
-        shape: match zone.shape {
-            ZoneShape2D::Global => FfiZoneShape2D::GLOBAL,
-            ZoneShape2D::Rect => FfiZoneShape2D::RECT,
-            ZoneShape2D::Circle => FfiZoneShape2D::CIRCLE,
-        },
+        shape,
+        _pad0: 0,
+        _pad1: 0,
+        _pad2: 0,
     }
 }
 
-/// Read a 2D zone's authored fields.
+/// Read a 2D zone's authored header and active scalar slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: Out<'_, FfiZone2D>) -> StatusCode {
     read_zone::<Zone2D, _>(entity, out, MISSING, encode)
 }
 
-/// Update a 2D zone's authored fields in place. Never inserts the
-/// component: a missing zone is reported.
+/// Copy a 2D zone polygon's points if the component revision still matches.
+///
+/// # Safety
+/// `out_points` must be valid for `capacity` writable `Vec2` elements when non-null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_zone2d_set(entity: FfiEntity, data: In<'_, FfiZone2D>) -> StatusCode {
-    set_zone::<Zone2D, _, _>(
-        entity,
-        data,
-        MISSING,
-        decode,
-        |zone| zone.profile.id(),
-        |d| d.profile,
-        |zone, shape, d, profile| {
-            zone.shape = shape;
-            zone.rect_size = d.rect_size;
-            zone.circle_radius = d.circle_radius;
-            zone.priority = d.priority;
-            zone.blend_distance = d.blend_distance;
-            zone.weight = d.weight;
-            zone.layers = d.layers;
-            if let Some(profile) = profile {
-                zone.profile = profile;
-            }
-        },
-    )
+pub unsafe extern "C" fn acacia_zone2d_get_points(
+    entity: FfiEntity,
+    expected_revision: u64,
+    out_points: *mut Vec2,
+    capacity: u32,
+    out_required: Out<'_, u32>,
+) -> StatusCode {
+    if out_required.is_null() {
+        return report("out_required", ArgError::Null { len: None });
+    }
+    // SAFETY: caller supplies `capacity` writable Vec2 slots when non-null; null queries required length.
+    let out_slice = match unsafe { query_out_slice::<Vec2>(out_points, capacity) } {
+        Ok(slice) => slice,
+        Err(err) => return report("out_points", err),
+    };
+    read_zone_with_world::<Zone2D>(entity, MISSING, |world, entity, zone| {
+        if revision_of(world, entity, zone) != expected_revision {
+            set_last_error("zone component revision mismatch");
+            return StatusCode::InvalidArgument;
+        }
+        let points = match &zone.shape {
+            ZoneShape2D::Polygon { points } => points.as_slice(),
+            _ => &[],
+        };
+        let Ok(required) = u32::try_from(points.len()) else {
+            set_last_error("polygon point count overflows u32");
+            return StatusCode::InvalidArgument;
+        };
+        out_required.write(required);
+        if out_slice.len() < points.len() {
+            set_last_error("InsufficientCapacity: insufficient zone point buffer capacity");
+            return StatusCode::InvalidArgument;
+        }
+        for (slot, point) in out_slice.iter_mut().zip(points) {
+            slot.write(*point);
+        }
+        StatusCode::Ok
+    })
+}
+
+impl ZoneFfiComponent for Zone2D {
+    type Raw = FfiZone2D;
+    type Point = Vec2;
+    type Shape = ZoneShape2D;
+    const MISSING: &'static str = MISSING;
+
+    fn decode(raw: &FfiZone2D, points: &[Vec2]) -> Result<ZoneShape2D, StatusCode> {
+        decode(raw, points)
+    }
+
+    fn current_profile(zone: &Self) -> AssetId {
+        zone.profile.id()
+    }
+
+    fn raw_profile(raw: &FfiZone2D) -> [u8; 16] {
+        raw.profile
+    }
+
+    fn apply(zone: &mut Self, shape: ZoneShape2D, d: &FfiZone2D, profile: Option<Handle<acacia_zone::ZoneProfile>>) {
+        zone.shape = shape;
+        zone.priority = d.priority;
+        zone.blend_distance = d.blend_distance;
+        zone.weight = d.weight;
+        zone.layers = d.layers;
+        if let Some(profile) = profile {
+            zone.profile = profile;
+        }
+    }
+
+    fn bump_rev(revisions: &mut ZoneRevisions, entity: Entity) {
+        revisions.bump_2d(entity);
+    }
+}
+
+/// Validate and update a 2D zone's authored fields in place. Never inserts the
+/// component: a missing zone is reported.
+///
+/// # Safety
+/// `points` must be valid for `point_count` readable `Vec2` elements when non-zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_zone2d_set(
+    entity: FfiEntity,
+    data: In<'_, FfiZone2D>,
+    points: *const Vec2,
+    point_count: u32,
+) -> StatusCode {
+    // SAFETY: caller supplies `point_count` readable Vec2 elements when point_count > 0.
+    let point_slice = match unsafe { slice::<Vec2>(points, point_count) } {
+        Ok(slice) => slice,
+        Err(err) => return report("points", err),
+    };
+    set_zone::<Zone2D>(entity, data, point_slice)
 }
 
 #[cfg(test)]

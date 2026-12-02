@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Zones;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -27,21 +28,50 @@ public class Zone3DTests
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
     [InlineData(-1f)]
-    public void Lengths_RejectNegativeAndNonFiniteValuesBeforeNativeCall(float length)
+    public void BlendDistance_RejectsNegativeAndNonFiniteValuesBeforeNativeCall(float length)
     {
         var zone = new Zone3D(TestEntity(681));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => zone.BlendDistance = length);
-        Assert.Throws<ArgumentOutOfRangeException>(() => zone.SphereRadius = length);
-        Assert.Throws<ArgumentOutOfRangeException>(() => zone.BoxSize = new Vector3(1f, length, 1f));
     }
 
     [Fact]
-    public void Shape_RejectsUndefinedShapesBeforeNativeCall()
+    public void Shape_ValidationRejectsInvalidPayloadsBeforeNativeCall()
     {
         var zone = new Zone3D(TestEntity(682));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => zone.Shape = (ZoneShape3D)3);
+        Assert.Throws<ArgumentNullException>(() => zone.Shape = null!);
+
+        ZoneShape3D[] invalidShapes =
+        [
+            new ZoneShape3D.Box(new Vector3(1f, 0f, 1f)),
+            new ZoneShape3D.Sphere(-1f),
+            new ZoneShape3D.Capsule(0f, 1f),
+            new ZoneShape3D.Capsule(1f, -0.1f),
+            new ZoneShape3D.Cylinder(1f, 0f),
+            new ZoneShape3D.ConvexHull([Vector3.Zero, Vector3.UnitX, Vector3.UnitY]),
+            new ZoneShape3D.ConvexHull([Vector3.Zero, Vector3.UnitX, new Vector3(1f, 1f, 0f), Vector3.UnitY]),
+        ];
+        foreach (ZoneShape3D bad in invalidShapes)
+        {
+            var err = Assert.Throws<ZoneError>(() => bad.Validate());
+            Assert.Equal(ZoneErrorCode.InvalidShape, err.Code);
+            var setErr = Assert.Throws<ZoneError>(() => zone.Shape = bad);
+            Assert.Equal(ZoneErrorCode.InvalidShape, setErr.Code);
+        }
+    }
+
+    [Fact]
+    public void ConvexHull_CopiesAndClonesPointsIndependently()
+    {
+        Vector3[] source = [Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ];
+        var hull = new ZoneShape3D.ConvexHull(source);
+        source[0] = new Vector3(99f, 99f, 99f);
+        Assert.Equal(Vector3.Zero, hull.Points[0]);
+
+        var cloned = Assert.IsType<ZoneShape3D.ConvexHull>(hull.Clone());
+        Assert.Equal(hull, cloned);
+        hull.Validate();
     }
 
     [Fact]
@@ -67,6 +97,7 @@ public class Zone3DTests
         if (!NativeFfiFixture.IsAvailable(
                 "zones.zone3d",
                 "acacia_zone3d_get",
+                "acacia_zone3d_get_points",
                 "acacia_zone3d_set",
                 "acacia_get_last_error",
                 "acacia_clear_error"))

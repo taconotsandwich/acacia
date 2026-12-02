@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Zones;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -27,21 +28,58 @@ public class Zone2DTests
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
     [InlineData(-1f)]
-    public void Lengths_RejectNegativeAndNonFiniteValuesBeforeNativeCall(float length)
+    public void BlendDistance_RejectsNegativeAndNonFiniteValuesBeforeNativeCall(float length)
     {
         var zone = new Zone2D(TestEntity(691));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => zone.BlendDistance = length);
-        Assert.Throws<ArgumentOutOfRangeException>(() => zone.CircleRadius = length);
-        Assert.Throws<ArgumentOutOfRangeException>(() => zone.RectSize = new Vector2(1f, length));
     }
 
     [Fact]
-    public void Shape_RejectsUndefinedShapesBeforeNativeCall()
+    public void Shape_ValidationRejectsInvalidPayloadsBeforeNativeCall()
     {
         var zone = new Zone2D(TestEntity(692));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => zone.Shape = (ZoneShape2D)3);
+        Assert.Throws<ArgumentNullException>(() => zone.Shape = null!);
+
+        ZoneShape2D[] invalidShapes =
+        [
+            new ZoneShape2D.Rect(new Vector2(1f, 0f)),
+            new ZoneShape2D.Rect(new Vector2(-1f, 2f)),
+            new ZoneShape2D.Circle(0f),
+            new ZoneShape2D.Circle(float.NaN),
+            new ZoneShape2D.Capsule(0f, 1f),
+            new ZoneShape2D.Capsule(1f, -0.1f),
+            new ZoneShape2D.Polygon([Vector2.Zero, Vector2.UnitX]),
+            new ZoneShape2D.Polygon([Vector2.Zero, new Vector2(1f, 0f), new Vector2(2f, 0f)]),
+            new ZoneShape2D.Polygon([
+                new Vector2(0f, 0f),
+                new Vector2(2f, 2f),
+                new Vector2(2f, 0f),
+                new Vector2(0f, 2f),
+            ]),
+        ];
+        foreach (ZoneShape2D bad in invalidShapes)
+        {
+            var err = Assert.Throws<ZoneError>(() => bad.Validate());
+            Assert.Equal(ZoneErrorCode.InvalidShape, err.Code);
+            var setErr = Assert.Throws<ZoneError>(() => zone.Shape = bad);
+            Assert.Equal(ZoneErrorCode.InvalidShape, setErr.Code);
+        }
+    }
+
+    [Fact]
+    public void Polygon_CopiesAndClonesPointsIndependently()
+    {
+        Vector2[] source = [new(0f, 0f), new(2f, 0f), new(1f, 2f)];
+        var poly = new ZoneShape2D.Polygon(source);
+        source[0] = new Vector2(99f, 99f);
+        Assert.Equal(Vector2.Zero, poly.Points[0]);
+
+        var cloned = Assert.IsType<ZoneShape2D.Polygon>(poly.Clone());
+        Assert.Equal(poly, cloned);
+        Assert.Equal(poly.Points.Count, cloned.Points.Count);
+        poly.Validate();
     }
 
     [Fact]
@@ -54,6 +92,7 @@ public class Zone2DTests
         if (!NativeFfiFixture.IsAvailable(
                 "zones.zone2d",
                 "acacia_zone2d_get",
+                "acacia_zone2d_get_points",
                 "acacia_zone2d_set",
                 "acacia_get_last_error",
                 "acacia_clear_error"))

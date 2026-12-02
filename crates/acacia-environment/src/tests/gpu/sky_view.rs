@@ -331,8 +331,9 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     app.world.insert(
         zone,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(10.0),
+            shape: ZoneShape3D::Box {
+                size: Vec3::splat(10.0),
+            },
             layers: 1,
             profile,
             ..Default::default()

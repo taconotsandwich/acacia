@@ -1,0 +1,151 @@
+ffi_group = "ZoneQueries"
+
+[[types]]
+name = "ZoneProjection2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneProjection2D"
+doc = "World-space projection onto a prepared 2D zone."
+fields = [
+    { name = "point", type = "Vec2" },
+    { name = "distance", type = "f32" },
+    { name = "inside", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+]
+
+[[types]]
+name = "ZoneBounds2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneBounds2D"
+doc = "World-space axis-aligned bounding box of a finite 2D zone."
+fields = [
+    { name = "min", type = "Vec2" },
+    { name = "max", type = "Vec2" },
+]
+
+[[types]]
+name = "ZoneProjection3D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneProjection3D"
+doc = "World-space projection onto a prepared 3D zone."
+fields = [
+    { name = "point", type = "Vec3" },
+    { name = "distance", type = "f32" },
+    { name = "inside", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+]
+
+[[types]]
+name = "ZoneBounds3D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneBounds3D"
+doc = "World-space axis-aligned bounding box of a finite 3D zone."
+fields = [
+    { name = "min", type = "Vec3" },
+    { name = "max", type = "Vec3" },
+]
+
+[[functions]]
+name = "acacia_zone_geometry2d_prepare"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "shape", type = "ZoneShape2D" },
+    { name = "size", type = "Vec2" },
+    { name = "radius", type = "f32" },
+    { name = "half_height", type = "f32" },
+    { name = "points", type = "*const Vec2" },
+    { name = "point_count", type = "u32" },
+    { name = "translation", type = "Vec2" },
+    { name = "rotation", type = "f32" },
+    { name = "scale", type = "Vec2" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Prepare a 2D zone shape under the given placement into a reusable native handle."
+
+[[functions]]
+name = "acacia_zone_geometry2d_project"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "geometry", type = "u64" },
+    { name = "point", type = "Vec2" },
+    { name = "out", type = "*mut ZoneProjection2D" },
+]
+doc = "Project a 2D point against a prepared 2D zone geometry handle."
+
+[[functions]]
+name = "acacia_zone_geometry2d_bounds"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "geometry", type = "u64" },
+    { name = "out_has_bounds", type = "*mut u8" },
+    { name = "out_bounds", type = "*mut ZoneBounds2D" },
+]
+doc = "Query the finite world-space bounds of a prepared 2D zone geometry handle."
+
+[[functions]]
+name = "acacia_zone_geometry2d_release"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "geometry", type = "u64" },
+]
+doc = "Release a prepared 2D zone geometry handle."
+
+[[functions]]
+name = "acacia_zone_geometry3d_prepare"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "shape", type = "ZoneShape3D" },
+    { name = "size", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "half_height", type = "f32" },
+    { name = "points", type = "*const Vec3" },
+    { name = "point_count", type = "u32" },
+    { name = "translation", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+    { name = "scale", type = "Vec3" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Prepare a 3D zone shape under the given placement into a reusable native handle."
+
+[[functions]]
+name = "acacia_zone_geometry3d_project"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "geometry", type = "u64" },
+    { name = "point", type = "Vec3" },
+    { name = "out", type = "*mut ZoneProjection3D" },
+]
+doc = "Project a 3D point against a prepared 3D zone geometry handle."
+
+[[functions]]
+name = "acacia_zone_geometry3d_bounds"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "geometry", type = "u64" },
+    { name = "out_has_bounds", type = "*mut u8" },
+    { name = "out_bounds", type = "*mut ZoneBounds3D" },
+]
+doc = "Query the finite world-space bounds of a prepared 3D zone geometry handle."
+
+[[functions]]
+name = "acacia_zone_geometry3d_release"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "geometry", type = "u64" },
+]
+doc = "Release a prepared 3D zone geometry handle."

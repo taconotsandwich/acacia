@@ -28,8 +28,9 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
     world.add_component(
         zone,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(10.0),
+            shape: ZoneShape3D::Box {
+                size: Vec3::splat(10.0),
+            },
             weight,
             layers: 1,
             profile: loaded(profile),

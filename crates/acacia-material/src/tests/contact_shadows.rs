@@ -56,8 +56,7 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
     app.world.add_component(
         entity,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(2.0),
+            shape: ZoneShape3D::Box { size: Vec3::splat(2.0) },
             layers: 1,
             weight: 0.5,
             profile,

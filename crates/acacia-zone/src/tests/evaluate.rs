@@ -2,17 +2,15 @@ use super::*;
 
 fn sphere(radius: f32, blend_distance: f32, density: f32) -> Zone3D {
     Zone3D {
-        sphere_radius: radius,
         blend_distance,
-        ..zone(ZoneShape3D::Sphere, profile(fog(density)))
+        ..zone(ZoneShape3D::Sphere { radius }, profile(fog(density)))
     }
 }
 
 fn cube(size: Vec3, blend_distance: f32, density: f32) -> Zone3D {
     Zone3D {
-        box_size: size,
         blend_distance,
-        ..zone(ZoneShape3D::Box, profile(fog(density)))
+        ..zone(ZoneShape3D::Box { size }, profile(fog(density)))
     }
 }
 
@@ -434,4 +432,52 @@ fn color_fields_blend_in_linear_light() {
         result.tint.value.r > 0.7,
         "linear midpoint encodes brighter than 0.5 in sRGB"
     );
+}
+
+#[test]
+fn capsule_cylinder_and_hull_evaluate_and_invalid_transforms_are_omitted() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        zone(
+            ZoneShape3D::Cylinder {
+                radius: 1.0,
+                half_height: 2.0,
+            },
+            profile(fog(0.6)),
+        ),
+        Some(transform(Vec3::ZERO)),
+    );
+    assert_eq!(density_at(&world, Vec3::new(0.5, 1.5, 0.0)), 0.6);
+    assert_eq!(density_at(&world, Vec3::new(1.5, 0.0, 0.0)), 0.0);
+
+    spawn(
+        &mut world,
+        zone(
+            ZoneShape3D::Capsule {
+                radius: 1.0,
+                half_height: 1.0,
+            },
+            profile(fog(0.8)),
+        ),
+        Some(transform(Vec3::new(10.0, 0.0, 0.0))),
+    );
+    assert_eq!(density_at(&world, Vec3::new(10.0, 1.5, 0.0)), 0.8);
+
+    // Invalid zero-scale transform is cleanly omitted without producing NaNs.
+    spawn(
+        &mut world,
+        zone(
+            ZoneShape3D::ConvexHull {
+                points: vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z],
+            },
+            profile(fog(0.9)),
+        ),
+        Some(GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ZERO,
+        }),
+    );
+    assert_eq!(density_at(&world, Vec3::new(0.1, 0.1, 0.1)), 0.6);
 }

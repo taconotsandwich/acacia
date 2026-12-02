@@ -72,12 +72,14 @@ fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
 pub fn crowded_world() -> World {
     let mut world = world();
     for index in 0..ZONES {
-        let shape = [ZoneShape3D::Global, ZoneShape3D::Box, ZoneShape3D::Sphere][index % 3];
+        let shape = match index % 3 {
+            0 => ZoneShape3D::Global,
+            1 => ZoneShape3D::Box { size: Vec3::splat(8.0) },
+            _ => ZoneShape3D::Sphere { radius: 2.0 },
+        };
         let offset = index as f32 / ZONES as f32;
         let zone = Zone3D {
             shape,
-            box_size: Vec3::splat(8.0),
-            sphere_radius: 2.0,
             priority: (index * 7 % 13) as i32 - 6,
             blend_distance: 4.0,
             weight: 0.5 + offset * 0.5,
@@ -102,12 +104,14 @@ pub fn crowded_world() -> World {
 pub fn crowded_world_2d() -> World {
     let mut world = world();
     for index in 0..ZONES {
-        let shape = [ZoneShape2D::Global, ZoneShape2D::Rect, ZoneShape2D::Circle][index % 3];
+        let shape = match index % 3 {
+            0 => ZoneShape2D::Global,
+            1 => ZoneShape2D::Rect { size: Vec2::splat(8.0) },
+            _ => ZoneShape2D::Circle { radius: 2.0 },
+        };
         let offset = index as f32 / ZONES as f32;
         let zone = Zone2D {
             shape,
-            rect_size: Vec2::splat(8.0),
-            circle_radius: 2.0,
             priority: (index * 7 % 13) as i32 - 6,
             blend_distance: 4.0,
             weight: 0.5 + offset * 0.5,

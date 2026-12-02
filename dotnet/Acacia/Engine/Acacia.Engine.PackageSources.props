@@ -256,6 +256,7 @@
     <Compile Include="ZoneInterop.cs" />
     <Compile Include="ZoneLayerMask.cs" />
     <Compile Include="ZoneProfile.cs" />
+    <Compile Include="ZoneShapes.cs" />
     <Compile Include="Zones/ZoneValue.cs" />
     <Compile Include="Zones/ZoneFieldValue.cs" />
     <Compile Include="Zones/ZoneSchema.cs" />
@@ -263,6 +264,8 @@
     <Compile Include="Zones/ZoneWire.cs" />
     <Compile Include="Zones/ZoneOverrideRegistry.cs" />
     <Compile Include="Zones/ZoneDeclarations.cs" />
+    <Compile Include="Zones/ZoneShapeValidation.cs" />
+    <Compile Include="Zones/ZoneGeometry.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
     <Compile Include="Animation2D/Animator2D.Playback.cs" />

@@ -96,8 +96,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     world.add_component(
         local,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(2.0),
+            shape: ZoneShape3D::Box { size: Vec3::splat(2.0) },
             layers: 1,
             profile: profile(&world, 10.0),
             ..Default::default()
@@ -108,8 +107,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     world.add_component(
         local,
         Zone2D {
-            shape: ZoneShape2D::Circle,
-            circle_radius: 1.0,
+            shape: ZoneShape2D::Circle { radius: 1.0 },
             layers: 2,
             profile: profile(&world, 20.0),
             ..Default::default()

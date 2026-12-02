@@ -273,6 +273,7 @@ files = [
   "ZoneInterop.cs",
   "ZoneLayerMask.cs",
   "ZoneProfile.cs",
+  "ZoneShapes.cs",
   "Zones/ZoneValue.cs",
   "Zones/ZoneFieldValue.cs",
   "Zones/ZoneSchema.cs",
@@ -280,6 +281,8 @@ files = [
   "Zones/ZoneWire.cs",
   "Zones/ZoneOverrideRegistry.cs",
   "Zones/ZoneDeclarations.cs",
+  "Zones/ZoneShapeValidation.cs",
+  "Zones/ZoneGeometry.cs",
 ]
 
 [[projects.groups]]

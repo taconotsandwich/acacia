@@ -942,8 +942,6 @@ crates/acacia-water/src/tests/gpu_cascades.rs	-	1
 crates/acacia-winit/src/event_loop/web.rs	-	1
 crates/acacia-winit/src/event_loop/windows.rs	-	1
 crates/acacia-xatlas/build.rs	-	1
-crates/acacia-zone/src/zone2d.rs	-	1
-crates/acacia-zone/src/zone3d.rs	-	1
 dotnet/Acacia/Editor/Agentic/AgenticInvocations.cs	-	3
 dotnet/Acacia/Editor/Agentic/AgenticJsonResolver.cs	-	10
 dotnet/Acacia/Editor/Agentic/AgenticTool.cs	-	7

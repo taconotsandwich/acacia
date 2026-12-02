@@ -244,6 +244,10 @@ typedef struct acacia_ffi_buoyancy acacia_ffi_buoyancy;
 typedef struct acacia_window_descriptor acacia_window_descriptor;
 typedef struct acacia_zone2_d acacia_zone2_d;
 typedef struct acacia_zone3_d acacia_zone3_d;
+typedef struct acacia_zone_projection2_d acacia_zone_projection2_d;
+typedef struct acacia_zone_bounds2_d acacia_zone_bounds2_d;
+typedef struct acacia_zone_projection3_d acacia_zone_projection3_d;
+typedef struct acacia_zone_bounds3_d acacia_zone_bounds3_d;
 
 #if defined(_WIN32)
 #define ACACIA_CALL __cdecl
@@ -2749,32 +2753,78 @@ typedef uint8_t acacia_zone_shape2_d;
 #define ACACIA_ZONE_SHAPE2_D_GLOBAL 0
 #define ACACIA_ZONE_SHAPE2_D_RECT 1
 #define ACACIA_ZONE_SHAPE2_D_CIRCLE 2
+#define ACACIA_ZONE_SHAPE2_D_CAPSULE 3
+#define ACACIA_ZONE_SHAPE2_D_POLYGON 4
 
 struct acacia_zone2_d {
     acacia_asset_ref_t profile;
-    acacia_vec2 rect_size;
-    float circle_radius;
+    uint64_t revision;
+    acacia_vec2 size;
+    float radius;
+    float half_height;
+    uint32_t point_count;
     int32_t priority;
     float blend_distance;
     float weight;
     uint32_t layers;
     acacia_zone_shape2_d shape;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
 };
 
 typedef uint8_t acacia_zone_shape3_d;
 #define ACACIA_ZONE_SHAPE3_D_GLOBAL 0
 #define ACACIA_ZONE_SHAPE3_D_BOX 1
 #define ACACIA_ZONE_SHAPE3_D_SPHERE 2
+#define ACACIA_ZONE_SHAPE3_D_CAPSULE 3
+#define ACACIA_ZONE_SHAPE3_D_CYLINDER 4
+#define ACACIA_ZONE_SHAPE3_D_CONVEX_HULL 5
 
 struct acacia_zone3_d {
     acacia_asset_ref_t profile;
-    acacia_vec3 box_size;
-    float sphere_radius;
+    uint64_t revision;
+    acacia_vec3 size;
+    float radius;
+    float half_height;
+    uint32_t point_count;
     int32_t priority;
     float blend_distance;
     float weight;
     uint32_t layers;
     acacia_zone_shape3_d shape;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+    uint32_t _pad_tail;
+};
+
+struct acacia_zone_projection2_d {
+    acacia_vec2 point;
+    float distance;
+    uint8_t inside;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+};
+
+struct acacia_zone_bounds2_d {
+    acacia_vec2 min;
+    acacia_vec2 max;
+};
+
+struct acacia_zone_projection3_d {
+    acacia_vec3 point;
+    float distance;
+    uint8_t inside;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+};
+
+struct acacia_zone_bounds3_d {
+    acacia_vec3 min;
+    acacia_vec3 max;
 };
 
 uint8_t acacia_entity_get_active(acacia_entity entity);
@@ -4644,9 +4694,19 @@ acacia_status_code acacia_window_set_cursor_lock_mode_by_id(uint64_t window_id, 
 uint8_t acacia_window_is_text_input_enabled_by_id(uint64_t window_id);
 acacia_status_code acacia_window_request_close_by_id(uint64_t window_id);
 acacia_status_code acacia_zone2d_get(acacia_entity entity, acacia_zone2_d* out);
-acacia_status_code acacia_zone2d_set(acacia_entity entity, const acacia_zone2_d* data);
+acacia_status_code acacia_zone2d_get_points(acacia_entity entity, uint64_t expected_revision, acacia_vec2* out_points, uint32_t capacity, uint32_t* out_required);
+acacia_status_code acacia_zone2d_set(acacia_entity entity, const acacia_zone2_d* data, const acacia_vec2* points, uint32_t point_count);
 acacia_status_code acacia_zone3d_get(acacia_entity entity, acacia_zone3_d* out);
-acacia_status_code acacia_zone3d_set(acacia_entity entity, const acacia_zone3_d* data);
+acacia_status_code acacia_zone3d_get_points(acacia_entity entity, uint64_t expected_revision, acacia_vec3* out_points, uint32_t capacity, uint32_t* out_required);
+acacia_status_code acacia_zone3d_set(acacia_entity entity, const acacia_zone3_d* data, const acacia_vec3* points, uint32_t point_count);
+acacia_status_code acacia_zone_geometry2d_prepare(acacia_zone_shape2_d shape, acacia_vec2 size, float radius, float half_height, const acacia_vec2* points, uint32_t point_count, acacia_vec2 translation, float rotation, acacia_vec2 scale, uint64_t* out);
+acacia_status_code acacia_zone_geometry2d_project(uint64_t geometry, acacia_vec2 point, acacia_zone_projection2_d* out);
+acacia_status_code acacia_zone_geometry2d_bounds(uint64_t geometry, uint8_t* out_has_bounds, acacia_zone_bounds2_d* out_bounds);
+acacia_status_code acacia_zone_geometry2d_release(uint64_t geometry);
+acacia_status_code acacia_zone_geometry3d_prepare(acacia_zone_shape3_d shape, acacia_vec3 size, float radius, float half_height, const acacia_vec3* points, uint32_t point_count, acacia_vec3 translation, acacia_quat rotation, acacia_vec3 scale, uint64_t* out);
+acacia_status_code acacia_zone_geometry3d_project(uint64_t geometry, acacia_vec3 point, acacia_zone_projection3_d* out);
+acacia_status_code acacia_zone_geometry3d_bounds(uint64_t geometry, uint8_t* out_has_bounds, acacia_zone_bounds3_d* out_bounds);
+acacia_status_code acacia_zone_geometry3d_release(uint64_t geometry);
 acacia_status_code acacia_zone_install(void);
 acacia_status_code acacia_zone_registry_begin_registration(const uint8_t* owner_ptr, uint32_t owner_len, uint64_t* out);
 acacia_status_code acacia_zone_registry_register(uint64_t batch, const uint8_t* schema_ptr, uint32_t schema_len, uint64_t* out);

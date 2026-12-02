@@ -41399,7 +41399,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-    /// <summary>Read a 2D zone's authored fields.</summary>
+    /// <summary>Read a 2D zone's authored header and active scalar slots.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_zone2d_get_native(Entity entity, IntPtr @out);
@@ -41421,21 +41421,43 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Update a 2D zone's authored fields in place; never inserts the component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_set")]
+    /// <summary>Copy a 2D zone polygon's points if the component revision still matches.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_get_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone2d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_zone2d_get_points_native(Entity entity, ulong expected_revision, IntPtr out_points, uint capacity, IntPtr out_required);
 
-    internal static StatusCode acacia_zone2d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_zone2d_get_points(Entity entity, ulong expected_revision, IntPtr out_points, uint capacity, IntPtr out_required)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_zone2d_set_native(entity, data);
+            return acacia_zone2d_get_points_native(entity, expected_revision, out_points, capacity, out_required);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_zone2d_set_native(entity, data);
+            return acacia_zone2d_get_points_native(entity, expected_revision, out_points, capacity, out_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.SnapshotRead, "acacia_zone2d_get_points", __ffiStart);
+        }
+    }
+
+    /// <summary>Validate and update a 2D zone's authored fields in place; never inserts the component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone2d_set_native(Entity entity, IntPtr data, IntPtr points, uint point_count);
+
+    internal static StatusCode acacia_zone2d_set(Entity entity, IntPtr data, IntPtr points, uint point_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone2d_set_native(entity, data, points, point_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone2d_set_native(entity, data, points, point_count);
         }
         finally
         {
@@ -41443,7 +41465,7 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Read a 3D zone's authored fields.</summary>
+    /// <summary>Read a 3D zone's authored header and active scalar slots.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_zone3d_get_native(Entity entity, IntPtr @out);
@@ -41465,25 +41487,223 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Update a 3D zone's authored fields in place; never inserts the component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_set")]
+    /// <summary>Copy a 3D zone convex hull's points if the component revision still matches.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_get_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone3d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_zone3d_get_points_native(Entity entity, ulong expected_revision, IntPtr out_points, uint capacity, IntPtr out_required);
 
-    internal static StatusCode acacia_zone3d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_zone3d_get_points(Entity entity, ulong expected_revision, IntPtr out_points, uint capacity, IntPtr out_required)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_zone3d_set_native(entity, data);
+            return acacia_zone3d_get_points_native(entity, expected_revision, out_points, capacity, out_required);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_zone3d_set_native(entity, data);
+            return acacia_zone3d_get_points_native(entity, expected_revision, out_points, capacity, out_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.SnapshotRead, "acacia_zone3d_get_points", __ffiStart);
+        }
+    }
+
+    /// <summary>Validate and update a 3D zone's authored fields in place; never inserts the component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone3d_set_native(Entity entity, IntPtr data, IntPtr points, uint point_count);
+
+    internal static StatusCode acacia_zone3d_set(Entity entity, IntPtr data, IntPtr points, uint point_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone3d_set_native(entity, data, points, point_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone3d_set_native(entity, data, points, point_count);
         }
         finally
         {
             FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone3d_set", __ffiStart);
+        }
+    }
+
+    /// <summary>Prepare a 2D zone shape under the given placement into a reusable native handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_geometry2d_prepare")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_geometry2d_prepare_native(FfiZoneShape2D shape, Vec2 size, float radius, float half_height, IntPtr points, uint point_count, Vec2 translation, float rotation, Vec2 scale, IntPtr @out);
+
+    internal static StatusCode acacia_zone_geometry2d_prepare(FfiZoneShape2D shape, Vec2 size, float radius, float half_height, IntPtr points, uint point_count, Vec2 translation, float rotation, Vec2 scale, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_geometry2d_prepare_native(shape, size, radius, half_height, points, point_count, translation, rotation, scale, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_geometry2d_prepare_native(shape, size, radius, half_height, points, point_count, translation, rotation, scale, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry2d_prepare", __ffiStart);
+        }
+    }
+
+    /// <summary>Project a 2D point against a prepared 2D zone geometry handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_geometry2d_project")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_geometry2d_project_native(ulong geometry, Vec2 point, IntPtr @out);
+
+    internal static StatusCode acacia_zone_geometry2d_project(ulong geometry, Vec2 point, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_geometry2d_project_native(geometry, point, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_geometry2d_project_native(geometry, point, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry2d_project", __ffiStart);
+        }
+    }
+
+    /// <summary>Query the finite world-space bounds of a prepared 2D zone geometry handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_geometry2d_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_geometry2d_bounds_native(ulong geometry, IntPtr out_has_bounds, IntPtr out_bounds);
+
+    internal static StatusCode acacia_zone_geometry2d_bounds(ulong geometry, IntPtr out_has_bounds, IntPtr out_bounds)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_geometry2d_bounds_native(geometry, out_has_bounds, out_bounds);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_geometry2d_bounds_native(geometry, out_has_bounds, out_bounds);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry2d_bounds", __ffiStart);
+        }
+    }
+
+    /// <summary>Release a prepared 2D zone geometry handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_geometry2d_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_geometry2d_release_native(ulong geometry);
+
+    internal static StatusCode acacia_zone_geometry2d_release(ulong geometry)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_geometry2d_release_native(geometry);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_geometry2d_release_native(geometry);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry2d_release", __ffiStart);
+        }
+    }
+
+    /// <summary>Prepare a 3D zone shape under the given placement into a reusable native handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_geometry3d_prepare")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_geometry3d_prepare_native(FfiZoneShape3D shape, Vec3 size, float radius, float half_height, IntPtr points, uint point_count, Vec3 translation, Quat rotation, Vec3 scale, IntPtr @out);
+
+    internal static StatusCode acacia_zone_geometry3d_prepare(FfiZoneShape3D shape, Vec3 size, float radius, float half_height, IntPtr points, uint point_count, Vec3 translation, Quat rotation, Vec3 scale, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_geometry3d_prepare_native(shape, size, radius, half_height, points, point_count, translation, rotation, scale, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_geometry3d_prepare_native(shape, size, radius, half_height, points, point_count, translation, rotation, scale, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry3d_prepare", __ffiStart);
+        }
+    }
+
+    /// <summary>Project a 3D point against a prepared 3D zone geometry handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_geometry3d_project")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_geometry3d_project_native(ulong geometry, Vec3 point, IntPtr @out);
+
+    internal static StatusCode acacia_zone_geometry3d_project(ulong geometry, Vec3 point, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_geometry3d_project_native(geometry, point, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_geometry3d_project_native(geometry, point, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry3d_project", __ffiStart);
+        }
+    }
+
+    /// <summary>Query the finite world-space bounds of a prepared 3D zone geometry handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_geometry3d_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_geometry3d_bounds_native(ulong geometry, IntPtr out_has_bounds, IntPtr out_bounds);
+
+    internal static StatusCode acacia_zone_geometry3d_bounds(ulong geometry, IntPtr out_has_bounds, IntPtr out_bounds)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_geometry3d_bounds_native(geometry, out_has_bounds, out_bounds);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_geometry3d_bounds_native(geometry, out_has_bounds, out_bounds);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry3d_bounds", __ffiStart);
+        }
+    }
+
+    /// <summary>Release a prepared 3D zone geometry handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_geometry3d_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_geometry3d_release_native(ulong geometry);
+
+    internal static StatusCode acacia_zone_geometry3d_release(ulong geometry)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_geometry3d_release_native(geometry);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_geometry3d_release_native(geometry);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry3d_release", __ffiStart);
         }
     }
 

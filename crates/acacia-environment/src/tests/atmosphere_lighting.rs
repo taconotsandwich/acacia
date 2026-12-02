@@ -104,8 +104,9 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     world.insert(
         zone,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(10.0),
+            shape: ZoneShape3D::Box {
+                size: Vec3::splat(10.0),
+            },
             weight: 0.5,
             layers: 1,
             profile,

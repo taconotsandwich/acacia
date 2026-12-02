@@ -103,8 +103,9 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 app.world.insert(
                                     zone,
                                     Zone3D {
-                                        shape: ZoneShape3D::Box,
-                                        box_size: Vec3::splat(20.0),
+                                        shape: ZoneShape3D::Box {
+                                            size: Vec3::splat(20.0),
+                                        },
                                         layers: 1,
                                         profile,
                                         ..Default::default()

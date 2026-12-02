@@ -28,8 +28,7 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
     fixture.scene.app.world.insert(
         entity,
         Zone3D {
-            shape: ZoneShape3D::Sphere,
-            sphere_radius: radius,
+            shape: ZoneShape3D::Sphere { radius },
             weight,
             layers: 2,
             profile,

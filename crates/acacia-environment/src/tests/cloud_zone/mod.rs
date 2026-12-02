@@ -90,8 +90,7 @@ fn view_coverage_uses_each_output_query_and_capture_uses_the_stable_origin() {
         &mut world,
         coverage(0.8),
         Zone3D {
-            shape: ZoneShape3D::Sphere,
-            sphere_radius: 2.0,
+            shape: ZoneShape3D::Sphere { radius: 2.0 },
             layers: 2,
             ..Default::default()
         },
@@ -147,8 +146,7 @@ fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
         &mut world,
         coverage(0.8),
         Zone3D {
-            shape: ZoneShape3D::Sphere,
-            sphere_radius: 2.0,
+            shape: ZoneShape3D::Sphere { radius: 2.0 },
             blend_distance: 2.0,
             weight: 0.5,
             priority: 10,

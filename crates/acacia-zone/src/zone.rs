@@ -1,12 +1,15 @@
-//! What zones of either dimension share: the blend factor, what evaluation
-//! reads from a zone, and the node descriptor registration.
+//! Shared zone abstractions: falloff, evaluation traits, node descriptors,
+//! and array-of-vector encoding helpers.
 
 use std::sync::Arc;
 
+use acacia_binary::{Table, Value};
 use acacia_core::ComponentTypeId;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
-use acacia_node::{DeserializeFn, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry};
+use acacia_node::{
+    DescriptorField, DeserializeFn, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeError,
+};
 
 use crate::profile::ZoneProfile;
 
@@ -34,17 +37,21 @@ pub(crate) trait Zone: Component + NodeComponent {
     /// the same priority.
     fn is_global(&self) -> bool;
 
-    /// World-space distance from `point` to the zone's shape: zero inside,
-    /// and always zero for a global zone. `None` when a shaped zone has no
-    /// transform to place it.
-    fn distance(&self, point: Self::Point, transform: Option<&Self::Transform>) -> Option<f32>;
+    /// World-space distance from `point` to the prepared zone shape: zero
+    /// inside, and always zero for a global zone. `None` when a shaped zone has
+    /// no valid transform or valid geometry.
+    fn prepared_distance(&self, point: Self::Point, transform: Option<&Self::Transform>) -> Option<f32>;
 }
 
 /// How strongly a zone applies at `distance` from its shape:
-/// `weight * (1 - saturate(distance / blend_distance))`, with the weight
-/// clamped to [0, 1]. A blend distance of zero is a hard edge.
+/// `weight * (1 - saturate(distance / blend_distance))`, with finite weights
+/// clamped to [0, 1]. A non-positive finite blend distance is a hard edge;
+/// non-finite parameters contribute 0.
 pub(crate) fn blend_factor(weight: f32, blend_distance: f32, distance: f32) -> f32 {
-    let weight = if weight.is_nan() { 0.0 } else { weight.clamp(0.0, 1.0) };
+    if !weight.is_finite() || !blend_distance.is_finite() || !distance.is_finite() {
+        return 0.0;
+    }
+    let weight = weight.clamp(0.0, 1.0);
     if blend_distance > 0.0 {
         weight * (1.0 - (distance / blend_distance).clamp(0.0, 1.0))
     } else if distance <= 0.0 {
@@ -76,4 +83,50 @@ pub(crate) fn register_descriptor<Z: Zone>(registry: &mut NodeComponentRegistry)
     #[cfg(any(feature = "authoring", test))]
     let registration = acacia_node::node_component::with_authoring_codecs::<Z>(registration);
     registry.register_custom(registration);
+}
+
+pub(crate) fn shape_error(component: &str, field: &str, message: impl Into<String>) -> NodeError {
+    NodeError::ComponentDeserialize {
+        component: component.to_string(),
+        message: format!("field '{field}' {}", message.into()),
+    }
+}
+
+pub(crate) fn encode_coords<const N: usize>(coords: [f32; N]) -> Value {
+    Value::Array(coords.into_iter().map(|c| c.encode_field()).collect())
+}
+
+pub(crate) fn decode_coords<const N: usize>(
+    component: &str,
+    field: &str,
+    value: &Value,
+) -> Result<[f32; N], NodeError> {
+    let Some(items) = value.as_array() else {
+        return Err(shape_error(component, field, format!("must be a {N}-element array")));
+    };
+    if items.len() != N {
+        return Err(shape_error(component, field, format!("must have {N} elements")));
+    }
+    let mut out = [0.0_f32; N];
+    for (slot, item) in out.iter_mut().zip(items) {
+        *slot = f32::decode_field(component, field, item)?;
+    }
+    Ok(out)
+}
+
+pub(crate) fn decode_coord_list<const N: usize>(
+    component: &str,
+    field: &str,
+    table: &Table,
+) -> Result<Vec<[f32; N]>, NodeError> {
+    let Some(value) = table.get(field) else {
+        return Ok(Vec::new());
+    };
+    let Some(items) = value.as_array() else {
+        return Err(shape_error(component, field, "must be an array"));
+    };
+    items
+        .iter()
+        .map(|item| decode_coords::<N>(component, field, item))
+        .collect()
 }

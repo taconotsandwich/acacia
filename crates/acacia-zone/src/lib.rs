@@ -6,6 +6,10 @@ mod error;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod evaluate;
 mod field_block;
+#[cfg(feature = "dimension-2d")]
+mod geometry2d;
+#[cfg(feature = "dimension-3d")]
+mod geometry3d;
 mod loader;
 mod native_schemas;
 #[doc(hidden)]
@@ -14,6 +18,8 @@ mod profile;
 mod profile_document;
 mod registry;
 mod schema;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod validation;
 mod value;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod zone;
@@ -24,6 +30,10 @@ mod zone3d;
 
 pub use error::{ZoneError, ZoneErrorCode};
 pub use field_block::ZoneFieldBlock;
+#[cfg(feature = "dimension-2d")]
+pub use geometry2d::{ZoneBounds2D, ZoneGeometry2D, ZoneProjection2D, ZoneShape2D};
+#[cfg(feature = "dimension-3d")]
+pub use geometry3d::{ZoneBounds3D, ZoneGeometry3D, ZoneProjection3D, ZoneShape3D};
 pub use profile::ZoneProfile;
 pub use registry::{ZoneOverride, ZoneOverrideRegistry, ZoneRegistration, ZoneType};
 pub use schema::{
@@ -31,12 +41,14 @@ pub use schema::{
 };
 pub use value::{ZoneBlend, ZoneValue};
 #[cfg(feature = "dimension-2d")]
-pub use zone2d::{Zone2D, ZoneShape2D, register_zone2d_descriptor};
+pub use zone2d::Zone2D;
 #[cfg(feature = "dimension-3d")]
-pub use zone3d::{Zone3D, ZoneShape3D, register_zone3d_descriptor};
+pub use zone3d::Zone3D;
 
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_node::NodeComponentRegistry;
 
 pub struct Zones;
 
@@ -54,7 +66,25 @@ impl Zones {
             server.register_loader(loader::ZoneProfileLoader::new(registry));
         }
     }
+
+    #[cfg(feature = "dimension-2d")]
+    pub fn register_zone2d_descriptor(registry: &mut NodeComponentRegistry) {
+        zone2d::register(registry);
+    }
+
+    #[cfg(feature = "dimension-3d")]
+    pub fn register_zone3d_descriptor(registry: &mut NodeComponentRegistry) {
+        zone3d::register(registry);
+    }
 }
+
+#[cfg(all(test, feature = "dimension-2d"))]
+#[path = "tests/geometry2d.rs"]
+mod geometry2d_tests;
+
+#[cfg(all(test, feature = "dimension-3d"))]
+#[path = "tests/geometry3d.rs"]
+mod geometry3d_tests;
 
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "tests/mod.rs"]

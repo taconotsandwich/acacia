@@ -72,12 +72,11 @@ fn blend<Z: Zone, T: ZoneOverride>(world: &World, point: Z::Point, layers: u32, 
         if common.layers & layers == 0 {
             return;
         }
-        let Some(distance) = zone.distance(point, transform) else {
+        let Some(distance) = zone.prepared_distance(point, transform) else {
             return;
         };
         let factor = blend_factor(common.weight, common.blend_distance, distance);
-        // A degenerate transform yields a NaN distance, and so a NaN factor.
-        if factor.is_nan() || factor <= 0.0 {
+        if factor <= 0.0 {
             return;
         }
         let Some(profile) = common.profile.get() else {
