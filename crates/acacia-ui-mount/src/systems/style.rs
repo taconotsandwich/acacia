@@ -17,9 +17,9 @@ use acacia_ui_api::motion::{
 };
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::{
-    ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment, PlayState,
-    PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver, Stylesheet, Viewport,
-    any_rule_targets, damage_between,
+    ColorScheme, ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment,
+    PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver, Stylesheet,
+    Viewport, any_rule_targets, damage_between,
 };
 
 use restyle::{
@@ -47,6 +47,8 @@ pub struct UiMediaPreferences {
     pub hover: HoverKind,
     /// Whether the reader asked for less motion.
     pub reduced_motion: bool,
+    /// The reader's preferred color scheme.
+    pub color_scheme: ColorScheme,
 }
 
 impl Resource for UiMediaPreferences {}
@@ -321,6 +323,7 @@ pub(crate) fn media_for_canvas(
         pointer: preferences.pointer,
         hover: preferences.hover,
         reduced_motion: preferences.reduced_motion,
+        color_scheme: preferences.color_scheme,
     }
 }
 

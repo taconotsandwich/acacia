@@ -1,16 +1,17 @@
 //! Reading a `@media` prelude into the questions it asks.
 //!
-//! The grammar is the one CSS states: a comma-separated list of queries, each
-//! either a media type with an optional condition on it or a condition of its
-//! own, where `and` and `or` may not be mixed at one level without
-//! parentheses. A prelude this cannot read is refused rather than repaired, so
-//! the rules under it are dropped with a diagnostic instead of quietly
-//! applying everywhere.
+//! The grammar implements Media Queries Level 4: a comma-separated list of
+//! queries, each either a media type with an optional condition on it or a
+//! condition of its own, where `and` and `or` may not be mixed at one level
+//! without parentheses and features support range comparisons (`<`, `<=`, `=`,
+//! `>=`, `>`) as well as chained bounds like `(400px < width < 800px)`.
+//! Individual malformed comma-separated items in a `@media` list degrade
+//! forgivingly to `not all`; a completely unreadable single query is refused.
 
-use cssparser::{ParseError, Parser, Token};
+use cssparser::{Delimiter, ParseError, Parser, Token};
 
 use super::container::{ContainerCondition, is_reserved_container_name};
-use super::{Bound, Feature, HoverKind, MediaCondition, Node, Orientation, PointerPrecision};
+use super::{Bound, ColorScheme, Feature, HoverKind, MediaCondition, Node, Orientation, PointerPrecision};
 use crate::units::{INITIAL_FONT_SIZE, Side};
 
 /// Physical pixels per inch that one layout pixel is worth, which is what a
@@ -22,14 +23,41 @@ const CENTIMETRES_PER_INCH: f32 = 2.54;
 
 /// Read a media query list: the queries a prelude names, any one of which is
 /// enough for the rules under it to apply.
+///
+/// Comma-separated items are parsed forgivingly per Media Queries Level 4: an
+/// individual malformed branch evaluates as `not all` without discarding valid
+/// siblings. If there is only a single item (no commas) and it fails to parse,
+/// `Err(())` is returned so author diagnostics still flag broken blocks.
 pub(crate) fn media_condition<'i>(input: &mut Parser<'i>) -> Result<MediaCondition, ()> {
-    let mut queries = vec![query(input)?];
-    while input.try_parse(|i| i.expect_comma()).is_ok() {
-        queries.push(query(input)?);
+    input.skip_whitespace();
+    if input.is_exhausted() {
+        return Err(());
     }
-    let root = Node::any(queries);
-    root.validate(false).map_err(|_| ())?;
-    Ok(MediaCondition::new(root))
+    let mut item_count = 0usize;
+    let mut queries = Vec::new();
+    loop {
+        item_count += 1;
+        input.skip_whitespace();
+        let parsed = input.parse_until_before(Delimiter::Comma, |segment| -> Result<Node, ParseError<()>> {
+            let node = query(segment).map_err(|()| ParseError::custom(()))?;
+            node.validate(false).map_err(|_| ParseError::custom(()))?;
+            Ok(node)
+        });
+        if let Ok(node) = parsed {
+            queries.push(node);
+        }
+        match input.next() {
+            Ok(Token::Comma) => continue,
+            Err(_) => break,
+            Ok(_) => unreachable!(),
+        }
+    }
+    if queries.is_empty() {
+        return (item_count > 1)
+            .then(|| MediaCondition::new(Node::Constant(false)))
+            .ok_or(());
+    }
+    Ok(MediaCondition::new(Node::any(queries)))
 }
 
 /// One query: a media type with an optional condition on it, or a condition.
@@ -183,7 +211,7 @@ fn in_parens<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Node, ()> {
 /// What stands inside a pair of parentheses: a feature, or a nested condition.
 fn enclosed<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Node, ()> {
     if let Ok(feature) = input.try_parse(|input| feature(input, nesting)) {
-        return Ok(Node::Feature(feature));
+        return Ok(feature);
     }
     condition(input, nesting.nested())
 }
@@ -208,6 +236,50 @@ impl Comparison {
     }
 }
 
+/// Range comparison operators in Media Queries Level 4.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RangeOp {
+    Lt,
+    Le,
+    Eq,
+    Ge,
+    Gt,
+}
+
+impl RangeOp {
+    /// Convert a `feature <op> value` comparison into a [`Bound`].
+    fn to_bound(self, value: f32) -> Bound {
+        match self {
+            RangeOp::Lt => Bound::Below(value),
+            RangeOp::Le => Bound::Max(value),
+            RangeOp::Eq => Bound::Exact(value),
+            RangeOp::Ge => Bound::Min(value),
+            RangeOp::Gt => Bound::Above(value),
+        }
+    }
+
+    /// Flip `value <op> feature` into the equivalent `feature <op'> value`.
+    fn flipped(self) -> Self {
+        match self {
+            RangeOp::Lt => RangeOp::Gt,
+            RangeOp::Le => RangeOp::Ge,
+            RangeOp::Eq => RangeOp::Eq,
+            RangeOp::Ge => RangeOp::Le,
+            RangeOp::Gt => RangeOp::Lt,
+        }
+    }
+
+    /// Whether `self` and `next` point in the same inequality direction for a
+    /// chained `(v1 < feature < v2)` or `(v1 > feature > v2)` range.
+    fn can_chain_with(self, next: Self) -> bool {
+        matches!(
+            (self, next),
+            (RangeOp::Lt | RangeOp::Le, RangeOp::Lt | RangeOp::Le)
+                | (RangeOp::Gt | RangeOp::Ge, RangeOp::Gt | RangeOp::Ge)
+        )
+    }
+}
+
 /// Split a feature name into how it compares and what it names.
 fn comparison(name: &str) -> (Comparison, &str) {
     if let Some(base) = name.strip_prefix("min-") {
@@ -219,14 +291,66 @@ fn comparison(name: &str) -> (Comparison, &str) {
     }
 }
 
-/// Read one feature: a name, and what it asks of the fact it names.
-fn feature<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Feature, ()> {
-    let name = input.expect_ident().map_err(|_| ())?.to_ascii_lowercase();
-    if input.try_parse(|i| i.expect_colon()).is_err() {
-        return boolean_feature(&name, nesting);
+/// Read one range comparison operator (`<`, `<=`, `=`, `>=`, `>`).
+///
+/// Multi-character operators require no intervening whitespace or comments
+/// between the comparison sign and `=`.
+fn range_op<'i>(input: &mut Parser<'i>) -> Result<RangeOp, ()> {
+    let token = input.next().map_err(|_| ())?;
+    match *token {
+        Token::Delim('=') => Ok(RangeOp::Eq),
+        Token::Delim('<') => Ok(if consume_adjacent_equals(input) {
+            RangeOp::Le
+        } else {
+            RangeOp::Lt
+        }),
+        Token::Delim('>') => Ok(if consume_adjacent_equals(input) {
+            RangeOp::Ge
+        } else {
+            RangeOp::Gt
+        }),
+        _ => Err(()),
     }
-    let (compare, base) = comparison(&name);
-    let base = feature_name(base, nesting).ok_or(())?;
+}
+
+/// Consume an immediately adjacent `=` delim token (no whitespace/comments).
+fn consume_adjacent_equals<'i>(input: &mut Parser<'i>) -> bool {
+    input
+        .try_parse(|i| match i.next_including_whitespace_and_comments() {
+            Ok(Token::Delim('=')) => Ok(()),
+            _ => Err(()),
+        })
+        .is_ok()
+}
+
+/// Read one feature: plain `name: value`, boolean `name`, or Level 4 range syntax.
+fn feature<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Node, ()> {
+    if let Ok(node) = input.try_parse(|i| ident_headed_feature(i, nesting)) {
+        return Ok(node);
+    }
+    value_headed_range(input, nesting)
+}
+
+/// Read a feature starting with a feature identifier.
+fn ident_headed_feature<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Node, ()> {
+    let name = input.expect_ident().map_err(|_| ())?.to_ascii_lowercase();
+    if input.try_parse(|i| i.expect_colon()).is_ok() {
+        let (compare, base) = comparison(&name);
+        let base = feature_name(base, nesting).ok_or(())?;
+        return Ok(Node::Feature(plain_feature(input, base, compare)?));
+    }
+    if let Ok(op) = input.try_parse(range_op) {
+        let base = feature_name(&name, nesting).ok_or(())?;
+        return Ok(Node::Feature(range_rhs_feature(input, base, op)?));
+    }
+    if !input.is_exhausted() {
+        return Err(());
+    }
+    boolean_feature(&name, nesting).map(Node::Feature)
+}
+
+/// Read a plain `name: value` (possibly `min-`/`max-`) feature after `:`.
+fn plain_feature<'i>(input: &mut Parser<'i>, base: &str, compare: Comparison) -> Result<Feature, ()> {
     if let Some(side) = Side::inset_named(base) {
         return Ok(Feature::SafeAreaInset(side, compare.of(length(input)?)));
     }
@@ -241,8 +365,100 @@ fn feature<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Feature, ()> 
         "pointer" => Ok(Feature::Pointer(Some(keyword(input, pointer)?))),
         "hover" => Ok(Feature::Hover(Some(keyword(input, hover)?))),
         "prefers-reduced-motion" => Ok(Feature::ReducedMotion(Some(keyword(input, reduced_motion)?))),
+        "prefers-color-scheme" => Ok(Feature::ColorScheme(Some(keyword(input, color_scheme)?))),
         _ => Err(()),
     }
+}
+
+/// Read `<mf-value>` for a range-capable feature `base` and apply `op`.
+fn range_rhs_feature<'i>(input: &mut Parser<'i>, base: &str, op: RangeOp) -> Result<Feature, ()> {
+    let bound = |value| op.to_bound(value);
+    if let Some(side) = Side::inset_named(base) {
+        return Ok(Feature::SafeAreaInset(side, bound(length(input)?)));
+    }
+    match base {
+        "width" => Ok(Feature::Width(bound(length(input)?))),
+        "height" => Ok(Feature::Height(bound(length(input)?))),
+        "aspect-ratio" => Ok(Feature::AspectRatio(bound(ratio(input)?))),
+        "resolution" => Ok(Feature::Resolution(bound(resolution(input)?))),
+        _ => Err(()),
+    }
+}
+
+/// Untyped LHS value parsed before the feature name is known in `<value> <op> <name>`.
+enum RawRangeValue {
+    Length(f32),
+    Resolution(f32),
+    Ratio(f32),
+    ZeroNumber,
+}
+
+/// Parse `<mf-value>` in the leading position of a range comparison.
+fn raw_range_value<'i>(input: &mut Parser<'i>) -> Result<RawRangeValue, ()> {
+    let token = input.next().map_err(|_| ())?.clone();
+    match token {
+        Token::Dimension { value, ref unit, .. } => {
+            if let Some(px) = crate::dimension::in_absolute_length_unit(value, unit) {
+                Ok(RawRangeValue::Length(px))
+            } else if unit.eq_ignore_ascii_case("em") || unit.eq_ignore_ascii_case("rem") {
+                Ok(RawRangeValue::Length(value * INITIAL_FONT_SIZE))
+            } else if let Some(dppx) = parse_resolution_unit(value, unit) {
+                Ok(RawRangeValue::Resolution(dppx))
+            } else {
+                Err(())
+            }
+        }
+        Token::Number { value, .. } => {
+            if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+                let denom = input.expect_number().map_err(|_| ())?;
+                let r = compute_ratio(value, denom)?;
+                Ok(RawRangeValue::Ratio(r))
+            } else if value == 0.0 {
+                Ok(RawRangeValue::ZeroNumber)
+            } else {
+                Ok(RawRangeValue::Ratio(compute_ratio(value, 1.0)?))
+            }
+        }
+        _ => Err(()),
+    }
+}
+
+/// Construct a [`Feature`] from a parsed [`RawRangeValue`] once `base` is known.
+fn raw_into_feature(base: &str, bound_op: RangeOp, raw: RawRangeValue) -> Result<Feature, ()> {
+    if let Some(side) = Side::inset_named(base) {
+        return match raw {
+            RawRangeValue::Length(px) => Ok(Feature::SafeAreaInset(side, bound_op.to_bound(px))),
+            RawRangeValue::ZeroNumber => Ok(Feature::SafeAreaInset(side, bound_op.to_bound(0.0))),
+            _ => Err(()),
+        };
+    }
+    match (base, raw) {
+        ("width", RawRangeValue::Length(px)) => Ok(Feature::Width(bound_op.to_bound(px))),
+        ("width", RawRangeValue::ZeroNumber) => Ok(Feature::Width(bound_op.to_bound(0.0))),
+        ("height", RawRangeValue::Length(px)) => Ok(Feature::Height(bound_op.to_bound(px))),
+        ("height", RawRangeValue::ZeroNumber) => Ok(Feature::Height(bound_op.to_bound(0.0))),
+        ("aspect-ratio", RawRangeValue::Ratio(r)) => Ok(Feature::AspectRatio(bound_op.to_bound(r))),
+        ("aspect-ratio", RawRangeValue::ZeroNumber) => Ok(Feature::AspectRatio(bound_op.to_bound(0.0))),
+        ("resolution", RawRangeValue::Resolution(dppx)) => Ok(Feature::Resolution(bound_op.to_bound(dppx))),
+        _ => Err(()),
+    }
+}
+
+/// Read `<value> <op1> <name>` or `<value> <op1> <name> <op2> <value>`.
+fn value_headed_range<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Node, ()> {
+    let lhs = raw_range_value(input)?;
+    let op1 = range_op(input)?;
+    let name = input.expect_ident().map_err(|_| ())?.to_ascii_lowercase();
+    let base = feature_name(&name, nesting).ok_or(())?;
+    let first = raw_into_feature(base, op1.flipped(), lhs)?;
+    if let Ok(op2) = input.try_parse(range_op) {
+        if !op1.can_chain_with(op2) {
+            return Err(());
+        }
+        let second = range_rhs_feature(input, base, op2)?;
+        return Ok(Node::all(vec![Node::Feature(first), Node::Feature(second)]));
+    }
+    Ok(Node::Feature(first))
 }
 
 /// The fact `base` names where it is written, or `None` when it names nothing
@@ -282,6 +498,7 @@ fn boolean_feature(name: &str, nesting: Nesting) -> Result<Feature, ()> {
         "pointer" => Ok(Feature::Pointer(None)),
         "hover" => Ok(Feature::Hover(None)),
         "prefers-reduced-motion" => Ok(Feature::ReducedMotion(None)),
+        "prefers-color-scheme" => Ok(Feature::ColorScheme(None)),
         _ => Err(()),
     }
 }
@@ -325,6 +542,14 @@ fn reduced_motion(written: &str) -> Option<bool> {
     }
 }
 
+fn color_scheme(written: &str) -> Option<ColorScheme> {
+    match written {
+        "light" => Some(ColorScheme::Light),
+        "dark" => Some(ColorScheme::Dark),
+        _ => None,
+    }
+}
+
 /// Read a length in layout pixels.
 ///
 /// A font-relative length here is a multiple of the initial font size: the
@@ -347,6 +572,15 @@ fn length<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     }
 }
 
+/// Validate and divide a `<ratio>` numerator and denominator.
+fn compute_ratio(width: f32, height: f32) -> Result<f32, ()> {
+    if width < 0.0 || height <= 0.0 {
+        return Err(());
+    }
+    let ratio = width / height;
+    (ratio.is_finite() && ratio >= 0.0).then_some(ratio).ok_or(())
+}
+
 /// Read a ratio: `<number>` or `<number> / <number>`, as the number it works
 /// out to.
 fn ratio<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
@@ -356,25 +590,27 @@ fn ratio<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     } else {
         1.0
     };
-    let ratio = width / height;
-    (ratio.is_finite() && ratio >= 0.0).then_some(ratio).ok_or(())
+    compute_ratio(width, height)
+}
+
+/// Convert a dimension with resolution unit to dppx.
+fn parse_resolution_unit(value: f32, unit: &str) -> Option<f32> {
+    if unit.eq_ignore_ascii_case("dppx") || unit.eq_ignore_ascii_case("x") {
+        Some(value)
+    } else if unit.eq_ignore_ascii_case("dpi") {
+        Some(value / DOTS_PER_INCH)
+    } else if unit.eq_ignore_ascii_case("dpcm") {
+        Some(value * CENTIMETRES_PER_INCH / DOTS_PER_INCH)
+    } else {
+        None
+    }
 }
 
 /// Read a resolution, in physical pixels per layout pixel.
 fn resolution<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension { value, ref unit, .. } => {
-            if unit.eq_ignore_ascii_case("dppx") || unit.eq_ignore_ascii_case("x") {
-                Ok(value)
-            } else if unit.eq_ignore_ascii_case("dpi") {
-                Ok(value / DOTS_PER_INCH)
-            } else if unit.eq_ignore_ascii_case("dpcm") {
-                Ok(value * CENTIMETRES_PER_INCH / DOTS_PER_INCH)
-            } else {
-                Err(())
-            }
-        }
+        Token::Dimension { value, ref unit, .. } => parse_resolution_unit(value, unit).ok_or(()),
         _ => Err(()),
     }
 }

@@ -49,6 +49,26 @@ impl PointerPrecision {
     }
 }
 
+/// The reader's preferred color scheme for the document surface.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ColorScheme {
+    /// Light background with dark ink (the default when the platform reports nothing).
+    #[default]
+    Light,
+    /// Dark background with light ink.
+    Dark,
+}
+
+impl ColorScheme {
+    /// The keyword this is written as.
+    fn keyword(self) -> &'static str {
+        match self {
+            ColorScheme::Light => "light",
+            ColorScheme::Dark => "dark",
+        }
+    }
+}
+
 /// Whether the reader can hover over the document without committing to a
 /// press.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,12 +144,15 @@ pub struct MediaEnvironment {
     pub hover: HoverKind,
     /// Whether the reader asked for less motion.
     pub reduced_motion: bool,
+    /// The reader's preferred color scheme.
+    pub color_scheme: ColorScheme,
 }
 
 impl Default for MediaEnvironment {
     /// An ordinary desktop surface that has no window yet: a mouse that
     /// hovers, pixels that are worth one apiece, no request for less motion,
-    /// nothing drawn over the document, and nothing to lay it out in.
+    /// a light color scheme, nothing drawn over the document, and nothing to
+    /// lay it out in.
     fn default() -> Self {
         Self {
             viewport: Viewport::ZERO,
@@ -139,6 +162,7 @@ impl Default for MediaEnvironment {
             pointer: PointerPrecision::default(),
             hover: HoverKind::default(),
             reduced_motion: false,
+            color_scheme: ColorScheme::default(),
         }
     }
 }
@@ -167,6 +191,7 @@ impl MediaEnvironment {
             MediaFacts::KEYBOARD_INSET,
             self.keyboard_inset_bottom != other.keyboard_inset_bottom,
         );
+        facts.set(MediaFacts::COLOR_SCHEME, self.color_scheme != other.color_scheme);
         facts
     }
 }
@@ -178,7 +203,7 @@ bitflags::bitflags! {
     /// the surface reaches exactly the conditions that could answer
     /// differently because of it.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct MediaFacts: u8 {
+    pub struct MediaFacts: u16 {
         /// The width of the box the document is laid out in.
         const VIEWPORT_WIDTH = 1 << 0;
         /// Its height.
@@ -195,6 +220,8 @@ bitflags::bitflags! {
         const SAFE_AREA = 1 << 6;
         /// The bottom inset occupied by an on-screen keyboard.
         const KEYBOARD_INSET = 1 << 7;
+        /// The reader's preferred color scheme.
+        const COLOR_SCHEME = 1 << 8;
     }
 }
 
@@ -387,12 +414,16 @@ enum Bound {
     /// Written without a value, which asks whether the feature is worth
     /// anything at all.
     Any,
-    /// Written as `min-…`, which the value must reach.
+    /// Written as `min-…`, `>=`, or `lhs <=`, which the value must reach.
     Min(f32),
-    /// Written as `max-…`, which the value must not pass.
+    /// Written as `max-…`, `<=`, or `lhs >=`, which the value must not pass.
     Max(f32),
-    /// Written plainly, which the value must equal.
+    /// Written plainly or with `=`, which the value must equal.
     Exact(f32),
+    /// Written as `>` or `lhs <`, which the value must strictly exceed.
+    Above(f32),
+    /// Written as `<` or `lhs >`, which the value must fall strictly below.
+    Below(f32),
 }
 
 impl Bound {
@@ -403,17 +434,8 @@ impl Bound {
             Bound::Min(bound) => value >= bound,
             Bound::Max(bound) => value <= bound,
             Bound::Exact(bound) => value == bound,
-        }
-    }
-
-    /// The prefix the bound is written with, and the value it compares
-    /// against when it has one.
-    fn parts(self) -> (&'static str, Option<f32>) {
-        match self {
-            Bound::Any => ("", None),
-            Bound::Min(bound) => ("min-", Some(bound)),
-            Bound::Max(bound) => ("max-", Some(bound)),
-            Bound::Exact(bound) => ("", Some(bound)),
+            Bound::Above(bound) => value > bound,
+            Bound::Below(bound) => value < bound,
         }
     }
 }
@@ -440,6 +462,8 @@ enum Feature {
     Hover(Option<HoverKind>),
     /// `prefers-reduced-motion`, where `Some(true)` is `reduce`.
     ReducedMotion(Option<bool>),
+    /// `prefers-color-scheme`.
+    ColorScheme(Option<ColorScheme>),
 }
 
 impl Feature {
@@ -463,6 +487,8 @@ impl Feature {
             Feature::Hover(Some(hover)) => environment.hover == hover,
             Feature::ReducedMotion(None) => environment.reduced_motion,
             Feature::ReducedMotion(Some(reduce)) => environment.reduced_motion == reduce,
+            Feature::ColorScheme(None) => true,
+            Feature::ColorScheme(Some(scheme)) => environment.color_scheme == scheme,
         }
     }
 
@@ -479,6 +505,7 @@ impl Feature {
             Feature::Pointer(_) => MediaFacts::POINTER,
             Feature::Hover(_) => MediaFacts::HOVER,
             Feature::ReducedMotion(_) => MediaFacts::REDUCED_MOTION,
+            Feature::ColorScheme(_) => MediaFacts::COLOR_SCHEME,
         }
     }
 }
@@ -510,16 +537,20 @@ impl fmt::Display for Feature {
                 "prefers-reduced-motion",
                 value.map(|reduce| if reduce { "reduce" } else { "no-preference" }),
             ),
+            Feature::ColorScheme(value) => write_keyword(f, "prefers-color-scheme", value.map(ColorScheme::keyword)),
         }
     }
 }
 
 /// Write a feature compared against a number, in the form it was written in.
 fn write_bound(f: &mut fmt::Formatter<'_>, name: &str, bound: Bound, unit: &str) -> fmt::Result {
-    let (prefix, value) = bound.parts();
-    match value {
-        Some(value) => write!(f, "({prefix}{name}: {value}{unit})"),
-        None => write!(f, "({name})"),
+    match bound {
+        Bound::Any => write!(f, "({name})"),
+        Bound::Min(value) => write!(f, "(min-{name}: {value}{unit})"),
+        Bound::Max(value) => write!(f, "(max-{name}: {value}{unit})"),
+        Bound::Exact(value) => write!(f, "({name}: {value}{unit})"),
+        Bound::Above(value) => write!(f, "({name} > {value}{unit})"),
+        Bound::Below(value) => write!(f, "({name} < {value}{unit})"),
     }
 }
 

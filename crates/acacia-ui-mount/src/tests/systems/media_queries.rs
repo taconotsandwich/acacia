@@ -117,3 +117,28 @@ fn the_pointer_the_application_reports_reaches_the_cascade() {
         "a preference stated after the first frame restyles what it decides"
     );
 }
+
+#[test]
+fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
+    let markup = r#"<html><head><style>
+        #panel { width: 10px; }
+        @media (prefers-color-scheme: dark) { #panel { width: 50px; } }
+        </style></head><body><div id="panel"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 400);
+    let panel = node_index(&world, entity, "#panel");
+    assert_eq!(
+        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        LengthPercentageAuto::Px(10.0)
+    );
+
+    world.insert_resource(crate::UiMediaPreferences {
+        color_scheme: acacia_ui_style::ColorScheme::Dark,
+        ..Default::default()
+    });
+    ui_style_resolution_system(&mut world);
+
+    assert_eq!(
+        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        LengthPercentageAuto::Px(50.0)
+    );
+}

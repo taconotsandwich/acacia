@@ -84,3 +84,30 @@ fn a_condition_reads_the_surface_and_not_the_element() {
     assert!((on_surface(css, portrait).color.r - 1.0).abs() < 0.01);
     assert!(on_surface(css, wide(800.0)).color.r < 0.01);
 }
+
+#[test]
+fn prefers_color_scheme_range_queries_and_forgiving_media_lists_work_in_cascade() {
+    let css = r#"
+        .x { width: 10px; }
+        @media (400px <= width <= 800px) and (prefers-color-scheme: dark) {
+            .x { width: 200px; }
+        }
+        @media (unsupported-query: 1), (width > 900px) {
+            .x { width: 300px; }
+        }
+    "#;
+    let light_mid = MediaEnvironment {
+        viewport: Viewport {
+            width: 600.0,
+            height: 600.0,
+        },
+        ..Default::default()
+    };
+    let dark_mid = MediaEnvironment {
+        color_scheme: crate::ColorScheme::Dark,
+        ..light_mid
+    };
+    assert_eq!(on_surface(css, light_mid).width, LengthPercentageAuto::Px(10.0));
+    assert_eq!(on_surface(css, dark_mid).width, LengthPercentageAuto::Px(200.0));
+    assert_eq!(on_surface(css, wide(1000.0)).width, LengthPercentageAuto::Px(300.0));
+}

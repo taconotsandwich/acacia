@@ -95,7 +95,7 @@ fn a_media_condition_the_reader_cannot_answer_drops_its_block() {
     // One it cannot is dropped where it is written, rather than applying its
     // rules on every surface as if nothing had been asked.
     for css in [
-        "@media (width >= 600px) { .x { color: red; } }",
+        "@media (unknown-feature: 600px) { .x { color: red; } }",
         "@media (min-width: 600) { .x { color: red; } }",
         "@media (min-width: 600px) and (hover: hover) or (pointer: fine) { .x { color: red; } }",
     ] {
@@ -107,6 +107,27 @@ fn a_media_condition_the_reader_cannot_answer_drops_its_block() {
         assert_eq!(diags.len(), 1, "one diagnostic for {css:?}");
         assert_eq!(diags[0].reason, CssDropReason::UnsupportedAtRule);
     }
+}
+
+#[test]
+fn forgiving_comma_separated_media_lists_keep_valid_branches() {
+    let css = r#"
+        @media (unknown-feature: 1), (min-width: 600px) { .a { color: red; } }
+        @media (min-width: 600), (prefers-color-scheme: dark) { .b { color: blue; } }
+        @media (bad1), (bad2) { .c { color: green; } }
+    "#;
+    let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+    assert!(diags.is_empty(), "valid sibling comma queries suppress at-rule drop: {diags:?}");
+    assert_eq!(sheet.rules.len(), 3);
+    assert_eq!(
+        sheet.rules[0].condition.as_ref().unwrap().to_string(),
+        "(min-width: 600px)"
+    );
+    assert_eq!(
+        sheet.rules[1].condition.as_ref().unwrap().to_string(),
+        "(prefers-color-scheme: dark)"
+    );
+    assert_eq!(sheet.rules[2].condition.as_ref().unwrap().to_string(), "not all");
 }
 
 #[test]

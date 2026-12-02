@@ -41,7 +41,7 @@ pub use dimension::{Angle, parse_angle, parse_time};
 pub use env::EnvError;
 pub use keyframes::{Animation, KeyframeBlock, KeyframesRule, animations};
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
-pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerPrecision};
+pub use media::{ColorScheme, HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerPrecision};
 pub use parser::{
     CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet, parse_container_condition,
     parse_inline_style, parse_inline_style_with_diagnostics, parse_media_condition, parse_style_rule, parse_stylesheet,

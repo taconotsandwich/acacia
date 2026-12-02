@@ -168,4 +168,15 @@ fn a_surface_query_does_not_name_a_container_axis() {
     // `inline-size` is a question about a box, and the surface is not one.
     assert!(parse_media_condition("(min-inline-size: 400px)").is_err());
     assert!(parse_media_condition("(block-size: 400px)").is_err());
+    // And container queries cannot read surface preferences like color scheme.
+    assert!(parse_container_condition("(prefers-color-scheme: dark)").is_err());
+}
+
+#[test]
+fn a_container_query_accepts_level_4_ranges() {
+    let range = container("(300px <= inline-size < 600px)");
+    assert!(!range.matches(&OneContainer::sized(ContainerType::InlineSize, 299.0, 100.0), 0));
+    assert!(range.matches(&OneContainer::sized(ContainerType::InlineSize, 300.0, 100.0), 0));
+    assert!(!range.matches(&OneContainer::sized(ContainerType::InlineSize, 600.0, 100.0), 0));
+    assert_eq!(container(&range.to_string()), range);
 }
