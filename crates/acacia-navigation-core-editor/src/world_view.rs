@@ -2,10 +2,11 @@
 //! View's app: it draws what the 2D and 3D navigation debug systems collect.
 
 use acacia_app::{App, Plugin};
+use acacia_core::Color;
 use acacia_ecs::{Phase, Res, ResMut};
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
+use acacia_gizmos::{COLLECT_GIZMOS_SET, GizmoDepthMode, GizmoGroup, Gizmos3D};
 use acacia_navigation::debug::{DebugArc, DebugPoint, NavDebugDrawBuffer};
-use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
 
 const SURFACE_LIFT: f32 = 0.02;
@@ -32,51 +33,52 @@ impl Plugin for NavigationEditorOverlayPlugin {
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "NavDebugDraw");
         app.schedule
             .configure_set_order(Phase::PreRender, "NavDebugDraw", "NavigationEditorOverlay");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "NavigationEditorOverlay", COLLECT_GIZMOS_SET);
     }
 }
 
-fn queue_navigation_overlay(debug: Res<NavDebugDrawBuffer>, mut queue: ResMut<ImmediateDrawQueue>) {
-    append_navigation_debug(&debug, &mut queue);
+fn queue_navigation_overlay(debug: Res<NavDebugDrawBuffer>, mut gizmos: ResMut<Gizmos3D>) {
+    append_navigation_debug(&debug, &mut gizmos);
 }
 
-fn append_navigation_debug(debug: &NavDebugDrawBuffer, queue: &mut ImmediateDrawQueue) {
+fn append_navigation_debug(debug: &NavDebugDrawBuffer, gizmos: &mut Gizmos3D) {
+    let mut scoped = gizmos.with_group(GizmoGroup::NAVIGATION);
+    let mut scoped = scoped.with_depth_mode(GizmoDepthMode::Occluded(0.25));
     for triangle in &debug.triangles {
-        queue.push_triangle(
+        scoped.triangle(
             lifted(triangle.a),
             lifted(triangle.b),
             lifted(triangle.c),
-            triangle.color,
+            color_of(triangle.color),
         );
     }
 
     for line in &debug.lines {
-        queue.push_line(lifted(line.a), lifted(line.b), line.color);
+        scoped.line(lifted(line.a), lifted(line.b), color_of(line.color));
     }
 
     for point in &debug.points {
-        append_point(point, queue);
+        append_point(point, &mut scoped);
     }
 
     for arc in &debug.arcs {
-        append_arc(arc, queue);
+        append_arc(arc, &mut scoped);
     }
 }
 
-fn append_point(point: &DebugPoint, queue: &mut ImmediateDrawQueue) {
+fn append_point(point: &DebugPoint, gizmos: &mut Gizmos3D) {
     let radius = point.radius.max(0.0);
     if radius <= f32::EPSILON {
         return;
     }
+    let color = color_of(point.color);
     for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
-        queue.push_line(
-            lifted(point.p - axis * radius),
-            lifted(point.p + axis * radius),
-            point.color,
-        );
+        gizmos.line(lifted(point.p - axis * radius), lifted(point.p + axis * radius), color);
     }
 }
 
-fn append_arc(arc: &DebugArc, queue: &mut ImmediateDrawQueue) {
+fn append_arc(arc: &DebugArc, gizmos: &mut Gizmos3D) {
     let displacement = arc.end - arc.start;
     let distance = displacement.length();
     if distance <= f32::EPSILON {
@@ -91,18 +93,19 @@ fn append_arc(arc: &DebugArc, queue: &mut ImmediateDrawQueue) {
         points.push(point);
     }
 
+    let color = color_of(arc.color);
     for segment in points.windows(2) {
-        queue.push_line(lifted(segment[0]), lifted(segment[1]), arc.color);
+        gizmos.line(lifted(segment[0]), lifted(segment[1]), color);
     }
 
     let arrow_size = (distance * 0.08).clamp(MIN_ARROW_SIZE, MAX_ARROW_SIZE);
-    append_arrowhead(points[ARC_SEGMENTS - 1], arc.end, arrow_size, arc.color, queue);
+    append_arrowhead(points[ARC_SEGMENTS - 1], arc.end, arrow_size, color, gizmos);
     if arc.bidirectional {
-        append_arrowhead(points[1], arc.start, arrow_size, arc.color, queue);
+        append_arrowhead(points[1], arc.start, arrow_size, color, gizmos);
     }
 }
 
-fn append_arrowhead(from: Vec3, tip: Vec3, size: f32, color: [f32; 4], queue: &mut ImmediateDrawQueue) {
+fn append_arrowhead(from: Vec3, tip: Vec3, size: f32, color: Color, gizmos: &mut Gizmos3D) {
     let direction = (tip - from).normalize_or_zero();
     if direction == Vec3::ZERO {
         return;
@@ -118,12 +121,16 @@ fn append_arrowhead(from: Vec3, tip: Vec3, size: f32, color: [f32; 4], queue: &m
     }
     let base = tip - direction * size;
     let half_width = size * 0.5;
-    queue.push_line(lifted(tip), lifted(base + side * half_width), color);
-    queue.push_line(lifted(tip), lifted(base - side * half_width), color);
+    gizmos.line(lifted(tip), lifted(base + side * half_width), color);
+    gizmos.line(lifted(tip), lifted(base - side * half_width), color);
 }
 
-fn lifted(position: Vec3) -> [f32; 3] {
-    (position + Vec3::Y * SURFACE_LIFT).to_array()
+fn color_of(rgba: [f32; 4]) -> Color {
+    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+}
+
+fn lifted(position: Vec3) -> Vec3 {
+    position + Vec3::Y * SURFACE_LIFT
 }
 
 #[cfg(test)]

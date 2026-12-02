@@ -3634,15 +3634,16 @@ name = "acacia-navigation-core-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-core",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-host",
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
+ "acacia-gizmos",
  "acacia-navigation",
  "acacia-navigation3d",
- "acacia-render",
  "glam 0.34.2",
 ]
 
@@ -5331,6 +5332,7 @@ dependencies = [
  "acacia-core",
  "acacia-curve",
  "acacia-ecs",
+ "acacia-gizmos",
  "acacia-gpu",
  "acacia-image",
  "acacia-light3d",

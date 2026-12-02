@@ -1,5 +1,5 @@
+use acacia_gizmos::GizmoRenderFrame;
 use acacia_navigation::debug::{DebugLine, DebugTri};
-use acacia_render::ImmediateDrawLayer;
 
 use super::*;
 
@@ -29,15 +29,18 @@ fn adapter_submits_every_navigation_primitive() {
         color: [1.0, 0.6, 0.2, 0.9],
     });
 
-    let mut queue = ImmediateDrawQueue::new();
-    append_navigation_debug(&debug, &mut queue);
+    let mut gizmos = Gizmos3D::new();
+    append_navigation_debug(&debug, &mut gizmos);
 
-    let depth = queue.batch(ImmediateDrawLayer::DepthTested);
-    assert_eq!(depth.triangle_count(), 1);
-    assert_eq!(depth.line_count(), 24);
-    assert!(queue.batch(ImmediateDrawLayer::Overlay).is_empty());
-    assert_eq!(depth.triangle_vertices()[0].position[1], SURFACE_LIFT);
-    assert_eq!(depth.triangle_vertices()[0].color, [0.2, 0.4, 1.0, 0.5]);
+    assert_eq!(gizmos.triangle_count(), 1);
+    assert_eq!(gizmos.segment_count(), 24);
+    let mut frame = GizmoRenderFrame::default();
+    gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
+    assert_eq!(frame.batch_3d.triangles[0].p0[1], SURFACE_LIFT);
+    assert_eq!(
+        frame.batch_3d.triangles[0].color,
+        Color::new(0.2, 0.4, 1.0, 0.5).to_linear().to_array()
+    );
 }
 
 #[test]
@@ -55,8 +58,8 @@ fn zero_sized_markers_and_degenerate_arcs_emit_nothing() {
         color: [1.0; 4],
     });
 
-    let mut queue = ImmediateDrawQueue::new();
-    append_navigation_debug(&debug, &mut queue);
+    let mut gizmos = Gizmos3D::new();
+    append_navigation_debug(&debug, &mut gizmos);
 
-    assert!(queue.is_empty());
+    assert!(gizmos.is_empty());
 }
