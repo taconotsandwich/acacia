@@ -1,3 +1,5 @@
+use acacia_scripting_core::script_packet::DispatchFixedBlob;
+
 use super::support::*;
 
 #[test]
@@ -10,8 +12,14 @@ fn attach_fires_awake_then_enable() {
         let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
         assert_eq!(status, StatusCode::Ok);
 
-        let expected_attachment_identity = scope
-            .with_mut(|world| script_entry(world, acacia_core::Entity::from(entity), TYPE_ID).attachment_identity());
+        let (expected_attachment_identity, expected_slot) = scope.with_mut(|world| {
+            let entry = script_entry(world, acacia_core::Entity::from(entity), TYPE_ID);
+            (
+                entry.attachment_identity(),
+                DispatchFixedBlob::from(entry.fixed_fields_slot()),
+            )
+        });
+        assert_ne!(expected_slot.generation, 0);
         BIND_ATTACHMENTS.with(|entries| {
             assert_eq!(
                 entries.borrow().as_slice(),
@@ -21,6 +29,7 @@ fn attach_fires_awake_then_enable() {
                     script_type_id: TYPE_ID.0,
                     attachment_identity: expected_attachment_identity,
                     enabled: 1,
+                    fixed_blob: expected_slot,
                 }]
             );
         });
@@ -48,8 +57,13 @@ fn callback_free_attach_binds_identity_and_synchronizes_lifecycle_state() {
         let entity = acacia_entity_create();
         assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
 
-        let attachment_identity = scope
-            .with_mut(|world| script_entry(world, acacia_core::Entity::from(entity), TYPE_ID).attachment_identity());
+        let (attachment_identity, expected_slot) = scope.with_mut(|world| {
+            let entry = script_entry(world, acacia_core::Entity::from(entity), TYPE_ID);
+            (
+                entry.attachment_identity(),
+                DispatchFixedBlob::from(entry.fixed_fields_slot()),
+            )
+        });
         BIND_ATTACHMENTS.with(|entries| {
             assert_eq!(
                 entries.borrow().as_slice(),
@@ -59,6 +73,7 @@ fn callback_free_attach_binds_identity_and_synchronizes_lifecycle_state() {
                     script_type_id: TYPE_ID.0,
                     attachment_identity,
                     enabled: 1,
+                    fixed_blob: expected_slot,
                 }]
             );
         });
@@ -102,8 +117,13 @@ fn disabled_neutralized_adoption_does_not_dispatch_enable() {
                 ScriptTypeId::from(TYPE_ID)
             ));
         });
-        let attachment_identity =
-            scope.with_mut(|world| script_entry(world, native_entity, TYPE_ID).attachment_identity());
+        let (attachment_identity, expected_slot) = scope.with_mut(|world| {
+            let entry = script_entry(world, native_entity, TYPE_ID);
+            (
+                entry.attachment_identity(),
+                DispatchFixedBlob::from(entry.fixed_fields_slot()),
+            )
+        });
         BIND_ATTACHMENTS.with(|entries| {
             assert_eq!(
                 entries.borrow().as_slice(),
@@ -113,6 +133,7 @@ fn disabled_neutralized_adoption_does_not_dispatch_enable() {
                     script_type_id: TYPE_ID.0,
                     attachment_identity,
                     enabled: 0,
+                    fixed_blob: expected_slot,
                 }]
             );
         });

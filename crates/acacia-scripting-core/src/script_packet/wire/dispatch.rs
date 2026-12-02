@@ -85,23 +85,65 @@ pub struct DispatchPhaseEntry {
     pub entity_bits: u64,
     pub script_type_id: u64,
     pub flags: u32,
-    /// The script's fixed-field blob, valid while the process-wide blob
-    /// generation still equals `fixed_blob.generation`. A zero generation means
-    /// the entry carries no blob, and the address and length are zero too.
+    /// Arena slot coordinates holding this script's fixed-size fields. A zero
+    /// generation carries no slot.
     pub fixed_blob: DispatchFixedBlob,
 }
 
-/// Where one script's fixed-size fields live, and the blob generation that
-/// keeps the address valid.
+/// Slot coordinates inside the native fixed-field arena for one attachment.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DispatchFixedBlob {
-    pub address: u64,
+    pub page: u16,
+    pub word_offset: u16,
     pub len: u32,
-    pub generation: u64,
+    pub generation: u32,
+}
+
+impl DispatchFixedBlob {
+    fn decode_at(bytes: &[u8], offset: usize) -> WireResult<Self> {
+        Ok(Self {
+            len: read_u32(bytes, offset)?,
+            page: read_u16(bytes, offset + 4)?,
+            word_offset: read_u16(bytes, offset + 6)?,
+            generation: read_u32(bytes, offset + 8)?,
+        })
+    }
+
+    fn encode_at(self, bytes: &mut [u8], offset: usize) -> WireResult<()> {
+        write_u32(bytes, offset, self.len)?;
+        write_u16(bytes, offset + 4, self.page)?;
+        write_u16(bytes, offset + 6, self.word_offset)?;
+        write_u32(bytes, offset + 8, self.generation)?;
+        Ok(())
+    }
+
+    fn validate(self, zero_message: &'static str, bounds_message: &'static str) -> WireResult<()> {
+        if self.generation == 0 {
+            if self.page != 0 || self.word_offset != 0 || self.len != 0 {
+                return Err(WireError::InvalidSemantics(zero_message));
+            }
+            return Ok(());
+        }
+        let len = self.len as usize;
+        let payload_words = len.div_ceil(FIXED_ARENA_WORD_BYTES);
+        let Some(end_bytes) = usize::from(self.word_offset)
+            .checked_add(1 + payload_words)
+            .and_then(|words| words.checked_mul(FIXED_ARENA_WORD_BYTES))
+        else {
+            return Err(WireError::InvalidSemantics(bounds_message));
+        };
+        if usize::from(self.page) >= FIXED_ARENA_MAX_PAGES
+            || len > MAX_FIXED_BLOB_BYTES
+            || end_bytes > FIXED_ARENA_PAGE_BYTES
+        {
+            return Err(WireError::InvalidSemantics(bounds_message));
+        }
+        Ok(())
+    }
 }
 
 impl WireRecord for DispatchPhaseEntry {
-    const SIZE: usize = 48;
+    const SIZE: usize = 40;
 
     fn decode(bytes: &[u8]) -> WireResult<Self> {
         let bytes = record_input(bytes, Self::SIZE)?;
@@ -110,11 +152,7 @@ impl WireRecord for DispatchPhaseEntry {
             entity_bits: read_u64(bytes, 8)?,
             script_type_id: read_u64(bytes, 16)?,
             flags: read_u32(bytes, 24)?,
-            fixed_blob: DispatchFixedBlob {
-                len: read_u32(bytes, 28)?,
-                address: read_u64(bytes, 32)?,
-                generation: read_u64(bytes, 40)?,
-            },
+            fixed_blob: DispatchFixedBlob::decode_at(bytes, 28)?,
         };
         result.validate()?;
         Ok(result)
@@ -127,9 +165,7 @@ impl WireRecord for DispatchPhaseEntry {
         write_u64(bytes, 8, self.entity_bits)?;
         write_u64(bytes, 16, self.script_type_id)?;
         write_u32(bytes, 24, self.flags)?;
-        write_u32(bytes, 28, self.fixed_blob.len)?;
-        write_u64(bytes, 32, self.fixed_blob.address)?;
-        write_u64(bytes, 40, self.fixed_blob.generation)?;
+        self.fixed_blob.encode_at(bytes, 28)?;
         Ok(())
     }
 }
@@ -149,18 +185,10 @@ impl DispatchPhaseEntry {
                 field: "DispatchPhaseEntry.flags",
             });
         }
-        let blob = self.fixed_blob;
-        if blob.generation == 0 && (blob.address != 0 || blob.len != 0) {
-            return Err(WireError::InvalidSemantics(
-                "dispatch phase entry carries a fixed blob without a generation",
-            ));
-        }
-        if blob.generation != 0 && blob.address == 0 {
-            return Err(WireError::ZeroValue {
-                field: "DispatchPhaseEntry.fixed_blob.address",
-            });
-        }
-        Ok(())
+        self.fixed_blob.validate(
+            "dispatch phase entry carries a fixed blob without a generation",
+            "dispatch phase entry fixed blob exceeds arena bounds",
+        )
     }
 }
 
@@ -296,21 +324,23 @@ pub struct DispatchAttachmentEntry {
     pub script_type_id: u64,
     pub attachment_identity: u64,
     pub enabled: u8,
+    pub fixed_blob: DispatchFixedBlob,
 }
 
 impl WireRecord for DispatchAttachmentEntry {
-    const SIZE: usize = 40;
+    const SIZE: usize = 48;
 
     fn decode(bytes: &[u8]) -> WireResult<Self> {
         let bytes = record_input(bytes, Self::SIZE)?;
+        validate_zero(bytes, 33, 3, "DispatchAttachmentEntry.reserved")?;
         let result = Self {
             gc_handle: read_u64(bytes, 0)?,
             entity_bits: read_u64(bytes, 8)?,
             script_type_id: read_u64(bytes, 16)?,
             attachment_identity: read_u64(bytes, 24)?,
             enabled: bytes[32],
+            fixed_blob: DispatchFixedBlob::decode_at(bytes, 36)?,
         };
-        validate_zero(bytes, 33, 7, "DispatchAttachmentEntry.reserved")?;
         result.validate()?;
         Ok(result)
     }
@@ -323,6 +353,7 @@ impl WireRecord for DispatchAttachmentEntry {
         write_u64(bytes, 16, self.script_type_id)?;
         write_u64(bytes, 24, self.attachment_identity)?;
         bytes[32] = self.enabled;
+        self.fixed_blob.encode_at(bytes, 36)?;
         Ok(())
     }
 }
@@ -336,6 +367,9 @@ impl DispatchAttachmentEntry {
         if self.enabled > 1 {
             return Err(WireError::InvalidSemantics("DispatchAttachmentEntry.enabled"));
         }
-        Ok(())
+        self.fixed_blob.validate(
+            "dispatch attachment entry carries a fixed blob without a generation",
+            "dispatch attachment entry fixed blob exceeds arena bounds",
+        )
     }
 }

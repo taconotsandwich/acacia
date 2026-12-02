@@ -201,6 +201,42 @@ public sealed partial class ScriptImplicitWriteBatchTests
     }
 
     [Fact]
+    public void BindAttachmentAdoptsFixedBlobBeforePhaseDispatch()
+    {
+        using var host = new FakeFixedBlobHost();
+        using IDisposable shared = ScriptPacketTransport.PushSharedForTests(
+            new ScriptPacketTransport(new ImplicitBatchExchange(), host));
+        ScriptOwnerKey owner = ImplicitBatchExchange.Owner;
+        FixedBlobReferenceScript.LayoutId = owner.LayoutId;
+        ScriptRuntime.RegisterManagedScriptFactory<FixedBlobReferenceScript>(
+            owner.TypeId,
+            owner.LayoutId,
+            typeof(FixedBlobReferenceScript).FullName!,
+            0,
+            static () => new FixedBlobReferenceScript());
+        var script = new FixedBlobReferenceScript();
+        ulong handle = MarshalHelper.Alloc(script);
+        try
+        {
+            ScriptThread.MarkCurrent();
+            ScriptBridge.InvokeBindAttachment(
+                handle,
+                owner.EntityBits,
+                owner.TypeId,
+                owner.TableOwnerId,
+                enabled: 1,
+                host.Blob);
+
+            Assert.Equal(BlobInitialValue, script.ReadBlobField(FixedField));
+            Assert.Equal(0, host.LookupCount);
+        }
+        finally
+        {
+            ScriptBridge.InvokeDestroy(handle, owner.EntityBits);
+        }
+    }
+
+    [Fact]
     public void FixedPatchRevisionFetchesOnlyFixedMetadataOnce()
     {
         using var host = new FakeFixedBlobHost();
@@ -281,18 +317,19 @@ public sealed partial class ScriptImplicitWriteBatchTests
         return [owner.EntityBits, owner.TypeId, owner.LayoutId, owner.TableOwnerId, fieldId];
     }
 
-    private sealed unsafe class FakeFixedBlobHost : IScriptFixedBlobHost, IDisposable
+    private sealed class FakeFixedBlobHost : IScriptFixedBlobHost, IDisposable
     {
+        private const ushort SlotPage = 0;
+        private const ushort SlotWordOffset = 1;
         private const int Length = sizeof(ulong);
-        private readonly byte* _bytes;
+        private readonly byte[] _bytes = new byte[Length];
 
         internal FakeFixedBlobHost()
         {
-            _bytes = (byte*)NativeMemory.AllocZeroed(Length);
-            BinaryPrimitives.WriteUInt64LittleEndian(new Span<byte>(_bytes, Length), BlobInitialValue);
+            BinaryPrimitives.WriteUInt64LittleEndian(_bytes, BlobInitialValue);
         }
 
-        public ulong Generation { get; set; } = 1;
+        public uint Generation { get; set; } = 1;
 
         internal StatusCode LookupStatus { get; set; } = StatusCode.Ok;
 
@@ -300,10 +337,16 @@ public sealed partial class ScriptImplicitWriteBatchTests
 
         internal List<ulong[]> Publishes { get; } = new();
 
-        internal ulong Value
-            => BinaryPrimitives.ReadUInt64LittleEndian(new ReadOnlySpan<byte>(_bytes, Length));
+        internal ulong Value => BinaryPrimitives.ReadUInt64LittleEndian(_bytes);
 
-        internal ScriptFixedBlob Blob => new((ulong)_bytes, Length, Generation);
+        internal ScriptFixedBlob Blob => new(SlotPage, SlotWordOffset, Length, Generation);
+
+        public bool IsLive(ScriptFixedBlob blob)
+            => blob.Generation != 0 &&
+               blob.Page == SlotPage &&
+               blob.WordOffset == SlotWordOffset &&
+               blob.Length == Length &&
+               blob.Generation == Generation;
 
         public StatusCode Lookup(ScriptOwnerKey owner, out ScriptFixedBlob blob)
         {
@@ -314,9 +357,27 @@ public sealed partial class ScriptImplicitWriteBatchTests
             return LookupStatus;
         }
 
+        public bool TryRead(ScriptFixedBlob blob, int offset, Span<byte> destination)
+        {
+            if (!IsLive(blob) || offset < 0 || offset > Length || destination.Length > Length - offset)
+                return false;
+            _bytes.AsSpan(offset, destination.Length).CopyTo(destination);
+            return true;
+        }
+
+        public bool TryWrite(ScriptFixedBlob blob, int offset, ReadOnlySpan<byte> source)
+        {
+            if (!IsLive(blob) || offset < 0 || offset > Length || source.Length > Length - offset)
+                return false;
+            source.CopyTo(_bytes.AsSpan(offset, source.Length));
+            return true;
+        }
+
         public void Publish(ReadOnlySpan<ulong> records) => Publishes.Add(records.ToArray());
 
-        public void Dispose() => NativeMemory.Free(_bytes);
+        public void Dispose()
+        {
+        }
     }
 }
 
@@ -325,6 +386,9 @@ internal sealed partial class FixedBlobReferenceScript : AcaciaScript
     internal static ulong LayoutId { get; set; }
 
     protected override ulong WovenScriptLayoutId => LayoutId;
+
+    internal ulong ReadBlobField(uint fieldId)
+        => ReadFixedField<ulong>(fieldId, 0, sizeof(ulong));
 
     internal object? ReadReference(uint fieldId)
         => ReadSerializedReferenceField<object>(fieldId, 0, "Target");

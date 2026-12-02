@@ -3,7 +3,9 @@ use acacia_scripting_core::ffi::world_ptr::with_active_world;
 use acacia_scripting_core::managed_dispatch::DispatchControlBatch;
 use acacia_scripting_core::script_commands::CommandStatusScope;
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_packet::{DispatchAttachmentEntry, DispatchLifecycleEntry, ScriptDispatchControl};
+use acacia_scripting_core::script_packet::{
+    DispatchAttachmentEntry, DispatchFixedBlob, DispatchLifecycleEntry, ScriptDispatchControl,
+};
 use acacia_scripting_core::script_teardown::is_script_attachment_retiring;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, ScriptTypeMap, StatusCode};
 
@@ -188,7 +190,7 @@ fn set_enabled_storage(
     }
 
     let new_enabled = bool::from(enabled);
-    let (gc_handle, old_enabled, old_lifecycle_active) = {
+    let (gc_handle, old_enabled, old_lifecycle_active, fixed_blob) = {
         let Some(store) = world.get_resource::<ManagedScriptStore>() else {
             set_last_error("script not found on entity");
             return Err(StatusCode::ScriptNotFound);
@@ -211,6 +213,7 @@ fn set_enabled_storage(
             gc_handle,
             acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
             old_lifecycle_active,
+            DispatchFixedBlob::from(entry.fixed_fields_slot()),
         )
     };
     if old_enabled == new_enabled {
@@ -247,6 +250,7 @@ fn set_enabled_storage(
             script_type_id: script_type_id.0,
             attachment_identity,
             enabled: u8::from(new_enabled),
+            fixed_blob,
         }],
     }];
     let wave = match (old_lifecycle_active, new_lifecycle_active) {

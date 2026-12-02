@@ -262,6 +262,12 @@ pub(super) const fn attachment_entry(identity: u64) -> DispatchAttachmentEntry {
         script_type_id: 1,
         attachment_identity: identity,
         enabled: 1,
+        fixed_blob: acacia_scripting_core::script_packet::DispatchFixedBlob {
+            page: 0,
+            word_offset: 0,
+            len: 0,
+            generation: 0,
+        },
     }
 }
 

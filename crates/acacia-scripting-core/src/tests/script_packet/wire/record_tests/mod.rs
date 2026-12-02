@@ -273,7 +273,8 @@ fn every_frozen_record_round_trips_at_its_exact_size() {
         script_type_id: 54,
         flags: PHASE_ENTRY_FLAG_START | PHASE_ENTRY_FLAG_INVOKE,
         fixed_blob: DispatchFixedBlob {
-            address: 55,
+            page: 2,
+            word_offset: 3,
             len: 56,
             generation: 57,
         },
@@ -297,6 +298,12 @@ fn every_frozen_record_round_trips_at_its_exact_size() {
         script_type_id: 58,
         attachment_identity: 59,
         enabled: 1,
+        fixed_blob: DispatchFixedBlob {
+            page: 2,
+            word_offset: 3,
+            len: 60,
+            generation: 61,
+        },
     });
 
     assert_eq!(FetchQuery::SIZE, 64);
@@ -321,8 +328,8 @@ fn every_frozen_record_round_trips_at_its_exact_size() {
     assert_eq!(CommitHandleRecord::SIZE, 48);
     assert_eq!(CommitReceipt::SIZE, 48);
     assert_eq!(DispatchPhaseRecord::SIZE, 32);
-    assert_eq!(DispatchPhaseEntry::SIZE, 48);
+    assert_eq!(DispatchPhaseEntry::SIZE, 40);
     assert_eq!(DispatchControlRecord::SIZE, 32);
     assert_eq!(DispatchLifecycleEntry::SIZE, 24);
-    assert_eq!(DispatchAttachmentEntry::SIZE, 40);
+    assert_eq!(DispatchAttachmentEntry::SIZE, 48);
 }

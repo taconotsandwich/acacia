@@ -2,7 +2,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::super::*;
 use super::support::{CAPTURE, CLEANED_SERIAL, FATAL_RESPONSE, phase_entry, world};
-use crate::script_packet::ScriptDispatchPhase;
+use crate::script_packet::{DispatchPhaseEntry, ScriptDispatchPhase};
 
 #[test]
 fn phase_request_uses_one_crossing_and_whole_tail_payload() {
@@ -19,7 +19,10 @@ fn phase_request_uses_one_crossing_and_whole_tail_payload() {
         let capture = capture.borrow();
         assert_eq!(capture.headers.len(), 1);
         assert_eq!(capture.headers[0].payload_offset, 96);
-        assert_eq!(capture.headers[0].payload_length, 96);
+        assert_eq!(
+            capture.headers[0].payload_length,
+            u32::try_from(entries.len() * DispatchPhaseEntry::SIZE).unwrap()
+        );
         assert_eq!(capture.phases[0].1, entries);
         assert_eq!(capture.phases[0].0.delta_seconds, 0.25);
     });

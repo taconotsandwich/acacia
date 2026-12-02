@@ -185,9 +185,25 @@ internal static partial class ScriptPacketWire
         {
             throw new InvalidDataException("Dispatch phase entry is not canonical.");
         }
-        ScriptFixedBlob blob = entry.FixedBlob;
-        if (blob.Generation == 0 ? blob.Address != 0 || blob.Length != 0 : blob.Address == 0)
-            throw new InvalidDataException("Dispatch phase entry fixed blob is not canonical.");
+        ValidateFixedBlob(entry.FixedBlob, "Dispatch phase entry");
+    }
+
+    private static void ValidateFixedBlob(ScriptFixedBlob blob, string ownerLabel)
+    {
+        if (blob.Generation == 0)
+        {
+            if (blob.Page != 0 || blob.WordOffset != 0 || blob.Length != 0)
+                throw new InvalidDataException($"{ownerLabel} fixed blob is not canonical.");
+            return;
+        }
+        if (blob.Page >= FixedArenaMaxPages || blob.Length > MaxFixedBlobBytes)
+            throw new InvalidDataException($"{ownerLabel} fixed blob exceeds arena limits.");
+        int endOffset = checked(
+            blob.WordOffset * FixedArenaWordBytes +
+            FixedArenaSlotHeaderBytes +
+            (int)blob.Length);
+        if (endOffset > FixedArenaPageBytes)
+            throw new InvalidDataException($"{ownerLabel} fixed blob overflows its arena page.");
     }
 
     private static void ValidateDispatchControl(ScriptDispatchControlRecord record)
@@ -252,6 +268,7 @@ internal static partial class ScriptPacketWire
         {
             throw new InvalidDataException("Dispatch attachment entry contains a reserved zero identity.");
         }
+        ValidateFixedBlob(entry.FixedBlob, "Dispatch attachment entry");
     }
 
     private static void ValidateOptionalRange(uint offset, uint count, string label)

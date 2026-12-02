@@ -2,12 +2,13 @@ namespace Acacia.Engine;
 
 public static partial class ScriptBridge
 {
-    public static void InvokeBindAttachment(
+    internal static void InvokeBindAttachment(
         ulong gcHandle,
         ulong entityBits,
         ulong scriptTypeId,
         ulong attachmentIdentity,
-        byte enabled)
+        byte enabled,
+        ScriptFixedBlob fixedBlob = default)
     {
         if (gcHandle == 0 || entityBits == 0 || scriptTypeId == 0 || attachmentIdentity == 0)
         {
@@ -31,7 +32,8 @@ public static partial class ScriptBridge
             behaviour.BindAttachment(
                 new Entity { Bits = entityBits },
                 attachmentIdentity,
-                enabled != 0);
+                enabled != 0,
+                fixedBlob);
         }
         catch (ScriptDispatchFatalException)
         {

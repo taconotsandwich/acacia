@@ -23,7 +23,6 @@ impl ScriptDispatchIndex {
             phase_indexes_dirty: false,
             observed_type_revision,
             observed_store_revisions,
-            fixed_blob_generation: current_fixed_field_blob_generation(),
             rebuild_count: 0,
             metadata_sync_count: 0,
             #[cfg(test)]

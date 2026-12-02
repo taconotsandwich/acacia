@@ -37,6 +37,16 @@ const NON_RUNTIME_IMPORTS: &[ExcludedManagedImport] = &[
         library: "PluginName",
         symbol: "add",
     },
+    ExcludedManagedImport {
+        path: "dotnet/Acacia/Engine/ScriptBlobNativeMethods.cs",
+        library: "\"acacia_web_bridge\"",
+        symbol: "acacia_web_fixed_arena_read",
+    },
+    ExcludedManagedImport {
+        path: "dotnet/Acacia/Engine/ScriptBlobNativeMethods.cs",
+        library: "\"acacia_web_bridge\"",
+        symbol: "acacia_web_fixed_arena_write",
+    },
 ];
 
 const RUNTIME_LIBRARY_EXPRESSIONS: &[&str] = &[

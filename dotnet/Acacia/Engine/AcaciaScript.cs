@@ -88,7 +88,11 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         }
     }
 
-    internal void BindAttachment(Entity entity, ulong attachmentIdentity, bool enabled)
+    internal void BindAttachment(
+        Entity entity,
+        ulong attachmentIdentity,
+        bool enabled,
+        ScriptFixedBlob fixedBlob = default)
     {
         if (entity.Bits == 0)
             throw new ArgumentOutOfRangeException(nameof(entity));
@@ -106,6 +110,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             _lifecycleActive = null;
         }
         _attachmentIdentity = attachmentIdentity;
+        if (fixedBlob.Generation != 0)
+            OfferFixedBlob(fixedBlob);
         SetManagedEnabled(enabled);
         ScriptSerializer.Track(this);
     }

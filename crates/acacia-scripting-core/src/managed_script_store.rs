@@ -6,12 +6,22 @@ use acacia_ecs::resource::Resource;
 use crate::script_host::ScriptTypeId;
 use crate::script_slot::ScriptSlot;
 use acacia_script_fields::dynamic_script_fields::DynamicScriptFields;
-use acacia_script_fields::fixed_field_blob::FixedFieldBlob;
+use acacia_script_fields::fixed_field_arena::{
+    FIXED_ARENA_MAX_PAGES, FIXED_ARENA_PAGE_BYTES, FIXED_ARENA_SLOT_HEADER_BYTES, FIXED_ARENA_WORD_BYTES,
+    FixedBlobSlot, FixedFieldAllocation,
+};
+
+const _: () = {
+    assert!(FIXED_ARENA_PAGE_BYTES == crate::script_packet::FIXED_ARENA_PAGE_BYTES);
+    assert!(FIXED_ARENA_MAX_PAGES == crate::script_packet::FIXED_ARENA_MAX_PAGES);
+    assert!(FIXED_ARENA_WORD_BYTES == crate::script_packet::FIXED_ARENA_WORD_BYTES);
+    assert!(FIXED_ARENA_SLOT_HEADER_BYTES == crate::script_packet::FIXED_ARENA_SLOT_HEADER_BYTES);
+};
 
 #[derive(Clone, Debug)]
 pub struct ManagedScriptEntry {
     slot: ScriptSlot,
-    fixed_fields: FixedFieldBlob,
+    fixed_fields: FixedFieldAllocation,
     lifecycle_active: bool,
     attachment_identity: u64,
     attachment_lineage: u64,
@@ -22,7 +32,7 @@ impl ManagedScriptEntry {
     pub fn new(slot: ScriptSlot, fixed_fields: Vec<u8>) -> Self {
         Self {
             slot,
-            fixed_fields: FixedFieldBlob::new(fixed_fields),
+            fixed_fields: FixedFieldAllocation::new(fixed_fields),
             lifecycle_active: false,
             attachment_identity: 0,
             attachment_lineage: 0,
@@ -56,10 +66,10 @@ impl ManagedScriptEntry {
         self.fixed_fields.as_mut_slice()
     }
 
-    /// The address managed code reads and writes the fixed fields at. It stays
-    /// valid until the fixed-field blob generation changes.
-    pub fn fixed_fields_address(&self) -> *mut u8 {
-        self.fixed_fields.address()
+    /// Arena slot coordinates managed hosts use to read and write these fixed
+    /// fields while the attachment stays alive.
+    pub fn fixed_fields_slot(&self) -> FixedBlobSlot {
+        self.fixed_fields.slot()
     }
 
     pub fn attachment_identity(&self) -> u64 {
@@ -68,6 +78,17 @@ impl ManagedScriptEntry {
 
     pub fn insertion_sequence(&self) -> u64 {
         self.insertion_sequence
+    }
+}
+
+impl From<FixedBlobSlot> for crate::script_packet::DispatchFixedBlob {
+    fn from(slot: FixedBlobSlot) -> Self {
+        Self {
+            page: slot.page,
+            word_offset: slot.word_offset,
+            len: slot.len,
+            generation: slot.generation,
+        }
     }
 }
 

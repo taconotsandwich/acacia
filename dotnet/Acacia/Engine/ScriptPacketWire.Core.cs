@@ -29,14 +29,18 @@ internal static partial class ScriptPacketWire
     internal const int CommitHandleSize = 48;
     internal const int CommitReceiptSize = 48;
     internal const int DispatchPhaseSize = 32;
-    internal const int DispatchPhaseEntrySize = 48;
+    internal const int DispatchPhaseEntrySize = 40;
     internal const int DispatchControlSize = 32;
     internal const int DispatchLifecycleEntrySize = 24;
-    internal const int DispatchAttachmentEntrySize = 40;
+    internal const int DispatchAttachmentEntrySize = 48;
     internal const int DispatchMethodEntrySize = 48;
 
     internal const int MaxPacketBytes = 16_777_216;
     internal const int MaxFixedBlobBytes = 65_552;
+    internal const int FixedArenaPageBytes = 131_072;
+    internal const int FixedArenaMaxPages = 4_096;
+    internal const int FixedArenaWordBytes = 8;
+    internal const int FixedArenaSlotHeaderBytes = 8;
     internal const int MaxDynamicFieldBytes = 8_388_608;
     internal const int MaxOwnerBytes = 12_582_912;
     internal const int MaxUtf8Bytes = 4_096;

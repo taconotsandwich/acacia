@@ -2,7 +2,8 @@ use std::fmt;
 use std::str;
 
 pub(super) use super::super::limits::{
-    LimitError, LimitKind, MAX_PACKET_BYTES, ensure_limit, ensure_packet_bytes, ensure_text_bytes,
+    FIXED_ARENA_MAX_PAGES, FIXED_ARENA_PAGE_BYTES, FIXED_ARENA_WORD_BYTES, LimitError, LimitKind, MAX_FIXED_BLOB_BYTES,
+    MAX_PACKET_BYTES, ensure_limit, ensure_packet_bytes, ensure_text_bytes,
 };
 
 pub const PACKET_MAGIC: u32 = 0x5053_4341;

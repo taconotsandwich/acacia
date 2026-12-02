@@ -14,4 +14,6 @@ include!("audio_worker.rs");
 
 include!("audio_memory.rs");
 
+include!("fixed_arena.rs");
+
 include!("inline_borrows.rs");
