@@ -10,6 +10,7 @@
 //! so the bytes of a stored declaration never depend on where its variant
 //! sits in this list.
 
+use acacia_core::Color;
 use acacia_curve::Ease;
 use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 

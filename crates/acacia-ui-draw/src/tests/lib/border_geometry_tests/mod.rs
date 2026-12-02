@@ -1,5 +1,6 @@
 use super::*;
-use acacia_ui_style::{Color, Corners, Sides};
+use acacia_core::Color;
+use acacia_ui_style::{Corners, Sides};
 
 fn opaque(r: f32, g: f32, b: f32) -> Color {
     Color { r, g, b, a: 1.0 }

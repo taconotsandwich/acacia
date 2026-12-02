@@ -16,6 +16,7 @@
 //! what `auto` means for a size, while [`super::registry::UiPropertyDescriptor::accepts_keyword`]
 //! says whether the property accepts it at all.
 
+use acacia_core::Color;
 use acacia_ui_api::{
     UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData,
 };

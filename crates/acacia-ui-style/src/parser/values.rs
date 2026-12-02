@@ -218,7 +218,7 @@ pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
         }
         Token::Ident(name) => {
             if name.eq_ignore_ascii_case("transparent") {
-                return Ok(Color::TRANSPARENT);
+                return Ok(Color::CLEAR);
             }
             let (r, g, b) = cssparser::color::parse_named_color(name).map_err(|_| ())?;
             Ok(Color {

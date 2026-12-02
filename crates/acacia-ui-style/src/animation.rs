@@ -10,6 +10,7 @@
 
 pub mod timeline;
 
+use acacia_core::Color;
 use acacia_curve::Ease;
 use acacia_ui_api::UiPropertyId;
 use acacia_value::Value;
@@ -17,7 +18,7 @@ use glam::Vec4;
 
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
-use crate::property::{Color, LengthPercentage, LengthPercentageAuto};
+use crate::property::{LengthPercentage, LengthPercentageAuto};
 
 /// A computed-style value a transition can read and write.
 ///

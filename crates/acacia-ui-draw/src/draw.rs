@@ -12,7 +12,7 @@ use acacia_core::Rect;
 use acacia_ui_api::UiDrawKind;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiTextInstance;
-use acacia_ui_style::{Color, ComputedStyle};
+use acacia_ui_style::ComputedStyle;
 use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper};
 
 use super::path::{fill_path, stroke_path};
@@ -125,7 +125,7 @@ pub(super) fn append_draw_list(
     };
     for (at, item) in list.items.iter().enumerate() {
         let origin = [layout.x + item.bounds[0], layout.y + item.bounds[1]];
-        let fill = linear_rgba(color(item.fill), opacity);
+        let fill = linear_rgba(item.fill, opacity);
         if item.kind == UiDrawKind::Text {
             let shaped = list
                 .shapes
@@ -145,7 +145,7 @@ pub(super) fn append_draw_list(
             )),
             _ => Cow::Borrowed(item.data.as_str()),
         };
-        let stroke = linear_rgba(color(item.stroke), opacity);
+        let stroke = linear_rgba(item.stroke, opacity);
         let painted = fill_path(&data, item.fill_rule, origin, fill).and_then(|mut vertices| {
             vertices.extend(stroke_path(&data, item.stroke_width, origin, stroke)?);
             Ok(vertices)
@@ -155,11 +155,6 @@ pub(super) fn append_draw_list(
             Err(error) => tracing::warn!(node = idx, item = at, %error, "invalid draw list shape"),
         }
     }
-}
-
-/// A draw item's straight-alpha sRGB colour as a style colour.
-fn color([r, g, b, a]: [f32; 4]) -> Color {
-    Color { r, g, b, a }
 }
 
 /// The glyphs of one shaped text item, its first line's top at `origin`.

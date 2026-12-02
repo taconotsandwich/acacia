@@ -3,6 +3,7 @@
 //! They are grouped here because they are one concern: what an author may
 //! write about text, and what the shaper and the painter read back.
 
+use acacia_core::Color;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -272,12 +273,7 @@ pub enum TextShadow {
     None,
     /// A shadow `x` pixels right of and `y` pixels below the text, blurred by
     /// a radius of `blur` pixels, which is 0 for a hard shadow.
-    Offset {
-        x: f32,
-        y: f32,
-        blur: f32,
-        color: super::Color,
-    },
+    Offset { x: f32, y: f32, blur: f32, color: Color },
 }
 
 impl TextShadow {

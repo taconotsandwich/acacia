@@ -4,11 +4,12 @@
 //! a shadow behind them -- or choose the size it is shaped at, so none of them
 //! is a box property.
 
+use acacia_core::Color;
 use cssparser::Parser;
 
 use super::advanced::parse_px_value;
 use super::values::{parse_color, parse_color_or_current, parse_length_percentage};
-use crate::property::{Color, ColorOrCurrent, CssProperty, FontSizeFit, LengthPercentage, TextShadow};
+use crate::property::{ColorOrCurrent, CssProperty, FontSizeFit, LengthPercentage, TextShadow};
 
 /// `text-stroke-width`: `<length [0,inf]>` in pixels.
 ///

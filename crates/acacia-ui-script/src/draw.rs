@@ -1,5 +1,6 @@
 //! Replacing a `<ui-draw>` element's draw list from its wire records.
 
+use acacia_core::Color;
 use acacia_ui_api::{UiCommandDrawList, UiCommandError, UiDrawRecord};
 
 use super::arena::arena_slice;
@@ -25,8 +26,8 @@ fn item(record: UiDrawRecord, arena: &[u8]) -> Result<UiDrawItem, UiCommandError
         kind: record.kind,
         fill_rule: record.fill_rule,
         bounds: record.bounds,
-        fill: record.fill,
-        stroke: record.stroke,
+        fill: Color::new(record.fill[0], record.fill[1], record.fill[2], record.fill[3]),
+        stroke: Color::new(record.stroke[0], record.stroke[1], record.stroke[2], record.stroke[3]),
         stroke_width: record.stroke_width,
         font_size: record.font_size,
         data: arena_text(arena, record.data)?.to_owned(),

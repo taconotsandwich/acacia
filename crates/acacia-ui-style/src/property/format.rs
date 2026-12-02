@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use acacia_core::Color;
 use acacia_curve::{Ease, StepPosition};
 use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 
@@ -9,7 +10,7 @@ use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, Appearance, AudioCue, AudioCueSource, BackgroundBox, BoxSizing, Color, ColorOrCurrent,
+    AlignContent, AlignItems, Appearance, AudioCue, AudioCueSource, BackgroundBox, BoxSizing, ColorOrCurrent,
     ContainerType, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
     GeneratedContent, GridAutoFlow, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
     MaskMode, OutlineStyle, Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection,

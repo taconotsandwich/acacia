@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Color;
 fn drawing() -> UiVectorImage {
     UiVectorImage {
         size: [24.0, 16.0],
@@ -6,12 +7,12 @@ fn drawing() -> UiVectorImage {
             UiVectorShape {
                 path: "M 0 0 L 24 0 L 24 16 Z".into(),
                 even_odd: false,
-                color: [1.0, 0.0, 0.0, 0.5],
+                color: Color::new(1.0, 0.0, 0.0, 0.5),
             },
             UiVectorShape {
                 path: "M 2 2 L 8 2 L 8 8 L 2 8 Z M 4 4 L 6 4 L 6 6 L 4 6 Z".into(),
                 even_odd: true,
-                color: [0.0, 0.0, 1.0, 1.0],
+                color: Color::new(0.0, 0.0, 1.0, 1.0),
             },
         ],
     }
@@ -34,7 +35,7 @@ fn a_drawing_paint_could_not_fit_or_blend_is_refused_both_ways() {
     empty.size = [0.0, 16.0];
     assert!(matches!(empty.to_bytes(), Err(UiVectorImageError::Invalid(_))));
     let mut unblendable = drawing();
-    unblendable.shapes[1].color[3] = f32::NAN;
+    unblendable.shapes[1].color.a = f32::NAN;
     assert!(matches!(unblendable.to_bytes(), Err(UiVectorImageError::Invalid(_))));
 
     // Bytes written by some other writer are checked on the way in too.

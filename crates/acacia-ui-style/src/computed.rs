@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::MaterialSource;
 
+use acacia_core::Color;
 use acacia_curve::Ease;
 use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 
@@ -9,14 +10,14 @@ use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, Appearance, AudioCues, BackgroundBox, BackgroundImage, BackgroundPosition,
-    BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent,
-    ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, FontSizeFit,
-    FontStyle, GeneratedContent, GridAutoFlow, GridLine, IterationCount, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, MaskMode, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll,
-    PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility,
-    Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering,
-    TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect,
-    Visibility, WhiteSpace, WordBreak, ZIndex,
+    BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, ColorOrCurrent, ContainerType,
+    Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
+    GeneratedContent, GridAutoFlow, GridLine, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
+    LineHeight, MaskMode, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState,
+    PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -444,7 +445,7 @@ impl Default for ComputedStyle {
             border_width: Sides::all(LengthPercentage::Px(0.0)),
 
             color: Color::BLACK,
-            background_color: Color::TRANSPARENT,
+            background_color: Color::CLEAR,
             border_color: Sides::all(Color::BLACK),
             border_radius: Corners::all(LengthPercentage::Px(0.0)),
 
@@ -542,7 +543,7 @@ impl Default for ComputedStyle {
             clip_path: ClipPath::None,
             mask_image: BackgroundImage::None,
             mask_mode: MaskMode::default(),
-            fill: Color::TRANSPARENT,
+            fill: Color::CLEAR,
             fill_rule: UiFillRule::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,

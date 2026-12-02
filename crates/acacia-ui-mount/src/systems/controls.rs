@@ -40,10 +40,11 @@ pub mod panels;
 pub mod radio;
 pub mod split;
 
+use acacia_core::Color;
 use acacia_core::Rect;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{Appearance, Color, ComputedStyle, TextAlign};
+use acacia_ui_style::{Appearance, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 

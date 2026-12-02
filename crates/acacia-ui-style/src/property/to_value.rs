@@ -12,6 +12,7 @@
 //! background position measured from the far edge -- therefore reads as
 //! nothing rather than as an approximation that would write something else.
 
+use acacia_core::Color;
 use acacia_ui_api::{AbiType, UiKeywordId, UiLengthPercentage, UiPosition2, UiSliceRef, UiStringRef};
 
 use super::from_value::TypedValue;

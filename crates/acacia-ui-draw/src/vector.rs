@@ -14,7 +14,6 @@ use acacia_ui_api::UiFillRule;
 use acacia_ui_core::UiVectorImage;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiPathVertex;
-use acacia_ui_style::Color;
 use lyon_tessellation::path::math::{Point, Transform, vector};
 
 use super::path::{fill_contours, flatten, parse_path};
@@ -116,8 +115,7 @@ pub(super) fn append_vector_image(
         } else {
             UiFillRule::NonZero
         };
-        let [r, g, b, a] = shape.color;
-        let color = linear_rgba(Color { r, g, b, a }, opacity);
+        let color = linear_rgba(shape.color, opacity);
         match fill_placed(&shape.path, rule, &placement, clip, color) {
             Ok(vertices) => geometry.path_vertices.extend(vertices),
             Err(error) => {

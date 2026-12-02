@@ -7,7 +7,7 @@
 //! paths, which is what a `vector-path` already does.
 
 use acacia_binary::typed_payload;
-use acacia_core::{Asset, Resource};
+use acacia_core::{Asset, Color, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
@@ -33,7 +33,7 @@ pub struct UiVectorShape {
     pub even_odd: bool,
     /// The straight-alpha sRGB colour inside the outline, its opacity folded
     /// into alpha.
-    pub color: [f32; 4],
+    pub color: Color,
 }
 
 impl Resource for UiVectorImage {}
@@ -105,7 +105,11 @@ impl UiVectorImage {
         if !self.size.iter().all(|side| side.is_finite() && *side > 0.0) {
             return Err(UiVectorImageError::Invalid("its size must be finite and positive"));
         }
-        let finite = |shape: &UiVectorShape| shape.color.iter().all(|channel| channel.is_finite());
+        let finite = |shape: &UiVectorShape| {
+            [shape.color.r, shape.color.g, shape.color.b, shape.color.a]
+                .into_iter()
+                .all(f32::is_finite)
+        };
         if !self.shapes.iter().all(finite) {
             return Err(UiVectorImageError::Invalid("its colours must be finite"));
         }

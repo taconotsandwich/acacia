@@ -596,7 +596,7 @@ pub(super) fn emit_borders_to_geo(
     }
 
     let bc = &style.border_color;
-    let side_color = |c: acacia_ui_style::Color| linear_rgba(c, opacity);
+    let side_color = |c: acacia_core::Color| linear_rgba(c, opacity);
     let ct = side_color(bc.top);
     let cr = side_color(bc.right);
     let cb = side_color(bc.bottom);

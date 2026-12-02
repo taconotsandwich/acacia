@@ -14,12 +14,13 @@
 //! to a number until layout has run. Paint resolves them once it knows the box
 //! and hands the result to `acacia-ui-paint`'s normalizer.
 
+use acacia_core::Color;
 use acacia_ui_api::UiRadialGradientShape;
 use serde::{Deserialize, Serialize};
 
 use crate::dimension::Angle;
 
-use super::{BackgroundPosition, Color, LengthPercentage};
+use super::{BackgroundPosition, LengthPercentage};
 
 /// Which way a linear gradient's colour line points, as CSS lets an author
 /// say it.

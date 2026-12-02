@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
 
 const DRAWING: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 20 10">
   <rect x="1" y="1" width="4" height="4" fill="#ff0000" fill-opacity="0.5"/>
@@ -17,7 +17,11 @@ fn a_drawing_becomes_its_filled_outlines_in_its_natural_pixels() {
     let colors: Vec<_> = image.shapes.iter().map(|shape| shape.color).collect();
     assert_eq!(
         colors,
-        [[1.0, 0.0, 0.0, 0.5], [0.0, 0.0, 1.0, 0.5], [0.0, 1.0, 0.0, 0.5]]
+        [
+            Color::new(1.0, 0.0, 0.0, 0.5),
+            Color::new(0.0, 0.0, 1.0, 0.5),
+            Color::new(0.0, 1.0, 0.0, 0.5),
+        ]
     );
     let rules: Vec<_> = image.shapes.iter().map(|shape| shape.even_odd).collect();
     assert_eq!(rules, [false, true, false]);

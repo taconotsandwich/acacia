@@ -449,7 +449,7 @@ fn overshooting_curves_saturate_css_domains_without_retiring_playback() {
     assert_eq!(read(&world, canvas, first, "opacity"), CssProperty::Opacity(0.));
     assert_eq!(
         read(&world, canvas, first, "background-color"),
-        CssProperty::BackgroundColor(acacia_ui_style::Color::TRANSPARENT)
+        CssProperty::BackgroundColor(acacia_core::Color::CLEAR)
     );
     tick(&mut world, 0.25);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
