@@ -3,8 +3,9 @@ use acacia_ui_paint::UiDynamicSourceId;
 use std::str::FromStr;
 
 use acacia_core::AssetId;
+use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_style::{
-    AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCue, AudioCueSlot, AudioCueSource, Declaration, MaterialSource,
+    AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCue, AudioCueSlot, Declaration, MaterialSource,
 };
 
 use super::{super::MountedDom, MountedSelection, UiSelectionKey};

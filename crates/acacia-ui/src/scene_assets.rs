@@ -17,7 +17,7 @@ pub(crate) fn collect(
         return Vec::new();
     };
     let collect_audio_cues = world
-        .get_resource::<acacia_ui_mount::UiAudioCuePlayer>()
+        .get_resource::<acacia_ui_api::audio_cue::UiAudioCuePlayer>()
         .is_some_and(|player| player.has_port());
     let mut references = Vec::new();
     let mut uses_fonts = scene.nodes.iter().any(|node| {
@@ -113,9 +113,9 @@ fn push_audio_cue_attr_ref(raw: &str, references: &mut Vec<String>) {
         return;
     };
     match cue.source {
-        acacia_ui_style::AudioCueSource::None => {}
-        acacia_ui_style::AudioCueSource::Url(url) => references.push(url),
-        acacia_ui_style::AudioCueSource::Asset(id) => references.push(id.to_string()),
+        acacia_ui_api::audio_cue::AudioCueSource::None => {}
+        acacia_ui_api::audio_cue::AudioCueSource::Url(url) => references.push(url),
+        acacia_ui_api::audio_cue::AudioCueSource::Asset(id) => references.push(id.to_string()),
     }
 }
 

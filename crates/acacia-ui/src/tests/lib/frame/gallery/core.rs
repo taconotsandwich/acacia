@@ -41,8 +41,9 @@ pub(super) fn document_structure() {
 }
 
 pub(super) fn audio_cues() {
+    use acacia_ui_api::audio_cue::AudioCueSource;
     use acacia_ui_api::{UiEventId, UiEventPhase};
-    use acacia_ui_style::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCueSource};
+    use acacia_ui_style::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY};
 
     let mut attrs = String::from(r#"audio-cue-volume="0.5" "#);
     for meta in AUDIO_CUE_SLOTS {

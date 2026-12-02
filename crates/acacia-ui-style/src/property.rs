@@ -22,9 +22,7 @@ mod scroll;
 mod text;
 mod touch;
 pub use animation::*;
-pub use audio_cue::{
-    AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCue, AudioCueSlot, AudioCueSlotMeta, AudioCueSource, AudioCues,
-};
+pub use audio_cue::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCue, AudioCueSlot, AudioCueSlotMeta, AudioCues};
 pub use background::*;
 pub use clip_path::*;
 pub use color::*;
