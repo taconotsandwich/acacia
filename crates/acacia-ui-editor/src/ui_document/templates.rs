@@ -163,7 +163,7 @@ fn builtin_descriptors() -> Vec<UiElementTemplateDescriptor> {
             "panel",
             "acacia-ui-panel",
             "",
-            ".acacia-ui-panel { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; padding: 12px; background-color: rgba(20, 20, 20, 0.78); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); border-radius: 4px; }\n",
+            ".acacia-ui-panel { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; padding: 12px; background-color: rgba(20, 20, 20, 0.78); border-width: 1px; border-style: solid; border-color: rgba(255, 255, 255, 0.18); border-radius: 4px; }\n",
         ),
         descriptor(
             "label",
@@ -177,7 +177,7 @@ fn builtin_descriptors() -> Vec<UiElementTemplateDescriptor> {
             "button",
             "acacia-ui-button",
             "Button",
-            ".acacia-ui-button { box-sizing: border-box; min-width: 96px; min-height: 32px; padding: 6px 12px; background-color: #2f6fed; color: #ffffff; border-width: 1px; border-color: #7fb0ff; border-radius: 4px; text-align: center; cursor: pointer; }\n",
+            ".acacia-ui-button { box-sizing: border-box; min-width: 96px; min-height: 32px; padding: 6px 12px; background-color: #2f6fed; color: #ffffff; border-width: 1px; border-style: solid; border-color: #7fb0ff; border-radius: 4px; text-align: center; cursor: pointer; }\n",
         ),
         descriptor(
             "image",
@@ -191,14 +191,14 @@ fn builtin_descriptors() -> Vec<UiElementTemplateDescriptor> {
             "input",
             "acacia-ui-input",
             "",
-            ".acacia-ui-input { box-sizing: border-box; min-width: 160px; min-height: 28px; padding: 4px 8px; background-color: #ffffff; color: #202020; border-width: 1px; border-color: #7f7f7f; border-radius: 3px; }\n",
+            ".acacia-ui-input { box-sizing: border-box; min-width: 160px; min-height: 28px; padding: 4px 8px; background-color: #ffffff; color: #202020; border-width: 1px; border-style: solid; border-color: #7f7f7f; border-radius: 3px; }\n",
         ),
         descriptor(
             "toggle",
             "toggle",
             "acacia-ui-toggle",
             "",
-            ".acacia-ui-toggle { box-sizing: border-box; width: 20px; height: 20px; background-color: rgba(255, 255, 255, 0.12); border-width: 1px; border-color: rgba(255, 255, 255, 0.4); border-radius: 3px; }\n",
+            ".acacia-ui-toggle { box-sizing: border-box; width: 20px; height: 20px; background-color: rgba(255, 255, 255, 0.12); border-width: 1px; border-style: solid; border-color: rgba(255, 255, 255, 0.4); border-radius: 3px; }\n",
         ),
         descriptor(
             "slider",
@@ -212,7 +212,7 @@ fn builtin_descriptors() -> Vec<UiElementTemplateDescriptor> {
             "video",
             "acacia-ui-video",
             "",
-            ".acacia-ui-video { box-sizing: border-box; width: 320px; height: 180px; background-color: #000000; border-width: 1px; border-color: rgba(255, 255, 255, 0.18); }\n",
+            ".acacia-ui-video { box-sizing: border-box; width: 320px; height: 180px; background-color: #000000; border-width: 1px; border-style: solid; border-color: rgba(255, 255, 255, 0.18); }\n",
         ),
     ]
 }

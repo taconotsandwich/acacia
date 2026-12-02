@@ -84,6 +84,7 @@ fn hit_test_placement(
         rect.contains(point)
             && crate::systems::geometry::coverage::is_opaque_at(
                 context.tree,
+                context.layout_tree,
                 context.coverage,
                 idx,
                 [layout.x, layout.y, layout.width, layout.height],

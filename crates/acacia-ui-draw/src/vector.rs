@@ -88,6 +88,7 @@ fn same_drawing(a: &Option<Arc<UiVectorImage>>, b: &Option<Arc<UiVectorImage>>) 
 pub(super) fn append_vector_image(
     geometry: &mut NodeGeometry,
     view: MountedDom<'_>,
+    layout_tree: &acacia_ui_layout::LayoutTree,
     idx: u32,
     layout: &Rect,
     opacity: f32,
@@ -97,18 +98,27 @@ pub(super) fn append_vector_image(
         .as_deref()
         .and_then(|source| source.drawing.as_deref());
     let Some(drawing) = drawing else { return };
-    if layout.width <= 0.0 || layout.height <= 0.0 {
+    let cb_width =
+        acacia_ui_mount::systems::geometry::boxes::containing_block_width(view, layout_tree, idx, layout.width);
+    let content = acacia_ui_mount::systems::geometry::boxes::content_paint_box(view.style(idx), layout, cb_width).rect;
+    if content.width <= 0.0 || content.height <= 0.0 {
         return;
     }
-    let area = [layout.width, layout.height];
-    // The fit maps the box onto the drawing, as a raster image samples it;
-    // paint wants the drawing placed in the box, which is the inverse.
+    geometry.replaced_vector = true;
+    let area = [content.width, content.height];
+    // The fit maps the content box onto the drawing, as a raster image samples
+    // it; paint wants the drawing placed in the box, which is the inverse.
     let [box_x, _, _, box_y, offset_x, offset_y] =
         ui_object_image_layout(view.style(idx)).sample_transform(drawing.size, area);
     let size = [area[0] / box_x, area[1] / box_y];
     let placement = Transform::scale(size[0] / drawing.size[0], size[1] / drawing.size[1])
-        .then_translate(vector(layout.x - offset_x * size[0], layout.y - offset_y * size[1]));
-    let clip = [layout.x, layout.y, layout.x + layout.width, layout.y + layout.height];
+        .then_translate(vector(content.x - offset_x * size[0], content.y - offset_y * size[1]));
+    let clip = [
+        content.x,
+        content.y,
+        content.x + content.width,
+        content.y + content.height,
+    ];
     for (at, shape) in drawing.shapes.iter().enumerate() {
         let rule = if shape.even_odd {
             UiFillRule::EvenOdd

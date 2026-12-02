@@ -7,7 +7,7 @@ use acacia_ui_style::{
     BackgroundImage, BackgroundPositionAxis, BackgroundSize, BackgroundSizeValue, ComputedStyle, LengthPercentage,
 };
 
-use super::boxes::background_paint_box;
+use super::boxes::{containing_block_width, content_paint_box, paint_box};
 
 fn ui_image_length(value: LengthPercentage) -> UiImageLength {
     match value {
@@ -93,19 +93,20 @@ impl crate::MountedUiInstance {
             .ok_or(crate::UiHandleRefusal::UnsupportedValue)?;
         let style = self.style(index);
         let view = self.view();
+        let cb_width = containing_block_width(view, &self.layout_tree, index, width);
+        let bounds = acacia_core::Rect {
+            x: 0.,
+            y: 0.,
+            width,
+            height,
+        };
         if background {
             let natural = match &style.background_image {
                 BackgroundImage::Url(key) => metrics.and_then(|m| m.asset_size(key)),
                 _ => None,
             }
             .unwrap_or([0.; 2]);
-            let bounds = acacia_core::Rect {
-                x: 0.,
-                y: 0.,
-                width,
-                height,
-            };
-            let area = background_paint_box(style, &bounds, [0.; 4]).rect;
+            let area = paint_box(style, style.background_origin, &bounds, cb_width).rect;
             Ok(ui_background_image_layout(style).position_offset(natural, [area.width, area.height]))
         } else {
             let natural = if let Some(source) = view.image_source(index) {
@@ -117,7 +118,8 @@ impl crate::MountedUiInstance {
                 None
             }
             .unwrap_or([0.; 2]);
-            Ok(ui_object_image_layout(style).position_offset(natural, [width, height]))
+            let area = content_paint_box(style, &bounds, cb_width).rect;
+            Ok(ui_object_image_layout(style).position_offset(natural, [area.width, area.height]))
         }
     }
 }

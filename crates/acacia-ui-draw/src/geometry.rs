@@ -57,6 +57,7 @@ pub(super) enum ReplacedImage<'a> {
 pub(super) fn emit_node_geometry_with_opacity(
     style: &ComputedStyle,
     layout: &acacia_core::Rect,
+    cb_width: f32,
     shaped: Option<&ShapedText>,
     opacity: f32,
     text_positioning: TextPositioning,
@@ -64,13 +65,12 @@ pub(super) fn emit_node_geometry_with_opacity(
     replaced: ReplacedImage<'_>,
     selected: Option<&SelectedRun>,
 ) -> NodeGeometry {
-    let mut geo = NodeGeometry::default();
-    // Per-corner radii (px), resolved and constrained by the CSS border-radius
-    // overlap rule against the border box. Shared by the background fill and the
-    // border stroke so both follow the same rounded contour.
-    let corner_radii = constrained_corner_radii(style, layout.width, layout.height);
-    // Box shadows keep a single uniform corner radius (the top-left corner),
-    // matching the pre-per-corner behaviour.
+    let mut geo = NodeGeometry {
+        cb_width,
+        ..NodeGeometry::default()
+    };
+    let outer_elliptical = constrained_elliptical_corner_radii(style, layout.width, layout.height);
+    let corner_radii = scalar_corner_radii(outer_elliptical);
     let shadow_corner_radius = corner_radii[0];
 
     // CSS lists the frontmost shadow first; draw back-to-front.
@@ -103,46 +103,41 @@ pub(super) fn emit_node_geometry_with_opacity(
         });
     }
 
-    // Background. `background-clip` names the box the colour and the image are
-    // both painted inside, so both are emitted at that box rather than at the
-    // border box; the reduced radii keep a clipped background flush against the
-    // inside of the border painted over it.
-    let background = background_paint_box(style, layout, corner_radii);
-    let background_paints = background.rect.width > 0.0 && background.rect.height > 0.0;
+    // Background: colour paints inside `background-clip`, while image/gradient
+    // layers resolve positioning and sizing against `background-origin` and are
+    // clipped to `background-clip`.
+    let background_clip = background_paint_box(style, layout, cb_width);
+    let background_origin = paint_box(style, style.background_origin, layout, cb_width);
+    let background_paints = background_clip.rect.width > 0.0 && background_clip.rect.height > 0.0;
     let bg = style.background_color;
     if bg.a > 0.0 && background_paints {
         geo.rects.push(UiRectInstance::fill(
-            [background.rect.x, background.rect.y],
-            [background.rect.width, background.rect.height],
+            [background_clip.rect.x, background_clip.rect.y],
+            [background_clip.rect.width, background_clip.rect.height],
             srgb_rgba(bg, opacity),
-            background.corner_radii,
+            background_clip.corner_radii,
         ));
     }
 
-    // Background image: a backdrop behind the element's own content, sized and
-    // tiled by the background longhands inside the same clipped box, which is
-    // what makes `background-size: cover` cover the clip rather than the border
-    // box it no longer reaches.
     let sampler = ui_image_sampler(style.image_rendering);
     if background_paints {
-        emit_background_image(&mut geo, style, &background, opacity, sampler);
+        emit_background_image(&mut geo, style, &background_origin, &background_clip, opacity, sampler);
     }
 
-    let paints = layout.width > 0.0 && layout.height > 0.0;
-
-    // The element's own pixels, over that backdrop. A package's attached
-    // surface and an `<img>`'s catalog image are the same kind of content and
-    // are fitted the same way, so a video and a photograph letterbox alike
-    // rather than one stretching because it arrived down a different path.
+    // Replaced content (`<img>` or package surface), framed in content-box.
+    let content_box = content_paint_box(style, layout, cb_width);
     let replaced_source = match replaced {
         ReplacedImage::Package(source, _) => Some(source.clone()),
         ReplacedImage::Asset(key) if !key.is_empty() => Some(UiImageSource::Asset(key.to_owned())),
         ReplacedImage::Asset(_) | ReplacedImage::None => None,
     };
-    if let (true, Some(source)) = (paints, replaced_source) {
+    if let (true, Some(source)) = (
+        content_box.rect.width > 0.0 && content_box.rect.height > 0.0,
+        replaced_source,
+    ) {
         geo.images.push(UiImageInstance {
             source,
-            instance: image_quad(layout, opacity),
+            instance: image_quad(&content_box.rect, opacity),
             placement: match replaced {
                 ReplacedImage::Package(_, Some(placement)) => placement,
                 _ => UiImagePlacement::Object(ui_object_image_layout(style)),
@@ -158,15 +153,15 @@ pub(super) fn emit_node_geometry_with_opacity(
         layout.y,
         layout.width,
         layout.height,
+        cb_width,
         opacity,
         corner_radii,
         &mut geo.rects,
+        &mut geo.rect_borders,
     );
 
-    // Border image (nine-slice). Painted over the background and border, matching
-    // CSS where a border image supplants the border-style border. The source UV
-    // sub-rects are finalized at GPU upload from the descriptor + resolved atlas
-    // rect, so the cached destination geometry stays load-independent.
+    // Border image (nine-slice). Painted over the background and supplants the
+    // border-style border.
     if !style.border_image.source.is_empty() && layout.width > 0.0 && layout.height > 0.0 {
         let ns = build_nine_slice(
             &style.border_image,
@@ -180,24 +175,20 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.nine_slices.push(ns);
     }
 
-    // The outline, which is the one thing a box paints outside itself, so it
-    // travels in its own bucket and is replayed before the box's own overflow
-    // clip is pushed.
-    push_outline(style, layout, opacity, corner_radii, &mut geo.outline_rects);
+    push_outline(style, layout, opacity, outer_elliptical, &mut geo.outline_rects);
 
-    // Inset box shadows (rendered inside the element's padding-box, after background/borders)
-    let (pad_rect, pad_radii) =
-        inset_padding_box(style, [layout.x, layout.y, layout.width, layout.height], corner_radii);
-    if pad_rect[2] > 0.0 && pad_rect[3] > 0.0 {
+    // Inset box shadows (rendered inside padding-box, after backgrounds & before borders).
+    let pad_box = padding_paint_box(style, layout, cb_width);
+    if pad_box.rect.width > 0.0 && pad_box.rect.height > 0.0 {
         for shadow in style.box_shadow.iter().rev() {
             if !shadow.inset {
                 continue;
             }
             geo.shadows.push(UiShadowInstance {
-                position: [pad_rect[0], pad_rect[1]],
-                size: [pad_rect[2], pad_rect[3]],
+                position: [pad_box.rect.x, pad_box.rect.y],
+                size: [pad_box.rect.width, pad_box.rect.height],
                 color: srgb_rgba(shadow.color, opacity),
-                corner_radius: pad_radii[0],
+                corner_radius: pad_box.corner_radii[0],
                 blur_radius: shadow.blur_radius,
                 inset: 1.0,
                 _padding: 0.0,
@@ -221,28 +212,18 @@ pub(super) fn emit_node_geometry_with_opacity(
     geo
 }
 
-fn inset_padding_box(style: &ComputedStyle, border_box: [f32; 4], corner_radii: [f32; 4]) -> ([f32; 4], [f32; 4]) {
-    let bw = sides_px(&style.border_width, border_box[2], border_box[3]);
-    let pad_rect = [
-        border_box[0] + bw[3],
-        border_box[1] + bw[0],
-        (border_box[2] - bw[1] - bw[3]).max(0.0),
-        (border_box[3] - bw[0] - bw[2]).max(0.0),
-    ];
-    let pad_radii = [
-        (corner_radii[0] - bw[0].max(bw[3])).max(0.0),
-        (corner_radii[1] - bw[0].max(bw[1])).max(0.0),
-        (corner_radii[2] - bw[2].max(bw[1])).max(0.0),
-        (corner_radii[3] - bw[2].max(bw[3])).max(0.0),
-    ];
-    (pad_rect, pad_radii)
-}
-
 fn shadow_extra_for_box(
     style: &ComputedStyle,
     border_box: [f32; 4],
+    cb_width: f32,
     shadow: &acacia_ui_style::BoxShadow,
 ) -> acacia_ui_paint::UiShadowExtra {
+    let border_rect = acacia_core::Rect {
+        x: border_box[0],
+        y: border_box[1],
+        width: border_box[2],
+        height: border_box[3],
+    };
     let border_radii = constrained_corner_radii(style, border_box[2], border_box[3]);
     if !shadow.inset {
         let shape_w = (border_box[2] + 2.0 * shadow.spread_radius).max(0.0);
@@ -264,8 +245,9 @@ fn shadow_extra_for_box(
             clip_radii: border_radii,
         }
     } else {
-        let (pad_rect, pad_radii) = inset_padding_box(style, border_box, border_radii);
-        shadow_extra_for_inset_pad(pad_rect, pad_radii, shadow)
+        let pad_box = padding_paint_box(style, &border_rect, cb_width);
+        let pad_rect = [pad_box.rect.x, pad_box.rect.y, pad_box.rect.width, pad_box.rect.height];
+        shadow_extra_for_inset_pad(pad_rect, pad_box.corner_radii, shadow)
     }
 }
 
@@ -297,14 +279,14 @@ fn shadow_extra_for_inset_pad(
 fn shadow_extras_for_replay(
     style: &ComputedStyle,
     layout: &acacia_core::Rect,
+    cb_width: f32,
     shadows: &[UiShadowInstance],
 ) -> Vec<Option<acacia_ui_paint::UiShadowExtra>> {
     if shadows.is_empty() || style.box_shadow.is_empty() {
         return vec![None; shadows.len()];
     }
     let border_box = [layout.x, layout.y, layout.width, layout.height];
-    let border_radii = constrained_corner_radii(style, border_box[2], border_box[3]);
-    let (pad_rect, _) = inset_padding_box(style, border_box, border_radii);
+    let pad_box = padding_paint_box(style, layout, cb_width);
 
     let active_outset: Vec<&acacia_ui_style::BoxShadow> = style
         .box_shadow
@@ -314,7 +296,7 @@ fn shadow_extras_for_replay(
             !s.inset && layout.width + 2.0 * s.spread_radius > 0.0 && layout.height + 2.0 * s.spread_radius > 0.0
         })
         .collect();
-    let active_inset: Vec<&acacia_ui_style::BoxShadow> = if pad_rect[2] > 0.0 && pad_rect[3] > 0.0 {
+    let active_inset: Vec<&acacia_ui_style::BoxShadow> = if pad_box.rect.width > 0.0 && pad_box.rect.height > 0.0 {
         style.box_shadow.iter().rev().filter(|s| s.inset).collect()
     } else {
         Vec::new()
@@ -324,7 +306,7 @@ fn shadow_extras_for_replay(
         return active_outset
             .into_iter()
             .chain(active_inset)
-            .map(|spec| Some(shadow_extra_for_box(style, border_box, spec)))
+            .map(|spec| Some(shadow_extra_for_box(style, border_box, cb_width, spec)))
             .collect();
     }
 
@@ -345,7 +327,7 @@ fn shadow_extras_for_replay(
                     (s.size[0] - 2.0 * expand).max(0.0),
                     (s.size[1] - 2.0 * expand).max(0.0),
                 ];
-                Some(shadow_extra_for_box(style, recovered, spec))
+                Some(shadow_extra_for_box(style, recovered, cb_width, spec))
             } else if s.inset > 0.5 && !inset_specs.is_empty() {
                 let spec = inset_specs[inset_idx % inset_specs.len()];
                 inset_idx += 1;
@@ -575,10 +557,11 @@ pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut Dra
 }
 
 /// Replay [`NodeGeometry`] with optional node style/layout context so cached
-/// image quads keep their resolved `border-radius` / `background-clip` radii.
+/// surfaces preserve `border-radius`, `background-clip`, and `content-box`
+/// framing under their node transform.
 pub(super) fn replay_geometry_with_style(
     geo: &NodeGeometry,
-    style_box: Option<(&ComputedStyle, &acacia_core::Rect)>,
+    style_box: Option<(&ComputedStyle, &acacia_core::Rect, acacia_ui_style::Transform)>,
     builder: &mut DrawListBuilder,
     opacity: f32,
 ) {
@@ -586,18 +569,70 @@ pub(super) fn replay_geometry_with_style(
     replay_box_text_with_opacity(geo, builder, opacity);
 }
 
-/// Replay a node's box-level painted primitives (shadows, background, borders,
-/// replaced images, nine-slice borders, vector paths, and controls), without
-/// its text or outline.
+fn with_optional_clip(
+    builder: &mut DrawListBuilder,
+    clip: Option<acacia_ui_paint::ClipShape>,
+    f: impl FnOnce(&mut DrawListBuilder),
+) {
+    if let Some(shape) = clip {
+        builder.push_clip_shape(shape);
+        f(builder);
+        builder.pop_clip();
+    } else {
+        f(builder);
+    }
+}
+
+fn rounded_clip_for(
+    rect: &acacia_core::Rect,
+    radii: [[f32; 2]; 4],
+    transform: acacia_ui_style::Transform,
+) -> acacia_ui_paint::ClipShape {
+    transform_clip_shape(
+        acacia_ui_paint::ClipShape::rounded_rect([rect.x, rect.y, rect.width, rect.height], radii),
+        transform,
+    )
+}
+
+fn approx_box(pos: [f32; 2], size: [f32; 2], rect: &acacia_core::Rect) -> bool {
+    (pos[0] - rect.x).abs() < 0.01
+        && (pos[1] - rect.y).abs() < 0.01
+        && (size[0] - rect.width).abs() < 0.01
+        && (size[1] - rect.height).abs() < 0.01
+}
+
+/// Replay a node's box-level painted primitives in CSS paint order:
+/// outset shadows -> background fill/gradients/images -> inset shadows ->
+/// borders & nine-slices -> replaced/vector content -> line baselines &
+/// native control chrome.
 pub(super) fn replay_box_surfaces_with_style(
     geo: &NodeGeometry,
-    style_box: Option<(&ComputedStyle, &acacia_core::Rect)>,
+    style_box: Option<(&ComputedStyle, &acacia_core::Rect, acacia_ui_style::Transform)>,
     builder: &mut DrawListBuilder,
     opacity: f32,
 ) {
     let apply = (opacity - 1.0).abs() > f32::EPSILON;
-    let shadow_extras = style_box.map(|(style, layout)| shadow_extras_for_replay(style, layout, &geo.shadows));
+    let cb_width = style_box.map_or(
+        0.0,
+        |(_, layout, _)| {
+            if geo.cb_width > 0.0 { geo.cb_width } else { layout.width }
+        },
+    );
+    let shadow_extras =
+        style_box.map(|(style, layout, _)| shadow_extras_for_replay(style, layout, cb_width, &geo.shadows));
+    let style_boxes = style_box.map(|(style, layout, transform)| {
+        let outer_radii = constrained_elliptical_corner_radii(style, layout.width, layout.height);
+        let bg_clip = background_paint_box(style, layout, cb_width);
+        let pad_box = padding_paint_box(style, layout, cb_width);
+        let content_box = content_paint_box(style, layout, cb_width);
+        (style, layout, transform, outer_radii, bg_clip, pad_box, content_box)
+    });
+
+    // 1. Outset box-shadows (behind background).
     for (index, s) in geo.shadows.iter().enumerate() {
+        if s.inset > 0.5 {
+            continue;
+        }
         let mut s = *s;
         if apply {
             s.color[3] *= opacity;
@@ -607,62 +642,123 @@ pub(super) fn replay_box_surfaces_with_style(
             .and_then(|extras| extras.get(index).copied().flatten());
         builder.push_shadow_with_extra(s, extra);
     }
-    for (index, r) in geo.rects.iter().enumerate() {
-        let mut r = *r;
-        if apply {
-            r.color[3] *= opacity;
-        }
-        builder.push_line_rect(r, geo.rect_baselines.get(&index).copied());
+
+    // 2. Background colour fills.
+    let bg_fill_clip = style_boxes.as_ref().and_then(|(_, _, transform, _, bg_clip, _, _)| {
+        bg_clip
+            .has_elliptical_radii()
+            .then(|| rounded_clip_for(&bg_clip.rect, bg_clip.elliptical_radii, *transform))
+    });
+    let has_bg_fills = geo
+        .rects
+        .iter()
+        .enumerate()
+        .any(|(i, r)| r.border_widths == [0.0; 4] && !geo.rect_baselines.contains_key(&i));
+    if has_bg_fills {
+        with_optional_clip(builder, bg_fill_clip, |builder| {
+            for (index, r) in geo.rects.iter().enumerate() {
+                if r.border_widths != [0.0; 4] || geo.rect_baselines.contains_key(&index) {
+                    continue;
+                }
+                let mut r = *r;
+                if apply {
+                    r.color[3] *= opacity;
+                }
+                builder.push_rect(r);
+            }
+        });
     }
-    for vertex in &geo.path_vertices {
-        let mut vertex = *vertex;
-        vertex.color[3] *= opacity;
-        builder.push_path_vertex(vertex);
-    }
+
+    // 3. Background gradients & background images.
     for g in &geo.gradients {
         let mut g = g.clone();
         if apply {
             g.color[3] *= opacity;
         }
-        builder.push_gradient(g);
+        let clip = style_boxes.as_ref().and_then(|(_, _, transform, _, bg_clip, _, _)| {
+            let needs_clip = bg_clip.has_elliptical_radii() || !approx_box(g.position, g.size, &bg_clip.rect);
+            needs_clip.then(|| rounded_clip_for(&bg_clip.rect, bg_clip.elliptical_radii, *transform))
+        });
+        with_optional_clip(builder, clip, |builder| builder.push_gradient(g));
     }
-    let style_radii = style_box.map(|(style, layout)| {
-        let border = constrained_corner_radii(style, layout.width, layout.height);
-        let bg = background_paint_box(style, layout, border);
-        (style, layout, border, bg)
-    });
     for i in &geo.images {
+        if !matches!(i.placement, UiImagePlacement::Background(_)) {
+            continue;
+        }
         let mut i = i.clone();
         if apply {
             i.instance.color[3] *= opacity;
         }
-        let radii = if let Some((style, layout, border, ref bg)) = style_radii {
-            let corner_radii = match i.placement {
-                UiImagePlacement::Background(_) => {
-                    if (i.instance.size[0] - bg.rect.width).abs() < 0.01
-                        && (i.instance.size[1] - bg.rect.height).abs() < 0.01
-                    {
-                        bg.corner_radii
-                    } else {
-                        constrained_corner_radii(style, i.instance.size[0], i.instance.size[1])
-                    }
-                }
-                UiImagePlacement::Object(_) | UiImagePlacement::Authored => {
-                    if (i.instance.size[0] - layout.width).abs() < 0.01
-                        && (i.instance.size[1] - layout.height).abs() < 0.01
-                    {
-                        border
-                    } else {
-                        constrained_corner_radii(style, i.instance.size[0], i.instance.size[1])
-                    }
-                }
-            };
-            corner_radii.map(|r| [r; 2])
+        if let Some((_, _, transform, _, ref bg_clip, _, _)) = style_boxes {
+            if approx_box(i.instance.position, i.instance.size, &bg_clip.rect) {
+                builder.push_image_with_radii(i, bg_clip.elliptical_radii);
+            } else {
+                let clip = rounded_clip_for(&bg_clip.rect, bg_clip.elliptical_radii, transform);
+                with_optional_clip(builder, Some(clip), |builder| {
+                    builder.push_image_with_radii(i, [[0.0; 2]; 4]);
+                });
+            }
         } else {
-            [[0.0; 2]; 4]
-        };
-        builder.push_image_with_radii(i, radii);
+            builder.push_image_with_radii(i, [[0.0; 2]; 4]);
+        }
     }
+
+    // 4. Inset box-shadows (after background fills/gradients/images, before borders & content).
+    let has_inset_shadows = geo.shadows.iter().any(|s| s.inset > 0.5);
+    if has_inset_shadows {
+        let inset_clip = style_boxes.as_ref().and_then(|(_, _, transform, _, _, pad_box, _)| {
+            pad_box
+                .has_elliptical_radii()
+                .then(|| rounded_clip_for(&pad_box.rect, pad_box.elliptical_radii, *transform))
+        });
+        with_optional_clip(builder, inset_clip, |builder| {
+            for (index, s) in geo.shadows.iter().enumerate() {
+                if s.inset <= 0.5 {
+                    continue;
+                }
+                let mut s = *s;
+                if apply {
+                    s.color[3] *= opacity;
+                }
+                let extra = shadow_extras
+                    .as_ref()
+                    .and_then(|extras| extras.get(index).copied().flatten());
+                builder.push_shadow_with_extra(s, extra);
+            }
+        });
+    }
+
+    // 5. Borders.
+    let has_borders = geo.rects.iter().any(|r| r.border_widths != [0.0; 4]);
+    if has_borders {
+        let border_clip = style_boxes
+            .as_ref()
+            .and_then(|(_, layout, transform, outer_radii, _, _, _)| {
+                has_elliptical_radii(*outer_radii).then(|| rounded_clip_for(layout, *outer_radii, *transform))
+            });
+        with_optional_clip(builder, border_clip, |builder| {
+            for (index, r) in geo.rects.iter().enumerate() {
+                if r.border_widths == [0.0; 4] {
+                    continue;
+                }
+                let mut r = *r;
+                if apply {
+                    r.color[3] *= opacity;
+                }
+                let border = geo.rect_borders.get(&index).copied().map(|mut border| {
+                    if apply {
+                        for color in &mut border.colors {
+                            color[3] *= opacity;
+                        }
+                    }
+                    border
+                });
+                builder.push_rect_with_border(r, border);
+            }
+        });
+    }
+
+    // 6. Nine-slice border images.
     for ns in &geo.nine_slices {
         if apply {
             let mut quads = ns.quads;
@@ -673,6 +769,56 @@ pub(super) fn replay_box_surfaces_with_style(
         } else {
             builder.push_nine_slice(&ns.key, ns.source, ns.sampler, &ns.quads);
         }
+    }
+
+    // 7. Replaced vector SVGs & vector paths.
+    if !geo.path_vertices.is_empty() {
+        let vector_clip = style_boxes
+            .as_ref()
+            .and_then(|(_, _, transform, _, _, _, content_box)| {
+                (geo.replaced_vector && has_nonzero_radii(content_box.elliptical_radii))
+                    .then(|| rounded_clip_for(&content_box.rect, content_box.elliptical_radii, *transform))
+            });
+        with_optional_clip(builder, vector_clip, |builder| {
+            for vertex in &geo.path_vertices {
+                let mut vertex = *vertex;
+                vertex.color[3] *= opacity;
+                builder.push_path_vertex(vertex);
+            }
+        });
+    }
+
+    // 8. Replaced `<img>` / `<video>` images (framed inside content-box).
+    for i in &geo.images {
+        if matches!(i.placement, UiImagePlacement::Background(_)) {
+            continue;
+        }
+        let mut i = i.clone();
+        if apply {
+            i.instance.color[3] *= opacity;
+        }
+        let radii = if let Some((style, _, _, _, _, _, ref content_box)) = style_boxes {
+            if approx_box(i.instance.position, i.instance.size, &content_box.rect) {
+                content_box.elliptical_radii
+            } else {
+                constrained_elliptical_corner_radii(style, i.instance.size[0], i.instance.size[1])
+            }
+        } else {
+            [[0.0; 2]; 4]
+        };
+        builder.push_image_with_radii(i, radii);
+    }
+
+    // 9. Inline text underlines/overlines (under glyphs) & native controls.
+    for (index, r) in geo.rects.iter().enumerate() {
+        if r.border_widths != [0.0; 4] || !geo.rect_baselines.contains_key(&index) {
+            continue;
+        }
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_line_rect(r, geo.rect_baselines.get(&index).copied());
     }
     for (index, r) in geo.control_rects.iter().enumerate() {
         let mut r = *r;
@@ -735,136 +881,4 @@ fn text_bounds(text: &[UiTextInstance]) -> [f32; 4] {
         },
     );
     [x0, y0, x1 - x0, y1 - y0]
-}
-
-/// Resolve the four corner radii to pixels and apply the CSS border-radius
-/// overlap rule: if two corners sharing an edge have radii summing past that
-/// edge's length, every radius is scaled by one factor `f <= 1` so none
-/// overflow. Returns `[top_left, top_right, bottom_right, bottom_left]`.
-///
-/// Percentages resolve against the width (matching the historical single-radius
-/// behaviour); the overlap constraint then folds in the height for the vertical
-/// edges. The shader additionally clamps each radius to half the box, so the
-/// output is always paint-safe.
-pub(super) fn constrained_corner_radii(style: &ComputedStyle, w: f32, h: f32) -> [f32; 4] {
-    constrain_corner_radii(
-        [
-            resolve_lp(&style.border_radius.top_left, w),
-            resolve_lp(&style.border_radius.top_right, w),
-            resolve_lp(&style.border_radius.bottom_right, w),
-            resolve_lp(&style.border_radius.bottom_left, w),
-        ],
-        w,
-        h,
-    )
-}
-
-/// CSS's corner overlap rule: shrink `radii` (`[top_left, top_right,
-/// bottom_right, bottom_left]`) by the one factor that stops any pair of
-/// corners from claiming more than the edge they share is long.
-///
-/// The outline runs it again on its own contour, which is the border box's
-/// contour grown outwards, so both follow the same rule instead of two
-/// spellings of it.
-pub(super) fn constrain_corner_radii(radii: [f32; 4], w: f32, h: f32) -> [f32; 4] {
-    acacia_ui_paint::clip::constrain_corner_radii(radii.map(|radius| [radius; 2]), w, h).map(|radius| radius[0])
-}
-
-/// Emit border geometry into `rects`.
-///
-/// A rounded border (any non-zero corner radius) with a single colour across
-/// all painting sides is emitted as one SDF border ring, so the stroke follows
-/// the rounded contour with per-side widths honored. Everything else -- square
-/// borders, and rounded borders whose sides differ in colour -- is emitted as
-/// up to four per-side edge rects, each carrying its own colour. In the latter
-/// mixed case the corners render squared (a documented v1 approximation).
-///
-/// `border-style` is always treated as solid (dashed/dotted are not parsed and
-/// never reach here).
-#[allow(clippy::too_many_arguments)]
-pub(super) fn emit_borders_to_geo(
-    style: &ComputedStyle,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-    opacity: f32,
-    corner_radii: [f32; 4],
-    rects: &mut Vec<UiRectInstance>,
-) {
-    let [top, right, bottom, left] = sides_px(&style.border_width, w, h);
-    if top <= 0.0 && right <= 0.0 && bottom <= 0.0 && left <= 0.0 {
-        return;
-    }
-
-    let bc = &style.border_color;
-    let side_color = |c: acacia_core::Color| srgb_rgba(c, opacity);
-    let ct = side_color(bc.top);
-    let cr = side_color(bc.right);
-    let cb = side_color(bc.bottom);
-    let cl = side_color(bc.left);
-
-    let has_radius = corner_radii.iter().any(|&r| r > 0.0);
-
-    // Determine whether every painting side (visible width and colour) shares a
-    // single colour -- the condition under which the single-colour ring can
-    // represent the whole border.
-    let painting = [
-        (top > 0.0 && ct[3] > 0.0, ct),
-        (right > 0.0 && cr[3] > 0.0, cr),
-        (bottom > 0.0 && cb[3] > 0.0, cb),
-        (left > 0.0 && cl[3] > 0.0, cl),
-    ];
-    let mut uniform_color: Option<[f32; 4]> = None;
-    let mut uniform = true;
-    for (present, color) in painting.iter() {
-        if !present {
-            continue;
-        }
-        match uniform_color {
-            None => uniform_color = Some(*color),
-            Some(existing) if existing == *color => {}
-            Some(_) => {
-                uniform = false;
-                break;
-            }
-        }
-    }
-
-    if has_radius && uniform {
-        if let Some(color) = uniform_color {
-            let visible_widths = [
-                if ct[3] > 0.0 { top } else { 0.0 },
-                if cr[3] > 0.0 { right } else { 0.0 },
-                if cb[3] > 0.0 { bottom } else { 0.0 },
-                if cl[3] > 0.0 { left } else { 0.0 },
-            ];
-            rects.push(UiRectInstance::border_ring(
-                [x, y],
-                [w, h],
-                color,
-                corner_radii,
-                visible_widths,
-            ));
-        }
-        return;
-    }
-
-    // Square per-side path: top/bottom span the full width; left/right fill the
-    // gap between them, so no corner is double-blended (the historical geometry).
-    if top > 0.0 && ct[3] > 0.0 {
-        rects.push(UiRectInstance::solid([x, y], [w, top], ct));
-    }
-    if bottom > 0.0 && cb[3] > 0.0 {
-        rects.push(UiRectInstance::solid([x, y + h - bottom], [w, bottom], cb));
-    }
-    let inner_h = (h - top - bottom).max(0.0);
-    if inner_h > 0.0 {
-        if left > 0.0 && cl[3] > 0.0 {
-            rects.push(UiRectInstance::solid([x, y + top], [left, inner_h], cl));
-        }
-        if right > 0.0 && cr[3] > 0.0 {
-            rects.push(UiRectInstance::solid([x + w - right, y + top], [right, inner_h], cr));
-        }
-    }
 }

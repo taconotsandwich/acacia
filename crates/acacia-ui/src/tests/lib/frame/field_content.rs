@@ -3,7 +3,7 @@ fn field_content_padding_positions_placeholder_value_caret_and_pointer_together(
     let html = r#"<style>
         html, body { width:100%; height:100%; margin:0; }
         #f { width:200px; height:60px; box-sizing:border-box;
-            padding:4px 14px; border-width:2px; border-color:red;
+            padding:4px 14px; border-width:2px; border-style:solid; border-color:red;
             font-size:20px; line-height:24px; }
         </style><input id="f" placeholder="NAME">"#;
     let (mut world, entity) = input_canvas(html, 300, 100);

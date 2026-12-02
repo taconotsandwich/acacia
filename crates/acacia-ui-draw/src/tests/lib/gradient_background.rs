@@ -46,7 +46,10 @@ fn a_gradient_paints_inside_the_box_background_clip_named() {
     assert_eq!(painted[0].size, [100.0, 60.0]);
     assert_eq!(painted[0].corner_radii, [12.0; 4], "the element's contour");
 
-    let doc = clipped_doc("content-box", &format!("background-image: {TO_RIGHT};"));
+    let doc = clipped_doc(
+        "content-box",
+        &format!("background-origin: content-box; background-image: {TO_RIGHT};"),
+    );
     let (mut world, _entity) = input_canvas(&doc, 200, 200);
     ui_paint_system(&mut world);
 

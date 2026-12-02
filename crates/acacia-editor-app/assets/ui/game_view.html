@@ -1,6 +1,6 @@
 <html><head><link rel="ui-component" href="tooltip.html"><link rel="ui-component" href="transport.html"><style>
-.game-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px 1px 8px; gap: 6px; border-width: 0 0 1px 0; border-color: #343434; background-color: #111111; }
-.game-combo { display: flex; flex-direction: row; align-items: center; width: 168px; height: 22px; flex-shrink: 0; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-color: #343434; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; font-size: 11px; text-align: left; cursor: pointer; pointer-events: box-only; }
+.game-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px 1px 8px; gap: 6px; border-width: 0 0 1px 0; border-style: solid; border-color: #343434; background-color: #111111; }
+.game-combo { display: flex; flex-direction: row; align-items: center; width: 168px; height: 22px; flex-shrink: 0; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; font-size: 11px; text-align: left; cursor: pointer; pointer-events: box-only; }
 .game-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .game-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
 .game-combo:hover { border-color: #ffffff; background-color: #0c0c0c; }
@@ -15,13 +15,13 @@
 #game-camera-status { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; font-size: 11px; pointer-events: none; }
 .game-stage { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #000000; }
 .game-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-shrink: 0; overflow: hidden; }
-.game-frame-border { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-width: 1px; border-color: #505050; pointer-events: none; }
+.game-frame-border { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-width: 1px; border-style: solid; border-color: #505050; pointer-events: none; }
 #game-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: #9a9a9a; font-size: 12px; pointer-events: none; }
-.game-stats { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; max-width: 460px; height: 30px; padding: 0 7px; border-width: 1px; border-color: #343434; background-color: #000000cc; font-size: 11px; pointer-events: none; }
+.game-stats { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; max-width: 460px; height: 30px; padding: 0 7px; border-width: 1px; border-style: solid; border-color: #343434; background-color: #000000cc; font-size: 11px; pointer-events: none; }
 .game-stats label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .game-stats label:first-child { flex-grow: 1; }
 .game-stats label:last-child { flex-shrink: 0; color: #9a9a9a; text-align: right; }
-.game-profile-popup { position: relative; padding: 0; border-width: 1px; border-color: #505050; background-color: #070707; overflow: hidden; }
+.game-profile-popup { position: relative; padding: 0; border-width: 1px; border-style: solid; border-color: #505050; background-color: #070707; overflow: hidden; }
 #game-profile-options { position: absolute; left: -1px; top: -1px; right: -1px; bottom: -1px; display: flex; flex-direction: column; overflow-y: auto; }
 .game-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 3px; background-color: transparent; color: #eeeeee; font-size: 11px; text-align: left; cursor: pointer; pointer-events: box-only; }
 .game-option label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
@@ -29,10 +29,10 @@
 .game-option:hover { background-color: #181818; }
 .game-option:active { background-color: #2b2b2b; }
 .game-option:disabled { color: #838383; cursor: default; }
-.game-custom { width: 300px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-width: 1px; border-color: #505050; background-color: #111111; font-size: 11px; }
+.game-custom { width: 300px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-width: 1px; border-style: solid; border-color: #505050; background-color: #111111; font-size: 11px; }
 .game-custom-row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 22px; }
 .game-custom-row > label { width: 58px; flex-shrink: 0; }
-.game-custom-row input { flex-grow: 1; min-width: 0; height: 22px; background-color: #0c0c0c; border-width: 1px; border-color: #343434; }
+.game-custom-row input { flex-grow: 1; min-width: 0; height: 22px; background-color: #0c0c0c; border-width: 1px; border-style: solid; border-color: #343434; }
 .game-custom-error { color: #f08080; min-height: 28px; }
 </style></head><body>
 <ui-template name="game-profile-option">

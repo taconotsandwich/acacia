@@ -267,7 +267,16 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
                 .get(idx)
                 .is_some_and(|geo| has_overlapping_primitives(ctx.view, idx, geo, style));
 
-        let needs_group_opacity = (style.opacity < 1.0 && (has_children || overlapping || !chain.is_empty()))
+        let effect_depends_on_alpha = chain.iter().any(|e| match e {
+            UiEffect::DropShadow { .. } => true,
+            UiEffect::ColorMatrix(matrix) => matrix.color != acacia_ui_paint::COLOR_IDENTITY,
+            UiEffect::Blur(_)
+            | UiEffect::Mask { .. }
+            | UiEffect::Backdrop
+            | UiEffect::Shader(_)
+            | UiEffect::Blend(_) => false,
+        });
+        let needs_group_opacity = (style.opacity < 1.0 && (has_children || overlapping || effect_depends_on_alpha))
             || (promoted.is_some()
                 && style.opacity >= 1.0
                 && style.filter.is_none()
@@ -278,7 +287,7 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
         } else if needs_group_opacity {
             push_opacity_before_blend(&mut chain, effective_op);
             (true, 1.0)
-        } else if chain.is_empty() && !has_children {
+        } else if !has_children && !overlapping && !effect_depends_on_alpha {
             (false, effective_op)
         } else {
             (false, promoted.unwrap_or(1.0))
@@ -304,7 +313,12 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
 
         // Step 1: stacking root's background, borders, shadows, replaced content.
         if !hidden && let Some(geo) = ctx.cache.get(idx) {
-            replay_box_surfaces_with_style(geo, Some((style, &coordinates.border_box)), builder, sc_replay_opacity);
+            replay_box_surfaces_with_style(
+                geo,
+                Some((style, &coordinates.border_box, coordinates.transform)),
+                builder,
+                sc_replay_opacity,
+            );
         }
 
         // Step 2: negative z-index child stacking contexts.
@@ -395,7 +409,16 @@ fn paint_element_surfaces(
         builder.set_transform(placement.coordinates.batch_transform());
         grow_placement_layers(ctx, placement, hidden, builder);
         if !hidden && let Some(geo) = ctx.cache.get(idx) {
-            replay_box_surfaces_with_style(geo, Some((style, &placement.coordinates.border_box)), builder, opacity);
+            replay_box_surfaces_with_style(
+                geo,
+                Some((
+                    style,
+                    &placement.coordinates.border_box,
+                    placement.coordinates.transform,
+                )),
+                builder,
+                opacity,
+            );
         }
     });
 }
@@ -435,7 +458,12 @@ fn paint_inlines(
                     builder.set_transform(el.coordinates.batch_transform());
                     grow_placement_layers(ctx, el, hidden, builder);
                     if !hidden && let Some(geo) = ctx.cache.get(el.idx) {
-                        replay_box_surfaces_with_style(geo, Some((style, &el.coordinates.border_box)), builder, 1.0);
+                        replay_box_surfaces_with_style(
+                            geo,
+                            Some((style, &el.coordinates.border_box, el.coordinates.transform)),
+                            builder,
+                            1.0,
+                        );
                         replay_box_text_with_opacity(geo, builder, 1.0);
                     }
                 });
@@ -464,6 +492,7 @@ fn paint_generated_placement(ctx: &PaintContext<'_>, placed: &GeneratedBoxPlacem
     builder.with_clips(&placed.clips, |builder| {
         builder.set_transform(placed.owner_coordinates.batch_transform());
         paint_generated_box(
+            ctx.view,
             ctx.generated,
             ctx.layout_tree,
             placed.owner,

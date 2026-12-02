@@ -316,6 +316,19 @@ impl DrawListBuilder {
         self.draw_list.rect_instances.push(rect);
     }
 
+    pub(super) fn push_rect_with_border(
+        &mut self,
+        rect: UiRectInstance,
+        border: Option<acacia_ui_paint::UiRectBorder>,
+    ) {
+        self.ensure_batch(BatchKind::Rect);
+        if let Some(border) = border {
+            let index = self.draw_list.rect_instances.len();
+            self.draw_list.rect_borders.insert(index, border);
+        }
+        self.draw_list.rect_instances.push(rect);
+    }
+
     pub(super) fn push_gradient(&mut self, gradient: UiGradientQuad) {
         self.ensure_batch(BatchKind::Gradient);
         self.gradient_sources.push(gradient);

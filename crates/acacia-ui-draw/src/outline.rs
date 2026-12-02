@@ -23,7 +23,7 @@ pub(super) fn push_outline(
     style: &ComputedStyle,
     layout: &acacia_core::Rect,
     opacity: f32,
-    corner_radii: [f32; 4],
+    corner_radii: [[f32; 2]; 4],
     out: &mut Vec<UiRectInstance>,
 ) {
     let thickness = style.outline_width;
@@ -46,13 +46,19 @@ pub(super) fn push_outline(
     }
     let origin = [layout.x - inflate, layout.y - inflate];
     // A square corner stays square however far out the outline sits; a rounded
-    // one keeps its curve, widened by the same distance, so the ring stays a
-    // constant distance from the box all the way round.
-    let radii = constrain_corner_radii(
-        corner_radii.map(|r| if r > 0.0 { r + inflate } else { 0.0 }),
+    // one keeps its curve, widened on both axes by the same distance.
+    let elliptical = acacia_ui_paint::clip::constrain_corner_radii(
+        corner_radii.map(|[rx, ry]| {
+            if rx > 0.0 && ry > 0.0 {
+                [(rx + inflate).max(0.0), (ry + inflate).max(0.0)]
+            } else {
+                [0.0, 0.0]
+            }
+        }),
         size[0],
         size[1],
     );
+    let radii = acacia_ui_mount::systems::geometry::boxes::scalar_corner_radii(elliptical);
 
     let pattern = match style.outline_style {
         OutlineStyle::None => return,

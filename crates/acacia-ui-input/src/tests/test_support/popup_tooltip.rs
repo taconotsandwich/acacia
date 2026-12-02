@@ -153,7 +153,7 @@ pub(crate) fn settle(world: &mut World) {
 /// The bubble, its words and its caret, as the editor's stylesheet draws them.
 pub(crate) const TOOLTIP_CSS: &str = r#"
 .tooltip { pointer-events: none; }
-.tooltip-bubble { position: relative; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; height: 24px; max-width: 260px; padding: 0 7px; border-width: 1px; border-color: #505050; background-color: #050505ee; }
+.tooltip-bubble { position: relative; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; height: 24px; max-width: 260px; padding: 0 7px; border-width: 1px; border-style: solid; border-color: #505050; background-color: #050505ee; }
 .tooltip-size { visibility: hidden; white-space: nowrap; overflow: hidden; min-width: 0; font-size: 11px; }
 .tooltip-text { position: absolute; left: 5px; right: 5px; top: 0; bottom: 0; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-size: 11px; }
 .tooltip-caret { position: absolute; top: -8px; left: 50%; margin-left: -6px; width: 12px; height: 7px; }

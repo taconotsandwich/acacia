@@ -140,7 +140,7 @@ pub(super) fn paint_backdrop(
     builder.push_clip_shape(transform_clip_shape(
         ClipShape::rounded_rect(
             border,
-            super::geometry::constrained_corner_radii(style, layout.width, layout.height).map(|radius| [radius; 2]),
+            super::constrained_elliptical_corner_radii(style, layout.width, layout.height),
         ),
         coordinates.transform,
     ));
@@ -191,9 +191,13 @@ fn emit_cached_node_geometry(
     } else {
         TextPositioning::Flow
     };
+    let cb_width = containing_block_width(view, layout_tree, idx, absolute_layout.width);
     let fragments = inline_layout.fragments(idx);
     if node.is_element() && inline_layout.manages(idx) && !fragments.is_empty() {
-        let mut geometry = NodeGeometry::default();
+        let mut geometry = NodeGeometry {
+            cb_width,
+            ..NodeGeometry::default()
+        };
         for fragment in fragments {
             let fragment_layout = acacia_core::Rect {
                 x: absolute_layout.x + fragment.x,
@@ -204,6 +208,7 @@ fn emit_cached_node_geometry(
             geometry.append(emit_node_geometry_with_opacity(
                 view.style(idx),
                 &fragment_layout,
+                cb_width,
                 None,
                 opacity,
                 TextPositioning::Flow,
@@ -232,6 +237,7 @@ fn emit_cached_node_geometry(
         let mut geometry = emit_node_geometry_with_opacity(
             view.style(idx),
             absolute_layout,
+            cb_width,
             if own_text { None } else { shaped },
             opacity,
             positioned,
@@ -241,7 +247,7 @@ fn emit_cached_node_geometry(
         );
         super::path::append_path(&mut geometry, view, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
-        super::vector::append_vector_image(&mut geometry, view, idx, absolute_layout, opacity);
+        super::vector::append_vector_image(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
         if let (true, Some(shaped), Some(node)) = (own_text, shaped, view.nodes[idx as usize].taffy_node) {
             let content = field_text_rect(view, layout_tree, idx, node, *absolute_layout);
             let content = field_scroll::scrolled(&content, scroll);
@@ -271,7 +277,13 @@ pub(super) fn prepare_node_geometry(
     promoted: Option<f32>,
     hidden: bool,
 ) {
-    if !ctx.view.nodes[idx as usize].dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+    let cb_width = containing_block_width(ctx.view, ctx.layout_tree, idx, absolute_layout.width);
+    if !ctx.view.nodes[idx as usize].dirty.intersects(DirtyFlags::PAINT_DIRTY)
+        && ctx
+            .cache
+            .get(idx)
+            .is_some_and(|geo| (geo.cb_width - cb_width).abs() <= f32::EPSILON)
+    {
         return;
     }
     let view = ctx.view;
