@@ -19,10 +19,18 @@ pub(super) fn validate_editor_crates(package: &RawEnginePackageSpec) {
             editor_crate
         );
     }
-    assert!(
-        package.editor_crates.is_empty()
-            || !(package.editor_features.is_empty() && package.editor_app_features.is_empty()),
-        "engine package {} has editor crates but no editor feature to link them with",
-        package.id
-    );
+    if package.kind == "required" {
+        assert!(
+            package.editor_features.is_empty() && package.editor_app_features.is_empty(),
+            "required engine package {} must not declare editor features",
+            package.id
+        );
+    } else {
+        assert!(
+            package.editor_crates.is_empty()
+                || !(package.editor_features.is_empty() && package.editor_app_features.is_empty()),
+            "engine package {} has editor crates but no editor feature to link them with",
+            package.id
+        );
+    }
 }

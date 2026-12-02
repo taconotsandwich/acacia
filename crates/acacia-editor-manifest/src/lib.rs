@@ -77,8 +77,13 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // RenderLayers / transforms). The render, physics, and audio plugins only add
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
+    #[cfg(feature = "editor-package-acacia-post")]
+    acacia_post::ZoneOverrides::register(&mut app.world);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(RenderPlugin3D);
+    {
+        app.add_plugin(RenderPlugin3D);
+        acacia_material::ZoneOverrides::register(&mut app.world);
+    }
     #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-cloth")]

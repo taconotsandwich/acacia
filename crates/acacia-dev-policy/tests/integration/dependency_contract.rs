@@ -155,6 +155,36 @@ fn zone_core_excludes_render_audio_and_physics() {
 }
 
 #[test]
+fn zone_editor_excludes_render_gizmos_and_audio() {
+    const FORBIDDEN_PREFIXES: [&str; 6] = [
+        "acacia-audio",
+        "acacia-environment",
+        "acacia-gizmos",
+        "acacia-material",
+        "acacia-post",
+        "acacia-render",
+    ];
+    let metadata = metadata();
+    let root = workspace_member(metadata, "acacia-zone-editor");
+    let package = metadata
+        .packages
+        .iter()
+        .find(|package| package.id == root)
+        .expect("acacia-zone-editor should appear in cargo metadata");
+    let offenders: Vec<&str> = package
+        .dependencies
+        .iter()
+        .map(|dependency| dependency.name.as_str())
+        .filter(|name| FORBIDDEN_PREFIXES.iter().any(|prefix| name.starts_with(prefix)))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "acacia-zone-editor must not declare render, gizmos, post, material, environment or audio \
+         dependencies, found: {offenders:?}"
+    );
+}
+
+#[test]
 fn zone_geometry_dependencies_use_minimal_pinned_point_queries() {
     let metadata = metadata();
     let root = workspace_member(metadata, "acacia-zone");

@@ -140,6 +140,7 @@ default	-	-	acacia-ui-editor	test|-p|acacia-ui-editor|--features|host,shell,runt
 default	-	-	acacia-ui-paint	test|-p|acacia-ui-paint|--features|shader-authoring	-	600	none	none
 default	-	-	acacia-video-editor	test|-p|acacia-video-editor|--features|runtime,host,world-view	-	600	none	none
 default	-	-	acacia-window-editor	test|-p|acacia-window-editor|--features|runtime	-	600	none	none
+default	-	-	acacia-zone-editor	test|-p|acacia-zone-editor|--features|host,shell,runtime	-	1200	import-worker	none
 default	-	-	acacia-vfx	-	-	1200	none	gpu-adapter
 default	-	-	acacia-particles2d	-	-	1200	none	none
 default	-	-	acacia-particles3d	-	-	1200	none	none

@@ -329,6 +329,18 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_class: "custom-build",
         rationale: "acacia-xatlas build script validates the pinned vendor sources and compiles its native bridge/archive with deterministic math settings; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
+    ExclusionRow {
+        package: "acacia-zone-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-zone-editor build script compiles zone inspector and debugger HTML ",
+            "plus gizmo images into embedded OUT_DIR assets when shell is enabled; it has ",
+            "no independent Cargo target selector and only this implementation target is ",
+            "excluded from target-level correctness mapping.",
+        ),
+    },
 ];
 
 pub(super) fn completeness_exclusions(targets: &CargoInventory) -> Result<Vec<CompletenessExclusion>, String> {

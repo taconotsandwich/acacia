@@ -117,6 +117,11 @@ const INDEXED_CSV_FIELDS: &[IndexedCsvField] = &[
         field_key: "layer_names",
         len: 32,
     },
+    IndexedCsvField {
+        category_key: "zone_layers",
+        field_key: "layer_names",
+        len: 32,
+    },
 ];
 
 /// If `(category_key, field_key)` names a fixed-size CSV array field, return its

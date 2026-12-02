@@ -1,0 +1,347 @@
+//! Tests verifying runtime `ZoneInspectionProvider` capture, exact `ZoneQuery` resolution
+//! parity, anchor resolution, and `SessionFallback` evaluation from authored `EditorState`.
+
+use acacia_core::AssetId;
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Name, World};
+use acacia_editor::project::open_project_into_state;
+use acacia_editor::session::EditorSession;
+use acacia_editor::state::{EditorState, Node, NodeDimension};
+use acacia_node::TransformData2D;
+use acacia_zone::{
+    Zone2D, Zone3D, ZoneBlend, ZoneFieldBlock, ZoneFieldSchema, ZoneFieldValue, ZoneLayerMask, ZoneOverrideRegistry,
+    ZoneProfile, ZoneResolveMode, ZoneSchema, ZoneShape2D, ZoneShape3D, ZoneType, ZoneValue, ZoneValueKind, Zones,
+};
+use acacia_zone_editor::debugger::report::{
+    ZONE_INSPECTION_DOMAIN, ZoneAnchorReport, ZoneDebugDimension, ZoneDebugQueryRequest, ZoneDebugSourceKind,
+    build_zone_debug_report_with_anchors, entity_bits,
+};
+use acacia_zone_editor::debugger::session::evaluate_session_state;
+use glam::{Quat, Vec2, Vec3};
+
+fn register_weather_schema(registry: &ZoneOverrideRegistry) -> ZoneType<ZoneFieldBlock> {
+    let schema = ZoneSchema {
+        type_name: "Test.Weather".to_string(),
+        resolve_mode: ZoneResolveMode::Normalized,
+        fields: vec![
+            ZoneFieldSchema::new(
+                "density".into(),
+                ZoneValueKind::F32,
+                ZoneFieldValue::F32(0.1),
+                ZoneBlend::Lerp,
+                "Fog Density".into(),
+                "1/m".into(),
+                None,
+                Vec::new(),
+                None,
+                None,
+            )
+            .unwrap(),
+            ZoneFieldSchema::new(
+                "sky_tint".into(),
+                ZoneValueKind::Vec3,
+                ZoneFieldValue::Vec3(Vec3::new(0.2, 0.2, 0.2)),
+                ZoneBlend::Lerp,
+                "Sky Tint".into(),
+                String::new(),
+                None,
+                Vec::new(),
+                None,
+                None,
+            )
+            .unwrap(),
+        ],
+    };
+    let reg = registry.begin_registration("test-weather").unwrap();
+    let binding = reg.register_schema(schema).unwrap();
+    reg.commit().unwrap();
+    binding
+}
+
+#[test]
+fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
+    let registry = ZoneOverrideRegistry::new_authoring();
+    let binding = register_weather_schema(&registry);
+
+    let mut world = World::new();
+    world.insert_resource(acacia_loader::AssetServer::new());
+    world.register_component::<Name>("Name");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.insert_resource(registry);
+    Zones::install(&mut world);
+
+    // Publish two ZoneProfiles: global base override and local high-weight override on layer 1.
+    let global_id: AssetId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa".parse().unwrap();
+    let mut global_block = ZoneFieldBlock::new(&binding).unwrap();
+    global_block
+        .set("density", ZoneValue::set(ZoneFieldValue::F32(0.3)))
+        .unwrap();
+    global_block
+        .set(
+            "sky_tint",
+            ZoneValue::set(ZoneFieldValue::Vec3(Vec3::new(0.4, 0.5, 0.6))),
+        )
+        .unwrap();
+    let global_handle = ZoneProfile::new()
+        .with(&binding, global_block)
+        .unwrap()
+        .publish(&world, global_id)
+        .unwrap();
+
+    let local_id: AssetId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb".parse().unwrap();
+    let mut local_block = ZoneFieldBlock::new(&binding).unwrap();
+    local_block
+        .set("density", ZoneValue::set(ZoneFieldValue::F32(0.9)))
+        .unwrap();
+    let local_handle = ZoneProfile::new()
+        .with(&binding, local_block)
+        .unwrap()
+        .publish(&world, local_id)
+        .unwrap();
+
+    // Global 3D zone (priority 0, layers all).
+    let global_ent = world.spawn();
+    world.add_component(global_ent, Name("GlobalWeather".to_string()));
+    world.add_component(global_ent, GlobalTransform3D::identity());
+    world.add_component(
+        global_ent,
+        Zone3D {
+            shape: ZoneShape3D::Global,
+            priority: 0,
+            blend_distance: 0.0,
+            weight: 1.0,
+            layers: ZoneLayerMask::ALL.value(),
+            profile: global_handle,
+        },
+    );
+
+    // Local box on layer bit 1 (0x2), half-contained at origin (priority 10, weight 1.0).
+    let local_ent = world.spawn();
+    world.add_component(local_ent, Name("LocalMist".to_string()));
+    world.add_component(
+        local_ent,
+        GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(
+        local_ent,
+        Zone3D {
+            shape: ZoneShape3D::Box { size: Vec3::splat(4.0) },
+            priority: 10,
+            blend_distance: 2.0,
+            weight: 1.0,
+            layers: 1 << 1,
+            profile: local_handle.clone(),
+        },
+    );
+
+    // Build Zones snapshots from World.
+    Zones::prepare(&mut world);
+    let _ = Zones::snapshot_3d(&world);
+
+    // Query inside both (layer 0x2) at origin.
+    let anchor = ZoneAnchorReport {
+        entity_bits: entity_bits(local_ent),
+        entity_name: "CameraAnchor".to_string(),
+        component: "Camera3D".to_string(),
+        dimension: ZoneDebugDimension::ThreeD,
+        position: [0.0, 0.0, 0.0],
+        layers: 1 << 1,
+        anchor_target: Some("TargetNode".to_string()),
+    };
+    let req = ZoneDebugQueryRequest {
+        dimension: Some(ZoneDebugDimension::ThreeD),
+        point: None, // Should pick selected anchor's position [0, 0, 0] and layer mask.
+        layers: None,
+        anchor_index: Some(0),
+        type_filter: Some("Test.Weather".to_string()),
+    };
+
+    let report = build_zone_debug_report_with_anchors(&world, &req, ZoneDebugSourceKind::RuntimePlay, vec![anchor]);
+    assert_eq!(report.dimension, ZoneDebugDimension::ThreeD);
+    assert_eq!(report.point, [0.0, 0.0, 0.0]);
+    assert_eq!(report.layers, 1 << 1);
+    assert_eq!(report.zone_count_3d, 2);
+    assert_eq!(report.types.len(), 1);
+
+    let weather = &report.types[0];
+    assert_eq!(weather.contributions.len(), 2);
+    assert!(
+        weather
+            .contributions
+            .iter()
+            .any(|c| c.source_name == "LocalMist" && c.priority == 10)
+    );
+    assert!(
+        weather
+            .contributions
+            .iter()
+            .any(|c| c.source_name == "GlobalWeather" && c.is_global)
+    );
+
+    // Compare directly against Zones::query_3d + resolve::<ZoneFieldBlock>.
+    let direct_query = Zones::query_3d(&world, Vec3::ZERO, ZoneLayerMask::new(1 << 1)).unwrap();
+    let resolved_direct = direct_query
+        .resolve(&binding, ZoneFieldBlock::new(&binding).unwrap(), None)
+        .unwrap();
+    let expected_density = match resolved_direct.get("density").unwrap().value {
+        ZoneFieldValue::F32(v) => v,
+        other => panic!("expected f32 density, got {other:?}"),
+    };
+    let reported_density = weather.resolved_fields.iter().find(|f| f.name == "density").unwrap();
+    assert!(
+        (reported_density.value_display.parse::<f32>().unwrap() - expected_density).abs() < 1e-3,
+        "report value {} != query resolve {}",
+        reported_density.value_display,
+        expected_density
+    );
+
+    // Layer mask filtering: querying bit 0 only leaves only `GlobalWeather` with `layer_matched == true`.
+    let req_layer0 = ZoneDebugQueryRequest {
+        dimension: Some(ZoneDebugDimension::ThreeD),
+        point: Some([0.0, 0.0, 0.0]),
+        layers: Some(1),
+        anchor_index: None,
+        type_filter: Some("Test.Weather".to_string()),
+    };
+    let report_layer0 =
+        build_zone_debug_report_with_anchors(&world, &req_layer0, ZoneDebugSourceKind::RuntimePlay, Vec::new());
+    let contribs0 = &report_layer0.types[0].contributions;
+    assert_eq!(
+        contribs0.iter().filter(|c| c.layer_matched).count(),
+        1,
+        "only GlobalWeather matches layer bit 0"
+    );
+
+    // Verify 2D snapshot works cleanly as well.
+    let z2 = world.spawn();
+    world.add_component(z2, Name("Area2D".to_string()));
+    world.add_component(z2, GlobalTransform2D::identity());
+    world.add_component(
+        z2,
+        Zone2D {
+            shape: ZoneShape2D::Circle { radius: 5.0 },
+            priority: 1,
+            blend_distance: 1.0,
+            weight: 1.0,
+            layers: 1,
+            profile: local_handle,
+        },
+    );
+    Zones::prepare(&mut world);
+    let _ = Zones::snapshot_2d(&world);
+    let req_2d = ZoneDebugQueryRequest {
+        dimension: Some(ZoneDebugDimension::TwoD),
+        point: Some([1.0, 0.0, 0.0]),
+        layers: Some(1),
+        anchor_index: None,
+        type_filter: Some("Test.Weather".to_string()),
+    };
+    let rep_2d = build_zone_debug_report_with_anchors(&world, &req_2d, ZoneDebugSourceKind::RuntimePlay, Vec::new());
+    assert_eq!(rep_2d.dimension, ZoneDebugDimension::TwoD);
+    assert_eq!(rep_2d.zone_count_2d, 1);
+
+    let _ = (Quat::IDENTITY, Vec2::ZERO, ZONE_INSPECTION_DOMAIN);
+}
+
+#[test]
+fn session_fallback_evaluates_authored_editor_state_and_acaciadata_profiles() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+
+    // Register managed schema matching Test.SessionTint and publish `.acaciadata` profile on disk.
+    let dir = acacia_paths::editor_scripts_native_dir(&project_dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("zone_schema_manifest.json"),
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "schemaVersion": 1,
+            "schemas": [{
+                "typeName": "Test.SessionTint",
+                "resolveMode": "Normalized",
+                "fields": [{
+                    "name": "intensity",
+                    "valueKind": "F32",
+                    "blend": "Lerp",
+                    "label": "Intensity",
+                    "units": "",
+                    "range": null,
+                    "enumValues": [],
+                    "assetType": null,
+                    "nameScope": null
+                }]
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let profile_path = project_dir.join("assets/zones/tint_zone.acaciadata");
+    std::fs::create_dir_all(profile_path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &profile_path,
+        r#"type = "acacia.zone.zoneprofile"
+
+[[overrides]]
+type_name = "Test.SessionTint"
+fields = [{ name = "intensity", overrides = true, value = 2.5 }]
+"#,
+    )
+    .unwrap();
+    assert!(session.register_asset("assets/zones/tint_zone.acaciadata").is_success());
+    let profile_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|a| a.path == "assets/zones/tint_zone.acaciadata")
+        .unwrap()
+        .id
+        .clone();
+    drop(session);
+
+    let mut state = EditorState::default();
+    let (_info, service) = open_project_into_state(&mut state, &project_dir).unwrap();
+
+    let mut zone_node = Node::new("zone-2d-node", "Tint Zone");
+    zone_node.dimension = NodeDimension::D2;
+    zone_node.transform_2d = Some(TransformData2D {
+        position: [10.0, 0.0],
+        rotation: 0.0,
+        scale: [1.0, 1.0],
+    });
+    zone_node.components.insert(
+        "Zone2D".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("Shape".to_string(), acacia_binary::Value::String("Circle".into())),
+            ("Radius".to_string(), acacia_binary::Value::Float(5.0)),
+            ("BlendDistance".to_string(), acacia_binary::Value::Float(0.0)),
+            ("Weight".to_string(), acacia_binary::Value::Float(1.0)),
+            ("Priority".to_string(), acacia_binary::Value::Integer(5)),
+            ("Layers".to_string(), acacia_binary::Value::Integer(1)),
+            ("Profile".to_string(), acacia_binary::Value::String(profile_id)),
+        ])),
+    );
+    state.set_nodes(vec![zone_node]);
+
+    let req = ZoneDebugQueryRequest {
+        dimension: Some(ZoneDebugDimension::TwoD),
+        point: Some([10.0, 0.0, 0.0]),
+        layers: Some(1),
+        anchor_index: None,
+        type_filter: Some("Test.SessionTint".to_string()),
+    };
+    let report = evaluate_session_state(&state, &req);
+    assert_eq!(report.source_kind, ZoneDebugSourceKind::SessionFallback);
+    assert_eq!(report.zone_count_2d, 1);
+    let tint = &report.types[0];
+    let val = tint.resolved_fields.iter().find(|f| f.name == "intensity").unwrap();
+    let parsed_val: f32 = val.value_display.parse().expect("numeric intensity");
+    assert!((parsed_val - 2.5).abs() < 1e-3, "got {}", val.value_display);
+    assert!(val.overrides);
+
+    service.shutdown().unwrap();
+}

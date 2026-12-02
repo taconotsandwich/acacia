@@ -92,10 +92,12 @@ pub(crate) const LAYER_COUNT: usize = 32;
 /// back to project-authored layer names; a C# `[Flags(names: [...])]` field
 /// carries explicit names that take precedence.
 pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
-    let attribute = field
-        .attributes
-        .iter()
-        .find(|attribute| matches!(attribute.name.as_str(), "Flags" | "RenderLayers" | "PhysicsLayers"))?;
+    let attribute = field.attributes.iter().find(|attribute| {
+        matches!(
+            attribute.name.as_str(),
+            "Flags" | "RenderLayers" | "PhysicsLayers" | "ZoneLayers"
+        )
+    })?;
     let names = attribute
         .arguments
         .get("names")
@@ -160,6 +162,7 @@ pub fn resolve_layer_names(project_dir: &Path, field: &FieldDescriptor) -> Vec<S
         .find_map(|attribute| match attribute.name.as_str() {
             "RenderLayers" => Some("render_layers"),
             "PhysicsLayers" => Some("collision"),
+            "ZoneLayers" => Some("zone_layers"),
             _ => None,
         });
     let table = key.and_then(|key| read_settings_table(project_dir, acacia_app::SettingsScope::Project, key));

@@ -7,8 +7,8 @@
 use std::{collections::BTreeMap, path::Path};
 
 use crate::{
-    CargoFeatureContext, EnginePackageSpec, catalog, editor_plugin_name, feature_sync::EnginePackageSyncReport,
-    features::shader_provider_crates,
+    CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageKind, EnginePackageSpec, catalog, editor_plugin_name,
+    feature_sync::EnginePackageSyncReport, features::shader_provider_crates, package_spec,
 };
 
 /// The generated module of the editor app.
@@ -98,8 +98,17 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
     // A crate shared by several packages links once, under any of their features.
     let mut links: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for spec in specs {
+        let owner_for_features = if spec.kind == EnginePackageKind::Required {
+            specs
+                .iter()
+                .find(|pkg| pkg.id == EDITOR_CORE_PACKAGE)
+                .or_else(|| package_spec(EDITOR_CORE_PACKAGE))
+                .unwrap_or(spec)
+        } else {
+            spec
+        };
         let (crates, features): (Vec<_>, _) = match context {
-            CargoFeatureContext::EditorApp => (spec.editor_crates.to_vec(), spec.editor_app_features),
+            CargoFeatureContext::EditorApp => (spec.editor_crates.to_vec(), owner_for_features.editor_app_features),
             // The CLI serves the routes of the editor crates its package
             // entries depend on.
             CargoFeatureContext::EditorCli => (
@@ -111,9 +120,12 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
                             .contains(&format!("dep:{editor_crate}").as_str())
                     })
                     .collect(),
-                spec.editor_features,
+                owner_for_features.editor_features,
             ),
-            CargoFeatureContext::PlayChild => (spec.editor_runtime_crates.to_vec(), spec.editor_runtime_features),
+            CargoFeatureContext::PlayChild => (
+                spec.editor_runtime_crates.to_vec(),
+                owner_for_features.editor_runtime_features,
+            ),
             CargoFeatureContext::Acceptance => (
                 spec.editor_crates
                     .iter()
@@ -123,7 +135,7 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
                             .contains(&format!("dep:{editor_crate}").as_str())
                     })
                     .collect(),
-                std::slice::from_ref(&spec.id),
+                std::slice::from_ref(&owner_for_features.id),
             ),
             _ => {
                 panic!("editor crate links require an editor app, editor CLI or play child context")

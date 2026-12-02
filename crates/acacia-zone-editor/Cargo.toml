@@ -1,0 +1,126 @@
+[package]
+name = "acacia-zone-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
+[features]
+default = []
+host = [
+    "dep:acacia-api-desc",
+    "dep:acacia-app",
+    "acacia-app/authoring",
+    "dep:acacia-asset",
+    "acacia-asset/authoring",
+    "dep:acacia-binary",
+    "acacia-binary/authoring",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-editor",
+    "dep:acacia-engine-packages",
+    "dep:acacia-import",
+    "dep:acacia-inspection",
+    "dep:acacia-loader",
+    "dep:acacia-node",
+    "acacia-node/std",
+    "acacia-node/authoring",
+    "dep:acacia-paths",
+    "dep:acacia-project",
+    "dep:acacia-script-manifest",
+    "dep:acacia-scripting-core",
+    "dep:acacia-zone",
+    "acacia-zone/authoring",
+    "dep:glam",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:thiserror",
+    "dep:toml",
+    "dep:toml_edit",
+]
+shell = [
+    "host",
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-host",
+    "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:linkme",
+]
+runtime = [
+    "dep:acacia-api-desc",
+    "dep:acacia-app",
+    "dep:acacia-binary",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-editor-runtime",
+    "dep:acacia-inspection",
+    "dep:acacia-node",
+    "acacia-node/std",
+    "acacia-node/authoring",
+    "dep:acacia-zone",
+    "dep:glam",
+    "dep:linkme",
+    "dep:serde",
+    "dep:serde_json",
+]
+
+[dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false, optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-asset = { path = "../acacia-asset", default-features = false, optional = true }
+acacia-binary = { path = "../acacia-binary", default-features = false, optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
+acacia-import = { path = "../acacia-import", default-features = false, optional = true }
+acacia-inspection = { path = "../acacia-inspection", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, optional = true }
+acacia-paths = { path = "../acacia-paths", optional = true }
+acacia-project = { path = "../acacia-project", optional = true }
+acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-zone = { path = "../acacia-zone", optional = true }
+glam = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+toml = { workspace = true, optional = true, features = ["parse", "display"] }
+toml_edit = { workspace = true, optional = true }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
+
+[dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-inspection = { path = "../acacia-inspection" }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-project = { path = "../acacia-project" }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
+tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host"]
+
+[lints]
+workspace = true

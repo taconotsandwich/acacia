@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use crate::resolution::ResolvedEnginePackages;
-use crate::{BundleArtifact, EnginePackageSpec, catalog, package_spec};
+use crate::resolution::{EDITOR_CORE_PACKAGE, ResolvedEnginePackages};
+use crate::{BundleArtifact, EnginePackageKind, EnginePackageSpec, catalog, package_spec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CargoFeatureContext {
@@ -315,6 +315,14 @@ pub(crate) fn generated_cargo_feature_entries_for_spec(
     context: CargoFeatureContext,
     spec: &EnginePackageSpec,
 ) -> Vec<String> {
+    generated_cargo_feature_entries_for_spec_in(context, spec, catalog())
+}
+
+pub(crate) fn generated_cargo_feature_entries_for_spec_in(
+    context: CargoFeatureContext,
+    spec: &EnginePackageSpec,
+    specs: &[EnginePackageSpec],
+) -> Vec<String> {
     let mut entries = Vec::new();
     for required in package_requires_for_context(spec, context) {
         entries.extend(
@@ -331,11 +339,13 @@ pub(crate) fn generated_cargo_feature_entries_for_spec(
                 .map(|feature| format!("{}{marker}/{feature}", forward.krate)),
         );
     }
-    entries.extend(
-        feature_entries_of(context, spec)
-            .iter()
-            .map(|entry| (*entry).to_string()),
-    );
+    if !(spec.kind == EnginePackageKind::Required && context == CargoFeatureContext::Acceptance) {
+        entries.extend(
+            feature_entries_of(context, spec)
+                .iter()
+                .map(|entry| (*entry).to_string()),
+        );
+    }
     if matches!(
         context,
         CargoFeatureContext::Build | CargoFeatureContext::EditorShaders | CargoFeatureContext::Acceptance
@@ -358,7 +368,64 @@ pub(crate) fn generated_cargo_feature_entries_for_spec(
             entries.push(format!("{runtime_crate}/runtime"));
         }
     }
+    if spec.id == EDITOR_CORE_PACKAGE {
+        for required in specs.iter().filter(|pkg| pkg.kind == EnginePackageKind::Required) {
+            append_required_package_editor_entries(context, required, &mut entries);
+        }
+    }
     dedupe_preserving_order(entries)
+}
+
+fn append_required_package_editor_entries(
+    context: CargoFeatureContext,
+    required: &EnginePackageSpec,
+    entries: &mut Vec<String>,
+) {
+    match context {
+        CargoFeatureContext::EditorApp => {
+            entries.extend(
+                required
+                    .editor_crates
+                    .iter()
+                    .map(|editor_crate| format!("dep:{editor_crate}")),
+            );
+            entries.extend(
+                required
+                    .editor_app_feature_entries
+                    .iter()
+                    .map(|entry| (*entry).to_string()),
+            );
+        }
+        CargoFeatureContext::EditorCli => {
+            entries.extend(
+                required
+                    .editor_cli_feature_entries
+                    .iter()
+                    .map(|entry| (*entry).to_string()),
+            );
+        }
+        CargoFeatureContext::PlayChild => {
+            for runtime_crate in required.editor_runtime_crates {
+                entries.push(format!("dep:{runtime_crate}"));
+                entries.push(format!("{runtime_crate}/runtime"));
+            }
+            entries.extend(
+                required
+                    .editor_runtime_feature_entries
+                    .iter()
+                    .map(|entry| (*entry).to_string()),
+            );
+        }
+        CargoFeatureContext::Acceptance => {
+            entries.extend(
+                required
+                    .acceptance_feature_entries
+                    .iter()
+                    .map(|entry| (*entry).to_string()),
+            );
+        }
+        _ => {}
+    }
 }
 
 fn shader_provider_feature_entries(spec: &EnginePackageSpec) -> Vec<String> {

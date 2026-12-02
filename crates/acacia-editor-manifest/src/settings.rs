@@ -37,6 +37,7 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
         ProjectSettingsMetadata::provider::<acacia_app::RenderLayerSettings>(),
         ProjectSettingsMetadata::provider::<acacia_app::CollisionSettings>(),
         ProjectSettingsMetadata::provider::<acacia_app::TagSettings>(),
+        ProjectSettingsMetadata::provider::<acacia_app::ZoneLayerSettings>(),
     ];
     #[cfg(feature = "editor-package-acacia-physics3d")]
     categories.push(ProjectSettingsMetadata::provider::<acacia_physics3d::PhysicsConfig3D>());

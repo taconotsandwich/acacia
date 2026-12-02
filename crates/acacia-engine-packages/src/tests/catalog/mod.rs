@@ -322,3 +322,123 @@ fn the_acceptance_harness_links_each_package_under_its_own_feature() {
 fn an_unknown_package_names_no_editor_plugins() {
     assert!(crate::editor_plugins_for_packages(["unknown-package"]).is_empty());
 }
+
+#[test]
+fn required_package_editor_crates_need_no_package_feature_and_link_with_editor_core() {
+    let raw_required = |fields: &str| -> RawEnginePackageSpec {
+        toml::from_str(&format!(
+            concat!(
+                "id = \"acacia-probe\"\n",
+                "display_name = \"Probe\"\n",
+                "description = \"\"\n",
+                "kind = \"required\"\n",
+                "domain = \"core\"\n",
+                "{}"
+            ),
+            fields
+        ))
+        .unwrap()
+    };
+    validate_editor_crates(&raw_required(concat!(
+        "crates = [\"acacia-probe\", \"acacia-probe-editor\"]\n",
+        "editor_crates = [\"acacia-probe-editor\"]\n",
+        "editor_runtime_crates = [\"acacia-probe-editor\"]",
+    )));
+    let invalid = raw_required(concat!(
+        "crates = [\"acacia-probe-editor\"]\n",
+        "editor_crates = [\"acacia-probe-editor\"]\n",
+        "editor_features = [\"editor-package-acacia-probe\"]",
+    ));
+    let panic = std::panic::catch_unwind(|| validate_editor_crates(&invalid)).unwrap_err();
+    let message = panic.downcast_ref::<String>().unwrap();
+    assert!(message.contains("must not declare editor features"), "{message}");
+
+    let mut required = facade_probe_spec();
+    required.id = "acacia-probe-core";
+    required.kind = EnginePackageKind::Required;
+    required.domain = EnginePackageDomain::Core;
+    required.editor_crates = &["acacia-probe-editor"];
+    required.editor_runtime_crates = &["acacia-probe-editor"];
+    required.editor_app_feature_entries = &["acacia-probe-editor/host", "acacia-probe-editor/shell"];
+    required.editor_cli_feature_entries = &["dep:acacia-probe-editor", "acacia-probe-editor/host"];
+    required.acceptance_feature_entries = &["dep:acacia-probe-editor", "acacia-probe-editor/host"];
+
+    let mut editor = facade_probe_spec();
+    editor.id = crate::EDITOR_CORE_PACKAGE;
+    editor.editor_features = &["editor-package-acacia-editor"];
+    editor.editor_runtime_features = &["editor-package-acacia-editor"];
+    editor.editor_app_features = &["editor-package-acacia-editor"];
+
+    let specs = [required, editor];
+    assert!(
+        crate::features::generated_cargo_feature_entries_for_spec_in(
+            crate::CargoFeatureContext::Acceptance,
+            &required,
+            &specs,
+        )
+        .is_empty()
+    );
+    for (context, expected) in [
+        (
+            crate::CargoFeatureContext::EditorApp,
+            vec![
+                "acacia-editor-manifest/editor-package-acacia-editor",
+                "dep:acacia-probe-editor",
+                "acacia-probe-editor/host",
+                "acacia-probe-editor/shell",
+            ],
+        ),
+        (
+            crate::CargoFeatureContext::EditorCli,
+            vec![
+                "acacia-editor-manifest/editor-package-acacia-editor",
+                "dep:acacia-probe-editor",
+                "acacia-probe-editor/host",
+            ],
+        ),
+        (
+            crate::CargoFeatureContext::PlayChild,
+            vec![
+                "acacia-editor-manifest?/editor-package-acacia-editor",
+                "dep:acacia-probe-editor",
+                "acacia-probe-editor/runtime",
+            ],
+        ),
+        (
+            crate::CargoFeatureContext::Acceptance,
+            vec![
+                "acacia-editor-manifest?/editor-package-acacia-editor",
+                "dep:acacia-probe-editor",
+                "acacia-probe-editor/host",
+            ],
+        ),
+    ] {
+        assert_eq!(
+            crate::features::generated_cargo_feature_entries_for_spec_in(context, &editor, &specs),
+            expected,
+            "{context:?}"
+        );
+    }
+
+    for (context, expected_cfg) in [
+        (
+            crate::CargoFeatureContext::EditorApp,
+            "#[cfg(feature = \"editor-package-acacia-editor\")]\n    acacia_probe_editor::register(_registry);",
+        ),
+        (
+            crate::CargoFeatureContext::EditorCli,
+            "#[cfg(feature = \"editor-package-acacia-editor\")]\n    acacia_probe_editor::register(_registry);",
+        ),
+        (
+            crate::CargoFeatureContext::PlayChild,
+            "#[cfg(feature = \"editor-package-acacia-editor\")]\n    acacia_probe_editor::register(_registry);",
+        ),
+        (
+            crate::CargoFeatureContext::Acceptance,
+            "#[cfg(unix)]\n    #[cfg(feature = \"acacia-editor\")]\n    acacia_probe_editor::register(_registry);",
+        ),
+    ] {
+        let links = crate::editor_crate_links::editor_crate_links_for(&specs, context);
+        assert!(links.contains(expected_cfg), "{context:?}:\n{links}");
+    }
+}
