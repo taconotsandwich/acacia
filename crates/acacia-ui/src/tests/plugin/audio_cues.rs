@@ -48,7 +48,7 @@ fn ui_plugin_plays_mount_hover_press_and_click_cues_through_port() {
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    app.add_resource(InputResource::new());
+    app.add_plugin(InputPlugin);
     let probe = PluginCueProbe::default();
     app.add_resource(UiAudioCuePlayer::with_port(probe.clone()));
     app.add_plugin(UiPlugin);
@@ -109,7 +109,7 @@ fn ui_plugin_runs_cues_as_noop_when_audio_port_is_absent_and_skips_cue_scene_ass
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    app.add_resource(InputResource::new());
+    app.add_plugin(InputPlugin);
     app.add_plugin(UiPlugin);
 
     assert!(!app.world.resource::<UiAudioCuePlayer>().has_port());

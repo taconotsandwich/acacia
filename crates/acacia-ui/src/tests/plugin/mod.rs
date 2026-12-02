@@ -2,7 +2,7 @@ use super::*;
 use acacia_app::FrameExecution;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
-use acacia_input::InputResource;
+use acacia_input::InputPlugin;
 use acacia_loader::Handle;
 use acacia_ui_api::{
     UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionPayloadData, UiEventId, UiEventPhase,
@@ -88,6 +88,10 @@ fn overlay_canvas(document: Handle<CompiledUiDocument>) -> UICanvas {
 /// One overlay canvas driven by the real plugin schedule, with a gameplay
 /// system in `Phase::Update` snapshotting the action arena each frame.
 fn action_probe_app() -> (App, Entity) {
+    action_probe_app_with_order(true)
+}
+
+fn action_probe_app_with_order(input_first: bool) -> (App, Entity) {
     let mut app = App::new();
     app.add_resource(WindowState {
         width: 200,
@@ -95,9 +99,14 @@ fn action_probe_app() -> (App, Entity) {
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    app.add_resource(InputResource::new());
     app.add_resource(UpdateActionProbe::default());
-    app.add_plugin(UiPlugin);
+    if input_first {
+        app.add_plugin(InputPlugin);
+        app.add_plugin(UiPlugin);
+    } else {
+        app.add_plugin(UiPlugin);
+        app.add_plugin(InputPlugin);
+    }
     app.add_exclusive_system(Phase::Update, |world: &mut World| {
         let kinds = world
             .resource::<acacia_events::EngineEventQueue>()
@@ -120,10 +129,7 @@ fn drive_pointer(app: &mut App, position: [f32; 2], buttons: &[&str]) {
     frames.drive_pointer(acacia_window::PRIMARY_WINDOW_ID, position, buttons);
 }
 
-#[test]
-fn input_publishes_actions_before_gameplay_update() {
-    let (mut app, canvas) = action_probe_app();
-
+fn assert_action_probe_sequence(app: &mut App, canvas: Entity) {
     // Frame 1 mounts and lays the canvas out; no pointer has moved yet.
     app.run_frame(FrameExecution::UpdateOnly);
     assert!(
@@ -132,11 +138,11 @@ fn input_publishes_actions_before_gameplay_update() {
     );
 
     // Frame 2 presses over the action element.
-    drive_pointer(&mut app, [10.0, 10.0], &["LeftButton"]);
+    drive_pointer(app, [10.0, 10.0], &["LeftButton"]);
     app.run_frame(FrameExecution::UpdateOnly);
 
     // Frame 3 releases it on the same element, producing the click.
-    drive_pointer(&mut app, [10.0, 10.0], &[] as &[&str]);
+    drive_pointer(app, [10.0, 10.0], &[] as &[&str]);
     app.run_frame(FrameExecution::UpdateOnly);
 
     let probe = app.world.resource::<UpdateActionProbe>();
@@ -166,6 +172,21 @@ fn input_publishes_actions_before_gameplay_update() {
         "the release frame must publish up, click, and the authored command \
          before gameplay Update, without carrying the previous frame's actions"
     );
+}
+
+#[test]
+fn input_publishes_actions_before_gameplay_update() {
+    let (mut app, canvas) = action_probe_app();
+    assert_action_probe_sequence(&mut app, canvas);
+}
+
+#[test]
+fn ui_plugin_before_input_plugin_coordinates_input_and_actions_identically() {
+    let (mut app, canvas) = action_probe_app_with_order(false);
+    assert_action_probe_sequence(&mut app, canvas);
+    let port = app.world.resource::<acacia_ui_api::input_port::UiInputPort>();
+    assert!(port.ui_installed);
+    assert!(port.backend_installed);
 }
 
 #[test]

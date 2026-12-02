@@ -304,7 +304,7 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
         scale_factor: 1.0,
         ..acacia_window::WindowState::default()
     });
-    app.add_resource(acacia_input::InputResource::new());
+    app.add_plugin(acacia_input::InputPlugin);
     app.add_plugin(acacia_ui::UiPlugin);
 
     let document_id = acacia_core::AssetId::new();

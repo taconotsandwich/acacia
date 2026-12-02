@@ -5831,6 +5831,7 @@ dependencies = [
  "acacia-derive",
  "acacia-ecs",
  "acacia-events",
+ "acacia-input",
  "acacia-loader",
  "acacia-material",
  "acacia-profiler",

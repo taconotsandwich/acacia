@@ -10,6 +10,11 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
 
 use acacia_events::EngineEventQueue;
+use acacia_ui_api::input_port::{
+    INPUT_EARLY_UI_CONTEXT_SYNC_SET, INPUT_LATE_UI_CONTEXT_SYNC_SET, INPUT_POLL_SET, UI_EARLY_CURSOR_SYNC_SET,
+    UI_EARLY_INPUT_SET, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET, UI_POST_CURSOR_SET,
+    UI_WINDOW_INPUT_FEED_SET, UiInputPort,
+};
 use acacia_ui_api::motion::{TWEEN_LATE_ADVANCE_SET, UI_POST_STYLE_SET, UI_PRE_STYLE_SET, UI_STYLE_SET};
 use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
@@ -109,17 +114,16 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         app.add_resource(acacia_render::SortLayers::defaults());
     }
     app.add_resource(UiFrameContext::default());
-    // Routing reads the pointers a window reports. A host assembled without a
-    // window backend still owns the frame, so an injected pointer -- the
-    // editor's play viewport, an agent, a test -- takes the same path a
-    // platform event does.
-    app.add_plugin(acacia_input::InputPlugin);
-    if app
-        .world
-        .get_resource::<acacia_ui_api::input_port::UiInputPort>()
-        .is_none()
-    {
-        app.add_resource(acacia_ui_api::input_port::UiInputPort::default());
+    // Routing reads the pointers a window reports and exchanges input claims
+    // and cursor requests with `acacia-input` through `UiInputPort` when
+    // `InputPlugin` is installed; a headless or render-only world still owns
+    // those ports so systems never panic when `InputPlugin` is absent.
+    if let Some(port) = app.world.get_resource_mut::<UiInputPort>() {
+        port.ui_installed = true;
+    } else {
+        let mut port = UiInputPort::default();
+        port.ui_installed = true;
+        app.add_resource(port);
     }
     if app.world.get_resource::<acacia_window::WindowInputFrames>().is_none() {
         app.add_resource(acacia_window::WindowInputFrames::default());
@@ -205,33 +209,43 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // the next frame's `Update`.
     app.add_exclusive_system_to_set(
         Phase::EarlyUpdate,
-        "ui_window_input_feed",
+        UI_WINDOW_INPUT_FEED_SET,
         acacia_window::sync_window_input_feed,
     );
     app.schedule
-        .configure_set_order(Phase::EarlyUpdate, "ui_window_input_feed", "input_poll");
+        .configure_set_order(Phase::EarlyUpdate, UI_WINDOW_INPUT_FEED_SET, INPUT_POLL_SET);
     app.schedule
-        .configure_set_order(Phase::EarlyUpdate, "input_poll", "ui_early_input");
-    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_selection_actions_flush_system);
-    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_frame_context_system);
+        .configure_set_order(Phase::EarlyUpdate, INPUT_POLL_SET, UI_EARLY_INPUT_SET);
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, UI_WINDOW_INPUT_FEED_SET, UI_EARLY_INPUT_SET);
+    app.add_exclusive_system_to_set(
+        Phase::EarlyUpdate,
+        UI_EARLY_INPUT_SET,
+        ui_selection_actions_flush_system,
+    );
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_frame_context_system);
     // What a platform accessibility client asked for happened while the
     // previous frame was on screen, so it is applied before this frame's
     // pointer and keys, through the same reducers they use.
-    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_accessibility_action_system);
-    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_input_system);
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_accessibility_action_system);
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_input_system);
     // Straight after routing, so the actions this frame's input produced are in
     // front of every reader before any `Update` runs.
-    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_script_action_publish_system);
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_script_action_publish_system);
     app.add_exclusive_system_to_set(
         Phase::EarlyUpdate,
-        "ui_early_input",
-        acacia_input::sync_world_ui_context_and_cursor,
-    );
-    app.add_exclusive_system_to_set(
-        Phase::EarlyUpdate,
-        "ui_early_input",
+        UI_EARLY_CURSOR_SYNC_SET,
         acacia_window::sync_input_cursor_commands,
     );
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, INPUT_EARLY_UI_CONTEXT_SYNC_SET);
+    app.schedule.configure_set_order(
+        Phase::EarlyUpdate,
+        INPUT_EARLY_UI_CONTEXT_SYNC_SET,
+        UI_EARLY_CURSOR_SYNC_SET,
+    );
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, UI_EARLY_CURSOR_SYNC_SET);
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_canvas_sync_system);
     app.add_exclusive_system_to_set(
         Phase::LateUpdate,
@@ -266,30 +280,25 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // between the two: what semantics derives, what the platform is told, and
     // what the snapshot publishes all describe a popup where it is drawn.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_popup_placement_system);
-    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, publish_ui_context_claims);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_LATE_CONTEXT_CLAIMS_SET, publish_ui_context_claims);
     app.add_exclusive_system_to_set(
         Phase::LateUpdate,
-        UI_POST_STYLE_SET,
-        acacia_input::sync_world_ui_context_and_cursor,
-    );
-    app.add_exclusive_system_to_set(
-        Phase::LateUpdate,
-        UI_POST_STYLE_SET,
+        UI_LATE_CURSOR_SYNC_SET,
         acacia_window::sync_input_cursor_commands,
     );
     // Semantics reads the settled boxes, so it runs after layout and shaping,
     // and the platform is told what they mean once they are current.
-    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_semantics_system);
-    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_accessibility_publish_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_semantics_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_accessibility_publish_system);
     // Last of the frame's passes, so the boxes and values it publishes are the
     // settled ones.
-    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_script_snapshot_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_script_snapshot_system);
     // Dispatches declarative audio cues from the settled frame styles and
     // unified UI event stream through the optional audio backend port.
-    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_audio_cue_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_audio_cue_system);
     // Once nothing else will start, tick or end an animation this frame, a
     // canvas still moving asks for the frame that moves it further.
-    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_motion_frame_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_motion_frame_system);
     app.schedule
         .configure_set_order(Phase::LateUpdate, UI_PRE_STYLE_SET, TWEEN_LATE_ADVANCE_SET);
     app.schedule
@@ -298,6 +307,22 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         .configure_set_order(Phase::LateUpdate, UI_PRE_STYLE_SET, UI_STYLE_SET);
     app.schedule
         .configure_set_order(Phase::LateUpdate, UI_STYLE_SET, UI_POST_STYLE_SET);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, UI_POST_STYLE_SET, UI_LATE_CONTEXT_CLAIMS_SET);
+    app.schedule.configure_set_order(
+        Phase::LateUpdate,
+        UI_LATE_CONTEXT_CLAIMS_SET,
+        INPUT_LATE_UI_CONTEXT_SYNC_SET,
+    );
+    app.schedule.configure_set_order(
+        Phase::LateUpdate,
+        INPUT_LATE_UI_CONTEXT_SYNC_SET,
+        UI_LATE_CURSOR_SYNC_SET,
+    );
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, UI_LATE_CURSOR_SYNC_SET, UI_POST_CURSOR_SET);
     app.add_exclusive_system(Phase::PreRender, ui_frame_context_system);
     // A frame drawn without an update still paints each canvas laid out for
     // the surface it is drawn on, the way the canvases of a resized window or

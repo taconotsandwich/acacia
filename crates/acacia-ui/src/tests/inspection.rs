@@ -1,6 +1,6 @@
 use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, Entity};
-use acacia_input::InputResource;
+use acacia_input::InputPlugin;
 use acacia_inspection::InspectionRegistry;
 use acacia_loader::Handle;
 use acacia_ui_core::CompiledUiDocument;
@@ -59,7 +59,7 @@ fn inspection_test_app() -> App {
     );
     app.add_resource(primary);
     app.add_resource(windows);
-    app.add_resource(InputResource::new());
+    app.add_plugin(InputPlugin);
     app.add_plugin(UiPlugin);
     app
 }
