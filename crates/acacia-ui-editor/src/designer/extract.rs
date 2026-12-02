@@ -165,10 +165,7 @@ fn node_box(
 }
 
 fn resolve_lp(value: acacia_ui_style::LengthPercentage, basis: f32) -> f32 {
-    match value {
-        acacia_ui_style::LengthPercentage::Px(px) => px,
-        acacia_ui_style::LengthPercentage::Percent(pct) => basis * pct / 100.0,
-    }
+    value.resolve(basis)
 }
 
 fn designer_position(position: Position) -> DesignerPosition {
@@ -183,6 +180,7 @@ fn designer_length(length: LengthPercentageAuto) -> DesignerLength {
     match length {
         LengthPercentageAuto::Px(px) => DesignerLength::Px(px),
         LengthPercentageAuto::Percent(pct) => DesignerLength::Percent(pct),
+        LengthPercentageAuto::Calc(id) => DesignerLength::Px(id.evaluate(0.0)),
         LengthPercentageAuto::Auto
         | LengthPercentageAuto::None
         | LengthPercentageAuto::MinContent

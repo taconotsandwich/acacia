@@ -692,6 +692,7 @@ pub(super) fn fmt_len(value: LengthPercentage) -> String {
     match value {
         LengthPercentage::Px(px) => format!("{}px", fmt_num(px)),
         LengthPercentage::Percent(pct) => format!("{}%", fmt_num(pct)),
+        LengthPercentage::Calc(id) => id.format_css(),
     }
 }
 
@@ -699,6 +700,7 @@ fn fmt_len_auto(value: LengthPercentageAuto) -> String {
     match value {
         LengthPercentageAuto::Px(px) => format!("{}px", fmt_num(px)),
         LengthPercentageAuto::Percent(pct) => format!("{}%", fmt_num(pct)),
+        LengthPercentageAuto::Calc(id) => id.format_css(),
         LengthPercentageAuto::Auto => "auto".to_string(),
         LengthPercentageAuto::None => "none".to_string(),
         LengthPercentageAuto::MinContent => "min-content".to_string(),

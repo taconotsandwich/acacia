@@ -188,7 +188,8 @@ impl StyleResolver {
             &mut order,
         );
 
-        let (mut style, diagnostics) = cascade(matched, parent_style, scope);
+        let container = scope.containers.query_container(node_index, None);
+        let (mut style, diagnostics) = cascade_with_container(matched, parent_style, scope, container);
         // `content` belongs to a derived box, not to the element the box hangs
         // off. A rule that declares it on the element itself is read like any
         // other and then dropped here, so an element's own style always says
@@ -234,7 +235,8 @@ impl StyleResolver {
         if matched.is_empty() {
             return None;
         }
-        let mut style = cascade(matched, Some(element_style), scope).0;
+        let container = scope.containers.query_container(node_index, None);
+        let mut style = cascade_with_container(matched, Some(element_style), scope, container).0;
         // An authored `attr(name)` is read once, here, against the element the
         // rule was written on: the parser had no element and everything
         // downstream is handed a box rather than a document, so this is the
@@ -319,10 +321,20 @@ impl StyleResolver {
 /// an element and one of its pseudo-elements collect different declarations
 /// and then settle them in exactly the same order, against whatever they
 /// inherit from.
+#[cfg(test)]
 fn cascade(
+    matched: Vec<MatchedDeclaration<'_>>,
+    parent_style: Option<&ComputedStyle>,
+    scope: StyleContext<'_>,
+) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+    cascade_with_container(matched, parent_style, scope, None)
+}
+
+fn cascade_with_container(
     mut matched: Vec<MatchedDeclaration<'_>>,
     parent_style: Option<&ComputedStyle>,
     scope: StyleContext<'_>,
+    container: Option<crate::media::container::ContainerBox>,
 ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
     matched.sort_by_key(MatchedDeclaration::weight);
 
@@ -366,6 +378,7 @@ fn cascade(
             None => units::INITIAL_FONT_SIZE,
         },
         viewport: scope.media.viewport,
+        container,
         safe_area: scope.media.safe_area,
         keyboard_inset_bottom: scope.media.keyboard_inset_bottom,
     };

@@ -312,6 +312,6 @@ fn parse_angle_percentage<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage
     }
     match parse_length_percentage(input)? {
         LengthPercentage::Percent(percent) => Ok(LengthPercentage::Percent(percent)),
-        LengthPercentage::Px(_) => Err(()),
+        LengthPercentage::Px(_) | LengthPercentage::Calc(_) => Err(()),
     }
 }

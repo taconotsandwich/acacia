@@ -105,6 +105,7 @@ fn breadth(value: UiTrack) -> Option<TrackBreadth> {
         UiTrackKind::Length => match length(value.value)? {
             LengthPercentage::Px(value) => TrackBreadth::Px(value),
             LengthPercentage::Percent(value) => TrackBreadth::Percent(value),
+            LengthPercentage::Calc(_) => return None,
         },
         UiTrackKind::Fraction => TrackBreadth::Fr(nonnegative(value.scalar)?),
         _ => return None,

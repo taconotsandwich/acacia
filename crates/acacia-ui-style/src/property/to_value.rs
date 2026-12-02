@@ -49,10 +49,11 @@ pub(crate) fn keyword(spelling: &str) -> TypedValue<'static> {
 }
 
 /// A stored length in the unit it is stored in.
-fn length(value: LengthPercentage) -> UiLengthPercentage {
+fn length(value: LengthPercentage) -> Option<UiLengthPercentage> {
     match value {
-        LengthPercentage::Px(value) => UiLengthPercentage::px(value),
-        LengthPercentage::Percent(value) => UiLengthPercentage::percent(value),
+        LengthPercentage::Px(value) => Some(UiLengthPercentage::px(value)),
+        LengthPercentage::Percent(value) => Some(UiLengthPercentage::percent(value)),
+        LengthPercentage::Calc(_) => None,
     }
 }
 
@@ -64,11 +65,11 @@ fn color(value: Color) -> TypedValue<'static> {
     TypedValue::Color([value.r, value.g, value.b, value.a])
 }
 
-fn position(x: LengthPercentage, y: LengthPercentage) -> TypedValue<'static> {
-    TypedValue::Position(UiPosition2 {
-        x: length(x),
-        y: length(y),
-    })
+fn position(x: LengthPercentage, y: LengthPercentage) -> Option<TypedValue<'static>> {
+    Some(TypedValue::Position(UiPosition2 {
+        x: length(x)?,
+        y: length(y)?,
+    }))
 }
 
 // Payloads without a canonical ABI representation.
@@ -103,7 +104,7 @@ no_typed_form!(
 
 impl ToStyleValue for LengthPercentage {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(TypedValue::Length(length(*self)))
+        length(*self).map(TypedValue::Length)
     }
 }
 
@@ -124,6 +125,7 @@ impl ToStyleValue for LengthPercentageAuto {
             Self::Content => keyword("content"),
             Self::Px(value) => pixels(value),
             Self::Percent(value) => TypedValue::Length(UiLengthPercentage::percent(value)),
+            Self::Calc(_) => return None,
         })
     }
 }
@@ -367,7 +369,7 @@ impl ToStyleValue for AudioCue {
 impl ToStyleValue for BackgroundPosition {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         match (self.x, self.y) {
-            (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => Some(position(x, y)),
+            (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => position(x, y),
             _ => None,
         }
     }
@@ -414,13 +416,13 @@ impl ToStyleValue for Perspective {
 
 impl ToStyleValue for TransformOrigin {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(position(self.x, self.y))
+        position(self.x, self.y)
     }
 }
 
 impl ToStyleValue for Translate {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(position(self.x, self.y))
+        position(self.x, self.y)
     }
 }
 
@@ -487,7 +489,7 @@ impl ToStyleValue for VerticalAlign {
             Self::Super => keyword("super"),
             Self::TextTop => keyword("text-top"),
             Self::TextBottom => keyword("text-bottom"),
-            Self::Length(len) => TypedValue::Length(length(len)),
+            Self::Length(len) => TypedValue::Length(length(len)?),
         })
     }
 }

@@ -174,9 +174,9 @@ pub(crate) fn parse_border_image_width_value<'i>(input: &mut Parser<'i>) -> Resu
     }
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension { value, ref unit, .. } if unit.eq_ignore_ascii_case("px") => {
-            Ok(BorderImageWidthValue::Px(value))
-        }
+        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit)
+            .map(BorderImageWidthValue::Px)
+            .ok_or(()),
         Token::Number { value, .. } => Ok(BorderImageWidthValue::Number(value)),
         _ => Err(()),
     }
@@ -215,7 +215,11 @@ pub(crate) fn parse_border_image_outset_ignore<'i>(input: &mut Parser<'i>) -> Re
             .try_parse(|i| {
                 let t = i.next().map_err(|_| ())?;
                 match *t {
-                    Token::Dimension { ref unit, .. } if unit.eq_ignore_ascii_case("px") => Ok(()),
+                    Token::Dimension { value, ref unit, .. }
+                        if crate::dimension::in_absolute_length_unit(value, unit).is_some() =>
+                    {
+                        Ok(())
+                    }
                     Token::Number { .. } => Ok(()),
                     _ => Err(()),
                 }

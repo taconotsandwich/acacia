@@ -47,12 +47,40 @@ pub enum LengthPercentageAuto {
     MaxContent,
     FitContent,
     Content,
+    Calc(crate::calc::CalcId),
+}
+
+impl LengthPercentageAuto {
+    /// Resolve to pixels when definite against `basis`, returning `None` for
+    /// keyword sizes (`auto`, `none`, intrinsic sizing, `content`).
+    pub fn resolve_definite(self, basis: f32) -> Option<f32> {
+        match self {
+            Self::Px(px) => Some(px),
+            Self::Percent(pct) => Some(basis * pct / 100.0),
+            Self::Calc(id) => Some(id.evaluate(basis)),
+            Self::Auto | Self::None | Self::MinContent | Self::MaxContent | Self::FitContent | Self::Content => {
+                Option::None
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LengthPercentage {
     Px(f32),
     Percent(f32),
+    Calc(crate::calc::CalcId),
+}
+
+impl LengthPercentage {
+    /// Resolve this length or percentage against `basis` in pixels.
+    pub fn resolve(self, basis: f32) -> f32 {
+        match self {
+            Self::Px(px) => px,
+            Self::Percent(pct) => basis * pct / 100.0,
+            Self::Calc(id) => id.evaluate(basis),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

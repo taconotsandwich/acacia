@@ -55,6 +55,7 @@ fn read_corner_radii(input: &mut Parser<'_>) -> Result<[LengthPercentage; 4], ()
     let values = parse_shorthand_lp(input)?;
     if values.iter().any(|value| match value {
         LengthPercentage::Px(value) | LengthPercentage::Percent(value) => *value < 0.0,
+        LengthPercentage::Calc(_) => false,
     }) {
         return Err(());
     }

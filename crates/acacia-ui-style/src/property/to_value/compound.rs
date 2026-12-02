@@ -39,9 +39,9 @@ impl TypedValue<'_> {
                 radians: angle.radians(),
             }),
             Self::Duration(seconds) => Data::Duration(UiDuration { seconds: *seconds }),
-            Self::Tracks(components) => Data::TrackList(out.push_slice(&tracks::flatten(components))),
+            Self::Tracks(components) => Data::TrackList(out.push_slice(&tracks::flatten(components)?)),
             Self::Transforms(list) => {
-                let operations: Vec<_> = list.ops().iter().copied().map(transform).collect();
+                let operations: Vec<_> = list.ops().iter().copied().map(transform).collect::<Option<_>>()?;
                 Data::TransformList(UiTransformList {
                     operations: out.push_slice(&operations),
                 })
@@ -83,11 +83,11 @@ impl TypedValue<'_> {
     }
 }
 
-fn transform(op: TransformOp) -> UiTransformOp {
-    UiTransformOp::new(match op {
+fn transform(op: TransformOp) -> Option<UiTransformOp> {
+    Some(UiTransformOp::new(match op {
         TransformOp::Translate(x, y) => UiTransformOpData::Translate(UiPosition2 {
-            x: length(x),
-            y: length(y),
+            x: length(x)?,
+            y: length(y)?,
         }),
         TransformOp::Scale(x, y) => UiTransformOpData::Scale(UiTransformScale { x, y }),
         TransformOp::Rotate(angle) => UiTransformOpData::Rotate(angle.radians()),
@@ -106,7 +106,7 @@ fn transform(op: TransformOp) -> UiTransformOp {
             column2: [m[8], m[9], m[10], m[11]],
             column3: [m[12], m[13], m[14], m[15]],
         }),
-    })
+    }))
 }
 
 fn filter(op: FilterOp) -> UiFilterItem {

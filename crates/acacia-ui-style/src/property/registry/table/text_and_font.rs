@@ -28,10 +28,7 @@ macro_rules! rows_text_and_font {
             animate Number,
             apply |style: &mut ComputedStyle, declaration: &CssProperty| {
                 if let CssProperty::FontSize(value) = declaration {
-                    style.font_size = match *value {
-                        LengthPercentage::Px(px) => px,
-                        LengthPercentage::Percent(percent) => style.font_size * percent / 100.0,
-                    };
+                    style.font_size = value.resolve(style.font_size).max(0.0);
                 }
             },
             // A percentage is spent against the parent's size as it is

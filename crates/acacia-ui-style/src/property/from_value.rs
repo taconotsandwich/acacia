@@ -115,7 +115,7 @@ impl<'a> TypedValue<'a> {
     pub(crate) fn pixels(&self) -> Option<f32> {
         match self.length()? {
             LengthPercentage::Px(value) => Some(value),
-            LengthPercentage::Percent(_) => None,
+            LengthPercentage::Percent(_) | LengthPercentage::Calc(_) => None,
         }
     }
 
@@ -233,6 +233,7 @@ impl FromStyleValue for LengthPercentageAuto {
         match value.length()? {
             LengthPercentage::Px(value) => Some(Self::Px(value)),
             LengthPercentage::Percent(value) => Some(Self::Percent(value)),
+            LengthPercentage::Calc(id) => Some(Self::Calc(id)),
         }
     }
 }
@@ -372,6 +373,7 @@ impl FromStyleValue for LineHeight {
         match value.length()? {
             LengthPercentage::Px(value) => Some(Self::Px(value)),
             LengthPercentage::Percent(value) => Some(Self::Percent(value)),
+            LengthPercentage::Calc(_) => None,
         }
     }
 }

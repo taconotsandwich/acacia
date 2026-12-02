@@ -149,6 +149,29 @@ pub(crate) fn in_angle_unit(value: f32, unit: &str) -> Option<Angle> {
     }
 }
 
+/// Convert an authored absolute CSS length (`px`, `pt`, `pc`, `in`, `cm`, `mm`,
+/// `q`) into CSS logical pixels at 96 DPI.
+pub(crate) fn in_absolute_length_unit(value: f32, unit: &str) -> Option<f32> {
+    let px = if unit.eq_ignore_ascii_case("px") {
+        value
+    } else if unit.eq_ignore_ascii_case("in") {
+        value * 96.0
+    } else if unit.eq_ignore_ascii_case("cm") {
+        value * (96.0 / 2.54)
+    } else if unit.eq_ignore_ascii_case("mm") {
+        value * (96.0 / 25.4)
+    } else if unit.eq_ignore_ascii_case("q") {
+        value * (96.0 / 101.6)
+    } else if unit.eq_ignore_ascii_case("pt") {
+        value * (96.0 / 72.0)
+    } else if unit.eq_ignore_ascii_case("pc") {
+        value * 16.0
+    } else {
+        return None;
+    };
+    px.is_finite().then_some(px)
+}
+
 /// The duration in seconds that `value` written in `unit` stands for, when
 /// `unit` names a time unit.
 pub(crate) fn in_time_unit(value: f32, unit: &str) -> Option<f32> {

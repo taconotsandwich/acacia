@@ -165,10 +165,7 @@ impl MountedUiInstance {
                     [layout.width, layout.height]
                 })
                 .unwrap_or([0.0, 0.0]);
-            let gap = match node.computed_style.row_gap {
-                acacia_ui_style::LengthPercentage::Px(px) => px.max(0.0),
-                acacia_ui_style::LengthPercentage::Percent(value) => (value * viewport[1] / 100.0).max(0.0),
-            };
+            let gap = node.computed_style.row_gap.resolve(viewport[1]).max(0.0);
             let origin = self
                 .tables
                 .iter()

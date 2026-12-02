@@ -334,8 +334,8 @@ fn length<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
         Token::Dimension { value, ref unit, .. } => {
-            if unit.eq_ignore_ascii_case("px") {
-                Ok(value)
+            if let Some(px) = crate::dimension::in_absolute_length_unit(value, unit) {
+                Ok(px)
             } else if unit.eq_ignore_ascii_case("em") || unit.eq_ignore_ascii_case("rem") {
                 Ok(value * INITIAL_FONT_SIZE)
             } else {

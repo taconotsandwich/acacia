@@ -152,14 +152,14 @@ fn read_breadth(input: &mut Parser<'_>) -> Result<TrackBreadth, ()> {
     Ok(match nonnegative_length(input)? {
         LengthPercentage::Px(value) => TrackBreadth::Px(value),
         LengthPercentage::Percent(value) => TrackBreadth::Percent(value),
+        LengthPercentage::Calc(_) => return Err(()),
     })
 }
 
 fn nonnegative_length(input: &mut Parser<'_>) -> Result<LengthPercentage, ()> {
     let result = parse_length_percentage(input)?;
-    let (LengthPercentage::Px(value) | LengthPercentage::Percent(value)) = result;
-    if !value.is_finite() || value < 0.0 {
-        return Err(());
+    match result {
+        LengthPercentage::Px(value) | LengthPercentage::Percent(value) if !value.is_finite() || value < 0.0 => Err(()),
+        LengthPercentage::Px(_) | LengthPercentage::Percent(_) | LengthPercentage::Calc(_) => Ok(result),
     }
-    Ok(result)
 }

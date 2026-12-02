@@ -9,6 +9,7 @@ pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Opti
     match value {
         LengthPercentageAuto::Px(value) => Some(value),
         LengthPercentageAuto::Percent(value) => basis.is_finite().then_some(basis * value / 100.0),
+        LengthPercentageAuto::Calc(id) => basis.is_finite().then(|| id.evaluate(basis)),
         LengthPercentageAuto::Auto
         | LengthPercentageAuto::None
         | LengthPercentageAuto::MinContent
@@ -28,6 +29,7 @@ fn resolve_length(value: LengthPercentage, basis: f32) -> f32 {
                 0.0
             }
         }
+        LengthPercentage::Calc(id) => id.evaluate(if basis.is_finite() { basis } else { 0.0 }),
     }
 }
 

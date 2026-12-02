@@ -196,7 +196,7 @@ fn comma<'i>(input: &mut Parser<'i>) -> Result<(), ParseError<()>> {
 fn parse_length<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     match parse_length_percentage(input)? {
         LengthPercentage::Px(value) => Ok(value),
-        LengthPercentage::Percent(_) => Err(()),
+        LengthPercentage::Percent(_) | LengthPercentage::Calc(_) => Err(()),
     }
 }
 

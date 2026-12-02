@@ -753,7 +753,7 @@ pub(crate) fn parse_single_box_shadow<'i>(input: &mut Parser<'i>) -> Result<BoxS
 pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension { value, ref unit, .. } if unit.eq_ignore_ascii_case("px") => Ok(value),
+        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit).ok_or(()),
         Token::Number { value: 0.0, .. } => Ok(0.0),
         _ => Err(()),
     }

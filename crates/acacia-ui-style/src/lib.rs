@@ -29,6 +29,7 @@ pub use authoring::{
     STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION, keyword_identity, keyword_spellings,
     style_authoring_fragment,
 };
+pub use calc::{CalcId, LengthCalc, resolve_taffy_ptr};
 pub use cascade::{
     StructuralMatches, StyleContext, StyleResolver, any_rule_targets, condition_flip_readers, container_flip_readers,
     state_flip_reach, structural_matches,

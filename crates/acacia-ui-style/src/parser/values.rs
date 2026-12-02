@@ -21,6 +21,7 @@ pub(crate) fn parse_length_percentage_auto<'i>(input: &mut Parser<'i>) -> Result
     match parse_length_percentage(input)? {
         LengthPercentage::Px(v) => Ok(LengthPercentageAuto::Px(v)),
         LengthPercentage::Percent(v) => Ok(LengthPercentageAuto::Percent(v)),
+        LengthPercentage::Calc(id) => Ok(LengthPercentageAuto::Calc(id)),
     }
 }
 
@@ -39,6 +40,7 @@ fn parse_intrinsic_size<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAu
     match parse_length_percentage(input)? {
         LengthPercentage::Px(v) => Ok(LengthPercentageAuto::Px(v)),
         LengthPercentage::Percent(v) => Ok(LengthPercentageAuto::Percent(v)),
+        LengthPercentage::Calc(id) => Ok(LengthPercentageAuto::Calc(id)),
     }
 }
 
@@ -80,10 +82,12 @@ pub(crate) fn parse_corner_radius<'i>(input: &mut Parser<'i>) -> Result<CornerRa
 }
 
 pub(crate) fn parse_length_percentage<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
-    let math = input.try_parse(|input| match calc::parse(input)? {
-        calc::Value::Px(value) => Ok(LengthPercentage::Px(value)),
-        calc::Value::Percent(value) => Ok(LengthPercentage::Percent(value)),
-        calc::Value::Number(_) | calc::Value::Deg(_) | calc::Value::Seconds(_) => Err(()),
+    let math = input.try_parse(|input| -> Result<LengthPercentage, ()> {
+        match calc::parse_length(input)? {
+            calc::LengthResult::Px(value) => Ok(LengthPercentage::Px(value)),
+            calc::LengthResult::Percent(value) => Ok(LengthPercentage::Percent(value)),
+            calc::LengthResult::Mixed(id) => Ok(LengthPercentage::Calc(id)),
+        }
     });
     if let Ok(value) = math {
         return Ok(value);
@@ -93,7 +97,9 @@ pub(crate) fn parse_length_percentage<'i>(input: &mut Parser<'i>) -> Result<Leng
     }
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension { value, ref unit, .. } if unit.eq_ignore_ascii_case("px") => Ok(LengthPercentage::Px(value)),
+        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit)
+            .map(LengthPercentage::Px)
+            .ok_or(()),
         Token::Number { value: 0.0, .. } => Ok(LengthPercentage::Px(0.0)),
         _ => Err(()),
     }
@@ -112,6 +118,7 @@ pub(crate) fn parse_gap<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, 
     match parse_length_percentage(input)? {
         LengthPercentage::Px(value) if value >= 0.0 => Ok(LengthPercentage::Px(value)),
         LengthPercentage::Percent(value) if value >= 0.0 => Ok(LengthPercentage::Percent(value)),
+        LengthPercentage::Calc(id) => Ok(LengthPercentage::Calc(id)),
         _ => Err(()),
     }
 }
@@ -202,7 +209,7 @@ pub(crate) fn parse_text_spacing<'i>(input: &mut Parser<'i>) -> Result<TextSpaci
     // for one to resolve against.
     match parse_length_percentage(input)? {
         LengthPercentage::Px(value) => Ok(TextSpacing::Px(value)),
-        LengthPercentage::Percent(_) => Err(()),
+        LengthPercentage::Percent(_) | LengthPercentage::Calc(_) => Err(()),
     }
 }
 
@@ -369,7 +376,7 @@ pub(crate) fn parse_outline_width<'i>(input: &mut Parser<'i>) -> Result<f32, ()>
 pub(crate) fn parse_outline_offset<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     match parse_length_percentage(input)? {
         LengthPercentage::Px(px) => Ok(px),
-        LengthPercentage::Percent(_) => Err(()),
+        LengthPercentage::Percent(_) | LengthPercentage::Calc(_) => Err(()),
     }
 }
 

@@ -21,8 +21,5 @@ pub fn linear_rgba(color: Color, opacity: f32) -> [f32; 4] {
 }
 
 pub fn resolve_lp(lp: &LengthPercentage, reference: f32) -> f32 {
-    match lp {
-        LengthPercentage::Px(px) => *px,
-        LengthPercentage::Percent(pct) => reference * pct / 100.0,
-    }
+    lp.resolve(reference)
 }

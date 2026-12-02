@@ -187,7 +187,7 @@ fn a_unitless_zero_is_a_number_inside_a_math_function() {
 
 #[test]
 fn a_unit_the_engine_does_not_have_is_no_value() {
-    assert!(!parses("calc(10q + 1px)"));
+    assert!(!parses("calc(10bogus + 1px)"));
     assert!(
         !parses("calc(1gon)"),
         "an angle unit this engine has no reading for is no angle here either"

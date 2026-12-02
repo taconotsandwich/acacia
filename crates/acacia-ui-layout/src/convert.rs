@@ -9,6 +9,7 @@ fn convert_lpa(value: &LengthPercentageAuto) -> taffy::LengthPercentageAuto {
     match value {
         LengthPercentageAuto::Px(v) => taffy::LengthPercentageAuto::length(*v),
         LengthPercentageAuto::Percent(v) => taffy::LengthPercentageAuto::percent(*v / 100.0),
+        LengthPercentageAuto::Calc(id) => taffy::LengthPercentageAuto::calc(id.to_taffy_ptr()),
         LengthPercentageAuto::Auto
         | LengthPercentageAuto::None
         | LengthPercentageAuto::MinContent
@@ -22,6 +23,7 @@ fn convert_lp(value: &LengthPercentage) -> taffy::LengthPercentage {
     match value {
         LengthPercentage::Px(v) => taffy::LengthPercentage::length(*v),
         LengthPercentage::Percent(v) => taffy::LengthPercentage::percent(*v / 100.0),
+        LengthPercentage::Calc(id) => taffy::LengthPercentage::calc(id.to_taffy_ptr()),
     }
 }
 
@@ -29,6 +31,7 @@ fn convert_dimension(value: &LengthPercentageAuto) -> taffy::Dimension {
     match value {
         LengthPercentageAuto::Px(v) => taffy::Dimension::length(*v),
         LengthPercentageAuto::Percent(v) => taffy::Dimension::percent(*v / 100.0),
+        LengthPercentageAuto::Calc(id) => taffy::Dimension::calc(id.to_taffy_ptr()),
         LengthPercentageAuto::Auto
         | LengthPercentageAuto::None
         | LengthPercentageAuto::MinContent
@@ -200,6 +203,9 @@ fn convert_track_sizing(track: &TrackSize) -> taffy::TrackSizingFunction {
         TrackBreadth::FitContent(LengthPercentage::Px(value)) => taffy::MaxTrackSizingFunction::fit_content_px(value),
         TrackBreadth::FitContent(LengthPercentage::Percent(value)) => {
             taffy::MaxTrackSizingFunction::fit_content_percent(value / 100.0)
+        }
+        TrackBreadth::FitContent(LengthPercentage::Calc(id)) => {
+            taffy::MaxTrackSizingFunction::fit_content_calc(id.to_taffy_ptr())
         }
     };
     taffy::TrackSizingFunction { min, max }

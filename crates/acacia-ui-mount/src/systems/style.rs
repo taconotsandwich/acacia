@@ -817,6 +817,7 @@ fn compile_animation_inputs(
         font_size: style.font_size,
         root_font_size: style.root_font_size,
         viewport: media.viewport,
+        container: None,
         safe_area: media.safe_area,
         keyboard_inset_bottom: media.keyboard_inset_bottom,
     };
