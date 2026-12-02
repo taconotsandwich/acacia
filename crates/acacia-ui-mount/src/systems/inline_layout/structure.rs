@@ -68,7 +68,11 @@ impl MountedUiInstance {
     fn retain_layout_subtree(&mut self, mut root: u32) {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::Structure(root));
-        if let Some(owner) = self.inline_layout.context_root(root) {
+        if let Some(owner) = self
+            .inline_layout
+            .context_root(root)
+            .or_else(|| self.inline_layout.box_owner.get(&root).copied())
+        {
             root = owner;
         }
         while self.nodes[root as usize].computed_style.display == acacia_ui_style::Display::Contents {
@@ -187,6 +191,36 @@ impl MountedUiInstance {
             .retain(|node, owner| (*node == root || !nodes.contains(node)) && !nodes.contains(owner));
         self.inline_layout.managed_by.extend(discovery.managed_by);
         self.inline_layout.box_owner.extend(discovery.box_owner);
+        for &node in &nodes {
+            if !self.inline_layout.manages(node)
+                && let Some(taffy_node) = self.nodes[node as usize].taffy_node
+            {
+                let taffy_style = computed_to_taffy(&self.nodes[node as usize].computed_style);
+                self.layout_tree.set_style(taffy_node, taffy_style);
+            }
+        }
+        for &node in &nodes {
+            if self.inline_layout.formats(node) {
+                for slot in acacia_ui_style::PseudoElement::BOXES {
+                    let migrate = self.generated.get(node, slot).and_then(|boxed| {
+                        (boxed.computed_style.display == acacia_ui_style::Display::Inline
+                            && boxed.computed_style.content.text().is_some())
+                        .then(|| boxed.computed_style.clone())
+                    });
+                    if let Some(style) = migrate {
+                        self.reconcile_generated_box(node, slot, None);
+                        self.inline_layout.inline_pseudos.insert((node, slot), style);
+                        self.inline_layout.invalidate_inputs(node);
+                    }
+                }
+            } else {
+                for slot in acacia_ui_style::PseudoElement::BOXES {
+                    if self.inline_layout.inline_pseudos.remove(&(node, slot)).is_some() {
+                        self.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::STYLE_DIRTY);
+                    }
+                }
+            }
+        }
 
         let mut lists = HashMap::new();
         for &node in &nodes {

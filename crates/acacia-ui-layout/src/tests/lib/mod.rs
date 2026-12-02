@@ -672,3 +672,49 @@ fn block_normal_flow_collapses_margins_while_flow_root_isolates_bfc_and_floats()
         flow_tree.layout(bfc)
     );
 }
+
+#[test]
+fn first_baseline_aligns_flex_items_when_align_items_is_baseline() {
+    let mut tree = LayoutTree::new();
+    let row = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Row,
+            align_items: acacia_ui_style::AlignItems::Baseline,
+            width: LengthPercentageAuto::Px(300.0),
+            height: LengthPercentageAuto::Px(100.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    let tall = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            width: LengthPercentageAuto::Px(60.0),
+            height: LengthPercentageAuto::Px(50.0),
+            ..Default::default()
+        }),
+        1,
+    );
+    let short = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            width: LengthPercentageAuto::Px(60.0),
+            height: LengthPercentageAuto::Px(30.0),
+            ..Default::default()
+        }),
+        2,
+    );
+    tree.set_explicit_baseline(tall, Some(38.0));
+    tree.set_explicit_baseline(short, Some(14.0));
+    tree.set_children(row, &[tall, short]);
+    tree.compute(300.0, 100.0);
+
+    // Tall baseline sits at y = 38; short's baseline (14 inside short) shifts down by 24 to y = 38.
+    assert!((tree.layout(tall).y - 0.0).abs() < 0.01, "tall={:?}", tree.layout(tall));
+    assert!(
+        (tree.layout(short).y - 24.0).abs() < 0.01,
+        "short={:?}",
+        tree.layout(short)
+    );
+    assert_eq!(tree.resolved_baseline(tall), Some(38.0));
+    assert_eq!(tree.resolved_baseline(short), Some(14.0));
+}

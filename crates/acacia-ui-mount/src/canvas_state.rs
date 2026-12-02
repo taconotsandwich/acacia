@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_core::Rect;
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_style::{Direction, FontStyle, TextTransform, WhiteSpace};
+use acacia_ui_style::{ComputedStyle, Direction, FontStyle, PseudoElement, TextTransform, WhiteSpace};
 use acacia_ui_text::{BreakPolicy, Font};
 
 use acacia_ui_core::CompiledUiDocument;
@@ -146,6 +146,8 @@ pub struct InlineContextState {
     pub height: f32,
     pub(crate) max_content_size: [f32; 2],
     pub(crate) intrinsic_size: [f32; 2],
+    pub(crate) first_baseline: Option<f32>,
+    pub(crate) last_baseline: Option<f32>,
     pub(crate) input_revision: u64,
     pub(crate) intrinsic_revision: u64,
     pub(crate) natural_revision: u64,
@@ -173,6 +175,8 @@ pub struct InlineLayoutState {
     pub(crate) retired_contexts: HashMap<u32, InlineContextState>,
     pub(crate) splits: HashMap<u32, SplitBlockRuns>,
     pub(crate) retired_splits: HashMap<u32, Vec<InlineContextState>>,
+    pub(crate) inline_pseudos: HashMap<(u32, PseudoElement), ComputedStyle>,
+    pub(crate) pending_contents_structure: bool,
     pub order: Vec<u32>,
     pub(crate) pending_order: HashSet<u32>,
     pub(crate) managed_by: HashMap<u32, u32>,

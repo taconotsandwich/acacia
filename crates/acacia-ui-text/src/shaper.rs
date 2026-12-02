@@ -333,8 +333,12 @@ enum Spacing {
     None,
 }
 
+fn is_synthetic_marker(character: char) -> bool {
+    is_word_joiner(character) || is_direction_mark(character) || character == '\u{200B}'
+}
+
 fn spacing_of(character: char) -> Spacing {
-    if is_word_joiner(character) || is_direction_mark(character) {
+    if is_synthetic_marker(character) {
         Spacing::None
     } else if is_word_separator(character) {
         Spacing::Word
@@ -398,10 +402,7 @@ fn push_spacing_spans<'s, 'a>(
 /// Whether every character of `cluster` is one this crate wrote into the text
 /// rather than one the author did.
 fn is_inserted(cluster: &str) -> bool {
-    !cluster.is_empty()
-        && cluster
-            .chars()
-            .all(|character| is_word_joiner(character) || is_direction_mark(character))
+    !cluster.is_empty() && cluster.chars().all(is_synthetic_marker)
 }
 
 /// The width to hand the buffer for a text that shapes at `max_width`.

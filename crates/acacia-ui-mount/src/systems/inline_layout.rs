@@ -1,4 +1,3 @@
-use acacia_ui_core::dom::is_inline_text_element;
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_style::{Display, Float, Position};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -8,10 +7,12 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 
 pub(crate) mod cache;
 mod collect;
+mod edges;
 mod format;
 mod geometry;
 mod inputs;
 mod install;
+mod lines;
 pub(crate) mod structure;
 
 pub(crate) use cache::FormatCache;
@@ -109,6 +110,8 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
         retired_contexts: HashMap::new(),
         splits,
         retired_splits: HashMap::new(),
+        inline_pseudos: HashMap::new(),
+        pending_contents_structure: false,
         order: Vec::new(),
         pending_order: discovery.roots,
         managed_by: discovery.managed_by,
@@ -144,6 +147,8 @@ fn context_box(layout_tree: &mut LayoutTree, root: u32) -> InlineContextState {
         height: 0.0,
         max_content_size: [0.0, 0.0],
         intrinsic_size: [0.0, 0.0],
+        first_baseline: None,
+        last_baseline: None,
         input_revision: 0,
         intrinsic_revision: 0,
         natural_revision: 0,
@@ -230,7 +235,7 @@ pub(super) fn format_inline_layout(
 ) -> bool {
     let roots = std::mem::take(&mut state.inline_layout.order);
 
-    let mut height_changed = false;
+    let mut changed = false;
     for &root in &roots {
         let fill = inline_context_fills_width(state.style(root));
         let float_aware = bfc_has_floats(state, root);
@@ -245,23 +250,31 @@ pub(super) fn format_inline_layout(
             };
             let entry = cache::formatted(state, root, run_index, width.max(0.0), font_system);
             let revision = entry.revision;
+            let first_baseline = entry.formatted.first_baseline;
+            let last_baseline = entry.formatted.last_baseline;
             if !install::is_current(state, root, run_index, revision, context_layout) {
                 let formatted = state.inline_layout.formatted.laid_out(root, run_index).clone();
                 install::install_context(state, root, run_index, revision, context_layout, formatted);
             }
             let context = state.inline_layout.context_at_mut(root, run_index);
+            inputs::set_baselines(context, first_baseline, last_baseline);
             if (context.height - context.intrinsic_size[1]).abs() > f32::EPSILON {
                 context.height = context.intrinsic_size[1];
-                height_changed = true;
+                changed = true;
             }
+            let baseline = context.first_baseline;
+            let taffy_node = context.taffy_node;
             state.layout_tree.set_style(
-                context.taffy_node,
+                taffy_node,
                 inline_context_style(context.height, context.max_content_size[0], fill, float_aware),
             );
+            if state.layout_tree.set_explicit_baseline(taffy_node, baseline) {
+                changed = true;
+            }
         }
     }
     state.inline_layout.order = roots;
-    height_changed
+    changed
 }
 
 fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
@@ -375,10 +388,9 @@ fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>
     let mut discovery = Discovery::default();
     for node in nodes {
         if acacia_ui_style::PseudoElement::BOXES.into_iter().any(|slot| {
-            state
-                .generated
-                .get(node, slot)
-                .is_some_and(|generated| !text_sized(&generated.computed_style))
+            state.generated.get(node, slot).is_some_and(|generated| {
+                generated.computed_style.display != Display::Inline || !text_sized(&generated.computed_style)
+            })
         }) {
             discovery.boxed_generated.insert(node);
         }
@@ -417,13 +429,20 @@ pub(super) fn queue_moved_ownership(state: &mut MountedUiInstance, resolved: &[u
         .filter(|&node| ownership_moved(state, node))
         .collect();
     state.pending_layout_structure.extend(&moved);
-    !moved.is_empty() || !state.pending_layout_structure.is_empty()
+    let contents_moved = std::mem::take(&mut state.inline_layout.pending_contents_structure);
+    !moved.is_empty() || contents_moved
 }
 
 fn ownership_moved(state: &MountedUiInstance, node: u32) -> bool {
     let view = state.view();
-    if view.node(node).is_text() || state.inline_layout.manages(node) {
+    if view.node(node).is_text() {
         return false;
+    }
+    if state.inline_layout.manages(node) {
+        return attached(view, node) && !should_manage(view, node);
+    }
+    if state.inline_layout.box_owner.contains_key(&node) && should_manage(view, node) {
+        return attached(view, node);
     }
     if !attached(view, node) {
         return false;
@@ -491,6 +510,37 @@ fn collect_context_content(view: MountedDom<'_>, element: u32, root: u32, discov
     }
 }
 
+fn is_replaced_or_control(tag: &str) -> bool {
+    matches!(
+        tag,
+        "img"
+            | "video"
+            | "vector-path"
+            | "ui-draw"
+            | "input-prompt"
+            | "button"
+            | "input"
+            | "select"
+            | "textarea"
+            | "toggle"
+            | "slider"
+            | "radio"
+            | "progress"
+    )
+}
+
+fn should_manage(view: MountedDom<'_>, child: u32) -> bool {
+    if view.node(child).is_text() {
+        return true;
+    }
+    let style = view.style(child);
+    if matches!(style.position, Position::Absolute | Position::Fixed) || style.float != Float::None {
+        return false;
+    }
+    style.display == Display::Contents
+        || (style.display == Display::Inline && !is_replaced_or_control(&view.node(child).tag))
+}
+
 fn collect_context_child(
     view: MountedDom<'_>,
     child: u32,
@@ -498,12 +548,12 @@ fn collect_context_child(
     run_idx: Option<usize>,
     discovery: &mut Discovery,
 ) {
-    if view.node(child).is_text() {
+    if should_manage(view, child) {
         discovery.managed_by.insert(child, root);
-    } else if view.style(child).display == Display::Contents || is_inline_text_element(&view.node(child).tag) {
-        discovery.managed_by.insert(child, root);
-        for &grand in view.children(child) {
-            collect_context_child(view, grand, root, run_idx, discovery);
+        if !view.node(child).is_text() {
+            for &grand in view.children(child) {
+                collect_context_child(view, grand, root, run_idx, discovery);
+            }
         }
     } else {
         discovery.box_owner.insert(child, root);
@@ -519,6 +569,7 @@ fn is_block_container_for_split(display: Display) -> bool {
         display,
         Display::Block
             | Display::FlowRoot
+            | Display::InlineBlock
             | Display::ListItem
             | Display::Table
             | Display::TableCell
@@ -581,8 +632,15 @@ fn child_has_significant_inline(view: MountedDom<'_>, child: u32) -> bool {
     true
 }
 
+fn is_virtual_collection_container(view: MountedDom<'_>, node: u32) -> bool {
+    matches!(view.node(node).tag.as_str(), "list-view" | "tree-view" | "table-view")
+}
+
 fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> Option<SplitPlan> {
-    if discovery.unresolved.contains(&node) || !is_block_container_for_split(view.style(node).display) {
+    if discovery.unresolved.contains(&node)
+        || is_virtual_collection_container(view, node)
+        || !is_block_container_for_split(view.style(node).display)
+    {
         return None;
     }
     let children = view.children(node);
@@ -664,29 +722,65 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
 }
 
 pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool {
+    if is_virtual_collection_container(view, node)
+        || !is_block_container_for_split(view.style(node).display)
+        || view.text(node).is_some()
+    {
+        return false;
+    }
+    if view
+        .dom
+        .direct_text_nodes(node)
+        .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
+    {
+        return false;
+    }
     let mut any_in_flow = false;
     let all_inline = view
         .dom
         .element_children(node)
-        .filter(|&child| {
-            let style = view.style(child);
-            style.display != Display::None && !matches!(style.position, Position::Absolute | Position::Fixed)
-        })
+        .filter(|&child| in_flow_element(view, child))
         .all(|child| {
             any_in_flow = true;
-            is_inline_text_element(&view.node(child).tag) && text_sized(view.style(child))
+            child_fits_inline_context(view, child)
         });
-    view.text(node).is_none()
-        && !view
-            .dom
-            .direct_text_nodes(node)
-            .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
-        && view.style(node).display == Display::Block
-        && any_in_flow
-        && all_inline
+    any_in_flow && all_inline
 }
 
-fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
+fn in_flow_element(view: MountedDom<'_>, node: u32) -> bool {
+    let style = view.style(node);
+    style.display != Display::None && !matches!(style.position, Position::Absolute | Position::Fixed)
+}
+
+fn child_fits_inline_context(view: MountedDom<'_>, child: u32) -> bool {
+    let style = view.style(child);
+    if style.float != Float::None {
+        return false;
+    }
+    if is_replaced_or_control(&view.node(child).tag) {
+        return !matches!(
+            style.display,
+            Display::Block | Display::Flex | Display::Grid | Display::FlowRoot | Display::ListItem | Display::Table
+        );
+    }
+    match style.display {
+        Display::Contents => view
+            .children(child)
+            .iter()
+            .filter(|&&grand| {
+                if view.node(grand).is_text() {
+                    return view.text(grand).is_some_and(|text| !text.trim().is_empty());
+                }
+                in_flow_element(view, grand)
+            })
+            .all(|&grand| view.node(grand).is_text() || child_fits_inline_context(view, grand)),
+        Display::Inline => text_sized(style),
+        Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable => true,
+        _ => false,
+    }
+}
+
+pub(crate) fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
     use acacia_ui_style::LengthPercentageAuto::{Auto, None};
     [
         style.width,

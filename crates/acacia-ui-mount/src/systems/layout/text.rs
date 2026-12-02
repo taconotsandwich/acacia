@@ -152,6 +152,7 @@ pub(super) fn measure_text_node(
         Some(derived) => (derived.computed_style.content.text(), &derived.computed_style),
         None => (view.text(idx), view.style(idx)),
     }) else {
+        ctx.measured_baseline = None;
         return taffy::Size::ZERO;
     };
 
@@ -168,6 +169,7 @@ pub(super) fn measure_text_node(
     // Font not available yet: report a placeholder (no width, one line tall)
     // so layout can still run. The node is re-measured once the font arrives.
     let Some(font_system) = font_system else {
+        ctx.measured_baseline = Some(font_size * 0.8);
         return taffy::Size {
             width: 0.0,
             height: line_height,
@@ -196,6 +198,7 @@ pub(super) fn measure_text_node(
             &[],
         )),
     };
+    ctx.measured_baseline = shaped.lines.first().map(|line| line.y);
     taffy::Size {
         width: shaped.width.max(0.0),
         height: shaped.height.max(0.0),

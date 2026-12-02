@@ -70,6 +70,15 @@ pub(super) fn set_intrinsic(context: &mut crate::canvas_state::InlineContextStat
     }
 }
 
+pub(super) fn set_baselines(
+    context: &mut crate::canvas_state::InlineContextState,
+    first: Option<f32>,
+    last: Option<f32>,
+) {
+    context.first_baseline = first;
+    context.last_baseline = last;
+}
+
 pub(crate) fn style_changed(state: &mut MountedUiInstance, node: u32, old: &ComputedStyle) {
     let new = state.style(node);
     let text_changed = old.font_family != new.font_family
@@ -85,18 +94,28 @@ pub(crate) fn style_changed(state: &mut MountedUiInstance, node: u32, old: &Comp
         || old.word_break != new.word_break
         || old.direction != new.direction
         || old.text_overflow != new.text_overflow
-        || old.text_align != new.text_align;
-    let edges_changed = old.padding != new.padding || old.border_width != new.border_width;
+        || old.text_align != new.text_align
+        || old.vertical_align != new.vertical_align;
+    let edges_changed = old.margin != new.margin
+        || old.padding != new.padding
+        || old.border_width != new.border_width
+        || old.box_decoration_break != new.box_decoration_break
+        || old.box_sizing != new.box_sizing
+        || old.position != new.position
+        || old.inset != new.inset;
     let box_changed = state.inline_layout.box_owner.contains_key(&node)
         && (old.width != new.width
             || old.height != new.height
+            || old.box_sizing != new.box_sizing
             || old.position != new.position
+            || old.inset != new.inset
             || old.display != new.display);
     let flow_role_changed = old.display != new.display || old.float != new.float || old.position != new.position;
     if (old.display == acacia_ui_style::Display::Contents) != (new.display == acacia_ui_style::Display::Contents)
         && let Some(owner) = nearest_layout_ancestor(state, node)
     {
         state.pending_layout_structure.insert(owner);
+        state.inline_layout.pending_contents_structure = true;
     }
     if text_changed || edges_changed || box_changed || flow_role_changed {
         state.inline_layout.invalidate_inputs(node);

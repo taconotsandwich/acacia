@@ -19,7 +19,7 @@ pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Opti
     }
 }
 
-fn resolve_length(value: LengthPercentage, basis: f32) -> f32 {
+pub(super) fn resolve_length(value: LengthPercentage, basis: f32) -> f32 {
     match value {
         LengthPercentage::Px(value) => value,
         LengthPercentage::Percent(value) => {
@@ -31,6 +31,10 @@ fn resolve_length(value: LengthPercentage, basis: f32) -> f32 {
         }
         LengthPercentage::Calc(id) => id.evaluate(if basis.is_finite() { basis } else { 0.0 }),
     }
+}
+
+pub(super) fn resolve_margin(value: LengthPercentageAuto, basis: f32) -> f32 {
+    resolve_dimension(value, basis).unwrap_or(0.0)
 }
 
 pub(super) fn sides_horizontal(style: &ComputedStyle, basis: f32) -> f32 {
@@ -47,15 +51,13 @@ pub(super) fn sides_vertical(style: &ComputedStyle, basis: f32) -> f32 {
         + resolve_length(style.border_width.bottom, basis)
 }
 
-pub(super) fn expand_inline_rect(rect: Rect, style: &ComputedStyle, basis: f32) -> Rect {
-    let left = resolve_length(style.padding.left, basis) + resolve_length(style.border_width.left, basis);
-    let right = resolve_length(style.padding.right, basis) + resolve_length(style.border_width.right, basis);
+pub(super) fn expand_inline_edges(rect: Rect, style: &ComputedStyle, basis: f32, left_bp: f32, right_bp: f32) -> Rect {
     let top = resolve_length(style.padding.top, basis) + resolve_length(style.border_width.top, basis);
     let bottom = resolve_length(style.padding.bottom, basis) + resolve_length(style.border_width.bottom, basis);
     Rect {
-        x: rect.x - left,
+        x: rect.x - left_bp,
         y: rect.y - top,
-        width: rect.width + left + right,
+        width: rect.width + left_bp + right_bp,
         height: rect.height + top + bottom,
     }
 }

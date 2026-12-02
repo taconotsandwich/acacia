@@ -553,8 +553,21 @@ fn resolve_dirty_styles(
         // An element's derived boxes inherit from the style just stored, so
         // they are resolved exactly when it is and never on their own.
         for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
-            let generated = generated_style(state, idx, slot, media, authored);
+            let resolved = authored_pseudo_style(state, idx, slot, media, authored);
+            let is_inline_formatted = state.inline_layout.formats(idx);
+            let boxed_for_candidate = !state.inline_layout.manages(idx)
+                && super::inline_layout::span_paragraph_candidate(state.view(), idx)
+                && resolved
+                    .as_ref()
+                    .is_some_and(|style| style.display != Display::Inline || !super::inline_layout::text_sized(style));
+            let (generated, inline_pseudo) = if is_inline_formatted && !boxed_for_candidate {
+                let inline = resolved.filter(|style| style.display != Display::None && style.content.text().is_some());
+                (None, inline)
+            } else {
+                (resolved, None)
+            };
             state.reconcile_generated_box(idx, slot, generated);
+            sync_inline_pseudo_style(state, idx, slot, inline_pseudo);
         }
 
         // `::selection` is derived the same way and is not a box: it says what
@@ -643,35 +656,16 @@ fn placeholder_fragment_color(
     })
 }
 
-/// The computed style of one derived box of `node`, or `None` when no rule
-/// derives a box there.
-///
-/// The box inherits from the element it hangs off, so it is resolved against
-/// the style just stored on that element and against nothing else. Three
-/// things answer `None` before any rule is weighed: a document where no rule
-/// names this slot at all, a text node, which is content rather than a box
-/// that could hold any, and an element whose boxes the inline layout formats.
-///
-/// That last one is a limit rather than a rule of CSS. An element with text
-/// children hands its content to an anonymous inline formatting context and an
-/// element inside one contributes fragments, so in neither is there a place
-/// among the owner's layout children for a derived box to take -- and putting
-/// one beside the whole context would draw a block where CSS asks for a piece
-/// of the line. Deriving one into the line is the inline formatter's work and
-/// is not done here.
-fn generated_style(
+/// The computed style of one derived pseudo-element of `node`, before
+/// deciding whether it lives as a layout `GeneratedBox` or inline content.
+fn authored_pseudo_style(
     state: &MountedUiInstance,
     node: u32,
     slot: PseudoElement,
     media: MediaEnvironment,
     authored: bool,
 ) -> Option<ComputedStyle> {
-    if !authored
-        || !state.dom().nodes[node as usize].is_element()
-        || (state.inline_layout.formats(node)
-            && (state.inline_layout.manages(node)
-                || !super::inline_layout::span_paragraph_candidate(state.view(), node)))
-    {
+    if !authored || !state.dom().nodes[node as usize].is_element() {
         return None;
     }
     let element_style = &state.nodes[node as usize].computed_style;
@@ -687,6 +681,33 @@ fn generated_style(
             containers: &containers,
         },
     )
+}
+
+fn sync_inline_pseudo_style(
+    state: &mut MountedUiInstance,
+    node: u32,
+    slot: PseudoElement,
+    inline_pseudo: Option<ComputedStyle>,
+) {
+    let key = (node, slot);
+    let changed = match (state.inline_layout.inline_pseudos.get(&key), &inline_pseudo) {
+        (Some(prev), Some(next)) => prev != next,
+        (None, None) => false,
+        _ => true,
+    };
+    if !changed {
+        return;
+    }
+    match inline_pseudo {
+        Some(style) => {
+            state.inline_layout.inline_pseudos.insert(key, style);
+        }
+        None => {
+            state.inline_layout.inline_pseudos.remove(&key);
+        }
+    }
+    state.inline_layout.invalidate_inputs(node);
+    state.nodes[node as usize].mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
 }
 
 fn suppressed_targets(node: &crate::mounted::MountedNode) -> Vec<UiAnimTarget> {

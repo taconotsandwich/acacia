@@ -12,6 +12,14 @@ pub struct UiNodeData {
     pub dirty: DirtyFlags,
     /// Revision of the rounded border size read by embedded inline boxes.
     pub size_revision: u64,
+    /// Revision of the resolved first-line baseline read by embedded inline boxes.
+    pub baseline_revision: u64,
+    /// Explicit border-box first baseline supplied by inline formatting contexts.
+    pub explicit_baseline: Option<f32>,
+    /// Content-box first baseline reported by the leaf measure hook.
+    pub measured_baseline: Option<f32>,
+    /// Border-box first baseline resolved during the latest layout pass.
+    pub resolved_baseline: Option<f32>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -113,6 +121,10 @@ impl LayoutTree {
                 dom_index,
                 dirty: DirtyFlags::all(),
                 size_revision: 0,
+                baseline_revision: 0,
+                explicit_baseline: None,
+                measured_baseline: None,
+                resolved_baseline: None,
             },
             children: Vec::new(),
             parent: None,
@@ -265,11 +277,34 @@ impl LayoutTree {
                 tree: self,
                 measure_function: |input: taffy::LayoutInput,
                                    node: taffy::NodeId,
-                                   context: Option<&mut UiNodeData>,
+                                   mut context: Option<&mut UiNodeData>,
                                    style: &taffy::Style| {
-                    taffy::compute_leaf_layout(input, style, acacia_ui_style::resolve_taffy_ptr, |known, available| {
-                        measure_fn(known, available, node, context, style)
-                    })
+                    let mut output = taffy::compute_leaf_layout(
+                        input,
+                        style,
+                        acacia_ui_style::resolve_taffy_ptr,
+                        |known, available| measure_fn(known, available, node, context.as_deref_mut(), style),
+                    );
+                    if output.baselines.first.is_none()
+                        && let Some(data) = context
+                    {
+                        if let Some(baseline) = data.explicit_baseline {
+                            output.baselines = taffy::Baselines::from_first(Some(baseline));
+                        } else if let Some(content_baseline) = data.measured_baseline {
+                            use taffy::ResolveOrZero;
+                            let padding_top = style
+                                .padding
+                                .top
+                                .resolve_or_zero(input.parent_size.width, acacia_ui_style::resolve_taffy_ptr);
+                            let border_top = style
+                                .border
+                                .top
+                                .resolve_or_zero(input.parent_size.width, acacia_ui_style::resolve_taffy_ptr);
+                            output.baselines =
+                                taffy::Baselines::from_first(Some(padding_top + border_top + content_baseline));
+                        }
+                    }
+                    output
                 },
             };
             taffy::compute_root_layout(
@@ -358,6 +393,24 @@ impl LayoutTree {
 
     pub fn node_data_mut(&mut self, node: taffy::NodeId) -> &mut UiNodeData {
         &mut self.node_mut(node).data
+    }
+
+    pub fn set_explicit_baseline(&mut self, node: taffy::NodeId, baseline: Option<f32>) -> bool {
+        let current = self.node(node).data.explicit_baseline;
+        let changed = match (current, baseline) {
+            (Some(a), Some(b)) => (a - b).abs() > f32::EPSILON,
+            (None, None) => false,
+            _ => true,
+        };
+        if changed {
+            self.node_mut(node).data.explicit_baseline = baseline;
+            self.mark_taffy_dirty(node);
+        }
+        changed
+    }
+
+    pub fn resolved_baseline(&self, node: taffy::NodeId) -> Option<f32> {
+        self.node(node).data.resolved_baseline
     }
 }
 

@@ -35,11 +35,13 @@ where
         block_ctx: Option<&mut BlockContext<'_>>,
     ) -> LayoutOutput {
         if inputs.run_mode == RunMode::PerformHiddenLayout {
-            self.tree.node_mut(node_id).final_layout = Layout::with_order(0);
+            let node = self.tree.node_mut(node_id);
+            node.final_layout = Layout::with_order(0);
+            node.data.resolved_baseline = None;
             return compute_hidden_layout(self, node_id);
         }
 
-        compute_cached_layout(self, node_id, inputs, |view, node_id, inputs| {
+        let output = compute_cached_layout(self, node_id, inputs, |view, node_id, inputs| {
             let display_mode = view.tree.node(node_id).style.display;
             let has_children = view.child_count(node_id) > 0;
 
@@ -55,12 +57,32 @@ where
                 }
             };
 
+            if has_children && let Some(baseline) = view.tree.node(node_id).data.explicit_baseline {
+                output.baselines = taffy::Baselines::from_first(Some(baseline));
+            }
+
             if inputs.run_mode == RunMode::PerformLayout {
                 compute_oof_layout(view, node_id, &mut output);
             }
 
             output
-        })
+        });
+        if inputs.run_mode == RunMode::PerformLayout {
+            let data = &mut self.tree.node_mut(node_id).data;
+            let changed = match (data.resolved_baseline, output.baselines.first) {
+                (Some(prev), Some(next)) => (prev - next).abs() > f32::EPSILON,
+                (None, None) => false,
+                _ => true,
+            };
+            if changed {
+                data.resolved_baseline = output.baselines.first;
+                data.baseline_revision = data
+                    .baseline_revision
+                    .checked_add(1)
+                    .expect("layout baseline revision exhausted");
+            }
+        }
+        output
     }
 }
 

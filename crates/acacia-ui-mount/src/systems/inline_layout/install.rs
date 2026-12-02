@@ -178,4 +178,5 @@ pub(super) fn install_context(
 
     let context = state.inline_layout.context_at_mut(root, run_index);
     super::inputs::set_intrinsic(context, formatted.intrinsic_size);
+    super::inputs::set_baselines(context, formatted.first_baseline, formatted.last_baseline);
 }
