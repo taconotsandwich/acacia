@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.UI;
 using Xunit;
 
@@ -81,8 +82,8 @@ public sealed class UiPropertyValueTests
     public void GradientStopsRetainOptionalPositionsAndClipShapesUseFullPayload()
     {
         (byte[] record, byte[] arena) = Encode(UiPropertyValue.LinearGradient(0.5f, [
-            new(new Vector4(1, 0, 0, 1)),
-            new(new Vector4(0, 0, 0, 1), UiLengthPercentage.Percent(80)),
+            new(new Color(1, 0, 0, 1)),
+            new(new Color(0, 0, 0, 1), UiLengthPercentage.Percent(80)),
         ]));
         Assert.Equal(0.5f, Float(record, 12));
         Assert.Equal(2u, UInt(record, 36));
@@ -106,8 +107,8 @@ public sealed class UiPropertyValueTests
     {
         UiPosition2 center = new(UiLengthPercentage.Percent(25), UiLengthPercentage.Percent(75));
         (byte[] record, byte[] arena) = Encode(UiPropertyValue.ConicGradient(1.5f, center, [
-            new(new Vector4(0, 0, 0, 1), UiLengthPercentage.Percent(25)),
-            new(new Vector4(0, 0, 0, 0), UiLengthPercentage.Percent(25)),
+            new(new Color(0, 0, 0, 1), UiLengthPercentage.Percent(25)),
+            new(new Color(0, 0, 0, 0), UiLengthPercentage.Percent(25)),
         ]));
         Assert.Equal(2u, UInt(record, 8));
         Assert.Equal(1.5f, Float(record, 12));
@@ -153,7 +154,7 @@ public sealed class UiPropertyValueTests
     {
         Assert.Equal(RecordSize("UiTrack"), UiPropertyValue.Tracks([UiTrack.Fraction(2)]).ArenaByteLength);
         Assert.Equal(RecordSize("UiFilterItem"), UiPropertyValue.Filters([UiFilterItem.Brightness(2)]).ArenaByteLength);
-        Assert.Equal(RecordSize("UiShadow"), UiPropertyValue.Shadows([new(default, default, default, default, Vector4.One)]).ArenaByteLength);
+        Assert.Equal(RecordSize("UiShadow"), UiPropertyValue.Shadows([new(default, default, default, default, Color.White)]).ArenaByteLength);
         Assert.Equal(RecordSize("UiEase"), UiPropertyValue.TimingFunctions([Ease.Steps(4)]).ArenaByteLength);
         Assert.Equal(4, UiPropertyValue.Properties([UiPropertyId.Opacity]).ArenaByteLength);
         Assert.Equal(-0.25f, Float(Encode(UiPropertyValue.Duration(-0.25f)).Value, 8));
@@ -166,7 +167,7 @@ public sealed class UiPropertyValueTests
         (_, byte[] arena) = Encode(UiPropertyValue.Filters([
             UiFilterItem.DropShadow(
                 UiLengthPercentage.Pixels(2), UiLengthPercentage.Pixels(-3), UiLengthPercentage.Pixels(4),
-                new Vector4(1, 0, 0, 0.5f)),
+                new Color(1, 0, 0, 0.5f)),
             UiFilterItem.DropShadow(default, default, default),
         ]));
         int second = RecordSize("UiFilterItem");
@@ -190,7 +191,7 @@ public sealed class UiPropertyValueTests
         Assert.Throws<ArgumentOutOfRangeException>(() => UiFilterItem.DropShadow(default, default, UiLengthPercentage.Pixels(-1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.CubicBezier(2, 0, 0, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Steps(1, StepPosition.JumpNone));
-        Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.LinearGradient(0, [new(Vector4.One)]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.LinearGradient(0, [new(Color.White)]));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.ClipPolygon([default, default]));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.Angle(float.NaN));
     }

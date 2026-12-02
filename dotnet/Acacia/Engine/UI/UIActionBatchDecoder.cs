@@ -336,11 +336,7 @@ internal static partial class UiWire
             UiValueKind.Integer => new UiValue.Integer((long)ReadU64(data, 0)),
             UiValueKind.Number => new UiValue.Number(ReadF64(data, 0, "number value")),
             UiValueKind.Text => new UiValue.Text(ReadText(message, envelope, data.Slice(0, 8))),
-            UiValueKind.Color => new UiValue.Color(new Vector4(
-                ReadF32(data, 0, "color"),
-                ReadF32(data, 4, "color"),
-                ReadF32(data, 8, "color"),
-                ReadF32(data, 12, "color"))),
+            UiValueKind.Color => new UiValue.Color(ReadColor(data)),
             // Asset identifiers cross the boundary as RFC 4122 big-endian bytes,
             // the same convention UICanvas uses for a document id.
             UiValueKind.AssetId => new UiValue.AssetId(UuidConvert.FromBigEndian(data.Slice(0, 16))),
@@ -514,6 +510,23 @@ internal static partial class UiWire
         uint value = ReadU32(source, offset);
         if ((value & ~bits) != 0)
             throw Malformed($"unknown {what} bits in {value}");
+        return value;
+    }
+
+    private static Mathematics.Color ReadColor(ReadOnlySpan<byte> source)
+    {
+        float r = ReadColorChannel(source, 0);
+        float g = ReadColorChannel(source, 4);
+        float b = ReadColorChannel(source, 8);
+        float a = ReadColorChannel(source, 12);
+        return new Mathematics.Color(r, g, b, a);
+    }
+
+    private static float ReadColorChannel(ReadOnlySpan<byte> source, int offset)
+    {
+        float value = ReadF32(source, offset, "color");
+        if (value < 0f || value > 1f)
+            throw Malformed("color channel out of range");
         return value;
     }
 

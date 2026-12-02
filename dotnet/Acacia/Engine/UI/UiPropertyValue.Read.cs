@@ -67,12 +67,12 @@ public readonly partial struct UiPropertyValue
         return held;
     }
 
-    /// <summary>A linear RGBA color.</summary>
-    public bool TryGetColor(out Vector4 value)
+    /// <summary>An authored sRGB RGBA color.</summary>
+    public bool TryGetColor(out Mathematics.Color value)
     {
         bool held = Holds(UiPropertyValueKind.Color, out var payload);
         value = held
-            ? new Vector4(
+            ? new Mathematics.Color(
                 BinaryPrimitives.ReadSingleLittleEndian(payload),
                 BinaryPrimitives.ReadSingleLittleEndian(payload[4..]),
                 BinaryPrimitives.ReadSingleLittleEndian(payload[8..]),

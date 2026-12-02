@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Numerics;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.UI;
 
@@ -56,7 +56,7 @@ public readonly record struct UiCornerRadii(
 
 public readonly record struct UiShadow(
     UiLengthPercentage OffsetX, UiLengthPercentage OffsetY,
-    UiLengthPercentage Blur, UiLengthPercentage Spread, Vector4 Color, bool Inset = false)
+    UiLengthPercentage Blur, UiLengthPercentage Spread, Color Color, bool Inset = false)
 {
     internal void WriteTo(Span<byte> bytes)
     {
@@ -70,7 +70,7 @@ public readonly record struct UiShadow(
     }
 }
 
-public readonly record struct UiGradientStop(Vector4 Color, UiLengthPercentage? Position = null)
+public readonly record struct UiGradientStop(Color Color, UiLengthPercentage? Position = null)
 {
     internal void WriteTo(Span<byte> bytes)
     {
@@ -107,11 +107,11 @@ internal static class UiStyleWire
         BinaryPrimitives.WriteSingleLittleEndian(bytes, value);
     }
 
-    internal static void Color(Span<byte> bytes, Vector4 value)
+    internal static void Color(Span<byte> bytes, Mathematics.Color value)
     {
-        Float(bytes, value.X);
-        Float(bytes[4..], value.Y);
-        Float(bytes[8..], value.Z);
-        Float(bytes[12..], value.W);
+        Float(bytes, value.R);
+        Float(bytes[4..], value.G);
+        Float(bytes[8..], value.B);
+        Float(bytes[12..], value.A);
     }
 }

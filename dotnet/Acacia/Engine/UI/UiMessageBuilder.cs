@@ -116,8 +116,8 @@ internal sealed partial class UiMessageBuilder : IDisposable
                 U64(target, offset, BitConverter.DoubleToUInt64Bits(v.Value)); break;
             case UiValue.Text v: Text(target, offset, v.Value); break;
             case UiValue.Color v:
-                F32(target, offset, v.Value.X); F32(target, offset + 4, v.Value.Y);
-                F32(target, offset + 8, v.Value.Z); F32(target, offset + 12, v.Value.W); break;
+                F32(target, offset, v.Value.R); F32(target, offset + 4, v.Value.G);
+                F32(target, offset + 8, v.Value.B); F32(target, offset + 12, v.Value.A); break;
             case UiValue.AssetId v: UuidConvert.ToBigEndian(v.Value, target.Slice(offset, 16)); break;
             case UiValue.CollectionKey v: Key(target, offset, v.Value); break;
             case UiValue.CollectionKeys v: Keys(target, offset, v.Values); break;
