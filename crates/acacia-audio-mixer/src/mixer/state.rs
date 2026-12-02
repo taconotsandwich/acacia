@@ -163,7 +163,7 @@ pub enum VoiceSampleSource {
 #[derive(Debug)]
 pub struct MixerEngine {
     pub command_position: acacia_audio_capture_api::RenderPosition,
-    pub reverb_zones: Box<acacia_audio_spatial::PreparedReverbZones>,
+    pub reverb_sends: Box<acacia_audio_spatial::PreparedAudioReverbZones>,
     pub transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
     pub graph: Box<BusGraph>,
     pub compensation: Option<Box<super::compensation::LatencyCompensation>>,
@@ -229,7 +229,7 @@ impl MixerEngine {
             .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
         let mut state = Self {
             command_position: Default::default(),
-            reverb_zones: Box::default(),
+            reverb_sends: Box::default(),
             transitions: std::iter::repeat_with(|| None).take(virtual_voices).collect(),
             graph,
             compensation: None,

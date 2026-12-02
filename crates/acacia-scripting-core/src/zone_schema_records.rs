@@ -12,8 +12,13 @@ pub struct ZoneSchemaDeclaration {
     pub schema: Vec<u8>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[linkme::distributed_slice]
 pub static NATIVE_ZONE_SCHEMAS: [ZoneSchemaRecord] = [..];
+
+/// Empty fallback on `wasm32` targets where linker sections are unsupported.
+#[cfg(target_arch = "wasm32")]
+pub static NATIVE_ZONE_SCHEMAS: [ZoneSchemaRecord; 0] = [];
 
 pub fn collect_zone_schemas() -> Result<Vec<ZoneSchemaDeclaration>, String> {
     let mut declarations = NATIVE_ZONE_SCHEMAS

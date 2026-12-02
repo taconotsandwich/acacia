@@ -11,12 +11,15 @@ ignored = ["acacia-script-rs"]
 default = ["shell"]
 shell = [
     "dep:acacia-audio",
+    "acacia-audio/dimension-3d",
     "dep:acacia-audio-session-editor",
     "acacia-audio-session-editor/shell",
     "dep:acacia-core",
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
+    "dep:acacia-zone",
+    "acacia-zone/dimension-3d",
     "dep:glam",
     "dep:serde",
     "dep:serde_json",
@@ -29,6 +32,7 @@ acacia-core = { path = "../acacia-core", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 glam = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }

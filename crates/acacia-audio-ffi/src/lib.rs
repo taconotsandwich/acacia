@@ -146,13 +146,15 @@ pub use device::input_processing::{
 #[cfg(feature = "dimension-2d")]
 pub use device::listener::{
     acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_volume, acacia_audio_listener2d_get_weight,
-    acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_volume, acacia_audio_listener2d_set_weight,
+    acacia_audio_listener2d_get_zone_layers, acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_volume,
+    acacia_audio_listener2d_set_weight, acacia_audio_listener2d_set_zone_layers,
 };
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[cfg(feature = "dimension-3d")]
 pub use device::listener::{
     acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume, acacia_audio_listener3d_get_weight,
-    acacia_audio_listener3d_set_index, acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight,
+    acacia_audio_listener3d_get_zone_layers, acacia_audio_listener3d_set_index, acacia_audio_listener3d_set_volume,
+    acacia_audio_listener3d_set_weight, acacia_audio_listener3d_set_zone_layers,
 };
 pub use device::listeners::{
     acacia_audio_get_listener, acacia_audio_get_listeners, acacia_audio_set_listener, acacia_audio_voice_get_listeners,
@@ -271,15 +273,19 @@ pub use device::recording::{
     acacia_audio_recording_get_format, acacia_audio_recording_get_status, acacia_audio_recording_release,
     acacia_audio_recording_set_paused, acacia_audio_recording_stop, acacia_audio_voice_start_recording,
 };
-pub use device::reverb_zones::{
-    acacia_audio_reverb_zone_create, acacia_audio_reverb_zone_get, acacia_audio_reverb_zone_list,
-    acacia_audio_reverb_zone_remove, acacia_audio_reverb_zone_set, acacia_audio_voice_get_reverb_level,
-    acacia_audio_voice_set_reverb_level,
+pub use device::rooms::{
+    acacia_audio_portal_get_back_room, acacia_audio_portal_get_front_room, acacia_audio_portal_get_name,
+    acacia_audio_portal_get_openness, acacia_audio_portal_set_back_room, acacia_audio_portal_set_front_room,
+    acacia_audio_portal_set_name, acacia_audio_portal_set_openness, acacia_audio_portal_validate,
+    acacia_audio_room_get_name, acacia_audio_room_get_room_tone, acacia_audio_room_get_room_tone_volume,
+    acacia_audio_room_get_wall_material, acacia_audio_room_set_name, acacia_audio_room_set_room_tone,
+    acacia_audio_room_set_room_tone_volume, acacia_audio_room_set_wall_material, acacia_audio_room_validate,
 };
 pub use device::routing::{
     acacia_audio_bus_clear_sidechain, acacia_audio_bus_get_send, acacia_audio_bus_remove_send,
-    acacia_audio_bus_set_send, acacia_audio_bus_set_sidechain, acacia_audio_voice_get_send,
-    acacia_audio_voice_remove_send, acacia_audio_voice_set_send,
+    acacia_audio_bus_set_send, acacia_audio_bus_set_sidechain, acacia_audio_voice_get_reverb_level,
+    acacia_audio_voice_get_send, acacia_audio_voice_remove_send, acacia_audio_voice_set_reverb_level,
+    acacia_audio_voice_set_send,
 };
 pub use device::schedule::{
     acacia_audio_clock_schedule_beat, acacia_audio_clock_schedule_quantized, acacia_audio_schedule_read,

@@ -1,65 +1,63 @@
+use acacia_audio_spatial::GeometryDimension;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::RoomGraphInternal;
 use acacia_audio_spatial::VoicePathsInternal;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
-use acacia_core::Entity;
-
 use crate::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::SpatialCommand;
+use acacia_audio_spatial::spatial::listeners::{ListenerSelection, ListenerSet, MAX_LISTENERS};
 use acacia_audio_spatial::spatial::paths::VoicePaths;
-use acacia_audio_spatial::spatial::rooms::reflections::ReflectionScene;
-use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
-use acacia_audio_spatial::{reverb_zone::ReverbZone, spatial::listeners::ListenerSelection};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_audio_spatial::spatial::rooms::reflections::{ReflectionScene, ReflectiveRoom};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
+
+fn dimension_listener_mask(listeners: &ListenerSet, dimension: GeometryDimension) -> u8 {
+    let mut mask = 0u8;
+    for (slot, _) in listeners.iter() {
+        if listeners.zone_filter(slot).dimension == dimension {
+            mask |= 1 << slot;
+        }
+    }
+    mask
+}
 
 impl AudioState {
     pub(crate) fn set_room_issues(&mut self, issues: Vec<String>) {
         self.lanes.spatial.issues = issues;
     }
 
-    /// Make the reverb zones owned by rooms match `desired`, one per room
-    /// entity. A rejected zone is reported and tried again next update.
-    pub(crate) fn sync_room_zones(&mut self, desired: &[(Entity, ReverbZone)], issues: &mut Vec<String>) {
-        let mut zones = std::mem::take(&mut self.lanes.spatial.zones);
-        zones.retain(|entity, id| {
-            let wanted = desired.iter().any(|(owner, _)| owner == entity);
-            if !wanted {
-                self.remove_reverb_zone(*id).ok();
-            }
-            wanted
-        });
-        for &(entity, zone) in desired {
-            let result = match zones.get(&entity) {
-                Some(&id) => match self.reverb_zone(id) {
-                    Ok(current) if current == zone => Ok(()),
-                    Ok(_) => self.set_reverb_zone(id, zone),
-                    // The registry was reset: a runtime restart clears it.
-                    Err(_) => self.add_reverb_zone(zone).map(|id| {
-                        zones.insert(entity, id);
-                    }),
-                },
-                None => self.add_reverb_zone(zone).map(|id| {
-                    zones.insert(entity, id);
-                }),
-            };
-            if let Err(error) = result {
-                issues.push(format!("room reverb zone: {error}"));
-            }
-        }
-        self.lanes.spatial.zones = zones;
-    }
-
     /// Publish each live voice's routes when they change. With no rooms, no
     /// emitters, and nothing published this returns at once, so a scene with
     /// none of them sends no commands. A full queue leaves the old value and
     /// retries next update.
-    pub(crate) fn update_room_paths(&mut self, graph: &RoomGraph) {
-        if graph.is_empty() && self.lanes.spatial.paths.is_empty() && !self.has_voice_emitters() {
+    pub(crate) fn update_room_paths(
+        &mut self,
+        #[cfg(feature = "dimension-2d")] graph_2d: &RoomGraph2D,
+        #[cfg(feature = "dimension-3d")] graph_3d: &RoomGraph3D,
+    ) {
+        let mut graphs_empty = true;
+        #[cfg(feature = "dimension-2d")]
+        {
+            graphs_empty &= graph_2d.is_empty();
+        }
+        #[cfg(feature = "dimension-3d")]
+        {
+            graphs_empty &= graph_3d.is_empty();
+        }
+        if graphs_empty && self.lanes.spatial.paths.is_empty() && !self.has_voice_emitters() {
             return;
         }
         let listeners = self.listeners();
+        #[cfg(feature = "dimension-2d")]
+        let mask_2d = dimension_listener_mask(&listeners, GeometryDimension::TwoD);
+        #[cfg(feature = "dimension-3d")]
+        let mask_3d = dimension_listener_mask(&listeners, GeometryDimension::ThreeD);
         let mut updates = Vec::new();
         for (&voice, tracked) in self.tracked_voices.iter() {
             if tracked.monitor.read().state.is_terminal() {
@@ -71,9 +69,46 @@ impl AudioState {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let selection = ListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire));
             let diffraction = &self.lanes.spatial.diffraction;
-            let paths = position.map_or_else(VoicePaths::default, |position| match self.voice_emitter(voice) {
-                Some(emitter) => graph.emitter_paths(position, emitter, &listeners, selection, diffraction),
-                None => graph.paths(position, &listeners, selection, diffraction),
+            let paths = position.map_or_else(VoicePaths::default, |position| {
+                let mut merged = VoicePaths::default();
+                let emitter = self.voice_emitter(voice);
+                #[cfg(feature = "dimension-2d")]
+                {
+                    let sel = ListenerSelection {
+                        mask: selection.mask & mask_2d,
+                        ..selection
+                    };
+                    if sel.mask != 0 {
+                        let part = match emitter {
+                            Some(emitter) => graph_2d.emitter_paths(position, emitter, &listeners, sel, diffraction),
+                            None => graph_2d.paths(position.truncate(), &listeners, sel, diffraction),
+                        };
+                        for slot in 0..MAX_LISTENERS {
+                            if part.0[slot].is_some() {
+                                merged.0[slot] = part.0[slot];
+                            }
+                        }
+                    }
+                }
+                #[cfg(feature = "dimension-3d")]
+                {
+                    let sel = ListenerSelection {
+                        mask: selection.mask & mask_3d,
+                        ..selection
+                    };
+                    if sel.mask != 0 {
+                        let part = match emitter {
+                            Some(emitter) => graph_3d.emitter_paths(position, emitter, &listeners, sel, diffraction),
+                            None => graph_3d.paths(position, &listeners, sel, diffraction),
+                        };
+                        for slot in 0..MAX_LISTENERS {
+                            if part.0[slot].is_some() {
+                                merged.0[slot] = part.0[slot];
+                            }
+                        }
+                    }
+                }
+                merged
             });
             if paths != self.voice_paths(voice) {
                 updates.push((voice, paths));
@@ -96,13 +131,36 @@ impl AudioState {
     /// the room it shares with its listeners, and the other positions of its
     /// emitter. With reflections off, no emitters, and nothing published no
     /// command leaves here, so this costs a scene nothing.
-    pub fn update_room_reflections(&mut self, graph: &RoomGraph, rooms: &[ReflectiveRoom], issues: &mut Vec<String>) {
+    pub fn update_room_reflections(
+        &mut self,
+        #[cfg(feature = "dimension-2d")] graph_2d: &RoomGraph2D,
+        #[cfg(feature = "dimension-2d")] rooms_2d: &[ReflectiveRoom<Space2D>],
+        #[cfg(feature = "dimension-3d")] graph_3d: &RoomGraph3D,
+        #[cfg(feature = "dimension-3d")] rooms_3d: &[ReflectiveRoom<Space3D>],
+        issues: &mut Vec<String>,
+    ) {
         let settings = *self.reflection_settings();
         if !self.has_published_taps() && !settings.enabled && !self.has_voice_emitters() {
             return;
         }
-        let scene = ReflectionScene::new(graph, rooms, settings, self.speed_of_sound, self.clock.sample_rate());
+        #[cfg(feature = "dimension-2d")]
+        let scene_2d = ReflectionScene::new(
+            graph_2d,
+            rooms_2d,
+            settings,
+            self.speed_of_sound,
+            self.clock.sample_rate(),
+        );
+        #[cfg(feature = "dimension-3d")]
+        let scene_3d = ReflectionScene::new(
+            graph_3d,
+            rooms_3d,
+            settings,
+            self.speed_of_sound,
+            self.clock.sample_rate(),
+        );
         let listeners = self.listeners();
+        let diffraction = &self.lanes.spatial.diffraction;
         let mut desired = HashMap::new();
         for (&voice, tracked) in self.tracked_voices.iter() {
             if tracked.monitor.read().state.is_terminal() {
@@ -124,23 +182,51 @@ impl AudioState {
             let routed = self.voice_paths(voice).listeners(&listeners);
             let mix = routed.as_ref().unwrap_or(&listeners).select(selection, position);
             let mut taps = Vec::new();
-            let mut reflections = Vec::new();
+            #[cfg(feature = "dimension-2d")]
+            let mut reflections_2d = Vec::new();
+            #[cfg(feature = "dimension-3d")]
+            let mut reflections_3d = Vec::new();
             for (slot, _, _) in mix.iter() {
                 let Some(listener) = listeners.get(slot) else {
                     continue;
                 };
                 let listener = listener.state.position;
-                let mut source = position;
-                if let Some(emitter) = emitter {
-                    source = emitter.nearest_position(listener);
-                    let diffraction = &self.lanes.spatial.diffraction;
-                    graph.emitter_taps(position, emitter, slot, listener, diffraction, &mut taps);
-                }
-                if settings.enabled {
-                    scene.collect(position, source, slot, listener, &mut reflections);
+                let source = emitter.map_or(position, |emitter| emitter.nearest_position(listener));
+                match listeners.zone_filter(slot).dimension {
+                    GeometryDimension::TwoD => {
+                        #[cfg(feature = "dimension-2d")]
+                        {
+                            if let Some(emitter) = emitter {
+                                graph_2d.emitter_taps(position, emitter, slot, listener, diffraction, &mut taps);
+                            }
+                            if settings.enabled {
+                                scene_2d.collect(
+                                    position.truncate(),
+                                    source.truncate(),
+                                    slot,
+                                    listener.truncate(),
+                                    &mut reflections_2d,
+                                );
+                            }
+                        }
+                    }
+                    GeometryDimension::ThreeD => {
+                        #[cfg(feature = "dimension-3d")]
+                        {
+                            if let Some(emitter) = emitter {
+                                graph_3d.emitter_taps(position, emitter, slot, listener, diffraction, &mut taps);
+                            }
+                            if settings.enabled {
+                                scene_3d.collect(position, source, slot, listener, &mut reflections_3d);
+                            }
+                        }
+                    }
                 }
             }
-            taps.extend(scene.taps(reflections));
+            #[cfg(feature = "dimension-2d")]
+            taps.extend(scene_2d.taps(reflections_2d));
+            #[cfg(feature = "dimension-3d")]
+            taps.extend(scene_3d.taps(reflections_3d));
             if !taps.is_empty() {
                 desired.insert(voice, taps.into_boxed_slice());
             }

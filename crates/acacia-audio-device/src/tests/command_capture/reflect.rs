@@ -10,12 +10,16 @@ use acacia_audio_mixer::{
     mixer::state::render::reflections::ReflectionLimits, mixer::state::render::reflections::ReflectionStorage,
 };
 use acacia_audio_spatial::spatial::paths::{VoicePath, VoiceTap};
-use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
+use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
+use acacia_audio_spatial::spatial::rooms::reflections::ReflectiveRoom3D;
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState,
-    spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
+    schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState, spatial::attenuation::Attenuation,
+    spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
 };
 use acacia_benchmark_support::reflection_fixture::mirrored;
+use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
 
 #[path = "reflect_checkpoint.rs"]
@@ -33,8 +37,8 @@ const RATE: f32 = 48_000.0;
 
 struct Scene {
     run: Run,
-    graph: RoomGraph,
-    rooms: Vec<ReflectiveRoom>,
+    graph: RoomGraph3D,
+    rooms: Vec<ReflectiveRoom3D>,
 }
 
 fn config() -> AudioConfig {
@@ -50,17 +54,15 @@ fn config() -> AudioConfig {
 
 impl Scene {
     fn with_config(config: AudioConfig, settings: AudioReflectSettings, absorption: f32) -> Self {
-        let bounds = ReverbZoneBounds::Box {
-            center: Vec3::ZERO,
-            half_extents: HALF,
-            rotation: Quat::IDENTITY,
-        };
+        let geometry = ZoneGeometry3D::prepare(
+            &ZoneShape3D::Box { size: HALF * 2.0 },
+            Vec3::ZERO,
+            Quat::IDENTITY,
+            Vec3::ONE,
+        )
+        .unwrap();
         let room = AudioRoom {
             name: "Hall".into(),
-            bounds,
-            priority: 0,
-            reverb_bus: None,
-            reverb_level: 1.0,
             room_tone: None,
             room_tone_volume: 1.0,
             wall_material: None,
@@ -81,8 +83,8 @@ impl Scene {
             .unwrap();
         Self {
             run,
-            graph: RoomGraph::new(&[(&room, bounds)], &[]),
-            rooms: vec![ReflectiveRoom { bounds, absorption }],
+            graph: RoomGraph3D::new(&[(&room, 0, &geometry)], &[]),
+            rooms: vec![ReflectiveRoom3D { geometry, absorption }],
         }
     }
 
@@ -90,11 +92,25 @@ impl Scene {
         Self::with_config(config(), settings, absorption)
     }
 
+    fn update_paths(&mut self) {
+        self.run.audio.update_room_paths(
+            #[cfg(feature = "dimension-2d")]
+            &RoomGraph2D::default(),
+            &self.graph,
+        );
+    }
+
     fn update(&mut self) {
         let mut issues = Vec::new();
-        self.run
-            .audio
-            .update_room_reflections(&self.graph, &self.rooms, &mut issues);
+        self.run.audio.update_room_reflections(
+            #[cfg(feature = "dimension-2d")]
+            &RoomGraph2D::default(),
+            #[cfg(feature = "dimension-2d")]
+            &[],
+            &self.graph,
+            &self.rooms,
+            &mut issues,
+        );
         assert!(issues.is_empty(), "{issues:?}");
     }
 
@@ -347,8 +363,16 @@ fn reflections_off_leave_the_mix_byte_identical() {
     let no_rooms = plain_render(|scene, _| {
         let before = scene.run.rx.len();
         let mut issues = Vec::new();
-        let graph = RoomGraph::new(&[], &[]);
-        scene.run.audio.update_room_reflections(&graph, &[], &mut issues);
+        let graph = RoomGraph3D::new(&[], &[]);
+        scene.run.audio.update_room_reflections(
+            #[cfg(feature = "dimension-2d")]
+            &RoomGraph2D::default(),
+            #[cfg(feature = "dimension-2d")]
+            &[],
+            &graph,
+            &[],
+            &mut issues,
+        );
         assert_eq!(scene.run.rx.len(), before);
     });
     assert_eq!(bits(&no_rooms), reference);
@@ -357,8 +381,16 @@ fn reflections_off_leave_the_mix_byte_identical() {
         let before = scene.run.rx.len();
         scene.run.audio.set_reflection_settings(settings(2)).unwrap();
         let mut issues = Vec::new();
-        let graph = RoomGraph::new(&[], &[]);
-        scene.run.audio.update_room_reflections(&graph, &[], &mut issues);
+        let graph = RoomGraph3D::new(&[], &[]);
+        scene.run.audio.update_room_reflections(
+            #[cfg(feature = "dimension-2d")]
+            &RoomGraph2D::default(),
+            #[cfg(feature = "dimension-2d")]
+            &[],
+            &graph,
+            &[],
+            &mut issues,
+        );
         assert_eq!(scene.run.rx.len(), before, "no room needs no storage");
         assert!(scene.run.audio.voice_reflections(voice).is_empty());
     });

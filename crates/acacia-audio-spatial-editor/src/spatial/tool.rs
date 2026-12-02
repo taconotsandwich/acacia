@@ -8,6 +8,7 @@ use acacia_editor_rs::{EditorTool, ToolDrawContext, ToolPointerEvent, ToolPointe
 use glam::Vec3;
 
 use super::{
+    fields::Fields,
     geometry::{Color, Ray, Segment, cross},
     gizmo::{self, Gizmo},
     handle::{FieldValue, Handle, pick},
@@ -34,19 +35,29 @@ struct SpatialTool {
 }
 
 impl SpatialTool {
+    fn previewed(&self, node: &str, component: &str, fields: &Fields) -> Option<Fields> {
+        let grab = self.grab.as_ref()?;
+        let value = grab.value?;
+        (grab.node == node && grab.handle.component == component).then(|| fields.clone().with(&grab.handle.path, value))
+    }
+
     /// The gizmos of `selected`, showing the drag in progress.
     fn gizmos(&self, selected: &Selected) -> Vec<Gizmo> {
+        let zone = selected
+            .attached
+            .iter()
+            .find(|attached| attached.component == super::room::ZONE_3D)
+            .map(|attached| {
+                self.previewed(&selected.node, &attached.component, &attached.fields)
+                    .unwrap_or_else(|| attached.fields.clone())
+            });
         selected
             .attached
             .iter()
             .filter_map(|attached| {
-                let previewed = self.grab.as_ref().and_then(|grab| {
-                    let value = grab.value?;
-                    (grab.node == selected.node && grab.handle.component == attached.component)
-                        .then(|| attached.fields.clone().with(&grab.handle.path, value))
-                });
+                let previewed = self.previewed(&selected.node, &attached.component, &attached.fields);
                 let fields = previewed.as_ref().unwrap_or(&attached.fields);
-                gizmo::of(&attached.component, fields, selected.pose)
+                gizmo::of_with_zone(&attached.component, fields, zone.as_ref(), selected.pose)
             })
             .collect()
     }

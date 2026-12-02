@@ -250,7 +250,7 @@ that name. Rename the group"
     }
 
     ensure_dependencies_are_packed(&all_entries, &import_target.cache_key())?;
-    validate_zone_profile_dependencies(&zone_registry, &packed_zone_profiles, &packed_asset_types)?;
+    validate_zone_profile_dependencies(ctx, &zone_registry, &packed_zone_profiles, &packed_asset_types)?;
 
     let catalog_staging = ctx.build_dir.join("data/.catalog_staging");
     std::fs::create_dir_all(&catalog_staging)?;

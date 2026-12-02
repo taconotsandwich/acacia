@@ -153,7 +153,7 @@ fn heard_at(app: &App, voice: VoiceId, level_db: f32) -> bool {
 fn scene() -> (App, VoiceId) {
     let mut app = offline_app();
     set_listener(&app, LISTENER);
-    spawn(&mut app, walled(HALL));
+    spawn_walled(&mut app, room("Hall"), HALL);
     let voice = play_at(&mut app, SOURCE);
     (app, voice)
 }

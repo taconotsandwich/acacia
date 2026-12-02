@@ -5,9 +5,9 @@ use glam::Vec3;
 use super::{at, double, fields};
 use crate::spatial::{
     fields::Fields,
-    geometry::Segment,
+    geometry::{Pose, Segment},
     paths::Placed,
-    room::{PORTAL, ROOM},
+    room::{PORTAL, ROOM, ZONE_3D},
     scene::Attached,
     source::{LISTENER, SOURCE},
 };
@@ -23,6 +23,10 @@ fn text(value: &str) -> PropertyValue {
     PropertyValue::string(value)
 }
 
+fn shape(name: &str) -> PropertyValue {
+    PropertyValue::enum_value(name, None)
+}
+
 fn attached(component: &str, fields: Fields) -> Attached {
     Attached {
         component: component.to_owned(),
@@ -30,38 +34,48 @@ fn attached(component: &str, fields: Fields) -> Attached {
     }
 }
 
-fn room(name: &str, wall_material: &str) -> Attached {
-    attached(
-        ROOM,
-        fields([
-            ("Name", text(name)),
-            ("BoundsRadius", double(10.0)),
-            ("WallMaterial", text(wall_material)),
-        ]),
-    )
+fn add_room(placed: &mut Placed, name: &str, wall_material: &str, pose: Pose) {
+    placed.add_node(
+        &[
+            attached(
+                ROOM,
+                fields([("Name", text(name)), ("WallMaterial", text(wall_material))]),
+            ),
+            attached(ZONE_3D, fields([("Shape", shape("Sphere")), ("Radius", double(10.0))])),
+        ],
+        pose,
+    );
 }
 
-fn door(openness: f64) -> Attached {
-    attached(
-        PORTAL,
-        fields([
-            ("Name", text("door")),
-            ("BoundsRadius", double(DOOR_RADIUS)),
-            ("FrontRoom", text("Hall")),
-            ("BackRoom", text("Yard")),
-            ("Openness", double(openness)),
-        ]),
-    )
+fn add_door(placed: &mut Placed, openness: f64, pose: Pose) {
+    placed.add_node(
+        &[
+            attached(
+                PORTAL,
+                fields([
+                    ("Name", text("door")),
+                    ("FrontRoom", text("Hall")),
+                    ("BackRoom", text("Yard")),
+                    ("Openness", double(openness)),
+                ]),
+            ),
+            attached(
+                ZONE_3D,
+                fields([("Shape", shape("Sphere")), ("Radius", double(DOOR_RADIUS))]),
+            ),
+        ],
+        pose,
+    );
 }
 
 /// A hall and a yard with a door between them that is `openness` open, and a
 /// listener in the yard.
 fn scene(hall_walls: &str, openness: f64) -> Placed {
     let mut placed = Placed::default();
-    placed.add(&room("Hall", hall_walls), at(HALL));
-    placed.add(&room("Yard", ""), at(YARD));
-    placed.add(&door(openness), at(DOOR));
-    placed.add(&attached(LISTENER, Fields::default()), at(YARD));
+    add_room(&mut placed, "Hall", hall_walls, at(HALL));
+    add_room(&mut placed, "Yard", "", at(YARD));
+    add_door(&mut placed, openness, at(DOOR));
+    placed.add_node(&[attached(LISTENER, Fields::default())], at(YARD));
     placed
 }
 
@@ -117,10 +131,10 @@ fn a_wall_louder_than_a_nearly_closed_portal_takes_the_way() {
 #[test]
 fn a_straight_route_through_a_portal_is_still_the_portals_way() {
     let mut placed = Placed::default();
-    placed.add(&room("Hall", ""), at(HALL));
-    placed.add(&room("Yard", ""), at(YARD));
-    placed.add(&door(1.0), at(Vec3::new(20.0, 0.0, 0.0)));
-    placed.add(&attached(LISTENER, Fields::default()), at(YARD));
+    add_room(&mut placed, "Hall", "", at(HALL));
+    add_room(&mut placed, "Yard", "", at(YARD));
+    add_door(&mut placed, 1.0, at(Vec3::new(20.0, 0.0, 0.0)));
+    placed.add_node(&[attached(LISTENER, Fields::default())], at(YARD));
     let way = placed.ways(HALL, no_material);
     assert_eq!(way.len(), 2, "one leg each side of the crossing: {way:?}");
 
@@ -131,7 +145,7 @@ fn a_straight_route_through_a_portal_is_still_the_portals_way() {
 #[test]
 fn a_shared_space_goes_straight() {
     let mut placed = scene("", 1.0);
-    placed.add(&attached(LISTENER, Fields::default()), at(HALL));
+    placed.add_node(&[attached(LISTENER, Fields::default())], at(HALL));
     let ways = placed.ways(HALL + Vec3::X, no_material);
     let beside = ways.last().unwrap();
     assert_eq!((beside.from, beside.to), (HALL + Vec3::X, HALL));
@@ -143,28 +157,33 @@ fn every_listener_gets_its_way_and_with_none_nothing_is_drawn() {
     assert!(Placed::default().ways(HALL, no_material).is_empty());
 
     let mut placed = scene("", 1.0);
-    placed.add(&attached(LISTENER, Fields::default()), at(YARD + Vec3::Y));
+    placed.add_node(&[attached(LISTENER, Fields::default())], at(YARD + Vec3::Y));
     assert_eq!(placed.ways(HALL, no_material).len(), 4);
 }
 
 #[test]
-fn a_room_with_no_size_holds_what_the_runtime_gives_it() {
+fn a_room_with_default_sphere_zone_uses_the_zone_default_radius() {
     let mut placed = Placed::default();
-    let unsized_room = attached(ROOM, fields([("Name", text("Hall"))]));
-    placed.add(&unsized_room, at(HALL));
-    placed.add(&attached(LISTENER, Fields::default()), at(Vec3::X * 9.0));
-    placed.add(&attached(LISTENER, Fields::default()), at(Vec3::X * 11.0));
+    placed.add_node(
+        &[
+            attached(ROOM, fields([("Name", text("Hall"))])),
+            attached(ZONE_3D, fields([("Shape", shape("Sphere"))])),
+        ],
+        at(HALL),
+    );
+    placed.add_node(&[attached(LISTENER, Fields::default())], at(Vec3::X * 0.4));
+    placed.add_node(&[attached(LISTENER, Fields::default())], at(Vec3::X * 0.6));
     let ways = placed.ways(HALL, no_material);
-    assert_eq!(ends(&ways), [(HALL, Vec3::X * 9.0), (HALL, Vec3::X * 11.0)]);
+    assert_eq!(ends(&ways), [(HALL, Vec3::X * 0.4), (HALL, Vec3::X * 0.6)]);
     assert_ne!(
         ways[0].color, ways[1].color,
-        "inside the ten the runtime reads, and outside it"
+        "inside the 0.5 default sphere radius, and outside it"
     );
 }
 
 #[test]
 fn a_component_the_graph_does_not_read_adds_nothing() {
     let mut placed = Placed::default();
-    placed.add(&attached(SOURCE, Fields::default()), at(YARD));
+    placed.add_node(&[attached(SOURCE, Fields::default())], at(YARD));
     assert!(placed.ways(HALL, no_material).is_empty());
 }

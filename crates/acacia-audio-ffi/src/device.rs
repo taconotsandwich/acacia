@@ -24,7 +24,7 @@ pub mod banks;
 
 pub mod memory;
 
-pub mod reverb_zones;
+pub mod rooms;
 
 pub mod bus_cost;
 

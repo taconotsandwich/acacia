@@ -84,6 +84,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The audio package's features the editor app turns on with its editor.
 acacia-audio = { path = "../acacia-audio", features = ["test-support", "authoring", "dimension-2d", "dimension-3d"] }
+acacia-zone = { path = "../acacia-zone", features = ["authoring", "dimension-2d", "dimension-3d"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }

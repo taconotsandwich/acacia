@@ -8,12 +8,17 @@ use acacia_audio_clock::ScheduledTime;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf::Spatializer;
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZone, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+    GeometryDimension, MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones,
+    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
+    spatial::listeners::ListenerZoneFilter, spatial::occlusion::OcclusionParams,
 };
+#[cfg(feature = "dimension-3d")]
+use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
 use acacia_audio_mixer::state::options::PlayOptions;
 
@@ -180,14 +185,45 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 ..Default::default()
             });
             let mut run = Run::configured(config);
-            let zone = run
-                .audio
-                .add_reverb_zone(ReverbZone {
-                    bus: BusId(9),
-                    level: 0.4,
-                    fade_seconds: 0.017,
-                    ..Default::default()
-                })
+            let mut buses = [None; MAX_REVERB_BUSES];
+            buses[0] = Some(BusId(9));
+            let prepared = RecordedAudioReverbZones {
+                buses,
+                #[cfg(feature = "dimension-2d")]
+                soft_2d: Vec::new(),
+                #[cfg(feature = "dimension-2d")]
+                rooms_2d: Vec::new(),
+                #[cfg(feature = "dimension-3d")]
+                soft_3d: Vec::new(),
+                #[cfg(feature = "dimension-3d")]
+                rooms_3d: vec![RecordedAudioRoomSend3D {
+                    priority: 0,
+                    geometry: PlacedZone3D::Sphere {
+                        translation: [0.0, 0.0, 0.0],
+                        radius: 10.0,
+                    },
+                    send: Some(RecordedAudioSendPayload {
+                        bus: BusId(9),
+                        layers: ZoneLayerMask::ALL.value(),
+                        listener_mask: 0xFF,
+                        weight: 1.0,
+                        blend_distance: 0.0,
+                        level: 0.4,
+                        fade_seconds: 0.017,
+                    }),
+                }],
+            }
+            .into_prepared()
+            .unwrap();
+            run.audio.publish_reverb_sends(prepared, 1).unwrap();
+            run.audio
+                .set_listener_zone_filter(
+                    2,
+                    ListenerZoneFilter {
+                        dimension: GeometryDimension::ThreeD,
+                        layers: 0x0F,
+                    },
+                )
                 .unwrap();
             run.audio
                 .set_listener(
@@ -266,7 +302,9 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 .unwrap();
             run.render(13);
             run.audio.set_listener(2, None).unwrap();
-            run.audio.remove_reverb_zone(zone).unwrap();
+            run.audio
+                .publish_reverb_sends(PreparedAudioReverbZones::default(), 2)
+                .unwrap();
             run.render(19);
             run.audio.seek(id, 0.003).unwrap();
             run.render(217);

@@ -1,5 +1,5 @@
 use super::{MixerEngine, MixerEngineInternal};
-use acacia_audio_spatial::{ListenerSet, PreparedReverbZonesInternal};
+use acacia_audio_spatial::ListenerSet;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use std::sync::Arc;
 
@@ -100,7 +100,7 @@ impl MixerEngineInternal for MixerEngine {
         self.master_volume = 1.0;
         self.speed_of_sound = self.default_speed_of_sound;
         self.listeners = ListenerSet::default();
-        self.reverb_zones.clear();
+        self.reverb_sends.clear();
         self.clock.set_paused(false);
         self.graph.reset();
         if let Some(compensation) = &mut self.compensation {

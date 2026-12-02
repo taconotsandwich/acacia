@@ -2,27 +2,26 @@ use super::bus_graph::{BorrowedBusGraph, RecordedBusGraph};
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::mixer::compensation::CompensationPreparation;
-use acacia_audio_spatial::ReverbZone;
-use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
+use acacia_audio_spatial::RecordedAudioReverbZones;
 use serde::{Deserialize, Serialize};
 
-use acacia_audio_spatial::reverb_zone::{PreparedReverbZonesInternal, RecordedReverbZonesInternal};
+use acacia_audio_spatial::{PreparedAudioReverbZonesInternal, RecordedAudioReverbZonesInternal};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
-pub enum RecordedMixerCommand<G = Box<RecordedBusGraph>, Z = RecordedReverbZones> {
+pub enum RecordedMixerCommand<G = Box<RecordedBusGraph>, Z = RecordedAudioReverbZones> {
     SetBusGraph {
         graph: G,
     },
     SetLatencyCompensation {
         compensation: Option<CompensationPreparation>,
     },
-    SetReverbZones {
-        zones: Z,
+    SetReverbSends {
+        sends: Z,
     },
 }
 
-pub(super) type BorrowedMixer<'a> = RecordedMixerCommand<BorrowedBusGraph<'a>, RecordedReverbZones<&'a [ReverbZone]>>;
+pub(super) type BorrowedMixer<'a> = RecordedMixerCommand<BorrowedBusGraph<'a>, &'a RecordedAudioReverbZones>;
 
 impl<'a> BorrowedMixer<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
@@ -36,8 +35,8 @@ impl<'a> BorrowedMixer<'a> {
                     None => None,
                 },
             },
-            AudioCommand::SetReverbZones(zones) => Self::SetReverbZones {
-                zones: zones.recorded(),
+            AudioCommand::SetReverbSends(sends) => Self::SetReverbSends {
+                sends: sends.recorded(),
             },
             _ => return None,
         })
@@ -51,7 +50,7 @@ impl RecordedMixerCommand {
             Self::SetLatencyCompensation { compensation } => {
                 compensation.map_or(Ok(()), CompensationPreparation::validate)
             }
-            Self::SetReverbZones { zones } => zones.validate(),
+            Self::SetReverbSends { sends } => sends.validate(),
         }
     }
 
@@ -70,7 +69,7 @@ impl RecordedMixerCommand {
                     .map(|preparation| preparation.build(analyzers.memory()))
                     .transpose()?,
             },
-            Self::SetReverbZones { zones } => AudioCommand::SetReverbZones(Box::new(zones.into_prepared())),
+            Self::SetReverbSends { sends } => AudioCommand::SetReverbSends(Box::new(sends.into_prepared_snapshot()?)),
         })
     }
 }

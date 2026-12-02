@@ -48,6 +48,7 @@ authoring = ["acacia-audio-device/authoring", "acacia-audio-mixer/authoring",
     "acacia-app/authoring",
     "acacia-binary/authoring",
     "acacia-node?/authoring",
+    "acacia-zone/authoring",
 ]
 # The shared graph authoring domain that compiles to `SourceGraphDefinition`.
 graph-authoring = ["acacia-audio-device/graph-authoring", "acacia-audio-mixer/graph-authoring", "acacia-audio-source-graph/graph-authoring"]
@@ -56,12 +57,14 @@ dimension-2d = ["acacia-audio-device/dimension-2d", "acacia-audio-mixer/dimensio
     "dep:acacia-node",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
+    "acacia-zone/dimension-2d",
 ]
 dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-mixer/dimension-3d",
     "acacia-audio-spatial/dimension-3d",
     "dep:acacia-node",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
+    "acacia-zone/dimension-3d",
 ]
 # The state the acacia-audio-ffi exports read beyond the default build.
 script-bridge = ["acacia-audio-device/script-bridge", "acacia-audio-pcm/script-bridge",
@@ -107,6 +110,7 @@ acacia-inspection = { path = "../acacia-inspection" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app    = { path = "../acacia-app" }
 acacia-node   = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-zone   = { path = "../acacia-zone", default-features = false }
 glam.workspace              = true
 serde.workspace             = true
 serde_json.workspace        = true

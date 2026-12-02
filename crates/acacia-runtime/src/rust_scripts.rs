@@ -119,6 +119,7 @@ mod wiring {
         "acacia-material",
         "acacia-render3d",
         "acacia-environment",
+        "acacia-audio-spatial",
     ];
 
     fn register_linked_zone_schemas(app: &mut App) -> Result<(), String> {

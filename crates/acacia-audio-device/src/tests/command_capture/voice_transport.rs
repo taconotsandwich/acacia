@@ -117,6 +117,8 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
                 FadeState::new_instant(0.0)
             }
         }),
+        fade_seconds: std::array::from_fn(|index| if index == 0 { 0.05 } else { 0.0 }),
+        drain_frames: [None; acacia_audio_spatial::MAX_REVERB_BUSES],
     };
     original.render(17);
     let restored = restore(&original);

@@ -1,30 +1,15 @@
-//! Scene rooms and portals, read each update into a graph and applied as voice
-//! routes, reverb zones, and room tones.
+//! Scene rooms and portals resolved from co-located `Zone2D` / `Zone3D`
+//! components into per-dimension voice routes, reverb sends, reflections, and
+//! room tones.
 
-use acacia_audio_clock::Fade;
-use acacia_audio_device::state::internal::AudioStateInternal as _;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_app::App;
-use acacia_core::AssetState;
-use acacia_core::{AssetId, Entity};
-#[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "dimension-3d")]
-use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::{Active, Phase, Query, Res, ResMut};
-use acacia_loader::{AssetServer, Handle};
-use acacia_node::NodeComponentRegistry;
-use glam::{Quat, Vec3};
-
-use super::surfaces::SurfaceMaterials;
-use crate::{AudioEvents, EventState};
+use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
-use acacia_audio_core::AudioEventId;
-use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_device::AudioMixer;
-use acacia_audio_device::AudioState;
-use acacia_audio_device::{AudioSourceDomain, AudioSourceKey};
+use acacia_audio_core::{AudioError, AudioEventId, VoiceId};
+use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_audio_device::{AudioMixer, AudioSourceDomain, AudioSourceKey, AudioState};
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_spatial::spatial::rooms::descriptors::{
@@ -32,64 +17,45 @@ use acacia_audio_spatial::spatial::rooms::descriptors::{
     register_multi_position_emitter_descriptor,
 };
 use acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter;
-use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph, world_bounds};
+use acacia_audio_spatial::spatial::rooms::reflections::ReflectiveRoom;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZone, reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom,
-    schema::AudioSurface, schema::MultiPositionEmitter,
+    AudioPortal, AudioRoom, AudioSurface, AudioZoneBindings, GeometryDimension, MultiPositionEmitter,
+    PreparedAudioReverbZonesInternal, ZoneOverrides, compile_audio_reverb_zones,
 };
+use acacia_core::{AssetId, AssetState, Entity};
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::GlobalTransform2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Active, Phase, Resource, World};
+use acacia_loader::{AssetServer, Handle};
+use acacia_node::NodeComponentRegistry;
+use acacia_zone::Zones;
+#[cfg(feature = "dimension-2d")]
+use acacia_zone::{Zone2D, ZoneGeometry2D, ZoneShape2D};
+#[cfg(feature = "dimension-3d")]
+use acacia_zone::{Zone3D, ZoneGeometry3D, ZoneShape3D};
+use glam::{Quat, Vec3};
+
+use super::surfaces::SurfaceMaterials;
+use crate::{AudioEvents, EventState};
 
 const TONE_FADE_OUT: Fade = Fade {
     seconds: 0.25,
     ..Fade::NONE
 };
 
-/// A room's bounds and its entity's optional pose. A dimension the build leaves
-/// out reads as no pose, and an entity with no transform is in world space.
-trait Pose {
-    fn pose(self) -> Option<(Vec3, Quat)>;
+#[derive(Default)]
+struct ReverbSendRevision {
+    next_revision: u64,
+    pending_payload: Option<acacia_audio_spatial::RecordedAudioReverbZones>,
 }
 
-impl Pose for () {
-    fn pose(self) -> Option<(Vec3, Quat)> {
-        None
-    }
-}
-
-#[cfg(feature = "dimension-3d")]
-type Pose3D = Option<&'static GlobalTransform3D>;
-#[cfg(not(feature = "dimension-3d"))]
-type Pose3D = ();
-
-#[cfg(feature = "dimension-3d")]
-impl Pose for Option<&GlobalTransform3D> {
-    fn pose(self) -> Option<(Vec3, Quat)> {
-        self.map(|transform| (transform.position, transform.rotation))
-    }
-}
-
-#[cfg(feature = "dimension-2d")]
-type Pose2D = Option<&'static GlobalTransform2D>;
-#[cfg(not(feature = "dimension-2d"))]
-type Pose2D = ();
-
-#[cfg(feature = "dimension-2d")]
-impl Pose for Option<&GlobalTransform2D> {
-    fn pose(self) -> Option<(Vec3, Quat)> {
-        self.map(|transform| {
-            (
-                transform.position.extend(0.0),
-                Quat::from_rotation_z(transform.rotation),
-            )
-        })
-    }
-}
-
-fn placed(bounds: ReverbZoneBounds, pose_3d: impl Pose, pose_2d: impl Pose) -> ReverbZoneBounds {
-    match pose_3d.pose().or_else(|| pose_2d.pose()) {
-        Some((translation, rotation)) => world_bounds(bounds, translation, rotation),
-        None => bounds,
-    }
-}
+impl Resource for ReverbSendRevision {}
 
 pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.world.register_component::<AudioRoom>("AudioRoom");
@@ -97,6 +63,7 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.world.register_component::<AudioSurface>("AudioSurface");
     app.world
         .register_component::<MultiPositionEmitter>("MultiPositionEmitter");
+    ZoneOverrides::register(&mut app.world);
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
     register_audio_room_descriptor(registry);
     register_audio_portal_descriptor(registry);
@@ -104,89 +71,489 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
     register_multi_position_emitter_descriptor(registry);
     app.add_resource(RoomTones::default());
     app.add_resource(SurfaceMaterials::default());
-    app.add_system(Phase::LateUpdate, update_rooms);
+    app.add_resource(ReverbSendRevision::default());
+    app.add_exclusive_system_to_set(Phase::PreRender, "PrepareZones", Zones::prepare);
+    app.schedule
+        .configure_set_order(Phase::PreRender, "PropagateTransforms", "PrepareZones");
+    app.add_exclusive_system_to_set(Phase::PreRender, "UpdateAudioRooms", update_rooms);
+    app.schedule
+        .configure_set_order(Phase::PreRender, "PrepareZones", "UpdateAudioRooms");
     app.add_system(Phase::LateUpdate, super::surfaces::release_unnamed_materials);
 }
 
-#[allow(clippy::too_many_arguments)]
-fn update_rooms(
-    rooms: Query<'_, (Entity, &'static AudioRoom, Pose3D, Pose2D), Active>,
-    portals: Query<'_, (&'static AudioPortal, Pose3D, Pose2D), Active>,
-    emitters: EmitterQuery<'_>,
-    audio: Option<ResMut<'_, AudioState>>,
-    mixer: Option<Res<'_, AudioMixer>>,
-    events: Option<ResMut<'_, AudioEvents>>,
-    assets: Option<Res<'_, AssetServer>>,
-    tones: Option<ResMut<'_, RoomTones>>,
-    materials: Option<ResMut<'_, SurfaceMaterials>>,
-) {
-    let Some(mut audio) = audio else { return };
-    let mut entities = Vec::new();
-    let mut placed_rooms = Vec::new();
-    for (entity, room, pose_3d, pose_2d) in rooms.iter() {
-        entities.push(entity);
-        placed_rooms.push((room, placed(room.bounds, pose_3d, pose_2d)));
+#[cfg(feature = "dimension-2d")]
+fn place_zone_2d(
+    kind: &str,
+    name: &str,
+    zone: &Zone2D,
+    tx: Option<&GlobalTransform2D>,
+    issues: &mut Vec<String>,
+) -> Option<(ZoneGeometry2D, i32)> {
+    if matches!(zone.shape, ZoneShape2D::Global) {
+        issues.push(format!("{kind} '{name}': Global Zone2D cannot define a boundary"));
+        return None;
     }
-    let placed_portals: Vec<_> = portals
-        .iter()
-        .map(|(portal, pose_3d, pose_2d)| (portal, placed(portal.bounds, pose_3d, pose_2d)))
-        .collect();
-    let mut graph = RoomGraph::new(&placed_rooms, &placed_portals);
-    let mut issues = graph.issues().to_vec();
-    let mut reflective: Vec<_> = placed_rooms
-        .iter()
-        .map(|(_, bounds)| ReflectiveRoom {
-            bounds: *bounds,
-            absorption: 0.0,
-        })
-        .collect();
-    if let Some(mut materials) = materials {
+    let Some(tx) = tx else {
+        issues.push(format!(
+            "{kind} '{name}': finite Zone2D requires an active GlobalTransform2D"
+        ));
+        return None;
+    };
+    match ZoneGeometry2D::prepare(&zone.shape, tx.position, tx.rotation, tx.scale) {
+        Ok(geometry) => Some((geometry, zone.priority)),
+        Err(error) => {
+            issues.push(format!("{kind} '{name}': invalid Zone2D geometry: {error}"));
+            None
+        }
+    }
+}
+
+#[cfg(feature = "dimension-3d")]
+fn place_zone_3d(
+    kind: &str,
+    name: &str,
+    zone: &Zone3D,
+    tx: Option<&GlobalTransform3D>,
+    issues: &mut Vec<String>,
+) -> Option<(ZoneGeometry3D, i32)> {
+    if matches!(zone.shape, ZoneShape3D::Global) {
+        issues.push(format!("{kind} '{name}': Global Zone3D cannot define a boundary"));
+        return None;
+    }
+    let Some(tx) = tx else {
+        issues.push(format!(
+            "{kind} '{name}': finite Zone3D requires an active GlobalTransform3D"
+        ));
+        return None;
+    };
+    match ZoneGeometry3D::prepare(&zone.shape, tx.position, tx.rotation, tx.scale) {
+        Ok(geometry) => Some((geometry, zone.priority)),
+        Err(error) => {
+            issues.push(format!("{kind} '{name}': invalid Zone3D geometry: {error}"));
+            None
+        }
+    }
+}
+
+fn update_rooms(world: &mut World) {
+    if world.get_resource::<AudioState>().is_none() {
+        return;
+    }
+    let mut audio = world.remove_resource::<AudioState>().expect("checked");
+    let mut tones = world.remove_resource::<RoomTones>();
+    let mut events = world.remove_resource::<AudioEvents>();
+    let mut materials = world.remove_resource::<SurfaceMaterials>();
+    let mut send_revision = world.remove_resource::<ReverbSendRevision>();
+
+    run_room_update(
+        world,
+        &mut audio,
+        tones.as_mut(),
+        events.as_mut(),
+        materials.as_mut(),
+        send_revision.as_mut(),
+    );
+
+    if let Some(send_revision) = send_revision {
+        world.insert_resource(send_revision);
+    }
+    if let Some(materials) = materials {
+        world.insert_resource(materials);
+    }
+    if let Some(events) = events {
+        world.insert_resource(events);
+    }
+    if let Some(tones) = tones {
+        world.insert_resource(tones);
+    }
+    world.insert_resource(audio);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_room_update(
+    world: &World,
+    audio: &mut AudioState,
+    tones: Option<&mut RoomTones>,
+    events: Option<&mut AudioEvents>,
+    materials: Option<&mut SurfaceMaterials>,
+    send_revision: Option<&mut ReverbSendRevision>,
+) {
+    let mut issues = Vec::new();
+    #[cfg(feature = "dimension-2d")]
+    let mut names_2d: HashSet<String> = HashSet::new();
+    #[cfg(not(feature = "dimension-2d"))]
+    let names_2d: HashSet<String> = HashSet::new();
+    #[cfg(feature = "dimension-3d")]
+    let mut names_3d: HashSet<String> = HashSet::new();
+    #[cfg(not(feature = "dimension-3d"))]
+    let names_3d: HashSet<String> = HashSet::new();
+    #[cfg(feature = "dimension-2d")]
+    let mut placed_rooms_2d: Vec<(Entity, AudioRoom, i32, ZoneGeometry2D)> = Vec::new();
+    #[cfg(feature = "dimension-3d")]
+    let mut placed_rooms_3d: Vec<(Entity, AudioRoom, i32, ZoneGeometry3D)> = Vec::new();
+
+    world.query_each::<(Entity, &AudioRoom), Active, ()>(|(entity, room)| {
+        #[cfg(feature = "dimension-2d")]
+        let q_zone_2d = world.query_one::<&Zone2D, Active, ()>(entity);
+        #[cfg(feature = "dimension-2d")]
+        let zone_2d = q_zone_2d.as_ref().map(|r| r.get());
+        #[cfg(not(feature = "dimension-2d"))]
+        let zone_2d: Option<()> = None;
+
+        #[cfg(feature = "dimension-3d")]
+        let q_zone_3d = world.query_one::<&Zone3D, Active, ()>(entity);
+        #[cfg(feature = "dimension-3d")]
+        let zone_3d = q_zone_3d.as_ref().map(|r| r.get());
+        #[cfg(not(feature = "dimension-3d"))]
+        let zone_3d: Option<()> = None;
+
+        match (zone_2d, zone_3d) {
+            (Some(_), Some(_)) => {
+                issues.push(format!(
+                    "room '{}': entity has both enabled Zone2D and Zone3D; choose one dimension",
+                    room.name
+                ));
+            }
+            (None, None) => {
+                issues.push(format!(
+                    "room '{}': requires an enabled Zone2D or Zone3D component on the same entity",
+                    room.name
+                ));
+            }
+            (Some(_zone_2d), None) => {
+                #[cfg(feature = "dimension-2d")]
+                {
+                    let q_tx = world.query_one::<&GlobalTransform2D, Active, ()>(entity);
+                    let tx = q_tx.as_ref().map(|r| r.get());
+                    if let Some((geom, priority)) = place_zone_2d("room", &room.name, _zone_2d, tx, &mut issues) {
+                        if room.validate().is_ok() {
+                            names_2d.insert(room.name.clone());
+                        }
+                        placed_rooms_2d.push((entity, room.clone(), priority, geom));
+                    }
+                }
+            }
+            (None, Some(_zone_3d)) => {
+                #[cfg(feature = "dimension-3d")]
+                {
+                    let q_tx = world.query_one::<&GlobalTransform3D, Active, ()>(entity);
+                    let tx = q_tx.as_ref().map(|r| r.get());
+                    if let Some((geom, priority)) = place_zone_3d("room", &room.name, _zone_3d, tx, &mut issues) {
+                        if room.validate().is_ok() {
+                            names_3d.insert(room.name.clone());
+                        }
+                        placed_rooms_3d.push((entity, room.clone(), priority, geom));
+                    }
+                }
+            }
+        }
+    });
+
+    let mut room_entities: HashMap<Entity, &AudioRoom> = HashMap::new();
+    #[cfg(feature = "dimension-2d")]
+    for (entity, room, _, _) in &placed_rooms_2d {
+        if room.validate().is_ok() {
+            room_entities.insert(*entity, room);
+        }
+    }
+    #[cfg(feature = "dimension-3d")]
+    for (entity, room, _, _) in &placed_rooms_3d {
+        if room.validate().is_ok() {
+            room_entities.insert(*entity, room);
+        }
+    }
+
+    #[cfg(feature = "dimension-2d")]
+    let mut placed_portals_2d: Vec<(AudioPortal, ZoneGeometry2D)> = Vec::new();
+    #[cfg(feature = "dimension-3d")]
+    let mut placed_portals_3d: Vec<(AudioPortal, ZoneGeometry3D)> = Vec::new();
+
+    world.query_each::<(Entity, &AudioPortal), Active, ()>(|(entity, portal)| {
+        #[cfg(feature = "dimension-2d")]
+        let q_zone_2d = world.query_one::<&Zone2D, Active, ()>(entity);
+        #[cfg(feature = "dimension-2d")]
+        let zone_2d = q_zone_2d.as_ref().map(|r| r.get());
+        #[cfg(not(feature = "dimension-2d"))]
+        let zone_2d: Option<()> = None;
+
+        #[cfg(feature = "dimension-3d")]
+        let q_zone_3d = world.query_one::<&Zone3D, Active, ()>(entity);
+        #[cfg(feature = "dimension-3d")]
+        let zone_3d = q_zone_3d.as_ref().map(|r| r.get());
+        #[cfg(not(feature = "dimension-3d"))]
+        let zone_3d: Option<()> = None;
+
+        match (zone_2d, zone_3d) {
+            (Some(_), Some(_)) => {
+                issues.push(format!(
+                    "portal '{}': entity has both enabled Zone2D and Zone3D; choose one dimension",
+                    portal.name
+                ));
+            }
+            (None, None) => {
+                issues.push(format!(
+                    "portal '{}': requires an enabled Zone2D or Zone3D component on the same entity",
+                    portal.name
+                ));
+            }
+            (Some(_zone_2d), None) => {
+                #[cfg(feature = "dimension-2d")]
+                {
+                    if !matches!(_zone_2d.shape, ZoneShape2D::Rect { .. } | ZoneShape2D::Circle { .. }) {
+                        issues.push(format!(
+                            "portal '{}': requires a Rect or Circle Zone2D boundary",
+                            portal.name
+                        ));
+                        return;
+                    }
+                    let wrong_dim = [portal.front_room.as_deref(), portal.back_room.as_deref()]
+                        .into_iter()
+                        .flatten()
+                        .any(|name| names_3d.contains(name) && !names_2d.contains(name));
+                    if wrong_dim {
+                        issues.push(format!(
+                            "portal '{}': connects rooms across mismatched dimensions",
+                            portal.name
+                        ));
+                        return;
+                    }
+                    let q_tx = world.query_one::<&GlobalTransform2D, Active, ()>(entity);
+                    let tx = q_tx.as_ref().map(|r| r.get());
+                    if let Some((geom, _)) = place_zone_2d("portal", &portal.name, _zone_2d, tx, &mut issues) {
+                        placed_portals_2d.push((portal.clone(), geom));
+                    }
+                }
+            }
+            (None, Some(_zone_3d)) => {
+                #[cfg(feature = "dimension-3d")]
+                {
+                    if !matches!(_zone_3d.shape, ZoneShape3D::Box { .. } | ZoneShape3D::Sphere { .. }) {
+                        issues.push(format!(
+                            "portal '{}': requires a Box or Sphere Zone3D boundary",
+                            portal.name
+                        ));
+                        return;
+                    }
+                    let wrong_dim = [portal.front_room.as_deref(), portal.back_room.as_deref()]
+                        .into_iter()
+                        .flatten()
+                        .any(|name| names_2d.contains(name) && !names_3d.contains(name));
+                    if wrong_dim {
+                        issues.push(format!(
+                            "portal '{}': connects rooms across mismatched dimensions",
+                            portal.name
+                        ));
+                        return;
+                    }
+                    let q_tx = world.query_one::<&GlobalTransform3D, Active, ()>(entity);
+                    let tx = q_tx.as_ref().map(|r| r.get());
+                    if let Some((geom, _)) = place_zone_3d("portal", &portal.name, _zone_3d, tx, &mut issues) {
+                        placed_portals_3d.push((portal.clone(), geom));
+                    }
+                }
+            }
+        }
+    });
+
+    let _ = (&names_2d, &names_3d);
+    let assets_guard = world.get_resource::<AssetServer>();
+    let assets = assets_guard.as_deref();
+
+    #[cfg(feature = "dimension-2d")]
+    let (mut graph_2d, mut reflective_2d) = {
+        let room_refs: Vec<_> = placed_rooms_2d.iter().map(|(_, r, p, g)| (r, *p, g)).collect();
+        let portal_refs: Vec<_> = placed_portals_2d.iter().map(|(p, g)| (p, g)).collect();
+        let graph = RoomGraph2D::new(&room_refs, &portal_refs);
+        issues.extend(graph.issues().iter().cloned());
+        let reflective: Vec<_> = placed_rooms_2d
+            .iter()
+            .map(|(_, _, _, g)| ReflectiveRoom::<Space2D> {
+                geometry: g.clone(),
+                absorption: 0.0,
+            })
+            .collect();
+        (graph, reflective)
+    };
+
+    #[cfg(feature = "dimension-3d")]
+    let (mut graph_3d, mut reflective_3d) = {
+        let room_refs: Vec<_> = placed_rooms_3d.iter().map(|(_, r, p, g)| (r, *p, g)).collect();
+        let portal_refs: Vec<_> = placed_portals_3d.iter().map(|(p, g)| (p, g)).collect();
+        let graph = RoomGraph3D::new(&room_refs, &portal_refs);
+        issues.extend(graph.issues().iter().cloned());
+        let reflective: Vec<_> = placed_rooms_3d
+            .iter()
+            .map(|(_, _, _, g)| ReflectiveRoom::<Space3D> {
+                geometry: g.clone(),
+                absorption: 0.0,
+            })
+            .collect();
+        (graph, reflective)
+    };
+
+    if let Some(materials) = materials {
         let banks = audio.banks();
-        graph.resolve_walls(&placed_rooms, |reference| {
-            materials.transmission(reference, banks, assets.as_deref())
-        });
-        for ((room, _), reflective) in placed_rooms.iter().zip(&mut reflective) {
-            if let Some(reference) = &room.wall_material {
-                reflective.absorption = materials.absorption(reference, banks, assets.as_deref()).unwrap_or(0.0);
+        #[cfg(feature = "dimension-2d")]
+        {
+            let room_refs: Vec<_> = placed_rooms_2d.iter().map(|(_, r, p, g)| (r, *p, g)).collect();
+            graph_2d.resolve_walls(&room_refs, |reference| materials.transmission(reference, banks, assets));
+            for ((_, room, _, _), reflective) in placed_rooms_2d.iter().zip(&mut reflective_2d) {
+                if let Some(reference) = &room.wall_material {
+                    reflective.absorption = materials.absorption(reference, banks, assets).unwrap_or(0.0);
+                }
+            }
+        }
+        #[cfg(feature = "dimension-3d")]
+        {
+            let room_refs: Vec<_> = placed_rooms_3d.iter().map(|(_, r, p, g)| (r, *p, g)).collect();
+            graph_3d.resolve_walls(&room_refs, |reference| materials.transmission(reference, banks, assets));
+            for ((_, room, _, _), reflective) in placed_rooms_3d.iter().zip(&mut reflective_3d) {
+                if let Some(reference) = &room.wall_material {
+                    reflective.absorption = materials.absorption(reference, banks, assets).unwrap_or(0.0);
+                }
             }
         }
         issues.extend(materials.issues());
     }
 
-    let voice_emitters = voice_emitters(&emitters, &audio, &mut issues);
+    let voice_emitters = collect_voice_emitters(world, audio, &mut issues);
     audio.set_voice_emitters(voice_emitters);
-    audio.update_room_paths(&graph);
-    audio.update_room_reflections(&graph, &reflective, &mut issues);
-    let zones = room_zones(&entities, &placed_rooms, mixer.as_deref(), &mut issues);
-    audio.sync_room_zones(&zones, &mut issues);
-    if let (Some(mut tones), Some(mut events)) = (tones, events) {
-        let desired = desired_tones(&graph, &placed_rooms, &audio);
-        tones.update(&desired, &audio, &mut events, assets.as_deref(), &mut issues);
+    audio.update_room_paths(
+        #[cfg(feature = "dimension-2d")]
+        &graph_2d,
+        #[cfg(feature = "dimension-3d")]
+        &graph_3d,
+    );
+    audio.update_room_reflections(
+        #[cfg(feature = "dimension-2d")]
+        &graph_2d,
+        #[cfg(feature = "dimension-2d")]
+        &reflective_2d,
+        #[cfg(feature = "dimension-3d")]
+        &graph_3d,
+        #[cfg(feature = "dimension-3d")]
+        &reflective_3d,
+        &mut issues,
+    );
+
+    if let Some(bindings) = world.get_resource::<AudioZoneBindings>() {
+        let mixer_guard = world.get_resource::<AudioMixer>();
+        let mixer = mixer_guard.as_deref();
+        #[cfg(feature = "dimension-2d")]
+        let snap_2d = Zones::snapshot_2d(world);
+        #[cfg(feature = "dimension-3d")]
+        let snap_3d = Zones::snapshot_3d(world);
+        match compile_audio_reverb_zones(
+            audio.reverb_sends(),
+            &bindings,
+            #[cfg(feature = "dimension-2d")]
+            Some(&snap_2d),
+            #[cfg(feature = "dimension-3d")]
+            Some(&snap_3d),
+            &room_entities,
+            |bus_name| mixer.and_then(|m| m.find_bus(bus_name)),
+        ) {
+            Ok(prepared) => {
+                if let Some(state) = send_revision {
+                    let next_payload = prepared.recorded();
+                    let matches_pending = audio.pending_reverb_revision().is_some()
+                        && state.pending_payload.as_ref() == Some(next_payload);
+                    let publish_result = if matches_pending {
+                        audio.retry_pending_reverb_sends()
+                    } else if next_payload != audio.reverb_sends().recorded()
+                        || audio.pending_reverb_revision().is_some()
+                    {
+                        state.next_revision += 1;
+                        state.pending_payload = Some(next_payload.clone());
+                        audio.publish_reverb_sends(prepared, state.next_revision)
+                    } else {
+                        Ok(())
+                    };
+                    if let Err(error) = publish_result {
+                        issues.push(format!("reverb sends: {error}"));
+                    } else if audio.pending_reverb_revision().is_none() {
+                        state.pending_payload = None;
+                    }
+                } else if let Err(error) = audio.publish_reverb_sends(prepared, 1) {
+                    issues.push(format!("reverb sends: {error}"));
+                }
+            }
+            Err(error) => issues.push(format!("reverb sends: {error}")),
+        }
     }
+
+    if let (Some(tones), Some(events)) = (tones, events) {
+        let mut desired: HashMap<&str, (Vec3, GeometryDimension, f32)> = HashMap::new();
+        let listeners = audio.listeners();
+        for (slot, listener) in listeners.iter().filter(|(_, listener)| listener.enabled) {
+            let position = listener.state.position;
+            let dimension = listeners.zone_filter(slot).dimension;
+            let room: Option<&AudioRoom> = match dimension {
+                GeometryDimension::TwoD => {
+                    #[cfg(feature = "dimension-2d")]
+                    {
+                        graph_2d
+                            .room_index_at(position.truncate())
+                            .map(|idx| &placed_rooms_2d[idx].1)
+                    }
+                    #[cfg(not(feature = "dimension-2d"))]
+                    {
+                        None
+                    }
+                }
+                GeometryDimension::ThreeD => {
+                    #[cfg(feature = "dimension-3d")]
+                    {
+                        graph_3d.room_index_at(position).map(|idx| &placed_rooms_3d[idx].1)
+                    }
+                    #[cfg(not(feature = "dimension-3d"))]
+                    {
+                        None
+                    }
+                }
+            };
+            if let Some(room) = room
+                && let Some(tone) = room.room_tone.as_deref()
+            {
+                desired
+                    .entry(tone)
+                    .or_insert((position, dimension, room.room_tone_volume));
+            }
+        }
+        tones.update(&desired, audio, events, assets, &mut issues);
+    }
+
     audio.set_room_issues(issues);
 }
 
-type EmitterQuery<'w> = Query<'w, (Entity, &'static MultiPositionEmitter, Pose3D, Pose2D), Active>;
+fn emitter_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
+    #[cfg(feature = "dimension-3d")]
+    if let Some(tx) = world.query_one::<&GlobalTransform3D, Active, ()>(entity) {
+        let tx = tx.get();
+        return (tx.position, tx.rotation);
+    }
+    #[cfg(feature = "dimension-2d")]
+    if let Some(tx) = world.query_one::<&GlobalTransform2D, Active, ()>(entity) {
+        let tx = tx.get();
+        return (tx.position.extend(0.0), Quat::from_rotation_z(tx.rotation));
+    }
+    (Vec3::ZERO, Quat::IDENTITY)
+}
 
-/// Each active emitter in world space, for every voice its entity plays. An
-/// entity with no transform is in world space. An invalid emitter is reported,
-/// and its voices play from where they are.
-fn voice_emitters(
-    emitters: &EmitterQuery<'_>,
+/// Each active emitter in world space, for every voice its entity plays.
+fn collect_voice_emitters(
+    world: &World,
     audio: &AudioState,
     issues: &mut Vec<String>,
 ) -> HashMap<VoiceId, VoiceEmitter> {
     let mut voices = HashMap::new();
-    for (entity, emitter, pose_3d, pose_2d) in emitters.iter() {
-        let (translation, rotation) = pose_3d
-            .pose()
-            .or_else(|| pose_2d.pose())
-            .unwrap_or((Vec3::ZERO, Quat::IDENTITY));
+    world.query_each::<(Entity, &MultiPositionEmitter), Active, ()>(|(entity, emitter)| {
+        let (translation, rotation) = emitter_pose(world, entity);
         let placed = match VoiceEmitter::placed(emitter, translation, rotation) {
             Ok(placed) => placed,
             Err(error) => {
                 issues.push(format!("multi-position emitter: {error}"));
-                continue;
+                return;
             }
         };
         for domain in [AudioSourceDomain::Source3D, AudioSourceDomain::Source2D] {
@@ -195,64 +562,8 @@ fn voice_emitters(
                 voices.insert(*voice, placed.clone());
             }
         }
-    }
+    });
     voices
-}
-
-/// One zone per valid room with a reverb bus. A zone covers only the room, so
-/// the listener inside it sends every voice to that bus.
-fn room_zones(
-    entities: &[Entity],
-    rooms: &[(&AudioRoom, ReverbZoneBounds)],
-    mixer: Option<&AudioMixer>,
-    issues: &mut Vec<String>,
-) -> Vec<(Entity, ReverbZone)> {
-    let mut zones = Vec::new();
-    for (&entity, &(room, bounds)) in entities.iter().zip(rooms) {
-        let Some(bus) = room.reverb_bus.as_deref().filter(|_| room.validate().is_ok()) else {
-            continue;
-        };
-        match mixer.and_then(|mixer| mixer.find_bus(bus)) {
-            Some(bus) => zones.push((
-                entity,
-                ReverbZone {
-                    bus,
-                    bounds,
-                    level: room.reverb_level,
-                    blend_distance: 0.0,
-                    priority: room.priority,
-                    ..Default::default()
-                },
-            )),
-            None => issues.push(format!("room '{}': unknown reverb bus '{bus}'", room.name)),
-        }
-    }
-    zones
-}
-
-/// The tone of each room holding an enabled listener, placed on that listener.
-/// A tone two listeners want follows the lower slot.
-fn desired_tones<'a>(
-    graph: &RoomGraph,
-    rooms: &[(&'a AudioRoom, ReverbZoneBounds)],
-    audio: &AudioState,
-) -> HashMap<&'a str, (Vec3, f32)> {
-    let mut desired = HashMap::new();
-    if graph.is_empty() {
-        return desired;
-    }
-    let listeners = audio.listeners();
-    for (_, listener) in listeners.iter().filter(|(_, listener)| listener.enabled) {
-        let position = listener.state.position;
-        let Some(index) = graph.room_index_at(position) else {
-            continue;
-        };
-        let room = rooms[index].0;
-        if let Some(tone) = room.room_tone.as_deref() {
-            desired.entry(tone).or_insert((position, room.room_tone_volume));
-        }
-    }
-    desired
 }
 
 /// The tones playing, by asset reference, so walking between rooms that share
@@ -262,7 +573,7 @@ pub(super) struct RoomTones {
     playing: HashMap<String, RoomTone>,
 }
 
-impl acacia_ecs::Resource for RoomTones {}
+impl Resource for RoomTones {}
 
 struct RoomTone {
     definition: Handle<AudioEventDefinition>,
@@ -272,13 +583,13 @@ struct RoomTone {
 impl RoomTones {
     fn update(
         &mut self,
-        desired: &HashMap<&str, (Vec3, f32)>,
+        desired: &HashMap<&str, (Vec3, GeometryDimension, f32)>,
         audio: &AudioState,
         events: &mut AudioEvents,
         assets: Option<&AssetServer>,
         issues: &mut Vec<String>,
     ) {
-        for (&reference, &(position, volume)) in desired {
+        for (&reference, &(position, dimension, volume)) in desired {
             if !self.playing.contains_key(reference) {
                 match resolve_tone(audio, assets, reference) {
                     Ok(definition) => {
@@ -297,7 +608,7 @@ impl RoomTones {
                 }
             }
             let tone = self.playing.get_mut(reference).expect("tone just inserted");
-            if let Err(error) = tone.drive(events, position, volume) {
+            if let Err(error) = tone.drive(events, position, dimension, volume) {
                 issues.push(format!("room tone '{reference}': {error}"));
             }
         }
@@ -314,7 +625,13 @@ impl RoomTones {
 impl RoomTone {
     /// Keep the event on the listener, starting it once the definition loads
     /// and again whenever it ends on its own.
-    fn drive(&mut self, events: &mut AudioEvents, position: Vec3, volume: f32) -> Result<(), AudioError> {
+    fn drive(
+        &mut self,
+        events: &mut AudioEvents,
+        position: Vec3,
+        dimension: GeometryDimension,
+        volume: f32,
+    ) -> Result<(), AudioError> {
         if let Some(id) = self.event
             && events.state(id) == EventState::Stopped
         {
@@ -338,7 +655,9 @@ impl RoomTone {
             }
         };
         events.set_volume(id, volume)?;
-        events.set_placement(id, tone_placement(position))?;
+        if let Some(placement) = tone_placement(position, dimension) {
+            events.set_placement(id, placement)?;
+        }
         if events.state(id) == EventState::Created {
             events.start(id, Quantization::Immediate)?;
         }
@@ -353,14 +672,16 @@ impl RoomTone {
     }
 }
 
-fn tone_placement(position: Vec3) -> Placement {
-    #[cfg(feature = "dimension-3d")]
-    {
-        Placement::At3D(position)
-    }
-    #[cfg(not(feature = "dimension-3d"))]
-    {
-        Placement::At2D(position.truncate())
+fn tone_placement(position: Vec3, dimension: GeometryDimension) -> Option<Placement> {
+    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+    let _ = position;
+    match dimension {
+        #[cfg(feature = "dimension-3d")]
+        GeometryDimension::ThreeD => Some(Placement::At3D(position)),
+        #[cfg(feature = "dimension-2d")]
+        GeometryDimension::TwoD => Some(Placement::At2D(position.truncate())),
+        #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]
+        _ => None,
     }
 }
 
@@ -382,6 +703,6 @@ fn resolve_tone(
         .map_err(|error| AudioError::InvalidEvent(error.to_string()))
 }
 
-#[cfg(all(test, feature = "dimension-3d"))]
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "../../tests/plugin/rooms.rs"]
 mod tests;

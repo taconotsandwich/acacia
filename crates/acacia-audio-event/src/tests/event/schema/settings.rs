@@ -1,4 +1,4 @@
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 use super::*;
 use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
@@ -7,32 +7,13 @@ use acacia_audio_mixer::{
     schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
 };
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioDiffractionSettings, schema::AudioPortal, schema::AudioReflectSettings,
-    schema::AudioRoom, schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::hrtf::Spatializer,
+    schema::AudioDiffractionSettings, schema::AudioPortal, schema::AudioReflectSettings, schema::AudioRoom,
+    schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::hrtf::Spatializer,
 };
-
-fn box_bounds() -> ReverbZoneBounds {
-    ReverbZoneBounds::Box {
-        center: Vec3::new(1.0, 2.0, 3.0),
-        half_extents: Vec3::splat(2.0),
-        rotation: Quat::IDENTITY,
-    }
-}
-
-fn invalid_bounds() -> ReverbZoneBounds {
-    ReverbZoneBounds::Sphere {
-        center: Vec3::ZERO,
-        radius: -1.0,
-    }
-}
 
 fn room() -> AudioRoom {
     AudioRoom {
         name: "hall".into(),
-        bounds: box_bounds(),
-        priority: 2,
-        reverb_bus: Some("hall_reverb".into()),
-        reverb_level: 0.5,
         room_tone: Some("audio://tone".into()),
         room_tone_volume: 0.25,
         wall_material: Some("audio://concrete".into()),
@@ -42,7 +23,6 @@ fn room() -> AudioRoom {
 fn portal() -> AudioPortal {
     AudioPortal {
         name: "door".into(),
-        bounds: ReverbZoneBounds::default(),
         front_room: Some("hall".into()),
         back_room: None,
         openness: 0.5,
@@ -123,11 +103,8 @@ fn hdr_rejects_invalid_data() {
 #[test]
 fn rooms_reject_invalid_data() {
     room().validate().unwrap();
-    let cases: Edits<AudioRoom, 7> = [
+    let cases: Edits<AudioRoom, 4> = [
         (|room| room.name.clear(), "name"),
-        (|room| room.bounds = invalid_bounds(), "bounds"),
-        (|room| room.reverb_bus = Some(String::new()), "reverb_bus"),
-        (|room| room.reverb_level = -1.0, "reverb_level"),
         (|room| room.room_tone = Some(String::new()), "room_tone"),
         (|room| room.room_tone_volume = f32::NAN, "room_tone_volume"),
         (|room| room.wall_material = Some(String::new()), "wall_material"),
@@ -158,9 +135,8 @@ fn rooms_report_their_assets() {
 #[test]
 fn portals_reject_invalid_data() {
     portal().validate().unwrap();
-    let cases: Edits<AudioPortal, 6> = [
+    let cases: Edits<AudioPortal, 5> = [
         (|portal| portal.name.clear(), "name"),
-        (|portal| portal.bounds = invalid_bounds(), "bounds"),
         (|portal| portal.front_room = Some(String::new()), "front_room"),
         (|portal| portal.front_room = None, "a room on one side"),
         (|portal| portal.back_room = portal.front_room.clone(), "must differ"),

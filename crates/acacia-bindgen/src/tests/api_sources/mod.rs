@@ -118,6 +118,41 @@ fn registered_composition_matches_the_flattened_catalog() {
 
     assert_eq!(emitted(&composed), emitted(&flattened));
 
+    for removed in [
+        "acacia_audio_reverb_zone_create",
+        "acacia_audio_reverb_zone_get",
+        "acacia_audio_reverb_zone_set",
+        "acacia_audio_reverb_zone_remove",
+        "acacia_audio_reverb_zone_list",
+    ] {
+        assert!(
+            !composed.functions.iter().any(|f| f.name == removed),
+            "removed FFI export still present: {removed}"
+        );
+    }
+    assert!(
+        !composed
+            .types
+            .iter()
+            .any(|t| t.name == "AudioReverbZone" || t.name == "FfiAudioReverbZone"),
+        "removed reverb zone FFI type still present"
+    );
+    for added in [
+        "acacia_audio_listener2d_get_zone_layers",
+        "acacia_audio_listener2d_set_zone_layers",
+        "acacia_audio_listener3d_get_zone_layers",
+        "acacia_audio_listener3d_set_zone_layers",
+        "acacia_audio_room_get_name",
+        "acacia_audio_room_validate",
+        "acacia_audio_portal_get_name",
+        "acacia_audio_portal_validate",
+    ] {
+        assert!(
+            composed.functions.iter().any(|f| f.name == added),
+            "expected Commit 6 FFI export missing: {added}"
+        );
+    }
+
     fs::remove_dir_all(&flat).unwrap();
 }
 

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_spatial::PreparedReverbZonesInternal;
+use acacia_audio_spatial::PreparedAudioReverbZonesInternal;
 use serde::{Serializer, ser::SerializeSeq};
 
 pub(super) struct BorrowedMixerState<'a>(&'a MixerEngine);
@@ -33,7 +33,7 @@ impl Serialize for BorrowedMixerState<'_> {
             active: Voices(mixer, false),
             scheduled: Voices(mixer, true),
             spatial: Spatial(mixer),
-            reverb: mixer.reverb_zones.recorded(),
+            reverb: mixer.reverb_sends.recorded(),
             // Binary history precedes this JSON in the checkpoint buffer and
             // is filled into the exported recording on the control thread.
             compensation: mixer.compensation.as_ref().map(|_| &[] as &[u8]),

@@ -360,7 +360,6 @@
     <Compile Include="AudioConcurrency.cs" />
     <Compile Include="AudioGuards.cs" />
     <Compile Include="AudioGeometryOcclusion.cs" />
-    <Compile Include="AudioReverbZoneOptions.cs" />
     <Compile Include="AudioBanks.cs" />
     <Compile Include="AudioMemory.cs" />
     <Compile Include="AudioBankLease.cs" />
@@ -368,7 +367,6 @@
     <Compile Include="AudioInspectionReader.cs" />
     <Compile Include="AudioLiveEdit.cs" />
     <Compile Include="AudioLiveCodec.cs" />
-    <Compile Include="AudioReverbZones.cs" />
     <Compile Include="AudioInput.cs" />
     <Compile Include="AudioInputTypes.cs" />
     <Compile Include="AudioPcm.cs" />
@@ -419,9 +417,15 @@
     <Compile Include="AudioNativeMethods.cs" />
     <Compile Include="AudioOcclusion.cs" />
     <Compile Include="AudioOutput.cs" />
+    <Compile Include="AudioPortal.cs" />
+    <Compile Include="Enablement/AudioPortal.g.cs" />
     <Compile Include="AudioStreamBuffering.cs" />
     <Compile Include="AudioRendering.cs" />
+    <Compile Include="AudioReverbSend.cs" />
+    <Compile Include="AudioRoom.cs" />
+    <Compile Include="Enablement/AudioRoom.g.cs" />
     <Compile Include="AudioSidechain.cs" />
+    <Compile Include="ZoneOverrides.cs" />
     <Compile Include="AudioSnapshotAsset.cs" />
     <Compile Include="AudioSnapshots.cs" />
     <Compile Include="AudioSource2D.cs" />

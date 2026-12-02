@@ -263,6 +263,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                 }
             }
 
+            #[cfg(not(target_arch = "wasm32"))]
             #[::acacia_zone::__private::linkme::distributed_slice(::acacia_zone::__private::NATIVE_ZONE_SCHEMAS)]
             #[linkme(crate = ::acacia_zone::__private::linkme)]
             static REGISTER: ::acacia_zone::__private::ZoneSchemaRecord = ::acacia_zone::__private::ZoneSchemaRecord {

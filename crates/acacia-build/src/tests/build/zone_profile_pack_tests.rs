@@ -342,3 +342,77 @@ fields = [{{ name = "lut", overrides = true, value = "{clip_id}" }}]
     assert!(err.to_string().contains("acacia.image.texture"), "{err}");
     assert!(err.to_string().contains("acacia.audio.clip"), "{err}");
 }
+
+#[cfg(feature = "acacia-audio")]
+#[test]
+fn pack_validates_audio_reverb_send_bus_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_root = dir.path();
+    write_test_project_toml(project_root, &["acacia-audio"], "");
+    std::fs::create_dir_all(project_root.join("assets")).unwrap();
+    let settings_dir = project_root.join("settings/project");
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    let target = test_target();
+    ensure_import_target(project_root, &target);
+
+    let profile_id = AssetId::new();
+    publish_typed_registry(
+        project_root,
+        &[(
+            profile_id,
+            "zones/reverb.zoneprofile",
+            acacia_zone::ZoneProfile::TYPE_NAME,
+            "zoneprofile",
+        )],
+    );
+
+    let publish_reverb = |bus: &str| {
+        let bytes = zone_profile_bytes(&format!(
+            r#"
+type = "acacia.zone.zoneprofile"
+[[overrides]]
+type_name = "acacia.audio.ReverbSend"
+fields = [
+    {{ name = "bus", overrides = true, value = "{bus}" }},
+    {{ name = "level", overrides = true, value = 1.5 }},
+]
+"#
+        ));
+        publish_typed_asset(
+            project_root,
+            &target,
+            profile_id,
+            "zones/reverb.zoneprofile",
+            acacia_zone::ZoneProfile::TYPE_NAME,
+            &bytes,
+        );
+    };
+
+    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+
+    // Empty audio.bus is rejected at pack time.
+    publish_reverb("");
+    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    assert!(err.to_string().contains("non-empty audio bus"), "{err}");
+
+    // Without config/audio_mixer.acaciadata only "Master" exists.
+    publish_reverb("MissingBus");
+    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    assert!(err.to_string().contains("unknown audio bus 'MissingBus'"), "{err}");
+
+    publish_reverb("Master");
+    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+
+    // Custom bus declared in settings/project/audio_mixer.acaciadata succeeds, while an unlisted bus fails.
+    std::fs::write(
+        project_root.join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG),
+        "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"HallVerb\"\nid = 1\n",
+    )
+    .unwrap();
+    publish_reverb("MissingBus");
+    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    assert!(err.to_string().contains("unknown audio bus 'MissingBus'"), "{err}");
+
+    publish_reverb("HallVerb");
+    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+}

@@ -24,10 +24,24 @@ fn box_scene(ear: Vec3) -> impl FnOnce(&mut EditorSession) {
     move |session| {
         session.set_component_manifest(audio_manifest());
         assert!(session.new_world(None).is_success());
-        let hall = &[("Name", "Hall"), ("BoundsShape", "Box"), ("BoundsHalfExtents", "5 3 4")];
-        place(session, "Hall", ROOM, HALL, hall);
-        let yard = &[("Name", "Yard"), ("BoundsRadius", "10")];
-        place(session, "Yard", ROOM, YARD, yard);
+        place_with(
+            session,
+            "Hall",
+            HALL,
+            &[
+                (ROOM, &[("Name", "Hall")]),
+                (ZONE, &[("Shape", "Box"), ("Size", "10 6 8")]),
+            ],
+        );
+        place_with(
+            session,
+            "Yard",
+            YARD,
+            &[
+                (ROOM, &[("Name", "Yard")]),
+                (ZONE, &[("Shape", "Sphere"), ("Radius", "10")]),
+            ],
+        );
         let voice = &[
             ("MinDistance", "1"),
             ("MaxDistance", "1000"),

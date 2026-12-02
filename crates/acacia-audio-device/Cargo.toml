@@ -107,6 +107,7 @@ cpal.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-zone = { path = "../acacia-zone", default-features = false }
 libc.workspace = true
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control", features = ["test-support"] }

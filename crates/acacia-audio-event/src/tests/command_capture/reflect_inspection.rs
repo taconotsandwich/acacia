@@ -5,11 +5,15 @@ use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::{Placement, PlayOptions};
-use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
+use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
+use acacia_audio_spatial::spatial::rooms::reflections::ReflectiveRoom3D;
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState,
-    spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
+    schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState, spatial::attenuation::Attenuation,
+    spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
 };
+use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
 
 #[test]
@@ -81,8 +85,8 @@ const SPEED: f32 = 343.0;
 
 struct Scene {
     run: Run,
-    graph: RoomGraph,
-    rooms: Vec<ReflectiveRoom>,
+    graph: RoomGraph3D,
+    rooms: Vec<ReflectiveRoom3D>,
 }
 
 fn config() -> AudioConfig {
@@ -98,17 +102,15 @@ fn config() -> AudioConfig {
 
 impl Scene {
     fn with_config(config: AudioConfig, settings: AudioReflectSettings, absorption: f32) -> Self {
-        let bounds = ReverbZoneBounds::Box {
-            center: Vec3::ZERO,
-            half_extents: HALF,
-            rotation: Quat::IDENTITY,
-        };
+        let geometry = ZoneGeometry3D::prepare(
+            &ZoneShape3D::Box { size: HALF * 2.0 },
+            Vec3::ZERO,
+            Quat::IDENTITY,
+            Vec3::ONE,
+        )
+        .unwrap();
         let room = AudioRoom {
             name: "Hall".into(),
-            bounds,
-            priority: 0,
-            reverb_bus: None,
-            reverb_level: 1.0,
             room_tone: None,
             room_tone_volume: 1.0,
             wall_material: None,
@@ -129,8 +131,8 @@ impl Scene {
             .unwrap();
         Self {
             run,
-            graph: RoomGraph::new(&[(&room, bounds)], &[]),
-            rooms: vec![ReflectiveRoom { bounds, absorption }],
+            graph: RoomGraph3D::new(&[(&room, 0, &geometry)], &[]),
+            rooms: vec![ReflectiveRoom3D { geometry, absorption }],
         }
     }
 
@@ -140,9 +142,15 @@ impl Scene {
 
     fn update(&mut self) {
         let mut issues = Vec::new();
-        self.run
-            .audio
-            .update_room_reflections(&self.graph, &self.rooms, &mut issues);
+        self.run.audio.update_room_reflections(
+            #[cfg(feature = "dimension-2d")]
+            &RoomGraph2D::default(),
+            #[cfg(feature = "dimension-2d")]
+            &[],
+            &self.graph,
+            &self.rooms,
+            &mut issues,
+        );
         assert!(issues.is_empty(), "{issues:?}");
     }
 

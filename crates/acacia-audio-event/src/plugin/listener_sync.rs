@@ -13,7 +13,8 @@ use acacia_audio_spatial::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::AudioListener3D;
 use acacia_audio_spatial::{
-    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::MAX_LISTENERS,
+    GeometryDimension, spatial::ListenerState, spatial::listeners::AudioListener,
+    spatial::listeners::ListenerZoneFilter, spatial::listeners::MAX_LISTENERS,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -26,6 +27,7 @@ struct Owner {
 struct Candidate {
     owner: Owner,
     listener: AudioListener,
+    zone_filter: ListenerZoneFilter,
 }
 
 #[derive(Default)]
@@ -95,6 +97,10 @@ fn sync(
                     weight: listener.weight,
                     enabled: true,
                 },
+                zone_filter: ListenerZoneFilter {
+                    dimension: GeometryDimension::ThreeD,
+                    layers: listener.zone_layers.value(),
+                },
             },
         );
     }
@@ -115,6 +121,10 @@ fn sync(
                     volume: listener.volume,
                     weight: listener.weight,
                     enabled: true,
+                },
+                zone_filter: ListenerZoneFilter {
+                    dimension: GeometryDimension::TwoD,
+                    layers: listener.zone_layers.value(),
                 },
             },
         );
@@ -181,11 +191,15 @@ impl Slot {
             }
             self.published_owner = None;
         }
-        if self.published_owner == Some(candidate.owner) && current == Some(candidate.listener) {
-            return;
-        }
-        if state.set_listener(index, Some(candidate.listener)).is_ok() {
+        if self.published_owner != Some(candidate.owner) || current != Some(candidate.listener) {
+            if state.set_listener(index, Some(candidate.listener)).is_err() {
+                return;
+            }
             self.published_owner = Some(candidate.owner);
+        }
+        let current_filter = state.listener_zone_filter(index).expect("bounded listener index");
+        if current_filter != candidate.zone_filter {
+            let _ = state.set_listener_zone_filter(index, candidate.zone_filter);
         }
     }
 }

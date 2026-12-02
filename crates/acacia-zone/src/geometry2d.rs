@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use glam::Vec2;
 use parry2d::math::{Pose, Rotation, Vector};
-use parry2d::query::{PointQuery, distance};
+use parry2d::query::{PointQuery, Ray, RayCast, distance};
 use parry2d::shape::{Ball, Capsule, Cuboid, Polyline, PolylineFlags, Segment};
 
 use crate::ZoneError;
@@ -266,6 +266,189 @@ impl ZoneGeometry2D {
             PreparedShape2D::Polygon { pose, polyline } => polyline.aabb(pose),
         };
         Some(ZoneBounds2D::new(from_parry(aabb.mins), from_parry(aabb.maxs)))
+    }
+
+    #[doc(hidden)]
+    pub const MAX_TRAVERSAL_DEPTH: u32 = 32;
+
+    #[doc(hidden)]
+    pub fn is_global(&self) -> bool {
+        matches!(self.shape, PreparedShape2D::Global)
+    }
+
+    #[doc(hidden)]
+    pub fn is_portal_shape(&self) -> bool {
+        matches!(
+            self.shape,
+            PreparedShape2D::Rect { .. } | PreparedShape2D::Circle { .. }
+        )
+    }
+
+    #[doc(hidden)]
+    pub fn center(&self) -> Option<Vec2> {
+        match &self.shape {
+            PreparedShape2D::Global => None,
+            PreparedShape2D::Rect { pose, .. }
+            | PreparedShape2D::Circle { pose, .. }
+            | PreparedShape2D::Capsule { pose, .. }
+            | PreparedShape2D::Polygon { pose, .. } => Some(from_parry(pose.translation)),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn rect_placement(&self) -> Option<(Vec2, Vec2, f32)> {
+        if let PreparedShape2D::Rect { pose, cuboid } = &self.shape {
+            Some((
+                from_parry(pose.translation),
+                from_parry(cuboid.half_extents),
+                pose.rotation.angle(),
+            ))
+        } else {
+            None
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn for_each_polygon_edge(&self, mut visit: impl FnMut(Vec2, Vec2)) {
+        if let PreparedShape2D::Polygon { pose, polyline } = &self.shape {
+            for segment in polyline.segments() {
+                visit(from_parry(*pose * segment.a), from_parry(*pose * segment.b));
+            }
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn ray_toi(&self, origin: Vec2, dir: Vec2, max_toi: f32, solid: bool) -> Option<f32> {
+        let ray = Ray::new(to_parry(origin), to_parry(dir));
+        match &self.shape {
+            PreparedShape2D::Global => solid.then_some(0.0),
+            PreparedShape2D::Rect { pose, cuboid } => cuboid.cast_ray(pose, &ray, max_toi, solid),
+            PreparedShape2D::Circle { pose, ball } => ball.cast_ray(pose, &ray, max_toi, solid),
+            PreparedShape2D::Capsule { pose, capsule } => capsule.cast_ray(pose, &ray, max_toi, solid),
+            PreparedShape2D::Polygon { pose, polyline } => polyline.cast_ray(pose, &ray, max_toi, solid),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn internal_traversal_depth(&self) -> u32 {
+        match &self.shape {
+            PreparedShape2D::Polygon { polyline, .. } => polyline.bvh().subtree_depth(0),
+            _ => 0,
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn to_placed(&self) -> PlacedZone2D {
+        match &self.shape {
+            PreparedShape2D::Global => PlacedZone2D::Global,
+            PreparedShape2D::Rect { pose, cuboid } => PlacedZone2D::Rect {
+                translation: from_parry(pose.translation).to_array(),
+                rotation: pose.rotation.angle(),
+                half_extents: from_parry(cuboid.half_extents).to_array(),
+            },
+            PreparedShape2D::Circle { pose, ball } => PlacedZone2D::Circle {
+                translation: from_parry(pose.translation).to_array(),
+                radius: ball.radius,
+            },
+            PreparedShape2D::Capsule { pose, capsule } => PlacedZone2D::Capsule {
+                translation: from_parry(pose.translation).to_array(),
+                rotation: pose.rotation.angle(),
+                radius: capsule.radius,
+                half_height: capsule.half_height(),
+            },
+            PreparedShape2D::Polygon { pose, polyline } => PlacedZone2D::Polygon {
+                translation: from_parry(pose.translation).to_array(),
+                rotation: pose.rotation.angle(),
+                points: polyline.vertices().iter().map(|v| [v.x, v.y]).collect(),
+            },
+        }
+    }
+}
+
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum PlacedZone2D {
+    Global,
+    Rect {
+        translation: [f32; 2],
+        rotation: f32,
+        half_extents: [f32; 2],
+    },
+    Circle {
+        translation: [f32; 2],
+        radius: f32,
+    },
+    Capsule {
+        translation: [f32; 2],
+        rotation: f32,
+        radius: f32,
+        half_height: f32,
+    },
+    Polygon {
+        translation: [f32; 2],
+        rotation: f32,
+        points: Vec<[f32; 2]>,
+    },
+}
+
+impl PlacedZone2D {
+    #[doc(hidden)]
+    pub fn validate(&self) -> Result<(), ZoneError> {
+        let _ = self.to_geometry()?;
+        Ok(())
+    }
+
+    #[doc(hidden)]
+    pub fn to_geometry(&self) -> Result<ZoneGeometry2D, ZoneError> {
+        match self {
+            Self::Global => Ok(ZoneGeometry2D {
+                shape: PreparedShape2D::Global,
+            }),
+            Self::Rect {
+                translation,
+                rotation,
+                half_extents,
+            } => ZoneGeometry2D::prepare(
+                &ZoneShape2D::Rect {
+                    size: Vec2::from_array(*half_extents) * 2.0,
+                },
+                Vec2::from_array(*translation),
+                *rotation,
+                Vec2::ONE,
+            ),
+            Self::Circle { translation, radius } => ZoneGeometry2D::prepare(
+                &ZoneShape2D::Circle { radius: *radius },
+                Vec2::from_array(*translation),
+                0.0,
+                Vec2::ONE,
+            ),
+            Self::Capsule {
+                translation,
+                rotation,
+                radius,
+                half_height,
+            } => ZoneGeometry2D::prepare(
+                &ZoneShape2D::Capsule {
+                    radius: *radius,
+                    half_height: *half_height,
+                },
+                Vec2::from_array(*translation),
+                *rotation,
+                Vec2::ONE,
+            ),
+            Self::Polygon {
+                translation,
+                rotation,
+                points,
+            } => ZoneGeometry2D::prepare(
+                &ZoneShape2D::Polygon {
+                    points: points.iter().copied().map(Vec2::from_array).collect(),
+                },
+                Vec2::from_array(*translation),
+                *rotation,
+                Vec2::ONE,
+            ),
+        }
     }
 }
 

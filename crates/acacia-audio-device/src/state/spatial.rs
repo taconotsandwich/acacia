@@ -109,8 +109,6 @@ impl AudioState {
 pub(crate) struct SpatialState {
     /// Only voices with a route; absent means no route was published.
     paths: HashMap<VoiceId, VoicePaths>,
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    zones: HashMap<acacia_core::Entity, acacia_audio_spatial::reverb_zone::ReverbZoneId>,
     issues: Vec<String>,
     diffraction: AudioDiffractionSettings,
 }

@@ -58,13 +58,14 @@ pub(crate) enum Drag {
         min: f32,
         max: f32,
     },
-    /// The half extents of a box, with the one at `index` the distance from
-    /// `origin` along the unit `axis`.
+    /// An authored box extent vector (`Size` or half extents), with axis
+    /// `index` written as `distance_from_origin.max(min) * scale`.
     Extent {
         origin: Vec3,
         axis: Vec3,
         index: usize,
-        half_extents: Vec3,
+        extents: Vec3,
+        scale: f32,
         min: f32,
     },
     /// A position in `pose`'s space, moved across the plane through `at` that
@@ -105,11 +106,12 @@ impl Handle {
                 origin,
                 axis,
                 index,
-                mut half_extents,
+                mut extents,
+                scale,
                 min,
             } => {
-                half_extents[index] = ray.nearest_on_line(origin, axis)?.max(min);
-                Some(FieldValue::Vector(half_extents))
+                extents[index] = ray.nearest_on_line(origin, axis)?.max(min) * scale;
+                Some(FieldValue::Vector(extents))
             }
             Drag::Point { at, pose } => {
                 let point = ray.on_plane(at, ray.direction())?;

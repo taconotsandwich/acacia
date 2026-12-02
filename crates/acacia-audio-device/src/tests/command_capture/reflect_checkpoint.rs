@@ -124,7 +124,7 @@ fn a_capture_mid_sum_replays_every_position() {
     };
     let placed = VoiceEmitter::placed(&emitter, Vec3::ZERO, Quat::IDENTITY).unwrap();
     scene.run.audio.set_voice_emitters(HashMap::from([(voice, placed)]));
-    scene.run.audio.update_room_paths(&scene.graph);
+    scene.update_paths();
     scene.update();
     scene.run.render(1_009);
     let capture = capture(&scene);

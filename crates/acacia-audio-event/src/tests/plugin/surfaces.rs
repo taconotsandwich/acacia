@@ -34,10 +34,10 @@ fn filter_gain(value: &AudioSurfaceMaterial) -> f32 {
 /// A voice in the hall behind a wall of `reference`, heard from the kitchen. The
 /// hall's entity.
 fn behind_a_wall(app: &mut App, reference: &str) -> Entity {
-    let mut hall = room("Hall", HALL);
+    let mut hall = room("Hall");
     hall.wall_material = Some(reference.into());
-    let hall = spawn(app, hall);
-    spawn(app, room("Kitchen", KITCHEN));
+    let hall = spawn_room(app, hall, HALL);
+    spawn_room(app, room("Kitchen"), KITCHEN);
     // Off the axis, so the listener hears no exact hard pan.
     play_at(app, HALL + Vec3::new(0.0, 0.0, -2.0));
     set_listener(app, KITCHEN);
@@ -46,18 +46,18 @@ fn behind_a_wall(app: &mut App, reference: &str) -> Entity {
 
 fn direct_level() -> f32 {
     let mut app = offline_app();
-    spawn(&mut app, room("Hall", HALL));
-    spawn(&mut app, sphere_of_both());
+    spawn_room(&mut app, room("Hall"), HALL);
+    spawn_room_at(
+        &mut app,
+        room("Hall"),
+        KITCHEN,
+        ZoneShape3D::Sphere { radius: 4.0 },
+        1,
+        None,
+    );
     play_at(&mut app, HALL + Vec3::new(0.0, 0.0, -2.0));
     set_listener(&app, KITCHEN);
     level(&mut app)
-}
-
-/// One room holding both ends, for the level with no wall between them.
-fn sphere_of_both() -> AudioRoom {
-    let mut room = room("Hall", KITCHEN);
-    room.priority = 1;
-    room
 }
 
 #[test]

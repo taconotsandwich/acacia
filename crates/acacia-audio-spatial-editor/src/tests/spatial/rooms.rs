@@ -10,7 +10,7 @@ use crate::spatial::{
     geometry::{Pose, Ray},
     gizmo::{self, Gizmo},
     handle::{FieldValue, Handle},
-    room::{self, PORTAL, ROOM},
+    room::{self, PORTAL, ROOM, ZONE_3D},
 };
 
 fn vector(value: [f32; 3]) -> PropertyValue {
@@ -22,19 +22,14 @@ fn shape(name: &str) -> PropertyValue {
 }
 
 fn a_box() -> Fields {
-    fields([
-        ("BoundsShape", shape("Box")),
-        ("BoundsCenter", vector([1.0, 0.0, 0.0])),
-        ("BoundsHalfExtents", vector([2.0, 3.0, 4.0])),
-        ("BoundsRotation", PropertyValue::quat(Quat::IDENTITY)),
-    ])
+    fields([("Shape", shape("Box")), ("Size", vector([4.0, 6.0, 8.0]))])
 }
 
 fn extent(gizmo: &Gizmo, index: usize) -> &Handle {
     gizmo
         .handles
         .iter()
-        .filter(|handle| handle.path == "BoundsHalfExtents")
+        .filter(|handle| handle.path == "Size")
         .nth(index)
         .expect("a box has an extent handle per axis")
 }
@@ -47,20 +42,17 @@ fn value(handle: &Handle, ray: Ray) -> Vec3 {
 }
 
 #[test]
-fn a_sphere_room_draws_around_its_center_and_offers_its_radius() {
-    let sphere = fields([
-        ("BoundsShape", shape("Sphere")),
-        ("BoundsCenter", vector([0.0, 2.0, 0.0])),
-        ("BoundsRadius", double(5.0)),
-    ]);
-    let gizmo = room::room(&sphere, at(Vec3::X));
+fn a_sphere_room_draws_around_the_node_and_offers_its_radius() {
+    let sphere = fields([("Shape", shape("Sphere")), ("Radius", double(5.0))]);
     let center = Vec3::new(1.0, 2.0, 0.0);
+    let gizmo = room::room(Some(&sphere), at(center));
     assert!(matches!(
         gizmo.shapes.as_slice(),
         [ToolShape::WireSphere { center: drawn, radius, .. }]
             if near(Vec3::from_array(*drawn), center) && (*radius - 5.0).abs() < 1e-3
     ));
-    let radius = handle(&gizmo, "BoundsRadius");
+    let radius = handle(&gizmo, "Radius");
+    assert_eq!(radius.component, ZONE_3D);
     assert!(near(radius.at, center + Vec3::X * 5.0));
     assert_eq!(
         radius.value(ray_through(Vec3::new(9.0, 2.0, 0.0))),
@@ -75,17 +67,20 @@ fn a_sphere_room_draws_around_its_center_and_offers_its_radius() {
 
 #[test]
 fn a_box_room_draws_twelve_edges_and_offers_each_extent() {
-    let gizmo = room::room(&a_box(), at(Vec3::ZERO));
+    let center = Vec3::X;
+    let gizmo = room::room(Some(&a_box()), at(center));
     assert!(matches!(
         gizmo.shapes.as_slice(),
-        [ToolShape::WireBox { center, size, .. }]
-            if near(Vec3::from_array(*center), Vec3::X) && near(Vec3::from_array(*size), Vec3::new(4.0, 6.0, 8.0))
+        [ToolShape::WireBox { center: drawn, size, .. }]
+            if near(Vec3::from_array(*drawn), center) && near(Vec3::from_array(*size), Vec3::new(4.0, 6.0, 8.0))
     ));
-    assert!(near(extent(&gizmo, 1).at, Vec3::new(1.0, 3.0, 0.0)));
+    let y_handle = extent(&gizmo, 1);
+    assert_eq!(y_handle.component, ZONE_3D);
+    assert!(near(y_handle.at, Vec3::new(1.0, 3.0, 0.0)));
     assert_eq!(
-        value(extent(&gizmo, 1), ray_through(Vec3::new(1.0, 7.0, 0.0))),
-        Vec3::new(2.0, 7.0, 4.0),
-        "a drag writes its own axis and keeps the others"
+        value(y_handle, ray_through(Vec3::new(1.0, 7.0, 0.0))),
+        Vec3::new(4.0, 14.0, 8.0),
+        "a drag writes full Size on its own axis and keeps the others"
     );
 }
 
@@ -93,60 +88,39 @@ fn a_box_room_draws_twelve_edges_and_offers_each_extent() {
 fn a_turned_box_draws_and_drags_along_its_own_axes() {
     let turned = Quat::from_rotation_y(FRAC_PI_2);
     let pose = Pose {
-        position: Vec3::new(0.0, 0.0, 4.0),
+        position: Vec3::new(0.0, 0.0, 3.0),
         rotation: turned,
     };
-    let gizmo = room::room(&a_box(), pose);
-    // The node's X turns to world -Z, and its center goes with it.
+    let gizmo = room::room(Some(&a_box()), pose);
     let center = Vec3::new(0.0, 0.0, 3.0);
-    assert!(near(handle(&gizmo, "BoundsCenter").at, center));
+    // The node's +X turns to world -Z, so half_x = 2 lies at z = 1.0.
     assert!(near(extent(&gizmo, 0).at, center - Vec3::Z * 2.0));
     let along = Ray::new([20.0, 0.0, -5.0], [-1.0, 0.0, 0.0]).unwrap();
-    assert!(near(value(extent(&gizmo, 0), along), Vec3::new(8.0, 3.0, 4.0)));
+    assert!(near(value(extent(&gizmo, 0), along), Vec3::new(16.0, 6.0, 8.0)));
 }
 
 #[test]
-fn the_box_rotation_turns_it_inside_the_node() {
-    let own = Quat::from_rotation_y(FRAC_PI_2);
-    let turned = fields([
-        ("BoundsShape", shape("Box")),
-        ("BoundsHalfExtents", vector([2.0, 3.0, 4.0])),
-        ("BoundsRotation", PropertyValue::quat(own)),
-    ]);
-    let gizmo = room::room(&turned, at(Vec3::ZERO));
-    assert!(near(extent(&gizmo, 0).at, Vec3::Z * -2.0));
-}
-
-#[test]
-fn a_center_moves_across_the_plane_facing_the_pointer_in_the_nodes_space() {
-    let pose = Pose {
-        position: Vec3::new(1.0, 0.0, 0.0),
-        rotation: Quat::from_rotation_y(FRAC_PI_2),
-    };
-    let gizmo = room::room(&a_box(), pose);
-    let center = handle(&gizmo, "BoundsCenter");
-    let moved = value(center, ray_through(center.at + Vec3::Y * 2.0));
-    assert!(near(moved, Vec3::new(1.0, 2.0, 0.0)), "{moved:?}");
-}
-
-#[test]
-fn bounds_with_no_size_draw_what_the_runtime_reads() {
-    let sphere = room::room(&Fields::default(), at(Vec3::ZERO));
+fn unsized_or_global_zone_draws_what_the_runtime_reads() {
+    assert!(room::room(None, at(Vec3::ZERO)).shapes.is_empty());
+    assert!(room::room(Some(&Fields::default()), at(Vec3::ZERO)).shapes.is_empty());
+    let unsized_sphere = fields([("Shape", shape("Sphere"))]);
+    let sphere = room::room(Some(&unsized_sphere), at(Vec3::ZERO));
     assert!(matches!(
         sphere.shapes.as_slice(),
         [ToolShape::WireSphere { center, radius, .. }]
-            if near(Vec3::from_array(*center), Vec3::ZERO) && (*radius - 10.0).abs() < 1e-3
+            if near(Vec3::from_array(*center), Vec3::ZERO) && (*radius - 0.5).abs() < 1e-3
     ));
-    let unsized_box = fields([("BoundsShape", shape("Box"))]);
-    let gizmo = room::room(&unsized_box, at(Vec3::ZERO));
-    assert!(near(extent(&gizmo, 2).at, Vec3::Z * 5.0));
+    let unsized_box = fields([("Shape", shape("Box"))]);
+    let gizmo = room::room(Some(&unsized_box), at(Vec3::ZERO));
+    assert!(near(extent(&gizmo, 2).at, Vec3::Z * 0.5));
 }
 
 #[test]
 fn a_portal_draws_its_bounds_dimmer_as_it_closes() {
+    let zone = fields([("Shape", shape("Sphere")), ("Radius", double(1.0))]);
     let portal = |openness: f64| {
         let authored = fields([("Openness", double(openness))]);
-        gizmo::of(PORTAL, &authored, at(Vec3::ZERO)).expect("a portal has a gizmo")
+        gizmo::of_with_zone(PORTAL, &authored, Some(&zone), at(Vec3::ZERO)).expect("a portal has a gizmo")
     };
     let open = portal(1.0);
     let closed = portal(0.0);
@@ -162,4 +136,5 @@ fn a_portal_draws_its_bounds_dimmer_as_it_closes() {
     };
     assert!(open_color[0] > closed_color[0]);
     assert!(gizmo::of(ROOM, &Fields::default(), at(Vec3::ZERO)).is_some());
+    assert!(gizmo::of_with_zone(ZONE_3D, &zone, Some(&zone), at(Vec3::ZERO)).is_none());
 }

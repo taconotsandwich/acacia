@@ -42,7 +42,7 @@ mod oscillator;
 mod placement;
 mod playback;
 mod preset;
-mod reverb_zones;
+mod rooms;
 mod routing;
 mod schedule;
 mod snapshots;

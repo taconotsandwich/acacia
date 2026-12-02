@@ -430,6 +430,64 @@ impl ZoneSnapshot2D {
             hits: HitStorage::Borrowed(&mut buffer.hits),
         })
     }
+
+    #[doc(hidden)]
+    pub fn raw_rows(&self) -> impl Iterator<Item = RawZoneRow<'_, ZoneGeometry2D>> {
+        self.data.raw_rows()
+    }
+
+    #[doc(hidden)]
+    pub fn raw_override<T>(&self, binding: &ZoneType<T>, profile_slot: usize) -> Result<Option<T>, ZoneError> {
+        self.data.raw_override(binding, profile_slot)
+    }
+}
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct RawZoneRow<'a, G> {
+    pub entity: Entity,
+    pub priority: i32,
+    pub layers: ZoneLayerMask,
+    pub weight: f32,
+    pub blend_distance: f32,
+    pub geometry: Option<&'a Arc<G>>,
+    pub profile_slot: usize,
+}
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+impl<G, B> SnapshotData<G, B> {
+    fn raw_rows(&self) -> impl Iterator<Item = RawZoneRow<'_, G>> {
+        let globals = self.globals.iter().map(|row| RawZoneRow {
+            entity: row.entity,
+            priority: row.priority,
+            layers: ZoneLayerMask::new(row.layers),
+            weight: row.weight,
+            blend_distance: 0.0,
+            geometry: None,
+            profile_slot: row.profile_slot,
+        });
+        let bounded = self.bounded.iter().map(|row| RawZoneRow {
+            entity: row.entity,
+            priority: row.priority,
+            layers: ZoneLayerMask::new(row.layers),
+            weight: row.weight,
+            blend_distance: row.blend_distance,
+            geometry: Some(&row.geometry),
+            profile_slot: row.profile_slot,
+        });
+        globals.chain(bounded)
+    }
+
+    fn raw_override<T>(&self, binding: &ZoneType<T>, profile_slot: usize) -> Result<Option<T>, ZoneError> {
+        crate::resolve::resolve_profile_override(
+            self.registry.as_ref(),
+            &self.inventory,
+            &self.profiles,
+            profile_slot,
+            binding,
+        )
+    }
 }
 
 /// Immutable snapshot of all prepared 3D zones at a monotonic revision.
@@ -483,6 +541,16 @@ impl ZoneSnapshot3D {
             layers,
             hits: HitStorage::Borrowed(&mut buffer.hits),
         })
+    }
+
+    #[doc(hidden)]
+    pub fn raw_rows(&self) -> impl Iterator<Item = RawZoneRow<'_, ZoneGeometry3D>> {
+        self.data.raw_rows()
+    }
+
+    #[doc(hidden)]
+    pub fn raw_override<T>(&self, binding: &ZoneType<T>, profile_slot: usize) -> Result<Option<T>, ZoneError> {
+        self.data.raw_override(binding, profile_slot)
     }
 }
 

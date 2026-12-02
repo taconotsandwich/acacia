@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use glam::{Quat, Vec3};
 use parry3d::math::{Pose, Rotation, Vector};
-use parry3d::query::PointQuery;
+use parry3d::query::{PointQuery, Ray, RayCast};
 use parry3d::shape::{Ball, Capsule, ConvexPolyhedron, Cuboid, Cylinder};
 
 use crate::ZoneError;
@@ -310,6 +310,203 @@ impl ZoneGeometry3D {
             PreparedShape3D::ConvexHull { pose, hull } => hull.aabb(pose),
         };
         Some(ZoneBounds3D::new(from_parry(aabb.mins), from_parry(aabb.maxs)))
+    }
+
+    #[doc(hidden)]
+    pub const MAX_TRAVERSAL_DEPTH: u32 = 32;
+
+    #[doc(hidden)]
+    pub fn is_global(&self) -> bool {
+        matches!(self.shape, PreparedShape3D::Global)
+    }
+
+    #[doc(hidden)]
+    pub fn is_portal_shape(&self) -> bool {
+        matches!(self.shape, PreparedShape3D::Box { .. } | PreparedShape3D::Sphere { .. })
+    }
+
+    #[doc(hidden)]
+    pub fn center(&self) -> Option<Vec3> {
+        match &self.shape {
+            PreparedShape3D::Global => None,
+            PreparedShape3D::Box { pose, .. }
+            | PreparedShape3D::Sphere { pose, .. }
+            | PreparedShape3D::Capsule { pose, .. }
+            | PreparedShape3D::Cylinder { pose, .. }
+            | PreparedShape3D::ConvexHull { pose, .. } => Some(from_parry(pose.translation)),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn box_placement(&self) -> Option<(Vec3, Vec3, Quat)> {
+        if let PreparedShape3D::Box { pose, cuboid } = &self.shape {
+            Some((
+                from_parry(pose.translation),
+                from_parry(cuboid.half_extents),
+                Quat::from_xyzw(pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w),
+            ))
+        } else {
+            None
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn ray_toi(&self, origin: Vec3, dir: Vec3, max_toi: f32, solid: bool) -> Option<f32> {
+        let ray = Ray::new(to_parry(origin), to_parry(dir));
+        match &self.shape {
+            PreparedShape3D::Global => solid.then_some(0.0),
+            PreparedShape3D::Box { pose, cuboid } => cuboid.cast_ray(pose, &ray, max_toi, solid),
+            PreparedShape3D::Sphere { pose, ball } => ball.cast_ray(pose, &ray, max_toi, solid),
+            PreparedShape3D::Capsule { pose, capsule } => capsule.cast_ray(pose, &ray, max_toi, solid),
+            PreparedShape3D::Cylinder { pose, cylinder } => cylinder.cast_ray(pose, &ray, max_toi, solid),
+            PreparedShape3D::ConvexHull { pose, hull } => hull.cast_ray(pose, &ray, max_toi, solid),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn internal_traversal_depth(&self) -> u32 {
+        0
+    }
+
+    #[doc(hidden)]
+    pub fn to_placed(&self) -> PlacedZone3D {
+        let quat = |r: Rotation| [r.x, r.y, r.z, r.w];
+        match &self.shape {
+            PreparedShape3D::Global => PlacedZone3D::Global,
+            PreparedShape3D::Box { pose, cuboid } => PlacedZone3D::Box {
+                translation: from_parry(pose.translation).to_array(),
+                rotation: quat(pose.rotation),
+                half_extents: from_parry(cuboid.half_extents).to_array(),
+            },
+            PreparedShape3D::Sphere { pose, ball } => PlacedZone3D::Sphere {
+                translation: from_parry(pose.translation).to_array(),
+                radius: ball.radius,
+            },
+            PreparedShape3D::Capsule { pose, capsule } => PlacedZone3D::Capsule {
+                translation: from_parry(pose.translation).to_array(),
+                rotation: quat(pose.rotation),
+                radius: capsule.radius,
+                half_height: capsule.half_height(),
+            },
+            PreparedShape3D::Cylinder { pose, cylinder } => PlacedZone3D::Cylinder {
+                translation: from_parry(pose.translation).to_array(),
+                rotation: quat(pose.rotation),
+                radius: cylinder.radius,
+                half_height: cylinder.half_height,
+            },
+            PreparedShape3D::ConvexHull { pose, hull } => PlacedZone3D::ConvexHull {
+                translation: from_parry(pose.translation).to_array(),
+                rotation: quat(pose.rotation),
+                points: hull.points().iter().map(|p| from_parry(*p).to_array()).collect(),
+            },
+        }
+    }
+}
+
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum PlacedZone3D {
+    Global,
+    Box {
+        translation: [f32; 3],
+        rotation: [f32; 4],
+        half_extents: [f32; 3],
+    },
+    Sphere {
+        translation: [f32; 3],
+        radius: f32,
+    },
+    Capsule {
+        translation: [f32; 3],
+        rotation: [f32; 4],
+        radius: f32,
+        half_height: f32,
+    },
+    Cylinder {
+        translation: [f32; 3],
+        rotation: [f32; 4],
+        radius: f32,
+        half_height: f32,
+    },
+    ConvexHull {
+        translation: [f32; 3],
+        rotation: [f32; 4],
+        points: Vec<[f32; 3]>,
+    },
+}
+
+impl PlacedZone3D {
+    #[doc(hidden)]
+    pub fn validate(&self) -> Result<(), ZoneError> {
+        let _ = self.to_geometry()?;
+        Ok(())
+    }
+
+    #[doc(hidden)]
+    pub fn to_geometry(&self) -> Result<ZoneGeometry3D, ZoneError> {
+        match self {
+            Self::Global => Ok(ZoneGeometry3D {
+                shape: PreparedShape3D::Global,
+            }),
+            Self::Box {
+                translation,
+                rotation,
+                half_extents,
+            } => ZoneGeometry3D::prepare(
+                &ZoneShape3D::Box {
+                    size: Vec3::from_array(*half_extents) * 2.0,
+                },
+                Vec3::from_array(*translation),
+                Quat::from_array(*rotation),
+                Vec3::ONE,
+            ),
+            Self::Sphere { translation, radius } => ZoneGeometry3D::prepare(
+                &ZoneShape3D::Sphere { radius: *radius },
+                Vec3::from_array(*translation),
+                Quat::IDENTITY,
+                Vec3::ONE,
+            ),
+            Self::Capsule {
+                translation,
+                rotation,
+                radius,
+                half_height,
+            } => ZoneGeometry3D::prepare(
+                &ZoneShape3D::Capsule {
+                    radius: *radius,
+                    half_height: *half_height,
+                },
+                Vec3::from_array(*translation),
+                Quat::from_array(*rotation),
+                Vec3::ONE,
+            ),
+            Self::Cylinder {
+                translation,
+                rotation,
+                radius,
+                half_height,
+            } => ZoneGeometry3D::prepare(
+                &ZoneShape3D::Cylinder {
+                    radius: *radius,
+                    half_height: *half_height,
+                },
+                Vec3::from_array(*translation),
+                Quat::from_array(*rotation),
+                Vec3::ONE,
+            ),
+            Self::ConvexHull {
+                translation,
+                rotation,
+                points,
+            } => ZoneGeometry3D::prepare(
+                &ZoneShape3D::ConvexHull {
+                    points: points.iter().copied().map(Vec3::from_array).collect(),
+                },
+                Vec3::from_array(*translation),
+                Quat::from_array(*rotation),
+                Vec3::ONE,
+            ),
+        }
     }
 }
 

@@ -432,7 +432,7 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         send: acacia_audio_voice::voice::routing::VoiceSend,
     },
-    SetReverbZones(Box<acacia_audio_spatial::PreparedReverbZones>),
+    SetReverbSends(Box<acacia_audio_spatial::PreparedAudioReverbZones>),
     SetVoiceReverbLevel {
         voice_id: VoiceId,
         level: f32,
@@ -532,6 +532,10 @@ pub enum AudioCommand {
     SetListener {
         index: usize,
         listener: Option<acacia_audio_spatial::AudioListener>,
+    },
+    SetListenerZoneFilter {
+        index: usize,
+        filter: acacia_audio_spatial::ListenerZoneFilter,
     },
     SetVoiceListeners {
         voice_id: VoiceId,

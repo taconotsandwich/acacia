@@ -82,20 +82,81 @@ impl AudioListener {
 
 /// Eight stable slots, initially containing only listener zero at the origin.
 /// Removing the last listener leaves spatial playback silent.
+/// Per-listener zone evaluation dimension and layer filter stored alongside each listener slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListenerZoneFilter {
+    pub dimension: crate::GeometryDimension,
+    pub layers: u32,
+}
+
+impl Default for ListenerZoneFilter {
+    fn default() -> Self {
+        Self {
+            #[cfg(all(feature = "dimension-2d", not(feature = "dimension-3d")))]
+            dimension: crate::GeometryDimension::TwoD,
+            #[cfg(not(all(feature = "dimension-2d", not(feature = "dimension-3d"))))]
+            dimension: crate::GeometryDimension::ThreeD,
+            layers: acacia_zone::ZoneLayerMask::ALL.value(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(
-    try_from = "[Option<AudioListener>; MAX_LISTENERS]",
-    into = "[Option<AudioListener>; MAX_LISTENERS]"
-)]
+#[serde(default)]
+struct ListenerSetWire {
+    slots: [Option<AudioListener>; MAX_LISTENERS],
+    zone_filters: [ListenerZoneFilter; MAX_LISTENERS],
+}
+
+impl Default for ListenerSetWire {
+    fn default() -> Self {
+        let mut slots = [None; MAX_LISTENERS];
+        slots[0] = Some(AudioListener::default());
+        Self {
+            slots,
+            zone_filters: [ListenerZoneFilter::default(); MAX_LISTENERS],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "ListenerSetWire", into = "ListenerSetWire")]
 pub struct ListenerSet {
     slots: [Option<AudioListener>; MAX_LISTENERS],
+    zone_filters: [ListenerZoneFilter; MAX_LISTENERS],
 }
 
 impl Default for ListenerSet {
     fn default() -> Self {
         let mut slots = [None; MAX_LISTENERS];
         slots[0] = Some(AudioListener::default());
-        Self { slots }
+        Self {
+            slots,
+            zone_filters: [ListenerZoneFilter::default(); MAX_LISTENERS],
+        }
+    }
+}
+
+impl TryFrom<ListenerSetWire> for ListenerSet {
+    type Error = AudioError;
+
+    fn try_from(wire: ListenerSetWire) -> Result<Self, Self::Error> {
+        for listener in wire.slots.iter().flatten() {
+            listener.validate()?;
+        }
+        Ok(Self {
+            slots: wire.slots,
+            zone_filters: wire.zone_filters,
+        })
+    }
+}
+
+impl From<ListenerSet> for ListenerSetWire {
+    fn from(listeners: ListenerSet) -> Self {
+        Self {
+            slots: listeners.slots,
+            zone_filters: listeners.zone_filters,
+        }
     }
 }
 
@@ -106,7 +167,10 @@ impl TryFrom<[Option<AudioListener>; MAX_LISTENERS]> for ListenerSet {
         for listener in slots.iter().flatten() {
             listener.validate()?;
         }
-        Ok(Self { slots })
+        Ok(Self {
+            slots,
+            zone_filters: [ListenerZoneFilter::default(); MAX_LISTENERS],
+        })
     }
 }
 
@@ -128,8 +192,23 @@ impl ListenerSet {
             .ok_or_else(|| invalid("listener index must be in 0..8"))?;
         if let Some(listener) = listener {
             listener.validate()?;
+        } else {
+            self.zone_filters[index] = ListenerZoneFilter::default();
         }
         *slot = listener;
+        Ok(())
+    }
+
+    pub fn zone_filter(&self, index: usize) -> ListenerZoneFilter {
+        self.zone_filters.get(index).copied().unwrap_or_default()
+    }
+
+    pub fn set_zone_filter(&mut self, index: usize, filter: ListenerZoneFilter) -> Result<(), AudioError> {
+        let slot = self
+            .zone_filters
+            .get_mut(index)
+            .ok_or_else(|| invalid("listener index must be in 0..8"))?;
+        *slot = filter;
         Ok(())
     }
 

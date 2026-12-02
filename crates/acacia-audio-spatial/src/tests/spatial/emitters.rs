@@ -1,7 +1,8 @@
 use glam::{Quat, Vec3};
 
 use super::*;
-use crate::{AudioListener, AudioPortal, AudioRoom, ListenerBlend, ListenerState, ReverbZoneBounds};
+use crate::spatial::rooms::RoomGraph3D;
+use crate::{AudioListener, AudioPortal, AudioRoom, ListenerBlend, ListenerState};
 
 const FAR_LEFT: Vec3 = Vec3::new(-4.0, 0.0, 0.0);
 const FAR_RIGHT: Vec3 = Vec3::new(4.0, 0.0, 0.0);
@@ -32,8 +33,8 @@ fn listeners(positions: &[Vec3]) -> ListenerSet {
     set
 }
 
-fn empty() -> RoomGraph {
-    RoomGraph::new(&[], &[])
+fn empty() -> RoomGraph3D {
+    RoomGraph3D::new(&[], &[])
 }
 
 fn settings() -> AudioDiffractionSettings {
@@ -128,36 +129,45 @@ fn only_multi_source_adds_taps_and_each_listener_names_its_own() {
     );
 }
 
-fn room(name: &str, center: Vec3) -> AudioRoom {
-    AudioRoom {
-        name: name.into(),
-        bounds: ReverbZoneBounds::Sphere { center, radius: 4.0 },
-        priority: 0,
-        reverb_bus: None,
-        reverb_level: 1.0,
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: None,
-    }
+fn room(name: &str, center: Vec3) -> (AudioRoom, i32, acacia_zone::ZoneGeometry3D) {
+    (
+        AudioRoom {
+            name: name.into(),
+            room_tone: None,
+            room_tone_volume: 1.0,
+            wall_material: None,
+        },
+        0,
+        acacia_zone::ZoneGeometry3D::prepare(
+            &acacia_zone::ZoneShape3D::Sphere { radius: 4.0 },
+            center,
+            glam::Quat::IDENTITY,
+            Vec3::ONE,
+        )
+        .unwrap(),
+    )
 }
 
 #[test]
 fn a_position_in_another_room_is_heard_along_that_rooms_route() {
     let hall = room("Hall", Vec3::ZERO);
     let kitchen = room("Kitchen", Vec3::new(10.0, 0.0, 0.0));
+    let door_geom = acacia_zone::ZoneGeometry3D::prepare(
+        &acacia_zone::ZoneShape3D::Sphere { radius: 0.0001 },
+        Vec3::new(5.0, 0.0, 0.0),
+        glam::Quat::IDENTITY,
+        Vec3::ONE,
+    )
+    .unwrap();
     let door = AudioPortal {
         name: "Door".into(),
-        bounds: ReverbZoneBounds::Sphere {
-            center: Vec3::new(5.0, 0.0, 0.0),
-            radius: 0.0001,
-        },
         front_room: Some("Hall".into()),
         back_room: Some("Kitchen".into()),
         openness: 0.5,
     };
-    let graph = RoomGraph::new(
-        &[(&hall, hall.bounds), (&kitchen, kitchen.bounds)],
-        &[(&door, door.bounds)],
+    let graph = RoomGraph3D::new(
+        &[(&hall.0, hall.1, &hall.2), (&kitchen.0, kitchen.1, &kitchen.2)],
+        &[(&door, &door_geom)],
     );
     let in_hall = Vec3::new(-2.0, 0.0, 0.0);
     let in_kitchen = Vec3::new(12.0, 0.0, 0.0);
@@ -174,7 +184,7 @@ fn a_position_in_another_room_is_heard_along_that_rooms_route() {
     close(taps[0].path.offset, route.offset + (in_kitchen - voice));
 
     // With no way through, that position is silent and needs no tap.
-    let walled_off = RoomGraph::new(&[(&hall, hall.bounds), (&kitchen, kitchen.bounds)], &[]);
+    let walled_off = RoomGraph3D::new(&[(&hall.0, hall.1, &hall.2), (&kitchen.0, kitchen.1, &kitchen.2)], &[]);
     assert_eq!(walled_off.path(in_kitchen, listener, &settings()).unwrap().gain, 0.0);
     let mut taps = Vec::new();
     walled_off.emitter_taps(voice, &multi, 0, listener, &settings(), &mut taps);

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use acacia_editor_rs::{PropertyValue, value::Value};
-use glam::{Quat, Vec3, Vec4};
+use glam::Vec3;
 
 use super::handle::FieldValue;
 
@@ -58,18 +58,6 @@ impl Fields {
             return Vec::new();
         };
         items.iter().map(|item| item.as_vec3().unwrap_or(Vec3::ZERO)).collect()
-    }
-
-    /// The unit rotation at `path`; none for a field without a length.
-    pub(crate) fn quaternion(&self, path: &str) -> Quat {
-        self.0
-            .get(path)
-            .and_then(PropertyValue::as_quat)
-            .map_or(Quat::IDENTITY, |q| {
-                Vec4::from_array(q.to_array())
-                    .try_normalize()
-                    .map_or(Quat::IDENTITY, Quat::from_vec4)
-            })
     }
 }
 

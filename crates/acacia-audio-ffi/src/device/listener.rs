@@ -38,9 +38,12 @@ trait AudioListenerFields: acacia_ecs::Component {
     const NAME: &'static str;
     /// Overlay keys, indexed by `Field`.
     const KEYS: [&'static str; 3];
+    const ZONE_LAYERS_KEY: &'static str;
 
     fn field(&self, field: Field) -> f32;
     fn set_field(&mut self, field: Field, value: f32);
+    fn zone_layers(&self) -> u32;
+    fn set_zone_layers(&mut self, layers: u32);
 }
 
 macro_rules! audio_listener_fields {
@@ -52,6 +55,7 @@ macro_rules! audio_listener_fields {
                 concat!($prefix, ".index"),
                 concat!($prefix, ".weight"),
             ];
+            const ZONE_LAYERS_KEY: &'static str = concat!($prefix, ".zone_layers");
 
             fn field(&self, field: Field) -> f32 {
                 match field {
@@ -67,6 +71,14 @@ macro_rules! audio_listener_fields {
                     Field::Index => self.index = value as u8,
                     Field::Weight => self.weight = value,
                 }
+            }
+
+            fn zone_layers(&self) -> u32 {
+                self.zone_layers.value()
+            }
+
+            fn set_zone_layers(&mut self, layers: u32) {
+                self.zone_layers = acacia_audio_spatial::ZoneLayerMask::new(layers);
             }
         }
     };
@@ -144,6 +156,81 @@ fn audio_listener_set<T: AudioListenerFields>(entity: FfiEntity, field: Field, v
     })
 }
 
+fn audio_listener_get_zone_layers<T: AudioListenerFields>(
+    entity: FfiEntity,
+    out_layers: acacia_scripting_core::abi::Out<'_, u32>,
+) -> StatusCode {
+    if out_layers.is_null() {
+        return acacia_scripting_core::error_buffer::report(
+            "out_layers",
+            acacia_scripting_core::abi::ArgError::Null { len: None },
+        );
+    }
+    let e = acacia_core::Entity::from(entity);
+    with_world(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(listener) = world.get_component::<T>(e) else {
+            set_last_error("entity does not have audio listener component");
+            return StatusCode::ComponentNotFound;
+        };
+        let value = if script_commands::is_deferred() {
+            script_commands::overlay_get_value::<u32>(e, T::ZONE_LAYERS_KEY).unwrap_or_else(|| listener.zone_layers())
+        } else {
+            listener.zone_layers()
+        };
+        out_layers.write(value);
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+fn audio_listener_set_zone_layers<T: AudioListenerFields>(entity: FfiEntity, layers: u32) -> StatusCode {
+    let e = acacia_core::Entity::from(entity);
+    let status = if script_commands::is_deferred() {
+        with_world(|world| {
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<T>(e).is_none() {
+                set_last_error(&format!("entity does not have {} component", T::NAME));
+                return StatusCode::ComponentNotFound;
+            }
+            script_commands::overlay_record_value(e, T::ZONE_LAYERS_KEY, layers);
+            script_commands::push_world_command(move |world| {
+                if let Some(listener) = world.get_component_mut::<T>(e) {
+                    listener.set_zone_layers(layers);
+                }
+            });
+            StatusCode::Ok
+        })
+    } else {
+        with_world_mut(|world| {
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if let Some(listener) = world.get_component_mut::<T>(e) {
+                listener.set_zone_layers(layers);
+                StatusCode::Ok
+            } else {
+                set_last_error(&format!("entity does not have {} component", T::NAME));
+                StatusCode::ComponentNotFound
+            }
+        })
+    };
+    status.unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
 /// Get the AudioListener3D volume for an entity.
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -192,6 +279,25 @@ pub extern "C" fn acacia_audio_listener3d_set_weight(entity: FfiEntity, weight: 
     audio_listener_set::<AudioListener3D>(entity, Field::Weight, weight)
 }
 
+/// Get the AudioListener3D zone layer mask for an entity.
+#[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener3d_get_zone_layers(
+    entity: FfiEntity,
+    out_layers: acacia_scripting_core::abi::Out<'_, u32>,
+) -> StatusCode {
+    audio_listener_get_zone_layers::<AudioListener3D>(entity, out_layers)
+}
+
+/// Set the AudioListener3D zone layer mask for an entity.
+#[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener3d_set_zone_layers(entity: FfiEntity, layers: u32) -> StatusCode {
+    audio_listener_set_zone_layers::<AudioListener3D>(entity, layers)
+}
+
 /// Get the AudioListener2D volume for an entity.
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -238,4 +344,23 @@ pub extern "C" fn acacia_audio_listener2d_get_weight(entity: FfiEntity) -> f32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_weight(entity: FfiEntity, weight: f32) -> StatusCode {
     audio_listener_set::<AudioListener2D>(entity, Field::Weight, weight)
+}
+
+/// Get the AudioListener2D zone layer mask for an entity.
+#[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener2d_get_zone_layers(
+    entity: FfiEntity,
+    out_layers: acacia_scripting_core::abi::Out<'_, u32>,
+) -> StatusCode {
+    audio_listener_get_zone_layers::<AudioListener2D>(entity, out_layers)
+}
+
+/// Set the AudioListener2D zone layer mask for an entity.
+#[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener2d_set_zone_layers(entity: FfiEntity, layers: u32) -> StatusCode {
+    audio_listener_set_zone_layers::<AudioListener2D>(entity, layers)
 }

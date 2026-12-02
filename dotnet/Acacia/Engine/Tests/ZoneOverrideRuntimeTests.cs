@@ -206,4 +206,59 @@ public sealed class ZoneOverrideRuntimeTests
             Assert.DoesNotContain(ZoneOverrideRegistry.Schemas, s => s.TypeName == "acacia.tests.DeclaredOnly");
         });
     }
+
+    [Fact]
+    public void AudioReverbSendRegistersFromZoneOverridesAndRoundTripsWithZoneProfile()
+    {
+        var schema = AudioReverbSend.Schema;
+        Assert.Equal("acacia.audio.ReverbSend", schema.TypeName);
+        Assert.Equal(ZoneResolveMode.Normalized, schema.ResolveMode);
+        Assert.Equal(4, schema.Fields.Count);
+        Assert.Equal("bus", schema.Fields[0].Name);
+        Assert.Equal(ZoneValueKind.NameReference, schema.Fields[0].ValueKind);
+        Assert.Equal("audio.bus", schema.Fields[0].NameScope);
+        Assert.Equal(ZoneBlend.Step, schema.Fields[0].Blend);
+        Assert.Equal("level", schema.Fields[1].Name);
+        Assert.Equal(ZoneValueKind.F32, schema.Fields[1].ValueKind);
+        Assert.Equal(ZoneBlend.Lerp, schema.Fields[1].Blend);
+        Assert.Equal(0.0, schema.Fields[1].Range!.Value.Min);
+        Assert.Null(schema.Fields[1].Range!.Value.Max);
+        Assert.Equal("listener_mask", schema.Fields[2].Name);
+        Assert.Equal(ZoneValueKind.U32, schema.Fields[2].ValueKind);
+        Assert.Equal(0.0, schema.Fields[2].Range!.Value.Min);
+        Assert.Equal(255.0, schema.Fields[2].Range!.Value.Max);
+        Assert.Equal("fade_seconds", schema.Fields[3].Name);
+        Assert.Equal(ZoneValueKind.F32, schema.Fields[3].ValueKind);
+        Assert.Equal(0.0, schema.Fields[3].Range!.Value.Min);
+        Assert.Equal(60.0, schema.Fields[3].Range!.Value.Max);
+
+        WithTestWorld(() =>
+        {
+            using (var batch = ZoneOverrideRegistry.BeginRegistration("acacia-audio-spatial-test"))
+            {
+                using var _s = batch.Register<AudioReverbSend>();
+                batch.Commit();
+            }
+
+            global::Acacia.Engine.ZoneOverrides.Register();
+            using var reverb = ZoneOverrideRegistry.Register<AudioReverbSend>();
+            var send = new AudioReverbSend
+            {
+                Bus = ZoneValue<string>.Set("HallVerb"),
+                Level = ZoneValue<float>.Set(2.5f),
+                ListenerMask = ZoneValue<uint>.Set(0x0Fu),
+                FadeSeconds = ZoneValue<float>.Set(0.25f),
+            };
+            using var profile = new ZoneProfile().With(reverb, send);
+            profile.Validate();
+
+            byte[] encoded = profile.Encode();
+            using var decoded = ZoneProfile.Decode(encoded);
+            var roundtripped = Assert.IsType<AudioReverbSend>(decoded.Get(reverb));
+            Assert.Equal("HallVerb", roundtripped.Bus.Value);
+            Assert.Equal(2.5f, roundtripped.Level.Value);
+            Assert.Equal(0x0Fu, roundtripped.ListenerMask.Value);
+            Assert.Equal(0.25f, roundtripped.FadeSeconds.Value);
+        });
+    }
 }

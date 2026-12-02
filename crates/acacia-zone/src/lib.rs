@@ -40,11 +40,20 @@ mod zone3d;
 pub use error::{ZoneError, ZoneErrorCode};
 pub use field_block::ZoneFieldBlock;
 #[cfg(feature = "dimension-2d")]
+#[doc(hidden)]
+pub use geometry2d::PlacedZone2D;
+#[cfg(feature = "dimension-2d")]
 pub use geometry2d::{ZoneBounds2D, ZoneGeometry2D, ZoneProjection2D, ZoneShape2D};
+#[cfg(feature = "dimension-3d")]
+#[doc(hidden)]
+pub use geometry3d::PlacedZone3D;
 #[cfg(feature = "dimension-3d")]
 pub use geometry3d::{ZoneBounds3D, ZoneGeometry3D, ZoneProjection3D, ZoneShape3D};
 pub use layer_mask::ZoneLayerMask;
 pub use profile::ZoneProfile;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[doc(hidden)]
+pub use query::RawZoneRow;
 pub use query::{ZoneContribution, ZoneDimension, ZoneQuery, ZoneQueryBuffer};
 #[cfg(feature = "dimension-2d")]
 pub use query::{ZoneQuery2D, ZoneSnapshot2D};

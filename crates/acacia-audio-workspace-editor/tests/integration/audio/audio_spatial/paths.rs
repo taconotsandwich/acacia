@@ -20,17 +20,31 @@ const GONE_REFERENCE: &str = "project://assets/audio/gone.acaciadata";
 /// listener in the yard.
 fn scene(session: &mut EditorSession) {
     for (name, at) in [("Hall", HALL), ("Yard", YARD)] {
-        let room = &[("Name", name), ("BoundsRadius", "10")];
-        place(session, name, "AudioRoom", at, room);
+        place_with(
+            session,
+            name,
+            at,
+            &[
+                ("AudioRoom", &[("Name", name)]),
+                ("Zone3D", &[("Shape", "Sphere"), ("Radius", "10")]),
+            ],
+        );
     }
     let door = &[
         ("Name", "door"),
-        ("BoundsRadius", "1"),
         ("FrontRoom", "Hall"),
         ("BackRoom", "Yard"),
         ("Openness", "1"),
     ];
-    place(session, "door", "AudioPortal", DOOR, door);
+    place_with(
+        session,
+        "door",
+        DOOR,
+        &[
+            ("AudioPortal", door),
+            ("Zone3D", &[("Shape", "Sphere"), ("Radius", "1")]),
+        ],
+    );
     place(session, "voice", "AudioSource3D", HALL, &[]);
     place(session, "ear", "AudioListener3D", YARD, &[]);
 }

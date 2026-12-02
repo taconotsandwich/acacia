@@ -3,7 +3,7 @@
 /// `acacia-node` is only in the graph on the dimension features, so the derive
 /// that generates this component's registration is spelled on the same
 /// condition as the module that registers it.
-#[derive(Debug, Clone, acacia_ecs::Component)]
+#[derive(Debug, Clone, PartialEq, acacia_ecs::Component)]
 #[cfg_attr(
     any(feature = "dimension-2d", feature = "dimension-3d"),
     derive(acacia_node::NodeComponent),
@@ -40,6 +40,14 @@ pub struct AudioListener3D {
         )
     )]
     pub volume: f32,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "ZoneLayers",
+            group = crate::spatial::listeners::descriptors::ListenerZoneLayersKey
+        )
+    )]
+    pub zone_layers: acacia_zone::ZoneLayerMask,
 }
 
 impl Default for AudioListener3D {
@@ -48,12 +56,13 @@ impl Default for AudioListener3D {
             index: 0,
             weight: 1.0,
             volume: 1.0,
+            zone_layers: acacia_zone::ZoneLayerMask::ALL,
         }
     }
 }
 
 /// The volume every voice a 2D listener hears is scaled by.
-#[derive(Debug, Clone, acacia_ecs::Component)]
+#[derive(Debug, Clone, PartialEq, acacia_ecs::Component)]
 #[cfg_attr(
     any(feature = "dimension-2d", feature = "dimension-3d"),
     derive(acacia_node::NodeComponent),
@@ -90,6 +99,14 @@ pub struct AudioListener2D {
         )
     )]
     pub volume: f32,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "ZoneLayers",
+            group = crate::spatial::listeners::descriptors::ListenerZoneLayersKey
+        )
+    )]
+    pub zone_layers: acacia_zone::ZoneLayerMask,
 }
 
 impl Default for AudioListener2D {
@@ -98,6 +115,7 @@ impl Default for AudioListener2D {
             index: 0,
             weight: 1.0,
             volume: 1.0,
+            zone_layers: acacia_zone::ZoneLayerMask::ALL,
         }
     }
 }

@@ -199,6 +199,9 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
             Self::SetListener { index, listener } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetListener { index, listener }
             }
+            Self::SetListenerZoneFilter { index, filter } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetListenerZoneFilter { index, filter }
+            }
             Self::SetVoiceListeners { voice_id, selection } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceListeners { voice_id, selection }
             }

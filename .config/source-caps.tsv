@@ -1102,8 +1102,6 @@ dotnet/Acacia/Engine/AudioProcessorThunks.cs	-	4
 dotnet/Acacia/Engine/AudioProcessors.cs	-	5
 dotnet/Acacia/Engine/AudioRecording.cs	-	9
 dotnet/Acacia/Engine/AudioRendering.cs	-	1
-dotnet/Acacia/Engine/AudioReverbZoneOptions.cs	-	2
-dotnet/Acacia/Engine/AudioReverbZones.cs	-	6
 dotnet/Acacia/Engine/AudioSchedule.cs	-	1
 dotnet/Acacia/Engine/AudioSnapshotAsset.cs	-	3
 dotnet/Acacia/Engine/AudioSnapshots.cs	-	6
@@ -1378,7 +1376,6 @@ dotnet/Acacia/Engine/Tests/AudioPlayOptionsTests.cs	-	7
 dotnet/Acacia/Engine/Tests/AudioPresetTests.cs	-	13
 dotnet/Acacia/Engine/Tests/AudioProcessorTests.cs	-	2
 dotnet/Acacia/Engine/Tests/AudioRecordingTests.cs	-	2
-dotnet/Acacia/Engine/Tests/AudioReverbZoneTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioScheduleTests.cs	-	2
 dotnet/Acacia/Engine/Tests/AudioSnapshotApiTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioSourceGraphCompositionTests.cs	-	4

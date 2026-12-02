@@ -1,9 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_core::{Asset, AssetId, Color};
 use acacia_scripting_core::zone_schema_records::ZoneSchemaDeclaration;
-#[cfg(feature = "acacia-rendering3d")]
+#[cfg(any(feature = "acacia-rendering3d", feature = "acacia-audio"))]
 use acacia_zone::ZoneOverride;
 use acacia_zone::{
     ZoneBlend, ZoneEnumValue, ZoneFieldSchema, ZoneFieldValue, ZoneOverrideRegistry, ZoneProfile, ZoneRange,
@@ -23,6 +23,7 @@ const ENGINE_OWNERS: &[&str] = &[
     "acacia-material",
     "acacia-render3d",
     "acacia-environment",
+    "acacia-audio-spatial",
 ];
 
 pub(super) struct PackedZoneProfile {
@@ -89,7 +90,20 @@ pub(super) fn validate_zone_profile_payload(
     }))
 }
 
+fn project_audio_bus_names(ctx: &BuildContext) -> Result<HashSet<String>, CliError> {
+    let config_path = ctx
+        .project_dir
+        .join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG);
+    if !config_path.is_file() {
+        return Ok(HashSet::from(["Master".to_owned()]));
+    }
+    let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)
+        .map_err(|err| CliError::Other(err.to_string()))?;
+    Ok(buses.into_iter().map(|entry| entry.name).collect())
+}
+
 pub(super) fn validate_zone_profile_dependencies(
+    ctx: &BuildContext,
     registry: &ZoneOverrideRegistry,
     profiles: &[PackedZoneProfile],
     packed_asset_types: &HashMap<AssetId, String>,
@@ -98,6 +112,7 @@ pub(super) fn validate_zone_profile_dependencies(
         return Ok(());
     }
     let schemas = registry.schemas();
+    let mut audio_bus_names: Option<HashSet<String>> = None;
     for entry in profiles {
         for schema in &schemas {
             let asset_fields: Vec<_> = schema
@@ -105,7 +120,14 @@ pub(super) fn validate_zone_profile_dependencies(
                 .iter()
                 .filter(|field| field.value_kind == ZoneValueKind::AssetReference)
                 .collect();
-            if asset_fields.is_empty() {
+            let bus_fields: Vec<_> = schema
+                .fields
+                .iter()
+                .filter(|field| {
+                    field.value_kind == ZoneValueKind::NameReference && field.name_scope.as_deref() == Some("audio.bus")
+                })
+                .collect();
+            if asset_fields.is_empty() && bus_fields.is_empty() {
                 continue;
             }
             let binding = registry
@@ -140,6 +162,34 @@ pub(super) fn validate_zone_profile_dependencies(
                     return Err(CliError::Other(format!(
                         "zone profile '{}' field '{}.{}' requires asset type '{expected}', but asset {target_id} \
                          has type '{actual}'",
+                        entry.path, schema.type_name, field.name
+                    )));
+                }
+            }
+            for field in bus_fields {
+                let value = block
+                    .get(&field.name)
+                    .map_err(|err| CliError::Other(format!("zone profile '{}': {err}", entry.path)))?;
+                let ZoneFieldValue::NameReference(bus_name) = value.value else {
+                    continue;
+                };
+                let trimmed = bus_name.trim();
+                if trimmed.is_empty() {
+                    return Err(CliError::Other(format!(
+                        "zone profile '{}' field '{}.{}' requires a non-empty audio bus name",
+                        entry.path, schema.type_name, field.name
+                    )));
+                }
+                let valid_buses = match &audio_bus_names {
+                    Some(names) => names,
+                    None => {
+                        audio_bus_names = Some(project_audio_bus_names(ctx)?);
+                        audio_bus_names.as_ref().expect("populated audio bus names")
+                    }
+                };
+                if !valid_buses.contains(trimmed) {
+                    return Err(CliError::Other(format!(
+                        "zone profile '{}' field '{}.{}' references unknown audio bus '{trimmed}'",
                         entry.path, schema.type_name, field.name
                     )));
                 }
@@ -204,17 +254,23 @@ fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
             .map_err(|e| zone_err("commit acacia-environment zone schemas", e))?;
     }
 
+    #[cfg(feature = "acacia-audio")]
+    if ctx.engine_packages.contains("acacia-audio") {
+        register_pair::<acacia_audio::AudioReverbSend>(registry, "acacia-audio-spatial")?;
+    }
+
     #[cfg(not(any(
         feature = "acacia-post",
         feature = "acacia-rendering3d",
-        feature = "acacia-environment3d"
+        feature = "acacia-environment3d",
+        feature = "acacia-audio"
     )))]
     let _ = (registry, ctx);
 
     Ok(())
 }
 
-#[cfg(feature = "acacia-rendering3d")]
+#[cfg(any(feature = "acacia-rendering3d", feature = "acacia-audio"))]
 fn register_pair<T: ZoneOverride>(registry: &ZoneOverrideRegistry, owner: &str) -> Result<(), CliError> {
     let batch = registry
         .begin_registration(owner)

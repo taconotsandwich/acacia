@@ -82,13 +82,15 @@ fn check_binding_epoch<T>(
 fn lookup_block<'p, T>(
     snap_inventory: &Inventory,
     profiles: &'p [CompiledProfile],
-    hit: &RawZoneHit,
+    profile_slot: usize,
     binding: &ZoneType<T>,
     current_epoch: u64,
     current_slot: usize,
 ) -> Result<Option<&'p ZoneFieldBlock>, ZoneError> {
     let schema = binding.schema_unchecked();
-    let profile = &profiles[hit.profile_slot];
+    let Some(profile) = profiles.get(profile_slot) else {
+        return Ok(None);
+    };
     let slot = if profile.inventory_epoch == current_epoch {
         Some(current_slot)
     } else {
@@ -107,6 +109,29 @@ fn lookup_block<'p, T>(
     Ok(Some(block))
 }
 
+pub(crate) fn resolve_profile_override<T>(
+    snap_registry: Option<&Arc<std::sync::RwLock<crate::registry::RegistryState>>>,
+    snap_inventory: &Inventory,
+    profiles: &[CompiledProfile],
+    profile_slot: usize,
+    binding: &ZoneType<T>,
+) -> Result<Option<T>, ZoneError> {
+    let schema = binding.schema_unchecked();
+    let (current_epoch, current_slot) = check_binding_epoch(snap_registry, binding, schema)?;
+    let Some(block) = lookup_block(
+        snap_inventory,
+        profiles,
+        profile_slot,
+        binding,
+        current_epoch,
+        current_slot,
+    )?
+    else {
+        return Ok(None);
+    };
+    binding.decode_block_ref(block).map(Some)
+}
+
 pub(crate) fn collect_contributions<T>(
     snap_registry: Option<&Arc<std::sync::RwLock<crate::registry::RegistryState>>>,
     snap_inventory: &Inventory,
@@ -119,7 +144,15 @@ pub(crate) fn collect_contributions<T>(
     let (current_epoch, current_slot) = check_binding_epoch(snap_registry, binding, schema)?;
     let mut contributions = Vec::with_capacity(hits.len());
     for hit in hits {
-        let Some(block) = lookup_block(snap_inventory, profiles, hit, binding, current_epoch, current_slot)? else {
+        let Some(block) = lookup_block(
+            snap_inventory,
+            profiles,
+            hit.profile_slot,
+            binding,
+            current_epoch,
+            current_slot,
+        )?
+        else {
             continue;
         };
         let value = binding.decode_block_ref(block)?;
@@ -214,7 +247,15 @@ pub(crate) fn resolve_contributions<T>(
     if schema.resolve_mode == ZoneResolveMode::Ordered && eligibility.is_none() {
         let mut any_hit = false;
         for hit in hits {
-            let Some(block) = lookup_block(snap_inventory, profiles, hit, binding, current_epoch, current_slot)? else {
+            let Some(block) = lookup_block(
+                snap_inventory,
+                profiles,
+                hit.profile_slot,
+                binding,
+                current_epoch,
+                current_slot,
+            )?
+            else {
                 continue;
             };
             any_hit = true;
@@ -228,7 +269,15 @@ pub(crate) fn resolve_contributions<T>(
 
     let mut matched = Vec::with_capacity(hits.len());
     for hit in hits {
-        let Some(block) = lookup_block(snap_inventory, profiles, hit, binding, current_epoch, current_slot)? else {
+        let Some(block) = lookup_block(
+            snap_inventory,
+            profiles,
+            hit.profile_slot,
+            binding,
+            current_epoch,
+            current_slot,
+        )?
+        else {
             continue;
         };
         if let Some(predicate) = eligibility {

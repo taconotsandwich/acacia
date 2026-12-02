@@ -89,6 +89,40 @@ impl DescriptorFieldGroup for ListenerIndexKey {
     }
 }
 
+/// A listener's zone layer bitmask, defaulting to all layers (`u32::MAX`).
+pub struct ListenerZoneLayersKey;
+
+impl DescriptorFieldGroup for ListenerZoneLayersKey {
+    type Value = acacia_zone::ZoneLayerMask;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        #[cfg(feature = "authoring")]
+        let descriptor = {
+            let mut descriptor = desc::field_descriptor!(field.to_string(), _display.to_string(), desc::FieldType::U32);
+            descriptor.attributes.push(desc::FieldAttribute::marker("ZoneLayers"));
+            descriptor
+        };
+        #[cfg(not(feature = "authoring"))]
+        let descriptor = desc::field_descriptor!(field.to_string(), _display.to_string(), desc::FieldType::U32);
+        vec![descriptor]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), Value::Integer(i64::from(value.value())));
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(acacia_zone::ZoneLayerMask::ALL);
+        };
+        let raw = value
+            .as_integer()
+            .and_then(|bits| u32::try_from(bits).ok())
+            .ok_or_else(|| field_error(component, field, "must be an unsigned 32-bit layer mask"))?;
+        Ok(acacia_zone::ZoneLayerMask::new(raw))
+    }
+}
+
 /// Register the node descriptor and codecs for `AudioListener3D`.
 ///
 /// `#[derive(NodeComponent)]` on the component builds the registration from its
