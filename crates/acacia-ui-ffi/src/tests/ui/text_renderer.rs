@@ -1,6 +1,5 @@
 use super::*;
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::types::FfiColor;
 
 /// What the FFI reports for the text renderer on `entity`.
 fn renderer_of(entity: FfiEntity) -> Result<FfiTextRenderer, StatusCode> {
@@ -18,12 +17,7 @@ fn data() -> FfiTextRenderer {
     FfiTextRenderer {
         font_id: [0; 16],
         font_size: 24.0,
-        color: FfiColor {
-            r: 1.0,
-            g: 1.0,
-            b: 1.0,
-            a: 1.0,
-        },
+        color: acacia_core::Color::WHITE,
         sort_layer: 1,
         sort_order: 0,
         visible: 1,

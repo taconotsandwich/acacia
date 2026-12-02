@@ -11,7 +11,7 @@ fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {
         scope.with_mut(|world| {
             world.add_component(e, SpriteRenderer::new(acacia_loader::Handle::new(AssetId::new())));
         });
-        let first = FfiColor {
+        let first = Color {
             r: 0.25,
             g: 0.5,
             b: 0.75,
@@ -31,7 +31,7 @@ fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {
 
         enter_deferred();
         begin_script_overlay();
-        let transparent_red = FfiColor {
+        let transparent_red = Color {
             r: 1.0,
             g: 0.0,
             b: 0.0,
@@ -73,7 +73,7 @@ fn invalid_color_and_missing_renderer_never_enqueue_a_write() {
                 channels[index] = channel;
                 let [r, g, b, a] = channels;
                 assert_eq!(
-                    acacia_render2d_sprite_renderer_set_color(entity, Some(&FfiColor { r, g, b, a })),
+                    acacia_render2d_sprite_renderer_set_color(entity, Some(&Color { r, g, b, a })),
                     StatusCode::InvalidArgument
                 );
                 assert_eq!(
@@ -82,7 +82,7 @@ fn invalid_color_and_missing_renderer_never_enqueue_a_write() {
                 );
             }
         }
-        let color = FfiColor {
+        let color = Color {
             r: 1.0,
             g: 1.0,
             b: 1.0,

@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_core::{Asset, AssetId, Entity};
+use acacia_core::{Asset, AssetId, Color, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::abi::Out;
@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::world_ptr::{enter_world, with_world};
 use acacia_scripting_core::script_commands::{
     DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
 };
-use acacia_scripting_core::{FfiColor, FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::terrain2d::{
     ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
 };
@@ -163,7 +163,7 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
     let (mut app, entity) = setup();
     let points = square(7.0);
     let native = native_points(&points);
-    let color = FfiColor {
+    let color = Color {
         r: 0.25,
         g: 0.5,
         b: 0.75,
@@ -184,7 +184,7 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
             callback(world, || {
                 assert_eq!(read_points(ffi_entity), square(4.0));
                 assert_eq!(acacia_terrain2d_set_color(ffi_entity, Some(&color)), StatusCode::Ok);
-                let mut observed = FfiColor {
+                let mut observed = Color {
                     r: -1.0,
                     g: -1.0,
                     b: -1.0,

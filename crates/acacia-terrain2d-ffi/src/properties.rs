@@ -1,10 +1,7 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
 use acacia_loader::Handle;
 use acacia_scripting_core::abi::{IdIn, IdOut, In, Out, required};
-use acacia_scripting_core::{
-    StatusCode, report,
-    types::{FfiColor, FfiEntity},
-};
+use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 use acacia_terrain::terrain2d::TerrainError;
 
 use crate::access::{get_property, mutate};
@@ -216,21 +213,17 @@ pub extern "C" fn acacia_terrain2d_set_profile(entity: FfiEntity, value: IdIn<'_
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_color(entity: FfiEntity, out_value: Out<'_, FfiColor>) -> StatusCode {
-    get_property(entity, out_value, |terrain| {
-        let acacia_core::Color { r, g, b, a } = terrain.color;
-        FfiColor { r, g, b, a }
-    })
+pub extern "C" fn acacia_terrain2d_get_color(entity: FfiEntity, out_value: Out<'_, Color>) -> StatusCode {
+    get_property(entity, out_value, |terrain| terrain.color)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_set_color(entity: FfiEntity, value: In<'_, FfiColor>) -> StatusCode {
-    let value = match required(value) {
+pub extern "C" fn acacia_terrain2d_set_color(entity: FfiEntity, value: In<'_, Color>) -> StatusCode {
+    let color = match required(value) {
         Ok(value) => *value,
         Err(err) => return report("value", err),
     };
-    let color = acacia_core::Color::new(value.r, value.g, value.b, value.a);
     mutate(entity, move |terrain| {
         terrain.color = color;
         Ok(())

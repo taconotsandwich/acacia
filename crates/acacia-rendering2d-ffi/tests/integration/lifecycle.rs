@@ -71,7 +71,7 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
             acacia_render2d_sprite_renderer_set_sorting_order(entity, 42),
             StatusCode::Ok
         );
-        let color = FfiColor {
+        let color = Color {
             r: 1.0,
             g: 0.0,
             b: 0.0,

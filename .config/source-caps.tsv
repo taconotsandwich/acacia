@@ -1641,7 +1641,7 @@ dotnet/Acacia/Engine/Tweening/TweenSettings.cs	-	3
 dotnet/Acacia/Engine/Tweening/TweenTarget.cs	-	18
 dotnet/Acacia/Engine/Tweening/TweenTargets.Camera.cs	-	2
 dotnet/Acacia/Engine/Tweening/TweenTargets.Material.cs	-	1
-dotnet/Acacia/Engine/UI/TextRenderer.cs	-	7
+dotnet/Acacia/Engine/UI/TextRenderer.cs	-	6
 dotnet/Acacia/Engine/UI/UIActionBatchDecoder.cs	-	2
 dotnet/Acacia/Engine/UI/UICanvas.cs	-	3
 dotnet/Acacia/Engine/UI/UICollectionRecord.cs	-	2

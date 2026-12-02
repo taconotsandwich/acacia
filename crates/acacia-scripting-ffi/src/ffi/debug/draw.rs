@@ -1,7 +1,7 @@
+use acacia_core::Color;
 use acacia_ecs::resource::Resource;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
 /// A debug draw line with color and lifetime.
@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiVec3, StatusCode};
 pub struct DebugLine {
     pub from: FfiVec3,
     pub to: FfiVec3,
-    pub color: FfiColor,
+    pub color: Color,
     pub duration: f32,
 }
 
@@ -25,7 +25,7 @@ fn vec3_is_finite(v: FfiVec3) -> bool {
     v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
-fn color_is_unit(color: FfiColor) -> bool {
+fn color_is_unit(color: Color) -> bool {
     [color.r, color.g, color.b, color.a]
         .into_iter()
         .all(|component| component.is_finite() && (0.0..=1.0).contains(&component))
@@ -37,7 +37,7 @@ fn color_is_unit(color: FfiColor) -> bool {
 /// for `duration` seconds (0 = single frame).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_debug_draw_line(from: FfiVec3, to: FfiVec3, color: FfiColor, duration: f32) -> StatusCode {
+pub extern "C" fn acacia_debug_draw_line(from: FfiVec3, to: FfiVec3, color: Color, duration: f32) -> StatusCode {
     if !vec3_is_finite(from) {
         set_last_error("debug line start must contain only finite values");
         return StatusCode::InvalidArgument;

@@ -86,3 +86,44 @@ fn function_pointer_param_is_a_typed_unmanaged_pointer_in_an_unsafe_method() {
     assert!(content.contains("    private static partial byte acacia_stop_native(ulong context);\n"));
     assert!(content.contains("    internal static byte acacia_stop(ulong context)\n"));
 }
+
+#[test]
+fn manually_defined_mathematics_color_is_not_redeclared_and_imports_its_namespace() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "Color"
+            kind = "struct"
+            namespace = "Acacia.Engine.Mathematics"
+            fields = [
+                { name = "r", type = "f32" },
+                { name = "g", type = "f32" },
+                { name = "b", type = "f32" },
+                { name = "a", type = "f32" },
+            ]
+
+            [[types]]
+            name = "FfiTextRenderer"
+            kind = "struct"
+            fields = [
+                { name = "color", type = "Color" },
+            ]
+        "#,
+    )
+    .unwrap();
+
+    let files = emit_csharp_ffi_types(&model);
+    let (_, content) = &files[0];
+
+    assert!(!content.contains("struct Color"));
+    assert!(content.contains(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n\
+         using Acacia.Engine.Mathematics;\n\
+         #endif\n"
+    ));
+    assert!(content.contains("    public Color Color;\n"));
+}

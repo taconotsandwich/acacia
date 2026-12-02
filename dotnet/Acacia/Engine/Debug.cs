@@ -116,8 +116,7 @@ public static class Debug
         duration = RuntimeReferenceGuards.RequireNonNegative(duration, nameof(duration));
         var ffiFrom = new Vec3 { X = from.X, Y = from.Y, Z = from.Z };
         var ffiTo = new Vec3 { X = to.X, Y = to.Y, Z = to.Z };
-        var ffiColor = new FfiColor { R = color.R, G = color.G, B = color.B, A = color.A };
-        NativeMethods.acacia_debug_draw_line(ffiFrom, ffiTo, ffiColor, duration);
+        NativeMethods.acacia_debug_draw_line(ffiFrom, ffiTo, color, duration);
     }
 
     /// <summary>

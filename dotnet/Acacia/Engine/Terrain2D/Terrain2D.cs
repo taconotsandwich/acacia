@@ -88,17 +88,13 @@ public sealed partial class Terrain2D : Component2D
 
     public unsafe Color Color
     {
-        get
-        {
-            FfiColor color = Read<FfiColor>(NativeMethods.acacia_terrain2d_get_color);
-            return new Color(color.R, color.G, color.B, color.A);
-        }
+        get => Read<Color>(NativeMethods.acacia_terrain2d_get_color);
         set
         {
             if (!float.IsFinite(value.R) || !float.IsFinite(value.G)
                 || !float.IsFinite(value.B) || !float.IsFinite(value.A))
                 throw new ArgumentOutOfRangeException(nameof(value));
-            var color = new FfiColor { R = value.R, G = value.G, B = value.B, A = value.A };
+            Color color = value;
             ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_color(Entity.Inner, (nint)(&color)));
         }
     }

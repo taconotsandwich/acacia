@@ -30,7 +30,7 @@ public sealed partial class TextRenderer : Component
         var data = new FfiTextRenderer {
             FontSize = fontSize,
             PixelsPerUnit = pixelsPerUnit,
-            Color = new FfiColor { R = 1, G = 1, B = 1, A = 1 },
+            Color = Color.White,
             SortLayer = sortLayer,
             SortOrder = sortOrder,
             Visible = 1,
@@ -102,8 +102,8 @@ public sealed partial class TextRenderer : Component
     /// <summary>Authored sRGB color and alpha.</summary>
     public Color Color
     {
-        get { var color = ReadData().Color; return new Color(color.R, color.G, color.B, color.A); }
-        set { var data = ReadData(); data.Color = new FfiColor { R = value.R, G = value.G, B = value.B, A = value.A }; WriteData(data); }
+        get => ReadData().Color;
+        set { var data = ReadData(); data.Color = value; WriteData(data); }
     }
 
     /// <summary>Engine-wide sort layer index shared with 2D renderers and world UI canvases.</summary>

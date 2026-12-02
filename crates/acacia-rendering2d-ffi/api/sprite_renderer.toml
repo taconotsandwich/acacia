@@ -21,7 +21,7 @@ name = "acacia_render2d_sprite_renderer_set_color"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "color", type = "*const FfiColor" },
+    { name = "color", type = "*const Color" },
 ]
 doc = "Set the sprite's sRGB tint and alpha multiplier; each channel must be finite in 0..1."
 
@@ -30,7 +30,7 @@ name = "acacia_render2d_sprite_renderer_get_color"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_color", type = "*mut FfiColor" },
+    { name = "out_color", type = "*mut Color" },
 ]
 doc = "Read the sprite's sRGB tint and alpha multiplier."
 
@@ -39,7 +39,7 @@ name = "acacia_render2d_sprite_renderer_set_fill"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "fill", type = "*const FfiColor" },
+    { name = "fill", type = "*const Color" },
 ]
 doc = "Set the sprite's sRGB fill colour; alpha is the fill amount and each channel must be finite in 0..1."
 
@@ -48,7 +48,7 @@ name = "acacia_render2d_sprite_renderer_get_fill"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_fill", type = "*mut FfiColor" },
+    { name = "out_fill", type = "*mut Color" },
 ]
 doc = "Read the sprite's sRGB fill colour and fill amount."
 

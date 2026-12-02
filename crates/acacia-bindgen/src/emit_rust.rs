@@ -21,7 +21,7 @@ pub fn emit_rust_assertions(model: &ApiModel) -> String {
         if ty.name.starts_with("Ffi") && !ty.generate_ffi {
             continue;
         }
-        let ffi_name = rust_ffi_name(&ty.name);
+        let ffi_name = rust_assertion_type_name(&ty.name);
         if let FieldSize::Fixed(size) = compute_struct_size(&ty.fields, &model.types) {
             writeln!(out, "    assert!(std::mem::size_of::<{ffi_name}>() == {size});").unwrap();
         }
@@ -412,6 +412,7 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
         // it: glam's SIMD Quaternion may have stronger alignment than the C
         // ABI record.
         "Quat" => rust_ffi_name(ty),
+        "Color" => "acacia_core::Color".to_owned(),
         "f32" => "f32".to_owned(),
         "f64" => "f64".to_owned(),
         "u8" => "u8".to_owned(),
@@ -435,6 +436,13 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
                 ty.to_owned()
             }
         }
+    }
+}
+
+fn rust_assertion_type_name(name: &str) -> String {
+    match name {
+        "Color" => "acacia_core::Color".to_owned(),
+        _ => rust_ffi_name(name),
     }
 }
 

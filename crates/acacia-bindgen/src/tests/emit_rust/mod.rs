@@ -575,3 +575,44 @@ fn managed_component_enablement_lists_the_enableable_kinds() {
          }\n"
     );
 }
+
+#[test]
+fn color_uses_acacia_core_color_in_assertions_and_types() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "Color"
+            kind = "struct"
+            namespace = "Acacia.Engine.Mathematics"
+            fields = [
+                { name = "r", type = "f32" },
+                { name = "g", type = "f32" },
+                { name = "b", type = "f32" },
+                { name = "a", type = "f32" },
+            ]
+
+            [[types]]
+            name = "TextData"
+            kind = "struct"
+            generate_ffi = true
+            fields = [
+                { name = "color", type = "Color" },
+            ]
+        "#,
+    )
+    .unwrap();
+
+    let assertions = emit_rust_assertions(&model);
+    assert!(assertions.contains("size_of::<acacia_core::Color>() == 16"));
+    assert!(assertions.contains("offset_of!(acacia_core::Color, r) == 0"));
+    assert!(assertions.contains("offset_of!(acacia_core::Color, a) == 12"));
+    assert!(!assertions.contains("FfiColor"));
+
+    let types = emit_rust_ffi_types(&model);
+    assert!(types.contains("pub color: acacia_core::Color,"));
+    assert!(!types.contains("struct FfiColor"));
+}

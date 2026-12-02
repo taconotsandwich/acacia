@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Acacia.Engine.Mathematics;
 using Xunit;
 
@@ -76,5 +78,17 @@ public sealed class ColorTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => Color.FromLinear(new Vector4(float.NaN, 0f, 0f, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Color.FromLinear(new Vector4(0f, 0f, 0f, float.NaN)));
+    }
+
+    [Fact]
+    public void Layout_MatchesCRepresentation()
+    {
+        Assert.Equal(16, Unsafe.SizeOf<Color>());
+        Assert.Equal(16, Marshal.SizeOf<Color>());
+        Assert.False(RuntimeHelpers.IsReferenceOrContainsReferences<Color>());
+
+        Color color = new(0.1f, 0.2f, 0.3f, 0.4f);
+        ReadOnlySpan<float> channels = MemoryMarshal.Cast<Color, float>(MemoryMarshal.CreateReadOnlySpan(ref color, 1));
+        Assert.Equal([0.1f, 0.2f, 0.3f, 0.4f], channels.ToArray());
     }
 }

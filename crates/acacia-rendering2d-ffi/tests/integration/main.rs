@@ -10,6 +10,7 @@
 use std::path::Path;
 
 use acacia_core::AssetId;
+use acacia_core::Color;
 use acacia_ecs::World;
 use acacia_render2d::SpriteRenderer;
 use acacia_render2d::sprite_asset::Sprite;
@@ -31,7 +32,6 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
-use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
 mod color;
@@ -48,8 +48,8 @@ fn sprite_of(entity: FfiEntity) -> Result<[u8; 16], StatusCode> {
 }
 
 /// The colour `get_color` writes, or the status it fails with.
-fn color_of(entity: FfiEntity) -> Result<FfiColor, StatusCode> {
-    let mut out = FfiColor {
+fn color_of(entity: FfiEntity) -> Result<Color, StatusCode> {
+    let mut out = Color {
         r: -1.0,
         g: -1.0,
         b: -1.0,
