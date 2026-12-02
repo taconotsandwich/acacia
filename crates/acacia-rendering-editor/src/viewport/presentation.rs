@@ -113,7 +113,9 @@ impl ViewportRenderer {
         if let Some((_, rect)) = self.screen_camera_authoring_preview_rect() {
             marks.uncover(rect);
         }
-        if let Some(rect) = self.editor_2d_view_rect() {
+        if !self.gpu_ready()
+            && let Some(rect) = self.editor_2d_view_rect()
+        {
             self.draw_2d_gizmo(&mut marks, rect);
         }
         self.draw_authoring_guides(&mut marks);

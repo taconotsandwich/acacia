@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoTool, NodePose3D};
+use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -16,7 +16,8 @@ use acacia_editor_host::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
 use acacia_editor_host::world_view::{FrameOverride, WorldView};
-use acacia_editor_protocol::viewport::{ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
+use acacia_gizmos::GizmoSnapSpec;
 
 macro_rules! drive_world_view {
     ($view:expr, $body:expr) => {{
@@ -266,12 +267,38 @@ impl WorldView for ViewportRenderer {
         })
     }
 
+    fn set_gizmo_pivot(&mut self, pivot: GizmoPivotMode) {
+        drive_world_view!(self, { ViewportRenderer::set_gizmo_pivot(self, pivot) })
+    }
+
     fn set_gizmo_tool(&mut self, tool: GizmoTool) {
         drive_world_view!(self, { ViewportRenderer::set_gizmo_tool(self, tool) })
     }
 
     fn set_gizmo_visible(&mut self, visible: bool) {
         drive_world_view!(self, { ViewportRenderer::set_gizmo_visible(self, visible) })
+    }
+
+    fn set_snap_settings(&mut self, snap: SnapSettings) {
+        drive_world_view!(self, {
+            ViewportRenderer::set_snap_settings(
+                self,
+                GizmoSnapSpec {
+                    enabled: snap.enabled,
+                    move_step: snap.move_step,
+                    rotate_rad: snap.rotate_degrees.to_radians(),
+                    scale_step: snap.scale_step,
+                },
+            )
+        })
+    }
+
+    fn set_transform_space(&mut self, space: TransformSpace) {
+        drive_world_view!(self, { ViewportRenderer::set_transform_space(self, space) })
+    }
+
+    fn hover_gizmo(&mut self, x: f64, y: f64) -> bool {
+        drive_world_view!(self, { ViewportRenderer::hover_gizmo(self, x, y) })
     }
 
     fn set_navigation_overlay_visible(&mut self, visible: bool) {

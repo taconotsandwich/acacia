@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
-use acacia_core::{AssetId, GizmoTool, NodePose3D};
+use acacia_core::{AssetId, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -18,7 +18,7 @@ use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
 use crate::world_view::{FrameOverride, WorldView};
-use acacia_editor_protocol::viewport::{ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
 pub struct UnavailableWorldView {
     width: u32,
@@ -151,9 +151,19 @@ impl WorldView for UnavailableWorldView {
         }
     }
 
+    fn set_gizmo_pivot(&mut self, _pivot: GizmoPivotMode) {}
+
     fn set_gizmo_tool(&mut self, _tool: GizmoTool) {}
 
     fn set_gizmo_visible(&mut self, _visible: bool) {}
+
+    fn set_snap_settings(&mut self, _snap: SnapSettings) {}
+
+    fn set_transform_space(&mut self, _space: TransformSpace) {}
+
+    fn hover_gizmo(&mut self, _x: f64, _y: f64) -> bool {
+        false
+    }
 
     fn navigation_overlay_visible(&self) -> bool {
         false

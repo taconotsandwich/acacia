@@ -1,32 +1,54 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_core::GizmoTool;
-use acacia_gizmos::{GizmoAxis, gizmo_screen_scale};
+use acacia_core::{GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_gizmos::{
+    GizmoAxis, GizmoSnapSpec, Gizmos2D, Gizmos3D, TransformGizmoPalette, TransformGizmoPart, TransformGizmoState,
+    draw_transform_gizmo_2d, draw_transform_gizmo_3d,
+};
+use glam::Vec2;
 
 use super::ViewportRenderer;
-use super::gizmo_drag::{GizmoCamera, GizmoDrag};
-use acacia_core::NodePose3D;
+use super::gizmo_drag::{GizmoCamera, GizmoDrag, axis_to_part, part_to_axis};
 
 impl ViewportRenderer {
-    /// Set the active manipulation tool (translate / rotate / scale).
+    /// Set the active manipulation tool (translate / rotate / scale / universal / rect).
     #[doc(hidden)]
     pub fn set_gizmo_tool(&mut self, tool: GizmoTool) {
         self.gizmo_tool = tool;
     }
 
+    /// Set whether transform gizmo axes follow world (`Global`) or node (`Local`) orientation.
+    #[doc(hidden)]
+    pub fn set_transform_space(&mut self, space: TransformSpace) {
+        self.gizmo_space = space;
+    }
+
+    /// Set whether gizmo handles anchor at node pivot (`Pivot`) or bounds center (`Center`).
+    #[doc(hidden)]
+    pub fn set_gizmo_pivot(&mut self, pivot: GizmoPivotMode) {
+        self.gizmo_pivot = pivot;
+    }
+
+    /// Configure transform snap settings active during gizmo drags.
+    #[doc(hidden)]
+    pub fn set_snap_settings(&mut self, snap: GizmoSnapSpec) {
+        self.gizmo_snap = snap;
+    }
+
     /// Show or hide the transform gizmo. Hidden in the Select tool so clicks only
-    /// pick; shown for Move/Rotate/Scale. Cancels any in-flight drag when hiding.
+    /// pick; shown for transform tools. Cancels any in-flight drag when hiding.
     #[doc(hidden)]
     pub fn set_gizmo_visible(&mut self, visible: bool) {
         self.gizmo_visible = visible;
         if !visible {
             self.gizmo_drag = None;
+            self.gizmo_hovered = TransformGizmoPart::None;
+            self.gizmo_active = TransformGizmoPart::None;
         }
     }
 
     /// The camera the view draws the gizmo with: the 2D editor camera while
-    /// the 2D view is up (the overlay draws the 2D handles from its rect),
-    /// else the 3D editor camera's eye, look-at target and vertical FOV.
+    /// the 2D view is up, else the 3D editor camera's eye, look-at target and vertical FOV.
     #[doc(hidden)]
     fn gizmo_camera(&self) -> GizmoCamera {
         if let Some(rect) = self.editor_2d_view_rect() {
@@ -52,41 +74,56 @@ impl ViewportRenderer {
         }
     }
 
-    /// Hit-test the gizmo handles at viewport pixel `(x, y)`: the handles the
-    /// view draws for the active tool, so grab zones line up with what is
-    /// drawn. `GizmoAxis::None` when no handle is near or nothing is selected.
+    /// Hit-test the interactive gizmo part at viewport pixel `(x, y)`.
     #[doc(hidden)]
-    pub fn gizmo_axis_at(&self, x: f64, y: f64) -> GizmoAxis {
+    pub fn gizmo_part_at(&self, x: f64, y: f64) -> TransformGizmoPart {
         if !self.gizmo_visible {
-            return GizmoAxis::None;
+            return TransformGizmoPart::None;
         }
-        let Some(origin) = self.selected_world_position() else {
-            return GizmoAxis::None;
+        let Some(pose) = self.selected_world_pose() else {
+            return TransformGizmoPart::None;
         };
-        self.gizmo_camera().hit_test(origin, self.gizmo_tool, x, y)
+        let view_proj_3d = self.view_3d.as_ref().map(|_| self.editor_view_projection_3d());
+        self.gizmo_camera()
+            .hit_test_part(pose, self.gizmo_tool, self.gizmo_space, view_proj_3d, x, y)
     }
 
-    /// Hit-test the gizmo at `(x, y)` and, if an axis handle is grabbed, begin a
-    /// drag from `start`. Returns true if a drag started — the caller then treats
-    /// the gesture as a gizmo drag rather than a camera move or a click-select.
+    /// Hit-test the gizmo axis at viewport pixel `(x, y)`.
+    #[doc(hidden)]
+    pub fn gizmo_axis_at(&self, x: f64, y: f64) -> GizmoAxis {
+        part_to_axis(self.gizmo_part_at(x, y))
+    }
+
+    /// Update the hovered gizmo part for `(x, y)`, returning whether hover state changed.
+    #[doc(hidden)]
+    pub fn hover_gizmo(&mut self, x: f64, y: f64) -> bool {
+        let next = if self.gizmo_drag.is_some() {
+            self.gizmo_active
+        } else {
+            self.gizmo_part_at(x, y)
+        };
+        let changed = self.gizmo_hovered != next;
+        self.gizmo_hovered = next;
+        changed
+    }
+
+    /// Hit-test the gizmo at `(x, y)` and, if any handle part is grabbed, begin a
+    /// drag from `start`. Returns true if a drag started.
     #[doc(hidden)]
     pub fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: NodePose3D) -> bool {
-        let axis = self.gizmo_axis_at(x, y);
-        self.begin_gizmo_drag(axis, x, y, start)
+        let part = self.gizmo_part_at(x, y);
+        self.begin_gizmo_part_drag(part, x, y, start)
     }
 
     /// Begin a gizmo drag on `axis`, capturing the start state from the selected
-    /// node's local transform `start`. Returns false (no drag) if nothing is
-    /// selected or the axis is None.
+    /// node's local transform `start`.
     #[doc(hidden)]
-    pub fn begin_gizmo_drag(
-        &mut self,
-        axis: GizmoAxis,
-        x: f64,
-        y: f64,
-        start: NodePose3D,
-    ) -> bool {
-        if axis == GizmoAxis::None {
+    pub fn begin_gizmo_drag(&mut self, axis: GizmoAxis, x: f64, y: f64, start: NodePose3D) -> bool {
+        self.begin_gizmo_part_drag(axis_to_part(axis), x, y, start)
+    }
+
+    fn begin_gizmo_part_drag(&mut self, part: TransformGizmoPart, x: f64, y: f64, start: NodePose3D) -> bool {
+        if part == TransformGizmoPart::None {
             return false;
         }
         let Some(origin) = self.selected_world_position() else {
@@ -94,7 +131,9 @@ impl ViewportRenderer {
         };
         let Some(drag) = GizmoDrag::begin(
             self.gizmo_tool,
-            axis,
+            part,
+            self.gizmo_space,
+            self.gizmo_snap,
             x,
             y,
             start,
@@ -103,13 +142,14 @@ impl ViewportRenderer {
         ) else {
             return false;
         };
+        self.gizmo_active = part;
+        self.gizmo_hovered = part;
         self.gizmo_drag = Some(drag);
         true
     }
 
     /// Compute the node's new local transform for mouse position `(x, y)` during
-    /// a gizmo drag, or `None` when not dragging. Reads only the camera + the
-    /// captured drag start, so it is deterministic and unit-testable.
+    /// a gizmo drag, or `None` when not dragging.
     #[doc(hidden)]
     pub fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<NodePose3D> {
         let drag = self.gizmo_drag.as_ref()?;
@@ -120,22 +160,45 @@ impl ViewportRenderer {
     #[doc(hidden)]
     pub fn end_gizmo_drag(&mut self) {
         self.gizmo_drag = None;
+        self.gizmo_active = TransformGizmoPart::None;
     }
 
-    /// Position, size, and show/hide the gizmo axis boxes for the current
-    /// selection. Called each frame before the engine tick (mirrors how the
-    /// camera transform is pushed) so transform propagation never clobbers it.
+    /// Queue the GPU-backed transform manipulator for the current selection into
+    /// [`Gizmos2D`] / [`Gizmos3D`] before the engine tick.
     #[doc(hidden)]
     $test_visibility fn update_gizmo(&mut self) {
-        let placement = if self.gizmo_visible {
-            self.selected_world_position()
-                .map(|origin| (origin, gizmo_screen_scale(origin, self.editor_camera.eye())))
-        } else {
-            None
+        if !self.gizmo_visible {
+            return;
+        }
+        let Some(pose) = self.selected_world_pose() else {
+            return;
         };
-
-        if let Some(view) = self.view_3d.as_ref() {
-            view.place_gizmo(&mut self.app.world, placement);
+        let cam = self.gizmo_camera();
+        let view_proj_3d = self.view_3d.as_ref().map(|_| self.editor_view_projection_3d());
+        let cam_view = cam.to_camera_view(view_proj_3d);
+        let (start_pose, drag_delta_angle, drag_active) = match &self.gizmo_drag {
+            Some(drag) => (drag.start_pose(), drag.last_delta_angle(), true),
+            None => (pose, 0.0, false),
+        };
+        let state = TransformGizmoState {
+            tool: self.gizmo_tool,
+            space: self.gizmo_space,
+            pivot_mode: self.gizmo_pivot,
+            snap: self.gizmo_snap,
+            hovered: self.gizmo_hovered,
+            active: self.gizmo_active,
+            pose,
+            start_pose,
+            drag_delta_angle,
+            drag_active,
+            locked_axes: [false; 3],
+        };
+        if self.editor_2d_view_rect().is_some() {
+            if let Some(gizmos) = self.app.world.get_resource_mut::<Gizmos2D>() {
+                draw_transform_gizmo_2d(gizmos, &state, Vec2::ZERO, &cam_view, &TransformGizmoPalette::default());
+            }
+        } else if let Some(gizmos) = self.app.world.get_resource_mut::<Gizmos3D>() {
+            draw_transform_gizmo_3d(gizmos, &state, &cam_view, &TransformGizmoPalette::default());
         }
     }
 }

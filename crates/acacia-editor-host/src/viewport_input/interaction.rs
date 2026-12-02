@@ -99,6 +99,12 @@ impl ViewportInput {
                 )
             });
         }
+        if self.drag_mode().is_none()
+            && !session.play_session_state().is_active()
+            && render.hover_gizmo(bx as f64, by as f64)
+        {
+            render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        }
         if let Some((mode, dx, dy)) = self.camera_motion(position[0], position[1]) {
             match mode {
                 DragMode::Orbit => render.orbit_viewport(dx, dy),

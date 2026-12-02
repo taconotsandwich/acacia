@@ -16,7 +16,9 @@ $test_visibility const EDITOR_GIZMO_2D_Z: [u8; 4] = [71, 122, 242, 255];
 #[doc(hidden)]
 $test_visibility const EDITOR_GIZMO_2D_ORIGIN: [u8; 4] = [255, 232, 96, 255];
 #[doc(hidden)]
-$test_visibility const EDITOR_GIZMO_2D_LENGTH_PX: f32 = 58.0;
+$test_visibility const EDITOR_GIZMO_2D_LENGTH_PX: f32 = 84.0;
+#[doc(hidden)]
+$test_visibility const EDITOR_GIZMO_2D_ROTATE_RADIUS_PX: f32 = EDITOR_GIZMO_2D_LENGTH_PX * 0.90;
 #[doc(hidden)]
 $test_visibility const EDITOR_GIZMO_2D_TIP_PX: f32 = 6.0;
 /// Chords the rotate ring is drawn with: short enough that the ring reads
@@ -44,7 +46,7 @@ impl ViewportRenderer {
         if self.gizmo_tool == GizmoTool::Rotate {
             // A flat view turns a node about the one axis it looks down, so
             // the rotate handle is the ring around it, grabbed anywhere.
-            draw_ring(marks, (x, y), EDITOR_GIZMO_2D_LENGTH_PX, EDITOR_GIZMO_2D_Z);
+            draw_ring(marks, (x, y), EDITOR_GIZMO_2D_ROTATE_RADIUS_PX, EDITOR_GIZMO_2D_Z);
             marks.cross(x, y, 4, EDITOR_GIZMO_2D_ORIGIN);
             return;
         }
