@@ -21,14 +21,14 @@ use super::format::{self, FormattedContext, InlineItem};
 /// from scratch starts without it.
 #[derive(Default)]
 pub(crate) struct FormatCache {
-    entries: HashMap<(u32, bool), Entry>,
+    entries: HashMap<(u32, usize, bool), Entry>,
     revision: u64,
 }
 
 pub struct Entry {
     key: Key,
     input_revision: u64,
-    boxes: Vec<(u32, u64, u64)>,
+    boxes: Vec<(u32, u64, u64, u64)>,
     pub(super) formatted: FormattedContext,
     pub revision: u64,
 }
@@ -38,14 +38,39 @@ pub struct Entry {
 /// The fonts it was shaped with are not here: a font database that gains faces
 /// drops every entry instead.
 #[derive(PartialEq)]
+struct OwnerKey {
+    node: u32,
+    margin: [acacia_ui_style::LengthPercentageAuto; 4],
+    edges: [acacia_ui_style::LengthPercentage; 8],
+    decoration_break: acacia_ui_style::BoxDecorationBreak,
+    vertical_align: acacia_ui_style::VerticalAlign,
+    position: acacia_ui_style::Position,
+    inset: [acacia_ui_style::LengthPercentageAuto; 4],
+}
+
+#[derive(PartialEq)]
+struct BoxKey {
+    node: u32,
+    size: [u32; 2],
+    margin: [acacia_ui_style::LengthPercentageAuto; 4],
+    vertical_align: acacia_ui_style::VerticalAlign,
+    position: acacia_ui_style::Position,
+    inset: [acacia_ui_style::LengthPercentageAuto; 4],
+    baseline: u32,
+}
+
+#[derive(PartialEq)]
 struct Key {
     width: u32,
+    container_height: u32,
     hidden: bool,
     reads: Vec<crate::canvas_state::TextMeasureKey>,
-    owners: Vec<(u32, [acacia_ui_style::LengthPercentage; 8])>,
+    owners: Vec<OwnerKey>,
     alignment: acacia_ui_style::TextAlign,
-    /// Every box on the lines, with the size it took there.
-    boxes: Vec<(u32, [u32; 2])>,
+    /// Every box on the lines, with its size, margins, vertical-align, and baseline.
+    boxes: Vec<BoxKey>,
+    direction: acacia_ui_style::Direction,
+    text_indent_bits: [u32; 2],
 }
 
 impl Key {
@@ -53,57 +78,107 @@ impl Key {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::InlineKey(root));
         let root_style = state.style(root);
-        let read = |node: u32| {
-            super::super::layout::text_measure_key(
-                node,
-                0,
-                state.text_at(node).unwrap_or_default(),
-                state.style(node),
-                super::super::layout::text_direction(root_style),
-                super::super::layout::line_overflow(root_style.text_overflow, width),
-            )
+        let container_height = super::collect::definite_content_height(state, root, width).to_bits();
+        let dir = super::super::layout::text_direction(root_style);
+        let overflow = super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, width);
+        let read_styled = |node: u32, text: &str, style: &acacia_ui_style::ComputedStyle| {
+            super::super::layout::text_measure_key(node, 0, text, style, dir, overflow)
         };
         let mut key = Self {
             width: width.to_bits(),
+            container_height,
             hidden,
-            reads: vec![read(root)],
+            reads: vec![read_styled(root, state.text_at(root).unwrap_or_default(), root_style)],
             owners: Vec::new(),
             alignment: root_style.text_align,
             boxes: Vec::new(),
+            direction: dir,
+            text_indent_bits: [
+                root_style.text_indent.resolve(0.0).to_bits(),
+                root_style.text_indent.resolve(100.0).to_bits(),
+            ],
         };
         for item in items {
             match item {
-                InlineItem::Text { node, owners, .. } => {
-                    key.reads.push(read(*node));
+                InlineItem::Text {
+                    node,
+                    owners,
+                    pseudo,
+                    text,
+                    ..
+                } => {
+                    let style = super::edges::item_style(state, *node, *pseudo);
+                    key.reads.push(read_styled(*node, text.source(), style));
                     for &owner in owners {
-                        let style = state.style(owner);
-                        key.owners.push((
-                            owner,
-                            [
-                                style.padding.top,
-                                style.padding.right,
-                                style.padding.bottom,
-                                style.padding.left,
-                                style.border_width.top,
-                                style.border_width.right,
-                                style.border_width.bottom,
-                                style.border_width.left,
-                            ],
-                        ));
+                        key.push_owner(state, owner);
+                    }
+                    if *node != root && state.dom().node(*node).is_element() {
+                        key.push_owner(state, *node);
                     }
                 }
-                InlineItem::Box { node, size } => {
-                    key.boxes.push((*node, size.map(f32::to_bits)));
+                InlineItem::Break { node, owners } | InlineItem::Wbr { node, owners } => {
+                    key.push_owner(state, *node);
+                    for &owner in owners {
+                        key.push_owner(state, owner);
+                    }
+                }
+                InlineItem::Box { node, owners, size } => {
+                    let style = state.style(*node);
+                    let baseline = super::edges::box_baseline_in_border_box(state, *node, size[1]);
+                    key.boxes.push(BoxKey {
+                        node: *node,
+                        size: size.map(f32::to_bits),
+                        margin: [
+                            style.margin.top,
+                            style.margin.right,
+                            style.margin.bottom,
+                            style.margin.left,
+                        ],
+                        vertical_align: style.vertical_align,
+                        position: style.position,
+                        inset: [style.inset.top, style.inset.right, style.inset.bottom, style.inset.left],
+                        baseline: baseline.to_bits(),
+                    });
+                    for &owner in owners {
+                        key.push_owner(state, owner);
+                    }
                 }
             }
         }
         key
     }
+
+    fn push_owner(&mut self, state: &MountedUiInstance, owner: u32) {
+        let style = state.style(owner);
+        self.owners.push(OwnerKey {
+            node: owner,
+            margin: [
+                style.margin.top,
+                style.margin.right,
+                style.margin.bottom,
+                style.margin.left,
+            ],
+            edges: [
+                style.padding.top,
+                style.padding.right,
+                style.padding.bottom,
+                style.padding.left,
+                style.border_width.top,
+                style.border_width.right,
+                style.border_width.bottom,
+                style.border_width.left,
+            ],
+            decoration_break: style.box_decoration_break,
+            vertical_align: style.vertical_align,
+            position: style.position,
+            inset: [style.inset.top, style.inset.right, style.inset.bottom, style.inset.left],
+        });
+    }
 }
 
 impl FormatCache {
-    pub fn laid_out(&self, root: u32) -> &FormattedContext {
-        &self.entries[&(root, true)].formatted
+    pub fn laid_out(&self, root: u32, run_index: usize) -> &FormattedContext {
+        &self.entries[&(root, run_index, true)].formatted
     }
 
     /// Forget everything formatted, for a change no node records.
@@ -112,11 +187,12 @@ impl FormatCache {
     }
 }
 
-/// `root` formatted at `width`, or the result it was last formatted into there
+/// `root`'s `run_index` formatted at `width`, or the result it was last formatted into there
 /// while nothing that result was formatted from has moved.
 pub(super) fn formatted<'a>(
     state: &'a mut MountedUiInstance,
     root: u32,
+    run_index: usize,
     width: f32,
     font_system: &mut FontSystem,
 ) -> &'a Entry {
@@ -131,30 +207,31 @@ pub(super) fn formatted<'a>(
         }
         ancestor = state.view().parent(node);
     }
-    let slot = (root, width.is_finite());
-    let input_revision = state.inline_layout.contexts[&root].input_revision;
+    let slot = (root, run_index, width.is_finite());
+    let container_height = super::collect::definite_content_height(state, root, width).to_bits();
+    let input_revision = state.inline_layout.context_at(root, run_index).input_revision;
     let kept = state.inline_layout.formatted.entries.get(&slot).is_some_and(|entry| {
         entry.input_revision == input_revision
             && entry.key.width == width.to_bits()
+            && entry.key.container_height == container_height
             && entry.key.hidden == hidden
-            && entry
-                .boxes
-                .iter()
-                .all(|&(node, size, intrinsic)| box_revisions(state, node, width.is_finite()) == (size, intrinsic))
+            && entry.boxes.iter().all(|&(node, size, base, intrinsic)| {
+                box_revisions(state, node, width.is_finite()) == (size, base, intrinsic)
+            })
     });
     if !kept {
         let items = if hidden {
             Vec::new()
         } else {
-            super::collect::collect_context(state, root, width)
+            super::collect::collect_context_run(state, root, run_index, width)
         };
         let key = Key::of(state, root, width, &items, hidden);
         let boxes = key
             .boxes
             .iter()
-            .map(|&(node, _)| {
-                let (size, intrinsic) = box_revisions(state, node, width.is_finite());
-                (node, size, intrinsic)
+            .map(|entry| {
+                let (size, base, intrinsic) = box_revisions(state, entry.node, width.is_finite());
+                (entry.node, size, base, intrinsic)
             })
             .collect();
         if let Some(entry) = state
@@ -189,10 +266,11 @@ pub(super) fn formatted<'a>(
     &state.inline_layout.formatted.entries[&slot]
 }
 
-fn box_revisions(state: &MountedUiInstance, node: u32, finite: bool) -> (u64, u64) {
-    let size = state.nodes[node as usize]
-        .taffy_node
-        .map_or(0, |node| state.layout_tree.node_data(node).size_revision);
+fn box_revisions(state: &MountedUiInstance, node: u32, finite: bool) -> (u64, u64, u64) {
+    let (size, base) = state.nodes[node as usize].taffy_node.map_or((0, 0), |node| {
+        let data = state.layout_tree.node_data(node);
+        (data.size_revision, data.baseline_revision)
+    });
     let intrinsic = state.inline_layout.contexts.get(&node).map_or(0, |context| {
         if finite {
             context.intrinsic_revision
@@ -200,5 +278,5 @@ fn box_revisions(state: &MountedUiInstance, node: u32, finite: bool) -> (u64, u6
             context.natural_revision
         }
     });
-    (size, intrinsic)
+    (size, base, intrinsic)
 }

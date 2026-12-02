@@ -8,6 +8,7 @@
 //! same way. A pan that is cancelled, or held still for longer than the fling
 //! window before it lifts, leaves its boxes where they are.
 
+use super::super::area;
 use super::fling;
 use crate::mounted::MountedUiInstance;
 
@@ -15,12 +16,14 @@ use crate::mounted::MountedUiInstance;
 /// it at `now`, and stop whatever the box was doing before.
 pub fn follow(state: &mut MountedUiInstance, moved: &[(u32, [f32; 2])], now: f64) {
     for &(node, took) in moved {
+        let needs_snap = super::super::snap::snap_axes(state.view().style(node)).is_some();
         let held = state.wheel_boxes.entry(node).or_default();
         if !held.panned {
             held.panned = true;
             held.recent.clear();
         }
         held.motion = None;
+        held.needs_snap = needs_snap;
         held.sample(now, took);
     }
 }
@@ -29,14 +32,22 @@ pub fn follow(state: &mut MountedUiInstance, moved: &[(u32, [f32; 2])], now: f64
 /// `lifted` within [`FLING_WINDOW`](super::FLING_WINDOW) of the pan last
 /// moving it, and leave it where it is otherwise.
 pub fn release(state: &mut MountedUiInstance, lifted: bool, now: f64) {
-    for (&node, held) in &mut state.wheel_boxes {
-        if !held.panned {
-            continue;
-        }
+    let panned: Vec<u32> = state
+        .wheel_boxes
+        .iter()
+        .filter_map(|(&node, held)| held.panned.then_some(node))
+        .collect();
+    for node in panned {
+        let area = area(state.scroll_view(), node);
+        let mut held = state.wheel_boxes.remove(&node).unwrap_or_default();
         held.panned = false;
-        if lifted {
-            fling(held, state.nodes[node as usize].scroll_offset, now);
+        if lifted && let Some(area) = area {
+            let from = state.nodes[node as usize].scroll_offset;
+            fling(state, node, &area, &mut held, from, now);
         }
         held.recent.clear();
+        if !held.idle() {
+            state.wheel_boxes.insert(node, held);
+        }
     }
 }

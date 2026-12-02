@@ -104,12 +104,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         .iter()
         .all(|node| node.name.as_deref() != Some("quiet")));
     // ...while the descendant that resolves back to visible reappears under the
-    // nearest ancestor still announced, which is the document itself.
+    // nearest ancestor still announced, which is `<body>`.
     let back = named(&tree, "back");
-    assert_eq!(Some(back.parent.expect("a parent")), tree.root);
+    let root_node = tree.get(tree.root.unwrap()).expect("the root is in the tree");
+    let body_id = root_node.children[0];
+    assert_eq!(back.parent, Some(body_id));
     assert!(tree
-        .get(tree.root.unwrap())
-        .expect("the root is in the tree")
+        .get(body_id)
+        .expect("body is in the tree")
         .children
         .contains(&back.id));
 }

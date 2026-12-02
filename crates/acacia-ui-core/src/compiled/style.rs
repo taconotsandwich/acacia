@@ -57,3 +57,16 @@ pub struct CompiledKeyframeBlock {
     /// The block's declarations, in authored order.
     pub declarations: Vec<CompiledDeclaration>,
 }
+
+/// One compiled `@font-face` rule.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompiledFontFace {
+    /// Authored family name (`font-family`).
+    pub family: CompiledStringId,
+    /// Rebased resource URL (`src: url(...)`).
+    pub src: CompiledStringId,
+    /// CSS font weight (`100..=1000`), defaulting to `400`.
+    pub weight: u16,
+    /// CSS font style (`normal`, `italic`, `oblique`), defaulting to `Normal`.
+    pub style: acacia_ui_style::FontStyle,
+}

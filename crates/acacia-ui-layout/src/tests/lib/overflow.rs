@@ -84,3 +84,100 @@ fn a_scroll_container_takes_its_automatic_minimum_size_from_nothing() {
         "a scrolling box shrinks to its container instead of to its content"
     );
 }
+
+#[test]
+fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
+    let mut tree = LayoutTree::new();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        }),
+        0,
+    );
+
+    let make_scroller = |gutter, width, sizing| ComputedStyle {
+        display: Display::Block,
+        box_sizing: sizing,
+        overflow_y: Overflow::Auto,
+        scrollbar_gutter: gutter,
+        scrollbar_width: width,
+        width: LengthPercentageAuto::Px(100.0),
+        height: LengthPercentageAuto::Px(40.0),
+        ..Default::default()
+    };
+
+    let auto_g = tree.add_node(
+        computed_to_taffy(&make_scroller(
+            acacia_ui_style::ScrollbarGutter::Auto,
+            acacia_ui_style::ScrollbarWidth::Auto,
+            acacia_ui_style::BoxSizing::BorderBox,
+        )),
+        1,
+    );
+    let stable_g = tree.add_node(
+        computed_to_taffy(&make_scroller(
+            acacia_ui_style::ScrollbarGutter::Stable,
+            acacia_ui_style::ScrollbarWidth::Auto,
+            acacia_ui_style::BoxSizing::BorderBox,
+        )),
+        2,
+    );
+    let thin_g = tree.add_node(
+        computed_to_taffy(&make_scroller(
+            acacia_ui_style::ScrollbarGutter::Stable,
+            acacia_ui_style::ScrollbarWidth::Thin,
+            acacia_ui_style::BoxSizing::BorderBox,
+        )),
+        3,
+    );
+    let none_g = tree.add_node(
+        computed_to_taffy(&make_scroller(
+            acacia_ui_style::ScrollbarGutter::Stable,
+            acacia_ui_style::ScrollbarWidth::None,
+            acacia_ui_style::BoxSizing::BorderBox,
+        )),
+        4,
+    );
+    let both_g = tree.add_node(
+        computed_to_taffy(&make_scroller(
+            acacia_ui_style::ScrollbarGutter::StableBothEdges,
+            acacia_ui_style::ScrollbarWidth::Thin,
+            acacia_ui_style::BoxSizing::ContentBox,
+        )),
+        5,
+    );
+
+    let child_style = computed_to_taffy(&ComputedStyle {
+        display: Display::Block,
+        height: LengthPercentageAuto::Px(20.0),
+        ..Default::default()
+    });
+    let c_auto = tree.add_node(child_style.clone(), 10);
+    let c_stable = tree.add_node(child_style.clone(), 11);
+    let c_thin = tree.add_node(child_style.clone(), 12);
+    let c_none = tree.add_node(child_style.clone(), 13);
+    let c_both = tree.add_node(child_style, 14);
+
+    for (p, c) in [
+        (auto_g, c_auto),
+        (stable_g, c_stable),
+        (thin_g, c_thin),
+        (none_g, c_none),
+        (both_g, c_both),
+    ] {
+        tree.add_child(root, p);
+        tree.add_child(p, c);
+    }
+    tree.compute(200.0, 200.0);
+
+    assert_eq!(tree.layout(c_auto).width, 100.0);
+    assert_eq!(tree.layout(c_stable).width, 100.0 - DEFAULT_SCROLLBAR_WIDTH);
+    assert_eq!(tree.layout(c_thin).width, 100.0 - THIN_SCROLLBAR_WIDTH);
+    assert_eq!(tree.layout(c_none).width, 100.0);
+    assert_eq!(tree.layout(both_g).width, 100.0);
+    assert_eq!(tree.layout(c_both).x, THIN_SCROLLBAR_WIDTH);
+    assert_eq!(tree.layout(c_both).width, 100.0 - 2.0 * THIN_SCROLLBAR_WIDTH);
+}

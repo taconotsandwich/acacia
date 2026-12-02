@@ -5,7 +5,7 @@ mod select;
 pub fn is_inline_text_element(tag: &str) -> bool {
     matches!(
         tag,
-        "span" | "label" | "b" | "strong" | "i" | "em" | "small" | "code" | "s" | "u"
+        "a" | "br" | "wbr" | "span" | "label" | "b" | "strong" | "i" | "em" | "small" | "code" | "s" | "u"
     )
 }
 

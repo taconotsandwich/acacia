@@ -556,9 +556,9 @@ impl<'a> CollectorContext<'a> {
         if style.display == Display::None {
             return;
         }
+        let in_flex_grid = is_flex_or_grid_item(self.tree, idx);
 
         if forms_stacking_context(self.tree, idx, false, self.compositor_opacity) {
-            let in_flex_grid = is_flex_or_grid_item(self.tree, idx);
             let z = effective_z_index(style, in_flex_grid);
             let outer_prefix_clips: Vec<ActiveClip> = parent_clips
                 .iter()
@@ -614,8 +614,8 @@ impl<'a> CollectorContext<'a> {
         }
 
         // Atomic inline-level containers (`inline-block`, `inline-flex`, `inline-grid`,
-        // `inline-table`) paint atomically in Step 5.
-        if self.tree.node(idx).is_element() && is_atomic_inline_display(style.display) {
+        // `inline-table`) paint atomically in Step 5 unless blockified by flex/grid.
+        if !in_flex_grid && self.tree.node(idx).is_element() && is_atomic_inline_display(style.display) {
             let sub = self.collect_pseudo_scope(
                 idx,
                 coordinates,
@@ -683,7 +683,7 @@ impl<'a> CollectorContext<'a> {
             return;
         }
 
-        if style.display == Display::Inline {
+        if !in_flex_grid && style.display == Display::Inline {
             let mut inline_children = Vec::new();
             self.push_inline_pseudo(
                 idx,
@@ -758,8 +758,13 @@ impl<'a> CollectorContext<'a> {
     ) {
         let Some(generated) = self.generated else { return };
         let Some(box_) = generated.get(owner, slot) else { return };
+        let blockified = matches!(
+            self.tree.style(owner).display,
+            Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
+        );
         push_generated_entry(
             &box_.computed_style,
+            blockified,
             GeneratedBoxPlacement {
                 owner,
                 slot,
@@ -795,8 +800,8 @@ impl<'a> CollectorContext<'a> {
     }
 }
 
-fn push_generated_entry(style: &ComputedStyle, entry: GeneratedBoxPlacement, scope: &mut PaintScope) {
-    if is_inline_display(style.display) {
+fn push_generated_entry(style: &ComputedStyle, blockified: bool, entry: GeneratedBoxPlacement, scope: &mut PaintScope) {
+    if !blockified && is_inline_display(style.display) {
         scope.inlines.push(InlineEntry::Generated(entry));
     } else {
         scope.blocks.push(BlockEntry::Generated(entry));

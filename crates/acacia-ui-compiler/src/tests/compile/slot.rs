@@ -28,7 +28,7 @@ fn a_slot_stands_where_the_use_site_content_goes() {
 
     assert_eq!(
         tags(&compiled),
-        ["body", "div", "span"],
+        ["html", "body", "div", "span"],
         "neither <ui-slot> nor the content's place in it mounts"
     );
     assert_eq!(texts(&compiled), ["hi"]);
@@ -50,7 +50,7 @@ fn a_named_fill_reaches_the_slot_that_names_it() {
 
     assert_eq!(
         tags(&compiled),
-        ["body", "div", "header", "h1", "section", "p"],
+        ["html", "body", "div", "header", "h1", "section", "p"],
         "the component's body decides the order, not the use site"
     );
     assert_eq!(texts(&compiled), ["title", "body"]);
@@ -69,7 +69,7 @@ fn a_slot_no_one_filled_compiles_what_it_holds() {
     ))
     .expect("the document compiles");
 
-    assert_eq!(tags(&compiled), ["body", "div", "span", "div", "em"]);
+    assert_eq!(tags(&compiled), ["html", "body", "div", "span", "div", "em"]);
     assert_eq!(
         texts(&compiled),
         ["calm", "filled"],
@@ -206,7 +206,7 @@ fn a_component_forwards_its_own_slot_into_another() {
     ))
     .expect("the document compiles");
 
-    assert_eq!(tags(&compiled), ["body", "section", "div", "span"]);
+    assert_eq!(tags(&compiled), ["html", "body", "section", "div", "span"]);
     assert_eq!(texts(&compiled), ["hi"]);
     let section = body_children(&compiled)[0];
     let div = compiled.element(section).unwrap().children[0];

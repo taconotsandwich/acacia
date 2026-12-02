@@ -270,6 +270,7 @@ public enum UiPropertyId : uint
     TextIndent = 511,
     ListStyleType = 512,
     ListStylePosition = 513,
+    UnicodeBidi = 514,
 
     BoxDecorationBreak = 530,
     AccentColor = 531,

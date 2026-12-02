@@ -39,6 +39,9 @@ include!("scroll_into_view.rs");
 include!("overflow.rs");
 include!("popups.rs");
 include!("visual_order.rs");
+include!("display_modes.rs");
+include!("block_flow.rs");
+include!("inline_flow.rs");
 include!("inline_layout.rs");
 include!("inline_intrinsic.rs");
 include!("text_scale.rs");
@@ -51,6 +54,7 @@ include!("outline.rs");
 include!("text_direction.rs");
 include!("text_transform.rs");
 include!("font_style.rs");
+include!("text_css.rs");
 include!("custom_properties.rs");
 include!("font_relative_units.rs");
 include!("viewport_units.rs");
@@ -64,6 +68,7 @@ include!("presentation_geometry.rs");
 include!("transforms.rs");
 include!("transforms_3d.rs");
 include!("immediate_styles.rs");
+include!("position_and_replaced.rs");
 
 use crate::test_support::systems::{
     ANCHOR_DOC, CANVAS_DOC, DERIVED_DOC, GEOMETRY_DOC, INTO_VIEW_CONTENT, MODAL_TABS, NESTED_SCROLL_DOC, ORDERED_ROW,

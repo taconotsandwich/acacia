@@ -1,0 +1,246 @@
+use acacia_core::Entity;
+use acacia_gpu::{RenderTextureRegistry, Tex2DRegistry};
+use acacia_loader::AssetServer;
+use acacia_rhi::Handle;
+use acacia_ui_core::UiVectorImage;
+use acacia_ui_layout::{DirtyFlags, computed_to_taffy_for_element, establishes_fixed_containing_block};
+use acacia_ui_paint::{UiImageMetrics, UiImageSource};
+use acacia_ui_style::{ComputedStyle, LengthPercentageAuto};
+
+use crate::element_image::{UiElementImage, UiElementImages};
+use crate::mounted::{MountedDom, MountedUiInstance};
+
+pub(crate) fn is_replaced_node(view: MountedDom<'_>, idx: u32) -> bool {
+    matches!(view.node(idx).tag.as_str(), "img" | "video" | "vector-path")
+        || view.nodes[idx as usize].image_source.is_some()
+        || view.nodes[idx as usize].vector_image.is_some()
+}
+
+pub(crate) fn sync_node_taffy_style(state: &mut MountedUiInstance, idx: u32) {
+    let Some(taffy_id) = state.nodes[idx as usize].taffy_node else {
+        return;
+    };
+    let is_replaced = is_replaced_node(state.view(), idx);
+    let style = &state.nodes[idx as usize].computed_style;
+    let taffy_style = computed_to_taffy_for_element(style, is_replaced);
+    let fixed_cb = establishes_fixed_containing_block(style);
+    let top_layer = state.popups.is_open(idx);
+    state.layout_tree.set_style(taffy_id, taffy_style);
+    state
+        .layout_tree
+        .set_establishes_fixed_containing_block(taffy_id, fixed_cb);
+    state.layout_tree.set_top_layer(taffy_id, top_layer);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sync_replaced_intrinsic_sizes(
+    state: &mut MountedUiInstance,
+    canvas: Entity,
+    asset_server: Option<&AssetServer>,
+    image_metrics: Option<&UiImageMetrics>,
+    element_images: Option<&UiElementImages>,
+    render_targets: Option<&RenderTextureRegistry>,
+    textures: Option<&Tex2DRegistry>,
+) {
+    let fallback_metrics = UiImageMetrics::default();
+    let metrics = image_metrics.unwrap_or(&fallback_metrics);
+    for i in 0..state.node_count() {
+        let idx = i as u32;
+        let view = state.view();
+        if !is_replaced_node(view, idx) && state.nodes[i].last_replaced_size.is_none() {
+            continue;
+        }
+        let element = state.identify(idx);
+        let next = resolve_replaced_size(
+            view,
+            idx,
+            canvas,
+            element,
+            asset_server,
+            metrics,
+            element_images,
+            render_targets,
+            textures,
+        );
+        if next == state.nodes[i].last_replaced_size {
+            continue;
+        }
+        state.nodes[i].last_replaced_size = next;
+        let style = &state.nodes[i].computed_style;
+        let auto_sized =
+            matches!(style.width, LengthPercentageAuto::Auto) || matches!(style.height, LengthPercentageAuto::Auto);
+        if auto_sized {
+            state.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+            if let Some(taffy_id) = state.nodes[i].taffy_node {
+                state.layout_tree.mark_dirty(taffy_id, DirtyFlags::LAYOUT_DIRTY);
+            }
+            if state.inline_layout.box_owner.contains_key(&idx) {
+                state.inline_layout.invalidate_inputs(idx);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_replaced_size(
+    view: MountedDom<'_>,
+    idx: u32,
+    canvas: Entity,
+    element: crate::UiElementId,
+    asset_server: Option<&AssetServer>,
+    metrics: &UiImageMetrics,
+    element_images: Option<&UiElementImages>,
+    render_targets: Option<&RenderTextureRegistry>,
+    textures: Option<&Tex2DRegistry>,
+) -> Option<[f32; 2]> {
+    let node = &view.nodes[idx as usize];
+    let size = if let Some(source) = node.image_source.as_ref() {
+        match source {
+            UiImageSource::Asset(key) => metrics.resolve_asset_size(asset_server, key),
+            UiImageSource::Dynamic(_) => metrics
+                .source_size(source)
+                .or_else(|| element_image_size(canvas, element, element_images, render_targets, textures)),
+        }
+    } else {
+        match view.node(idx).tag.as_str() {
+            "img" => {
+                let vector_size = node
+                    .vector_image
+                    .as_deref()
+                    .and_then(|v| v.drawing.as_ref())
+                    .map(|d| d.size)
+                    .or_else(|| vector_size_by_key(asset_server, view.value(idx, "src")?));
+                vector_size.or_else(|| {
+                    let key = view.value(idx, "src").filter(|k| !k.is_empty())?;
+                    metrics.resolve_asset_size(asset_server, key)
+                })
+            }
+            "video" => {
+                let key = view
+                    .value(idx, "poster")
+                    .or_else(|| view.value(idx, "src"))
+                    .filter(|k| !k.is_empty())?;
+                metrics.resolve_asset_size(asset_server, key)
+            }
+            "vector-path" => node
+                .vector_image
+                .as_deref()
+                .and_then(|v| v.drawing.as_ref())
+                .map(|d| d.size)
+                .or_else(|| vector_size_by_key(asset_server, view.value(idx, "src")?)),
+            _ => None,
+        }
+    }?;
+    (size[0].is_finite() && size[0] > 0.0 && size[1].is_finite() && size[1] > 0.0).then_some(size)
+}
+
+fn vector_size_by_key(asset_server: Option<&AssetServer>, key: &str) -> Option<[f32; 2]> {
+    if key.is_empty() {
+        return None;
+    }
+    let server = asset_server?;
+    let id = server.key_to_id(key)?;
+    let drawing = server.get_handle::<UiVectorImage>(id)?.get()?;
+    Some(drawing.size)
+}
+
+fn element_image_size(
+    canvas: Entity,
+    element: crate::UiElementId,
+    element_images: Option<&UiElementImages>,
+    render_targets: Option<&RenderTextureRegistry>,
+    textures: Option<&Tex2DRegistry>,
+) -> Option<[f32; 2]> {
+    match element_images?.image(canvas, element)? {
+        UiElementImage::RenderTexture(bits) => {
+            let handle = Handle::from_bits(bits)?;
+            let target = render_targets?.get(handle)?;
+            Some([target.width as f32, target.height as f32])
+        }
+        UiElementImage::Texture(bits) => {
+            let handle = Handle::from_bits(bits)?;
+            let texture = textures?.get(handle)?;
+            Some([texture.width as f32, texture.height as f32])
+        }
+    }
+}
+
+pub(crate) fn measure_replaced_size(
+    style: &ComputedStyle,
+    [nw, nh]: [f32; 2],
+    known: taffy::Size<Option<f32>>,
+    available: taffy::Size<taffy::AvailableSpace>,
+) -> taffy::Size<f32> {
+    let ratio = style
+        .aspect_ratio
+        .filter(|r| r.is_finite() && *r > 0.0)
+        .unwrap_or(nw / nh);
+    let spec_w = known.width.or_else(|| {
+        (!matches!(style.width, LengthPercentageAuto::Auto))
+            .then(|| available.width.into_option())
+            .flatten()
+    });
+    let spec_h = known.height.or_else(|| {
+        (!matches!(style.height, LengthPercentageAuto::Auto))
+            .then(|| available.height.into_option())
+            .flatten()
+    });
+    match (spec_w, spec_h) {
+        (Some(w), Some(h)) => taffy::Size {
+            width: w.max(0.0),
+            height: h.max(0.0),
+        },
+        (Some(w), None) => taffy::Size {
+            width: w.max(0.0),
+            height: (w / ratio).max(0.0),
+        },
+        (None, Some(h)) => taffy::Size {
+            width: (h * ratio).max(0.0),
+            height: h.max(0.0),
+        },
+        (None, None) => {
+            let (mut w, mut h) = (nw, nh);
+            if !matches!(style.max_width, LengthPercentageAuto::Auto | LengthPercentageAuto::None)
+                && let Some(max_w) = available.width.into_option()
+                && w > max_w
+            {
+                w = max_w.max(0.0);
+                h = (w / ratio).max(0.0);
+            }
+            if !matches!(
+                style.max_height,
+                LengthPercentageAuto::Auto | LengthPercentageAuto::None
+            ) && let Some(max_h) = available.height.into_option()
+                && h > max_h
+            {
+                h = max_h.max(0.0);
+                w = (h * ratio).max(0.0);
+            }
+            if let Some(min_w) = resolve_min_bound(&style.min_width, available.width)
+                && w < min_w
+            {
+                w = min_w.max(0.0);
+                h = (w / ratio).max(0.0);
+            }
+            if let Some(min_h) = resolve_min_bound(&style.min_height, available.height)
+                && h < min_h
+            {
+                h = min_h.max(0.0);
+                w = (h * ratio).max(0.0);
+            }
+            taffy::Size {
+                width: w.max(0.0),
+                height: h.max(0.0),
+            }
+        }
+    }
+}
+
+fn resolve_min_bound(value: &LengthPercentageAuto, available: taffy::AvailableSpace) -> Option<f32> {
+    match value {
+        LengthPercentageAuto::Px(v) => Some(*v),
+        LengthPercentageAuto::Percent(p) => available.into_option().map(|basis| basis * p / 100.0),
+        LengthPercentageAuto::Calc(id) => available.into_option().map(|basis| id.evaluate(basis)),
+        _ => None,
+    }
+}

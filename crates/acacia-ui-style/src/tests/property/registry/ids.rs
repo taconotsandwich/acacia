@@ -232,6 +232,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (511, "text-indent", "12px"),
     (512, "list-style-type", "decimal"),
     (513, "list-style-position", "inside"),
+    (514, "unicode-bidi", "isolate"),
     (530, "box-decoration-break", "clone"),
     (531, "accent-color", "green"),
 ];

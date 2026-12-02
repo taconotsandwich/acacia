@@ -103,12 +103,43 @@ pub fn settle(state: &mut MountedUiInstance) {
                 })
         };
         let new = space.and_then(|(space, parent_revision)| {
+            if state.style(node).display == acacia_ui_style::Display::Contents {
+                let border = Rect {
+                    x: space.origin[0],
+                    y: space.origin[1],
+                    width: 0.0,
+                    height: 0.0,
+                };
+                return Some(Placement {
+                    local: rect_key(Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 0.0,
+                        height: 0.0,
+                    }),
+                    parent_space: (parent, parent_revision),
+                    drawing: DrawingInputs {
+                        border: rect_key(border),
+                        content: None,
+                        fragments: Vec::new(),
+                    },
+                    child_origin: space.origin.map(f32::to_bits),
+                    child_revision: 0,
+                });
+            }
             let local = state.inline_layout.node_box(node).or_else(|| {
                 state.nodes[node as usize]
                     .taffy_node
                     .map(|node| state.layout_tree.layout(node))
             })?;
-            let coordinates = placed_coordinates(state.view(), node, local, space);
+            let coordinates = placed_coordinates(
+                state.view(),
+                &state.layout_tree,
+                &state.inline_layout,
+                node,
+                local,
+                space,
+            );
             let content = state.nodes[node as usize].taffy_node.map(|id| {
                 let (x, y) = state.layout_tree.content_origin(id);
                 let (width, height) = state.layout_tree.content_box(id);
@@ -168,6 +199,44 @@ pub fn settle(state: &mut MountedUiInstance) {
         state.placements.entries[node as usize] = new;
         if changed_space {
             pending.extend(state.view().children(node).iter().map(|&child| (depth + 1, child)));
+            if let Some(taffy_id) = state.nodes[node as usize].taffy_node {
+                for &hoisted in state.layout_tree.hoisted_children(taffy_id) {
+                    let dom_idx = state.layout_tree.node_data(hoisted).dom_index;
+                    pending.insert((depth_of(state, dom_idx), dom_idx));
+                }
+            }
+            let ov = state.style(node).overflow();
+            if ov.x.clips() || ov.y.clips() {
+                enqueue_sticky_descendants(state, node, &mut pending);
+            }
+        }
+    }
+}
+
+fn depth_of(state: &MountedUiInstance, node: u32) -> usize {
+    depth(state, node)
+}
+
+fn enqueue_sticky_descendants(state: &MountedUiInstance, scroller: u32, pending: &mut BTreeSet<(usize, u32)>) {
+    let mut stack = state.view().children(scroller).to_vec();
+    while let Some(desc) = stack.pop() {
+        let style = state.style(desc);
+        if style.position == acacia_ui_style::Position::Fixed {
+            continue;
+        }
+        if style.position == acacia_ui_style::Position::Sticky {
+            pending.insert((depth(state, desc), desc));
+        }
+        let ov = style.overflow();
+        let clips = matches!(
+            ov.x,
+            acacia_ui_style::Overflow::Hidden | acacia_ui_style::Overflow::Scroll | acacia_ui_style::Overflow::Auto
+        ) || matches!(
+            ov.y,
+            acacia_ui_style::Overflow::Hidden | acacia_ui_style::Overflow::Scroll | acacia_ui_style::Overflow::Auto
+        );
+        if !clips {
+            stack.extend_from_slice(state.view().children(desc));
         }
     }
 }

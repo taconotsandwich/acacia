@@ -60,15 +60,27 @@ macro_rules! rows_text_and_font {
             kinds [Keyword, Number, LengthPercentage], editor control::TEXT,
             damage LAYOUT | PAINT;
 
-        175, "text-align", TextAlign -> text_align,
+        175, "text-align", TextAlign -> text_align_spec,
             grammar keywords!(CssProperty::TextAlign {
-                "left" => TextAlign::Left,
-                "center" => TextAlign::Center,
-                "right" => TextAlign::Right,
-                "justify" => TextAlign::Justify,
+                "start" => TextAlignSpec::Start,
+                "end" => TextAlignSpec::End,
+                "left" => TextAlignSpec::Left,
+                "center" => TextAlignSpec::Center,
+                "right" => TextAlignSpec::Right,
+                "justify" => TextAlignSpec::Justify,
             }),
-            initial "left",
+            initial "start",
             inherit yes,
+            apply |style, declaration| {
+                if let CssProperty::TextAlign(value) = declaration {
+                    style.text_align_spec = *value;
+                    style.text_align = value.resolve(style.direction);
+                }
+            },
+            changed |old, new| {
+                old.text_align_spec != new.text_align_spec || old.text_align != new.text_align
+            },
+            read |style| CssProperty::TextAlign(style.text_align_spec),
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
         176, "white-space", WhiteSpace -> white_space,
@@ -152,7 +164,6 @@ macro_rules! rows_text_and_font {
                 values ["none", "underline", "overline", "line-through"]
             ),
             initial "none",
-            inherit yes,
             kinds [Keyword], editor control::TEXT, damage PAINT;
 
         183, "text-decoration-color", TextDecorationColor -> text_decoration_color,
@@ -161,7 +172,6 @@ macro_rules! rows_text_and_font {
                 values ["currentcolor"]
             ),
             initial "currentcolor",
-            inherit yes,
             animate Color with (
                 |style| $crate::animation::color_or_current_read(style.text_decoration_color, style.color),
                 |style, value| {
@@ -178,7 +188,6 @@ macro_rules! rows_text_and_font {
                 values ["auto"]
             ),
             initial "auto",
-            inherit yes,
             animate Length,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;
 
@@ -193,21 +202,26 @@ macro_rules! rows_text_and_font {
                 "wavy" => TextDecorationStyle::Wavy,
             }),
             initial "solid",
-            inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         // The base direction is handed to the shaper, which reads it before it
-        // breaks lines, so a change reshapes as well as repaints. `auto` names the
-        // detection the shaper does from the text itself, which is what an
-        // unauthored paragraph has always been laid out by.
+        // breaks lines, so a change reshapes as well as repaints. Per CSS Writing
+        // Modes, initial `direction` is `ltr`.
         186, "direction", Direction -> direction,
             grammar keywords!(CssProperty::Direction {
                 "auto" => Direction::Auto,
                 "ltr" => Direction::Ltr,
                 "rtl" => Direction::Rtl,
             }),
-            initial "auto",
+            initial "ltr",
             inherit yes,
+            apply |style, declaration| {
+                if let CssProperty::Direction(value) = declaration {
+                    style.direction = *value;
+                    style.text_align = style.text_align_spec.resolve(style.direction);
+                }
+            },
+            read |style| CssProperty::Direction(style.direction),
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
         // The transform is applied while the text is prepared, so the shaper only

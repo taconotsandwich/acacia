@@ -817,7 +817,6 @@ crates/acacia-tweening-editor/src/tests/session/preview.rs	-	1
 crates/acacia-ufbx/src/frontend/animation.rs	-	2
 crates/acacia-ui-compiler/src/tests/compile/collection.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/component.rs	-	1
-crates/acacia-ui-compiler/src/tests/compile/mod.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/panels.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/select.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/slot.rs	-	1

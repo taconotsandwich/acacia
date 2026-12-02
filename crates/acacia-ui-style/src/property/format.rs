@@ -17,9 +17,9 @@ use super::{
     IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
     OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
     Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlign, TextDecorationLine, TextDecorationSkipInk,
+    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
     TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -134,7 +134,7 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::FontWeight(value) => value.to_string(),
         CssProperty::LineHeight(value) => fmt_line_height(*value),
         CssProperty::LetterSpacing(value) | CssProperty::WordSpacing(value) => fmt_text_spacing(*value),
-        CssProperty::TextAlign(value) => fmt_text_align(*value).to_string(),
+        CssProperty::TextAlign(value) => fmt_text_align_spec(*value).to_string(),
         CssProperty::WhiteSpace(value) => fmt_white_space(*value).to_string(),
         CssProperty::OverflowWrap(OverflowWrap::Normal) => "normal".to_string(),
         CssProperty::OverflowWrap(OverflowWrap::BreakWord) => "break-word".to_string(),
@@ -164,6 +164,7 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::Direction(Direction::Auto) => "auto".to_string(),
         CssProperty::Direction(Direction::Ltr) => "ltr".to_string(),
         CssProperty::Direction(Direction::Rtl) => "rtl".to_string(),
+        CssProperty::UnicodeBidi(value) => fmt_unicode_bidi(*value).to_string(),
         CssProperty::TextTransform(value) => fmt_text_transform(*value).to_string(),
         CssProperty::FontStyle(FontStyle::Normal) => "normal".to_string(),
         CssProperty::FontStyle(FontStyle::Italic) => "italic".to_string(),
@@ -442,12 +443,25 @@ fn fmt_text_spacing(value: TextSpacing) -> String {
     }
 }
 
-fn fmt_text_align(value: TextAlign) -> &'static str {
+fn fmt_text_align_spec(value: TextAlignSpec) -> &'static str {
     match value {
-        TextAlign::Left => "left",
-        TextAlign::Center => "center",
-        TextAlign::Right => "right",
-        TextAlign::Justify => "justify",
+        TextAlignSpec::Start => "start",
+        TextAlignSpec::End => "end",
+        TextAlignSpec::Left => "left",
+        TextAlignSpec::Center => "center",
+        TextAlignSpec::Right => "right",
+        TextAlignSpec::Justify => "justify",
+    }
+}
+
+fn fmt_unicode_bidi(value: UnicodeBidi) -> &'static str {
+    match value {
+        UnicodeBidi::Normal => "normal",
+        UnicodeBidi::Embed => "embed",
+        UnicodeBidi::Isolate => "isolate",
+        UnicodeBidi::BidiOverride => "bidi-override",
+        UnicodeBidi::IsolateOverride => "isolate-override",
+        UnicodeBidi::Plaintext => "plaintext",
     }
 }
 

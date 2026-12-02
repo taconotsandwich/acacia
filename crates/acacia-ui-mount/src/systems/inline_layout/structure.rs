@@ -1,4 +1,3 @@
-use acacia_ui_layout::computed_to_taffy;
 use std::collections::{HashMap, HashSet};
 
 use crate::mounted::MountedUiInstance;
@@ -46,14 +45,22 @@ impl MountedUiInstance {
 
     pub(crate) fn ensure_layout_nodes(&mut self) {
         let initial = self.nodes[self.root() as usize].taffy_node.is_none();
-        for (index, node) in self.nodes.iter_mut().enumerate() {
-            if node.taffy_node.is_none() {
+        for index in 0..self.nodes.len() {
+            if self.nodes[index].taffy_node.is_none() {
+                let idx = index as u32;
+                let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
+                let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&self.nodes[index].computed_style);
+                let top_layer = self.popups.is_open(idx);
                 #[cfg(any(test, feature = "test-support"))]
-                crate::test_support::record(crate::test_support::Work::LayoutNode(index as u32));
-                node.taffy_node = Some(
-                    self.layout_tree
-                        .add_node(computed_to_taffy(&node.computed_style), index as u32),
+                crate::test_support::record(crate::test_support::Work::LayoutNode(idx));
+                let taffy_id = self.layout_tree.add_node(
+                    acacia_ui_layout::computed_to_taffy_for_element(&self.nodes[index].computed_style, is_replaced),
+                    idx,
                 );
+                self.layout_tree
+                    .set_establishes_fixed_containing_block(taffy_id, fixed_cb);
+                self.layout_tree.set_top_layer(taffy_id, top_layer);
+                self.nodes[index].taffy_node = Some(taffy_id);
             }
         }
         if initial {
@@ -68,8 +75,18 @@ impl MountedUiInstance {
     fn retain_layout_subtree(&mut self, mut root: u32) {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::Structure(root));
-        if let Some(owner) = self.inline_layout.context_root(root) {
+        if let Some(owner) = self
+            .inline_layout
+            .context_root(root)
+            .or_else(|| self.inline_layout.box_owner.get(&root).copied())
+        {
             root = owner;
+        }
+        while self.nodes[root as usize].computed_style.display == acacia_ui_style::Display::Contents {
+            let Some(parent) = self.dom.nodes[root as usize].parent else {
+                break;
+            };
+            root = parent;
         }
         let mut nodes = HashSet::new();
         let mut stack = vec![root];
@@ -92,9 +109,36 @@ impl MountedUiInstance {
             let context = self.inline_layout.contexts.remove(&node).unwrap();
             self.layout_tree.set_children(context.taffy_node, &[]);
             self.inline_layout.retired_contexts.insert(node, context);
+            if let Some(split) = self.inline_layout.splits.remove(&node) {
+                retire_split_contexts(
+                    &mut self.layout_tree,
+                    &mut self.inline_layout.retired_splits,
+                    node,
+                    split.extra_contexts,
+                );
+            }
+        }
+        let split_obsolete: Vec<_> = self
+            .inline_layout
+            .splits
+            .keys()
+            .copied()
+            .filter(|node| nodes.contains(node) && !discovery.splits.contains_key(node))
+            .collect();
+        for node in split_obsolete {
+            super::install::discard_context(self, node);
+            if let Some(split) = self.inline_layout.splits.remove(&node) {
+                retire_split_contexts(
+                    &mut self.layout_tree,
+                    &mut self.inline_layout.retired_splits,
+                    node,
+                    split.extra_contexts,
+                );
+            }
         }
         for &node in &discovery.roots {
             if !self.inline_layout.contexts.contains_key(&node) {
+                super::install::discard_context(self, node);
                 let context = self
                     .inline_layout
                     .retired_contexts
@@ -107,6 +151,45 @@ impl MountedUiInstance {
             }
             self.inline_layout.invalidate_inputs(node);
         }
+        for (node, plan) in discovery.splits {
+            let mut pool = self
+                .inline_layout
+                .splits
+                .remove(&node)
+                .map(|old| old.extra_contexts)
+                .or_else(|| self.inline_layout.retired_splits.remove(&node))
+                .unwrap_or_default();
+            let needed = plan.run_children.len().saturating_sub(1);
+            let mut extra_contexts = Vec::with_capacity(needed);
+            for _ in 0..needed {
+                extra_contexts.push(pool.pop().unwrap_or_else(|| context_box(&mut self.layout_tree, node)));
+            }
+            retire_split_contexts(
+                &mut self.layout_tree,
+                &mut self.inline_layout.retired_splits,
+                node,
+                pool,
+            );
+            let old_runs = self
+                .inline_layout
+                .installed
+                .keys()
+                .filter(|&&(r, idx)| r == node && idx >= plan.run_children.len())
+                .copied()
+                .collect::<Vec<_>>();
+            if !old_runs.is_empty() || self.inline_layout.installed.contains_key(&(node, 0)) {
+                super::install::discard_context(self, node);
+            }
+            self.inline_layout.splits.insert(
+                node,
+                crate::canvas_state::SplitBlockRuns {
+                    slots: plan.slots,
+                    run_children: plan.run_children,
+                    box_runs: plan.box_runs,
+                    extra_contexts,
+                },
+            );
+        }
         self.inline_layout
             .managed_by
             .retain(|node, owner| !nodes.contains(node) && !nodes.contains(owner));
@@ -115,37 +198,63 @@ impl MountedUiInstance {
             .retain(|node, owner| (*node == root || !nodes.contains(node)) && !nodes.contains(owner));
         self.inline_layout.managed_by.extend(discovery.managed_by);
         self.inline_layout.box_owner.extend(discovery.box_owner);
+        for &node in &nodes {
+            if !self.inline_layout.manages(node) && self.nodes[node as usize].taffy_node.is_some() {
+                crate::systems::layout::replaced::sync_node_taffy_style(self, node);
+            }
+        }
+        for &node in &nodes {
+            if self.inline_layout.formats(node) {
+                for slot in acacia_ui_style::PseudoElement::BOXES {
+                    let migrate = self.generated.get(node, slot).and_then(|boxed| {
+                        (boxed.computed_style.display == acacia_ui_style::Display::Inline
+                            && boxed.computed_style.content.text().is_some())
+                        .then(|| boxed.computed_style.clone())
+                    });
+                    if let Some(style) = migrate {
+                        self.reconcile_generated_box(node, slot, None);
+                        self.inline_layout.inline_pseudos.insert((node, slot), style);
+                        self.inline_layout.invalidate_inputs(node);
+                    }
+                }
+            } else {
+                for slot in acacia_ui_style::PseudoElement::BOXES {
+                    if self.inline_layout.inline_pseudos.remove(&(node, slot)).is_some() {
+                        self.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::STYLE_DIRTY);
+                    }
+                }
+            }
+        }
 
         let mut lists = HashMap::new();
         for &node in &nodes {
             let mut children = Vec::new();
-            if let Some(context) = self.inline_layout.contexts.get(&node) {
-                children.push(context.taffy_node);
-                let boxes = self
-                    .inline_layout
-                    .box_owner
-                    .iter()
-                    .filter_map(|(&child, &owner)| (owner == node).then_some(child));
-                let mut boxes: Vec<_> = boxes.collect();
-                // Inline box order follows the DOM, including nested spans.
-                boxes.sort_by_key(|&child| source_position(self, node, child));
-                lists.insert(
-                    context.taffy_node,
-                    boxes
-                        .into_iter()
-                        .filter_map(|child| self.nodes[child as usize].taffy_node)
-                        .collect::<Vec<_>>(),
-                );
+            if self.nodes[node as usize].computed_style.display == acacia_ui_style::Display::Contents {
+                if self.inline_layout.contexts.contains_key(&node) {
+                    insert_context_run_children(self, node, &mut lists);
+                }
+                if let Some(taffy_node) = self.nodes[node as usize].taffy_node {
+                    lists.insert(taffy_node, Vec::new());
+                }
+                continue;
+            }
+            if let Some(split) = self.inline_layout.splits.get(&node) {
+                for slot in &split.slots {
+                    match *slot {
+                        crate::canvas_state::BlockChildSlot::Node(child) => {
+                            append_flat_taffy_children(self, &[child], &mut children);
+                        }
+                        crate::canvas_state::BlockChildSlot::InlineRun(run_idx) => {
+                            children.push(self.inline_layout.context_at(node, run_idx).taffy_node);
+                        }
+                    }
+                }
+                insert_context_run_children(self, node, &mut lists);
+            } else if self.inline_layout.contexts.contains_key(&node) {
+                children.push(self.inline_layout.context_at(node, 0).taffy_node);
+                insert_context_run_children(self, node, &mut lists);
             } else if !self.inline_layout.manages(node) {
-                children.extend(
-                    self.dom.nodes[node as usize]
-                        .children
-                        .iter()
-                        .filter(|child| {
-                            !self.inline_layout.manages(**child) && !self.inline_layout.box_owner.contains_key(child)
-                        })
-                        .filter_map(|&child| self.nodes[child as usize].taffy_node),
-                );
+                append_flat_taffy_children(self, &self.dom.nodes[node as usize].children, &mut children);
             }
             self.generated.bracket(node, &mut children);
             lists.insert(self.nodes[node as usize].taffy_node.unwrap(), children);
@@ -165,6 +274,82 @@ impl MountedUiInstance {
                 self.layout_tree.node_data(parent).dom_index,
             ));
             self.layout_tree.set_children(parent, &children);
+        }
+    }
+}
+
+fn retire_split_contexts(
+    layout_tree: &mut acacia_ui_layout::LayoutTree,
+    retired: &mut HashMap<u32, Vec<crate::canvas_state::InlineContextState>>,
+    node: u32,
+    mut extra: Vec<crate::canvas_state::InlineContextState>,
+) {
+    if extra.is_empty() {
+        return;
+    }
+    for ctx in &extra {
+        layout_tree.set_children(ctx.taffy_node, &[]);
+    }
+    retired.entry(node).or_default().append(&mut extra);
+}
+
+fn insert_context_run_children(
+    state: &MountedUiInstance,
+    root: u32,
+    lists: &mut HashMap<taffy::NodeId, Vec<taffy::NodeId>>,
+) {
+    let run_count = state.inline_layout.run_count(root);
+    for run_index in 0..run_count {
+        let context_taffy = state.inline_layout.context_at(root, run_index).taffy_node;
+        lists.insert(context_taffy, context_box_children_for_run(state, root, run_index));
+    }
+}
+
+fn context_box_children_for_run(state: &MountedUiInstance, root: u32, run_index: usize) -> Vec<taffy::NodeId> {
+    let split = state.inline_layout.splits.get(&root);
+    let mut boxes: Vec<_> = state
+        .inline_layout
+        .box_owner
+        .iter()
+        .filter_map(|(&child, &owner)| {
+            (owner == root && split.is_none_or(|split| split.box_runs.get(&child).copied() == Some(run_index)))
+                .then_some(child)
+        })
+        .collect();
+    // Inline box order follows the DOM, including nested spans.
+    boxes.sort_by_key(|&child| source_position(state, root, child));
+    boxes
+        .into_iter()
+        .filter_map(|child| state.nodes[child as usize].taffy_node)
+        .collect()
+}
+
+pub(crate) fn append_flat_taffy_children(
+    state: &MountedUiInstance,
+    ordered_children: &[u32],
+    out: &mut Vec<taffy::NodeId>,
+) {
+    for &child in ordered_children {
+        if state.inline_layout.manages(child) || state.inline_layout.box_owner.contains_key(&child) {
+            continue;
+        }
+        if state.nodes[child as usize].computed_style.display == acacia_ui_style::Display::Contents {
+            if let Some(before) = state.generated.get(child, acacia_ui_style::PseudoElement::Before) {
+                out.push(before.taffy_node);
+            }
+            if let Some(context) = state.inline_layout.contexts.get(&child) {
+                out.push(context.taffy_node);
+            } else {
+                let grand = state
+                    .visual_order
+                    .children(child, &state.dom.nodes[child as usize].children);
+                append_flat_taffy_children(state, grand, out);
+            }
+            if let Some(after) = state.generated.get(child, acacia_ui_style::PseudoElement::After) {
+                out.push(after.taffy_node);
+            }
+        } else if let Some(taffy) = state.nodes[child as usize].taffy_node {
+            out.push(taffy);
         }
     }
 }

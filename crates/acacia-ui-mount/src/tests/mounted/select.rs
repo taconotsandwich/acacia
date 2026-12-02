@@ -55,7 +55,7 @@ fn every_authored_match_is_found_in_document_order() {
         "a selector list answers in document order, not in the order it lists"
     );
     assert_eq!(
-        state.find_all_selector(":scope > #list"),
+        state.find_all_selector(":scope > body > #list"),
         Some(vec![node(&state, "list")])
     );
     assert_eq!(state.find_all_selector(".absent"), Some(Vec::new()));

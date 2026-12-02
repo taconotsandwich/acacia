@@ -147,6 +147,38 @@ impl PreparedText {
         let graphemes = self.source[run.source.start..source].graphemes(true).count();
         run.prepared.start + grapheme_boundary(&self.prepared[run.prepared.clone()], graphemes)
     }
+
+    /// A subslice covering prepared bytes in `range`, retaining source offsets.
+    pub fn slice_prepared(&self, range: Range<usize>) -> Self {
+        let start = range.start.min(self.prepared.len());
+        let end = range.end.max(start).min(self.prepared.len());
+        let mut runs = Vec::new();
+        for run in &self.runs {
+            let cs = run.prepared.start.max(start);
+            let ce = run.prepared.end.min(end);
+            if cs >= ce {
+                continue;
+            }
+            let src = if run.verbatim {
+                let s = run.source.start + (cs - run.prepared.start);
+                s..s + (ce - cs)
+            } else {
+                let s = self.source_offset(cs);
+                let e = self.source_offset(ce).max(s);
+                s..e
+            };
+            runs.push(PreparedRun {
+                prepared: (cs - start)..(ce - start),
+                source: src,
+                verbatim: run.verbatim,
+            });
+        }
+        Self {
+            source: self.source.clone(),
+            prepared: self.prepared[start..end].to_owned(),
+            runs,
+        }
+    }
 }
 
 /// Accumulates prepared text and its source mapping while a preparation stage

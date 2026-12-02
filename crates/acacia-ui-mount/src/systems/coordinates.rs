@@ -1,6 +1,8 @@
 use acacia_core::Rect;
 use acacia_ui_layout::LayoutTree;
-use acacia_ui_style::{BackfaceVisibility, ComputedStyle, Transform};
+use acacia_ui_style::{
+    BackfaceVisibility, ComputedStyle, Display, LengthPercentageAuto, Overflow, Position, Transform,
+};
 
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::MountedDom;
@@ -93,14 +95,42 @@ pub fn node_coordinates(
     parent: ChildSpace,
 ) -> Option<NodeCoordinates> {
     let node = &view.nodes[idx as usize];
+    if node.computed_style.display == acacia_ui_style::Display::Contents {
+        return Some(NodeCoordinates {
+            border_box: Rect {
+                x: parent.origin[0],
+                y: parent.origin[1],
+                width: 0.0,
+                height: 0.0,
+            },
+            child_origin: parent.origin,
+            transform: parent.transform,
+            perspective: parent.perspective,
+        });
+    }
     let layout = inline_layout
         .node_box(idx)
         .or_else(|| node.taffy_node.map(|node| layout_tree.layout(node)))?;
-    Some(placed_coordinates(view, idx, layout, parent))
+    Some(placed_coordinates(
+        view,
+        layout_tree,
+        inline_layout,
+        idx,
+        layout,
+        parent,
+    ))
 }
 
-pub(super) fn placed_coordinates(view: MountedDom<'_>, idx: u32, layout: Rect, parent: ChildSpace) -> NodeCoordinates {
+pub(super) fn placed_coordinates(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
+    idx: u32,
+    layout: Rect,
+    parent: ChildSpace,
+) -> NodeCoordinates {
     let node = &view.nodes[idx as usize];
+    let style = view.style(idx);
     // A popup's box is placed by the layer rather than by the flow it was
     // written in, so this is where the projection replaces it -- once, for
     // every pass that asks where a box is. Drawing, hit-testing and the rect a
@@ -110,9 +140,24 @@ pub(super) fn placed_coordinates(view: MountedDom<'_>, idx: u32, layout: Rect, p
     let placed = view.popups.origin(idx);
     let nudge = view.popups.nudge(idx).unwrap_or([0.0, 0.0]);
     let parent = if placed.is_some() { ChildSpace::root() } else { parent };
+    let (origin, sticky) = if placed.is_some() {
+        (parent.origin, [0.0, 0.0])
+    } else if matches!(style.position, Position::Absolute | Position::Fixed) {
+        (
+            oof_containing_origin(view, layout_tree, inline_layout, idx, style.position, parent.origin),
+            [0.0, 0.0],
+        )
+    } else if style.position == Position::Sticky {
+        (
+            parent.origin,
+            sticky_offset(view, layout_tree, inline_layout, idx, layout, style),
+        )
+    } else {
+        (parent.origin, [0.0, 0.0])
+    };
     let border_box = Rect {
-        x: placed.map_or(parent.origin[0] + layout.x + nudge[0], |origin| origin[0]),
-        y: placed.map_or(parent.origin[1] + layout.y + nudge[1], |origin| origin[1]),
+        x: placed.map_or(origin[0] + layout.x + nudge[0] + sticky[0], |origin| origin[0]),
+        y: placed.map_or(origin[1] + layout.y + nudge[1] + sticky[1], |origin| origin[1]),
         width: layout.width,
         height: layout.height,
     };
@@ -122,7 +167,8 @@ pub(super) fn placed_coordinates(view: MountedDom<'_>, idx: u32, layout: Rect, p
     // first. Resolving it where the box is already in hand is also what keeps
     // it from ever going stale -- a restyle that only repaints never has to
     // remember to resolve anything.
-    let style = view.style(idx);
+    // What is reported is a box in canvas space, so the matrix stops at the
+    // canvas root and any ancestor perspective is folded in below.
     let local = style.resolved_transform([border_box.width, border_box.height]);
     // A box turns about a point of its own, stated as a fraction of the box it
     // has just been measured into. Conjugating by that point is what lets the
@@ -209,6 +255,217 @@ pub fn absolute_node_coordinates(
         result = Some(coordinates);
     }
     result
+}
+
+pub(crate) fn positioning_parent(view: MountedDom<'_>, layout_tree: &LayoutTree, node: u32) -> Option<u32> {
+    if matches!(view.style(node).position, Position::Absolute | Position::Fixed) && view.popups.origin(node).is_none() {
+        return view.nodes[node as usize]
+            .taffy_node
+            .and_then(|id| layout_tree.containing_block(id))
+            .map(|cb| layout_tree.node_data(cb).dom_index);
+    }
+    let mut parent = view.parent(node);
+    while let Some(p) = parent {
+        if view.style(p).display != Display::Contents {
+            return Some(p);
+        }
+        parent = view.parent(p);
+    }
+    None
+}
+
+fn oof_containing_origin(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
+    idx: u32,
+    position: Position,
+    dom_parent_origin: [f32; 2],
+) -> [f32; 2] {
+    let cb_dom = view.nodes[idx as usize]
+        .taffy_node
+        .and_then(|id| layout_tree.containing_block(id))
+        .map(|cb| layout_tree.node_data(cb).dom_index);
+    let Some(cb) = cb_dom else {
+        return [0.0, 0.0];
+    };
+    if view.parent(idx) == Some(cb) {
+        return match position {
+            Position::Fixed => {
+                let scroll = view.nodes[cb as usize].scroll_offset;
+                [dom_parent_origin[0] + scroll[0], dom_parent_origin[1] + scroll[1]]
+            }
+            _ => dom_parent_origin,
+        };
+    }
+    let Some(coords) = absolute_node_coordinates(view, layout_tree, inline_layout, cb) else {
+        return [0.0, 0.0];
+    };
+    match position {
+        Position::Fixed => [coords.border_box.x, coords.border_box.y],
+        _ => coords.child_origin,
+    }
+}
+
+fn sticky_offset(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
+    idx: u32,
+    layout: Rect,
+    style: &ComputedStyle,
+) -> [f32; 2] {
+    let has_inset = !matches!(style.inset.top, LengthPercentageAuto::Auto)
+        || !matches!(style.inset.bottom, LengthPercentageAuto::Auto)
+        || !matches!(style.inset.left, LengthPercentageAuto::Auto)
+        || !matches!(style.inset.right, LengthPercentageAuto::Auto);
+    if !has_inset {
+        return [0.0, 0.0];
+    }
+    let mut cb = positioning_parent(view, layout_tree, idx);
+    while let Some(node) = cb {
+        if node == view.root() || view.style(node).display != Display::Inline {
+            break;
+        }
+        cb = positioning_parent(view, layout_tree, node);
+    }
+    let Some(cb) = cb else {
+        return [0.0, 0.0];
+    };
+    let mut chain = Vec::new();
+    let mut cursor = Some(cb);
+    let mut scroll_container = None;
+    while let Some(node) = cursor {
+        let ov = view.style(node).overflow();
+        if is_scroll_container(ov.x) || is_scroll_container(ov.y) {
+            scroll_container = Some(node);
+            break;
+        }
+        if view.style(node).position == Position::Fixed {
+            return [0.0, 0.0];
+        }
+        chain.push(node);
+        cursor = positioning_parent(view, layout_tree, node);
+    }
+    let Some(scroller) = scroll_container else {
+        return [0.0, 0.0];
+    };
+    let Some(s_taffy) = view.nodes[scroller as usize].taffy_node else {
+        return [0.0, 0.0];
+    };
+    let s_layout = layout_tree.layout(s_taffy);
+    let [vw, vh] = if scroller == view.root() {
+        layout_tree.viewport_size().unwrap_or([s_layout.width, s_layout.height])
+    } else {
+        [s_layout.width, s_layout.height]
+    };
+    let (s_border, _, s_scrollbar) = layout_tree.final_edges(s_taffy);
+    let [sx, sy] = view.nodes[scroller as usize].scroll_offset;
+    let sp_left = sx + s_border.left;
+    let sp_top = sy + s_border.top;
+    let sp_right = sx + (vw - s_border.right - s_scrollbar.width).max(s_border.left);
+    let sp_bottom = sy + (vh - s_border.bottom - s_scrollbar.height).max(s_border.top);
+
+    let mut cb_ox = 0.0f32;
+    let mut cb_oy = 0.0f32;
+    for &anc in &chain {
+        let Some(rect) = inline_layout
+            .node_box(anc)
+            .or_else(|| view.nodes[anc as usize].taffy_node.map(|t| layout_tree.layout(t)))
+        else {
+            return [0.0, 0.0];
+        };
+        cb_ox += rect.x;
+        cb_oy += rect.y;
+    }
+    let ox = cb_ox + layout.x;
+    let oy = cb_oy + layout.y;
+
+    let Some(cb_taffy) = view.nodes[cb as usize].taffy_node else {
+        return [0.0, 0.0];
+    };
+    let (cb_border, cb_padding, _) = layout_tree.final_edges(cb_taffy);
+    let (cb_left, cb_top, cb_right, cb_bottom) = if cb == scroller {
+        let scroll_view = crate::systems::scroll::ScrollView {
+            dom: view,
+            layout_tree,
+            inline_layout,
+        };
+        let extent = *view.nodes[scroller as usize]
+            .scroll_extent
+            .get_or_init(|| crate::systems::scroll::content_extent_for(scroll_view, scroller, [vw, vh]));
+        (
+            cb_border.left + cb_padding.left,
+            cb_border.top + cb_padding.top,
+            (extent[0] - cb_border.right - cb_padding.right).max(ox + layout.width),
+            (extent[1] - cb_border.bottom - cb_padding.bottom).max(oy + layout.height),
+        )
+    } else {
+        let Some(cb_layout) = inline_layout
+            .node_box(cb)
+            .or_else(|| Some(layout_tree.layout(cb_taffy)))
+        else {
+            return [0.0, 0.0];
+        };
+        (
+            cb_ox + cb_border.left + cb_padding.left,
+            cb_oy + cb_border.top + cb_padding.top,
+            (cb_ox + cb_layout.width - cb_border.right - cb_padding.right)
+                .max(cb_ox + cb_border.left + cb_padding.left),
+            (cb_oy + cb_layout.height - cb_border.bottom - cb_padding.bottom)
+                .max(cb_oy + cb_border.top + cb_padding.top),
+        )
+    };
+
+    let sp_w = (sp_right - sp_left).max(0.0);
+    let sp_h = (sp_bottom - sp_top).max(0.0);
+    let top = resolve_sticky_inset(style.inset.top, sp_h);
+    let bottom = resolve_sticky_inset(style.inset.bottom, sp_h);
+    let left = resolve_sticky_inset(style.inset.left, sp_w);
+    let right = resolve_sticky_inset(style.inset.right, sp_w);
+    let target_x = clamp_sticky_axis(ox, layout.width, sp_left, sp_right, cb_left, cb_right, left, right);
+    let target_y = clamp_sticky_axis(oy, layout.height, sp_top, sp_bottom, cb_top, cb_bottom, top, bottom);
+    [target_x - ox, target_y - oy]
+}
+
+fn is_scroll_container(overflow: Overflow) -> bool {
+    matches!(overflow, Overflow::Hidden | Overflow::Scroll | Overflow::Auto)
+}
+
+fn resolve_sticky_inset(inset: LengthPercentageAuto, basis: f32) -> Option<f32> {
+    match inset {
+        LengthPercentageAuto::Px(v) => Some(v),
+        LengthPercentageAuto::Percent(p) => Some(basis * p / 100.0),
+        LengthPercentageAuto::Calc(id) => Some(id.evaluate(basis)),
+        _ => None,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn clamp_sticky_axis(
+    pos: f32,
+    size: f32,
+    sp_start: f32,
+    sp_end: f32,
+    cb_start: f32,
+    cb_end: f32,
+    inset_start: Option<f32>,
+    inset_end: Option<f32>,
+) -> f32 {
+    let mut adjusted = pos;
+    if let Some(end) = inset_end {
+        let limit = (sp_end - end - size).max(cb_start.min(pos));
+        if adjusted > limit {
+            adjusted = limit;
+        }
+    }
+    if let Some(start) = inset_start {
+        let limit = (sp_start + start).min((cb_end - size).max(pos));
+        if adjusted < limit {
+            adjusted = limit;
+        }
+    }
+    adjusted
 }
 
 /// A node's own text uses the same resolved content box that Taffy gives its

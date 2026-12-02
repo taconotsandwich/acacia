@@ -180,7 +180,13 @@ impl MountedUiInstance {
         if self.nodes[idx as usize].text == next {
             return false;
         }
+        let was_empty = self.nodes[idx as usize].text.as_deref().is_none_or(str::is_empty);
+        let is_empty = next.as_deref().is_none_or(str::is_empty);
         self.nodes[idx as usize].text = next;
+        if was_empty != is_empty {
+            self.structural_readers.children_changed(idx);
+            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
         self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         true
@@ -190,7 +196,12 @@ impl MountedUiInstance {
         if self.nodes[idx as usize].image_source == source {
             return false;
         }
+        let was_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
         self.nodes[idx as usize].image_source = source;
+        let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
+        if was_replaced != is_replaced {
+            crate::systems::layout::replaced::sync_node_taffy_style(self, idx);
+        }
         self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         true
     }
@@ -238,6 +249,8 @@ impl MountedUiInstance {
         if name == "indeterminate"
             || name == "material"
             || (self.dom().nodes[idx as usize].tag == "vector-path" && matches!(name, "d" | "stroke-width"))
+            || (self.dom().nodes[idx as usize].tag == "img" && name == "src")
+            || (self.dom().nodes[idx as usize].tag == "video" && matches!(name, "src" | "poster"))
         {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         }

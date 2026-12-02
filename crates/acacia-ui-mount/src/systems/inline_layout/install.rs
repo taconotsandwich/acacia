@@ -24,16 +24,29 @@ fn placement(layout: Rect) -> [u32; 3] {
     [layout.x, layout.y, layout.width].map(f32::to_bits)
 }
 
-pub(super) fn is_current(state: &MountedUiInstance, root: u32, revision: u64, layout: Rect) -> bool {
+pub(super) fn is_current(state: &MountedUiInstance, root: u32, run_index: usize, revision: u64, layout: Rect) -> bool {
     state
         .inline_layout
         .installed
-        .get(&root)
+        .get(&(root, run_index))
         .is_some_and(|installed| installed.revision == revision && installed.placement == placement(layout))
 }
 
 pub(super) fn discard_context(state: &mut MountedUiInstance, root: u32) {
-    let Some(installed) = state.inline_layout.installed.remove(&root) else {
+    let keys: Vec<_> = state
+        .inline_layout
+        .installed
+        .keys()
+        .copied()
+        .filter(|&(node, _)| node == root)
+        .collect();
+    for (_, run_index) in keys {
+        discard_context_run(state, root, run_index);
+    }
+}
+
+fn discard_context_run(state: &mut MountedUiInstance, root: u32, run_index: usize) {
+    let Some(installed) = state.inline_layout.installed.remove(&(root, run_index)) else {
         return;
     };
     for node in installed.nodes {
@@ -53,11 +66,12 @@ pub(super) fn discard_context(state: &mut MountedUiInstance, root: u32) {
 pub(super) fn install_context(
     state: &mut MountedUiInstance,
     root: u32,
+    run_index: usize,
     revision: u64,
     context_layout: Rect,
     mut formatted: FormattedContext,
 ) {
-    discard_context(state, root);
+    discard_context_run(state, root, run_index);
     let mut nodes: Vec<_> = formatted
         .node_boxes
         .keys()
@@ -72,7 +86,7 @@ pub(super) fn install_context(
         state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
     }
     state.inline_layout.installed.insert(
-        root,
+        (root, run_index),
         InstalledContext {
             revision,
             placement: placement(context_layout),
@@ -135,7 +149,9 @@ pub(super) fn install_context(
 
     // The context root is the block container these lines belong to, so it is
     // the one whose `text-overflow` every shape in it was cut with.
-    let overflow = super::super::layout::line_overflow(state.style(root).text_overflow, context_layout.width);
+    let root_style = state.style(root);
+    let overflow =
+        super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, context_layout.width);
     // The base direction is the block container's too: it is what the lines of
     // this context were shaped under, whatever direction a span inside states.
     let direction = super::super::layout::text_direction(state.style(root));
@@ -162,10 +178,7 @@ pub(super) fn install_context(
         state.shaped_text_atlas_keys.remove(&node);
     }
 
-    let context = state
-        .inline_layout
-        .contexts
-        .get_mut(&root)
-        .expect("inline context must remain installed");
+    let context = state.inline_layout.context_at_mut(root, run_index);
     super::inputs::set_intrinsic(context, formatted.intrinsic_size);
+    super::inputs::set_baselines(context, formatted.first_baseline, formatted.last_baseline);
 }

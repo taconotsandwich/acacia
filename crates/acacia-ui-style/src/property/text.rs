@@ -6,12 +6,56 @@
 use acacia_core::Color;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextAlign {
+    #[default]
     Left,
     Center,
     Right,
     Justify,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextAlignSpec {
+    Left,
+    Center,
+    Right,
+    Justify,
+    #[default]
+    Start,
+    End,
+}
+
+impl TextAlignSpec {
+    /// Resolve logical `start`/`end` against `direction` to physical alignment.
+    pub fn resolve(self, direction: Direction) -> TextAlign {
+        match self {
+            Self::Start => match direction {
+                Direction::Rtl => TextAlign::Right,
+                Direction::Ltr | Direction::Auto => TextAlign::Left,
+            },
+            Self::End => match direction {
+                Direction::Rtl => TextAlign::Left,
+                Direction::Ltr | Direction::Auto => TextAlign::Right,
+            },
+            Self::Left => TextAlign::Left,
+            Self::Center => TextAlign::Center,
+            Self::Right => TextAlign::Right,
+            Self::Justify => TextAlign::Justify,
+        }
+    }
+}
+
+/// CSS `unicode-bidi`: how inline elements interact with the Unicode Bidirectional Algorithm.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum UnicodeBidi {
+    #[default]
+    Normal,
+    Embed,
+    Isolate,
+    BidiOverride,
+    IsolateOverride,
+    Plaintext,
 }
 
 /// How white space in an element's text is collapsed and whether its lines
@@ -215,11 +259,10 @@ pub enum TextDecorationStyle {
 /// would be no way to author what the engine does by default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Direction {
-    /// The direction the first strong character of a paragraph states, which
-    /// is the initial value.
-    #[default]
+    /// The direction the first strong character of a paragraph states.
     Auto,
-    /// Left to right, whatever the text says.
+    /// Left to right, which is the CSS initial value.
+    #[default]
     Ltr,
     /// Right to left, whatever the text says.
     Rtl,

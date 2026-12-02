@@ -1,15 +1,18 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acacia_ui_style::{Direction, FontStyle};
+use acacia_ui_style::{Direction, FontStyle, OverflowWrap, TextAlign, UnicodeBidi, WhiteSpace, WordBreak};
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
 
 use crate::decoration;
 use crate::direction::{self, is_direction_mark};
 use crate::ellipsis::{self, Elision, LineOverflow};
 use crate::font_system::{FontSystem, font_style_attribute};
-use crate::line_break::{BreakPolicy, LineBreaks, is_word_joiner, suppress_word_opportunities};
+use crate::line_break::{
+    BreakPolicy, LineBreaks, allow_cluster_breaks, forbid_breaks, is_word_joiner, suppress_word_opportunities,
+};
 use crate::prepared_text::PreparedText;
 use crate::shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText};
+use crate::shaper_flow::{apply_first_line_indent, justify_shaped_line, split_family_runs};
 use crate::source_spans::SourceSpans;
 use crate::text_ranges::{self, ClassedRange};
 
@@ -74,6 +77,50 @@ pub struct TextAttributes<'a> {
     /// colour and decoration; the ellipsis a cut line ends with keeps the
     /// text's own.
     pub ranges: &'a [ClassedRange],
+    /// Bidirectional algorithm override (`normal`, `isolate`, `bidi-override`, ...).
+    pub unicode_bidi: UnicodeBidi,
+    /// Paragraph alignment (`justify` enables inter-word justification on wrapped lines).
+    pub text_align: TextAlign,
+    /// First-line indentation in logical pixels.
+    pub text_indent: f32,
+    /// Optional resolved `text-underline-offset` in logical pixels downward from baseline.
+    pub text_underline_offset: Option<f32>,
+}
+
+/// One span inside a styled rich shaping call, carrying per-span breaking and bidi rules.
+#[derive(Clone, Copy, Debug)]
+pub struct RichSpan<'a> {
+    pub span: ShapingSpan<'a>,
+    pub white_space: WhiteSpace,
+    pub word_break: WordBreak,
+    pub overflow_wrap: OverflowWrap,
+    pub direction: Direction,
+    pub unicode_bidi: UnicodeBidi,
+    pub underline_offset: Option<f32>,
+}
+
+impl<'a> From<ShapingSpan<'a>> for RichSpan<'a> {
+    fn from(span: ShapingSpan<'a>) -> Self {
+        Self {
+            span,
+            white_space: WhiteSpace::Normal,
+            word_break: WordBreak::Normal,
+            overflow_wrap: OverflowWrap::Normal,
+            direction: Direction::Ltr,
+            unicode_bidi: UnicodeBidi::Normal,
+            underline_offset: None,
+        }
+    }
+}
+
+/// Container-level options for [`TextShaper::shape_rich_styled`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RichShapingOptions {
+    pub breaks: BreakPolicy,
+    pub direction: Direction,
+    pub overflow: LineOverflow,
+    pub text_align: TextAlign,
+    pub text_indent: f32,
 }
 
 /// The Cosmic Text wrap mode a break policy asks for.
@@ -130,10 +177,15 @@ impl TextShaper {
             return empty_shape();
         }
 
+        let weight = attributes.weight.unwrap_or(400);
+        let chain = attributes
+            .family
+            .map(|name| font_system.resolve_family_chain(name, weight, attributes.style))
+            .unwrap_or_default();
+        let primary_family = chain.first().map(|c| c.family.as_str());
+        let style = font_system.select_style(primary_family, attributes.style);
         let mut attrs = Attrs::new().stretch(attributes.stretch);
-        let resolved_family = attributes.family.and_then(|name| font_system.resolve_family_name(name));
-        let style = font_system.select_style(resolved_family.as_deref(), attributes.style);
-        if let Some(name) = resolved_family.as_deref() {
+        if let Some(name) = primary_family {
             attrs = attrs.family(Family::Name(name));
         }
         if let Some(w) = attributes.weight {
@@ -142,21 +194,37 @@ impl TextShaper {
         attrs = attrs.style(font_style_attribute(style));
         let joined = keep_all_text(text, attributes.breaks);
         let text = joined.as_ref().unwrap_or(text);
-        let directed = direction::directed_text(text, attributes.direction, true);
+        let bidi = direction::wrap_unicode_bidi(text, attributes.direction, attributes.unicode_bidi);
+        let text = bidi.as_ref().unwrap_or(text);
+        let directed = (attributes.unicode_bidi == UnicodeBidi::Normal)
+            .then(|| direction::directed_text(text, attributes.direction, true))
+            .flatten();
         let text = directed.as_ref().unwrap_or(text);
 
         let font_size = self.metrics.font_size;
         let uniform = with_tracking(attrs.clone(), attributes.letter_spacing, font_size);
         let mut spans = Vec::new();
         for (segment, metadata) in text_ranges::segments(text, attributes.ranges) {
-            push_spacing_spans(
-                &mut spans,
-                &text.as_str()[segment],
-                &text_ranges::attrs(&attrs, attributes.ranges, metadata),
-                attributes.letter_spacing,
-                attributes.word_spacing,
-                font_size,
-            );
+            let base = text_ranges::attrs(&attrs, attributes.ranges, metadata);
+            let seg_weight = attributes
+                .ranges
+                .get(metadata.saturating_sub(1))
+                .and_then(|r| r.class.font_weight)
+                .unwrap_or(weight);
+            for (piece, fam) in split_family_runs(font_system, &text.as_str()[segment], &chain, seg_weight) {
+                let piece_attrs = match fam {
+                    Some(name) => base.clone().family(Family::Name(name)),
+                    None => base.clone(),
+                };
+                push_spacing_spans(
+                    &mut spans,
+                    piece,
+                    &piece_attrs,
+                    attributes.letter_spacing,
+                    attributes.word_spacing,
+                    font_size,
+                );
+            }
         }
 
         let buffer = self
@@ -180,7 +248,16 @@ impl TextShaper {
             buffer.set_text(text.as_str(), &uniform, Shaping::Advanced, None);
             text_ranges::set_line_spans(buffer, &spans, &uniform);
         }
-        let mut shaped = collect_shape(buffer, font_system, &SourceSpans::single(text), elision.as_ref());
+        let mut shaped = collect_shape(
+            buffer,
+            font_system,
+            &SourceSpans::single(text),
+            elision.as_ref(),
+            max_width,
+            attributes.text_indent,
+            attributes.text_align,
+            |_, _| attributes.text_underline_offset,
+        );
         shaped.ranges = attributes.ranges.iter().map(|range| range.class).collect();
         shaped
     }
@@ -194,75 +271,172 @@ impl TextShaper {
         overflow: LineOverflow,
         max_width: f32,
     ) -> ShapedText {
+        let rich: Vec<RichSpan<'_>> = spans
+            .iter()
+            .copied()
+            .map(|span| {
+                let mut r = RichSpan::from(span);
+                r.word_break = match breaks.breaks {
+                    LineBreaks::Clusters => WordBreak::BreakAll,
+                    _ if breaks.keep_all => WordBreak::KeepAll,
+                    _ => WordBreak::Normal,
+                };
+                r.overflow_wrap = if breaks.breaks == LineBreaks::OpportunitiesOrClusters {
+                    OverflowWrap::BreakWord
+                } else {
+                    OverflowWrap::Normal
+                };
+                r.white_space = if breaks.breaks == LineBreaks::None {
+                    WhiteSpace::Nowrap
+                } else {
+                    WhiteSpace::Normal
+                };
+                r.direction = direction;
+                r
+            })
+            .collect();
+        self.shape_rich_styled(
+            font_system,
+            &rich,
+            RichShapingOptions {
+                breaks,
+                direction,
+                overflow,
+                text_align: TextAlign::Left,
+                text_indent: 0.0,
+            },
+            max_width,
+        )
+    }
+
+    pub fn shape_rich_styled(
+        &mut self,
+        font_system: &mut FontSystem,
+        spans: &[RichSpan<'_>],
+        options: RichShapingOptions,
+        max_width: f32,
+    ) -> ShapedText {
         if spans.is_empty() || !faces_available(font_system) {
             return empty_shape();
         }
 
-        let joined: Vec<Option<PreparedText>> = spans.iter().map(|span| keep_all_text(span.text, breaks)).collect();
-        let joined: Vec<&PreparedText> = spans
+        let buf_breaks = combined_breaks(spans, options.breaks);
+        let needs_cluster_insert = buf_breaks != LineBreaks::Clusters;
+        let span_broken: Vec<Option<PreparedText>> = spans
             .iter()
-            .zip(&joined)
-            .map(|(span, joined)| joined.as_ref().unwrap_or(span.text))
+            .map(|rich| {
+                if !rich.white_space.wraps() && buf_breaks != LineBreaks::None {
+                    forbid_breaks(rich.span.text)
+                } else if rich.word_break == WordBreak::KeepAll {
+                    suppress_word_opportunities(rich.span.text)
+                } else if needs_cluster_insert && rich.word_break == WordBreak::BreakAll {
+                    allow_cluster_breaks(rich.span.text)
+                } else {
+                    None
+                }
+            })
             .collect();
-        // Only the first span that has any text opens the paragraph; the rest
-        // continue it, and are marked only where a line ending inside them
-        // opens another.
-        let mut lead = true;
-        let directed: Vec<Option<PreparedText>> = joined
+        let after_breaks: Vec<&PreparedText> = spans
             .iter()
-            .map(|text| {
-                let directed = direction::directed_text(text, direction, lead);
+            .zip(&span_broken)
+            .map(|(r, p)| p.as_ref().unwrap_or(r.span.text))
+            .collect();
+        let bidi_wrapped: Vec<Option<PreparedText>> = spans
+            .iter()
+            .zip(&after_breaks)
+            .map(|(rich, text)| direction::wrap_unicode_bidi(text, rich.direction, rich.unicode_bidi))
+            .collect();
+        let after_bidi: Vec<&PreparedText> = after_breaks
+            .iter()
+            .zip(&bidi_wrapped)
+            .map(|(text, wrapped)| wrapped.as_ref().unwrap_or(text))
+            .collect();
+        let mut lead = true;
+        let directed: Vec<Option<PreparedText>> = spans
+            .iter()
+            .zip(&after_bidi)
+            .map(|(rich, text)| {
+                let directed = if rich.unicode_bidi == UnicodeBidi::Normal {
+                    direction::directed_text(text, options.direction, lead)
+                } else {
+                    None
+                };
                 lead &= text.is_empty();
                 directed
             })
             .collect();
-        let texts: Vec<&PreparedText> = joined
+        let texts: Vec<&PreparedText> = after_bidi
             .iter()
             .zip(&directed)
-            .map(|(text, directed)| directed.as_ref().unwrap_or(text))
+            .map(|(text, dir)| dir.as_ref().unwrap_or(text))
             .collect();
 
-        let faces: Vec<(Option<String>, FontStyle)> = spans
+        let chains: Vec<(Vec<crate::font_system::FamilyCandidate>, FontStyle)> = spans
             .iter()
-            .map(|span| {
-                let family = span.family.and_then(|name| font_system.resolve_family_name(name));
-                let style = font_system.select_style(family.as_deref(), span.style);
-                (family, style)
+            .map(|rich| {
+                let chain = rich
+                    .span
+                    .family
+                    .map(|name| font_system.resolve_family_chain(name, rich.span.weight, rich.span.style))
+                    .unwrap_or_default();
+                let primary = chain.first().map(|c| c.family.as_str());
+                let style = font_system.select_style(primary, rich.span.style);
+                (chain, style)
             })
             .collect();
         let mut rich_spans = Vec::with_capacity(spans.len());
         let mut span_attrs = Vec::with_capacity(spans.len());
-        for ((span, text), (family, style)) in spans.iter().zip(&texts).zip(&faces) {
+        let mut meta_offsets: Vec<(usize, Option<f32>)> = Vec::with_capacity(spans.len());
+        for ((rich, text), (chain, style)) in spans.iter().zip(&texts).zip(&chains) {
             let mut attrs = Attrs::new()
-                .weight(Weight(span.weight))
+                .weight(Weight(rich.span.weight))
                 .style(font_style_attribute(*style))
-                .metadata(span.metadata)
-                .metrics(Metrics::new(span.font_size, span.line_height));
-            if let Some(name) = family.as_deref() {
-                attrs = attrs.family(Family::Name(name));
+                .metadata(rich.span.metadata)
+                .metrics(Metrics::new(rich.span.font_size, rich.span.line_height));
+            if let Some(first) = chain.first() {
+                attrs = attrs.family(Family::Name(first.family.as_str()));
             }
-            push_spacing_spans(
-                &mut rich_spans,
-                text.as_str(),
-                &attrs,
-                span.letter_spacing,
-                span.word_spacing,
-                span.font_size,
-            );
+            for (piece, fam) in split_family_runs(font_system, text.as_str(), chain, rich.span.weight) {
+                let piece_attrs = match fam {
+                    Some(name) => attrs.clone().family(Family::Name(name)),
+                    None => attrs.clone(),
+                };
+                push_spacing_spans(
+                    &mut rich_spans,
+                    piece,
+                    &piece_attrs,
+                    rich.span.letter_spacing,
+                    rich.span.word_spacing,
+                    rich.span.font_size,
+                );
+            }
+            meta_offsets.push((rich.span.metadata, rich.underline_offset));
             span_attrs.push(attrs);
         }
         let default = Attrs::new();
         let buffer = self
             .buffer
             .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
-        // One ellipsis per span, shaped before the text: the line an ellipsis
-        // ends is cut in the font of the run it cuts.
-        let elision = ellipsis::prepare(buffer, font_system, overflow, &span_attrs);
+        let elision = ellipsis::prepare(buffer, font_system, options.overflow, &span_attrs);
         buffer.set_size(shaping_width(max_width), None);
-        buffer.set_wrap(wrap_mode(breaks.breaks));
+        buffer.set_wrap(wrap_mode(buf_breaks));
         buffer.set_rich_text(rich_spans, &default, Shaping::Advanced, None);
         let sources = SourceSpans::concatenated(texts.iter().copied());
-        collect_shape(buffer, font_system, &sources, elision.as_ref())
+        collect_shape(
+            buffer,
+            font_system,
+            &sources,
+            elision.as_ref(),
+            max_width,
+            options.text_indent,
+            options.text_align,
+            |_, glyph| {
+                meta_offsets
+                    .iter()
+                    .find(|(m, _)| *m == glyph.metadata)
+                    .and_then(|(_, off)| *off)
+            },
+        )
     }
 
     pub fn set_metrics(&mut self, _font_system: &mut FontSystem, font_size: f32, line_height: f32) {
@@ -333,8 +507,12 @@ enum Spacing {
     None,
 }
 
+fn is_synthetic_marker(character: char) -> bool {
+    is_word_joiner(character) || is_direction_mark(character) || character == '\u{200B}'
+}
+
 fn spacing_of(character: char) -> Spacing {
-    if is_word_joiner(character) || is_direction_mark(character) {
+    if is_synthetic_marker(character) {
         Spacing::None
     } else if is_word_separator(character) {
         Spacing::Word
@@ -398,10 +576,7 @@ fn push_spacing_spans<'s, 'a>(
 /// Whether every character of `cluster` is one this crate wrote into the text
 /// rather than one the author did.
 fn is_inserted(cluster: &str) -> bool {
-    !cluster.is_empty()
-        && cluster
-            .chars()
-            .all(|character| is_word_joiner(character) || is_direction_mark(character))
+    !cluster.is_empty() && cluster.chars().all(is_synthetic_marker)
 }
 
 /// The width to hand the buffer for a text that shapes at `max_width`.
@@ -437,20 +612,48 @@ fn empty_shape() -> ShapedText {
     }
 }
 
+fn combined_breaks(spans: &[RichSpan<'_>], fallback: BreakPolicy) -> LineBreaks {
+    let any_wraps = spans.iter().any(|s| s.white_space.wraps());
+    if !any_wraps {
+        return fallback.breaks;
+    }
+    if spans
+        .iter()
+        .all(|s| s.white_space.wraps() && s.word_break == WordBreak::BreakAll)
+    {
+        return LineBreaks::Clusters;
+    }
+    if spans.iter().any(|s| {
+        s.white_space.wraps()
+            && (matches!(s.overflow_wrap, OverflowWrap::BreakWord | OverflowWrap::Anywhere)
+                || s.word_break == WordBreak::BreakAll)
+    }) {
+        return LineBreaks::OpportunitiesOrClusters;
+    }
+    LineBreaks::Opportunities
+}
+
+#[allow(clippy::too_many_arguments)]
 fn collect_shape(
     buffer: &mut Buffer,
     font_system: &mut FontSystem,
     sources: &SourceSpans<'_>,
     elision: Option<&Elision>,
+    max_width: f32,
+    text_indent: f32,
+    text_align: TextAlign,
+    underline_offset: impl Fn(usize, &ShapedGlyph) -> Option<f32>,
 ) -> ShapedText {
     let line_starts = sources.buffer_line_starts(buffer);
     let mut lines = Vec::new();
     let mut total_width: f32 = 0.0;
     let mut total_height: f32 = 0.0;
 
-    let paragraphs = crate::synthesis::layout_buffer(buffer, font_system);
+    let paragraphs = crate::synthesis::layout_buffer(buffer, font_system, text_indent);
     for (source_line, (paragraph, source)) in paragraphs.into_iter().zip(&buffer.lines).enumerate() {
-        for run in paragraph.lines {
+        let paragraph_lines = paragraph.lines.len();
+        for (line_idx, run) in paragraph.lines.into_iter().enumerate() {
+            let is_last_in_paragraph = line_idx + 1 == paragraph_lines;
             let line_height = run.line_height_opt.unwrap_or(buffer.metrics().line_height);
             let line_top = total_height;
             let glyph_height = run.max_ascent + run.max_descent;
@@ -458,6 +661,7 @@ fn collect_shape(
             let line_y = line_top + centering_offset + run.max_ascent;
             let line_start = line_starts.get(source_line).copied().unwrap_or(0);
             let mut glyphs = Vec::new();
+            let mut is_sep = Vec::new();
 
             for glyph in run.glyphs.iter() {
                 let cluster = source.text().get(glyph.start..glyph.end).unwrap_or_default();
@@ -469,10 +673,11 @@ fn collect_shape(
                 if is_inserted(cluster) {
                     continue;
                 }
-                let source = sources.resolve(line_start + glyph.start..line_start + glyph.end);
+                let resolved = sources.resolve(line_start + glyph.start..line_start + glyph.end);
                 if glyph.glyph_id == 0 {
-                    font_system.report_missing_glyph(glyph.font_id, source.text().unwrap_or(cluster));
+                    font_system.report_missing_glyph(glyph.font_id, resolved.text().unwrap_or(cluster));
                 }
+                let sep = !cluster.is_empty() && cluster.chars().all(is_word_separator);
                 // Placement stays logical: the pen is snapped to the logical pixel
                 // grid here, and the atlas contributes physical bearings converted
                 // back to logical pixels once the glyph is rasterized.
@@ -484,8 +689,8 @@ fn collect_shape(
                     font_weight: glyph.font_weight,
                     cache_key_flags: glyph.cache_key_flags,
                     metadata: glyph.metadata,
-                    source_start: source.range.start,
-                    source_end: source.range.end,
+                    source_start: resolved.range.start,
+                    source_end: resolved.range.end,
                     bidi_level: glyph.level.number(),
                     layout_x: glyph.x,
                     advance_width: glyph.w,
@@ -500,6 +705,7 @@ fn collect_shape(
                     stroke: GlyphQuad::default(),
                 };
                 glyphs.push(shaped);
+                is_sep.push(sep);
             }
 
             total_height = total_height.max(line_top + line_height);
@@ -513,15 +719,26 @@ fn collect_shape(
                 y: line_y,
                 line_height,
             };
-            // A line is cut once it is laid out: the width it overflows is the
-            // box's, which the line breaker never saw, and the clusters it keeps
-            // are the ones the breaker already put on this line.
-            let line_width = elision
-                .and_then(|elision| elision.elide_line(&mut line, run.w))
-                .unwrap_or(run.w);
+            let mut line_width = run.w;
+            if source_line == 0 && line_idx == 0 {
+                line_width = apply_first_line_indent(&mut line, line_width, text_indent);
+            }
+            let elided = elision.and_then(|e| e.elide_line(&mut line, line_width));
+            if let Some(elided_width) = elided {
+                line_width = elided_width;
+            } else if text_align == TextAlign::Justify && !is_last_in_paragraph {
+                let justify_target = if line.rtl && source_line == 0 && line_idx == 0 && max_width.is_finite() {
+                    (max_width - text_indent).max(0.0)
+                } else {
+                    max_width
+                };
+                if let Some(justified_width) = justify_shaped_line(&mut line, justify_target, |idx| is_sep[idx]) {
+                    line_width = justified_width;
+                }
+            }
             // The rules follow the glyphs that survived the cut, so they are placed
             // after it rather than over text an ellipsis replaced.
-            line.decorations = decoration::line_runs(&line.glyphs, line_y, font_system);
+            line.decorations = decoration::line_runs_with_offsets(&line.glyphs, line_y, font_system, &underline_offset);
             total_width = total_width.max(line_width);
             lines.push(line);
         }

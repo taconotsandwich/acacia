@@ -5,7 +5,9 @@ use acacia_core::AssetId;
 use acacia_core::Rect;
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_style::{Direction, FontStyle, TextTransform, WhiteSpace};
+use acacia_ui_style::{
+    ComputedStyle, Direction, FontStyle, PseudoElement, TextAlign, TextTransform, UnicodeBidi, WhiteSpace,
+};
 use acacia_ui_text::{BreakPolicy, Font};
 
 use acacia_ui_core::CompiledUiDocument;
@@ -59,6 +61,14 @@ pub struct TextMeasureKey {
     /// is picked against the box width, which `width_bucket` then holds even
     /// for text that shapes unbounded.
     pub font_size_fit: Option<[u32; 2]>,
+    /// CSS `unicode-bidi` shaping override/isolate mode.
+    pub unicode_bidi: UnicodeBidi,
+    /// Resolved CSS `text-align` (`justify` affects inter-word glyph layout).
+    pub text_align: TextAlign,
+    /// CSS `text-indent` evaluated at widths 0 and 100 (`(px, pct/calc)` fingerprint).
+    pub text_indent_bits: [u32; 2],
+    /// Resolved CSS `text-underline-offset` in pixels (`None` for `auto`).
+    pub text_underline_offset_bits: Option<u32>,
     /// The runs of a field's displayed text a script put a class on, by source
     /// bytes, with the weight each shapes in. Their colour and decoration are
     /// drawn rather than shaped, so they are not part of the key.
@@ -105,9 +115,24 @@ impl Default for UiDocumentAssets {
 // UiFontAssets: packaged font files keyed by AssetId
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FontFaceLoadKey {
+    pub family: String,
+    pub src: String,
+    pub weight: u16,
+    pub style: FontStyle,
+}
+
+#[derive(Clone)]
+pub struct FontFaceLoad {
+    pub handle: Handle<Font>,
+    pub registered: bool,
+}
+
 pub struct UiFontAssets {
     pub handles: HashMap<AssetId, Handle<Font>>,
     pub registered: HashMap<AssetId, bool>,
+    pub font_faces: HashMap<FontFaceLoadKey, FontFaceLoad>,
     pub catalog_scanned: bool,
 }
 
@@ -118,6 +143,7 @@ impl UiFontAssets {
         Self {
             handles: HashMap::new(),
             registered: HashMap::new(),
+            font_faces: HashMap::new(),
             catalog_scanned: false,
         }
     }
@@ -146,6 +172,8 @@ pub struct InlineContextState {
     pub height: f32,
     pub(crate) max_content_size: [f32; 2],
     pub(crate) intrinsic_size: [f32; 2],
+    pub(crate) first_baseline: Option<f32>,
+    pub(crate) last_baseline: Option<f32>,
     pub(crate) input_revision: u64,
     pub(crate) intrinsic_revision: u64,
     pub(crate) natural_revision: u64,
@@ -153,10 +181,28 @@ pub struct InlineContextState {
     pub depth: usize,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BlockChildSlot {
+    Node(u32),
+    InlineRun(usize),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct SplitBlockRuns {
+    pub(crate) slots: Vec<BlockChildSlot>,
+    pub(crate) run_children: Vec<Vec<u32>>,
+    pub(crate) box_runs: HashMap<u32, usize>,
+    pub(crate) extra_contexts: Vec<InlineContextState>,
+}
+
 #[derive(Default)]
 pub struct InlineLayoutState {
     pub contexts: HashMap<u32, InlineContextState>,
     pub(crate) retired_contexts: HashMap<u32, InlineContextState>,
+    pub(crate) splits: HashMap<u32, SplitBlockRuns>,
+    pub(crate) retired_splits: HashMap<u32, Vec<InlineContextState>>,
+    pub(crate) inline_pseudos: HashMap<(u32, PseudoElement), ComputedStyle>,
+    pub(crate) pending_contents_structure: bool,
     pub order: Vec<u32>,
     pub(crate) pending_order: HashSet<u32>,
     pub(crate) managed_by: HashMap<u32, u32>,
@@ -166,10 +212,30 @@ pub struct InlineLayoutState {
     /// What each context was last formatted into, kept until something it
     /// was formatted from moves.
     pub(crate) formatted: crate::systems::inline_layout::FormatCache,
-    pub(crate) installed: HashMap<u32, crate::systems::inline_layout::InstalledContext>,
+    pub(crate) installed: HashMap<(u32, usize), crate::systems::inline_layout::InstalledContext>,
 }
 
 impl InlineLayoutState {
+    pub(crate) fn run_count(&self, root: u32) -> usize {
+        self.splits.get(&root).map_or(1, |split| split.run_children.len())
+    }
+
+    pub(crate) fn context_at(&self, root: u32, run_index: usize) -> &InlineContextState {
+        if run_index == 0 {
+            &self.contexts[&root]
+        } else {
+            &self.splits[&root].extra_contexts[run_index - 1]
+        }
+    }
+
+    pub(crate) fn context_at_mut(&mut self, root: u32, run_index: usize) -> &mut InlineContextState {
+        if run_index == 0 {
+            self.contexts.get_mut(&root).unwrap()
+        } else {
+            &mut self.splits.get_mut(&root).unwrap().extra_contexts[run_index - 1]
+        }
+    }
+
     pub fn fragments(&self, node: u32) -> &[Rect] {
         self.fragments.get(&node).map_or(&[], Vec::as_slice)
     }

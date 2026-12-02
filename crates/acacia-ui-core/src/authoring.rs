@@ -65,11 +65,36 @@ const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 
 /// Elements that mount as boxes.
 const BOX_ELEMENTS: &[&str] = &[
-    "div", "span", "panel", "section", "header", "footer", "nav", "main", "aside", "article",
+    "div",
+    "span",
+    "panel",
+    "section",
+    "header",
+    "footer",
+    "nav",
+    "main",
+    "aside",
+    "article",
+    "h4",
+    "h5",
+    "h6",
+    "ul",
+    "ol",
+    "li",
+    "dl",
+    "dt",
+    "dd",
+    "blockquote",
+    "pre",
+    "form",
+    "fieldset",
+    "hr",
 ];
 
 /// Elements that mount as boxes and carry authored text.
-const TEXT_ELEMENTS: &[&str] = &["label", "p", "h1", "h2", "h3", "strong", "em"];
+const TEXT_ELEMENTS: &[&str] = &[
+    "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "br", "wbr",
+];
 
 /// Elements the control surface owns: the ones the native input path drives,
 /// the group a set of radios answers as, and the bar that reports progress

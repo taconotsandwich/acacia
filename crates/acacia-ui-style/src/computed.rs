@@ -17,9 +17,9 @@ use crate::property::{
     ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
     OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
     ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides,
-    TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow,
-    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize,
-    UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
+    TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -174,6 +174,7 @@ pub struct ComputedStyle {
     pub word_spacing: TextSpacing,
 
     pub text_align: TextAlign,
+    pub text_align_spec: TextAlignSpec,
     pub white_space: WhiteSpace,
     pub overflow_wrap: OverflowWrap,
     pub word_break: WordBreak,
@@ -188,6 +189,7 @@ pub struct ComputedStyle {
     pub list_style_type: ListStyleType,
     pub list_style_position: ListStylePosition,
     pub direction: Direction,
+    pub unicode_bidi: UnicodeBidi,
     pub text_transform: TextTransform,
     /// How wide a stroke is drawn along each glyph's outline, in pixels, and in
     /// what colour. Both inherit, the way `color` does.
@@ -453,10 +455,10 @@ pub struct ComputedStyle {
 impl Default for ComputedStyle {
     fn default() -> Self {
         Self {
-            display: Display::Block,
+            display: Display::Inline,
             flex_direction: FlexDirection::Row,
             justify_content: JustifyContent::FlexStart,
-            justify_items: AlignItems::Stretch,
+            justify_items: AlignItems::Normal,
             justify_self: None,
             align_items: AlignItems::Stretch,
             align_self: None,
@@ -464,7 +466,7 @@ impl Default for ComputedStyle {
             flex_shrink: 1.0,
             flex_basis: LengthPercentageAuto::Auto,
             flex_wrap: FlexWrap::NoWrap,
-            align_content: AlignContent::Stretch,
+            align_content: AlignContent::Normal,
             float: Float::None,
             clear: Clear::None,
             vertical_align: VerticalAlign::Baseline,
@@ -506,6 +508,7 @@ impl Default for ComputedStyle {
             word_spacing: TextSpacing::Normal,
 
             text_align: TextAlign::Left,
+            text_align_spec: TextAlignSpec::Start,
             white_space: WhiteSpace::Normal,
             overflow_wrap: OverflowWrap::Normal,
             word_break: WordBreak::Normal,
@@ -519,7 +522,8 @@ impl Default for ComputedStyle {
             text_decoration_skip_ink: TextDecorationSkipInk::Auto,
             list_style_type: ListStyleType::Disc,
             list_style_position: ListStylePosition::Outside,
-            direction: Direction::Auto,
+            direction: Direction::Ltr,
+            unicode_bidi: UnicodeBidi::Normal,
             text_transform: TextTransform::None,
             text_stroke_width: 0.0,
             text_stroke_color: ColorOrCurrent::CurrentColor,
@@ -659,6 +663,23 @@ impl ComputedStyle {
         }
         if self.border_color_current.left {
             self.border_color.left = self.color;
+        }
+    }
+
+    /// Propagate ancestor box text decorations onto a DOM text node or in-flow
+    /// element per CSS Text Decoration §3.
+    pub fn propagate_text_decoration_from(&mut self, parent: &Self, has_own_line: bool) {
+        if parent.text_decoration_line.is_none() {
+            return;
+        }
+        self.text_decoration_line.underline |= parent.text_decoration_line.underline;
+        self.text_decoration_line.overline |= parent.text_decoration_line.overline;
+        self.text_decoration_line.line_through |= parent.text_decoration_line.line_through;
+        if !has_own_line {
+            let resolved = parent.text_decoration_color.resolve(parent.color);
+            self.text_decoration_color = ColorOrCurrent::Color(resolved);
+            self.text_decoration_style = parent.text_decoration_style;
+            self.text_decoration_thickness = parent.text_decoration_thickness;
         }
     }
 }

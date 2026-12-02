@@ -36,11 +36,11 @@ pub fn font_size_document(size: &str) -> crate::CompiledUiDocument {
 /// set to `size`: a `rem` reader and a bystander under an element that pins
 /// its own font size, so the font size they inherit never changes.
 ///
-/// The runtime document is the `<body>` subtree, so `body` is the root element
+/// The runtime document starts at `<html>`, so `html` is the root element
 /// whose font size every `rem` under it stands for.
 pub fn root_font_size_css(size: &str) -> String {
     format!(
-        "body {{ font-size: {size}; }} #pinned {{ font-size: 12px; }} \
+        "html {{ font-size: {size}; }} #pinned {{ font-size: 12px; }} \
          #reader {{ width: 2rem; }} #bystander {{ width: 1px; }}"
     )
 }

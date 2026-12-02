@@ -320,6 +320,9 @@ pub struct MountedUiInstance {
     /// What each box the wheel turned remembers between reports: the gesture
     /// it holds, when it last moved, and the glide or fling it is in.
     pub(crate) wheel_boxes: crate::systems::scroll::wheel::WheelBoxes,
+    /// Latest elapsed time observed on this instance's clock, used to anchor
+    /// programmatic `scroll-behavior: smooth` animations started outside `EarlyUpdate`.
+    pub(crate) scroll_clock_secs: f64,
     /// The tooltip whose anchor the pointer is resting on, and when it
     /// arrived. A tooltip waits before it shows, so the wait is a fact about
     /// the canvas the pointer is over rather than about the tooltip, which is
@@ -433,6 +436,7 @@ impl MountedUiInstance {
             scrollbar_hover: None,
             split_grabs: Vec::new(),
             wheel_boxes: BTreeMap::new(),
+            scroll_clock_secs: 0.0,
             tooltip_hover: None,
             caret_blink: Default::default(),
             compositor_opacity: HashMap::new(),

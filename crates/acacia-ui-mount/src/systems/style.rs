@@ -15,11 +15,11 @@ use acacia_ui_api::motion::{
     UiAnimTarget, UiFillMode, UiIterationCount, UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiPlayState,
     UiPlaybackDirection, UiPropertyTrackCurve, UiTransitionCandidate,
 };
-use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ColorScheme, ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment,
-    PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver, Stylesheet,
-    Viewport, any_rule_targets, damage_between,
+    OverflowAxes, PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver,
+    Stylesheet, Viewport, any_rule_targets, damage_between,
 };
 
 use restyle::{
@@ -367,6 +367,11 @@ fn resolve_dirty_styles(
     let mut resolved = Vec::new();
     let node_count = state.node_count();
     let mut clipping_changed = false;
+    let prev_viewport_raw = super::scroll::viewport_raw_overflow(state).map(|(raw, _)| raw);
+    let prev_root_overflow = state
+        .nodes
+        .get(state.root() as usize)
+        .map(|node| node.computed_style.overflow());
     // Resolving a fragment costs a cascade of its own, so a document nobody
     // wrote a `::selection` rule in is asked this once rather than paying for
     // a resolve per element that could only ever answer with nothing.
@@ -393,10 +398,13 @@ fn resolve_dirty_styles(
             .map(|pi| state.nodes[pi as usize].computed_style.clone());
 
         let mut computed = if state.dom().nodes[i].is_text() {
-            parent_style
-                .as_ref()
-                .map(acacia_ui_style::ComputedStyle::inherited_from)
-                .unwrap_or_default()
+            if let Some(parent) = parent_style.as_ref() {
+                let mut s = acacia_ui_style::ComputedStyle::inherited_from(parent);
+                s.propagate_text_decoration_from(parent, false);
+                s
+            } else {
+                acacia_ui_style::ComputedStyle::default()
+            }
         } else {
             let (computed, refused) = {
                 let containers = Containers::stored(state.dom(), &state.nodes);
@@ -446,7 +454,7 @@ fn resolve_dirty_styles(
         // what keeps one answer enough, the same way the gate above says a
         // closed element as `display: none`.
         if state.popups.is_open(idx) {
-            computed.position = Position::Absolute;
+            computed.position = Position::Fixed;
         }
         for entry in &state.nodes[i].immediate_material_properties {
             if let Some(value) = &entry.active_value {
@@ -468,16 +476,12 @@ fn resolve_dirty_styles(
                 && (acacia_ui_style::declares_movement(&computed)
                     || batch.active_transition_elements.contains(&element));
             let suppressed = suppressed_targets(&state.nodes[i]);
-            let transitions = if check_transitions && !media.reduced_motion {
+            let transitions = if check_transitions {
                 collect_transition_candidates(&old_style, &computed, &suppressed, &released_timeline)
             } else {
                 Vec::new()
             };
-            let animations = if !media.reduced_motion {
-                compile_animation_inputs(&state.stylesheets, &computed, media)
-            } else {
-                Vec::new()
-            };
+            let animations = compile_animation_inputs(&state.stylesheets, &computed, media);
             record_element_motion(batch, element, check_transitions, suppressed, transitions, animations);
         }
 
@@ -519,9 +523,15 @@ fn resolve_dirty_styles(
 
         // Rebuild only what the change actually costs: every longhand states
         // its own damage on its registry row.
+        let old_fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&old_style);
+        let new_fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&computed);
         let damage = damage_between(&old_style, &computed);
         structure::restyle_inherited_inputs(state, idx, &old_style, &computed);
         clipping_changed |= old_style.overflow() != computed.overflow();
+        state.nodes[i].cascaded_overflow = OverflowAxes {
+            x: computed.overflow_x,
+            y: computed.overflow_y,
+        };
         state.nodes[i].computed_style = computed;
         super::inline_layout::style_changed(state, idx, &old_style);
         let structural = if state.dom().nodes[i].is_element() {
@@ -532,20 +542,30 @@ fn resolve_dirty_styles(
         state.nodes[i].structural_matches = structural;
         state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
         state.nodes[i].mark(DirtyFlags::from(damage));
-        if DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
-            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        if old_fixed_cb != new_fixed_cb || DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
+            state.nodes[i].mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         }
 
-        let taffy_style = computed_to_taffy(&state.nodes[i].computed_style);
-        if let Some(taffy_id) = state.nodes[i].taffy_node {
-            state.layout_tree.set_style(taffy_id, taffy_style);
-        }
+        crate::systems::layout::replaced::sync_node_taffy_style(state, idx);
 
         // An element's derived boxes inherit from the style just stored, so
         // they are resolved exactly when it is and never on their own.
         for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
-            let generated = generated_style(state, idx, slot, media, authored);
+            let resolved = authored_pseudo_style(state, idx, slot, media, authored);
+            let is_inline_formatted = state.inline_layout.formats(idx);
+            let boxed_for_candidate = !state.inline_layout.manages(idx)
+                && super::inline_layout::span_paragraph_candidate(state.view(), idx)
+                && resolved
+                    .as_ref()
+                    .is_some_and(|style| style.display != Display::Inline || !super::inline_layout::text_sized(style));
+            let (generated, inline_pseudo) = if is_inline_formatted && !boxed_for_candidate {
+                let inline = resolved.filter(|style| style.display != Display::None && style.content.text().is_some());
+                (None, inline)
+            } else {
+                (resolved, None)
+            };
             state.reconcile_generated_box(idx, slot, generated);
+            sync_inline_pseudo_style(state, idx, slot, inline_pseudo);
         }
 
         // `::selection` is derived the same way and is not a box: it says what
@@ -562,6 +582,7 @@ fn resolve_dirty_styles(
             state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
         }
     }
+    super::scroll::propagate_viewport_overflow(state, prev_viewport_raw, prev_root_overflow, &mut clipping_changed);
     if clipping_changed {
         super::scroll::invalidate_extents(state);
     }
@@ -633,35 +654,16 @@ fn placeholder_fragment_color(
     })
 }
 
-/// The computed style of one derived box of `node`, or `None` when no rule
-/// derives a box there.
-///
-/// The box inherits from the element it hangs off, so it is resolved against
-/// the style just stored on that element and against nothing else. Three
-/// things answer `None` before any rule is weighed: a document where no rule
-/// names this slot at all, a text node, which is content rather than a box
-/// that could hold any, and an element whose boxes the inline layout formats.
-///
-/// That last one is a limit rather than a rule of CSS. An element with text
-/// children hands its content to an anonymous inline formatting context and an
-/// element inside one contributes fragments, so in neither is there a place
-/// among the owner's layout children for a derived box to take -- and putting
-/// one beside the whole context would draw a block where CSS asks for a piece
-/// of the line. Deriving one into the line is the inline formatter's work and
-/// is not done here.
-fn generated_style(
+/// The computed style of one derived pseudo-element of `node`, before
+/// deciding whether it lives as a layout `GeneratedBox` or inline content.
+fn authored_pseudo_style(
     state: &MountedUiInstance,
     node: u32,
     slot: PseudoElement,
     media: MediaEnvironment,
     authored: bool,
 ) -> Option<ComputedStyle> {
-    if !authored
-        || !state.dom().nodes[node as usize].is_element()
-        || (state.inline_layout.formats(node)
-            && (state.inline_layout.manages(node)
-                || !super::inline_layout::span_paragraph_candidate(state.view(), node)))
-    {
+    if !authored || !state.dom().nodes[node as usize].is_element() {
         return None;
     }
     let element_style = &state.nodes[node as usize].computed_style;
@@ -677,6 +679,33 @@ fn generated_style(
             containers: &containers,
         },
     )
+}
+
+fn sync_inline_pseudo_style(
+    state: &mut MountedUiInstance,
+    node: u32,
+    slot: PseudoElement,
+    inline_pseudo: Option<ComputedStyle>,
+) {
+    let key = (node, slot);
+    let changed = match (state.inline_layout.inline_pseudos.get(&key), &inline_pseudo) {
+        (Some(prev), Some(next)) => prev != next,
+        (None, None) => false,
+        _ => true,
+    };
+    if !changed {
+        return;
+    }
+    match inline_pseudo {
+        Some(style) => {
+            state.inline_layout.inline_pseudos.insert(key, style);
+        }
+        None => {
+            state.inline_layout.inline_pseudos.remove(&key);
+        }
+    }
+    state.inline_layout.invalidate_inputs(node);
+    state.nodes[node as usize].mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
 }
 
 fn suppressed_targets(node: &crate::mounted::MountedNode) -> Vec<UiAnimTarget> {

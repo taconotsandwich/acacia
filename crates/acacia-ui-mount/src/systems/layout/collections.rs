@@ -14,6 +14,11 @@ pub fn prepare(state: &mut MountedUiInstance) {
         let Some(parent) = state.nodes[view.element as usize].taffy_node else {
             continue;
         };
+        if state.nodes[view.element as usize].computed_style.position == acacia_ui_style::Position::Static {
+            let mut parent_style = computed_to_taffy(&state.nodes[view.element as usize].computed_style);
+            parent_style.position = taffy::Position::Relative;
+            state.layout_tree.set_style(parent, parent_style);
+        }
         let Some(projection) = state.collections.projection_mut(index) else {
             continue;
         };

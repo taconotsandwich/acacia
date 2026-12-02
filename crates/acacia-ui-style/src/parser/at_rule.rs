@@ -9,6 +9,7 @@
 
 use cssparser::{AtRuleParser, BasicParseErrorKind, CowRcStr, ParseError, Parser};
 
+use super::font_face::parse_font_face_block;
 use super::keyframes::{keyframe_blocks, keyframes_name};
 use super::{CssParseError, DropPayload, StyleRule, TopLevelParser, diagnostic_from};
 use crate::keyframes::KeyframesRule;
@@ -25,6 +26,8 @@ pub(super) enum Prelude {
     Container(ContainerCondition),
     /// `@keyframes`: the name of a set of keys, rather than a condition.
     Keyframes(String),
+    /// `@font-face`: defines a named font face and resource URL.
+    FontFace,
 }
 
 impl<'i> AtRuleParser<'i> for TopLevelParser {
@@ -43,6 +46,11 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
             whole(input, container_condition).map(Prelude::Container)
         } else if name.eq_ignore_ascii_case("keyframes") {
             whole(input, keyframes_name).map(Prelude::Keyframes)
+        } else if name.eq_ignore_ascii_case("font-face") {
+            whole(input, |i| {
+                i.skip_whitespace();
+                Ok(Prelude::FontFace)
+            })
         } else {
             Err(())
         };
@@ -65,6 +73,13 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
             // both are kept and the reader takes the last: that is what the
             // cascade does with everything else an author writes twice.
             self.keyframes.push(KeyframesRule { name, blocks });
+            return Ok(Vec::new());
+        }
+        if matches!(prelude, Prelude::FontFace) {
+            let Some(rule) = parse_font_face_block(input) else {
+                return Err(ParseError::from_basic_kind(BasicParseErrorKind::AtRuleBodyInvalid));
+            };
+            self.font_faces.push(rule);
             return Ok(Vec::new());
         }
         let mut rules = Vec::new();
@@ -92,8 +107,8 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
                 // Outermost first, so the conditions read in the order they
                 // were written; every one of them has to hold.
                 Prelude::Container(container) => rule.containers.insert(0, container.clone()),
-                // Answered above: a `@keyframes` body holds no style rules.
-                Prelude::Keyframes(_) => {}
+                // Answered above: `@keyframes` and `@font-face` hold no style rules.
+                Prelude::Keyframes(_) | Prelude::FontFace => {}
             }
         }
         Ok(rules)

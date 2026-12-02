@@ -1,0 +1,116 @@
+#[test]
+fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+        #p { width: 240px; font-size: 14px; line-height: 20px; }
+        #mid { display: block; height: 30px; margin: 10px 0; }
+    </style></head><body>
+        <div id="p">First <span id="a">alpha</span><div id="mid"></div>Second <span id="b">beta</span></div>
+    </body></html>"#;
+
+    let (mut world, entity) = input_canvas(html, 300, 200);
+    let p = node_index(&world, entity, "#p");
+    let a = node_index(&world, entity, "#a");
+    let mid = node_index(&world, entity, "#mid");
+    let b = node_index(&world, entity, "#b");
+    let rect_of = |state: &crate::mounted::MountedUiInstance, idx| {
+        crate::systems::coordinates::absolute_layout_rect(state.view(), &state.layout_tree, &state.inline_layout, idx)
+            .unwrap()
+    };
+
+    {
+        let state = canvas(&world, entity);
+        assert!(state.inline_layout.contexts.contains_key(&p));
+        let split = state.inline_layout.splits.get(&p).expect("mixed block split");
+        assert_eq!(split.run_children.len(), 2);
+        let ra = rect_of(&state, a);
+        let rm = rect_of(&state, mid);
+        let rb = rect_of(&state, b);
+        assert!(rm.y >= ra.y + ra.height + 9.0, "a={ra:?} mid={rm:?}");
+        assert!(rb.y >= rm.y + rm.height + 9.0, "mid={rm:?} b={rb:?}");
+    }
+
+    let display_prop = acacia_ui_style::longhand_id("display").expect("display is a longhand");
+    let inline_val = crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(
+        acacia_ui_api::UiKeywordId::from_spelling("inline"),
+    ));
+    let block_val = crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(
+        acacia_ui_api::UiKeywordId::from_spelling("block"),
+    ));
+
+    // Changing `#mid` to `inline` collapses `#p` back into a single continuous inline context.
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        state.write_style_at(mid, display_prop, &inline_val, &[]).unwrap();
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    {
+        let state = canvas(&world, entity);
+        assert!(!state.inline_layout.splits.contains_key(&p));
+        let ra = rect_of(&state, a);
+        let rb = rect_of(&state, b);
+        assert_close(ra.y, rb.y, "inline runs re-merged onto same line");
+    }
+
+    // Switching `#mid` back to `block` splits `#p` again.
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        state.write_style_at(mid, display_prop, &block_val, &[]).unwrap();
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    {
+        let state = canvas(&world, entity);
+        assert_eq!(state.inline_layout.splits.get(&p).unwrap().run_children.len(), 2);
+        let ra = rect_of(&state, a);
+        let rm = rect_of(&state, mid);
+        let rb = rect_of(&state, b);
+        assert!(rm.y >= ra.y + ra.height + 9.0, "re-split a={ra:?} mid={rm:?}");
+        assert!(rb.y >= rm.y + rm.height + 9.0, "re-split mid={rm:?} b={rb:?}");
+    }
+}
+
+#[test]
+fn out_of_flow_element_and_floats_interact_cleanly_with_inline_runs() {
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+        #oof-host { position: relative; width: 300px; font-size: 14px; line-height: 20px; }
+        #abs { position: absolute; left: 5px; top: 5px; width: 10px; height: 10px; }
+        #float-host { width: 220px; font-size: 14px; line-height: 20px; }
+        #flt { float: left; width: 60px; height: 40px; }
+        #cleared { clear: left; height: 20px; }
+    </style></head><body>
+        <div id="oof-host"><span id="lead">One</span><div id="abs"></div><span id="tail">Two</span></div>
+        <div id="float-host"><div id="flt"></div><span id="beside">Beside</span><div id="cleared"></div></div>
+    </body></html>"#;
+
+    let (world, entity) = input_canvas(html, 400, 300);
+    let oof_host = node_index(&world, entity, "#oof-host");
+    let lead = node_index(&world, entity, "#lead");
+    let tail = node_index(&world, entity, "#tail");
+    let flt = node_index(&world, entity, "#flt");
+    let beside = node_index(&world, entity, "#beside");
+    let cleared = node_index(&world, entity, "#cleared");
+    let state = canvas(&world, entity);
+    let rect_of = |idx| {
+        crate::systems::coordinates::absolute_layout_rect(state.view(), &state.layout_tree, &state.inline_layout, idx)
+            .unwrap()
+    };
+
+    assert!(!state.inline_layout.splits.contains_key(&oof_host));
+    let r_lead = rect_of(lead);
+    let r_tail = rect_of(tail);
+    assert_close(r_lead.y, r_tail.y, "out-of-flow child does not split inline flow");
+    assert!(r_tail.x > r_lead.x);
+
+    let r_flt = rect_of(flt);
+    let r_beside = rect_of(beside);
+    let r_cleared = rect_of(cleared);
+    assert_close(r_flt.width, 60.0, "float width");
+    assert!(r_beside.x >= 60.0 - 0.5, "inline run avoids float: beside={r_beside:?}");
+    assert!(r_beside.y < r_flt.y + r_flt.height, "beside shares row with float");
+    assert!(r_cleared.y >= r_flt.y + r_flt.height - 0.5, "cleared moves below float");
+}

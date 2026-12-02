@@ -20,7 +20,7 @@ pub fn settle(state: &mut MountedUiInstance) -> Vec<u32> {
     let grabbed = state.scrollbar_grab.map(|grab| grab.node);
     let mut settled = Vec::new();
     for (&node, held) in &mut state.wheel_boxes {
-        let holding = held.captured || held.panned || held.motion.is_some();
+        let holding = held.captured || held.panned || held.motion.is_some() || held.needs_snap;
         if held.unsettled && !holding && grabbed != Some(node) {
             held.unsettled = false;
             settled.push(node);

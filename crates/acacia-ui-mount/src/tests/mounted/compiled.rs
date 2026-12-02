@@ -137,6 +137,7 @@ fn fixture() -> Fixture {
             declarations: rule_declarations(RULE),
         }],
         keyframes: Vec::new(),
+        font_faces: Vec::new(),
         stylesheet_links: vec![href],
         local_ids: Vec::new(),
         text_slots: Vec::new(),

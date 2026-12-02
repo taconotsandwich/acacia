@@ -34,11 +34,26 @@ pub fn ui_motion_frame_system(world: &mut World) {
         if let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() {
             for (&canvas, state) in store.iter_mut() {
                 let time_secs = super::clock_time_secs(time.as_deref(), state.clock);
+                state.scroll_clock_secs = time_secs;
                 // A window the platform has reported nothing for is in front.
                 let window_focused = frames
                     .as_deref()
                     .and_then(|frames| frames.get(state.target_window))
                     .is_none_or(WindowInputFrame::focused);
+                let smooth = super::scroll::wheel::tick_smooth(state, time_secs);
+                let snapped = super::scroll::wheel::snap_idle(state);
+                let window = state.target_window;
+                for (node, delta) in smooth.into_iter().chain(snapped) {
+                    super::push_scroll(
+                        stream.as_mut(),
+                        canvas,
+                        state,
+                        node,
+                        window,
+                        UiActionModifiers::EMPTY,
+                        delta,
+                    );
+                }
                 let bar = super::scroll::bar::step(state, time_secs);
                 let caret = super::caret::step(state, window_focused, time_secs);
                 if let Some(scale) = super::active_clock_scale(time.as_deref(), state.clock) {

@@ -1,9 +1,13 @@
 use acacia_ui_style::{
-    AlignContent, AlignItems, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow, GridEdge,
-    GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow,
-    OverflowAxes, Position, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    AlignContent, AlignItems, BoxSizing, Clear, ComputedStyle, Direction, Display, FlexDirection, FlexWrap, Float,
+    GridAutoFlow, GridEdge, GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, Overflow, OverflowAxes, Position, ScrollbarGutter, ScrollbarWidth, Sides, TrackBreadth,
+    TrackComponent, TrackRepeat, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
+
+pub const DEFAULT_SCROLLBAR_WIDTH: f32 = 12.0;
+pub const THIN_SCROLLBAR_WIDTH: f32 = 6.0;
 
 fn convert_lpa(value: &LengthPercentageAuto) -> taffy::LengthPercentageAuto {
     match value {
@@ -67,23 +71,44 @@ fn convert_sides_lp(sides: &Sides<LengthPercentage>) -> taffy::Rect<taffy::Lengt
     }
 }
 
+fn convert_float(float: Float) -> taffy::Float {
+    match float {
+        Float::None => taffy::Float::None,
+        Float::Left => taffy::Float::Left,
+        Float::Right => taffy::Float::Right,
+    }
+}
+
+fn convert_clear(clear: Clear) -> taffy::Clear {
+    match clear {
+        Clear::None => taffy::Clear::None,
+        Clear::Left => taffy::Clear::Left,
+        Clear::Right => taffy::Clear::Right,
+        Clear::Both => taffy::Clear::Both,
+    }
+}
+
 fn convert_display(display: &Display) -> taffy::Display {
     match display {
-        Display::Flex | Display::InlineFlex => taffy::Display::Flex,
+        Display::Flex | Display::InlineFlex | Display::TableRow => taffy::Display::Flex,
         Display::Grid | Display::InlineGrid => taffy::Display::Grid,
+        Display::FlowRoot | Display::InlineBlock | Display::Table | Display::InlineTable | Display::TableCell => {
+            taffy::Display::FlowRoot
+        }
         Display::Block
         | Display::Inline
-        | Display::InlineBlock
-        | Display::FlowRoot
         | Display::ListItem
-        | Display::Table
-        | Display::InlineTable
         | Display::TableHeaderGroup
         | Display::TableRowGroup
-        | Display::TableFooterGroup
-        | Display::TableRow
-        | Display::TableCell => taffy::Display::Block,
+        | Display::TableFooterGroup => taffy::Display::Block,
         Display::None | Display::Contents => taffy::Display::None,
+    }
+}
+
+fn convert_direction(dir: Direction) -> taffy::Direction {
+    match dir {
+        Direction::Rtl => taffy::Direction::Rtl,
+        Direction::Ltr | Direction::Auto => taffy::Direction::Ltr,
     }
 }
 
@@ -317,14 +342,65 @@ fn convert_grid_auto_flow(flow: &GridAutoFlow) -> taffy::GridAutoFlow {
     }
 }
 
+pub fn establishes_fixed_containing_block(style: &ComputedStyle) -> bool {
+    !style.transform.is_none()
+        || style.translate != acacia_ui_style::transform::Translate::default()
+        || style.scale != acacia_ui_style::transform::Scale::default()
+        || style.rotate != acacia_ui_style::Angle::ZERO
+        || !matches!(style.perspective, acacia_ui_style::transform::Perspective::None)
+        || !style.filter.is_none()
+        || !style.backdrop_filter.is_none()
+}
+
 pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
+    computed_to_taffy_for_element(style, false)
+}
+
+pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -> taffy::Style {
     let (grid_template_columns, grid_template_column_names) = convert_track_list(&style.grid_template_columns);
     let (grid_template_rows, grid_template_row_names) = convert_track_list(&style.grid_template_rows);
+    let overflow = style.overflow();
+    let bar_thickness = match style.scrollbar_width {
+        ScrollbarWidth::Auto => style.scrollbar.size.or(DEFAULT_SCROLLBAR_WIDTH).max(0.0),
+        ScrollbarWidth::Thin => style.scrollbar.size.or(THIN_SCROLLBAR_WIDTH).max(0.0),
+        ScrollbarWidth::None => 0.0,
+    };
+    let scrollbar_width = match style.scrollbar_gutter {
+        ScrollbarGutter::Auto => 0.0,
+        ScrollbarGutter::Stable | ScrollbarGutter::StableBothEdges => bar_thickness,
+    };
+    let mut padding = style.padding.clone();
+    let mut width = style.width;
+    if style.scrollbar_gutter == ScrollbarGutter::StableBothEdges && scrollbar_width > 0.0 && overflow.y.scrolls() {
+        let start_edge = if style.direction == Direction::Rtl {
+            &mut padding.right
+        } else {
+            &mut padding.left
+        };
+        if let LengthPercentage::Px(value) = start_edge {
+            *start_edge = LengthPercentage::Px(*value + scrollbar_width);
+            // In content-box sizing, Taffy keeps the outer border-box unchanged for its built-in
+            // `scrollbar_width` gutter on the inline-end edge, whereas extra inline-start padding
+            // would expand `box_sizing_adjustment`. Trim an explicit `Px` width symmetrically.
+            if style.box_sizing == BoxSizing::ContentBox
+                && let LengthPercentageAuto::Px(w) = width
+            {
+                width = LengthPercentageAuto::Px((w - scrollbar_width).max(0.0));
+            }
+        }
+    }
     taffy::Style {
         display: convert_display(&style.display),
-        overflow: convert_overflow(style.overflow()),
+        item_is_replaced: is_replaced,
+        direction: convert_direction(style.direction),
+        overflow: convert_overflow(overflow),
+        scrollbar_width,
 
-        flex_direction: convert_flex_direction(&style.flex_direction),
+        flex_direction: if style.display == Display::TableRow {
+            taffy::FlexDirection::Row
+        } else {
+            convert_flex_direction(&style.flex_direction)
+        },
         flex_wrap: convert_flex_wrap(&style.flex_wrap),
         justify_content: convert_justify_content(&style.justify_content),
         justify_items: convert_align_items(&style.justify_items),
@@ -338,7 +414,7 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         flex_basis: convert_dimension(&style.flex_basis),
 
         size: taffy::Size {
-            width: convert_dimension(&style.width),
+            width: convert_dimension(&width),
             height: convert_dimension(&style.height),
         },
         // 0.14 narrowed min_size/max_size from `Dimension` to
@@ -357,7 +433,7 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         aspect_ratio: style.aspect_ratio,
 
         margin: convert_sides_lpa(&style.margin),
-        padding: convert_sides_lp(&style.padding),
+        padding: convert_sides_lp(&padding),
         border: convert_sides_lp(&style.border_width),
 
         // Taffy's gap size is (inline, block): its width is the space between
@@ -386,9 +462,15 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         // the order it was authored in.
         grid_auto_flow: convert_grid_auto_flow(&style.grid_auto_flow),
 
+        float: convert_float(style.float),
+        clear: convert_clear(style.clear),
+
         position: match style.position {
-            Position::Static | Position::Relative | Position::Sticky => taffy::Position::Relative,
-            Position::Absolute | Position::Fixed => taffy::Position::Absolute,
+            Position::Static => taffy::Position::Static,
+            Position::Relative => taffy::Position::Relative,
+            Position::Absolute => taffy::Position::Absolute,
+            Position::Fixed => taffy::Position::Fixed,
+            Position::Sticky => taffy::Position::Sticky,
         },
         inset: convert_sides_lpa(&style.inset),
 
@@ -403,6 +485,7 @@ mod tests {
         AlignContent, AlignItems, ComputedStyle, GridEdge, GridPlacementSpec, GridTemplateAreas, JustifyContent,
         LengthPercentageAuto, TrackBreadth, TrackComponent, TrackSize,
     };
+    use taffy::prelude::TaffyMaxContent;
 
     #[test]
     fn converts_grid_areas_spans_named_lines_and_alignment() {
@@ -459,6 +542,52 @@ mod tests {
         assert_eq!(
             taffy.grid_column.end,
             taffy::GridPlacement::NamedLine("right".into(), 0)
+        );
+    }
+
+    #[test]
+    fn direction_rtl_maps_to_taffy_rtl_and_reverses_flex_row_order() {
+        let mut tree: taffy::TaffyTree<()> = taffy::TaffyTree::new();
+        let parent_style = ComputedStyle {
+            display: acacia_ui_style::Display::Flex,
+            direction: acacia_ui_style::Direction::Rtl,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(40.0),
+            ..ComputedStyle::default()
+        };
+        let converted = computed_to_taffy(&parent_style);
+        assert_eq!(converted.direction, taffy::Direction::Rtl);
+        let c1 = tree
+            .new_leaf(taffy::Style {
+                size: taffy::Size {
+                    width: taffy::Dimension::length(50.0),
+                    height: taffy::Dimension::length(20.0),
+                },
+                ..Default::default()
+            })
+            .unwrap();
+        let c2 = tree
+            .new_leaf(taffy::Style {
+                size: taffy::Size {
+                    width: taffy::Dimension::length(70.0),
+                    height: taffy::Dimension::length(20.0),
+                },
+                ..Default::default()
+            })
+            .unwrap();
+        let root = tree.new_with_children(converted, &[c1, c2]).unwrap();
+        tree.compute_layout(root, taffy::Size::MAX_CONTENT).unwrap();
+        let l1 = tree.layout(c1).unwrap();
+        let l2 = tree.layout(c2).unwrap();
+        assert!(
+            (l1.location.x - 150.0).abs() < 0.01,
+            "expected c1 at x=150 in RTL, got {}",
+            l1.location.x
+        );
+        assert!(
+            (l2.location.x - 80.0).abs() < 0.01,
+            "expected c2 at x=80 in RTL, got {}",
+            l2.location.x
         );
     }
 }

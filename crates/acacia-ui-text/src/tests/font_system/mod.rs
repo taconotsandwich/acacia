@@ -173,3 +173,32 @@ fn a_family_with_no_faces_at_all_leaves_the_request_alone() {
     );
     assert_eq!(fs.reported_missing_style_count(), 0);
 }
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn resolves_generic_families_font_face_aliases_and_fallback_chains() {
+    let mut fs = FontSystem::new();
+
+    for generic in ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"] {
+        assert!(
+            fs.resolve_family_name(generic).is_some(),
+            "generic family `{generic}` should resolve"
+        );
+    }
+
+    assert!(fs.register_font_face(
+        "CustomDisplay",
+        700,
+        FontStyle::Italic,
+        face_marked_as(FontStyle::Italic)
+    ));
+    assert_eq!(
+        fs.resolve_family_name("\"CustomDisplay\", sans-serif").as_deref(),
+        Some("JetBrains Mono")
+    );
+    let chain = fs.resolve_family_chain("MissingFont, CustomDisplay, monospace", 700, FontStyle::Italic);
+    assert_eq!(chain.len(), 2);
+    assert!(chain[0].face_ids.is_some());
+    assert!(fs.candidate_covers_char(&chain[0], 'A', 700));
+    assert!(!fs.candidate_covers_char(&chain[0], '\u{4e16}', 700));
+}

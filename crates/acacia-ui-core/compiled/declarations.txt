@@ -6,10 +6,10 @@
 #
 # <property id> <css name> <stored bytes> <authored value>
 schema_version 4
+1 display 0104 inline
 1 display 0102 block
 1 display 0100 flex
 1 display 0101 grid
-1 display 0104 inline
 1 display 0105 inline-block
 1 display 0106 inline-flex
 1 display 0107 inline-grid
@@ -146,25 +146,25 @@ schema_version 4
 27 flex-basis 1b04 min-content
 27 flex-basis 1b05 max-content
 27 flex-basis 1b06 fit-content
-29 align-content 1d06 stretch
+29 align-content 1d07 normal
 29 align-content 1d00 flex-start
 29 align-content 1d01 flex-end
 29 align-content 1d02 center
 29 align-content 1d03 space-between
 29 align-content 1d04 space-around
 29 align-content 1d05 space-evenly
-29 align-content 1d07 normal
+29 align-content 1d06 stretch
 29 align-content 1d08 start
 29 align-content 1d09 end
 30 row-gap 1e0000000000 normal
 31 column-gap 1f0000000000 normal
 32 order 2000 0
-33 justify-items 2103 stretch
+33 justify-items 2105 normal
 33 justify-items 2100 flex-start
 33 justify-items 2101 flex-end
 33 justify-items 2102 center
+33 justify-items 2103 stretch
 33 justify-items 2104 baseline
-33 justify-items 2105 normal
 33 justify-items 2106 start
 33 justify-items 2107 end
 33 justify-items 2108 self-start
@@ -267,6 +267,8 @@ schema_version 4
 172 font-size ac010000008041 16px
 173 font-weight ad019003 400
 174 line-height ae0100 normal
+175 text-align af0104 start
+175 text-align af0105 end
 175 text-align af0100 left
 175 text-align af0101 center
 175 text-align af0102 right
@@ -298,8 +300,8 @@ schema_version 4
 185 text-decoration-style b90102 dotted
 185 text-decoration-style b90103 dashed
 185 text-decoration-style b90104 wavy
-186 direction ba0100 auto
 186 direction ba0101 ltr
+186 direction ba0100 auto
 186 direction ba0102 rtl
 187 text-transform bb0100 none
 187 text-transform bb0101 uppercase
@@ -507,6 +509,12 @@ schema_version 4
 512 list-style-type 800404 none
 513 list-style-position 810400 outside
 513 list-style-position 810401 inside
+514 unicode-bidi 820400 normal
+514 unicode-bidi 820401 embed
+514 unicode-bidi 820402 isolate
+514 unicode-bidi 820403 bidi-override
+514 unicode-bidi 820404 isolate-override
+514 unicode-bidi 820405 plaintext
 530 box-decoration-break 920400 slice
 530 box-decoration-break 920401 clone
 531 accent-color 930400 auto

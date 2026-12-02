@@ -200,16 +200,22 @@ fn reversing_shortens_duration_and_negative_delay_and_compounds_on_double_revers
 fn compositor_opacity_promotion_reduced_motion_and_unresolvable_auto_behave_identically() {
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
-        #op { opacity: 1; transition: opacity 1s linear; }
-        #op.dim { opacity: 0; }
+        #op, #calm { opacity: 1; transition: opacity 1s linear; }
+        #op.dim, #calm.dim { opacity: 0; }
         #box { width: auto; transition: width 1s linear; }
         #box.px { width: 200px; }
         #bg { background-color: rgb(0, 0, 0); transition: background-color 1s linear; }
         #bg.white { background-color: rgb(255, 255, 255); }
-        </style></head><body><div id="op"></div><div id="box"></div><div id="bg"></div></body></html>"#,
+        @media (prefers-reduced-motion: reduce) {
+            #calm { transition: none; }
+        }
+        </style></head><body>
+            <div id="op"></div><div id="calm"></div><div id="box"></div><div id="bg"></div>
+        </body></html>"#,
     );
 
     h.set_class("#op", "dim", true);
+    h.set_class("#calm", "dim", true);
     h.set_class("#box", "px", true);
     h.set_class("#bg", "white", true);
     h.step(0.0);
@@ -222,17 +228,20 @@ fn compositor_opacity_promotion_reduced_motion_and_unresolvable_auto_behave_iden
     // At 0.25s: opacity uses compositor without PAINT_DIRTY; bg sets PAINT_DIRTY.
     h.step_update_only(0.25);
     assert_close(h.opacity("#op"), 0.75);
+    assert_close(h.opacity("#calm"), 0.75);
     assert_eq!(h.compositor_opacity("#op"), Some(0.75));
     assert!((h.dirty_bits("#op") & PAINT_DIRTY_BIT) == 0);
     assert!((h.dirty_bits("#bg") & PAINT_DIRTY_BIT) != 0);
     assert_close(h.bg("#bg").r, 0.25);
 
-    // Reduced motion cancels active transitions and snaps to final values.
+    // Reduced motion leaves active transitions running unless
+    // `@media (prefers-reduced-motion: reduce)` sets `transition: none`.
     h.set_reduced_motion(true);
     h.step(0.0);
-    assert_eq!(h.compositor_opacity("#op"), None);
-    assert_close(h.opacity("#op"), 0.0);
-    assert_close(h.bg("#bg").r, 1.0);
+    assert_eq!(h.compositor_opacity("#calm"), None);
+    assert_close(h.opacity("#calm"), 0.0);
+    assert_eq!(h.compositor_opacity("#op"), Some(0.75));
+    assert_close(h.bg("#bg").r, 0.25);
 }
 
 #[test]

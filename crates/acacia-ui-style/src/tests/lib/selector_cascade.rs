@@ -774,7 +774,7 @@ fn aim1_new_properties_and_enums_cascade_and_inherit() {
     assert_eq!(child_style.list_style_position, ListStylePosition::Inside);
     assert_eq!(child_style.scrollbar_width, ScrollbarWidth::Thin);
     assert_eq!(child_style.scrollbar_color, parent_style.scrollbar_color);
-    assert_eq!(child_style.text_underline_offset, LengthPercentageAuto::Auto);
+    assert_eq!(child_style.text_underline_offset, LengthPercentageAuto::Px(4.0));
     assert_eq!(child_style.scrollbar_gutter, ScrollbarGutter::Auto);
     assert_eq!(child_style.float, Float::None);
 }
@@ -869,4 +869,97 @@ fn is_where_has_nth_child_of_and_new_pseudo_elements_match_and_score_specificity
     )
     .expect("::backdrop must resolve");
     assert!((bd.background_color.a - 0.5).abs() < 1e-4);
+}
+
+#[test]
+fn display_initial_is_inline_and_ua_sets_browser_defaults() {
+    let mut builder = TestDom::multi();
+    let html = builder.add_node("html", None, &[], None);
+    let body = builder.add_node("body", None, &[], Some(html));
+    let span = builder.add_node("span", None, &[], Some(body));
+    let label = builder.add_node("label", None, &[], Some(body));
+    let heading = builder.add_node("h1", None, &[], Some(body));
+    let para = builder.add_node("p", None, &[], Some(body));
+    let list = builder.add_node("ul", None, &[], Some(body));
+    let item = builder.add_node("li", None, &[], Some(list));
+    let strong = builder.add_node("strong", None, &[], Some(para));
+    let em = builder.add_node("em", None, &[], Some(para));
+    let pre = builder.add_node("pre", None, &[], Some(body));
+    let dom = builder.build();
+
+    let html_style = resolve_style(&dom, html, None, &[]);
+    let body_style = resolve_style(&dom, body, Some(&html_style), &[]);
+    assert_eq!(html_style.display, Display::Block);
+    assert_eq!(body_style.display, Display::Block);
+    assert_eq!(body_style.margin, Sides::all(LengthPercentageAuto::Px(8.0)));
+    assert_eq!(resolve_style(&dom, span, Some(&body_style), &[]).display, Display::Inline);
+    assert_eq!(resolve_style(&dom, label, Some(&body_style), &[]).display, Display::Inline);
+    assert_eq!(ComputedStyle::default().display, Display::Inline);
+
+    let h1_style = resolve_style(&dom, heading, Some(&body_style), &[]);
+    assert_eq!(h1_style.display, Display::Block);
+    assert!((h1_style.font_size - 32.0).abs() < 0.01);
+    assert_eq!(h1_style.font_weight, 700);
+
+    let p_style = resolve_style(&dom, para, Some(&body_style), &[]);
+    assert_eq!(p_style.display, Display::Block);
+    assert_eq!(p_style.margin.top, LengthPercentageAuto::Px(16.0));
+    assert_eq!(resolve_style(&dom, item, Some(&body_style), &[]).display, Display::ListItem);
+    assert_eq!(resolve_style(&dom, strong, Some(&p_style), &[]).font_weight, 700);
+    assert_eq!(resolve_style(&dom, em, Some(&p_style), &[]).font_style, FontStyle::Italic);
+    assert_eq!(
+        resolve_style(&dom, pre, Some(&body_style), &[]).white_space,
+        WhiteSpace::Pre
+    );
+
+    let link_dom = TestDom::single("a").with_attribute("href", "https://example.com");
+    let link_style = resolve_style(&link_dom, 0, None, &[]);
+    assert_eq!(link_style.display, Display::Inline);
+    assert_eq!(link_style.cursor, Cursor::Pointer);
+    assert!(link_style.text_decoration_line.underline);
+    assert!((link_style.color.b - 238.0 / 255.0).abs() < 0.01);
+}
+
+#[test]
+fn appearance_none_strips_replaceable_ua_control_defaults() {
+    let mut builder = TestDom::multi();
+    let body = builder.add_node("body", None, &[], None);
+    let default_btn = builder.add_node("button", None, &[], Some(body));
+    let flat_btn = builder.add_node("button", None, &["flat"], Some(body));
+    let default_input = builder.add_node("input", None, &[], Some(body));
+    let flat_input = builder.add_node("input", None, &["flat"], Some(body));
+    let dom = builder.build();
+
+    let sheet = parse_stylesheet(
+        r#"
+        body { color: #eeeeee; }
+        .flat { appearance: none; }
+        "#,
+    )
+    .unwrap();
+    let sheets = [sheet];
+    let body_style = resolve_style(&dom, body, None, &sheets);
+
+    let btn = resolve_style(&dom, default_btn, Some(&body_style), &sheets);
+    assert_eq!(btn.display, Display::InlineBlock);
+    assert_eq!(btn.border_width, Sides::all(LengthPercentage::Px(1.0)));
+    assert!(btn.background_color.a > 0.0);
+    assert_eq!(btn.color, acacia_core::Color::BLACK);
+
+    let stripped_btn = resolve_style(&dom, flat_btn, Some(&body_style), &sheets);
+    assert_eq!(stripped_btn.display, Display::InlineBlock);
+    assert_eq!(stripped_btn.border_width, Sides::all(LengthPercentage::Px(0.0)));
+    assert_eq!(stripped_btn.padding, Sides::all(LengthPercentage::Px(0.0)));
+    assert_eq!(stripped_btn.background_color.a, 0.0);
+    assert_eq!(stripped_btn.color, body_style.color);
+
+    let inp = resolve_style(&dom, default_input, Some(&body_style), &sheets);
+    assert_eq!(inp.border_width, Sides::all(LengthPercentage::Px(1.0)));
+    assert_eq!(inp.color, acacia_core::Color::BLACK);
+
+    let stripped_inp = resolve_style(&dom, flat_input, Some(&body_style), &sheets);
+    assert_eq!(stripped_inp.display, Display::InlineBlock);
+    assert_eq!(stripped_inp.border_width, Sides::all(LengthPercentage::Px(0.0)));
+    assert_eq!(stripped_inp.background_color.a, 0.0);
+    assert_eq!(stripped_inp.color, body_style.color);
 }

@@ -45,7 +45,7 @@ pub use node::{CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode
 pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::{CompiledSource, CompiledSourceLocation};
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
-pub use style::{CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
+pub use style::{CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
 pub use text::{CompiledTextSlot, writable_text_slot};
 
 /// The version of the compiled document schema. It stays at 1.
@@ -83,6 +83,9 @@ pub struct CompiledUiDocumentParts {
     /// Every `@keyframes` rule from the document's inline `<style>` blocks, in
     /// authored order.
     pub keyframes: Vec<CompiledKeyframes>,
+    /// Every `@font-face` rule from the document's inline `<style>` blocks, in
+    /// authored order.
+    pub font_faces: Vec<CompiledFontFace>,
     /// The `href` of every linked stylesheet, in authored order.
     pub stylesheet_links: Vec<CompiledStringId>,
     /// Every authored `data-acacia-id`, in document order.
@@ -265,6 +268,11 @@ impl CompiledUiDocument {
     /// Every `@keyframes` rule the document declares.
     pub fn keyframes(&self) -> &[CompiledKeyframes] {
         &self.parts.keyframes
+    }
+
+    /// Every `@font-face` rule the document declares.
+    pub fn font_faces(&self) -> &[CompiledFontFace] {
+        &self.parts.font_faces
     }
 
     /// The `href` of every linked stylesheet.

@@ -54,6 +54,13 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 /// Accent fill for a checked toggle and the played portion of a slider track.
 /// Matches the authoring button accent (`#2f6fed`).
 const CONTROL_ACCENT: [f32; 4] = [0.184, 0.435, 0.929, 1.0];
+
+pub(super) fn control_accent(style: &acacia_ui_style::ComputedStyle) -> [f32; 4] {
+    style
+        .accent_color
+        .authored()
+        .map_or(CONTROL_ACCENT, |color| [color.r, color.g, color.b, color.a])
+}
 /// Slider knob fill, a near-white handle that reads against the track.
 const CONTROL_KNOB: [f32; 4] = [0.95, 0.95, 0.97, 1.0];
 /// Rendered caret thickness in layout pixels.
@@ -375,7 +382,7 @@ pub fn append_control_parts(
                     layout.y + inset,
                     width,
                     height,
-                    paint_color(CONTROL_ACCENT, opacity),
+                    paint_color(control_accent(style), opacity),
                 ));
             }
         }
@@ -389,7 +396,7 @@ pub fn append_control_parts(
                     layout.y,
                     fill_width,
                     layout.height,
-                    paint_color(CONTROL_ACCENT, opacity),
+                    paint_color(control_accent(style), opacity),
                 ));
             }
             let knob = (layout.height * 2.0).max(12.0);

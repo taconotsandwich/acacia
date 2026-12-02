@@ -5,10 +5,32 @@ use {acacia_ui_input::test_support::keyed, acacia_ui_input::test_support::tree};
 
 pub(super) fn document_structure() {
     for tag in [
-        "div", "span", "panel", "section", "header", "footer", "nav", "main", "aside", "article",
+        "div",
+        "span",
+        "panel",
+        "section",
+        "header",
+        "footer",
+        "nav",
+        "main",
+        "aside",
+        "article",
+        "h4",
+        "h5",
+        "h6",
+        "ul",
+        "ol",
+        "li",
+        "dl",
+        "dt",
+        "dd",
+        "blockquote",
+        "pre",
+        "form",
+        "fieldset",
     ] {
         let markup = format!(
-            r#"<html><head><style>.box {{ width: 81px; height: 24px; }}</style></head><body><{tag} id="box" data-acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
+            r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" data-acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
         );
         let (world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#box");
@@ -16,6 +38,20 @@ pub(super) fn document_structure() {
         let layout = state.layout_rect(node).unwrap();
         assert_eq!([layout.width, layout.height], [81.0, 32.0], "{tag}");
         assert_eq!(state.element_handle("identity"), state.element_handle("box"));
+    }
+    {
+        let markup = concat!(
+            r#"<html><head><style>"#,
+            r#".box { width: 81px; border-width: 0; margin: 0; }"#,
+            r#"</style></head><body>"#,
+            r#"<hr id="box" class="box" style="height: 4px">"#,
+            r#"</body></html>"#,
+        );
+        let (world, entity) = input_canvas(markup, 200, 100);
+        let layout = canvas(&world, entity)
+            .layout_rect(node_index(&world, entity, "#box"))
+            .unwrap();
+        assert_eq!([layout.width, layout.height], [81.0, 4.0], "hr");
     }
     let (mut mat_world, mat_entity) = input_canvas(
         r#"<html><body><div id="fx" material="fx.mat" style="width: 32px; height: 24px;"></div></body></html>"#,
@@ -87,7 +123,9 @@ pub(super) fn audio_cues() {
 }
 
 pub(super) fn document_text() {
-    for tag in ["label", "p", "h1", "h2", "h3", "strong", "em"] {
+    for tag in [
+        "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code",
+    ] {
         let markup = format!(
             r#"<html><body><{tag} id="text" style="width: 160px; height: 32px; font-size: 16px">Ab</{tag}></body></html>"#
         );
@@ -100,6 +138,27 @@ pub(super) fn document_text() {
             "{tag} must paint glyphs"
         );
     }
+    let (world, entity) = input_canvas(
+        concat!(
+            r#"<html><body>"#,
+            r#"<div id="br-box" style="width: 200px; font-size: 16px; line-height: 20px;">"#,
+            r#"A<br>B</div>"#,
+            r#"<div id="wbr-box" style="width: 70px; font-size: 16px; line-height: 20px;">"#,
+            r#"super<wbr>califragilistic</div>"#,
+            r#"</body></html>"#,
+        ),
+        300,
+        200,
+    );
+    let state = canvas(&world, entity);
+    assert!(state.layout_rect(node_index(&world, entity, "#br-box")).unwrap().height >= 39.0);
+    assert!(
+        state
+            .layout_rect(node_index(&world, entity, "#wbr-box"))
+            .unwrap()
+            .height
+            >= 39.0
+    );
 }
 
 pub(super) fn document_images() {

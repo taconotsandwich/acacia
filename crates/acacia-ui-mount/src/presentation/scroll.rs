@@ -31,11 +31,13 @@ pub fn try_presentation_set_scroll_offset(
     if !offset.iter().all(|value| value.is_finite()) {
         return Err(UiCommandError::WrongValueKind);
     }
-    let Some(delta) = crate::systems::scroll::scroll_to(state, node, offset) else {
+    let Some(advance) = crate::systems::scroll::navigate_scroll(state, node, offset) else {
         return Ok(false);
     };
-    let window = state.target_window;
-    push_scroll(stream, canvas, state, node, window, UiActionModifiers::EMPTY, delta);
+    if let crate::systems::scroll::ScrollAdvance::Moved(delta) = advance {
+        let window = state.target_window;
+        push_scroll(stream, canvas, state, node, window, UiActionModifiers::EMPTY, delta);
+    }
     Ok(true)
 }
 
@@ -53,7 +55,7 @@ pub fn try_presentation_scroll_into_view(
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
     let window = state.target_window;
-    let moved = crate::systems::scroll::into_view(state, node, block, inline);
+    let (moved, any_changed) = crate::systems::scroll::into_view(state, node, block, inline);
     for &(node, delta) in &moved {
         push_scroll(
             stream.as_deref_mut(),
@@ -65,5 +67,5 @@ pub fn try_presentation_scroll_into_view(
             delta,
         );
     }
-    Ok(!moved.is_empty())
+    Ok(any_changed)
 }

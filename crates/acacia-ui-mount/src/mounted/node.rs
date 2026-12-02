@@ -2,7 +2,7 @@ use acacia_core::Color;
 use acacia_ui_api::{UiPropertyId, UiStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiImageSource;
-use acacia_ui_style::{ComputedStyle, Declaration, PseudoState};
+use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoState};
 
 use super::MountedSelection;
 
@@ -26,6 +26,8 @@ pub struct MountedNode {
     pub pseudo_state: PseudoState,
     /// The style the cascade resolved for this node.
     pub computed_style: ComputedStyle,
+    /// Effective `overflow` axes resolved before CSS Overflow 3 §3.3 viewport propagation.
+    pub(crate) cascaded_overflow: OverflowAxes,
     pub(crate) structural_matches: acacia_ui_style::StructuralMatches,
     /// The layout node this node owns in the canvas's layout tree.
     pub taffy_node: Option<taffy::NodeId>,
@@ -71,6 +73,9 @@ pub struct MountedNode {
     /// so an element a package feeds frames to needs no CSS at all.
     pub image_source: Option<UiImageSource>,
     pub image_placement: Option<acacia_ui_paint::UiImagePlacement>,
+    /// Last resolved intrinsic pixel dimensions `[width, height]` for replaced
+    /// elements (`<img>`, `<video>`, `<vector-path>`, dynamic/element images).
+    pub(crate) last_replaced_size: Option<[f32; 2]>,
     /// What a script drew into this `<ui-draw>` element, when it drew anything.
     pub draw_list: Option<Box<crate::presentation::DrawList>>,
     /// The vector image this `<img>`'s `src` names, while it names one.
@@ -190,6 +195,10 @@ impl MountedNode {
             dirty: DirtyFlags::all(),
             pseudo_state: PseudoState::empty(),
             computed_style: ComputedStyle::default(),
+            cascaded_overflow: OverflowAxes {
+                x: Overflow::Visible,
+                y: Overflow::Visible,
+            },
             structural_matches: Default::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
@@ -211,6 +220,7 @@ impl MountedNode {
             released_timeline_targets: Vec::new(),
             image_source: None,
             image_placement: None,
+            last_replaced_size: None,
             draw_list: None,
             vector_image: None,
             visible: true,

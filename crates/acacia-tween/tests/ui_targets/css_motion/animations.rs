@@ -77,14 +77,19 @@ fn keyframe_tracks_progress_fill_direction_iterations_and_play_state() {
 }
 
 #[test]
-fn restyle_preserves_running_animation_clock_or_stops_removed_and_reduced_motion() {
+fn restyle_preserves_running_animation_clock_and_respects_media_reduced_motion() {
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #box { opacity: 0.25; }
         #box.anim { animation: fade 1s linear; }
         #box.extra { width: 50px; }
-        </style></head><body><div id="box"></div></body></html>"#,
+        #calm { opacity: 0.25; }
+        #calm.anim { animation: fade 1s linear; }
+        @media (prefers-reduced-motion: reduce) {
+            #calm.anim { animation: none; }
+        }
+        </style></head><body><div id="box"></div><div id="calm"></div></body></html>"#,
     );
 
     h.set_class("#box", "anim", true);
@@ -106,15 +111,21 @@ fn restyle_preserves_running_animation_clock_or_stops_removed_and_reduced_motion
     assert_close(h.opacity("#box"), 0.25);
     assert_eq!(h.compositor_opacity("#box"), None);
 
-    // Reduced motion stops a running animation and restores cascaded base style.
+    // Reduced motion does not forcibly cancel animations unless
+    // `@media (prefers-reduced-motion: reduce)` opts out.
     h.set_class("#box", "anim", true);
+    h.set_class("#calm", "anim", true);
     h.step(0.0);
     h.step(0.25);
     assert_close(h.opacity("#box"), 0.25);
+    assert_close(h.opacity("#calm"), 0.25);
     h.set_reduced_motion(true);
     h.step(0.0);
-    assert_eq!(h.compositor_opacity("#box"), None);
-    assert_close(h.opacity("#box"), 0.25);
+    assert_eq!(h.compositor_opacity("#calm"), None);
+    assert_close(h.opacity("#calm"), 0.25);
+    assert!(h.compositor_opacity("#box").is_some());
+    h.step(0.25);
+    assert_close(h.opacity("#box"), 0.5);
 }
 
 #[test]

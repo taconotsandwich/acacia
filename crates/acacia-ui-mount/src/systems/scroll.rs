@@ -23,7 +23,7 @@
 
 use acacia_ui_controls::StepOp;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
-use acacia_ui_style::{OverflowAxes, Overscroll};
+use acacia_ui_style::{Overflow, OverflowAxes, Overscroll};
 
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::{MountedDom, MountedUiInstance};
@@ -31,6 +31,7 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 pub mod anchor;
 pub mod bar;
 pub(crate) mod into_view;
+pub(crate) mod snap;
 pub mod wheel;
 
 pub use bar::ScrollbarGrab;
@@ -70,6 +71,174 @@ impl MountedUiInstance {
 pub(crate) fn invalidate_extents(state: &mut MountedUiInstance) {
     for node in &mut state.nodes {
         node.scroll_extent.take();
+    }
+}
+
+fn is_html_root(state: &MountedUiInstance) -> bool {
+    state
+        .dom()
+        .nodes
+        .get(state.root() as usize)
+        .is_some_and(|node| node.tag == "html")
+}
+
+fn html_body_child(state: &MountedUiInstance, root: u32) -> Option<u32> {
+    state
+        .dom()
+        .element_children(root)
+        .find(|&child| state.dom().nodes[child as usize].tag == "body")
+}
+
+fn viewport_overflow_axis(value: Overflow) -> Overflow {
+    match value {
+        Overflow::Clip => Overflow::Hidden,
+        other => other,
+    }
+}
+
+/// Raw `overflow` candidate propagated to the viewport alongside the `<body>`
+/// node whose effective overflow must be reset or restored, when the document
+/// has an `<html>` root.
+pub(crate) fn viewport_raw_overflow(state: &MountedUiInstance) -> Option<(OverflowAxes, Option<(u32, OverflowAxes)>)> {
+    if !is_html_root(state) {
+        return None;
+    }
+    let root = state.root();
+    let html_raw = state.nodes[root as usize].cascaded_overflow;
+    let body = html_body_child(state, root);
+    if html_raw.x == Overflow::Visible && html_raw.y == Overflow::Visible {
+        if let Some(body_idx) = body {
+            let body_raw = state.nodes[body_idx as usize].cascaded_overflow;
+            Some((
+                body_raw,
+                Some((
+                    body_idx,
+                    OverflowAxes {
+                        x: Overflow::Visible,
+                        y: Overflow::Visible,
+                    },
+                )),
+            ))
+        } else {
+            Some((html_raw, None))
+        }
+    } else {
+        let body_effective = body.map(|body_idx| {
+            let raw = state.nodes[body_idx as usize].cascaded_overflow;
+            OverflowAxes::used(raw.x, raw.y)
+        });
+        Some((html_raw, body.zip(body_effective)))
+    }
+}
+
+fn apply_effective_overflow(
+    state: &mut MountedUiInstance,
+    node: u32,
+    target: OverflowAxes,
+    sync_taffy: bool,
+    clipping_changed: &mut bool,
+) {
+    let entry = &mut state.nodes[node as usize];
+    let current = entry.computed_style.overflow();
+    if current == target {
+        return;
+    }
+    entry.computed_style.overflow_x = target.x;
+    entry.computed_style.overflow_y = target.y;
+    if !target.x.scrolls() {
+        entry.scroll_offset[0] = 0.0;
+    }
+    if !target.y.scrolls() {
+        entry.scroll_offset[1] = 0.0;
+    }
+    entry.mark(DirtyFlags::PAINT_DIRTY);
+    if sync_taffy {
+        entry.mark(DirtyFlags::LAYOUT_DIRTY);
+        crate::systems::layout::replaced::sync_node_taffy_style(state, node);
+    }
+    *clipping_changed = true;
+}
+
+/// Apply CSS Overflow 3 §3.3 propagation from `<html>` (or `<body>` when `<html>`
+/// has `overflow: visible` on both axes) to the viewport (`root`), resetting
+/// `<body>`'s effective `overflow` to `visible` when it propagated.
+pub(crate) fn propagate_viewport_overflow(
+    state: &mut MountedUiInstance,
+    prev_viewport_raw: Option<OverflowAxes>,
+    prev_root_overflow: Option<OverflowAxes>,
+    clipping_changed: &mut bool,
+) {
+    let Some((viewport_raw, body_target)) = viewport_raw_overflow(state) else {
+        return;
+    };
+    if let Some((body_idx, body_effective)) = body_target {
+        apply_effective_overflow(state, body_idx, body_effective, true, clipping_changed);
+    }
+    let root = state.root();
+    let target = if viewport_raw.x != Overflow::Visible || viewport_raw.y != Overflow::Visible {
+        OverflowAxes::used(
+            viewport_overflow_axis(viewport_raw.x),
+            viewport_overflow_axis(viewport_raw.y),
+        )
+    } else if prev_viewport_raw
+        == Some(OverflowAxes {
+            x: Overflow::Visible,
+            y: Overflow::Visible,
+        })
+        && state.layout_tree.viewport_size().is_some()
+    {
+        prev_root_overflow.unwrap_or(OverflowAxes {
+            x: Overflow::Visible,
+            y: Overflow::Visible,
+        })
+    } else {
+        OverflowAxes {
+            x: Overflow::Visible,
+            y: Overflow::Visible,
+        }
+    };
+    apply_effective_overflow(state, root, target, false, clipping_changed);
+}
+
+/// Update root viewport `overflow: visible -> auto` after layout measures whether
+/// content overflows the canvas viewport `[canvas_w, canvas_h]`.
+pub(crate) fn sync_root_viewport_overflow(state: &mut MountedUiInstance, canvas_w: f32, canvas_h: f32) {
+    // Embedded sub-canvases live inside a host element rather than a browser
+    // viewport: unless authored with `overflow`, they must let unconsumed wheel
+    // input chain up to the host box holding their element.
+    if state.mount.is_some() {
+        return;
+    }
+    let Some((viewport_raw, _)) = viewport_raw_overflow(state) else {
+        return;
+    };
+    if viewport_raw.x != Overflow::Visible || viewport_raw.y != Overflow::Visible {
+        return;
+    }
+    let root = state.root();
+    let target = if canvas_w > 0.0 && canvas_h > 0.0 {
+        let extent = content_extent(state.scroll_view(), root, [canvas_w, canvas_h]);
+        let x = if extent[0] > canvas_w {
+            Overflow::Auto
+        } else {
+            Overflow::Visible
+        };
+        let y = if extent[1] > canvas_h {
+            Overflow::Auto
+        } else {
+            Overflow::Visible
+        };
+        OverflowAxes::used(x, y)
+    } else {
+        OverflowAxes {
+            x: Overflow::Visible,
+            y: Overflow::Visible,
+        }
+    };
+    let mut changed = false;
+    apply_effective_overflow(state, root, target, false, &mut changed);
+    if changed {
+        invalidate_extents(state);
     }
 }
 
@@ -125,12 +294,17 @@ impl ScrollArea {
 /// What one box says about the space it scrolls through, or `None` when it has
 /// no layout to say it with.
 pub fn area(view: ScrollView<'_>, node: u32) -> Option<ScrollArea> {
-    let viewport = box_of(view, node)?;
+    let layout = box_of(view, node)?;
+    let viewport = if node == view.dom.root() {
+        view.layout_tree.viewport_size().unwrap_or([layout[2], layout[3]])
+    } else {
+        [layout[2], layout[3]]
+    };
     Some(ScrollArea {
-        viewport: [viewport[2], viewport[3]],
+        viewport,
         content: *view.dom.nodes[node as usize]
             .scroll_extent
-            .get_or_init(|| content_extent(view, node, [viewport[2], viewport[3]])),
+            .get_or_init(|| content_extent(view, node, viewport)),
         offset: view.dom.nodes[node as usize].scroll_offset,
         axes: view.dom.style(node).overflow(),
     })
@@ -167,6 +341,39 @@ pub fn scroll_to(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> 
     Some(moved)
 }
 
+/// How [`navigate_scroll`] carried out a navigation/programmatic scroll.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum ScrollAdvance {
+    Moved([f32; 2]),
+    StartedSmooth,
+}
+
+/// Apply `scroll-snap` and `scroll-behavior` to a navigation or programmatic
+/// scroll target on `node`, starting a smooth glide when `scroll-behavior: smooth`
+/// is set or jumping immediately otherwise.
+pub(crate) fn navigate_scroll(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> Option<ScrollAdvance> {
+    let area = area(state.scroll_view(), node)?;
+    let snapped = snap::snap_offset(state.scroll_view(), node, &area, offset);
+    if snapped == area.offset {
+        return None;
+    }
+    if state.view().style(node).scroll_behavior == acacia_ui_style::ScrollBehavior::Smooth {
+        wheel::start_smooth(state, node, area.offset, snapped);
+        Some(ScrollAdvance::StartedSmooth)
+    } else {
+        scroll_to(state, node, snapped).map(ScrollAdvance::Moved)
+    }
+}
+
+/// Navigate `node` to `offset` with `scroll-snap` and `scroll-behavior` applied,
+/// returning only synchronous movement deltas (smooth scrolls advance via frame ticks).
+pub(crate) fn navigate_to(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> Option<[f32; 2]> {
+    match navigate_scroll(state, node, offset)? {
+        ScrollAdvance::Moved(delta) => Some(delta),
+        ScrollAdvance::StartedSmooth => None,
+    }
+}
+
 /// Move the box holding `from` that a movement of the content reaches, and
 /// report what moved by how much.
 ///
@@ -200,7 +407,7 @@ pub fn step(state: &mut MountedUiInstance, from: u32, op: StepOp) -> Option<(u32
         StepOp::End => area.limit()[1],
         StepOp::Increment | StepOp::Decrement => return None,
     };
-    Some((node, scroll_to(state, node, [area.offset[0], wanted])?))
+    Some((node, navigate_to(state, node, [area.offset[0], wanted])?))
 }
 
 /// Route a pixel movement out of `from` and apply it, axis by axis.
@@ -294,7 +501,7 @@ fn box_of(view: ScrollView<'_>, node: u32) -> Option<[f32; 4]> {
 pub(crate) fn rect_within(view: ScrollView<'_>, container: u32, node: u32) -> Option<[f32; 4]> {
     let mut rect = box_of(view, node)?;
     let mut current = node;
-    while let Some(parent) = view.dom.parent(current) {
+    while let Some(parent) = crate::systems::coordinates::positioning_parent(view.dom, view.layout_tree, current) {
         if parent == container {
             return Some(rect);
         }
@@ -313,8 +520,26 @@ pub(crate) fn rect_within(view: ScrollView<'_>, container: u32, node: u32) -> Op
 /// takes only its border box. The extent never reports less than the viewport,
 /// because content that fits leaves nothing to scroll to.
 fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 2] {
+    content_extent_for(view, node, viewport)
+}
+
+pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 2] {
     let mut extent = viewport;
-    let mut stack: Vec<(u32, [f32; 2], [bool; 2])> = vec![(node, [0.0, 0.0], [true, true])];
+    let initial_origin = if node == view.dom.root() {
+        if let Some(root_box) = box_of(view, node) {
+            extent[0] = extent[0].max(root_box[0].max(0.0) + root_box[2]);
+            extent[1] = extent[1].max(root_box[1].max(0.0) + root_box[3]);
+            [root_box[0], root_box[1]]
+        } else {
+            [0.0, 0.0]
+        }
+    } else {
+        [0.0, 0.0]
+    };
+    let mut has_child = [false, false];
+    let mut max_child = [f32::NEG_INFINITY, f32::NEG_INFINITY];
+    let mut visited_oof = std::collections::HashSet::new();
+    let mut stack: Vec<(u32, [f32; 2], [bool; 2])> = vec![(node, initial_origin, [true, true])];
     while let Some((parent, origin, open)) = stack.pop() {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::EXTENT_VISITS.with(|visits| visits.set(visits.get() + 1));
@@ -324,21 +549,64 @@ fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 
             extent[1] = extent[1].max(origin[1] + height);
         }
         for &child in view.dom.children(parent) {
-            let Some(child_box) = box_of(view, child) else {
+            if let Some(taffy_id) = view.dom.nodes[child as usize].taffy_node
+                && view.layout_tree.is_out_of_flow(taffy_id)
+            {
                 continue;
-            };
-            let corner = [origin[0] + child_box[0], origin[1] + child_box[1]];
-            for axis in AXES {
-                if open[axis] {
-                    extent[axis] = extent[axis].max(corner[axis] + child_box[2 + axis]);
-                }
             }
-            let cuts = view.dom.style(child).overflow();
-            let deeper = [open[0] && !cuts.x.clips(), open[1] && !cuts.y.clips()];
-            if deeper[0] || deeper[1] {
-                stack.push((child, corner, deeper));
+            push_extent_child(view, child, origin, open, &mut max_child, &mut has_child, &mut stack);
+        }
+        if let Some(parent_taffy) = view.dom.nodes[parent as usize].taffy_node {
+            let root = view.dom.root();
+            let root_viewport_fixed_skip = parent == node
+                && node == root
+                && !acacia_ui_layout::establishes_fixed_containing_block(view.dom.style(root));
+            for &hoisted in view.layout_tree.hoisted_children(parent_taffy) {
+                let child = view.layout_tree.node_data(hoisted).dom_index;
+                if child == parent || !visited_oof.insert(child) {
+                    continue;
+                }
+                if root_viewport_fixed_skip && view.dom.style(child).position == acacia_ui_style::Position::Fixed {
+                    continue;
+                }
+                push_extent_child(view, child, origin, open, &mut max_child, &mut has_child, &mut stack);
             }
         }
     }
+    let trailing = view.dom.nodes[node as usize].taffy_node.map_or([0.0, 0.0], |taffy| {
+        let (right, bottom) = view.layout_tree.trailing_inset(taffy);
+        [right, bottom]
+    });
+    for axis in AXES {
+        if has_child[axis] {
+            extent[axis] = extent[axis].max(max_child[axis] + trailing[axis]);
+        }
+    }
     extent
+}
+
+fn push_extent_child(
+    view: ScrollView<'_>,
+    child: u32,
+    origin: [f32; 2],
+    open: [bool; 2],
+    max_child: &mut [f32; 2],
+    has_child: &mut [bool; 2],
+    stack: &mut Vec<(u32, [f32; 2], [bool; 2])>,
+) {
+    let Some(child_box) = box_of(view, child) else {
+        return;
+    };
+    let corner = [origin[0] + child_box[0], origin[1] + child_box[1]];
+    for axis in AXES {
+        if open[axis] {
+            has_child[axis] = true;
+            max_child[axis] = max_child[axis].max(corner[axis] + child_box[2 + axis]);
+        }
+    }
+    let cuts = view.dom.style(child).overflow();
+    let deeper = [open[0] && !cuts.x.clips(), open[1] && !cuts.y.clips()];
+    if deeper[0] || deeper[1] {
+        stack.push((child, corner, deeper));
+    }
 }

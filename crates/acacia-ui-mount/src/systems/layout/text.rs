@@ -2,7 +2,9 @@ use crate::canvas_state::TextMeasureKey;
 use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
 use crate::mounted::{MountedDom, MountedUiInstance};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{ComputedStyle, Direction, FontSizeFit, FontStyle, RangeClass, TextOverflow};
+use acacia_ui_style::{
+    ComputedStyle, Direction, Display, FontSizeFit, FontStyle, LengthPercentage, Overflow, RangeClass, TextOverflow,
+};
 use acacia_ui_text::{
     BreakPolicy, ClassedRange, FontSystem, InlineFragment, InlinePreparation, LineOverflow, ShapedText, TextAttributes,
     TextShaper, fitted_size, prepare_inline_fragments,
@@ -49,7 +51,29 @@ pub fn text_measure_key(
             FontSizeFit::None => None,
             FontSizeFit::Range { min, max } => Some([min.to_bits(), max.to_bits()]),
         },
+        unicode_bidi: style.unicode_bidi,
+        text_align: style.text_align,
+        text_indent_bits: [
+            style.text_indent.resolve(0.0).to_bits(),
+            style.text_indent.resolve(100.0).to_bits(),
+        ],
+        text_underline_offset_bits: resolve_underline_offset(style, style.font_size).map(f32::to_bits),
         range_weights: Vec::new(),
+    }
+}
+
+pub(in crate::systems) fn resolve_underline_offset(style: &ComputedStyle, font_size: f32) -> Option<f32> {
+    style.text_underline_offset.resolve_definite(font_size)
+}
+
+pub(in crate::systems) fn resolve_text_indent(style: &ComputedStyle, box_width: f32) -> f32 {
+    if box_width.is_finite() {
+        style.text_indent.resolve(box_width)
+    } else {
+        match style.text_indent {
+            LengthPercentage::Px(px) => px,
+            _ => 0.0,
+        }
     }
 }
 
@@ -62,8 +86,15 @@ fn elide_bucket(overflow: LineOverflow) -> Option<u32> {
     }
 }
 
-/// How the lines of a box `box_width` wide end under `text_overflow`.
-pub(in crate::systems) fn line_overflow(text_overflow: TextOverflow, box_width: f32) -> LineOverflow {
+/// How the lines of a box `box_width` wide end under `text_overflow` and `overflow_x`.
+pub(in crate::systems) fn line_overflow(
+    text_overflow: TextOverflow,
+    overflow_x: Overflow,
+    box_width: f32,
+) -> LineOverflow {
+    if overflow_x == Overflow::Visible {
+        return LineOverflow::Clip;
+    }
     match text_overflow {
         TextOverflow::Clip => LineOverflow::Clip,
         TextOverflow::Ellipsis => LineOverflow::Ellipsis {
@@ -72,15 +103,18 @@ pub(in crate::systems) fn line_overflow(text_overflow: TextOverflow, box_width: 
     }
 }
 
-/// The `text-overflow` in force on a node's lines. How a line ends is the
-/// block container's decision, and the property does not inherit, so a text
-/// node reads it from the element it flows in rather than from its own
-/// computed style.
-fn block_text_overflow(view: MountedDom<'_>, node: u32) -> TextOverflow {
-    match view.parent(node) {
-        Some(parent) => view.style(parent).text_overflow,
-        None => view.style(node).text_overflow,
+/// The `text-overflow` and `overflow-x` in force on a node's block container.
+fn block_text_overflow(view: MountedDom<'_>, node: u32) -> (TextOverflow, Overflow) {
+    let mut cur = view.parent(node);
+    while let Some(id) = cur {
+        let style = view.style(id);
+        if style.display != Display::Inline || view.parent(id).is_none() {
+            return (style.text_overflow, style.overflow().x);
+        }
+        cur = view.parent(id);
     }
+    let style = view.style(node);
+    (style.text_overflow, style.overflow().x)
 }
 
 /// The break policy a computed style shapes under.
@@ -152,6 +186,12 @@ pub(super) fn measure_text_node(
         Some(derived) => (derived.computed_style.content.text(), &derived.computed_style),
         None => (view.text(idx), view.style(idx)),
     }) else {
+        ctx.measured_baseline = None;
+        if derived.is_none()
+            && let Some(intrinsic) = view.nodes[idx as usize].last_replaced_size
+        {
+            return super::replaced::measure_replaced_size(view.style(idx), intrinsic, known, available);
+        }
         return taffy::Size::ZERO;
     };
 
@@ -168,6 +208,7 @@ pub(super) fn measure_text_node(
     // Font not available yet: report a placeholder (no width, one line tall)
     // so layout can still run. The node is re-measured once the font arrives.
     let Some(font_system) = font_system else {
+        ctx.measured_baseline = Some(font_size * 0.8);
         return taffy::Size {
             width: 0.0,
             height: line_height,
@@ -196,6 +237,7 @@ pub(super) fn measure_text_node(
             &[],
         )),
     };
+    ctx.measured_baseline = shaped.lines.first().map(|line| line.y);
     taffy::Size {
         width: shaped.width.max(0.0),
         height: shaped.height.max(0.0),
@@ -232,28 +274,52 @@ fn shape_node_text(
     crate::test_support::record(crate::test_support::Work::Shape(u32::MAX));
     let max_width = shaping_width(style, box_width);
     let FontSizeFit::Range { min, max } = style.font_size_fit else {
-        return shape_at(font_system, style, text, style.font_size, max_width, overflow, ranges);
+        return shape_at(
+            font_system,
+            style,
+            text,
+            style.font_size,
+            max_width,
+            box_width,
+            overflow,
+            ranges,
+        );
     };
     let (size, whole) = fitted_size(
         min,
         max,
         |shaped: &ShapedText| shaped.width <= box_width,
-        |size| shape_at(font_system, style, text, size, max_width, LineOverflow::Clip, ranges),
+        |size| {
+            shape_at(
+                font_system,
+                style,
+                text,
+                size,
+                max_width,
+                box_width,
+                LineOverflow::Clip,
+                ranges,
+            )
+        },
     );
     match overflow {
         LineOverflow::Clip => whole,
-        LineOverflow::Ellipsis { .. } => shape_at(font_system, style, text, size, max_width, overflow, ranges),
+        LineOverflow::Ellipsis { .. } => {
+            shape_at(font_system, style, text, size, max_width, box_width, overflow, ranges)
+        }
     }
 }
 
 /// Shape `text` at `font_size`, with the line height resolved against that
 /// size, at `max_width`, with the runs of it `ranges` put classes on.
+#[allow(clippy::too_many_arguments)]
 fn shape_at(
     font_system: &mut FontSystem,
     style: &ComputedStyle,
     text: &str,
     font_size: f32,
     max_width: f32,
+    box_width: f32,
     overflow: LineOverflow,
     ranges: &[ClassedRange],
 ) -> ShapedText {
@@ -261,11 +327,6 @@ fn shape_at(
     let family = style.font_family.clone();
     let weight = style.font_weight;
     let mut shaper = TextShaper::new(font_system, font_size, line_height);
-    let family_ref = if family == "sans-serif" {
-        None
-    } else {
-        Some(family.as_str())
-    };
     let prepared = prepare_inline_fragments(
         &[InlineFragment {
             text,
@@ -277,7 +338,7 @@ fn shape_at(
     .pop()
     .expect("one fragment prepares to one text");
     let attributes = TextAttributes {
-        family: family_ref,
+        family: Some(family.as_str()),
         weight: Some(weight),
         style: font_style(style),
         letter_spacing: style.letter_spacing.resolve(),
@@ -286,6 +347,10 @@ fn shape_at(
         direction: text_direction(style),
         overflow,
         ranges,
+        unicode_bidi: style.unicode_bidi,
+        text_align: style.text_align,
+        text_indent: resolve_text_indent(style, box_width),
+        text_underline_offset: resolve_underline_offset(style, font_size),
         ..Default::default()
     };
     shaper.shape(font_system, &prepared, attributes, max_width)
@@ -307,7 +372,8 @@ pub(super) fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_s
             continue;
         };
         let box_width = state.layout_tree.layout(taffy_id).width;
-        let overflow = line_overflow(block_text_overflow(state.view(), idx), box_width);
+        let (text_ov, ov_x) = block_text_overflow(state.view(), idx);
+        let overflow = line_overflow(text_ov, ov_x, box_width);
         let style = &state.nodes[i].computed_style;
         let key = text_measure_key(
             idx,
@@ -378,7 +444,7 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUiInstance, font_s
         let style = &field_style;
         // A control is the block container of the text it derives, so it states
         // its own `text-overflow` rather than reading a parent's.
-        let overflow = line_overflow(style.text_overflow, box_width);
+        let overflow = line_overflow(style.text_overflow, style.overflow().x, box_width);
         let ranges = crate::systems::controls::control_display_ranges(state, control);
         let mut key = text_measure_key(
             control,
@@ -436,7 +502,7 @@ fn generated_shape_key(owner: u32, derived: &GeneratedBox, box_width: f32) -> Op
         text,
         style,
         text_direction(style),
-        line_overflow(style.text_overflow, box_width),
+        line_overflow(style.text_overflow, style.overflow().x, box_width),
     ))
 }
 
@@ -472,7 +538,7 @@ pub(super) fn reshape_generated_content(state: &mut MountedUiInstance, font_syst
                     style,
                     style.content.text().unwrap_or_default(),
                     box_width,
-                    line_overflow(style.text_overflow, box_width),
+                    line_overflow(style.text_overflow, style.overflow().x, box_width),
                     &[],
                 );
                 measure_cache.insert(key.clone(), shaped.clone());

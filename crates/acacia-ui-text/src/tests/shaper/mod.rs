@@ -19,6 +19,8 @@ mod font_style;
 mod ranges;
 #[cfg(feature = "embedded-font")]
 mod spacing;
+#[cfg(feature = "embedded-font")]
+mod text_css;
 
 fn verbatim(text: &str) -> PreparedText {
     PreparedText::verbatim(text)
@@ -72,7 +74,15 @@ fn shaping_preserves_utf8_clusters_and_bidirectional_levels() {
     assert_eq!((glyph.source_start, glyph.source_end), (0, "é".len()));
     assert!(!glyph.is_rtl());
 
-    let rtl = shaper.shape(&mut fs, &verbatim("אב"), TextAttributes::default(), 500.0);
+    let rtl = shaper.shape(
+        &mut fs,
+        &verbatim("אב"),
+        TextAttributes {
+            direction: Direction::Auto,
+            ..TextAttributes::default()
+        },
+        500.0,
+    );
     assert!(rtl.lines[0].rtl);
     assert_eq!(rtl.lines[0].source_line, 0);
     assert!(rtl.lines[0].glyphs.iter().all(ShapedGlyph::is_rtl));

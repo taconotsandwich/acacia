@@ -453,7 +453,7 @@ fn runtime_play_session_exposes_live_ui_tree_and_styles_via_inspection_transport
 <head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #hud { display: flex; flex-direction: column; width: 260px; height: 96px; overflow: hidden; background-color: #182230; }
-#cta { width: 120px; height: 32px; padding-left: 10px; color: #ffcc00; }
+#cta { width: 120px; height: 32px; border-width: 0; padding-left: 10px; color: #ffcc00; }
 #secret { display: none; }
 </style></head>
 <body>
