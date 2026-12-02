@@ -21,12 +21,14 @@ pub(super) fn resolved_ui_image_instances_into(
     output: &mut Vec<UiImageGpuInstance>,
 ) {
     output.clear();
-    output.extend(
-        draw_list
-            .image_instances
-            .iter()
-            .map(|image| UiImageGpuInstance::direct(image.instance)),
-    );
+    output.extend(draw_list.image_instances.iter().enumerate().map(|(index, image)| {
+        let mut gpu = UiImageGpuInstance::direct(image.instance);
+        if let Some(radii) = draw_list.image_corner_radii.get(&index) {
+            gpu.corner_radii_x = radii.map(|radius| radius[0]);
+            gpu.corner_radii_y = radii.map(|radius| radius[1]);
+        }
+        gpu
+    }));
     resolve_ui_image_instances_in_place(draw_list, resolved_images, sample_transforms, pixel_grids, output);
 }
 

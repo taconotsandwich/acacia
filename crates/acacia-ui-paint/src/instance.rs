@@ -68,6 +68,92 @@ impl UiRectInstance {
     }
 }
 
+/// Visual stroke style per side in [`UiRectBorder`] and `ui_rect.wgsl`.
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum UiBorderStyle {
+    #[default]
+    Solid = 0,
+    Dotted = 1,
+    Dashed = 2,
+    Double = 3,
+    None = 4,
+}
+
+/// Per-side border colours (authored sRGB RGBA) and styles (`[top, right,
+/// bottom, left]`) attached to a [`UiRectInstance`] via
+/// [`crate::UiDrawList::rect_borders`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UiRectBorder {
+    pub colors: [[f32; 4]; 4],
+    pub styles: [UiBorderStyle; 4],
+}
+
+impl UiRectBorder {
+    /// Four identical border colours with per-side styles.
+    pub fn with_styles(color: [f32; 4], styles: [UiBorderStyle; 4]) -> Self {
+        Self {
+            colors: [color; 4],
+            styles,
+        }
+    }
+
+    /// Per-side border colours (`[top, right, bottom, left]`) with solid lines.
+    pub fn with_colors(colors: [[f32; 4]; 4]) -> Self {
+        Self {
+            colors,
+            styles: [UiBorderStyle::Solid; 4],
+        }
+    }
+
+    /// Full per-side control over border colours and styles.
+    pub fn per_side(colors: [[f32; 4]; 4], styles: [UiBorderStyle; 4]) -> Self {
+        Self { colors, styles }
+    }
+}
+
+impl Default for UiRectBorder {
+    fn default() -> Self {
+        Self {
+            colors: [[0.0; 4]; 4],
+            styles: [UiBorderStyle::Solid; 4],
+        }
+    }
+}
+
+/// GPU-ready rect/border instance matching `UiRectInstance` in `ui_rect.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct UiRectGpuInstance {
+    pub position: [f32; 2],
+    pub size: [f32; 2],
+    pub color: [f32; 4],
+    pub corner_radii: [f32; 4],
+    pub border_widths: [f32; 4],
+    pub border_colors: [[f32; 4]; 4],
+    pub border_styles: [u32; 4],
+}
+
+impl UiRectGpuInstance {
+    /// Convert a logical [`UiRectInstance`] and optional per-side [`UiRectBorder`]
+    /// descriptor into its GPU storage layout.
+    pub fn from_rect(rect: UiRectInstance, border: Option<&UiRectBorder>) -> Self {
+        let (border_colors, border_styles) = match border {
+            Some(border) => (border.colors, border.styles.map(|style| style as u32)),
+            None => ([rect.color; 4], [UiBorderStyle::Solid as u32; 4]),
+        };
+        Self {
+            position: rect.position,
+            size: rect.size,
+            color: rect.color,
+            corner_radii: rect.corner_radii,
+            border_widths: rect.border_widths,
+            border_colors,
+            border_styles,
+        }
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiTextInstance {
@@ -325,6 +411,10 @@ pub struct UiImageGpuInstance {
     pub tile_spacing: [f32; 2],
     /// Per-axis shader mode: 0 = no-repeat, 1 = repeating tile grid.
     pub repeat_mode: [u32; 2],
+    /// Elliptical corner radii `[top_left, top_right, bottom_right, bottom_left]`
+    /// along horizontal and vertical axes in local quad pixels.
+    pub corner_radii_x: [f32; 4],
+    pub corner_radii_y: [f32; 4],
 }
 
 impl UiImageGpuInstance {
@@ -339,6 +429,8 @@ impl UiImageGpuInstance {
             tile_size: instance.size,
             tile_spacing: [0.0, 0.0],
             repeat_mode: [0, 0],
+            corner_radii_x: [0.0; 4],
+            corner_radii_y: [0.0; 4],
         }
     }
 }

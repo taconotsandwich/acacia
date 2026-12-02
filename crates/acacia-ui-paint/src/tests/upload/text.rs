@@ -88,6 +88,42 @@ fn caret_selection_and_underline_receive_the_glyph_lines_correction() {
 }
 
 #[test]
+fn rect_borders_resolve_per_side_styles_and_colors_during_upload() {
+    let mut list = UiDrawList::new();
+    list.rect_instances.push(UiRectInstance::border_ring(
+        [10.0, 10.0],
+        [40.0, 30.0],
+        [1.0, 1.0, 1.0, 1.0],
+        [6.0; 4],
+        [3.0; 4],
+    ));
+    list.rect_borders.insert(
+        0,
+        crate::UiRectBorder::per_side(
+            [
+                [1.0, 0.0, 0.0, 1.0],
+                [0.0, 1.0, 0.0, 1.0],
+                [0.0, 0.0, 1.0, 1.0],
+                [1.0, 1.0, 0.0, 1.0],
+            ],
+            [
+                crate::UiBorderStyle::Solid,
+                crate::UiBorderStyle::Dotted,
+                crate::UiBorderStyle::Dashed,
+                crate::UiBorderStyle::Double,
+            ],
+        ),
+    );
+    let mut scratch = UiGpuUploadScratch::default();
+    resolve_text_instances_into(&World::new(), &list, &mut scratch);
+    assert_eq!(scratch.resolved_rect_instances[0].border_styles, [0, 1, 2, 3]);
+    assert_eq!(
+        scratch.resolved_rect_instances[0].border_colors[1],
+        [0.0, 1.0, 0.0, 1.0]
+    );
+}
+
+#[test]
 fn lines_in_one_batch_snap_their_own_baselines() {
     let (mut list, mut scratch) = label(1.25, None);
     let mut second = list.text_instances[0];

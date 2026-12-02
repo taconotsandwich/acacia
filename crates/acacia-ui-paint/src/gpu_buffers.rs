@@ -8,7 +8,7 @@ use acacia_ui_api::UiImageSampler;
 use crate::clip::{ClipTree, UiClipMaskUniform};
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
-    UiCompositeUniform, UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectInstance,
+    UiCompositeUniform, UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectGpuInstance,
     UiShadowInstance, UiTextGpuInstance,
 };
 use crate::pipeline::UiPipelineRes;
@@ -28,9 +28,9 @@ const TEXT_INSTANCE_SIZE: usize = std::mem::size_of::<UiTextGpuInstance>();
 const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
 const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UiGradientGpuInstance>();
 const GRADIENT_STOP_SIZE: usize = std::mem::size_of::<UiGradientStopGpu>();
-/// Rect instances carry per-corner radii and per-side border widths, so they
-/// are wider than the shared 48-byte text/shadow/image instance stride.
-const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();
+/// Rect instances carry per-corner radii, per-side border widths, per-side
+/// colours and border styles, matching `UiRectInstance` in `ui_rect.wgsl`.
+const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectGpuInstance>();
 const VIEW_MATRIX_SIZE: u64 = 64;
 const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
 const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;

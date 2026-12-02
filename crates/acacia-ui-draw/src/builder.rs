@@ -316,8 +316,12 @@ impl DrawListBuilder {
         self.push_rect(rect);
     }
 
-    pub(super) fn push_image(&mut self, image: UiImageInstance) {
+    pub(super) fn push_image_with_radii(&mut self, image: UiImageInstance, corner_radii: [[f32; 2]; 4]) {
         self.ensure_image_batch(&image.source, image.sampler);
+        if corner_radii.iter().any(|&[rx, ry]| rx > 0.0 && ry > 0.0) {
+            let index = self.draw_list.image_instances.len();
+            self.draw_list.image_corner_radii.insert(index, corner_radii);
+        }
         self.draw_list
             .image_instances
             .push(acacia_ui_paint::UiImageDrawInstance {

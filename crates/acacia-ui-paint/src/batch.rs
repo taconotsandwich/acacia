@@ -86,6 +86,8 @@ pub struct UiDrawList {
     /// what the layer draws and where its surface goes back.
     pub layers: UiLayerTree,
     pub rect_instances: Vec<UiRectInstance>,
+    /// Optional per-side border colours and styles keyed by `rect_instances` index.
+    pub rect_borders: HashMap<usize, crate::instance::UiRectBorder>,
     pub path_vertices: Vec<crate::UiPathVertex>,
     /// Indices into `path_vertices` whose colors arrived pre-linearized from
     /// legacy callers, encoded back to sRGB during GPU upload without mutating
@@ -100,6 +102,9 @@ pub struct UiDrawList {
     pub rect_baselines: HashMap<usize, f32>,
     pub shadow_instances: Vec<UiShadowInstance>,
     pub image_instances: Vec<UiImageDrawInstance>,
+    /// Optional elliptical corner radii (`[[rx, ry]; 4]`) keyed by `image_instances`
+    /// index so raster `<img>` and `background-image: url(...)` follow `border-radius`.
+    pub image_corner_radii: HashMap<usize, [[f32; 2]; 4]>,
     /// Gradient quads, each naming its colour line and stop range in [`Self::gradient_stops`].
     pub gradient_instances: Vec<UiGradientDrawInstance>,
     /// Normalized sRGB gradient colour stops referenced by `gradient_instances`.
@@ -218,6 +223,7 @@ impl UiDrawList {
             clips: ClipTree::new(),
             layers: UiLayerTree::new(),
             rect_instances: Vec::new(),
+            rect_borders: HashMap::new(),
             path_vertices: Vec::new(),
             linear_path_vertices: std::collections::HashSet::new(),
             text_instances: Vec::new(),
@@ -226,6 +232,7 @@ impl UiDrawList {
             rect_baselines: HashMap::new(),
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
+            image_corner_radii: HashMap::new(),
             gradient_instances: Vec::new(),
             gradient_stops: Vec::new(),
             nine_slice: HashMap::new(),
@@ -237,6 +244,7 @@ impl UiDrawList {
         self.clips.clear();
         self.layers.clear();
         self.rect_instances.clear();
+        self.rect_borders.clear();
         self.path_vertices.clear();
         self.linear_path_vertices.clear();
         self.text_instances.clear();
@@ -245,6 +253,7 @@ impl UiDrawList {
         self.rect_baselines.clear();
         self.shadow_instances.clear();
         self.image_instances.clear();
+        self.image_corner_radii.clear();
         self.gradient_instances.clear();
         self.gradient_stops.clear();
         self.nine_slice.clear();

@@ -433,6 +433,17 @@ pub(super) fn replay_outline_with_opacity(geo: &NodeGeometry, builder: &mut Draw
 /// multiplying every instance's alpha channel by `opacity`. When `opacity`
 /// is 1.0 the multiplication is skipped, avoiding needless copies.
 pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilder, opacity: f32) {
+    replay_geometry_with_style(geo, None, builder, opacity);
+}
+
+/// Replay [`NodeGeometry`] with optional node style/layout context so cached
+/// image quads keep their resolved `border-radius` / `background-clip` radii.
+pub(super) fn replay_geometry_with_style(
+    geo: &NodeGeometry,
+    style_box: Option<(&ComputedStyle, &acacia_core::Rect)>,
+    builder: &mut DrawListBuilder,
+    opacity: f32,
+) {
     let apply = (opacity - 1.0).abs() > f32::EPSILON;
     for s in &geo.shadows {
         let mut s = *s;
@@ -460,12 +471,42 @@ pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut Dra
         }
         builder.push_gradient(g);
     }
+    let style_radii = style_box.map(|(style, layout)| {
+        let border = constrained_corner_radii(style, layout.width, layout.height);
+        let bg = background_paint_box(style, layout, border);
+        (style, layout, border, bg)
+    });
     for i in &geo.images {
         let mut i = i.clone();
         if apply {
             i.instance.color[3] *= opacity;
         }
-        builder.push_image(i);
+        let radii = if let Some((style, layout, border, ref bg)) = style_radii {
+            let corner_radii = match i.placement {
+                UiImagePlacement::Background(_) => {
+                    if (i.instance.size[0] - bg.rect.width).abs() < 0.01
+                        && (i.instance.size[1] - bg.rect.height).abs() < 0.01
+                    {
+                        bg.corner_radii
+                    } else {
+                        constrained_corner_radii(style, i.instance.size[0], i.instance.size[1])
+                    }
+                }
+                UiImagePlacement::Object(_) | UiImagePlacement::Authored => {
+                    if (i.instance.size[0] - layout.width).abs() < 0.01
+                        && (i.instance.size[1] - layout.height).abs() < 0.01
+                    {
+                        border
+                    } else {
+                        constrained_corner_radii(style, i.instance.size[0], i.instance.size[1])
+                    }
+                }
+            };
+            corner_radii.map(|r| [r; 2])
+        } else {
+            [[0.0; 2]; 4]
+        };
+        builder.push_image_with_radii(i, radii);
     }
     for ns in &geo.nine_slices {
         if apply {

@@ -74,7 +74,7 @@ pub(super) fn paint_generated_box(
     // A derived box draws its own outline outside itself, in the clip it is
     // drawn in, exactly as its owner does.
     replay_outline_with_opacity(&geometry, builder, 1.0);
-    replay_geometry_with_opacity(&geometry, builder, 1.0);
+    replay_geometry_with_style(&geometry, Some((style, &absolute)), builder, 1.0);
 
     // The box's own text, in the box's content box: a derived box holds text
     // rather than a text child, so there is no child taffy could have put

@@ -61,7 +61,7 @@ use cache::paint_node_cached;
 use generated_text::paint_generated_box;
 use geometry::{
     ReplacedImage, SelectedRun, TextPositioning, constrain_corner_radii, emit_node_geometry_with_opacity,
-    replay_geometry_with_opacity, replay_outline_with_opacity,
+    replay_geometry_with_opacity, replay_geometry_with_style, replay_outline_with_opacity,
 };
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};

@@ -108,6 +108,21 @@ fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
 }
 
 #[test]
+fn image_corner_radii_upload_into_gpu_instances() {
+    let mut draw_list = UiDrawList::new();
+    draw_list.image_instances = vec![quad(0.0)];
+    draw_list
+        .image_corner_radii
+        .insert(0, [[4.0, 8.0], [6.0, 10.0], [12.0, 2.0], [0.0, 0.0]]);
+    draw_list.batches = vec![image_batch("hero", 0, 1)];
+
+    let mut instances = Vec::new();
+    resolved_ui_image_instances_into(&draw_list, &HashMap::new(), &HashMap::new(), &[], &mut instances);
+    assert_eq!(instances[0].corner_radii_x, [4.0, 6.0, 12.0, 0.0]);
+    assert_eq!(instances[0].corner_radii_y, [8.0, 10.0, 2.0, 0.0]);
+}
+
+#[test]
 fn ui_image_sources_reuses_seen_scratch() {
     let mut draw_list = UiDrawList::new();
     draw_list.batches = vec![

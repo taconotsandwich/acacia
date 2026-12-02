@@ -104,7 +104,7 @@ impl UiGpuBuffers {
         for (slot, shape) in clips.mask_shapes() {
             if let Some(mask) = UiClipMaskUniform::of(shape, points.len() as u32) {
                 masks.push((slot, mask));
-                if let crate::clip::ClipShape::Polygon { points: outline, .. } = shape {
+                if let Some(outline) = shape.polygon_points() {
                     points.extend_from_slice(outline);
                 }
             }
@@ -235,7 +235,7 @@ impl UiGpuBuffers {
     pub fn upload_rect_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiRectInstance],
+        instances: &[UiRectGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.rect, |c| &mut c.rect_bytes)
     }

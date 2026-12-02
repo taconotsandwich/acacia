@@ -50,6 +50,33 @@ fn sdf_rounded_rect(p: vec2<f32>, size: vec2<f32>, radii: vec4<f32>) -> f32 {
     return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
 }
 
+// Signed distance to a rounded rect with independent horizontal (`rx`) and
+// vertical (`ry`) elliptical corner radii, evaluated at local point `p`.
+fn sdf_elliptical_rounded_rect(
+    p: vec2<f32>,
+    size: vec2<f32>,
+    rx: vec4<f32>,
+    ry: vec4<f32>,
+) -> f32 {
+    let half = max(size * 0.5, vec2<f32>(0.0));
+    let centered = p - half;
+    let b = abs(centered) - half;
+    let d_box = min(max(b.x, b.y), 0.0) + length(max(b, vec2<f32>(0.0)));
+    let r = clamp(
+        vec2<f32>(radius_for_point(centered, rx), radius_for_point(centered, ry)),
+        vec2<f32>(0.0),
+        half,
+    );
+    let q = abs(centered) - (half - r);
+    if r.x <= 0.0 || r.y <= 0.0 || q.x <= 0.0 || q.y <= 0.0 {
+        return d_box;
+    }
+    let k0 = length(q / r);
+    let k1 = length(q / (r * r));
+    let d_ellipse = select(-min(r.x, r.y), k0 * (k0 - 1.0) / k1, k1 > 1e-6);
+    return max(d_box, d_ellipse);
+}
+
 struct UiGradientStop {
     color: vec4<f32>,
     offset: f32,

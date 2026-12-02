@@ -51,10 +51,10 @@ pub use gradient::{
 };
 pub use instance::{
     UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout, UiBackgroundPositionAxis,
-    UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis, UiCompositeUniform, UiGradientDrawInstance,
+    UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis, UiBorderStyle, UiCompositeUniform, UiGradientDrawInstance,
     UiGradientGpuInstance, UiGradientQuad, UiGradientStopGpu, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance,
-    UiImageLength, UiImagePlacement, UiImageSource, UiObjectImageLayout, UiRectInstance, UiShadowInstance,
-    UiTextGpuInstance, UiTextInstance,
+    UiImageLength, UiImagePlacement, UiImageSource, UiObjectImageLayout, UiRectBorder, UiRectGpuInstance,
+    UiRectInstance, UiShadowInstance, UiTextGpuInstance, UiTextInstance,
 };
 pub use layer::{
     COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite, UiLayerId,

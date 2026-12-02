@@ -246,10 +246,7 @@ impl UiFrameBuffers {
 
         let needed_clip_points = clips
             .mask_shapes()
-            .map(|(_, shape)| match shape {
-                crate::clip::ClipShape::Polygon { points, .. } => points.len(),
-                _ => 0,
-            })
+            .map(|(_, shape)| shape.polygon_points().map_or(0, |points| points.len()))
             .sum::<usize>()
             .max(1);
         if self.clip_point_buffer.is_none() || needed_clip_points > self.clip_point_capacity {

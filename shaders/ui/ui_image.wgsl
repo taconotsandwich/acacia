@@ -12,6 +12,8 @@ struct UiImageInstance {
     tile_size: vec2<f32>,
     tile_spacing: vec2<f32>,
     repeat_mode: vec2<u32>,
+    corner_radii_x: vec4<f32>,
+    corner_radii_y: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
@@ -141,6 +143,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     );
     let uv_dx = dpdx(unwrapped_uv);
     let uv_dy = dpdy(unwrapped_uv);
+    let d_outer = sdf_elliptical_rounded_rect(
+        in.local_position,
+        inst.size,
+        inst.corner_radii_x,
+        inst.corner_radii_y,
+    );
+    let px = max(fwidth(d_outer), 0.0001);
     let tile_uv = vec2<f32>(
         tile_coordinate(
             in.local_position.x,
@@ -160,7 +169,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if tile_uv.x < 0.0 || tile_uv.y < 0.0 {
         discard;
     }
+    let has_radii = any((inst.corner_radii_x * inst.corner_radii_y) > vec4<f32>(0.0));
+    let corner_alpha = select(1.0, clamp(0.5 - d_outer / px, 0.0, 1.0), has_radii);
     let uv = mix(inst.uv_min, inst.uv_max, tile_uv);
     let tex_color = sample_image(uv, uv_dx, uv_dy);
-    return encode_target(tex_color * inst.color);
+    let tinted = tex_color * inst.color;
+    return encode_target(vec4<f32>(tinted.rgb, tinted.a * corner_alpha));
 }
