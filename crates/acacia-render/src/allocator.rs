@@ -1,12 +1,15 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use acacia_gpu::{BufferPool, BufferStore, GpuBufferId, GpuDevice, GpuTextureId, TexturePool, TextureStore};
+use acacia_gpu::{
+    BufferAliasScope, BufferPool, BufferStore, GpuBufferId, GpuDevice, GpuTextureId, TextureAliasScope, TexturePool,
+    TextureStore,
+};
 use acacia_rhi::{
     BufferDescriptor, BufferUsages, Extent3d, MemoryIntent, TextureAspect, TextureDescriptor, TextureDimension,
     TextureSampleClass, TextureUsages,
 };
 
-use crate::compile::CompiledGraph;
+use crate::compile::{CompiledGraph, ResourceLifetime};
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use crate::motion::MOTION;
@@ -32,6 +35,151 @@ pub enum PhysicalResource {
 /// Maps virtual resource IDs to their allocated physical resources.
 pub struct ResourceAllocations {
     map: HashMap<VirtualResourceId, PhysicalResource>,
+    owned_textures: Vec<GpuTextureId>,
+    owned_buffers: Vec<GpuBufferId>,
+}
+
+struct AllocationInputs<'a> {
+    compiled: &'a CompiledGraph,
+    graph: &'a RenderGraph,
+    sizes: &'a HashMap<VirtualResourceId, (u32, u32)>,
+    imported_buffers: &'a mut HashMap<VirtualResourceId, acacia_gpu::api::Buffer>,
+    tex_scope: TextureAliasScope<'a>,
+    buf_scope: BufferAliasScope<'a>,
+    textures: &'a mut TextureStore,
+    buffers: &'a mut BufferStore,
+    gpu: &'a GpuDevice,
+}
+
+impl AllocationInputs<'_> {
+    fn allocate_resource(&mut self, res_id: VirtualResourceId) -> PhysicalResource {
+        let resource = &self.graph.resources[res_id.0 as usize];
+        match &resource.desc {
+            VirtualResourceDesc::Texture {
+                format,
+                sizing: _,
+                dimension,
+                depth_or_array_layers,
+            } => {
+                let (width, height) = self.sizes[&res_id];
+                let usage = accumulate_texture_usage(self.graph, self.compiled, res_id);
+                let sampled = self.tex_scope.acquire(
+                    self.textures,
+                    self.gpu,
+                    &TextureDescriptor::new(
+                        Extent3d {
+                            width,
+                            height,
+                            depth_or_array_layers: *depth_or_array_layers,
+                        },
+                        *dimension,
+                        *format,
+                        usage,
+                    )
+                    .with_label(&resource.name),
+                );
+                let resolve = sample_resolve(self.graph, res_id);
+                let attachment = if let Some(resolve) = resolve {
+                    let sampled_by_pass = self.graph.passes.iter().enumerate().any(|(index, pass)| {
+                        self.compiled.live_passes.contains(&crate::pass::PassId(index as u32))
+                            && pass.sampled_multisampled.contains(&res_id)
+                    });
+                    // A resolve draw samples the multisampled depth, for
+                    // the depth itself and for each integer companion,
+                    // and the integer attachment it resolves.
+                    let sampled_by_resolve = match resolve {
+                        SampleResolve::Average => false,
+                        SampleResolve::NearestDepth => !self.compiled.depth_resolves.is_empty(),
+                        SampleResolve::NearestSample | SampleResolve::AverageWithNearestAlpha => self
+                            .compiled
+                            .depth_resolves
+                            .iter()
+                            .any(|resolve| resolve.motion == Some(res_id) || resolve.companion == Some(res_id)),
+                    };
+                    let usage = if sampled_by_resolve || sampled_by_pass {
+                        TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
+                    } else {
+                        TextureUsages::RENDER_ATTACHMENT
+                    };
+                    // A multisampled color attachment is resolved into its
+                    // single-sample `sampled` companion, which later passes
+                    // sample. Unless a pass loads its samples to draw over
+                    // them, they live only within each pass. The renderer
+                    // expresses that lifetime as a memory intent; each RHI
+                    // backend maps it to its native memoryless/transient
+                    // mechanism.
+                    let memory =
+                        if resolve == SampleResolve::Average && !self.graph.loads_color(res_id) && !sampled_by_pass {
+                            MemoryIntent::TransientAttachment
+                        } else {
+                            MemoryIntent::GpuOnly
+                        };
+                    Some(
+                        self.tex_scope.acquire(
+                            self.textures,
+                            self.gpu,
+                            &TextureDescriptor::new(
+                                Extent3d {
+                                    width,
+                                    height,
+                                    depth_or_array_layers: *depth_or_array_layers,
+                                },
+                                *dimension,
+                                *format,
+                                usage,
+                            )
+                            .with_label(format!("{}_msaa", resource.name))
+                            .with_sample_count(self.graph.sample_count())
+                            .with_memory(memory),
+                        ),
+                    )
+                } else {
+                    None
+                };
+                PhysicalResource::Texture {
+                    sampled,
+                    attachment,
+                    pass_resolves: matches!(
+                        resolve,
+                        Some(SampleResolve::Average | SampleResolve::AverageWithNearestAlpha)
+                    ),
+                }
+            }
+            VirtualResourceDesc::Buffer { usage, size } => {
+                let handle = self.buf_scope.acquire(
+                    self.buffers,
+                    self.gpu,
+                    &BufferDescriptor::labeled(&resource.name, *size, *usage | BufferUsages::COPY_SRC),
+                );
+                PhysicalResource::Buffer(handle)
+            }
+            VirtualResourceDesc::ImportedTexture { handle } => PhysicalResource::Imported(*handle),
+            VirtualResourceDesc::ImportedBuffer { .. } => {
+                let buffer = self
+                    .imported_buffers
+                    .remove(&res_id)
+                    .expect("pre-allocated imported buffer");
+                PhysicalResource::ImportedBuffer(buffer)
+            }
+        }
+    }
+
+    fn retire_resource(&mut self, physical: Option<&PhysicalResource>) {
+        match physical {
+            Some(PhysicalResource::Texture {
+                sampled, attachment, ..
+            }) => {
+                self.tex_scope.retire(*sampled);
+                if let Some(att) = attachment {
+                    self.tex_scope.retire(*att);
+                }
+            }
+            Some(PhysicalResource::Buffer(handle)) => {
+                self.buf_scope.retire(*handle);
+            }
+            Some(PhysicalResource::Imported(_) | PhysicalResource::ImportedBuffer(_)) | None => {}
+        }
+    }
 }
 
 impl ResourceAllocations {
@@ -55,117 +203,92 @@ impl ResourceAllocations {
                 _ => None,
             })
             .collect::<Result<_, _>>()?;
-        let mut map = HashMap::new();
+        let mut imported_buffers: HashMap<VirtualResourceId, acacia_gpu::api::Buffer> = compiled
+            .resource_lifetimes
+            .keys()
+            .filter_map(|&id| match &graph.resources[id.0 as usize].desc {
+                VirtualResourceDesc::ImportedBuffer { buffer } => Some(buffer.allocate(gpu).map(|buf| (id, buf))),
+                _ => None,
+            })
+            .collect::<Result<_, _>>()?;
 
-        for &res_id in compiled.resource_lifetimes.keys() {
-            let resource = &graph.resources[res_id.0 as usize];
-            let physical = match &resource.desc {
-                VirtualResourceDesc::Texture {
-                    format,
-                    sizing: _,
-                    dimension,
-                    depth_or_array_layers,
-                } => {
-                    let (width, height) = sizes[&res_id];
-                    let usage = accumulate_texture_usage(graph, compiled, res_id);
-                    let sampled = pool.acquire(
-                        textures,
-                        gpu,
-                        &TextureDescriptor::new(
-                            Extent3d {
-                                width,
-                                height,
-                                depth_or_array_layers: *depth_or_array_layers,
-                            },
-                            *dimension,
-                            *format,
-                            usage,
-                        )
-                        .with_label(&resource.name),
-                    );
-                    let resolve = sample_resolve(graph, res_id);
-                    let attachment = if let Some(resolve) = resolve {
-                        let sampled_by_pass = graph.passes.iter().enumerate().any(|(index, pass)| {
-                            compiled.live_passes.contains(&crate::pass::PassId(index as u32))
-                                && pass.sampled_multisampled.contains(&res_id)
-                        });
-                        // A resolve draw samples the multisampled depth, for
-                        // the depth itself and for each integer companion,
-                        // and the integer attachment it resolves.
-                        let sampled_by_resolve = match resolve {
-                            SampleResolve::Average => false,
-                            SampleResolve::NearestDepth => !compiled.depth_resolves.is_empty(),
-                            SampleResolve::NearestSample | SampleResolve::AverageWithNearestAlpha => compiled
-                                .depth_resolves
-                                .iter()
-                                .any(|resolve| resolve.motion == Some(res_id) || resolve.companion == Some(res_id)),
-                        };
-                        let usage = if sampled_by_resolve || sampled_by_pass {
-                            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
-                        } else {
-                            TextureUsages::RENDER_ATTACHMENT
-                        };
-                        // A multisampled color attachment is resolved into its
-                        // single-sample `sampled` companion, which later passes
-                        // sample. Unless a pass loads its samples to draw over
-                        // them, they live only within each pass. The renderer
-                        // expresses that lifetime as a memory intent; each RHI
-                        // backend maps it to its native memoryless/transient
-                        // mechanism.
-                        let memory =
-                            if resolve == SampleResolve::Average && !graph.loads_color(res_id) && !sampled_by_pass {
-                                MemoryIntent::TransientAttachment
-                            } else {
-                                MemoryIntent::GpuOnly
-                            };
-                        Some(
-                            pool.acquire(
-                                textures,
-                                gpu,
-                                &TextureDescriptor::new(
-                                    Extent3d {
-                                        width,
-                                        height,
-                                        depth_or_array_layers: *depth_or_array_layers,
-                                    },
-                                    *dimension,
-                                    *format,
-                                    usage,
-                                )
-                                .with_label(format!("{}_msaa", resource.name))
-                                .with_sample_count(graph.sample_count())
-                                .with_memory(memory),
-                            ),
-                        )
-                    } else {
-                        None
-                    };
-                    PhysicalResource::Texture {
-                        sampled,
-                        attachment,
-                        pass_resolves: matches!(
-                            resolve,
-                            Some(SampleResolve::Average | SampleResolve::AverageWithNearestAlpha)
-                        ),
-                    }
+        let kept_ids: HashSet<VirtualResourceId> = graph
+            .kept
+            .iter()
+            .filter_map(|name| graph.resource_names.get(name).copied())
+            .collect();
+        let mut release_at: HashMap<VirtualResourceId, usize> = compiled
+            .resource_lifetimes
+            .iter()
+            .map(|(&id, lt)| (id, lt.last_use))
+            .collect();
+        for resolve in &compiled.depth_resolves {
+            for id in [
+                Some(resolve.depth),
+                resolve.motion,
+                resolve.companion,
+                resolve.alpha_model,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if let Some(last) = release_at.get_mut(&id) {
+                    *last = (*last).max(resolve.position);
                 }
-                VirtualResourceDesc::Buffer { usage, size } => {
-                    let handle = buffer_pool.acquire(
-                        buffers,
-                        gpu,
-                        &BufferDescriptor::labeled(&resource.name, *size, *usage | BufferUsages::COPY_SRC),
-                    );
-                    PhysicalResource::Buffer(handle)
-                }
-                VirtualResourceDesc::ImportedTexture { handle } => PhysicalResource::Imported(*handle),
-                VirtualResourceDesc::ImportedBuffer { buffer } => {
-                    PhysicalResource::ImportedBuffer(buffer.allocate(gpu)?)
-                }
-            };
-            map.insert(res_id, physical);
+            }
         }
 
-        Ok(Self { map })
+        let mut allocations_by_start: Vec<(VirtualResourceId, ResourceLifetime)> =
+            compiled.resource_lifetimes.iter().map(|(&id, &lt)| (id, lt)).collect();
+        allocations_by_start.sort_unstable_by_key(|&(id, lt)| (lt.first_use, id.0));
+
+        let mut retirements: Vec<(VirtualResourceId, usize)> = release_at
+            .into_iter()
+            .filter(|(id, _)| !kept_ids.contains(id))
+            .collect();
+        retirements.sort_unstable_by_key(|&(id, release_pass)| (release_pass, id.0));
+
+        let mut map = HashMap::with_capacity(allocations_by_start.len());
+        let mut inputs = AllocationInputs {
+            compiled,
+            graph,
+            sizes: &sizes,
+            imported_buffers: &mut imported_buffers,
+            tex_scope: pool.alias_scope(),
+            buf_scope: buffer_pool.alias_scope(),
+            textures,
+            buffers,
+            gpu,
+        };
+
+        let mut alloc_idx = 0;
+        let mut retire_idx = 0;
+        for pass_idx in 0..compiled.pass_order.len() {
+            while let Some(&(res_id, lt)) = allocations_by_start.get(alloc_idx)
+                && lt.first_use <= pass_idx
+            {
+                map.insert(res_id, inputs.allocate_resource(res_id));
+                alloc_idx += 1;
+            }
+            while let Some(&(res_id, release_pass)) = retirements.get(retire_idx)
+                && release_pass <= pass_idx
+            {
+                inputs.retire_resource(map.get(&res_id));
+                retire_idx += 1;
+            }
+        }
+        for &(res_id, _) in &allocations_by_start[alloc_idx..] {
+            map.insert(res_id, inputs.allocate_resource(res_id));
+        }
+
+        let owned_textures = inputs.tex_scope.finish();
+        let owned_buffers = inputs.buf_scope.finish();
+
+        Ok(Self {
+            map,
+            owned_textures,
+            owned_buffers,
+        })
     }
 
     /// Get the physical resource for a virtual resource ID.
@@ -243,7 +366,9 @@ impl ResourceAllocations {
             return None;
         };
         self.map.remove(&id);
+        remove_owned_handle(&mut self.owned_textures, sampled);
         if let Some(attachment) = attachment {
+            remove_owned_handle(&mut self.owned_textures, attachment);
             pool.release(attachment);
         }
         Some(sampled)
@@ -251,24 +376,18 @@ impl ResourceAllocations {
 
     /// Release graph-owned resources back to their pools after submission.
     pub fn release_all(self, pool: &mut TexturePool, buffer_pool: &mut BufferPool) {
-        for (_, physical) in self.map {
-            match physical {
-                PhysicalResource::Texture {
-                    sampled, attachment, ..
-                } => {
-                    pool.release(sampled);
-                    if let Some(attachment) = attachment {
-                        pool.release(attachment);
-                    }
-                }
-                PhysicalResource::Buffer(handle) => {
-                    buffer_pool.release(handle);
-                }
-                PhysicalResource::Imported(_) | PhysicalResource::ImportedBuffer(_) => {
-                    // Imported resources are not returned to graph pools.
-                }
-            }
+        for handle in self.owned_textures {
+            pool.release(handle);
         }
+        for handle in self.owned_buffers {
+            buffer_pool.release(handle);
+        }
+    }
+}
+
+fn remove_owned_handle<T: PartialEq>(owned: &mut Vec<T>, handle: T) {
+    if let Some(pos) = owned.iter().position(|item| *item == handle) {
+        owned.swap_remove(pos);
     }
 }
 

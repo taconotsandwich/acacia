@@ -18,9 +18,8 @@ Package: `acacia-rendering`. Zone: runtime.
 - Owns shared GPU work: multisampled depth resolve, blur, colour-matrix
   and shadow filters, the device-ordered `KeyedSort`, and (`immediate`)
   gizmo draw features.
-- Implements no scene feature: sprites, meshes, lighting, post and UI
-  plug in through `RenderFeature`, `RenderOutputPreparers` and
-  `InterleavedCameraJobs`.
+- No scene features: sprites, meshes, lighting, post and UI plug in
+  via `RenderFeature`, `RenderOutputPreparers`, `InterleavedCameraJobs`.
 
 ## Layout
 
@@ -45,12 +44,10 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `RenderGraph`: rebuilt for every output. A frame graph
   (`RenderGraph::frame_scoped`) has no output and keeps every pass.
-- `RenderFeature`: adds passes in `build` and frame passes in
-  `build_frame`, declares `requires` and `produces` slots, and says
-  whether it jitters, reads motion or draws once per frame or on demand.
-- `RenderPipeline`: ordered features of the live renderer;
-  `CameraRenderers` holds other baked renderers' and camera kinds'
-  pipelines; an output draws its renderer's, else kind's, else live.
+- `RenderFeature`: adds passes (`build`, `build_frame`), `requires` and
+  `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
+- `RenderPipeline`: live ordered features; `CameraRenderers` holds baked
+  and camera-kind pipelines; outputs pick renderer, else kind, else live.
 - `RenderPipelineFrame`: one frame of a render system; `render_output`
   draws one camera output.
 - `FrameTarget`: the texture a frame draws into (`FrameTargetKind`) and
@@ -66,18 +63,17 @@ Package: `acacia-rendering`. Zone: runtime.
    frame target and prepares zones after `PropagateTransforms`.
 2. A render system (`render_pipeline_system`, `render2d_pipeline_system`
    in `acacia-render2d`, `render3d_pipeline_system` in `acacia-material`)
-   calls `drive_render_pipeline`. Without a `FrameTarget` it does
-   nothing; without `GpuDevice`, `RenderGraph` or `RenderPipeline` it
-   records a failure. It runs the caller's prepare step, then
-   `RenderPipelineFrame::begin` runs every pipeline's frame passes once.
+   calls `drive_render_pipeline` (skips without `FrameTarget`; records if
+   missing device/graph/pipeline), runs the prepare step, then calls
+   `RenderPipelineFrame::begin` to run every pipeline's frame passes once.
 3. Per output, `render_output` validates the pipeline against the target,
    sets extents, sample count and clears, begins the view history (with
    jitter), installs the zones, runs the `RenderOutputPreparers` of the
    features drawn, builds the graph, warms pipelines and executes it.
-4. Execution compiles (or reuses) the plan, allocates from `TexturePool`
-   and `BufferPool`, records every live pass, inserting depth resolves,
-   and submits the packets in topological order. Kept textures return to
-   the view history; the rest go back to the pools.
+4. Execution compiles (or reuses) the plan, allocates via `TexturePool`
+   and `BufferPool` alias scopes, records every live pass with depth
+   resolves, and submits packets in topological order. Kept textures
+   pass to view history; other owned handles return to the pools.
 5. `ScreenCaptureRequests` are fulfilled from a target that shows the
    screen. At frame end, views no output rendered are dropped.
 
@@ -90,9 +86,8 @@ Package: `acacia-rendering`. Zone: runtime.
 2. A later writer of a resource waits for every reader since the previous
    writer. Passes may record in parallel (`parallel`), but they submit in
    one topological order, the same as serial recording.
-3. A pass sampling a multisampled depth gets a nearest-sample resolve
-   inserted before it; without `DepthResolveGpu` that is
-   `DepthResolveUnavailable`, never a wrong read.
+3. Sampling multisampled depth inserts a nearest-sample resolve before
+   it; missing `DepthResolveGpu` fails with `DepthResolveUnavailable`.
 4. Features live downstream: packages register constructors and players
    apply baked renderers with `apply_authored_pipeline`.
 5. A failed output records its error on the `FrameTarget` and a lost
@@ -100,11 +95,12 @@ Package: `acacia-rendering`. Zone: runtime.
 6. Captures render at full scale and never jitter.
 7. `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
    keeps `acacia-editor`, `acacia-editor-host` and `acacia-editor-app` out.
-8. The compiled-plan cache retains up to 8 graph shapes and evicts the
-   least recently used.
+8. The compiled-plan cache keeps up to 8 graph shapes, evicting LRU.
 9. `PassBuilder` declaring methods return `VirtualResourceId` handles
-   that passes capture at build time, and `RenderResources` offers no
-   lookup by name.
+   captured at build time; `RenderResources` offers no lookup by name.
+10. Transient textures and buffers with disjoint pass lifetimes share
+    pooled handles within a frame (extended past `depth_resolves`); kept
+    textures never retire for reuse, and imported resources never alias.
 
 ## Dependencies
 
@@ -133,11 +129,14 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors modules; GPU tests use `acacia-gpu-test-support`.
-  Timestamp, texture-upload, capture and keyed-sort tests open a mock
-  `GpuDevice` (`lib.rs` `timestamp_test_support`). `tests/integration/`:
-  `advanced_dag_acyclic`, `render_graph_phase_gate` (`insta` snapshot),
-  `shader_registry` (`shader-authoring`).
+- `src/tests/` mirrors modules; GPU tests use `acacia-gpu-test-support`
+  (`src/tests/allocator/reuse.rs`: alias reuse, kept/`take_texture`,
+  resolve lifetimes). Mock-device tests (`lib.rs` `timestamp_test_support`)
+  cover timestamps, uploads, captures, `keyed_sort`, depth resolves,
+  execute and `src/tests/allocator/usage_and_memory.rs` (MSAA usage,
+  `MemoryIntent`, buffer `COPY_SRC`).
+- `tests/integration/`: `advanced_dag_acyclic`, `render_graph_phase_gate`
+  (`insta` snapshot), `shader_registry` (`shader-authoring`).
 - Steps: `breadth.acacia-render` (needs a GPU adapter),
   `breadth.acacia-render.shader`, `gpu.render-allocator`,
   `gpu.render-execute`, `gpu.render-phase-gate`,

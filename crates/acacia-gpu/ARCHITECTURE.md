@@ -26,7 +26,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `device` | `GpuDevice`: object creation, `write_buffer`, `submit`, `submit_ordered`, polling, `read_buffer`; completion tracking in `src/device/completion.rs` |
 | `api` | Shared RHI objects, descriptors, `CommandEncoder`, `RenderPass`, `ComputePass`, `ShaderArtifactPackage` |
 | `handle`, `buffer_store`, `texture_store`, `bind_group_store`, `shader_module_store`, `sampler_cache` | `GpuBufferId`, `GpuTextureId` and the other handle aliases; the ECS stores that own the objects behind them in a crate-private `SlotMap` |
-| `buffer_pool`, `texture_pool` | Reuse of released buffers and textures; `evict_stale` drops idle ones |
+| `buffer_pool`, `texture_pool` | Reuse of released buffers and textures; `evict_stale` drops idle ones; `alias_scope` (`TextureAliasScope`, `BufferAliasScope`) handles intra-frame reuse of retired handles with matching descriptors, which stay checked out until released |
 | `pipeline_cache` | `PipelineCache`: shared bind group layouts, pipelines keyed by descriptor, the background compiler |
 | `frame_upload_batch`, `upload_snapshot`, `frame_slots`, `streamed_buffer` | CPU writes: one transfer packet per frame, uploads skipped when bytes match, per-frame copies of rewritten buffers |
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |

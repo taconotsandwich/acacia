@@ -37,7 +37,7 @@ pub use api::{
     PipelineCompilationOptions, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleDescriptor, ShaderOverride,
 };
 pub use bind_group_store::{BindGroupStore, CachedBindGroupEntry};
-pub use buffer_pool::BufferPool;
+pub use buffer_pool::{BufferAliasScope, BufferPool};
 pub use buffer_store::BufferStore;
 #[cfg(feature = "compute")]
 pub use compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
@@ -81,7 +81,7 @@ pub use texture_exchange::{
     ExchangeFrame, ExchangeSlot, ExchangeView, MAX_TEXTURE_EXCHANGE_SLOTS, TextureConsumer, TextureExchangeDescriptor,
     TextureProducer, texture_exchange, texture_exchange_over,
 };
-pub use texture_pool::TexturePool;
+pub use texture_pool::{TextureAliasScope, TexturePool};
 pub use texture_store::TextureStore;
 pub use timestamp_query::TimestampQueryPool;
 pub use upload_snapshot::{UploadSnapshot, grow_capacity_pow2};
