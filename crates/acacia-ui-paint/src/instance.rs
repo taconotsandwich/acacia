@@ -447,6 +447,86 @@ pub struct UiShadowInstance {
     pub _padding: f32,
 }
 
+/// Element cutout/clipping box and corner radii attached to a [`UiShadowInstance`]
+/// via [`crate::UiDrawList::shadow_extras`].
+///
+/// For outset shadows (`inset == 0`), `clip_rect`/`clip_radii` cut out the
+/// element's border-box interior so shadows never show behind transparent
+/// backgrounds. For inset shadows (`inset == 1`), `clip_rect`/`clip_radii` clip
+/// to the element's padding-box while `shape_rect`/`shadow_radii` place the
+/// spread-adjusted bright opening.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UiShadowExtra {
+    pub shape_rect: [f32; 4],
+    pub shadow_radii: [f32; 4],
+    pub clip_rect: [f32; 4],
+    pub clip_radii: [f32; 4],
+}
+
+/// GPU-ready box-shadow instance matching `UiShadowInstance` in `ui_shadow.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct UiShadowGpuInstance {
+    pub position: [f32; 2],
+    pub size: [f32; 2],
+    pub color: [f32; 4],
+    pub shape_rect: [f32; 4],
+    pub shadow_radii: [f32; 4],
+    pub clip_rect: [f32; 4],
+    pub clip_radii: [f32; 4],
+    pub blur_radius: f32,
+    pub inset: f32,
+    pub has_clip_cutout: f32,
+    pub _padding: f32,
+}
+
+impl UiShadowGpuInstance {
+    /// Convert a logical [`UiShadowInstance`] and optional [`UiShadowExtra`]
+    /// cutout/clip metadata into its GPU storage representation.
+    pub fn from_shadow(shadow: UiShadowInstance, extra: Option<&UiShadowExtra>) -> Self {
+        match extra {
+            Some(extra) => Self {
+                position: shadow.position,
+                size: shadow.size,
+                color: shadow.color,
+                shape_rect: extra.shape_rect,
+                shadow_radii: extra.shadow_radii,
+                clip_rect: extra.clip_rect,
+                clip_radii: extra.clip_radii,
+                blur_radius: shadow.blur_radius,
+                inset: shadow.inset,
+                has_clip_cutout: 1.0,
+                _padding: 0.0,
+            },
+            None => {
+                let pad = if shadow.inset > 0.5 {
+                    0.0
+                } else {
+                    1.5 * shadow.blur_radius.max(0.0)
+                };
+                Self {
+                    position: shadow.position,
+                    size: shadow.size,
+                    color: shadow.color,
+                    shape_rect: [
+                        shadow.position[0] + pad,
+                        shadow.position[1] + pad,
+                        (shadow.size[0] - 2.0 * pad).max(0.0),
+                        (shadow.size[1] - 2.0 * pad).max(0.0),
+                    ],
+                    shadow_radii: [shadow.corner_radius; 4],
+                    clip_rect: [0.0; 4],
+                    clip_radii: [0.0; 4],
+                    blur_radius: shadow.blur_radius,
+                    inset: shadow.inset,
+                    has_clip_cutout: 0.0,
+                    _padding: 0.0,
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/instance/mod.rs"]
 mod tests;

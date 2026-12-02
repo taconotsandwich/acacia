@@ -101,6 +101,8 @@ pub struct UiDrawList {
     pub text_sdf_ranges: HashMap<usize, f32>,
     pub rect_baselines: HashMap<usize, f32>,
     pub shadow_instances: Vec<UiShadowInstance>,
+    /// Optional cutout/clipping rectangles and corner radii keyed by `shadow_instances` index.
+    pub shadow_extras: HashMap<usize, crate::instance::UiShadowExtra>,
     pub image_instances: Vec<UiImageDrawInstance>,
     /// Optional elliptical corner radii (`[[rx, ry]; 4]`) keyed by `image_instances`
     /// index so raster `<img>` and `background-image: url(...)` follow `border-radius`.
@@ -231,6 +233,7 @@ impl UiDrawList {
             text_sdf_ranges: HashMap::new(),
             rect_baselines: HashMap::new(),
             shadow_instances: Vec::new(),
+            shadow_extras: HashMap::new(),
             image_instances: Vec::new(),
             image_corner_radii: HashMap::new(),
             gradient_instances: Vec::new(),
@@ -252,6 +255,7 @@ impl UiDrawList {
         self.text_sdf_ranges.clear();
         self.rect_baselines.clear();
         self.shadow_instances.clear();
+        self.shadow_extras.clear();
         self.image_instances.clear();
         self.image_corner_radii.clear();
         self.gradient_instances.clear();

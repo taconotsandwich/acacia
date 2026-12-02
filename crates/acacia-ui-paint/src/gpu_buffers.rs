@@ -9,7 +9,7 @@ use crate::clip::{ClipTree, UiClipMaskUniform};
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
     UiCompositeUniform, UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectGpuInstance,
-    UiShadowInstance, UiTextGpuInstance,
+    UiShadowGpuInstance, UiTextGpuInstance,
 };
 use crate::pipeline::UiPipelineRes;
 
@@ -23,8 +23,8 @@ mod uploads;
 
 pub use frame::UiFrameBuffers;
 
-const INSTANCE_SIZE: usize = 48;
 const TEXT_INSTANCE_SIZE: usize = std::mem::size_of::<UiTextGpuInstance>();
+const SHADOW_INSTANCE_SIZE: usize = std::mem::size_of::<UiShadowGpuInstance>();
 const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
 const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UiGradientGpuInstance>();
 const GRADIENT_STOP_SIZE: usize = std::mem::size_of::<UiGradientStopGpu>();

@@ -95,6 +95,17 @@ fn rect_instance_constructors() {
 #[test]
 fn shadow_instance_size() {
     assert_eq!(std::mem::size_of::<UiShadowInstance>(), 48);
+    assert_eq!(std::mem::size_of::<UiShadowGpuInstance>(), 112);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, position), 0);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, size), 8);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, color), 16);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, shape_rect), 32);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, shadow_radii), 48);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, clip_rect), 64);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, clip_radii), 80);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, blur_radius), 96);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, inset), 100);
+    assert_eq!(std::mem::offset_of!(UiShadowGpuInstance, has_clip_cutout), 104);
 }
 
 #[test]

@@ -261,11 +261,19 @@ impl DrawListBuilder {
         self.draw_list.batches.len()
     }
 
-    pub(super) fn push_shadow(&mut self, shadow: UiShadowInstance) {
+    pub(super) fn push_shadow_with_extra(
+        &mut self,
+        shadow: UiShadowInstance,
+        extra: Option<acacia_ui_paint::UiShadowExtra>,
+    ) {
         let bounds = [shadow.position[0], shadow.position[1], shadow.size[0], shadow.size[1]];
         // An isolated effect must retain the halo outside the element's box.
         self.grow_layers_by_instances(bounds);
         self.ensure_batch(BatchKind::Shadow);
+        if let Some(extra) = extra {
+            let index = self.draw_list.shadow_instances.len();
+            self.draw_list.shadow_extras.insert(index, extra);
+        }
         self.draw_list.shadow_instances.push(shadow);
     }
 

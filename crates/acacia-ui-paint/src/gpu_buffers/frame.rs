@@ -286,7 +286,7 @@ impl UiFrameBuffers {
             .ensure(gpu, text_count, TEXT_INSTANCE_SIZE, "ui_text_buffer")?;
         changed |= self
             .shadow
-            .ensure(gpu, shadow_count, INSTANCE_SIZE, "ui_shadow_buffer")?;
+            .ensure(gpu, shadow_count, SHADOW_INSTANCE_SIZE, "ui_shadow_buffer")?;
         changed |= self
             .image
             .ensure(gpu, image_count, IMAGE_INSTANCE_SIZE, "ui_image_buffer")?;

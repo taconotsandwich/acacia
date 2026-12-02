@@ -19,7 +19,8 @@ use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawLi
 use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::instance::{
-    UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectGpuInstance, UiTextGpuInstance,
+    UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectGpuInstance,
+    UiShadowGpuInstance, UiTextGpuInstance,
 };
 use crate::layer::{UiEffect, UiEffectPass, UiMaskSource, ui_layer_view_end};
 use crate::pipeline::{UiPipelineRes, UiPipelines};
@@ -56,6 +57,7 @@ struct UiGpuUploadScratch {
     resolved_image_instances: Vec<UiImageGpuInstance>,
     resolved_text_instances: Vec<UiTextGpuInstance>,
     resolved_rect_instances: Vec<UiRectGpuInstance>,
+    resolved_shadow_instances: Vec<UiShadowGpuInstance>,
     gradient_instances: Vec<UiGradientGpuInstance>,
     gradient_stops: Vec<UiGradientStopGpu>,
 }
@@ -321,7 +323,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
         }
-        gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
+        gpu_buffers.upload_shadow_instances(gpu, &upload_scratch.resolved_shadow_instances)?;
         gpu_buffers.upload_rect_instances(gpu, &upload_scratch.resolved_rect_instances)?;
         gpu_buffers.upload_draw_list_paths(
             gpu,

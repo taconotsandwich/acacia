@@ -6,9 +6,13 @@ struct UiShadowInstance {
     position: vec2<f32>,
     size: vec2<f32>,
     color: vec4<f32>,
-    corner_radius: f32,
+    shape_rect: vec4<f32>,
+    shadow_radii: vec4<f32>,
+    clip_rect: vec4<f32>,
+    clip_radii: vec4<f32>,
     blur_radius: f32,
     inset: f32,
+    has_clip_cutout: f32,
     _padding: f32,
 }
 
@@ -17,12 +21,9 @@ struct UiShadowInstance {
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
+    @location(0) layout_pos: vec2<f32>,
     @location(1) color: vec4<f32>,
-    @location(2) size: vec2<f32>,
-    @location(3) corner_radius: f32,
-    @location(4) blur_radius: f32,
-    @location(5) inset: f32,
+    @location(2) @interpolate(flat) instance_id: u32,
 }
 
 @vertex
@@ -33,39 +34,69 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     let world_pos = inst.position + corner * inst.size;
     var out: VertexOutput;
     out.clip_position = view * vec4<f32>(world_pos, 0.0, 1.0);
-    out.uv = corner;
+    out.layout_pos = world_pos;
     out.color = vec4<f32>(srgb_to_linear(inst.color.rgb), inst.color.a);
-    out.size = inst.size;
-    out.corner_radius = inst.corner_radius;
-    out.blur_radius = inst.blur_radius;
-    out.inset = inst.inset;
+    out.instance_id = instance_id;
     return out;
+}
+
+// Abramowitz & Stegun 7.1.26 approximation for erf(x) (max error < 1.5e-7).
+fn erf_approx(x: f32) -> f32 {
+    let s = sign(x);
+    let a = abs(x);
+    let t = 1.0 / (1.0 + 0.3275911 * a);
+    let poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+    return s * (1.0 - poly * exp(-a * a));
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    // Outset geometry includes blur padding around the spread shape. Measure
-    // coverage from that shape, not from the quad's outer edge: otherwise the
-    // shadow is still half opaque where rasterization stops. Inset geometry
-    // has no outer padding and retains the element's own bounds.
-    let padding = select(max(in.blur_radius, 0.0), 0.0, in.inset > 0.5);
-    let shape_size = in.size - vec2<f32>(2.0 * padding);
-    if any(shape_size <= vec2<f32>(0.0)) {
-        return vec4<f32>(0.0);
-    }
-    let point = in.uv * in.size - vec2<f32>(padding);
-    let d = sdf_rounded_rect(point, shape_size, vec4<f32>(in.corner_radius));
-
-    // sigma controls the blur falloff; when blur_radius is 0 use sharp edge
-    let sigma = max(
-        select(fwidth(d), in.blur_radius * 0.5, in.blur_radius > 0.0),
-        0.0001,
+    let inst = instances[in.instance_id];
+    let is_inset = inst.inset > 0.5;
+    let has_shape = inst.shape_rect.z > 0.0 && inst.shape_rect.w > 0.0;
+    let d_shape = sdf_rounded_rect(
+        in.layout_pos - inst.shape_rect.xy,
+        max(inst.shape_rect.zw, vec2<f32>(0.0)),
+        inst.shadow_radii,
     );
+    let px_shape = max(length(vec2<f32>(dpdx(d_shape), dpdy(d_shape))), 0.0001);
 
-    // Outset: opaque inside SDF, fading out. Inset: transparent inside, opaque outside.
-    let outset_alpha = 1.0 - smoothstep(-sigma, sigma, d);
-    let inset_alpha = smoothstep(-sigma, sigma, d);
-    let alpha = select(outset_alpha, inset_alpha, in.inset > 0.5);
+    let d_clip = sdf_rounded_rect(
+        in.layout_pos - inst.clip_rect.xy,
+        max(inst.clip_rect.zw, vec2<f32>(0.0)),
+        inst.clip_radii,
+    );
+    let px_clip = max(length(vec2<f32>(dpdx(d_clip), dpdy(d_clip))), 0.0001);
 
+    // Gaussian blur with sigma = blur_radius * 0.5 => sqrt(2) * sigma = blur_radius * 0.70710678.
+    var shape_cov = 0.0;
+    if !has_shape {
+        shape_cov = select(0.0, 1.0, is_inset);
+    } else if inst.blur_radius > 0.0 {
+        let z = d_shape / max(inst.blur_radius * 0.70710678, 0.0001);
+        let erf_val = erf_approx(z);
+        shape_cov = select(0.5 * (1.0 - erf_val), 0.5 * (1.0 + erf_val), is_inset);
+    } else {
+        shape_cov = select(
+            clamp(0.5 - d_shape / px_shape, 0.0, 1.0),
+            clamp(0.5 + d_shape / px_shape, 0.0, 1.0),
+            is_inset,
+        );
+    }
+
+    // Outset shadows mask out the element's border-box interior; inset shadows
+    // clip strictly inside the element's padding-box contour.
+    var clip_cov = 1.0;
+    if inst.has_clip_cutout > 0.5 {
+        let has_clip = inst.clip_rect.z > 0.0 && inst.clip_rect.w > 0.0;
+        let resolved_clip = select(
+            clamp(0.5 + d_clip / px_clip, 0.0, 1.0),
+            clamp(0.5 - d_clip / px_clip, 0.0, 1.0),
+            is_inset,
+        );
+        clip_cov = select(select(1.0, 0.0, is_inset), resolved_clip, has_clip);
+    }
+
+    let alpha = shape_cov * clip_cov;
     return encode_target(vec4<f32>(in.color.rgb, in.color.a * alpha));
 }

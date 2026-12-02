@@ -54,7 +54,7 @@ pub use instance::{
     UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis, UiBorderStyle, UiCompositeUniform, UiGradientDrawInstance,
     UiGradientGpuInstance, UiGradientQuad, UiGradientStopGpu, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance,
     UiImageLength, UiImagePlacement, UiImageSource, UiObjectImageLayout, UiRectBorder, UiRectGpuInstance,
-    UiRectInstance, UiShadowInstance, UiTextGpuInstance, UiTextInstance,
+    UiRectInstance, UiShadowExtra, UiShadowGpuInstance, UiShadowInstance, UiTextGpuInstance, UiTextInstance,
 };
 pub use layer::{
     COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite, UiLayerId,

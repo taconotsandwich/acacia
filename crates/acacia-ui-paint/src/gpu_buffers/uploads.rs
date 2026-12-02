@@ -243,7 +243,7 @@ impl UiGpuBuffers {
     pub fn upload_shadow_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiShadowInstance],
+        instances: &[UiShadowGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.shadow, |c| &mut c.shadow_bytes)
     }
