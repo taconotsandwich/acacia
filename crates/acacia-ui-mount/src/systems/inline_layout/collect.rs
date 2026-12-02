@@ -212,12 +212,85 @@ fn box_size(state: &MountedUiInstance, root: u32, node: u32, line_width: f32) ->
     } else {
         0.0
     };
-    let width = resolve_dimension(style.width, line_width)
-        .map(|w| w + extra_w)
-        .unwrap_or_else(|| intrinsic.map_or(fallback.width, |size| size[0] + horizontal));
-    let height = resolve_dimension(style.height, basis_height)
-        .map(|h| h + extra_h)
-        .unwrap_or_else(|| intrinsic.map_or(fallback.height, |size| size[1] + vertical));
+    let specified_w = resolve_dimension(style.width, line_width).map(|w| w + extra_w);
+    let specified_h = resolve_dimension(style.height, basis_height).map(|h| h + extra_h);
+    let (width, height) = match (specified_w, specified_h) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => {
+            let h = if let Some([nw, nh]) = state.nodes[node as usize].last_replaced_size
+                && nw > 0.0
+                && nh > 0.0
+            {
+                let ratio = style
+                    .aspect_ratio
+                    .filter(|r| r.is_finite() && *r > 0.0)
+                    .unwrap_or(nw / nh);
+                (w - horizontal).max(0.0) / ratio + vertical
+            } else if let Some(ratio) = style.aspect_ratio.filter(|r| r.is_finite() && *r > 0.0) {
+                (w - horizontal).max(0.0) / ratio + vertical
+            } else {
+                intrinsic.map_or(fallback.height, |size| size[1] + vertical)
+            };
+            (w, h)
+        }
+        (None, Some(h)) => {
+            let w = if let Some([nw, nh]) = state.nodes[node as usize].last_replaced_size
+                && nw > 0.0
+                && nh > 0.0
+            {
+                let ratio = style
+                    .aspect_ratio
+                    .filter(|r| r.is_finite() && *r > 0.0)
+                    .unwrap_or(nw / nh);
+                (h - vertical).max(0.0) * ratio + horizontal
+            } else if let Some(ratio) = style.aspect_ratio.filter(|r| r.is_finite() && *r > 0.0) {
+                (h - vertical).max(0.0) * ratio + horizontal
+            } else {
+                intrinsic.map_or(fallback.width, |size| size[0] + horizontal)
+            };
+            (w, h)
+        }
+        (None, None) => {
+            if let Some([nw, nh]) = state.nodes[node as usize].last_replaced_size
+                && nw > 0.0
+                && nh > 0.0
+            {
+                let ratio = style
+                    .aspect_ratio
+                    .filter(|r| r.is_finite() && *r > 0.0)
+                    .unwrap_or(nw / nh);
+                let (mut rw, mut rh) = (nw, nh);
+                if let Some(max_w) = resolve_dimension(style.max_width, line_width) {
+                    let content_max = if style.box_sizing == BoxSizing::BorderBox {
+                        (max_w - horizontal).max(0.0)
+                    } else {
+                        max_w.max(0.0)
+                    };
+                    if rw > content_max {
+                        rw = content_max;
+                        rh = rw / ratio;
+                    }
+                }
+                if let Some(max_h) = resolve_dimension(style.max_height, basis_height) {
+                    let content_max = if style.box_sizing == BoxSizing::BorderBox {
+                        (max_h - vertical).max(0.0)
+                    } else {
+                        max_h.max(0.0)
+                    };
+                    if rh > content_max {
+                        rh = content_max;
+                        rw = rh * ratio;
+                    }
+                }
+                (rw + horizontal, rh + vertical)
+            } else {
+                (
+                    intrinsic.map_or(fallback.width, |size| size[0] + horizontal),
+                    intrinsic.map_or(fallback.height, |size| size[1] + vertical),
+                )
+            }
+        }
+    };
     [width.max(0.0), height.max(0.0)]
 }
 

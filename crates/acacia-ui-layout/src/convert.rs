@@ -339,11 +339,26 @@ fn convert_grid_auto_flow(flow: &GridAutoFlow) -> taffy::GridAutoFlow {
     }
 }
 
+pub fn establishes_fixed_containing_block(style: &ComputedStyle) -> bool {
+    !style.transform.is_none()
+        || style.translate != acacia_ui_style::transform::Translate::default()
+        || style.scale != acacia_ui_style::transform::Scale::default()
+        || style.rotate != acacia_ui_style::Angle::ZERO
+        || !matches!(style.perspective, acacia_ui_style::transform::Perspective::None)
+        || !style.filter.is_none()
+        || !style.backdrop_filter.is_none()
+}
+
 pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
+    computed_to_taffy_for_element(style, false)
+}
+
+pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -> taffy::Style {
     let (grid_template_columns, grid_template_column_names) = convert_track_list(&style.grid_template_columns);
     let (grid_template_rows, grid_template_row_names) = convert_track_list(&style.grid_template_rows);
     taffy::Style {
         display: convert_display(&style.display),
+        item_is_replaced: is_replaced,
         direction: convert_direction(style.direction),
         overflow: convert_overflow(style.overflow()),
 
@@ -417,8 +432,11 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         clear: convert_clear(style.clear),
 
         position: match style.position {
-            Position::Static | Position::Relative | Position::Sticky => taffy::Position::Relative,
-            Position::Absolute | Position::Fixed => taffy::Position::Absolute,
+            Position::Static => taffy::Position::Static,
+            Position::Relative => taffy::Position::Relative,
+            Position::Absolute => taffy::Position::Absolute,
+            Position::Fixed => taffy::Position::Fixed,
+            Position::Sticky => taffy::Position::Sticky,
         },
         inset: convert_sides_lpa(&style.inset),
 

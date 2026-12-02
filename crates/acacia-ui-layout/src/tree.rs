@@ -35,6 +35,8 @@ struct NodeSlot {
 
 struct LayoutNode {
     style: taffy::Style,
+    establishes_fixed_containing_block: bool,
+    is_top_layer: bool,
     data: UiNodeData,
     children: Vec<taffy::NodeId>,
     parent: Option<taffy::NodeId>,
@@ -53,6 +55,7 @@ pub struct LayoutTree {
     /// Each laid-out box with its edges on whole pixels of the root's space,
     /// as [`round_in_root_space`] puts them.
     rounded: HashMap<taffy::NodeId, taffy::Layout>,
+    containing_blocks: HashMap<taffy::NodeId, taffy::NodeId>,
     changed: HashSet<taffy::NodeId>,
 }
 
@@ -87,6 +90,7 @@ impl LayoutTree {
             root: None,
             viewport_size: None,
             rounded: HashMap::new(),
+            containing_blocks: HashMap::new(),
             changed: HashSet::new(),
         }
     }
@@ -117,6 +121,8 @@ impl LayoutTree {
     pub fn add_node(&mut self, style: taffy::Style, dom_index: u32) -> taffy::NodeId {
         let layout_node = LayoutNode {
             style,
+            establishes_fixed_containing_block: false,
+            is_top_layer: false,
             data: UiNodeData {
                 dom_index,
                 dirty: DirtyFlags::all(),
@@ -210,15 +216,33 @@ impl LayoutTree {
         self.mark_taffy_dirty(parent);
     }
 
+    fn is_live(&self, id: taffy::NodeId) -> bool {
+        let (index, generation) = decode_id(id);
+        self.slots
+            .get(index)
+            .is_some_and(|slot| slot.generation == generation && slot.node.is_some())
+    }
+
     pub fn remove_node(&mut self, node: taffy::NodeId) {
         if self.root == Some(node) {
             self.root = None;
         }
         self.rounded.remove(&node);
+        if let Some(cb) = self.containing_blocks.remove(&node)
+            && self.is_live(cb)
+        {
+            self.node_mut(cb).hoisted_children.retain(|&entry| entry != node);
+        }
         self.changed.remove(&node);
         if let Some(parent) = self.node(node).parent {
             self.node_mut(parent).children.retain(|&entry| entry != node);
             self.mark_taffy_dirty(parent);
+        }
+        let hoisted = std::mem::take(&mut self.node_mut(node).hoisted_children);
+        for child in hoisted {
+            if self.containing_blocks.get(&child) == Some(&node) {
+                self.containing_blocks.remove(&child);
+            }
         }
         let children = std::mem::take(&mut self.node_mut(node).children);
         for child in children {
@@ -237,8 +261,44 @@ impl LayoutTree {
         self.mark_taffy_dirty(node);
     }
 
+    pub fn set_establishes_fixed_containing_block(&mut self, node: taffy::NodeId, claims: bool) {
+        let entry = self.node_mut(node);
+        if entry.establishes_fixed_containing_block != claims {
+            entry.establishes_fixed_containing_block = claims;
+            self.mark_taffy_dirty(node);
+        }
+    }
+
+    pub fn set_top_layer(&mut self, node: taffy::NodeId, top_layer: bool) {
+        let entry = self.node_mut(node);
+        if entry.is_top_layer != top_layer {
+            entry.is_top_layer = top_layer;
+            self.mark_taffy_dirty(node);
+        }
+    }
+
+    pub fn containing_block(&self, node: taffy::NodeId) -> Option<taffy::NodeId> {
+        self.containing_blocks.get(&node).copied()
+    }
+
+    pub fn hoisted_children(&self, node: taffy::NodeId) -> &[taffy::NodeId] {
+        &self.node(node).hoisted_children
+    }
+
+    pub fn is_out_of_flow(&self, node: taffy::NodeId) -> bool {
+        self.node(node).style.position.is_out_of_flow()
+    }
+
+    pub fn final_edges(&self, node: taffy::NodeId) -> (taffy::Rect<f32>, taffy::Rect<f32>, taffy::Size<f32>) {
+        let layout = self.final_layout(node);
+        (layout.border, layout.padding, layout.scrollbar_size)
+    }
+
     pub fn mark_dirty(&mut self, node: taffy::NodeId, flags: DirtyFlags) {
         self.node_mut(node).data.dirty |= flags;
+        if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
+            self.mark_taffy_dirty(node);
+        }
     }
 
     pub fn clear_dirty(&mut self, node: taffy::NodeId) {
@@ -315,11 +375,40 @@ impl LayoutTree {
                     height: taffy::AvailableSpace::Definite(height),
                 },
             );
-            let mut rounded = std::mem::take(&mut self.rounded);
+            let prev_rounded = std::mem::take(&mut self.rounded);
+            let mut next_rounded = HashMap::with_capacity(prev_rounded.len());
+            let mut containing_blocks = std::mem::take(&mut self.containing_blocks);
+            containing_blocks.clear();
             let mut changed = std::mem::take(&mut self.changed);
             let mut resized = Vec::new();
-            round_in_root_space(self, root, [0.0, 0.0], &mut rounded, &mut resized, &mut changed);
-            self.rounded = rounded;
+            round_in_root_space(
+                self,
+                root,
+                [0.0, 0.0],
+                &prev_rounded,
+                &mut next_rounded,
+                &mut containing_blocks,
+                &mut resized,
+                &mut changed,
+            );
+            let zero = taffy::Layout::with_order(0);
+            for (node, previous) in prev_rounded {
+                if !next_rounded.contains_key(&node) && self.is_live(node) {
+                    self.node_mut(node).final_layout = zero;
+                    if previous.size != zero.size {
+                        resized.push(node);
+                    }
+                    if previous.location != zero.location
+                        || previous.size != zero.size
+                        || previous.border != zero.border
+                        || previous.padding != zero.padding
+                    {
+                        changed.insert(node);
+                    }
+                }
+            }
+            self.rounded = next_rounded;
+            self.containing_blocks = containing_blocks;
             self.changed = changed;
             for node in resized {
                 let data = &mut self.node_mut(node).data;
@@ -422,11 +511,14 @@ impl Default for LayoutTree {
 
 /// Rounds `node` and the boxes under it onto whole pixels of the root's space,
 /// given where its parent's unrounded box starts in that space.
+#[allow(clippy::too_many_arguments)]
 fn round_in_root_space(
     tree: &LayoutTree,
     node: taffy::NodeId,
     parent: [f32; 2],
-    rounded: &mut HashMap<taffy::NodeId, taffy::Layout>,
+    prev_rounded: &HashMap<taffy::NodeId, taffy::Layout>,
+    next_rounded: &mut HashMap<taffy::NodeId, taffy::Layout>,
+    containing_blocks: &mut HashMap<taffy::NodeId, taffy::NodeId>,
     resized: &mut Vec<taffy::NodeId>,
     changed: &mut HashSet<taffy::NodeId>,
 ) {
@@ -457,7 +549,8 @@ fn round_in_root_space(
         width: exact.scrollbar_size.width.round(),
         height: exact.scrollbar_size.height.round(),
     };
-    let previous = rounded.insert(node, layout);
+    let previous = prev_rounded.get(&node);
+    next_rounded.insert(node, layout);
     if previous.is_none_or(|previous| previous.size != layout.size) {
         resized.push(node);
     }
@@ -469,7 +562,34 @@ fn round_in_root_space(
     }) {
         changed.insert(node);
     }
+    if entry.style.display == taffy::Display::None {
+        return;
+    }
     for &child in &entry.children {
-        round_in_root_space(tree, child, [x, y], rounded, resized, changed);
+        if !tree.node(child).style.position.is_out_of_flow() {
+            round_in_root_space(
+                tree,
+                child,
+                [x, y],
+                prev_rounded,
+                next_rounded,
+                containing_blocks,
+                resized,
+                changed,
+            );
+        }
+    }
+    for &hoisted in &entry.hoisted_children {
+        containing_blocks.insert(hoisted, node);
+        round_in_root_space(
+            tree,
+            hoisted,
+            [x, y],
+            prev_rounded,
+            next_rounded,
+            containing_blocks,
+            resized,
+            changed,
+        );
     }
 }

@@ -73,6 +73,9 @@ pub struct MountedNode {
     /// so an element a package feeds frames to needs no CSS at all.
     pub image_source: Option<UiImageSource>,
     pub image_placement: Option<acacia_ui_paint::UiImagePlacement>,
+    /// Last resolved intrinsic pixel dimensions `[width, height]` for replaced
+    /// elements (`<img>`, `<video>`, `<vector-path>`, dynamic/element images).
+    pub(crate) last_replaced_size: Option<[f32; 2]>,
     /// What a script drew into this `<ui-draw>` element, when it drew anything.
     pub draw_list: Option<Box<crate::presentation::DrawList>>,
     /// The vector image this `<img>`'s `src` names, while it names one.
@@ -217,6 +220,7 @@ impl MountedNode {
             released_timeline_targets: Vec::new(),
             image_source: None,
             image_placement: None,
+            last_replaced_size: None,
             draw_list: None,
             vector_image: None,
             visible: true,

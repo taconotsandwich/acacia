@@ -15,7 +15,7 @@ use acacia_ui_api::motion::{
     UiAnimTarget, UiFillMode, UiIterationCount, UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiPlayState,
     UiPlaybackDirection, UiPropertyTrackCurve, UiTransitionCandidate,
 };
-use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ColorScheme, ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment,
     OverflowAxes, PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver,
@@ -454,7 +454,7 @@ fn resolve_dirty_styles(
         // what keeps one answer enough, the same way the gate above says a
         // closed element as `display: none`.
         if state.popups.is_open(idx) {
-            computed.position = Position::Absolute;
+            computed.position = Position::Fixed;
         }
         for entry in &state.nodes[i].immediate_material_properties {
             if let Some(value) = &entry.active_value {
@@ -527,6 +527,8 @@ fn resolve_dirty_styles(
 
         // Rebuild only what the change actually costs: every longhand states
         // its own damage on its registry row.
+        let old_fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&old_style);
+        let new_fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&computed);
         let damage = damage_between(&old_style, &computed);
         structure::restyle_inherited_inputs(state, idx, &old_style, &computed);
         clipping_changed |= old_style.overflow() != computed.overflow();
@@ -544,14 +546,11 @@ fn resolve_dirty_styles(
         state.nodes[i].structural_matches = structural;
         state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
         state.nodes[i].mark(DirtyFlags::from(damage));
-        if DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
-            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        if old_fixed_cb != new_fixed_cb || DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
+            state.nodes[i].mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         }
 
-        let taffy_style = computed_to_taffy(&state.nodes[i].computed_style);
-        if let Some(taffy_id) = state.nodes[i].taffy_node {
-            state.layout_tree.set_style(taffy_id, taffy_style);
-        }
+        crate::systems::layout::replaced::sync_node_taffy_style(state, idx);
 
         // An element's derived boxes inherit from the style just stored, so
         // they are resolved exactly when it is and never on their own.

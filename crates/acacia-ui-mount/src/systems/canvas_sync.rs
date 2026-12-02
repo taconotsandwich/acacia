@@ -6,7 +6,7 @@ use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
 use acacia_ui_api::motion::UiMotionPort;
 use acacia_ui_api::{UiActionModifiers, UiActionMount, UiActionPayloadData, UiEventId, UiEventPhase};
-use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
+use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
 use crate::canvas::{UICanvas, UICanvasMount};
@@ -484,8 +484,16 @@ pub fn build_canvas_state_from_shared(
 
     let mut state = MountedUiInstance::new(document, document_key);
     for i in 0..state.nodes.len() {
-        let style = computed_to_taffy(&state.nodes[i].computed_style);
-        let taffy_id = state.layout_tree.add_node(style, i as u32);
+        let idx = i as u32;
+        let is_replaced = crate::systems::layout::replaced::is_replaced_node(state.view(), idx);
+        let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&state.nodes[i].computed_style);
+        let top_layer = state.popups.is_open(idx);
+        let style = acacia_ui_layout::computed_to_taffy_for_element(&state.nodes[i].computed_style, is_replaced);
+        let taffy_id = state.layout_tree.add_node(style, idx);
+        state
+            .layout_tree
+            .set_establishes_fixed_containing_block(taffy_id, fixed_cb);
+        state.layout_tree.set_top_layer(taffy_id, top_layer);
         state.nodes[i].taffy_node = Some(taffy_id);
     }
     let root = state.root();

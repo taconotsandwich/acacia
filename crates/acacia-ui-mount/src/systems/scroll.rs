@@ -22,7 +22,7 @@
 //! it carry on to the box above.
 
 use acacia_ui_controls::StepOp;
-use acacia_ui_layout::{DirtyFlags, LayoutTree, computed_to_taffy};
+use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_style::{Overflow, OverflowAxes, Overscroll};
 
 use crate::canvas_state::InlineLayoutState;
@@ -153,10 +153,7 @@ fn apply_effective_overflow(
     entry.mark(DirtyFlags::PAINT_DIRTY);
     if sync_taffy {
         entry.mark(DirtyFlags::LAYOUT_DIRTY);
-        let taffy_style = computed_to_taffy(&entry.computed_style);
-        if let Some(taffy_id) = entry.taffy_node {
-            state.layout_tree.set_style(taffy_id, taffy_style);
-        }
+        crate::systems::layout::replaced::sync_node_taffy_style(state, node);
     }
     *clipping_changed = true;
 }
@@ -470,7 +467,7 @@ fn box_of(view: ScrollView<'_>, node: u32) -> Option<[f32; 4]> {
 pub(crate) fn rect_within(view: ScrollView<'_>, container: u32, node: u32) -> Option<[f32; 4]> {
     let mut rect = box_of(view, node)?;
     let mut current = node;
-    while let Some(parent) = view.dom.parent(current) {
+    while let Some(parent) = crate::systems::coordinates::positioning_parent(view.dom, view.layout_tree, current) {
         if parent == container {
             return Some(rect);
         }
@@ -489,6 +486,10 @@ pub(crate) fn rect_within(view: ScrollView<'_>, container: u32, node: u32) -> Op
 /// takes only its border box. The extent never reports less than the viewport,
 /// because content that fits leaves nothing to scroll to.
 fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 2] {
+    content_extent_for(view, node, viewport)
+}
+
+pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 2] {
     let mut extent = viewport;
     let initial_origin = if node == view.dom.root() {
         if let Some(root_box) = box_of(view, node) {
@@ -501,6 +502,7 @@ fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 
     } else {
         [0.0, 0.0]
     };
+    let mut visited_oof = std::collections::HashSet::new();
     let mut stack: Vec<(u32, [f32; 2], [bool; 2])> = vec![(node, initial_origin, [true, true])];
     while let Some((parent, origin, open)) = stack.pop() {
         #[cfg(any(test, feature = "test-support"))]
@@ -511,21 +513,53 @@ fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 
             extent[1] = extent[1].max(origin[1] + height);
         }
         for &child in view.dom.children(parent) {
-            let Some(child_box) = box_of(view, child) else {
+            if let Some(taffy_id) = view.dom.nodes[child as usize].taffy_node
+                && view.layout_tree.is_out_of_flow(taffy_id)
+            {
                 continue;
-            };
-            let corner = [origin[0] + child_box[0], origin[1] + child_box[1]];
-            for axis in AXES {
-                if open[axis] {
-                    extent[axis] = extent[axis].max(corner[axis] + child_box[2 + axis]);
-                }
             }
-            let cuts = view.dom.style(child).overflow();
-            let deeper = [open[0] && !cuts.x.clips(), open[1] && !cuts.y.clips()];
-            if deeper[0] || deeper[1] {
-                stack.push((child, corner, deeper));
+            push_extent_child(view, child, origin, open, &mut extent, &mut stack);
+        }
+        if let Some(parent_taffy) = view.dom.nodes[parent as usize].taffy_node {
+            let root = view.dom.root();
+            let root_viewport_fixed_skip = parent == node
+                && node == root
+                && !acacia_ui_layout::establishes_fixed_containing_block(view.dom.style(root));
+            for &hoisted in view.layout_tree.hoisted_children(parent_taffy) {
+                let child = view.layout_tree.node_data(hoisted).dom_index;
+                if child == parent || !visited_oof.insert(child) {
+                    continue;
+                }
+                if root_viewport_fixed_skip && view.dom.style(child).position == acacia_ui_style::Position::Fixed {
+                    continue;
+                }
+                push_extent_child(view, child, origin, open, &mut extent, &mut stack);
             }
         }
     }
     extent
+}
+
+fn push_extent_child(
+    view: ScrollView<'_>,
+    child: u32,
+    origin: [f32; 2],
+    open: [bool; 2],
+    extent: &mut [f32; 2],
+    stack: &mut Vec<(u32, [f32; 2], [bool; 2])>,
+) {
+    let Some(child_box) = box_of(view, child) else {
+        return;
+    };
+    let corner = [origin[0] + child_box[0], origin[1] + child_box[1]];
+    for axis in AXES {
+        if open[axis] {
+            extent[axis] = extent[axis].max(corner[axis] + child_box[2 + axis]);
+        }
+    }
+    let cuts = view.dom.style(child).overflow();
+    let deeper = [open[0] && !cuts.x.clips(), open[1] && !cuts.y.clips()];
+    if deeper[0] || deeper[1] {
+        stack.push((child, corner, deeper));
+    }
 }

@@ -159,12 +159,12 @@ schema_version 4
 30 row-gap 1e0000000000 normal
 31 column-gap 1f0000000000 normal
 32 order 2000 0
-33 justify-items 2103 stretch
+33 justify-items 2105 normal
 33 justify-items 2100 flex-start
 33 justify-items 2101 flex-end
 33 justify-items 2102 center
+33 justify-items 2103 stretch
 33 justify-items 2104 baseline
-33 justify-items 2105 normal
 33 justify-items 2106 start
 33 justify-items 2107 end
 33 justify-items 2108 self-start

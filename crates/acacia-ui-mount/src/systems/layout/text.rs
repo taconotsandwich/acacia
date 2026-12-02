@@ -187,6 +187,11 @@ pub(super) fn measure_text_node(
         None => (view.text(idx), view.style(idx)),
     }) else {
         ctx.measured_baseline = None;
+        if derived.is_none()
+            && let Some(intrinsic) = view.nodes[idx as usize].last_replaced_size
+        {
+            return super::replaced::measure_replaced_size(view.style(idx), intrinsic, known, available);
+        }
         return taffy::Size::ZERO;
     };
 

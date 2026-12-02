@@ -1,4 +1,5 @@
 use acacia_ecs::Resource;
+use acacia_loader::AssetServer;
 use std::collections::HashMap;
 
 use crate::{ResolvedUiImage, UiDynamicSourceId, UiImageSource};
@@ -22,6 +23,21 @@ impl UiImageMetrics {
             UiImageSource::Asset(key) => self.asset_size(key),
             UiImageSource::Dynamic(id) => self.dynamic.get(id).copied(),
         }
+    }
+    /// Resolve a catalog raster image's natural pixel dimensions from cached
+    /// frame metrics or from an already-registered catalog entry in `server`.
+    pub fn resolve_asset_size(&self, server: Option<&AssetServer>, key: &str) -> Option<[f32; 2]> {
+        if let Some(size) = self
+            .asset_size(key)
+            .filter(|s| s[0].is_finite() && s[0] > 0.0 && s[1].is_finite() && s[1] > 0.0)
+        {
+            return Some(size);
+        }
+        let server = server?;
+        let id = server.key_to_id(key)?;
+        let image = server.get_handle::<acacia_image::Texture>(id)?.get()?;
+        let size = [image.width as f32, image.height as f32];
+        (size[0] > 0.0 && size[1] > 0.0).then_some(size)
     }
     /// Replace the frame snapshot, dropping unreferenced or unavailable images.
     /// This accepts renderer results so headless previews can provide the same

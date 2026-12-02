@@ -112,7 +112,7 @@ macro_rules! rows_flex {
                     "flex-start", "flex-end", "center", "stretch", "baseline",
                     "normal", "start", "end", "self-start", "self-end"
                 ]),
-            initial "stretch",
+            initial "normal",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         34, "justify-self", JustifySelf -> justify_self,

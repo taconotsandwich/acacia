@@ -68,6 +68,7 @@ include!("presentation_geometry.rs");
 include!("transforms.rs");
 include!("transforms_3d.rs");
 include!("immediate_styles.rs");
+include!("position_and_replaced.rs");
 
 use crate::test_support::systems::{
     ANCHOR_DOC, CANVAS_DOC, DERIVED_DOC, GEOMETRY_DOC, INTO_VIEW_CONTENT, MODAL_TABS, NESTED_SCROLL_DOC, ORDERED_ROW,

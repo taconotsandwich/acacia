@@ -13,6 +13,7 @@ use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 mod collections;
 pub mod geometry;
+pub(crate) mod replaced;
 mod text;
 pub(in crate::systems) use text::{font_style, line_overflow, resolve_text_indent, resolve_underline_offset};
 use text::{measure_text_node, reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths};
@@ -50,6 +51,11 @@ pub fn ui_layout_system(world: &mut World) {
     {
         let frame_context = ui_frame_context(world);
         let resources = world.resources();
+        let asset_server = resources.borrow::<acacia_loader::AssetServer>();
+        let image_metrics = resources.borrow::<acacia_ui_paint::UiImageMetrics>();
+        let element_images = resources.borrow::<crate::element_image::UiElementImages>();
+        let render_targets = resources.borrow::<acacia_gpu::RenderTextureRegistry>();
+        let textures = resources.borrow::<acacia_gpu::Tex2DRegistry>();
         let mut font_system = resources.borrow_mut::<FontSystem>();
         let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
         let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
@@ -64,6 +70,15 @@ pub fn ui_layout_system(world: &mut World) {
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
+            replaced::sync_replaced_intrinsic_sizes(
+                state,
+                entity,
+                asset_server.as_deref(),
+                image_metrics.as_deref(),
+                element_images.as_deref(),
+                render_targets.as_deref(),
+                textures.as_deref(),
+            );
             let Some((canvas_w, canvas_h)) = canvas_size(state, &frame_context) else {
                 continue;
             };

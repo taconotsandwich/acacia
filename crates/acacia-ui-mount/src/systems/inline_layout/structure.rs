@@ -1,4 +1,3 @@
-use acacia_ui_layout::computed_to_taffy;
 use std::collections::{HashMap, HashSet};
 
 use crate::mounted::MountedUiInstance;
@@ -46,14 +45,22 @@ impl MountedUiInstance {
 
     pub(crate) fn ensure_layout_nodes(&mut self) {
         let initial = self.nodes[self.root() as usize].taffy_node.is_none();
-        for (index, node) in self.nodes.iter_mut().enumerate() {
-            if node.taffy_node.is_none() {
+        for index in 0..self.nodes.len() {
+            if self.nodes[index].taffy_node.is_none() {
+                let idx = index as u32;
+                let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
+                let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&self.nodes[index].computed_style);
+                let top_layer = self.popups.is_open(idx);
                 #[cfg(any(test, feature = "test-support"))]
-                crate::test_support::record(crate::test_support::Work::LayoutNode(index as u32));
-                node.taffy_node = Some(
-                    self.layout_tree
-                        .add_node(computed_to_taffy(&node.computed_style), index as u32),
+                crate::test_support::record(crate::test_support::Work::LayoutNode(idx));
+                let taffy_id = self.layout_tree.add_node(
+                    acacia_ui_layout::computed_to_taffy_for_element(&self.nodes[index].computed_style, is_replaced),
+                    idx,
                 );
+                self.layout_tree
+                    .set_establishes_fixed_containing_block(taffy_id, fixed_cb);
+                self.layout_tree.set_top_layer(taffy_id, top_layer);
+                self.nodes[index].taffy_node = Some(taffy_id);
             }
         }
         if initial {
@@ -192,11 +199,8 @@ impl MountedUiInstance {
         self.inline_layout.managed_by.extend(discovery.managed_by);
         self.inline_layout.box_owner.extend(discovery.box_owner);
         for &node in &nodes {
-            if !self.inline_layout.manages(node)
-                && let Some(taffy_node) = self.nodes[node as usize].taffy_node
-            {
-                let taffy_style = computed_to_taffy(&self.nodes[node as usize].computed_style);
-                self.layout_tree.set_style(taffy_node, taffy_style);
+            if !self.inline_layout.manages(node) && self.nodes[node as usize].taffy_node.is_some() {
+                crate::systems::layout::replaced::sync_node_taffy_style(self, node);
             }
         }
         for &node in &nodes {

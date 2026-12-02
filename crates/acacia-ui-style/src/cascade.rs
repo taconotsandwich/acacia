@@ -65,7 +65,7 @@ a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
 
 slider, input { touch-action: none; }
-list-view, tree-view, table-view { display: block; overflow-y: auto; }
+list-view, tree-view, table-view { position: relative; display: block; overflow-y: auto; }
 table-header, table-row { display: flex; flex-direction: row; }
 table-header { min-height: 24px; flex-shrink: 0; }
 table-column, table-cell { display: block; overflow: hidden; }

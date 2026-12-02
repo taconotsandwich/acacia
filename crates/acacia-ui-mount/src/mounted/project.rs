@@ -16,7 +16,7 @@ use std::sync::Arc;
 use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
 use acacia_ui_api::{UiCollectionId, UiPropertyId};
 use acacia_ui_core::CompiledItemSource;
-use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder, computed_to_taffy};
+use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 
 use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
 use super::{MountedDom, MountedNode, MountedUiInstance, UiSelectionKey};
@@ -391,10 +391,16 @@ impl MountedUiInstance {
         self.placements = Default::default();
         self.structural_readers = Default::default();
         for index in 0..self.nodes.len() {
-            let style = computed_to_taffy(&self.nodes[index].computed_style);
+            let idx = index as u32;
+            let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
+            let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&self.nodes[index].computed_style);
+            let top_layer = self.popups.is_open(idx);
+            let style = acacia_ui_layout::computed_to_taffy_for_element(&self.nodes[index].computed_style, is_replaced);
             #[cfg(any(test, feature = "test-support"))]
-            crate::test_support::record(crate::test_support::Work::LayoutNode(index as u32));
-            let node = self.layout_tree.add_node(style, index as u32);
+            crate::test_support::record(crate::test_support::Work::LayoutNode(idx));
+            let node = self.layout_tree.add_node(style, idx);
+            self.layout_tree.set_establishes_fixed_containing_block(node, fixed_cb);
+            self.layout_tree.set_top_layer(node, top_layer);
             self.nodes[index].taffy_node = Some(node);
         }
         let root = self.dom.root;
