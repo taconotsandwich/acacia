@@ -75,7 +75,7 @@ pub fn a_selected_rule_follows_the_selection_the_parent_holds() {
     let mut state = resolved(
         r#"<html><head><style>
 .row { color: #ff0000; }
-.row:selected { color: #00ff00; }
+.row[aria-selected="true"] { color: #00ff00; }
 </style></head><body><div id="list"><div id="a" class="row" value="a"></div>
 <div id="b" class="row" value="b"></div></div></body></html>"#,
     );
@@ -109,4 +109,105 @@ pub fn a_selected_rule_follows_the_selection_the_parent_holds() {
         is_green(state.style(first)) && is_red(state.style(second)),
         "the selection moved, so both rows restyled"
     );
+}
+
+pub fn selection_reflects_onto_option_checked_and_aria_selected_items() {
+    let mut state = resolved(
+        r#"<html><head><style>
+option { color: #ff0000; }
+option:checked { color: #00ff00; }
+tab { color: #ff0000; }
+tab[aria-selected="true"] { color: #00ff00; }
+</style></head><body>
+<select id="pick"><option id="opt-a" value="a" selected>A</option><option id="opt-b" value="b">B</option></select>
+<tabs id="tabs" value="one"><tab id="tab-1" value="one">One</tab><tab id="tab-2" value="two">Two</tab>
+<div id="panel-1" value="one">P1</div><div id="panel-2" value="two">P2</div></tabs>
+</body></html>"#,
+    );
+    let pick = state.dom().query_selector("#pick").unwrap();
+    let opt_a = state.dom().query_selector("#opt-a").unwrap();
+    let opt_b = state.dom().query_selector("#opt-b").unwrap();
+    assert!(is_green(state.style(opt_a)) && is_red(state.style(opt_b)));
+    assert!(state.set_selection_at(
+        pick,
+        crate::mounted::MountedSelection {
+            index: None,
+            keys: vec![crate::mounted::UiSelectionKey::Text("b".to_owned())],
+        }
+    ));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert!(is_red(state.style(opt_a)) && is_green(state.style(opt_b)));
+
+    let tabs = state.dom().query_selector("#tabs").unwrap();
+    let tab1 = state.dom().query_selector("#tab-1").unwrap();
+    let tab2 = state.dom().query_selector("#tab-2").unwrap();
+    let panel1 = state.dom().query_selector("#panel-1").unwrap();
+    assert_eq!(state.view().value(tab1, "aria-selected"), Some("true"));
+    assert_eq!(state.view().value(tab2, "aria-selected"), None);
+    assert_eq!(state.view().value(panel1, "aria-selected"), None);
+    assert!(is_green(state.style(tab1)) && is_red(state.style(tab2)));
+
+    assert!(state.set_value_at(tabs, "value", "two"));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.view().value(tab1, "aria-selected"), None);
+    assert_eq!(state.view().value(tab2, "aria-selected"), Some("true"));
+    assert!(is_red(state.style(tab1)) && is_green(state.style(tab2)));
+
+    // Keyed collection views (list-view, tree-view, table) also reflect aria-selected.
+    let col_doc = r#"<html><head><style>
+.item { color: #ff0000; }
+.item[aria-selected="true"] { color: #00ff00; }
+</style><template name="row"><tr id="row" class="item" data-item-key="$key">
+<td data-bind-text="$item.name"></td></tr></template></head><body>
+<table id="tbl" selection-mode="single" data-items="rows" data-item-template="row" item-height="20">
+<thead><tr id="hdr"><th field="name" column-width="100">Name</th></tr></thead>
+</table></body></html>"#;
+    let (mut world, entity) = input_canvas(col_doc, 300, 200);
+    let rec = |k: i64, name: &str| {
+        crate::UiCollectionRecord::new(
+            crate::UiSelectionKey::Integer(k),
+            vec![(
+                acacia_ui_api::UiCollectionFieldId::from_name("name"),
+                crate::UiBindingValue::text(name.to_owned()),
+            )],
+        )
+    };
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let st = store.get_mut(entity).unwrap();
+        crate::replace_presentation_collection(
+            st,
+            acacia_ui_api::UiCollectionId::from_name("rows"),
+            vec![rec(1, "Alpha"), rec(2, "Beta")],
+        )
+        .unwrap();
+    }
+    ui_layout_system(&mut world);
+    let (tbl_handle, r1_handle, r2_handle) = {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let st = store.get_mut(entity).unwrap();
+        let tbl = st.element_handle("tbl").unwrap();
+        let r1 = st.collection_item_handle(tbl, &crate::UiSelectionKey::Integer(1), "row").unwrap();
+        let r2 = st.collection_item_handle(tbl, &crate::UiSelectionKey::Integer(2), "row").unwrap();
+        let tbl_idx = st.resolve(tbl).unwrap();
+        assert!(st.set_selection_at(
+            tbl_idx,
+            crate::mounted::MountedSelection {
+                index: None,
+                keys: vec![crate::UiSelectionKey::Integer(2)],
+            }
+        ));
+        (tbl, r1, r2)
+    };
+    let _ = tbl_handle;
+    ui_style_resolution_system(&mut world);
+    let store = world.resource::<UiDocumentStore>();
+    let st = store.get(entity).unwrap();
+    let r1 = st.resolve(r1_handle).unwrap();
+    let r2 = st.resolve(r2_handle).unwrap();
+    let hdr = st.dom().query_selector("#hdr").unwrap();
+    assert_eq!(st.view().value(hdr, "aria-selected"), None);
+    assert_eq!(st.view().value(r1, "aria-selected"), None);
+    assert_eq!(st.view().value(r2, "aria-selected"), Some("true"));
+    assert!(is_red(st.style(r1)) && is_green(st.style(r2)));
 }

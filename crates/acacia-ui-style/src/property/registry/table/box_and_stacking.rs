@@ -56,19 +56,16 @@ macro_rules! rows_box_and_stacking {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
-        // Hit testing reads this live, so a change rebuilds nothing. Not
-        // inherited: the value answers for the box and for what it contains at
-        // once, and hit testing carries that answer down, so `none` puts a
-        // whole subtree out of reach and `box-none` is the overlay that lets
-        // its children be reached through it.
+        // Hit testing reads this live, so a change rebuilds nothing. Inherited
+        // per standard CSS: `none` skips this box and inherits to descendants,
+        // while any descendant specifying `auto` remains hit-testable.
         5, "pointer-events", PointerEvents -> pointer_events,
             grammar keywords!(CssProperty::PointerEvents {
                 "auto" => PointerEvents::Auto,
                 "none" => PointerEvents::None,
-                "box-only" => PointerEvents::BoxOnly,
-                "box-none" => PointerEvents::BoxNone,
             }),
             initial "auto",
+            inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
         // The pointer reads this live, so a change rebuilds nothing. `auto` is

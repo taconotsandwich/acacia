@@ -22,8 +22,6 @@ public enum UiKeywordId : uint
     BorderBox = 979484426,
     Both = 387725739,
     Bottom = 1477811118,
-    BoxNone = 3095113659,
-    BoxOnly = 2557395459,
     BreakAll = 2863510898,
     BreakSpaces = 2957546679,
     BreakWord = 238194782,

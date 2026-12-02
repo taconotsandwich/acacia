@@ -166,10 +166,6 @@ impl DomAccess for MountedDom<'_> {
         MountedDom::is_indeterminate(*self, idx)
     }
 
-    fn is_selected(&self, idx: u32) -> bool {
-        MountedDom::is_selected(*self, idx)
-    }
-
     fn is_placeholder_shown(&self, idx: u32) -> bool {
         // The hint is derived per frame from the field's own state, so it is
         // asked for here rather than stored: what it is derived from -- the

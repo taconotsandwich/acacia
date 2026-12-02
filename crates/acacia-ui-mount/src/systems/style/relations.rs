@@ -149,25 +149,6 @@ impl DomAccess for TrackedDom<'_> {
         self.note(Read::Input(idx));
         DomAccess::is_indeterminate(&self.view, idx)
     }
-    fn is_selected(&self, idx: u32) -> bool {
-        self.note(Read::Input(idx));
-        let mut current = idx;
-        while let Some(parent) = self.parent_idx(current) {
-            self.note(Read::Selection(parent));
-            current = parent;
-        }
-        if let Some(parent) = self.view.parent_idx(idx) {
-            self.note(Read::Children(parent));
-            if self.view.tag(parent) == "tabs" && self.view.tag(idx) != "tab" {
-                for &child in self.view.children(parent) {
-                    if self.view.tag(child) == "tab" {
-                        self.note(Read::Input(child));
-                    }
-                }
-            }
-        }
-        DomAccess::is_selected(&self.view, idx)
-    }
     fn is_placeholder_shown(&self, idx: u32) -> bool {
         self.note(Read::Input(idx));
         self.view.is_placeholder_shown(idx)

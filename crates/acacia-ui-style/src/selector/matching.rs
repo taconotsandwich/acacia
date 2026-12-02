@@ -286,7 +286,6 @@ impl Simple {
                 PseudoClass::Checked => dom.is_checked(node),
                 PseudoClass::Indeterminate => dom.is_indeterminate(node),
                 PseudoClass::Disabled => dom.is_disabled(node),
-                PseudoClass::Selected => dom.is_selected(node),
                 PseudoClass::PlaceholderShown => dom.is_placeholder_shown(node),
                 PseudoClass::State(state) => dom.has_custom_state(node, *state),
             },

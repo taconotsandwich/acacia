@@ -34,8 +34,6 @@ pub enum PseudoClass {
     /// A control that is neither checked nor unchecked.
     Indeterminate,
     Disabled,
-    /// A record its parent has selected.
-    Selected,
     /// A field displaying its placeholder instead of text it holds.
     PlaceholderShown,
     /// `:state(name)`, carrying the identifier the name was interned under
@@ -57,7 +55,6 @@ impl ToCss for PseudoClass {
             PseudoClass::Checked => dest.write_str(":checked"),
             PseudoClass::Indeterminate => dest.write_str(":indeterminate"),
             PseudoClass::Disabled => dest.write_str(":disabled"),
-            PseudoClass::Selected => dest.write_str(":selected"),
             PseudoClass::PlaceholderShown => dest.write_str(":placeholder-shown"),
             PseudoClass::State(state) => {
                 // The identifier came from interning the name, so the store
@@ -191,7 +188,6 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "checked" => Ok(PseudoClass::Checked),
             "indeterminate" => Ok(PseudoClass::Indeterminate),
             "disabled" => Ok(PseudoClass::Disabled),
-            "selected" => Ok(PseudoClass::Selected),
             "placeholder-shown" => Ok(PseudoClass::PlaceholderShown),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,

@@ -21,27 +21,29 @@
 .graph-item.dim .graph-port-dot, .graph-item.dim .graph-port-label { opacity: 0.4; }
 #graph-canvas { position: relative; flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: #050505; }
 #graph-canvas > .empty-state { position: absolute; left: 8px; right: 8px; top: 0; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.graph-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
+.graph-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 #graph-surface { transform-origin: 0 0; }
 #graph-grid, #graph-wires, #graph-backdrops, .graph-wire { pointer-events: none; }
 .graph-wire { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .graph-item, .graph-backdrop, .graph-minimap-node { position: absolute; }
-.graph-item { pointer-events: box-none; }
-.graph-node { position: absolute; width: 100%; height: 100%; padding: 0; background-color: #0a0a0a; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; pointer-events: box-only; }
+.graph-item { pointer-events: none; }
+.graph-node { position: absolute; width: 100%; height: 100%; padding: 0; background-color: #0a0a0a; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; pointer-events: auto; }
+.graph-node > * { pointer-events: none; }
 .graph-node:hover { background-color: #0a0a0a; }
 .graph-item.selected .graph-node { border-width: 2px; border-style: solid; border-color: #ffffff; box-shadow: 0 0 10px #ffffff55; }
 .graph-item.dragged .graph-node { border-width: 2px; border-style: solid; border-color: #ffffff; }
 .graph-node-header { position: absolute; display: flex; align-items: center; left: -1px; right: -1px; top: -1px; height: 28px; padding: 1px 8px 0 8px; background-color: #111111; border-bottom-width: 1px; border-style: solid; border-color: #343434; }
 .graph-node-title { width: 62%; flex-shrink: 0; font-weight: 700; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-node-kind { min-width: 0; max-width: 38%; margin-left: auto; font-size: 10px; color: #9a9a9a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.graph-port { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: transparent; border-radius: 50%; pointer-events: box-only; }
+.graph-port { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: transparent; border-radius: 50%; pointer-events: auto; }
+.graph-port > * { pointer-events: none; }
 .graph-port:hover { background-color: transparent; }
 .graph-port-dot { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; pointer-events: none; }
 .graph-port-label { position: absolute; left: 14px; top: -4px; width: 98px; height: 18px; line-height: 18px; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .graph-item.output .graph-port-label { left: -102px; text-align: right; }
 .graph-property { position: relative; display: flex; align-items: center; width: 100%; height: 30px; border-bottom-width: 1px; border-style: solid; border-color: #202020; }
 .graph-property-name { width: 82px; flex-shrink: 0; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.graph-property-controls { position: absolute; display: flex; align-items: center; gap: 2px; left: 86px; right: 0; top: 4px; height: 22px; }
+.graph-property-controls { position: absolute; display: flex; align-items: center; gap: 2px; left: 86px; right: 0; top: 4px; height: 22px; pointer-events: auto; }
 .graph-property-controls > input:not([type="checkbox"]), .graph-property-controls > button { flex-grow: 1; width: 0; min-width: 0; height: 22px; padding: 0 2px; background-color: #0c0c0c; border-width: 1px; border-style: solid; border-color: #202020; border-radius: 2px; color: #eeeeee; font-size: 10px; }
 .graph-property-controls > input:not([type="checkbox"]) { overflow: hidden; }
 .graph-property-controls > input:not([type="checkbox"]):focus { border-color: #ffffff; }
@@ -49,12 +51,14 @@
 .graph-property-controls > .graph-slider { flex-grow: 1; min-width: 0; height: 22px; }
 .graph-slider .slider-host { width: 100%; transform-origin: 0 0; }
 .graph-property-controls > .graph-swatch { width: 14px; height: 18px; flex-shrink: 0; margin-right: 2px; border-width: 1px; border-style: solid; border-color: #505050; border-radius: 2px; }
-.graph-property-controls > .graph-enum { display: flex; align-items: center; gap: 6px; padding: 0 5px 0 7px; border-color: #343434; pointer-events: box-only; }
+.graph-property-controls > .graph-enum { display: flex; align-items: center; gap: 6px; padding: 0 5px 0 7px; border-color: #343434; pointer-events: auto; }
+.graph-property-controls > .graph-enum > * { pointer-events: none; }
 .graph-property-controls > .graph-enum:hover { background-color: #0c0c0c; }
 .graph-enum label { flex-grow: 1; min-width: 0; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-enum img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
 .graph-property-controls > .graph-list-count { flex-grow: 1; min-width: 0; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.graph-property-controls > .graph-list-button { display: flex; align-items: center; justify-content: center; flex-grow: 0; flex-shrink: 0; width: 18px; padding: 0; pointer-events: box-only; }
+.graph-property-controls > .graph-list-button { display: flex; align-items: center; justify-content: center; flex-grow: 0; flex-shrink: 0; width: 18px; padding: 0; pointer-events: auto; }
+.graph-property-controls > .graph-list-button > * { pointer-events: none; }
 .graph-list-button img { width: 12px; height: 12px; pointer-events: none; }
 .graph-backdrop { background-color: #080808; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; }
 .graph-backdrop.selected { border-width: 2px; border-style: solid; border-color: #ffffff; }
@@ -66,7 +70,8 @@
 .graph-backdrop.note.selected .graph-backdrop-title { top: 4px; }
 .graph-backdrop-text { position: absolute; left: 7px; right: 7px; top: 24px; bottom: 5px; color: #9a9a9a; font-size: 10px; white-space: pre-wrap; overflow: hidden; }
 .graph-backdrop.selected .graph-backdrop-text { left: 6px; right: 6px; top: 23px; bottom: 4px; }
-#graph-minimap { position: absolute; right: 12px; bottom: 12px; width: 160px; height: 108px; padding: 0; background-color: #0a0a0a; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; overflow: hidden; pointer-events: box-only; }
+#graph-minimap { position: absolute; right: 12px; bottom: 12px; width: 160px; height: 108px; padding: 0; background-color: #0a0a0a; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; overflow: hidden; pointer-events: auto; }
+#graph-minimap > * { pointer-events: none; }
 #graph-minimap:hover { background-color: #0a0a0a; }
 .graph-minimap-node { background-color: #202020; border-width: 1px; border-style: solid; border-color: #505050; }
 .graph-minimap-node.selected { background-color: #ffffff; border-width: 0; }
@@ -82,7 +87,8 @@
 #graph-create-filter:focus { border-color: #ffffff; }
 #graph-create-exact { width: 30px; padding: 0; flex-shrink: 0; }
 .graph-create-separator { height: 1px; margin: 10px 0 1px 0; background-color: #343434; }
-.graph-option { position: relative; width: 100%; height: 20px; padding: 0; background-color: transparent; pointer-events: box-only; }
+.graph-option { position: relative; width: 100%; height: 20px; padding: 0; background-color: transparent; pointer-events: auto; }
+.graph-option > * { pointer-events: none; }
 .graph-option:hover { background-color: transparent; }
 .graph-option.highlighted { background-color: #181818; }
 .graph-option:active { background-color: #2b2b2b; }
@@ -105,8 +111,9 @@
 .graph-variable-types .flat-button { flex-shrink: 0; height: 22px; padding: 0 6px; }
 .graph-plane { position: relative; flex-shrink: 0; width: 100%; height: 200px; padding: 0; background-color: #050505; border-radius: 2px; }
 .graph-plane.line { height: 44px; }
-.graph-plane-points { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
-.graph-plane-point { position: absolute; padding: 0; background-color: #eeeeee; border-width: 1px; border-style: solid; border-color: #050505; border-radius: 6px; pointer-events: box-only; }
+.graph-plane-points { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.graph-plane-point { position: absolute; padding: 0; background-color: #eeeeee; border-width: 1px; border-style: solid; border-color: #050505; border-radius: 6px; pointer-events: auto; }
+.graph-plane-point > * { pointer-events: none; }
 .graph-plane-label { position: absolute; left: 14px; top: -4px; width: 110px; height: 18px; line-height: 18px; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 </style></head><body>
 <template name="graph-wire-row">

@@ -3,7 +3,8 @@
 .build-label { position: absolute; left: 8px; color: #9a9a9a; font-size: 12px; white-space: nowrap; }
 .build-platform-label { top: 8px; }
 .build-profile-label { top: 60px; }
-.build-combo { position: absolute; left: 8px; right: 8px; top: 30px; display: flex; flex-direction: row; align-items: center; height: 22px; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; font-size: 12px; text-align: left; cursor: pointer; pointer-events: box-only; }
+.build-combo { position: absolute; left: 8px; right: 8px; top: 30px; display: flex; flex-direction: row; align-items: center; height: 22px; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; font-size: 12px; text-align: left; cursor: pointer; pointer-events: auto; }
+.build-combo > * { pointer-events: none; }
 .build-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .build-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
 .build-combo:hover { border-color: #ffffff; background-color: #0c0c0c; }
@@ -31,7 +32,8 @@
 .build-footer .flat-button img { position: relative; top: -1px; }
 .build-target-popup { position: relative; padding: 0; border-width: 1px; border-style: solid; border-color: #505050; background-color: #070707; overflow: hidden; }
 #build-target-options { position: absolute; left: -1px; top: -1px; right: -1px; bottom: -1px; display: flex; flex-direction: column; }
-.build-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 3px; background-color: transparent; color: #eeeeee; font-size: 12px; text-align: left; cursor: pointer; pointer-events: box-only; }
+.build-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 3px; background-color: transparent; color: #eeeeee; font-size: 12px; text-align: left; cursor: pointer; pointer-events: auto; }
+.build-option > * { pointer-events: none; }
 .build-option label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .build-option.current { background-color: #202020; font-weight: 700; }
 .build-option:hover { background-color: #181818; }

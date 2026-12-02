@@ -16,7 +16,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 #logs, #tasks, #debugger, #input-debugger, #input-trace { flex-grow: 1; min-height: 0; }
 .log-row, .task-row, .debugger-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 6px; overflow: hidden; }
 .log-row { cursor: pointer; }
-.log-row:selected { background-color: #202020; }
+.log-row[aria-selected="true"] { background-color: #202020; }
 .row-icon { width: 14px; height: 20px; flex-shrink: 0; background-image: url(project://assets/ui/icons/information-circle.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; }
 .Warn .row-icon { background-image: url(project://assets/ui/icons/exclamation-triangle.png); }
 .Error .row-icon { background-image: url(project://assets/ui/icons/x-circle.png); }

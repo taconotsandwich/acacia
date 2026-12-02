@@ -303,11 +303,8 @@ fn damage_classes_match_documented_css_behavior() {
     }
 }
 
-/// CSS inherits text and interaction properties and nothing else.
-///
-/// `pointer-events` is the deliberate exception: its value answers for a box
-/// and for what the box contains at once, so hit testing carries the answer
-/// down the tree instead of the cascade handing each descendant a copy.
+/// CSS inherits visibility, text, interaction (`pointer-events`, `cursor`,
+/// `user-select`), SVG fill, and scrollbar properties.
 ///
 /// `scrollbar-visibility` and the engine's `scrollbar-*` look inherit for the
 /// reason the `scrollbar-*` properties CSS already has do: an author decides
@@ -327,6 +324,7 @@ fn inheritance_matches_documented_css_behavior() {
         inherited,
         [
             "visibility",
+            "pointer-events",
             "cursor",
             "user-select",
             "scrollbar-visibility",
