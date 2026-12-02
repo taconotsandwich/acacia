@@ -25,6 +25,44 @@ fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
     }
 }
 
+pub(super) fn mask_placement(
+    style: &ComputedStyle,
+    coordinates: NodeCoordinates,
+    cb_width: f32,
+    base: Option<acacia_ui_style::Transform>,
+) -> Option<UiMaskPlacement> {
+    match &style.mask_image {
+        BackgroundImage::None => return None,
+        BackgroundImage::Url(key) if key.is_empty() => return None,
+        BackgroundImage::Url(_) | BackgroundImage::Gradient(_) => {}
+    }
+    let layout = &coordinates.border_box;
+    let to_arr = |r: acacia_core::Rect| [r.x, r.y, r.width, r.height];
+    let local_origin = to_arr(paint_box(style, style.mask_origin, layout, cb_width).rect);
+    let local_clip = match style.mask_clip {
+        MaskClip::BorderBox => Some(to_arr(*layout)),
+        MaskClip::PaddingBox => Some(to_arr(padding_paint_box(style, layout, cb_width).rect)),
+        MaskClip::ContentBox => Some(to_arr(content_paint_box(style, layout, cb_width).rect)),
+        MaskClip::NoClip => None,
+    };
+    let total = match base {
+        Some(base) => coordinates.transform.then(base),
+        None => coordinates.transform,
+    };
+    let inverse = total.flattened().inverse()?;
+    Some(UiMaskPlacement {
+        local_origin,
+        local_clip,
+        canvas_to_local: inverse.matrix(),
+        layout: ui_mask_image_layout(style),
+    })
+}
+
+pub(super) fn mask_gradient_tile_size(placement: &UiMaskPlacement) -> [f32; 2] {
+    let origin_size = [placement.local_origin[2], placement.local_origin[3]];
+    placement.layout.tile_size(origin_size, origin_size)
+}
+
 /// What masks the subtree of a box carrying `style`, when one was authored.
 ///
 /// `match-source` is answered here rather than in the cascade because it is a
@@ -32,13 +70,13 @@ fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
 /// this engine can name is a raster image or a gradient, and CSS reads the
 /// alpha of both. The key names the image exactly as a background image's
 /// does, so one image used as both is resolved and uploaded once. A gradient
-/// is rasterized at the size of the border box it is resolved against.
-fn mask_effect(style: &ComputedStyle, border_box: [f32; 2]) -> Option<UiEffect> {
+/// is rasterized at the concrete `mask-size` resolved against `mask-origin`.
+fn mask_effect(style: &ComputedStyle, gradient_size: [f32; 2]) -> Option<UiEffect> {
     let source = match &style.mask_image {
         BackgroundImage::None => return None,
         BackgroundImage::Url(key) if key.is_empty() => return None,
         BackgroundImage::Url(key) => UiMaskSource::Image(UiImageSource::Asset(key.clone())),
-        BackgroundImage::Gradient(gradient) => super::background::gradient_mask(gradient, border_box)?,
+        BackgroundImage::Gradient(gradient) => super::background::gradient_mask(gradient, gradient_size)?,
     };
     let mode = match style.mask_mode {
         MaskMode::Luminance => UiMaskMode::Luminance,

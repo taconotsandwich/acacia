@@ -8,6 +8,7 @@ use acacia_ui_mount::geometry_cache::{GeometryCache, NodeGeometry};
 use acacia_ui_mount::mounted::MountedDom;
 use acacia_ui_mount::mounted::generated::GeneratedBoxes;
 use acacia_ui_mount::systems::coordinates::ChildSpace;
+use acacia_ui_mount::systems::geometry::boxes::containing_block_width;
 use acacia_ui_mount::systems::geometry::stacking::{
     BlockEntry, GeneratedBoxPlacement, InlineEntry, NodePlacement, PaintScope, StackingContextPlan, StackingSources,
     Step6Entry, collect_stacking_context, effective_opacity, is_backdrop_root, subtree_reads_backdrop,
@@ -17,7 +18,9 @@ use acacia_ui_style::{BackgroundImage, ComputedStyle, Visibility};
 use acacia_ui_text::{ShapedText, TextFieldState};
 
 use super::builder::DrawListBuilder;
-use super::cache::{material_effect, paint_backdrop, prepare_node_geometry, subtree_effects};
+use super::cache::{
+    mask_gradient_tile_size, mask_placement, material_effect, paint_backdrop, prepare_node_geometry, subtree_effects,
+};
 use super::generated_text::paint_generated_box;
 use super::geometry::{replay_box_surfaces_with_style, replay_box_text_with_opacity, replay_outline_with_opacity};
 
@@ -255,11 +258,13 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
             paint_backdrop(style, coordinates, promoted.unwrap_or(style.opacity), builder);
         }
 
-        let (reach, mut chain) = subtree_effects(
-            style,
+        let cb_width = containing_block_width(ctx.view, ctx.layout_tree, idx, coordinates.border_box.width);
+        let mask_info = mask_placement(style, coordinates, cb_width, builder.base());
+        let mask_gradient_size = mask_info.as_ref().map_or(
             [coordinates.border_box.width, coordinates.border_box.height],
-            material,
+            mask_gradient_tile_size,
         );
+        let (reach, mut chain) = subtree_effects(style, mask_gradient_size, material);
         let has_children = scope_has_children(ctx.view, plan);
         let overlapping = !hidden
             && ctx
@@ -300,7 +305,10 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
             && subtree_reads_backdrop(ctx.view, idx, Some(ctx.compositor_opacity));
         let isolated = !chain.is_empty() || promoted.is_some() || needs_backdrop_root;
         if isolated {
-            builder.push_layer(reach, chain);
+            let layer = builder.push_layer(reach, chain);
+            if let Some(placement) = mask_info {
+                builder.set_layer_mask_placement(layer, placement);
+            }
         }
 
         builder.set_transform(coordinates.batch_transform());

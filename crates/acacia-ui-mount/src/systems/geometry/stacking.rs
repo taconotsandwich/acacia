@@ -12,8 +12,8 @@ use acacia_ui_style::{
     PseudoElement, Scale, Translate, ZIndex,
 };
 
+use super::boxes::{containing_block_width, has_nonzero_radii, padding_paint_box};
 use super::clip_path::{clip_path_shape, transform_clip_shape};
-use super::resolve_lp;
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::MountedDom;
 use crate::mounted::generated::GeneratedBoxes;
@@ -223,24 +223,20 @@ pub fn subtree_reads_backdrop(tree: MountedDom<'_>, root: u32, compositor_opacit
 }
 
 /// Overflow clip shape in canvas space for `style` at `coordinates`.
-pub fn overflow_clip_shape(style: &ComputedStyle, coordinates: &NodeCoordinates) -> Option<ClipShape> {
+///
+/// CSS Overflow clips to the padding box, inset from the border edge and
+/// rounded by the padding box's inset elliptical radii when both axes clip.
+pub fn overflow_clip_shape(style: &ComputedStyle, coordinates: &NodeCoordinates, cb_width: f32) -> Option<ClipShape> {
     let layout = coordinates.border_box;
-    let border_box = [layout.x, layout.y, layout.width, layout.height];
-    let local = style.overflow().clip_box(border_box)?;
-    let shape = if local == border_box {
-        let [w, h] = [layout.width, layout.height];
-        let radii = [
-            style.border_radius.top_left,
-            style.border_radius.top_right,
-            style.border_radius.bottom_right,
-            style.border_radius.bottom_left,
-        ]
-        .map(|lp| [resolve_lp(&lp, w), resolve_lp(&lp, w)]);
-        let _ = h;
-        ClipShape::rounded_rect(border_box, radii)
-    } else {
-        ClipShape::Rect(local)
-    };
+    let pad_box = padding_paint_box(style, &layout, cb_width);
+    let pad_rect = [pad_box.rect.x, pad_box.rect.y, pad_box.rect.width, pad_box.rect.height];
+    let local = style.overflow().clip_box(pad_rect)?;
+    let shape =
+        if style.overflow().x.clips() && style.overflow().y.clips() && has_nonzero_radii(pad_box.elliptical_radii) {
+            ClipShape::rounded_rect(local, pad_box.elliptical_radii)
+        } else {
+            ClipShape::Rect(local)
+        };
     Some(transform_clip_shape(shape, coordinates.transform))
 }
 
@@ -335,7 +331,8 @@ impl<'a> CollectorContext<'a> {
         // stacking context (while `sc_root`'s own `clip-path` is tracked via
         // `StackingContextPlan::clip_path`).
         let mut descendant_clips = filtered_parent_clips;
-        if let Some(shape) = overflow_clip_shape(style, &coordinates) {
+        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, border.width);
+        if let Some(shape) = overflow_clip_shape(style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: sc_depth,
                 shape,
@@ -439,7 +436,8 @@ impl<'a> CollectorContext<'a> {
         let local_clips = clips_since(&filtered, sc_content_min_depth);
 
         let mut descendant_clips = filtered;
-        if let Some(shape) = overflow_clip_shape(style, &coordinates) {
+        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, coordinates.border_box.width);
+        if let Some(shape) = overflow_clip_shape(style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: depth,
                 shape,
@@ -642,7 +640,8 @@ impl<'a> CollectorContext<'a> {
         let local_clips = clips_since(&filtered, sc_content_min_depth);
 
         let mut descendant_clips = filtered;
-        if let Some(shape) = overflow_clip_shape(style, &coordinates) {
+        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, coordinates.border_box.width);
+        if let Some(shape) = overflow_clip_shape(style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: depth,
                 shape,

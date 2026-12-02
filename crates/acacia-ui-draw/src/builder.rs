@@ -225,6 +225,10 @@ impl DrawListBuilder {
         layer
     }
 
+    pub(super) fn set_layer_mask_placement(&mut self, layer: UiLayerId, placement: UiMaskPlacement) {
+        self.draw_list.layers.set_mask_placement(layer, placement);
+    }
+
     /// Close the innermost open layer at the batch the walk has reached.
     pub(super) fn pop_layer(&mut self) {
         self.flush_active();

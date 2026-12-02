@@ -23,7 +23,7 @@ mod surface;
 
 pub use effect::{
     COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite,
-    UiMaskSource, UiMaterialRef, UiShaderEffect,
+    UiMaskPlacement, UiMaskSource, UiMaterialRef, UiShaderEffect,
 };
 pub use plan::{
     UiLayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
@@ -93,6 +93,7 @@ struct UiLayerNode {
     content: Option<[f32; 4]>,
     reach: f32,
     chain: Vec<UiEffect>,
+    mask_placement: Option<UiMaskPlacement>,
 }
 
 impl UiLayerNode {
@@ -106,6 +107,7 @@ impl UiLayerNode {
             content: None,
             reach: 0.0,
             chain: Vec::new(),
+            mask_placement: None,
         }
     }
 }
@@ -167,8 +169,23 @@ impl UiLayerTree {
             content: None,
             reach: reach.max(0.0),
             chain: Vec::new(),
+            mask_placement: None,
         });
         id
+    }
+
+    /// Record the element-local `mask-origin`, `mask-clip`, transform inverse,
+    /// and tiling parameters used when compositing `layer`'s CSS mask.
+    pub fn set_mask_placement(&mut self, layer: UiLayerId, placement: UiMaskPlacement) {
+        if let Some(node) = self.nodes.get_mut(layer.index()) {
+            node.mask_placement = Some(placement);
+        }
+    }
+
+    pub fn mask_placement(&self, layer: UiLayerId) -> Option<&UiMaskPlacement> {
+        self.nodes
+            .get(layer.index())
+            .and_then(|node| node.mask_placement.as_ref())
     }
 
     /// Say what `layer` is put through on its way into the one above it.

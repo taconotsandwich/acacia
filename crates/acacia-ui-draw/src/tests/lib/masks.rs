@@ -108,3 +108,68 @@ fn a_gradient_mask_is_recorded_as_an_image_of_the_box() {
     assert_eq!(only_mask(&draw_list).1, UiMaskMode::Alpha);
     assert_eq!(filled_quarters(&draw_list), ["top right"]);
 }
+
+#[test]
+fn mask_origin_clip_size_position_and_repeat_record_placement() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#box {
+  position: absolute;
+  left: 10px;
+  top: 20px;
+  width: 70px;
+  height: 50px;
+  padding: 10px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: #000000;
+  background-color: #ff0000;
+  mask-image: linear-gradient(to right, white, transparent);
+  mask-origin: content-box;
+  mask-clip: padding-box;
+  mask-size: 20px 10px;
+  mask-position: center;
+  mask-repeat: no-repeat;
+}
+#unclipped {
+  position: absolute;
+  left: 10px;
+  top: 100px;
+  width: 40px;
+  height: 40px;
+  background-color: #00ff00;
+  mask-image: url("cutout.png");
+  mask-clip: no-clip;
+}
+</style></head><body><div id="box"></div><div id="unclipped"></div></body></html>"#;
+
+    let (world, _) = layered_canvas(doc, &[]);
+    let draw_list = world.resource::<UiDrawList>();
+    let layers: Vec<_> = draw_list.layers.chains().collect();
+    assert_eq!(layers.len(), 2);
+
+    let (box_layer, box_chain) = layers[0];
+    let placement = draw_list.layers.mask_placement(box_layer).expect("mask placement");
+    assert_eq!(placement.local_origin, [25.0, 35.0, 70.0, 50.0]);
+    assert_eq!(placement.local_clip, Some([15.0, 25.0, 90.0, 70.0]));
+    assert_eq!(
+        placement.layout.repeat,
+        [
+            acacia_ui_api::UiBackgroundRepeatStyle::NoRepeat,
+            acacia_ui_api::UiBackgroundRepeatStyle::NoRepeat,
+        ]
+    );
+    match box_chain {
+        [UiEffect::Mask { source: UiMaskSource::Gradient(mask), .. }] => {
+            assert_eq!(mask.size, [20.0, 10.0]);
+        }
+        other => panic!("expected gradient mask, got {other:?}"),
+    }
+
+    let (unclipped_layer, _) = layers[1];
+    let unclipped = draw_list
+        .layers
+        .mask_placement(unclipped_layer)
+        .expect("unclipped placement");
+    assert_eq!(unclipped.local_clip, None);
+}

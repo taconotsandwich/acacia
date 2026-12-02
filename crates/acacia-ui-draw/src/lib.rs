@@ -9,13 +9,13 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect,
     UiGradientDrawInstance, UiGradientMask, UiGradientQuad, UiGradientStopGpu, UiImageInstance, UiImagePlacement,
-    UiImageSource, UiLayerId, UiMaskMode, UiMaskSource, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList,
-    UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    UiImageSource, UiLayerId, UiMaskMode, UiMaskPlacement, UiMaskSource, UiOverlayDrawList, UiRectInstance,
+    UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue, BorderImageWidthValue, ComputedStyle,
-    Display, FilterOp, LengthPercentage, MaskMode, OutlineStyle, PseudoElement, TextAlign, TextDecorationStyle,
-    Visibility,
+    Display, FilterOp, LengthPercentage, MaskClip, MaskMode, OutlineStyle, PseudoElement, TextAlign,
+    TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
@@ -31,7 +31,7 @@ use acacia_ui_mount::systems::geometry::boxes::{
 };
 use acacia_ui_mount::systems::geometry::clip_path::{clip_path_shape, transform_clip_shape};
 use acacia_ui_mount::systems::geometry::image_values::{
-    image_quad, ui_background_image_layout, ui_image_sampler, ui_object_image_layout,
+    image_quad, ui_background_image_layout, ui_image_sampler, ui_mask_image_layout, ui_object_image_layout,
 };
 pub(crate) use acacia_ui_mount::systems::geometry::linear_rgba;
 use acacia_ui_mount::systems::geometry::resolve_lp;

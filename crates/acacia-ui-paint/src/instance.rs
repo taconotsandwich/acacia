@@ -573,6 +573,24 @@ pub struct UiCompositeUniform {
     /// `[stop_start, stop_count, color_space, 0]`. When `stop_count > 0`, the
     /// mask evaluates analytically from `gradient_stops`.
     pub mask_gradient_stops: [u32; 4],
+    /// Canvas-space quad bounds corresponding to `dest` (`mask_origin` lookup).
+    pub mask_dest: [f32; 4],
+    /// Matrix projecting canvas coordinates back into element-local space.
+    pub mask_inverse: [f32; 16],
+    /// Mask positioning area (`mask-origin`) in element-local space.
+    pub mask_origin: [f32; 4],
+    /// Mask painting clip box (`mask-clip`) in element-local space.
+    pub mask_clip: [f32; 4],
+    /// Tiling origin relative to `mask_origin.xy`.
+    pub mask_tile_origin: [f32; 2],
+    /// Concrete tile dimensions in element-local units.
+    pub mask_tile_size: [f32; 2],
+    /// Gap between repeated tiles when `mask-repeat: space` applies.
+    pub mask_tile_spacing: [f32; 2],
+    /// `[repeat_x, repeat_y]` (`1` = repeating, `0` = single tile).
+    pub mask_repeat_mode: [u32; 2],
+    /// `[use_placement, clip_enabled, 0, 0]`.
+    pub mask_flags: [u32; 4],
 }
 
 /// Which way one half of a separable blur walks.
@@ -604,6 +622,20 @@ impl UiCompositeUniform {
             mask_gradient_kind: 0,
             mask_gradient_repeating: 0,
             mask_gradient_stops: [0; 4],
+            mask_dest: [0.0; 4],
+            mask_inverse: [
+                1.0, 0.0, 0.0, 0.0, //
+                0.0, 1.0, 0.0, 0.0, //
+                0.0, 0.0, 1.0, 0.0, //
+                0.0, 0.0, 0.0, 1.0, //
+            ],
+            mask_origin: [0.0; 4],
+            mask_clip: [0.0; 4],
+            mask_tile_origin: [0.0; 2],
+            mask_tile_size: [0.0; 2],
+            mask_tile_spacing: [0.0; 2],
+            mask_repeat_mode: [0; 2],
+            mask_flags: [0; 4],
         }
     }
 }

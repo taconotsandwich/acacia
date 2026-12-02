@@ -35,6 +35,7 @@ pub mod resolvers;
 mod text;
 
 use assets::{resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
+pub(crate) use background::resolved_background_tiles;
 use gradients::gradient_gpu_instances_into;
 use instances::resolved_ui_image_instances_into;
 use pixels::{batch_pixel_grids_into, canvas_grid};

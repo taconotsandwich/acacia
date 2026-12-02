@@ -32,8 +32,12 @@ fn ui_background_position_axis(value: BackgroundPositionAxis) -> UiBackgroundPos
     }
 }
 
-pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
-    let size = match style.background_size {
+fn image_layout(
+    size: BackgroundSize,
+    position: acacia_ui_style::BackgroundPosition,
+    repeat: acacia_ui_style::BackgroundRepeat,
+) -> UiBackgroundImageLayout {
+    let size = match size {
         BackgroundSize::Explicit { width, height } => UiBackgroundSize::Explicit {
             width: ui_background_size_value(width),
             height: ui_background_size_value(height),
@@ -44,11 +48,27 @@ pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLay
     UiBackgroundImageLayout {
         size,
         position: [
-            ui_background_position_axis(style.background_position.x),
-            ui_background_position_axis(style.background_position.y),
+            ui_background_position_axis(position.x),
+            ui_background_position_axis(position.y),
         ],
-        repeat: [style.background_repeat.x, style.background_repeat.y],
+        repeat: [repeat.x, repeat.y],
     }
+}
+
+/// CSS `background-size`, `background-position`, and `background-repeat`
+/// translated into paint's tiled background descriptor.
+pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+    image_layout(
+        style.background_size,
+        style.background_position,
+        style.background_repeat,
+    )
+}
+
+/// CSS `mask-size`, `mask-position`, and `mask-repeat` translated into paint's
+/// tiled image descriptor.
+pub fn ui_mask_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+    image_layout(style.mask_size, style.mask_position, style.mask_repeat)
 }
 
 pub fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {

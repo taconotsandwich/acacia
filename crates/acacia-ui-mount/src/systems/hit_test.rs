@@ -77,17 +77,25 @@ fn hit_test_placement(
     let Some(point) = inverse.project(context.point) else {
         return;
     };
+    let style = context.tree.style(idx);
     let layout = placement.coordinates.border_box;
-    let rect = HitTestRect::of([layout.x, layout.y, layout.width, layout.height]);
+    let border_rect = [layout.x, layout.y, layout.width, layout.height];
+    let rect = HitTestRect::of(border_rect);
+    let radii = super::geometry::boxes::constrained_elliptical_corner_radii(style, layout.width, layout.height);
+    let in_border_box = if super::geometry::boxes::has_nonzero_radii(radii) {
+        ClipShape::rounded_rect(border_rect, radii).contains(point)
+    } else {
+        rect.contains(point)
+    };
     let fragments = context.inline_layout.fragments(idx);
     let contains_point = if fragments.is_empty() {
-        rect.contains(point)
+        in_border_box
             && crate::systems::geometry::coverage::is_opaque_at(
                 context.tree,
                 context.layout_tree,
                 context.coverage,
                 idx,
-                [layout.x, layout.y, layout.width, layout.height],
+                border_rect,
                 point,
             )
     } else {

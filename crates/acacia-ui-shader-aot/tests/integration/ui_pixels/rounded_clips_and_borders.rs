@@ -8,20 +8,25 @@ use acacia_ui_paint::{
 use super::{CanvasMode, SIZE, assert_pixel, gallery, pixel, render, render_configured};
 
 fn resolve_white(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
-    if context.key() != "white.png" {
-        return None;
-    }
+    let data = match context.key() {
+        "white.png" => vec![255; 4],
+        "half.png" => [[255, 255, 255, 255], [255, 255, 255, 255], [0, 0, 0, 0], [0, 0, 0, 0]]
+            .concat()
+            .repeat(2),
+        _ => return None,
+    };
+    let (width, height) = if context.key() == "white.png" { (1, 1) } else { (4, 2) };
     assert!(context.upload_texture(&acacia_image::Texture {
-        width: 1,
-        height: 1,
+        width,
+        height,
         format: acacia_image::ImageFormat::Rgba8,
-        data: vec![255; 4],
+        data,
         mips: Vec::new(),
     }));
     Some(ResolvedUiImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],
-        size_px: [1.0; 2],
+        size_px: [width as f32, height as f32],
     })
 }
 
@@ -194,4 +199,91 @@ fn multicolor_rounded_miters_and_border_styles_render_distinct_edges() {
     let top_row_dotted: Vec<u8> = (12..52).map(|x| pixel(&dotted_px, [x, 10])[0]).collect();
     assert!(top_row_dotted.iter().any(|&v| v > 200));
     assert!(top_row_dotted.iter().any(|&v| v < 30));
+}
+
+#[test]
+fn rounded_padding_box_overflow_and_transformed_clip_path_pixels_match_hit_test() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let overflow_css = "#image { display: none; } \
+        #outer { position: absolute; left: 8px; top: 8px; width: 32px; height: 24px; \
+                 border-width: 8px; border-style: solid; border-color: #0000ff; \
+                 border-radius: 20px / 14px; overflow: hidden; } \
+        #child { width: 48px; height: 40px; background-color: #ff0000; }";
+    let overflow_px =
+        render_authored_with_white(&gpu, overflow_css, "<div id=\"outer\"><div id=\"child\"></div></div>");
+    assert_pixel(&overflow_px, [12, 28], [0, 0, 255, 255], 1);
+    assert_pixel(&overflow_px, [32, 28], [255, 0, 0, 255], 1);
+    assert_pixel(&overflow_px, [16, 16], [0, 0, 255, 255], 2);
+    assert_pixel(&overflow_px, [9, 9], [0, 0, 0, 255], 1);
+
+    let clip_css = "#image { display: none; } \
+        #clip { position: absolute; left: 16px; top: 16px; width: 32px; height: 32px; \
+                background-color: #00ff00; \
+                clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); \
+                transform: matrix3d(1, 0, 0, 0, 0.5, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); }";
+    let clip_body = "<div id=\"clip\"></div>";
+    let clip_px = render_authored_with_white(&gpu, clip_css, clip_body);
+    assert_pixel(&clip_px, [32, 32], [0, 255, 0, 255], 1);
+    assert_pixel(&clip_px, [24, 20], [0, 255, 0, 255], 1);
+    assert_pixel(&clip_px, [40, 20], [0, 0, 0, 255], 1);
+
+    let world = gallery::authored(clip_css, clip_body, false, SIZE);
+    let store = world.resource::<acacia_ui_mount::UiDocumentStore>();
+    let (_, clip_idx) = store.iter().next().expect("mounted canvas");
+    let clip_id = clip_idx.element_handle("clip").and_then(|h| clip_idx.resolve(h).ok());
+    assert_eq!(
+        acacia_ui_mount::systems::hit_test_canvas_at(clip_idx, [24.5, 20.5]),
+        clip_id
+    );
+    assert_ne!(
+        acacia_ui_mount::systems::hit_test_canvas_at(clip_idx, [40.5, 20.5]),
+        clip_id
+    );
+}
+
+#[test]
+fn css_mask_origin_clip_size_position_repeat_and_transform_pixels() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let placed_px = render_authored_with_white(
+        &gpu,
+        "#image { display: none; } \
+         #masked { position: absolute; left: 0; top: 0; width: 32px; height: 32px; \
+                   padding: 8px; border-width: 8px; border-style: solid; border-color: #0000ff; \
+                   background-color: #ff0000; mask-image: url(half.png); \
+                   mask-origin: content-box; mask-clip: padding-box; \
+                   mask-size: 16px 16px; mask-position: center; mask-repeat: no-repeat; }",
+        "<div id=\"masked\"></div>",
+    );
+    assert_pixel(&placed_px, [26, 32], [255, 0, 0, 255], 1);
+    assert_pixel(&placed_px, [38, 32], [0, 0, 0, 255], 1);
+    assert_pixel(&placed_px, [12, 32], [0, 0, 0, 255], 1);
+    assert_pixel(&placed_px, [4, 32], [0, 0, 0, 255], 1);
+
+    let rotated_px = render_authored_with_white(
+        &gpu,
+        "#image { display: none; } \
+         #rot { position: absolute; left: 16px; top: 16px; width: 32px; height: 32px; \
+                background-color: #00ff00; opacity: 0.5; transform: rotate(90deg); \
+                mask-image: url(half.png); mask-size: 16px 16px; \
+                mask-position: center; mask-repeat: no-repeat; }",
+        "<div id=\"rot\"></div>",
+    );
+    assert!(pixel(&rotated_px, [32, 27])[1] > 100);
+    assert_eq!(pixel(&rotated_px, [32, 37])[1], 0);
+
+    let unclipped_px = render_authored_with_white(
+        &gpu,
+        "#image { display: none; } \
+         #host { position: absolute; left: 24px; top: 24px; width: 16px; height: 16px; \
+                 mask-image: url(white.png); mask-clip: no-clip; \
+                 mask-size: 8px 8px; mask-repeat: repeat; } \
+         #overflower { position: absolute; left: -18px; top: 0; width: 52px; height: 16px; \
+                       background-color: #ff0000; }",
+        "<div id=\"host\"><div id=\"overflower\"></div></div>",
+    );
+    assert_pixel(&unclipped_px, [10, 32], [255, 0, 0, 255], 1);
 }

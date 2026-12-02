@@ -44,6 +44,19 @@ struct UiComposite {
     mask_gradient_repeating: u32,
     // (stop_start, stop_count, color_space, unused).
     mask_gradient_stops: vec4<u32>,
+    // Canvas-space quad bounds corresponding to `dest` (`mask_origin` lookup).
+    mask_dest: vec4<f32>,
+    // Projects canvas pixels back into element-local space.
+    mask_inverse: mat4x4<f32>,
+    // Local `mask-origin` and `mask-clip` rectangles.
+    mask_origin: vec4<f32>,
+    mask_clip: vec4<f32>,
+    mask_tile_origin: vec2<f32>,
+    mask_tile_size: vec2<f32>,
+    mask_tile_spacing: vec2<f32>,
+    mask_repeat_mode: vec2<u32>,
+    // (use_placement, clip_enabled, 0, 0).
+    mask_flags: vec4<u32>,
 }
 
 @group(0) @binding(0) var<uniform> composite: UiComposite;
@@ -66,6 +79,7 @@ struct VertexOutput {
     // Where in the layer's own bounds this pixel is, which is how a mask is
     // read: over the subtree, not over any one box of it.
     @location(1) mask_uv: vec2<f32>,
+    @location(2) mask_canvas: vec2<f32>,
 }
 
 @vertex
@@ -76,17 +90,20 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     out.clip_position = composite.view * vec4<f32>(position, 0.0, 1.0);
     out.uv = composite.uv.xy + corner * (composite.uv.zw - composite.uv.xy);
     out.mask_uv = composite.mask_uv.xy + corner * (composite.mask_uv.zw - composite.mask_uv.xy);
+    out.mask_canvas = composite.mask_dest.xy + corner * composite.mask_dest.zw;
     return out;
 }
 
 @vertex
 fn vs_capture(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     let corner = quad_corner(vertex_index);
-    let source = composite.view * vec4<f32>(composite.dest.xy + corner * composite.dest.zw, 0.0, 1.0);
+    let position = composite.dest.xy + corner * composite.dest.zw;
+    let source = composite.view * vec4<f32>(position, 0.0, 1.0);
     var out: VertexOutput;
     out.clip_position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
     out.uv = vec2<f32>(source.x / source.w * 0.5 + 0.5, 0.5 - source.y / source.w * 0.5);
     out.mask_uv = corner;
+    out.mask_canvas = position;
     return out;
 }
 
@@ -142,6 +159,91 @@ fn to_target_rgb(srgb: vec3<f32>) -> vec3<f32> {
 #endif
 }
 
+fn mask_tile_coordinate(
+    coordinate: f32,
+    origin: f32,
+    size: f32,
+    spacing: f32,
+    repeat_mode: u32,
+) -> f32 {
+    if (size <= 0.0) {
+        return -1.0;
+    }
+    if (repeat_mode == 0u) {
+        if (coordinate < origin || coordinate >= origin + size) {
+            return -1.0;
+        }
+        return (coordinate - origin) / size;
+    }
+    let stride = size + spacing;
+    if (stride <= 0.0) {
+        return -1.0;
+    }
+    let relative = coordinate - origin;
+    let within_stride = relative - floor(relative / stride) * stride;
+    if (within_stride >= size) {
+        return -1.0;
+    }
+    return within_stride / size;
+}
+
+fn sample_mask(mask_uv_fallback: vec2<f32>, canvas_pos: vec2<f32>) -> vec4<f32> {
+    var sample_uv = mask_uv_fallback;
+    if (composite.mask_flags.x != 0u) {
+        let projected = composite.mask_inverse * vec4<f32>(canvas_pos, 0.0, 1.0);
+        if (projected.w <= 0.0) {
+            return vec4<f32>(0.0);
+        }
+        let local_pos = projected.xy / projected.w;
+        if (composite.mask_flags.y != 0u) {
+            let clip_box = composite.mask_clip;
+            if (local_pos.x < clip_box.x
+                || local_pos.y < clip_box.y
+                || local_pos.x >= clip_box.x + clip_box.z
+                || local_pos.y >= clip_box.y + clip_box.w)
+            {
+                return vec4<f32>(0.0);
+            }
+        }
+        let rel = local_pos - composite.mask_origin.xy;
+        let u = mask_tile_coordinate(
+            rel.x,
+            composite.mask_tile_origin.x,
+            composite.mask_tile_size.x,
+            composite.mask_tile_spacing.x,
+            composite.mask_repeat_mode.x,
+        );
+        let v = mask_tile_coordinate(
+            rel.y,
+            composite.mask_tile_origin.y,
+            composite.mask_tile_size.y,
+            composite.mask_tile_spacing.y,
+            composite.mask_repeat_mode.y,
+        );
+        if (u < 0.0 || v < 0.0) {
+            return vec4<f32>(0.0);
+        }
+        sample_uv = vec2<f32>(u, v);
+    }
+    if (composite.mask_gradient_stops.y > 0u) {
+        let mask_pos = sample_uv * composite.mask_gradient_size;
+        let along = gradient_position_along_line(
+            mask_pos,
+            composite.mask_gradient_line.xy,
+            composite.mask_gradient_line.zw,
+            composite.mask_gradient_kind,
+        );
+        return sample_gradient_stops(
+            along,
+            composite.mask_gradient_stops.x,
+            composite.mask_gradient_stops.y,
+            composite.mask_gradient_repeating,
+            composite.mask_gradient_stops.z,
+        );
+    }
+    return textureSampleLevel(mask_texture, layer_sampler, sample_uv, 0.0);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let blend = u32(composite.params.z);
@@ -152,25 +254,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var alpha = texel.a * composite.params.x;
     let mode = composite.params.y;
     if (mode >= MASK_ALPHA) {
-        var mask = vec4<f32>(0.0);
-        if (composite.mask_gradient_stops.y > 0u) {
-            let mask_pos = in.mask_uv * composite.mask_gradient_size;
-            let along = gradient_position_along_line(
-                mask_pos,
-                composite.mask_gradient_line.xy,
-                composite.mask_gradient_line.zw,
-                composite.mask_gradient_kind,
-            );
-            mask = sample_gradient_stops(
-                along,
-                composite.mask_gradient_stops.x,
-                composite.mask_gradient_stops.y,
-                composite.mask_gradient_repeating,
-                composite.mask_gradient_stops.z,
-            );
-        } else {
-            mask = textureSampleLevel(mask_texture, layer_sampler, in.mask_uv, 0.0);
-        }
+        let mask = sample_mask(in.mask_uv, in.mask_canvas);
         if (mode >= MASK_LUMINANCE) {
             alpha = alpha * dot(mask.rgb, LUMA) * mask.a;
         } else {
