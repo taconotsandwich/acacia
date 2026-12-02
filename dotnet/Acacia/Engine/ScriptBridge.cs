@@ -17,6 +17,66 @@ public static partial class ScriptBridge
     public static uint InvokeDispatchPacket(nint packetPtr, uint packetLen) =>
         ScriptDispatchPacket.Invoke(packetPtr, packetLen);
 
+    private readonly record struct FrameFlushHook(Action Flush, Action? Discard);
+
+    private static readonly object s_frameFlushLock = new();
+    private static FrameFlushHook[] s_frameFlushHooks = Array.Empty<FrameFlushHook>();
+
+    internal static void RegisterFrameFlush(Action flush, Action? discard = null)
+    {
+        ArgumentNullException.ThrowIfNull(flush);
+        lock (s_frameFlushLock)
+        {
+            foreach (FrameFlushHook existing in s_frameFlushHooks)
+            {
+                if (existing.Flush == flush)
+                    return;
+            }
+
+            var next = new FrameFlushHook[s_frameFlushHooks.Length + 1];
+            Array.Copy(s_frameFlushHooks, next, s_frameFlushHooks.Length);
+            next[s_frameFlushHooks.Length] = new FrameFlushHook(flush, discard);
+            Volatile.Write(ref s_frameFlushHooks, next);
+        }
+    }
+
+    private static void FlushFrameCallbacks()
+    {
+        FrameFlushHook[] hooks = Volatile.Read(ref s_frameFlushHooks);
+        for (int i = 0; i < hooks.Length; i++)
+        {
+            try
+            {
+                hooks[i].Flush();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(
+                    $"[Acacia] Frame flush callback threw and was contained: {ex}");
+            }
+        }
+    }
+
+    private static void DiscardFrameCallbacks()
+    {
+        FrameFlushHook[] hooks = Volatile.Read(ref s_frameFlushHooks);
+        for (int i = 0; i < hooks.Length; i++)
+        {
+            Action? discard = hooks[i].Discard;
+            if (discard is null)
+                continue;
+            try
+            {
+                discard();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(
+                    $"[Acacia] Frame discard callback threw and was contained: {ex}");
+            }
+        }
+    }
+
     public static void InvokeBeginScriptFrame()
     {
         EntityFrameCache.Begin();
@@ -25,6 +85,7 @@ public static partial class ScriptBridge
     public static void InvokeEndScriptFrame()
     {
         EntityFrameCache.End();
+        FlushFrameCallbacks();
     }
 
     // Test/runtime integrations need the resolved clock even when no managed
@@ -119,11 +180,16 @@ public static partial class ScriptBridge
             }
             catch (Exception ex)
             {
+                callbackSucceeded = false;
                 EntityFrameCache.Discard();
                 TransformFrameCache.Discard();
                 Console.Error.WriteLine(
                     $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {ex}");
             }
+            if (callbackSucceeded && !fatal)
+                FlushFrameCallbacks();
+            else
+                DiscardFrameCallbacks();
         }
         return fatal;
     }
@@ -205,6 +271,7 @@ public static partial class ScriptBridge
             }
             catch (Exception error)
             {
+                callbackSucceeded = false;
                 EntityFrameCache.Discard();
                 TransformFrameCache.Discard();
                 if (IsDispatchFatal(error))
@@ -217,6 +284,10 @@ public static partial class ScriptBridge
                         $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {error}");
                 }
             }
+            if (callbackSucceeded && fatal is null)
+                FlushFrameCallbacks();
+            else
+                DiscardFrameCallbacks();
         }
         return fatal;
     }

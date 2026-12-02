@@ -407,6 +407,12 @@ mod wiring {
         // resource is simply absent - `cx.resource` reads back `None`.
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_render::ScreenSize>();
+        #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+        {
+            resources.register::<acacia_gizmos::GizmoConfigStore>();
+            resources.register::<acacia_gizmos::Gizmos2D>();
+            resources.register::<acacia_gizmos::Gizmos3D>();
+        }
         // Input state, when the input package is in the graph.
         #[cfg(feature = "acacia-input")]
         resources.register::<acacia_input::InputResource>();

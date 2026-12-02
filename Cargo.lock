@@ -34,6 +34,7 @@ dependencies = [
  "acacia-curve",
  "acacia-ecs",
  "acacia-environment",
+ "acacia-gizmos",
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
@@ -2795,6 +2796,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-gizmos-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gizmos",
+ "acacia-scripting-core",
+ "glam 0.34.2",
+]
+
+[[package]]
 name = "acacia-gltf"
 version = "0.1.0"
 dependencies = [
@@ -4856,6 +4869,7 @@ dependencies = [
  "acacia-events",
  "acacia-ffi-abi",
  "acacia-fs",
+ "acacia-gizmos",
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
@@ -4962,6 +4976,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-environment3d-ffi",
  "acacia-events",
+ "acacia-gizmos-ffi",
  "acacia-http-ffi",
  "acacia-input",
  "acacia-input-ffi",

@@ -8,7 +8,10 @@ pub fn register() {
     #[cfg(feature = "acacia-audio")]
     acacia_audio_ffi::register();
     #[cfg(feature = "acacia-rendering")]
-    acacia_rendering_ffi::register();
+    {
+        acacia_rendering_ffi::register();
+        acacia_gizmos_ffi::register();
+    }
     #[cfg(feature = "acacia-rendering2d")]
     acacia_rendering2d_ffi::register();
     #[cfg(feature = "acacia-lighting2d")]

@@ -39,6 +39,8 @@ pub use acacia_animation2d as animation2d;
 #[cfg(feature = "acacia-audio")]
 pub use acacia_audio as audio;
 #[cfg(feature = "acacia-rendering")]
+pub use acacia_gizmos as gizmos;
+#[cfg(feature = "acacia-rendering")]
 pub use acacia_gpu as gpu;
 #[cfg(feature = "acacia-graph")]
 pub use acacia_graph_view_ui as graph;

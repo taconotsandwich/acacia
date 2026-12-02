@@ -1,0 +1,71 @@
+# C# and Web FFI surface for 2D/3D immediate gizmo batches and group configuration.
+
+[[functions]]
+name = "acacia_gizmos2d_submit_batch"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const u8", web_length = "len" },
+    { name = "len", type = "usize" },
+]
+doc = "Decode and append a binary 2D gizmo command stream into the world's Gizmos2D resource."
+
+[[functions]]
+name = "acacia_gizmos3d_submit_batch"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const u8", web_length = "len" },
+    { name = "len", type = "usize" },
+]
+doc = "Decode and append a binary 3D gizmo command stream into the world's Gizmos3D resource."
+
+[[functions]]
+name = "acacia_gizmos_set_enabled"
+returns = "StatusCode"
+params = [
+    { name = "enabled", type = "u8" },
+]
+doc = "Enable or disable gizmo collection globally via GizmoConfigStore."
+
+[[functions]]
+name = "acacia_gizmos_get_enabled"
+returns = "StatusCode"
+params = [
+    { name = "out_enabled", type = "*mut u8", web_single_value = true },
+]
+doc = "Read whether gizmo collection is globally enabled."
+
+[[functions]]
+name = "acacia_gizmos_set_group_enabled"
+returns = "StatusCode"
+params = [
+    { name = "group", type = "u16" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Enable or disable a specific gizmo group in GizmoConfigStore."
+
+[[functions]]
+name = "acacia_gizmos_get_group_enabled"
+returns = "StatusCode"
+params = [
+    { name = "group", type = "u16" },
+    { name = "out_enabled", type = "*mut u8", web_single_value = true },
+]
+doc = "Read whether a specific gizmo group is enabled in GizmoConfigStore."
+
+[[functions]]
+name = "acacia_gizmos_set_group_style"
+returns = "StatusCode"
+params = [
+    { name = "group", type = "u16" },
+    { name = "line_width_scale", type = "f32" },
+    { name = "opacity", type = "f32" },
+    { name = "depth_override", type = "i32" },
+    { name = "occluded_alpha", type = "f32" },
+]
+doc = "Configure per-group line width scale, opacity, and depth override (-1 clears override, 0..=2 selects depth mode)."
+
+[[functions]]
+name = "acacia_gizmos_clear"
+returns = "StatusCode"
+params = []
+doc = "Clear all immediate and timed gizmos in both Gizmos2D and Gizmos3D."

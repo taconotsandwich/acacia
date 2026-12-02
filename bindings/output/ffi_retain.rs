@@ -1747,7 +1747,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_data_register_type();
         fn acacia_data_reload();
         fn acacia_data_report_load_error();
-        fn acacia_debug_draw_line();
         fn acacia_debug_log();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_decal_get();
@@ -1907,6 +1906,22 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_field_map_load();
         fn acacia_find_entity_by_name();
         fn acacia_get_last_error();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos2d_submit_batch();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos3d_submit_batch();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_clear();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_get_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_get_group_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_set_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_set_group_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_set_group_style();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_blit();
         #[cfg(feature = "acacia-rendering")]
@@ -5298,7 +5313,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_data_register_type as *const () as usize);
     black_box(acacia_data_reload as *const () as usize);
     black_box(acacia_data_report_load_error as *const () as usize);
-    black_box(acacia_debug_draw_line as *const () as usize);
     black_box(acacia_debug_log as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_decal_get as *const () as usize);
@@ -5458,6 +5472,22 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_field_map_load as *const () as usize);
     black_box(acacia_find_entity_by_name as *const () as usize);
     black_box(acacia_get_last_error as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos2d_submit_batch as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos3d_submit_batch as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_clear as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_get_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_get_group_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_set_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_set_group_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_set_group_style as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_blit as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

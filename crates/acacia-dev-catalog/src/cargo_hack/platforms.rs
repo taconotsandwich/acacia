@@ -191,6 +191,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-file-lock"
         | "acacia-fs"
         | "acacia-gizmos"
+        | "acacia-gizmos-ffi"
         | "acacia-gpu"
         | "acacia-gpu-test-support"
         | "acacia-graph-view"

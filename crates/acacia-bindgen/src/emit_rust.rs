@@ -386,10 +386,15 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_compute") || name.starts_with("acacia_readback") {
         return Some("acacia-compute");
     }
-    if name.starts_with("acacia_graphics")
-        || name.starts_with("acacia_render")
-        || name.starts_with("acacia_shader")
-        || name.starts_with("acacia_texture")
+    if [
+        "acacia_gizmos",
+        "acacia_graphics",
+        "acacia_render",
+        "acacia_shader",
+        "acacia_texture",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
     {
         return Some("acacia-rendering");
     }

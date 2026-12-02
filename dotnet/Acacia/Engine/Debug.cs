@@ -104,27 +104,4 @@ public static class Debug
             throw new ArgumentOutOfRangeException(nameof(line), line, $"{nameof(line)} must be non-negative.");
         return (uint)line;
     }
-
-    /// <summary>
-    /// Draw a colored debug line for the specified duration.
-    /// </summary>
-    public static void DrawLine(Vector3 from, Vector3 to, Color color, float duration = 0f)
-    {
-        RuntimeReferenceGuards.RequireFinite(from, nameof(from));
-        RuntimeReferenceGuards.RequireFinite(to, nameof(to));
-        RuntimeReferenceGuards.RequireFiniteUnitColor(new Vector4(color.R, color.G, color.B, color.A), nameof(color));
-        duration = RuntimeReferenceGuards.RequireNonNegative(duration, nameof(duration));
-        var ffiFrom = new Vec3 { X = from.X, Y = from.Y, Z = from.Z };
-        var ffiTo = new Vec3 { X = to.X, Y = to.Y, Z = to.Z };
-        var ffiColor = new FfiColor { R = color.R, G = color.G, B = color.B, A = color.A };
-        NativeMethods.acacia_debug_draw_line(ffiFrom, ffiTo, ffiColor, duration);
-    }
-
-    /// <summary>
-    /// Draw a colored ray from an origin point in the world view.
-    /// </summary>
-    public static void DrawRay(Vector3 origin, Vector3 direction, Color color, float duration = 0f)
-    {
-        DrawLine(origin, origin + direction, color, duration);
-    }
 }

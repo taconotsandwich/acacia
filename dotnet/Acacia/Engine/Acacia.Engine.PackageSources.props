@@ -743,6 +743,12 @@
     <Compile Include="Rendering/AcaciaRenderPipeline.BuiltInFeatures.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
+    <Compile Include="Gizmos/GizmoAsset2D.cs" />
+    <Compile Include="Gizmos/GizmoAsset3D.cs" />
+    <Compile Include="Gizmos/GizmoCommandWriter.cs" />
+    <Compile Include="Gizmos/GizmoStyle.cs" />
+    <Compile Include="Gizmos/Gizmos2D.cs" />
+    <Compile Include="Gizmos/Gizmos3D.cs" />
     <Compile Include="Rendering/Graphics.cs" />
     <Compile Include="Rendering/GraphicsCapabilitiesInfo.cs" />
     <Compile Include="Rendering/GraphicsRuntimeInfo.cs" />

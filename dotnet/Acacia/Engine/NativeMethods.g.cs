@@ -21745,28 +21745,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Draw a debug line in the world.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_debug_draw_line")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_debug_draw_line_native(Vec3 from, Vec3 to, FfiColor color, float duration);
-
-    internal static StatusCode acacia_debug_draw_line(Vec3 from, Vec3 to, FfiColor color, float duration)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_debug_draw_line_native(from, to, color, duration);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_debug_draw_line_native(from, to, color, duration);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_debug_draw_line", __ffiStart);
-        }
-    }
-
     /// <summary>Create a new entity and return its handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -22292,6 +22270,198 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Decode and append a binary 2D gizmo command stream into the world's Gizmos2D resource.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos2d_submit_batch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos2d_submit_batch_native(IntPtr data, UIntPtr len);
+
+    internal static StatusCode acacia_gizmos2d_submit_batch(IntPtr data, UIntPtr len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos2d_submit_batch_native(data, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos2d_submit_batch_native(data, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos2d_submit_batch", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Decode and append a binary 3D gizmo command stream into the world's Gizmos3D resource.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos3d_submit_batch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos3d_submit_batch_native(IntPtr data, UIntPtr len);
+
+    internal static StatusCode acacia_gizmos3d_submit_batch(IntPtr data, UIntPtr len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos3d_submit_batch_native(data, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos3d_submit_batch_native(data, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos3d_submit_batch", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Enable or disable gizmo collection globally via GizmoConfigStore.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_set_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_set_enabled_native(byte enabled);
+
+    internal static StatusCode acacia_gizmos_set_enabled(byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_set_enabled_native(enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_set_enabled_native(enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos_set_enabled", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read whether gizmo collection is globally enabled.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_get_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_get_enabled_native(IntPtr out_enabled);
+
+    internal static StatusCode acacia_gizmos_get_enabled(IntPtr out_enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_get_enabled_native(out_enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_get_enabled_native(out_enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos_get_enabled", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Enable or disable a specific gizmo group in GizmoConfigStore.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_set_group_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_set_group_enabled_native(ushort group, byte enabled);
+
+    internal static StatusCode acacia_gizmos_set_group_enabled(ushort group, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_set_group_enabled_native(group, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_set_group_enabled_native(group, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos_set_group_enabled", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read whether a specific gizmo group is enabled in GizmoConfigStore.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_get_group_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_get_group_enabled_native(ushort group, IntPtr out_enabled);
+
+    internal static StatusCode acacia_gizmos_get_group_enabled(ushort group, IntPtr out_enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_get_group_enabled_native(group, out_enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_get_group_enabled_native(group, out_enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos_get_group_enabled", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Configure per-group line width scale, opacity, and depth override (-1 clears override, 0..=2 selects depth mode).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_set_group_style")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_set_group_style_native(ushort group, float line_width_scale, float opacity, int depth_override, float occluded_alpha);
+
+    internal static StatusCode acacia_gizmos_set_group_style(ushort group, float line_width_scale, float opacity, int depth_override, float occluded_alpha)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_set_group_style_native(group, line_width_scale, opacity, depth_override, occluded_alpha);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_set_group_style_native(group, line_width_scale, opacity, depth_override, occluded_alpha);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos_set_group_style", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Clear all immediate and timed gizmos in both Gizmos2D and Gizmos3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_clear")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_clear_native();
+
+    internal static StatusCode acacia_gizmos_clear()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_clear_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_clear_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos_clear", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Copy the current backend, selected-adapter, topology, capability, and selection-diagnostic snapshot as UTF-8 JSON. Returns bytes written, a negative required length, or i32::MIN on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_snapshot")]

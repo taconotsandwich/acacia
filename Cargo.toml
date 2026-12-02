@@ -230,6 +230,7 @@ members = [
     "crates/acacia-lightbake",
     "crates/acacia-post",
     "crates/acacia-gizmos",
+    "crates/acacia-gizmos-ffi",
     "crates/acacia-line",
     "crates/acacia-vfx",
     "crates/acacia-particles2d",
