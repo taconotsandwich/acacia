@@ -490,8 +490,14 @@ fn decode_bg_axis(value: &Value) -> Option<BackgroundPositionAxis> {
     }
 }
 
+fn is_bg_tagged(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::List(items) if matches!(items.first(), Some(Value::String(tag)) if tag == "bg_pos")
+    )
+}
+
 fn interpolate_vector(a: &Value, b: &Value, t: f32) -> Value {
-    let is_bg_tagged = |v: &Value| matches!(v, Value::List(items) if matches!(items.first(), Some(Value::String(tag)) if tag == "bg_pos"));
     if is_bg_tagged(a) || is_bg_tagged(b) {
         if let (Some(pa), Some(pb)) = (decode_bg_position(a), decode_bg_position(b))
             && let (Some(x), Some(y)) = (interpolate_bg_axis(pa.x, pb.x, t), interpolate_bg_axis(pa.y, pb.y, t))

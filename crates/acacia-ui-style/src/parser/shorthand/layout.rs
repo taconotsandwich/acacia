@@ -142,7 +142,8 @@ pub(super) fn expand_place_self<'i>(input: &mut Parser<'i>) -> Result<Vec<CssPro
     Ok(vec![CssProperty::AlignSelf(align), CssProperty::JustifySelf(justify)])
 }
 
-/// `grid-template: none | <'grid-template-rows'> / <'grid-template-columns'> | [ <line-names>? <string> <track-size>? <line-names>? ]+ [ / <explicit-track-list> ]?`.
+/// `grid-template: none | <'grid-template-rows'> / <'grid-template-columns'> |`
+/// `[ <line-names>? <string> <track-size>? <line-names>? ]+ [ / <explicit-track-list> ]?`.
 pub(super) fn expand_grid_template<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     if input
         .try_parse(|i| {
