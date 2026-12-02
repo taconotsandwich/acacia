@@ -1514,6 +1514,7 @@ internal static class UiAbi
             case (15, 2): payload = 0; return true;
             case (15, 3): payload = 0; return true;
             case (16, 0): payload = 0; return true;
+            case (16, 1): payload = 0; return true;
             case (16, 2): payload = 0; return true;
             case (16, 3): payload = 0; return true;
             case (17, 2): payload = 0; return true;

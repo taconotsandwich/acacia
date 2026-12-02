@@ -1,6 +1,8 @@
 #[test]
 fn immediate_runtime_values_override_track_writes_and_compositor_until_restored() {
-    use acacia_ui_api::motion::{UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyPort};
+    use acacia_ui_api::motion::{
+        UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyPort, UiPropertyWriteLayer,
+    };
     use acacia_ui_api::{UiPropertyValue, UiPropertyValueData};
 
     let (mut world, entity) = input_canvas("<div id='box' style='opacity: 0.25'></div>", 200, 200);
@@ -49,6 +51,7 @@ fn immediate_runtime_values_override_track_writes_and_compositor_until_restored(
         &[UiCssPropertyWrite {
             element,
             target: UiAnimTarget::Longhand(opacity),
+            layer: UiPropertyWriteLayer::CssAnimation,
             value: Some(acacia_value::Value::Float(0.25)),
             moving: true,
             damage: false,
@@ -95,6 +98,7 @@ fn immediate_runtime_values_override_track_writes_and_compositor_until_restored(
         &[UiCssPropertyWrite {
             element,
             target: UiAnimTarget::Longhand(opacity),
+            layer: UiPropertyWriteLayer::CssAnimation,
             value: Some(acacia_value::Value::Float(0.5)),
             moving: true,
             damage: false,
@@ -136,7 +140,9 @@ fn immediate_runtime_values_override_track_writes_and_compositor_until_restored(
 
 #[test]
 fn immediate_material_property_suppresses_track_writes_until_restored() {
-    use acacia_ui_api::motion::{UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyPort};
+    use acacia_ui_api::motion::{
+        UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyPort, UiPropertyWriteLayer,
+    };
     use acacia_value::ValueShape;
 
     let (mut world, entity) =
@@ -204,6 +210,7 @@ fn immediate_material_property_suppresses_track_writes_until_restored() {
         &[UiCssPropertyWrite {
             element,
             target: target.clone(),
+            layer: UiPropertyWriteLayer::CssAnimation,
             value: Some(acacia_value::Value::Float(0.9)),
             moving: true,
             damage: false,

@@ -170,19 +170,28 @@ fn a_key_may_pace_the_movement_that_leaves_it() {
 }
 
 #[test]
-fn a_longhand_that_does_not_interpolate_is_not_a_track() {
+fn discrete_longhand_in_keyframes_flips_at_fifty_percent_while_animation_timing_stays_excluded() {
+    let base = ComputedStyle {
+        display: crate::property::Display::Block,
+        ..ComputedStyle::default()
+    };
     let timeline = compiled(
         "@keyframes shifty {
-            from { display: block; opacity: 0; }
+            from { display: block; opacity: 0; transition-duration: 2s; }
             to { display: flex; opacity: 1; }
         }",
-        &ComputedStyle::default(),
+        &base,
     );
-    assert_eq!(
-        moved(&timeline),
-        ["opacity"],
-        "what does not interpolate is left to the cascade"
-    );
+    assert_eq!(moved(&timeline), ["display", "opacity"]);
+    let sample_display = |t: f32| {
+        let mut s = base.clone();
+        for (seg, elapsed) in timeline.segments_at(t) {
+            sample(&mut s, &seg, elapsed);
+        }
+        s.display
+    };
+    assert_eq!(sample_display(0.49), crate::property::Display::Block);
+    assert_eq!(sample_display(0.50), crate::property::Display::Flex);
 }
 
 #[test]
@@ -394,4 +403,62 @@ fn important_declarations_are_ignored_and_transforms_filters_and_percentages_com
         ]
     );
     assert_eq!(style.filter.ops(), &[crate::property::FilterOp::Blur(4.0)]);
+}
+
+#[test]
+fn discrete_longhands_compile_flip_at_fifty_percent_and_preserve_underlying_ends() {
+    let base = ComputedStyle {
+        display: crate::property::Display::Block,
+        visibility: crate::property::Visibility::Visible,
+        text_align: crate::property::TextAlign::Left,
+        ..ComputedStyle::default()
+    };
+    let timeline = compiled(
+        "@keyframes flip { 50% { visibility: hidden; display: flex; text-align: center; } }",
+        &base,
+    );
+    assert_eq!(moved(&timeline), ["display", "visibility", "text-align"]);
+
+    let sample_at = |t: f32| {
+        let mut s = base.clone();
+        for (seg, elapsed) in timeline.segments_at(t) {
+            sample(&mut s, &seg, elapsed);
+        }
+        s
+    };
+
+    let early = sample_at(0.24);
+    assert_eq!(early.visibility, crate::property::Visibility::Visible);
+    assert_eq!(early.display, crate::property::Display::Block);
+    assert_eq!(early.text_align, crate::property::TextAlign::Left);
+
+    let mid_before = sample_at(0.25);
+    assert_eq!(mid_before.visibility, crate::property::Visibility::Hidden);
+    assert_eq!(mid_before.display, crate::property::Display::Flex);
+    assert_eq!(mid_before.text_align, crate::property::TextAlign::Center);
+
+    let mid_after = sample_at(0.74);
+    assert_eq!(mid_after.visibility, crate::property::Visibility::Hidden);
+    assert_eq!(mid_after.display, crate::property::Display::Flex);
+    assert_eq!(mid_after.text_align, crate::property::TextAlign::Center);
+
+    let late = sample_at(0.75);
+    assert_eq!(late.visibility, crate::property::Visibility::Visible);
+    assert_eq!(late.display, crate::property::Display::Block);
+    assert_eq!(late.text_align, crate::property::TextAlign::Left);
+
+    let border_tl = compiled(
+        "@keyframes bstyle { from { border-top-style: solid; } to { border-top-style: dashed; } }",
+        &base,
+    );
+    let mut before_half = base.clone();
+    for (seg, elapsed) in border_tl.segments_at(0.49) {
+        sample(&mut before_half, &seg, elapsed);
+    }
+    assert_eq!(before_half.border_style.top, crate::property::BorderStyle::Solid);
+    let mut at_half = base.clone();
+    for (seg, elapsed) in border_tl.segments_at(0.50) {
+        sample(&mut at_half, &seg, elapsed);
+    }
+    assert_eq!(at_half.border_style.top, crate::property::BorderStyle::Dashed);
 }

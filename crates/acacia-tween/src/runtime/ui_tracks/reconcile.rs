@@ -45,7 +45,7 @@ impl UiTrackBank {
         canvas: Entity,
         clock: crate::TweenClock,
         element: UiElementId,
-        reduced_motion: bool,
+        _reduced_motion: bool,
         suppressed: &[UiAnimTarget],
         candidates: &[UiTransitionCandidate],
     ) {
@@ -53,7 +53,7 @@ impl UiTrackBank {
             return;
         };
         if !self.canvases.contains_key(&canvas) {
-            if reduced_motion || candidates.is_empty() {
+            if candidates.is_empty() {
                 return;
             }
             let el_key = element_key(element);
@@ -96,27 +96,6 @@ impl UiTrackBank {
         let events = &mut self.event_scratch;
         let canvas_tracks = self.canvases.get_mut(&canvas).expect("checked");
         canvas_tracks.clock = clock;
-
-        if reduced_motion {
-            if let Some(existing) = canvas_tracks.transitions.remove(&el_key) {
-                events.clear();
-                for tr in existing {
-                    if tr.begun && !suppressed.contains(&tr.target) {
-                        let phase = if tr.finished() {
-                            UiEventPhase::End
-                        } else {
-                            UiEventPhase::Cancel
-                        };
-                        events.push((element, UiEventKey::transition(tr.event_property, phase)));
-                    }
-                }
-                if !events.is_empty() {
-                    backend.publish_motion_events(world, canvas, events);
-                }
-                canvas_tracks.pending_finalize.push(element);
-            }
-            return;
-        }
 
         let mut existing = canvas_tracks.transitions.remove(&el_key).unwrap_or_default();
         let mut next = Vec::with_capacity(candidates.len().max(existing.len()));
@@ -195,7 +174,7 @@ impl UiTrackBank {
                     };
                     events.push((element, UiEventKey::transition(active.event_property, phase)));
                 }
-                let current = active.value_at(active.local_elapsed());
+                let current = active.value_at(active.local_elapsed(), backend);
                 if &active.reversing_adjusted_start == new_val {
                     (current, active.end.clone(), active.reversing_shortening_factor_now())
                 } else {
@@ -254,7 +233,7 @@ impl UiTrackBank {
         canvas: Entity,
         clock: crate::TweenClock,
         element: UiElementId,
-        reduced_motion: bool,
+        _reduced_motion: bool,
         inputs: &[UiKeyframeTrackInput],
     ) {
         let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) else {
@@ -265,7 +244,7 @@ impl UiTrackBank {
             .canvases
             .get(&canvas)
             .is_some_and(|c| c.animations.contains_key(&el_key));
-        if (inputs.is_empty() || reduced_motion) && !has_existing {
+        if inputs.is_empty() && !has_existing {
             return;
         }
         self.canvases.entry(canvas).or_insert_with(|| super::CanvasTracks {
@@ -278,44 +257,43 @@ impl UiTrackBank {
 
         let previous = canvas_tracks.animations.remove(&el_key).unwrap_or_default();
         let mut running: Vec<Option<UiAnimationTrack>> = previous.into_iter().map(Some).collect();
-        let mut mounted = Vec::with_capacity(if reduced_motion { 0 } else { inputs.len() });
+        let mut mounted = Vec::with_capacity(inputs.len());
 
-        if !reduced_motion {
-            for input in inputs {
-                let track = match take_named(&mut running, &input.name) {
-                    Some(mut existing) => {
-                        existing.tracks = input.tracks.clone();
-                        existing.duration_secs = input.duration_secs;
-                        existing.delay_secs = input.delay_secs;
-                        existing.iteration_count = input.iteration_count;
-                        existing.direction = input.direction;
-                        existing.fill = input.fill;
-                        existing.play_state = input.play_state;
-                        existing.timing = input.timing;
-                        existing.needs_flush = true;
-                        existing
-                    }
-                    None => UiAnimationTrack {
-                        name: input.name.clone(),
-                        tracks: input.tracks.clone(),
-                        duration_secs: input.duration_secs,
-                        delay_secs: input.delay_secs,
-                        iteration_count: input.iteration_count,
-                        direction: input.direction,
-                        fill: input.fill,
-                        play_state: input.play_state,
-                        timing: input.timing,
-                        elapsed_secs: 0.0,
-                        settled: false,
-                        begun: false,
-                        ended: false,
-                        needs_flush: true,
-                        wrote_last_frame: false,
-                        costs_this_tick: false,
-                    },
-                };
-                mounted.push(track);
-            }
+        for input in inputs {
+            let track = match take_named(&mut running, &input.name) {
+                Some(mut existing) => {
+                    existing.tracks = input.tracks.clone();
+                    existing.duration_secs = input.duration_secs;
+                    existing.delay_secs = input.delay_secs;
+                    existing.iteration_count = input.iteration_count;
+                    existing.direction = input.direction;
+                    existing.fill = input.fill;
+                    existing.play_state = input.play_state;
+                    existing.timing = input.timing;
+                    existing.needs_flush = true;
+                    existing
+                }
+                None => UiAnimationTrack {
+                    name: input.name.clone(),
+                    tracks: input.tracks.clone(),
+                    duration_secs: input.duration_secs,
+                    delay_secs: input.delay_secs,
+                    iteration_count: input.iteration_count,
+                    direction: input.direction,
+                    fill: input.fill,
+                    play_state: input.play_state,
+                    timing: input.timing,
+                    elapsed_secs: 0.0,
+                    settled: false,
+                    begun: false,
+                    ended: false,
+                    last_iteration: 0,
+                    needs_flush: true,
+                    wrote_last_frame: false,
+                    costs_this_tick: false,
+                },
+            };
+            mounted.push(track);
         }
 
         let stopped_any = running.iter().any(Option::is_some);

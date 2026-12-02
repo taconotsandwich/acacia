@@ -433,7 +433,8 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
 #[test]
 fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
     use acacia_ui_api::motion::{
-        UiAnimTarget, UiCssPropertyWrite, UiKeyframeTrackInput, UiMotionHost, UiPropertyPort, UiTransitionCandidate,
+        UiAnimTarget, UiCssPropertyWrite, UiKeyframeTrackInput, UiMotionHost, UiPropertyPort, UiPropertyWriteLayer,
+        UiTransitionCandidate,
     };
     use std::sync::Mutex;
 
@@ -544,6 +545,7 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
         &[UiCssPropertyWrite {
             element: cov,
             target: track.target.clone(),
+            layer: UiPropertyWriteLayer::CssAnimation,
             value: Some(sampled),
             moving: true,
             damage: true,

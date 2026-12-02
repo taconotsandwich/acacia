@@ -132,7 +132,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     use acacia_ui_api::UiElementId;
     use acacia_ui_api::motion::{
         UiAnimTarget, UiCssPropertyWrite, UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiPropertyPort,
-        UiTransitionCandidate,
+        UiPropertyWriteLayer, UiTransitionCandidate,
     };
     use std::sync::Mutex;
 
@@ -240,6 +240,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
         &[UiCssPropertyWrite {
             element: box_el,
             target: UiAnimTarget::Longhand(acacia_ui_api::UiPropertyId::new(opacity())),
+            layer: UiPropertyWriteLayer::CssAnimation,
             value: Some(acacia_value::Value::Float(0.25)),
             moving: true,
             damage: false,

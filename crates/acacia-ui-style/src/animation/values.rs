@@ -273,18 +273,19 @@ pub(crate) fn color_or_current_write(field: &mut ColorOrCurrent, current: Color,
 }
 
 /// Interpolates two animated UI values according to `target`'s CSS rules.
-pub(crate) fn interpolate(target: &AnimationTarget, a: &Value, b: &Value, t: f32) -> Value {
-    let kind = target
-        .longhand()
-        .and_then(registry::descriptor)
-        .map_or(UiInterpolation::Discrete, |d| d.interpolation());
+pub fn interpolate(target: &AnimationTarget, a: &Value, b: &Value, t: f32) -> Value {
+    let AnimationTarget::Longhand(id) = target else {
+        return acacia_value::interpolate(a, b, t);
+    };
+    let kind = registry::descriptor(*id).map_or(UiInterpolation::Discrete, |d| d.interpolation());
     match kind {
         UiInterpolation::Transform => interpolate_transform(a, b, t),
         UiInterpolation::Filter => interpolate_filter(a, b, t),
         UiInterpolation::Shadow => interpolate_shadow(a, b, t),
         UiInterpolation::ClipPath => interpolate_clip_path(a, b, t),
         UiInterpolation::Vector => interpolate_vector(a, b, t),
-        UiInterpolation::Length | UiInterpolation::Number | UiInterpolation::Color | UiInterpolation::Discrete => {
+        UiInterpolation::Discrete => step(a, b, t),
+        UiInterpolation::Length | UiInterpolation::Number | UiInterpolation::Color => {
             interpolate_scalar_or_length(a, b, t)
         }
     }

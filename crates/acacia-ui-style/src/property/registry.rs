@@ -384,6 +384,27 @@ impl UiPropertyDescriptor {
         }
     }
 
+    /// This longhand's current value encoded for `@keyframes` playback,
+    /// including discrete longhands (which stay `None` for transitions).
+    pub fn keyframe_value(&self, style: &ComputedStyle) -> Option<Value> {
+        if self.interpolation() != UiInterpolation::Discrete {
+            self.animatable_value(style)
+        } else {
+            self.computed_declaration(style)
+                .and_then(|decl| crate::animation::discrete::encode_property(&decl))
+        }
+    }
+
+    /// Write a sampled `@keyframes` value onto `style`, handling both
+    /// continuously interpolated and 50%-flipped discrete longhands.
+    pub fn set_keyframe_value(&self, style: &mut ComputedStyle, value: &Value) {
+        if self.interpolation() != UiInterpolation::Discrete {
+            self.set_animatable_value(style, value);
+        } else if let Some(decl) = crate::animation::discrete::decode_property(value) {
+            self.apply(style, &decl);
+        }
+    }
+
     /// The canonical declaration representing this longhand's initial value.
     pub(crate) fn initial_property(&self) -> CssProperty {
         (self

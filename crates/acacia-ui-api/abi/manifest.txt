@@ -9,7 +9,7 @@
 
 schema_version 1
 types 162
-events 44
+events 45
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -1077,6 +1077,7 @@ event Transition Start payload=None
 event Transition End payload=None
 event Transition Cancel payload=None
 event Animation Start payload=None
+event Animation Update payload=None
 event Animation End payload=None
 event Animation Cancel payload=None
 event Layout End payload=None

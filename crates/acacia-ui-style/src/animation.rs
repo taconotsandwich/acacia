@@ -8,6 +8,7 @@
 //! value only through [`sample`], so there is one interpolator and one damage
 //! path for every animated property.
 
+pub(crate) mod discrete;
 mod effects;
 pub mod timeline;
 mod transform;
@@ -20,6 +21,7 @@ use acacia_value::Value;
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
 pub(crate) use effects::filter_list_to_animatable;
+pub use values::interpolate;
 pub(crate) use values::{color_or_current_read, color_or_current_write};
 
 /// A computed-style value an animation or transition can read and write.
@@ -174,7 +176,7 @@ pub fn sample(style: &mut ComputedStyle, segment: &Segment, elapsed_secs: f32) -
                     running: false,
                 };
             };
-            row.set_animatable_value(style, &value);
+            row.set_keyframe_value(style, &value);
             if row.damage().contains(UiDamage::COMPOSITE)
                 && let Value::Float(multiplier) = value
             {

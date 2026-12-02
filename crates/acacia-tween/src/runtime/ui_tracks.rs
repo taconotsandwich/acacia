@@ -9,7 +9,8 @@ use acacia_ecs::World;
 use acacia_ui_api::action::{UiEventKey, UiEventPhase};
 use acacia_ui_api::motion::{
     UiAnimTarget, UiCssPropertyWrite, UiFillMode, UiIterationCount, UiKeyframeTrackInput, UiMotionHost, UiPlayState,
-    UiPlaybackDirection, UiPropertyBackend, UiPropertyPort, UiPropertyTrackCurve, UiTransitionCandidate,
+    UiPlaybackDirection, UiPropertyBackend, UiPropertyPort, UiPropertyTrackCurve, UiPropertyWriteLayer,
+    UiTransitionCandidate,
 };
 use acacia_ui_api::{UiElementId, UiPropertyId};
 use acacia_value::Value;
@@ -155,6 +156,7 @@ pub(crate) struct UiAnimationTrack {
     pub(crate) settled: bool,
     pub(crate) begun: bool,
     pub(crate) ended: bool,
+    pub(crate) last_iteration: u64,
     pub(crate) needs_flush: bool,
     pub(crate) wrote_last_frame: bool,
     pub(crate) costs_this_tick: bool,
@@ -200,7 +202,19 @@ impl UiAnimationTrack {
         self.begun && !self.ended
     }
 
-    fn sample_track(&self, track: &UiPropertyTrackCurve, progress: f32) -> Value {
+    pub(crate) fn completed_iteration(&self) -> u64 {
+        if self.duration_secs <= 0.0 {
+            return 0;
+        }
+        let local = (self.elapsed_secs - self.delay_secs).max(0.0);
+        if self.running_at(self.elapsed_secs) {
+            (local / self.duration_secs).floor().max(0.0) as u64
+        } else {
+            self.last_run().0.max(0.0) as u64
+        }
+    }
+
+    fn sample_track(&self, track: &UiPropertyTrackCurve, progress: f32, backend: &dyn UiPropertyBackend) -> Value {
         let keys = track.curve.as_keys().unwrap_or(&[]);
         if keys.is_empty() {
             return Value::from_f32(0.0);
@@ -215,7 +229,7 @@ impl UiAnimationTrack {
             1.0
         };
         let eased = start.ease.unwrap_or(self.timing).evaluate(t);
-        acacia_value::interpolate(&start.value, &end.value, eased)
+        backend.interpolate_target(&track.target, &start.value, &end.value, eased)
     }
 
     fn last_run(&self) -> (f32, f32) {
@@ -285,12 +299,12 @@ impl UiTransitionTrack {
         }
     }
 
-    pub(crate) fn value_at(&self, local_elapsed: f32) -> Value {
+    pub(crate) fn value_at(&self, local_elapsed: f32, backend: &dyn UiPropertyBackend) -> Value {
         if local_elapsed < 0.0 {
             return self.start.clone();
         }
         let eased = self.timing.evaluate(self.progress(local_elapsed));
-        acacia_value::interpolate(&self.start, &self.end, eased)
+        backend.interpolate_target(&self.target, &self.start, &self.end, eased)
     }
 
     pub(crate) fn reversing_shortening_factor_now(&self) -> f32 {
@@ -312,6 +326,7 @@ pub(crate) struct CanvasTracks {
 
 struct ElementPropState {
     target: UiAnimTarget,
+    layer: UiPropertyWriteLayer,
     value: Option<Value>,
     baseline: Option<Value>,
     moving: bool,
@@ -584,14 +599,23 @@ impl UiTrackBank {
                             && !backend.is_immediate_suppressed(world, canvas, element, &curve.target)
                     });
                 if reports {
+                    let iter_now = anim.completed_iteration();
                     let starts = !anim.begun && anim.elapsed_secs >= anim.delay_secs;
-                    anim.begun |= starts;
-                    let ends = anim.begun && !anim.ended && !anim.running_at(anim.elapsed_secs);
-                    anim.ended |= ends;
                     if starts {
+                        anim.begun = true;
+                        anim.last_iteration = iter_now;
                         self.event_scratch
                             .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Start)));
                     }
+                    if anim.begun && !anim.ended && iter_now > anim.last_iteration {
+                        for _ in anim.last_iteration..iter_now {
+                            self.event_scratch
+                                .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Update)));
+                        }
+                        anim.last_iteration = iter_now;
+                    }
+                    let ends = anim.begun && !anim.ended && !anim.running_at(anim.elapsed_secs);
+                    anim.ended |= ends;
                     if ends {
                         self.event_scratch
                             .push((element, UiEventKey::animation(&anim.name, UiEventPhase::End)));
@@ -622,6 +646,7 @@ impl UiTrackBank {
                             None => {
                                 self.prop_scratch.push(ElementPropState {
                                     target: track.target.clone(),
+                                    layer: UiPropertyWriteLayer::CssAnimation,
                                     value: None,
                                     baseline: None,
                                     moving: false,
@@ -635,7 +660,8 @@ impl UiTrackBank {
                             slot.baseline = track.baseline.clone();
                         }
                         if let Some(p) = progress {
-                            slot.value = Some(anim.sample_track(track, p));
+                            slot.value = Some(anim.sample_track(track, p, backend));
+                            slot.layer = UiPropertyWriteLayer::CssAnimation;
                             slot.moving |= moving;
                             slot.damage |= anim.costs_this_tick || restyled;
                             slot.restoring_after_write = false;
@@ -666,16 +692,17 @@ impl UiTrackBank {
                     return tr.local_elapsed() < tr.duration_secs;
                 }
                 let local = tr.local_elapsed();
-                let begins = !tr.begun && local >= 0.0;
+                let begins = !tr.begun;
                 tr.begun |= begins;
                 let still_running = local < 0.0 || tr.progress(local) < 1.0;
-                let value = tr.value_at(local);
+                let value = tr.value_at(local, backend);
 
                 let slot = match self.prop_scratch.iter().position(|p| p.target == tr.target) {
                     Some(pos) => &mut self.prop_scratch[pos],
                     None => {
                         self.prop_scratch.push(ElementPropState {
                             target: tr.target.clone(),
+                            layer: UiPropertyWriteLayer::CssTransition,
                             value: None,
                             baseline: None,
                             moving: false,
@@ -685,6 +712,7 @@ impl UiTrackBank {
                         self.prop_scratch.last_mut().expect("pushed")
                     }
                 };
+                slot.layer = UiPropertyWriteLayer::CssTransition;
                 slot.value = Some(value);
                 slot.moving = still_running;
                 slot.damage = true;
@@ -720,16 +748,16 @@ impl UiTrackBank {
                 self.write_scratch.push(UiCssPropertyWrite {
                     element,
                     target: state.target.clone(),
+                    layer: state.layer,
                     value: Some(value.clone()),
                     moving: state.moving,
                     damage: state.damage,
                 });
-            } else if state.baseline.is_some()
-                || (state.restoring_after_write && matches!(state.target, UiAnimTarget::MaterialProperty(_)))
-            {
+            } else if state.baseline.is_some() || state.restoring_after_write {
                 self.write_scratch.push(UiCssPropertyWrite {
                     element,
                     target: state.target.clone(),
+                    layer: state.layer,
                     value: state.baseline.clone(),
                     moving: false,
                     damage: state.restoring_after_write,
