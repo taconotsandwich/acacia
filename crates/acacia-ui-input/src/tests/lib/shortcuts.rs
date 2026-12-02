@@ -404,3 +404,43 @@ fn a_released_chord_publishes_the_modifiers_held_at_its_key_press() {
             .modifiers
             .contains(acacia_ui_api::UiActionModifiers::CONTROL)));
 }
+
+#[test]
+fn data_shortcut_on_text_input_focuses_with_keyboard_modality_and_selects_all() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#other { position: absolute; left: 0; top: 0; width: 100px; height: 24px; }
+#search { position: absolute; left: 0; top: 30px; width: 120px; height: 24px; }
+</style></head><body><button id="other">Go</button>
+<input id="search" value="hello" data-shortcut="ctrl+KeyF"></body></html>"#;
+    let (mut world, entity) = navigation_world(doc);
+    let other = node_index(&world, entity, "#other");
+    let search = node_index(&world, entity, "#search");
+
+    click_at(&mut world, [20.0, 10.0]);
+    assert_eq!(focused(&world, entity), Some(other));
+
+    hold_keys(&mut world, &["ControlLeft", "KeyF"]);
+    assert_eq!(focused(&world, entity), Some(search));
+    assert_eq!(
+        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        vec![(entity, other)]
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Focus, UiEventPhase::Start)),
+        vec![(entity, search)]
+    );
+    {
+        let state = canvas(&world, entity);
+        assert!(state.focus_visible, "shortcut focuses TextInput with keyboard modality");
+        assert_eq!(state.selection().range(), 0..5, "shortcut selects all existing text");
+    }
+    hold_keys(&mut world, &[]);
+
+    type_text(&mut world, PRIMARY_WINDOW_ID, "ok");
+    assert_eq!(
+        canvas(&world, entity).direct_text_content(search).as_deref(),
+        Some("ok"),
+        "typing replaces the selected text"
+    );
+}

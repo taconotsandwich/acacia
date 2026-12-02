@@ -112,6 +112,9 @@ fn apply(
             }
         }
         WindowAccessibilityRequest::Invoke => {
+            if covered && control_kind(state.view(), node) == Some(ControlKind::TextInput) {
+                return;
+            }
             invoke(state, stream, entity, window, modifiers, node);
         }
         WindowAccessibilityRequest::SetValue(value) => {

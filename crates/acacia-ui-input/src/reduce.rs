@@ -11,58 +11,74 @@ use acacia_ui_style::StateReach;
 
 use super::*;
 
-/// What a press at `from` clicks once it lets go: the nearest control or
-/// `data-action` owner it is part of, so a press on a button's label that lets
-/// go over its icon clicks the button, or `from` itself, part of neither. A
-/// split view holds its panes rather than being made of them, so what they
-/// hold is no part of it.
-pub(crate) fn click_owner(view: MountedDom<'_>, from: u32) -> u32 {
+/// The nearest control or `data-action` owner whose containment boundary `from`
+/// sits inside, if any. A split view holds its panes rather than being made of
+/// them, so what they hold is no part of it.
+pub(crate) fn click_owner_requiring_containment(view: MountedDom<'_>, from: u32) -> Option<u32> {
     let mut current = Some(from);
     while let Some(node) = current {
         let control = control_kind(view, node).filter(|kind| *kind != ControlKind::SplitView);
         if control.is_some() || view.node(node).attribute("data-action").is_some() {
-            return node;
-        }
-        current = view.parent(node);
-    }
-    from
-}
-
-/// The element a press at `from` focuses, if the press moves focus at all.
-///
-/// Slint's focus rules: a press focuses what takes focus on a click -- a text
-/// field, a slider, a select, an element written to hold focus -- and nothing
-/// else. Its buttons, toggles, radios and tabs keep their focus scope out of
-/// the press, so a press on one moves focus nowhere, and a press on an open
-/// popup moves it to nothing the popup was written inside. Where nothing takes
-/// focus, it stays where it was: a press never clears it.
-///
-/// An element written `focusable="false"` takes the press the way Slint's
-/// touch area does, so the press reaches no focus scope it sits in either.
-pub(crate) fn press_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
-    let mut current = Some(from);
-    while let Some(node) = current {
-        if matches!(
-            control_kind(view, node),
-            Some(
-                ControlKind::Button
-                    | ControlKind::Toggle
-                    | ControlKind::Radio
-                    | ControlKind::Tab
-                    | ControlKind::FoldoutHeader
-            )
-        ) {
-            return None;
-        }
-        if focus::is_focusable(view, node) {
             return Some(node);
-        }
-        if focus::written_unfocusable(view, node) || view.is_open_popup(node) {
-            return None;
         }
         current = view.parent(node);
     }
     None
+}
+
+/// The lowest common element ancestor containing both `a` and `b` in the
+/// mounted DOM, if both share an element ancestor.
+pub(crate) fn lowest_common_ancestor(view: MountedDom<'_>, a: u32, b: u32) -> Option<u32> {
+    let mut ancestors = Vec::new();
+    let mut current = Some(a);
+    while let Some(node) = current {
+        if view.node(node).is_element() {
+            ancestors.push(node);
+        }
+        current = view.parent(node);
+    }
+    let mut current = Some(b);
+    while let Some(node) = current {
+        if view.node(node).is_element() && ancestors.contains(&node) {
+            return Some(node);
+        }
+        current = view.parent(node);
+    }
+    None
+}
+
+/// What a pointer press at `from` should do to keyboard focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PressFocus {
+    /// Focus this element with pointer modality.
+    Focus(u32),
+    /// Preserve existing focus (explicit `focusable="false"` or inside an open
+    /// popup, so toolbar buttons and popup items do not steal focus).
+    Preserve,
+    /// Neither `from` nor any ancestor accepts focus, so a primary press
+    /// clears focus on an unlocked window.
+    Blur,
+}
+
+/// How a press at `from` affects keyboard focus:
+/// - Any enabled focusable control (including buttons, toggles, radios, tabs,
+///   and foldout headers) or focusable element focuses with pointer modality.
+/// - An element written `focusable="false"` or an open popup boundary stops
+///   the walk and preserves the current focus.
+/// - Reaching the root without encountering a focusable or focus-preserving
+///   element blurs focus on a primary press.
+pub(crate) fn press_focus(view: MountedDom<'_>, from: u32) -> PressFocus {
+    let mut current = Some(from);
+    while let Some(node) = current {
+        if focus::is_focusable(view, node) {
+            return PressFocus::Focus(node);
+        }
+        if focus::written_unfocusable(view, node) || view.is_open_popup(node) {
+            return PressFocus::Preserve;
+        }
+        current = view.parent(node);
+    }
+    PressFocus::Blur
 }
 
 /// Recompute every node's interaction state from what the pointer and focus

@@ -1,11 +1,12 @@
-// Where a press puts focus. Slint moves focus on a press only to what takes it
-// on a click -- a text field, a slider, a select, an element written to hold
-// focus -- and never clears it: its buttons, check boxes, radios and tabs keep
-// their focus scope out of the press, and a press nothing takes focus from
-// leaves focus where it was.
+// Where a press puts focus. Web pointer focus moves on press to any enabled
+// focusable control or element (`focus` = true, `focus-visible` = false
+// except on text fields) and blurs on a primary press landing on an
+// unfocusable region, while explicit `focusable="false"` and open popups
+// preserve the existing focus.
 
 use super::*;
 use acacia_ui_mount::popup::UiPopupBehavior;
+use acacia_ui_style::PseudoState;
 
 /// One of each kind of thing a press can land on, down the left of the canvas,
 /// a plain box at the top right and bare body under it. `#menu` is written
@@ -51,50 +52,76 @@ fn field_focused() -> (World, acacia_core::Entity, u32) {
 }
 
 #[test]
-fn a_press_on_a_button_or_a_toggle_leaves_focus_where_it_was() {
-    let (mut world, canvas, field) = field_focused();
-    let button = node_index(&world, canvas, "#button");
+fn a_press_on_a_button_or_a_toggle_focuses_it_with_pointer_modality() {
+    let (mut world, entity, field) = field_focused();
+    let button = node_index(&world, entity, "#button");
+    let toggle = node_index(&world, entity, "#toggle");
 
     press_at(&mut world, ON_BUTTON);
     assert_eq!(
-        focused(&world, canvas),
-        Some(field),
-        "a button takes no focus from a press, so the field keeps it"
+        focused(&world, entity),
+        Some(button),
+        "a press focuses a focusable button"
     );
     assert_eq!(
         addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
-        Vec::new(),
-        "nothing lost focus"
+        vec![(entity, field)],
+        "the previous field blurs"
     );
+    assert_eq!(
+        addressed(&world, (UiEventId::Focus, UiEventPhase::Start)),
+        vec![(entity, button)],
+        "the button receives Focus::Start"
+    );
+    {
+        let state = canvas(&world, entity);
+        let button_pseudo = state.nodes[button as usize].pseudo_state;
+        assert!(button_pseudo.contains(PseudoState::FOCUS));
+        assert!(!button_pseudo.contains(PseudoState::FOCUS_VISIBLE));
+        assert!(!state.focus_visible);
+    }
+
     release_at(&mut world, ON_BUTTON);
     assert_eq!(
         addressed(&world, (UiEventId::Click, UiEventPhase::End)),
-        vec![(canvas, button)],
+        vec![(entity, button)],
         "the button is still clicked"
     );
 
     click_at(&mut world, ON_TOGGLE);
     assert_eq!(
-        focused(&world, canvas),
-        Some(field),
-        "a toggle takes no focus from a press either"
+        focused(&world, entity),
+        Some(toggle),
+        "a toggle also focuses from a pointer press"
     );
 }
 
 #[test]
-fn a_press_on_what_holds_no_focus_leaves_focus_where_it_was() {
-    let (mut world, canvas, field) = field_focused();
-
+fn a_press_on_what_holds_no_focus_blurs_focus() {
     for at in [ON_PLAIN, ON_NOTHING] {
+        let (mut world, canvas, field) = field_focused();
+
         press_at(&mut world, at);
         assert_eq!(
             focused(&world, canvas),
-            Some(field),
-            "a press nothing takes focus from does not clear it"
+            None,
+            "a primary press on non-focusable background clears focus"
         );
-        assert_eq!(addressed(&world, (UiEventId::Focus, UiEventPhase::End)), Vec::new());
+        assert_eq!(
+            addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+            vec![(canvas, field)]
+        );
+        assert_eq!(addressed(&world, (UiEventId::Focus, UiEventPhase::Start)), Vec::new());
         release_at(&mut world, at);
     }
+
+    let (mut world, canvas, field) = field_focused();
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_PLAIN, &["RightButton"]);
+    assert_eq!(
+        focused(&world, canvas),
+        Some(field),
+        "a secondary press on non-focusable background preserves focus"
+    );
 }
 
 #[test]
@@ -213,4 +240,44 @@ fn canvas_text(world: &World, canvas: acacia_core::Entity, node: u32) -> Option<
         .resource::<UiDocumentStore>()
         .get(canvas)
         .and_then(|state| state.direct_text_content(node))
+}
+
+#[test]
+fn a_primary_press_on_empty_space_blurs_another_canvas_while_focusable_false_preserves_it() {
+    let front_doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; visibility: hidden; }
+#empty { position: absolute; left: 0; top: 0; width: 100px; height: 40px; visibility: visible; }
+#quiet { position: absolute; left: 100px; top: 0; width: 100px; height: 40px; visibility: visible; }
+</style></head><body><div id="empty"></div><button id="quiet" focusable="false"></button></body></html>"#;
+    let back_doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#field { position: absolute; left: 0; top: 60px; width: 120px; height: 20px; }
+</style></head><body><input id="field" value="abc"></input></body></html>"#;
+    let (mut world, front) = navigation_world(front_doc);
+    let back = mount_routed_canvas(&mut world, back_doc, PRIMARY_WINDOW_ID, -1);
+    settle_documents(&mut world);
+    let field = node_index(&world, back, "#field");
+
+    click_at(&mut world, [20.0, 70.0]);
+    assert_eq!(focused(&world, back), Some(field));
+
+    click_at(&mut world, [150.0, 20.0]);
+    assert_eq!(
+        focused(&world, back),
+        Some(field),
+        "focusable=false on another canvas preserves existing focus"
+    );
+
+    press_at(&mut world, [20.0, 20.0]);
+    assert_eq!(
+        focused(&world, back),
+        None,
+        "primary press on empty div blurs another canvas"
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        vec![(back, field)]
+    );
+    release_at(&mut world, [20.0, 20.0]);
+    let _ = front;
 }

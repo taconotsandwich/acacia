@@ -131,8 +131,8 @@ fn a_press_on_one_window_leaves_what_another_window_has_focused_alone() {
     pointer_on(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &["LeftButton"]);
     assert_eq!(
         canvas(&world, on_primary).focused_node,
-        Some(first),
-        "a press on empty space leaves the field focused, as Slint's does"
+        None,
+        "a primary press on empty space blurs focus on that window"
     );
     assert_eq!(
         canvas(&world, on_second).focused_node,

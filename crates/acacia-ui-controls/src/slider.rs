@@ -46,36 +46,89 @@ pub fn fraction_from_pointer(pointer: f32, track_start: f32, track_len: f32, kno
     }
 }
 
-/// Pointer position mapped straight to a clamped value: `fraction_from_pointer`
-/// composed with `value_at_fraction` over the normalized range.
-pub fn value_from_pointer(pointer: f32, track_start: f32, track_len: f32, knob: f32, min: f32, max: f32) -> f32 {
-    let (min, max) = normalize(min, max);
-    let fraction = fraction_from_pointer(pointer, track_start, track_len, knob);
-    value_at_fraction(min, max, fraction)
+/// Parse an authored `step` attribute: `"any"` (case-insensitive) or omitted,
+/// invalid, or non-positive values yield `None` (continuous pointer drag and
+/// percentage keyboard steps); a finite positive number yields `Some(step)`.
+pub fn parse_step(raw: Option<&str>) -> Option<f32> {
+    let raw = raw?.trim();
+    if raw.eq_ignore_ascii_case("any") {
+        return None;
+    }
+    crate::parse_value(raw).filter(|&step| step > 0.0)
 }
 
-/// Keyboard step: `Increment`/`Decrement` move +/-1% of the span,
-/// `PageIncrement`/`PageDecrement` +/-10%, `Home`/`End` jump to the bounds.
-/// `f64` intermediates; the result is clamped into the normalized range and a
-/// degenerate span yields `min`.
-pub fn step_value(value: f32, min: f32, max: f32, op: StepOp) -> f32 {
+fn normalize_zero(value: f32) -> f32 {
+    if value == 0.0 { 0.0 } else { value }
+}
+
+/// Snap `raw` to `min + round((raw - min) / step) * step`, clamped to
+/// `[min, max]`. Non-finite or non-positive `step` clamps without snapping.
+pub fn snap_step(raw: f32, min: f32, max: f32, step: f32) -> f32 {
     let (min, max) = normalize(min, max);
-    let min = f64::from(min);
-    let max = f64::from(max);
-    let span = max - min;
-    if span <= 0.0 {
-        return min as f32;
+    if !raw.is_finite() {
+        return normalize_zero(min);
     }
-    let value = f64::from(value);
-    let stepped = match op {
-        StepOp::Increment => value + span * 0.01,
-        StepOp::Decrement => value - span * 0.01,
-        StepOp::PageIncrement => value + span * 0.10,
-        StepOp::PageDecrement => value - span * 0.10,
-        StepOp::Home => min,
-        StepOp::End => max,
+    let min_f64 = f64::from(min);
+    let max_f64 = f64::from(max);
+    let raw_f64 = f64::from(raw);
+    let step_f64 = f64::from(step);
+    let snapped = if step_f64.is_finite() && step_f64 > 0.0 {
+        let index = ((raw_f64 - min_f64) / step_f64).round();
+        min_f64 + index * step_f64
+    } else {
+        raw_f64
     };
-    stepped.clamp(min, max) as f32
+    normalize_zero(snapped.clamp(min_f64, max_f64) as f32)
+}
+
+/// Pointer position mapped straight to a clamped value: `fraction_from_pointer`
+/// composed with `value_at_fraction` over the normalized range, optionally
+/// snapped to `min + k * step` when a positive finite `step` is set.
+pub fn value_from_pointer(
+    pointer: f32,
+    track_start: f32,
+    track_len: f32,
+    knob: f32,
+    min: f32,
+    max: f32,
+    step: Option<f32>,
+) -> f32 {
+    let (min, max) = normalize(min, max);
+    let fraction = fraction_from_pointer(pointer, track_start, track_len, knob);
+    let raw = value_at_fraction(min, max, fraction);
+    match step.filter(|&s| s.is_finite() && s > 0.0) {
+        Some(step) => snap_step(raw, min, max, step),
+        None => normalize_zero(raw),
+    }
+}
+
+/// Keyboard step: when a finite positive `step` is present,
+/// `Increment`/`Decrement` move +/-`step` and `PageIncrement`/`PageDecrement`
+/// move +/-`10 * step`; otherwise they move +/-1% and +/-10% of the span.
+/// `Home`/`End` jump to the bounds. `f64` intermediates; the result is clamped
+/// into the normalized range and a degenerate span yields `min`.
+pub fn step_value(value: f32, min: f32, max: f32, step: Option<f32>, op: StepOp) -> f32 {
+    let (min, max) = normalize(min, max);
+    let min_f64 = f64::from(min);
+    let max_f64 = f64::from(max);
+    let span = max_f64 - min_f64;
+    if span <= 0.0 {
+        return normalize_zero(min);
+    }
+    let value = if value.is_finite() { f64::from(value) } else { min_f64 };
+    let (single, page) = match step.filter(|&s| s.is_finite() && s > 0.0).map(f64::from) {
+        Some(step) => (step, step * 10.0),
+        None => (span * 0.01, span * 0.10),
+    };
+    let stepped = match op {
+        StepOp::Increment => value + single,
+        StepOp::Decrement => value - single,
+        StepOp::PageIncrement => value + page,
+        StepOp::PageDecrement => value - page,
+        StepOp::Home => min_f64,
+        StepOp::End => max_f64,
+    };
+    normalize_zero(stepped.clamp(min_f64, max_f64) as f32)
 }
 
 #[cfg(test)]

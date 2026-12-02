@@ -37,11 +37,6 @@ pub fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() 
     assert!(!controls::panels::expanded(canvas(&world, entity).view(), fold));
     settle_documents(&mut world);
     assert_eq!(canvas(&world, entity).style(content).display, Display::None);
-    // The press left focus where it was, as Slint's does; Tab brings it to
-    // the header past the chosen tab and its content.
-    for _ in 0..3 {
-        tab_key(&mut world);
-    }
     assert_eq!(focused(&world, entity), Some(header));
     hold_keys(&mut world, &["Space"]);
     assert!(controls::panels::expanded(canvas(&world, entity).view(), fold));

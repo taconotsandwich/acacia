@@ -102,6 +102,6 @@ pub(super) fn keyboard(state: &mut MountedUiInstance, keyboard: &UiInputKeyStep)
         op
     };
     let (min, max) = split::range(state, owner);
-    let value = acacia_ui_controls::step_value(super::controls::control_value(state.view(), owner), min, max, op);
+    let value = acacia_ui_controls::step_value(super::controls::control_value(state.view(), owner), min, max, None, op);
     split::set_value(state, owner, value).map(|value| (owner, value))
 }

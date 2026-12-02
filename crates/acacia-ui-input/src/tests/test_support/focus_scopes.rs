@@ -12,8 +12,8 @@ pub fn an_element_written_focusable_takes_focus_from_a_press() {
     click_at(&mut world, BELOW_EVERYTHING);
     assert_eq!(
         focused(&world, canvas),
-        Some(page),
-        "a press on something that takes no focus should leave it where it was"
+        None,
+        "a primary press on empty body blurs focus"
     );
 }
 
