@@ -378,6 +378,22 @@ pub fn focus_loss(fixture: &mut Fixture) {
                 .world
                 .resource::<acacia_ui_input::UiPointerCapture>()
                 .bound_on(SECONDARY)
+                .any(|(id, canvas, _)| id == UiPointerId::new(pointer.0 + 1) && canvas == fixture.secondary)
+        );
+        fixture.frame(&[(
+            SECONDARY,
+            WindowEventKind::PointerLeft {
+                pointer,
+                ends_press: false,
+            },
+        )]);
+        assert_no_activation(fixture);
+        assert!(
+            fixture
+                .app
+                .world
+                .resource::<acacia_ui_input::UiPointerCapture>()
+                .bound_on(SECONDARY)
                 .next()
                 .is_none()
         );
@@ -386,7 +402,10 @@ pub fn focus_loss(fixture: &mut Fixture) {
         fixture.frame(&[(SECONDARY, button(pointer, kind, false))]);
         assert_no_activation(fixture);
 
-        fixture.frame(&[(SECONDARY, button(pointer, kind, true))]);
+        fixture.frame(&[
+            (SECONDARY, moved(pointer, kind, at)),
+            (SECONDARY, button(pointer, kind, true)),
+        ]);
         fixture.frame(&[(SECONDARY, button(pointer, kind, false))]);
         assert_eq!(
             fixture
