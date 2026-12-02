@@ -1,0 +1,828 @@
+//! Canonical CSS stacking contexts, Appendix E 7-step paint order, and clip
+//! chains shared between drawing and hit testing so visual paint and pointer
+//! hit testing agree in every case.
+
+use std::collections::HashMap;
+
+use acacia_ui_api::UiBlendMode;
+use acacia_ui_layout::LayoutTree;
+use acacia_ui_paint::ClipShape;
+use acacia_ui_style::{
+    BackgroundImage, ClipPath, ComputedStyle, Display, Float, Isolation, MaterialSource, Perspective, Position,
+    PseudoElement, Scale, Translate, ZIndex,
+};
+
+use super::clip_path::{clip_path_shape, transform_clip_shape};
+use super::resolve_lp;
+use crate::canvas_state::InlineLayoutState;
+use crate::mounted::MountedDom;
+use crate::mounted::generated::GeneratedBoxes;
+use crate::systems::coordinates::{ChildSpace, NodeCoordinates, node_coordinates};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveClip {
+    pub owner_depth: usize,
+    pub shape: ClipShape,
+}
+
+#[derive(Debug, Clone)]
+pub struct NodePlacement {
+    pub idx: u32,
+    pub coordinates: NodeCoordinates,
+    pub local_clips: Vec<ClipShape>,
+    pub content_clips: Vec<ClipShape>,
+    pub reachable: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct GeneratedBoxPlacement {
+    pub owner: u32,
+    pub slot: PseudoElement,
+    pub owner_coordinates: NodeCoordinates,
+    pub clips: Vec<ClipShape>,
+}
+
+#[derive(Debug, Clone)]
+pub enum BlockEntry {
+    Element(NodePlacement),
+    Generated(GeneratedBoxPlacement),
+}
+
+#[derive(Debug, Clone)]
+pub enum InlineEntry {
+    OwnerDirectText(NodePlacement),
+    TextNode(NodePlacement),
+    InlineElement {
+        node: NodePlacement,
+        children: Vec<InlineEntry>,
+    },
+    AtomicInline(PaintScope),
+    Generated(GeneratedBoxPlacement),
+}
+
+#[derive(Debug, Clone)]
+pub enum Step6Entry {
+    Positioned(Box<PaintScope>),
+    StackingContext(Box<StackingContextPlan>),
+}
+
+/// Borrowed per-canvas inputs required to build an Appendix E stacking-context plan.
+pub struct StackingSources<'a> {
+    pub tree: MountedDom<'a>,
+    pub layout_tree: &'a LayoutTree,
+    pub inline_layout: &'a InlineLayoutState,
+    pub generated: Option<&'a GeneratedBoxes>,
+    pub compositor_opacity: Option<&'a HashMap<u32, f32>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct StackingChild {
+    pub z_index: i32,
+    pub seq: usize,
+    pub plan: StackingContextPlan,
+}
+
+#[derive(Debug, Clone)]
+pub struct PaintScope {
+    pub root: NodePlacement,
+    pub blocks: Vec<BlockEntry>,
+    pub floats: Vec<PaintScope>,
+    pub inlines: Vec<InlineEntry>,
+    pub step6: Vec<Step6Entry>,
+}
+
+#[derive(Debug, Clone)]
+pub struct StackingContextPlan {
+    pub parent_clips: Vec<ClipShape>,
+    pub clip_path: Option<ClipShape>,
+    pub scope: PaintScope,
+    pub neg_stacking: Vec<StackingChild>,
+    pub pos_stacking: Vec<StackingChild>,
+}
+
+/// Effective opacity for `idx`, preferring compositor override if active.
+pub fn effective_opacity(style: &ComputedStyle, compositor_opacity: Option<&HashMap<u32, f32>>, idx: u32) -> f32 {
+    compositor_opacity
+        .and_then(|map| map.get(&idx).copied())
+        .unwrap_or(style.opacity)
+}
+
+/// Whether `style` carries any non-`none` transform or individual transform.
+pub fn has_non_identity_transform(style: &ComputedStyle) -> bool {
+    !style.transform.is_none()
+        || style.translate != Translate::default()
+        || style.scale != Scale::default()
+        || style.rotate.radians() != 0.0
+}
+
+/// Whether `style` establishes a containing block for `position: fixed`.
+pub fn establishes_fixed_containing_block(style: &ComputedStyle) -> bool {
+    has_non_identity_transform(style)
+        || style.perspective != Perspective::None
+        || !style.filter.is_none()
+        || !style.backdrop_filter.is_none()
+}
+
+/// Whether `style` establishes a containing block for `position: absolute`.
+pub fn establishes_abs_containing_block(style: &ComputedStyle) -> bool {
+    style.position != Position::Static || establishes_fixed_containing_block(style)
+}
+
+/// Walk past `display: contents` wrappers to inspect the effective layout parent.
+pub fn is_flex_or_grid_item(tree: MountedDom<'_>, idx: u32) -> bool {
+    let mut current = tree.parent(idx);
+    while let Some(parent_idx) = current {
+        let style = tree.style(parent_idx);
+        if style.display == Display::Contents {
+            current = tree.parent(parent_idx);
+            continue;
+        }
+        return matches!(
+            style.display,
+            Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
+        );
+    }
+    false
+}
+
+/// Effective CSS `z-index`, ignoring `z-index` on static non-flex/grid items.
+pub fn effective_z_index(style: &ComputedStyle, in_flex_or_grid: bool) -> Option<i32> {
+    if style.position == Position::Static && !in_flex_or_grid {
+        return None;
+    }
+    match style.z_index {
+        ZIndex::Auto => None,
+        ZIndex::Integer(value) => Some(value),
+    }
+}
+
+/// Whether `style` triggers a CSS Backdrop Root boundary.
+pub fn is_backdrop_root(style: &ComputedStyle, opacity: f32, has_material: bool) -> bool {
+    has_material
+        || opacity < 1.0
+        || !style.filter.is_none()
+        || !style.backdrop_filter.is_none()
+        || !matches!(style.mask_image, BackgroundImage::None)
+        || style.mix_blend_mode != UiBlendMode::Normal
+        || style.isolation == Isolation::Isolate
+        || has_non_identity_transform(style)
+        || style.perspective != Perspective::None
+        || style.clip_path != ClipPath::None
+}
+
+/// Whether `idx` establishes a new CSS stacking context.
+pub fn forms_stacking_context(
+    tree: MountedDom<'_>,
+    idx: u32,
+    is_root: bool,
+    compositor_opacity: Option<&HashMap<u32, f32>>,
+) -> bool {
+    if is_root {
+        return true;
+    }
+    let style = tree.style(idx);
+    let opacity = effective_opacity(style, compositor_opacity, idx);
+    let has_material = tree.material_source(idx) != MaterialSource::None;
+    if is_backdrop_root(style, opacity, has_material) {
+        return true;
+    }
+    if matches!(style.position, Position::Fixed | Position::Sticky) {
+        return true;
+    }
+    if matches!(style.position, Position::Relative | Position::Absolute) && style.z_index != ZIndex::Auto {
+        return true;
+    }
+    is_flex_or_grid_item(tree, idx) && style.z_index != ZIndex::Auto
+}
+
+/// Whether any descendant of `root` before an inner backdrop-root barrier reads
+/// the backdrop (via `backdrop-filter` or `mix-blend-mode`).
+pub fn subtree_reads_backdrop(tree: MountedDom<'_>, root: u32, compositor_opacity: Option<&HashMap<u32, f32>>) -> bool {
+    for &child in tree.visual_children(root) {
+        if tree.is_open_popup(child) {
+            continue;
+        }
+        let style = tree.style(child);
+        if style.display == Display::None {
+            continue;
+        }
+        if !style.backdrop_filter.is_none() || style.mix_blend_mode != UiBlendMode::Normal {
+            return true;
+        }
+        let opacity = effective_opacity(style, compositor_opacity, child);
+        let has_material = tree.material_source(child) != MaterialSource::None;
+        if is_backdrop_root(style, opacity, has_material) {
+            // Child isolates its own descendants from `root`.
+            continue;
+        }
+        if subtree_reads_backdrop(tree, child, compositor_opacity) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Overflow clip shape in canvas space for `style` at `coordinates`.
+pub fn overflow_clip_shape(style: &ComputedStyle, coordinates: &NodeCoordinates) -> Option<ClipShape> {
+    let layout = coordinates.border_box;
+    let border_box = [layout.x, layout.y, layout.width, layout.height];
+    let local = style.overflow().clip_box(border_box)?;
+    let shape = if local == border_box {
+        let [w, h] = [layout.width, layout.height];
+        let radii = [
+            style.border_radius.top_left,
+            style.border_radius.top_right,
+            style.border_radius.bottom_right,
+            style.border_radius.bottom_left,
+        ]
+        .map(|lp| [resolve_lp(&lp, w), resolve_lp(&lp, w)]);
+        let _ = h;
+        ClipShape::rounded_rect(border_box, radii)
+    } else {
+        ClipShape::Rect(local)
+    };
+    Some(transform_clip_shape(shape, coordinates.transform))
+}
+
+#[derive(Clone, Copy)]
+struct TraversalCb {
+    tree_depth: usize,
+    abs_cb_depth: usize,
+    fixed_cb_depth: Option<usize>,
+}
+
+fn filter_clips(clips: &[ActiveClip], position: Position, cb: TraversalCb) -> Vec<ActiveClip> {
+    match position {
+        Position::Static | Position::Relative | Position::Sticky => clips.to_vec(),
+        Position::Absolute => clips
+            .iter()
+            .filter(|c| c.owner_depth <= cb.abs_cb_depth)
+            .cloned()
+            .collect(),
+        Position::Fixed => clips
+            .iter()
+            .filter(|c| cb.fixed_cb_depth.is_some_and(|d| c.owner_depth <= d))
+            .cloned()
+            .collect(),
+    }
+}
+
+fn clips_since(clips: &[ActiveClip], min_depth: usize) -> Vec<ClipShape> {
+    clips
+        .iter()
+        .filter(|c| c.owner_depth >= min_depth)
+        .map(|c| c.shape.clone())
+        .collect()
+}
+
+fn is_inline_display(display: Display) -> bool {
+    matches!(
+        display,
+        Display::Inline | Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
+    )
+}
+
+fn is_atomic_inline_display(display: Display) -> bool {
+    matches!(
+        display,
+        Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
+    )
+}
+
+struct CollectorContext<'a> {
+    tree: MountedDom<'a>,
+    layout_tree: &'a LayoutTree,
+    inline_layout: &'a InlineLayoutState,
+    generated: Option<&'a GeneratedBoxes>,
+    compositor_opacity: Option<&'a HashMap<u32, f32>>,
+    next_seq: usize,
+}
+
+impl<'a> CollectorContext<'a> {
+    fn next_seq(&mut self) -> usize {
+        let seq = self.next_seq;
+        self.next_seq += 1;
+        seq
+    }
+
+    fn collect_stacking_context(
+        &mut self,
+        idx: u32,
+        parent_space: ChildSpace,
+        parent_clips: &[ActiveClip],
+        cb: TraversalCb,
+        reachable: bool,
+    ) -> Option<StackingContextPlan> {
+        let style = self.tree.style(idx);
+        if style.display == Display::None {
+            return None;
+        }
+        let coordinates = node_coordinates(self.tree, self.layout_tree, self.inline_layout, idx, parent_space)?;
+        let sc_depth = cb.tree_depth;
+
+        let filtered_parent_clips = filter_clips(parent_clips, style.position, cb);
+        let parent_shapes = filtered_parent_clips
+            .iter()
+            .map(|c| c.shape.clone())
+            .collect::<Vec<_>>();
+
+        let border = coordinates.border_box;
+        let clip_path = clip_path_shape(style, [border.x, border.y, border.width, border.height])
+            .map(|shape| transform_clip_shape(shape, coordinates.transform));
+
+        // Clips below `sc_depth` were already applied before entering `sc_root`;
+        // only overflow clips added from `sc_depth` onwards live inside this
+        // stacking context (while `sc_root`'s own `clip-path` is tracked via
+        // `StackingContextPlan::clip_path`).
+        let mut descendant_clips = filtered_parent_clips;
+        if let Some(shape) = overflow_clip_shape(style, &coordinates) {
+            descendant_clips.push(ActiveClip {
+                owner_depth: sc_depth,
+                shape,
+            });
+        }
+
+        let placement = NodePlacement {
+            idx,
+            coordinates,
+            local_clips: Vec::new(),
+            content_clips: clips_since(&descendant_clips, sc_depth),
+            reachable: reachable && style.pointer_events.hits_box(),
+        };
+
+        let mut scope = PaintScope {
+            root: placement.clone(),
+            blocks: Vec::new(),
+            floats: Vec::new(),
+            inlines: Vec::new(),
+            step6: Vec::new(),
+        };
+        let mut neg_stacking = Vec::new();
+        let mut pos_stacking = Vec::new();
+
+        let next_cb = TraversalCb {
+            tree_depth: sc_depth + 1,
+            abs_cb_depth: if establishes_abs_containing_block(style) {
+                sc_depth
+            } else {
+                cb.abs_cb_depth
+            },
+            fixed_cb_depth: if establishes_fixed_containing_block(style) {
+                Some(sc_depth)
+            } else {
+                cb.fixed_cb_depth
+            },
+        };
+        let child_space = ChildSpace::from(coordinates);
+        let child_reachable = reachable && style.pointer_events.hits_children();
+        let content_min_depth = sc_depth;
+
+        self.push_pseudo(
+            idx,
+            PseudoElement::Before,
+            coordinates,
+            placement.content_clips.clone(),
+            &mut scope,
+        );
+
+        if self.tree.node(idx).is_element() {
+            scope.inlines.push(InlineEntry::OwnerDirectText(placement.clone()));
+        }
+
+        self.collect_children_into(
+            idx,
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            content_min_depth,
+            &mut scope,
+            &mut neg_stacking,
+            &mut pos_stacking,
+        );
+
+        self.push_pseudo(
+            idx,
+            PseudoElement::After,
+            coordinates,
+            placement.content_clips.clone(),
+            &mut scope,
+        );
+
+        neg_stacking.sort_by_key(|child| (child.z_index, child.seq));
+        pos_stacking.sort_by_key(|child| (child.z_index, child.seq));
+
+        Some(StackingContextPlan {
+            parent_clips: parent_shapes,
+            clip_path,
+            scope,
+            neg_stacking,
+            pos_stacking,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn collect_pseudo_scope(
+        &mut self,
+        idx: u32,
+        coordinates: NodeCoordinates,
+        parent_clips: &[ActiveClip],
+        cb: TraversalCb,
+        reachable: bool,
+        sc_content_min_depth: usize,
+        neg_stacking: &mut Vec<StackingChild>,
+        pos_stacking: &mut Vec<StackingChild>,
+    ) -> PaintScope {
+        let style = self.tree.style(idx);
+        let depth = cb.tree_depth;
+        let filtered = filter_clips(parent_clips, style.position, cb);
+        let local_clips = clips_since(&filtered, sc_content_min_depth);
+
+        let mut descendant_clips = filtered;
+        if let Some(shape) = overflow_clip_shape(style, &coordinates) {
+            descendant_clips.push(ActiveClip {
+                owner_depth: depth,
+                shape,
+            });
+        }
+        let content_clips = clips_since(&descendant_clips, sc_content_min_depth);
+
+        let root = NodePlacement {
+            idx,
+            coordinates,
+            local_clips,
+            content_clips: content_clips.clone(),
+            reachable: reachable && style.pointer_events.hits_box(),
+        };
+
+        let mut scope = PaintScope {
+            root: root.clone(),
+            blocks: Vec::new(),
+            floats: Vec::new(),
+            inlines: Vec::new(),
+            step6: Vec::new(),
+        };
+
+        let next_cb = TraversalCb {
+            tree_depth: depth + 1,
+            abs_cb_depth: if establishes_abs_containing_block(style) {
+                depth
+            } else {
+                cb.abs_cb_depth
+            },
+            fixed_cb_depth: if establishes_fixed_containing_block(style) {
+                Some(depth)
+            } else {
+                cb.fixed_cb_depth
+            },
+        };
+        let child_space = ChildSpace::from(coordinates);
+        let child_reachable = reachable && style.pointer_events.hits_children();
+
+        self.push_pseudo(
+            idx,
+            PseudoElement::Before,
+            coordinates,
+            content_clips.clone(),
+            &mut scope,
+        );
+
+        if self.tree.node(idx).is_element() {
+            scope.inlines.push(InlineEntry::OwnerDirectText(root));
+        }
+
+        self.collect_children_into(
+            idx,
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            sc_content_min_depth,
+            &mut scope,
+            neg_stacking,
+            pos_stacking,
+        );
+
+        self.push_pseudo(idx, PseudoElement::After, coordinates, content_clips, &mut scope);
+
+        scope
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn collect_children_into(
+        &mut self,
+        parent: u32,
+        child_space: ChildSpace,
+        clips: &[ActiveClip],
+        cb: TraversalCb,
+        reachable: bool,
+        sc_content_min_depth: usize,
+        scope: &mut PaintScope,
+        neg_stacking: &mut Vec<StackingChild>,
+        pos_stacking: &mut Vec<StackingChild>,
+    ) {
+        for &child in self.tree.visual_children(parent) {
+            if self.tree.is_open_popup(child) {
+                continue;
+            }
+            self.collect_descendant(
+                child,
+                child_space,
+                clips,
+                cb,
+                reachable,
+                sc_content_min_depth,
+                scope,
+                None,
+                neg_stacking,
+                pos_stacking,
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn collect_descendant(
+        &mut self,
+        idx: u32,
+        parent_space: ChildSpace,
+        parent_clips: &[ActiveClip],
+        cb: TraversalCb,
+        reachable: bool,
+        sc_content_min_depth: usize,
+        scope: &mut PaintScope,
+        inline_sink: Option<&mut Vec<InlineEntry>>,
+        neg_stacking: &mut Vec<StackingChild>,
+        pos_stacking: &mut Vec<StackingChild>,
+    ) {
+        let style = self.tree.style(idx);
+        if style.display == Display::None {
+            return;
+        }
+
+        if forms_stacking_context(self.tree, idx, false, self.compositor_opacity) {
+            let in_flex_grid = is_flex_or_grid_item(self.tree, idx);
+            let z = effective_z_index(style, in_flex_grid);
+            let outer_prefix_clips: Vec<ActiveClip> = parent_clips
+                .iter()
+                .filter(|c| c.owner_depth >= sc_content_min_depth)
+                .cloned()
+                .collect();
+            let seq = self.next_seq();
+            if let Some(plan) = self.collect_stacking_context(idx, parent_space, &outer_prefix_clips, cb, reachable) {
+                match z {
+                    Some(v) if v < 0 => neg_stacking.push(StackingChild { z_index: v, seq, plan }),
+                    Some(v) if v > 0 => pos_stacking.push(StackingChild { z_index: v, seq, plan }),
+                    _ => scope.step6.push(Step6Entry::StackingContext(Box::new(plan))),
+                }
+            }
+            return;
+        }
+
+        let Some(coordinates) = node_coordinates(self.tree, self.layout_tree, self.inline_layout, idx, parent_space)
+        else {
+            return;
+        };
+
+        // Non-stacking `position: relative | absolute` (`z-index: auto`) -> Step 6.
+        if matches!(style.position, Position::Relative | Position::Absolute) {
+            let sub = self.collect_pseudo_scope(
+                idx,
+                coordinates,
+                parent_clips,
+                cb,
+                reachable,
+                sc_content_min_depth,
+                neg_stacking,
+                pos_stacking,
+            );
+            scope.step6.push(Step6Entry::Positioned(Box::new(sub)));
+            return;
+        }
+
+        // Non-positioned float -> Step 4.
+        if style.float != Float::None {
+            let sub = self.collect_pseudo_scope(
+                idx,
+                coordinates,
+                parent_clips,
+                cb,
+                reachable,
+                sc_content_min_depth,
+                neg_stacking,
+                pos_stacking,
+            );
+            scope.floats.push(sub);
+            return;
+        }
+
+        // Atomic inline-level containers (`inline-block`, `inline-flex`, `inline-grid`,
+        // `inline-table`) paint atomically in Step 5.
+        if self.tree.node(idx).is_element() && is_atomic_inline_display(style.display) {
+            let sub = self.collect_pseudo_scope(
+                idx,
+                coordinates,
+                parent_clips,
+                cb,
+                reachable,
+                sc_content_min_depth,
+                neg_stacking,
+                pos_stacking,
+            );
+            let entry = InlineEntry::AtomicInline(sub);
+            if let Some(sink) = inline_sink {
+                sink.push(entry);
+            } else {
+                scope.inlines.push(entry);
+            }
+            return;
+        }
+
+        let depth = cb.tree_depth;
+        let filtered = filter_clips(parent_clips, style.position, cb);
+        let local_clips = clips_since(&filtered, sc_content_min_depth);
+
+        let mut descendant_clips = filtered;
+        if let Some(shape) = overflow_clip_shape(style, &coordinates) {
+            descendant_clips.push(ActiveClip {
+                owner_depth: depth,
+                shape,
+            });
+        }
+        let content_clips = clips_since(&descendant_clips, sc_content_min_depth);
+
+        let placement = NodePlacement {
+            idx,
+            coordinates,
+            local_clips,
+            content_clips: content_clips.clone(),
+            reachable: reachable && style.pointer_events.hits_box(),
+        };
+
+        let next_cb = TraversalCb {
+            tree_depth: depth + 1,
+            abs_cb_depth: if establishes_abs_containing_block(style) {
+                depth
+            } else {
+                cb.abs_cb_depth
+            },
+            fixed_cb_depth: if establishes_fixed_containing_block(style) {
+                Some(depth)
+            } else {
+                cb.fixed_cb_depth
+            },
+        };
+        let child_space = ChildSpace::from(coordinates);
+        let child_reachable = reachable && style.pointer_events.hits_children();
+
+        if self.tree.node(idx).is_text() {
+            let entry = InlineEntry::TextNode(placement);
+            if let Some(sink) = inline_sink {
+                sink.push(entry);
+            } else {
+                scope.inlines.push(entry);
+            }
+            return;
+        }
+
+        if style.display == Display::Inline {
+            let mut inline_children = Vec::new();
+            self.push_inline_pseudo(
+                idx,
+                PseudoElement::Before,
+                coordinates,
+                content_clips.clone(),
+                &mut inline_children,
+                scope,
+            );
+            for &child in self.tree.visual_children(idx) {
+                if self.tree.is_open_popup(child) {
+                    continue;
+                }
+                self.collect_descendant(
+                    child,
+                    child_space,
+                    &descendant_clips,
+                    next_cb,
+                    child_reachable,
+                    sc_content_min_depth,
+                    scope,
+                    Some(&mut inline_children),
+                    neg_stacking,
+                    pos_stacking,
+                );
+            }
+            self.push_inline_pseudo(
+                idx,
+                PseudoElement::After,
+                coordinates,
+                content_clips,
+                &mut inline_children,
+                scope,
+            );
+            let entry = InlineEntry::InlineElement {
+                node: placement,
+                children: inline_children,
+            };
+            if let Some(sink) = inline_sink {
+                sink.push(entry);
+            } else {
+                scope.inlines.push(entry);
+            }
+            return;
+        }
+
+        // In-flow non-positioned block-level box -> Step 3 background/borders, Step 5 direct text.
+        scope.blocks.push(BlockEntry::Element(placement.clone()));
+        self.push_pseudo(idx, PseudoElement::Before, coordinates, content_clips.clone(), scope);
+        scope.inlines.push(InlineEntry::OwnerDirectText(placement));
+        self.collect_children_into(
+            idx,
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            sc_content_min_depth,
+            scope,
+            neg_stacking,
+            pos_stacking,
+        );
+        self.push_pseudo(idx, PseudoElement::After, coordinates, content_clips, scope);
+    }
+
+    fn push_pseudo(
+        &self,
+        owner: u32,
+        slot: PseudoElement,
+        owner_coordinates: NodeCoordinates,
+        clips: Vec<ClipShape>,
+        scope: &mut PaintScope,
+    ) {
+        let Some(generated) = self.generated else { return };
+        let Some(box_) = generated.get(owner, slot) else { return };
+        push_generated_entry(
+            &box_.computed_style,
+            GeneratedBoxPlacement {
+                owner,
+                slot,
+                owner_coordinates,
+                clips,
+            },
+            scope,
+        );
+    }
+
+    fn push_inline_pseudo(
+        &self,
+        owner: u32,
+        slot: PseudoElement,
+        owner_coordinates: NodeCoordinates,
+        clips: Vec<ClipShape>,
+        inline_children: &mut Vec<InlineEntry>,
+        scope: &mut PaintScope,
+    ) {
+        let Some(generated) = self.generated else { return };
+        let Some(box_) = generated.get(owner, slot) else { return };
+        let item = GeneratedBoxPlacement {
+            owner,
+            slot,
+            owner_coordinates,
+            clips,
+        };
+        if is_inline_display(box_.computed_style.display) {
+            inline_children.push(InlineEntry::Generated(item));
+        } else {
+            scope.blocks.push(BlockEntry::Generated(item));
+        }
+    }
+}
+
+fn push_generated_entry(style: &ComputedStyle, entry: GeneratedBoxPlacement, scope: &mut PaintScope) {
+    if is_inline_display(style.display) {
+        scope.inlines.push(InlineEntry::Generated(entry));
+    } else {
+        scope.blocks.push(BlockEntry::Generated(entry));
+    }
+}
+
+/// Build an Appendix E stacking-context plan rooted at `root`.
+pub fn collect_stacking_context(
+    sources: StackingSources<'_>,
+    root: u32,
+    space: ChildSpace,
+    reachable: bool,
+) -> Option<StackingContextPlan> {
+    let mut ctx = CollectorContext {
+        tree: sources.tree,
+        layout_tree: sources.layout_tree,
+        inline_layout: sources.inline_layout,
+        generated: sources.generated,
+        compositor_opacity: sources.compositor_opacity,
+        next_seq: 0,
+    };
+    let cb = TraversalCb {
+        tree_depth: 0,
+        abs_cb_depth: 0,
+        fixed_cb_depth: None,
+    };
+    ctx.collect_stacking_context(root, space, &[], cb, reachable)
+}

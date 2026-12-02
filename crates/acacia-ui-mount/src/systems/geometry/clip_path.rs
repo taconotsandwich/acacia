@@ -105,6 +105,15 @@ fn polygon_points(points: &[[LengthPercentage; 2]], [x, y, width, height]: [f32;
         .collect()
 }
 
+/// Map a clip shape from node-local layout coordinates into canvas space.
+pub fn transform_clip_shape(shape: ClipShape, transform: acacia_ui_style::Transform) -> ClipShape {
+    if transform.is_identity() {
+        shape
+    } else {
+        shape.transformed(transform.matrix())
+    }
+}
+
 /// How far the centre sits from each side, as `[left, top, right, bottom]`.
 /// A centre outside the box reports a negative distance, which the keywords
 /// then clamp away.

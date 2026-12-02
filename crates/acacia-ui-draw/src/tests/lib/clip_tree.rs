@@ -7,17 +7,23 @@ const NESTED: &str = r#"<div id="outer"><div id="inner"></div></div>"#;
 /// drawn with is what the chain comes to.
 #[test]
 fn a_nested_clip_is_a_child_of_the_one_it_sits_in() {
-    let (world, _) = clipped_canvas(NESTED);
+    let doc = concat!(
+        r#"<div id="outer"><div id="inner"><div id="leaf" "#,
+        r#"style="left: 0; top: 0; width: 100px; height: 100px; background-color: #ff0000;">"#,
+        r#"</div></div></div>"#,
+    );
+    let (world, _) = clipped_canvas(doc);
     let draw_list = world.resource::<UiDrawList>();
     assert_eq!(
         draw_list.batches.len(),
-        2,
-        "each box paints its own background under its own clip: {:?}",
+        3,
+        "each box paints its own background under its ancestors' overflow clips: {:?}",
         draw_list.batches
     );
 
-    let outer = draw_list.batches[0].clip;
-    let inner = draw_list.batches[1].clip;
+    assert_eq!(draw_list.batches[0].clip, ClipId::ROOT);
+    let outer = draw_list.batches[1].clip;
+    let inner = draw_list.batches[2].clip;
     assert_eq!(draw_list.clips.parent(inner), outer);
     assert_eq!(draw_list.clips.parent(outer), ClipId::ROOT);
     assert_eq!(
@@ -27,13 +33,13 @@ fn a_nested_clip_is_a_child_of_the_one_it_sits_in() {
     );
 
     assert_eq!(
-        draw_list.scissor(&draw_list.batches[0]),
+        draw_list.scissor(&draw_list.batches[1]),
         Some([0, 0, 100, 100])
     );
     assert_eq!(
-        draw_list.scissor(&draw_list.batches[1]),
+        draw_list.scissor(&draw_list.batches[2]),
         Some([50, 50, 50, 50]),
-        "the inner box is cut to the half of itself the outer one lets through"
+        "the leaf is cut to the half of #inner that #outer lets through"
     );
 }
 
@@ -46,24 +52,27 @@ fn returning_to_a_clip_names_the_node_it_already_stated() {
         "<style>",
         "#a { left: 0; top: 0; width: 20px; height: 20px; overflow: hidden;",
         " background-color: #ff0000; }",
+        "#a_child { left: 0; top: 0; width: 10px; height: 10px;",
+        " background-color: #00ffff; }",
         "#b { left: 40px; top: 40px; width: 20px; height: 20px;",
         " background-color: #ffff00; }",
         "</style>",
-        "<div id=\"outer\"><div id=\"a\"></div><div id=\"b\"></div></div>"
+        "<div id=\"outer\"><div id=\"a\"><div id=\"a_child\"></div></div><div id=\"b\"></div></div>"
     ));
     let draw_list = world.resource::<UiDrawList>();
 
     assert_eq!(
         draw_list.batches.len(),
-        3,
-        "the outer background, the clipping child, then the plain sibling: {:?}",
+        4,
+        "outer background, #a, #a_child under #a's clip, then #b back under #outer: {:?}",
         draw_list.batches
     );
+    assert_eq!(draw_list.batches[0].clip, ClipId::ROOT);
     assert_eq!(
-        draw_list.batches[0].clip, draw_list.batches[2].clip,
+        draw_list.batches[1].clip, draw_list.batches[3].clip,
         "the sibling painted after the child is back under the outer clip"
     );
-    assert_ne!(draw_list.batches[1].clip, draw_list.batches[0].clip);
+    assert_ne!(draw_list.batches[2].clip, draw_list.batches[1].clip);
     assert_eq!(
         draw_list.clips.len(),
         3,
@@ -137,10 +146,10 @@ fn deep_rectangular_nesting_stays_on_the_scissor_path() {
         "<style>",
         "#a { left: 0; top: 0; width: 120px; height: 120px; overflow: hidden; }",
         "#b { left: 20px; top: 20px; width: 120px; height: 120px; overflow: hidden; }",
-        "#c { left: 20px; top: 20px; width: 120px; height: 120px; overflow: hidden;",
-        " background-color: #ff0000; }",
+        "#c { left: 20px; top: 20px; width: 120px; height: 120px; overflow: hidden; }",
+        "#leaf { left: 0; top: 0; width: 120px; height: 120px; background-color: #ff0000; }",
         "</style>",
-        "<div id=\"a\"><div id=\"b\"><div id=\"c\"></div></div></div>"
+        "<div id=\"a\"><div id=\"b\"><div id=\"c\"><div id=\"leaf\"></div></div></div></div>"
     ));
     let draw_list = world.resource::<UiDrawList>();
 

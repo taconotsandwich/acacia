@@ -179,6 +179,28 @@ impl DrawListBuilder {
         self.enter_clip(clip);
     }
 
+    pub(super) fn clip_depth(&self) -> usize {
+        self.open_clips.len()
+    }
+
+    pub(super) fn pop_clips_to(&mut self, depth: usize) {
+        if self.open_clips.len() > depth {
+            self.open_clips.truncate(depth);
+            let clip = self.open_clips.last().copied().unwrap_or(ClipId::ROOT);
+            self.enter_clip(clip);
+        }
+    }
+
+    pub(super) fn with_clips<R>(&mut self, shapes: &[ClipShape], f: impl FnOnce(&mut Self) -> R) -> R {
+        let depth = self.clip_depth();
+        for shape in shapes {
+            self.push_clip_shape(shape.clone());
+        }
+        let result = f(self);
+        self.pop_clips_to(depth);
+        result
+    }
+
     /// Isolate everything pushed from here until the matching
     /// [`Self::pop_layer`] into a layer of its own.
     ///

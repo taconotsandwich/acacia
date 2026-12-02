@@ -13,6 +13,7 @@ pub mod boxes;
 pub mod clip_path;
 pub mod coverage;
 pub mod image_values;
+pub mod stacking;
 
 // Computed styles and the public style ABI keep authored sRGB values. Paint
 // instances and sampled images meet in linear RGB at this boundary.

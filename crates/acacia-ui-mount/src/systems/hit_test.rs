@@ -8,11 +8,15 @@ use std::collections::HashMap;
 
 use acacia_ecs::World;
 use acacia_ui_layout::LayoutTree;
-use acacia_ui_paint::{ClipId, ClipTree, UiScreenCameraAuthoringPreview, UiViewSpace};
-use acacia_ui_style::{Display, Visibility};
+use acacia_ui_paint::{ClipId, ClipShape, ClipTree, UiScreenCameraAuthoringPreview, UiViewSpace};
+use acacia_ui_style::Visibility;
 use acacia_window::WindowId;
 use glam::{Mat4, Vec3, Vec4};
 
+use super::geometry::stacking::{
+    BlockEntry, InlineEntry, NodePlacement, PaintScope, StackingContextPlan, StackingSources, Step6Entry,
+    collect_stacking_context,
+};
 use super::{authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state, ui_frame_context};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
@@ -48,150 +52,141 @@ struct HitTestContext<'a> {
     point: [f32; 2],
 }
 
-#[derive(Clone, Copy)]
-struct HitTestWalkState {
-    /// The space this node's box is measured in, and how that space reaches
-    /// the canvas the pointer was reported in.
-    space: crate::systems::coordinates::ChildSpace,
-    /// The clip this node is under, in the walk's own [`ClipTree`]. Paint
-    /// batches name a clip the same way, so a pointer is stopped by exactly
-    /// what the screen cut away. Clips of differently transformed ancestors
-    /// have no common space other than the canvas, which is why the tree is
-    /// built there.
-    clip: ClipId,
-    /// Whether anything at this depth may be hit at all, which is what every
-    /// box above decided about what it contains. `pointer-events` does not
-    /// inherit, so this is how a box's answer reaches its descendants.
-    reachable: bool,
+fn push_clip_shapes(clips: &mut ClipTree, mut parent: ClipId, shapes: &[ClipShape]) -> ClipId {
+    for shape in shapes {
+        parent = clips.push_shape(parent, shape.clone());
+    }
+    parent
 }
 
-/// Walk `idx`'s subtree in paint order, handing `hit` every element whose box
-/// holds the context's point where it is drawn and inside every clip above it,
-/// and whether a pointer there may hit that box.
-fn hit_test_node(
+fn hit_test_placement(
     context: &HitTestContext<'_>,
-    idx: u32,
-    walk_state: HitTestWalkState,
     clips: &mut ClipTree,
+    sc_clip: ClipId,
+    placement: &NodePlacement,
     hit: &mut impl FnMut(u32, bool),
 ) {
+    let idx = placement.idx;
     let node = context.tree.node(idx);
-    let style = context.tree.style(idx);
-    if style.display == Display::None {
+    if !node.is_element() {
         return;
     }
-
-    let (child_space, placement, node_clip) = if let Some(coordinates) = crate::systems::coordinates::node_coordinates(
-        context.tree,
-        context.layout_tree,
-        context.inline_layout,
-        idx,
-        walk_state.space,
-    ) {
-        // The pointer is one point and the boxes are many, so the point is
-        // mapped back into the space they are measured in rather than every
-        // box being mapped forward into the canvas. A subtree whose transform
-        // has flattened it onto a line covers nothing and is not pointed at.
-        // Under a tilt the mapping is the pointer's ray meeting the box's
-        // plane, and a ray that meets it only behind the eye hits nothing of
-        // it; a box turned away with its back hidden has already collapsed.
-        let Some(inverse) = coordinates.transform.inverse() else {
-            return;
-        };
-        let point = inverse.project(context.point);
-        let layout = coordinates.border_box;
-        // A clip path cuts the box itself, so the box is only reached inside
-        // the shape it states -- the same shape paint pushed before drawing it.
-        let node_clip = match crate::systems::geometry::clip_path::clip_path_shape(
-            style,
-            [layout.x, layout.y, layout.width, layout.height],
-        ) {
-            Some(shape) => clips.push_shape(walk_state.clip, shape),
-            None => walk_state.clip,
-        };
-        let rect = HitTestRect::of([layout.x, layout.y, layout.width, layout.height]);
-        let fragments = context.inline_layout.fragments(idx);
-        let contains_point = point.is_some_and(|point| {
-            if fragments.is_empty() {
-                return rect.contains(point)
-                    && crate::systems::geometry::coverage::is_opaque_at(
-                        context.tree,
-                        context.coverage,
-                        idx,
-                        [layout.x, layout.y, layout.width, layout.height],
-                        point,
-                    );
-            }
-            fragments.iter().any(|fragment| {
-                HitTestRect::of([
-                    layout.x + fragment.x,
-                    layout.y + fragment.y,
-                    fragment.width,
-                    fragment.height,
-                ])
-                .contains(point)
-            })
-        });
-        // `visibility: hidden` elements are not hit-testable, matching CSS.
-        // Because visibility inherits, a hidden subtree is non-interactive by
-        // default, yet a `visibility: visible` descendant (its own computed
-        // value) still tests as a hit -- so this gates the node itself while
-        // recursion below keeps evaluating children.
-        if node.is_element() && contains_point && clips.contains(node_clip, context.point) {
-            hit(
+    let Some(inverse) = placement.coordinates.transform.inverse() else {
+        return;
+    };
+    let Some(point) = inverse.project(context.point) else {
+        return;
+    };
+    let layout = placement.coordinates.border_box;
+    let rect = HitTestRect::of([layout.x, layout.y, layout.width, layout.height]);
+    let fragments = context.inline_layout.fragments(idx);
+    let contains_point = if fragments.is_empty() {
+        rect.contains(point)
+            && crate::systems::geometry::coverage::is_opaque_at(
+                context.tree,
+                context.coverage,
                 idx,
-                walk_state.reachable && style.pointer_events.hits_box() && style.visibility != Visibility::Hidden,
-            );
-        }
-        (
-            crate::systems::coordinates::ChildSpace::from(coordinates),
-            Some(coordinates),
-            node_clip,
-        )
+                [layout.x, layout.y, layout.width, layout.height],
+                point,
+            )
     } else {
-        (walk_state.space, None, walk_state.clip)
+        fragments.iter().any(|fragment| {
+            HitTestRect::of([
+                layout.x + fragment.x,
+                layout.y + fragment.y,
+                fragment.width,
+                fragment.height,
+            ])
+            .contains(point)
+        })
     };
+    if !contains_point {
+        return;
+    }
+    let node_clip = push_clip_shapes(clips, sc_clip, &placement.local_clips);
+    if clips.contains(node_clip, context.point) {
+        let style = context.tree.style(idx);
+        hit(idx, placement.reachable && style.visibility != Visibility::Hidden);
+    }
+}
 
-    // The clip a box confines its descendants to comes from the used overflow
-    // of both axes, the same rectangle paint scissors to, so a box that clips
-    // one axis alone still hits through the other. It is stated in the box's
-    // own space and then mapped, so a transformed box clips where it is drawn
-    // -- to the bounds of that clip, which is exactly what the scissor cuts.
-    let clip_box = placement.and_then(|coordinates| {
-        let layout = coordinates.border_box;
-        let local = style
-            .overflow()
-            .clip_box([layout.x, layout.y, layout.width, layout.height])?;
-        Some(coordinates.transform.map_rect(local))
-    });
-    let descendant_clip = match clip_box {
-        Some(rect) => clips.push_rect(node_clip, rect),
-        None => node_clip,
-    };
-
-    // What this box says about what it contains, narrowed by what the boxes
-    // above it already said: a subtree nothing may reach stays unreachable
-    // however its own boxes are authored.
-    let reachable = walk_state.reachable && style.pointer_events.hits_children();
-    crate::systems::for_each_child_in_paint_order(context.tree, idx, |child_idx| {
-        // A projected child is tested after the document is, for the same
-        // reason it is drawn after it: it is over everything here, so the last
-        // answer has to be able to be its.
-        if context.tree.is_open_popup(child_idx) {
-            return;
+fn hit_test_inline(
+    context: &HitTestContext<'_>,
+    clips: &mut ClipTree,
+    sc_clip: ClipId,
+    entry: &InlineEntry,
+    hit: &mut impl FnMut(u32, bool),
+) {
+    match entry {
+        InlineEntry::OwnerDirectText(_) | InlineEntry::TextNode(_) | InlineEntry::Generated(_) => {}
+        InlineEntry::InlineElement { node, children } => {
+            hit_test_placement(context, clips, sc_clip, node, hit);
+            for child in children {
+                hit_test_inline(context, clips, sc_clip, child, hit);
+            }
         }
-        hit_test_node(
-            context,
-            child_idx,
-            HitTestWalkState {
-                space: child_space,
-                clip: descendant_clip,
-                reachable,
-            },
-            clips,
-            hit,
-        );
-    });
+        InlineEntry::AtomicInline(scope) => hit_test_scope(context, clips, sc_clip, scope, hit),
+    }
+}
+
+fn hit_test_scope(
+    context: &HitTestContext<'_>,
+    clips: &mut ClipTree,
+    sc_clip: ClipId,
+    scope: &PaintScope,
+    hit: &mut impl FnMut(u32, bool),
+) {
+    hit_test_placement(context, clips, sc_clip, &scope.root, hit);
+    hit_test_scope_contents(context, clips, sc_clip, scope, hit);
+}
+
+fn hit_test_scope_contents(
+    context: &HitTestContext<'_>,
+    clips: &mut ClipTree,
+    sc_clip: ClipId,
+    scope: &PaintScope,
+    hit: &mut impl FnMut(u32, bool),
+) {
+    for block in &scope.blocks {
+        if let BlockEntry::Element(el) = block {
+            hit_test_placement(context, clips, sc_clip, el, hit);
+        }
+    }
+    for float_scope in &scope.floats {
+        hit_test_scope(context, clips, sc_clip, float_scope, hit);
+    }
+    for inline in &scope.inlines {
+        hit_test_inline(context, clips, sc_clip, inline, hit);
+    }
+    for item in &scope.step6 {
+        match item {
+            Step6Entry::Positioned(sub) => hit_test_scope(context, clips, sc_clip, sub, hit),
+            Step6Entry::StackingContext(sub) => hit_test_stacking_context(context, clips, sc_clip, sub, hit),
+        }
+    }
+}
+
+/// Walk `plan` in CSS 2.1 Appendix E 7-step paint order, handing `hit` every
+/// box holding the context's point bottom-first.
+fn hit_test_stacking_context(
+    context: &HitTestContext<'_>,
+    clips: &mut ClipTree,
+    base_clip: ClipId,
+    plan: &StackingContextPlan,
+    hit: &mut impl FnMut(u32, bool),
+) {
+    let mut sc_clip = push_clip_shapes(clips, base_clip, &plan.parent_clips);
+    if let Some(shape) = &plan.clip_path {
+        sc_clip = clips.push_shape(sc_clip, shape.clone());
+    }
+    hit_test_placement(context, clips, sc_clip, &plan.scope.root, hit);
+    for neg in &plan.neg_stacking {
+        hit_test_stacking_context(context, clips, sc_clip, &neg.plan, hit);
+    }
+    hit_test_scope_contents(context, clips, sc_clip, &plan.scope, hit);
+    for pos in &plan.pos_stacking {
+        hit_test_stacking_context(context, clips, sc_clip, &pos.plan, hit);
+    }
 }
 
 pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) -> Option<u32> {
@@ -226,13 +221,22 @@ pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut h
         coverage: &state.image_coverage,
         point: canvas_position,
     };
-    let root = HitTestWalkState {
-        space: crate::systems::coordinates::ChildSpace::root(),
-        clip: ClipId::ROOT,
-        reachable: true,
-    };
     let mut clips = ClipTree::new();
-    hit_test_node(&context, state.root(), root, &mut clips, &mut hit);
+    let sources = || StackingSources {
+        tree: context.tree,
+        layout_tree: context.layout_tree,
+        inline_layout: context.inline_layout,
+        generated: None,
+        compositor_opacity: Some(&state.compositor_opacity),
+    };
+    if let Some(plan) = collect_stacking_context(
+        sources(),
+        state.root(),
+        crate::systems::coordinates::ChildSpace::root(),
+        true,
+    ) {
+        hit_test_stacking_context(&context, &mut clips, ClipId::ROOT, &plan, &mut hit);
+    }
     // The open popups, over the document and over each other in the order they
     // opened. Each starts a walk of its own: a popup is placed in canvas
     // coordinates rather than in its parent's, and it is outside every clip its
@@ -242,7 +246,14 @@ pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut h
         if !context.tree.is_displayed(popup.node) {
             continue;
         }
-        hit_test_node(&context, popup.node, root, &mut clips, &mut hit);
+        if let Some(plan) = collect_stacking_context(
+            sources(),
+            popup.node,
+            crate::systems::coordinates::ChildSpace::root(),
+            true,
+        ) {
+            hit_test_stacking_context(&context, &mut clips, ClipId::ROOT, &plan, &mut hit);
+        }
     }
 }
 

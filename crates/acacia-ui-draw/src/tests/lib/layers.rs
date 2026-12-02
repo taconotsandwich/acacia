@@ -154,14 +154,14 @@ fn a_batch_inside_a_layer_keeps_the_clip_and_the_transform_it_had() {
          into a batch of its own"
     );
 
-    let clip = inside[0].clip;
-    assert_ne!(clip, ClipId::ROOT, "the isolated box states its own clip");
+    assert_eq!(inside[0].clip, ClipId::ROOT, "box's own overflow clips children, not itself");
+    let clip = inside[1].clip;
+    assert_ne!(clip, ClipId::ROOT, "the child paints under the container's clip");
     assert_eq!(
         draw_list.clips.rect(clip),
         Some([20.0, 20.0, 100.0, 100.0]),
         "and it is still the rectangle it stated, in the frame's one tree"
     );
-    assert_eq!(inside[1].clip, clip, "the child paints under it as well");
 
     assert_eq!(inside[0].transform, None);
     assert_eq!(

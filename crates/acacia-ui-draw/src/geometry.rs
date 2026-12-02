@@ -582,6 +582,19 @@ pub(super) fn replay_geometry_with_style(
     builder: &mut DrawListBuilder,
     opacity: f32,
 ) {
+    replay_box_surfaces_with_style(geo, style_box, builder, opacity);
+    replay_box_text_with_opacity(geo, builder, opacity);
+}
+
+/// Replay a node's box-level painted primitives (shadows, background, borders,
+/// replaced images, nine-slice borders, vector paths, and controls), without
+/// its text or outline.
+pub(super) fn replay_box_surfaces_with_style(
+    geo: &NodeGeometry,
+    style_box: Option<(&ComputedStyle, &acacia_core::Rect)>,
+    builder: &mut DrawListBuilder,
+    opacity: f32,
+) {
     let apply = (opacity - 1.0).abs() > f32::EPSILON;
     let shadow_extras = style_box.map(|(style, layout)| shadow_extras_for_replay(style, layout, &geo.shadows));
     for (index, s) in geo.shadows.iter().enumerate() {
@@ -669,6 +682,11 @@ pub(super) fn replay_geometry_with_style(
         }
         builder.push_line_rect(r, geo.control_rect_baselines.get(&index).copied());
     }
+}
+
+/// Replay a node's direct text glyphs, text shadows, and text highlights/carets.
+pub(super) fn replay_box_text_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilder, opacity: f32) {
+    let apply = (opacity - 1.0).abs() > f32::EPSILON;
     // The casting glyphs go in a layer of their own, grown to where they are
     // drawn: its reach is what the shadow adds around them.
     let mut active_effect = None;
