@@ -24,19 +24,19 @@ fn attribute_names(document: &CompiledUiDocument) -> Vec<&str> {
 
 #[test]
 fn an_attribute_no_selected_package_declares_is_refused() {
-    let errors = compile(&document("", r#"<div aria-label="Play" titel="x"></div>"#))
+    let errors = compile(&document("", r#"<div aria-bogus="Play" titel="x"></div>"#))
         .expect_err("neither attribute is one the engine reads");
 
     assert_eq!(
         kinds(&errors),
         [
             UiCompileErrorKind::UnknownAttribute {
-                name: "aria-label".into()
+                name: "aria-bogus".into()
             },
             UiCompileErrorKind::UnknownAttribute { name: "titel".into() },
         ]
     );
-    assert_eq!(errors.errors()[0].kind.rejected_value(), Some("aria-label"));
+    assert_eq!(errors.errors()[0].kind.rejected_value(), Some("aria-bogus"));
 }
 
 #[test]

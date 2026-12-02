@@ -136,7 +136,7 @@ fn refuses_a_template_no_package_declares() {
     let mut registry = UiElementTemplateRegistry::with_builtins();
     registry
         .register(
-            UiElementTemplateDescriptor::new("shader-preview", "figure")
+            UiElementTemplateDescriptor::new("shader-preview", "shader-widget")
                 .unwrap()
                 .with_class("shader-preview"),
         )
@@ -145,7 +145,7 @@ fn refuses_a_template_no_package_declares() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("no selected package declares the element <figure>"),
+        error.contains("no selected package declares the element <shader-widget>"),
         "unexpected diagnostic: {error}"
     );
 }

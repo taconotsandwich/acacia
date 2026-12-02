@@ -88,12 +88,15 @@ const BOX_ELEMENTS: &[&str] = &[
     "pre",
     "form",
     "fieldset",
+    "legend",
+    "figure",
+    "figcaption",
     "hr",
 ];
 
 /// Elements that mount as boxes and carry authored text.
 const TEXT_ELEMENTS: &[&str] = &[
-    "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "br", "wbr",
+    "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup", "br", "wbr",
 ];
 
 /// Elements the control surface owns: the ones the native input path drives,
@@ -109,10 +112,13 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "radio-group",
     "progress",
     "select",
+    "optgroup",
     "option",
     "tabs",
     "tab",
     "foldout",
+    "details",
+    "summary",
     "split-view",
 ];
 
@@ -134,14 +140,14 @@ const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
 ///
 /// Neither mounts. A slot is replaced by the content its use site supplied,
 /// compiled where the slot stands.
-const SLOT_ELEMENTS: &[&str] = &["ui-slot", "ui-fill"];
+const SLOT_ELEMENTS: &[&str] = &["ui-slot", "ui-fill", "slot"];
 
 /// Elements the compiler reads as item-template definitions.
 ///
 /// A template does not mount either. It is compiled once, as a subgraph
 /// nothing in the document reaches, and a mounted instance copies it for each
 /// record a collection holds.
-const TEMPLATE_ELEMENTS: &[&str] = &["ui-template"];
+const TEMPLATE_ELEMENTS: &[&str] = &["ui-template", "template"];
 
 /// Elements HTML closes at their own tag.
 ///
@@ -154,7 +160,7 @@ const VOID_ELEMENTS: &[&str] = &[
 ];
 
 /// Attributes every element accepts.
-const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "data-acacia-id"];
+const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "data-acacia-id"];
 
 /// Attributes the document elements read.
 const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
@@ -202,6 +208,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "selected",
     "multiple",
     "label",
+    "for",
     "disabled",
     "readonly",
     "digits-only",
@@ -251,6 +258,15 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
     "accessibility-label",
     "accessibility-description",
     "accessibility-value",
+    "role",
+    "aria-label",
+    "aria-description",
+    "aria-valuetext",
+    "aria-expanded",
+    "aria-selected",
+    "aria-checked",
+    "aria-disabled",
+    "aria-hidden",
 ];
 
 /// Attributes the focus model reads: whether an element takes focus at all,
@@ -261,7 +277,9 @@ const FOCUS_ATTRIBUTES: &[&str] = &[
     "focusable",
     "key-claims",
     "tab-index",
+    "tabindex",
     "default-focus",
+    "autofocus",
     "focus-scope",
     "navigation-left",
     "navigation-right",
@@ -289,6 +307,8 @@ const COLLECTION_ATTRIBUTES: &[&str] = &[
     "field",
     "column-width",
     "sortable",
+    "colspan",
+    "rowspan",
 ];
 
 /// What the engine does with an authored element.
@@ -350,7 +370,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
         (&["vector-path"][..], IMAGE_SCENARIO),
-        (&["ui-draw"][..], IMAGE_SCENARIO),
+        (&["ui-draw", "canvas"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (INPUT_PROMPT_ELEMENTS, INPUT_PROMPT_SCENARIO),
         (POPUP_ELEMENTS, POPUP_SCENARIO),
@@ -366,6 +386,15 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
                 "table-column",
                 "table-row",
                 "table-cell",
+                "table",
+                "thead",
+                "tbody",
+                "tfoot",
+                "tr",
+                "th",
+                "td",
+                "colgroup",
+                "col",
             ][..],
             COLLECTION_SCENARIO,
         ),

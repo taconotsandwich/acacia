@@ -194,10 +194,10 @@ fn an_attribute_is_described_as_identity_binding_or_authored() {
 
 #[test]
 fn an_attribute_no_package_declares_is_described_as_undeclared() {
-    let description = describe("<html><body><div aria-label=\"hi\"></div></body></html>");
+    let description = describe("<html><body><div aria-bogus=\"hi\"></div></body></html>");
 
     let attribute = element(&description, "div")
-        .attribute("aria-label")
+        .attribute("aria-bogus")
         .expect("an attribute is described whether or not it is declared");
     assert_eq!(attribute.role, UiAttributeRole::Authored);
     assert_eq!(

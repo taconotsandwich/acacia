@@ -54,8 +54,63 @@ fn every_control_attribute_the_control_surface_reads_is_authorable() {
 fn the_document_elements_the_compiler_reads_are_authorable() {
     let elements = names(UiAuthoringEntryKind::Element);
 
-    for structural in ["html", "head", "body", "style", "link", "div", "span"] {
+    for structural in [
+        "html",
+        "head",
+        "body",
+        "style",
+        "link",
+        "div",
+        "span",
+        "legend",
+        "figure",
+        "figcaption",
+        "sub",
+        "sup",
+        "optgroup",
+        "details",
+        "summary",
+        "template",
+        "slot",
+        "canvas",
+        "table",
+        "thead",
+        "tbody",
+        "tfoot",
+        "tr",
+        "th",
+        "td",
+        "colgroup",
+        "col",
+    ] {
         assert!(elements.iter().any(|name| name == structural), "{structural}");
+    }
+}
+
+#[test]
+fn every_standard_html_and_aria_attribute_is_authorable() {
+    let attributes = names(UiAuthoringEntryKind::Attribute);
+
+    for stated in [
+        "colspan",
+        "rowspan",
+        "for",
+        "autofocus",
+        "tabindex",
+        "hidden",
+        "role",
+        "aria-label",
+        "aria-description",
+        "aria-valuetext",
+        "aria-expanded",
+        "aria-selected",
+        "aria-checked",
+        "aria-disabled",
+        "aria-hidden",
+        "open",
+        "slot",
+    ] {
+        assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
 }
 

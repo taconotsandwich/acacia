@@ -28,6 +28,9 @@ pub(super) fn document_structure() {
         "pre",
         "form",
         "fieldset",
+        "legend",
+        "figure",
+        "figcaption",
     ] {
         let markup = format!(
             r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" data-acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
@@ -52,6 +55,16 @@ pub(super) fn document_structure() {
             .layout_rect(node_index(&world, entity, "#box"))
             .unwrap();
         assert_eq!([layout.width, layout.height], [81.0, 4.0], "hr");
+    }
+    {
+        let (world, entity) = input_canvas(
+            r#"<html><body><div id="hid" hidden style="width: 40px; height: 20px;"></div></body></html>"#,
+            100,
+            100,
+        );
+        let state = canvas(&world, entity);
+        let hid = node_index(&world, entity, "#hid");
+        assert_eq!(state.style(hid).display, acacia_ui_style::Display::None);
     }
     let (mut mat_world, mat_entity) = input_canvas(
         r#"<html><body><div id="fx" material="fx.mat" style="width: 32px; height: 24px;"></div></body></html>"#,
@@ -124,7 +137,7 @@ pub(super) fn audio_cues() {
 
 pub(super) fn document_text() {
     for tag in [
-        "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code",
+        "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup",
     ] {
         let markup = format!(
             r#"<html><body><{tag} id="text" style="width: 160px; height: 32px; font-size: 16px">Ab</{tag}></body></html>"#
@@ -186,6 +199,12 @@ pub(super) fn draw_lists() {
     acacia_ui_draw::test_support::draw_list::draw_list_text_follows_the_element_font();
     acacia_ui_draw::test_support::draw_list::an_empty_list_clears_what_the_element_drew();
     acacia_ui_mount::test_support::systems::draw_list::only_a_ui_draw_element_takes_a_list_it_can_draw();
+    let (world, entity) = input_canvas(r#"<html><body><canvas id="c"></canvas></body></html>"#, 100, 100);
+    let node = node_index(&world, entity, "#c");
+    assert_eq!(
+        canvas(&world, entity).style(node).display,
+        acacia_ui_style::Display::InlineBlock
+    );
 }
 
 pub(super) fn accessibility() {
@@ -289,6 +308,57 @@ pub(super) fn collections() {
     tree::tree_keyboard_expands_and_navigates_the_hierarchy();
     keyed::keyed_focus_restores_the_local_control_after_recycling_and_respects_new_focus();
     keyed::keyed_multiple_selection_ranges_follow_logical_rows();
+    {
+        let (world, entity) = input_canvas(
+            concat!(
+                r#"<html><body><table id="t">"#,
+                r#"<colgroup id="cg"><col id="col"></colgroup>"#,
+                r#"<thead id="thg"><tr id="hr"><th id="hc">H</th></tr></thead>"#,
+                r#"<tbody id="tbg"><tr id="dr"><td id="dc" colspan="1" rowspan="1">D</td></tr></tbody>"#,
+                r#"<tfoot id="tfg"><tr><td>F</td></tr></tfoot>"#,
+                r#"</table></body></html>"#,
+            ),
+            200,
+            100,
+        );
+        let state = canvas(&world, entity);
+        assert_eq!(
+            state.style(node_index(&world, entity, "#t")).display,
+            acacia_ui_style::Display::Table
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#cg")).display,
+            acacia_ui_style::Display::None
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#col")).display,
+            acacia_ui_style::Display::None
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#thg")).display,
+            acacia_ui_style::Display::TableHeaderGroup
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#tbg")).display,
+            acacia_ui_style::Display::TableRowGroup
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#tfg")).display,
+            acacia_ui_style::Display::TableFooterGroup
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#hr")).display,
+            acacia_ui_style::Display::TableRow
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#hc")).display,
+            acacia_ui_style::Display::TableCell
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#dc")).display,
+            acacia_ui_style::Display::TableCell
+        );
+    }
 }
 
 pub(super) fn components() {

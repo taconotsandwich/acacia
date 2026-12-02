@@ -33,13 +33,14 @@ enum CascadeOrigin {
 const UA_CSS: &str = r#"
 html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
-blockquote, pre, form, fieldset, hr, address, details, summary,
-panel, foldout, tabs, split-view, dialog, scroll-view, radio-group,
+blockquote, pre, form, fieldset, legend, hr, address, details, summary,
+optgroup, panel, foldout, tabs, split-view, dialog, scroll-view, radio-group,
 tab, option, tooltip, context-menu { display: block; }
 li { display: list-item; }
-img, video, vector-path, ui-draw, input-prompt,
+img, video, vector-path, ui-draw, canvas, input-prompt,
 toggle, slider, radio, progress, button, input, select, textarea { display: inline-block; }
-head, style, script, link, meta, title { display: none; }
+head, style, script, link, meta, title, template, colgroup, col { display: none; }
+[hidden] { display: none; }
 
 body { margin: 8px; }
 h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; }
@@ -52,6 +53,13 @@ p, ul, ol, dl, pre, blockquote, figure { margin: 1em 0; }
 blockquote, figure { margin-left: 40px; margin-right: 40px; }
 ul, ol { padding-left: 40px; }
 dd { margin-left: 40px; }
+fieldset {
+    margin: 0 2px;
+    padding: 0.35em 0.75em 0.625em;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #c0c0c0;
+}
 strong, b { font-weight: 700; }
 em, i { font-style: italic; }
 u { text-decoration-line: underline; }
@@ -59,10 +67,19 @@ s { text-decoration-line: line-through; }
 bdi { unicode-bidi: isolate; }
 bdo { unicode-bidi: bidi-override; }
 small { font-size: 0.83em; }
+sub { font-size: 0.83em; vertical-align: sub; }
+sup { font-size: 0.83em; vertical-align: super; }
 code, pre { font-family: monospace; }
 pre { white-space: pre; }
 a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
+table { display: table; }
+thead { display: table-header-group; }
+tbody { display: table-row-group; }
+tfoot { display: table-footer-group; }
+tr { display: table-row; }
+th, td { display: table-cell; vertical-align: middle; }
+th { font-weight: 700; text-align: center; }
 
 slider, input { touch-action: none; }
 list-view, tree-view, table-view { position: relative; display: block; overflow-y: auto; }
