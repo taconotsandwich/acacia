@@ -36,7 +36,7 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     var out: VertexOutput;
     out.clip_position = view * vec4<f32>(world_pos, 0.0, 1.0);
     out.uv = uv;
-    out.color = inst.color;
+    out.color = vec4<f32>(srgb_to_linear(inst.color.rgb), inst.color.a);
     out.sdf_px_range = inst.sdf_params.x;
     return out;
 }

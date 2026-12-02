@@ -569,8 +569,13 @@ pub(super) fn paint_node_cached(
         idx,
         [layout.x, layout.y, layout.width, layout.height],
         |part| match part {
-            acacia_ui_mount::systems::scroll::bar::BarPaint::Rect(rect) => builder.push_rect(rect),
-            acacia_ui_mount::systems::scroll::bar::BarPaint::Path(vertex) => builder.push_path_vertex(vertex),
+            acacia_ui_mount::systems::scroll::bar::BarPaint::Rect(mut rect) => {
+                rect.color = acacia_ui_paint::linear_to_srgb(rect.color);
+                builder.push_rect(rect);
+            }
+            acacia_ui_mount::systems::scroll::bar::BarPaint::Path(vertex) => {
+                builder.push_linear_path_vertex(vertex);
+            }
         },
     );
 

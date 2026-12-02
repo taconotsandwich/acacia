@@ -23,7 +23,7 @@ impl Rules {
             lines,
             style: class.text_decoration_style.unwrap_or_default(),
             thickness: class.text_decoration_thickness.unwrap_or_default(),
-            color: linear_rgba(class.text_decoration_color.unwrap_or_default().resolve(ink), opacity),
+            color: srgb_rgba(class.text_decoration_color.unwrap_or_default().resolve(ink), opacity),
         })
     }
 

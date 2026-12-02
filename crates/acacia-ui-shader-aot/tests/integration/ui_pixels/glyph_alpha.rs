@@ -37,7 +37,7 @@ fn glyph_coverage_blends_once_like_other_ui_primitives() {
     for format in [TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb] {
         for alpha in [1.0, 0.5] {
             let (atlas, uv, coverage) = fractional_coverage_atlas();
-            let color = acacia_ui_paint::srgb_to_linear([0.5, 0.5, 0.5, alpha]);
+            let color = [0.5, 0.5, 0.5, alpha];
             let mut list = UiDrawList::new();
             // A constant UV at a real raster texel isolates coverage from
             // placement and interpolation, while using the production atlas.

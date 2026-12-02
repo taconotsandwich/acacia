@@ -126,6 +126,22 @@ fn sample_gradient_stops(along: f32, start: u32, count: u32, repeating: u32, col
     return vec4<f32>(srgb_to_linear(last.color.rgb), last.color.a);
 }
 
+fn from_target_rgb(rgb: vec3<f32>) -> vec3<f32> {
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    return rgb;
+#else
+    return linear_to_srgb(rgb);
+#endif
+}
+
+fn to_target_rgb(srgb: vec3<f32>) -> vec3<f32> {
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    return srgb;
+#else
+    return srgb_to_linear(srgb);
+#endif
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let blend = u32(composite.params.z);
@@ -161,25 +177,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             alpha = alpha * mask.a;
         }
     }
-    // The transform is stated about the layer's colour, so the coverage comes
-    // out of it first and goes back in at the end.
-    let straight = texel.rgb / max(texel.a, 0.0001);
+    // CSS filter color matrices and mix-blend-modes operate on straight sRGB.
+    let straight_target = clamp(texel.rgb / max(texel.a, 0.0001), vec3<f32>(0.0), vec3<f32>(1.0));
+    let straight = from_target_rgb(straight_target);
     let transformed = vec3<f32>(
         dot(composite.color_r.rgb, straight) + composite.color_r.a,
         dot(composite.color_g.rgb, straight) + composite.color_g.a,
         dot(composite.color_b.rgb, straight) + composite.color_b.a,
     );
     var color = clamp(transformed, vec3<f32>(0.0), vec3<f32>(1.0));
-    // A blend that reads the backdrop finds it bound in the mask's place, over
-    // the same corner of the same size of surface as the layer. Where the
-    // backdrop is only partly there, so is the blend: the specification's
-    // (1 - ab) Cs + ab B(Cb, Cs), which OVER then lays down like any colour.
     if (reads_backdrop(blend)) {
         let below = textureSampleLevel(mask_texture, layer_sampler, in.uv, 0.0);
-        let backdrop = clamp(below.rgb / max(below.a, 0.0001), vec3<f32>(0.0), vec3<f32>(1.0));
+        let backdrop_target = clamp(below.rgb / max(below.a, 0.0001), vec3<f32>(0.0), vec3<f32>(1.0));
+        let backdrop = from_target_rgb(backdrop_target);
         color = mix(color, blended(blend, backdrop, color), below.a);
     }
-    return place(blend, vec4<f32>(color * alpha, alpha));
+    let out_rgb = to_target_rgb(color);
+    return place(blend, vec4<f32>(out_rgb * alpha, alpha));
 }
 
 // Emptying a surface before the layer draws into it.

@@ -92,7 +92,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.shadows.push(UiShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
-            color: linear_rgba(sc, opacity),
+            color: srgb_rgba(sc, opacity),
             corner_radius: spread_shadow_radius(shadow_corner_radius, shadow.spread_radius)
                 .min(shape_width * 0.5)
                 .min(shape_height * 0.5),
@@ -113,7 +113,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.rects.push(UiRectInstance::fill(
             [background.rect.x, background.rect.y],
             [background.rect.width, background.rect.height],
-            linear_rgba(bg, opacity),
+            srgb_rgba(bg, opacity),
             background.corner_radii,
         ));
     }
@@ -197,7 +197,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.shadows.push(UiShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
-            color: linear_rgba(sc, opacity),
+            color: srgb_rgba(sc, opacity),
             corner_radius: shadow_corner_radius,
             blur_radius: shadow.blur_radius,
             inset: 1.0,
@@ -258,7 +258,7 @@ pub(super) fn append_shaped_text(
     {
         // Every line's hard shadow goes in before any line's glyphs, so a
         // shadow cast down onto the next line stays behind that line's text.
-        let shadow = linear_rgba(color, opacity);
+        let shadow = srgb_rgba(color, opacity);
         for line in &shaped.lines {
             let origin = LineOrigin {
                 x: layout.x + text_offset_x(line) + x,
@@ -272,7 +272,7 @@ pub(super) fn append_shaped_text(
     if let Some(shadow) = blurred
         && !all_opaque
     {
-        let shadow_rgba = linear_rgba(shadow.color.resolve(color), opacity);
+        let shadow_rgba = srgb_rgba(shadow.color.resolve(color), opacity);
         if shadow_rgba[3] > 0.0 {
             let caster_color = [shadow_rgba[0], shadow_rgba[1], shadow_rgba[2], 1.0];
             let shadow_first = geo.text.len();
@@ -385,7 +385,7 @@ fn append_decorations(
         lines: style.text_decoration_line,
         style: style.text_decoration_style,
         thickness: style.text_decoration_thickness,
-        color: linear_rgba(style.text_decoration_color.resolve(color), opacity),
+        color: srgb_rgba(style.text_decoration_color.resolve(color), opacity),
     };
     for run in &line.decorations {
         let x = layout.x + text_offset_x + run.x;
@@ -480,6 +480,7 @@ pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut Dra
     }
     for (index, r) in geo.control_rects.iter().enumerate() {
         let mut r = *r;
+        r.color = acacia_ui_paint::linear_to_srgb(r.color);
         if apply {
             r.color[3] *= opacity;
         }
@@ -596,7 +597,7 @@ pub(super) fn emit_borders_to_geo(
     }
 
     let bc = &style.border_color;
-    let side_color = |c: acacia_core::Color| linear_rgba(c, opacity);
+    let side_color = |c: acacia_core::Color| srgb_rgba(c, opacity);
     let ct = side_color(bc.top);
     let cr = side_color(bc.right);
     let cb = side_color(bc.bottom);

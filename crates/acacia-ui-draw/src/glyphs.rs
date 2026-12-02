@@ -60,7 +60,7 @@ pub(super) fn push_line_glyphs(
             Some(run) if glyph.source_start >= run.range.start && glyph.source_end <= run.range.end => run.color,
             _ => ink.of(glyph),
         };
-        let rgba = linear_rgba(color, opacity);
+        let rgba = srgb_rgba(color, opacity);
         if rgba[3] > 0.0 {
             push_quad(geo, origin, glyph, glyph.fill(), rgba);
         }
@@ -69,7 +69,7 @@ pub(super) fn push_line_glyphs(
         // A stroke in `currentcolor` follows the colour of the glyph it
         // outlines, which is a range's where one declared it.
         for glyph in &line.glyphs {
-            let stroke = linear_rgba(style.text_stroke_color.resolve(ink.of(glyph)), opacity);
+            let stroke = srgb_rgba(style.text_stroke_color.resolve(ink.of(glyph)), opacity);
             if stroke[3] > 0.0 {
                 push_quad(geo, origin, glyph, glyph.stroke, stroke);
             }

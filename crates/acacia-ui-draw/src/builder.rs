@@ -274,6 +274,13 @@ impl DrawListBuilder {
         self.draw_list.path_vertices.push(vertex);
     }
 
+    pub(super) fn push_linear_path_vertex(&mut self, vertex: acacia_ui_paint::UiPathVertex) {
+        self.ensure_batch(BatchKind::Path);
+        let index = self.draw_list.path_vertices.len();
+        self.draw_list.path_vertices.push(vertex);
+        self.draw_list.linear_path_vertices.insert(index);
+    }
+
     pub(super) fn push_rect(&mut self, rect: UiRectInstance) {
         self.ensure_batch(BatchKind::Rect);
         self.draw_list.rect_instances.push(rect);

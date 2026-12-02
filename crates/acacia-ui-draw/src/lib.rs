@@ -29,7 +29,12 @@ use acacia_ui_mount::systems::geometry::clip_path::clip_path_shape;
 use acacia_ui_mount::systems::geometry::image_values::{
     image_quad, ui_background_image_layout, ui_image_sampler, ui_object_image_layout,
 };
-use acacia_ui_mount::systems::geometry::{linear_rgba, resolve_lp};
+pub(crate) use acacia_ui_mount::systems::geometry::linear_rgba;
+use acacia_ui_mount::systems::geometry::resolve_lp;
+
+pub(crate) fn srgb_rgba(color: Color, opacity: f32) -> [f32; 4] {
+    [color.r, color.g, color.b, color.a * opacity]
+}
 
 use acacia_ui_mount::systems::coordinates::ChildSpace;
 use acacia_ui_mount::systems::{layout::canvas_screen_rect, ui_frame_context};

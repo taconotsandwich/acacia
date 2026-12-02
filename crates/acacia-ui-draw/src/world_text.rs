@@ -80,12 +80,7 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
             entry,
             shaped,
             scale,
-            color: acacia_ui_paint::srgb_to_linear([
-                renderer.color.r,
-                renderer.color.g,
-                renderer.color.b,
-                renderer.color.a,
-            ]),
+            color: [renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a],
         });
     });
     // A later world label may grow the atlas and move an earlier label's

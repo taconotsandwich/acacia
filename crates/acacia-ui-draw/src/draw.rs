@@ -16,7 +16,7 @@ use acacia_ui_style::ComputedStyle;
 use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper};
 
 use super::path::{fill_path, stroke_path};
-use super::{MountedDom, NodeGeometry, UiDocumentStore, linear_rgba};
+use super::{MountedDom, NodeGeometry, UiDocumentStore, srgb_rgba};
 use acacia_ui_mount::presentation::{DrawShapes, UiDrawItem};
 use acacia_ui_mount::systems::text::{populate_glyph_atlas, refresh_glyph_uvs, use_sdf_text};
 
@@ -125,7 +125,7 @@ pub(super) fn append_draw_list(
     };
     for (at, item) in list.items.iter().enumerate() {
         let origin = [layout.x + item.bounds[0], layout.y + item.bounds[1]];
-        let fill = linear_rgba(item.fill, opacity);
+        let fill = srgb_rgba(item.fill, opacity);
         if item.kind == UiDrawKind::Text {
             let shaped = list
                 .shapes
@@ -145,7 +145,7 @@ pub(super) fn append_draw_list(
             )),
             _ => Cow::Borrowed(item.data.as_str()),
         };
-        let stroke = linear_rgba(item.stroke, opacity);
+        let stroke = srgb_rgba(item.stroke, opacity);
         let painted = fill_path(&data, item.fill_rule, origin, fill).and_then(|mut vertices| {
             vertices.extend(stroke_path(&data, item.stroke_width, origin, stroke)?);
             Ok(vertices)

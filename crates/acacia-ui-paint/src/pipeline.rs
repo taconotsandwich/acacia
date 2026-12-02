@@ -433,7 +433,7 @@ impl UiPipelineRes {
             target_format,
             Some(depth_state(depth_format, acacia_core::CompareFunction::Always)),
         )?;
-        let composite_package = plain_package(shaders, "ui_composite")?;
+        let composite_package = fixed_package(shaders, "ui_composite", target_format)?;
         let composite_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("ui_composite_shader"),
             package: &composite_package,

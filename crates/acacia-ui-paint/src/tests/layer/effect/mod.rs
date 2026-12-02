@@ -305,3 +305,24 @@ fn shader_pass_keeps_order_before_filters_and_is_not_folded() {
     assert_eq!(composite.alpha, 0.5);
     assert_eq!(composite.blend, UiBlendMode::Multiply);
 }
+
+#[test]
+fn sepia_invert_and_hue_rotate_follow_css_filter_matrices() {
+    let sepia_id = UiColorMatrix::sepia(0.0);
+    assert!(close(apply(&sepia_id.color, COLOR), COLOR));
+    let sepia_full = UiColorMatrix::sepia(1.0);
+    assert!(close(apply(&sepia_full.color, [1.0, 0.0, 0.0]), [0.393, 0.349, 0.272]));
+
+    let invert_half = UiColorMatrix::invert(0.5);
+    assert!(close(apply(&invert_half.color, COLOR), [0.5, 0.5, 0.5]));
+    let invert_full = UiColorMatrix::invert(1.0);
+    assert!(close(apply(&invert_full.color, COLOR), [0.75, 0.5, 0.25]));
+
+    let hue_zero = UiColorMatrix::hue_rotate(0.0);
+    assert!(close(apply(&hue_zero.color, COLOR), COLOR));
+    let hue_turn = UiColorMatrix::hue_rotate(std::f32::consts::TAU);
+    assert!(close(apply(&hue_turn.color, COLOR), COLOR));
+    let hue_120 = UiColorMatrix::hue_rotate((120.0_f32).to_radians());
+    let rotated = apply(&hue_120.color, [1.0, 0.0, 0.0]);
+    assert!(rotated[1] > rotated[0] && rotated[1] > rotated[2], "{rotated:?}");
+}

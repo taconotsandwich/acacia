@@ -323,7 +323,12 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         }
         gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
         gpu_buffers.upload_rect_instances(gpu, &upload_scratch.resolved_rect_instances)?;
-        gpu_buffers.upload_path_vertices(gpu, pipeline_res, &draw_list.path_vertices)?;
+        gpu_buffers.upload_draw_list_paths(
+            gpu,
+            pipeline_res,
+            &draw_list.path_vertices,
+            &draw_list.linear_path_vertices,
+        )?;
         gpu_buffers.upload_text_instances(gpu, &upload_scratch.resolved_text_instances)?;
         gpu_buffers.upload_image_instances(gpu, image_instances)?;
         gradient_gpu_instances_into(&draw_list.gradient_instances, &mut upload_scratch.gradient_instances);

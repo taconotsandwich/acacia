@@ -26,7 +26,7 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     var out: VertexOutput;
     out.clip_position = view * vec4<f32>(vertex.position, 0.0, 1.0);
     out.offset = vertex.position - vertex.center;
-    out.color = vertex.color;
+    out.color = vec4<f32>(srgb_to_linear(vertex.color.rgb), vertex.color.a);
     out.radius = vertex.radius;
     return out;
 }

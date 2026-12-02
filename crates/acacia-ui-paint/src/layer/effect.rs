@@ -90,6 +90,47 @@ impl UiColorMatrix {
         Self::of(saturate(amount.max(0.0)))
     }
 
+    /// Shift hues toward warm sepia tones by `amount` (`0..=1`).
+    pub fn sepia(amount: f32) -> Self {
+        let t = 1.0 - amount.clamp(0.0, 1.0);
+        Self::of([
+            [0.393 + 0.607 * t, 0.769 - 0.769 * t, 0.189 - 0.189 * t, 0.0],
+            [0.349 - 0.349 * t, 0.686 + 0.314 * t, 0.168 - 0.168 * t, 0.0],
+            [0.272 - 0.272 * t, 0.534 - 0.534 * t, 0.131 + 0.869 * t, 0.0],
+        ])
+    }
+
+    /// Invert colours by `amount` (`0..=1`), matching CSS `invert()`.
+    pub fn invert(amount: f32) -> Self {
+        let a = amount.clamp(0.0, 1.0);
+        Self::of(scale(1.0 - 2.0 * a, a))
+    }
+
+    /// Rotate colours around the CSS `hue-rotate(radians)` matrix.
+    pub fn hue_rotate(radians: f32) -> Self {
+        let (sin, cos) = radians.sin_cos();
+        Self::of([
+            [
+                0.213 + cos * 0.787 - sin * 0.213,
+                0.715 - cos * 0.715 - sin * 0.715,
+                0.072 - cos * 0.072 + sin * 0.928,
+                0.0,
+            ],
+            [
+                0.213 - cos * 0.213 + sin * 0.143,
+                0.715 + cos * 0.285 + sin * 0.140,
+                0.072 - cos * 0.072 - sin * 0.283,
+                0.0,
+            ],
+            [
+                0.213 - cos * 0.213 - sin * 0.787,
+                0.715 - cos * 0.715 + sin * 0.715,
+                0.072 + cos * 0.928 + sin * 0.072,
+                0.0,
+            ],
+        ])
+    }
+
     fn of(color: UiColorTransform) -> Self {
         Self {
             color,

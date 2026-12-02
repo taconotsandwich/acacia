@@ -87,6 +87,10 @@ pub struct UiDrawList {
     pub layers: UiLayerTree,
     pub rect_instances: Vec<UiRectInstance>,
     pub path_vertices: Vec<crate::UiPathVertex>,
+    /// Indices into `path_vertices` whose colors arrived pre-linearized from
+    /// legacy callers, encoded back to sRGB during GPU upload without mutating
+    /// `path_vertices`.
+    pub linear_path_vertices: std::collections::HashSet<usize>,
     pub text_instances: Vec<UiTextInstance>,
     /// Line baselines in instance coordinates, retained until the final
     /// physical grid is known. Rect entries are text adornments only.
@@ -215,6 +219,7 @@ impl UiDrawList {
             layers: UiLayerTree::new(),
             rect_instances: Vec::new(),
             path_vertices: Vec::new(),
+            linear_path_vertices: std::collections::HashSet::new(),
             text_instances: Vec::new(),
             text_baselines: HashMap::new(),
             text_sdf_ranges: HashMap::new(),
@@ -233,6 +238,7 @@ impl UiDrawList {
         self.layers.clear();
         self.rect_instances.clear();
         self.path_vertices.clear();
+        self.linear_path_vertices.clear();
         self.text_instances.clear();
         self.text_baselines.clear();
         self.text_sdf_ranges.clear();

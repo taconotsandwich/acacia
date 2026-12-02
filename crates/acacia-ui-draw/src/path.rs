@@ -12,7 +12,7 @@ use lyon_tessellation::{
 };
 use svgtypes::{SimplePathSegment, SimplifyingPathParser};
 
-use super::{MountedDom, NodeGeometry, linear_rgba};
+use super::{MountedDom, NodeGeometry, srgb_rgba};
 
 pub(super) fn bounds(vertices: &[UiPathVertex]) -> Option<[f32; 4]> {
     let first = vertices.first()?.position;
@@ -37,8 +37,8 @@ pub(super) fn append_path(geometry: &mut NodeGeometry, view: MountedDom<'_>, idx
     let Ok(width) = width else { return };
     let style = view.style(idx);
     let origin = [layout.x, layout.y];
-    let fill = linear_rgba(style.fill, opacity);
-    let color = linear_rgba(style.color, opacity);
+    let fill = srgb_rgba(style.fill, opacity);
+    let color = srgb_rgba(style.color, opacity);
     let painted = fill_path(data, style.fill_rule, origin, fill).and_then(|mut vertices| {
         vertices.extend(stroke_path(data, width, origin, color)?);
         Ok(vertices)

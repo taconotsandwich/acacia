@@ -389,7 +389,12 @@ fn draw_ui_layer_filter(
                 return;
             };
             let offset = [offset[0] * plan.raster_scale[0], offset[1] * plan.raster_scale[1]];
-            let spec = ShadowSpec::ui_layer(plan.content, plan.surface, offset, *color);
+            let color = if targets.format.is_srgb() {
+                *color
+            } else {
+                crate::color::linear_to_srgb(*color)
+            };
+            let spec = ShadowSpec::ui_layer(plan.content, plan.surface, offset, color);
             record_shadow(
                 ctx,
                 res.gpu,
