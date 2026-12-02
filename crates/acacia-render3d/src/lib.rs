@@ -4,6 +4,9 @@
 
 #![forbid(unsafe_code)]
 
+mod zone_overrides;
+pub use zone_overrides::ZoneOverrides;
+
 pub mod camera3d;
 pub mod camera_effects;
 pub mod camera_lens;

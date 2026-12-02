@@ -331,6 +331,7 @@ dependencies = [
  "acacia-script-fields",
  "acacia-script-time",
  "glam",
+ "linkme",
  "serde",
  "xxhash-rust",
 ]

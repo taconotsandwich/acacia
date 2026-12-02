@@ -8,42 +8,29 @@ use criterion::Criterion;
 use glam::{Quat, Vec2, Vec3};
 
 use super::zone_api::{
-    Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue, Zones, install,
-    register_zone_override,
+    Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType, ZoneValue,
+    Zones,
 };
 
 pub const ZONES: usize = 256;
 pub const REALTIME_BUDGET: Duration = Duration::from_micros(50);
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.zone.tests.Fog", resolve_mode = Ordered)]
 pub struct Fog {
+    #[zone_field(blend = Lerp)]
     pub density: ZoneValue<f32>,
+    #[zone_field(blend = Lerp)]
     pub color: ZoneValue<Vec3>,
+    #[zone_field(blend = Step)]
     pub enabled: ZoneValue<bool>,
 }
 
-impl ZoneOverride for Fog {
-    const TYPE_NAME: &'static str = "acacia.zone.tests.Fog";
-
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters
-            .lerp("density", |fog| &fog.density, |fog| &mut fog.density)
-            .lerp("color", |fog| &fog.color, |fog| &mut fog.color)
-            .step("enabled", |fog| &fog.enabled, |fog| &mut fog.enabled);
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.zone.tests.Wind", resolve_mode = Ordered)]
 struct Wind {
+    #[zone_field(blend = Lerp)]
     speed: ZoneValue<f32>,
-}
-
-impl ZoneOverride for Wind {
-    const TYPE_NAME: &'static str = "acacia.zone.tests.Wind";
-
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters.lerp("speed", |wind| &wind.speed, |wind| &mut wind.speed);
-    }
 }
 
 pub fn base() -> Fog {
@@ -64,9 +51,13 @@ fn fog(density: f32) -> Fog {
 
 fn world() -> World {
     let mut world = World::new();
-    install(&mut world);
-    register_zone_override::<Fog>(&mut world);
-    register_zone_override::<Wind>(&mut world);
+    Zones::install(&mut world);
+    let registry = world.resource::<ZoneOverrideRegistry>();
+    let batch = registry.begin_registration("zone-tests").unwrap();
+    batch.register::<Fog>().unwrap();
+    batch.register::<Wind>().unwrap();
+    batch.commit().unwrap();
+    drop(registry);
     world
 }
 
@@ -90,7 +81,7 @@ pub fn crowded_world() -> World {
             priority: (index * 7 % 13) as i32 - 6,
             blend_distance: 4.0,
             weight: 0.5 + offset * 0.5,
-            profile: loaded(ZoneProfile::new().with(fog(offset))),
+            profile: loaded(ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap()),
             ..Zone3D::default()
         };
         let entity = world.spawn();
@@ -120,7 +111,7 @@ pub fn crowded_world_2d() -> World {
             priority: (index * 7 % 13) as i32 - 6,
             blend_distance: 4.0,
             weight: 0.5 + offset * 0.5,
-            profile: loaded(ZoneProfile::new().with(fog(offset))),
+            profile: loaded(ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap()),
             ..Zone2D::default()
         };
         let entity = world.spawn();
@@ -157,4 +148,13 @@ pub fn run(criterion: &mut Criterion<Instructions>) {
             }
         });
     });
+}
+
+fn binding<T: ZoneOverride>(world: &World) -> ZoneType<T> {
+    world
+        .resource::<ZoneOverrideRegistry>()
+        .bind(&T::schema().type_name)
+        .unwrap()
+        .try_into()
+        .unwrap()
 }

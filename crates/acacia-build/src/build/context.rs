@@ -66,6 +66,8 @@ pub struct BuildContext {
     /// a local copy at the pack boundary, so every language uses the same
     /// remapper and duplicate ownership is a hard build error.
     pub(super) script_reference_fields: acacia_script_fields::ScriptReferenceFieldRegistry,
+    pub(super) native_zone_schemas: Vec<acacia_script_manifest::ZoneSchemaJson>,
+    pub(super) managed_zone_schema_manifest: Option<PathBuf>,
     /// Explicit `--managed-mode` CLI override for the managed scripting runtime.
     /// Takes precedence over `[scripting].runtime` when set (see
     /// `crate::platform::resolve_requested_runtime`); `None` falls back to the
@@ -236,6 +238,8 @@ impl BuildContext {
             embedded_native_plugins: Vec::new(),
             host_plugins: Vec::new(),
             script_reference_fields: acacia_script_fields::ScriptReferenceFieldRegistry::new(),
+            native_zone_schemas: Vec::new(),
+            managed_zone_schema_manifest: None,
             managed_mode_override: None,
         })
     }

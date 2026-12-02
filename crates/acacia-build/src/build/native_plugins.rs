@@ -25,6 +25,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     )
     .entered();
     ctx.script_reference_fields = ScriptReferenceFieldRegistry::new();
+    ctx.native_zone_schemas.clear();
     ctx.native_plugin_outputs.clear();
     ctx.native_plugin_script_manifests.clear();
     ctx.embedded_native_plugins.clear();
@@ -137,6 +138,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             "project scripts",
             &inspected.reference_fields,
         )?;
+        ctx.native_zone_schemas = inspected.zone_schemas;
         if !embedded {
             let document = "rust-scripts.json";
             snapshot_native_plugin_artifact(&inspected.document, &plugins_out.join(document))?;

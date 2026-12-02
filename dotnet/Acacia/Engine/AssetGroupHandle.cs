@@ -140,10 +140,10 @@ public sealed class AssetGroupHandle : IDisposable
             throw new InvalidOperationException("Asset group load failed.");
 
         var details = string.Join(
-            Environment.NewLine,
+            System.Environment.NewLine,
             errors.Select(error => $"{error.Id}: {error.Message}"));
         throw new InvalidOperationException(
-            $"Asset group load failed with {errors.Count} error(s):{Environment.NewLine}{details}");
+            $"Asset group load failed with {errors.Count} error(s):{System.Environment.NewLine}{details}");
     }
 
     private unsafe List<AssetLoadError> GetErrors()

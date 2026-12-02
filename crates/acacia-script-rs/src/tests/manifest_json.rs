@@ -15,8 +15,8 @@ use super::{document_script_reference_fields, render_manifest_from_registries};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;
-use crate::registry::NativeDataRegistry;
 use crate::registry::records::SCRIPT_ABI_REVISION;
+use crate::registry::{NativeDataRegistry, NativeScriptRegistry};
 use crate::test_support::{record, registry_of};
 
 /// Give a fixture the trivial (no authored `#[field]`s) deserialize impl.
@@ -72,7 +72,7 @@ fn canonical_document_sorts_scripts_and_object_keys() {
     assert_ne!(document.scripts[1].callback_mask, 0);
 
     let text = document.to_canonical_json().expect("canonical text renders");
-    let keys = ["abi_revision", "data", "schema", "scripts"];
+    let keys = ["abi_revision", "data", "schema", "scripts", "zone_schemas"];
     let positions = keys.map(|key| {
         text.find(&format!("\"{key}\""))
             .unwrap_or_else(|| panic!("{key} missing from {text}"))
@@ -111,6 +111,7 @@ fn a_parsed_document_projects_the_node_reference_fields() {
         abi_revision: SCRIPT_ABI_REVISION,
         scripts,
         data: Vec::new(),
+        zone_schemas: Vec::new(),
     };
 
     let text = document.to_canonical_json().expect("canonical text renders");
@@ -222,4 +223,27 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
         requires: Vec::new(),
         former_names: Vec::new(),
     }
+}
+
+#[test]
+fn canonical_document_roundtrips_sorted_zone_schemas() {
+    let document = super::render_manifest_from_registries_with_zone_schemas(
+        &NativeScriptRegistry::new(),
+        &NativeDataRegistry::new(),
+        vec![
+            acacia_script_manifest::ZoneSchemaJson {
+                owner: "z_pkg".into(),
+                schema: vec![9, 1],
+            },
+            acacia_script_manifest::ZoneSchemaJson {
+                owner: "a_pkg".into(),
+                schema: vec![2, 3],
+            },
+        ],
+    );
+    let owners: Vec<_> = document.zone_schemas.iter().map(|s| s.owner.as_str()).collect();
+    assert_eq!(owners, ["a_pkg", "z_pkg"]);
+    let text = document.to_canonical_json().expect("canonical text renders");
+    let parsed: ScriptManifestJson = serde_json::from_str(&text).expect("zone schema manifest parses back");
+    assert_eq!(parsed, document);
 }

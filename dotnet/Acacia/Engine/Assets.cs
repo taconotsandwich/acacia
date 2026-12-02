@@ -20,6 +20,7 @@ public static partial class Assets
         RegisterLoader(new NodeAssetLoader());
         AssetSlot<NodeAsset>.CatalogTypeName = "acacia.node.nodeasset";
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
+        RegisterAssetServerAsset<ZoneProfile>(ZoneProfile.TypeName, static (id, handle) => new ZoneProfile(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
         RegisterAssetServerAsset<FontAsset>("acacia.uitext.font", static (id, handle) => new FontAsset(id, handle));
 #endif

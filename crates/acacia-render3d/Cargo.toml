@@ -20,6 +20,7 @@ shader-authoring = ["acacia-shader/authoring"]
 server = ["acacia-render/server", "acacia-light3d/server", "acacia-gpu/server"]
 
 [dependencies]
+acacia-derive = { path = "../acacia-derive" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }

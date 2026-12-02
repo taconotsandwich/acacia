@@ -1,0 +1,98 @@
+using System.Text.Json;
+using Xunit;
+
+namespace Acacia.Weaver.Tests;
+
+public sealed partial class ShippedMetadataTests
+{
+    private static ShippedAssemblyMetadata ZoneSchemaAssembly(
+        string name,
+        ulong typeId,
+        string zoneSchemaManifest) =>
+        new(
+            name + ", Version=1.0.0.0",
+            Guid.NewGuid(),
+            [(byte)(typeId & 0xFF)],
+            name + ".dll",
+            new CanonicalAssemblyMetadata([], [], []),
+            EmptyBehaviorManifest,
+            EmptyDataManifest,
+            EmptyDescriptorManifest,
+            EmptyBehaviorTaskManifest,
+            zoneSchemaManifest);
+
+    [Fact]
+    public void Merge_sorts_zone_schemas_and_writes_manifest_file()
+    {
+        string zulu = """
+            {
+              "schemaVersion": 1,
+              "schemas": [{
+                "typeName": "game.Zulu",
+                "resolveMode": "Ordered",
+                "fields": [{
+                  "name": "tint", "valueKind": "Color", "blend": "Lerp",
+                  "label": "Tint", "units": "", "range": null, "enumValues": [],
+                  "assetType": null, "nameScope": null
+                }]
+              }]
+            }
+            """;
+        string alpha = """
+            {
+              "schemaVersion": 1,
+              "schemas": [{
+                "typeName": "game.Alpha",
+                "resolveMode": "Normalized",
+                "fields": [{
+                  "name": "lut", "valueKind": "AssetReference", "blend": "Step",
+                  "label": "LUT", "units": "", "range": null, "enumValues": [],
+                  "assetType": "acacia.image.texture", "nameScope": null
+                }]
+              }]
+            }
+            """;
+
+        ShippedMetadataArtifacts merged = ShippedMetadataCompiler.Merge([
+            ZoneSchemaAssembly("ZAsm", 9101, zulu),
+            ZoneSchemaAssembly("AAsm", 9102, alpha),
+        ]);
+
+        using JsonDocument doc = JsonDocument.Parse(merged.ZoneSchemaManifest);
+        JsonElement[] schemas = doc.RootElement.GetProperty("schemas").EnumerateArray().ToArray();
+        Assert.Equal(2, schemas.Length);
+        Assert.Equal("game.Alpha", schemas[0].GetProperty("typeName").GetString());
+        Assert.Equal("game.Zulu", schemas[1].GetProperty("typeName").GetString());
+    }
+
+    [Fact]
+    public void Merge_rejects_conflicting_and_invalid_zone_schemas()
+    {
+        string duplicate = """
+            {"schemaVersion":1,"schemas":[{"typeName":"game.Shared","resolveMode":"Ordered","fields":[]}]}
+            """;
+        WeaverException conflict = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([
+            ZoneSchemaAssembly("FirstZone", 9103, duplicate),
+            ZoneSchemaAssembly("SecondZone", 9104, duplicate),
+        ]));
+        Assert.Contains("conflicts between assemblies", conflict.Message, StringComparison.Ordinal);
+
+        string badBlend = """
+            {
+              "schemaVersion": 1,
+              "schemas": [{
+                "typeName": "game.Bad",
+                "resolveMode": "Ordered",
+                "fields": [{
+                  "name": "flag", "valueKind": "Bool", "blend": "Lerp",
+                  "label": "Flag", "units": "", "range": null, "enumValues": [],
+                  "assetType": null, "nameScope": null
+                }]
+              }]
+            }
+            """;
+        WeaverException invalid = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([ZoneSchemaAssembly("BadZone", 9105, badBlend)]));
+        Assert.Contains("invalid blend", invalid.Message, StringComparison.Ordinal);
+    }
+}

@@ -95,7 +95,7 @@ impl ColorGradingFeature {
     /// The settings of the view being built: this feature's, with the
     /// grading of the view's zones blended in.
     pub(crate) fn view_config(&self, world: &World) -> ColorGradingConfig {
-        in_view(world, ColorGradingOverride::inherit(&self.config)).applied_to(self.config)
+        in_view(world, ColorGradingOverride::from_base(&self.config)).applied_to(self.config)
     }
 }
 

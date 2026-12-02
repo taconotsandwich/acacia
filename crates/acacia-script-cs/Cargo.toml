@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+authoring = ["acacia-scripting-ffi/authoring"]
 acacia-terrain2d = [
     "dimension-2d",
     "dep:acacia-terrain2d-ffi",
@@ -223,6 +224,7 @@ acacia-tilemap3d = [
 ]
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
 test-fixtures = [
+    "acacia-scripting-ffi/authoring",
     "acacia-tween-ffi?/test-fixtures",
     "acacia-ui-ffi?/test-fixtures",
     "dep:crossbeam-channel",

@@ -264,12 +264,12 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "UICanvas" | "TextRenderer" => "acacia-ui",
         "GraphViewer" => "acacia-graph",
-        // `RenderLayers` (`acacia.core.RenderLayers`) and `Disabled` (`acacia.core.Disabled`)
-        // are the authoring components owned by the always-enabled core package
-        // (`NodePlugin` registers them). Naming them explicitly keeps them out of
-        // the silent `_` fallback so the drift guard can treat core as a
+        // `RenderLayers`, `Tags`, `Disabled`, `Zone2D`, and `Zone3D` are the
+        // authoring components owned by the always-enabled core package
+        // (`NodePlugin` / `acacia-zone`). Naming them explicitly keeps them out
+        // of the silent `_` fallback so the drift guard can treat core as a
         // deliberate attribution here and a bug everywhere else.
-        "RenderLayers" | "Tags" | "Disabled" => REQUIRED_ENGINE_PACKAGE,
+        "RenderLayers" | "Tags" | "Disabled" | "Zone2D" | "Zone3D" => REQUIRED_ENGINE_PACKAGE,
 
         _ => REQUIRED_ENGINE_PACKAGE,
     }

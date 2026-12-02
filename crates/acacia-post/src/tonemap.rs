@@ -54,7 +54,7 @@ impl TonemapFeature {
     /// The settings of the view being built: this feature's, with the tone
     /// mapping of the view's zones blended in.
     pub(crate) fn view_config(&self, world: &World) -> TonemapConfig {
-        in_view(world, TonemapOverride::inherit(&self.config)).applied_to(self.config.clone())
+        in_view(world, TonemapOverride::from_base(&self.config)).applied_to(self.config.clone())
     }
 }
 

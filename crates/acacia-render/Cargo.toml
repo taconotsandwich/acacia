@@ -64,6 +64,7 @@ rayon = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-derive = { path = "../acacia-derive" }
 pollster.workspace = true
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

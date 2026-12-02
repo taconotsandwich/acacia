@@ -336,6 +336,12 @@ public sealed partial class ImportSafetyTests
         AddLiteral(
             module,
             "Acacia.Generated",
+            "ZoneSchemaManifest",
+            "Json",
+            "{\"schemaVersion\":1,\"schemas\":[]}");
+        AddLiteral(
+            module,
+            "Acacia.Generated",
             "DataAssetManifest",
             "Json",
             $"{{\"schemaVersion\":1,\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\"OnlyData\",\"typeId\":{dataTypeId},\"fields\":[]}}]}}");

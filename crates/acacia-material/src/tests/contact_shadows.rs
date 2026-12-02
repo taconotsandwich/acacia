@@ -12,25 +12,46 @@ use glam::Vec3;
 fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
     let mut app = App::new();
     app.add_plugin(crate::UnlitPlugin);
-    acacia_zone::install(&mut app.world);
+    acacia_zone::Zones::install(&mut app.world);
     assert!(
         app.world
             .resource::<ZoneOverrideRegistry>()
-            .parameters::<ContactShadowOverride>()
-            .is_some()
+            .register::<ContactShadowOverride>()
+            .is_ok()
     );
     let values = ContactShadowOverride {
         length: ZoneValue::set(2.5),
         max_distance: ZoneValue::set(10.0),
         thickness: ZoneValue::set(0.3),
     };
-    let document = ZoneProfile::new().with(values);
-    let bytes = acacia_binary::binary_value::encode(&document.to_value().unwrap()).unwrap();
+    let document = ZoneProfile::new()
+        .with(
+            &app.world
+                .resource::<acacia_zone::ZoneOverrideRegistry>()
+                .register()
+                .unwrap(),
+            values,
+        )
+        .unwrap();
+    let bytes = document.encode().unwrap();
     let profile = app
         .world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(AssetId::new(), &bytes);
-    assert_eq!(profile.get().unwrap().get::<ContactShadowOverride>().unwrap(), &values);
+    assert_eq!(
+        profile
+            .get()
+            .unwrap()
+            .get(
+                &app.world
+                    .resource::<ZoneOverrideRegistry>()
+                    .register::<ContactShadowOverride>()
+                    .unwrap()
+            )
+            .unwrap()
+            .unwrap(),
+        values
+    );
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -79,12 +100,20 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
 fn inherited_contact_parameters_keep_the_renderer_value() {
     let mut app = App::new();
     app.add_plugin(crate::UnlitPlugin);
-    acacia_zone::install(&mut app.world);
-    let profile = ZoneProfile::new().with(ContactShadowOverride {
-        length: ZoneValue::set(0.0),
-        ..Default::default()
-    });
-    let bytes = acacia_binary::binary_value::encode(&profile.to_value().unwrap()).unwrap();
+    acacia_zone::Zones::install(&mut app.world);
+    let profile = ZoneProfile::new()
+        .with(
+            &app.world
+                .resource::<acacia_zone::ZoneOverrideRegistry>()
+                .register()
+                .unwrap(),
+            ContactShadowOverride {
+                length: ZoneValue::set(0.0),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let bytes = profile.encode().unwrap();
     let profile = app
         .world
         .resource::<AssetServer>()

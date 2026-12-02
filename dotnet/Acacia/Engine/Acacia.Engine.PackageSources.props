@@ -256,6 +256,13 @@
     <Compile Include="ZoneInterop.cs" />
     <Compile Include="ZoneLayerMask.cs" />
     <Compile Include="ZoneProfile.cs" />
+    <Compile Include="Zones/ZoneValue.cs" />
+    <Compile Include="Zones/ZoneFieldValue.cs" />
+    <Compile Include="Zones/ZoneSchema.cs" />
+    <Compile Include="Zones/ZoneFieldBlock.cs" />
+    <Compile Include="Zones/ZoneWire.cs" />
+    <Compile Include="Zones/ZoneOverrideRegistry.cs" />
+    <Compile Include="Zones/ZoneDeclarations.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
     <Compile Include="Animation2D/Animator2D.Playback.cs" />
@@ -510,6 +517,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
     <Compile Include="Environments/Atmosphere.cs" />
+    <Compile Include="Environment/AtmosphereOverride.cs" />
+    <Compile Include="Environment/CloudCoverageOverride.cs" />
+    <Compile Include="Environment/ZoneOverrides.cs" />
     <Compile Include="Environments/AtmosphereMedium.cs" />
     <Compile Include="Enablement/Atmosphere.g.cs" />
     <Compile Include="Environments/SkyCubemap.cs" />
@@ -742,6 +752,16 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering/AcaciaRenderPipeline.BuiltInFeatures.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))))">
+    <Compile Include="Post/BloomOverride.cs" />
+    <Compile Include="Post/ColorGradingOverride.cs" />
+    <Compile Include="Post/TonemapOverride.cs" />
+    <Compile Include="Post/ZoneOverrides.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="Post/DepthOfFieldOverride.cs" />
+    <Compile Include="Post/MotionBlurOverride.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="Rendering/Graphics.cs" />
     <Compile Include="Rendering/GraphicsCapabilitiesInfo.cs" />
@@ -811,8 +831,8 @@
     <Compile Include="Rendering3D/AcaciaMotionBlurFeature.cs" />
     <Compile Include="Rendering3D/AcaciaContactShadowFeature.cs" />
     <Compile Include="Rendering3D/ContactShadowOverride.cs" />
-    <Compile Include="Rendering3D/CameraEffectOverrides.cs" />
-    <Compile Include="Rendering3D/ZoneProfileEncoding.cs" />
+    <Compile Include="Rendering3D/ExposureOverride.cs" />
+    <Compile Include="Rendering3D/ZoneOverrides.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
     <Compile Include="Rendering3D/AcaciaWorldSpritesFeature.cs" />
     <Compile Include="Rendering3D/AcaciaVolumetricFeature.cs" />

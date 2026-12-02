@@ -74,6 +74,12 @@ public static class BinaryValueReader
 
     internal static Dictionary<string, object> DecodeTable(ReadOnlySpan<byte> bytes)
     {
+        return DecodeValue(bytes) as Dictionary<string, object>
+            ?? throw new FormatException("Binary value root is not a table.");
+    }
+
+    internal static object DecodeValue(ReadOnlySpan<byte> bytes)
+    {
         int pos = 0;
         ReadHeader(bytes, ref pos);
 
@@ -81,9 +87,7 @@ public static class BinaryValueReader
         if (pos != bytes.Length)
             throw new FormatException($"Binary value: {bytes.Length - pos} trailing byte(s) after complete value.");
 
-        if (root is not Dictionary<string, object> table)
-            throw new FormatException("Binary value root is not a table.");
-        return table;
+        return root;
     }
 
     private static void ReadHeader(ReadOnlySpan<byte> bytes, ref int pos)

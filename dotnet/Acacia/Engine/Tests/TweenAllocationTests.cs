@@ -11,7 +11,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
     [Fact]
     public void MeasurePlaybackCostsWhenExplicitlyRequested()
     {
-        if (Environment.GetEnvironmentVariable("ACACIA_TWEEN_PERF") != "1") return;
+        if (System.Environment.GetEnvironmentVariable("ACACIA_TWEEN_PERF") != "1") return;
         MeasureConstruction();
         Assert.True(NativeFfiFixture.IsAvailable("tween performance", "acacia_tween_definition_play", "acacia_test_world_install"));
         ulong world = NativeTestFixtures.acacia_test_world_install();

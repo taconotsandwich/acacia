@@ -479,9 +479,9 @@ public sealed partial class HttpFoundationTests
         var reference = new WeakReference(task);
         try
         {
-            long deadline = Environment.TickCount64 + 5_000;
+            long deadline = System.Environment.TickCount64 + 5_000;
             var spinner = new SpinWait();
-            while (!task.IsCompleted && Environment.TickCount64 < deadline)
+            while (!task.IsCompleted && System.Environment.TickCount64 < deadline)
                 spinner.SpinOnce();
             Assert.True(task.IsCompleted);
             Assert.True(task.IsCanceled);

@@ -3557,6 +3557,50 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_zone3d_get();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone3d_set();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_install();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_clone();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_create();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_decode();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_encode();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_get();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_insert();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_load();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_publish();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_release();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_remove();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_type_names();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_profile_validate();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_registry_abort_registration();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_registry_begin_registration();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_registry_bind();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_registry_commit_registration();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_registry_register();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_registry_schemas();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_registry_unregister();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_type_release();
+        #[cfg(feature = "acacia-core")]
+        fn acacia_zone_type_schema();
     }
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_checkpoint_release as *const () as usize);
@@ -7108,4 +7152,48 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_zone3d_get as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone3d_set as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_install as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_clone as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_create as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_decode as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_encode as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_get as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_insert as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_load as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_publish as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_release as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_remove as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_type_names as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_profile_validate as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_registry_abort_registration as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_registry_begin_registration as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_registry_bind as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_registry_commit_registration as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_registry_register as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_registry_schemas as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_registry_unregister as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_type_release as *const () as usize);
+    #[cfg(feature = "acacia-core")]
+    black_box(acacia_zone_type_schema as *const () as usize);
 }

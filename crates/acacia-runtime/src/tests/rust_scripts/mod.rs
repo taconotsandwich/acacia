@@ -287,3 +287,62 @@ fn authored_fields_reach_a_script() {
 // error - live in [`registry`]; the data-only install lives in [`data`]. The two
 // behavioural passes live next door: the live physics-contact loop in
 // [`events`], the guarded entry-point fault in [`faults`].
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn native_zone_declarations_install_zones_and_skip_engine_owners() {
+    use acacia_scripting_core::zone_schema_records::ZoneSchemaDeclaration;
+    use acacia_zone::{
+        ZoneBlend, ZoneFieldSchema, ZoneFieldValue, ZoneOverrideRegistry, ZoneResolveMode, ZoneSchema, ZoneValueKind,
+    };
+
+    let encode = |name: &str| -> Vec<u8> {
+        let schema = ZoneSchema::new(
+            name.into(),
+            ZoneResolveMode::Ordered,
+            vec![
+                ZoneFieldSchema::new(
+                    "density".into(),
+                    ZoneValueKind::F32,
+                    ZoneFieldValue::F32(0.5),
+                    ZoneBlend::Lerp,
+                    "Density".into(),
+                    String::new(),
+                    None,
+                    Vec::new(),
+                    None,
+                    None,
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        let value = acacia_binary::to_value(&schema).unwrap();
+        acacia_binary::binary_value::encode(&value).unwrap()
+    };
+
+    let mut app = App::new();
+    super::wiring::register_zone_declarations(
+        &mut app,
+        vec![
+            ZoneSchemaDeclaration {
+                owner: "acacia-post".into(),
+                schema: encode("acacia.post.Bloom"),
+            },
+            ZoneSchemaDeclaration {
+                owner: "user-game-crate".into(),
+                schema: encode("game.rs.Fog"),
+            },
+        ],
+    )
+    .expect("user zone schemas register cleanly");
+
+    let registered: Vec<_> = app
+        .world
+        .resource::<ZoneOverrideRegistry>()
+        .schemas()
+        .into_iter()
+        .map(|s| s.type_name)
+        .collect();
+    assert_eq!(registered, ["game.rs.Fog"]);
+}

@@ -6,6 +6,14 @@ use syn::{DeriveInput, LitStr, parse_macro_input};
 
 mod native_export;
 mod node_component;
+mod zone_override;
+
+#[proc_macro_derive(ZoneOverride, attributes(zone_override, zone_field))]
+pub fn derive_zone_override(input: TokenStream) -> TokenStream {
+    zone_override::expand(parse_macro_input!(input as DeriveInput))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
 
 /// Export an Acacia C entry point from an MSVC executable or DLL.
 #[proc_macro_attribute]

@@ -16,6 +16,7 @@ ACACIA015 | Acacia.Usage | Error | Replicated field must use native ECS storage
 ACACIA016 | Acacia.Usage | Error | Invalid script class attribute
 ACACIA017 | Acacia.Usage | Error | Serialized field is hidden by a non-serialized field
 ACACIA_TWEEN_001 | Acacia.Usage | Error | TweenBinding selector must target a float or Vector4 field
+ACACIA_ZONE001 | Acacia.Zones | Error | Invalid zone override or zone field declaration
 ACASER001 | Acacia.Serialization | Error | Unsupported serialized field type
 ACASER002 | Acacia.Serialization | Error | Data asset [Reference] implementations need distinct short names
 ACASER003 | Acacia.Serialization | Error | [FormerlyNamed] name is already in use

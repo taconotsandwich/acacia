@@ -12,17 +12,27 @@ fn qualify(gpu: &GpuDevice) {
     component.cast_shadows = true;
     component.extinction = 0.001;
     app.world.insert(cloud, component);
-    acacia_zone::install(&mut app.world);
+    acacia_zone::Zones::install(&mut app.world);
     let atmosphere = app.world.spawn();
     app.world.insert(atmosphere, crate::Atmosphere::default());
     let query_point = Vec3::new(1000.0, 1500.0, 0.0);
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
     assert!(
-        profile.set_loaded(ZoneProfile::new().with(crate::atmosphere_zone::AtmosphereOverride {
-            sea_level: ZoneValue::set(500.0),
-            ..Default::default()
-        }))
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &app.world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    crate::atmosphere_zone::AtmosphereOverride {
+                        sea_level: ZoneValue::set(500.0),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        )
     );
     let zone = app.world.spawn();
     app.world.insert(

@@ -116,7 +116,7 @@ struct Fixture {
 impl Fixture {
     fn new(gpu: &GpuDevice, coverage: f32, injected_noise: bool) -> Self {
         let mut app = super::app(gpu);
-        acacia_zone::install(&mut app.world);
+        acacia_zone::Zones::install(&mut app.world);
         super::sky::add_view(&mut app, gpu);
         let camera_buffer = app.world.resource::<CameraUniformBuffer>().buffer;
         app.world.insert_resource(SceneCameraBuffer(camera_buffer));

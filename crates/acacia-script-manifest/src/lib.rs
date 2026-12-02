@@ -33,6 +33,16 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "json")]
 pub const SCRIPT_MANIFEST_JSON_SCHEMA: u32 = 1;
 
+/// One native `#[derive(ZoneOverride)]` schema declared by a linked crate.
+#[cfg(feature = "json")]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ZoneSchemaJson {
+    /// The Cargo package name declaring the zone override.
+    pub owner: String,
+    /// Encoded `ZoneSchema` bytes in Acacia's binary-value format.
+    pub schema: Vec<u8>,
+}
+
 /// One image's complete script and data-type manifest.
 #[cfg(feature = "json")]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -47,6 +57,8 @@ pub struct ScriptManifestJson {
     pub scripts: Vec<ScriptJson>,
     /// Every registered data-asset type, sorted by name then id.
     pub data: Vec<DataJson>,
+    /// Every linked native zone override schema, sorted by owner then schema.
+    pub zone_schemas: Vec<ZoneSchemaJson>,
 }
 
 /// One registered script type.

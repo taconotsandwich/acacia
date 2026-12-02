@@ -48,6 +48,7 @@ public static partial class ScriptRuntime
                 NativeErrors.Describe("Failed to begin script registration", status));
         }
         _registrationBatchStarted = true;
+        Zones.ZoneDeclarations.Begin();
     }
 
     /// <summary>
@@ -227,6 +228,7 @@ public static partial class ScriptRuntime
 
     internal static void ClearManagedScriptFactories()
     {
+        Zones.ZoneDeclarations.Abort();
         s_factoriesById.Clear();
         s_factoriesByName.Clear();
         s_typeIdsByManagedType.Clear();

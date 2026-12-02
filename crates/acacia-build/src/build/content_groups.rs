@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use acacia_core::{AssetId, PackCompression};
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
@@ -9,6 +9,9 @@ use super::authoring_registry::{AuthoringComponents, authoring_components};
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
 use super::shader_validation::ProjectShaders;
+use super::zone_validation::{
+    PackedZoneProfile, build_zone_registry, validate_zone_profile_dependencies, validate_zone_profile_payload,
+};
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
@@ -89,10 +92,13 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext, project_shaders: &Pro
     // Assembled once: imported node bytes are rewritten from name-form to
     // descriptor-id component keys as they stage into a group.
     let components = authoring_components();
+    let zone_registry = build_zone_registry(ctx)?;
 
     let mut assigned: HashSet<AssetId> = HashSet::new();
     let mut all_entries: Vec<CatalogEntry> = Vec::new();
     let mut all_groups: Vec<GroupDescriptor> = Vec::new();
+    let mut packed_asset_types: HashMap<AssetId, String> = HashMap::new();
+    let mut packed_zone_profiles: Vec<PackedZoneProfile> = Vec::new();
     let mut next_group_id: u32 = 1;
 
     let mut sorted_group_names: Vec<&String> = content_groups.keys().collect();
@@ -163,6 +169,10 @@ that name. Rename the group"
                 continue;
             };
             let data = staged_node_data(&components, ctx, entry.path(), &type_name, data)?;
+            if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
+                packed_zone_profiles.push(profile);
+            }
+            packed_asset_types.insert(*asset_id, type_name.clone());
             assets.push(GroupAsset {
                 asset_id: *asset_id,
                 source_path: key.to_string(),
@@ -207,6 +217,10 @@ that name. Rename the group"
                 continue;
             };
             let data = staged_node_data(&components, ctx, entry.path(), &type_name, data)?;
+            if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
+                packed_zone_profiles.push(profile);
+            }
+            packed_asset_types.insert(entry.id(), type_name.clone());
             default_assets.push(GroupAsset {
                 asset_id: entry.id(),
                 source_path: key.to_string(),
@@ -236,6 +250,7 @@ that name. Rename the group"
     }
 
     ensure_dependencies_are_packed(&all_entries, &import_target.cache_key())?;
+    validate_zone_profile_dependencies(&zone_registry, &packed_zone_profiles, &packed_asset_types)?;
 
     let catalog_staging = ctx.build_dir.join("data/.catalog_staging");
     std::fs::create_dir_all(&catalog_staging)?;

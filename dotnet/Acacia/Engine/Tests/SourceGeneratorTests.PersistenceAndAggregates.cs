@@ -485,7 +485,7 @@ public partial class SourceGeneratorTests
     public void BehaviourGenerator_ReportsDeterministicAggregateShapeDiagnostics()
     {
         string depthTypes = string.Join(
-            Environment.NewLine,
+            System.Environment.NewLine,
             Enumerable.Range(0, 17).Select(index =>
                 index == 16
                     ? $"[Serializable] public sealed class Depth{index} {{ public int Value; }}"

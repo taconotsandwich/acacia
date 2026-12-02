@@ -4647,6 +4647,28 @@ acacia_status_code acacia_zone2d_get(acacia_entity entity, acacia_zone2_d* out);
 acacia_status_code acacia_zone2d_set(acacia_entity entity, const acacia_zone2_d* data);
 acacia_status_code acacia_zone3d_get(acacia_entity entity, acacia_zone3_d* out);
 acacia_status_code acacia_zone3d_set(acacia_entity entity, const acacia_zone3_d* data);
+acacia_status_code acacia_zone_install(void);
+acacia_status_code acacia_zone_registry_begin_registration(const uint8_t* owner_ptr, uint32_t owner_len, uint64_t* out);
+acacia_status_code acacia_zone_registry_register(uint64_t batch, const uint8_t* schema_ptr, uint32_t schema_len, uint64_t* out);
+acacia_status_code acacia_zone_registry_commit_registration(uint64_t batch);
+acacia_status_code acacia_zone_registry_abort_registration(uint64_t batch);
+acacia_status_code acacia_zone_registry_unregister(const uint8_t* owner_ptr, uint32_t owner_len);
+acacia_status_code acacia_zone_registry_bind(const uint8_t* name_ptr, uint32_t name_len, uint64_t* out);
+acacia_status_code acacia_zone_registry_schemas(uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_type_schema(uint64_t binding, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_type_release(uint64_t binding);
+acacia_status_code acacia_zone_profile_create(uint64_t* out);
+acacia_status_code acacia_zone_profile_clone(uint64_t profile, uint64_t* out);
+acacia_status_code acacia_zone_profile_release(uint64_t profile);
+acacia_status_code acacia_zone_profile_insert(uint64_t profile, uint64_t binding, const uint8_t* data_ptr, uint32_t data_len);
+acacia_status_code acacia_zone_profile_get(uint64_t profile, uint64_t binding, uint8_t* out_ptr, uint32_t capacity, uint32_t* required, uint8_t* present);
+acacia_status_code acacia_zone_profile_remove(uint64_t profile, uint64_t binding, uint8_t* removed);
+acacia_status_code acacia_zone_profile_type_names(uint64_t profile, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_profile_validate(uint64_t profile);
+acacia_status_code acacia_zone_profile_encode(uint64_t profile, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_profile_decode(const uint8_t* data_ptr, uint32_t data_len, uint64_t* out);
+acacia_status_code acacia_zone_profile_load(const uint8_t* asset_id, uint8_t* out);
+acacia_status_code acacia_zone_profile_publish(uint64_t profile, const uint8_t* asset_id, uint8_t* out);
 
 #ifdef __cplusplus
 }

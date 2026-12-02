@@ -273,6 +273,13 @@ files = [
   "ZoneInterop.cs",
   "ZoneLayerMask.cs",
   "ZoneProfile.cs",
+  "Zones/ZoneValue.cs",
+  "Zones/ZoneFieldValue.cs",
+  "Zones/ZoneSchema.cs",
+  "Zones/ZoneFieldBlock.cs",
+  "Zones/ZoneWire.cs",
+  "Zones/ZoneOverrideRegistry.cs",
+  "Zones/ZoneDeclarations.cs",
 ]
 
 [[projects.groups]]
@@ -575,6 +582,9 @@ files = [
 requirements = [["acacia-environment3d"]]
 files = [
   "Environments/Atmosphere.cs",
+  "Environment/AtmosphereOverride.cs",
+  "Environment/CloudCoverageOverride.cs",
+  "Environment/ZoneOverrides.cs",
   "Environments/AtmosphereMedium.cs",
   "Enablement/Atmosphere.g.cs",
   "Environments/SkyCubemap.cs",
@@ -848,6 +858,22 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-post"]]
+files = [
+  "Post/BloomOverride.cs",
+  "Post/ColorGradingOverride.cs",
+  "Post/TonemapOverride.cs",
+  "Post/ZoneOverrides.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-post"], ["acacia-rendering3d"]]
+files = [
+  "Post/DepthOfFieldOverride.cs",
+  "Post/MotionBlurOverride.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-rendering"]]
 files = [
   "Rendering/Graphics.cs",
@@ -927,8 +953,8 @@ files = [
   "Rendering3D/AcaciaMotionBlurFeature.cs",
   "Rendering3D/AcaciaContactShadowFeature.cs",
   "Rendering3D/ContactShadowOverride.cs",
-  "Rendering3D/CameraEffectOverrides.cs",
-  "Rendering3D/ZoneProfileEncoding.cs",
+  "Rendering3D/ExposureOverride.cs",
+  "Rendering3D/ZoneOverrides.cs",
   "Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs",
   "Rendering3D/AcaciaWorldSpritesFeature.cs",
   "Rendering3D/AcaciaVolumetricFeature.cs",

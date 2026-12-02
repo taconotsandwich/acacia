@@ -381,6 +381,7 @@ dependencies = [
  "acacia-script-time",
  "dashmap",
  "glam",
+ "linkme",
  "serde",
  "thiserror",
  "tracing",

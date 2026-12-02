@@ -126,12 +126,12 @@ public static partial class AcaciaHttp
         }
 
 #if !ACACIA_BROWSER
-        long deadline = Environment.TickCount64 + (long)drainTimeout.TotalMilliseconds;
+        long deadline = System.Environment.TickCount64 + (long)drainTimeout.TotalMilliseconds;
         lock (s_playOperationGate)
         {
             while (s_activeOperations != 0)
             {
-                long remaining = deadline - Environment.TickCount64;
+                long remaining = deadline - System.Environment.TickCount64;
                 if (remaining <= 0)
                     return false;
                 Monitor.Wait(s_playOperationGate, TimeSpan.FromMilliseconds(remaining));

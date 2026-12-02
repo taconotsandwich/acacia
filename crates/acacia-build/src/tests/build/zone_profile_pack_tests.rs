@@ -1,0 +1,344 @@
+use acacia_core::Asset;
+
+fn publish_typed_registry(project_root: &Path, entries: &[(AssetId, &str, &str, &str)]) {
+    let mut registry_toml = String::from("schema = 1\n\n");
+    for (asset_id, path, type_name, importer_id) in entries {
+        let registry_path = if path.starts_with("assets/") {
+            (*path).to_owned()
+        } else {
+            format!("assets/{path}")
+        };
+        registry_toml.push_str(&format!(
+            "[[assets]]\nid = \"{asset_id}\"\npath = \"{registry_path}\"\nkey = \"project://{registry_path}\"\n\
+             type_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"{importer_id}\"\n\n\
+             [assets.importer.settings]\n\n"
+        ));
+    }
+    write_project_registry(project_root, &registry_toml);
+}
+
+fn publish_typed_asset(
+    project_root: &Path,
+    target: &acacia_asset::ImportTarget,
+    asset_id: AssetId,
+    path: &str,
+    type_name: &str,
+    bytes: &[u8],
+) {
+    publish_import_output(
+        project_root,
+        target,
+        PublishedOutput {
+            primary_asset_id: asset_id,
+            asset_id,
+            subasset: None,
+            type_name,
+            dependencies: &[],
+        },
+        Path::new(path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("asset.bin"),
+        bytes,
+    );
+}
+
+fn zone_profile_bytes(toml_source: &str) -> Vec<u8> {
+    let value: acacia_binary::Value = toml::from_str(toml_source).unwrap();
+    acacia_binary::binary_value::encode(&value).unwrap()
+}
+
+fn zone_test_schema(type_name: &str, asset_type: Option<&str>) -> acacia_zone::ZoneSchema {
+    let mut fields = vec![acacia_zone::ZoneFieldSchema::new(
+        "density".into(),
+        acacia_zone::ZoneValueKind::F32,
+        acacia_zone::ZoneFieldValue::F32(0.0),
+        acacia_zone::ZoneBlend::Lerp,
+        "Density".into(),
+        String::new(),
+        Some(acacia_zone::ZoneRange::new(Some(0.0), Some(10.0)).unwrap()),
+        Vec::new(),
+        None,
+        None,
+    )
+    .unwrap()];
+    if let Some(asset_type) = asset_type {
+        fields.push(
+            acacia_zone::ZoneFieldSchema::new(
+                "lut".into(),
+                acacia_zone::ZoneValueKind::AssetReference,
+                acacia_zone::ZoneFieldValue::AssetReference(AssetId::NIL),
+                acacia_zone::ZoneBlend::Step,
+                "LUT".into(),
+                String::new(),
+                None,
+                Vec::new(),
+                Some(asset_type.into()),
+                None,
+            )
+            .unwrap(),
+        );
+    }
+    acacia_zone::ZoneSchema::new(type_name.into(), acacia_zone::ZoneResolveMode::Ordered, fields).unwrap()
+}
+
+fn encode_schema_declaration(owner: &str, schema: &acacia_zone::ZoneSchema) -> acacia_script_manifest::ZoneSchemaJson {
+    let value = acacia_binary::to_value(schema).unwrap();
+    acacia_script_manifest::ZoneSchemaJson {
+        owner: owner.into(),
+        schema: acacia_binary::binary_value::encode(&value).unwrap(),
+    }
+}
+
+fn write_test_project_toml(project_root: &Path, packages: &[&str], labels_and_groups: &str) {
+    let pkgs = packages
+        .iter()
+        .map(|p| format!("\"{p}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    std::fs::write(
+        project_root.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"zone-pack\"\n[engine]\nversion = \"0.1.0\"\n\
+             [engine.packages]\nenabled = [{pkgs}]\n{labels_and_groups}\n"
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn pack_rejects_zone_profile_with_unknown_or_disabled_override_type() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_root = dir.path();
+    write_test_project_toml(project_root, &[], "");
+    std::fs::create_dir_all(project_root.join("assets")).unwrap();
+    let target = test_target();
+    ensure_import_target(project_root, &target);
+
+    let profile_id = AssetId::new();
+    let bytes = zone_profile_bytes(
+        r#"
+type = "acacia.zone.zoneprofile"
+[[overrides]]
+type_name = "acacia.post.Bloom"
+fields = [{ name = "enabled", overrides = true, value = true }]
+"#,
+    );
+    publish_typed_registry(
+        project_root,
+        &[(profile_id, "zones/bloom.zoneprofile", acacia_zone::ZoneProfile::TYPE_NAME, "zoneprofile")],
+    );
+    publish_typed_asset(
+        project_root,
+        &target,
+        profile_id,
+        "zones/bloom.zoneprofile",
+        acacia_zone::ZoneProfile::TYPE_NAME,
+        &bytes,
+    );
+
+    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    assert!(err.to_string().contains("zones/bloom.zoneprofile"), "{err}");
+    assert!(err.to_string().contains("acacia.post.Bloom"), "{err}");
+}
+
+#[cfg(feature = "acacia-post")]
+#[test]
+fn pack_accepts_enabled_post_override_in_zone_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_root = dir.path();
+    write_test_project_toml(project_root, &["acacia-rendering", "acacia-post"], "");
+    std::fs::create_dir_all(project_root.join("assets")).unwrap();
+    let target = test_target();
+    ensure_import_target(project_root, &target);
+
+    let profile_id = AssetId::new();
+    let bytes = zone_profile_bytes(
+        r#"
+type = "acacia.zone.zoneprofile"
+[[overrides]]
+type_name = "acacia.post.Bloom"
+fields = [{ name = "enabled", overrides = true, value = true }]
+"#,
+    );
+    publish_typed_registry(
+        project_root,
+        &[(profile_id, "zones/bloom.zoneprofile", acacia_zone::ZoneProfile::TYPE_NAME, "zoneprofile")],
+    );
+    publish_typed_asset(
+        project_root,
+        &target,
+        profile_id,
+        "zones/bloom.zoneprofile",
+        acacia_zone::ZoneProfile::TYPE_NAME,
+        &bytes,
+    );
+
+    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+}
+
+#[test]
+fn pack_validates_native_and_managed_zone_schemas_and_asset_references() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_root = dir.path();
+    let tex_id = AssetId::new();
+    let clip_id = AssetId::new();
+    let profile_id = AssetId::new();
+    let editor_tex_id = AssetId::new();
+    write_test_project_toml(
+        project_root,
+        &[],
+        &format!(
+            "[assets.labels]\ntex = [\"{tex_id}\"]\nzones = [\"{profile_id}\"]\n\
+             [assets.content_groups.textures]\nlabels = [\"tex\"]\ncompression = \"none\"\n\
+             [assets.content_groups.zones]\nlabels = [\"zones\"]\ncompression = \"none\"\n"
+        ),
+    );
+    std::fs::create_dir_all(project_root.join("assets")).unwrap();
+    let target = test_target();
+    ensure_import_target(project_root, &target);
+
+    publish_typed_registry(
+        project_root,
+        &[
+            (tex_id, "textures/lut.png", "acacia.image.texture", "image"),
+            (clip_id, "audio/hit.wav", "acacia.audio.clip", "audio"),
+            (editor_tex_id, "editor/debug.png", "acacia.image.texture", "image"),
+            (profile_id, "zones/look.zoneprofile", acacia_zone::ZoneProfile::TYPE_NAME, "zoneprofile"),
+        ],
+    );
+    publish_typed_asset(project_root, &target, tex_id, "textures/lut.png", "acacia.image.texture", b"png");
+    publish_typed_asset(project_root, &target, clip_id, "audio/hit.wav", "acacia.audio.clip", b"wav");
+    publish_typed_asset(project_root, &target, editor_tex_id, "editor/debug.png", "acacia.image.texture", b"ed");
+
+    let managed_manifest = project_root.join("zone_schema_manifest.json");
+    std::fs::write(
+        &managed_manifest,
+        serde_json::json!({
+            "schemaVersion": 1,
+            "schemas": [{
+                "typeName": "game.cs.ZoneLook",
+                "resolveMode": "Ordered",
+                "fields": [
+                    {
+                        "name": "weight",
+                        "valueKind": "F32",
+                        "blend": "Lerp",
+                        "label": "Weight",
+                        "units": "",
+                        "range": { "min": 1.0, "max": 5.0 },
+                        "enumValues": [],
+                        "assetType": null,
+                        "nameScope": null
+                    },
+                    {
+                        "name": "lut",
+                        "valueKind": "AssetReference",
+                        "blend": "Step",
+                        "label": "LUT",
+                        "units": "",
+                        "range": null,
+                        "enumValues": [],
+                        "assetType": "acacia.image.texture",
+                        "nameScope": null
+                    }
+                ]
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let native_schema = encode_schema_declaration("my-game-scripts", &zone_test_schema("game.rs.Fog", None));
+
+    // Valid cross-group asset reference and valid native + managed schema fields pass.
+    let valid_bytes = zone_profile_bytes(&format!(
+        r#"
+type = "acacia.zone.zoneprofile"
+[[overrides]]
+type_name = "game.rs.Fog"
+fields = [{{ name = "density", overrides = true, value = 2.5 }}]
+[[overrides]]
+type_name = "game.cs.ZoneLook"
+fields = [
+    {{ name = "weight", overrides = true, value = 2.0 }},
+    {{ name = "lut", overrides = true, value = "{tex_id}" }},
+]
+"#
+    ));
+    publish_typed_asset(
+        project_root,
+        &target,
+        profile_id,
+        "zones/look.zoneprofile",
+        acacia_zone::ZoneProfile::TYPE_NAME,
+        &valid_bytes,
+    );
+
+    let mut ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    ctx.native_zone_schemas = vec![native_schema.clone()];
+    ctx.managed_zone_schema_manifest = Some(managed_manifest.clone());
+    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+
+    // AssetId::NIL is allowed cleanly for AssetReference.
+    let nil_bytes = zone_profile_bytes(
+        r#"
+type = "acacia.zone.zoneprofile"
+[[overrides]]
+type_name = "game.cs.ZoneLook"
+fields = [{ name = "lut", overrides = true, value = "00000000-0000-0000-0000-000000000000" }]
+"#,
+    );
+    publish_typed_asset(
+        project_root,
+        &target,
+        profile_id,
+        "zones/look.zoneprofile",
+        acacia_zone::ZoneProfile::TYPE_NAME,
+        &nil_bytes,
+    );
+    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+
+    // Editor-only asset reference fails build.
+    let editor_ref_bytes = zone_profile_bytes(&format!(
+        r#"
+type = "acacia.zone.zoneprofile"
+[[overrides]]
+type_name = "game.cs.ZoneLook"
+fields = [{{ name = "lut", overrides = true, value = "{editor_tex_id}" }}]
+"#
+    ));
+    publish_typed_asset(
+        project_root,
+        &target,
+        profile_id,
+        "zones/look.zoneprofile",
+        acacia_zone::ZoneProfile::TYPE_NAME,
+        &editor_ref_bytes,
+    );
+    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    assert!(err.to_string().contains("editor-only"), "{err}");
+
+    // Wrong asset type fails build.
+    let wrong_type_bytes = zone_profile_bytes(&format!(
+        r#"
+type = "acacia.zone.zoneprofile"
+[[overrides]]
+type_name = "game.cs.ZoneLook"
+fields = [{{ name = "lut", overrides = true, value = "{clip_id}" }}]
+"#
+    ));
+    publish_typed_asset(
+        project_root,
+        &target,
+        profile_id,
+        "zones/look.zoneprofile",
+        acacia_zone::ZoneProfile::TYPE_NAME,
+        &wrong_type_bytes,
+    );
+    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    assert!(err.to_string().contains("acacia.image.texture"), "{err}");
+    assert!(err.to_string().contains("acacia.audio.clip"), "{err}");
+}

@@ -1,54 +1,117 @@
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Serialization;
+using Acacia.Engine.Zones;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class ContactShadowOverrideTests
+[Collection("ZoneNative")]
+public sealed class ContactShadowOverrideTests
 {
     [Fact]
-    public void EncodingChangesOnlyContactParametersInTheExistingProfile()
+    public void ProfileUpdatesIsolateClonesAndDecodeSchemaDefaults()
     {
-        byte[] existing = BinaryValueWriter.EncodeTable(new Dictionary<string, object>
+        ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
-            ["type"] = "acacia.zone.zoneprofile",
-            ["overrides"] = new Dictionary<string, object>
+            using var batch = ZoneOverrideRegistry.BeginRegistration("acacia-material");
+            using var contact = batch.Register<ContactShadowOverride>();
+            batch.Commit();
+
+            using var baseProfile = new ZoneProfile().With(contact, new ContactShadowOverride
             {
-                ["application.Other"] = new Dictionary<string, object>
+                Length = ZoneValue<float>.Set(2.5f),
+                Thickness = ZoneValue<float>.Set(0.3f),
+            });
+
+            using var clone = baseProfile.Clone();
+            Assert.True(clone.Remove(contact));
+            Assert.Null(clone.Get(contact));
+            var preserved = Assert.IsType<ContactShadowOverride>(baseProfile.Get(contact));
+            Assert.Equal(2.5f, preserved.Length.Value);
+            Assert.Equal(0.3f, preserved.Thickness.Value);
+            Assert.False(preserved.MaxDistance.Overrides);
+            Assert.Equal(50.0f, preserved.MaxDistance.Value);
+
+            byte[] wire = BinaryValueWriter.EncodeTable(new Dictionary<string, object>
+            {
+                ["type"] = "acacia.zone.zoneprofile",
+                ["overrides"] = new object[]
                 {
-                    ["amount"] = new Dictionary<string, object>
+                    new Dictionary<string, object>
                     {
-                        ["overrides"] = true,
-                        ["value"] = 7.0,
+                        ["type_name"] = "acacia.material.ContactShadows",
+                        ["fields"] = new object[]
+                        {
+                            new Dictionary<string, object>
+                            {
+                                ["name"] = "length",
+                                ["overrides"] = true,
+                                ["value"] = 3.25,
+                            },
+                        },
                     },
                 },
-            },
+            });
+
+            using var decoded = ZoneProfile.Decode(wire);
+            var decodedValue = Assert.IsType<ContactShadowOverride>(decoded.Get(contact));
+            Assert.True(decodedValue.Length.Overrides);
+            Assert.Equal(3.25f, decodedValue.Length.Value);
+            Assert.False(decodedValue.MaxDistance.Overrides);
+            Assert.Equal(50.0f, decodedValue.MaxDistance.Value);
         });
-        byte[] encoded = new ContactShadowOverride(Length: 2.5f, Thickness: 0.3f).EncodeProfile(existing);
-        var document = BinaryValueReader.DecodeTable(encoded);
-        Assert.Equal("acacia.zone.zoneprofile", document["type"]);
-        var overrides = Assert.IsType<Dictionary<string, object>>(document["overrides"]);
-        var other = Assert.IsType<Dictionary<string, object>>(overrides["application.Other"]);
-        Assert.Equal(7.0, Assert.IsType<Dictionary<string, object>>(other["amount"])["value"]);
-        var contact = Assert.IsType<Dictionary<string, object>>(overrides["acacia.material.ContactShadows"]);
-        var length = Assert.IsType<Dictionary<string, object>>(contact["length"]);
-        Assert.Equal(true, length["overrides"]);
-        Assert.Equal(2.5, length["value"]);
-        var distance = Assert.IsType<Dictionary<string, object>>(contact["max_distance"]);
-        Assert.Equal(false, distance["overrides"]);
-        Assert.Equal(50.0, distance["value"]);
-        Assert.Equal(2, overrides.Count);
     }
 
     [Fact]
-    public void EncodingRejectsInvalidLengthsAndUnrelatedAssets()
+    public void RuntimeHostRejectsUnknownTypesAndInvalidLengths()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ContactShadowOverride(Length: -1).EncodeProfile());
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ContactShadowOverride(MaxDistance: float.NaN).EncodeProfile());
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ContactShadowOverride(Thickness: float.PositiveInfinity).EncodeProfile());
-        Assert.Throws<ArgumentException>(() => new ContactShadowOverride().EncodeProfile(
-            TestDataPayload.Encode("type = \"AcaciaContactShadowFeature\"")));
-        var empty = BinaryValueReader.DecodeTable(new ContactShadowOverride().EncodeProfile());
-        Assert.Equal("acacia.zone.zoneprofile", empty["type"]);
+        ZoneOverrideRuntimeTests.WithTestWorld(() =>
+        {
+            using var batch = ZoneOverrideRegistry.BeginRegistration("acacia-material");
+            using var contact = batch.Register<ContactShadowOverride>();
+            batch.Commit();
+
+            using var profile = new ZoneProfile();
+            foreach (var bad in new[]
+            {
+                new ContactShadowOverride { Length = ZoneValue<float>.Set(-1f) },
+                new ContactShadowOverride { MaxDistance = ZoneValue<float>.Set(float.NaN) },
+                new ContactShadowOverride { Thickness = ZoneValue<float>.Set(float.PositiveInfinity) },
+            })
+            {
+                var err = Assert.Throws<ZoneError>(() => profile.Insert(contact, bad));
+                Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
+            }
+
+            byte[] unknownWire = BinaryValueWriter.EncodeTable(new Dictionary<string, object>
+            {
+                ["type"] = "acacia.zone.zoneprofile",
+                ["overrides"] = new object[]
+                {
+                    new Dictionary<string, object>
+                    {
+                        ["type_name"] = "application.Other",
+                        ["fields"] = new object[]
+                        {
+                            new Dictionary<string, object>
+                            {
+                                ["name"] = "amount",
+                                ["overrides"] = true,
+                                ["value"] = 7.0,
+                            },
+                        },
+                    },
+                },
+            });
+            using var preservedUnknown = ZoneProfile.Decode(unknownWire);
+            Assert.Contains("application.Other", preservedUnknown.TypeNames);
+            byte[] reencoded = preservedUnknown.Encode();
+            using var reloadedUnknown = ZoneProfile.Decode(reencoded);
+            Assert.Contains("application.Other", reloadedUnknown.TypeNames);
+
+            var badAsset = Assert.Throws<ZoneError>(() =>
+                ZoneProfile.Decode(TestDataPayload.Encode("type = \"AcaciaContactShadowFeature\"")));
+            Assert.Equal(ZoneErrorCode.InvalidValue, badAsset.Code);
+        });
     }
 }

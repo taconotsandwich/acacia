@@ -339,7 +339,7 @@ public partial class SourceGeneratorTests
                     }
                 }
             }
-            """ + Environment.NewLine;
+            """ + System.Environment.NewLine;
         Assert.Equal(expected.ReplaceLineEndings(), source.ReplaceLineEndings());
         Assert.DoesNotContain("UnrelatedAggregate", source, StringComparison.Ordinal);
     }

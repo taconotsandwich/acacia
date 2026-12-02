@@ -761,6 +761,7 @@ dependencies = [
  "acacia-script-time",
  "dashmap",
  "glam",
+ "linkme",
  "serde",
  "thiserror 2.0.21",
  "tracing",
@@ -786,8 +787,10 @@ dependencies = [
  "acacia-script-time",
  "acacia-scripting-core",
  "acacia-value",
+ "acacia-zone",
  "dashmap",
  "glam",
+ "serde",
  "tracing",
  "uuid",
  "web-time",
@@ -800,6 +803,22 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "glam",
+ "serde",
+]
+
+[[package]]
+name = "acacia-zone"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-scripting-core",
+ "glam",
+ "linkme",
  "serde",
 ]
 

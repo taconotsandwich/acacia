@@ -19,7 +19,7 @@ public static partial class ScriptRuntime
     internal static void ClearFieldMapCandidatePaths()
     {
         s_explicitFieldMapPaths.Clear();
-        Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, null);
+        System.Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, null);
     }
 
     /// <summary>
@@ -41,7 +41,7 @@ public static partial class ScriptRuntime
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var fullPath = Path.GetFullPath(path);
-        Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, fullPath);
+        System.Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, fullPath);
         if (!s_explicitFieldMapPaths.Contains(fullPath, StringComparer.Ordinal))
             s_explicitFieldMapPaths.Insert(0, fullPath);
     }
@@ -60,6 +60,8 @@ public static partial class ScriptRuntime
             return;
 
         var status = NativeMethods.acacia_script_registration_commit();
+        if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
+        else Zones.ZoneDeclarations.Abort();
         _registrationBatchStarted = false;
         if (status != StatusCode.Ok)
         {
@@ -101,6 +103,7 @@ public static partial class ScriptRuntime
         }
 
         _registrationBatchStarted = false;
+        Zones.ZoneDeclarations.Abort();
         throw new FileNotFoundException(
             "Paired ECS script metadata not found. Rebuild with the current Acacia Weaver and deploy field_map.bin with behavior_manifest.json next to the managed assembly.",
             string.Join(Path.PathSeparator, candidates));
@@ -120,6 +123,8 @@ public static partial class ScriptRuntime
     private static void CommitBrowserRegistrationOrThrow()
     {
         var status = NativeMethods.acacia_script_registration_commit();
+        if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
+        else Zones.ZoneDeclarations.Abort();
         _registrationBatchStarted = false;
         if (status != StatusCode.Ok)
         {
@@ -140,6 +145,8 @@ public static partial class ScriptRuntime
                 var status = NativeMethods.acacia_field_map_load(
                     (IntPtr)ptr,
                     bytes.Length);
+                if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
+                else Zones.ZoneDeclarations.Abort();
                 _registrationBatchStarted = false;
                 return status;
             }
@@ -149,7 +156,7 @@ public static partial class ScriptRuntime
     private static string[] GetFieldMapCandidatePaths()
     {
         var paths = new List<string>();
-        var editorPlayFieldMap = Environment.GetEnvironmentVariable(FieldMapPathEnvironmentVariable);
+        var editorPlayFieldMap = System.Environment.GetEnvironmentVariable(FieldMapPathEnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(editorPlayFieldMap))
             paths.Add(editorPlayFieldMap);
         // The NativeAOT host passes the staged path at init. It is the only way
@@ -181,7 +188,7 @@ public static partial class ScriptRuntime
         string? currentDirectory = null;
         try
         {
-            currentDirectory = Environment.CurrentDirectory;
+            currentDirectory = System.Environment.CurrentDirectory;
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
         {

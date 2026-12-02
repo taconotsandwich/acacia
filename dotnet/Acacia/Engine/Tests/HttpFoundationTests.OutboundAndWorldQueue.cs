@@ -405,7 +405,7 @@ public sealed partial class HttpFoundationTests
         HttpRoute route = api.MapWorldPost("/players/{playerId}", context =>
         {
             order.Add("handler");
-            worldThreadId = Environment.CurrentManagedThreadId;
+            worldThreadId = System.Environment.CurrentManagedThreadId;
             Assert.True(context.Request.TryGetQuery("tag", out IReadOnlyList<string>? tags));
             Assert.Equal(new[] { "one", "two" }, tags);
             return HttpResults.Text(context.RouteValue("playerId"));
@@ -429,7 +429,7 @@ public sealed partial class HttpFoundationTests
             execution: HttpBackendExecution.World);
 
         await queued.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        int pumpThreadId = Environment.CurrentManagedThreadId;
+        int pumpThreadId = System.Environment.CurrentManagedThreadId;
         Assert.Equal(1, server.PumpWorldRequests());
         HttpBackendResponse result = await response;
 

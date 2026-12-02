@@ -42,9 +42,9 @@ public static class AcaciaRenderPipeline
         if (errors.Length > 0)
         {
             var message = string.Join(
-                Environment.NewLine,
+                System.Environment.NewLine,
                 errors.Select(error => $"{error.Code}: {error.Message}"));
-            throw new InvalidOperationException($"Renderer asset is invalid:{Environment.NewLine}{message}");
+            throw new InvalidOperationException($"Renderer asset is invalid:{System.Environment.NewLine}{message}");
         }
 
         ApplyConfigPayload(renderer.ToPipelineConfigPayload());

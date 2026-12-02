@@ -259,6 +259,7 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(artifacts.DataManifest, File.ReadAllText(Path.Combine(binary, "data_manifest.json")));
         Assert.Equal(artifacts.DescriptorManifest, File.ReadAllText(Path.Combine(binary, "descriptor_manifest.json")));
         Assert.Equal(artifacts.BehaviorTaskManifest, File.ReadAllText(Path.Combine(binary, "behavior_task_manifest.json")));
+        Assert.Equal(artifacts.ZoneSchemaManifest, File.ReadAllText(Path.Combine(binary, "zone_schema_manifest.json")));
     }
 
     [Fact]

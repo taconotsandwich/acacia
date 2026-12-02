@@ -85,9 +85,10 @@ public sealed partial class HttpFoundationTests
         if (!result.Success)
         {
             string errors = string.Join(
-                Environment.NewLine,
+                System.Environment.NewLine,
                 result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
-            throw new InvalidOperationException($"Collectible HTTP fixture compilation failed:{Environment.NewLine}{errors}");
+            throw new InvalidOperationException(
+                $"Collectible HTTP fixture compilation failed:{System.Environment.NewLine}{errors}");
         }
         return assembly.ToArray();
     }

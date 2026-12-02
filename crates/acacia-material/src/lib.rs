@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+mod zone_overrides;
+pub use zone_overrides::ZoneOverrides;
+
 pub mod advanced_plugin;
 pub mod authored_features;
 mod binding_layouts;

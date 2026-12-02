@@ -19,6 +19,8 @@ dimension-2d = ["acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "dep:parr
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "dep:parry3d"]
 
 [dependencies]
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+linkme.workspace = true
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
@@ -31,6 +33,7 @@ parry3d = { version = "=0.31.1", optional = true, default-features = false, feat
 serde.workspace = true
 
 [dev-dependencies]
+acacia-derive = { path = "../acacia-derive" }
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

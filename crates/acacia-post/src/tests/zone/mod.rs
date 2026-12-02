@@ -10,8 +10,8 @@ use crate::{BloomFeature, ColorGradingFeature, TonemapFeature};
 
 fn zoned_world() -> World {
     let mut world = World::new();
-    acacia_zone::install(&mut world);
-    register_zone_overrides(&mut world);
+    acacia_zone::Zones::install(&mut world);
+    ZoneOverrides::register(&mut world);
     world
 }
 
@@ -53,26 +53,40 @@ fn view_at(world: &mut World, point: ZonePoint, layers: u32) {
 
 /// A zone look that dims the bloom, greys the image and steepens the tone
 /// curve.
-fn dim_grey_look() -> ZoneProfile {
+fn dim_grey_look(world: &World) -> ZoneProfile {
+    let registry = world.resource::<ZoneOverrideRegistry>();
     ZoneProfile::new()
-        .with(BloomOverride {
-            threshold: ZoneValue::set(2.0),
-            intensity: ZoneValue::set(0.0),
-            ..BloomOverride::default()
-        })
-        .with(ColorGradingOverride {
-            saturation: ZoneValue::set(0.0),
-            ..ColorGradingOverride::default()
-        })
-        .with(TonemapOverride {
-            contrast: ZoneValue::set(2.0),
-        })
+        .with(
+            &registry.register().unwrap(),
+            BloomOverride {
+                threshold: ZoneValue::set(2.0),
+                intensity: ZoneValue::set(0.0),
+                ..BloomOverride::default()
+            },
+        )
+        .unwrap()
+        .with(
+            &registry.register().unwrap(),
+            ColorGradingOverride {
+                saturation: ZoneValue::set(0.0),
+                ..ColorGradingOverride::default()
+            },
+        )
+        .unwrap()
+        .with(
+            &registry.register().unwrap(),
+            TonemapOverride {
+                contrast: ZoneValue::set(2.0),
+            },
+        )
+        .unwrap()
 }
 
 #[test]
 fn zones_blend_the_look_of_the_views_in_them_by_weight() {
     let mut world = zoned_world();
-    spawn_zone(&mut world, dim_grey_look(), 0.5);
+    let look = dim_grey_look(&world);
+    spawn_zone(&mut world, look, 0.5);
     let bloom = BloomFeature::new();
     let grading = ColorGradingFeature::new();
     let tonemap = TonemapFeature::new();
@@ -106,12 +120,24 @@ fn zones_blend_the_look_of_the_views_in_them_by_weight() {
 fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
     let mut world = zoned_world();
     let zone = world.spawn();
+    let profile = loaded({
+        let binding = world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap();
+        ZoneProfile::new()
+            .with(
+                &binding,
+                TonemapOverride {
+                    contrast: ZoneValue::set(0.5),
+                },
+            )
+            .unwrap()
+    });
     world.add_component(
         zone,
         Zone2D {
-            profile: loaded(ZoneProfile::new().with(TonemapOverride {
-                contrast: ZoneValue::set(0.5),
-            })),
+            profile,
             ..Zone2D::default()
         },
     );
@@ -147,16 +173,25 @@ fn passes_that_run(world: &World, features: &[&dyn RenderFeature]) -> Vec<String
 }
 
 /// A zone that switches bloom and grading off.
-fn plain_look() -> ZoneProfile {
+fn plain_look(world: &World) -> ZoneProfile {
+    let registry = world.resource::<ZoneOverrideRegistry>();
     ZoneProfile::new()
-        .with(BloomOverride {
-            enabled: ZoneValue::set(false),
-            ..BloomOverride::default()
-        })
-        .with(ColorGradingOverride {
-            enabled: ZoneValue::set(false),
-            ..ColorGradingOverride::default()
-        })
+        .with(
+            &registry.register().unwrap(),
+            BloomOverride {
+                enabled: ZoneValue::set(false),
+                ..BloomOverride::default()
+            },
+        )
+        .unwrap()
+        .with(
+            &registry.register().unwrap(),
+            ColorGradingOverride {
+                enabled: ZoneValue::set(false),
+                ..ColorGradingOverride::default()
+            },
+        )
+        .unwrap()
 }
 
 #[test]
@@ -166,13 +201,15 @@ fn a_zone_switches_bloom_and_grading_off_once_it_reaches_half_weight() {
     let tonemap = TonemapFeature::new();
     let features: [&dyn RenderFeature; 3] = [&bloom, &grading, &tonemap];
     let mut world = zoned_world();
-    spawn_zone(&mut world, plain_look(), 0.5);
+    let look = plain_look(&world);
+    spawn_zone(&mut world, look, 0.5);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
 
     assert_eq!(passes_that_run(&world, &features), ["lighting", "tonemap", "composite"]);
 
     let mut faint = zoned_world();
-    spawn_zone(&mut faint, plain_look(), 0.25);
+    let look = plain_look(&faint);
+    spawn_zone(&mut faint, look, 0.25);
     view_at(&mut faint, ZonePoint::Point3D(Vec3::ZERO), 1);
     assert_eq!(
         passes_that_run(&faint, &features),
@@ -202,14 +239,28 @@ fn a_zone_cannot_add_an_effect_the_renderer_switches_off() {
     let tonemap = TonemapFeature::new();
     let mut world = zoned_world();
     let switched_on = ZoneProfile::new()
-        .with(BloomOverride {
-            enabled: ZoneValue::set(true),
-            ..BloomOverride::default()
-        })
-        .with(ColorGradingOverride {
-            enabled: ZoneValue::set(true),
-            ..ColorGradingOverride::default()
-        });
+        .with(
+            &world
+                .resource::<acacia_zone::ZoneOverrideRegistry>()
+                .register()
+                .unwrap(),
+            BloomOverride {
+                enabled: ZoneValue::set(true),
+                ..BloomOverride::default()
+            },
+        )
+        .unwrap()
+        .with(
+            &world
+                .resource::<acacia_zone::ZoneOverrideRegistry>()
+                .register()
+                .unwrap(),
+            ColorGradingOverride {
+                enabled: ZoneValue::set(true),
+                ..ColorGradingOverride::default()
+            },
+        )
+        .unwrap();
     spawn_zone(&mut world, switched_on, 1.0);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
 
@@ -222,12 +273,21 @@ fn a_zone_cannot_add_an_effect_the_renderer_switches_off() {
 #[test]
 fn the_post_effects_register_their_zone_overrides() {
     let mut world = World::new();
-    register_zone_overrides(&mut world);
+    ZoneOverrides::register(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>();
 
-    let bloom = registry.parameters::<BloomOverride>().expect("registered");
+    let bloom = registry
+        .register::<BloomOverride>()
+        .expect("registered")
+        .schema()
+        .unwrap()
+        .clone();
     assert_eq!(
-        bloom.iter().collect::<Vec<_>>(),
+        bloom
+            .fields
+            .iter()
+            .map(|f| (f.name.as_str(), f.blend))
+            .collect::<Vec<_>>(),
         [
             ("enabled", ZoneBlend::Step),
             ("threshold", ZoneBlend::Lerp),
@@ -235,9 +295,18 @@ fn the_post_effects_register_their_zone_overrides() {
             ("scatter", ZoneBlend::Lerp),
         ]
     );
-    let grading = registry.parameters::<ColorGradingOverride>().expect("registered");
+    let grading = registry
+        .register::<ColorGradingOverride>()
+        .expect("registered")
+        .schema()
+        .unwrap()
+        .clone();
     assert_eq!(
-        grading.iter().collect::<Vec<_>>(),
+        grading
+            .fields
+            .iter()
+            .map(|f| (f.name.as_str(), f.blend))
+            .collect::<Vec<_>>(),
         [
             ("enabled", ZoneBlend::Step),
             ("post_exposure", ZoneBlend::Lerp),
@@ -247,23 +316,35 @@ fn the_post_effects_register_their_zone_overrides() {
             ("tint", ZoneBlend::Lerp),
         ]
     );
-    let tonemap = registry.parameters::<TonemapOverride>().expect("registered");
-    assert_eq!(tonemap.iter().collect::<Vec<_>>(), [("contrast", ZoneBlend::Lerp)]);
+    let tonemap = registry
+        .register::<TonemapOverride>()
+        .expect("registered")
+        .schema()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        tonemap
+            .fields
+            .iter()
+            .map(|f| (f.name.as_str(), f.blend))
+            .collect::<Vec<_>>(),
+        [("contrast", ZoneBlend::Lerp)]
+    );
 
-    assert_eq!(BloomOverride::TYPE_NAME, "acacia.post.Bloom");
-    assert_eq!(ColorGradingOverride::TYPE_NAME, "acacia.post.ColorGrading");
-    assert_eq!(TonemapOverride::TYPE_NAME, "acacia.post.Tonemap");
+    assert_eq!(BloomOverride::schema().type_name, "acacia.post.Bloom");
+    assert_eq!(ColorGradingOverride::schema().type_name, "acacia.post.ColorGrading");
+    assert_eq!(TonemapOverride::schema().type_name, "acacia.post.Tonemap");
     assert_eq!(
         BloomOverride::default(),
-        BloomOverride::inherit(&BloomConfig::default())
+        BloomOverride::from_base(&BloomConfig::default())
     );
     assert_eq!(
         ColorGradingOverride::default(),
-        ColorGradingOverride::inherit(&ColorGradingConfig::default())
+        ColorGradingOverride::from_base(&ColorGradingConfig::default())
     );
     assert_eq!(
         TonemapOverride::default(),
-        TonemapOverride::inherit(&TonemapConfig::default())
+        TonemapOverride::from_base(&TonemapConfig::default())
     );
 }
 

@@ -46,7 +46,7 @@ const DEFAULT_VALUE_PIN: &str = r#"table
 fn zone_2d(shape: ZoneShape2D, density: f32) -> Zone2D {
     Zone2D {
         shape,
-        profile: loaded(ZoneProfile::new().with(fog(density))),
+        profile: loaded(profile(fog(density))),
         ..Zone2D::default()
     }
 }
@@ -80,6 +80,7 @@ fn at(position: Vec2) -> GlobalTransform2D {
 
 /// Spawn `zone` placed by `transform`, or unplaced when `None`.
 fn spawn_2d(world: &mut World, zone: Zone2D, transform: Option<GlobalTransform2D>) -> Entity {
+    bind_profile(world, &zone.profile);
     let entity = world.spawn();
     world.add_component(entity, zone);
     if let Some(transform) = transform {
@@ -106,7 +107,7 @@ fn assert_same(actual: &Zone2D, expected: &Zone2D) {
 fn node_world() -> World {
     let mut world = World::new();
     world.insert_resource(NodeComponentRegistry::new());
-    install(&mut world);
+    Zones::install(&mut world);
     world
 }
 

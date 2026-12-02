@@ -107,6 +107,13 @@ public sealed partial class ShippedMetadataTests
             "Json",
             behaviorTaskManifest ?? EmptyBehaviorTaskManifest,
             poisonInitializers);
+        AddLiteralType(
+            module,
+            "Acacia.Generated",
+            "ZoneSchemaManifest",
+            "Json",
+            EmptyZoneSchemaManifest,
+            poisonInitializers);
 
         static string FieldRoot(string name)
         {
@@ -399,4 +406,6 @@ public sealed partial class ShippedMetadataTests
         "{\"schemaVersion\":1,\"components\":[]}";
     private const string EmptyBehaviorTaskManifest =
         "{\"schemaVersion\":1,\"tasks\":[],\"leaves\":[]}";
+    private const string EmptyZoneSchemaManifest =
+        "{\"schemaVersion\":1,\"schemas\":[]}";
 }

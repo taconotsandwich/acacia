@@ -8,7 +8,7 @@ public sealed class AudioCommandReplayResultsTests
 {
     private static (AudioCommandCaptureLog Log, JsonElement Expected) Fixture(string name)
     {
-        if (Environment.GetEnvironmentVariable("ACACIA_COMMAND_REPLAY_REQUIRE_NO_REFLECTION") == "1")
+        if (System.Environment.GetEnvironmentVariable("ACACIA_COMMAND_REPLAY_REQUIRE_NO_REFLECTION") == "1")
             Assert.False(JsonSerializer.IsReflectionEnabledByDefault);
         using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,
             "Fixtures", $"audio-command-{name}.json")));

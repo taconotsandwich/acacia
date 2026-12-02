@@ -14,6 +14,7 @@ shader-authoring = ["acacia-shader/authoring"]
 profiler-gpu = ["acacia-render/profiler-gpu"]
 
 [dependencies]
+acacia-derive = { path = "../acacia-derive" }
 acacia-profiler = { path = "../acacia-profiler", default-features = false, features = ["profiler-tracy"], optional = true }
 half.workspace = true
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }

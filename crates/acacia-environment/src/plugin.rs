@@ -18,11 +18,10 @@ pub struct EnvironmentPlugin;
 impl Plugin for EnvironmentPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Atmosphere>("Atmosphere");
-        acacia_zone::register_zone_override::<crate::atmosphere_zone::AtmosphereOverride>(&mut app.world);
+        crate::ZoneOverrides::register(&mut app.world);
         app.world.register_component::<VolumetricFog>("VolumetricFog");
         app.world.register_component::<SkyCubemap>("SkyCubemap");
         app.world.register_component::<VolumetricClouds>("VolumetricClouds");
-        acacia_zone::register_zone_override::<crate::cloud_zone::CloudCoverageOverride>(&mut app.world);
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_atmosphere_descriptor(registry);
             register_sky_cubemap_descriptor(registry);

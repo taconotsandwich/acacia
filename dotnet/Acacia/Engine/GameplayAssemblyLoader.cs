@@ -59,6 +59,7 @@ internal static partial class GameplayAssemblyLoader
 
     internal static void Shutdown()
     {
+        if (_context != null) Zones.ZoneDeclarations.Unload();
         ReleaseGameplayAssembly();
         DataBridge.ClearCache();
         _assemblyPath = null;
@@ -76,6 +77,7 @@ internal static partial class GameplayAssemblyLoader
         try
         {
             ScriptRuntime.ClearManagedScriptFactories();
+            Zones.ZoneDeclarations.ClearDeclarations();
             ScriptReferenceRuntime.ResetForReload();
             GeneratedReferenceFactoryRegistration.RegisterAll();
             ScriptRuntime.ResetFieldMapLoadState();
@@ -162,7 +164,7 @@ internal static partial class GameplayAssemblyLoader
         if (result is not int rc || rc != 0)
         {
             var detail = ManagedBootstrapError.Take();
-            var suffix = string.IsNullOrWhiteSpace(detail) ? "" : Environment.NewLine + detail;
+            var suffix = string.IsNullOrWhiteSpace(detail) ? "" : System.Environment.NewLine + detail;
             throw new InvalidOperationException(
                 $"GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged failed with code {result ?? "<null>"}."
                 + suffix);

@@ -103,7 +103,7 @@ fn an_unknown_shape_is_rejected() {
 fn install_registers_the_descriptor_and_the_override_registry() {
     let mut world = World::new();
     world.insert_resource(NodeComponentRegistry::new());
-    install(&mut world);
+    Zones::install(&mut world);
 
     let registry = world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(registry.get_by_name(Zone3D::COMPONENT_NAME).is_some());

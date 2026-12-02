@@ -90,8 +90,8 @@ public class AssetCatalogTypeIdentityTests
         Assert.True(
             mismatches.Count == 0,
             "Asset catalog ids disagree between the attribute and the registration:"
-                + Environment.NewLine
-                + string.Join(Environment.NewLine, mismatches));
+                + System.Environment.NewLine
+                + string.Join(System.Environment.NewLine, mismatches));
     }
 
     /// <summary>
@@ -125,8 +125,8 @@ public class AssetCatalogTypeIdentityTests
             unknown.Count == 0,
             "Assets registers wrappers under catalog ids the engine does not accept as requests; "
                 + "add them to REQUESTED_TYPE_NAMES:"
-                + Environment.NewLine
-                + string.Join(Environment.NewLine, unknown));
+                + System.Environment.NewLine
+                + string.Join(System.Environment.NewLine, unknown));
     }
 
     /// <summary>What <c>acacia_asset_type_compatible_ref</c> answers an unknown request.</summary>
@@ -180,7 +180,7 @@ public class AssetCatalogTypeIdentityTests
         Assert.True(
             offenders.Count == 0,
             "Asset wrappers must carry the engine catalog id of the type they stand for:"
-                + Environment.NewLine
-                + string.Join(Environment.NewLine, offenders));
+                + System.Environment.NewLine
+                + string.Join(System.Environment.NewLine, offenders));
     }
 }

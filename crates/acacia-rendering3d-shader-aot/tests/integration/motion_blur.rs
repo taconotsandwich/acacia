@@ -168,15 +168,26 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
             .get_component_mut::<Camera3D>(view.camera)
             .unwrap()
             .effects = CameraEffects::NONE;
-        acacia_zone::install(&mut view.app.world);
-        acacia_post::register_zone_overrides(&mut view.app.world);
+        acacia_zone::Zones::install(&mut view.app.world);
+        acacia_post::ZoneOverrides::register(&mut view.app.world);
+        let binding = view
+            .app
+            .world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register::<MotionBlurOverride>()
+            .unwrap();
         let zone = view.app.world.spawn();
         let profile = |amount, radius| {
-            ZoneProfile::new().with(MotionBlurOverride {
-                enabled: ZoneValue::set(true),
-                amount: ZoneValue::set(amount),
-                max_blur_radius: ZoneValue::set(radius),
-            })
+            ZoneProfile::new()
+                .with(
+                    &binding,
+                    MotionBlurOverride {
+                        enabled: ZoneValue::set(true),
+                        amount: ZoneValue::set(amount),
+                        max_blur_radius: ZoneValue::set(radius),
+                    },
+                )
+                .unwrap()
         };
         view.app.world.add_component(
             zone,

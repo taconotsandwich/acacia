@@ -66,6 +66,7 @@ pub mod play_load_error;
 mod report_slot;
 pub mod script_commands;
 pub mod script_reload;
+pub mod zone_schema_records;
 pub use script_reload::ScriptReloadMode;
 #[cfg(feature = "managed")]
 pub mod script_fatal;

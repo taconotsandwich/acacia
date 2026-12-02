@@ -168,13 +168,13 @@ internal sealed partial class NativeHttpServerBackend
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
-        long deadline = Environment.TickCount64 + checked((long)Math.Ceiling(timeout.TotalMilliseconds));
+        long deadline = System.Environment.TickCount64 + checked((long)Math.Ceiling(timeout.TotalMilliseconds));
         while (HasInflightDispatches())
         {
             cancellationToken.ThrowIfCancellationRequested();
             DrainAbortedRequests(MaxAbortedRequestsPerPump);
             FlushCompletions(int.MaxValue, long.MaxValue);
-            long remaining = deadline - Environment.TickCount64;
+            long remaining = deadline - System.Environment.TickCount64;
             if (remaining <= 0)
                 throw new TimeoutException("Managed HTTP requests did not drain before the shutdown deadline.");
             _dispatchesDrained.Wait(
@@ -388,11 +388,11 @@ internal sealed partial class NativeHttpServerBackend
     }
 
     private static long CreateDeadline(TimeSpan timeout) =>
-        Environment.TickCount64 + checked((long)Math.Ceiling(timeout.TotalMilliseconds));
+        System.Environment.TickCount64 + checked((long)Math.Ceiling(timeout.TotalMilliseconds));
 
     private static TimeSpan Remaining(long deadline)
     {
-        long remainingMilliseconds = deadline - Environment.TickCount64;
+        long remainingMilliseconds = deadline - System.Environment.TickCount64;
         if (remainingMilliseconds <= 0)
             return TimeSpan.Zero;
         return TimeSpan.FromMilliseconds(remainingMilliseconds);

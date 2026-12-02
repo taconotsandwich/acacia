@@ -41487,4 +41487,466 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_install")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_install_native();
+
+    internal static StatusCode acacia_zone_install()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_install_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_install_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_install", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_registry_begin_registration")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_registry_begin_registration_native(IntPtr owner_ptr, uint owner_len, IntPtr @out);
+
+    internal static StatusCode acacia_zone_registry_begin_registration(IntPtr owner_ptr, uint owner_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_registry_begin_registration_native(owner_ptr, owner_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_registry_begin_registration_native(owner_ptr, owner_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_registry_begin_registration", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_registry_register")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_registry_register_native(ulong batch, IntPtr schema_ptr, uint schema_len, IntPtr @out);
+
+    internal static StatusCode acacia_zone_registry_register(ulong batch, IntPtr schema_ptr, uint schema_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_registry_register_native(batch, schema_ptr, schema_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_registry_register_native(batch, schema_ptr, schema_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_registry_register", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_registry_commit_registration")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_registry_commit_registration_native(ulong batch);
+
+    internal static StatusCode acacia_zone_registry_commit_registration(ulong batch)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_registry_commit_registration_native(batch);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_registry_commit_registration_native(batch);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_registry_commit_registration", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_registry_abort_registration")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_registry_abort_registration_native(ulong batch);
+
+    internal static StatusCode acacia_zone_registry_abort_registration(ulong batch)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_registry_abort_registration_native(batch);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_registry_abort_registration_native(batch);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_registry_abort_registration", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_registry_unregister")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_registry_unregister_native(IntPtr owner_ptr, uint owner_len);
+
+    internal static StatusCode acacia_zone_registry_unregister(IntPtr owner_ptr, uint owner_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_registry_unregister_native(owner_ptr, owner_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_registry_unregister_native(owner_ptr, owner_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_registry_unregister", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_registry_bind")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_registry_bind_native(IntPtr name_ptr, uint name_len, IntPtr @out);
+
+    internal static StatusCode acacia_zone_registry_bind(IntPtr name_ptr, uint name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_registry_bind_native(name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_registry_bind_native(name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_registry_bind", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_registry_schemas")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_registry_schemas_native(IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_zone_registry_schemas(IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_registry_schemas_native(out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_registry_schemas_native(out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_registry_schemas", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_type_schema")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_type_schema_native(ulong binding, IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_zone_type_schema(ulong binding, IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_type_schema_native(binding, out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_type_schema_native(binding, out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_type_schema", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_type_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_type_release_native(ulong binding);
+
+    internal static StatusCode acacia_zone_type_release(ulong binding)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_type_release_native(binding);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_type_release_native(binding);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_type_release", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_create_native(IntPtr @out);
+
+    internal static StatusCode acacia_zone_profile_create(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_create_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_create_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_create", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_clone")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_clone_native(ulong profile, IntPtr @out);
+
+    internal static StatusCode acacia_zone_profile_clone(ulong profile, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_clone_native(profile, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_clone_native(profile, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_clone", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_release_native(ulong profile);
+
+    internal static StatusCode acacia_zone_profile_release(ulong profile)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_release_native(profile);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_release_native(profile);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_release", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_insert")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_insert_native(ulong profile, ulong binding, IntPtr data_ptr, uint data_len);
+
+    internal static StatusCode acacia_zone_profile_insert(ulong profile, ulong binding, IntPtr data_ptr, uint data_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_insert_native(profile, binding, data_ptr, data_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_insert_native(profile, binding, data_ptr, data_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_insert", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_get_native(ulong profile, ulong binding, IntPtr out_ptr, uint capacity, IntPtr required, IntPtr present);
+
+    internal static StatusCode acacia_zone_profile_get(ulong profile, ulong binding, IntPtr out_ptr, uint capacity, IntPtr required, IntPtr present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_get_native(profile, binding, out_ptr, capacity, required, present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_get_native(profile, binding, out_ptr, capacity, required, present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_get", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_remove")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_remove_native(ulong profile, ulong binding, IntPtr removed);
+
+    internal static StatusCode acacia_zone_profile_remove(ulong profile, ulong binding, IntPtr removed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_remove_native(profile, binding, removed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_remove_native(profile, binding, removed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_remove", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_type_names")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_type_names_native(ulong profile, IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_zone_profile_type_names(ulong profile, IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_type_names_native(profile, out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_type_names_native(profile, out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_type_names", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_validate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_validate_native(ulong profile);
+
+    internal static StatusCode acacia_zone_profile_validate(ulong profile)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_validate_native(profile);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_validate_native(profile);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_validate", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_encode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_encode_native(ulong profile, IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_zone_profile_encode(ulong profile, IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_encode_native(profile, out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_encode_native(profile, out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_encode", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_decode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_decode_native(IntPtr data_ptr, uint data_len, IntPtr @out);
+
+    internal static StatusCode acacia_zone_profile_decode(IntPtr data_ptr, uint data_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_decode_native(data_ptr, data_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_decode_native(data_ptr, data_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_decode", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_load")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_load_native(IntPtr asset_id, IntPtr @out);
+
+    internal static StatusCode acacia_zone_profile_load(IntPtr asset_id, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_load_native(asset_id, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_load_native(asset_id, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_load", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_publish")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_profile_publish_native(ulong profile, IntPtr asset_id, IntPtr @out);
+
+    internal static StatusCode acacia_zone_profile_publish(ulong profile, IntPtr asset_id, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_profile_publish_native(profile, asset_id, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_profile_publish_native(profile, asset_id, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_publish", __ffiStart);
+        }
+    }
+
 }

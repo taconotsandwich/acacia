@@ -1,9 +1,7 @@
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
-use acacia_zone::{
-    Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue, register_zone_override,
-};
+use acacia_zone::{Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue};
 use glam::{Quat, Vec3};
 
 use super::*;
@@ -19,8 +17,8 @@ fn placed(position: Vec3) -> GlobalTransform3D {
 fn zoned_world() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    acacia_zone::install(&mut world);
-    register_zone_override::<ExposureOverride>(&mut world);
+    acacia_zone::Zones::install(&mut world);
+    crate::ZoneOverrides::register(&mut world);
     world
 }
 
@@ -28,7 +26,19 @@ fn zoned_world() -> World {
 fn spawn_zone(world: &mut World, exposure: ExposureOverride, weight: f32) {
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(profile.set_loaded(ZoneProfile::new().with(exposure)));
+    assert!(
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    exposure
+                )
+                .unwrap()
+        )
+    );
     let zone = world.spawn();
     world.add_component(
         zone,
@@ -117,10 +127,13 @@ fn the_3d_render_plugin_registers_the_exposure_override() {
     let mut app = acacia_app::App::new();
     app.add_plugin(crate::RenderPlugin3D);
     let registry = app.world.resource::<ZoneOverrideRegistry>();
-    let parameters = registry
-        .parameters::<ExposureOverride>()
-        .expect("registered")
+    let binding = registry.register::<ExposureOverride>().expect("registered");
+    let parameters = binding
+        .schema()
+        .unwrap()
+        .fields
         .iter()
+        .map(|f| (f.name.as_str(), f.blend))
         .collect::<Vec<_>>();
     assert_eq!(
         parameters,
@@ -131,9 +144,9 @@ fn the_3d_render_plugin_registers_the_exposure_override() {
             ("max_ev100", ZoneBlend::Lerp),
         ]
     );
-    assert_eq!(ExposureOverride::TYPE_NAME, "acacia.render3d.Exposure");
+    assert_eq!(ExposureOverride::schema().type_name, "acacia.render3d.Exposure");
     assert_eq!(
         ExposureOverride::default(),
-        ExposureOverride::inherit(&ExposureSettings::default())
+        ExposureOverride::from_base(&ExposureSettings::default())
     );
 }

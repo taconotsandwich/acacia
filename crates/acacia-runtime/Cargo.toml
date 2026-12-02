@@ -109,6 +109,7 @@ scripting = [
     "acacia-net?/script-bridge",
 ]
 editor-host = [
+    "acacia-script-cs?/authoring",
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
     "acacia-node/authoring",

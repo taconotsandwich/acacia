@@ -4,22 +4,15 @@ use super::*;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_loader::Handle;
 use acacia_zone::{
-    Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue,
-    register_zone_override,
+    Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType, ZoneValue,
 };
 use glam::{Vec2, Vec3};
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "render.tests.Look", resolve_mode = Ordered)]
 struct Look {
+    #[zone_field(blend = Lerp)]
     amount: ZoneValue<f32>,
-}
-
-impl ZoneOverride for Look {
-    const TYPE_NAME: &'static str = "render.tests.Look";
-
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters.lerp("amount", |look| &look.amount, |look| &mut look.amount);
-    }
 }
 
 #[derive(Default)]
@@ -71,20 +64,34 @@ impl crate::RenderFeature for ZoneFeature {
     }
 }
 
-fn profile(amount: f32) -> Handle<ZoneProfile> {
+fn profile(world: &World, amount: f32) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(handle.set_loaded(ZoneProfile::new().with(Look {
-        amount: ZoneValue::set(amount),
-    })));
+    assert!(
+        handle.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &binding(world),
+                    Look {
+                        amount: ZoneValue::set(amount),
+                    }
+                )
+                .unwrap()
+        )
+    );
     handle
 }
 
 #[test]
 fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut world = World::new();
-    acacia_zone::install(&mut world);
-    register_zone_override::<Look>(&mut world);
+    acacia_zone::Zones::install(&mut world);
+    let batch = world
+        .resource::<ZoneOverrideRegistry>()
+        .begin_registration("render-tests")
+        .unwrap();
+    batch.register::<Look>().unwrap();
+    batch.commit().unwrap();
     let local = world.spawn();
     world.add_component(
         local,
@@ -92,7 +99,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
             shape: ZoneShape3D::Box,
             box_size: Vec3::splat(2.0),
             layers: 1,
-            profile: profile(10.0),
+            profile: profile(&world, 10.0),
             ..Default::default()
         },
     );
@@ -104,7 +111,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
             shape: ZoneShape2D::Circle,
             circle_radius: 1.0,
             layers: 2,
-            profile: profile(20.0),
+            profile: profile(&world, 20.0),
             ..Default::default()
         },
     );
@@ -114,7 +121,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         global,
         Zone3D {
             layers: 4,
-            profile: profile(30.0),
+            profile: profile(&world, 30.0),
             ..Default::default()
         },
     );
@@ -165,4 +172,13 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         "frame work does not inherit the last camera's zones"
     );
     assert!(world.get_resource::<crate::CurrentRenderZones>().is_none());
+}
+
+fn binding(world: &World) -> ZoneType<Look> {
+    world
+        .resource::<ZoneOverrideRegistry>()
+        .bind(&Look::schema().type_name)
+        .unwrap()
+        .try_into()
+        .unwrap()
 }

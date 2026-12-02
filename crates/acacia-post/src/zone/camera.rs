@@ -1,16 +1,25 @@
-use acacia_zone::{ZoneOverride, ZoneParameters, ZoneValue};
+use acacia_zone::ZoneValue;
 
 use crate::{DepthOfFieldConfig, MotionBlurConfig};
 
 /// Camera depth-of-field values in a zone. Radius is a fraction of view height.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.post.DepthOfField", resolve_mode = Ordered)]
 pub struct DepthOfFieldOverride {
+    #[zone_field(blend = Step)]
     pub enabled: ZoneValue<bool>,
+    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
     pub max_blur_radius: ZoneValue<f32>,
 }
 
 impl DepthOfFieldOverride {
-    pub fn inherit(enabled: bool, config: DepthOfFieldConfig) -> Self {
+    pub fn inherit(enabled: bool, max_blur_radius: f32) -> Self {
+        Self {
+            enabled: ZoneValue::inherit(enabled),
+            max_blur_radius: ZoneValue::inherit(max_blur_radius),
+        }
+    }
+    pub(crate) fn from_base(enabled: bool, config: DepthOfFieldConfig) -> Self {
         Self {
             enabled: ZoneValue::inherit(enabled),
             max_blur_radius: ZoneValue::inherit(config.max_blur_radius),
@@ -34,34 +43,31 @@ impl DepthOfFieldOverride {
 
 impl Default for DepthOfFieldOverride {
     fn default() -> Self {
-        Self::inherit(false, DepthOfFieldConfig::default())
-    }
-}
-
-impl ZoneOverride for DepthOfFieldOverride {
-    const TYPE_NAME: &'static str = "acacia.post.DepthOfField";
-
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters
-            .step("enabled", |value| &value.enabled, |value| &mut value.enabled)
-            .lerp(
-                "max_blur_radius",
-                |value| &value.max_blur_radius,
-                |value| &mut value.max_blur_radius,
-            );
+        Self::from_base(false, DepthOfFieldConfig::default())
     }
 }
 
 /// Camera motion-blur values in a zone. Reconstruction quality stays on the renderer.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.post.MotionBlur", resolve_mode = Ordered)]
 pub struct MotionBlurOverride {
+    #[zone_field(blend = Step)]
     pub enabled: ZoneValue<bool>,
+    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(1.0) })]
     pub amount: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
     pub max_blur_radius: ZoneValue<f32>,
 }
 
 impl MotionBlurOverride {
-    pub fn inherit(enabled: bool, config: MotionBlurConfig) -> Self {
+    pub fn inherit(enabled: bool, amount: f32, max_blur_radius: f32) -> Self {
+        Self {
+            enabled: ZoneValue::inherit(enabled),
+            amount: ZoneValue::inherit(amount),
+            max_blur_radius: ZoneValue::inherit(max_blur_radius),
+        }
+    }
+    pub(crate) fn from_base(enabled: bool, config: MotionBlurConfig) -> Self {
         Self {
             enabled: ZoneValue::inherit(enabled),
             amount: ZoneValue::inherit(config.amount),
@@ -91,21 +97,6 @@ impl MotionBlurOverride {
 
 impl Default for MotionBlurOverride {
     fn default() -> Self {
-        Self::inherit(false, MotionBlurConfig::default())
-    }
-}
-
-impl ZoneOverride for MotionBlurOverride {
-    const TYPE_NAME: &'static str = "acacia.post.MotionBlur";
-
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters
-            .step("enabled", |value| &value.enabled, |value| &mut value.enabled)
-            .lerp("amount", |value| &value.amount, |value| &mut value.amount)
-            .lerp(
-                "max_blur_radius",
-                |value| &value.max_blur_radius,
-                |value| &mut value.max_blur_radius,
-            );
+        Self::from_base(false, MotionBlurConfig::default())
     }
 }

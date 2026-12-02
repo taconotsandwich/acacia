@@ -243,6 +243,12 @@ public sealed partial class ImportFacadePass
             $"{{\"schemaVersion\":{ImportedManifestSchemaV1},\"tasks\":[],\"leaves\":[]}}");
         AddLiteralManifest(
             module,
+            "Acacia.Generated",
+            "ZoneSchemaManifest",
+            "Json",
+            $"{{\"schemaVersion\":{ImportedManifestSchemaV1},\"schemas\":[]}}");
+        AddLiteralManifest(
+            module,
             "Acacia.Engine",
             "GeneratedDescriptorManifest",
             "DescriptorManifestJsonLiteral",

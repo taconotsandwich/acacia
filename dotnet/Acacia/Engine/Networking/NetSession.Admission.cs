@@ -84,7 +84,7 @@ public sealed partial class NetSession {
         using (admission)
         {
         if (_standaloneHandle != 0
-            && Environment.CurrentManagedThreadId != _standaloneOwnerThreadId)
+            && System.Environment.CurrentManagedThreadId != _standaloneOwnerThreadId)
         {
             throw new InvalidOperationException(
                 "Standalone network sessions must be disposed on the thread that created them.");

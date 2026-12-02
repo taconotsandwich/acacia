@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, ComponentTypeId};
-use acacia_ecs::{Component, World};
-use acacia_loader::{AssetServer, Handle};
+use acacia_core::ComponentTypeId;
+use acacia_ecs::Component;
+use acacia_loader::Handle;
 use acacia_node::{DeserializeFn, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry};
 
 use crate::profile::ZoneProfile;
@@ -54,28 +54,15 @@ pub(crate) fn blend_factor(weight: f32, blend_distance: f32, distance: f32) -> f
     }
 }
 
-/// The handle a zone holds for profile `id`: started through the world's
-/// [`AssetServer`], so the profile loads, or a bare handle when the world has
-/// no server. The nil id is no profile.
-pub fn profile_handle(world: &World, id: AssetId) -> Handle<ZoneProfile> {
-    if id == AssetId::NIL {
-        return Handle::new(id);
-    }
-    match world.get_resource::<AssetServer>() {
-        Some(server) => server.load::<ZoneProfile>(id),
-        None => Handle::new(id),
-    }
-}
-
 /// Register zone type `Z`'s node descriptor with `registry`, replacing an
 /// earlier registration. Decoding a zone takes its profile through
-/// [`profile_handle`], so a zone read from a node file gets a profile that
+/// [`ZoneProfile::load`], so a zone read from a node file gets a profile that
 /// loads.
 pub(crate) fn register_descriptor<Z: Zone>(registry: &mut NodeComponentRegistry) {
     let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
         let mut zone = Z::decode_component(value)?;
         let profile = zone.profile_mut();
-        *profile = profile_handle(world, profile.id());
+        *profile = ZoneProfile::load(world, profile.id());
         world.add_component(entity, zone);
         Ok(())
     });

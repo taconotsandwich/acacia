@@ -211,6 +211,7 @@ pub use manifest_json::render_manifest_from_registry;
 #[cfg(feature = "std")]
 pub use manifest_json::{
     access_axis_name, document_script_reference_fields, field_kind_name, render_manifest_from_registries,
+    render_manifest_from_registries_with_zone_schemas,
 };
 pub use mask::{Callback, combine};
 pub use parallel::{DeclaredScriptNode, install_declared_script_nodes};

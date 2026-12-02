@@ -1,65 +1,100 @@
-use acacia_zone::{ZoneOverride, ZoneParameters, ZoneValue};
+use acacia_zone::ZoneValue;
 use glam::Vec3;
 
 use crate::Atmosphere;
 
 // This is the native schema of the existing ZoneProfile asset, consumed by
 // both Rust and managed Zone3D profile references.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct AtmosphereOverride {
+#[derive(Clone, Debug, PartialEq, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.environment.Atmosphere", resolve_mode = Ordered)]
+pub struct AtmosphereOverride {
+    #[zone_field(blend = Step)]
     pub enabled: ZoneValue<bool>,
+    #[zone_field(blend = Lerp, units = "m")]
     pub sea_level: ZoneValue<f32>,
+    #[zone_field(
+        blend = Lerp,
+        units = "km",
+        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+    )]
     pub planet_radius: ZoneValue<f32>,
+    #[zone_field(
+        blend = Lerp,
+        units = "km",
+        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+    )]
     pub thickness: ZoneValue<f32>,
+    #[zone_field(
+        blend = Lerp,
+        units = "1/km",
+        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+    )]
     pub rayleigh: ZoneValue<Vec3>,
+    #[zone_field(
+        blend = Lerp,
+        units = "1/km",
+        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+    )]
     pub mie: ZoneValue<Vec3>,
+    #[zone_field(
+        blend = Lerp,
+        units = "1/km",
+        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+    )]
     pub ozone: ZoneValue<Vec3>,
+    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
     pub haze: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(1.0) })]
     pub ground_albedo: ZoneValue<Vec3>,
 }
 
 impl AtmosphereOverride {
-    pub(crate) fn inherit(scene: &Atmosphere) -> Self {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "matches the approved plain-field inherit constructor in both languages"
+    )]
+    pub fn inherit(
+        enabled: bool,
+        sea_level: f32,
+        planet_radius: f32,
+        thickness: f32,
+        rayleigh: Vec3,
+        mie: Vec3,
+        ozone: Vec3,
+        haze: f32,
+        ground_albedo: Vec3,
+    ) -> Self {
         Self {
-            enabled: ZoneValue::inherit(true),
-            sea_level: ZoneValue::inherit(scene.sea_level),
-            planet_radius: ZoneValue::inherit(scene.planet_radius),
-            thickness: ZoneValue::inherit(scene.thickness),
-            rayleigh: ZoneValue::inherit(scene.rayleigh),
-            mie: ZoneValue::inherit(scene.mie),
-            ozone: ZoneValue::inherit(scene.ozone),
-            haze: ZoneValue::inherit(scene.haze),
-            ground_albedo: ZoneValue::inherit(scene.ground_albedo),
+            enabled: ZoneValue::inherit(enabled),
+            sea_level: ZoneValue::inherit(sea_level),
+            planet_radius: ZoneValue::inherit(planet_radius),
+            thickness: ZoneValue::inherit(thickness),
+            rayleigh: ZoneValue::inherit(rayleigh),
+            mie: ZoneValue::inherit(mie),
+            ozone: ZoneValue::inherit(ozone),
+            haze: ZoneValue::inherit(haze),
+            ground_albedo: ZoneValue::inherit(ground_albedo),
         }
+    }
+
+    fn from_base(scene: &Atmosphere) -> Self {
+        Self::inherit(
+            true,
+            scene.sea_level,
+            scene.planet_radius,
+            scene.thickness,
+            scene.rayleigh,
+            scene.mie,
+            scene.ozone,
+            scene.haze,
+            scene.ground_albedo,
+        )
     }
 }
 
 impl Default for AtmosphereOverride {
     fn default() -> Self {
-        Self::inherit(&Atmosphere::default())
-    }
-}
-
-impl ZoneOverride for AtmosphereOverride {
-    const TYPE_NAME: &'static str = "acacia.environment.Atmosphere";
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters.step("enabled", |zone| &zone.enabled, |zone| &mut zone.enabled);
-        parameters.lerp("sea_level", |zone| &zone.sea_level, |zone| &mut zone.sea_level);
-        parameters.lerp(
-            "planet_radius",
-            |zone| &zone.planet_radius,
-            |zone| &mut zone.planet_radius,
-        );
-        parameters.lerp("thickness", |zone| &zone.thickness, |zone| &mut zone.thickness);
-        parameters.lerp("rayleigh", |zone| &zone.rayleigh, |zone| &mut zone.rayleigh);
-        parameters.lerp("mie", |zone| &zone.mie, |zone| &mut zone.mie);
-        parameters.lerp("ozone", |zone| &zone.ozone, |zone| &mut zone.ozone);
-        parameters.lerp("haze", |zone| &zone.haze, |zone| &mut zone.haze);
-        parameters.lerp(
-            "ground_albedo",
-            |zone| &zone.ground_albedo,
-            |zone| &mut zone.ground_albedo,
-        );
+        Self::from_base(&Atmosphere::default())
     }
 }
 
@@ -89,7 +124,7 @@ impl AtmosphereOverride {
 
 #[cfg(feature = "runtime-render")]
 pub(crate) fn at_point(world: &acacia_ecs::World, base: &Atmosphere, point: Vec3, layers: u32) -> Option<Atmosphere> {
-    acacia_zone::Zones::evaluate(world, point, layers, AtmosphereOverride::inherit(base)).apply(base)
+    acacia_zone::Zones::evaluate(world, point, layers, AtmosphereOverride::from_base(base)).apply(base)
 }
 
 #[cfg(feature = "runtime-render")]
@@ -100,7 +135,7 @@ pub(crate) fn for_query(
 ) -> Option<Atmosphere> {
     zones.map_or_else(
         || Some(base.clone()),
-        |zones| zones.evaluate(world, AtmosphereOverride::inherit(base)).apply(base),
+        |zones| zones.evaluate(world, AtmosphereOverride::from_base(base)).apply(base),
     )
 }
 

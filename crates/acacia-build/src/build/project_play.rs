@@ -5,7 +5,7 @@ use acacia_project::native_plugins::{
     play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode},
 };
 use acacia_script_fields::ScriptReferenceFieldRegistry;
-use acacia_script_manifest::ScriptManifestJson;
+use acacia_script_manifest::{ScriptManifestJson, ZoneSchemaJson};
 
 use super::{CliError, cargo_jobs::apply_cargo_build_settings, runtime_toolchain::configure_runtime_build_env};
 use crate::platform::TargetPlatform;
@@ -13,6 +13,7 @@ use crate::platform::TargetPlatform;
 pub(super) struct ProjectScriptManifest {
     pub(super) document: PathBuf,
     pub(super) reference_fields: ScriptReferenceFieldRegistry,
+    pub(super) zone_schemas: Vec<ZoneSchemaJson>,
 }
 
 pub(super) fn inspect_project_scripts(
@@ -63,5 +64,6 @@ pub(super) fn inspect_project_scripts(
     Ok(ProjectScriptManifest {
         document: image.manifest,
         reference_fields,
+        zone_schemas: document.zone_schemas,
     })
 }

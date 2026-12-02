@@ -279,7 +279,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
     let make = |haze| {
         let mut app = super::app(gpu);
-        acacia_zone::install(&mut app.world);
+        acacia_zone::Zones::install(&mut app.world);
         super::sky::add_view(&mut app, gpu);
         let camera = app.world.spawn();
         app.world.insert(
@@ -311,10 +311,22 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     let clear = render_view(&mut app, gpu).unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
-        haze: ZoneValue::set(4.0),
-        ..Default::default()
-    })));
+    assert!(
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &app.world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    AtmosphereOverride {
+                        haze: ZoneValue::set(4.0),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        )
+    );
     let zone = app.world.spawn();
     app.world.insert(
         zone,

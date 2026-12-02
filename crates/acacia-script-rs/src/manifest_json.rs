@@ -31,7 +31,7 @@ use acacia_binary::Value;
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::{
     DataJson, FieldAttributeJson, FieldJson, FieldKind, LayoutClaimJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
-    ScriptManifestJson,
+    ScriptManifestJson, ZoneSchemaJson,
 };
 
 use crate::access::AccessAxis;
@@ -51,19 +51,32 @@ pub fn render_manifest_from_registries(
     scripts: &NativeScriptRegistry,
     data: &NativeDataRegistry,
 ) -> ScriptManifestJson {
+    render_manifest_from_registries_with_zone_schemas(scripts, data, Vec::new())
+}
+
+/// Render already-registered host tables along with pre-collected native zone
+/// schema records.
+pub fn render_manifest_from_registries_with_zone_schemas(
+    scripts: &NativeScriptRegistry,
+    data: &NativeDataRegistry,
+    mut zone_schemas: Vec<ZoneSchemaJson>,
+) -> ScriptManifestJson {
     let mut script_entries: Vec<ScriptJson> = scripts.iter().map(script_json).collect();
     script_entries.sort_by(|left, right| left.name.cmp(&right.name).then(left.type_id.cmp(&right.type_id)));
     let mut data_entries: Vec<DataJson> = data.iter().map(data_json).collect();
     data_entries.sort_by(|left, right| left.name.cmp(&right.name).then(left.type_id.cmp(&right.type_id)));
+    zone_schemas.sort_by(|left, right| left.owner.cmp(&right.owner).then(left.schema.cmp(&right.schema)));
     ScriptManifestJson {
         schema: SCRIPT_MANIFEST_JSON_SCHEMA,
         abi_revision: SCRIPT_ABI_REVISION,
         scripts: script_entries,
         data: data_entries,
+        zone_schemas,
     }
 }
 
-/// Render the `#[script]` and `#[data]` types linked into *this* image.
+/// Render the `#[script]`, `#[data]`, and `#[derive(ZoneOverride)]` types
+/// linked into *this* image.
 ///
 /// The in-graph constructor: it stages this binary's own record slices through
 /// the registries and renders them, with no plugin artifact and no dynamic
@@ -73,7 +86,19 @@ pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::regi
     let mut scripts = NativeScriptRegistry::new();
     let mut data = NativeDataRegistry::new();
     crate::registry::register_linked_native(&mut scripts, &mut data, None)?;
-    Ok(render_manifest_from_registries(&scripts, &data))
+    let zone_schemas = acacia_scripting_core::zone_schema_records::collect_zone_schemas()
+        .map_err(|reason| crate::registry::RegistryError::MalformedManifest { reason })?
+        .into_iter()
+        .map(|entry| ZoneSchemaJson {
+            owner: entry.owner,
+            schema: entry.schema,
+        })
+        .collect();
+    Ok(render_manifest_from_registries_with_zone_schemas(
+        &scripts,
+        &data,
+        zone_schemas,
+    ))
 }
 
 /// The authored node-reference metadata a document declares.

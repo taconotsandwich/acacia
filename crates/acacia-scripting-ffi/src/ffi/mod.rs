@@ -12,3 +12,4 @@ pub mod profiler;
 pub mod script;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod zone;
+pub mod zone_schema;

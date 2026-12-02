@@ -311,6 +311,7 @@ include!("renderer_pipeline_tests.rs");
 include!("managed_runtime_tests.rs");
 include!("link_bundle_tests.rs");
 include!("content_group_tests.rs");
+include!("zone_profile_pack_tests.rs");
 include!("content_compression_tests.rs");
 #[cfg(unix)]
 include!("web_compression_tests.rs");

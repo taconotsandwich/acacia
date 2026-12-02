@@ -4,7 +4,7 @@ fn sphere(radius: f32, blend_distance: f32, density: f32) -> Zone3D {
     Zone3D {
         sphere_radius: radius,
         blend_distance,
-        ..zone(ZoneShape3D::Sphere, ZoneProfile::new().with(fog(density)))
+        ..zone(ZoneShape3D::Sphere, profile(fog(density)))
     }
 }
 
@@ -12,7 +12,7 @@ fn cube(size: Vec3, blend_distance: f32, density: f32) -> Zone3D {
     Zone3D {
         box_size: size,
         blend_distance,
-        ..zone(ZoneShape3D::Box, ZoneProfile::new().with(fog(density)))
+        ..zone(ZoneShape3D::Box, profile(fog(density)))
     }
 }
 
@@ -177,8 +177,8 @@ fn priority_ties_between_global_zones_apply_in_entity_order() {
     assert!(first < second);
     // The second entity's archetype is created first, so the query visits it
     // before the first entity: the order must come from the sort.
-    world.add_component(second, global(0.6));
-    world.add_component(first, global(0.4));
+    set_zone(&mut world, second, global(0.6));
+    set_zone(&mut world, first, global(0.4));
     world.add_component(first, transform(Vec3::ZERO));
 
     assert_eq!(density_at(&world, Vec3::ZERO), 0.6);
@@ -216,7 +216,8 @@ fn weight_scales_the_zone_and_zero_weight_has_no_effect() {
     );
     assert_eq!(evaluate(&world, Vec3::ZERO), fog_result(0.25, Vec3::splat(0.25), false));
 
-    world.add_component(
+    set_zone(
+        &mut world,
         quarter,
         Zone3D {
             weight: 0.0,
@@ -225,7 +226,8 @@ fn weight_scales_the_zone_and_zero_weight_has_no_effect() {
     );
     assert_eq!(evaluate(&world, Vec3::ZERO), base());
 
-    world.add_component(
+    set_zone(
+        &mut world,
         quarter,
         Zone3D {
             weight: 4.0,
@@ -251,7 +253,8 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
     assert_eq!(below.color.value, Vec3::splat(0.49));
     assert!(!below.enabled.value, "a step parameter waits for half strength");
 
-    world.add_component(
+    set_zone(
+        &mut world,
         entity,
         Zone3D {
             weight: 0.5,
@@ -271,7 +274,7 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
         enabled: ZoneValue::set(false),
         ..fog(1.0)
     };
-    world.add_component(entity, zone(ZoneShape3D::Global, ZoneProfile::new().with(off)));
+    set_zone(&mut world, entity, zone(ZoneShape3D::Global, profile(off)));
     assert!(!Zones::evaluate(&world, Vec3::ZERO, u32::MAX, on).enabled.value);
 }
 
@@ -288,7 +291,7 @@ fn parameters_a_zone_does_not_override_keep_the_running_value() {
         &mut world,
         Zone3D {
             priority: 1,
-            ..zone(ZoneShape3D::Global, ZoneProfile::new().with(partial))
+            ..zone(ZoneShape3D::Global, profile(partial))
         },
         None,
     );
@@ -333,7 +336,7 @@ fn disabled_zones_and_inactive_nodes_do_not_take_part() {
 fn zones_without_the_override_a_loaded_profile_or_a_placement_are_skipped() {
     let mut world = world();
     spawn(&mut world, global(0.3), None);
-    let wind_only = ZoneProfile::new().with(Wind {
+    let wind_only = profile(Wind {
         speed: ZoneValue::set(2.0),
     });
     spawn(
@@ -368,8 +371,9 @@ fn zones_without_the_override_a_loaded_profile_or_a_placement_are_skipped() {
 #[test]
 fn an_unregistered_override_type_returns_the_base() {
     let mut world = World::new();
-    install(&mut world);
-    spawn(&mut world, global(1.0), None);
+    Zones::install(&mut world);
+    let entity = world.spawn();
+    world.add_component(entity, global(1.0));
 
     assert_eq!(evaluate(&world, Vec3::ZERO), base());
 }
@@ -380,4 +384,54 @@ fn fog_result(density: f32, color: Vec3, enabled: bool) -> Fog {
         color: ZoneValue::inherit(color),
         enabled: ZoneValue::inherit(enabled),
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.zone.tests.ColorTint", resolve_mode = Ordered)]
+struct ColorTint {
+    #[zone_field(blend = Lerp)]
+    tint: ZoneValue<acacia_core::Color>,
+}
+
+#[test]
+fn color_fields_blend_in_linear_light() {
+    let mut world = world();
+    let binding = {
+        let registry = world.resource::<ZoneOverrideRegistry>();
+        let batch = registry.begin_registration("color-tests").unwrap();
+        let binding = batch.register::<ColorTint>().unwrap();
+        batch.commit().unwrap();
+        binding
+    };
+    let profile = ZoneProfile::new()
+        .with(
+            &binding,
+            ColorTint {
+                tint: ZoneValue::set(acacia_core::Color::WHITE),
+            },
+        )
+        .unwrap();
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Zone3D {
+            shape: ZoneShape3D::Global,
+            weight: 0.5,
+            profile: loaded(profile),
+            ..Zone3D::default()
+        },
+    );
+    let base = ColorTint {
+        tint: ZoneValue::inherit(acacia_core::Color::BLACK),
+    };
+    let result = Zones::evaluate(&world, Vec3::ZERO, u32::MAX, base);
+    let expected = acacia_core::Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 1.0));
+    assert!((result.tint.value.r - expected.r).abs() < 1e-6);
+    assert!((result.tint.value.g - expected.g).abs() < 1e-6);
+    assert!((result.tint.value.b - expected.b).abs() < 1e-6);
+    assert_eq!(result.tint.value.a, 1.0);
+    assert!(
+        result.tint.value.r > 0.7,
+        "linear midpoint encodes brighter than 0.5 in sRGB"
+    );
 }

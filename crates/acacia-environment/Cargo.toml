@@ -16,6 +16,7 @@ authoring = [
 # plugin that registers both. The CPU atmosphere model stays outside it, so a
 # test or a tool can evaluate the medium without the ECS behind it.
 runtime = [
+    "dep:acacia-derive",
     "dep:acacia-api-desc",
     "dep:acacia-core",
     "dep:acacia-ecs",
@@ -48,6 +49,7 @@ runtime-render = [
 shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
+acacia-derive = { path = "../acacia-derive", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }

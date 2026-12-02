@@ -104,7 +104,7 @@ fn set_zone<Z: 'static, F: Copy, S>(
     };
     let next_profile = profile_id(raw_profile(&data));
     let handle = (current != next_profile)
-        .then(|| read_world(|world| acacia_zone::profile_handle(world, next_profile)))
+        .then(|| read_world(|world| acacia_zone::ZoneProfile::load(world, next_profile)))
         .flatten();
     write_component_or_report::<Z, _>(entity, missing, |zone| {
         apply(zone, shape, &data, handle);

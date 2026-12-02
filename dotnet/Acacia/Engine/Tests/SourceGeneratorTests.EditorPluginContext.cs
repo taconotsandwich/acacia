@@ -257,7 +257,7 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         using var image = new MemoryStream();
         var result = output.Emit(image);
-        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+        Assert.True(result.Success, string.Join(System.Environment.NewLine, result.Diagnostics));
         return image.ToArray();
     }
 

@@ -112,7 +112,7 @@ public partial class SourceGeneratorTests
         foreach (string call in calls)
         {
             int found = source.IndexOf(call, position, StringComparison.Ordinal);
-            Assert.True(found >= 0, $"{call} is missing or out of order in:{Environment.NewLine}{source}");
+            Assert.True(found >= 0, $"{call} is missing or out of order in:{System.Environment.NewLine}{source}");
             position = found + call.Length;
         }
     }

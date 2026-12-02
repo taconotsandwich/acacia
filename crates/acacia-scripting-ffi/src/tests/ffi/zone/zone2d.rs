@@ -1,5 +1,4 @@
 use super::*;
-use acacia_binary::binary_value;
 use acacia_core::AssetState;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::world::World;
@@ -204,9 +203,9 @@ fn null_2d_zone_pointers_are_refused() {
 fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
     let mut world = World::new();
     world.insert_resource(AssetServer::new());
-    acacia_zone::install(&mut world);
+    acacia_zone::Zones::install(&mut world);
     let id = AssetId::new();
-    let empty = binary_value::encode(&ZoneProfile::new().to_value().unwrap()).unwrap();
+    let empty = ZoneProfile::new().encode().unwrap();
     world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(id, &empty);

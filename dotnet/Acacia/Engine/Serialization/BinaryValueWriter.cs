@@ -14,11 +14,14 @@ internal static class BinaryValueWriter
     private const byte TagTable = BinaryValueReader.TagTable;
 
     internal static byte[] EncodeTable(IReadOnlyDictionary<string, object> table)
+        => EncodeValue(table);
+
+    internal static byte[] EncodeValue(object value)
     {
         var writer = new ArrayBufferWriter<byte>();
         WriteBytes(writer, BinaryValueReader.Magic);
         WriteU16(writer, BinaryValueReader.Format);
-        WriteTable(writer, table, 0);
+        WriteValue(writer, value, 0);
         return writer.WrittenSpan.ToArray();
     }
 

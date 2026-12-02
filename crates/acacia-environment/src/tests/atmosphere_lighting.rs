@@ -79,15 +79,27 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     use acacia_render::{CurrentRenderZones, ZonePoint};
     use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
     let (mut world, _, _) = scene();
-    acacia_zone::install(&mut world);
-    acacia_zone::register_zone_override::<AtmosphereOverride>(&mut world);
+    acacia_zone::Zones::install(&mut world);
+    crate::ZoneOverrides::register(&mut world);
     let clear = primary(&mut world);
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
-        haze: ZoneValue::set(7.0),
-        ..Default::default()
-    })));
+    assert!(
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    AtmosphereOverride {
+                        haze: ZoneValue::set(7.0),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        )
+    );
     let zone = world.spawn();
     world.insert(
         zone,

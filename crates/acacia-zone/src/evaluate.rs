@@ -3,12 +3,10 @@ use std::sync::Arc;
 
 use acacia_ecs::{Active, Entity, World};
 
+use crate::Zones;
 use crate::profile::ZoneProfile;
 use crate::registry::{ZoneOverride, ZoneOverrideRegistry};
 use crate::zone::{Zone, blend_factor};
-
-/// Zone evaluation.
-pub struct Zones;
 
 /// A zone that reaches the query point, with what decides its place in the
 /// blend order.
@@ -64,7 +62,7 @@ fn blend<Z: Zone, T: ZoneOverride>(world: &World, point: Z::Point, layers: u32, 
     let Some(registry) = world.get_resource::<ZoneOverrideRegistry>() else {
         return base;
     };
-    let Some(parameters) = registry.parameters::<T>() else {
+    let Ok(binding) = registry.bind_typed::<T>() else {
         return base;
     };
 
@@ -95,11 +93,14 @@ fn blend<Z: Zone, T: ZoneOverride>(world: &World, point: Z::Point, layers: u32, 
     });
     contributions.sort_unstable_by(Contribution::order);
 
-    let mut value = base;
+    let mut value = base.encode_fields().expect("base agrees with its registered schema");
     for contribution in &contributions {
-        if let Some(zone) = contribution.profile.get::<T>() {
-            parameters.apply(&mut value, zone, contribution.factor);
+        if let Ok(Some(zone)) = contribution.profile.get(&binding) {
+            value.apply(
+                &zone.encode_fields().expect("profile fields were validated"),
+                contribution.factor,
+            );
         }
     }
-    value
+    T::decode_fields(&value).expect("closed resolver preserves field kinds")
 }

@@ -7,9 +7,22 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
     assert!(
-        profile.set_loaded(ZoneProfile::new().with(crate::cloud_zone::CloudCoverageOverride {
-            coverage: ZoneValue::set(coverage)
-        }))
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &fixture
+                        .scene
+                        .app
+                        .world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    crate::cloud_zone::CloudCoverageOverride {
+                        coverage: ZoneValue::set(coverage),
+                    },
+                )
+                .unwrap()
+        )
     );
     let entity = fixture.scene.app.world.spawn();
     fixture.scene.app.world.insert(
