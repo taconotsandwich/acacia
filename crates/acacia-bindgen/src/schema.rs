@@ -1,5 +1,28 @@
 use serde::{Deserialize, Serialize};
 
+/// Which target environments include a modeled FFI entry point.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FfiTargets {
+    #[default]
+    All,
+    Native,
+    Browser,
+    Server,
+}
+
+impl FfiTargets {
+    /// Whether native (desktop/mobile/console) builds include this entry point.
+    pub const fn includes_native(self) -> bool {
+        !matches!(self, Self::Browser)
+    }
+
+    /// Whether browser (`ACACIA_BROWSER` / web bridge) builds include this entry point.
+    pub const fn includes_browser(self) -> bool {
+        matches!(self, Self::All | Self::Browser)
+    }
+}
+
 /// Top-level structure of an api/*.toml file. All fields are optional since
 /// each TOML file may only contain a subset of definition kinds.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -8,6 +31,12 @@ pub struct ApiFile {
     pub namespace: Option<String>,
     #[serde(default)]
     pub ffi_group: String,
+    #[serde(default)]
+    pub package: String,
+    #[serde(default)]
+    pub targets: Option<FfiTargets>,
+    #[serde(default)]
+    pub library: String,
     #[serde(default)]
     pub types: Vec<TypeDef>,
     #[serde(default)]
@@ -49,6 +78,8 @@ pub struct TypeDef {
     pub doc: String,
     #[serde(default)]
     pub namespace: String,
+    #[serde(default)]
+    pub package: String,
     #[serde(default)]
     pub csharp_name: String,
     #[serde(default)]
@@ -110,6 +141,26 @@ pub struct FunctionDesc {
     pub ffi_mode: FfiCallMode,
     #[serde(default)]
     pub package: String,
+    #[serde(default)]
+    pub targets: FfiTargets,
+    #[serde(default)]
+    pub library: String,
+    #[serde(default)]
+    pub entry_point: String,
+    #[serde(default)]
+    pub retain_wasm: bool,
+}
+
+impl FunctionDesc {
+    /// Canonical exported C symbol name for this import (`entry_point` when
+    /// aliasing a shared symbol such as `acacia_get_last_error`, otherwise `name`).
+    pub fn symbol(&self) -> &str {
+        if self.entry_point.is_empty() {
+            &self.name
+        } else {
+            &self.entry_point
+        }
+    }
 }
 
 fn default_void() -> String {

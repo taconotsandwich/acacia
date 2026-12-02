@@ -142,7 +142,6 @@ variants = [
 [[functions]]
 name = "acacia_video_surface_token"
 returns = "u64"
-skip_csharp = true
 params = [
     { name = "entity", type = "u64" },
     { name = "id", type = "*const u8" },
@@ -170,7 +169,6 @@ doc = "The surface token for the element carrying this authored id on this canva
 [[functions]]
 name = "acacia_video_read_snapshot"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "abi_version", type = "u32" },
     { name = "surface", type = "u64" },
@@ -181,7 +179,6 @@ doc = "Read everything known about one surface at a single instant."
 [[functions]]
 name = "acacia_video_snapshot_message"
 returns = "i32"
-skip_csharp = true
 params = [
     { name = "buf", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
@@ -191,28 +188,24 @@ doc = "Copy the failure message from the most recent snapshot into a caller-prov
 [[functions]]
 name = "acacia_video_play"
 returns = "StatusCode"
-skip_csharp = true
 params = [{ name = "surface", type = "u64" }]
 doc = "Play the surface, restarting from zero when it had ended."
 
 [[functions]]
 name = "acacia_video_pause"
 returns = "StatusCode"
-skip_csharp = true
 params = [{ name = "surface", type = "u64" }]
 doc = "Hold the surface on the frame it is showing."
 
 [[functions]]
 name = "acacia_video_stop"
 returns = "StatusCode"
-skip_csharp = true
 params = [{ name = "surface", type = "u64" }]
 doc = "Stop the surface and reset its position to zero."
 
 [[functions]]
 name = "acacia_video_seek"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "seconds", type = "f64" },
@@ -222,7 +215,6 @@ doc = "Ask the surface to move to a position; successive asks before the next up
 [[functions]]
 name = "acacia_video_set_looping"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "looping", type = "u8" },
@@ -232,7 +224,6 @@ doc = "Set whether the surface restarts when it reaches the end (0 = false, non-
 [[functions]]
 name = "acacia_video_set_speed"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "speed", type = "f32" },
@@ -247,7 +238,6 @@ doc = "Set the rate the surface plays at."
 [[functions]]
 name = "acacia_video_set_volume"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "volume", type = "f32" },
@@ -257,7 +247,6 @@ doc = "Set the surface's linear gain; one is the clip as authored, and it is not
 [[functions]]
 name = "acacia_video_set_muted"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "muted", type = "u8" },
@@ -267,7 +256,6 @@ doc = "Silence the surface without giving up its mixer voice (0 = false, non-zer
 [[functions]]
 name = "acacia_video_set_audio_enabled"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "enabled", type = "u8" },
@@ -277,7 +265,6 @@ doc = "Set whether the surface routes audio at all; switching it off releases th
 [[functions]]
 name = "acacia_video_set_audio_bus"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "bus", type = "u32" },
@@ -287,7 +274,6 @@ doc = "Set the mixer bus the surface's voice plays on; zero is the master bus. R
 [[functions]]
 name = "acacia_video_set_audio_priority"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "priority", type = "u8" },
@@ -302,7 +288,6 @@ doc = "Set what the surface's voice is worth when the mixer runs out of them. Re
 [[functions]]
 name = "acacia_video_set_fit"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "fit", type = "u8" },
@@ -312,7 +297,6 @@ doc = "Set how the surface scales its picture into the box, as a `VideoFit` code
 [[functions]]
 name = "acacia_video_set_alignment"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "x", type = "f32" },
@@ -323,7 +307,6 @@ doc = "Set where the picture sits on each axis when the fit leaves slack, from z
 [[functions]]
 name = "acacia_video_set_poster_when_stopped"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "poster_when_stopped", type = "u8" },
@@ -333,7 +316,6 @@ doc = "Set whether stopping returns the surface to its poster rather than leavin
 [[functions]]
 name = "acacia_video_set_poster"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "path", type = "*const u8" },
@@ -344,7 +326,6 @@ doc = "Show this still whenever the surface has no picture. An empty path shows 
 [[functions]]
 name = "acacia_video_set_error_poster"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "path", type = "*const u8" },
@@ -355,7 +336,6 @@ doc = "Show this still instead when the surface's source failed. An empty path f
 [[functions]]
 name = "acacia_video_set_source"
 returns = "StatusCode"
-skip_csharp = true
 params = [
     { name = "surface", type = "u64" },
     { name = "src", type = "*const u8" },
@@ -366,6 +346,5 @@ doc = "Play this source on the surface instead of the one its markup names, from
 [[functions]]
 name = "acacia_video_clear_source"
 returns = "StatusCode"
-skip_csharp = true
 params = [{ name = "surface", type = "u64" }]
 doc = "Show nothing on the surface, whatever its markup says."

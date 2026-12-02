@@ -84,10 +84,13 @@ pub fn emit_rust_managed_component_enablement(model: &ApiModel) -> String {
 /// does. The host-program marker is not part of the API model and is retained
 /// separately by acacia-runtime.
 pub fn emit_rust_ffi_retain(model: &ApiModel) -> String {
+    let mut seen_symbols = std::collections::HashSet::new();
     let mut names: Vec<(&str, FfiRetentionCfg)> = model
         .functions
         .iter()
-        .map(|f| (f.name.as_str(), ffi_retention_cfg(f)))
+        .filter(|f| f.targets.includes_native() && f.entry_point.is_empty())
+        .filter(|f| seen_symbols.insert(f.symbol()))
+        .map(|f| (f.symbol(), ffi_retention_cfg(f)))
         .collect();
     names.sort_unstable_by_key(|(name, _)| *name);
 
@@ -114,7 +117,13 @@ pub fn emit_rust_ffi_retain(model: &ApiModel) -> String {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-enum FfiRetentionCfg {
+struct FfiRetentionCfg {
+    features: FfiRetentionFeatures,
+    not_wasm: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum FfiRetentionFeatures {
     None,
     Feature(String),
     All(Vec<String>),
@@ -122,20 +131,27 @@ enum FfiRetentionCfg {
 }
 
 fn write_retention_cfg(out: &mut String, indent: &str, cfg: &FfiRetentionCfg) {
-    match cfg {
-        FfiRetentionCfg::None => {}
-        FfiRetentionCfg::Feature(package) => {
+    let prefix = cfg.not_wasm.then_some("not(target_arch = \"wasm32\")");
+    match (&cfg.features, prefix) {
+        (FfiRetentionFeatures::None, None) => {}
+        (FfiRetentionFeatures::None, Some(wasm)) => {
+            writeln!(out, "{indent}#[cfg({wasm})]").unwrap();
+        }
+        (FfiRetentionFeatures::Feature(package), None) => {
             writeln!(out, "{indent}#[cfg(feature = \"{package}\")]").unwrap();
         }
-        FfiRetentionCfg::All(packages) => {
-            let features = packages
-                .iter()
-                .map(|package| format!("feature = \"{package}\""))
-                .collect::<Vec<_>>()
-                .join(", ");
-            writeln!(out, "{indent}#[cfg(all({features}))]").unwrap();
+        (FfiRetentionFeatures::Feature(package), Some(wasm)) => {
+            writeln!(out, "{indent}#[cfg(all({wasm}, feature = \"{package}\"))]").unwrap();
         }
-        FfiRetentionCfg::Any(packages) => {
+        (FfiRetentionFeatures::All(packages), wasm) => {
+            let mut terms = Vec::with_capacity(packages.len() + usize::from(wasm.is_some()));
+            if let Some(wasm) = wasm {
+                terms.push(wasm.to_owned());
+            }
+            terms.extend(packages.iter().map(|package| format!("feature = \"{package}\"")));
+            writeln!(out, "{indent}#[cfg(all({}))]", terms.join(", ")).unwrap();
+        }
+        (FfiRetentionFeatures::Any(packages), None) => {
             let features = packages
                 .iter()
                 .map(|package| format!("feature = \"{package}\""))
@@ -143,15 +159,29 @@ fn write_retention_cfg(out: &mut String, indent: &str, cfg: &FfiRetentionCfg) {
                 .join(", ");
             writeln!(out, "{indent}#[cfg(any({features}))]").unwrap();
         }
+        (FfiRetentionFeatures::Any(packages), Some(wasm)) => {
+            let features = packages
+                .iter()
+                .map(|package| format!("feature = \"{package}\""))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "{indent}#[cfg(all({wasm}, any({features})))]").unwrap();
+        }
     }
 }
 
 fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg {
+    let features = ffi_retention_features(function);
+    let not_wasm = !function.targets.includes_browser() && !function.retain_wasm;
+    FfiRetentionCfg { features, not_wasm }
+}
+
+fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentionFeatures {
     if is_transform_2d_export(&function.name) {
-        return FfiRetentionCfg::Feature("dimension-2d".to_string());
+        return FfiRetentionFeatures::Feature("dimension-2d".to_string());
     }
     if function.name.starts_with("acacia_terrain_editor_") {
-        return FfiRetentionCfg::Feature("internal-terrain-authoring".to_string());
+        return FfiRetentionFeatures::Feature("internal-terrain-authoring".to_string());
     }
     if function.name.starts_with("acacia_audio_source2d")
         || function.name.starts_with("acacia_audio_listener2d")
@@ -159,7 +189,7 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
         || function.name == "acacia_audio_event_set_position2d"
         || function.name == "acacia_audio_voice_set_position2d"
     {
-        return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-2d".to_string()]);
+        return FfiRetentionFeatures::All(vec!["acacia-audio".to_string(), "dimension-2d".to_string()]);
     }
     if function.name.starts_with("acacia_audio_source3d")
         || function.name.starts_with("acacia_audio_listener3d")
@@ -167,7 +197,7 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
         || function.name == "acacia_audio_event_set_position3d"
         || function.name == "acacia_audio_voice_set_position3d"
     {
-        return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
+        return FfiRetentionFeatures::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
     }
     // Blend-shape entry points on SkinnedMeshRenderer3D, including the typed
     // morph binding accessors, are only compiled when acacia-scripting-ffi's
@@ -178,25 +208,25 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
     if function.name.starts_with("acacia_skinned_mesh_renderer")
         && (function.name.contains("blend_shape") || function.name.contains("morph_binding"))
     {
-        return FfiRetentionCfg::All(vec!["acacia-rendering3d".to_string(), "acacia-animation3d".to_string()]);
+        return FfiRetentionFeatures::All(vec!["acacia-rendering3d".to_string(), "acacia-animation3d".to_string()]);
     }
     // The render-pipeline feature builder is compiled in any build with a
     // renderer package -- a 2D-only player constructs its authored sprites/ui
     // features through the same entry points -- so these natives must be
     // retained under either renderer feature, not the 3D one alone.
     if function.name.starts_with("acacia_render_pipeline") {
-        return FfiRetentionCfg::Any(vec!["acacia-rendering2d".to_string(), "acacia-rendering3d".to_string()]);
+        return FfiRetentionFeatures::Any(vec!["acacia-rendering2d".to_string(), "acacia-rendering3d".to_string()]);
     }
     let package = function.package.trim();
     if !package.is_empty() {
         return retainable_package(package)
-            .map(|package| FfiRetentionCfg::Feature(package.to_string()))
-            .unwrap_or(FfiRetentionCfg::None);
+            .map(|package| FfiRetentionFeatures::Feature(package.to_string()))
+            .unwrap_or(FfiRetentionFeatures::None);
     }
     inferred_ffi_package(function.name.as_str())
         .and_then(retainable_package)
-        .map(|package| FfiRetentionCfg::Feature(package.to_string()))
-        .unwrap_or(FfiRetentionCfg::None)
+        .map(|package| FfiRetentionFeatures::Feature(package.to_string()))
+        .unwrap_or(FfiRetentionFeatures::None)
 }
 
 fn is_transform_2d_export(name: &str) -> bool {
@@ -232,6 +262,12 @@ fn retainable_package(package: &str) -> Option<&str> {
 pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_behavior") {
         return Some("acacia-behavior");
+    }
+    if name.starts_with("acacia_http_server") || name.starts_with("acacia_http_") {
+        return Some("acacia-http-server");
+    }
+    if name.starts_with("acacia_net_") {
+        return Some("acacia-networking");
     }
     if name.starts_with("acacia_window") || name.starts_with("acacia_windows") {
         return Some("acacia-window");

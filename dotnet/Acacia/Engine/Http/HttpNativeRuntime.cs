@@ -32,15 +32,15 @@ internal static class HttpNativeStatus
 
     private static unsafe string? TakeLastError()
     {
-        int required = HttpNativeMethods.acacia_http_get_last_error(null, 0);
+        int required = NativeMethods.acacia_http_get_last_error(IntPtr.Zero, 0);
         if (required <= 1)
         {
-            HttpNativeMethods.acacia_http_clear_error();
+            NativeMethods.acacia_http_clear_error();
             return null;
         }
         if (required > 64 * 1024)
         {
-            HttpNativeMethods.acacia_http_clear_error();
+            NativeMethods.acacia_http_clear_error();
             return "native error detail exceeded the 64 KiB diagnostic limit";
         }
 
@@ -49,7 +49,7 @@ internal static class HttpNativeStatus
         {
             fixed (byte* output = buffer)
             {
-                int written = HttpNativeMethods.acacia_http_get_last_error(output, buffer.Length);
+                int written = NativeMethods.acacia_http_get_last_error((IntPtr)output, buffer.Length);
                 return written == required && buffer[written - 1] == 0
                     ? RuntimeReferenceGuards.StrictUtf8.GetString(buffer.AsSpan(0, written - 1))
                     : "native error detail changed during retrieval";
@@ -57,7 +57,7 @@ internal static class HttpNativeStatus
         }
         finally
         {
-            HttpNativeMethods.acacia_http_clear_error();
+            NativeMethods.acacia_http_clear_error();
             ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
         }
     }

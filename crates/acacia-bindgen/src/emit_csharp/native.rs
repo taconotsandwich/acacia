@@ -82,13 +82,25 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
         out.push_str("internal static partial class NativeMethods\n{\n");
         out.push_str("#if ACACIA_BROWSER\n");
         out.push_str("    private const string BindgenLibName = \"acacia_web_bridge\";\n");
+        if root_ns == DEFAULT_NAMESPACE {
+            out.push_str("    private const string WorldNetLibName = \"acacia_web_bridge\";\n");
+        }
         out.push_str("#else\n");
         out.push_str("    private const string BindgenLibName = \"acacia_ffi\";\n");
-        out.push_str("#endif\n\n");
+        if root_ns == DEFAULT_NAMESPACE {
+            out.push_str("    private const string WorldNetLibName = NetLibName;\n");
+        }
+        out.push_str("#endif\n");
+        if root_ns == DEFAULT_NAMESPACE {
+            out.push_str("    private const string NetLibName = \"acacia_net\";\n");
+            out.push_str("    private const string HttpServerLibName = \"acacia_http_server\";\n");
+        }
+        out.push('\n');
 
         let emit_out_params = root_ns != DEFAULT_NAMESPACE;
 
         for func in funcs {
+            write_target_if(&mut out, func);
             write_package_if(&mut out, csharp_function_package(func));
             if !func.doc.is_empty() {
                 writeln!(out, "    /// <summary>{}</summary>", func.doc).unwrap();
@@ -103,10 +115,10 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
             } else {
                 ""
             };
+            let lib_expr = csharp_library_expr(func);
+            let symbol = func.symbol();
 
-            out.push_str("    [LibraryImport(BindgenLibName, EntryPoint = \"");
-            out.push_str(&func.name);
-            out.push_str("\")]\n");
+            writeln!(out, "    [LibraryImport({lib_expr}, EntryPoint = \"{symbol}\")]").unwrap();
             out.push_str("    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]\n");
             write!(
                 out,
@@ -190,6 +202,7 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
             }
             out.push_str("    }\n\n");
             write_package_endif(&mut out, csharp_function_package(func));
+            write_target_endif(&mut out, func);
         }
 
         out.push_str("}\n");
@@ -204,6 +217,45 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
     }
 
     results
+}
+
+fn csharp_library_expr(func: &FunctionDesc) -> &'static str {
+    match func.library.trim() {
+        "" | "bindgen" => "BindgenLibName",
+        "acacia_ffi" => "\"acacia_ffi\"",
+        "acacia_net" => "NetLibName",
+        "acacia_net_world" => "WorldNetLibName",
+        "acacia_http_server" => "HttpServerLibName",
+        "acacia_web_bridge" => "\"acacia_web_bridge\"",
+        other => panic!("validated library expression `{other}` in FunctionDesc"),
+    }
+}
+
+fn target_condition(func: &FunctionDesc) -> Option<&'static str> {
+    match func.targets {
+        crate::schema::FfiTargets::All => None,
+        crate::schema::FfiTargets::Native => {
+            if matches!(func.library.trim(), "" | "bindgen" | "acacia_net_world") {
+                Some("!ACACIA_BROWSER")
+            } else {
+                None
+            }
+        }
+        crate::schema::FfiTargets::Browser => Some("ACACIA_BROWSER"),
+        crate::schema::FfiTargets::Server => Some("ACACIA_SERVER"),
+    }
+}
+
+fn write_target_if(out: &mut String, func: &FunctionDesc) {
+    if let Some(condition) = target_condition(func) {
+        writeln!(out, "#if {condition}").unwrap();
+    }
+}
+
+fn write_target_endif(out: &mut String, func: &FunctionDesc) {
+    if target_condition(func).is_some() {
+        out.push_str("#endif\n");
+    }
 }
 
 fn csharp_params(func: &FunctionDesc, emit_out_params: bool, comp_names: &HashMap<&str, &str>) -> Vec<CSharpParam> {

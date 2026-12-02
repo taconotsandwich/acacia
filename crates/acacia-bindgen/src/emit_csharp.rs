@@ -296,7 +296,7 @@ fn rust_type_to_csharp(ty: &str) -> &str {
         "i16" => "short",
         "i32" => "int",
         "i64" => "long",
-        "usize" => "UIntPtr",
+        "usize" => "nuint",
         "bool" => "byte",
         "void" => "void",
         other => other,

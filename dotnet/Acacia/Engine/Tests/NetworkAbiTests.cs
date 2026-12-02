@@ -168,7 +168,9 @@ public sealed class NetworkAbiTests
             .Select(method => (Method: method, Import: method.GetCustomAttribute<LibraryImportAttribute>()))
             .Where(entry => entry.Import is not null)
             .ToDictionary(
-                entry => entry.Method.Name,
+                entry => entry.Method.Name.EndsWith("_native", StringComparison.Ordinal)
+                    ? entry.Method.Name[..^"_native".Length]
+                    : entry.Method.Name,
                 entry => entry.Import!,
                 StringComparer.Ordinal);
 

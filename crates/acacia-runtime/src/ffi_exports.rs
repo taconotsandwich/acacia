@@ -1,8 +1,4 @@
 #[cfg(feature = "scripting")]
-#[path = "ffi_exports/supplemental.rs"]
-mod supplemental;
-
-#[cfg(feature = "scripting")]
 pub(super) fn retain_ffi_symbol(symbol: usize) {
     std::hint::black_box(symbol);
 }
@@ -16,6 +12,9 @@ pub fn retain_managed_pinvoke_exports() {
     // dynamic symbol table; see crates/acacia-scripting-core/src/host_marker.rs.
     #[cfg(not(target_arch = "wasm32"))]
     retain_ffi_symbol(acacia_script_cs::acacia_ffi_main_program_marker as *const () as usize);
+    retain_ffi_symbol(acacia_script_cs::package_ffi::register as *const () as usize);
+    #[cfg(feature = "test-fixtures")]
+    retain_ffi_symbol(acacia_script_cs::package_ffi::acacia_test_package_ffi_register as *const () as usize);
 
     // The bulk of the FFI surface is described by the acacia-bindgen API
     // descriptors; retention for it is generated into
@@ -30,6 +29,4 @@ pub fn retain_managed_pinvoke_exports() {
         retain_ffi_symbol(acacia_dylib::acacia_plugin_last_error as *const () as usize);
         retain_ffi_symbol(acacia_dylib::acacia_plugin_check_export as *const () as usize);
     }
-
-    supplemental::retain_supplemental_ffi_exports();
 }

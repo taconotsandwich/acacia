@@ -488,3 +488,54 @@ fn a_function_pointer_is_only_a_parameter_type() {
     );
     assert!(matches!(field, Err(LoadError::UndefinedType(ty)) if ty == "fn(u8) -> u8"));
 }
+
+#[test]
+fn host_address_out_param_on_browser_target_is_rejected() {
+    for targets in ["all", "browser"] {
+        let error = ApiModel::load_str(&format!(
+            r#"
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_test_address"
+            targets = "{targets}"
+            params = [{{ name = "out_address", type = "*mut u64" }}]
+            "#
+        ))
+        .unwrap_err();
+        assert!(
+            matches!(error, LoadError::HostAddressOnBrowserTarget { .. }),
+            "expected HostAddressOnBrowserTarget for targets={targets}, got {error}"
+        );
+    }
+
+    let native = ApiModel::load_str(
+        r#"
+        [[types]]
+        name = "u64"
+        kind = "primitive"
+
+        [[functions]]
+        name = "acacia_test_address"
+        targets = "native"
+        params = [{ name = "out_address", type = "*mut u64" }]
+        "#,
+    )
+    .unwrap();
+    assert_eq!(native.functions[0].targets, FfiTargets::Native);
+}
+
+#[test]
+fn unknown_library_is_rejected() {
+    let error = ApiModel::load_str(
+        r#"
+        [[functions]]
+        name = "acacia_test_bad_lib"
+        library = "bogus_lib"
+        "#,
+    )
+    .unwrap_err();
+    assert!(matches!(error, LoadError::InvalidLibrary { .. }));
+}

@@ -7,7 +7,7 @@ use acacia_bindgen::{ApiModel, FunctionDesc};
 mod export_inventory;
 mod managed_imports;
 mod marshalling;
-mod supplemental_retention;
+mod package_ffi_retention;
 
 use managed_imports::{AbiSignature, AbiType, ManagedImport, collect_managed_imports};
 
@@ -126,7 +126,8 @@ fn validate_contract(
     let expected_symbols = model
         .functions
         .iter()
-        .map(|function| function.name.as_str())
+        .filter(|function| function.targets.includes_native())
+        .map(FunctionDesc::symbol)
         .collect::<BTreeSet<_>>();
 
     validate_symbol_inventory(
@@ -165,20 +166,30 @@ fn validate_contract(
                 .file_name()
                 .is_some_and(|name| name == "NativeMethods.g.cs")
         })
-        .fold(BTreeMap::<&str, usize>::new(), |mut counts, import| {
-            *counts.entry(import.symbol.as_str()).or_default() += 1;
+        .fold(BTreeMap::<String, usize>::new(), |mut counts, import| {
+            *counts
+                .entry(format!("{}|{}", import.library, import.symbol))
+                .or_default() += 1;
             counts
         });
-    let expected_generated = model
+    let expected_generated_owned = model
         .functions
         .iter()
         .filter(|function| !function.skip_csharp)
-        .map(|function| function.name.as_str())
+        .map(|function| format!("{}|{}", managed_library_expr(function), function.symbol()))
         .collect::<BTreeSet<_>>();
+    let expected_generated = expected_generated_owned
+        .iter()
+        .map(String::as_str)
+        .collect::<BTreeSet<_>>();
+    let generated_managed_refs = generated_managed
+        .iter()
+        .map(|(key, count)| (key.as_str(), *count))
+        .collect::<BTreeMap<_, _>>();
     validate_symbol_inventory(
         "generated managed import",
         &expected_generated,
-        &generated_managed,
+        &generated_managed_refs,
         &mut errors,
     );
 
@@ -210,12 +221,27 @@ fn validate_symbol_inventory(
     }
 }
 
+fn managed_library_expr(function: &FunctionDesc) -> &'static str {
+    match function.library.trim() {
+        "" | "bindgen" => "BindgenLibName",
+        "acacia_ffi" => "\"acacia_ffi\"",
+        "acacia_net" => "NetLibName",
+        "acacia_net_world" => "WorldNetLibName",
+        "acacia_http_server" => "HttpServerLibName",
+        "acacia_web_bridge" => "\"acacia_web_bridge\"",
+        other => panic!("unexpected library `{other}` on {}", function.name),
+    }
+}
+
 fn validate_c_prototype(
     function: &FunctionDesc,
     model: &ApiModel,
     prototypes: &BTreeMap<String, Vec<String>>,
     errors: &mut Vec<String>,
 ) {
+    if !function.targets.includes_native() || !function.entry_point.is_empty() {
+        return;
+    }
     let Some(actual) = prototypes.get(&function.name) else {
         return;
     };
@@ -237,9 +263,14 @@ fn validate_managed_import(
     imports: &[ManagedImport],
     errors: &mut Vec<String>,
 ) {
+    if function.skip_csharp {
+        return;
+    }
+    let library_expr = managed_library_expr(function);
+    let symbol = function.symbol();
     let candidates = imports
         .iter()
-        .filter(|import| import.symbol == function.name)
+        .filter(|import| import.symbol == symbol && import.library == library_expr)
         .collect::<Vec<_>>();
     if candidates.is_empty() {
         errors.push(format!("managed native-import surface is missing {}", function.name));

@@ -299,9 +299,8 @@ fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
 }
 
 #[test]
-fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
+fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
     let ffi_exports_src = include_str!("../ffi_exports.rs");
-    let supplemental_src = include_str!("../ffi_exports/supplemental.rs");
     let package_ffi_src = include_str!("../../../acacia-script-cs/src/package_ffi.rs");
     let generated_src = include_str!("../../../../bindings/output/ffi_retain.rs");
     let http_src = include_str!("../../../acacia-http-server-ffi/src/lib.rs");
@@ -310,16 +309,16 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
         .expect("http-server-ffi must own its domain export table");
 
     assert!(
-        ffi_exports_src.contains("#[path = \"ffi_exports/supplemental.rs\"]\nmod supplemental;"),
-        "runtime FFI exports entrypoint must load supplemental retainers through a focused module"
+        !ffi_exports_src.contains("supplemental"),
+        "runtime FFI exports entrypoint must not reference deleted supplemental retainer module"
     );
     assert!(
-        ffi_exports_src.contains("supplemental::retain_supplemental_ffi_exports();"),
-        "runtime FFI exports entrypoint must delegate hand-retained exports"
+        ffi_exports_src.contains("acacia_script_cs::package_ffi::register"),
+        "runtime FFI exports entrypoint must retain package_ffi::register"
     );
     assert!(
         ffi_exports_src.contains("retain_generated_ffi_exports();"),
-        "runtime FFI exports entrypoint must still retain generated API-described exports"
+        "runtime FFI exports entrypoint must retain generated API-described exports"
     );
     for symbol in [
         "acacia_audio_play",
@@ -328,11 +327,30 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
         "acacia_terrain_create_tile",
         "acacia_get_last_error",
         "acacia_clear_error",
+        "acacia_application_native_library_directory",
+        "acacia_application_native_resource_directory",
+        "acacia_script_quarantine_count",
+        "acacia_script_quarantine_get_name",
+        "acacia_http_server_register_route",
+        "acacia_http_server_start",
+        "acacia_http_server_complete",
+        "acacia_net_stop",
+        "acacia_net_authenticated_abi_v1",
+        "acacia_net_server_start",
+        "acacia_net_standalone_create",
+        "acacia_net_session_status",
+        "acacia_net_session_stats",
+        "acacia_net_ecs_ir_message_type_id",
+        "acacia_net_ecs_ir_set_session",
+        "acacia_net_ecs_ir_peer_connected",
+        "acacia_net_ecs_ir_peer_disconnected",
+        "acacia_net_ecs_ir_disconnect_lease",
+        "acacia_net_ecs_ir_disconnect_complete",
+        "acacia_net_ecs_ir_push_inbound",
+        "acacia_net_ecs_ir_outbound_next_len",
+        "acacia_net_ecs_ir_outbound_lease",
+        "acacia_net_ecs_ir_outbound_complete",
     ] {
-        assert!(
-            !supplemental_src.contains(symbol),
-            "supplemental FFI retention must not duplicate generated symbol `{symbol}`"
-        );
         assert!(
             generated_src.contains(symbol),
             "generated FFI retention must own modeled symbol `{symbol}`"
@@ -383,69 +401,11 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
             http_exports
                 .lines()
                 .any(|line| line.trim().strip_suffix(',') == Some(symbol)),
-            "http-server-ffi domain export table must own unmodeled symbol `{symbol}`"
+            "http-server-ffi domain export table must own cdylib symbol `{symbol}`"
         );
-        assert!(
-            !supplemental_src.contains(symbol),
-            "supplemental retention must not duplicate http-server-ffi symbol `{symbol}`"
-        );
-        assert!(
-            !ffi_exports_src.contains(symbol) && !generated_src.contains(symbol),
-            "http-server-ffi symbol `{symbol}` must not overlap runtime or generated retention"
-        );
-    }
-
-    for symbol in [
-        "acacia_net_stop",
-        "acacia_net_authenticated_abi_v1",
-        "acacia_net_managed_validator_revoke_v1",
-        "acacia_net_authenticated_identity_v1",
-        "acacia_net_server_start",
-        "acacia_net_quic_connect_webpki_authenticated_v1",
-        "acacia_net_quic_connect_custom_roots_authenticated_v1",
-        "acacia_net_quic_connect_pinned_certificate_authenticated_v1",
-        "acacia_net_quic_generate_local_development_identity",
-        "acacia_net_standalone_create_quic_server_authenticated_v1",
-        "acacia_net_standalone_create",
-        "acacia_net_standalone_tick",
-        "acacia_net_standalone_destroy",
-        "acacia_net_local_client_id",
-    ] {
         assert!(
             !ffi_exports_src.contains(symbol),
-            "runtime FFI exports entrypoint must not own supplemental symbol `{symbol}`"
-        );
-        assert!(
-            supplemental_src.contains(symbol),
-            "supplemental FFI export module must own unmodeled symbol `{symbol}`"
-        );
-        assert!(
-            !generated_src.contains(symbol),
-            "supplemental symbol `{symbol}` must not overlap generated retention"
-        );
-    }
-
-    for symbol in [
-        "acacia_net_session_status",
-        "acacia_net_session_stats",
-        "acacia_net_ecs_ir_message_type_id",
-        "acacia_net_ecs_ir_set_session",
-        "acacia_net_ecs_ir_peer_connected",
-        "acacia_net_ecs_ir_peer_disconnected",
-        "acacia_net_ecs_ir_disconnect_lease",
-        "acacia_net_ecs_ir_disconnect_complete",
-        "acacia_net_ecs_ir_push_inbound",
-        "acacia_net_ecs_ir_outbound_next_len",
-        "acacia_net_ecs_ir_outbound_lease",
-        "acacia_net_ecs_ir_outbound_complete",
-    ] {
-        assert!(
-            !supplemental_src.contains(symbol),
-            "current supplemental FFI export module must not own generated symbol `{symbol}`"
-        );
-        assert!(
-            generated_src.contains(symbol),
-            "generated FFI export module must own modeled symbol `{symbol}`"
+            "runtime ffi_exports must not hand-retain http-server-ffi symbol `{symbol}`"
         );
     }
 }

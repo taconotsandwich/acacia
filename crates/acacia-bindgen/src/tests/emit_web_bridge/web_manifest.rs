@@ -1,15 +1,12 @@
-    use std::path::PathBuf;
-
     use crate::api_sources;
 
     #[test]
-    fn every_web_descriptor_has_one_exact_c_and_javascript_bridge() {
+    fn every_browser_descriptor_has_one_exact_c_and_javascript_bridge() {
         let model = ApiModel::load_workspace(&api_sources::workspace_root()).unwrap();
-        let descriptors = load_web_descriptors();
         let c = emit_web_bridge_c(&model);
         let javascript = emit_web_bridge_js(&model);
 
-        let errors = validate_web_descriptors(&descriptors, &c, &javascript);
+        let errors = validate_web_model(&model, &c, &javascript);
 
         assert!(
             errors.is_empty(),
@@ -21,11 +18,10 @@
     #[test]
     fn web_descriptor_validator_rejects_missing_bridge_outputs() {
         let model = ApiModel::load_workspace(&api_sources::workspace_root()).unwrap();
-        let descriptors = load_web_descriptors();
-        let function = descriptors
+        let function = model
+            .functions
             .iter()
-            .flat_map(|descriptor| &descriptor.file.functions)
-            .next()
+            .find(|function| is_generic_web_bridged_function(function))
             .expect("negative-control web function must exist");
         let signature = expected_c_signature(function);
         let c_marker = format!("EMSCRIPTEN_KEEPALIVE {signature} {{");
@@ -33,7 +29,7 @@
         let c = emit_web_bridge_c(&model).replacen(&c_marker, "", 1);
         let javascript = emit_web_bridge_js(&model).replacen(&js_marker, "", 1);
 
-        let errors = validate_web_descriptors(&descriptors, &c, &javascript);
+        let errors = validate_web_model(&model, &c, &javascript);
 
         assert_eq!(
             errors,
@@ -50,83 +46,62 @@
         );
     }
 
-    struct WebDescriptor {
-        path: PathBuf,
-        file: crate::schema::ApiFile,
+    fn is_hand_bridged_web_function(function: &crate::schema::FunctionDesc) -> bool {
+        matches!(
+            function.name.as_str(),
+            "acacia_ui_free_string" | "acacia_web_fixed_arena_read" | "acacia_web_fixed_arena_write"
+        )
     }
 
-    /// The browser-only descriptors of every registered source, in composed
-    /// order -- a domain crate may own one just as the core catalog does.
-    fn load_web_descriptors() -> Vec<WebDescriptor> {
-        let root = api_sources::workspace_root();
-        let paths = api_sources::compose(&api_sources::registered_source_dirs(&root))
-            .unwrap()
-            .into_iter()
-            .filter(|descriptor| descriptor.stem.ends_with("_web"))
-            .map(|descriptor| descriptor.path)
-            .collect::<Vec<_>>();
-        assert!(
-            !paths.is_empty(),
-            "at least one browser-only descriptor is required"
-        );
-
-        paths
-            .into_iter()
-            .map(|path| {
-                let source = std::fs::read_to_string(&path).unwrap();
-                let file = toml::from_str(&source).unwrap();
-                WebDescriptor { path, file }
-            })
-            .collect()
+    fn is_generic_web_bridged_function(function: &crate::schema::FunctionDesc) -> bool {
+        function.targets.includes_browser()
+            && function.entry_point.is_empty()
+            && !is_hand_bridged_web_function(function)
     }
 
-    fn validate_web_descriptors(
-        descriptors: &[WebDescriptor],
+    fn validate_web_model(
+        model: &ApiModel,
         c: &str,
         javascript: &str,
     ) -> Vec<String> {
         let mut errors = Vec::new();
-        for descriptor in descriptors {
-            if descriptor.file.functions.is_empty() {
-                errors.push(format!(
-                    "{} declares no browser functions",
-                    descriptor.path.display()
-                ));
+        for ty in &model.types {
+            if ty.kind == crate::schema::TypeKind::Struct {
+                validate_c_struct(ty, c, &mut errors);
             }
-            for ty in &descriptor.file.types {
-                if !ty.skip_csharp {
-                    errors.push(format!(
-                        "{} type {} must be marked skip_csharp",
-                        descriptor.path.display(),
-                        ty.name
-                    ));
-                }
-                if ty.kind == crate::schema::TypeKind::Struct {
-                    validate_c_struct(ty, c, &mut errors);
-                }
+        }
+        for function in &model.functions {
+            if is_hand_bridged_web_function(function) {
+                continue;
             }
-            for function in &descriptor.file.functions {
-                if !function.skip_csharp {
-                    errors.push(format!(
-                        "{} function {} must be marked skip_csharp",
-                        descriptor.path.display(),
-                        function.name
-                    ));
-                }
-                let c_marker =
-                    format!("EMSCRIPTEN_KEEPALIVE {} {{", expected_c_signature(function));
-                let c_count = c.matches(&c_marker).count();
+            let c_marker =
+                format!("EMSCRIPTEN_KEEPALIVE {} {{", expected_c_signature(function));
+            let c_count = c.matches(&c_marker).count();
+            let js_marker = format!("  \"{}\": {{", function.name);
+            let js_count = javascript.matches(&js_marker).count();
+            if is_generic_web_bridged_function(function) {
                 if c_count != 1 {
                     errors.push(format!(
                         "{} C bridge count is {c_count}, expected 1",
                         function.name
                     ));
                 }
-                let js_marker = format!("  \"{}\": {{", function.name);
-                let js_count = javascript.matches(&js_marker).count();
                 if js_count != 1 {
                     errors.push(format!(
                         "{} JavaScript bridge count is {js_count}, expected 1",
+                        function.name
+                    ));
+                }
+            } else {
+                if c_count != 0 {
+                    errors.push(format!(
+                        "{} non-browser/alias C bridge count is {c_count}, expected 0",
+                        function.name
+                    ));
+                }
+                if js_count != 0 {
+                    errors.push(format!(
+                        "{} non-browser/alias JavaScript bridge count is {js_count}, expected 0",
                         function.name
                     ));
                 }
@@ -151,7 +126,11 @@
         };
         let body = &body[..end];
         for field in &ty.fields {
-            let declaration = format!("    {} {};", expected_c_type(&field.ty), field.name);
+            let declaration = if let Some((inner, len)) = crate::type_size::parse_fixed_array(&field.ty) {
+                format!("    {} {}[{len}];", expected_c_type(inner), field.name)
+            } else {
+                format!("    {} {};", expected_c_type(&field.ty), field.name)
+            };
             if body.matches(&declaration).count() != 1 {
                 errors.push(format!(
                     "{}.{} C field declaration is missing or duplicated",
@@ -168,7 +147,7 @@
             function
                 .params
                 .iter()
-                .map(|param| format!("{} {}", expected_c_type(&param.ty), param.name))
+                .map(|param| crate::emit_c_header::c_declaration(&expected_c_type(&param.ty), &param.name))
                 .collect::<Vec<_>>()
                 .join(", ")
         };
@@ -182,6 +161,15 @@
     fn expected_c_type(ty: &str) -> String {
         if crate::schema::parse_asset_ref(ty).is_some() {
             return "acacia_asset_ref_t".to_owned();
+        }
+        if let Some(callback) = crate::schema::parse_fn_pointer(ty) {
+            let params = callback
+                .params
+                .iter()
+                .map(|param| expected_c_type(param))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return format!("{} (*)({params})", expected_c_type(callback.returns));
         }
         if let Some(inner) = ty.strip_prefix("*const *const ") {
             return format!("const {}* const*", expected_c_type(inner));

@@ -3,9 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use super::managed_imports::ManagedImport;
-use super::supplemental_retention::{
-    domain_table_exports, parse_package_ffi_unmodeled_exports, parse_supplemental_retention,
-};
+use super::package_ffi_retention::parse_package_ffi_unmodeled_exports;
 
 struct ExcludedManagedImport {
     path: &'static str,
@@ -40,12 +38,12 @@ const NON_RUNTIME_IMPORTS: &[ExcludedManagedImport] = &[
         symbol: "add",
     },
     ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/ScriptBlobNativeMethods.cs",
+        path: "dotnet/Acacia/Engine/NativeMethods.g.cs",
         library: "\"acacia_web_bridge\"",
         symbol: "acacia_web_fixed_arena_read",
     },
     ExcludedManagedImport {
-        path: "dotnet/Acacia/Engine/ScriptBlobNativeMethods.cs",
+        path: "dotnet/Acacia/Engine/NativeMethods.g.cs",
         library: "\"acacia_web_bridge\"",
         symbol: "acacia_web_fixed_arena_write",
     },
@@ -54,8 +52,7 @@ const NON_RUNTIME_IMPORTS: &[ExcludedManagedImport] = &[
 const RUNTIME_LIBRARY_EXPRESSIONS: &[&str] = &[
     "\"acacia_ffi\"",
     "BindgenLibName",
-    "LibName",
-    "LibraryName",
+    "HttpServerLibName",
     "NetLibName",
     "WorldNetLibName",
 ];
@@ -84,9 +81,9 @@ const DYNAMICALLY_RESOLVED_EXPORTS: &[(&str, &str)] = &[
 ];
 
 const ERROR_IMPORT_LOCATIONS: &[&str] = &[
-    "dotnet/Acacia/Engine/Http/HttpNativeInterop.cs|LibraryName",
     "dotnet/Acacia/Engine/NativeMethods.g.cs|BindgenLibName",
-    "dotnet/Acacia/Engine/NativeMethodsNet.cs|WorldNetLibName",
+    "dotnet/Acacia/Engine/NativeMethods.g.cs|HttpServerLibName",
+    "dotnet/Acacia/Engine/NativeMethods.g.cs|WorldNetLibName",
 ];
 
 pub(super) fn validate_managed_export_inventory(
@@ -98,38 +95,8 @@ pub(super) fn validate_managed_export_inventory(
     let mut errors = Vec::new();
     validate_generated_retention(generated_declarations, generated_references, &mut errors);
 
-    let supplemental_path = root.join("crates/acacia-runtime/src/ffi_exports/supplemental.rs");
-    let supplemental_source = match fs::read_to_string(&supplemental_path) {
-        Ok(source) => source,
-        Err(error) => {
-            errors.push(format!(
-                "cannot read supplemental retention source {}: {error}",
-                supplemental_path.display()
-            ));
-            return errors;
-        }
-    };
-    let mut supplemental =
-        match parse_supplemental_retention(&supplemental_source, &|module| domain_table_exports(root, module)) {
-            Ok(symbols) => symbols,
-            Err(error) => {
-                errors.push(format!("supplemental retention parser failed: {error}"));
-                return errors;
-            }
-        };
-    for (path, lines) in &supplemental.rust_entry_points {
-        if lines.len() != 1 {
-            errors.push(format!(
-                "supplemental retention references Rust entry point {path} {} times on lines {lines:?}",
-                lines.len()
-            ));
-        }
-    }
-    if supplemental
-        .rust_entry_points
-        .contains_key("acacia_script_cs::package_ffi::register")
-        && let Err(error) = parse_package_ffi_unmodeled_exports(root, generated_references, &mut supplemental.exports)
-    {
+    let mut package_ffi_exports = BTreeMap::<String, Vec<usize>>::new();
+    if let Err(error) = parse_package_ffi_unmodeled_exports(root, generated_references, &mut package_ffi_exports) {
         errors.push(format!("package FFI retention parser failed: {error}"));
     }
 
@@ -144,7 +111,7 @@ pub(super) fn validate_managed_export_inventory(
     validate_retained_parity(
         &managed_symbols,
         generated_references,
-        &supplemental.exports,
+        &package_ffi_exports,
         &direct,
         &dynamic,
         &mut errors,
@@ -219,28 +186,20 @@ fn validate_library_constants(root: &Path, errors: &mut Vec<String>) {
             "const string BindgenLibName = \"acacia_ffi\";",
         ),
         (
-            "dotnet/Acacia/Engine/NativeMethodsNet.cs",
+            "dotnet/Acacia/Engine/NativeMethods.g.cs",
             "const string NetLibName = \"acacia_net\";",
         ),
         (
-            "dotnet/Acacia/Engine/NativeMethodsNet.cs",
+            "dotnet/Acacia/Engine/NativeMethods.g.cs",
             "const string WorldNetLibName = \"acacia_web_bridge\";",
         ),
         (
-            "dotnet/Acacia/Engine/NativeMethodsNet.cs",
+            "dotnet/Acacia/Engine/NativeMethods.g.cs",
             "const string WorldNetLibName = NetLibName;",
         ),
         (
-            "dotnet/Acacia/Engine/Lighting2D/NativeMethodsLight2D.cs",
-            "const string LibName = \"acacia_web_bridge\";",
-        ),
-        (
-            "dotnet/Acacia/Engine/Lighting2D/NativeMethodsLight2D.cs",
-            "const string LibName = \"acacia_ffi\";",
-        ),
-        (
-            "dotnet/Acacia/Engine/Http/HttpNativeInterop.cs",
-            "const string LibraryName = \"acacia_http_server\";",
+            "dotnet/Acacia/Engine/NativeMethods.g.cs",
+            "const string HttpServerLibName = \"acacia_http_server\";",
         ),
         (
             "dotnet/Acacia/Editor/NativeEditorHost.cs",
@@ -359,10 +318,20 @@ fn directly_retained_exports(root: &Path, errors: &mut Vec<String>) -> BTreeSet<
             return BTreeSet::new();
         }
     };
-    let contracts = [(
-        "acacia_ffi_main_program_marker",
-        "retain_ffi_symbol(acacia_script_cs::acacia_ffi_main_program_marker as *const () as usize);",
-    )];
+    let contracts = [
+        (
+            Some("acacia_ffi_main_program_marker"),
+            "retain_ffi_symbol(acacia_script_cs::acacia_ffi_main_program_marker as *const () as usize);",
+        ),
+        (
+            None,
+            "retain_ffi_symbol(acacia_script_cs::package_ffi::register as *const () as usize);",
+        ),
+        (
+            Some("acacia_test_package_ffi_register"),
+            "retain_ffi_symbol(acacia_script_cs::package_ffi::acacia_test_package_ffi_register as *const () as usize);",
+        ),
+    ];
     let mut symbols = BTreeSet::new();
     for (symbol, expression) in contracts {
         let count = source.matches(expression).count();
@@ -371,7 +340,7 @@ fn directly_retained_exports(root: &Path, errors: &mut Vec<String>) -> BTreeSet<
                 "direct retention expression `{expression}` appears {count} times in {}",
                 path.display()
             ));
-        } else {
+        } else if let Some(symbol) = symbol {
             symbols.insert(symbol.to_owned());
         }
     }
@@ -381,24 +350,24 @@ fn directly_retained_exports(root: &Path, errors: &mut Vec<String>) -> BTreeSet<
 fn validate_retained_parity(
     managed: &BTreeSet<String>,
     generated: &BTreeMap<String, usize>,
-    supplemental: &BTreeMap<String, Vec<usize>>,
+    package_ffi: &BTreeMap<String, Vec<usize>>,
     direct: &BTreeSet<String>,
     dynamic: &BTreeSet<String>,
     errors: &mut Vec<String>,
 ) {
-    for (symbol, lines) in supplemental {
+    for (symbol, lines) in package_ffi {
         if lines.len() != 1 {
             errors.push(format!(
-                "supplemental retention references {symbol} {} times on lines {lines:?}",
+                "package FFI retention references {symbol} {} times on lines {lines:?}",
                 lines.len()
             ));
         }
     }
-    validate_single_retention_source(generated, supplemental, direct, errors);
+    validate_single_retention_source(generated, package_ffi, direct, errors);
 
     let retained = generated
         .keys()
-        .chain(supplemental.keys())
+        .chain(package_ffi.keys())
         .chain(direct)
         .cloned()
         .collect::<BTreeSet<_>>();
@@ -419,11 +388,10 @@ fn validate_retained_parity(
 ///
 /// Retention has three sources and a symbol belongs to exactly one of them.
 /// The fault is the symbol having several, not each pair it forms: reporting
-/// pairs turns one duplicated symbol into three errors, and would turn it into
-/// six once a domain table joins the supplemental source.
+/// pairs turns one duplicated symbol into three errors.
 fn validate_single_retention_source(
     generated: &BTreeMap<String, usize>,
-    supplemental: &BTreeMap<String, Vec<usize>>,
+    package_ffi: &BTreeMap<String, Vec<usize>>,
     direct: &BTreeSet<String>,
     errors: &mut Vec<String>,
 ) {
@@ -431,8 +399,8 @@ fn validate_single_retention_source(
     for symbol in generated.keys() {
         sources.entry(symbol).or_default().push("generated");
     }
-    for symbol in supplemental.keys() {
-        sources.entry(symbol).or_default().push("supplemental");
+    for symbol in package_ffi.keys() {
+        sources.entry(symbol).or_default().push("package_ffi");
     }
     for symbol in direct {
         sources.entry(symbol).or_default().push("direct");

@@ -616,3 +616,53 @@ fn color_uses_acacia_core_color_in_assertions_and_types() {
     assert!(types.contains("pub color: acacia_core::Color,"));
     assert!(!types.contains("struct FfiColor"));
 }
+
+#[test]
+fn ffi_retention_respects_targets_retain_wasm_and_entry_point() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "u32"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_get_last_error"
+            returns = "u32"
+
+            [[functions]]
+            name = "acacia_net_get_last_error"
+            entry_point = "acacia_get_last_error"
+            package = "acacia-networking"
+            returns = "u32"
+
+            [[functions]]
+            name = "acacia_http_server_stop"
+            targets = "native"
+            package = "acacia-http-server"
+            returns = "u32"
+
+            [[functions]]
+            name = "acacia_script_fixed_arena_page_address"
+            targets = "native"
+            retain_wasm = true
+            returns = "u32"
+
+            [[functions]]
+            name = "acacia_web_fixed_arena_read"
+            targets = "browser"
+            returns = "u32"
+        "#,
+    )
+    .unwrap();
+
+    let retain = emit_rust_ffi_retain(&model);
+    assert_eq!(retain.matches("fn acacia_get_last_error();").count(), 1);
+    assert!(!retain.contains("acacia_net_get_last_error"));
+    assert!(retain.contains(concat!(
+        "#[cfg(all(not(target_arch = \"wasm32\"), feature = \"acacia-http-server\"))]\n",
+        "        fn acacia_http_server_stop();",
+    )));
+    assert!(retain.contains("        fn acacia_script_fixed_arena_page_address();"));
+    assert!(!retain.contains("not(target_arch = \"wasm32\"))]\n        fn acacia_script_fixed_arena_page_address"));
+    assert!(!retain.contains("acacia_web_fixed_arena_read"));
+}

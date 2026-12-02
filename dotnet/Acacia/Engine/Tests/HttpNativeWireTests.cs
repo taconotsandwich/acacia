@@ -118,9 +118,11 @@ public sealed class HttpNativeWireTests
     [Fact]
     public void HttpNativeImportsAndCallback_ExplicitlyUseCdecl()
     {
-        MethodInfo[] imports = typeof(HttpNativeMethods)
+        MethodInfo[] imports = typeof(NativeMethods)
             .GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
-            .Where(method => method.Name.StartsWith("acacia_http_", StringComparison.Ordinal))
+            .Where(method =>
+                method.Name.StartsWith("acacia_http_", StringComparison.Ordinal)
+                && method.GetCustomAttribute<LibraryImportAttribute>() is not null)
             .ToArray();
 
         Assert.NotEmpty(imports);

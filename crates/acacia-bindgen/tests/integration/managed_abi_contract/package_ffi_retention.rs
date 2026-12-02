@@ -1,174 +1,17 @@
-//! The hand-written half of FFI export retention, as the parity gate reads it.
+//! Package-FFI unmodeled export retention parser, as the parity gate reads it.
 //!
-//! `acacia-runtime`'s `ffi_exports/supplemental.rs` retains by hand every
-//! export the API descriptors do not generate retention for. Both `retain!`
-//! and its underlying `retain_ffi_symbol` pointer call are inventoried:
-//!
-//! - `retain!(acacia_http_server::ffi::acacia_http_server_start);` retains one
-//!   export. The last segment is the C symbol and must be `acacia_*`.
-//! - `retain!(acacia_tween_ffi::retain_domain_ffi_exports);` retains a whole
-//!   domain table through the entry point `domain_ffi_exports!` emits under
-//!   that fixed name. The last segment is the entry point rather than a
-//!   symbol, so the exports are read from the owning crate's table and every
-//!   one of them is attributed to that line.
-//! - `acacia_script_cs::package_ffi::register` is a Rust registration entry
-//!   point, not a C export. It is classified explicitly rather than added to
-//!   the C symbol inventory. Other unrecognized Rust paths fail closed.
-//!
-//! Only text the compiler sees is retention. Comments and string literals are
-//! blanked before the scan -- the registration contract documents the domain
-//! form in prose, so a copy of that prose in a comment must not be mistaken
-//! for a live retention of the whole table -- and `retain!` is only a marker
-//! when no identifier character precedes it, so `some_other_retain!` is a
-//! different macro rather than this one.
+//! `crates/acacia-script-cs/src/package_ffi.rs` registers every enabled
+//! `-ffi` package crate's `domain_ffi_exports!` table. Any symbol in those
+//! tables that is not already modeled in `acacia-bindgen` descriptors is
+//! inventoried here to verify parity with unmodeled managed P/Imports (such
+//! as test fixtures and `InputTestHelpers`).
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The macro invocation `acacia-runtime` retains an export path with.
-const RETAIN_MARKER: &str = "retain!";
-const POINTER_RETAIN_MARKER: &str = "retain_ffi_symbol";
-const POINTER_CAST: &str = "as*const()asusize";
-const PACKAGE_REGISTRATION: &str = "acacia_script_cs::package_ffi::register";
-
-#[derive(Clone, Copy)]
-enum RetainForm {
-    Macro,
-    Pointer,
-}
-
-impl RetainForm {
-    fn marker(self) -> &'static str {
-        match self {
-            Self::Macro => RETAIN_MARKER,
-            Self::Pointer => POINTER_RETAIN_MARKER,
-        }
-    }
-}
-
-/// The entry point `domain_ffi_exports!` emits under a fixed name.
-const DOMAIN_ENTRY_POINT: &str = "retain_domain_ffi_exports";
-
 /// The macro a domain crate declares its export table with.
 const DOMAIN_TABLE_MACRO: &str = "domain_ffi_exports!";
-
-#[derive(Debug, Default)]
-pub(super) struct SupplementalRetention {
-    pub(super) exports: BTreeMap<String, Vec<usize>>,
-    pub(super) rust_entry_points: BTreeMap<String, Vec<usize>>,
-}
-
-/// Every symbol the supplemental source retains, with the lines retaining it.
-///
-/// `domain_table` resolves a domain module path such as `acacia_tween_ffi`
-/// to the export names its table declares.
-pub(super) fn parse_supplemental_retention(
-    source: &str,
-    domain_table: &dyn Fn(&str) -> Result<Vec<String>, String>,
-) -> Result<SupplementalRetention, String> {
-    let code = code_only(source)?;
-    let bytes = code.as_bytes();
-    let mut retention = SupplementalRetention::default();
-    let mut invocations = 0_usize;
-    let mut cursor = 0_usize;
-    while let Some((start, form)) = next_retain_marker(bytes, cursor) {
-        invocations += 1;
-        let line = line_number(bytes, start);
-        let marker = form.marker();
-        let mut open = start + marker.len();
-        while bytes.get(open).is_some_and(u8::is_ascii_whitespace) {
-            open += 1;
-        }
-        if bytes.get(open) != Some(&b'(') {
-            return Err(format!("line {line} has {marker} without an argument list"));
-        }
-        let Some(close) = matching_delimiter(bytes, open, b'(', b')') else {
-            return Err(format!("line {line} has unterminated {marker} invocation"));
-        };
-        let mut semicolon = close + 1;
-        while bytes.get(semicolon).is_some_and(u8::is_ascii_whitespace) {
-            semicolon += 1;
-        }
-        if bytes.get(semicolon) != Some(&b';') {
-            return Err(format!("line {line} {marker} invocation has no semicolon"));
-        }
-
-        let argument = code[open + 1..close]
-            .chars()
-            .filter(|character| !character.is_ascii_whitespace())
-            .collect::<String>();
-        let path = match form {
-            RetainForm::Macro => argument.as_str(),
-            RetainForm::Pointer => argument
-                .strip_suffix(POINTER_CAST)
-                .ok_or_else(|| format!("line {line} {marker} requires a symbol cast to *const () as usize"))?,
-        };
-        cursor = semicolon + 1;
-        // The macro forwards its path parameter through this call; its
-        // invocations above, rather than the definition, own the exports.
-        if matches!(form, RetainForm::Pointer) && path == "$symbol" {
-            continue;
-        }
-        validate_rust_symbol_path(path).map_err(|error| format!("line {line}: {error}"))?;
-        if path == PACKAGE_REGISTRATION {
-            retention
-                .rust_entry_points
-                .entry(path.to_owned())
-                .or_default()
-                .push(line);
-        } else {
-            for symbol in retained_symbols(path, domain_table).map_err(|error| format!("line {line} {error}"))? {
-                retention.exports.entry(symbol).or_default().push(line);
-            }
-        }
-    }
-
-    let markers = retain_marker_count(bytes);
-    if invocations != markers {
-        return Err(format!(
-            "found {markers} retention markers but parsed {invocations} invocations"
-        ));
-    }
-    if retention.exports.is_empty() {
-        return Err("supplemental retention source has no retain! invocations".to_owned());
-    }
-    Ok(retention)
-}
-
-/// The exports one retained path stands for: the symbol itself, or every
-/// export of the domain table its entry point retains.
-fn retained_symbols(
-    path: &str,
-    domain_table: &dyn Fn(&str) -> Result<Vec<String>, String>,
-) -> Result<Vec<String>, String> {
-    let (module, last) = path
-        .rsplit_once("::")
-        .expect("a validated path has at least two components");
-    if last != DOMAIN_ENTRY_POINT {
-        if !last.starts_with("acacia_") {
-            return Err(format!("retains non-Acacia symbol {last}"));
-        }
-        return Ok(vec![last.to_owned()]);
-    }
-
-    let owner = module.split("::").next().expect("a validated path has a leading crate");
-    if !owner.starts_with("acacia_") {
-        return Err(format!("retains the domain table of non-Acacia crate {owner}"));
-    }
-    let exports = domain_table(module)?;
-    if exports.is_empty() {
-        return Err(format!("retains empty domain table {module}"));
-    }
-    for export in &exports {
-        if !export.starts_with("acacia_") {
-            return Err(format!(
-                "retains domain table {module} exporting non-Acacia symbol {export}"
-            ));
-        }
-    }
-    Ok(exports)
-}
 
 pub(super) fn parse_package_ffi_unmodeled_exports(
     root: &Path,
@@ -293,10 +136,6 @@ fn read_exports_macro_chain(exports_file: &Path, exports_dir: &Path) -> Result<V
 }
 
 /// The export names the `domain_ffi_exports!` table of `module` declares.
-///
-/// `module` is a Rust module path rooted at a crate, as it appears in the
-/// supplemental source: `acacia_tween_ffi` resolves to
-/// `crates/acacia-tween-ffi/src/lib.rs`.
 pub(super) fn domain_table_exports(root: &Path, module: &str) -> Result<Vec<String>, String> {
     let path = domain_module_path(root, module)?;
     let source = fs::read_to_string(&path)
@@ -402,8 +241,7 @@ fn strip_attributes(list: &str) -> String {
 /// `source` with every comment and string literal blanked.
 ///
 /// Byte offsets and line breaks are preserved, so offsets into the result
-/// address the same line of the original. Blanking rather than deleting is
-/// what keeps the reported line numbers honest.
+/// address the same line of the original.
 fn code_only(source: &str) -> Result<String, String> {
     let bytes = source.as_bytes();
     let mut code = Vec::with_capacity(bytes.len());
@@ -456,7 +294,7 @@ fn code_only(source: &str) -> Result<String, String> {
         code.push(bytes[index]);
         index += 1;
     }
-    String::from_utf8(code).map_err(|error| format!("supplemental retention source is not UTF-8: {error}"))
+    String::from_utf8(code).map_err(|error| format!("package FFI retention source is not UTF-8: {error}"))
 }
 
 fn blank(region: &[u8], code: &mut Vec<u8>) {
@@ -465,53 +303,8 @@ fn blank(region: &[u8], code: &mut Vec<u8>) {
     }
 }
 
-fn next_retain_marker(bytes: &[u8], from: usize) -> Option<(usize, RetainForm)> {
-    [RetainForm::Macro, RetainForm::Pointer]
-        .into_iter()
-        .filter_map(|form| next_form_marker(bytes, from, form).map(|start| (start, form)))
-        .min_by_key(|(start, _)| *start)
-}
-
-fn next_form_marker(bytes: &[u8], from: usize, form: RetainForm) -> Option<usize> {
-    let marker = form.marker();
-    let mut index = from;
-    loop {
-        let offset = find_bytes(bytes.get(index..)?, marker.as_bytes())?;
-        let start = index + offset;
-        index = start + marker.len();
-        if start > 0 && is_identifier_byte(bytes[start - 1]) {
-            continue;
-        }
-        if matches!(form, RetainForm::Pointer) {
-            let next = bytes[index..].iter().find(|byte| !byte.is_ascii_whitespace());
-            if next != Some(&b'(') {
-                continue;
-            }
-        }
-        return Some(start);
-    }
-}
-
-fn retain_marker_count(bytes: &[u8]) -> usize {
-    let mut count = 0;
-    let mut cursor = 0;
-    while let Some((start, form)) = next_retain_marker(bytes, cursor) {
-        count += 1;
-        cursor = start + form.marker().len();
-    }
-    count
-}
-
 fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|window| window == needle)
-}
-
-fn validate_rust_symbol_path(path: &str) -> Result<(), String> {
-    let components = path.split("::").collect::<Vec<_>>();
-    if components.len() < 2 || !components.iter().all(|component| is_identifier(component)) {
-        return Err(format!("invalid retained Rust symbol path `{path}`"));
-    }
-    Ok(())
 }
 
 fn is_identifier(value: &str) -> bool {
@@ -531,5 +324,5 @@ fn line_number(bytes: &[u8], offset: usize) -> usize {
 }
 
 #[cfg(test)]
-#[path = "supplemental_retention_tests.rs"]
+#[path = "package_ffi_retention_tests.rs"]
 mod tests;

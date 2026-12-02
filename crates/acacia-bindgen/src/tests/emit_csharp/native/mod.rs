@@ -127,3 +127,71 @@ fn manually_defined_mathematics_color_is_not_redeclared_and_imports_its_namespac
     ));
     assert!(content.contains("    public Color Color;\n"));
 }
+
+#[test]
+fn target_library_entry_point_and_nuint_are_emitted() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "usize"
+            kind = "primitive"
+
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+
+            [[types]]
+            name = "u32"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_net_get_last_error"
+            entry_point = "acacia_get_last_error"
+            library = "acacia_net_world"
+            targets = "all"
+            package = "acacia-networking"
+            returns = "i32"
+            params = [{ name = "len", type = "usize" }]
+
+            [[functions]]
+            name = "acacia_http_server_stop"
+            library = "acacia_http_server"
+            targets = "native"
+            package = "acacia-http-server"
+            returns = "u32"
+
+            [[functions]]
+            name = "acacia_native_only_helper"
+            targets = "native"
+            returns = "u32"
+
+            [[functions]]
+            name = "acacia_web_only_helper"
+            library = "acacia_web_bridge"
+            targets = "browser"
+            returns = "u32"
+        "#,
+    )
+    .unwrap();
+
+    let files = emit_csharp_native_methods(&model);
+    let (_, content) = &files[0];
+
+    assert!(content.contains("[LibraryImport(WorldNetLibName, EntryPoint = \"acacia_get_last_error\")]"));
+    assert!(content.contains("internal static int acacia_net_get_last_error(nuint len)"));
+    assert!(!content.contains(concat!(
+        "#if !ACACIA_BROWSER\n",
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER",
+    )));
+    assert!(content.contains(concat!(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER\n",
+        "    [LibraryImport(HttpServerLibName, EntryPoint = \"acacia_http_server_stop\")]",
+    )));
+    assert!(content.contains(concat!(
+        "#if !ACACIA_BROWSER\n",
+        "    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_native_only_helper\")]",
+    )));
+    assert!(content.contains(
+        "#if ACACIA_BROWSER\n    [LibraryImport(\"acacia_web_bridge\", EntryPoint = \"acacia_web_only_helper\")]"
+    ));
+}

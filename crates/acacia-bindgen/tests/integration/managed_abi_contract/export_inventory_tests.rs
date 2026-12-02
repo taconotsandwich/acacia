@@ -66,7 +66,7 @@ fn parity_validator_detects_missing_unexpected_and_duplicate_symbols() {
     );
     assert!(
         duplicate_errors.iter().any(|error| {
-            error.contains("acacia_present") && error.contains("retained from 2 sources: generated, supplemental")
+            error.contains("acacia_present") && error.contains("retained from 2 sources: generated, package_ffi")
         }),
         "{duplicate_errors:#?}"
     );
@@ -99,7 +99,7 @@ fn parity_validator_reports_one_duplicate_source_error_per_symbol() {
     );
     assert_eq!(
         duplicates[0],
-        &"retention symbol acacia_shared is retained from 3 sources: generated, supplemental, direct".to_owned(),
+        &"retention symbol acacia_shared is retained from 3 sources: generated, package_ffi, direct".to_owned(),
         "{errors:#?}"
     );
     assert!(

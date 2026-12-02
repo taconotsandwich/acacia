@@ -17,21 +17,18 @@ params = [
     { name = "message_ptr", type = "*const u8" },
     { name = "message_len", type = "i32" },
 ]
-skip_csharp = true
 doc = "Report a managed engine-access violation to the native script fatal channel."
 
 [[functions]]
 name = "acacia_script_overlay_begin"
 returns = "void"
 params = []
-skip_csharp = true
 doc = "Begin the native command overlay for one managed script callback."
 
 [[functions]]
 name = "acacia_script_overlay_end"
 returns = "void"
 params = []
-skip_csharp = true
 doc = "Commit the native command overlay for one managed script callback."
 
 [[functions]]
@@ -43,17 +40,17 @@ params = [
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32", web_single_value = true },
 ]
-skip_csharp = true
 doc = "Collect live managed script handles attached to an entity in dispatch order."
 
 [[functions]]
 name = "acacia_script_fixed_arena_page_address"
+targets = "native"
+retain_wasm = true
 returns = "StatusCode"
 params = [
     { name = "page", type = "u16" },
     { name = "out_address", type = "*mut u64", web_single_value = true },
 ]
-skip_csharp = true
 doc = "Write the base address of one fixed-field arena page."
 
 [[functions]]
@@ -68,7 +65,6 @@ params = [
     { name = "out_len", type = "*mut u32", web_single_value = true },
     { name = "out_generation", type = "*mut u32", web_single_value = true },
 ]
-skip_csharp = true
 doc = "Look up the fixed-field arena slot coordinates of one managed attachment."
 
 [[functions]]
@@ -78,8 +74,57 @@ params = [
     { name = "words", type = "*const u64", web_length = "word_count" },
     { name = "word_count", type = "u32" },
 ]
-skip_csharp = true
 doc = "Record fixed fields that managed code wrote in place in the mutation journal."
+
+[[functions]]
+name = "acacia_web_fixed_arena_read"
+targets = "browser"
+library = "acacia_web_bridge"
+returns = "u32"
+params = [
+    { name = "page", type = "u16" },
+    { name = "word_offset", type = "u16" },
+    { name = "expected_generation", type = "u32" },
+    { name = "slice_offset", type = "u32" },
+    { name = "destination", type = "*mut u8", web_length = "slice_len" },
+    { name = "slice_len", type = "u32" },
+]
+doc = "Read bytes from the Rust Wasm fixed-field arena into managed linear memory."
+
+[[functions]]
+name = "acacia_web_fixed_arena_write"
+targets = "browser"
+library = "acacia_web_bridge"
+returns = "u32"
+params = [
+    { name = "page", type = "u16" },
+    { name = "word_offset", type = "u16" },
+    { name = "expected_generation", type = "u32" },
+    { name = "slice_offset", type = "u32" },
+    { name = "source", type = "*const u8", web_length = "slice_len" },
+    { name = "slice_len", type = "u32" },
+]
+doc = "Write bytes from managed linear memory into the Rust Wasm fixed-field arena."
+
+[[functions]]
+name = "acacia_script_quarantine_count"
+library = "acacia_ffi"
+targets = "native"
+returns = "i32"
+params = []
+doc = "Return the count of quarantined script types from the last registration commit, or -1 if unbound."
+
+[[functions]]
+name = "acacia_script_quarantine_get_name"
+library = "acacia_ffi"
+targets = "native"
+returns = "i32"
+params = [
+    { name = "index", type = "i32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the quarantined script type name at index into out_buf as UTF-8."
 
 [[functions]]
 name = "acacia_script_registration_begin"

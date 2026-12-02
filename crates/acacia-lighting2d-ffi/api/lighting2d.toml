@@ -1,0 +1,56 @@
+package = "acacia-lighting2d"
+
+[[types]]
+name = "Light2D"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "light_type", type = "i32" },
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "falloff", type = "f32" },
+    { name = "direction_x", type = "f32" },
+    { name = "direction_y", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_light2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut Light2D" },
+]
+
+[[functions]]
+name = "acacia_light2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Light2D" },
+]
+
+[[functions]]
+name = "acacia_shadow_caster2d_get"
+returns = "usize"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "buf", type = "*mut Vec2" },
+    { name = "cap", type = "usize" },
+]
+
+[[functions]]
+name = "acacia_shadow_caster2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "verts", type = "*const Vec2" },
+    { name = "len", type = "usize" },
+]
+
+[[functions]]
+name = "acacia_shadow_caster2d_clear"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]

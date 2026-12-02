@@ -1,0 +1,738 @@
+package = "acacia-networking"
+
+# ---------------------------------------------------------------------------
+# FFI value types
+# ---------------------------------------------------------------------------
+
+[[types]]
+name = "FfiByteSlice"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+
+[[types]]
+name = "FfiRawIncoming"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "from", type = "u64" },
+    { name = "channel", type = "u8" },
+    { name = "pad0", type = "u8" },
+    { name = "pad1", type = "u8" },
+    { name = "pad2", type = "u8" },
+    { name = "payload_offset", type = "u32" },
+    { name = "payload_len", type = "u32" },
+    { name = "reserved", type = "u32" },
+]
+
+[[types]]
+name = "FfiNetworkIdentity"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "network_id", type = "u64" },
+    { name = "owner", type = "u64" },
+]
+
+[[types]]
+name = "FfiSessionStatus"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "role", type = "u8" },
+    { name = "state", type = "u8" },
+    { name = "_pad0_0", type = "u8" },
+    { name = "_pad0_1", type = "u8" },
+    { name = "_pad0_2", type = "u8" },
+    { name = "_pad0_3", type = "u8" },
+    { name = "_pad0_4", type = "u8" },
+    { name = "_pad0_5", type = "u8" },
+    { name = "generation", type = "u64" },
+    { name = "engine_events_dropped", type = "u64" },
+]
+
+[[types]]
+name = "FfiNetStats"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "connect_commands", type = "u64" },
+    { name = "cancel_connect_commands", type = "u64" },
+    { name = "disconnect_commands", type = "u64" },
+    { name = "send_commands", type = "u64" },
+    { name = "broadcast_commands", type = "u64" },
+    { name = "command_backpressure", type = "u64" },
+    { name = "command_byte_backpressure", type = "u64" },
+    { name = "command_disconnected", type = "u64" },
+    { name = "transport_errors", type = "u64" },
+    { name = "connections_opened", type = "u64" },
+    { name = "connections_closed", type = "u64" },
+    { name = "frames_sent", type = "u64" },
+    { name = "bytes_sent", type = "u64" },
+    { name = "transport_payloads_received", type = "u64" },
+    { name = "bytes_received", type = "u64" },
+    { name = "frames_received", type = "u64" },
+    { name = "frame_decode_errors", type = "u64" },
+    { name = "partial_frames", type = "u64" },
+    { name = "unknown_message_ids", type = "u64" },
+    { name = "raw_messages_routed", type = "u64" },
+    { name = "raw_inbox_messages_dropped", type = "u64" },
+    { name = "raw_inbox_bytes_dropped", type = "u64" },
+    { name = "typed_messages_routed", type = "u64" },
+    { name = "typed_inbox_messages_dropped", type = "u64" },
+    { name = "typed_inbox_bytes_dropped", type = "u64" },
+    { name = "typed_decode_errors", type = "u64" },
+    { name = "tap_messages_dropped", type = "u64" },
+    { name = "tap_bytes_dropped", type = "u64" },
+]
+
+[[types]]
+name = "FfiAuthenticatedIdentity"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "subject", type = "[u8; 16]" },
+    { name = "issued_at", type = "u64" },
+    { name = "expires_at", type = "u64" },
+    { name = "claims_len", type = "u16" },
+    { name = "pad", type = "[u8; 6]" },
+    { name = "claims", type = "[u8; 2048]" },
+]
+
+[[types]]
+name = "FfiReplicationBridgeLease"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "lease_id", type = "u64" },
+    { name = "peer", type = "u64" },
+    { name = "payload_len", type = "i32" },
+    { name = "_reserved", type = "u32" },
+]
+
+[[types]]
+name = "FfiReplicationBridgeDisconnectLease"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "request_id", type = "u64" },
+    { name = "peer", type = "u64" },
+]
+
+[[types]]
+name = "FfiScriptRpcRequest"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "entity", type = "u64" },
+    { name = "script_type", type = "u64" },
+    { name = "attachment", type = "u64" },
+    { name = "method", type = "u64" },
+    { name = "recipient", type = "u64" },
+    { name = "target", type = "u32" },
+]
+
+[[types]]
+name = "FfiNetworkTime"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "server_tick", type = "u64" },
+    { name = "server_elapsed", type = "f64" },
+    { name = "fixed_delta_time", type = "f64" },
+    { name = "round_trip_time", type = "f64" },
+    { name = "sample_age", type = "f64" },
+    { name = "valid", type = "u64" },
+]
+
+[[types]]
+name = "FfiNetworkInputAck"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "snapshot_sequence", type = "u64" },
+    { name = "sequence", type = "u64" },
+    { name = "server_tick", type = "u64" },
+    { name = "valid", type = "u64" },
+]
+
+[[types]]
+name = "FfiStandaloneQuicServer"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "handle", type = "u64" },
+    { name = "validator_lease", type = "u64" },
+]
+
+[[types]]
+name = "FfiServerListener"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "transport", type = "u32" },
+    { name = "address", type = "FfiByteSlice" },
+    { name = "path", type = "FfiByteSlice" },
+    { name = "origins", type = "*const FfiByteSlice" },
+    { name = "origin_count", type = "i32" },
+    { name = "security", type = "u32" },
+    { name = "certificates", type = "*const FfiByteSlice" },
+    { name = "certificate_count", type = "i32" },
+    { name = "private_key", type = "FfiByteSlice" },
+]
+
+# ---------------------------------------------------------------------------
+# World / browser-bridged net exports (acacia_net_world)
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_net_interest_view"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "spatial", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_net_interest_track"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "visibility", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_net_interest_untrack"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [{ name = "entity", type = "Entity" }]
+
+[[functions]]
+name = "acacia_net_interest_subscribe"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "entity", type = "Entity" },
+    { name = "subscribed", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_net_entity_identity"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_identity", type = "*mut FfiNetworkIdentity", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_entity_set_owner"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_net_peer_ready"
+returns = "u8"
+library = "acacia_net_world"
+targets = "all"
+params = [{ name = "peer", type = "u64" }]
+
+[[functions]]
+name = "acacia_net_peer_disconnect"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [{ name = "peer", type = "u64" }]
+doc = "Disconnect one connected client on the authority, deferred until commit inside a script callback."
+
+[[functions]]
+name = "acacia_net_entity_find"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out_entity", type = "*mut Entity", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_session_status"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "out_status", type = "*mut FfiSessionStatus", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_session_stats"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "out_stats", type = "*mut FfiNetStats", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_ecs_ir_message_type_id"
+returns = "u64"
+library = "acacia_net_world"
+targets = "all"
+params = []
+
+[[functions]]
+name = "acacia_net_ecs_ir_set_session"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [{ name = "role", type = "u8" }]
+
+[[functions]]
+name = "acacia_net_ecs_ir_peer_connected"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [{ name = "peer", type = "u64" }, { name = "local_client", type = "u64" }]
+
+[[functions]]
+name = "acacia_net_ecs_ir_peer_disconnected"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [{ name = "peer", type = "u64" }]
+
+[[functions]]
+name = "acacia_net_ecs_ir_disconnect_lease"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "out_lease", type = "*mut FfiReplicationBridgeDisconnectLease", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_ecs_ir_disconnect_complete"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "request_id", type = "u64" },
+    { name = "accepted", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_net_ecs_ir_push_inbound"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "payload_ptr", type = "*const u8" },
+    { name = "payload_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_net_ecs_ir_outbound_next_len"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [{ name = "out_len", type = "*mut i32", web_single_value = true }]
+
+[[functions]]
+name = "acacia_net_ecs_ir_outbound_lease"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "out_lease", type = "*mut FfiReplicationBridgeLease", web_single_value = true },
+    { name = "payload_ptr", type = "*mut u8" },
+    { name = "payload_capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_net_ecs_ir_outbound_complete"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "lease_id", type = "u64" },
+    { name = "accepted", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_net_script_rpc_send"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "request", type = "*const FfiScriptRpcRequest", web_single_value = true },
+    { name = "payload", type = "*const u8" },
+    { name = "length", type = "i32" },
+]
+doc = "Queue a generated script method through the shared world session."
+
+[[functions]]
+name = "acacia_net_time"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "out_time", type = "*mut FfiNetworkTime", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_acknowledge_input"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = []
+
+[[functions]]
+name = "acacia_net_input_ack"
+returns = "u32"
+library = "acacia_net_world"
+targets = "all"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "script_type", type = "u64" },
+    { name = "attachment", type = "u64" },
+    { name = "out_ack", type = "*mut FfiNetworkInputAck", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_get_last_error"
+returns = "i32"
+library = "acacia_net_world"
+targets = "all"
+entry_point = "acacia_get_last_error"
+params = [
+    { name = "buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_net_clear_error"
+returns = "void"
+library = "acacia_net_world"
+targets = "all"
+entry_point = "acacia_clear_error"
+params = []
+
+# ---------------------------------------------------------------------------
+# Native-only net exports (acacia_net)
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_net_authenticated_abi_v1"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+skip_csharp = true
+params = []
+
+[[functions]]
+name = "acacia_net_message_type_id_from_path"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "path_ptr", type = "*const u8" },
+    { name = "path_len", type = "i32" },
+    { name = "out_id", type = "*mut u64" },
+]
+doc = "Compute the network MessageTypeId for a UTF-8 type path."
+
+[[functions]]
+name = "acacia_net_stop"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = []
+
+[[functions]]
+name = "acacia_net_quic_connect_webpki_authenticated_v1"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "addr_ptr", type = "*const u8" },
+    { name = "addr_len", type = "i32" },
+    { name = "server_name_ptr", type = "*const u8" },
+    { name = "server_name_len", type = "i32" },
+    { name = "credentials_ptr", type = "*const u8" },
+    { name = "credentials_len", type = "i32" },
+    { name = "out_conn", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_net_quic_connect_custom_roots_authenticated_v1"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "addr_ptr", type = "*const u8" },
+    { name = "addr_len", type = "i32" },
+    { name = "server_name_ptr", type = "*const u8" },
+    { name = "server_name_len", type = "i32" },
+    { name = "roots", type = "*const FfiByteSlice" },
+    { name = "root_count", type = "i32" },
+    { name = "credentials_ptr", type = "*const u8" },
+    { name = "credentials_len", type = "i32" },
+    { name = "out_conn", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_net_quic_connect_pinned_certificate_authenticated_v1"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "addr_ptr", type = "*const u8" },
+    { name = "addr_len", type = "i32" },
+    { name = "server_name_ptr", type = "*const u8" },
+    { name = "server_name_len", type = "i32" },
+    { name = "certificate_ptr", type = "*const u8" },
+    { name = "certificate_len", type = "i32" },
+    { name = "credentials_ptr", type = "*const u8" },
+    { name = "credentials_len", type = "i32" },
+    { name = "out_conn", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_net_quic_generate_local_development_identity"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "server_name_ptr", type = "*const u8" },
+    { name = "server_name_len", type = "i32" },
+    { name = "certificate_out", type = "*mut u8" },
+    { name = "certificate_capacity", type = "i32" },
+    { name = "out_certificate_len", type = "*mut i32" },
+    { name = "private_key_out", type = "*mut u8" },
+    { name = "private_key_capacity", type = "i32" },
+    { name = "out_private_key_len", type = "*mut i32" },
+]
+
+[[functions]]
+name = "acacia_net_managed_validator_revoke_v1"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [{ name = "validator_lease", type = "u64" }]
+
+[[functions]]
+name = "acacia_net_authenticated_identity_v1"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "conn", type = "u64" },
+    { name = "out_identity", type = "*mut FfiAuthenticatedIdentity" },
+]
+
+[[functions]]
+name = "acacia_net_disconnect"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [{ name = "conn", type = "u64" }]
+doc = "Close a connection."
+
+[[functions]]
+name = "acacia_net_connections"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "buf", type = "*mut u64" },
+    { name = "buf_capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Snapshot the currently-known connection list."
+
+[[functions]]
+name = "acacia_net_register_send"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "type_id", type = "u64" },
+    { name = "channel", type = "u8" },
+]
+doc = "Declare that the local app sends messages with the given id on the given channel."
+
+[[functions]]
+name = "acacia_net_register_recv"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "type_id", type = "u64" },
+    { name = "channel", type = "u8" },
+]
+doc = "Declare that the local app receives messages with the given id on the given channel."
+
+[[functions]]
+name = "acacia_net_send_bytes"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "conn", type = "u64" },
+    { name = "type_id", type = "u64" },
+    { name = "channel", type = "u8" },
+    { name = "bytes_ptr", type = "*const u8" },
+    { name = "bytes_len", type = "i32" },
+]
+doc = "Send a pre-encoded payload to a single connection."
+
+[[functions]]
+name = "acacia_net_broadcast_bytes"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "type_id", type = "u64" },
+    { name = "channel", type = "u8" },
+    { name = "bytes_ptr", type = "*const u8" },
+    { name = "bytes_len", type = "i32" },
+]
+doc = "Broadcast a pre-encoded payload to all connected peers."
+
+[[functions]]
+name = "acacia_net_inbox_drain"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "type_id", type = "u64" },
+    { name = "out_records", type = "*mut FfiRawIncoming" },
+    { name = "capacity", type = "i32" },
+    { name = "payload_buf", type = "*mut u8" },
+    { name = "payload_capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32" },
+    { name = "out_payload_used", type = "*mut i32" },
+]
+doc = "Drain pending inbound messages for a given type id."
+
+[[functions]]
+name = "acacia_net_inbox_len"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "type_id", type = "u64" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Probe the pending message count for a given type id."
+
+[[functions]]
+name = "acacia_net_inbox_next_payload_len"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "type_id", type = "u64" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Probe the byte length of the next pending message for a given type id."
+
+[[functions]]
+name = "acacia_net_rpc_send"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "type_id", type = "u64" },
+    { name = "target_kind", type = "u8" },
+    { name = "target_conn", type = "u64" },
+    { name = "bytes_ptr", type = "*const u8" },
+    { name = "bytes_len", type = "i32" },
+]
+doc = "Route an encoded RPC payload to a single peer or all peers."
+
+[[functions]]
+name = "acacia_net_standalone_create"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [{ name = "out_handle", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_net_standalone_create_quic_server_authenticated_v1"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "addr_ptr", type = "*const u8" },
+    { name = "addr_len", type = "i32" },
+    { name = "certificates", type = "*const FfiByteSlice" },
+    { name = "certificate_count", type = "i32" },
+    { name = "private_key_ptr", type = "*const u8" },
+    { name = "private_key_len", type = "i32" },
+    { name = "validator", type = "*const void" },
+    { name = "validator_context", type = "*mut void" },
+    { name = "out_server", type = "*mut FfiStandaloneQuicServer" },
+]
+
+[[functions]]
+name = "acacia_net_standalone_tick"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [{ name = "handle", type = "u64" }]
+doc = "Drive one schedule tick on a standalone session."
+
+[[functions]]
+name = "acacia_net_standalone_destroy"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [{ name = "inout_handle", type = "*mut u64" }]
+doc = "Tear down a standalone session and clear the thread-local world pointer."
+
+[[functions]]
+name = "acacia_net_local_client_id"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [{ name = "out_conn", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_net_server_start"
+returns = "u32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "listeners", type = "*const FfiServerListener" },
+    { name = "listener_count", type = "i32" },
+    { name = "host", type = "u8" },
+    { name = "validator", type = "*const void" },
+    { name = "validator_context", type = "*mut void" },
+    { name = "out_validator_lease", type = "*mut u64" },
+]

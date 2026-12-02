@@ -44,14 +44,18 @@ internal static unsafe class ScriptFixedBlobHostOperations
 {
     internal static StatusCode Lookup(ScriptOwnerKey owner, out ScriptFixedBlob blob)
     {
+        ushort page = 0;
+        ushort wordOffset = 0;
+        uint length = 0;
+        uint generation = 0;
         StatusCode status = NativeMethods.acacia_script_fixed_arena_slot_lookup(
             new Entity { Bits = owner.EntityBits },
             new ScriptTypeId { Id = owner.TypeId },
             owner.TableOwnerId,
-            out ushort page,
-            out ushort wordOffset,
-            out uint length,
-            out uint generation);
+            (IntPtr)(&page),
+            (IntPtr)(&wordOffset),
+            (IntPtr)(&length),
+            (IntPtr)(&generation));
         if (status is not (StatusCode.Ok or StatusCode.EntityDead or
             StatusCode.ScriptNotFound or StatusCode.InvalidHandle))
         {
@@ -71,7 +75,7 @@ internal static unsafe class ScriptFixedBlobHostOperations
         uint wordCount = checked((uint)records.Length);
         StatusCode status;
         fixed (ulong* pointer = records)
-            status = NativeMethods.acacia_script_fixed_fields_publish(pointer, wordCount);
+            status = NativeMethods.acacia_script_fixed_fields_publish((IntPtr)pointer, wordCount);
         if (status != StatusCode.Ok)
         {
             throw new ScriptDispatchFatalException(
@@ -147,9 +151,10 @@ internal sealed unsafe class NativeScriptFixedBlobHost : IScriptFixedBlobHost
         nuint pageBase = Volatile.Read(ref _pageBases[blob.Page]);
         if (pageBase == 0)
         {
+            ulong rawBase = 0;
             StatusCode status = NativeMethods.acacia_script_fixed_arena_page_address(
                 blob.Page,
-                out ulong rawBase);
+                (IntPtr)(&rawBase));
             if (status != StatusCode.Ok || rawBase == 0)
                 return false;
             pageBase = checked((nuint)rawBase);
@@ -185,7 +190,7 @@ internal sealed unsafe class BrowserScriptFixedBlobHost : IScriptFixedBlobHost
                 blob.WordOffset,
                 blob.Generation,
                 0,
-                null,
+                IntPtr.Zero,
                 0) != 0;
 
     public StatusCode Lookup(ScriptOwnerKey owner, out ScriptFixedBlob blob)
@@ -209,7 +214,7 @@ internal sealed unsafe class BrowserScriptFixedBlobHost : IScriptFixedBlobHost
                 blob.WordOffset,
                 blob.Generation,
                 (uint)offset,
-                pointer,
+                (IntPtr)pointer,
                 (uint)destination.Length) != 0;
         }
     }
@@ -232,7 +237,7 @@ internal sealed unsafe class BrowserScriptFixedBlobHost : IScriptFixedBlobHost
                 blob.WordOffset,
                 blob.Generation,
                 (uint)offset,
-                pointer,
+                (IntPtr)pointer,
                 (uint)source.Length) != 0;
         }
     }

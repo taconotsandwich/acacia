@@ -157,7 +157,6 @@ files = [
   "RuntimeReferenceGuards.cs",
   "../Shared/AcaciaNaming.cs",
   "../Shared/ScriptFieldTagContract.cs",
-  "ScriptBlobNativeMethods.cs",
   "ScriptBridge.Lifecycle.cs",
   "ScriptBridge.Methods.cs",
   "ScriptBridge.Runtime.cs",
@@ -184,7 +183,6 @@ files = [
   "ScriptPacketWire.Validation.cs",
   "ScriptPacketWire.cs",
   "ScriptQuarantine.cs",
-  "ScriptQuarantineNativeMethods.cs",
   "ScriptReferenceCollectionStorageBackend.Decoding.cs",
   "ScriptReferenceCollectionStorageBackend.Mutations.cs",
   "ScriptReferenceCollectionStorageBackend.Operations.cs",
@@ -435,7 +433,6 @@ files = [
   "AudioMixer.Capture.cs",
   "AudioMixer.cs",
   "AudioMixerSettings.cs",
-  "AudioNativeMethods.cs",
   "AudioOcclusion.cs",
   "AudioOutput.cs",
   "AudioPortal.cs",
@@ -683,7 +680,6 @@ files = [
   "Lighting2D/DirectionalLight2D.cs",
   "Enablement/DirectionalLight2D.g.cs",
   "Lighting2D/FfiLight2D.cs",
-  "Lighting2D/NativeMethodsLight2D.cs",
   "Lighting2D/PointLight2D.cs",
   "Enablement/PointLight2D.g.cs",
   "Lighting2D/ShadowCaster2D.cs",
@@ -734,9 +730,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-networking"]]
 files = [
-  "NativeMethodsNet.cs",
-  "NativeMethodsNetInterest.cs",
-  "NativeMethodsServer.cs",
+  "Networking/NetworkFfiTypes.cs",
   "Networking/AcaciaNet.SessionAndIdentity.cs",
   "Networking/NetworkIdentity.cs",
   "Networking/NetworkTime.cs",
@@ -928,7 +922,6 @@ files = [
   "Rendering/TextureAtlas.cs",
   "Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs",
   "Rendering2D/SpriteRenderer.cs",
-  "SpriteRendererNativeMethods.cs",
 ]
 
 [[projects.groups]]
@@ -1212,7 +1205,6 @@ files = [
   "Video/VideoAbi.cs",
   "Video/VideoEvents.cs",
   "Video/VideoPlayback.cs",
-  "VideoControlNativeMethods.cs",
 ]
 
 [[projects.groups]]

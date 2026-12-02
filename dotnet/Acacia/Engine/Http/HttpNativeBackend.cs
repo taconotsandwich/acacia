@@ -78,7 +78,7 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
             _worldPump = worldPump;
 
             HttpNativeStatus.ThrowIfError(
-                HttpNativeMethods.acacia_http_server_clear_routes(),
+                NativeMethods.acacia_http_server_clear_routes(),
                 "acacia_http_server_clear_routes");
             RegisterRoutes(routes);
             HttpBackendBinding binding = StartNative(options);
@@ -105,10 +105,10 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
             try
             {
                 HttpNativeStatus.ThrowIfError(
-                    HttpNativeMethods.acacia_http_server_set_ready(0),
+                    NativeMethods.acacia_http_server_set_ready(0),
                     "acacia_http_server_set_ready");
                 HttpNativeStatus.ThrowIfError(
-                    HttpNativeMethods.acacia_http_server_begin_stop(),
+                    NativeMethods.acacia_http_server_begin_stop(),
                     "acacia_http_server_begin_stop");
             }
             catch
@@ -137,7 +137,7 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
             DrainAbortedRequests(options.MaxPendingRequests);
             WaitForDispatchesAndFlush(Remaining(deadline), cancellationToken);
             HttpNativeStatus.ThrowIfError(
-                HttpNativeMethods.acacia_http_server_stop(),
+                NativeMethods.acacia_http_server_stop(),
                 "acacia_http_server_stop");
             RefreshStats();
 
@@ -205,7 +205,7 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
     {
         ThrowIfNotStarted();
         HttpNativeStatus.ThrowIfError(
-            HttpNativeMethods.acacia_http_server_set_ready(ready ? (byte)1 : (byte)0),
+            NativeMethods.acacia_http_server_set_ready(ready ? (byte)1 : (byte)0),
             "acacia_http_server_set_ready");
     }
 
@@ -220,8 +220,8 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
             fixed (byte* messagePtr = bytes)
             {
                 HttpNativeStatus.ThrowIfError(
-                    HttpNativeMethods.acacia_http_server_report_fatal_error(
-                        messagePtr,
+                    NativeMethods.acacia_http_server_report_fatal_error(
+                        (IntPtr)messagePtr,
                         bytes.Length),
                     "acacia_http_server_report_fatal_error");
             }
@@ -251,7 +251,7 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
 
             delegate* unmanaged[Cdecl]<uint> callback = &PumpFromNative;
             HttpNativeStatus.ThrowIfError(
-                HttpNativeMethods.acacia_http_server_register_pump_callback((nint)callback),
+                NativeMethods.acacia_http_server_register_pump_callback((IntPtr)callback),
                 "acacia_http_server_register_pump_callback");
 
             s_active = this;
