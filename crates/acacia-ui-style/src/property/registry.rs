@@ -63,13 +63,23 @@ impl UiDamage {
 pub enum UiInterpolation {
     /// The new value applies at once; nothing is blended.
     Discrete,
-    /// A unitless number is blended.
+    /// A unitless number or angle is blended.
     Number,
-    /// A pixel length is blended. Values with no pixel form for the current
-    /// frame (`auto`, a percentage) do not start a transition.
+    /// A length or percentage is blended. Values with no resolved form for the
+    /// current frame (`auto`, a mixed `calc()`) do not start a transition.
     Length,
     /// RGBA channels are blended.
     Color,
+    /// A 2D vector or coordinate pair is blended.
+    Vector,
+    /// A CSS `transform` operation list or matrix decomposition is blended.
+    Transform,
+    /// A CSS `filter` / `backdrop-filter` operation list is blended.
+    Filter,
+    /// A CSS shadow (`box-shadow` or `text-shadow`) is blended.
+    Shadow,
+    /// A CSS `clip-path` basic shape is blended.
+    ClipPath,
 }
 
 /// The control an editor offers for a property's value.

@@ -10,10 +10,10 @@ macro_rules! rows_border_radius {
             grammar grammar!(parse_corner_radius => CssProperty::BorderTopLeftRadius),
             initial "0px",
             animate Length with (
-                |style| $crate::animation::Animatable::to_animatable(style.border_radius.top_left),
+                |style| $crate::animation::Animatable::to_animatable(&style.border_radius.top_left),
                 |style, value| {
                     let sync_y = style.border_radius_y.top_left == style.border_radius.top_left;
-                    let next = $crate::animation::Animatable::with_animatable(style.border_radius.top_left, value);
+                    let next = $crate::animation::Animatable::with_animatable(&style.border_radius.top_left, value);
                     style.border_radius.top_left = next;
                     if sync_y {
                         style.border_radius_y.top_left = next;
@@ -40,10 +40,10 @@ macro_rules! rows_border_radius {
             grammar grammar!(parse_corner_radius => CssProperty::BorderTopRightRadius),
             initial "0px",
             animate Length with (
-                |style| $crate::animation::Animatable::to_animatable(style.border_radius.top_right),
+                |style| $crate::animation::Animatable::to_animatable(&style.border_radius.top_right),
                 |style, value| {
                     let sync_y = style.border_radius_y.top_right == style.border_radius.top_right;
-                    let next = $crate::animation::Animatable::with_animatable(style.border_radius.top_right, value);
+                    let next = $crate::animation::Animatable::with_animatable(&style.border_radius.top_right, value);
                     style.border_radius.top_right = next;
                     if sync_y {
                         style.border_radius_y.top_right = next;
@@ -70,10 +70,11 @@ macro_rules! rows_border_radius {
             grammar grammar!(parse_corner_radius => CssProperty::BorderBottomRightRadius),
             initial "0px",
             animate Length with (
-                |style| $crate::animation::Animatable::to_animatable(style.border_radius.bottom_right),
+                |style| $crate::animation::Animatable::to_animatable(&style.border_radius.bottom_right),
                 |style, value| {
                     let sync_y = style.border_radius_y.bottom_right == style.border_radius.bottom_right;
-                    let next = $crate::animation::Animatable::with_animatable(style.border_radius.bottom_right, value);
+                    let next =
+                        $crate::animation::Animatable::with_animatable(&style.border_radius.bottom_right, value);
                     style.border_radius.bottom_right = next;
                     if sync_y {
                         style.border_radius_y.bottom_right = next;
@@ -100,10 +101,11 @@ macro_rules! rows_border_radius {
             grammar grammar!(parse_corner_radius => CssProperty::BorderBottomLeftRadius),
             initial "0px",
             animate Length with (
-                |style| $crate::animation::Animatable::to_animatable(style.border_radius.bottom_left),
+                |style| $crate::animation::Animatable::to_animatable(&style.border_radius.bottom_left),
                 |style, value| {
                     let sync_y = style.border_radius_y.bottom_left == style.border_radius.bottom_left;
-                    let next = $crate::animation::Animatable::with_animatable(style.border_radius.bottom_left, value);
+                    let next =
+                        $crate::animation::Animatable::with_animatable(&style.border_radius.bottom_left, value);
                     style.border_radius.bottom_left = next;
                     if sync_y {
                         style.border_radius_y.bottom_left = next;

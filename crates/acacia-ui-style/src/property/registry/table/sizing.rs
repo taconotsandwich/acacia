@@ -26,6 +26,7 @@ macro_rules! rows_sizing {
                 values ["auto", "min-content", "max-content", "fit-content"]
             ),
             initial "auto",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         63, "min-height", MinHeight -> min_height,
@@ -34,6 +35,7 @@ macro_rules! rows_sizing {
                 values ["auto", "min-content", "max-content", "fit-content"]
             ),
             initial "auto",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         64, "max-width", MaxWidth -> max_width,
@@ -42,6 +44,7 @@ macro_rules! rows_sizing {
                 values ["none", "min-content", "max-content", "fit-content"]
             ),
             initial "none",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         65, "max-height", MaxHeight -> max_height,
@@ -50,6 +53,7 @@ macro_rules! rows_sizing {
                 values ["none", "min-content", "max-content", "fit-content"]
             ),
             initial "none",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         // Decides what the six sizing longhands above measure, so it damages
@@ -69,6 +73,14 @@ macro_rules! rows_sizing {
         67, "aspect-ratio", AspectRatio -> aspect_ratio,
             grammar grammar!(parse_aspect_ratio => CssProperty::AspectRatio, values ["auto"]),
             initial "auto",
+            animate Number with (
+                |style| style.aspect_ratio.map(::acacia_value::Value::from_f32),
+                |style, value| {
+                    if let ::acacia_value::Value::Float(v) = value {
+                        style.aspect_ratio = Some((*v as f32).max(f32::MIN_POSITIVE));
+                    }
+                }
+            ),
             kinds [Keyword, Number], editor control::TEXT, damage LAYOUT;
 
         }

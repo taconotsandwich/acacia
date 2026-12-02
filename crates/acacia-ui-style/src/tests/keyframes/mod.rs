@@ -334,3 +334,64 @@ fn keyframes_animate_material_properties_through_canonical_tracks() {
         Some(&acacia_value::Value::Float(0.5))
     );
 }
+
+#[test]
+fn duplicate_keyframe_offsets_cascade_and_merge_declarations() {
+    let timeline = compiled(
+        "@keyframes cascade {
+            from { opacity: 0.1; transform: translate(0px, 0px); animation-timing-function: linear; }
+            0% { opacity: 0.2; }
+            to { opacity: 0.4; }
+            100% { opacity: 0.8; }
+        }",
+        &ComputedStyle::default(),
+    );
+    assert_eq!(floats(&timeline, "opacity"), [(0.0, 0.2), (1.0, 0.8)]);
+    assert_eq!(track(&timeline, "opacity").keys()[0].ease, Some(Ease::Linear));
+    let transform_keys = track(&timeline, "transform").keys();
+    assert_eq!(transform_keys.len(), 2);
+    assert_eq!(transform_keys[0].time, 0.0);
+    assert_eq!(transform_keys[1].time, 1.0);
+}
+
+#[test]
+fn important_declarations_are_ignored_and_transforms_filters_and_percentages_compile() {
+    let timeline = compiled(
+        "@keyframes reveal {
+            from {
+                opacity: 0;
+                opacity: 1 !important;
+                margin-left: 0%;
+                transform: translate(0px, 0px) scale(1);
+                filter: blur(0px);
+            }
+            to {
+                opacity: 1;
+                margin-left: 50%;
+                transform: translate(100px, 0px) scale(2);
+                filter: blur(8px);
+            }
+        }",
+        &ComputedStyle::default(),
+    );
+    assert_eq!(moved(&timeline), ["margin-left", "opacity", "transform", "filter"]);
+    assert_eq!(floats(&timeline, "opacity"), [(0.0, 0.0), (1.0, 1.0)]);
+
+    let mut style = ComputedStyle::default();
+    for (segment, elapsed) in timeline.segments_at(0.5) {
+        sample(&mut style, &segment, elapsed);
+    }
+    assert_eq!(style.opacity, 0.5);
+    assert_eq!(style.margin.left, crate::property::LengthPercentageAuto::Percent(25.0));
+    assert_eq!(
+        style.transform.ops(),
+        &[
+            crate::transform::TransformOp::Translate(
+                crate::property::LengthPercentage::Px(50.0),
+                crate::property::LengthPercentage::Px(0.0),
+            ),
+            crate::transform::TransformOp::Scale(1.5, 1.5),
+        ]
+    );
+    assert_eq!(style.filter.ops(), &[crate::property::FilterOp::Blur(4.0)]);
+}

@@ -12,6 +12,7 @@ macro_rules! rows_margin {
                 values ["auto"]
             ),
             initial "0px",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         91, "margin-right", MarginRight -> margin.right,
@@ -20,6 +21,7 @@ macro_rules! rows_margin {
                 values ["auto"]
             ),
             initial "0px",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         92, "margin-bottom", MarginBottom -> margin.bottom,
@@ -28,6 +30,7 @@ macro_rules! rows_margin {
                 values ["auto"]
             ),
             initial "0px",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         93, "margin-left", MarginLeft -> margin.left,
@@ -36,6 +39,7 @@ macro_rules! rows_margin {
                 values ["auto"]
             ),
             initial "0px",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         }

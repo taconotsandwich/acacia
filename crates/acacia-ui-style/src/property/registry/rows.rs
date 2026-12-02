@@ -239,11 +239,11 @@ macro_rules! animation_fn {
         Some($crate::property::registry::UiAnimation {
             kind: $crate::property::registry::UiInterpolation::$kind,
             read: |style: &$crate::computed::ComputedStyle| {
-                $crate::animation::Animatable::to_animatable(style.$($field).+)
+                $crate::animation::Animatable::to_animatable(&style.$($field).+)
             },
             write: |style: &mut $crate::computed::ComputedStyle, value| {
                 style.$($field).+ =
-                    $crate::animation::Animatable::with_animatable(style.$($field).+, value);
+                    $crate::animation::Animatable::with_animatable(&style.$($field).+, value);
             },
         })
     };

@@ -91,6 +91,17 @@ macro_rules! rows_box_and_stacking {
         7, "z-index", ZIndex -> z_index,
             grammar grammar!(parse_z_index => CssProperty::ZIndex, values ["auto"]),
             initial "auto",
+            animate Number with (
+                |style| match style.z_index {
+                    ZIndex::Integer(value) => Some(::acacia_value::Value::from_f32(value as f32)),
+                    ZIndex::Auto => None,
+                },
+                |style, value| {
+                    if let ::acacia_value::Value::Float(v) = value {
+                        style.z_index = ZIndex::Integer(v.round() as i32);
+                    }
+                }
+            ),
             kinds [Keyword, Integer], editor control::INTEGER, damage PAINT;
 
         // What the box does with the content that overflows it, per axis. The

@@ -18,6 +18,7 @@ macro_rules! rows_decoration {
             grammar grammar!(parse_auto_color => CssProperty::AccentColor, values ["auto"]),
             initial "auto",
             inherit yes,
+            animate Color,
             kinds [Keyword, Color], editor control::COLOR, damage PAINT;
 
         }

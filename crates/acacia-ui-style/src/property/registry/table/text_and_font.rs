@@ -42,12 +42,21 @@ macro_rules! rows_text_and_font {
             grammar grammar!(parse_font_weight => CssProperty::FontWeight),
             initial "400",
             inherit yes,
+            animate Number with (
+                |style| Some(::acacia_value::Value::from_f32(f32::from(style.font_weight))),
+                |style, value| {
+                    if let ::acacia_value::Value::Float(v) = value {
+                        style.font_weight = (*v as f32).clamp(1.0, 1000.0).round() as u16;
+                    }
+                }
+            ),
             kinds [Number], editor control::FONT_WEIGHT, damage LAYOUT | PAINT;
 
         174, "line-height", LineHeight -> line_height,
             grammar grammar!(parse_line_height => CssProperty::LineHeight, values ["normal"]),
             initial "normal",
             inherit yes,
+            animate Number,
             kinds [Keyword, Number, LengthPercentage], editor control::TEXT,
             damage LAYOUT | PAINT;
 
@@ -82,6 +91,7 @@ macro_rules! rows_text_and_font {
             grammar grammar!(parse_text_spacing => CssProperty::LetterSpacing, values ["normal"]),
             initial "normal",
             inherit yes,
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage LAYOUT | PAINT;
 
         // Word spacing lands only on the word separators the shaper recognises, so
@@ -91,6 +101,7 @@ macro_rules! rows_text_and_font {
             grammar grammar!(parse_text_spacing => CssProperty::WordSpacing, values ["normal"]),
             initial "normal",
             inherit yes,
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage LAYOUT | PAINT;
 
         // Both break policies are handed to the shaper, which turns them into the
@@ -151,6 +162,12 @@ macro_rules! rows_text_and_font {
             ),
             initial "currentcolor",
             inherit yes,
+            animate Color with (
+                |style| $crate::animation::color_or_current_read(style.text_decoration_color, style.color),
+                |style, value| {
+                    $crate::animation::color_or_current_write(&mut style.text_decoration_color, style.color, value);
+                }
+            ),
             kinds [Keyword, Color], editor control::COLOR, damage PAINT;
 
         // `auto` is the font's own thickness for the rule being drawn, so the
@@ -162,6 +179,7 @@ macro_rules! rows_text_and_font {
             ),
             initial "auto",
             inherit yes,
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;
 
         // The style is how a rule is drawn, not where it goes: every style is drawn

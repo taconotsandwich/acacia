@@ -120,10 +120,28 @@ pub fn compile(
     base: &ComputedStyle,
     context: &units::Context,
 ) -> Timeline {
-    let mut tracks: BTreeMap<AnimationTarget, Vec<CurveKey<Value>>> = BTreeMap::new();
+    let mut blocks_by_offset: BTreeMap<u32, Vec<crate::specified::Declaration>> = BTreeMap::new();
     for block in &rule.blocks {
-        let (style, timing) = block_style(block, base, context);
-        for target in declared_targets(block) {
+        let mut seen_offsets = Vec::with_capacity(block.offsets.len());
+        for &raw_offset in &block.offsets {
+            let offset = if raw_offset == 0.0 { 0.0 } else { raw_offset };
+            let bits = offset.to_bits();
+            if seen_offsets.contains(&bits) {
+                continue;
+            }
+            seen_offsets.push(bits);
+            blocks_by_offset
+                .entry(bits)
+                .or_default()
+                .extend(block.declarations.iter().cloned());
+        }
+    }
+
+    let mut tracks: BTreeMap<AnimationTarget, Vec<CurveKey<Value>>> = BTreeMap::new();
+    for (offset_bits, declarations) in blocks_by_offset {
+        let offset = f32::from_bits(offset_bits);
+        let (style, timing) = block_declarations_style(&declarations, base, context);
+        for target in declared_targets(&declarations) {
             let value = match &target {
                 AnimationTarget::Longhand(id) => registry::descriptor(*id).and_then(|d| d.animatable_value(&style)),
                 AnimationTarget::MaterialProperty(name) => style.material_properties.get(name).cloned(),
@@ -131,12 +149,10 @@ pub fn compile(
             let Some(value) = value else {
                 continue;
             };
-            for &offset in &block.offsets {
-                tracks
-                    .entry(target.clone())
-                    .or_default()
-                    .push(Track::key(offset, value.clone(), timing));
-            }
+            tracks
+                .entry(target)
+                .or_default()
+                .push(Track::key(offset, value, timing));
         }
     }
 
@@ -157,24 +173,29 @@ pub fn compile(
     timeline
 }
 
-/// The style one block describes, and the pacing it gives the movement that
-/// leaves it.
+/// The style one keyframe offset's cascaded declarations describe, and the
+/// pacing it gives the movement that leaves it.
 ///
-/// The block's declarations are applied over the element's own computed style,
-/// so a keyframe that says `width: 50%` is worth what that declaration would
-/// have been worth on the element, and a longhand the block leaves out keeps
-/// the value the cascade gave it.
-fn block_style(block: &KeyframeBlock, base: &ComputedStyle, context: &units::Context) -> (ComputedStyle, Option<Ease>) {
+/// The declarations are applied in source order over the element's own computed
+/// style, so a keyframe that says `width: 50%` is worth what that declaration
+/// would have been worth on the element, duplicate blocks at the same offset
+/// cascade together, and a longhand the block leaves out keeps the value the
+/// cascade gave it.
+fn block_declarations_style(
+    declarations: &[crate::specified::Declaration],
+    base: &ComputedStyle,
+    context: &units::Context,
+) -> (ComputedStyle, Option<Ease>) {
     let mut style = base.clone();
     let mut declares_timing = false;
-    for declaration in &block.declarations {
+    for declaration in declarations {
         if declaration.longhand() == Some(*COLOR) {
             let _ = declaration
                 .value
                 .apply_to_style(&base.custom_properties, context, &mut style);
         }
     }
-    for declaration in &block.declarations {
+    for declaration in declarations {
         declares_timing |= declaration.longhand() == Some(*ANIMATION_TIMING_FUNCTION);
         if declaration.longhand() == Some(*COLOR) {
             continue;
@@ -194,14 +215,14 @@ fn block_style(block: &KeyframeBlock, base: &ComputedStyle, context: &units::Con
     (style, timing)
 }
 
-/// The longhands one block declares, in registry order and each only once.
+/// The longhands a keyframe offset's declarations declare, in registry order
+/// and each only once.
 ///
-/// A block that writes the same longhand twice - directly and through a
-/// shorthand, say - has one value for it: the last declaration applied, which
-/// is what [`block_style`] already settled.
-fn declared_targets(block: &KeyframeBlock) -> Vec<AnimationTarget> {
-    let mut targets: Vec<AnimationTarget> = block
-        .declarations
+/// Multiple declarations for the same longhand at one offset - across duplicate
+/// blocks or through a shorthand - produce one key holding what was last
+/// specified, which is what [`block_declarations_style`] already settled.
+fn declared_targets(declarations: &[crate::specified::Declaration]) -> Vec<AnimationTarget> {
+    let mut targets: Vec<AnimationTarget> = declarations
         .iter()
         .filter_map(|declaration| match declaration.target() {
             crate::specified::DeclarationTarget::Longhand(id) => Some(AnimationTarget::Longhand(*id)),

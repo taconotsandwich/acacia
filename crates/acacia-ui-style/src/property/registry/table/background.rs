@@ -27,6 +27,7 @@ macro_rules! rows_background {
         153, "background-position", BackgroundPosition -> background_position,
             grammar grammar!(parse_background_position => CssProperty::BackgroundPosition),
             initial "0% 0%",
+            animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;
 
         // Two axes of repeat keywords have no canonical payload yet.

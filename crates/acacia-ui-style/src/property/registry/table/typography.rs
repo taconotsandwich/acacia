@@ -16,6 +16,7 @@ macro_rules! rows_typography {
             grammar grammar!(parse_length_percentage => CssProperty::TextIndent),
             initial "0px",
             inherit yes,
+            animate Length,
             kinds [LengthPercentage], editor control::LENGTH, damage LAYOUT | PAINT;
 
         512, "list-style-type", ListStyleType -> list_style_type,

@@ -50,11 +50,13 @@ macro_rules! rows_flex {
         25, "flex-grow", FlexGrow -> flex_grow,
             grammar grammar!(parse_number => CssProperty::FlexGrow),
             initial "0",
+            animate Number,
             kinds [Number], editor control::FACTOR, damage LAYOUT;
 
         26, "flex-shrink", FlexShrink -> flex_shrink,
             grammar grammar!(parse_number => CssProperty::FlexShrink),
             initial "1",
+            animate Number,
             kinds [Number], editor control::FACTOR, damage LAYOUT;
 
         27, "flex-basis", FlexBasis -> flex_basis,
@@ -63,6 +65,7 @@ macro_rules! rows_flex {
                 values ["auto", "content", "min-content", "max-content", "fit-content"]
             ),
             initial "auto",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         // 28 named the single `gap` longhand this table used to carry. `gap` is now
@@ -82,11 +85,13 @@ macro_rules! rows_flex {
         30, "row-gap", RowGap -> row_gap,
             grammar grammar!(parse_gap => CssProperty::RowGap),
             initial "normal",
+            animate Length,
             kinds [LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         31, "column-gap", ColumnGap -> column_gap,
             grammar grammar!(parse_gap => CssProperty::ColumnGap),
             initial "normal",
+            animate Length,
             kinds [LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         // Where a flex or grid item sits among its siblings. It moves the box
@@ -98,6 +103,7 @@ macro_rules! rows_flex {
         32, "order", Order -> order,
             grammar grammar!(parse_integer => CssProperty::Order),
             initial "0",
+            animate Number,
             kinds [Integer], editor control::INTEGER, damage LAYOUT | PAINT;
 
         33, "justify-items", JustifyItems -> justify_items,

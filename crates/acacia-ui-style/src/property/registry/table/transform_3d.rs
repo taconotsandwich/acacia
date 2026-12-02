@@ -18,6 +18,7 @@ macro_rules! rows_transform_3d {
         440, "perspective", Perspective -> perspective,
             grammar grammar!(parse_perspective => CssProperty::Perspective, values ["none"]),
             initial "none",
+            animate Length,
             kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;
 
         // Where over the box that eye stands. Percentages are of the box's own
@@ -25,6 +26,7 @@ macro_rules! rows_transform_3d {
         441, "perspective-origin", PerspectiveOrigin -> perspective_origin,
             grammar grammar!(parse_transform_origin => CssProperty::PerspectiveOrigin),
             initial "50% 50%",
+            animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;
 
         // Whether a box turned away from the viewer is drawn mirrored or not
@@ -43,6 +45,7 @@ macro_rules! rows_transform_3d {
         443, "hit-test-alpha", HitTestAlpha -> hit_test_alpha,
             grammar grammar!(parse_number => CssProperty::HitTestAlpha),
             initial "0",
+            animate Number,
             kinds [Number], editor control::UNIT, damage NONE;
 
         }

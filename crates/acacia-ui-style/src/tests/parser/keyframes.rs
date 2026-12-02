@@ -113,3 +113,20 @@ fn a_quoted_keyframes_name_is_the_same_name_as_the_identifier() {
     let (rules, _) = keyframes("@keyframes \"fade out\" { from { opacity: 0; } }");
     assert_eq!(rules[0].name, "fade out");
 }
+
+#[test]
+fn important_declarations_in_keyframes_are_ignored() {
+    let (rules, diagnostics) = keyframes(
+        "@keyframes slide {
+            from { opacity: 0.25; opacity: 1 !important; margin: 20px !important; }
+            to { opacity: 0.9; color: red !important; }
+        }",
+    );
+    assert!(diagnostics.is_empty(), "ignored !important drops nothing");
+    assert_eq!(rules[0].blocks[0].declarations.len(), 1);
+    assert_eq!(rules[0].blocks[1].declarations.len(), 1);
+    assert_eq!(
+        rules[0].blocks[0].declarations[0].longhand(),
+        crate::longhand_id("opacity")
+    );
+}

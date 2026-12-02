@@ -752,6 +752,44 @@ impl UiPropertyBackend for MountUiPropertyBackend {
     }
 }
 
+fn clamp_layer_scalar(name: &str, v: f32) -> f32 {
+    match name {
+        "opacity" | "hit-test-alpha" => v.clamp(0.0, 1.0),
+        "font-weight" => v.clamp(1.0, 1000.0),
+        "aspect-ratio" => v.max(f32::MIN_POSITIVE),
+        "width"
+        | "height"
+        | "min-width"
+        | "max-width"
+        | "min-height"
+        | "max-height"
+        | "flex-grow"
+        | "flex-shrink"
+        | "flex-basis"
+        | "row-gap"
+        | "column-gap"
+        | "padding-top"
+        | "padding-right"
+        | "padding-bottom"
+        | "padding-left"
+        | "border-top-width"
+        | "border-right-width"
+        | "border-bottom-width"
+        | "border-left-width"
+        | "border-top-left-radius"
+        | "border-top-right-radius"
+        | "border-bottom-left-radius"
+        | "border-bottom-right-radius"
+        | "font-size"
+        | "line-height"
+        | "text-decoration-thickness"
+        | "text-stroke-width"
+        | "outline-width"
+        | "perspective" => v.max(0.0),
+        _ => v,
+    }
+}
+
 fn normalize_layer_value(target: &UiAnimTarget, value: Value) -> Result<Value, UiPropertyError> {
     match target {
         UiAnimTarget::MaterialProperty(_) => Ok(match value {
@@ -774,40 +812,11 @@ fn normalize_layer_value(target: &UiAnimTarget, value: Value) -> Result<Value, U
                     b.clamp(0.0, 1.0),
                     a.clamp(0.0, 1.0),
                 )),
-                Value::Float(v) => Value::from_f32(match row.name() {
-                    "opacity" => (v as f32).clamp(0.0, 1.0),
-                    "font-weight" => (v as f32).clamp(1.0, 1000.0),
-                    "aspect-ratio" => (v as f32).max(f32::MIN_POSITIVE),
-                    "width"
-                    | "height"
-                    | "min-width"
-                    | "max-width"
-                    | "min-height"
-                    | "max-height"
-                    | "flex-grow"
-                    | "flex-shrink"
-                    | "flex-basis"
-                    | "row-gap"
-                    | "column-gap"
-                    | "padding-top"
-                    | "padding-right"
-                    | "padding-bottom"
-                    | "padding-left"
-                    | "border-top-width"
-                    | "border-right-width"
-                    | "border-bottom-width"
-                    | "border-left-width"
-                    | "border-top-left-radius"
-                    | "border-top-right-radius"
-                    | "border-bottom-left-radius"
-                    | "border-bottom-right-radius"
-                    | "font-size"
-                    | "line-height"
-                    | "text-decoration-thickness"
-                    | "text-stroke-width"
-                    | "outline-width" => (v as f32).max(0.0),
-                    _ => v as f32,
-                }),
+                Value::Float(v) => Value::from_f32(clamp_layer_scalar(row.name(), v as f32)),
+                Value::Length(mut len) => {
+                    len.value = clamp_layer_scalar(row.name(), len.value);
+                    Value::Length(len)
+                }
                 other => other,
             })
         }

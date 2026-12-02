@@ -10,11 +10,11 @@ macro_rules! rows_border_color {
             grammar grammar!(parse_color_or_current => CssProperty::BorderTopColor, values ["currentcolor"]),
             initial "currentcolor",
             animate Color with (
-                |style| $crate::animation::Animatable::to_animatable(style.border_color.top),
+                |style| $crate::animation::Animatable::to_animatable(&style.border_color.top),
                 |style, value| {
                     style.border_color_current.top = false;
                     style.border_color.top =
-                        $crate::animation::Animatable::with_animatable(style.border_color.top, value);
+                        $crate::animation::Animatable::with_animatable(&style.border_color.top, value);
                 }
             ),
             apply |style, declaration| {
@@ -46,11 +46,11 @@ macro_rules! rows_border_color {
             grammar grammar!(parse_color_or_current => CssProperty::BorderRightColor, values ["currentcolor"]),
             initial "currentcolor",
             animate Color with (
-                |style| $crate::animation::Animatable::to_animatable(style.border_color.right),
+                |style| $crate::animation::Animatable::to_animatable(&style.border_color.right),
                 |style, value| {
                     style.border_color_current.right = false;
                     style.border_color.right =
-                        $crate::animation::Animatable::with_animatable(style.border_color.right, value);
+                        $crate::animation::Animatable::with_animatable(&style.border_color.right, value);
                 }
             ),
             apply |style, declaration| {
@@ -82,11 +82,11 @@ macro_rules! rows_border_color {
             grammar grammar!(parse_color_or_current => CssProperty::BorderBottomColor, values ["currentcolor"]),
             initial "currentcolor",
             animate Color with (
-                |style| $crate::animation::Animatable::to_animatable(style.border_color.bottom),
+                |style| $crate::animation::Animatable::to_animatable(&style.border_color.bottom),
                 |style, value| {
                     style.border_color_current.bottom = false;
                     style.border_color.bottom =
-                        $crate::animation::Animatable::with_animatable(style.border_color.bottom, value);
+                        $crate::animation::Animatable::with_animatable(&style.border_color.bottom, value);
                 }
             ),
             apply |style, declaration| {
@@ -118,11 +118,11 @@ macro_rules! rows_border_color {
             grammar grammar!(parse_color_or_current => CssProperty::BorderLeftColor, values ["currentcolor"]),
             initial "currentcolor",
             animate Color with (
-                |style| $crate::animation::Animatable::to_animatable(style.border_color.left),
+                |style| $crate::animation::Animatable::to_animatable(&style.border_color.left),
                 |style, value| {
                     style.border_color_current.left = false;
                     style.border_color.left =
-                        $crate::animation::Animatable::with_animatable(style.border_color.left, value);
+                        $crate::animation::Animatable::with_animatable(&style.border_color.left, value);
                 }
             ),
             apply |style, declaration| {

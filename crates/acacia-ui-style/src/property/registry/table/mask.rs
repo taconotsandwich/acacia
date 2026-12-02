@@ -54,6 +54,7 @@ macro_rules! rows_mask {
         265, "mask-position", MaskPosition -> mask_position,
             grammar grammar!(parse_background_position => CssProperty::MaskPosition),
             initial "0% 0%",
+            animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;
 
         266, "mask-repeat", MaskRepeat -> mask_repeat,

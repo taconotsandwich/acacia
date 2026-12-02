@@ -13,6 +13,7 @@ macro_rules! rows_clip {
         250, "clip-path", ClipPath -> clip_path,
             grammar grammar!(parse_clip_path => CssProperty::ClipPath),
             initial "none",
+            animate ClipPath,
             kinds [ClipPath], editor control::TEXT, damage PAINT;
 
         }

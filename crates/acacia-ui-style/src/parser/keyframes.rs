@@ -64,10 +64,11 @@ impl<'i> QualifiedRuleParser<'i> for BlockParser {
         let iter = RuleBodyParser::new(input, &mut properties);
         for result in iter {
             // A declaration a keyframe cannot state leaves the block without
-            // it, exactly as it would in a style rule. The block itself still
-            // stands: what it says elsewhere is not in doubt.
+            // it, exactly as it would in a style rule, and `!important`
+            // declarations in keyframes are ignored per CSS Animations. The
+            // block itself still stands: what it says elsewhere is not in doubt.
             match result {
-                Ok(expanded) => declarations.extend(expanded),
+                Ok(expanded) => declarations.extend(expanded.into_iter().filter(|d| !d.important)),
                 Err((err, slice, location)) => self.dropped.push(diagnostic_from(err, slice, location)),
             }
         }
