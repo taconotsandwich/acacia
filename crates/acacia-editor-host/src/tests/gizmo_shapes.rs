@@ -95,3 +95,56 @@ fn a_point_is_drawn_as_a_point_not_as_segments() {
         }]
     );
 }
+
+#[test]
+fn extended_gizmo_shapes_serialize_and_tessellate_cleanly() {
+    let arrow = drawn(json!({
+        "kind": "arrow", "from": [0.0, 0.0, 0.0], "to": [0.0, 2.0, 0.0], "headSize": 0.4, "color": RED
+    }));
+    assert_eq!(arrow.lines.len(), 5);
+
+    let arc = drawn(json!({
+        "kind": "arc", "center": [0.0, 0.0, 0.0], "normal": [0.0, 1.0, 0.0],
+        "fromDir": [1.0, 0.0, 0.0], "radius": 1.0, "angle": std::f32::consts::FRAC_PI_2, "color": RED
+    }));
+    assert_eq!(arc.lines.len(), geometry::CIRCLE_SEGMENTS);
+
+    let capsule = drawn(json!({
+        "kind": "capsule", "center": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0],
+        "radius": 0.5, "height": 2.0, "color": RED
+    }));
+    assert!(capsule.lines.len() > geometry::CIRCLE_SEGMENTS * 2);
+
+    let cylinder = drawn(json!({
+        "kind": "cylinder", "center": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0],
+        "radius": 0.5, "height": 2.0, "color": RED
+    }));
+    assert_eq!(cylinder.lines.len(), geometry::CIRCLE_SEGMENTS * 2 + 4);
+
+    let cone = drawn(json!({
+        "kind": "cone", "tip": [0.0, 1.0, 0.0], "direction": [0.0, -1.0, 0.0],
+        "radius": 0.5, "height": 1.0, "color": RED
+    }));
+    assert_eq!(cone.lines.len(), geometry::CIRCLE_SEGMENTS + 4);
+
+    let poly = drawn(json!({
+        "kind": "polyline", "points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]],
+        "closed": true, "color": RED
+    }));
+    assert_eq!(poly.lines.len(), 3);
+
+    let cross = drawn(json!({"kind": "cross", "center": [0.0, 0.0, 0.0], "length": 2.0, "color": RED}));
+    assert_eq!(cross.lines.len(), 3);
+
+    let axes =
+        drawn(json!({"kind": "axes", "origin": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "length": 1.5}));
+    assert_eq!(axes.lines.len(), 3);
+
+    let marker = drawn(json!({
+        "kind": "marker", "position": [1.0, 0.0, 0.0], "sizePx": 8.0, "shape": "diamond", "color": RED
+    }));
+    assert_eq!(marker.points.len(), 1);
+
+    let label = drawn(json!({"kind": "label", "position": [0.0, 1.0, 0.0], "text": "Origin", "color": RED}));
+    assert!(label.lines.is_empty());
+}

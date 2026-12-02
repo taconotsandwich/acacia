@@ -104,6 +104,176 @@ impl EditorGizmos {
             color: color_or_white(color)?,
         })
     }
+    /// An oriented box around `center` turned by `rotation` (x, y, z, w).
+    pub fn draw_box(
+        center: [f32; 3],
+        rotation: [f32; 4],
+        size: [f32; 3],
+        color: Option<[f32; 4]>,
+    ) -> Result<(), String> {
+        finite(center)?;
+        non_zero(rotation, "rotation")?;
+        finite(size)?;
+        add(GizmoShape::Box {
+            center,
+            rotation,
+            size,
+            color: color_or_white(color)?,
+        })
+    }
+    /// A sphere outline of `radius` around `center`.
+    pub fn draw_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), String> {
+        finite(center)?;
+        finite([radius])?;
+        add(GizmoShape::Sphere {
+            center,
+            radius,
+            color: color_or_white(color)?,
+        })
+    }
+    /// A directional arrow from `from` to `to` with arrowhead size `head_size`.
+    pub fn draw_arrow(from: [f32; 3], to: [f32; 3], head_size: f32, color: Option<[f32; 4]>) -> Result<(), String> {
+        finite(from)?;
+        finite(to)?;
+        finite([head_size])?;
+        add(GizmoShape::Arrow {
+            from,
+            to,
+            head_size,
+            color: color_or_white(color)?,
+        })
+    }
+    /// A planar arc around `center` sweeping `angle` radians from `from_dir` around `normal`.
+    pub fn draw_arc(
+        center: [f32; 3],
+        normal: [f32; 3],
+        from_dir: [f32; 3],
+        radius: f32,
+        angle: f32,
+        color: Option<[f32; 4]>,
+    ) -> Result<(), String> {
+        finite(center)?;
+        non_zero(normal, "normal")?;
+        non_zero(from_dir, "from_dir")?;
+        finite([radius, angle])?;
+        add(GizmoShape::Arc {
+            center,
+            normal,
+            from_dir,
+            radius,
+            angle,
+            color: color_or_white(color)?,
+        })
+    }
+    /// A capsule wireframe around `center` turned by `rotation`.
+    pub fn draw_capsule(
+        center: [f32; 3],
+        rotation: [f32; 4],
+        radius: f32,
+        height: f32,
+        color: Option<[f32; 4]>,
+    ) -> Result<(), String> {
+        finite(center)?;
+        non_zero(rotation, "rotation")?;
+        finite([radius, height])?;
+        add(GizmoShape::Capsule {
+            center,
+            rotation,
+            radius,
+            height,
+            color: color_or_white(color)?,
+        })
+    }
+    /// A cylinder wireframe around `center` turned by `rotation`.
+    pub fn draw_cylinder(
+        center: [f32; 3],
+        rotation: [f32; 4],
+        radius: f32,
+        height: f32,
+        color: Option<[f32; 4]>,
+    ) -> Result<(), String> {
+        finite(center)?;
+        non_zero(rotation, "rotation")?;
+        finite([radius, height])?;
+        add(GizmoShape::Cylinder {
+            center,
+            rotation,
+            radius,
+            height,
+            color: color_or_white(color)?,
+        })
+    }
+    /// A cone wireframe from `tip` along `direction` with base `radius` and `height`.
+    pub fn draw_cone(
+        tip: [f32; 3],
+        direction: [f32; 3],
+        radius: f32,
+        height: f32,
+        color: Option<[f32; 4]>,
+    ) -> Result<(), String> {
+        finite(tip)?;
+        non_zero(direction, "direction")?;
+        finite([radius, height])?;
+        add(GizmoShape::Cone {
+            tip,
+            direction,
+            radius,
+            height,
+            color: color_or_white(color)?,
+        })
+    }
+    /// A connected sequence of world-space points, optionally closed into a loop.
+    pub fn draw_polyline(points: &[[f32; 3]], closed: bool, color: Option<[f32; 4]>) -> Result<(), String> {
+        for &point in points {
+            finite(point)?;
+        }
+        add(GizmoShape::Polyline {
+            points: points.to_vec(),
+            closed,
+            color: color_or_white(color)?,
+        })
+    }
+    /// A 3D crosshair at `center` with arm length `size`.
+    pub fn draw_cross(center: [f32; 3], size: f32, color: Option<[f32; 4]>) -> Result<(), String> {
+        finite(center)?;
+        finite([size])?;
+        add(GizmoShape::Cross {
+            center,
+            length: size,
+            color: color_or_white(color)?,
+        })
+    }
+    /// An RGB coordinate triad at `origin`, oriented by `rotation`, with arm `length`.
+    pub fn draw_axes(origin: [f32; 3], rotation: [f32; 4], length: f32) -> Result<(), String> {
+        finite(origin)?;
+        non_zero(rotation, "rotation")?;
+        finite([length])?;
+        add(GizmoShape::Axes {
+            origin,
+            rotation,
+            length,
+        })
+    }
+    /// A screen-sized marker (`"circle"`, `"ring"`, `"square"`, `"diamond"`, `"cross"`, `"triangle"`).
+    pub fn draw_marker(position: [f32; 3], size_px: f32, shape: &str, color: Option<[f32; 4]>) -> Result<(), String> {
+        finite(position)?;
+        finite([size_px])?;
+        add(GizmoShape::Marker {
+            position,
+            size_px,
+            shape: shape.to_owned(),
+            color: color_or_white(color)?,
+        })
+    }
+    /// A world-anchored editor label at `position`.
+    pub fn draw_label(position: [f32; 3], text: &str, color: Option<[f32; 4]>) -> Result<(), String> {
+        finite(position)?;
+        add(GizmoShape::Label {
+            position,
+            text: text.to_owned(),
+            color: color_or_white(color)?,
+        })
+    }
 }
 
 fn finite<const N: usize>(values: [f32; N]) -> Result<(), String> {

@@ -1255,6 +1255,7 @@ files = [
   "EditorWindowStateStore.cs",
   "FieldDrawer.cs",
   "Gizmos.cs",
+  "Handles.cs",
   "InspectorGui.cs",
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",

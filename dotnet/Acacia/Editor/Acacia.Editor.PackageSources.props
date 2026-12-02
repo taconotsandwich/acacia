@@ -66,6 +66,7 @@
     <Compile Include="EditorWindowStateStore.cs" />
     <Compile Include="FieldDrawer.cs" />
     <Compile Include="Gizmos.cs" />
+    <Compile Include="Handles.cs" />
     <Compile Include="InspectorGui.cs" />
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />
