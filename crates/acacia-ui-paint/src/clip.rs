@@ -41,6 +41,15 @@ pub enum ClipShape {
     /// A closed polygon, and the rule that decides which side of its edges is
     /// inside. Fewer than three points enclose nothing.
     Polygon { points: Vec<[f32; 2]>, even_odd: bool },
+    /// A clip shape transformed into canvas pixels by a 4x4 column-major
+    /// matrix (`forward`), preserving curves and corners under rotations, skews,
+    /// and perspective projections.
+    Transformed {
+        shape: Box<ClipShape>,
+        forward: [f32; 16],
+        inverse: [f32; 16],
+        bounds: [f32; 4],
+    },
 }
 
 /// Everything a clip and its ancestors together let through.
@@ -297,6 +306,94 @@ impl ClipShape {
         }
     }
 
+    /// Transform this clip shape by a 4x4 column-major matrix (`forward`).
+    ///
+    /// Translations and positive-scale transforms simplify in place so plain
+    /// boxes keep the scissor fast path. Rotations, skews, mirrors, and
+    /// perspective projections preserve exact geometry via
+    /// [`Self::Transformed`].
+    pub fn transformed(self, forward: [f32; 16]) -> Self {
+        if forward == TRANSFORM_IDENTITY {
+            return self;
+        }
+        if let Self::Transformed {
+            shape, forward: inner, ..
+        } = self
+        {
+            return shape.transformed(mat4_mul(forward, inner));
+        }
+        if let Some([a, b, c, d, tx, ty]) = affine_2d(forward)
+            && b == 0.0
+            && c == 0.0
+            && a > 0.0
+            && d > 0.0
+        {
+            let map_pt = |[x, y]: [f32; 2]| [a * x + tx, d * y + ty];
+            let map_rect = |[x, y, w, h]: [f32; 4]| [a * x + tx, d * y + ty, w * a, h * d];
+            return match self {
+                Self::Everything => Self::Everything,
+                Self::Rect(rect) => Self::Rect(map_rect(rect)),
+                Self::RoundedRect { rect, radii } => {
+                    Self::rounded_rect(map_rect(rect), radii.map(|[rx, ry]| [rx * a, ry * d]))
+                }
+                Self::Ellipse { center, radii } => Self::Ellipse {
+                    center: map_pt(center),
+                    radii: [radii[0] * a, radii[1] * d],
+                },
+                Self::Polygon { points, even_odd } => Self::Polygon {
+                    points: points.into_iter().map(map_pt).collect(),
+                    even_odd,
+                },
+                Self::Transformed { .. } => unreachable!(),
+            };
+        }
+        match self {
+            Self::Everything => Self::Everything,
+            Self::Polygon { points, even_odd } if affine_2d(forward).is_some() => {
+                let Some(affine) = affine_2d(forward) else {
+                    unreachable!();
+                };
+                let det = affine[0] * affine[3] - affine[1] * affine[2];
+                if det.abs() < 1e-6 || !det.is_finite() {
+                    return Self::Rect([0.0; 4]);
+                }
+                Self::Polygon {
+                    points: points.into_iter().map(|p| apply_affine(affine, p)).collect(),
+                    even_odd,
+                }
+            }
+            base => {
+                let Some(inverse) = invert_mat4(forward) else {
+                    return Self::Rect([0.0; 4]);
+                };
+                let bounds = match base.bounds() {
+                    ClipBounds::Unbounded => return Self::Everything,
+                    ClipBounds::Empty => return Self::Rect([0.0; 4]),
+                    ClipBounds::Rect(local_rect) => match project_rect_bounds(forward, local_rect) {
+                        Some(bounds) => bounds,
+                        None => return Self::Rect([0.0; 4]),
+                    },
+                };
+                Self::Transformed {
+                    shape: Box::new(base),
+                    forward,
+                    inverse,
+                    bounds,
+                }
+            }
+        }
+    }
+
+    /// Polygon outline points if this shape (or the shape wrapped inside
+    /// [`Self::Transformed`]) is a polygon.
+    pub fn polygon_points(&self) -> Option<&[[f32; 2]]> {
+        match self {
+            Self::Polygon { points, .. } => Some(points),
+            Self::Transformed { shape, .. } => shape.polygon_points(),
+            _ => None,
+        }
+    }
+
     /// Whether a scissor rectangle expresses this shape exactly.
     pub fn is_rectangular(&self) -> bool {
         matches!(self, Self::Everything | Self::Rect(_))
@@ -312,6 +409,9 @@ impl ClipShape {
             Self::RoundedRect { rect, radii } => rounded_rect_contains(*rect, *radii, point),
             Self::Ellipse { center, radii } => ellipse_contains(*center, *radii, point),
             Self::Polygon { points, even_odd } => polygon_contains(points, *even_odd, point),
+            Self::Transformed { shape, inverse, .. } => {
+                project_point(*inverse, point).is_some_and(|local| shape.contains(local))
+            }
         }
     }
 
@@ -326,8 +426,98 @@ impl ClipShape {
                 radii[1] * 2.0,
             ]),
             Self::Polygon { points, .. } => polygon_bounds(points),
+            Self::Transformed { bounds, .. } => ClipBounds::of_rect(*bounds),
         }
     }
+}
+
+const TRANSFORM_IDENTITY: [f32; 16] = [
+    1.0, 0.0, 0.0, 0.0, //
+    0.0, 1.0, 0.0, 0.0, //
+    0.0, 0.0, 1.0, 0.0, //
+    0.0, 0.0, 0.0, 1.0, //
+];
+
+fn mat4_mul(a: [f32; 16], b: [f32; 16]) -> [f32; 16] {
+    (glam::Mat4::from_cols_array(&a) * glam::Mat4::from_cols_array(&b)).to_cols_array()
+}
+
+fn invert_mat4(m: [f32; 16]) -> Option<[f32; 16]> {
+    let mat = glam::Mat4::from_cols_array(&m);
+    let det = mat.determinant();
+    if det.abs() < 1e-12 || !det.is_finite() {
+        return None;
+    }
+    let inv = mat.inverse();
+    inv.is_finite().then(|| inv.to_cols_array())
+}
+
+fn affine_2d(m: [f32; 16]) -> Option<[f32; 6]> {
+    let flat = m[2] == 0.0
+        && m[3] == 0.0
+        && m[6] == 0.0
+        && m[7] == 0.0
+        && m[8] == 0.0
+        && m[9] == 0.0
+        && m[10] == 1.0
+        && m[11] == 0.0
+        && m[14] == 0.0
+        && m[15] == 1.0;
+    flat.then_some([m[0], m[1], m[4], m[5], m[12], m[13]])
+}
+
+fn apply_affine([a, b, c, d, tx, ty]: [f32; 6], [x, y]: [f32; 2]) -> [f32; 2] {
+    [a * x + c * y + tx, b * x + d * y + ty]
+}
+
+fn project_point(m: [f32; 16], [x, y]: [f32; 2]) -> Option<[f32; 2]> {
+    let px = m[0] * x + m[4] * y + m[12];
+    let py = m[1] * x + m[5] * y + m[13];
+    let pw = m[3] * x + m[7] * y + m[15];
+    (pw > 0.0 && pw.is_finite()).then(|| [px / pw, py / pw])
+}
+
+fn project_rect_bounds(m: [f32; 16], [x, y, width, height]: [f32; 4]) -> Option<[f32; 4]> {
+    if width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    const NEAR_W: f32 = 1.0e-4;
+    let corners = [[x, y], [x + width, y], [x + width, y + height], [x, y + height]].map(|[px, py]| {
+        [
+            m[0] * px + m[4] * py + m[12],
+            m[1] * px + m[5] * py + m[13],
+            m[3] * px + m[7] * py + m[15],
+        ]
+    });
+    let mut min = [f32::INFINITY; 2];
+    let mut max = [f32::NEG_INFINITY; 2];
+    let mut count = 0usize;
+    let mut push = |[px, py, pw]: [f32; 3]| {
+        if !pw.is_finite() || pw <= 0.0 {
+            return;
+        }
+        let sx = px / pw;
+        let sy = py / pw;
+        if sx.is_finite() && sy.is_finite() {
+            min[0] = min[0].min(sx);
+            min[1] = min[1].min(sy);
+            max[0] = max[0].max(sx);
+            max[1] = max[1].max(sy);
+            count += 1;
+        }
+    };
+    for i in 0..4 {
+        let from = corners[i];
+        let to = corners[(i + 1) % 4];
+        if from[2] >= NEAR_W {
+            push(from);
+        }
+        if (from[2] >= NEAR_W) != (to[2] >= NEAR_W) {
+            let t = (NEAR_W - from[2]) / (to[2] - from[2]);
+            push([from[0] + t * (to[0] - from[0]), from[1] + t * (to[1] - from[1]), NEAR_W]);
+        }
+    }
+    (count > 0 && max[0] > min[0] && max[1] > min[1]).then_some([min[0], min[1], max[0] - min[0], max[1] - min[1]])
 }
 
 /// Apply CSS's shared corner-overlap scale to horizontal and vertical radii.

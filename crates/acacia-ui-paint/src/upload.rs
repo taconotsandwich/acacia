@@ -18,9 +18,11 @@ use crate::batch::{BatchKind, UiCanvasDrawEntry, UiDrawList};
 use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
 use crate::gpu_buffers::UiGpuBuffers;
-use crate::gradient::UiGradientRamps;
-use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextGpuInstance};
-use crate::layer::{UiEffect, ui_layer_view_end};
+use crate::instance::{
+    UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectGpuInstance,
+    UiShadowGpuInstance, UiTextGpuInstance,
+};
+use crate::layer::{UiEffect, UiEffectPass, UiMaskSource, ui_layer_view_end};
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 
 mod assets;
@@ -54,8 +56,10 @@ struct UiGpuUploadScratch {
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiImageGpuInstance>,
     resolved_text_instances: Vec<UiTextGpuInstance>,
-    resolved_rect_instances: Vec<UiRectInstance>,
+    resolved_rect_instances: Vec<UiRectGpuInstance>,
+    resolved_shadow_instances: Vec<UiShadowGpuInstance>,
     gradient_instances: Vec<UiGradientGpuInstance>,
+    gradient_stops: Vec<UiGradientStopGpu>,
 }
 
 impl Resource for UiGpuUploadScratch {}
@@ -228,7 +232,6 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     );
     ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
 
-    let gradient_ramps = resources.borrow::<UiGradientRamps>();
     let dynamic_sources = resources.borrow::<UiDynamicImageSources>();
     let frame_pumps = resources.borrow::<UiDynamicFramePumps>();
     let Some(mut gpu_buffers) = resources.borrow_mut::<UiGpuBuffers>() else {
@@ -274,16 +277,14 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             draw_list.gradient_instances.len(),
             pipeline_res,
         )?;
+        let mask_ranges = collect_gradient_stops_into(
+            &draw_list.gradient_stops,
+            &layer_plans,
+            &mut upload_scratch.gradient_stops,
+        );
+        gpu_buffers.set_mask_stop_ranges(mask_ranges);
+        gpu_buffers.ensure_gradient_stops(gpu, upload_scratch.gradient_stops.len(), pipeline_res)?;
         gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
-        // The ramps are one texture in the same source table the images use, so
-        // they are made resident alongside them. Rows only ever get appended,
-        // so a frame that drew no new gradient uploads nothing.
-        if let Some(ramps) = gradient_ramps.as_deref() {
-            gpu_buffers.ensure_gradient_ramps(gpu, pipeline_res, ramps)?;
-        }
-        // A gradient read as an image -- a mask -- is rasterized whole, once,
-        // and kept only while the frame still names it.
-        gpu_buffers.ensure_gradient_images(gpu, pipeline_res, &upload_scratch.image_sources)?;
         resolve_referenced_ui_images_into(
             gpu_buffers,
             UiImageUploadInput {
@@ -322,13 +323,19 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
         }
-        gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
+        gpu_buffers.upload_shadow_instances(gpu, &upload_scratch.resolved_shadow_instances)?;
         gpu_buffers.upload_rect_instances(gpu, &upload_scratch.resolved_rect_instances)?;
-        gpu_buffers.upload_path_vertices(gpu, pipeline_res, &draw_list.path_vertices)?;
+        gpu_buffers.upload_draw_list_paths(
+            gpu,
+            pipeline_res,
+            &draw_list.path_vertices,
+            &draw_list.linear_path_vertices,
+        )?;
         gpu_buffers.upload_text_instances(gpu, &upload_scratch.resolved_text_instances)?;
         gpu_buffers.upload_image_instances(gpu, image_instances)?;
         gradient_gpu_instances_into(&draw_list.gradient_instances, &mut upload_scratch.gradient_instances);
         gpu_buffers.upload_gradient_instances(gpu, &upload_scratch.gradient_instances)?;
+        gpu_buffers.upload_gradient_stops(gpu, &upload_scratch.gradient_stops)?;
         gpu_buffers.upload_clip_masks(gpu, &draw_list.clips)?;
 
         if atlas.is_dirty() {
@@ -458,6 +465,38 @@ fn ui_screen_view_matrices_into(world: &World, matrices: &mut Vec<(usize, [f32; 
     if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
         push_screen_view_matrices(matrices, &list.entries);
     }
+}
+
+fn collect_gradient_stops_into(
+    draw_stops: &[UiGradientStopGpu],
+    plans: &[crate::layer::UiLayerPlan],
+    out: &mut Vec<UiGradientStopGpu>,
+) -> HashMap<Box<[u8]>, (u32, u32)> {
+    out.clear();
+    out.extend_from_slice(draw_stops);
+    let mut ranges = HashMap::new();
+    let mut record = |mask: &Option<(UiMaskSource, crate::UiMaskMode)>| {
+        let Some((UiMaskSource::Gradient(grad_mask), _)) = mask else {
+            return;
+        };
+        let key = grad_mask.gradient.stops_key();
+        if ranges.contains_key(&key) {
+            return;
+        }
+        let start = out.len() as u32;
+        let stops = grad_mask.gradient.stops();
+        out.extend(stops.iter().copied().map(UiGradientStopGpu::from));
+        ranges.insert(key, (start, stops.len() as u32));
+    };
+    for plan in plans {
+        record(&plan.composite.mask);
+        for pass in &plan.passes {
+            if let UiEffectPass::Color(step) = pass {
+                record(&step.mask);
+            }
+        }
+    }
+    ranges
 }
 
 fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[UiCanvasDrawEntry]) {

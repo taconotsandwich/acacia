@@ -345,3 +345,40 @@ fn isolated_content_keeps_only_clips_inside_its_boundary() {
     assert_eq!(tree.rect_since(boundary, boundary), None);
     assert!(tree.stencil_chain_since(boundary, boundary).is_empty());
 }
+
+#[test]
+fn transformed_clips_preserve_curves_under_rotation_and_collapse_back_to_scissors() {
+    let rect = [0.0, 0.0, 40.0, 20.0];
+    let rounded = ClipShape::rounded_rect(rect, [[8.0; 2]; 4]);
+
+    let translation = glam::Mat4::from_translation(glam::vec3(10.0, 5.0, 0.0)).to_cols_array();
+    let translated = rounded.clone().transformed(translation);
+    assert!(!translated.is_rectangular());
+    assert!(matches!(
+        translated,
+        ClipShape::RoundedRect {
+            rect: [10.0, 5.0, 40.0, 20.0],
+            ..
+        }
+    ));
+
+    let rot45 = glam::Mat4::from_rotation_z(std::f32::consts::FRAC_PI_4).to_cols_array();
+    let rotated = ClipShape::Rect([-10.0, -10.0, 20.0, 20.0]).transformed(rot45);
+    assert!(matches!(rotated, ClipShape::Transformed { .. }));
+    assert!(!rotated.is_rectangular());
+    assert!(super::is_maskable(&rotated));
+    assert!(rotated.contains([0.0, 0.0]));
+    assert!(rotated.contains([13.5, 0.0]));
+    assert!(!rotated.contains([9.0, 9.0]));
+
+    let mask = super::UiClipMaskUniform::of(&rotated, 0).expect("rotated rect needs stencil mask");
+    assert_eq!(mask.params[0], 0);
+    assert_eq!(mask.shape_rect, [-10.0, -10.0, 20.0, 20.0]);
+    assert!(mask.rect[2] > 28.0 && mask.rect[3] > 28.0);
+
+    let unrot = glam::Mat4::from_rotation_z(-std::f32::consts::FRAC_PI_4).to_cols_array();
+    let restored = rotated.transformed(unrot);
+    assert!(restored.contains([0.0, 0.0]));
+    assert!(restored.contains([-9.9, -9.9]));
+    assert!(!restored.contains([10.5, 0.0]));
+}

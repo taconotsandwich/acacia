@@ -10,7 +10,7 @@
 
 use super::*;
 
-use acacia_ui_paint::{NormalizedGradient, UiGradientImage, UiGradientQuad};
+use acacia_ui_paint::{NormalizedGradient, UiGradientQuad};
 use acacia_ui_style::{Gradient, GradientGeometry, LinearDirection};
 
 /// Emit the element's background image layer into `geo`.
@@ -55,35 +55,25 @@ pub(super) fn emit_background_image(
 pub(super) fn gradient_quad(gradient: &Gradient, box_: &PaintedBox, opacity: f32) -> Option<UiGradientQuad> {
     let size = [box_.rect.width, box_.rect.height];
     let geometry = paint_geometry(gradient.geometry, size);
-    let mut stops = paint_stops(gradient, geometry, size);
-    // The ramp stores eight-bit channels. Keep a shared low opacity in the
-    // floating-point draw color so faint stops retain the full alpha range
-    // during ramp interpolation instead of collapsing to a few levels.
-    let alpha_scale = stops.iter().map(|stop| stop.color[3]).fold(0.0, f32::max).min(1.0);
-    if alpha_scale > 0.0 && alpha_scale < 1.0 {
-        for stop in &mut stops {
-            stop.color[3] /= alpha_scale;
-        }
-    }
+    let stops = paint_stops(gradient, geometry, size);
     Some(UiGradientQuad {
         position: [box_.rect.x, box_.rect.y],
         size,
         corner_radii: box_.corner_radii,
-        color: [1.0, 1.0, 1.0, opacity * alpha_scale],
+        color: [1.0, 1.0, 1.0, opacity],
         gradient: NormalizedGradient::normalize(geometry, &stops)?,
     })
 }
 
-/// The image `gradient` paints across a box of `size`, for something that
-/// reads a gradient as pixels rather than drawing it as a quad: a mask.
+/// The analytic gradient mask `gradient` evaluates across `size`.
 ///
-/// It is resolved against the box exactly as a background gradient is, so a
-/// gradient masks the very shape it would have painted.
-pub(super) fn gradient_image(gradient: &Gradient, size: [f32; 2]) -> Option<UiImageSource> {
+/// Resolved against the box exactly as a background gradient is, so a gradient
+/// masks the exact shape it would paint without allocating a 2D mask texture.
+pub(super) fn gradient_mask(gradient: &Gradient, size: [f32; 2]) -> Option<UiMaskSource> {
     let geometry = paint_geometry(gradient.geometry, size);
     let stops = paint_stops(gradient, geometry, size);
     let gradient = NormalizedGradient::normalize(geometry, &stops)?;
-    UiGradientImage::new(gradient, size).map(UiImageSource::Gradient)
+    UiGradientMask::new(gradient, size).map(UiMaskSource::Gradient)
 }
 
 /// The authored stops, each placed as a fraction of the colour line `geometry`
@@ -98,7 +88,7 @@ fn paint_stops(
         .stops
         .iter()
         .map(|stop| acacia_ui_paint::GradientStop {
-            color: linear_rgba(stop.color, 1.0),
+            color: [stop.color.r, stop.color.g, stop.color.b, stop.color.a],
             position: stop.position.map(|position| {
                 if line_length > 0.0 {
                     resolve_lp(&position, line_length) / line_length

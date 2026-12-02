@@ -79,6 +79,9 @@ pub struct UiFrameBuffers {
     pub image: StorageInstanceSlot,
     pub path: path::UiPathGpuBuffer,
     pub gradient: StorageInstanceSlot,
+    pub gradient_stops_buffer: Option<acacia_gpu::api::Buffer>,
+    pub gradient_stops_bg: Option<acacia_gpu::api::BindGroup>,
+    pub gradient_stops_capacity: usize,
     /// The uniforms every isolated layer of the frame is resolved through --
     /// its composite, and the two halves of the blur that may precede it --
     /// spaced by the device's uniform offset alignment. A pass binds one slice
@@ -107,6 +110,7 @@ pub struct UiFrameBuffers {
     /// and a bind group only works with the layout it was created from, so
     /// every group is rebuilt when its layout is replaced.
     bound_view_layout: Option<acacia_gpu::api::BindGroupLayout>,
+    bound_gradient_stops_layout: Option<acacia_gpu::api::BindGroupLayout>,
     bound_clip_mask_layout: Option<acacia_gpu::api::BindGroupLayout>,
 
     /// What these buffers hold, so an unchanged frame writes nothing.
@@ -135,6 +139,7 @@ impl UiFrameBuffers {
             &self.shadow.buffer,
             &self.image.buffer,
             &self.gradient.buffer,
+            &self.gradient_stops_buffer,
             &self.composite_buffer,
             &self.clip_mask_buffer,
             &self.clip_point_buffer,
@@ -174,6 +179,10 @@ impl UiFrameBuffers {
         if self.bound_view_layout.as_ref() != Some(&pipeline_res.view_bg_layout) {
             self.rebuild_storage_bind_groups(gpu, &pipeline_res.view_bg_layout)?;
             self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
+        }
+        if self.bound_gradient_stops_layout.as_ref() != Some(&pipeline_res.gradient_stops_bg_layout) {
+            self.rebuild_gradient_stops_bind_group(gpu, &pipeline_res.gradient_stops_bg_layout)?;
+            self.bound_gradient_stops_layout = Some(pipeline_res.gradient_stops_bg_layout.clone());
         }
         if self.bound_clip_mask_layout.as_ref() != Some(&pipeline_res.clip_mask_bg_layout) {
             self.rebuild_clip_mask_bind_group(gpu, pipeline_res)?;
@@ -237,10 +246,7 @@ impl UiFrameBuffers {
 
         let needed_clip_points = clips
             .mask_shapes()
-            .map(|(_, shape)| match shape {
-                crate::clip::ClipShape::Polygon { points, .. } => points.len(),
-                _ => 0,
-            })
+            .map(|(_, shape)| shape.polygon_points().map_or(0, |points| points.len()))
             .sum::<usize>()
             .max(1);
         if self.clip_point_buffer.is_none() || needed_clip_points > self.clip_point_capacity {
@@ -280,13 +286,16 @@ impl UiFrameBuffers {
             .ensure(gpu, text_count, TEXT_INSTANCE_SIZE, "ui_text_buffer")?;
         changed |= self
             .shadow
-            .ensure(gpu, shadow_count, INSTANCE_SIZE, "ui_shadow_buffer")?;
+            .ensure(gpu, shadow_count, SHADOW_INSTANCE_SIZE, "ui_shadow_buffer")?;
         changed |= self
             .image
             .ensure(gpu, image_count, IMAGE_INSTANCE_SIZE, "ui_image_buffer")?;
         changed |= self
             .gradient
             .ensure(gpu, gradient_count, GRADIENT_INSTANCE_SIZE, "ui_gradient_buffer")?;
+        if self.gradient_stops_buffer.is_none() {
+            self.ensure_gradient_stops(gpu, 1, pipeline_res)?;
+        }
 
         if changed {
             self.path.invalidate_bind_group();
@@ -298,6 +307,53 @@ impl UiFrameBuffers {
         }
 
         Ok(changed)
+    }
+
+    pub(super) fn ensure_gradient_stops(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        stop_count: usize,
+        pipeline_res: &UiPipelineRes,
+    ) -> Result<bool, acacia_gpu::GpuError> {
+        let needed = stop_count.max(1);
+        if self.gradient_stops_buffer.is_some() && needed <= self.gradient_stops_capacity {
+            return Ok(false);
+        }
+        let capacity = needed.next_power_of_two();
+        self.gradient_stops_buffer = Some(frame_buffer(
+            gpu,
+            "ui_gradient_stops_buffer",
+            (capacity * GRADIENT_STOP_SIZE) as u64,
+            acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+        )?);
+        self.gradient_stops_capacity = capacity;
+        self.upload_cache
+            .lock()
+            .expect("ui upload cache poisoned")
+            .gradient_stops_bytes
+            .clear();
+        self.rebuild_gradient_stops_bind_group(gpu, &pipeline_res.gradient_stops_bg_layout)?;
+        self.bound_gradient_stops_layout = Some(pipeline_res.gradient_stops_bg_layout.clone());
+        Ok(true)
+    }
+
+    fn rebuild_gradient_stops_bind_group(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let Some(buffer) = &self.gradient_stops_buffer else {
+            return Ok(());
+        };
+        self.gradient_stops_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_gradient_stops_bg"),
+            layout,
+            entries: &[acacia_gpu::api::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })?);
+        Ok(())
     }
 
     /// The group every clip mask of the frame is drawn through: the view a

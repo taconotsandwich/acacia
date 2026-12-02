@@ -5,7 +5,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use crate::clip::UiClipMaskUniform;
-use crate::instance::UiCompositeUniform;
+use crate::instance::{UiCompositeUniform, UiGradientStopGpu};
 
 mod formats;
 mod layouts;
@@ -26,10 +26,7 @@ pub struct UiPipelineRes {
     pub planar: planar::UiPlanarPipelines,
     pub path: path::UiPathPipelines,
     pub image_pipeline: acacia_gpu::api::RenderPipeline,
-    /// The authored-gradient pipeline. It shares the image pipeline's two
-    /// layouts -- a view plus a sampled texture -- because a gradient is also
-    /// a quad sampling a texture; only the instance it reads and the way it
-    /// finds a texel differ, and both live in the shader.
+    /// The analytic gradient pipeline reading instances and colour stops directly.
     pub gradient_pipeline: acacia_gpu::api::RenderPipeline,
     pub rect_depth_pipeline: acacia_gpu::api::RenderPipeline,
     pub text_depth_pipeline: acacia_gpu::api::RenderPipeline,
@@ -48,6 +45,7 @@ pub struct UiPipelineRes {
     pub stencil: UiStencilPipelines,
     pub view_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub text_bg_layout: acacia_gpu::api::BindGroupLayout,
+    pub gradient_stops_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// The uniform, the surface and its sampler, in one group: a composite
     /// binds a texture the render graph owns, so its group is built per draw
     /// and there is nothing to gain from splitting it.
@@ -74,6 +72,9 @@ const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as
 
 /// The size of one [`UiClipMaskUniform`], stated the same way.
 const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
+
+/// The size of one [`UiGradientStopGpu`] element in the stop storage buffer.
+const GRADIENT_STOP_SIZE: u64 = std::mem::size_of::<UiGradientStopGpu>() as u64;
 
 /// One view matrix, which is what the view binding of a group holds.
 const VIEW_MATRIX_SIZE: u64 = 64;
@@ -190,6 +191,7 @@ fn create_ui_pipeline(
 struct UiSharedBindings {
     view_bg_layout: acacia_gpu::api::BindGroupLayout,
     text_bg_layout: acacia_gpu::api::BindGroupLayout,
+    gradient_stops_bg_layout: acacia_gpu::api::BindGroupLayout,
     composite_bg_layout: acacia_gpu::api::BindGroupLayout,
     clip_mask_bg_layout: acacia_gpu::api::BindGroupLayout,
     planar_layout: acacia_gpu::api::BindGroupLayout,
@@ -207,6 +209,7 @@ impl UiPipelineRes {
         let shared = UiSharedBindings {
             view_bg_layout: layouts::view_bg_layout(gpu)?,
             text_bg_layout: layouts::text_bg_layout(gpu)?,
+            gradient_stops_bg_layout: layouts::gradient_stops_bg_layout(gpu)?,
             composite_bg_layout: layouts::composite_bg_layout(gpu)?,
             clip_mask_bg_layout: layouts::clip_mask_bg_layout(gpu)?,
             planar_layout: planar::source_layout(gpu)?,
@@ -237,6 +240,7 @@ impl UiPipelineRes {
         let shared = UiSharedBindings {
             view_bg_layout: self.view_bg_layout.clone(),
             text_bg_layout: self.text_bg_layout.clone(),
+            gradient_stops_bg_layout: self.gradient_stops_bg_layout.clone(),
             composite_bg_layout: self.composite_bg_layout.clone(),
             clip_mask_bg_layout: self.clip_mask_bg_layout.clone(),
             planar_layout: self.planar.layout.clone(),
@@ -256,6 +260,7 @@ impl UiPipelineRes {
         let UiSharedBindings {
             view_bg_layout,
             text_bg_layout,
+            gradient_stops_bg_layout,
             composite_bg_layout,
             clip_mask_bg_layout,
             planar_layout,
@@ -400,7 +405,7 @@ impl UiPipelineRes {
 
         let gradient_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
             label: Some("ui_gradient_pipeline"),
-            bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
+            bind_group_layouts: &[Some(&view_bg_layout), Some(&gradient_stops_bg_layout)],
             immediate_size: 0,
         })?;
 
@@ -428,7 +433,7 @@ impl UiPipelineRes {
             target_format,
             Some(depth_state(depth_format, acacia_core::CompareFunction::Always)),
         )?;
-        let composite_package = plain_package(shaders, "ui_composite")?;
+        let composite_package = fixed_package(shaders, "ui_composite", target_format)?;
         let composite_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("ui_composite_shader"),
             package: &composite_package,
@@ -511,6 +516,7 @@ impl UiPipelineRes {
             stencil,
             view_bg_layout,
             text_bg_layout,
+            gradient_stops_bg_layout,
             composite_bg_layout,
             clip_mask_bg_layout,
             composite_stride: align_to(

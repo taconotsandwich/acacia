@@ -1,11 +1,4 @@
-// ui/ui_gradient.wgsl - authored linear, radial and conic gradients for UI backgrounds
-//
-// A gradient is one rounded-rect quad sampling a one-dimensional ramp. Both
-// halves of that arrive ready: the ramp is a row of a texture the UI rasterized
-// from the authored stops, and the colour line is resolved against this quad on
-// the CPU. What is left here is a position along the line and a texture read,
-// which is why one pipeline draws every geometry -- they differ only in how
-// `origin` and `extent` are read.
+// ui/ui_gradient.wgsl - analytic linear, radial and conic UI gradients from GPU stop buffers
 
 #import "ui_common.wgsl"
 
@@ -17,18 +10,18 @@ struct UiGradientInstance {
     origin: vec2<f32>,
     extent: vec2<f32>,
     kind: u32,
-    ramp_row: u32,
-    padding: vec2<u32>,
+    stop_start: u32,
+    stop_count: u32,
+    repeating: u32,
+    color_space: u32,
+    _pad0: u32,
+    _pad1: u32,
+    _pad2: u32,
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
 @group(0) @binding(1) var<storage, read> instances: array<UiGradientInstance>;
-@group(1) @binding(0) var ramp_texture: texture_2d<f32>;
-@group(1) @binding(1) var ramp_sampler: sampler;
-
-const KIND_LINEAR: u32 = 0u;
-const KIND_CONIC: u32 = 2u;
-const TAU: f32 = 6.28318530717958647692;
+@group(1) @binding(0) var<storage, read> gradient_stops: array<UiGradientStop>;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -50,34 +43,40 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     return out;
 }
 
-// How far along the colour line a point lies, in `0..1` before clamping.
-//
-// A linear gradient projects onto its vector; a radial one measures the
-// distance from its centre in units of its two radii, which is what makes an
-// ellipse's iso-lines ellipses rather than circles; a conic one measures the
-// angle clockwise from its start direction, as a share of a turn. A degenerate
-// line -- a zero angle across a zero-width box, or a radius of zero -- has no
-// interior to interpolate across, so everything reads as the far end.
-fn position_along_line(p: vec2<f32>, origin: vec2<f32>, extent: vec2<f32>, kind: u32) -> f32 {
-    let relative = p - origin;
-    if kind == KIND_CONIC {
-        // Pixels count downwards, so the cross product of the start direction
-        // and the point is positive clockwise of it, as CSS turns.
-        let across = extent.x * relative.y - extent.y * relative.x;
-        let along = dot(extent, relative);
-        return fract(atan2(across, along) / TAU);
+fn sample_gradient_stops(along: f32, start: u32, count: u32, repeating: u32, color_space: u32) -> vec4<f32> {
+    if count == 0u {
+        return vec4<f32>(0.0);
     }
-    if kind == KIND_LINEAR {
-        let denominator = dot(extent, extent);
-        if denominator <= 0.0 {
-            return 1.0;
+    let first = gradient_stops[start];
+    if count == 1u {
+        return vec4<f32>(srgb_to_linear(first.color.rgb), first.color.a);
+    }
+    let last = gradient_stops[start + count - 1u];
+    var t = along;
+    if repeating != 0u {
+        let period = last.offset - first.offset;
+        if period <= 1e-6 {
+            return vec4<f32>(srgb_to_linear(last.color.rgb), last.color.a);
         }
-        return dot(relative, extent) / denominator;
+        t = first.offset + fract((along - first.offset) / period) * period;
+    } else {
+        t = clamp(along, first.offset, last.offset);
     }
-    if extent.x <= 0.0 || extent.y <= 0.0 {
-        return 1.0;
+    if t < first.offset {
+        return vec4<f32>(srgb_to_linear(first.color.rgb), first.color.a);
     }
-    return length(relative / extent);
+    if t >= last.offset {
+        return vec4<f32>(srgb_to_linear(last.color.rgb), last.color.a);
+    }
+    for (var i = 0u; i + 1u < count; i = i + 1u) {
+        let s0 = gradient_stops[start + i];
+        let s1 = gradient_stops[start + i + 1u];
+        if t < s1.offset && s1.offset > s0.offset {
+            let u = (t - s0.offset) / (s1.offset - s0.offset);
+            return gradient_interpolate_linear(s0.color, s1.color, u, color_space);
+        }
+    }
+    return vec4<f32>(srgb_to_linear(last.color.rgb), last.color.a);
 }
 
 @fragment
@@ -87,19 +86,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let px = max(fwidth(d), 0.0001);
     let coverage = clamp(0.5 - d / px, 0.0, 1.0);
 
-    let along = clamp(
-        position_along_line(in.local_position, inst.origin, inst.extent, inst.kind),
-        0.0,
-        1.0,
-    );
-    // Sample at the centre of the row this gradient was rasterized into, and
-    // half a texel in from each end of it, so the ramp's own end texels are
-    // read whole rather than blended with the clamped edge.
-    let dimensions = vec2<f32>(textureDimensions(ramp_texture));
-    let u = (0.5 + along * (dimensions.x - 1.0)) / dimensions.x;
-    let v = (f32(inst.ramp_row) + 0.5) / dimensions.y;
-    let ramp = textureSampleLevel(ramp_texture, ramp_sampler, vec2<f32>(u, v), 0.0);
-
-    let color = ramp * inst.color;
+    let along = gradient_position_along_line(in.local_position, inst.origin, inst.extent, inst.kind);
+    let sample = sample_gradient_stops(along, inst.stop_start, inst.stop_count, inst.repeating, inst.color_space);
+    let color = sample * inst.color;
     return encode_target(vec4<f32>(color.rgb, color.a * coverage));
 }

@@ -11,9 +11,21 @@ pub(super) fn resolve_text_instances_into(world: &World, draw_list: &UiDrawList,
             UiTextGpuInstance::from_text(inst, sdf_px_range)
         }));
     scratch.resolved_rect_instances.clear();
-    scratch
-        .resolved_rect_instances
-        .extend_from_slice(&draw_list.rect_instances);
+    scratch.resolved_rect_instances.extend(
+        draw_list
+            .rect_instances
+            .iter()
+            .enumerate()
+            .map(|(index, &rect)| UiRectGpuInstance::from_rect(rect, draw_list.rect_borders.get(&index))),
+    );
+    scratch.resolved_shadow_instances.clear();
+    scratch.resolved_shadow_instances.extend(
+        draw_list
+            .shadow_instances
+            .iter()
+            .enumerate()
+            .map(|(index, &shadow)| UiShadowGpuInstance::from_shadow(shadow, draw_list.shadow_extras.get(&index))),
+    );
     let world_entries = world.get_resource::<UiWorldSpaceDrawList>();
     for (index, batch) in draw_list.batches.iter().enumerate() {
         // A tilted or perspective world plane must also opt out inside an

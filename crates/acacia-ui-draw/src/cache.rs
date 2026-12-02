@@ -36,8 +36,8 @@ fn mask_effect(style: &ComputedStyle, border_box: [f32; 2]) -> Option<UiEffect> 
     let source = match &style.mask_image {
         BackgroundImage::None => return None,
         BackgroundImage::Url(key) if key.is_empty() => return None,
-        BackgroundImage::Url(key) => UiImageSource::Asset(key.clone()),
-        BackgroundImage::Gradient(gradient) => super::background::gradient_image(gradient, border_box)?,
+        BackgroundImage::Url(key) => UiMaskSource::Image(UiImageSource::Asset(key.clone())),
+        BackgroundImage::Gradient(gradient) => super::background::gradient_mask(gradient, border_box)?,
     };
     let mode = match style.mask_mode {
         MaskMode::Luminance => UiMaskMode::Luminance,
@@ -117,6 +117,14 @@ pub(super) fn paint_filter_op(op: &FilterOp, current: Color) -> UiEffect {
     }
 }
 
+fn transform_clip_shape(shape: ClipShape, transform: acacia_ui_style::Transform) -> ClipShape {
+    if transform.is_identity() {
+        shape
+    } else {
+        shape.transformed(transform.matrix())
+    }
+}
+
 fn paint_backdrop(style: &ComputedStyle, coordinates: NodeCoordinates, opacity: f32, builder: &mut DrawListBuilder) {
     if style.backdrop_filter.is_none() || opacity <= 0.0 {
         return;
@@ -124,11 +132,14 @@ fn paint_backdrop(style: &ComputedStyle, coordinates: NodeCoordinates, opacity: 
     let layout = coordinates.border_box;
     let border = [layout.x, layout.y, layout.width, layout.height];
     builder.set_transform(coordinates.batch_transform());
-    builder.push_clip_shape(ClipShape::rounded_rect(
-        border,
-        super::geometry::constrained_corner_radii(style, layout.width, layout.height).map(|radius| [radius; 2]),
+    builder.push_clip_shape(transform_clip_shape(
+        ClipShape::rounded_rect(
+            border,
+            super::geometry::constrained_corner_radii(style, layout.width, layout.height).map(|radius| [radius; 2]),
+        ),
+        coordinates.transform,
     ));
-    let shape = clip_path_shape(style, border);
+    let shape = clip_path_shape(style, border).map(|shape| transform_clip_shape(shape, coordinates.transform));
     let shape_pushed = shape.is_some();
     if let Some(shape) = shape {
         builder.push_clip_shape(shape);
@@ -482,7 +493,7 @@ pub(super) fn paint_node_cached(
     if let Some(bounds) = painted.and_then(|geometry| super::path::bounds(&geometry.path_vertices)) {
         builder.grow_layers(coordinates.transform.map_rect(bounds));
     }
-    let shape = clip_path_shape(style, border_box);
+    let shape = clip_path_shape(style, border_box).map(|shape| transform_clip_shape(shape, coordinates.transform));
     let shape_pushed = shape.is_some();
     if let Some(shape) = shape {
         builder.push_clip_shape(shape);
@@ -498,20 +509,26 @@ pub(super) fn paint_node_cached(
     // Clip management always runs regardless of dirty state so that the clip
     // the children paint under stays correct. The rectangle comes from the used
     // overflow of both axes, so a box that clips one axis alone leaves the
-    // other unbounded. It is stated in the box's own space and then mapped into
-    // the canvas, because the clip tree nests rectangles of the render target
-    // however the boxes that asked for them are transformed.
-    let clip = style
-        .overflow()
-        .clip_box(border_box)
-        .map(|local| coordinates.transform.map_rect(local));
-    let clip_pushed = clip.is_some();
-    if let Some(rect) = clip {
-        builder.push_clip(rect);
+    // other unbounded; when both clip and `border-radius` is present, rounded
+    // corners clip in stencil passes too. Mapping through `coordinates.transform`
+    // keeps rotated/tilted scrollers and rounded boxes exact on screen.
+    let overflow_clip = style.overflow().clip_box(border_box).map(|local| {
+        let shape = if local == border_box {
+            let radii = super::geometry::constrained_corner_radii(style, border_box[2], border_box[3])
+                .map(|radius| [radius; 2]);
+            ClipShape::rounded_rect(border_box, radii)
+        } else {
+            ClipShape::Rect(local)
+        };
+        transform_clip_shape(shape, coordinates.transform)
+    });
+    let clip_pushed = overflow_clip.is_some();
+    if let Some(shape) = overflow_clip {
+        builder.push_clip_shape(shape);
     }
 
     if let Some(geometry) = painted {
-        replay_geometry_with_opacity(geometry, builder, opacity);
+        replay_geometry_with_style(geometry, Some((style, &absolute_layout)), builder, opacity);
     }
 
     // A derived box is drawn where a child of its owner is drawn, in its
@@ -569,8 +586,13 @@ pub(super) fn paint_node_cached(
         idx,
         [layout.x, layout.y, layout.width, layout.height],
         |part| match part {
-            acacia_ui_mount::systems::scroll::bar::BarPaint::Rect(rect) => builder.push_rect(rect),
-            acacia_ui_mount::systems::scroll::bar::BarPaint::Path(vertex) => builder.push_path_vertex(vertex),
+            acacia_ui_mount::systems::scroll::bar::BarPaint::Rect(mut rect) => {
+                rect.color = acacia_ui_paint::linear_to_srgb(rect.color);
+                builder.push_rect(rect);
+            }
+            acacia_ui_mount::systems::scroll::bar::BarPaint::Path(vertex) => {
+                builder.push_linear_path_vertex(vertex);
+            }
         },
     );
 

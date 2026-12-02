@@ -27,14 +27,15 @@ fn clear_resets_draw_list() {
     });
     list.rect_instances
         .push(UiRectInstance::solid([0.0, 0.0], [10.0, 10.0], [1.0; 4]));
-    list.gradient_instances.push(gradient_quad(0));
+    list.gradient_instances.push(gradient_quad(0, 2));
     list.clear();
     assert!(list.batches.is_empty());
     assert!(list.rect_instances.is_empty());
     assert!(list.gradient_instances.is_empty());
+    assert!(list.gradient_stops.is_empty());
 }
 
-fn gradient_quad(ramp_row: u32) -> crate::instance::UiGradientDrawInstance {
+fn gradient_quad(stop_start: u32, stop_count: u32) -> crate::instance::UiGradientDrawInstance {
     crate::instance::UiGradientDrawInstance {
         position: [0.0, 0.0],
         size: [10.0, 10.0],
@@ -43,15 +44,18 @@ fn gradient_quad(ramp_row: u32) -> crate::instance::UiGradientDrawInstance {
         geometry: crate::gradient::GradientGeometry::Linear {
             angle: acacia_ui_api::UiAngle::ZERO,
         },
-        ramp_row,
+        stop_start,
+        stop_count,
+        repeating: false,
+        color_space: crate::gradient::GradientColorSpace::Srgb,
     }
 }
 
-/// A gradient quad names its ramp by the row the store handed out, so the whole
-/// frame's gradients read out of one texture whatever they are made of.
+/// A gradient quad names its stop slice directly in the draw list's stop buffer.
 #[test]
-fn a_gradient_quad_names_the_row_the_ramp_store_allocated() {
-    use crate::gradient::{GradientStop, NormalizedGradient, UiGradientRamps};
+fn a_gradient_quad_names_its_stops_in_the_draw_list() {
+    use crate::gradient::{GradientStop, NormalizedGradient};
+    use crate::instance::UiGradientStopGpu;
 
     let stops = [
         GradientStop {
@@ -67,12 +71,16 @@ fn a_gradient_quad_names_the_row_the_ramp_store_allocated() {
         angle: acacia_ui_api::UiAngle::ZERO,
     };
     let gradient = NormalizedGradient::normalize(geometry, &stops).expect("two stops normalize");
-    let mut ramps = UiGradientRamps::new();
 
     let mut list = UiDrawList::new();
-    list.gradient_instances.push(gradient_quad(ramps.row(&gradient)));
+    let stop_start = list.gradient_stops.len() as u32;
+    list.gradient_stops
+        .extend(gradient.stops().iter().copied().map(UiGradientStopGpu::from));
+    list.gradient_instances
+        .push(gradient_quad(stop_start, gradient.stops().len() as u32));
 
-    assert_eq!(list.gradient_instances[0].ramp_row, 0);
+    assert_eq!(list.gradient_instances[0].stop_start, 0);
+    assert_eq!(list.gradient_instances[0].stop_count, 2);
     assert_eq!(list.gradient_instances[0].geometry, geometry);
-    assert_eq!(ramps.len(), 1);
+    assert_eq!(list.gradient_stops.len(), 2);
 }

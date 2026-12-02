@@ -8,9 +8,9 @@ use acacia_ui_api::UiImageSampler;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect,
-    UiGradientDrawInstance, UiGradientQuad, UiGradientRamps, UiImageInstance, UiImagePlacement, UiImageSource,
-    UiLayerId, UiMaskMode, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
-    UiWorldSpaceDrawList,
+    UiGradientDrawInstance, UiGradientMask, UiGradientQuad, UiGradientStopGpu, UiImageInstance, UiImagePlacement,
+    UiImageSource, UiLayerId, UiMaskMode, UiMaskSource, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList,
+    UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue, BorderImageWidthValue, ComputedStyle,
@@ -29,7 +29,12 @@ use acacia_ui_mount::systems::geometry::clip_path::clip_path_shape;
 use acacia_ui_mount::systems::geometry::image_values::{
     image_quad, ui_background_image_layout, ui_image_sampler, ui_object_image_layout,
 };
-use acacia_ui_mount::systems::geometry::{linear_rgba, resolve_lp};
+pub(crate) use acacia_ui_mount::systems::geometry::linear_rgba;
+use acacia_ui_mount::systems::geometry::resolve_lp;
+
+pub(crate) fn srgb_rgba(color: Color, opacity: f32) -> [f32; 4] {
+    [color.r, color.g, color.b, color.a * opacity]
+}
 
 use acacia_ui_mount::systems::coordinates::ChildSpace;
 use acacia_ui_mount::systems::{layout::canvas_screen_rect, ui_frame_context};
@@ -56,7 +61,7 @@ use cache::paint_node_cached;
 use generated_text::paint_generated_box;
 use geometry::{
     ReplacedImage, SelectedRun, TextPositioning, constrain_corner_radii, emit_node_geometry_with_opacity,
-    replay_geometry_with_opacity, replay_outline_with_opacity,
+    replay_geometry_with_opacity, replay_geometry_with_style, replay_outline_with_opacity,
 };
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};

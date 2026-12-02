@@ -5,7 +5,8 @@ use acacia_ui_api::UiImageSampler;
 
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
-    UiGradientDrawInstance, UiImageDrawInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiGradientDrawInstance, UiGradientStopGpu, UiImageDrawInstance, UiImageSource, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 use crate::layer::UiLayerTree;
 
@@ -17,9 +18,7 @@ pub enum BatchKind {
     Text,
     Shadow,
     Image,
-    /// A run of gradient quads, all sampling the one ramp texture the UI
-    /// rasterizes for itself. Its instances are their own list, so a gradient
-    /// never shares a buffer with the images the catalog loaded.
+    /// A run of analytic gradient quads reading stops from `gradient_stops`.
     Gradient,
 }
 
@@ -87,7 +86,13 @@ pub struct UiDrawList {
     /// what the layer draws and where its surface goes back.
     pub layers: UiLayerTree,
     pub rect_instances: Vec<UiRectInstance>,
+    /// Optional per-side border colours and styles keyed by `rect_instances` index.
+    pub rect_borders: HashMap<usize, crate::instance::UiRectBorder>,
     pub path_vertices: Vec<crate::UiPathVertex>,
+    /// Indices into `path_vertices` whose colors arrived pre-linearized from
+    /// legacy callers, encoded back to sRGB during GPU upload without mutating
+    /// `path_vertices`.
+    pub linear_path_vertices: std::collections::HashSet<usize>,
     pub text_instances: Vec<UiTextInstance>,
     /// Line baselines in instance coordinates, retained until the final
     /// physical grid is known. Rect entries are text adornments only.
@@ -96,12 +101,16 @@ pub struct UiDrawList {
     pub text_sdf_ranges: HashMap<usize, f32>,
     pub rect_baselines: HashMap<usize, f32>,
     pub shadow_instances: Vec<UiShadowInstance>,
+    /// Optional cutout/clipping rectangles and corner radii keyed by `shadow_instances` index.
+    pub shadow_extras: HashMap<usize, crate::instance::UiShadowExtra>,
     pub image_instances: Vec<UiImageDrawInstance>,
-    /// Gradient quads, each naming the ramp row it samples and the colour line
-    /// it samples along. They are their own list because a gradient carries
-    /// geometry no other primitive has and samples a texture the UI rasterized
-    /// for itself rather than one the catalog loaded.
+    /// Optional elliptical corner radii (`[[rx, ry]; 4]`) keyed by `image_instances`
+    /// index so raster `<img>` and `background-image: url(...)` follow `border-radius`.
+    pub image_corner_radii: HashMap<usize, [[f32; 2]; 4]>,
+    /// Gradient quads, each naming its colour line and stop range in [`Self::gradient_stops`].
     pub gradient_instances: Vec<UiGradientDrawInstance>,
+    /// Normalized sRGB gradient colour stops referenced by `gradient_instances`.
+    pub gradient_stops: Vec<UiGradientStopGpu>,
     /// Nine-slice source descriptors, keyed by the index into `batches` of the
     /// owning `Image` batch. Only nine-slice batches appear here; plain image
     /// batches (a single full-image quad) are absent and use the resolved atlas
@@ -216,14 +225,19 @@ impl UiDrawList {
             clips: ClipTree::new(),
             layers: UiLayerTree::new(),
             rect_instances: Vec::new(),
+            rect_borders: HashMap::new(),
             path_vertices: Vec::new(),
+            linear_path_vertices: std::collections::HashSet::new(),
             text_instances: Vec::new(),
             text_baselines: HashMap::new(),
             text_sdf_ranges: HashMap::new(),
             rect_baselines: HashMap::new(),
             shadow_instances: Vec::new(),
+            shadow_extras: HashMap::new(),
             image_instances: Vec::new(),
+            image_corner_radii: HashMap::new(),
             gradient_instances: Vec::new(),
+            gradient_stops: Vec::new(),
             nine_slice: HashMap::new(),
         }
     }
@@ -233,14 +247,19 @@ impl UiDrawList {
         self.clips.clear();
         self.layers.clear();
         self.rect_instances.clear();
+        self.rect_borders.clear();
         self.path_vertices.clear();
+        self.linear_path_vertices.clear();
         self.text_instances.clear();
         self.text_baselines.clear();
         self.text_sdf_ranges.clear();
         self.rect_baselines.clear();
         self.shadow_instances.clear();
+        self.shadow_extras.clear();
         self.image_instances.clear();
+        self.image_corner_radii.clear();
         self.gradient_instances.clear();
+        self.gradient_stops.clear();
         self.nine_slice.clear();
     }
 

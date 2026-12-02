@@ -170,3 +170,36 @@ fn a_clip_path_cuts_the_boxes_inside_it_too() {
         "the parent's shape stops the pointer before the child sees it"
     );
 }
+
+#[test]
+fn overflow_hidden_with_border_radius_and_rotation_emit_stencil_clip_shapes() {
+    let (world, _) = clipped_canvas(concat!(
+        "<style>",
+        "#rounded { position: absolute; left: 0; top: 0; width: 40px; height: 40px;",
+        " overflow: hidden; border-radius: 12px; }",
+        "#child1 { width: 40px; height: 40px; background-color: #ff0000; }",
+        "#rotated { position: absolute; left: 40px; top: 0; width: 40px; height: 40px;",
+        " overflow: hidden; transform: rotate(45deg); }",
+        "#child2 { width: 40px; height: 40px; background-color: #00ff00; }",
+        "</style>",
+        "<div id=\"rounded\"><div id=\"child1\"></div></div>",
+        "<div id=\"rotated\"><div id=\"child2\"></div></div>"
+    ));
+    let draw_list = world.resource::<UiDrawList>();
+    let rounded_clip = draw_list.batches[0].clip;
+    assert_eq!(
+        draw_list.clips.shape(rounded_clip),
+        &acacia_ui_paint::ClipShape::RoundedRect {
+            rect: [0.0, 0.0, 40.0, 40.0],
+            radii: [[12.0; 2]; 4],
+        }
+    );
+    assert!(!draw_list.clips.is_rectangular(rounded_clip));
+
+    let rotated_clip = draw_list.batches[1].clip;
+    assert!(matches!(
+        draw_list.clips.shape(rotated_clip),
+        acacia_ui_paint::ClipShape::Transformed { .. }
+    ));
+    assert!(!draw_list.clips.is_rectangular(rotated_clip));
+}

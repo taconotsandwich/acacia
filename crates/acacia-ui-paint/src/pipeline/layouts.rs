@@ -65,7 +65,28 @@ pub(super) fn text_bg_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGro
     )
 }
 
-/// The uniform, the surface and its sampler, and the mask that covers it.
+/// The GPU gradient colour-stop storage buffer read by analytic gradients.
+pub(super) fn gradient_stops_bg_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(
+        &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Buffer {
+                ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: {
+                    let size = super::GRADIENT_STOP_SIZE;
+                    (size > 0).then_some(size)
+                },
+            },
+            count: None,
+        }])
+        .with_label("ui_gradient_stops_bg"),
+    )
+}
+
+/// The uniform, the surface and its sampler, the mask or backdrop, and the
+/// gradient-stop storage buffer for analytic gradient masks.
 pub(super) fn composite_bg_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(
         &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
@@ -105,6 +126,19 @@ pub(super) fn composite_bg_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::Bi
                     sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
                     view_dimension: acacia_rhi::TextureViewDimension::D2,
                     multisampled: false,
+                },
+                count: None,
+            },
+            acacia_rhi::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: {
+                        let size = super::GRADIENT_STOP_SIZE;
+                        (size > 0).then_some(size)
+                    },
                 },
                 count: None,
             },

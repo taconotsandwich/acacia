@@ -37,7 +37,7 @@ const MODES: [(UiBlendMode, [u8; 3], [u8; 3]); 17] = [
 ];
 
 fn rect(list: &mut UiDrawList, position: [f32; 2], [r, g, b]: [u8; 3]) {
-    let color = acacia_ui_paint::srgb_to_linear([r, g, b, 255].map(|byte| f32::from(byte) / 255.0));
+    let color = [r, g, b, 255].map(|byte| f32::from(byte) / 255.0);
     list.batches.push(UiBatch {
         kind: BatchKind::Rect,
         instance_start: list.rect_instances.len() as u32,
@@ -140,5 +140,72 @@ fn a_blend_lands_alike_in_every_target_it_composites_into() {
             assert_pixel(&pixels, [28, 28], opaque(overlap), 2);
             assert_pixel(&pixels, [20, 28], opaque(BACKDROP), 2);
         }
+    }
+}
+
+#[test]
+fn css_srgb_filters_and_backdrop_blends_match_on_srgb_targets() {
+    use acacia_ui_paint::UiColorMatrix;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (mode, overlap, _) in [MODES[3], MODES[9], MODES[10], MODES[14]] {
+        let pixels = render_in(
+            &gpu,
+            blended(mode, false),
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+            CanvasMode::Overlay,
+        );
+        assert_pixel(&pixels, [28, 28], opaque(overlap), 2);
+        assert_pixel(&pixels, [20, 28], opaque(BACKDROP), 2);
+    }
+
+    for format in [
+        acacia_rhi::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+    ] {
+        let mut list = UiDrawList::new();
+        rect(&mut list, [8.0, 16.0], [200, 100, 50]);
+        let layer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+        list.layers.set_chain(
+            layer,
+            vec![
+                UiEffect::ColorMatrix(UiColorMatrix::invert(1.0)),
+                UiEffect::ColorMatrix(UiColorMatrix::sepia(1.0)),
+                UiEffect::ColorMatrix(UiColorMatrix::hue_rotate((90.0_f32).to_radians())),
+            ],
+        );
+        list.layers.grow(layer, [8.0, 16.0, 24.0, 24.0]);
+        list.layers.close(layer, 1);
+
+        let out = super::pixel(&render_in(&gpu, list, format, CanvasMode::Overlay), [16, 24]);
+        let mut expected = [200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0];
+        for matrix in [
+            UiColorMatrix::invert(1.0).color,
+            UiColorMatrix::sepia(1.0).color,
+            UiColorMatrix::hue_rotate((90.0_f32).to_radians()).color,
+        ] {
+            expected = [
+                (matrix[0][0] * expected[0] + matrix[0][1] * expected[1] + matrix[0][2] * expected[2] + matrix[0][3])
+                    .clamp(0.0, 1.0),
+                (matrix[1][0] * expected[0] + matrix[1][1] * expected[1] + matrix[1][2] * expected[2] + matrix[1][3])
+                    .clamp(0.0, 1.0),
+                (matrix[2][0] * expected[0] + matrix[2][1] * expected[1] + matrix[2][2] * expected[2] + matrix[2][3])
+                    .clamp(0.0, 1.0),
+            ];
+        }
+        let expected_u8 = [
+            (expected[0] * 255.0).round() as u8,
+            (expected[1] * 255.0).round() as u8,
+            (expected[2] * 255.0).round() as u8,
+            255,
+        ];
+        assert!(
+            out.iter()
+                .zip(expected_u8)
+                .all(|(actual, want)| actual.abs_diff(want) <= 3),
+            "{format:?}: expected {expected_u8:?}, got {out:?}"
+        );
     }
 }

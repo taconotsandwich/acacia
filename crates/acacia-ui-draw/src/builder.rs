@@ -261,17 +261,32 @@ impl DrawListBuilder {
         self.draw_list.batches.len()
     }
 
-    pub(super) fn push_shadow(&mut self, shadow: UiShadowInstance) {
+    pub(super) fn push_shadow_with_extra(
+        &mut self,
+        shadow: UiShadowInstance,
+        extra: Option<acacia_ui_paint::UiShadowExtra>,
+    ) {
         let bounds = [shadow.position[0], shadow.position[1], shadow.size[0], shadow.size[1]];
         // An isolated effect must retain the halo outside the element's box.
         self.grow_layers_by_instances(bounds);
         self.ensure_batch(BatchKind::Shadow);
+        if let Some(extra) = extra {
+            let index = self.draw_list.shadow_instances.len();
+            self.draw_list.shadow_extras.insert(index, extra);
+        }
         self.draw_list.shadow_instances.push(shadow);
     }
 
     pub(super) fn push_path_vertex(&mut self, vertex: acacia_ui_paint::UiPathVertex) {
         self.ensure_batch(BatchKind::Path);
         self.draw_list.path_vertices.push(vertex);
+    }
+
+    pub(super) fn push_linear_path_vertex(&mut self, vertex: acacia_ui_paint::UiPathVertex) {
+        self.ensure_batch(BatchKind::Path);
+        let index = self.draw_list.path_vertices.len();
+        self.draw_list.path_vertices.push(vertex);
+        self.draw_list.linear_path_vertices.insert(index);
     }
 
     pub(super) fn push_rect(&mut self, rect: UiRectInstance) {
@@ -309,8 +324,12 @@ impl DrawListBuilder {
         self.push_rect(rect);
     }
 
-    pub(super) fn push_image(&mut self, image: UiImageInstance) {
+    pub(super) fn push_image_with_radii(&mut self, image: UiImageInstance, corner_radii: [[f32; 2]; 4]) {
         self.ensure_image_batch(&image.source, image.sampler);
+        if corner_radii.iter().any(|&[rx, ry]| rx > 0.0 && ry > 0.0) {
+            let index = self.draw_list.image_instances.len();
+            self.draw_list.image_corner_radii.insert(index, corner_radii);
+        }
         self.draw_list
             .image_instances
             .push(acacia_ui_paint::UiImageDrawInstance {
@@ -453,26 +472,40 @@ impl DrawListBuilder {
         }
     }
 
-    /// Close the last batch and hand over the draw list, rasterizing every
-    /// gradient it collected into `ramps` on the way out.
+    /// Close the last batch and pack gradient colour stops into the draw list's
+    /// shared stop table on the way out.
     ///
-    /// Two elements whose stops agree get the same row, however differently
-    /// their colour lines run, so a list repeating one gradient rasterizes it
-    /// once.
-    pub(super) fn finish(mut self, ramps: &mut UiGradientRamps) -> UiDrawList {
+    /// Two elements whose normalized stops match share the same range in
+    /// `gradient_stops`, however differently their colour lines run.
+    pub(super) fn finish(mut self) -> UiDrawList {
         self.flush_active();
-        self.draw_list.gradient_instances = self
-            .gradient_sources
-            .iter()
-            .map(|quad| UiGradientDrawInstance {
+        let mut ranges: HashMap<Box<[u8]>, (u32, u32)> = HashMap::new();
+        for quad in &self.gradient_sources {
+            let key = quad.gradient.stops_key();
+            let (stop_start, stop_count) = if let Some(&range) = ranges.get(&key) {
+                range
+            } else {
+                let start = self.draw_list.gradient_stops.len() as u32;
+                let stops = quad.gradient.stops();
+                let count = stops.len() as u32;
+                self.draw_list
+                    .gradient_stops
+                    .extend(stops.iter().copied().map(UiGradientStopGpu::from));
+                ranges.insert(key, (start, count));
+                (start, count)
+            };
+            self.draw_list.gradient_instances.push(UiGradientDrawInstance {
                 position: quad.position,
                 size: quad.size,
                 corner_radii: quad.corner_radii,
                 color: quad.color,
                 geometry: quad.gradient.geometry(),
-                ramp_row: ramps.row(&quad.gradient),
-            })
-            .collect();
+                stop_start,
+                stop_count,
+                repeating: quad.gradient.is_repeating(),
+                color_space: quad.gradient.color_space(),
+            });
+        }
         self.draw_list
     }
 }

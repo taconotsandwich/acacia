@@ -66,4 +66,31 @@ impl super::UiGpuBuffers {
         };
         frame.path.upload(gpu, pipeline, view, vertices)
     }
+
+    pub fn upload_draw_list_paths(
+        &mut self,
+        gpu: &GpuDevice,
+        pipeline: &UiPipelineRes,
+        vertices: &[UiPathVertex],
+        linear_indices: &std::collections::HashSet<usize>,
+    ) -> Result<(), GpuError> {
+        if linear_indices.is_empty() {
+            return self.upload_path_vertices(gpu, pipeline, vertices);
+        }
+        let encoded: Vec<UiPathVertex> = vertices
+            .iter()
+            .enumerate()
+            .map(|(index, &vertex)| {
+                if linear_indices.contains(&index) {
+                    UiPathVertex {
+                        color: crate::color::linear_to_srgb(vertex.color),
+                        ..vertex
+                    }
+                } else {
+                    vertex
+                }
+            })
+            .collect();
+        self.upload_path_vertices(gpu, pipeline, &encoded)
+    }
 }

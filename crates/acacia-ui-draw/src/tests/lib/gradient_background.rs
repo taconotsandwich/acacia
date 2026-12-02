@@ -95,10 +95,10 @@ fn opacity_multiplies_into_the_colour_a_gradient_samples_with() {
     assert_eq!(painted[0].color, [1.0, 1.0, 1.0, 0.5]);
 }
 
-/// A ramp records the colours and nothing else, so two elements whose stops
-/// agree share one rasterized row however differently their colour lines run.
+/// Two elements whose stops agree share one stop slice in `gradient_stops`
+/// however differently their colour lines run.
 #[test]
-fn two_elements_with_the_same_colours_share_one_ramp() {
+fn two_elements_with_the_same_colours_share_one_stop_range() {
     let doc = panels_doc(&format!(
         r#"<div style="width: 70px; background-image: {TO_RIGHT};"></div>
 <div style="width: 120px; background-image: linear-gradient(to bottom, rgb(255, 0, 0), rgb(0, 0, 255));"></div>"#
@@ -109,13 +109,14 @@ fn two_elements_with_the_same_colours_share_one_ramp() {
     let painted = painted_gradients(&world);
     assert_eq!(painted.len(), 2, "two gradients: {painted:?}");
     assert_eq!(
-        painted[0].ramp_row, painted[1].ramp_row,
-        "the same colours are the same ramp"
+        (painted[0].stop_start, painted[0].stop_count),
+        (painted[1].stop_start, painted[1].stop_count),
+        "the same colours share one slice of the stop buffer"
     );
     assert_eq!(
-        world.resource::<acacia_ui_paint::UiGradientRamps>().len(),
-        1,
-        "so only one row was rasterized"
+        world.resource::<UiDrawList>().gradient_stops.len(),
+        2,
+        "so only one stop range was emitted"
     );
     assert_ne!(
         painted[0].geometry, painted[1].geometry,
@@ -124,9 +125,8 @@ fn two_elements_with_the_same_colours_share_one_ramp() {
 }
 
 /// A stop written in pixels is a fraction of a colour line the box decides the
-/// length of, so the same declaration in two differently sized boxes is two
-/// different sets of colours -- and the same declaration in two boxes of one
-/// size is one.
+/// length of, so the same declaration in two differently sized boxes gives two
+/// different stop slices -- and in two boxes of one size shares one.
 #[test]
 fn a_pixel_stop_is_resolved_against_the_box_it_paints() {
     let banded = "linear-gradient(to right, rgb(255, 0, 0) 35px, rgb(0, 0, 255) 35px)";
@@ -141,16 +141,13 @@ fn a_pixel_stop_is_resolved_against_the_box_it_paints() {
     let painted = painted_gradients(&world);
     assert_eq!(painted.len(), 3, "three gradients: {painted:?}");
     assert_eq!(
-        painted[0].ramp_row, painted[2].ramp_row,
+        (painted[0].stop_start, painted[0].stop_count),
+        (painted[2].stop_start, painted[2].stop_count),
         "two boxes of one width resolve the same stop the same way"
     );
     assert_ne!(
-        painted[0].ramp_row, painted[1].ramp_row,
+        (painted[0].stop_start, painted[0].stop_count),
+        (painted[1].stop_start, painted[1].stop_count),
         "a wider box puts the band somewhere else"
-    );
-    assert_eq!(
-        world.resource::<acacia_ui_paint::UiGradientRamps>().len(),
-        2,
-        "so two rows were rasterized, not three and not one"
     );
 }

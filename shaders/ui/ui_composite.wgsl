@@ -37,6 +37,13 @@ struct UiComposite {
     color_b: vec4<f32>,
     // (alpha multiplier, mask mode, blend mode, unused).
     params: vec4<f32>,
+    // Analytic gradient mask parameters when `mask_gradient_stops.y > 0u`.
+    mask_gradient_line: vec4<f32>,
+    mask_gradient_size: vec2<f32>,
+    mask_gradient_kind: u32,
+    mask_gradient_repeating: u32,
+    // (stop_start, stop_count, color_space, unused).
+    mask_gradient_stops: vec4<u32>,
 }
 
 @group(0) @binding(0) var<uniform> composite: UiComposite;
@@ -46,6 +53,7 @@ struct UiComposite {
 // backdrop a blend reads. A pass that reads none of them binds its own surface
 // here and never reads it, so one layout serves them all.
 @group(0) @binding(3) var mask_texture: texture_2d<f32>;
+@group(0) @binding(4) var<storage, read> gradient_stops: array<UiGradientStop>;
 
 const MASK_ALPHA: f32 = 1.0;
 const MASK_LUMINANCE: f32 = 2.0;
@@ -82,6 +90,58 @@ fn vs_capture(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     return out;
 }
 
+fn sample_gradient_stops(along: f32, start: u32, count: u32, repeating: u32, color_space: u32) -> vec4<f32> {
+    if count == 0u {
+        return vec4<f32>(0.0);
+    }
+    let first = gradient_stops[start];
+    if count == 1u {
+        return vec4<f32>(srgb_to_linear(first.color.rgb), first.color.a);
+    }
+    let last = gradient_stops[start + count - 1u];
+    var t = along;
+    if repeating != 0u {
+        let period = last.offset - first.offset;
+        if period <= 1e-6 {
+            return vec4<f32>(srgb_to_linear(last.color.rgb), last.color.a);
+        }
+        t = first.offset + fract((along - first.offset) / period) * period;
+    } else {
+        t = clamp(along, first.offset, last.offset);
+    }
+    if t < first.offset {
+        return vec4<f32>(srgb_to_linear(first.color.rgb), first.color.a);
+    }
+    if t >= last.offset {
+        return vec4<f32>(srgb_to_linear(last.color.rgb), last.color.a);
+    }
+    for (var i = 0u; i + 1u < count; i = i + 1u) {
+        let s0 = gradient_stops[start + i];
+        let s1 = gradient_stops[start + i + 1u];
+        if t < s1.offset && s1.offset > s0.offset {
+            let u = (t - s0.offset) / (s1.offset - s0.offset);
+            return gradient_interpolate_linear(s0.color, s1.color, u, color_space);
+        }
+    }
+    return vec4<f32>(srgb_to_linear(last.color.rgb), last.color.a);
+}
+
+fn from_target_rgb(rgb: vec3<f32>) -> vec3<f32> {
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    return rgb;
+#else
+    return linear_to_srgb(rgb);
+#endif
+}
+
+fn to_target_rgb(srgb: vec3<f32>) -> vec3<f32> {
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    return srgb;
+#else
+    return srgb_to_linear(srgb);
+#endif
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let blend = u32(composite.params.z);
@@ -92,32 +152,48 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var alpha = texel.a * composite.params.x;
     let mode = composite.params.y;
     if (mode >= MASK_ALPHA) {
-        let mask = textureSampleLevel(mask_texture, layer_sampler, in.mask_uv, 0.0);
+        var mask = vec4<f32>(0.0);
+        if (composite.mask_gradient_stops.y > 0u) {
+            let mask_pos = in.mask_uv * composite.mask_gradient_size;
+            let along = gradient_position_along_line(
+                mask_pos,
+                composite.mask_gradient_line.xy,
+                composite.mask_gradient_line.zw,
+                composite.mask_gradient_kind,
+            );
+            mask = sample_gradient_stops(
+                along,
+                composite.mask_gradient_stops.x,
+                composite.mask_gradient_stops.y,
+                composite.mask_gradient_repeating,
+                composite.mask_gradient_stops.z,
+            );
+        } else {
+            mask = textureSampleLevel(mask_texture, layer_sampler, in.mask_uv, 0.0);
+        }
         if (mode >= MASK_LUMINANCE) {
             alpha = alpha * dot(mask.rgb, LUMA) * mask.a;
         } else {
             alpha = alpha * mask.a;
         }
     }
-    // The transform is stated about the layer's colour, so the coverage comes
-    // out of it first and goes back in at the end.
-    let straight = texel.rgb / max(texel.a, 0.0001);
+    // CSS filter color matrices and mix-blend-modes operate on straight sRGB.
+    let straight_target = clamp(texel.rgb / max(texel.a, 0.0001), vec3<f32>(0.0), vec3<f32>(1.0));
+    let straight = from_target_rgb(straight_target);
     let transformed = vec3<f32>(
         dot(composite.color_r.rgb, straight) + composite.color_r.a,
         dot(composite.color_g.rgb, straight) + composite.color_g.a,
         dot(composite.color_b.rgb, straight) + composite.color_b.a,
     );
     var color = clamp(transformed, vec3<f32>(0.0), vec3<f32>(1.0));
-    // A blend that reads the backdrop finds it bound in the mask's place, over
-    // the same corner of the same size of surface as the layer. Where the
-    // backdrop is only partly there, so is the blend: the specification's
-    // (1 - ab) Cs + ab B(Cb, Cs), which OVER then lays down like any colour.
     if (reads_backdrop(blend)) {
         let below = textureSampleLevel(mask_texture, layer_sampler, in.uv, 0.0);
-        let backdrop = clamp(below.rgb / max(below.a, 0.0001), vec3<f32>(0.0), vec3<f32>(1.0));
+        let backdrop_target = clamp(below.rgb / max(below.a, 0.0001), vec3<f32>(0.0), vec3<f32>(1.0));
+        let backdrop = from_target_rgb(backdrop_target);
         color = mix(color, blended(blend, backdrop, color), below.a);
     }
-    return place(blend, vec4<f32>(color * alpha, alpha));
+    let out_rgb = to_target_rgb(color);
+    return place(blend, vec4<f32>(out_rgb * alpha, alpha));
 }
 
 // Emptying a surface before the layer draws into it.

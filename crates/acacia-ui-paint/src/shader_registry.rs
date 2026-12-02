@@ -76,15 +76,14 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         includes: UI_INCLUDES,
         define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
-    // A layer surface is allocated in the target's own format, so putting one
-    // back is a copy of bytes that are already encoded the way the target wants
-    // them. There is nothing for an sRGB variant to encode.
+    // Compositing decodes sampled linear surfaces into CSS sRGB for filters
+    // and blend modes unless the target format already holds encoded sRGB.
     ShaderVariantSet {
         name: "ui_composite",
         root_path: "shaders/ui/ui_composite.wgsl",
         root_source: UI_COMPOSITE,
         includes: UI_INCLUDES,
-        define_sets: &[&[]],
+        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     // A clip mask writes no colour at all, so there is nothing about it that
     // could depend on how the target encodes one.

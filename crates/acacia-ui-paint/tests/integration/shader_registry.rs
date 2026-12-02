@@ -16,9 +16,9 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // Images have packed and planar variants for both target encodings;
-    // five other primitives have two variants, and composites and masks one.
-    assert_eq!(total, 16);
+    // Images have 4 variants; all other color primitives + composites have 2,
+    // and clip masks have 1.
+    assert_eq!(total, 17);
 }
 
 #[test]

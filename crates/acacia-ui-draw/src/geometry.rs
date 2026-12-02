@@ -84,7 +84,8 @@ pub(super) fn emit_node_geometry_with_opacity(
         if shape_width <= 0.0 || shape_height <= 0.0 {
             continue;
         }
-        let expand = shadow.spread_radius + shadow.blur_radius;
+        // Gaussian blur falls off cleanly by 3 * sigma = 1.5 * blur_radius.
+        let expand = shadow.spread_radius + 1.5 * shadow.blur_radius.max(0.0);
         let sx = layout.x + shadow.offset_x - expand;
         let sy = layout.y + shadow.offset_y - expand;
         let sw = layout.width + 2.0 * expand;
@@ -92,7 +93,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.shadows.push(UiShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
-            color: linear_rgba(sc, opacity),
+            color: srgb_rgba(sc, opacity),
             corner_radius: spread_shadow_radius(shadow_corner_radius, shadow.spread_radius)
                 .min(shape_width * 0.5)
                 .min(shape_height * 0.5),
@@ -113,7 +114,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.rects.push(UiRectInstance::fill(
             [background.rect.x, background.rect.y],
             [background.rect.width, background.rect.height],
-            linear_rgba(bg, opacity),
+            srgb_rgba(bg, opacity),
             background.corner_radii,
         ));
     }
@@ -184,25 +185,24 @@ pub(super) fn emit_node_geometry_with_opacity(
     // clip is pushed.
     push_outline(style, layout, opacity, corner_radii, &mut geo.outline_rects);
 
-    // Inset box shadows (rendered inside the element, after background/borders)
-    for shadow in style.box_shadow.iter().rev() {
-        if !shadow.inset {
-            continue;
+    // Inset box shadows (rendered inside the element's padding-box, after background/borders)
+    let (pad_rect, pad_radii) =
+        inset_padding_box(style, [layout.x, layout.y, layout.width, layout.height], corner_radii);
+    if pad_rect[2] > 0.0 && pad_rect[3] > 0.0 {
+        for shadow in style.box_shadow.iter().rev() {
+            if !shadow.inset {
+                continue;
+            }
+            geo.shadows.push(UiShadowInstance {
+                position: [pad_rect[0], pad_rect[1]],
+                size: [pad_rect[2], pad_rect[3]],
+                color: srgb_rgba(shadow.color, opacity),
+                corner_radius: pad_radii[0],
+                blur_radius: shadow.blur_radius,
+                inset: 1.0,
+                _padding: 0.0,
+            });
         }
-        let sc = shadow.color;
-        let sx = layout.x + shadow.offset_x;
-        let sy = layout.y + shadow.offset_y;
-        let sw = layout.width;
-        let sh = layout.height;
-        geo.shadows.push(UiShadowInstance {
-            position: [sx, sy],
-            size: [sw, sh],
-            color: linear_rgba(sc, opacity),
-            corner_radius: shadow_corner_radius,
-            blur_radius: shadow.blur_radius,
-            inset: 1.0,
-            _padding: 0.0,
-        });
     }
 
     if let Some(shaped) = shaped {
@@ -219,6 +219,144 @@ pub(super) fn emit_node_geometry_with_opacity(
     }
 
     geo
+}
+
+fn inset_padding_box(style: &ComputedStyle, border_box: [f32; 4], corner_radii: [f32; 4]) -> ([f32; 4], [f32; 4]) {
+    let bw = sides_px(&style.border_width, border_box[2], border_box[3]);
+    let pad_rect = [
+        border_box[0] + bw[3],
+        border_box[1] + bw[0],
+        (border_box[2] - bw[1] - bw[3]).max(0.0),
+        (border_box[3] - bw[0] - bw[2]).max(0.0),
+    ];
+    let pad_radii = [
+        (corner_radii[0] - bw[0].max(bw[3])).max(0.0),
+        (corner_radii[1] - bw[0].max(bw[1])).max(0.0),
+        (corner_radii[2] - bw[2].max(bw[1])).max(0.0),
+        (corner_radii[3] - bw[2].max(bw[3])).max(0.0),
+    ];
+    (pad_rect, pad_radii)
+}
+
+fn shadow_extra_for_box(
+    style: &ComputedStyle,
+    border_box: [f32; 4],
+    shadow: &acacia_ui_style::BoxShadow,
+) -> acacia_ui_paint::UiShadowExtra {
+    let border_radii = constrained_corner_radii(style, border_box[2], border_box[3]);
+    if !shadow.inset {
+        let shape_w = (border_box[2] + 2.0 * shadow.spread_radius).max(0.0);
+        let shape_h = (border_box[3] + 2.0 * shadow.spread_radius).max(0.0);
+        let shadow_radii = border_radii.map(|r| {
+            spread_shadow_radius(r, shadow.spread_radius)
+                .min(0.5 * shape_w)
+                .min(0.5 * shape_h)
+        });
+        acacia_ui_paint::UiShadowExtra {
+            shape_rect: [
+                border_box[0] + shadow.offset_x - shadow.spread_radius,
+                border_box[1] + shadow.offset_y - shadow.spread_radius,
+                shape_w,
+                shape_h,
+            ],
+            shadow_radii,
+            clip_rect: border_box,
+            clip_radii: border_radii,
+        }
+    } else {
+        let (pad_rect, pad_radii) = inset_padding_box(style, border_box, border_radii);
+        shadow_extra_for_inset_pad(pad_rect, pad_radii, shadow)
+    }
+}
+
+fn shadow_extra_for_inset_pad(
+    pad_rect: [f32; 4],
+    pad_radii: [f32; 4],
+    shadow: &acacia_ui_style::BoxShadow,
+) -> acacia_ui_paint::UiShadowExtra {
+    let open_w = (pad_rect[2] - 2.0 * shadow.spread_radius).max(0.0);
+    let open_h = (pad_rect[3] - 2.0 * shadow.spread_radius).max(0.0);
+    let shadow_radii = pad_radii.map(|r| {
+        spread_shadow_radius(r, -shadow.spread_radius)
+            .min(0.5 * open_w)
+            .min(0.5 * open_h)
+    });
+    acacia_ui_paint::UiShadowExtra {
+        shape_rect: [
+            pad_rect[0] + shadow.offset_x + shadow.spread_radius,
+            pad_rect[1] + shadow.offset_y + shadow.spread_radius,
+            open_w,
+            open_h,
+        ],
+        shadow_radii,
+        clip_rect: pad_rect,
+        clip_radii: pad_radii,
+    }
+}
+
+fn shadow_extras_for_replay(
+    style: &ComputedStyle,
+    layout: &acacia_core::Rect,
+    shadows: &[UiShadowInstance],
+) -> Vec<Option<acacia_ui_paint::UiShadowExtra>> {
+    if shadows.is_empty() || style.box_shadow.is_empty() {
+        return vec![None; shadows.len()];
+    }
+    let border_box = [layout.x, layout.y, layout.width, layout.height];
+    let border_radii = constrained_corner_radii(style, border_box[2], border_box[3]);
+    let (pad_rect, _) = inset_padding_box(style, border_box, border_radii);
+
+    let active_outset: Vec<&acacia_ui_style::BoxShadow> = style
+        .box_shadow
+        .iter()
+        .rev()
+        .filter(|s| {
+            !s.inset && layout.width + 2.0 * s.spread_radius > 0.0 && layout.height + 2.0 * s.spread_radius > 0.0
+        })
+        .collect();
+    let active_inset: Vec<&acacia_ui_style::BoxShadow> = if pad_rect[2] > 0.0 && pad_rect[3] > 0.0 {
+        style.box_shadow.iter().rev().filter(|s| s.inset).collect()
+    } else {
+        Vec::new()
+    };
+
+    if shadows.len() == active_outset.len() + active_inset.len() {
+        return active_outset
+            .into_iter()
+            .chain(active_inset)
+            .map(|spec| Some(shadow_extra_for_box(style, border_box, spec)))
+            .collect();
+    }
+
+    let outset_specs: Vec<&acacia_ui_style::BoxShadow> = style.box_shadow.iter().rev().filter(|s| !s.inset).collect();
+    let inset_specs: Vec<&acacia_ui_style::BoxShadow> = style.box_shadow.iter().rev().filter(|s| s.inset).collect();
+    let mut outset_idx = 0usize;
+    let mut inset_idx = 0usize;
+    shadows
+        .iter()
+        .map(|s| {
+            if s.inset <= 0.5 && !outset_specs.is_empty() {
+                let spec = outset_specs[outset_idx % outset_specs.len()];
+                outset_idx += 1;
+                let expand = spec.spread_radius + 1.5 * spec.blur_radius.max(0.0);
+                let recovered = [
+                    s.position[0] - spec.offset_x + expand,
+                    s.position[1] - spec.offset_y + expand,
+                    (s.size[0] - 2.0 * expand).max(0.0),
+                    (s.size[1] - 2.0 * expand).max(0.0),
+                ];
+                Some(shadow_extra_for_box(style, recovered, spec))
+            } else if s.inset > 0.5 && !inset_specs.is_empty() {
+                let spec = inset_specs[inset_idx % inset_specs.len()];
+                inset_idx += 1;
+                let pad = [s.position[0], s.position[1], s.size[0], s.size[1]];
+                let pad_radii = constrained_corner_radii(style, pad[2], pad[3]);
+                Some(shadow_extra_for_inset_pad(pad, pad_radii, spec))
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 fn spread_shadow_radius(radius: f32, spread: f32) -> f32 {
@@ -258,7 +396,7 @@ pub(super) fn append_shaped_text(
     {
         // Every line's hard shadow goes in before any line's glyphs, so a
         // shadow cast down onto the next line stays behind that line's text.
-        let shadow = linear_rgba(color, opacity);
+        let shadow = srgb_rgba(color, opacity);
         for line in &shaped.lines {
             let origin = LineOrigin {
                 x: layout.x + text_offset_x(line) + x,
@@ -272,7 +410,7 @@ pub(super) fn append_shaped_text(
     if let Some(shadow) = blurred
         && !all_opaque
     {
-        let shadow_rgba = linear_rgba(shadow.color.resolve(color), opacity);
+        let shadow_rgba = srgb_rgba(shadow.color.resolve(color), opacity);
         if shadow_rgba[3] > 0.0 {
             let caster_color = [shadow_rgba[0], shadow_rgba[1], shadow_rgba[2], 1.0];
             let shadow_first = geo.text.len();
@@ -385,7 +523,7 @@ fn append_decorations(
         lines: style.text_decoration_line,
         style: style.text_decoration_style,
         thickness: style.text_decoration_thickness,
-        color: linear_rgba(style.text_decoration_color.resolve(color), opacity),
+        color: srgb_rgba(style.text_decoration_color.resolve(color), opacity),
     };
     for run in &line.decorations {
         let x = layout.x + text_offset_x + run.x;
@@ -433,13 +571,28 @@ pub(super) fn replay_outline_with_opacity(geo: &NodeGeometry, builder: &mut Draw
 /// multiplying every instance's alpha channel by `opacity`. When `opacity`
 /// is 1.0 the multiplication is skipped, avoiding needless copies.
 pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilder, opacity: f32) {
+    replay_geometry_with_style(geo, None, builder, opacity);
+}
+
+/// Replay [`NodeGeometry`] with optional node style/layout context so cached
+/// image quads keep their resolved `border-radius` / `background-clip` radii.
+pub(super) fn replay_geometry_with_style(
+    geo: &NodeGeometry,
+    style_box: Option<(&ComputedStyle, &acacia_core::Rect)>,
+    builder: &mut DrawListBuilder,
+    opacity: f32,
+) {
     let apply = (opacity - 1.0).abs() > f32::EPSILON;
-    for s in &geo.shadows {
+    let shadow_extras = style_box.map(|(style, layout)| shadow_extras_for_replay(style, layout, &geo.shadows));
+    for (index, s) in geo.shadows.iter().enumerate() {
         let mut s = *s;
         if apply {
             s.color[3] *= opacity;
         }
-        builder.push_shadow(s);
+        let extra = shadow_extras
+            .as_ref()
+            .and_then(|extras| extras.get(index).copied().flatten());
+        builder.push_shadow_with_extra(s, extra);
     }
     for (index, r) in geo.rects.iter().enumerate() {
         let mut r = *r;
@@ -460,12 +613,42 @@ pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut Dra
         }
         builder.push_gradient(g);
     }
+    let style_radii = style_box.map(|(style, layout)| {
+        let border = constrained_corner_radii(style, layout.width, layout.height);
+        let bg = background_paint_box(style, layout, border);
+        (style, layout, border, bg)
+    });
     for i in &geo.images {
         let mut i = i.clone();
         if apply {
             i.instance.color[3] *= opacity;
         }
-        builder.push_image(i);
+        let radii = if let Some((style, layout, border, ref bg)) = style_radii {
+            let corner_radii = match i.placement {
+                UiImagePlacement::Background(_) => {
+                    if (i.instance.size[0] - bg.rect.width).abs() < 0.01
+                        && (i.instance.size[1] - bg.rect.height).abs() < 0.01
+                    {
+                        bg.corner_radii
+                    } else {
+                        constrained_corner_radii(style, i.instance.size[0], i.instance.size[1])
+                    }
+                }
+                UiImagePlacement::Object(_) | UiImagePlacement::Authored => {
+                    if (i.instance.size[0] - layout.width).abs() < 0.01
+                        && (i.instance.size[1] - layout.height).abs() < 0.01
+                    {
+                        border
+                    } else {
+                        constrained_corner_radii(style, i.instance.size[0], i.instance.size[1])
+                    }
+                }
+            };
+            corner_radii.map(|r| [r; 2])
+        } else {
+            [[0.0; 2]; 4]
+        };
+        builder.push_image_with_radii(i, radii);
     }
     for ns in &geo.nine_slices {
         if apply {
@@ -480,6 +663,7 @@ pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut Dra
     }
     for (index, r) in geo.control_rects.iter().enumerate() {
         let mut r = *r;
+        r.color = acacia_ui_paint::linear_to_srgb(r.color);
         if apply {
             r.color[3] *= opacity;
         }
@@ -596,7 +780,7 @@ pub(super) fn emit_borders_to_geo(
     }
 
     let bc = &style.border_color;
-    let side_color = |c: acacia_core::Color| linear_rgba(c, opacity);
+    let side_color = |c: acacia_core::Color| srgb_rgba(c, opacity);
     let ct = side_color(bc.top);
     let cr = side_color(bc.right);
     let cb = side_color(bc.bottom);

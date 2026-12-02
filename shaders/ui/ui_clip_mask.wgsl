@@ -23,11 +23,15 @@ struct UiClipView {
 
 // A shape, in canvas pixels.
 struct UiClipMask {
-    // The bounding box: origin then size. The quad covers this.
+    // Canvas-space quad bounding box: origin then size. `vs_mask` covers this.
     rect: vec4<f32>,
+    // Local-space shape bounding box tested after `inverse` maps `canvas`.
+    shape_rect: vec4<f32>,
     // Four horizontal/vertical corner radii; an ellipse uses the first pair.
     radii_x: vec4<f32>,
     radii_y: vec4<f32>,
+    // Maps canvas pixels back into local shape space (column-major).
+    inverse: mat4x4<f32>,
     // (kind, polygon point count, even-odd, first vertex).
     params: vec4<u32>,
 }
@@ -36,6 +40,7 @@ struct UiClipMask {
 @group(0) @binding(1) var<uniform> mask: UiClipMask;
 @group(0) @binding(2) var<storage, read> mask_points: array<vec2<f32>>;
 
+const KIND_RECT: u32 = 0u;
 const KIND_ROUNDED_RECT: u32 = 1u;
 const KIND_ELLIPSE: u32 = 2u;
 const KIND_POLYGON: u32 = 3u;
@@ -65,7 +70,12 @@ fn fs_mask(in: MaskOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 0.0);
 }
 
-fn mask_contains(point: vec2<f32>) -> bool {
+fn mask_contains(canvas_point: vec2<f32>) -> bool {
+    let projected = mask.inverse * vec4<f32>(canvas_point, 0.0, 1.0);
+    if (projected.w <= 0.0) {
+        return false;
+    }
+    let point = projected.xy / projected.w;
     let kind = mask.params.x;
     if (kind >= KIND_POLYGON) {
         return polygon_contains(point);
@@ -73,11 +83,14 @@ fn mask_contains(point: vec2<f32>) -> bool {
     if (kind >= KIND_ELLIPSE) {
         return ellipse_contains(point);
     }
-    return rounded_rect_contains(point);
+    if (kind >= KIND_ROUNDED_RECT) {
+        return rounded_rect_contains(point);
+    }
+    return rect_contains(point);
 }
 
 fn rect_contains(point: vec2<f32>) -> bool {
-    let rect = mask.rect;
+    let rect = mask.shape_rect;
     return rect.z > 0.0 && rect.w > 0.0
         && point.x >= rect.x && point.x <= rect.x + rect.z
         && point.y >= rect.y && point.y <= rect.y + rect.w;
@@ -95,7 +108,7 @@ fn rounded_rect_contains(point: vec2<f32>) -> bool {
     if (!rect_contains(point)) {
         return false;
     }
-    let rect = mask.rect;
+    let rect = mask.shape_rect;
     let rx = mask.radii_x;
     let ry = mask.radii_y;
     let right = rect.x + rect.z;
@@ -120,7 +133,7 @@ fn ellipse_contains(point: vec2<f32>) -> bool {
     if (radii.x <= 0.0 || radii.y <= 0.0) {
         return false;
     }
-    let center = mask.rect.xy + mask.rect.zw * 0.5;
+    let center = mask.shape_rect.xy + mask.shape_rect.zw * 0.5;
     let offset = (point - center) / radii;
     return dot(offset, offset) <= 1.0;
 }

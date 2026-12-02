@@ -47,6 +47,7 @@ impl UiGpuBuffers {
     ) -> Option<acacia_gpu::api::BindGroup> {
         let frame = self.frame();
         let buffer = frame.composite_buffer.as_ref()?;
+        let stops_buffer = frame.gradient_stops_buffer.as_ref()?;
         if index >= frame.composite_capacity {
             return None;
         }
@@ -74,6 +75,10 @@ impl UiGpuBuffers {
                     binding: 3,
                     resource: acacia_gpu::api::BindingResource::TextureView(mask.unwrap_or(view)),
                 },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 4,
+                    resource: stops_buffer.as_entire_binding(),
+                },
             ],
         })
         .ok()
@@ -99,7 +104,7 @@ impl UiGpuBuffers {
         for (slot, shape) in clips.mask_shapes() {
             if let Some(mask) = UiClipMaskUniform::of(shape, points.len() as u32) {
                 masks.push((slot, mask));
-                if let crate::clip::ClipShape::Polygon { points: outline, .. } = shape {
+                if let Some(outline) = shape.polygon_points() {
                     points.extend_from_slice(outline);
                 }
             }
@@ -230,7 +235,7 @@ impl UiGpuBuffers {
     pub fn upload_rect_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiRectInstance],
+        instances: &[UiRectGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.rect, |c| &mut c.rect_bytes)
     }
@@ -238,7 +243,7 @@ impl UiGpuBuffers {
     pub fn upload_shadow_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiShadowInstance],
+        instances: &[UiShadowGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.shadow, |c| &mut c.shadow_bytes)
     }
@@ -265,6 +270,22 @@ impl UiGpuBuffers {
         instances: &[UiGradientGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.gradient, |c| &mut c.gradient_bytes)
+    }
+
+    pub fn upload_gradient_stops(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        stops: &[UiGradientStopGpu],
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let frame = self.frame();
+        let Some(buf) = &frame.gradient_stops_buffer else {
+            return Ok(());
+        };
+        if stops.is_empty() {
+            return Ok(());
+        }
+        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
+        upload_if_changed(gpu, buf, &mut cache.gradient_stops_bytes, bytemuck::cast_slice(stops))
     }
 
     pub fn upload_atlas(

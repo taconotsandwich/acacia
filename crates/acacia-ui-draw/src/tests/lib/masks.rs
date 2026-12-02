@@ -4,7 +4,7 @@
 // to read, and that the mask covers what the subtree drew rather than the box
 // that asked for it.
 
-use acacia_ui_paint::{UiEffect, UiImageSource, UiMaskMode};
+use acacia_ui_paint::{UiEffect, UiImageSource, UiMaskMode, UiMaskSource};
 
 #[test]
 fn an_unmasked_box_is_not_isolated() {
@@ -40,7 +40,7 @@ fn a_masked_subtree_becomes_a_layer_that_names_the_mask() {
     );
 
     let (source, mode) = only_mask(&draw_list);
-    assert_eq!(source, UiImageSource::Asset("cutout.png".to_string()));
+    assert_eq!(source, UiMaskSource::Image(UiImageSource::Asset("cutout.png".to_string())));
     assert_eq!(
         mode,
         UiMaskMode::Alpha,
@@ -94,7 +94,7 @@ fn a_masked_box_the_compositor_is_also_carrying_is_isolated_once() {
     assert_eq!(draw_list.layers.len(), 2, "the root and the masked box");
     assert_eq!(
         only_mask(&draw_list).0,
-        UiImageSource::Asset("cutout.png".to_string()),
+        UiMaskSource::Image(UiImageSource::Asset("cutout.png".to_string())),
     );
 }
 

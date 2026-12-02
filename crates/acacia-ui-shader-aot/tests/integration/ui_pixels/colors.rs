@@ -132,7 +132,6 @@ fn draw(gpu: &GpuDevice, color: usize, effect: &str, format: TextureFormat) -> V
     let mut world = authored(color, effect);
     let list = world.remove_resource::<UiDrawList>().unwrap();
     let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
-    let ramps = world.remove_resource::<UiGradientRamps>().unwrap();
     let mut sources = UiDynamicImageSources::new();
     for batch in &list.batches {
         if let Some(UiImageSource::Dynamic(source)) = batch.image_source {
@@ -141,7 +140,6 @@ fn draw(gpu: &GpuDevice, color: usize, effect: &str, format: TextureFormat) -> V
     }
     render_configured(gpu, list, format, CanvasMode::Overlay, |world| {
         world.insert_resource(entries);
-        world.insert_resource(ramps);
         world.insert_resource(acacia_loader::AssetServer::new());
         let mut resolvers = UiImageResolvers::new();
         resolvers.register(resolve);

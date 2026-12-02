@@ -31,6 +31,7 @@ mod multi_window;
 mod render_textures;
 mod resize;
 mod retained_collections;
+mod rounded_clips_and_borders;
 mod shadows;
 mod small_images;
 mod streaming;

@@ -17,7 +17,7 @@ use acacia_ui_paint::UiPathVertex;
 use lyon_tessellation::path::math::{Point, Transform, vector};
 
 use super::path::{fill_contours, flatten, parse_path};
-use super::{MountedDom, NodeGeometry, UiDocumentStore, linear_rgba};
+use super::{MountedDom, NodeGeometry, UiDocumentStore, srgb_rgba};
 use acacia_ui_mount::mounted::VectorImageSource;
 use acacia_ui_mount::systems::geometry::image_values::ui_object_image_layout;
 
@@ -115,7 +115,7 @@ pub(super) fn append_vector_image(
         } else {
             UiFillRule::NonZero
         };
-        let color = linear_rgba(shape.color, opacity);
+        let color = srgb_rgba(shape.color, opacity);
         match fill_placed(&shape.path, rule, &placement, clip, color) {
             Ok(vertices) => geometry.path_vertices.extend(vertices),
             Err(error) => {

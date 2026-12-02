@@ -297,8 +297,7 @@ fn draw_ui_layer_filter(
     stage: usize,
 ) {
     use acacia_render::filters::{
-        BlurAxis, ColorMatrixSpec, FilterGpu, FilterMask, FilterMaskMode, FilterRegion, SeparableBlurSpec, ShadowSpec,
-        record_color_matrix, record_separable_blur, record_shadow,
+        BlurAxis, FilterGpu, SeparableBlurSpec, ShadowSpec, record_separable_blur, record_shadow,
     };
 
     let Some(plan) = plans.get(index) else {
@@ -348,35 +347,34 @@ fn draw_ui_layer_filter(
             record_separable_blur(ctx, res.gpu, &filters, &slot, targets.format, 1, view, None, &spec)
         }
         UiEffectPass::Color(effect) => {
-            let (Some(filters), Some(gpu_buffers)) =
-                (world.get_resource::<FilterGpu>(), world.get_resource::<UiGpuBuffers>())
-            else {
+            let (Some(pipelines), Some(gpu_buffers)) = (
+                world.get_resource::<UiPipelines>(),
+                world.get_resource::<UiGpuBuffers>(),
+            ) else {
                 return;
             };
-            let slot = gpu_buffers.filter_uniforms.slot(plan.uniform_base + stage + 1);
+            let Some(pipeline_res) = pipelines.for_format(targets.format) else {
+                return;
+            };
+            let slot = plan.uniform_base + stage + 1;
+            let ortho = crate::gpu_buffers::orthographic_2d(plan.surface.0.max(1) as f32, plan.surface.1.max(1) as f32);
+            let dest = [0.0, 0.0, plan.content.0 as f32, plan.content.1 as f32];
+            let mut uniform = UiCompositeUniform::new(ortho, dest, plan.content, plan.surface, effect);
             let extent = [
                 plan.content.0 as f32 / plan.raster_scale[0],
                 plan.content.1 as f32 / plan.raster_scale[1],
             ];
-            let mask_uv = mask_uv_bounds(plan, extent);
-            let mask = effect.mask.as_ref().and_then(|(source, mode)| {
-                let mask_view = gpu_buffers.image_source_view(source)?;
-                let mode = match mode {
-                    crate::layer::UiMaskMode::Alpha => FilterMaskMode::Alpha,
-                    crate::layer::UiMaskMode::Luminance => FilterMaskMode::Luminance,
-                };
-                Some(FilterMask {
-                    view: mask_view,
-                    uv_bounds: mask_uv,
-                    mode,
-                })
-            });
-            let spec = ColorMatrixSpec::ui_layer(
-                effect.color,
-                effect.alpha,
-                FilterRegion::sub_surface(plan.content, plan.surface),
-            );
-            record_color_matrix(ctx, res.gpu, &filters, &slot, targets.format, 1, view, mask, &spec)
+            let mask = mask_view(&gpu_buffers, effect, &mut uniform, plan, extent);
+            let Some(bind_group) = gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, mask) else {
+                return;
+            };
+            let pass = ctx.pass();
+            gpu_buffers.record_composite_at(pass, slot, &uniform);
+            let flavours = pipeline_res.composite.for_blend(acacia_ui_api::UiBlendMode::Normal);
+            pass.set_pipeline(&flavours.plain);
+            pass.set_bind_group(0, &bind_group, &[]);
+            pass.draw(0..6, 0..1);
+            return;
         }
         // The shadow's coverage is the stage just written; what lands on top is
         // the stage before the blur.
@@ -391,7 +389,12 @@ fn draw_ui_layer_filter(
                 return;
             };
             let offset = [offset[0] * plan.raster_scale[0], offset[1] * plan.raster_scale[1]];
-            let spec = ShadowSpec::ui_layer(plan.content, plan.surface, offset, *color);
+            let color = if targets.format.is_srgb() {
+                *color
+            } else {
+                crate::color::linear_to_srgb(*color)
+            };
+            let spec = ShadowSpec::ui_layer(plan.content, plan.surface, offset, color);
             record_shadow(
                 ctx,
                 res.gpu,
@@ -553,14 +556,39 @@ fn mask_view<'a>(
     extent: [f32; 2],
 ) -> Option<&'a acacia_gpu::api::TextureView> {
     uniform.mask_uv = mask_uv_bounds(plan, extent);
-    let mask = effect
-        .mask
-        .as_ref()
-        .and_then(|(source, _)| gpu_buffers.image_source_view(source));
-    if mask.is_none() {
+    let Some((source, _)) = effect.mask.as_ref() else {
         uniform.params[1] = 0.0;
+        return None;
+    };
+    match source {
+        crate::layer::UiMaskSource::Image(image) => {
+            let view = gpu_buffers.image_source_view(image);
+            if view.is_none() {
+                uniform.params[1] = 0.0;
+            }
+            view
+        }
+        crate::layer::UiMaskSource::Gradient(grad_mask) => {
+            if let Some((stop_start, stop_count)) = gpu_buffers.mask_stop_range(&grad_mask.gradient)
+                && stop_count > 0
+            {
+                let line = grad_mask.gradient.geometry().line(grad_mask.size);
+                uniform.mask_gradient_line = [line.origin[0], line.origin[1], line.extent[0], line.extent[1]];
+                uniform.mask_gradient_size = grad_mask.size;
+                uniform.mask_gradient_kind = grad_mask.gradient.geometry().shader_kind();
+                uniform.mask_gradient_repeating = u32::from(grad_mask.gradient.is_repeating());
+                uniform.mask_gradient_stops = [
+                    stop_start,
+                    stop_count,
+                    grad_mask.gradient.color_space().shader_code(),
+                    0,
+                ];
+            } else {
+                uniform.params[1] = 0.0;
+            }
+            None
+        }
     }
-    mask
 }
 
 fn projected_clip_scissor(
