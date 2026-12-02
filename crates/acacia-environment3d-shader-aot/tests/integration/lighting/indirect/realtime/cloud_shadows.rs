@@ -30,7 +30,7 @@ fn qualify(gpu: &GpuDevice) {
             scene.world_mut().resource_mut::<MaterialStore>().insert(
                 card,
                 PbrMaterial {
-                    base_color: [0.8, 0.8, 0.8, 1.0],
+                    base_color: acacia_core::Color::new(0.8, 0.8, 0.8, 1.0),
                     roughness: 1.0,
                     ..Default::default()
                 },

@@ -112,7 +112,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             .as_any()
             .downcast_ref::<PbrMaterial>()
             .unwrap();
-        assert_eq!(sampled.base_color, [0., 0., 0., 1.]);
+        assert_eq!(sampled.base_color, acacia_core::Color::BLACK);
         assert_eq!(sampled.emissive_color, [4., 6., 8.]);
         assert_eq!(
             preview

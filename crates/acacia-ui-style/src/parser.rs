@@ -1,3 +1,4 @@
+use acacia_core::Color;
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape, UiStateId};
 use cssparser::{
     AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind, Parser,

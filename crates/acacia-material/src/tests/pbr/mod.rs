@@ -14,7 +14,7 @@ fn all_lobes_fit_ten_texture_slots() {
 #[test]
 fn default_is_white_pbr() {
     let mat = PbrMaterial::default();
-    assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(mat.base_color, acacia_core::Color::WHITE);
     assert_eq!(mat.metallic, 0.0);
     assert_eq!(mat.roughness, 0.5);
     assert!(mat.albedo_texture.is_none());

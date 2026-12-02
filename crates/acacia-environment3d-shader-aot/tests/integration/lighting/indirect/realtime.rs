@@ -28,7 +28,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
         scene.world_mut().resource_mut::<MaterialStore>().insert(
             material,
             PbrMaterial {
-                base_color: [0.0, 0.0, 0.0, 1.0],
+                base_color: acacia_core::Color::BLACK,
                 emissive_color: [0.0, 0.0, 1.0],
                 emissive_strength: 64.0,
                 ..Default::default()
@@ -144,7 +144,7 @@ fn repaint(scene: &mut LitScene, material: MaterialId, color: Vec3) {
     scene.world_mut().resource_mut::<MaterialStore>().insert(
         material,
         PbrMaterial {
-            base_color: [0.0, 0.0, 0.0, 1.0],
+            base_color: acacia_core::Color::BLACK,
             emissive_color: color.to_array(),
             emissive_strength: 64.0,
             ..Default::default()

@@ -64,7 +64,7 @@ pub fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
         .insert(
             material,
             UnlitMaterial {
-                base_color: [1.0, 0.0, 0.0, 1.0],
+                base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
                 ..Default::default()
             },
         );

@@ -139,7 +139,7 @@ pub fn sprite_sort_key(
     let translucent = matches!(
         atlas.alpha_mode,
         SpriteAlphaEncoding::Premultiplied | SpriteAlphaEncoding::Straight
-    ) && (renderer.color[3] < 1.0 - f32::EPSILON);
+    ) && (renderer.color.a < 1.0 - f32::EPSILON);
     encode(
         renderer.sort_layer,
         translucent,

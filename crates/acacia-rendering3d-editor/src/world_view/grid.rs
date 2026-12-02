@@ -1,6 +1,6 @@
 //! The ground grid the 3D view draws under the world.
 
-use acacia_core::Aabb3D;
+use acacia_core::{Aabb3D, Color};
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -12,9 +12,9 @@ pub const EDITOR_GRID_HALF_EXTENT: f32 = 50.0;
 pub const EDITOR_GRID_LINE_COUNT: i32 = 50;
 pub const EDITOR_GRID_LINE_THICKNESS: f32 = 0.006;
 pub const EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER: f32 = 3.0;
-pub const EDITOR_GRID_MINOR_COLOR: [f32; 4] = [0.28, 0.29, 0.31, 1.0];
-pub const EDITOR_GRID_X_AXIS_COLOR: [f32; 4] = [0.78, 0.22, 0.20, 1.0];
-pub const EDITOR_GRID_Z_AXIS_COLOR: [f32; 4] = [0.20, 0.38, 0.86, 1.0];
+pub const EDITOR_GRID_MINOR_COLOR: Color = Color::new(0.28, 0.29, 0.31, 1.0);
+pub const EDITOR_GRID_X_AXIS_COLOR: Color = Color::new(0.78, 0.22, 0.20, 1.0);
+pub const EDITOR_GRID_Z_AXIS_COLOR: Color = Color::new(0.20, 0.38, 0.86, 1.0);
 
 pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entity {
     let grid_mesh = Handle::<Mesh>::new(acacia_core::AssetId::new());
@@ -29,7 +29,7 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
         store.insert(
             grid_material,
             UnlitMaterial {
-                base_color: [1.0, 1.0, 1.0, 1.0],
+                base_color: Color::WHITE,
                 ..Default::default()
             },
         );
@@ -73,7 +73,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
     let mut colors = Vec::new();
     let mut tangents = Vec::new();
     let mut indices = Vec::new();
-    let mut add_bar = |center: [f32; 3], scale: [f32; 3], color: [f32; 4]| {
+    let mut add_bar = |center: [f32; 3], scale: [f32; 3], color: Color| {
         let base = positions.len() as u32;
         for p in &unit.positions {
             positions.push([

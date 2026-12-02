@@ -109,7 +109,7 @@ fn render(
         GlobalIllumination::ProbeVolumes
     };
     scene.paint(PbrMaterial {
-        base_color: albedo.extend(1.0).to_array(),
+        base_color: acacia_core::Color::new(albedo.x, albedo.y, albedo.z, 1.0),
         metallic: 0.0,
         roughness: 1.0,
         diffusion_profile: Some(profile.clone()),

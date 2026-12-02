@@ -394,7 +394,7 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
             compatible: is_bindless_material_compatible(lit),
             albedo_texture: lit.albedo_texture.as_ref(),
             alpha_mode: lit.alpha_mode,
-            base_color: lit.base_color,
+            base_color: [lit.base_color.r, lit.base_color.g, lit.base_color.b, lit.base_color.a],
             tiling: lit.tiling,
             offset: lit.offset,
             shininess: lit.shininess,

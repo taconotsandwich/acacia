@@ -102,3 +102,13 @@ fn color32_supports_hash_and_eq() {
     assert!(set.contains(&b));
     assert!(!set.contains(&c));
 }
+
+#[test]
+fn color_matches_c_abi_layout() {
+    assert_eq!(core::mem::size_of::<Color>(), 16);
+    assert_eq!(core::mem::align_of::<Color>(), 4);
+    assert_eq!(core::mem::offset_of!(Color, r), 0);
+    assert_eq!(core::mem::offset_of!(Color, g), 4);
+    assert_eq!(core::mem::offset_of!(Color, b), 8);
+    assert_eq!(core::mem::offset_of!(Color, a), 12);
+}

@@ -1,9 +1,7 @@
 #[test]
 fn a_script_draw_list_reaches_its_element_through_the_command_arena() {
     use acacia_ui_api::{UiDrawKind, UiDrawRecord, UiFillRule};
-    let (mut world, canvas) = world(
-        r#"<html><body><ui-draw id="draw"></ui-draw><div id="box"></div></body></html>"#,
-    );
+    let (mut world, canvas) = world(r#"<html><body><ui-draw id="draw"></ui-draw><div id="box"></div></body></html>"#);
     let draw = element(&world, canvas, "draw");
     let other = element(&world, canvas, "box");
     let (replace, not_drawable) = queue(&mut world, |commands| {
@@ -34,8 +32,8 @@ fn a_script_draw_list_reaches_its_element_through_the_command_arena() {
             kind: UiDrawKind::Path,
             fill_rule: UiFillRule::EvenOdd,
             bounds: [1.0, 2.0, 0.0, 0.0],
-            fill: [0.0, 1.0, 0.0, 1.0],
-            stroke: [1.0, 0.0, 0.0, 1.0],
+            fill: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
+            stroke: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
             stroke_width: 2.0,
             font_size: 0.0,
             data: "M 0 0 L 10 10".into(),

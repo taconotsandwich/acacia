@@ -24,7 +24,7 @@ fn terrain(open_ended: bool) -> Terrain2D {
     terrain.fill_pixels_per_unit = 64.0;
     terrain.world_space_uv = !open_ended;
     terrain.stretch_uv = open_ended;
-    terrain.color = [0.125, 0.5, 0.75, 0.875];
+    terrain.color = acacia_core::Color::new(0.125, 0.5, 0.75, 0.875);
     terrain.sort_layer = 7;
     terrain.sort_order = -12;
     terrain.update_collider = !open_ended;

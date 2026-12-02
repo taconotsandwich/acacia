@@ -26,19 +26,16 @@ pub(super) fn pipeline_kind_to_u8(kind: MaterialPipelineKind) -> u8 {
 }
 
 pub(super) fn material_base_color(store: &MaterialStore, mat_id: MaterialId) -> Option<[f32; 4]> {
-    if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
-        return Some(mat.base_color);
-    }
-    if let Some(mat) = store.get::<LitMaterial>(mat_id) {
-        return Some(mat.base_color);
-    }
-    if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
-        return Some(mat.base_color);
-    }
-    if let Some(mat) = store.get::<StylizedMaterial>(mat_id) {
-        return Some(mat.base_color);
-    }
-    None
+    let color = if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
+        mat.base_color
+    } else if let Some(mat) = store.get::<LitMaterial>(mat_id) {
+        mat.base_color
+    } else if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
+        mat.base_color
+    } else {
+        store.get::<StylizedMaterial>(mat_id)?.base_color
+    };
+    Some([color.r, color.g, color.b, color.a])
 }
 
 pub(super) fn material_base_texture(store: &MaterialStore, mat_id: MaterialId) -> Option<Option<AssetId>> {
@@ -215,11 +212,12 @@ pub(super) fn stylized_color_slot(
     slot: StylizedColorSlot,
 ) -> Option<[f32; 4]> {
     let mat = store.get::<StylizedMaterial>(mat_id)?;
-    Some(match slot {
+    let color = match slot {
         StylizedColorSlot::Shade => mat.shade_color,
         StylizedColorSlot::Rim => mat.rim_color,
         StylizedColorSlot::Outline => mat.outline_color,
-    })
+    };
+    Some([color.r, color.g, color.b, color.a])
 }
 
 pub(super) fn set_stylized_color_slot(
@@ -231,6 +229,7 @@ pub(super) fn set_stylized_color_slot(
     let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) else {
         return false;
     };
+    let color = acacia_core::Color::new(color[0], color[1], color[2], color[3]);
     match slot {
         StylizedColorSlot::Shade => mat.shade_color = color,
         StylizedColorSlot::Rim => mat.rim_color = color,
@@ -298,6 +297,7 @@ pub(super) fn set_stylized_scalar_slot(
 }
 
 pub(super) fn set_material_base_color(store: &mut MaterialStore, mat_id: MaterialId, color: [f32; 4]) -> bool {
+    let color = acacia_core::Color::new(color[0], color[1], color[2], color[3]);
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.base_color = color;
         return true;

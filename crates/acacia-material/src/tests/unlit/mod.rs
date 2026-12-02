@@ -1,9 +1,11 @@
+use acacia_core::Color;
+
 use super::*;
 
 #[test]
 fn default_is_white_opaque() {
     let mat = UnlitMaterial::default();
-    assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(mat.base_color, Color::WHITE);
     assert!(mat.albedo_texture.is_none());
     assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
     assert_eq!(mat.tiling, [1.0, 1.0]);

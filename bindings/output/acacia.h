@@ -231,6 +231,7 @@ typedef struct acacia_component_type_id acacia_component_type_id;
 typedef struct acacia_script_type_id acacia_script_type_id;
 typedef struct acacia_g_c_handle acacia_g_c_handle;
 typedef struct acacia_ffi_color acacia_ffi_color;
+typedef struct acacia_color acacia_color;
 typedef struct acacia_node_spawn_options acacia_node_spawn_options;
 typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
 typedef struct acacia_ffi_ui_canvas_mount acacia_ffi_ui_canvas_mount;
@@ -2505,6 +2506,13 @@ struct acacia_particle {
     float angular_velocity;
 };
 
+struct acacia_color {
+    float r;
+    float g;
+    float b;
+    float a;
+};
+
 typedef uint8_t acacia_body_type;
 #define ACACIA_BODY_TYPE_DYNAMIC 0
 #define ACACIA_BODY_TYPE_KINEMATIC 1
@@ -2603,7 +2611,7 @@ struct acacia_ffi_ui_canvas_mount {
 struct acacia_ffi_text_renderer {
     uint8_t font_id[16];
     float font_size;
-    acacia_ffi_color color;
+    acacia_color color;
     uint8_t sort_layer;
     int16_t sort_order;
     uint8_t visible;
@@ -3700,7 +3708,7 @@ acacia_status_code acacia_data_evict(const uint8_t* asset_id_ptr, int32_t asset_
 acacia_status_code acacia_data_reload(const uint8_t* asset_id_ptr, int32_t asset_id_len, const uint8_t* payload_ptr, int32_t payload_len);
 acacia_status_code acacia_data_report_load_error(const uint8_t* message_ptr, int32_t message_len);
 void acacia_debug_log(uint8_t level, const uint8_t* msg_ptr, int32_t msg_len, const uint8_t* category_ptr, int32_t category_len, const uint8_t* file_ptr, int32_t file_len, uint32_t line, uint64_t context_entity);
-acacia_status_code acacia_debug_draw_line(acacia_vec3 from, acacia_vec3 to, acacia_ffi_color color, float duration);
+acacia_status_code acacia_debug_draw_line(acacia_vec3 from, acacia_vec3 to, acacia_color color, float duration);
 acacia_entity acacia_entity_create(void);
 acacia_status_code acacia_entity_create_batch(acacia_entity* out_entities, size_t count);
 acacia_status_code acacia_entity_destroy(acacia_entity entity);
@@ -4300,10 +4308,10 @@ acacia_status_code acacia_native_script_method_lookup(const uint8_t* type_ptr, i
 acacia_status_code acacia_native_script_invoke_method(acacia_entity entity, acacia_script_type_id script_type, const uint8_t* method_ptr, int32_t method_len);
 acacia_status_code acacia_render2d_sprite_renderer_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
-acacia_status_code acacia_render2d_sprite_renderer_set_color(acacia_entity entity, const acacia_ffi_color* color);
-acacia_status_code acacia_render2d_sprite_renderer_get_color(acacia_entity entity, acacia_ffi_color* out_color);
-acacia_status_code acacia_render2d_sprite_renderer_set_fill(acacia_entity entity, const acacia_ffi_color* fill);
-acacia_status_code acacia_render2d_sprite_renderer_get_fill(acacia_entity entity, acacia_ffi_color* out_fill);
+acacia_status_code acacia_render2d_sprite_renderer_set_color(acacia_entity entity, const acacia_color* color);
+acacia_status_code acacia_render2d_sprite_renderer_get_color(acacia_entity entity, acacia_color* out_color);
+acacia_status_code acacia_render2d_sprite_renderer_set_fill(acacia_entity entity, const acacia_color* fill);
+acacia_status_code acacia_render2d_sprite_renderer_get_fill(acacia_entity entity, acacia_color* out_fill);
 acacia_status_code acacia_render2d_sprite_renderer_add(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_remove(acacia_entity entity);
 acacia_status_code acacia_terrain_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
@@ -4355,8 +4363,8 @@ acacia_status_code acacia_terrain2d_get_collider_offset(acacia_entity entity, fl
 acacia_status_code acacia_terrain2d_set_collider_offset(acacia_entity entity, float value);
 acacia_status_code acacia_terrain2d_get_profile(acacia_entity entity, uint8_t* out_value);
 acacia_status_code acacia_terrain2d_set_profile(acacia_entity entity, const uint8_t* value);
-acacia_status_code acacia_terrain2d_get_color(acacia_entity entity, acacia_ffi_color* out_value);
-acacia_status_code acacia_terrain2d_set_color(acacia_entity entity, const acacia_ffi_color* value);
+acacia_status_code acacia_terrain2d_get_color(acacia_entity entity, acacia_color* out_value);
+acacia_status_code acacia_terrain2d_set_color(acacia_entity entity, const acacia_color* value);
 int32_t acacia_terrain2d_get_point_count(acacia_entity entity);
 acacia_status_code acacia_terrain2d_get_point(acacia_entity entity, int32_t index, acacia_ffi_shape_point* out_point);
 acacia_status_code acacia_terrain2d_set_point(acacia_entity entity, int32_t index, const acacia_ffi_shape_point* point);

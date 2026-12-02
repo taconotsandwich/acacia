@@ -1,8 +1,10 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Acacia.Engine.Mathematics;
 
 /// <summary>Represents an RGBA color with floating-point components in the 0-1 range.</summary>
+[StructLayout(LayoutKind.Sequential)]
 public readonly struct Color : IEquatable<Color>
 {
     /// <summary>Red component.</summary>

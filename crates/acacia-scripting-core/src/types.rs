@@ -2,7 +2,8 @@ use glam::{Vec2, Vec3};
 
 include!("../../../bindings/output/ffi_types.rs");
 
-/// FFI-safe RGBA color shared by rendering and debug drawing.
+/// FFI-safe RGBA color retained for the frozen particle C ABI (`acacia-particles2d` /
+/// `acacia-particles3d`). Authored-color FFI boundaries use [`acacia_core::Color`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColor {

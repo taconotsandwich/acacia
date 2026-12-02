@@ -1,8 +1,8 @@
 use super::*;
-use acacia_core::Aabb3D;
+use acacia_core::{Aabb3D, Color};
 use acacia_mesh::MeshVertexAttributes;
 
-fn triangle(indices: Vec<u32>, uvs: Vec<[f32; 2]>, colors: Vec<[f32; 4]>) -> Mesh {
+fn triangle(indices: Vec<u32>, uvs: Vec<[f32; 2]>, colors: Vec<Color>) -> Mesh {
     Mesh {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         normals: vec![[0.0, 0.0, 1.0]; 3],
@@ -22,7 +22,7 @@ fn mesh_geometry_copies_positions_uvs_and_colors() {
     let mesh = triangle(
         vec![0, 1, 2],
         vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
-        vec![[1.0, 0.0, 0.0, 1.0]; 3],
+        vec![Color::RED; 3],
     );
     let mut vertices = Vec::new();
     let mut indices = Vec::new();

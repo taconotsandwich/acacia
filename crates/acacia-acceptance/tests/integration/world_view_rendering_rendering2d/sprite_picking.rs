@@ -244,7 +244,10 @@ fn pick_2d_translucent_sprite_over_an_opaque_one_of_its_order_wins() {
     // A translucent draw lands after the opaque draws of its order.
     let front = Vec2::new(0.0, 0.05);
     let (picked, on_top) = pick_overlapping(
-        (front, centered_sprite().with_color([1.0, 1.0, 1.0, 0.5])),
+        (
+            front,
+            centered_sprite().with_color(acacia_core::Color::new(1.0, 1.0, 1.0, 0.5)),
+        ),
         (Vec2::ZERO, centered_sprite()),
         |_, _| {},
     );

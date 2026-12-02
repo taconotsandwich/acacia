@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::collections::BTreeSet;
 
-use acacia_core::{Asset, MaterialPipelineKind};
+use acacia_core::{Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
@@ -40,7 +40,7 @@ pub use uniforms::PbrMaterialUniforms;
 /// Physically based rendering material using metallic-roughness workflow.
 #[derive(Debug, Clone)]
 pub struct PbrMaterial {
-    pub base_color: [f32; 4],
+    pub base_color: Color,
     pub metallic: f32,
     pub roughness: f32,
     pub albedo_texture: Option<Handle<Texture>>,
@@ -268,10 +268,10 @@ impl Material for PbrMaterial {
             self.alpha_mode,
             texture_bindings,
             &[
-                self.base_color[0],
-                self.base_color[1],
-                self.base_color[2],
-                self.base_color[3],
+                self.base_color.r,
+                self.base_color.g,
+                self.base_color.b,
+                self.base_color.a,
                 self.metallic,
                 self.roughness,
                 self.emissive_color[0],
@@ -445,7 +445,7 @@ impl Default for PbrMaterial {
         let eye = Eye::default();
         let subsurface = Subsurface::default();
         Self {
-            base_color: [1.0, 1.0, 1.0, 1.0],
+            base_color: Color::WHITE,
             metallic: 0.0,
             roughness: 0.5,
             albedo_texture: None,

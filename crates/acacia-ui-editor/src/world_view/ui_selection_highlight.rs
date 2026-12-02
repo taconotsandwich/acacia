@@ -77,11 +77,11 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(UI_SELECTION);
 }
 
-fn accent_rgba_f32(rgba: [u8; 4]) -> [f32; 4] {
-    [
+fn accent_rgba_f32(rgba: [u8; 4]) -> acacia_core::Color {
+    acacia_core::Color::new(
         rgba[0] as f32 / 255.0,
         rgba[1] as f32 / 255.0,
         rgba[2] as f32 / 255.0,
         rgba[3] as f32 / 255.0,
-    ]
+    )
 }

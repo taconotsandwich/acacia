@@ -170,7 +170,7 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
     // A camera whose viewport leaves part of the window out clears no
     // colour, so a red wall far behind the plane stands in for the clear.
     let red = UnlitMaterial {
-        base_color: [1.0, 0.0, 0.0, 1.0],
+        base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
         ..Default::default()
     };
     spawn_box(app, red, Vec3::new(0.0, 0.0, -20.0), Vec3::new(100.0, 100.0, 0.01));
@@ -295,7 +295,7 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     // A blue point two pixels across, a hundred times as bright as white, in
     // the middle of the view.
     let highlight = UnlitMaterial {
-        base_color: [0.0, 0.0, 100.0, 1.0],
+        base_color: acacia_core::Color::new(0.0, 0.0, 100.0, 1.0),
         ..Default::default()
     };
     spawn_box(&mut app, highlight, Vec3::ZERO, Vec3::new(0.072, 0.072, 0.01));

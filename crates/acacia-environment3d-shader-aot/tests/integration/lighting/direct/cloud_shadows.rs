@@ -63,7 +63,7 @@ fn qualify(gpu: &GpuDevice) {
         scene.install_environment();
         scene.orient_receiver(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2), u32::MAX);
         scene.paint(PbrMaterial {
-            base_color: [0.8, 0.8, 0.8, 1.0],
+            base_color: acacia_core::Color::new(0.8, 0.8, 0.8, 1.0),
             roughness: 1.0,
             ..Default::default()
         });

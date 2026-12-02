@@ -69,7 +69,11 @@ pub fn build_mesh_geometry(mesh: &Mesh, vertices: &mut Vec<VfxGeometryVertex>, i
         vertices.push(VfxGeometryVertex {
             position: *position,
             uv: mesh.uvs.get(i).copied().unwrap_or([0.0, 0.0]),
-            color: mesh.colors.get(i).copied().unwrap_or(Vec4::ONE.to_array()),
+            color: mesh
+                .colors
+                .get(i)
+                .map(|c| [c.r, c.g, c.b, c.a])
+                .unwrap_or(Vec4::ONE.to_array()),
         });
     }
     let count = vertices.len() as u32;

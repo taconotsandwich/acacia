@@ -42,7 +42,7 @@ pub struct Mesh {
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
     pub uv_sets: Vec<Vec<[f32; 2]>>,
-    pub colors: Vec<[f32; 4]>,
+    pub colors: Vec<acacia_core::Color>,
     pub tangents: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
     pub bounds: Aabb3D,
@@ -170,7 +170,7 @@ impl From<&Mesh> for MeshBodyPayload {
             positions: mesh.positions.clone(),
             attributes,
             uv_sets: mesh.uv_sets.clone(),
-            colors: mesh.colors.clone(),
+            colors: mesh.colors.iter().map(|c| [c.r, c.g, c.b, c.a]).collect(),
             tangents: mesh.tangents.clone(),
             indices: mesh.indices.clone(),
             bounds: mesh.bounds,
@@ -194,7 +194,11 @@ impl From<MeshBodyPayload> for Mesh {
             normals,
             uvs,
             uv_sets: payload.uv_sets,
-            colors: payload.colors,
+            colors: payload
+                .colors
+                .into_iter()
+                .map(|[r, g, b, a]| acacia_core::Color::new(r, g, b, a))
+                .collect(),
             tangents: payload.tangents,
             indices: payload.indices,
             bounds: payload.bounds,

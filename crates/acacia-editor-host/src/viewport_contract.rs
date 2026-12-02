@@ -154,7 +154,7 @@ pub struct GameUiHooks {
     pub element_rect: fn(&acacia_ecs::World, &str) -> Option<[f32; 4]>,
     /// Outline a rect on that canvas in a color at a thickness, or clear the
     /// outline. A world that never had one gets none.
-    pub highlight: fn(&mut acacia_ecs::World, Option<[f32; 4]>, [f32; 4], f32),
+    pub highlight: fn(&mut acacia_ecs::World, Option<[f32; 4]>, acacia_core::Color, f32),
 }
 
 /// The linked game-UI hooks.

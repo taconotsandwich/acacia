@@ -195,8 +195,8 @@ public abstract record UiValue
         public override UiValueKind Kind => UiValueKind.Text;
     }
 
-    /// <summary>A linear RGBA color.</summary>
-    public sealed record Color(Vector4 Value) : UiValue
+    /// <summary>An authored sRGB RGBA color.</summary>
+    public sealed record Color(Mathematics.Color Value) : UiValue
     {
         /// <inheritdoc />
         public override UiValueKind Kind => UiValueKind.Color;

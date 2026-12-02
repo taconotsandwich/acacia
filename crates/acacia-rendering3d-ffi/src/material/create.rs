@@ -17,7 +17,7 @@ pub extern "C" fn acacia_material_create_unlit(id_lo: u64, id_hi: u64, r: f32, g
         store.insert(
             mat_id,
             UnlitMaterial {
-                base_color: [r, g, b, a],
+                base_color: acacia_core::Color::new(r, g, b, a),
                 ..Default::default()
             },
         );
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_material_create_lit(
         store.insert(
             mat_id,
             LitMaterial {
-                base_color: [r, g, b, a],
+                base_color: acacia_core::Color::new(r, g, b, a),
                 shininess,
                 ..Default::default()
             },
@@ -93,7 +93,7 @@ pub extern "C" fn acacia_material_create_stylized(
         store.insert(
             mat_id,
             StylizedMaterial {
-                base_color: [r, g, b, a],
+                base_color: acacia_core::Color::new(r, g, b, a),
                 ..Default::default()
             },
         );

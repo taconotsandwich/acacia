@@ -42,7 +42,7 @@ pub(crate) fn shape(path: &str, color: [f32; 4]) -> UiVectorShape {
     UiVectorShape {
         path: path.into(),
         even_odd: false,
-        color,
+        color: acacia_core::Color::new(color[0], color[1], color[2], color[3]),
     }
 }
 

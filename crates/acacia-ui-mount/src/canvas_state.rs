@@ -216,7 +216,7 @@ pub struct UiDebugHighlight {
     pub rect: Option<[f32; 4]>,
     /// Outline colour as straight sRGB-normalized RGBA, matching the CSS colour
     /// convention the rest of the UI paint path stores colours in.
-    pub color: [f32; 4],
+    pub color: acacia_core::Color,
     /// Outline thickness, in layout pixels.
     pub thickness: f32,
 }

@@ -44,7 +44,7 @@ pub(crate) fn write_material(
     let mut dependencies = Vec::new();
     doc["type"] = value(type_name);
 
-    doc["base_color"] = value(float_array(material.base_color));
+    doc["base_color"] = value(color_array(material.base_color));
     match &material.core {
         MaterialCore::Pbr {
             metallic,
@@ -75,9 +75,9 @@ pub(crate) fn write_material(
             rim_width,
             outline_width,
         } => {
-            doc["shade_color"] = value(float_array(*shade_color));
-            doc["rim_color"] = value(float_array(*rim_color));
-            doc["outline_color"] = value(float_array(*outline_color));
+            doc["shade_color"] = value(color_array(*shade_color));
+            doc["rim_color"] = value(color_array(*rim_color));
+            doc["outline_color"] = value(color_array(*outline_color));
             doc["alpha_mode"] = value(material.alpha_mode.as_str());
             doc["tiling"] = value(float_array(material.tiling));
             doc["offset"] = value(float_array(material.offset));
@@ -323,6 +323,10 @@ fn write_ext_texture(
         doc[field] = value(asset_id.to_string());
         dependencies.push(*asset_id);
     }
+}
+
+fn color_array(color: acacia_core::Color) -> Array {
+    float_array([color.r, color.g, color.b, color.a])
 }
 
 fn float_array<const N: usize>(values: [f32; N]) -> Array {

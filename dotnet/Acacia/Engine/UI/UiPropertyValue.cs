@@ -113,12 +113,15 @@ public readonly partial struct UiPropertyValue
         return new UiPropertyValue(UiPropertyValueKind.LengthPercentage, PackLength(value, unit), 0);
     }
 
-    /// <summary>A linear RGBA color.</summary>
+    /// <summary>An authored sRGB RGBA color.</summary>
     public static UiPropertyValue Color(float red, float green, float blue, float alpha) =>
         new(
             UiPropertyValueKind.Color,
             PackFloats(red, green),
             PackFloats(blue, alpha));
+
+    /// <summary>An authored sRGB RGBA color.</summary>
+    public static UiPropertyValue Color(Mathematics.Color value) => Color(value.R, value.G, value.B, value.A);
 
     /// <summary>A two-component float vector.</summary>
     public static UiPropertyValue Vec2(float x, float y) =>

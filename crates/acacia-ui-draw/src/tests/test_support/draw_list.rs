@@ -18,11 +18,12 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
     ui_paint_system(&mut world);
     let list = world.resource::<UiDrawList>();
+    let rgba = |c: acacia_core::Color| [c.r, c.g, c.b, c.a];
     let colors: Vec<[f32; 4]> = list.path_vertices.iter().map(|v| v.color).collect();
-    let first_red = colors.iter().position(|c| *c == RED).unwrap();
+    let first_red = colors.iter().position(|c| *c == rgba(RED)).unwrap();
     let rect = &colors[..first_red];
-    assert!(rect.contains(&LIME), "the rectangle fills first");
-    assert!(colors[first_red..].iter().all(|c| *c == RED));
+    assert!(rect.contains(&rgba(LIME)), "the rectangle fills first");
+    assert!(colors[first_red..].iter().all(|c| *c == rgba(RED)));
     assert!(
         list.path_vertices[..first_red].iter().any(|v| v.center == [15.0, 25.0]),
         "the rectangle starts at its bounds inside the element"
@@ -30,12 +31,12 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
     assert!(
         list.path_vertices
             .iter()
-            .any(|v| v.center == [60.0, 30.0] && v.color == RED),
+            .any(|v| v.center == [60.0, 30.0] && v.color == rgba(RED)),
         "the path is offset by its origin"
     );
     assert!(!list.text_instances.is_empty(), "the text item paints glyphs");
     for glyph in &list.text_instances {
-        assert_eq!(glyph.color, WHITE);
+        assert_eq!(glyph.color, rgba(WHITE));
         assert!(glyph.position[0] >= 10.0 && glyph.position[1] >= 80.0);
         assert!(glyph.uv_max[0] > glyph.uv_min[0] && glyph.uv_max[1] > glyph.uv_min[1]);
     }

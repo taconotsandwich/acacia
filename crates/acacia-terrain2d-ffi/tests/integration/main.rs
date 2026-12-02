@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_core::{Asset, AssetId, Entity};
+use acacia_core::{Asset, AssetId, Color, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::abi::Out;
@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::world_ptr::{enter_world, with_world};
 use acacia_scripting_core::script_commands::{
     DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
 };
-use acacia_scripting_core::{FfiColor, FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::terrain2d::{
     ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
 };
@@ -163,7 +163,7 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
     let (mut app, entity) = setup();
     let points = square(7.0);
     let native = native_points(&points);
-    let color = FfiColor {
+    let color = Color {
         r: 0.25,
         g: 0.5,
         b: 0.75,
@@ -184,7 +184,7 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
             callback(world, || {
                 assert_eq!(read_points(ffi_entity), square(4.0));
                 assert_eq!(acacia_terrain2d_set_color(ffi_entity, Some(&color)), StatusCode::Ok);
-                let mut observed = FfiColor {
+                let mut observed = Color {
                     r: -1.0,
                     g: -1.0,
                     b: -1.0,
@@ -198,14 +198,22 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
             });
             let terrain = world.get_component::<Terrain2D>(entity).unwrap();
             assert_eq!(terrain.points(), square(4.0));
-            assert_eq!(terrain.color, [1.0; 4]);
+            assert_eq!(terrain.color, acacia_core::Color::WHITE);
         })
         .expect("read terrain test world");
         scope.with_mut(|world| assert_eq!(flush_core_commands(world), StatusCode::Ok));
         scope.with_mut(|world| {
             let terrain = world.get_component::<Terrain2D>(entity).unwrap();
             assert_eq!(terrain.points(), points);
-            assert_eq!(terrain.color, expected_color);
+            assert_eq!(
+                terrain.color,
+                acacia_core::Color::new(
+                    expected_color[0],
+                    expected_color[1],
+                    expected_color[2],
+                    expected_color[3],
+                )
+            );
         });
     })
     .expect("no world is bound");

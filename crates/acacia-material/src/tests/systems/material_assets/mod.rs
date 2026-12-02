@@ -95,9 +95,9 @@ fn emitted_material(pipeline: MaterialPipelineKind) -> (AssetId, String, Vec<u8>
         MaterialPipelineKind::Unlit => MaterialCore::Unlit,
         MaterialPipelineKind::Lit => unreachable!("model import emits Unlit, Pbr, or Stylized"),
         MaterialPipelineKind::Stylized => MaterialCore::Stylized {
-            shade_color: [0.4, 0.4, 0.5, 1.0],
-            rim_color: [1.0, 1.0, 1.0, 1.0],
-            outline_color: [0.0, 0.0, 0.0, 1.0],
+            shade_color: acacia_core::Color::new(0.4, 0.4, 0.5, 1.0),
+            rim_color: acacia_core::Color::WHITE,
+            outline_color: acacia_core::Color::BLACK,
             shadow_strength: 0.8,
             shadow_threshold: 0.5,
             shadow_softness: 0.1,

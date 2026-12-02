@@ -411,7 +411,7 @@ pub(super) fn covering(min: Vec2) -> GlobalTransform3D {
 
 pub(super) fn unlit_blue() -> UnlitMaterial {
     UnlitMaterial {
-        base_color: [0.0, 0.0, 1.0, 1.0],
+        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
         ..Default::default()
     }
 }
@@ -420,7 +420,7 @@ pub(super) fn unlit_blue() -> UnlitMaterial {
 fn glowing_blue() -> PbrMaterial {
     let exposure = Camera3D::default().exposure;
     PbrMaterial {
-        base_color: [0.0, 0.0, 0.0, 1.0],
+        base_color: acacia_core::Color::BLACK,
         emissive_color: [0.0, 0.0, 1.0],
         emissive_strength: 1.0 / exposure.exposure_multiplier_at(exposure.ev100),
         ..Default::default()

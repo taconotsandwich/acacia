@@ -204,7 +204,7 @@ impl UiAppHarness {
         }
     }
 
-    pub(super) fn bg(&self, selector: &str) -> acacia_ui_style::Color {
+    pub(super) fn bg(&self, selector: &str) -> Color {
         let node = self.node(selector);
         self.app
             .world

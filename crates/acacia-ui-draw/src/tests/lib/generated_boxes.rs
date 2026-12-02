@@ -8,7 +8,7 @@ fn derived_box_style(color: [f32; 3], size: f32) -> acacia_ui_style::ComputedSty
         content: acacia_ui_style::GeneratedContent::Text(String::from("x")),
         width: acacia_ui_style::LengthPercentageAuto::Px(size),
         height: acacia_ui_style::LengthPercentageAuto::Px(size),
-        background_color: acacia_ui_style::Color {
+        background_color: acacia_core::Color {
             r: color[0],
             g: color[1],
             b: color[2],

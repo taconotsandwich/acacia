@@ -47,7 +47,7 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
                     pixels_per_unit: 32.0,
                     sort_layer: 1,
                     sort_order: if text_first { -1 } else { 1 },
-                    color: [0.0, 1.0, 0.0, 0.5],
+                    color: acacia_core::Color::new(0.0, 1.0, 0.0, 0.5),
                     ..Default::default()
                 },
             );

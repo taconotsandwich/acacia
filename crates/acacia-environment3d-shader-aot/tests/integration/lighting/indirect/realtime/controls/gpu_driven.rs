@@ -19,7 +19,7 @@ fn foreground_color(scene: &mut LitScene, material: MaterialId, color: Vec3) {
     scene.world_mut().resource_mut::<MaterialStore>().insert(
         material,
         UnlitMaterial {
-            base_color: color.extend(1.0).to_array(),
+            base_color: acacia_core::Color::new(color.x, color.y, color.z, 1.0),
             ..Default::default()
         },
     );
@@ -29,7 +29,7 @@ fn generic_color(scene: &mut LitScene, material: MaterialId, color: Vec3) {
     scene.world_mut().resource_mut::<MaterialStore>().insert(
         material,
         PbrMaterial {
-            base_color: [0.0, 0.0, 0.0, 1.0],
+            base_color: acacia_core::Color::BLACK,
             metallic: 1.0,
             emissive_color: color.to_array(),
             emissive_strength: 4.0,

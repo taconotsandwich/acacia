@@ -2,6 +2,7 @@
 
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine;
 
@@ -21748,9 +21749,9 @@ internal static partial class NativeMethods
     /// <summary>Draw a debug line in the world.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_debug_draw_line")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_debug_draw_line_native(Vec3 from, Vec3 to, FfiColor color, float duration);
+    private static partial StatusCode acacia_debug_draw_line_native(Vec3 from, Vec3 to, Color color, float duration);
 
-    internal static StatusCode acacia_debug_draw_line(Vec3 from, Vec3 to, FfiColor color, float duration)
+    internal static StatusCode acacia_debug_draw_line(Vec3 from, Vec3 to, Color color, float duration)
     {
         if (!FfiCallProfiler.Enabled)
         {

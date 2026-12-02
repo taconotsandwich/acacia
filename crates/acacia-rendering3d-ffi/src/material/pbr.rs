@@ -21,7 +21,7 @@ pub extern "C" fn acacia_material_create_pbr(
         store.insert(
             mat_id,
             PbrMaterial {
-                base_color: [r, g, b, a],
+                base_color: acacia_core::Color::new(r, g, b, a),
                 metallic,
                 roughness,
                 ..Default::default()

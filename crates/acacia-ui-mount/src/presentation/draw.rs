@@ -5,6 +5,7 @@
 //! it is drawn -- until the next replacement. A list never changes the
 //! element's box, so replacing one costs a repaint and no relayout.
 
+use acacia_core::Color;
 use acacia_ui_api::{UiCommandError, UiDrawKind, UiElementId, UiFillRule};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::LineHeight;
@@ -28,9 +29,9 @@ pub struct UiDrawItem {
     /// at a positive width.
     pub bounds: [f32; 4],
     /// The colour inside a shape, and the colour of text.
-    pub fill: [f32; 4],
+    pub fill: Color,
     /// The colour of a shape's stroke.
-    pub stroke: [f32; 4],
+    pub stroke: Color,
     /// The stroke's width; zero strokes nothing.
     pub stroke_width: f32,
     /// The size text is set in.
@@ -47,8 +48,16 @@ impl UiDrawItem {
         let finite = self
             .bounds
             .iter()
-            .chain(&self.fill)
-            .chain(&self.stroke)
+            .chain(&[
+                self.fill.r,
+                self.fill.g,
+                self.fill.b,
+                self.fill.a,
+                self.stroke.r,
+                self.stroke.g,
+                self.stroke.b,
+                self.stroke.a,
+            ])
             .all(|value| value.is_finite())
             && self.stroke_width.is_finite()
             && self.stroke_width >= 0.0;

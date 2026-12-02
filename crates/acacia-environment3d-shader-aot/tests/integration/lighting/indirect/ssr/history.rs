@@ -142,7 +142,7 @@ fn single_weight_oracle(fixture: &mut HitScene, gpu: &GpuDevice, frame: &Frame, 
 
 fn emissive(color: Vec3) -> PbrMaterial {
     PbrMaterial {
-        base_color: [0.0, 0.0, 0.0, 1.0],
+        base_color: acacia_core::Color::BLACK,
         roughness: 1.0,
         emissive_color: color.to_array(),
         emissive_strength: 8.0,

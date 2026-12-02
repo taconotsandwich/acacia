@@ -6,7 +6,8 @@
 //! Paint draws with these answers and hit testing reaches with them, so a box
 //! is hit exactly where it is drawn.
 
-use acacia_ui_style::{Color, LengthPercentage};
+use acacia_core::Color;
+use acacia_ui_style::LengthPercentage;
 
 pub mod boxes;
 pub mod clip_path;

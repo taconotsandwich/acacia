@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::ComponentTypeId;
+use acacia_core::{Color, ComponentTypeId};
 use acacia_loader::AssetServer;
 use acacia_node::node_component::group_key;
 use acacia_node::{
@@ -16,7 +16,7 @@ pub(super) use super::point_values::PointValues;
 pub(super) struct ColorKeys;
 
 impl DescriptorFieldGroup for ColorKeys {
-    type Value = [f32; 4];
+    type Value = Color;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         ["R", "G", "B", "A"]
@@ -32,18 +32,21 @@ impl DescriptorFieldGroup for ColorKeys {
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        for (channel, value) in ["R", "G", "B", "A"].into_iter().zip(value) {
+        for (channel, value) in ["R", "G", "B", "A"]
+            .into_iter()
+            .zip([value.r, value.g, value.b, value.a])
+        {
             table.insert(format!("{field}{channel}"), value.encode_field());
         }
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok([
+        Ok(Color::new(
             group_key(component, &format!("{field}R"), table, 1.0)?,
             group_key(component, &format!("{field}G"), table, 1.0)?,
             group_key(component, &format!("{field}B"), table, 1.0)?,
             group_key(component, &format!("{field}A"), table, 1.0)?,
-        ])
+        ))
     }
 }
 

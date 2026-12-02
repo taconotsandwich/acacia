@@ -220,34 +220,20 @@ fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
         new_indices.push(new);
     }
 
-    let take_3 = |src: &[[f32; 3]]| -> Vec<[f32; 3]> {
+    fn take_kept<T: Copy>(src: &[T], kept: &[usize]) -> Vec<T> {
         if src.is_empty() {
             Vec::new()
         } else {
             kept.iter().map(|&i| src[i]).collect()
         }
-    };
-    let take_2 = |src: &[[f32; 2]]| -> Vec<[f32; 2]> {
-        if src.is_empty() {
-            Vec::new()
-        } else {
-            kept.iter().map(|&i| src[i]).collect()
-        }
-    };
-    let take_4 = |src: &[[f32; 4]]| -> Vec<[f32; 4]> {
-        if src.is_empty() {
-            Vec::new()
-        } else {
-            kept.iter().map(|&i| src[i]).collect()
-        }
-    };
+    }
 
-    let positions = take_3(&base.positions);
-    let normals = take_3(&base.normals);
-    let uvs = take_2(&base.uvs);
-    let uv_sets: Vec<Vec<[f32; 2]>> = base.uv_sets.iter().map(|set| take_2(set)).collect();
-    let colors = take_4(&base.colors);
-    let tangents = take_4(&base.tangents);
+    let positions = take_kept(&base.positions, &kept);
+    let normals = take_kept(&base.normals, &kept);
+    let uvs = take_kept(&base.uvs, &kept);
+    let uv_sets: Vec<Vec<[f32; 2]>> = base.uv_sets.iter().map(|set| take_kept(set, &kept)).collect();
+    let colors = take_kept(&base.colors, &kept);
+    let tangents = take_kept(&base.tangents, &kept);
     let bounds = crate::bounds_from_positions(&positions);
 
     Mesh {

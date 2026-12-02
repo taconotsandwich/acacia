@@ -52,7 +52,7 @@ fn box_at(app: &mut App, position: Vec3, size: Vec3, color: [f32; 4]) -> Entity 
     let entity = spawn_cube(
         app,
         UnlitMaterial {
-            base_color: color,
+            base_color: acacia_core::Color::new(color[0], color[1], color[2], color[3]),
             ..Default::default()
         },
         Vec2::ZERO,
@@ -211,7 +211,7 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         let depth_witness = spawn_cube(
             &mut app,
             UnlitMaterial {
-                base_color: [0.0, 1.0, 0.0, 1.0],
+                base_color: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
                 alpha_mode: acacia_material::AlphaMode::Blend,
                 ..Default::default()
             },

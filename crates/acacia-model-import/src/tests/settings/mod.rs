@@ -10,7 +10,7 @@ fn asset_references_include_texture_and_material_slots_without_empty_defaults() 
     settings.materials.insert(
         "Body".to_owned(),
         MaterialSettingsFile {
-            base_color: [1.0; 4],
+            base_color: acacia_core::Color::WHITE,
             alpha_mode: "opaque".to_owned(),
             metallic: 0.0,
             roughness: 1.0,
@@ -30,9 +30,9 @@ fn asset_references_include_texture_and_material_slots_without_empty_defaults() 
             occlusion_texture: None,
             emissive_texture: Some(String::new()),
             alpha_texture: None,
-            shade_color: [0.0; 4],
-            rim_color: [0.0; 4],
-            outline_color: [0.0; 4],
+            shade_color: acacia_core::Color::CLEAR,
+            rim_color: acacia_core::Color::CLEAR,
+            outline_color: acacia_core::Color::CLEAR,
             shadow_strength: 0.0,
             shadow_threshold: 0.0,
             shadow_softness: 0.0,

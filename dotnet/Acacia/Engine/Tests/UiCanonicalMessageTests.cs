@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Immutable;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.UI;
 using Xunit;
 
@@ -142,7 +143,7 @@ public class UiCanonicalMessageTests
         byte[] records = new byte[2 * size];
         UiDrawItem.Path("M 0 0 L 4 4", new(1, 2), new(0, 1, 0, 1), new(1, 0, 0, 1), 2, UiFillRule.EvenOdd)
             .Write(builder, records, 0);
-        UiDrawItem.Text("hi", new(3, 4), 12, System.Numerics.Vector4.One, 40).Write(builder, records, size);
+        UiDrawItem.Text("hi", new(3, 4), 12, Color.White, 40).Write(builder, records, size);
         Assert.Equal((uint)UiDrawKind.Path, U32(records, UiAbi.UiDrawRecord.kind));
         Assert.Equal((uint)UiFillRule.EvenOdd, U32(records, UiAbi.UiDrawRecord.fill_rule));
         Assert.Equal(2f, F32(records, UiAbi.UiDrawRecord.bounds + 4));
@@ -158,7 +159,7 @@ public class UiCanonicalMessageTests
         Assert.Equal("hi", System.Text.Encoding.UTF8.GetString(
             message.Slice((int)U32(records, text), (int)U32(records, text + 4))));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            UiDrawItem.Rect(new(float.NaN, 0, 1, 1), System.Numerics.Vector4.One).Write(builder, records, 0));
+            UiDrawItem.Rect(new(float.NaN, 0, 1, 1), Color.White).Write(builder, records, 0));
     }
 
     [Fact]

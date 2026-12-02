@@ -89,7 +89,12 @@ impl PbrMaterial {
         };
         let material_flags = double_sided_flag | lobe_flags;
         PbrMaterialUniforms {
-            base_color: self.base_color,
+            base_color: [
+                self.base_color.r,
+                self.base_color.g,
+                self.base_color.b,
+                self.base_color.a,
+            ],
             metallic: self.metallic,
             roughness: self.roughness,
             alpha_cutoff,

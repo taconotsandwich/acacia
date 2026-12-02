@@ -274,7 +274,7 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
         normals: vec![[0.0, 0.0, 1.0]; 3],
         uvs: uvs.clone(),
         uv_sets: vec![uvs, vec![[0.25, 0.75]; 3]],
-        colors: vec![[0.25, 0.5, 0.75, 1.0]; 3],
+        colors: vec![acacia_core::Color::new(0.25, 0.5, 0.75, 1.0); 3],
         tangents: vec![[0.0, 1.0, 0.0, -1.0]; 3],
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),

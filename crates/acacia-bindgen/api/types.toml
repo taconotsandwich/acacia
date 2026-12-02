@@ -155,6 +155,17 @@ fields = [
     { name = "a", type = "f32" },
 ]
 
+[[types]]
+name = "Color"
+kind = "struct"
+namespace = "Acacia.Engine.Mathematics"
+fields = [
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+
 
 [[types]]
 name = "BodyType"

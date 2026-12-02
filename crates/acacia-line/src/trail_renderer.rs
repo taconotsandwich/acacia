@@ -1,5 +1,5 @@
 use acacia_app::Time;
-use acacia_core::Entity;
+use acacia_core::{Color, Entity};
 use acacia_ecs::{
     Active, Commands, Component, Deactivated, GlobalTransform3D, IncludeInactive,
     system::param::{Query, Res},
@@ -230,9 +230,9 @@ pub struct TrailRendererData {
     /// Width at the oldest (fading) end of the trail.
     pub end_width: f32,
     /// RGBA color at the newest end.
-    pub start_color: [f32; 4],
+    pub start_color: Color,
     /// RGBA color at the oldest end.
-    pub end_color: [f32; 4],
+    pub end_color: Color,
     /// Number of smoothing subdivisions at corners.
     pub corner_vertices: u32,
     /// Number of rounded end-cap subdivisions.
@@ -262,8 +262,8 @@ impl Default for TrailRendererData {
             min_vertex_distance: 0.1,
             start_width: 1.0,
             end_width: 1.0,
-            start_color: [1.0, 1.0, 1.0, 1.0],
-            end_color: [1.0, 1.0, 1.0, 1.0],
+            start_color: Color::WHITE,
+            end_color: Color::WHITE,
             corner_vertices: 0,
             end_cap_vertices: 0,
             alignment: LineAlignment::View,
@@ -414,7 +414,16 @@ impl TrailRendererData {
         }
 
         let widths = interpolate_widths(&points, self.end_width, self.start_width);
-        let colors = interpolate_colors(&points, &self.end_color, &self.start_color);
+        let colors = interpolate_colors(
+            &points,
+            &[self.end_color.r, self.end_color.g, self.end_color.b, self.end_color.a],
+            &[
+                self.start_color.r,
+                self.start_color.g,
+                self.start_color.b,
+                self.start_color.a,
+            ],
+        );
         let (vertices, indices) = generate_ribbon_with_options(
             &points,
             &widths,

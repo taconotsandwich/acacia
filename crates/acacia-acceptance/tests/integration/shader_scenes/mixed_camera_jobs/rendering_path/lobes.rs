@@ -125,7 +125,7 @@ fn a_deferred_renderer_shades_an_anisotropy_as_a_forward_one_does() {
 /// them, and the same surface shaded as a Standard one.
 fn blond_hair() -> (PbrMaterial, PbrMaterial) {
     let standard = PbrMaterial {
-        base_color: [0.6, 0.4, 0.2, 1.0],
+        base_color: acacia_core::Color::new(0.6, 0.4, 0.2, 1.0),
         roughness: 0.4,
         ..Default::default()
     };
@@ -180,7 +180,7 @@ fn banded(model: ShadingModel, cornea_ior: f32) -> PbrMaterial {
         [level, level, level, 255]
     });
     let mut material = PbrMaterial {
-        base_color: [1.0; 4],
+        base_color: acacia_core::Color::WHITE,
         roughness: 1.0,
         albedo_texture: Some(loaded(band)),
         shading_model: model,
@@ -319,7 +319,7 @@ fn texel(rgba: [u8; 4]) -> Texture {
 /// light the [`lamp`] in front of the face gives the iris.
 fn tilted_iris() -> (PbrMaterial, PbrMaterial) {
     let plain = PbrMaterial {
-        base_color: [0.5, 0.5, 0.5, 1.0],
+        base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
         roughness: 1.0,
         shading_model: ShadingModel::Eye,
         ..Default::default()

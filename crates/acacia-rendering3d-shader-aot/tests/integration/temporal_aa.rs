@@ -461,7 +461,7 @@ fn covering(left: f32, z: f32) -> GlobalTransform3D {
 
 fn unlit_blue() -> UnlitMaterial {
     UnlitMaterial {
-        base_color: [0.0, 0.0, 1.0, 1.0],
+        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
         ..Default::default()
     }
 }
@@ -469,7 +469,7 @@ fn unlit_blue() -> UnlitMaterial {
 /// A black PBR material glowing `color` at `strength`.
 fn glowing(color: [f32; 3], strength: f32) -> PbrMaterial {
     PbrMaterial {
-        base_color: [0.0, 0.0, 0.0, 1.0],
+        base_color: acacia_core::Color::BLACK,
         emissive_color: color,
         emissive_strength: strength,
         ..Default::default()

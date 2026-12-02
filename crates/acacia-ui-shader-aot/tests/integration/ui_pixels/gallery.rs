@@ -490,12 +490,12 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
     };
     let css = "#image { display: none; } ui-draw { display: block; position: absolute; left: 0; top: 0; width: 64px; height: 64px; }";
     let mut world = authored(css, r#"<ui-draw id="draw"></ui-draw>"#, false, SIZE);
-    let shape = |kind, bounds, fill, data: &str| acacia_ui_mount::UiDrawItem {
+    let shape = |kind, bounds, fill: [f32; 4], data: &str| acacia_ui_mount::UiDrawItem {
         kind,
         fill_rule: acacia_ui_api::UiFillRule::NonZero,
         bounds,
-        fill,
-        stroke: [1.0, 0.0, 0.0, 1.0],
+        fill: acacia_core::Color::new(fill[0], fill[1], fill[2], fill[3]),
+        stroke: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
         stroke_width: 0.0,
         font_size: 16.0,
         data: data.into(),
@@ -554,10 +554,10 @@ fn a_vector_image_fills_its_outlines_fitted_and_cut_to_its_box() {
     // and centres it, so only its middle band lands in the box, hole and all.
     let css = "#image { display: none; } #icon { position: absolute; left: 8px; top: 8px; width: 48px; height: 24px; object-fit: cover; }";
     let mut world = authored(css, r#"<img id="icon" src="assets/icon.svg">"#, false, SIZE);
-    let shape = |path: &str, even_odd, color| acacia_ui_core::UiVectorShape {
+    let shape = |path: &str, even_odd, color: [f32; 4]| acacia_ui_core::UiVectorShape {
         path: path.into(),
         even_odd,
-        color,
+        color: acacia_core::Color::new(color[0], color[1], color[2], color[3]),
     };
     let drawing = acacia_ui_core::UiVectorImage {
         size: [16.0, 16.0],

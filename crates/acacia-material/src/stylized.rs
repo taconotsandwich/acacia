@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::collections::BTreeSet;
 
-use acacia_core::{Asset, MaterialPipelineKind};
+use acacia_core::{Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, CachedBindGroupEntry, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice,
@@ -24,10 +24,10 @@ pub use pipeline::StylizedPipelineRes;
 /// Stylized toon material for anime and illustrative 3D assets.
 #[derive(Debug, Clone)]
 pub struct StylizedMaterial {
-    pub base_color: [f32; 4],
-    pub shade_color: [f32; 4],
-    pub rim_color: [f32; 4],
-    pub outline_color: [f32; 4],
+    pub base_color: Color,
+    pub shade_color: Color,
+    pub rim_color: Color,
+    pub outline_color: Color,
     pub albedo_texture: Option<Handle<Texture>>,
     pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub normal_texture: Option<Handle<Texture>>,
@@ -124,22 +124,22 @@ impl Material for StylizedMaterial {
             self.alpha_mode,
             texture_bindings,
             &[
-                self.base_color[0],
-                self.base_color[1],
-                self.base_color[2],
-                self.base_color[3],
-                self.shade_color[0],
-                self.shade_color[1],
-                self.shade_color[2],
-                self.shade_color[3],
-                self.rim_color[0],
-                self.rim_color[1],
-                self.rim_color[2],
-                self.rim_color[3],
-                self.outline_color[0],
-                self.outline_color[1],
-                self.outline_color[2],
-                self.outline_color[3],
+                self.base_color.r,
+                self.base_color.g,
+                self.base_color.b,
+                self.base_color.a,
+                self.shade_color.r,
+                self.shade_color.g,
+                self.shade_color.b,
+                self.shade_color.a,
+                self.rim_color.r,
+                self.rim_color.g,
+                self.rim_color.b,
+                self.rim_color.a,
+                self.outline_color.r,
+                self.outline_color.g,
+                self.outline_color.b,
+                self.outline_color.a,
             ],
         )
     }
@@ -183,10 +183,10 @@ impl Material for StylizedMaterial {
 impl Default for StylizedMaterial {
     fn default() -> Self {
         Self {
-            base_color: [1.0, 1.0, 1.0, 1.0],
-            shade_color: [0.72, 0.68, 0.82, 1.0],
-            rim_color: [0.85, 0.78, 1.0, 1.0],
-            outline_color: [0.025, 0.023, 0.032, 1.0],
+            base_color: Color::WHITE,
+            shade_color: Color::new(0.72, 0.68, 0.82, 1.0),
+            rim_color: Color::new(0.85, 0.78, 1.0, 1.0),
+            outline_color: Color::new(0.025, 0.023, 0.032, 1.0),
             albedo_texture: None,
             albedo_runtime_texture: None,
             normal_texture: None,
@@ -251,10 +251,25 @@ impl StylizedMaterial {
             _ => 0.0,
         };
         StylizedMaterialUniforms {
-            base_color: self.base_color,
-            shade_color: self.shade_color,
-            rim_color: self.rim_color,
-            outline_color: self.outline_color,
+            base_color: [
+                self.base_color.r,
+                self.base_color.g,
+                self.base_color.b,
+                self.base_color.a,
+            ],
+            shade_color: [
+                self.shade_color.r,
+                self.shade_color.g,
+                self.shade_color.b,
+                self.shade_color.a,
+            ],
+            rim_color: [self.rim_color.r, self.rim_color.g, self.rim_color.b, self.rim_color.a],
+            outline_color: [
+                self.outline_color.r,
+                self.outline_color.g,
+                self.outline_color.b,
+                self.outline_color.a,
+            ],
             tiling: self.tiling,
             offset: self.offset,
             alpha_cutoff,
@@ -273,7 +288,7 @@ impl StylizedMaterial {
 
     pub fn uniforms_from_color(base_color: [f32; 4]) -> StylizedMaterialUniforms {
         let material = Self {
-            base_color,
+            base_color: Color::new(base_color[0], base_color[1], base_color[2], base_color[3]),
             ..Default::default()
         };
         material.to_uniforms_with_texture_flags(0)

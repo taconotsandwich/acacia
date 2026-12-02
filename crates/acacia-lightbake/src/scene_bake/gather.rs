@@ -166,7 +166,7 @@ pub(crate) fn bake_material(store: Option<&MaterialStore>, id: MaterialId) -> Ba
         return pbr(&PbrMaterial::default());
     };
     let any = material.as_any();
-    let base = |color: [f32; 4]| BakeMaterial {
+    let base = |color: acacia_core::Color| BakeMaterial {
         albedo: rgb(color),
         emission: Vec3::ZERO,
         two_sided: material.double_sided(),
@@ -200,8 +200,8 @@ fn pbr(material: &PbrMaterial) -> BakeMaterial {
     }
 }
 
-fn rgb([r, g, b, _]: [f32; 4]) -> Vec3 {
-    let color = Vec3::new(r, g, b);
+fn rgb(color: acacia_core::Color) -> Vec3 {
+    let color = Vec3::new(color.r, color.g, color.b);
     if color.is_finite() {
         color.clamp(Vec3::ZERO, Vec3::ONE)
     } else {

@@ -287,7 +287,7 @@ fn text_renderer_validation_rejects_invalid_values_without_mutating_existing() {
         text: "Preserved".to_string(),
         font: AssetId::new(),
         font_size: 32.0,
-        color: [0.25, 0.5, 0.75, 1.0],
+        color: acacia_core::Color::new(0.25, 0.5, 0.75, 1.0),
         sort_layer: 1,
         sort_order: 5,
         visible: true,
@@ -438,7 +438,7 @@ MaxWidth = 12.5
     assert_eq!(text.text, "Acacia UI");
     assert_eq!(text.font.uuid(), font_id);
     assert_eq!(text.font_size, 36.0);
-    assert_eq!(text.color, [0.5, 0.75, 1.0, 0.9]);
+    assert_eq!(text.color, acacia_core::Color::new(0.5, 0.75, 1.0, 0.9));
     assert_eq!(text.sort_layer, 2);
     assert_eq!(text.sort_order, -2);
     assert!(!text.visible);

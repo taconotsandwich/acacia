@@ -212,7 +212,7 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         )
     });
     let material = PbrMaterial {
-        base_color: [0.8, 0.7, 0.6, 1.0],
+        base_color: acacia_core::Color::new(0.8, 0.7, 0.6, 1.0),
         metallic: 0.4,
         roughness: 0.5,
         emissive_color: [0.1, 0.05, 0.02],
@@ -234,9 +234,10 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
     };
     let mut reference = material.clone();
     let sample = |slot: usize, channel: usize| f32::from(pixels[slot][channel]) / 255.0;
-    for (channel, color) in reference.base_color.iter_mut().enumerate() {
-        *color *= sample(0, channel);
-    }
+    reference.base_color.r *= sample(0, 0);
+    reference.base_color.g *= sample(0, 1);
+    reference.base_color.b *= sample(0, 2);
+    reference.base_color.a *= sample(0, 3);
     reference.roughness *= sample(2, 1);
     reference.metallic *= sample(2, 2);
     for channel in 0..3 {

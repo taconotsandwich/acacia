@@ -114,7 +114,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_start_color(
         Err(status) => return status,
     };
     with_trail_renderer_mut(entity, move |tr| {
-        tr.start_color = [r, g, b, a];
+        tr.start_color = acacia_core::Color::new(r, g, b, a);
         StatusCode::Ok
     })
 }
@@ -145,7 +145,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_end_color(
         Err(status) => return status,
     };
     with_trail_renderer_mut(entity, move |tr| {
-        tr.end_color = [r, g, b, a];
+        tr.end_color = acacia_core::Color::new(r, g, b, a);
         StatusCode::Ok
     })
 }

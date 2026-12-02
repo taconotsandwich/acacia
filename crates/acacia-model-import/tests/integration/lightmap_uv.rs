@@ -14,7 +14,9 @@ fn tetrahedron() -> ModelMesh {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         normals: vec![[0.0, 0.0, 1.0]; 4],
         uv_sets: vec![vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]],
-        colors: (0..4).map(|i| [i as f32 / 4.0, 0.5, 1.0, 1.0]).collect(),
+        colors: (0..4)
+            .map(|i| acacia_core::Color::new(i as f32 / 4.0, 0.5, 1.0, 1.0))
+            .collect(),
         tangents: vec![[1.0, 0.0, 0.0, -1.0]; 4],
         indices: vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
         ..ModelMesh::default()

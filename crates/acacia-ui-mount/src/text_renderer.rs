@@ -1,4 +1,4 @@
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, Color};
 use acacia_ecs::Component;
 use acacia_node::DescriptorField;
 use serde::{Deserialize, Serialize};
@@ -39,12 +39,12 @@ impl acacia_node::DescriptorFieldGroup for FontAssetField {
     }
 }
 
-/// Authors a linear/sRGBA `[f32; 4]` colour as `FieldType::Color`, defaulting to
+/// Authors an sRGBA [`Color`] as `FieldType::Color`, defaulting to
 /// opaque white rather than transparent black.
 struct ColorRgbaField;
 
 impl acacia_node::DescriptorFieldGroup for ColorRgbaField {
-    type Value = [f32; 4];
+    type Value = Color;
 
     fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         vec![acacia_api_desc::field_descriptor!(
@@ -57,7 +57,12 @@ impl acacia_node::DescriptorFieldGroup for ColorRgbaField {
     fn encode_group(value: &Self::Value, field: &str, table: &mut acacia_binary::Table) {
         table.insert(
             field.to_string(),
-            acacia_binary::Value::Array(value.iter().map(DescriptorField::encode_field).collect()),
+            acacia_binary::Value::Array(
+                [value.r, value.g, value.b, value.a]
+                    .iter()
+                    .map(DescriptorField::encode_field)
+                    .collect(),
+            ),
         );
     }
 
@@ -67,7 +72,7 @@ impl acacia_node::DescriptorFieldGroup for ColorRgbaField {
         table: &acacia_binary::Table,
     ) -> Result<Self::Value, acacia_node::NodeError> {
         let Some(value) = table.get(field) else {
-            return Ok([1.0; 4]);
+            return Ok(Color::WHITE);
         };
         let Some(items) = value.as_array() else {
             return Err(acacia_node::node_component::field_error(
@@ -83,12 +88,26 @@ impl acacia_node::DescriptorFieldGroup for ColorRgbaField {
                 "must have 4 RGBA elements",
             ));
         }
-        Ok([
+        Ok(Color::new(
             f32::decode_field(component, field, &items[0])?,
             f32::decode_field(component, field, &items[1])?,
             f32::decode_field(component, field, &items[2])?,
             f32::decode_field(component, field, &items[3])?,
-        ])
+        ))
+    }
+}
+
+mod color_rgba_serde {
+    use acacia_core::Color;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(color: &Color, serializer: S) -> Result<S::Ok, S::Error> {
+        [color.r, color.g, color.b, color.a].serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Color, D::Error> {
+        let [r, g, b, a] = <[f32; 4]>::deserialize(deserializer)?;
+        Ok(Color::new(r, g, b, a))
     }
 }
 
@@ -111,8 +130,9 @@ pub struct TextRenderer {
     pub font: AssetId,
     #[node_component(rename = "FontSize", default = 24.0_f32)]
     pub font_size: f32,
+    #[serde(with = "color_rgba_serde")]
     #[node_component(rename = "Color", group = ColorRgbaField)]
-    pub color: [f32; 4],
+    pub color: Color,
     #[node_component(rename = "SortLayer", default = 1_u8)]
     pub sort_layer: u8,
     #[node_component(rename = "SortOrder")]
@@ -132,7 +152,7 @@ impl Default for TextRenderer {
             text: String::new(),
             font: AssetId::NIL,
             font_size: 24.0,
-            color: [1.0; 4],
+            color: Color::WHITE,
             sort_layer: 1,
             sort_order: 0,
             visible: true,
@@ -153,10 +173,9 @@ impl TextRenderer {
         if !self.max_width.is_finite() || self.max_width < 0.0 {
             return Err("MaxWidth must be finite and non-negative");
         }
-        if self
-            .color
-            .iter()
-            .any(|value| !value.is_finite() || !(0.0..=1.0).contains(value))
+        if [self.color.r, self.color.g, self.color.b, self.color.a]
+            .into_iter()
+            .any(|value| !value.is_finite() || !(0.0..=1.0).contains(&value))
         {
             return Err("Color must contain finite RGBA values between zero and one");
         }

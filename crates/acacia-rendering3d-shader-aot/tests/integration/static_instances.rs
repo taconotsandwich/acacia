@@ -66,7 +66,8 @@ fn static_batch_draws_every_instance_in_one_draw() {
         .resource_mut::<MaterialStore>()
         .get_mut::<UnlitMaterial>(scene.material)
         .unwrap()
-        .base_color[3] = 0.25;
+        .base_color
+        .a = 0.25;
     let pixels = scene.render(&gpu);
     assert_eq!(scene.app.world.resource::<DrawLists>().unlit.len(), 1);
     for x in [16, 48, 80] {
@@ -151,7 +152,7 @@ fn lit_static_batch_draws_every_instance() {
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
         acacia_material::LitMaterial {
-            base_color: [0.0, 1.0, 0.0, 1.0],
+            base_color: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
             ..Default::default()
         },
     );
@@ -220,7 +221,7 @@ fn unsupported_static_materials_are_skipped_and_can_recover() {
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
         UnlitMaterial {
-            base_color: [1.0, 0.0, 0.0, 1.0],
+            base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
             ..Default::default()
         },
     );
@@ -238,7 +239,7 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
     scene.app.world.resource_mut::<MaterialStore>().insert(
         material,
         UnlitMaterial {
-            base_color: [0.0, 0.0, 1.0, 1.0],
+            base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
             ..Default::default()
         },
     );
@@ -283,7 +284,7 @@ impl Scene {
         self.app.world.resource_mut::<MaterialStore>().insert(
             self.material,
             acacia_material::PbrMaterial {
-                base_color: [0.0, 0.0, 0.0, 1.0],
+                base_color: acacia_core::Color::BLACK,
                 emissive_color: [1.0, 0.0, 0.0],
                 // A specular lobe requires forward rendering; a lone clearcoat
                 // can fit in the deferred G-buffer.

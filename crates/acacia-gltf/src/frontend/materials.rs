@@ -42,7 +42,10 @@ impl<'a> Builder<'a> {
         let base_color = over
             .as_ref()
             .map(|o| o.base_color)
-            .unwrap_or_else(|| pbr.base_color_factor());
+            .unwrap_or_else(|| {
+                let [r, g, b, a] = pbr.base_color_factor();
+                acacia_core::Color::new(r, g, b, a)
+            });
         let alpha_mode = over
             .as_ref()
             .map(|o| o.alpha_mode.clone())
@@ -165,13 +168,13 @@ impl<'a> Builder<'a> {
                 MaterialCore::Stylized {
                     shade_color: o
                         .map(|o| o.shade_color)
-                        .unwrap_or([0.72, 0.68, 0.82, 1.0]),
+                        .unwrap_or(acacia_core::Color::new(0.72, 0.68, 0.82, 1.0)),
                     rim_color: o
                         .map(|o| o.rim_color)
-                        .unwrap_or([0.85, 0.78, 1.0, 1.0]),
+                        .unwrap_or(acacia_core::Color::new(0.85, 0.78, 1.0, 1.0)),
                     outline_color: o
                         .map(|o| o.outline_color)
-                        .unwrap_or([0.025, 0.023, 0.032, 1.0]),
+                        .unwrap_or(acacia_core::Color::new(0.025, 0.023, 0.032, 1.0)),
                     shadow_strength: o.map(|o| o.shadow_strength).unwrap_or(0.45),
                     shadow_threshold: o.map(|o| o.shadow_threshold).unwrap_or(0.55),
                     shadow_softness: o.map(|o| o.shadow_softness).unwrap_or(0.08),

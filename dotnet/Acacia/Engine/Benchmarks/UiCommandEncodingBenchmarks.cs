@@ -1,3 +1,4 @@
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.UI;
 using BenchmarkDotNet.Attributes;
 
@@ -20,7 +21,7 @@ public class UiCommandEncodingBenchmarks
         var fields = Enumerable.Range(0, 16).Select(i => new UiBindingWrite(new((uint)i + 1), new UiValue.Number(i))).ToArray();
         var rows = Enumerable.Range(0, 100).Select(i => new UiCollectionRecord(new(UiCollectionKeyKind.Integer, i, ""),
             [new(new(1), new UiValue.Text($"Inventory item {i}")), new(new(2), new UiValue.Integer(i))])).ToArray();
-        var color = UiPropertyValue.Color(1, 0.25f, 0.5f, 1);
+        var color = UiPropertyValue.Color(new Color(1, 0.25f, 0.5f, 1));
         var number = UiPropertyValue.Number(0.75);
         var label = UiPropertyValue.Text(text);
         _number = Property(UiPropertyId.Value, number);

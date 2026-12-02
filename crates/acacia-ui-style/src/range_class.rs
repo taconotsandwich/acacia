@@ -10,10 +10,10 @@
 
 use std::fmt;
 
+use acacia_core::Color;
+
 use crate::parser::Stylesheet;
-use crate::property::{
-    Color, ColorOrCurrent, CssProperty, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-};
+use crate::property::{ColorOrCurrent, CssProperty, TextDecorationLine, TextDecorationStyle, TextDecorationThickness};
 use crate::specified::Declaration;
 
 /// What a range class says about the run it is put on. Each field is what a

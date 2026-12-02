@@ -88,7 +88,7 @@ fn selection_highlight_rect(state: &MountedUiInstance, acacia_id: &str) -> Optio
 /// resource, so the UI paint path outlines it mode-correctly this frame. It
 /// never inserts the resource for worlds that carry no UI selection, leaving
 /// the world viewport (and shipped games) untouched.
-fn highlight(world: &mut World, rect: Option<[f32; 4]>, color: [f32; 4], thickness: f32) {
+fn highlight(world: &mut World, rect: Option<[f32; 4]>, color: acacia_core::Color, thickness: f32) {
     let has_resource = world.get_resource::<UiDebugHighlight>().is_some();
     if rect.is_none() && !has_resource {
         return;

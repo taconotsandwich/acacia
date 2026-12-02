@@ -1,9 +1,8 @@
 use super::*;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value, push_world_command,
 };
-use acacia_scripting_core::types::FfiColor;
 
 const OVERLAY: &str = "acacia.ui.TextRenderer";
 
@@ -69,7 +68,7 @@ fn write_renderer(entity: Entity, renderer: Option<acacia_ui_mount::TextRenderer
 pub struct FfiTextRenderer {
     pub font_id: [u8; 16],
     pub font_size: f32,
-    pub color: FfiColor,
+    pub color: Color,
     pub sort_layer: u8,
     pub sort_order: i16,
     pub visible: u8,
@@ -87,7 +86,7 @@ impl FfiTextRenderer {
             text,
             font: AssetId::from_uuid(uuid::Uuid::from_bytes(self.font_id)),
             font_size: self.font_size,
-            color: [self.color.r, self.color.g, self.color.b, self.color.a],
+            color: self.color,
             sort_layer: self.sort_layer,
             sort_order: self.sort_order,
             visible: self.visible != 0,
@@ -115,12 +114,7 @@ pub extern "C" fn acacia_ui_text_renderer_get(entity: FfiEntity, out_data: Out<'
     out_data.write(FfiTextRenderer {
         font_id: *renderer.font.uuid().as_bytes(),
         font_size: renderer.font_size,
-        color: FfiColor {
-            r: renderer.color[0],
-            g: renderer.color[1],
-            b: renderer.color[2],
-            a: renderer.color[3],
-        },
+        color: renderer.color,
         sort_layer: renderer.sort_layer,
         sort_order: renderer.sort_order,
         visible: u8::from(renderer.visible),

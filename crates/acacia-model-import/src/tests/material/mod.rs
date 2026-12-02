@@ -16,7 +16,7 @@ fn decode_artifact(bytes: &[u8]) -> acacia_binary::Table {
 
 fn material_with_core(core: MaterialCore) -> ModelMaterial {
     ModelMaterial {
-        base_color: [1.0, 1.0, 1.0, 1.0],
+        base_color: acacia_core::Color::WHITE,
         alpha_mode: "opaque".to_string(),
         tiling: [1.0, 1.0],
         offset: [0.0, 0.0],
@@ -41,9 +41,9 @@ fn catalog_type_name_is_the_envelope_type_header() {
         },
         MaterialCore::Unlit,
         MaterialCore::Stylized {
-            shade_color: [0.5, 0.5, 0.5, 1.0],
-            rim_color: [1.0, 1.0, 1.0, 1.0],
-            outline_color: [0.0, 0.0, 0.0, 1.0],
+            shade_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
+            rim_color: acacia_core::Color::WHITE,
+            outline_color: acacia_core::Color::BLACK,
             shadow_strength: 1.0,
             shadow_threshold: 0.5,
             shadow_softness: 0.1,
@@ -71,7 +71,7 @@ fn catalog_type_name_is_the_envelope_type_header() {
 fn writes_extensions_only_when_set_and_samplers_inline() {
     let texture_id = AssetId::new();
     let material = ModelMaterial {
-        base_color: [0.8, 0.8, 0.8, 1.0],
+        base_color: acacia_core::Color::new(0.8, 0.8, 0.8, 1.0),
         alpha_mode: "opaque".to_string(),
         tiling: [1.0, 1.0],
         offset: [0.0, 0.0],

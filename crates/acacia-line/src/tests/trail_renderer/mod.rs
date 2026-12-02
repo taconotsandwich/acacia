@@ -333,8 +333,8 @@ fn rebuild_mesh_uses_oldest_to_newest_gradient() {
     let mut trail = TrailRendererData {
         start_width: 2.0,
         end_width: 0.5,
-        start_color: [1.0, 0.0, 0.0, 1.0],
-        end_color: [0.0, 0.0, 1.0, 0.25],
+        start_color: acacia_core::Color::RED,
+        end_color: acacia_core::Color::new(0.0, 0.0, 1.0, 0.25),
         ..Default::default()
     };
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
@@ -351,8 +351,24 @@ fn rebuild_mesh_uses_oldest_to_newest_gradient() {
         Vec3::from(trail.mesh.vertices[4].position).distance(Vec3::from(trail.mesh.vertices[5].position));
     assert!((oldest_width - 0.5).abs() < 1e-5);
     assert!((newest_width - 2.0).abs() < 1e-5);
-    assert_eq!(trail.mesh.vertices[0].color, trail.end_color);
-    assert_eq!(trail.mesh.vertices[5].color, trail.start_color);
+    assert_eq!(
+        trail.mesh.vertices[0].color,
+        [
+            trail.end_color.r,
+            trail.end_color.g,
+            trail.end_color.b,
+            trail.end_color.a
+        ]
+    );
+    assert_eq!(
+        trail.mesh.vertices[5].color,
+        [
+            trail.start_color.r,
+            trail.start_color.g,
+            trail.start_color.b,
+            trail.start_color.a,
+        ]
+    );
 }
 
 #[test]

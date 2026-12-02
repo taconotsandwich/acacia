@@ -1,4 +1,4 @@
-using System.Numerics;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.UI;
 
@@ -92,7 +92,7 @@ public readonly struct UiFilterItem
     /// <paramref name="color"/> takes the element's own <c>color</c>.
     /// </summary>
     public static UiFilterItem DropShadow(
-        UiLengthPercentage offsetX, UiLengthPercentage offsetY, UiLengthPercentage blur, Vector4? color = null)
+        UiLengthPercentage offsetX, UiLengthPercentage offsetY, UiLengthPercentage blur, Color? color = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(blur.Value);
         byte[] bytes = new byte[UiAbi.UiFilterItem.Size];

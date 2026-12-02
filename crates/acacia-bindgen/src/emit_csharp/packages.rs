@@ -243,6 +243,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "GCHandle"
         | "StatusCode"
         | "FfiColor"
+        | "Color"
         | "ValueShape"
         | "FfiEngineEvent"
         | "FfiEngineEventBatchInfo"

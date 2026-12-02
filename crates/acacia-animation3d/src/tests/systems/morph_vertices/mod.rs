@@ -10,7 +10,7 @@ fn morph_output_preserves_canonical_tangent_stream() {
         normals: vec![[0.0, 1.0, 0.0]],
         uvs: vec![[0.0, 0.0]],
         uv_sets: vec![vec![[0.0, 0.0]]],
-        colors: vec![[0.25, 0.5, 0.75, 1.0]],
+        colors: vec![acacia_core::Color::new(0.25, 0.5, 0.75, 1.0)],
         tangents: vec![[1.0, 0.0, 0.0, -1.0]],
         indices: vec![0],
         bounds: Aabb3D::ZERO,

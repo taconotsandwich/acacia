@@ -19,7 +19,7 @@ pub struct AudioClipInfo {
 }
 
 pub struct MaterialInfo {
-    pub base_color: [f32; 4],
+    pub base_color: acacia_core::Color,
     pub metallic: f32,
     pub roughness: f32,
 }

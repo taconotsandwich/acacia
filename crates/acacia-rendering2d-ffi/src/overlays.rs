@@ -1,5 +1,4 @@
-use acacia_core::AssetId;
-use acacia_core::Entity;
+use acacia_core::{AssetId, Color, Entity};
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value, overlay_update_value};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -25,8 +24,8 @@ pub struct PendingCamera2D {
 pub struct PendingSpriteRenderer {
     pub present: Option<bool>,
     pub sprite: Option<AssetId>,
-    pub color: Option<[f32; 4]>,
-    pub fill: Option<[f32; 4]>,
+    pub color: Option<Color>,
+    pub fill: Option<Color>,
     pub flip_x: Option<bool>,
     pub flip_y: Option<bool>,
     pub visible: Option<bool>,
@@ -48,8 +47,8 @@ pub fn overlay_record_sprite_renderer_add(entity: Entity, sprite: AssetId) {
         PendingSpriteRenderer {
             present: Some(true),
             sprite: Some(sprite),
-            color: Some([1.0; 4]),
-            fill: Some([0.0; 4]),
+            color: Some(Color::WHITE),
+            fill: Some(Color::CLEAR),
             flip_x: Some(false),
             flip_y: Some(false),
             visible: Some(true),
@@ -75,13 +74,13 @@ pub fn overlay_record_sprite_renderer_sprite(entity: Entity, value: AssetId) {
     });
 }
 
-pub fn overlay_record_sprite_renderer_color(entity: Entity, value: [f32; 4]) {
+pub fn overlay_record_sprite_renderer_color(entity: Entity, value: Color) {
     overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
         pending.color = Some(value);
     });
 }
 
-pub fn overlay_record_sprite_renderer_fill(entity: Entity, value: [f32; 4]) {
+pub fn overlay_record_sprite_renderer_fill(entity: Entity, value: Color) {
     overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
         pending.fill = Some(value);
     });

@@ -20,7 +20,7 @@ returns = "StatusCode"
 params = [
     { name = "from", type = "Vec3" },
     { name = "to", type = "Vec3" },
-    { name = "color", type = "FfiColor" },
+    { name = "color", type = "Color" },
     { name = "duration", type = "f32" },
 ]
 doc = "Draw a debug line in the world."

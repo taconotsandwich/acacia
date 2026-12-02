@@ -71,7 +71,7 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
             acacia_render2d_sprite_renderer_set_sorting_order(entity, 42),
             StatusCode::Ok
         );
-        let color = FfiColor {
+        let color = Color {
             r: 1.0,
             g: 0.0,
             b: 0.0,
@@ -114,7 +114,7 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
         scope.with_mut(|world| {
             let renderer = world.get_component::<SpriteRenderer>(e).unwrap();
             assert_eq!(renderer.sprite.id(), second);
-            assert_eq!(renderer.color, [1.0, 0.0, 0.0, 0.25]);
+            assert_eq!(renderer.color, acacia_core::Color::new(1.0, 0.0, 0.0, 0.25));
             assert!(!renderer.flip_x());
             assert!(!renderer.flip_y());
             assert!(renderer.is_visible());

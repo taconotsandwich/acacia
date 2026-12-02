@@ -251,7 +251,7 @@ fn set_world_hydrates_materials_from_the_project_import_store() {
     let material = store
         .get::<UnlitMaterial>(MaterialId(material_id))
         .expect("default.acaciadata routes to the unlit draw list");
-    assert_eq!(material.base_color, [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(material.base_color, acacia_core::Color::WHITE);
 }
 
 #[test]
@@ -285,7 +285,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
             .unwrap()
             .base_color
     };
-    assert_eq!(color(&renderer), [0.0, 0.0, 1.0, 1.0]);
+    assert_eq!(color(&renderer), acacia_core::Color::new(0.0, 0.0, 1.0, 1.0));
 
     record_import_output(
         dir.path(),
@@ -296,7 +296,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     let refreshed = renderer.refresh_imported_assets(&[material_id], &[]).unwrap();
 
     assert_eq!(refreshed.materials, 1);
-    assert_eq!(color(&renderer), [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(color(&renderer), acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
     assert!(
         renderer
             .app
@@ -394,7 +394,7 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
     renderer.reload_world(&material_world).unwrap();
     let store = renderer.app.world.get_resource::<MaterialStore>().unwrap();
     let material = store.get::<UnlitMaterial>(MaterialId(material_id)).unwrap();
-    assert_eq!(material.base_color, [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(material.base_color, acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
 }
 
 #[test]
@@ -441,5 +441,5 @@ fn exact_import_output_wins_over_the_acaciadata_source() {
         "material should hydrate from its exact import output"
     );
     let material = store.get::<UnlitMaterial>(MaterialId(material_id)).unwrap();
-    assert_eq!(material.base_color, [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(material.base_color, acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
 }

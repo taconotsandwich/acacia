@@ -194,7 +194,7 @@ fn upload_shape(
             transform.position.extend(0.0),
         );
         let mut uniform = matrix.to_cols_array().to_vec();
-        uniform.extend(terrain.color);
+        uniform.extend([terrain.color.r, terrain.color.g, terrain.color.b, terrain.color.a]);
         uniform.extend([
             terrain.fill_pixels_per_unit,
             u8::from(terrain.world_space_uv) as f32,

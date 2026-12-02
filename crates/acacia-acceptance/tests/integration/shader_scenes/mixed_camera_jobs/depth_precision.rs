@@ -7,7 +7,7 @@ use acacia_material::PbrMaterial;
 /// its camera moved to `camera_y`. Returns the pixel at `x` on `row`.
 fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, row): (u32, u32)) -> [u8; 4] {
     let material = PbrMaterial {
-        base_color: [0.4, 0.4, 0.4, 1.0],
+        base_color: acacia_core::Color::new(0.4, 0.4, 0.4, 1.0),
         metallic: 0.0,
         roughness: 0.8,
         ..Default::default()

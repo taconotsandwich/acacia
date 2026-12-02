@@ -255,7 +255,7 @@ fn add_grey_floor(app: &mut App) {
     app.world.resource_mut::<MaterialStore>().insert(
         material,
         PbrMaterial {
-            base_color: [0.5, 0.5, 0.5, 1.0],
+            base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
             metallic: 0.0,
             roughness: 0.5,
             ..Default::default()

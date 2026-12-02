@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Numerics;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.UI;
 using Xunit;
 
@@ -81,8 +81,10 @@ public sealed class UiPropertyReadTests
         Assert.Equal(1.5f, radians);
         Assert.True(RoundTrip(UiPropertyValue.Duration(-0.25f)).TryGetDuration(out float seconds));
         Assert.Equal(-0.25f, seconds);
-        Assert.True(RoundTrip(UiPropertyValue.Color(1, 0.25f, 0.5f, 1)).TryGetColor(out Vector4 color));
-        Assert.Equal(new Vector4(1, 0.25f, 0.5f, 1), color);
+        Assert.True(RoundTrip(UiPropertyValue.Color(1, 0.25f, 0.5f, 1)).TryGetColor(out Color color));
+        Assert.Equal(new Color(1, 0.25f, 0.5f, 1), color);
+        Assert.True(RoundTrip(UiPropertyValue.Color(new Color(1, 0.25f, 0.5f, 1))).TryGetColor(out Color structColor));
+        Assert.Equal(new Color(1, 0.25f, 0.5f, 1), structColor);
         Guid asset = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
         Assert.True(RoundTrip(UiPropertyValue.AssetId(asset)).TryGetAssetId(out Guid readAsset));
         Assert.Equal(asset, readAsset);
@@ -188,15 +190,15 @@ public sealed class UiPropertyReadTests
                 UiTrack.Repeat(1, 2, 3), UiTrack.MinMax(3), UiTrack.FitContent(UiLengthPercentage.Percent(50)),
                 UiTrack.Length(UiLengthPercentage.Pixels(20)), UiTrack.Fraction(1),
             ]),
-            UiPropertyValue.Shadows([new(default, default, default, default, Vector4.One)]),
+            UiPropertyValue.Shadows([new(default, default, default, default, Color.White)]),
             UiPropertyValue.Filters([UiFilterItem.Brightness(2)]),
             UiPropertyValue.TimingFunctions([Ease.Steps(4)]),
             UiPropertyValue.Properties([UiPropertyId.Opacity, UiPropertyId.Color]),
             UiPropertyValue.AnimationNames(["fade", null, "入場"]),
             UiPropertyValue.AnimationNames([]),
             UiPropertyValue.LinearGradient(0.5f, [
-                new(new Vector4(1, 0, 0, 1)),
-                new(new Vector4(0, 0, 0, 1), UiLengthPercentage.Percent(80)),
+                new(new Color(1, 0, 0, 1)),
+                new(new Color(0, 0, 0, 1), UiLengthPercentage.Percent(80)),
             ]),
             UiPropertyValue.ClipPolygon([UiPosition2.Pixels(0, 0), UiPosition2.Pixels(4, 0), UiPosition2.Pixels(0, 4)]),
             UiPropertyValue.ClipCircle(UiLengthPercentage.Percent(50), UiPosition2.Pixels(1, 2)),

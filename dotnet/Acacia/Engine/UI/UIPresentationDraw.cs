@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.UI;
 
@@ -31,8 +32,8 @@ public enum UiDrawKind : uint
 public readonly record struct UiDrawItem(
     UiDrawKind Kind,
     Vector4 Bounds,
-    Vector4 Fill,
-    Vector4 Stroke,
+    Color Fill,
+    Color Stroke,
     float StrokeWidth,
     float FontSize,
     string Data,
@@ -42,21 +43,21 @@ public readonly record struct UiDrawItem(
     public static UiDrawItem Path(
         string data,
         Vector2 origin,
-        Vector4 fill,
-        Vector4 stroke = default,
+        Color fill,
+        Color stroke = default,
         float strokeWidth = 0,
         UiFillRule fillRule = UiFillRule.NonZero) =>
         new(UiDrawKind.Path, new Vector4(origin, 0, 0), fill, stroke, strokeWidth, 0, data, fillRule);
 
     /// <summary>A rectangle of <paramref name="bounds"/>, filled and then stroked.</summary>
-    public static UiDrawItem Rect(Vector4 bounds, Vector4 fill, Vector4 stroke = default, float strokeWidth = 0) =>
+    public static UiDrawItem Rect(Vector4 bounds, Color fill, Color stroke = default, float strokeWidth = 0) =>
         new(UiDrawKind.Rect, bounds, fill, stroke, strokeWidth, 0, string.Empty);
 
     /// <summary>
     /// <paramref name="text"/> set at <paramref name="fontSize"/> in the element's font, its first
     /// line at <paramref name="origin"/>, wrapping at <paramref name="wrapWidth"/> when it is positive.
     /// </summary>
-    public static UiDrawItem Text(string text, Vector2 origin, float fontSize, Vector4 color, float wrapWidth = 0) =>
+    public static UiDrawItem Text(string text, Vector2 origin, float fontSize, Color color, float wrapWidth = 0) =>
         new(UiDrawKind.Text, new Vector4(origin.X, origin.Y, wrapWidth, 0), color, default, 0, fontSize, text);
 
     internal void Write(UiMessageBuilder builder, Span<byte> target, int offset)
@@ -64,11 +65,19 @@ public readonly record struct UiDrawItem(
         UiMessageBuilder.U32(target, offset + UiAbi.UiDrawRecord.kind, (uint)Kind);
         UiMessageBuilder.U32(target, offset + UiAbi.UiDrawRecord.fill_rule, (uint)FillRule);
         Vector(target, offset + UiAbi.UiDrawRecord.bounds, Bounds);
-        Vector(target, offset + UiAbi.UiDrawRecord.fill, Fill);
-        Vector(target, offset + UiAbi.UiDrawRecord.stroke, Stroke);
+        WriteColor(target, offset + UiAbi.UiDrawRecord.fill, Fill);
+        WriteColor(target, offset + UiAbi.UiDrawRecord.stroke, Stroke);
         UiMessageBuilder.F32(target, offset + UiAbi.UiDrawRecord.stroke_width, StrokeWidth);
         UiMessageBuilder.F32(target, offset + UiAbi.UiDrawRecord.font_size, FontSize);
         builder.Text(target, offset + UiAbi.UiDrawRecord.data, Data ?? string.Empty);
+    }
+
+    private static void WriteColor(Span<byte> target, int offset, Color value)
+    {
+        UiMessageBuilder.F32(target, offset, value.R);
+        UiMessageBuilder.F32(target, offset + 4, value.G);
+        UiMessageBuilder.F32(target, offset + 8, value.B);
+        UiMessageBuilder.F32(target, offset + 12, value.A);
     }
 
     private static void Vector(Span<byte> target, int offset, Vector4 value)

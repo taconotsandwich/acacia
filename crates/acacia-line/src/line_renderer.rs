@@ -1,4 +1,4 @@
-use acacia_core::Entity;
+use acacia_core::{Color, Entity};
 use acacia_ecs::{Active, Component, GlobalTransform3D};
 use glam::{Affine3A, Vec3};
 
@@ -33,8 +33,8 @@ struct LineMeshInputKey {
     points: Vec<Vec3>,
     start_width: f32,
     end_width: f32,
-    start_color: [f32; 4],
-    end_color: [f32; 4],
+    start_color: Color,
+    end_color: Color,
     alignment: LineAlignment,
     texture_mode: TextureMode,
     loop_line: bool,
@@ -56,9 +56,9 @@ pub struct LineRendererData {
     /// Width at the end of the line.
     pub end_width: f32,
     /// RGBA color at the start of the line.
-    pub start_color: [f32; 4],
+    pub start_color: Color,
     /// RGBA color at the end of the line.
-    pub end_color: [f32; 4],
+    pub end_color: Color,
     /// Number of smoothing subdivisions at corners (0 = sharp).
     pub corner_vertices: u32,
     /// Number of rounded end cap subdivisions (0 = flat).
@@ -83,8 +83,8 @@ impl Default for LineRendererData {
             points: Vec::new(),
             start_width: 1.0,
             end_width: 1.0,
-            start_color: [1.0, 1.0, 1.0, 1.0],
-            end_color: [1.0, 1.0, 1.0, 1.0],
+            start_color: Color::WHITE,
+            end_color: Color::WHITE,
             corner_vertices: 0,
             end_cap_vertices: 0,
             use_world_space: true,
@@ -145,7 +145,16 @@ impl LineRendererData {
         }
 
         let widths = interpolate_widths(&points, self.start_width, self.end_width);
-        let colors = interpolate_colors(&points, &self.start_color, &self.end_color);
+        let colors = interpolate_colors(
+            &points,
+            &[
+                self.start_color.r,
+                self.start_color.g,
+                self.start_color.b,
+                self.start_color.a,
+            ],
+            &[self.end_color.r, self.end_color.g, self.end_color.b, self.end_color.a],
+        );
         let (vertices, indices) = generate_ribbon_with_options(
             &points,
             &widths,

@@ -203,7 +203,7 @@ kind = "struct"
 fields = [
     { name = "font_id", type = "[u8; 16]" },
     { name = "font_size", type = "f32" },
-    { name = "color", type = "FfiColor" },
+    { name = "color", type = "Color" },
     { name = "sort_layer", type = "u8" },
     { name = "sort_order", type = "i16" },
     { name = "visible", type = "u8" },

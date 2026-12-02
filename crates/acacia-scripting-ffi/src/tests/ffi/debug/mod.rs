@@ -1,8 +1,8 @@
 use acacia_ecs::world::World;
 
+use acacia_core::Color;
 use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error, peek_last_error};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
 use super::*;
@@ -130,7 +130,7 @@ fn draw_line_adds_to_buffer() {
     enter_world(&mut world, |scope| {
         let from = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         let to = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
-        let color = FfiColor {
+        let color = Color {
             r: 1.0,
             g: 0.0,
             b: 0.0,
@@ -161,7 +161,7 @@ fn draw_line_auto_inserts_buffer_resource() {
         let status = acacia_debug_draw_line(
             FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
             FfiVec3 { x: 1.0, y: 0.0, z: 0.0 },
-            FfiColor {
+            Color {
                 r: 1.0,
                 g: 1.0,
                 b: 1.0,
@@ -181,7 +181,7 @@ fn draw_line_multiple_lines_accumulate() {
     world.insert_resource(DebugDrawBuffer::default());
     enter_world(&mut world, |scope| {
         let v = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-        let c = FfiColor {
+        let c = Color {
             r: 1.0,
             g: 1.0,
             b: 1.0,
@@ -200,7 +200,7 @@ fn draw_line_multiple_lines_accumulate() {
 #[test]
 fn draw_line_no_world_returns_internal_error() {
     let v = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-    let c = FfiColor {
+    let c = Color {
         r: 1.0,
         g: 1.0,
         b: 1.0,
@@ -213,7 +213,7 @@ fn draw_line_no_world_returns_internal_error() {
 #[test]
 fn draw_line_rejects_invalid_values_before_world_access() {
     let v = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-    let valid_color = FfiColor {
+    let valid_color = Color {
         r: 1.0,
         g: 1.0,
         b: 1.0,
@@ -237,7 +237,7 @@ fn draw_line_rejects_invalid_values_before_world_access() {
         acacia_debug_draw_line(
             v,
             v,
-            FfiColor {
+            Color {
                 r: 1.01,
                 g: 1.0,
                 b: 1.0,

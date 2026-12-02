@@ -21,8 +21,8 @@ fn upright_line(x: f32) -> LineRendererData {
         points: vec![Vec3::new(x, -20.0, 10.0), Vec3::new(x, 20.0, 10.0)],
         start_width: 2.0,
         end_width: 2.0,
-        start_color: [0.0, 1.0, 0.0, 1.0],
-        end_color: [0.0, 1.0, 0.0, 1.0],
+        start_color: acacia_core::Color::GREEN,
+        end_color: acacia_core::Color::GREEN,
         ..Default::default()
     }
 }

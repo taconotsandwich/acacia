@@ -1,7 +1,8 @@
+use acacia_core::Color;
 use acacia_ui_api::{UiPropertyId, UiStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiImageSource;
-use acacia_ui_style::{Color, ComputedStyle, Declaration, PseudoState};
+use acacia_ui_style::{ComputedStyle, Declaration, PseudoState};
 
 use super::MountedSelection;
 

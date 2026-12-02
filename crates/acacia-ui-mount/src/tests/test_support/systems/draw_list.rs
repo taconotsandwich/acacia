@@ -1,10 +1,11 @@
 use super::*;
 use crate::{UiDrawItem, presentation_draw_list, replace_presentation_draw_list};
+use acacia_core::Color;
 use acacia_ui_api::{UiCommandError, UiDrawKind, UiFillRule};
 
-pub const LIME: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
-pub const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-pub const WHITE: [f32; 4] = [1.0; 4];
+pub const LIME: Color = Color::new(0.0, 1.0, 0.0, 1.0);
+pub const RED: Color = Color::new(1.0, 0.0, 0.0, 1.0);
+pub const WHITE: Color = Color::WHITE;
 
 /// A `<ui-draw>` element 100 pixels square, its top left at (10, 20).
 pub const DOC: &str = r#"<html><head><style>
@@ -13,7 +14,7 @@ ui-draw { display: block; margin-left: 10px; margin-top: 20px; width: 100px; hei
 .bold { font-weight: 700; }
 </style></head><body><ui-draw id="draw"></ui-draw><div id="box"></div></body></html>"#;
 
-pub fn item(kind: UiDrawKind, bounds: [f32; 4], fill: [f32; 4], data: &str) -> UiDrawItem {
+pub fn item(kind: UiDrawKind, bounds: [f32; 4], fill: Color, data: &str) -> UiDrawItem {
     UiDrawItem {
         kind,
         fill_rule: UiFillRule::NonZero,
@@ -53,7 +54,7 @@ pub fn only_a_ui_draw_element_takes_a_list_it_can_draw() {
         item(
             UiDrawKind::Rect,
             [0.0, 0.0, 10.0, 10.0],
-            [0.0, f32::INFINITY, 0.0, 1.0],
+            Color::new(0.0, f32::INFINITY, 0.0, 1.0),
             "",
         ),
         UiDrawItem {

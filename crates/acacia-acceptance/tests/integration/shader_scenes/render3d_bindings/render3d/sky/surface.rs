@@ -191,12 +191,18 @@ impl SurfaceRenderer {
         } else {
             AlphaMode::Opaque
         };
+        let base_color = acacia_core::Color::new(
+            scene.base_color[0],
+            scene.base_color[1],
+            scene.base_color[2],
+            scene.base_color[3],
+        );
         let store = app.world.resource_mut::<MaterialStore>();
         match scene.kind {
             MaterialPipelineKind::Pbr => store.insert(
                 material,
                 PbrMaterial {
-                    base_color: scene.base_color,
+                    base_color,
                     transmission: scene.transmission,
                     lobe_flags: if scene.transmission > 0.0 {
                         acacia_material::MATERIAL_FLAG_TRANSMISSION
@@ -212,7 +218,7 @@ impl SurfaceRenderer {
             MaterialPipelineKind::Unlit => store.insert(
                 material,
                 UnlitMaterial {
-                    base_color: scene.base_color,
+                    base_color,
                     alpha_mode,
                     ..Default::default()
                 },
@@ -220,7 +226,7 @@ impl SurfaceRenderer {
             MaterialPipelineKind::Lit => store.insert(
                 material,
                 LitMaterial {
-                    base_color: scene.base_color,
+                    base_color,
                     alpha_mode,
                     ..Default::default()
                 },
@@ -228,8 +234,8 @@ impl SurfaceRenderer {
             MaterialPipelineKind::Stylized => store.insert(
                 material,
                 StylizedMaterial {
-                    base_color: scene.base_color,
-                    shade_color: scene.base_color,
+                    base_color,
+                    shade_color: base_color,
                     rim_strength: 0.0,
                     matcap_strength: 0.0,
                     outline_width: 0.0,

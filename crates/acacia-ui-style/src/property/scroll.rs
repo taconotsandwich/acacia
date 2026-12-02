@@ -4,6 +4,7 @@
 //! scroll do at the edge of a box, which is read where a wheel or a pan is
 //! routed rather than where anything is laid out or painted.
 
+use acacia_core::Color;
 use acacia_curve::Ease;
 use serde::{Deserialize, Serialize};
 
@@ -87,12 +88,12 @@ pub enum ScrollbarColor {
     #[default]
     Auto,
     /// An authored colour.
-    Color(super::Color),
+    Color(Color),
 }
 
 impl ScrollbarColor {
     /// The authored colour, or `None` where this is `auto`.
-    pub fn authored(self) -> Option<super::Color> {
+    pub fn authored(self) -> Option<Color> {
         match self {
             Self::Auto => None,
             Self::Color(color) => Some(color),

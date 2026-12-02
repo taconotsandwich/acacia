@@ -41,13 +41,13 @@ public sealed class SpriteRenderer : Renderer2D
     {
         get
         {
-            FfiColor color;
+            Color color;
             ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_get_color(Entity.Inner, (nint)(&color)));
-            return new Color(color.R, color.G, color.B, color.A);
+            return color;
         }
         set
         {
-            FfiColor color = new() { R = value.R, G = value.G, B = value.B, A = value.A };
+            Color color = value;
             ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_color(Entity.Inner, (nint)(&color)));
         }
     }
@@ -62,13 +62,13 @@ public sealed class SpriteRenderer : Renderer2D
     {
         get
         {
-            FfiColor fill;
+            Color fill;
             ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_get_fill(Entity.Inner, (nint)(&fill)));
-            return new Color(fill.R, fill.G, fill.B, fill.A);
+            return fill;
         }
         set
         {
-            FfiColor fill = new() { R = value.R, G = value.G, B = value.B, A = value.A };
+            Color fill = value;
             ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_fill(Entity.Inner, (nint)(&fill)));
         }
     }
