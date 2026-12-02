@@ -198,14 +198,22 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
             });
             let terrain = world.get_component::<Terrain2D>(entity).unwrap();
             assert_eq!(terrain.points(), square(4.0));
-            assert_eq!(terrain.color, [1.0; 4]);
+            assert_eq!(terrain.color, acacia_core::Color::WHITE);
         })
         .expect("read terrain test world");
         scope.with_mut(|world| assert_eq!(flush_core_commands(world), StatusCode::Ok));
         scope.with_mut(|world| {
             let terrain = world.get_component::<Terrain2D>(entity).unwrap();
             assert_eq!(terrain.points(), points);
-            assert_eq!(terrain.color, expected_color);
+            assert_eq!(
+                terrain.color,
+                acacia_core::Color::new(
+                    expected_color[0],
+                    expected_color[1],
+                    expected_color[2],
+                    expected_color[3],
+                )
+            );
         });
     })
     .expect("no world is bound");

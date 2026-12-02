@@ -112,7 +112,7 @@ pub fn init_gpu_pipeline_resources(
     let default_lit_mat = LitMaterial::default();
 
     let fallback_mat = UnlitMaterial {
-        base_color: [1.0, 0.0, 1.0, 1.0],
+        base_color: acacia_core::Color::new(1.0, 0.0, 1.0, 1.0),
         ..Default::default()
     };
     let (_, fallback_material_bg) = fallback_mat.create_bind_group(

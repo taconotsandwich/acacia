@@ -225,7 +225,12 @@ impl AssetLoader for PbrMaterialLoader {
             .lobe_flags
             .map_or(lobe_flags, |flags| flags & crate::material::MATERIAL_LOBE_FLAGS);
         let mut material = PbrMaterial {
-            base_color: def.base_color,
+            base_color: acacia_core::Color::new(
+                def.base_color[0],
+                def.base_color[1],
+                def.base_color[2],
+                def.base_color[3],
+            ),
             metallic: def.metallic.clamp(0.0, 1.0),
             roughness: def.roughness.clamp(0.04, 1.0),
             albedo_texture: parse_asset_handle(def.albedo_texture.as_deref(), ctx)?,

@@ -145,7 +145,7 @@ impl ModelImportSettings {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaterialSettingsFile {
-    pub base_color: [f32; 4],
+    pub base_color: acacia_core::Color,
     pub alpha_mode: String,
     pub metallic: f32,
     pub roughness: f32,
@@ -165,9 +165,9 @@ pub struct MaterialSettingsFile {
     pub occlusion_texture: Option<String>,
     pub emissive_texture: Option<String>,
     pub alpha_texture: Option<String>,
-    pub shade_color: [f32; 4],
-    pub rim_color: [f32; 4],
-    pub outline_color: [f32; 4],
+    pub shade_color: acacia_core::Color,
+    pub rim_color: acacia_core::Color,
+    pub outline_color: acacia_core::Color,
     pub shadow_strength: f32,
     pub shadow_threshold: f32,
     pub shadow_softness: f32,

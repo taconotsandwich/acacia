@@ -11,7 +11,7 @@ fn descriptor_round_trips() {
     let sprite_id = AssetId::new();
     let e = world.spawn();
     let r = SpriteRenderer::new(Handle::<Sprite>::new(sprite_id))
-        .with_color([0.25, 0.5, 0.75, 0.8])
+        .with_color(acacia_core::Color::new(0.25, 0.5, 0.75, 0.8))
         .with_flip(true, false)
         .with_sort_layer(2)
         .with_order(-3)
@@ -26,7 +26,7 @@ fn descriptor_round_trips() {
 
     let r2 = world.get_component::<SpriteRenderer>(loaded).unwrap();
     assert_eq!(r2.sprite.id(), sprite_id);
-    assert_eq!(r2.color, [0.25, 0.5, 0.75, 0.8]);
+    assert_eq!(r2.color, acacia_core::Color::new(0.25, 0.5, 0.75, 0.8));
     assert!(r2.flip_x());
     assert!(!r2.flip_y());
     assert_eq!(r2.sort_layer, 2);

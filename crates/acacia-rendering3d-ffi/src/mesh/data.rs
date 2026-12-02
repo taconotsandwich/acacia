@@ -13,7 +13,7 @@ pub(super) struct MeshChannels {
     pub(super) positions: Vec<[f32; 3]>,
     pub(super) normals: Vec<[f32; 3]>,
     pub(super) uvs: Vec<[f32; 2]>,
-    pub(super) colors: Vec<[f32; 4]>,
+    pub(super) colors: Vec<acacia_core::Color>,
     pub(super) indices: Vec<u32>,
 }
 
@@ -52,7 +52,10 @@ fn encode_channels(buffers: ChannelBuffers<'_>) -> Result<Vec<u8>, StatusCode> {
         positions: positions.to_vec(),
         normals: normals.to_vec(),
         uvs: uvs.to_vec(),
-        colors: colors.to_vec(),
+        colors: colors
+            .iter()
+            .map(|&[r, g, b, a]| acacia_core::Color::new(r, g, b, a))
+            .collect(),
         indices: indices.to_vec(),
     };
     let mesh = build_mesh_from_channels(channels).map_err(|err| {

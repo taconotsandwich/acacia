@@ -41,11 +41,11 @@ impl<'a> Builder<'a> {
 
         let mut base_color = if pbr.base_color.has_value {
             let c = pbr.base_color.value_vec4;
-            [c.x as f32, c.y as f32, c.z as f32, 1.0]
+            acacia_core::Color::new(c.x as f32, c.y as f32, c.z as f32, 1.0)
         } else {
-            [0.8, 0.8, 0.8, 1.0]
+            acacia_core::Color::new(0.8, 0.8, 0.8, 1.0)
         };
-        base_color[3] = if pbr.opacity.has_value {
+        base_color.a = if pbr.opacity.has_value {
             (pbr.opacity.value_vec4.x as f32).clamp(0.0, 1.0)
         } else {
             1.0
@@ -54,7 +54,7 @@ impl<'a> Builder<'a> {
             base_color = color;
         }
 
-        let default_alpha_mode = if base_color[3] < 0.999 {
+        let default_alpha_mode = if base_color.a < 0.999 {
             "blend"
         } else {
             "opaque"
@@ -137,13 +137,13 @@ impl<'a> Builder<'a> {
                 MaterialCore::Stylized {
                     shade_color: o
                         .map(|o| o.shade_color)
-                        .unwrap_or([0.72, 0.68, 0.82, 1.0]),
+                        .unwrap_or(acacia_core::Color::new(0.72, 0.68, 0.82, 1.0)),
                     rim_color: o
                         .map(|o| o.rim_color)
-                        .unwrap_or([0.85, 0.78, 1.0, 1.0]),
+                        .unwrap_or(acacia_core::Color::new(0.85, 0.78, 1.0, 1.0)),
                     outline_color: o
                         .map(|o| o.outline_color)
-                        .unwrap_or([0.025, 0.023, 0.032, 1.0]),
+                        .unwrap_or(acacia_core::Color::new(0.025, 0.023, 0.032, 1.0)),
                     shadow_strength: o.map(|o| o.shadow_strength).unwrap_or(0.45),
                     shadow_threshold: o.map(|o| o.shadow_threshold).unwrap_or(0.55),
                     shadow_softness: o.map(|o| o.shadow_softness).unwrap_or(0.08),

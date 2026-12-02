@@ -32,7 +32,7 @@ pub(super) fn texture(size: u32, data: Vec<u8>) -> acacia_loader::Handle<Texture
 
 pub(super) fn material() -> PbrMaterial {
     PbrMaterial {
-        base_color: [0.5, 0.5, 0.5, 1.0],
+        base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
         metallic: 0.0,
         roughness: 1.0,
         subsurface_mask: 1.0,

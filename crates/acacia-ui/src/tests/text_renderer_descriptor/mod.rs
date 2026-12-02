@@ -21,7 +21,7 @@ fn standalone_text_changes_from_empty_without_a_document_and_retires_on_removal(
     {
         let renderer = app.world.get_component_mut::<TextRenderer>(entity).unwrap();
         renderer.text = "120".into();
-        renderer.color = [1.0, 0.0, 0.0, 0.5];
+        renderer.color = acacia_core::Color::new(1.0, 0.0, 0.0, 0.5);
     }
     frame(&mut app.world);
     assert_eq!(app.world.resource::<UiDrawList>().text_instances.len(), 3);

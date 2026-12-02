@@ -28,7 +28,7 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
                     text: text.into(),
                     font_size: 24.0,
                     pixels_per_unit: 32.0,
-                    color: [1.0, 0.0, 0.0, 0.5],
+                    color: acacia_core::Color::new(1.0, 0.0, 0.0, 0.5),
                     visible,
                     ..Default::default()
                 },
@@ -123,7 +123,7 @@ fn scaled_world_text_renderer_renders_crisp_sdf_glyphs() {
                     text: "O".into(),
                     font_size: 10.0,
                     pixels_per_unit: 40.0,
-                    color: [1.0, 1.0, 1.0, 1.0],
+                    color: acacia_core::Color::new(1.0, 1.0, 1.0, 1.0),
                     visible: true,
                     ..Default::default()
                 },

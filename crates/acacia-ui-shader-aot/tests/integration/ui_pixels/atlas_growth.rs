@@ -84,7 +84,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     text: "42".into(),
                     font_size: 24.0,
                     pixels_per_unit: 32.0,
-                    color: [0.0, 1.0, 0.0, 1.0],
+                    color: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
                     sort_layer: 1,
                     sort_order: 1,
                     ..Default::default()
@@ -117,7 +117,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                         text: distinct_glyphs,
                         font_size: 384.0,
                         pixels_per_unit: 32.0,
-                        color: [0.0; 4],
+                        color: acacia_core::Color::new(0.0, 0.0, 0.0, 0.0),
                         ..Default::default()
                     },
                 );

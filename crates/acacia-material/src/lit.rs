@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::collections::BTreeSet;
 
-use acacia_core::{Asset, MaterialPipelineKind};
+use acacia_core::{Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
@@ -24,7 +24,7 @@ pub use pipeline::LitPipelineRes;
 /// Blinn-Phong material with diffuse and specular response to lights.
 #[derive(Debug, Clone)]
 pub struct LitMaterial {
-    pub base_color: [f32; 4],
+    pub base_color: Color,
     pub albedo_texture: Option<Handle<Texture>>,
     pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub shininess: f32,
@@ -73,10 +73,10 @@ impl Material for LitMaterial {
             self.alpha_mode,
             texture_bindings,
             &[
-                self.base_color[0],
-                self.base_color[1],
-                self.base_color[2],
-                self.base_color[3],
+                self.base_color.r,
+                self.base_color.g,
+                self.base_color.b,
+                self.base_color.a,
                 self.shininess,
                 self.tiling[0],
                 self.tiling[1],
@@ -116,7 +116,7 @@ impl Material for LitMaterial {
 impl Default for LitMaterial {
     fn default() -> Self {
         Self {
-            base_color: [1.0, 1.0, 1.0, 1.0],
+            base_color: Color::WHITE,
             albedo_texture: None,
             albedo_runtime_texture: None,
             shininess: 32.0,
@@ -149,7 +149,12 @@ impl LitMaterial {
             _ => 0.0,
         };
         LitMaterialUniforms {
-            base_color: self.base_color,
+            base_color: [
+                self.base_color.r,
+                self.base_color.g,
+                self.base_color.b,
+                self.base_color.a,
+            ],
             shininess: self.shininess,
             alpha_cutoff,
             has_texture: if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {

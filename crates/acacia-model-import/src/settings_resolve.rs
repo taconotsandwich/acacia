@@ -24,7 +24,7 @@ pub struct ResolvedModelImportSettings {
 
 #[derive(Debug, Clone)]
 pub struct ResolvedMaterialOverride {
-    pub base_color: [f32; 4],
+    pub base_color: acacia_core::Color,
     pub alpha_mode: String,
     pub metallic: f32,
     pub roughness: f32,
@@ -44,9 +44,9 @@ pub struct ResolvedMaterialOverride {
     pub occlusion_texture: Option<AssetId>,
     pub emissive_texture: Option<AssetId>,
     pub alpha_texture: Option<AssetId>,
-    pub shade_color: [f32; 4],
-    pub rim_color: [f32; 4],
-    pub outline_color: [f32; 4],
+    pub shade_color: acacia_core::Color,
+    pub rim_color: acacia_core::Color,
+    pub outline_color: acacia_core::Color,
     pub shadow_strength: f32,
     pub shadow_threshold: f32,
     pub shadow_softness: f32,

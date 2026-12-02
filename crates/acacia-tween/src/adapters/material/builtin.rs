@@ -38,14 +38,14 @@ impl FieldValue for f32 {
         value.as_finite_f32()
     }
 }
-impl FieldValue for [f32; 4] {
+impl FieldValue for acacia_core::Color {
     const SHAPE: ValueShape = ValueShape::Vec4;
     fn read(self) -> Value {
-        Value::Vec4(self.into())
+        Value::Vec4(glam::Vec4::new(self.r, self.g, self.b, self.a))
     }
     fn decode(value: Value) -> Option<Self> {
         if let Value::Vec4(v) = value {
-            Some(v.to_array())
+            Some(Self::new(v.x, v.y, v.z, v.w))
         } else {
             None
         }
@@ -97,7 +97,7 @@ macro_rules! fields {
     ($material:ty, $name:expr; floats [$($float:ident),*]; rgba [$($color:ident),*]; rgb [$($rgb:ident),*]) => {
         match $name {
             $(stringify!($float) => field!($material, $float, f32),)*
-            $(stringify!($color) => field!($material, $color, [f32; 4]),)*
+            $(stringify!($color) => field!($material, $color, acacia_core::Color),)*
             $(stringify!($rgb) => field!($material, $rgb, [f32; 3]),)*
             "alpha_cutoff" => field!($material, alpha_mode, AlphaMode),
             _ => return Err(TweenError::MissingBinding),

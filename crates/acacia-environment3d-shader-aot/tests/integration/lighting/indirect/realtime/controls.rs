@@ -65,7 +65,7 @@ fn indirect_args(scene: &mut LitScene) -> Vec<DrawIndexedIndirectArgs> {
 
 fn fallback_material() -> PbrMaterial {
     PbrMaterial {
-        base_color: [0.0, 0.0, 0.0, 1.0],
+        base_color: acacia_core::Color::BLACK,
         metallic: 1.0,
         roughness: 0.05,
         emissive_color: [0.0, 1.0, 0.0],

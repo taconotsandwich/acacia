@@ -233,7 +233,12 @@ pub extern "C" fn acacia_material_asset_base_color(handle: u64, out_ptr: Out<'_,
         set_last_error("handle is not a loaded MaterialAsset");
         return StatusCode::InvalidArgument;
     };
-    out_ptr.write(asset.base_color);
+    out_ptr.write([
+        asset.base_color.r,
+        asset.base_color.g,
+        asset.base_color.b,
+        asset.base_color.a,
+    ]);
     StatusCode::Ok
 }
 

@@ -197,7 +197,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
                 .get_component::<acacia_ui_mount::TextRenderer>(acacia_core::Entity::from(entity))
                 .unwrap();
             assert_eq!(result.text, "new");
-            assert_eq!(result.color, [1.0; 4]);
+            assert_eq!(result.color, acacia_core::Color::WHITE);
             assert_eq!(result.sort_layer, 1);
             assert_eq!(result.sort_order, 0);
         });

@@ -26,7 +26,7 @@ impl Scene {
     pub(super) fn new(gpu: &GpuDevice, probe: &std::sync::Arc<Probe>, samples: u32, channel: Option<usize>) -> Self {
         let scale = channel.map_or(DISTANCES[0], |c| DISTANCES[c]);
         let material = PbrMaterial {
-            base_color: [1.0; 4],
+            base_color: acacia_core::Color::WHITE,
             metallic: 0.0,
             roughness: 1.0,
             subsurface_mask: 1.0,

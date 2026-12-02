@@ -1,7 +1,7 @@
 //! The transform gizmo's axis boxes and tips, drawn as unlit meshes.
 
 use acacia_app::App;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -35,7 +35,7 @@ fn spawn_gizmo_entity(app: &mut App, mesh: Handle<Mesh>, base_color: [f32; 4]) -
         store.insert(
             material,
             UnlitMaterial {
-                base_color,
+                base_color: Color::new(base_color[0], base_color[1], base_color[2], base_color[3]),
                 ..Default::default()
             },
         );

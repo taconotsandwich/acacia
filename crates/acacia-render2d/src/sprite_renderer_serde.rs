@@ -37,14 +37,14 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("Sprite".into(), acacia_binary::Value::String(r.sprite.id().to_string()));
         t.insert("PivotX".into(), acacia_binary::Value::Float(r.pivot.x as f64));
         t.insert("PivotY".into(), acacia_binary::Value::Float(r.pivot.y as f64));
-        t.insert("ColorR".into(), acacia_binary::Value::Float(r.color[0] as f64));
-        t.insert("ColorG".into(), acacia_binary::Value::Float(r.color[1] as f64));
-        t.insert("ColorB".into(), acacia_binary::Value::Float(r.color[2] as f64));
-        t.insert("ColorA".into(), acacia_binary::Value::Float(r.color[3] as f64));
-        t.insert("FillR".into(), acacia_binary::Value::Float(r.fill[0] as f64));
-        t.insert("FillG".into(), acacia_binary::Value::Float(r.fill[1] as f64));
-        t.insert("FillB".into(), acacia_binary::Value::Float(r.fill[2] as f64));
-        t.insert("FillA".into(), acacia_binary::Value::Float(r.fill[3] as f64));
+        t.insert("ColorR".into(), acacia_binary::Value::Float(r.color.r as f64));
+        t.insert("ColorG".into(), acacia_binary::Value::Float(r.color.g as f64));
+        t.insert("ColorB".into(), acacia_binary::Value::Float(r.color.b as f64));
+        t.insert("ColorA".into(), acacia_binary::Value::Float(r.color.a as f64));
+        t.insert("FillR".into(), acacia_binary::Value::Float(r.fill.r as f64));
+        t.insert("FillG".into(), acacia_binary::Value::Float(r.fill.g as f64));
+        t.insert("FillB".into(), acacia_binary::Value::Float(r.fill.b as f64));
+        t.insert("FillA".into(), acacia_binary::Value::Float(r.fill.a as f64));
         t.insert("SortLayer".into(), acacia_binary::Value::Integer(r.sort_layer as i64));
         t.insert(
             "OrderInLayer".into(),
@@ -71,18 +71,18 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             float_field(SCHEMA_NAME, t, "PivotX", 0.5)?,
             float_field(SCHEMA_NAME, t, "PivotY", 0.5)?,
         );
-        let color = [
+        let color = acacia_core::Color::new(
             float_field(SCHEMA_NAME, t, "ColorR", 1.0)?,
             float_field(SCHEMA_NAME, t, "ColorG", 1.0)?,
             float_field(SCHEMA_NAME, t, "ColorB", 1.0)?,
             float_field(SCHEMA_NAME, t, "ColorA", 1.0)?,
-        ];
-        let fill = [
+        );
+        let fill = acacia_core::Color::new(
             float_field(SCHEMA_NAME, t, "FillR", 0.0)?,
             float_field(SCHEMA_NAME, t, "FillG", 0.0)?,
             float_field(SCHEMA_NAME, t, "FillB", 0.0)?,
             float_field(SCHEMA_NAME, t, "FillA", 0.0)?,
-        ];
+        );
         let sort_layer = int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8;
         let order_in_layer = int_field(SCHEMA_NAME, t, "OrderInLayer", 0, i16::MIN as i64, i16::MAX as i64)? as i16;
 

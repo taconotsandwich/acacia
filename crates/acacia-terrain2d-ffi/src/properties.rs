@@ -218,7 +218,7 @@ pub extern "C" fn acacia_terrain2d_set_profile(entity: FfiEntity, value: IdIn<'_
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_color(entity: FfiEntity, out_value: Out<'_, FfiColor>) -> StatusCode {
     get_property(entity, out_value, |terrain| {
-        let [r, g, b, a] = terrain.color;
+        let acacia_core::Color { r, g, b, a } = terrain.color;
         FfiColor { r, g, b, a }
     })
 }
@@ -230,7 +230,7 @@ pub extern "C" fn acacia_terrain2d_set_color(entity: FfiEntity, value: In<'_, Ff
         Ok(value) => *value,
         Err(err) => return report("value", err),
     };
-    let color = [value.r, value.g, value.b, value.a];
+    let color = acacia_core::Color::new(value.r, value.g, value.b, value.a);
     mutate(entity, move |terrain| {
         terrain.color = color;
         Ok(())

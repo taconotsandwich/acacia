@@ -497,7 +497,12 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
             compatible: is_bindless_material_compatible(unlit),
             albedo_texture: unlit.albedo_texture.as_ref(),
             alpha_mode: unlit.alpha_mode,
-            base_color: unlit.base_color,
+            base_color: [
+                unlit.base_color.r,
+                unlit.base_color.g,
+                unlit.base_color.b,
+                unlit.base_color.a,
+            ],
             tiling: unlit.tiling,
             offset: unlit.offset,
             shininess: 32.0,

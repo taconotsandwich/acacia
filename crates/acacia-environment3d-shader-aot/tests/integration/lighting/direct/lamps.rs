@@ -181,7 +181,7 @@ impl Finish {
     pub(super) fn material(&self) -> PbrMaterial {
         let [r, g, b] = self.base;
         PbrMaterial {
-            base_color: [r, g, b, 1.0],
+            base_color: acacia_core::Color::new(r, g, b, 1.0),
             metallic: self.metallic,
             roughness: self.roughness,
             ..Default::default()

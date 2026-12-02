@@ -240,7 +240,7 @@ fn create_from_data_round_trips_per_vertex_colors() {
                 .get()
                 .unwrap();
             assert_eq!(mesh.colors.len(), 3);
-            assert_eq!(mesh.colors[2], [0.0, 0.0, 1.0, 1.0]);
+            assert_eq!(mesh.colors[2], acacia_core::Color::new(0.0, 0.0, 1.0, 1.0));
         });
     })
     .expect("no world is bound");

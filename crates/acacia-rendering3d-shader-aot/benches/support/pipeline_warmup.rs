@@ -99,7 +99,7 @@ pub fn exercise(
     app.world.resource_mut::<MaterialStore>().insert(
         material,
         PbrMaterial {
-            base_color: [0.0, 0.0, 0.0, 1.0],
+            base_color: acacia_core::Color::BLACK,
             emissive_color: [1.0, 0.0, 0.0],
             emissive_strength: 4.0,
             ..Default::default()

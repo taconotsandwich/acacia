@@ -143,7 +143,7 @@ fn decode_material_settings(
     let alpha_mode = read_string(values, "alpha_mode")?.trim().to_owned();
     validate_alpha_mode(&path, &alpha_mode)?;
     Ok(MaterialSettingsFile {
-        base_color: fixed_float_array(values, "base_color", &path)?,
+        base_color: color_array(values, "base_color", &path)?,
         alpha_mode,
         metallic: read_float(values, "metallic")?,
         roughness: read_float(values, "roughness")?,
@@ -163,9 +163,9 @@ fn decode_material_settings(
         occlusion_texture: read_optional_reference(values, "occlusion_texture")?,
         emissive_texture: read_optional_reference(values, "emissive_texture")?,
         alpha_texture: read_optional_reference(values, "alpha_texture")?,
-        shade_color: fixed_float_array(values, "shade_color", &path)?,
-        rim_color: fixed_float_array(values, "rim_color", &path)?,
-        outline_color: fixed_float_array(values, "outline_color", &path)?,
+        shade_color: color_array(values, "shade_color", &path)?,
+        rim_color: color_array(values, "rim_color", &path)?,
+        outline_color: color_array(values, "outline_color", &path)?,
         shadow_strength: read_float(values, "shadow_strength")?,
         shadow_threshold: read_float(values, "shadow_threshold")?,
         shadow_softness: read_float(values, "shadow_softness")?,
@@ -448,6 +448,15 @@ fn read_float_array(
                 .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected finite f32 array"))
         })
         .collect()
+}
+
+fn color_array(
+    values: &BTreeMap<String, ImporterSettingValue>,
+    key: &str,
+    parent_path: &str,
+) -> Result<acacia_core::Color, AssetRegistryError> {
+    let [r, g, b, a] = fixed_float_array(values, key, parent_path)?;
+    Ok(acacia_core::Color::new(r, g, b, a))
 }
 
 fn fixed_float_array<const N: usize>(

@@ -121,7 +121,7 @@ pub struct ModelMesh {
     pub normals: Vec<[f32; 3]>,
     /// UV channels. The first is the primary UV set; all are preserved.
     pub uv_sets: Vec<Vec<[f32; 2]>>,
-    pub colors: Vec<[f32; 4]>,
+    pub colors: Vec<acacia_core::Color>,
     /// Optional precomputed tangents. When empty the emitter generates them.
     pub tangents: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
@@ -152,7 +152,7 @@ pub fn material_pipeline_type_name(pipeline: MaterialPipelineKind) -> &'static s
 #[derive(Debug, Clone)]
 pub struct ModelMaterial {
     /// Shared surface parameters written for every pipeline.
-    pub base_color: [f32; 4],
+    pub base_color: acacia_core::Color,
     /// `"opaque"`, `"blend"`, or `"cutoff:<threshold>"`.
     pub alpha_mode: String,
     pub tiling: [f32; 2],
@@ -176,7 +176,7 @@ impl ModelMaterial {
 impl Default for ModelMaterial {
     fn default() -> Self {
         Self {
-            base_color: [0.8, 0.8, 0.8, 1.0],
+            base_color: acacia_core::Color::new(0.8, 0.8, 0.8, 1.0),
             alpha_mode: "opaque".to_string(),
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
@@ -201,9 +201,9 @@ pub enum MaterialCore {
     },
     Unlit,
     Stylized {
-        shade_color: [f32; 4],
-        rim_color: [f32; 4],
-        outline_color: [f32; 4],
+        shade_color: acacia_core::Color,
+        rim_color: acacia_core::Color,
+        outline_color: acacia_core::Color,
         shadow_strength: f32,
         shadow_threshold: f32,
         shadow_softness: f32,

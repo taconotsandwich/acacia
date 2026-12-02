@@ -272,7 +272,7 @@ fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
 
 fn white() -> PbrMaterial {
     PbrMaterial {
-        base_color: [1.0; 4],
+        base_color: acacia_core::Color::WHITE,
         ..Default::default()
     }
 }
@@ -281,7 +281,7 @@ fn white() -> PbrMaterial {
 /// highlight. Its roughness of 0.4 is exact in the G-buffer's eight bits.
 fn glossy_black() -> PbrMaterial {
     PbrMaterial {
-        base_color: [0.0, 0.0, 0.0, 1.0],
+        base_color: acacia_core::Color::BLACK,
         roughness: 0.4,
         ..Default::default()
     }
@@ -454,13 +454,13 @@ fn spawn_fading_sheet(app: &mut App) {
     mesh.colors = mesh
         .positions
         .iter()
-        .map(|position| [1.0, 1.0, 1.0, position[0] + 0.5])
+        .map(|position| acacia_core::Color::new(1.0, 1.0, 1.0, position[0] + 0.5))
         .collect();
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
         PbrMaterial {
-            base_color: [0.0, 0.0, 0.0, 1.0],
+            base_color: acacia_core::Color::BLACK,
             emissive_color: [0.0, 1.0, 0.0],
             emissive_strength: 1.0 / super::emissive::default_pre_exposure(),
             alpha_mode: AlphaMode::Cutoff(0.3),

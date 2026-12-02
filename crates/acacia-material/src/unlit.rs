@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::collections::BTreeSet;
 
-use acacia_core::{Asset, MaterialPipelineKind};
+use acacia_core::{Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
@@ -26,7 +26,7 @@ pub use pipeline::UnlitPipelineRes;
 /// Flat-color or textured material with no lighting response.
 #[derive(Debug, Clone)]
 pub struct UnlitMaterial {
-    pub base_color: [f32; 4],
+    pub base_color: Color,
     pub albedo_texture: Option<Handle<Texture>>,
     pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub alpha_mode: AlphaMode,
@@ -84,10 +84,10 @@ impl Material for UnlitMaterial {
             self.alpha_mode,
             texture_bindings,
             &[
-                self.base_color[0],
-                self.base_color[1],
-                self.base_color[2],
-                self.base_color[3],
+                self.base_color.r,
+                self.base_color.g,
+                self.base_color.b,
+                self.base_color.a,
                 self.tiling[0],
                 self.tiling[1],
                 self.offset[0],
@@ -127,7 +127,7 @@ impl Material for UnlitMaterial {
 impl Default for UnlitMaterial {
     fn default() -> Self {
         Self {
-            base_color: [1.0, 1.0, 1.0, 1.0],
+            base_color: Color::WHITE,
             albedo_texture: None,
             albedo_runtime_texture: None,
             alpha_mode: AlphaMode::Opaque,
@@ -165,7 +165,12 @@ impl UnlitMaterial {
             _ => 0.0,
         };
         UnlitMaterialUniforms {
-            base_color: self.base_color,
+            base_color: [
+                self.base_color.r,
+                self.base_color.g,
+                self.base_color.b,
+                self.base_color.a,
+            ],
             tiling: self.tiling,
             offset: self.offset,
             alpha_cutoff,

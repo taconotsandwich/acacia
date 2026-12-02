@@ -71,7 +71,7 @@ fn inject_placeholder_geometry(world: &mut World) {
             store.insert(
                 material,
                 UnlitMaterial {
-                    base_color: [0.85, 0.45, 0.25, 1.0],
+                    base_color: acacia_core::Color::new(0.85, 0.45, 0.25, 1.0),
                     ..Default::default()
                 },
             );

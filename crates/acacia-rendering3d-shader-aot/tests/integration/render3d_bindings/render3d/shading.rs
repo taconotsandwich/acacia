@@ -69,7 +69,7 @@ fn forward_scene(fixture: &Fixture, sources: &LightingSources<'_>) -> (api::Bind
 /// transmissive pass: the half it transmits reflects none.
 pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut Fixture) {
     let glass = PbrMaterial {
-        base_color: [1.0; 4],
+        base_color: acacia_core::Color::WHITE,
         metallic: 0.0,
         transmission: 0.5,
         lobe_flags: MATERIAL_FLAG_TRANSMISSION,
@@ -191,7 +191,7 @@ fn upload(fixture: &mut Fixture, lights: &[GpuLight3D]) {
 /// The model and material groups of the surface [`GBUFFER`] holds.
 fn surface_groups(fixture: &mut Fixture) -> [GpuBindGroupId; 2] {
     let surface = PbrMaterial {
-        base_color: [0.8, 0.6, 0.4, 1.0],
+        base_color: acacia_core::Color::new(0.8, 0.6, 0.4, 1.0),
         metallic: 64.0 / 255.0,
         roughness: 128.0 / 255.0,
         ..Default::default()

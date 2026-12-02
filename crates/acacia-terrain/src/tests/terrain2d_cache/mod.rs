@@ -257,7 +257,12 @@ fn invalid_settings_are_rejected_without_changing_points() {
         rejected(terrain);
         for channel in 0..4 {
             let mut terrain = original.clone();
-            terrain.color[channel] = value;
+            match channel {
+                0 => terrain.color.r = value,
+                1 => terrain.color.g = value,
+                2 => terrain.color.b = value,
+                _ => terrain.color.a = value,
+            }
             rejected(terrain);
         }
     }
@@ -268,7 +273,7 @@ fn invalid_settings_are_rejected_without_changing_points() {
     boundary.corner_angle_threshold = 0.0;
     boundary.fill_pixels_per_unit = 0.5;
     boundary.collider_offset = -1.0;
-    boundary.color[0] = 2.0;
+    boundary.color.r = 2.0;
     assert!(boundary.validate().is_ok());
     boundary.corner_angle_threshold = 180.0;
     assert!(boundary.validate().is_ok());

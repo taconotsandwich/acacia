@@ -398,7 +398,7 @@ fn spawn_box(world: &mut World, position: Vec3, scale: Vec3) -> Entity {
     world.resource_mut::<MaterialStore>().insert(
         material,
         UnlitMaterial {
-            base_color: [1.0, 0.0, 0.0, 1.0],
+            base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
             ..Default::default()
         },
     );

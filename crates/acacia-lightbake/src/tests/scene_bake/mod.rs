@@ -147,7 +147,7 @@ fn emissive_floor(app: &mut acacia_app::App, size: f32, nits: f32) -> Entity {
     app.world.resource_mut::<MaterialStore>().insert(
         material,
         PbrMaterial {
-            base_color: [0.0, 0.0, 0.0, 1.0],
+            base_color: acacia_core::Color::BLACK,
             emissive_color: [1.0, 1.0, 1.0],
             emissive_strength: nits,
             double_sided: true,
@@ -443,7 +443,7 @@ fn materials_bake_as_their_base_colour_and_emission() {
     store.insert(
         metal,
         PbrMaterial {
-            base_color: [0.8, 0.4, 2.0, 1.0],
+            base_color: acacia_core::Color::new(0.8, 0.4, 2.0, 1.0),
             metallic: 0.75,
             emissive_color: [1.0, 0.5, 0.0],
             emissive_strength: 4.0,

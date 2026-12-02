@@ -289,7 +289,11 @@ fn build_cloth_vertex_bytes(positions: &[[f32; 3]], mesh: &Mesh) -> Option<Vec<u
             position,
             normal: normals[index],
             uv: uvs[index],
-            color: mesh.colors.get(index).copied().unwrap_or([1.0, 1.0, 1.0, 1.0]),
+            color: mesh
+                .colors
+                .get(index)
+                .map(|c| [c.r, c.g, c.b, c.a])
+                .unwrap_or([1.0, 1.0, 1.0, 1.0]),
             tangent: tangents[index],
             lightmap_uv: mesh
                 .lightmap_uvs()

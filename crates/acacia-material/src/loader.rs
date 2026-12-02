@@ -215,7 +215,12 @@ impl AssetLoader for MaterialLoader {
         let albedo_texture = parse_asset_handle(def.albedo_texture.as_deref(), ctx)?;
 
         Ok(UnlitMaterial {
-            base_color: def.base_color,
+            base_color: acacia_core::Color::new(
+                def.base_color[0],
+                def.base_color[1],
+                def.base_color[2],
+                def.base_color[3],
+            ),
             albedo_texture,
             albedo_runtime_texture: None,
             alpha_mode,
@@ -243,10 +248,25 @@ impl AssetLoader for StylizedMaterialLoader {
         let def: StylizedMaterialDef = decode_material_definition(bytes)?;
 
         Ok(StylizedMaterial {
-            base_color: def.base_color,
-            shade_color: def.shade_color,
-            rim_color: def.rim_color,
-            outline_color: def.outline_color,
+            base_color: acacia_core::Color::new(
+                def.base_color[0],
+                def.base_color[1],
+                def.base_color[2],
+                def.base_color[3],
+            ),
+            shade_color: acacia_core::Color::new(
+                def.shade_color[0],
+                def.shade_color[1],
+                def.shade_color[2],
+                def.shade_color[3],
+            ),
+            rim_color: acacia_core::Color::new(def.rim_color[0], def.rim_color[1], def.rim_color[2], def.rim_color[3]),
+            outline_color: acacia_core::Color::new(
+                def.outline_color[0],
+                def.outline_color[1],
+                def.outline_color[2],
+                def.outline_color[3],
+            ),
             albedo_texture: parse_asset_handle(def.albedo_texture.as_deref(), ctx)?,
             albedo_runtime_texture: None,
             normal_texture: parse_asset_handle(def.normal_texture.as_deref(), ctx)?,

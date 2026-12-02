@@ -1,3 +1,5 @@
+use acacia_core::Color;
+
 use super::*;
 
 #[test]
@@ -5,7 +7,7 @@ fn load_basic_material() {
     let toml = br#"base_color = [1.0, 0.0, 0.0, 1.0]"#;
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = MaterialLoader.load(&bake(toml), &mut ctx).unwrap();
-    assert_eq!(mat.base_color, [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(mat.base_color, Color::new(1.0, 0.0, 0.0, 1.0));
     assert!(mat.albedo_texture.is_none());
     assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
     assert!(ctx.dependencies.is_empty());
@@ -48,7 +50,7 @@ fn load_material_defaults() {
     let toml = b"";
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = MaterialLoader.load(&bake(toml), &mut ctx).unwrap();
-    assert_eq!(mat.base_color, [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(mat.base_color, Color::WHITE);
     assert!(mat.albedo_texture.is_none());
     assert_eq!(mat.alpha_mode, AlphaMode::Opaque);
 }
@@ -80,7 +82,7 @@ emissive_strength = 2.0
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = PbrMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
-    assert_eq!(mat.base_color, [0.8, 0.7, 0.6, 1.0]);
+    assert_eq!(mat.base_color, Color::new(0.8, 0.7, 0.6, 1.0));
     assert_eq!(mat.metallic, 0.25);
     assert_eq!(mat.roughness, 0.4);
     assert_eq!(mat.emissive_color, [0.1, 0.2, 0.3]);
@@ -161,10 +163,10 @@ double_sided = false
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = StylizedMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
-    assert_eq!(mat.base_color, [0.9, 0.8, 0.7, 1.0]);
-    assert_eq!(mat.shade_color, [0.5, 0.4, 0.7, 1.0]);
-    assert_eq!(mat.rim_color, [0.8, 0.7, 1.0, 0.5]);
-    assert_eq!(mat.outline_color, [0.02, 0.02, 0.03, 1.0]);
+    assert_eq!(mat.base_color, Color::new(0.9, 0.8, 0.7, 1.0));
+    assert_eq!(mat.shade_color, Color::new(0.5, 0.4, 0.7, 1.0));
+    assert_eq!(mat.rim_color, Color::new(0.8, 0.7, 1.0, 0.5));
+    assert_eq!(mat.outline_color, Color::new(0.02, 0.02, 0.03, 1.0));
     assert_eq!(mat.shadow_strength, 0.7);
     assert_eq!(mat.shadow_threshold, 0.45);
     assert_eq!(mat.shadow_softness, 0.12);

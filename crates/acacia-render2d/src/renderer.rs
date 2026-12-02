@@ -6,6 +6,7 @@
 //! [`crate::effective_sprite`]) such as `acacia-animation2d`'s `Animator2D`
 //! for frame-based playback.
 
+use acacia_core::Color;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::Vec2;
@@ -90,10 +91,10 @@ pub struct SpriteRenderer {
     /// Normalized pivot override in `[0, 1]` over the rect, used only when
     /// `flags.get(FLAG_USE_ASSET_PIVOT)` is false.
     pub pivot: Vec2,
-    /// sRGB tint multiplier. `[1.0; 4]` = no tint.
-    pub color: [f32; 4],
-    /// sRGB fill colour; alpha is the fill amount. `[0.0; 4]` = no fill.
-    pub fill: [f32; 4],
+    /// sRGB tint multiplier. [`Color::WHITE`] = no tint.
+    pub color: Color,
+    /// sRGB fill colour; alpha is the fill amount. [`Color::CLEAR`] = no fill.
+    pub fill: Color,
     pub sort_layer: u8,
     pub order_in_layer: i16,
     pub flags: SpriteRendererFlags,
@@ -106,20 +107,20 @@ impl SpriteRenderer {
         Self {
             sprite,
             pivot: Vec2::splat(0.5),
-            color: [1.0; 4],
-            fill: [0.0; 4],
+            color: Color::WHITE,
+            fill: Color::CLEAR,
             sort_layer: 0,
             order_in_layer: 0,
             flags: SpriteRendererFlags::DEFAULT,
         }
     }
 
-    pub fn with_color(mut self, c: [f32; 4]) -> Self {
+    pub fn with_color(mut self, c: Color) -> Self {
         self.color = c;
         self
     }
 
-    pub fn with_fill(mut self, fill: [f32; 4]) -> Self {
+    pub fn with_fill(mut self, fill: Color) -> Self {
         self.fill = fill;
         self
     }

@@ -47,7 +47,7 @@ fn spawn_blue_quad(app: &mut App) {
     app.world.resource_mut::<MaterialStore>().insert(
         material,
         UnlitMaterial {
-            base_color: [0.0, 0.0, 1.0, 1.0],
+            base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
             ..Default::default()
         },
     );

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
 
 fn dummy_sprite() -> Handle<Sprite> {
     Handle::<Sprite>::new(AssetId::new())
@@ -12,7 +12,7 @@ fn new_defaults_are_visible_with_asset_pivot_and_white_tint() {
     assert!(!r.flip_x());
     assert!(!r.flip_y());
     assert_eq!(r.pivot_mode(), PivotMode::Asset);
-    assert_eq!(r.color, [1.0; 4]);
+    assert_eq!(r.color, Color::WHITE);
     assert_eq!(r.sort_layer, 0);
     assert_eq!(r.order_in_layer, 0);
 }
@@ -20,7 +20,7 @@ fn new_defaults_are_visible_with_asset_pivot_and_white_tint() {
 #[test]
 fn builder_sets_flags_and_state() {
     let r = SpriteRenderer::new(dummy_sprite())
-        .with_color([0.5, 0.5, 1.0, 0.8])
+        .with_color(Color::new(0.5, 0.5, 1.0, 0.8))
         .with_flip(true, true)
         .with_visible(false)
         .with_sort_layer(2)
@@ -28,7 +28,7 @@ fn builder_sets_flags_and_state() {
     assert!(!r.is_visible());
     assert!(r.flip_x());
     assert!(r.flip_y());
-    assert_eq!(r.color, [0.5, 0.5, 1.0, 0.8]);
+    assert_eq!(r.color, Color::new(0.5, 0.5, 1.0, 0.8));
     assert_eq!(r.sort_layer, 2);
     assert_eq!(r.order_in_layer, -3);
 }

@@ -178,7 +178,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
 
 fn white() -> PbrMaterial {
     PbrMaterial {
-        base_color: [1.0; 4],
+        base_color: acacia_core::Color::WHITE,
         ..Default::default()
     }
 }
@@ -375,7 +375,7 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
     spawn_box(
         &mut app,
         PbrMaterial {
-            base_color: [0.5, 0.5, 0.5, 1.0],
+            base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
             metallic: 0.0,
             roughness: 1.0,
             diffusion_profile: Some(loaded(DiffusionProfile {

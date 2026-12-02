@@ -26,8 +26,8 @@ use acacia_tilemap::tilemap3d::{
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 const SIZE: u32 = 96;
-const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+const RED: acacia_core::Color = acacia_core::Color::new(1.0, 0.0, 0.0, 1.0);
+const GREEN: acacia_core::Color = acacia_core::Color::new(0.0, 1.0, 0.0, 1.0);
 
 struct Scene {
     app: App,

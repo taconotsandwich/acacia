@@ -147,7 +147,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     material.diffusion_profile = Some(loaded(case.profile));
     material.subsurface_mask = case.mask;
     material.subsurface_thickness = case.thickness;
-    material.base_color = case.base;
+    material.base_color = acacia_core::Color::new(case.base[0], case.base[1], case.base[2], case.base[3]);
     material.transmission_texture = case.volume.map(texture);
     let meshes: Vec<_> = app
         .world

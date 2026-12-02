@@ -28,10 +28,10 @@ fn add_decals(app: &mut App) {
     }));
 }
 
-const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const RED: acacia_core::Color = acacia_core::Color::new(1.0, 0.0, 0.0, 1.0);
 
 /// A PBR material of `base_color` whose occlusion texture holds `occlusion`.
-fn occluded(base_color: [f32; 4], occlusion: u8) -> PbrMaterial {
+fn occluded(base_color: acacia_core::Color, occlusion: u8) -> PbrMaterial {
     PbrMaterial {
         base_color,
         metallic_roughness_texture: Some(loaded(Texture {
@@ -56,7 +56,7 @@ fn box_pixel(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool) -> [u8; 4]
 /// The [`box_pixel`] of a red decal on a white box, drawn after `author`
 /// authors the app's renderer.
 pub(super) fn decal_pixel(gpu: &GpuDevice, author: fn(&mut App)) -> [u8; 4] {
-    box_pixel_authored(gpu, occluded([1.0; 4], 255), true, author)
+    box_pixel_authored(gpu, occluded(acacia_core::Color::WHITE, 255), true, author)
 }
 
 /// [`box_pixel`], drawn after `author` authors the app's renderer.
@@ -123,5 +123,8 @@ fn a_decal_keeps_the_occlusion_of_the_surface_it_draws_on() {
     );
     // The decal draws its albedo over a white box, and leaves the box's
     // occlusion as the box wrote it.
-    assert_eq!(box_pixel(&gpu, occluded([1.0; 4], 128), true), half_occluded_red);
+    assert_eq!(
+        box_pixel(&gpu, occluded(acacia_core::Color::WHITE, 128), true),
+        half_occluded_red
+    );
 }

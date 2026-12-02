@@ -1,5 +1,4 @@
-use acacia_core::Aabb2D;
-use acacia_core::AssetId;
+use acacia_core::{Aabb2D, AssetId, Color};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::Vec2;
@@ -29,7 +28,7 @@ pub struct Terrain2D {
     #[node_component(rename = "StretchUV")]
     pub stretch_uv: bool,
     #[node_component(rename = "Color", group = super::descriptor::ColorKeys)]
-    pub color: [f32; 4],
+    pub color: Color,
     #[node_component(rename = "SortLayer")]
     pub sort_layer: u8,
     #[node_component(rename = "SortOrder")]
@@ -58,7 +57,7 @@ impl Default for Terrain2D {
             fill_pixels_per_unit: 100.0,
             world_space_uv: false,
             stretch_uv: false,
-            color: [1.0; 4],
+            color: Color::WHITE,
             sort_layer: 0,
             sort_order: 0,
             update_collider: true,
@@ -166,7 +165,11 @@ impl Terrain2D {
         if !self.fill_pixels_per_unit.is_finite() || self.fill_pixels_per_unit <= 0.0 {
             return Err(TerrainError::FillPixelsPerUnit);
         }
-        if !self.collider_offset.is_finite() || self.color.iter().any(|value| !value.is_finite()) {
+        if !self.collider_offset.is_finite()
+            || [self.color.r, self.color.g, self.color.b, self.color.a]
+                .into_iter()
+                .any(|value| !value.is_finite())
+        {
             return Err(TerrainError::NonFinite);
         }
         for point in &self.points {

@@ -98,7 +98,7 @@ pub extern "C" fn acacia_line_renderer3d_set_start_color(
         Err(status) => return status,
     };
     with_line_renderer_mut(entity, move |lr| {
-        lr.start_color = [r, g, b, a];
+        lr.start_color = acacia_core::Color::new(r, g, b, a);
         lr.dirty = true;
         StatusCode::Ok
     })
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_color(
         Err(status) => return status,
     };
     with_line_renderer_mut(entity, move |lr| {
-        lr.end_color = [r, g, b, a];
+        lr.end_color = acacia_core::Color::new(r, g, b, a);
         lr.dirty = true;
         StatusCode::Ok
     })

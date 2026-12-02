@@ -399,9 +399,9 @@ fn build_instance(
         affine2_row1: affine_row1,
         region_uv: pack_region_uv(u0, v0, u1, v1),
         pivot: [quantize_unorm16(pivot.x), quantize_unorm16(pivot.y)],
-        color: quantize_color(renderer.color),
+        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
         flags_atlas: pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
-        fill: quantize_color(renderer.fill),
+        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
     }
 }
 

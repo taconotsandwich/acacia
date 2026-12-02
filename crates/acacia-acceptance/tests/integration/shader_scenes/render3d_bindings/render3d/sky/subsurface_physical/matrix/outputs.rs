@@ -45,7 +45,7 @@ fn ordinary_without_subsurface(gpu: &GpuDevice, samples: u32) {
         SIZE,
         SIZE,
         PbrMaterial {
-            base_color: [0.2, 0.4, 0.7, 1.0],
+            base_color: acacia_core::Color::new(0.2, 0.4, 0.7, 1.0),
             metallic: 0.0,
             roughness: 1.0,
             ..Default::default()
@@ -105,7 +105,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             };
             scene.spawn(
                 PbrMaterial {
-                    base_color: [0.2, 0.4, 0.7, 1.0],
+                    base_color: acacia_core::Color::new(0.2, 0.4, 0.7, 1.0),
                     metallic: 0.0,
                     roughness: 1.0,
                     ..Default::default()

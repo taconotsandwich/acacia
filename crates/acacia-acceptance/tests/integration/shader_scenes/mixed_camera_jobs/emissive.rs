@@ -12,7 +12,7 @@ use super::{NO_EXTRA, Pixel, world_space_pixels};
 /// the default exposure maps to white.
 pub(super) fn glowing_blue() -> PbrMaterial {
     PbrMaterial {
-        base_color: [0.0, 0.0, 0.0, 1.0],
+        base_color: acacia_core::Color::BLACK,
         emissive_color: [0.0, 0.0, 1.0],
         emissive_strength: 1.0 / default_pre_exposure(),
         ..Default::default()

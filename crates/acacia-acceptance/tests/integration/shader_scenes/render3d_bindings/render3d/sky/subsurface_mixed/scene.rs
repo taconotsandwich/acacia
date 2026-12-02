@@ -22,7 +22,7 @@ use acacia_shader_test_support::loaded;
 
 fn ordinary(kind: Ordinary) -> PbrMaterial {
     let mut material = PbrMaterial {
-        base_color: [0.5, 0.35, 0.2, 1.0],
+        base_color: acacia_core::Color::new(0.5, 0.35, 0.2, 1.0),
         metallic: 0.0,
         roughness: 0.45,
         ..Default::default()
@@ -88,7 +88,7 @@ fn setup(app: &mut App, row: Row, state: u32) {
         ..Default::default()
     });
     let mut linked = PbrMaterial {
-        base_color: [0.5, 0.35, 0.2, 1.0],
+        base_color: acacia_core::Color::new(0.5, 0.35, 0.2, 1.0),
         metallic: 0.0,
         roughness: 0.45,
         shading_model: if row.eye {

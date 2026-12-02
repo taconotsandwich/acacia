@@ -383,7 +383,7 @@ pub(super) fn world_space_app(
 /// The blue the forward path draws the box of [`world_space_app`] in.
 fn unlit_blue() -> UnlitMaterial {
     UnlitMaterial {
-        base_color: [0.0, 0.0, 1.0, 1.0],
+        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
         ..Default::default()
     }
 }
@@ -467,11 +467,12 @@ fn a_camera3d_tone_maps_its_sprites_as_it_tone_maps_meshes_of_their_colour() {
     let grey = 128.0 / 255.0;
     let linear_grey = 0.215_861;
     let box_material = UnlitMaterial {
-        base_color: [linear_grey, linear_grey, linear_grey, 1.0],
+        base_color: acacia_core::Color::new(linear_grey, linear_grey, linear_grey, 1.0),
         ..Default::default()
     };
     let (mut app, target, _, sprite) = world_space_app(&gpu, 1, box_material, NO_EXTRA);
-    app.world.get_component_mut::<SpriteRenderer>(sprite).unwrap().color = [grey, grey, grey, 1.0];
+    app.world.get_component_mut::<SpriteRenderer>(sprite).unwrap().color =
+        acacia_core::Color::new(grey, grey, grey, 1.0);
     let pixels = render(&mut app, &target, &gpu);
     let (on_box, on_sprite) = (pixel(&pixels, 24), pixel(&pixels, 40));
     assert!(

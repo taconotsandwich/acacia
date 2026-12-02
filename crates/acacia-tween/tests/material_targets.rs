@@ -145,7 +145,7 @@ fn rgba_and_rgb_have_explicit_alpha_semantics_and_type_validation() {
     tick(&mut world, 0.5);
     let builtins = world.get_resource::<MaterialStore>().unwrap();
     let pbr = builtins.get::<PbrMaterial>(builtin).unwrap();
-    assert_eq!(pbr.base_color, [0.5; 4]);
+    assert_eq!(pbr.base_color, acacia_core::Color::new(0.5, 0.5, 0.5, 0.5));
     assert_eq!(pbr.emissive_color, [0.5; 3]);
     let authored = world.get_resource::<AuthoredMaterialStore>().unwrap();
     let asset = authored.get(project).unwrap();
@@ -469,7 +469,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
             .get::<StylizedMaterial>(id)
             .unwrap()
             .rim_color,
-        [0.; 4]
+        acacia_core::Color::CLEAR
     );
     let handle = scalar(id, "alpha_cutoff", 1.).play(&mut world).unwrap();
     tick(&mut world, 0.5);

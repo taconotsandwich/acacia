@@ -93,7 +93,7 @@ fn iris_material(model: acacia_material::ShadingModel, tilted: bool, black: bool
 
     let color = if black { 0.0 } else { 0.5 };
     acacia_material::PbrMaterial {
-        base_color: [color, color, color, 1.0],
+        base_color: acacia_core::Color::new(color, color, color, 1.0),
         roughness: 1.0,
         shading_model: model,
         clearcoat_normal_texture: tilted.then(|| {

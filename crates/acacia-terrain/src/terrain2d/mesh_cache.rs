@@ -15,7 +15,7 @@ struct MeshInputs {
     settings: ShapeMeshSettings,
     profile: AssetId,
     world_space_uv: bool,
-    color: [f32; 4],
+    color: acacia_core::Color,
     sort_layer: u8,
     sort_order: i16,
     update_collider: bool,

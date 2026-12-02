@@ -214,7 +214,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
             pixels_per_unit: 1.0,
             sort_layer: fg,
             sort_order: -5,
-            color: [1.0, 1.0, 1.0, 1.0],
+            color: acacia_core::Color::WHITE,
             ..Default::default()
         },
     );

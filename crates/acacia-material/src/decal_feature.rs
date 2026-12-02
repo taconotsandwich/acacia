@@ -360,7 +360,12 @@ fn decal_material_params(world: &World, decal: &Decal) -> DecalMaterialParams {
     let id = MaterialId(decal.material);
     if let Some(material) = materials.get::<PbrMaterial>(id) {
         return DecalMaterialParams {
-            base_color: material.base_color,
+            base_color: [
+                material.base_color.r,
+                material.base_color.g,
+                material.base_color.b,
+                material.base_color.a,
+            ],
             metallic: material.metallic,
             roughness: material.roughness,
             alpha_cutoff: alpha_cutoff(material.alpha_mode),
@@ -369,7 +374,12 @@ fn decal_material_params(world: &World, decal: &Decal) -> DecalMaterialParams {
 
     if let Some(material) = materials.get::<UnlitMaterial>(id) {
         return DecalMaterialParams {
-            base_color: material.base_color,
+            base_color: [
+                material.base_color.r,
+                material.base_color.g,
+                material.base_color.b,
+                material.base_color.a,
+            ],
             metallic: 0.0,
             roughness: 0.5,
             alpha_cutoff: alpha_cutoff(material.alpha_mode),
