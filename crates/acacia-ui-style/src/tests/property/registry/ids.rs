@@ -112,7 +112,6 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (186, "direction", "rtl"),
     (187, "text-transform", "uppercase"),
     (188, "font-style", "italic"),
-    (189, "placeholder-color", "#9a9a9a"),
     (190, "opacity", "0.5"),
     (191, "box-shadow", "0 2px 4px red"),
     (193, "transition-property", "opacity, margin"),
@@ -249,6 +248,7 @@ fn longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing() {
 
 #[test]
 fn longhand_ids_and_names_are_unique_and_never_zero() {
+    const RETIRED_IDS: &[u32] = &[189];
     let ids: BTreeSet<u32> = longhands().iter().map(|d| d.id().get()).collect();
     let names: BTreeSet<&str> = longhands().iter().map(|d| d.name()).collect();
     assert_eq!(ids.len(), longhands().len(), "duplicate property id");
@@ -257,6 +257,12 @@ fn longhand_ids_and_names_are_unique_and_never_zero() {
         longhands().iter().all(|d| !d.id().is_zero()),
         "zero is reserved for 'no property'"
     );
+    for retired in RETIRED_IDS {
+        assert!(
+            !ids.contains(retired),
+            "retired property id {retired} must not be reused"
+        );
+    }
 }
 
 #[test]

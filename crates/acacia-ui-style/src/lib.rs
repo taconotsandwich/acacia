@@ -63,13 +63,13 @@ pub use property::{
     GridLine, GridPlacementSpec, GridTemplateAreas, HueInterpolation, Isolation, IterationCount, JustifyContent,
     LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, ListStylePosition, ListStyleType, MaskClip,
     MaskMode, MaterialSource, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll,
-    PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
-    ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarButtonShape, ScrollbarColors,
-    ScrollbarGutter, ScrollbarLength, ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition,
-    ScrollbarVisibility, ScrollbarWidth, ShapeRadius, Sides, TextAlign, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect,
-    VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue,
+    ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter,
+    ScrollbarLength, ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility,
+    ScrollbarWidth, ShapeRadius, Sides, TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, VerticalAlign,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};

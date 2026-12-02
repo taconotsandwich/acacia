@@ -290,10 +290,11 @@ pub(crate) fn remove_control_display_shape(state: &mut MountedUiInstance, contro
 }
 
 /// The colour a derived placeholder paints with: the authored
-/// `placeholder-color`, or by default the field's own text colour at reduced
-/// alpha, so an unstyled hint follows the authored palette.
-pub fn placeholder_color(style: &ComputedStyle) -> Color {
-    style.placeholder_color.authored().unwrap_or(Color {
+/// `::placeholder` colour when a rule matched the control, or by default the
+/// field's own text colour at reduced alpha so an unstyled hint follows the
+/// authored palette.
+pub fn placeholder_color(style: &ComputedStyle, authored_placeholder: Option<Color>) -> Color {
+    authored_placeholder.unwrap_or(Color {
         a: style.color.a * PLACEHOLDER_ALPHA,
         ..style.color
     })

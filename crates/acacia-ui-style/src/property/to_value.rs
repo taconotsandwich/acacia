@@ -299,15 +299,6 @@ impl ToStyleValue for ScrollbarTransition {
     }
 }
 
-impl ToStyleValue for PlaceholderColor {
-    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        Some(match *self {
-            Self::Auto => keyword("auto"),
-            Self::Color(value) => color(value),
-        })
-    }
-}
-
 impl ToStyleValue for ColorOrCurrent {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(match *self {

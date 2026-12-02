@@ -55,6 +55,33 @@ pub(super) enum Simple {
     },
     State(PseudoClass),
     Not(Vec<CanonicalSelector>),
+    Is(Vec<CanonicalSelector>),
+    Where(Vec<CanonicalSelector>),
+    Has(Vec<RelativeHas>),
+    NthOf {
+        kind: NthKind,
+        a: i32,
+        b: i32,
+        of: Vec<CanonicalSelector>,
+    },
+    RelativeAnchor,
+    Invalid(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct RelativeHas {
+    pub hint: HasHint,
+    pub selector: CanonicalSelector,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum HasHint {
+    Subtree,
+    Child,
+    NextSibling,
+    NextSiblingSubtree,
+    Sibling,
+    SiblingSubtree,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,9 +126,16 @@ impl CanonicalSelector {
         self.compounds.iter().any(|compound| {
             matches!(compound.relation, Some(Relation::NextSibling | Relation::LaterSibling))
                 || compound.simple.iter().any(|simple| match simple {
-                    Simple::Root | Simple::Scope | Simple::Empty | Simple::Nth { .. } => true,
+                    Simple::Root
+                    | Simple::Scope
+                    | Simple::Empty
+                    | Simple::Nth { .. }
+                    | Simple::NthOf { .. }
+                    | Simple::Has(_) => true,
                     Simple::State(PseudoClass::FirstChild | PseudoClass::LastChild) => true,
-                    Simple::Not(selectors) => selectors.iter().any(Self::reads_structure),
+                    Simple::Not(selectors) | Simple::Is(selectors) | Simple::Where(selectors) => {
+                        selectors.iter().any(Self::reads_structure)
+                    }
                     _ => false,
                 })
         })
@@ -147,12 +181,49 @@ impl CanonicalSelector {
                     }
                     Simple::Type(_) => 1,
                     Simple::Id(_) => 1 << 20,
-                    Simple::Universal | Simple::AnyNamespace | Simple::NoNamespace => 0,
+                    Simple::Universal
+                    | Simple::AnyNamespace
+                    | Simple::NoNamespace
+                    | Simple::RelativeAnchor
+                    | Simple::Invalid(_) => 0,
                     Simple::Not(nested) => {
                         if nested.is_empty() || nested.iter().any(|selector| selector.pseudo.is_some()) {
                             return Err("invalid negation");
                         }
                         nested.iter().map(Self::specificity).max().unwrap_or(0)
+                    }
+                    Simple::Is(nested) => {
+                        if nested.iter().any(|selector| selector.pseudo.is_some()) {
+                            return Err("invalid :is() selector");
+                        }
+                        nested.iter().map(Self::specificity).max().unwrap_or(0)
+                    }
+                    Simple::Where(nested) => {
+                        if nested.iter().any(|selector| selector.pseudo.is_some()) {
+                            return Err("invalid :where() selector");
+                        }
+                        0
+                    }
+                    Simple::Has(nested) => {
+                        if nested.is_empty()
+                            || nested.iter().any(|rel| {
+                                rel.selector.pseudo.is_some()
+                                    || rel
+                                        .selector
+                                        .compounds
+                                        .last()
+                                        .is_none_or(|c| c.simple.as_slice() != [Simple::RelativeAnchor])
+                            })
+                        {
+                            return Err("invalid :has() selector");
+                        }
+                        nested.iter().map(|rel| rel.selector.specificity()).max().unwrap_or(0)
+                    }
+                    Simple::NthOf { of, .. } => {
+                        if of.is_empty() || of.iter().any(|selector| selector.pseudo.is_some()) {
+                            return Err("invalid :nth-child(of) selector");
+                        }
+                        add_specificity(1 << 10, of.iter().map(Self::specificity).max().unwrap_or(0))
                     }
                     Simple::Attribute { name, .. } if name.is_empty() => {
                         return Err("empty attribute name");
@@ -193,9 +264,14 @@ impl CanonicalSelector {
         for simple in self.compounds.iter().flat_map(|compound| &compound.simple) {
             match simple {
                 Simple::State(PseudoClass::State(state)) if !states.contains(state) => states.push(*state),
-                Simple::Not(nested) => {
+                Simple::Not(nested) | Simple::Is(nested) | Simple::Where(nested) | Simple::NthOf { of: nested, .. } => {
                     for selector in nested {
                         selector.collect_custom_states(states);
+                    }
+                }
+                Simple::Has(nested) => {
+                    for rel in nested {
+                        rel.selector.collect_custom_states(states);
                     }
                 }
                 _ => {}

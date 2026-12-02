@@ -371,6 +371,7 @@ fn resolve_dirty_styles(
     // wrote a `::selection` rule in is asked this once rather than paying for
     // a resolve per element that could only ever answer with nothing.
     let selection_authored = any_rule_targets(&state.stylesheets, PseudoElement::Selection);
+    let placeholder_authored = any_rule_targets(&state.stylesheets, PseudoElement::Placeholder);
     // The same question for the two slots that are boxes, asked once each so a
     // document that derives no box never resolves one.
     let boxes_authored = PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
@@ -555,6 +556,11 @@ fn resolve_dirty_styles(
             state.nodes[i].selection_style = selection_style;
             state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
         }
+        let placeholder_color = placeholder_fragment_color(state, idx, media, placeholder_authored);
+        if state.nodes[i].placeholder_color != placeholder_color {
+            state.nodes[i].placeholder_color = placeholder_color;
+            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        }
     }
     if clipping_changed {
         super::scroll::invalidate_extents(state);
@@ -594,6 +600,36 @@ fn selection_fragment_style(
     Some(SelectionStyle {
         background: (fragment.background_color.a > 0.0).then_some(fragment.background_color),
         color: (fragment.color != element_style.color).then_some(fragment.color),
+    })
+}
+
+/// What a `::placeholder` rule says a control's hint text is drawn in, or
+/// `None` when no `::placeholder` rule targets `node`.
+fn placeholder_fragment_color(
+    state: &MountedUiInstance,
+    node: u32,
+    media: MediaEnvironment,
+    authored: bool,
+) -> Option<acacia_core::Color> {
+    if !authored || !state.dom().nodes[node as usize].is_element() {
+        return None;
+    }
+    let element_style = &state.nodes[node as usize].computed_style;
+    let containers = Containers::stored(state.dom(), &state.nodes);
+    let fragment = StyleResolver::resolve_pseudo_element(
+        &state.view(),
+        node,
+        PseudoElement::Placeholder,
+        element_style,
+        &state.stylesheets,
+        StyleContext {
+            media,
+            containers: &containers,
+        },
+    )?;
+    Some(acacia_core::Color {
+        a: fragment.color.a * fragment.opacity,
+        ..fragment.color
     })
 }
 

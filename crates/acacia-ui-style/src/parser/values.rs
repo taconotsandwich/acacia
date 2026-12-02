@@ -636,14 +636,6 @@ pub(crate) fn parse_background_box<'i>(input: &mut Parser<'i>) -> Result<Backgro
     }
 }
 
-/// `placeholder-color`: `auto | <color>`.
-pub(crate) fn parse_placeholder_color<'i>(input: &mut Parser<'i>) -> Result<PlaceholderColor, ()> {
-    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
-        return Ok(PlaceholderColor::Auto);
-    }
-    parse_color(input).map(PlaceholderColor::Color)
-}
-
 /// CSS `outline-style`: `none | solid | dotted | dashed`.
 ///
 /// The registry row publishes the same spellings for the editor; this is the

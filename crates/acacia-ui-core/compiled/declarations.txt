@@ -5,7 +5,7 @@
 # it, and its commit states the break; a new row does not.
 #
 # <property id> <css name> <stored bytes> <authored value>
-schema_version 3
+schema_version 4
 1 display 0102 block
 1 display 0100 flex
 1 display 0101 grid
@@ -308,7 +308,6 @@ schema_version 3
 188 font-style bc0100 normal
 188 font-style bc0101 italic
 188 font-style bc0102 oblique
-189 placeholder-color bd0100 auto
 190 opacity be010000803f 1
 191 box-shadow bf0100 none
 193 transition-property c1010100 all

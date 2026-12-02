@@ -92,6 +92,9 @@ pub struct MountedNode {
     /// tree, and it is stored here only because the fragment is part of what
     /// this node paints.
     pub selection_style: Option<SelectionStyle>,
+    /// The colour resolved from `::placeholder` rules targeting this element,
+    /// or `None` when no `::placeholder` rule matched it.
+    pub placeholder_color: Option<Color>,
     /// The runs of a text field's value a script put a class on, by source
     /// bytes of the value they were put on, sorted and apart. An edit does not
     /// move them: the script that put them there puts them again, and until it
@@ -215,6 +218,7 @@ impl MountedNode {
             selection: MountedSelection::default(),
             select: crate::systems::controls::select::SelectInteraction::default(),
             selection_style: None,
+            placeholder_color: None,
             text_ranges: Vec::new(),
         }
     }

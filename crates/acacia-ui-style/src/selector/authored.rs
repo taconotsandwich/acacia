@@ -97,9 +97,9 @@ impl NonTSPseudoClass for PseudoClass {
 ///
 /// Two of them are boxes the runtime derives: `::before` is the first box
 /// inside the element and `::after` the last, and each exists only while its
-/// own `content` says it does. The third is not a box at all -- `::selection`
-/// is the style the selected run of the element's text is drawn in, which has
-/// no box, no place in the layout tree and no children. What they share is the
+/// own `content` says it does. `::selection` styles the selected run of text,
+/// `::placeholder` styles derived placeholder text, and `::backdrop` styles
+/// the backdrop behind top-layer dialogs and popovers. What they share is the
 /// only thing this type is for: each is addressed through its element and is
 /// never matched as the element itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -110,11 +110,21 @@ pub enum PseudoElement {
     After,
     /// The style the selected run of the element's text is drawn in.
     Selection,
+    /// The hint text derived for an empty text input.
+    Placeholder,
+    /// The backdrop layer rendered behind a top-layer element.
+    Backdrop,
 }
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 3] = [PseudoElement::Before, PseudoElement::After, PseudoElement::Selection];
+    pub const ALL: [PseudoElement; 5] = [
+        PseudoElement::Before,
+        PseudoElement::After,
+        PseudoElement::Selection,
+        PseudoElement::Placeholder,
+        PseudoElement::Backdrop,
+    ];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
     /// paint.
@@ -127,7 +137,7 @@ impl PseudoElement {
         match self {
             PseudoElement::Before => Some(0),
             PseudoElement::After => Some(usize::MAX),
-            PseudoElement::Selection => None,
+            PseudoElement::Selection | PseudoElement::Placeholder | PseudoElement::Backdrop => None,
         }
     }
 
@@ -137,6 +147,8 @@ impl PseudoElement {
             PseudoElement::Before => "::before",
             PseudoElement::After => "::after",
             PseudoElement::Selection => "::selection",
+            PseudoElement::Placeholder => "::placeholder",
+            PseudoElement::Backdrop => "::backdrop",
         }
     }
 }
@@ -154,6 +166,18 @@ pub struct SelectorParser;
 impl<'i> parser::Parser<'i> for SelectorParser {
     type Impl = AcaciaSelector;
     type Error = selectors::parser::SelectorParseErrorKind;
+
+    fn parse_is_and_where(&self) -> bool {
+        true
+    }
+
+    fn parse_has(&self) -> bool {
+        true
+    }
+
+    fn parse_nth_child_of(&self) -> bool {
+        true
+    }
 
     fn parse_non_ts_pseudo_class(&self, name: &str) -> Result<PseudoClass, cssparser::ParseError<Self::Error>> {
         match name.to_ascii_lowercase().as_str() {
@@ -175,7 +199,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
         }
     }
 
-    /// `:state(name)` is the one functional pseudo-class this engine has.
+    /// `:state(name)` is the one custom functional pseudo-class this engine has.
     ///
     /// The name is interned as it is parsed, so the rule carries the same
     /// identifier the presentation surface is given for that name and matching
@@ -197,17 +221,14 @@ impl<'i> parser::Parser<'i> for SelectorParser {
         Ok(PseudoClass::State(intern_custom_state(&state)))
     }
 
-    /// The three pseudo-elements this engine has, and nothing else.
-    ///
-    /// Every other name CSS defines -- `::first-line`, `::marker`,
-    /// `::placeholder` and the rest -- is refused here, so a rule written
-    /// against one is dropped with a diagnostic naming the selector instead of
-    /// parsing into a rule that could never take effect.
+    /// The five pseudo-elements this engine supports, and nothing else.
     fn parse_pseudo_element(&self, name: &str) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
         match name.to_ascii_lowercase().as_str() {
             "before" => Ok(PseudoElement::Before),
             "after" => Ok(PseudoElement::After),
             "selection" => Ok(PseudoElement::Selection),
+            "placeholder" => Ok(PseudoElement::Placeholder),
+            "backdrop" => Ok(PseudoElement::Backdrop),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),

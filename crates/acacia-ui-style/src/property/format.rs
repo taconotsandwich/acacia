@@ -14,12 +14,11 @@ use super::{
     ColorOrCurrent, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap,
     FontSizeFit, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec,
     GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlaceholderColor,
-    PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors,
-    ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlign,
-    TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow,
-    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState,
+    PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter,
+    ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlign, TextDecorationLine,
+    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -168,8 +167,6 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::FontStyle(FontStyle::Normal) => "normal".to_string(),
         CssProperty::FontStyle(FontStyle::Italic) => "italic".to_string(),
         CssProperty::FontStyle(FontStyle::Oblique) => "oblique".to_string(),
-        CssProperty::PlaceholderColor(PlaceholderColor::Auto) => "auto".to_string(),
-        CssProperty::PlaceholderColor(PlaceholderColor::Color(color)) => fmt_color(*color),
         CssProperty::TextShadow(shadow) => fmt_text_shadow(*shadow),
         CssProperty::FontSizeFit(FontSizeFit::None) => "none".to_string(),
         CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) => format!("{}px {}px", fmt_num(*min), fmt_num(*max)),

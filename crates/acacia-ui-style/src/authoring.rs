@@ -50,10 +50,10 @@ const PSEUDO_CLASSES: &[&str] = &[
 ];
 
 /// Pseudo-elements the engine gives a style of its own, in
-/// [`crate::selector::PseudoElement`] order. These three are all of them: a
-/// name CSS defines and this engine does not is refused by the selector
-/// parser, so nothing an author writes can reach anything not named here.
-const PSEUDO_ELEMENTS: &[&str] = &["before", "after", "selection"];
+/// [`crate::selector::PseudoElement`] order. A name CSS defines and this
+/// engine does not is refused by the selector parser, so nothing an author
+/// writes can reach anything not named here.
+const PSEUDO_ELEMENTS: &[&str] = &["before", "after", "selection", "placeholder", "backdrop"];
 
 /// Every style surface an author may write.
 ///

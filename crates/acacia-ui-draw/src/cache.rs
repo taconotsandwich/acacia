@@ -329,7 +329,9 @@ pub(super) fn paint_node_cached(
     // A placeholder is derived display text shaped under the control's own node
     // index, so the node's shape paints muted while the hint is showing.
     let placeholder = acacia_ui_mount::systems::controls::placeholder_display_text(view, idx);
-    let placeholder_color = placeholder.map(|_| acacia_ui_mount::systems::controls::placeholder_color(style));
+    let placeholder_color = placeholder.map(|_| {
+        acacia_ui_mount::systems::controls::placeholder_color(style, view.nodes[idx as usize].placeholder_color)
+    });
     let field = focused_field.filter(|_| focused_node == Some(idx));
     let selection = field.map_or_else(TextSelection::default, |field| field.selection());
     let active_composition = field.and_then(TextFieldState::composition);

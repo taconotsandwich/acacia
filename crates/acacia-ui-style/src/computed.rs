@@ -15,11 +15,11 @@ use crate::property::{
     FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec,
     GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
     ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
-    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior,
-    ScrollSnapAlign, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility,
-    ScrollbarWidth, Sides, TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    TrackBreadth, TrackComponent, TrackSize, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
+    ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides,
+    TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize,
+    UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -189,9 +189,6 @@ pub struct ComputedStyle {
     pub list_style_position: ListStylePosition,
     pub direction: Direction,
     pub text_transform: TextTransform,
-    /// The colour a text field paints its placeholder in. Inherited, so one
-    /// rule at the top of a screen styles the hint of every field under it.
-    pub placeholder_color: PlaceholderColor,
     /// How wide a stroke is drawn along each glyph's outline, in pixels, and in
     /// what colour. Both inherit, the way `color` does.
     pub text_stroke_width: f32,
@@ -524,7 +521,6 @@ impl Default for ComputedStyle {
             list_style_position: ListStylePosition::Outside,
             direction: Direction::Auto,
             text_transform: TextTransform::None,
-            placeholder_color: PlaceholderColor::Auto,
             text_stroke_width: 0.0,
             text_stroke_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,

@@ -778,3 +778,95 @@ fn aim1_new_properties_and_enums_cascade_and_inherit() {
     assert_eq!(child_style.scrollbar_gutter, ScrollbarGutter::Auto);
     assert_eq!(child_style.float, Float::None);
 }
+
+#[test]
+fn is_where_has_nth_child_of_and_new_pseudo_elements_match_and_score_specificity() {
+    let mut builder = TestDom::multi();
+    let root = builder.add_node("div", None, &["wrapper"], None);
+    let first = builder.add_node("li", None, &["item", "hot"], Some(root));
+    let _mid = builder.add_node("li", None, &["divider"], Some(root));
+    let second = builder.add_node("li", Some("second"), &["item"], Some(root));
+    let badge = builder.add_node("span", None, &["badge"], Some(second));
+    let third = builder.add_node("li", None, &["item", "hot"], Some(root));
+    let _after = builder.add_node("p", None, &["tail"], Some(root));
+    let mut dom = builder.build();
+    dom.nodes[badge as usize].pseudo_state = PseudoState::HOVER;
+
+    let sheet = parse_stylesheet(
+        r#"
+        :is(#second, .missing, :unknown) { width: 100px; }
+        .item { width: 50px; }
+        :where(#second, .item) { width: 200px; color: red; }
+        li:has(> .badge:hover) { height: 77px; }
+        li:has(+ .tail) { min-width: 33px; }
+        li:has(~ .tail) { max-width: 99px; }
+        li:nth-child(2 of .item) { opacity: 0.4; }
+        li:nth-last-child(1 of .hot) { z-index: 9; }
+        div:has(.badge) { padding-top: 12px; }
+        "#,
+    )
+    .unwrap();
+
+    // `:is(#second, ...)` has ID specificity (1,0,0), beating `:where(#second, .item)` (0,0,0) and `.item` (0,1,0).
+    let s2 = resolve_style(&dom, second, None, std::slice::from_ref(&sheet));
+    assert_eq!(s2.width, LengthPercentageAuto::Px(100.0));
+    assert_eq!(s2.color, acacia_core::Color::RED);
+    assert_eq!(s2.height, LengthPercentageAuto::Px(77.0), ":has(> .badge:hover) matched");
+    assert_eq!(s2.max_width, LengthPercentageAuto::Px(99.0), ":has(~ .tail) matched");
+    assert_eq!(s2.opacity, 0.4, "second `.item` matched `:nth-child(2 of .item)`");
+
+    // `first` is matched by `:where(#second, .item)` with specificity 0, beaten by `.item`.
+    let s1 = resolve_style(&dom, first, None, std::slice::from_ref(&sheet));
+    assert_eq!(s1.width, LengthPercentageAuto::Px(50.0));
+    assert_eq!(s1.z_index, crate::property::ZIndex::Auto);
+
+    // `third` is the last `.hot` sibling and immediately precedes `.tail`.
+    let s3 = resolve_style(&dom, third, None, std::slice::from_ref(&sheet));
+    assert_eq!(s3.min_width, LengthPercentageAuto::Px(33.0), ":has(+ .tail) matched");
+    assert_eq!(
+        s3.z_index,
+        crate::property::ZIndex::Integer(9),
+        ":nth-last-child(1 of .hot) matched"
+    );
+
+    // `root` matches `div:has(.badge)` via descendant combinator; `badge` itself does not.
+    let sr = resolve_style(&dom, root, None, std::slice::from_ref(&sheet));
+    assert_eq!(sr.padding.top, crate::property::LengthPercentage::Px(12.0));
+
+    // `placeholder-color` property is retired; `::placeholder` and `::backdrop` parse and resolve cleanly.
+    assert!(longhand_id("placeholder-color").is_none());
+    let (_, diags) = parse_stylesheet_with_diagnostics(".x { placeholder-color: #9a9a9a; }");
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].reason, crate::parser::CssDropReason::UnknownProperty);
+
+    let pseudo_sheet = parse_stylesheet(
+        r#"
+        input::placeholder { color: #00ff00; opacity: 0.75; }
+        dialog::backdrop { background-color: rgb(0 0 0 / 0.5); }
+        "#,
+    )
+    .unwrap();
+    let input_dom = TestDom::single("input");
+    let ph = StyleResolver::resolve_pseudo_element(
+        &input_dom,
+        0,
+        PseudoElement::Placeholder,
+        &ComputedStyle::default(),
+        std::slice::from_ref(&pseudo_sheet),
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .expect("::placeholder must resolve");
+    assert!((ph.color.g - 1.0).abs() < 1e-5 && (ph.opacity - 0.75).abs() < 1e-5);
+
+    let dialog_dom = TestDom::single("dialog");
+    let bd = StyleResolver::resolve_pseudo_element(
+        &dialog_dom,
+        0,
+        PseudoElement::Backdrop,
+        &ComputedStyle::default(),
+        &[pseudo_sheet],
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .expect("::backdrop must resolve");
+    assert!((bd.background_color.a - 0.5).abs() < 1e-4);
+}

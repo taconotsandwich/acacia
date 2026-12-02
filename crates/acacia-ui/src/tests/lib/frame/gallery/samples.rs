@@ -123,7 +123,6 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("direction", "rtl"),
     ("text-transform", "uppercase"),
     ("font-style", "italic"),
-    ("placeholder-color", "#9a9a9a"),
     ("text-stroke-width", "2px"),
     ("text-stroke-color", "red"),
     ("text-shadow", "2px 3px 4px red"),
