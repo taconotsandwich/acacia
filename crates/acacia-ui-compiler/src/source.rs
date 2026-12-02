@@ -70,6 +70,13 @@ impl UiSourceDocument {
         self.root
     }
 
+    /// The `<html>` element, or `<body>` / document element when the markup has none.
+    pub fn html(&self) -> u32 {
+        self.elements_by_tag("html")
+            .find(|index| *index != self.root && self.node(*index).is_some_and(|node| node.document == 0))
+            .unwrap_or_else(|| self.body())
+    }
+
     /// The `<body>` element, or the document element when the markup has none.
     pub fn body(&self) -> u32 {
         self.elements_by_tag("body")

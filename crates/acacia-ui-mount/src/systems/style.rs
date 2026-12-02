@@ -18,8 +18,8 @@ use acacia_ui_api::motion::{
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::{
     ColorScheme, ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment,
-    PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver, Stylesheet,
-    Viewport, any_rule_targets, damage_between,
+    OverflowAxes, PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver,
+    Stylesheet, Viewport, any_rule_targets, damage_between,
 };
 
 use restyle::{
@@ -367,6 +367,11 @@ fn resolve_dirty_styles(
     let mut resolved = Vec::new();
     let node_count = state.node_count();
     let mut clipping_changed = false;
+    let prev_viewport_raw = super::scroll::viewport_raw_overflow(state).map(|(raw, _)| raw);
+    let prev_root_overflow = state
+        .nodes
+        .get(state.root() as usize)
+        .map(|node| node.computed_style.overflow());
     // Resolving a fragment costs a cascade of its own, so a document nobody
     // wrote a `::selection` rule in is asked this once rather than paying for
     // a resolve per element that could only ever answer with nothing.
@@ -522,6 +527,10 @@ fn resolve_dirty_styles(
         let damage = damage_between(&old_style, &computed);
         structure::restyle_inherited_inputs(state, idx, &old_style, &computed);
         clipping_changed |= old_style.overflow() != computed.overflow();
+        state.nodes[i].cascaded_overflow = OverflowAxes {
+            x: computed.overflow_x,
+            y: computed.overflow_y,
+        };
         state.nodes[i].computed_style = computed;
         super::inline_layout::style_changed(state, idx, &old_style);
         let structural = if state.dom().nodes[i].is_element() {
@@ -562,6 +571,7 @@ fn resolve_dirty_styles(
             state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
         }
     }
+    super::scroll::propagate_viewport_overflow(state, prev_viewport_raw, prev_root_overflow, &mut clipping_changed);
     if clipping_changed {
         super::scroll::invalidate_extents(state);
     }

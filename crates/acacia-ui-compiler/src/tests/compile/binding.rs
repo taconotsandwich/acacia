@@ -77,7 +77,8 @@ fn binding_names_must_name_exactly_one_thing() {
 #[test]
 fn binding_attributes_leave_the_attribute_table() {
     let document = body(r#"<input name="hp" data-bind-value="health">"#).expect("the input compiles");
-    let input = document.element(document.root()).unwrap().children[0];
+    let body_node = document.element(document.root()).unwrap().children[0];
+    let input = document.element(body_node).unwrap().children[0];
     let names: Vec<&str> = document
         .element(input)
         .unwrap()
@@ -109,7 +110,8 @@ fn a_binding_name_is_one_slot_and_its_identity_is_the_name() {
         "one write drives every element that binds the name"
     );
     let bound: Vec<_> = document.bindings_of(score).map(|binding| binding.element).collect();
-    let labels = &document.element(document.root()).unwrap().children;
+    let body_node = document.element(document.root()).unwrap().children[0];
+    let labels = &document.element(body_node).unwrap().children;
     assert_eq!(bound, labels[..2]);
     assert!(
         document.binding_slot(UiBindingId::from_name("absent")).is_none(),

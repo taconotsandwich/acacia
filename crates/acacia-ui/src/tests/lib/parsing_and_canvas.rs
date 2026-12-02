@@ -127,6 +127,36 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
 }
 
 #[test]
+fn empty_selector_respects_runtime_text_slots() {
+    let mut state = acacia_ui_mount::mounted::MountedUiInstance::new(
+        std::sync::Arc::new(acacia_ui_mount::test_support::document(
+            r#"<html><body><div id="slot"></div></body></html>"#,
+        )),
+        None,
+    );
+    let slot = state.dom().query_selector("#slot").expect("slot element");
+    let sheet = parse_stylesheet("#slot:empty { opacity: 0.25; }").expect("valid stylesheet");
+
+    let resolve_slot = |state: &acacia_ui_mount::MountedUiInstance| {
+        StyleResolver::resolve(
+            &state.view(),
+            slot,
+            None,
+            std::slice::from_ref(&sheet),
+            StyleContext::on(MediaEnvironment::default()),
+        )
+    };
+
+    assert_eq!(resolve_slot(&state).opacity, 0.25);
+    assert_eq!(state.write_text_at(slot, "filled"), Ok(true));
+    assert_eq!(resolve_slot(&state).opacity, 1.0);
+    assert_eq!(state.write_text_at(slot, ""), Ok(true));
+    assert_eq!(resolve_slot(&state).opacity, 0.25);
+    assert!(state.set_runtime_text_at(slot, Some("runtime")));
+    assert_eq!(resolve_slot(&state).opacity, 1.0);
+}
+
+#[test]
 fn query_selector_by_tag() {
     let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document("<div><p>text</p></div>"));
     let p = dom.query_selector("p");

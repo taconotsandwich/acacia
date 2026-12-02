@@ -134,6 +134,8 @@ pub fn ui_layout_system(world: &mut World) {
                 reshape_generated_content(state, font_system);
             }
 
+            super::scroll::sync_root_viewport_overflow(state, canvas_w, canvas_h);
+
             // Every box that had scrolled now holds the offset that keeps what it
             // was showing where it was, which is a different number whenever the
             // content above it changed size.

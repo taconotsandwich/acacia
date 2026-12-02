@@ -2,7 +2,7 @@ use acacia_core::Color;
 use acacia_ui_api::{UiPropertyId, UiStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiImageSource;
-use acacia_ui_style::{ComputedStyle, Declaration, PseudoState};
+use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoState};
 
 use super::MountedSelection;
 
@@ -26,6 +26,8 @@ pub struct MountedNode {
     pub pseudo_state: PseudoState,
     /// The style the cascade resolved for this node.
     pub computed_style: ComputedStyle,
+    /// Effective `overflow` axes resolved before CSS Overflow 3 §3.3 viewport propagation.
+    pub(crate) cascaded_overflow: OverflowAxes,
     pub(crate) structural_matches: acacia_ui_style::StructuralMatches,
     /// The layout node this node owns in the canvas's layout tree.
     pub taffy_node: Option<taffy::NodeId>,
@@ -190,6 +192,10 @@ impl MountedNode {
             dirty: DirtyFlags::all(),
             pseudo_state: PseudoState::empty(),
             computed_style: ComputedStyle::default(),
+            cascaded_overflow: OverflowAxes {
+                x: Overflow::Visible,
+                y: Overflow::Visible,
+            },
             structural_matches: Default::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],

@@ -180,7 +180,13 @@ impl MountedUiInstance {
         if self.nodes[idx as usize].text == next {
             return false;
         }
+        let was_empty = self.nodes[idx as usize].text.as_deref().is_none_or(str::is_empty);
+        let is_empty = next.as_deref().is_none_or(str::is_empty);
         self.nodes[idx as usize].text = next;
+        if was_empty != is_empty {
+            self.structural_readers.children_changed(idx);
+            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
         self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         true

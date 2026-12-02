@@ -41,6 +41,7 @@ pub struct LayoutTree {
     slots: Vec<NodeSlot>,
     free: Vec<usize>,
     root: Option<taffy::NodeId>,
+    viewport_size: Option<[f32; 2]>,
     /// Each laid-out box with its edges on whole pixels of the root's space,
     /// as [`round_in_root_space`] puts them.
     rounded: HashMap<taffy::NodeId, taffy::Layout>,
@@ -76,6 +77,7 @@ impl LayoutTree {
             slots: Vec::new(),
             free: Vec::new(),
             root: None,
+            viewport_size: None,
             rounded: HashMap::new(),
             changed: HashSet::new(),
         }
@@ -235,6 +237,11 @@ impl LayoutTree {
         self.node(node).data.dirty.intersects(flags)
     }
 
+    /// Logical viewport dimensions passed into the latest layout pass, when non-zero.
+    pub fn viewport_size(&self) -> Option<[f32; 2]> {
+        self.viewport_size
+    }
+
     pub fn compute(&mut self, width: f32, height: f32) {
         self.compute_with_measure(width, height, |_, _, _, _, _| taffy::Size::ZERO);
     }
@@ -252,6 +259,7 @@ impl LayoutTree {
             &taffy::Style,
         ) -> taffy::Size<f32>,
     {
+        self.viewport_size = (width > 0.0 && height > 0.0).then_some([width, height]);
         if let Some(root) = self.root {
             let mut view = LayoutTreeView {
                 tree: self,

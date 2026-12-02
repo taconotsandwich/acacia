@@ -206,6 +206,14 @@ fn bars_at(
     })
 }
 
+fn effective_border_box(view: ScrollView<'_>, node: u32, area: &ScrollArea, border_box: [f32; 4]) -> [f32; 4] {
+    if node == view.dom.root() && view.layout_tree.viewport_size().is_some() {
+        [0.0, 0.0, area.viewport[0], area.viewport[1]]
+    } else {
+        border_box
+    }
+}
+
 /// The bars `node` shows over `area` inside its `border_box`, as a pointer and
 /// its easing have them now.
 fn bars(view: ScrollView<'_>, node: u32, area: &ScrollArea, border_box: [f32; 4]) -> [Option<Scrollbar>; 2] {
@@ -213,6 +221,7 @@ fn bars(view: ScrollView<'_>, node: u32, area: &ScrollArea, border_box: [f32; 4]
     let shown = mounted.scrollbar_motion.as_deref().map_or([None; 2], |motions| {
         motions.map(|motion| motion.map(|motion| motion.shown()))
     });
+    let border_box = effective_border_box(view, node, area, border_box);
     bars_at(area, view.dom.style(node), mounted.scrollbar_hover, shown, border_box)
 }
 
@@ -230,12 +239,13 @@ fn targets(view: ScrollView<'_>, node: u32) -> [Option<Pose>; 2] {
         return [None; 2];
     };
     let layout = coordinates.border_box;
+    let border_box = effective_border_box(view, node, &area, [0.0, 0.0, layout.width, layout.height]);
     bars_at(
         &area,
         style,
         view.dom.nodes[node as usize].scrollbar_hover,
         [None; 2],
-        [0.0, 0.0, layout.width, layout.height],
+        border_box,
     )
     .map(|bar| bar.map(|bar| bar.target))
 }

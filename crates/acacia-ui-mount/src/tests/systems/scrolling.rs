@@ -71,3 +71,64 @@ html, body { margin:0; padding:0; width:100%; height:100%; }
         "clipping changes are visible even before the following layout pass"
     );
 }
+
+#[test]
+fn tall_document_scrolls_root_viewport_without_height_100_or_overflow_auto() {
+    let document = r#"<html><head><style>
+body { margin: 0; }
+#tall { width: 100px; height: 420px; }
+</style></head><body><div id="tall"></div></body></html>"#;
+    let (world, entity) = input_canvas(document, 200, 100);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("canvas");
+    let root = state.root();
+    assert_eq!(state.dom().node(root).tag, "html");
+    let area = crate::systems::scroll::area(state.scroll_view(), root).expect("root scroll area");
+    assert_eq!(area.viewport, [200.0, 100.0]);
+    assert_eq!(area.limit(), [0.0, 320.0]);
+    assert_eq!(state.view().style(root).overflow_y, acacia_ui_style::Overflow::Auto);
+}
+
+#[test]
+fn viewport_overflow_propagates_from_body_when_html_is_visible() {
+    let propagated_hidden = r#"<html><head><style>
+body { margin: 0; overflow: hidden; }
+#tall { width: 100px; height: 420px; }
+</style></head><body><div id="tall"></div></body></html>"#;
+    let (world, entity) = input_canvas(propagated_hidden, 200, 100);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("canvas");
+    let root = state.root();
+    let body = node_index(&world, entity, "body");
+    assert_eq!(state.view().style(root).overflow_y, acacia_ui_style::Overflow::Hidden);
+    assert_eq!(state.view().style(body).overflow_y, acacia_ui_style::Overflow::Visible);
+    assert_eq!(
+        crate::systems::scroll::area(state.scroll_view(), root).unwrap().limit(),
+        [0.0, 0.0]
+    );
+    assert_eq!(
+        crate::systems::scroll::area(state.scroll_view(), body).unwrap().limit(),
+        [0.0, 0.0]
+    );
+
+    let html_blocks_propagation = r#"<html><head><style>
+html { overflow: hidden; }
+body { margin: 0; height: 80px; overflow: auto; }
+#tall { width: 100px; height: 280px; }
+</style></head><body><div id="tall"></div></body></html>"#;
+    let (world, entity) = input_canvas(html_blocks_propagation, 200, 100);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("canvas");
+    let root = state.root();
+    let body = node_index(&world, entity, "body");
+    assert_eq!(state.view().style(root).overflow_y, acacia_ui_style::Overflow::Hidden);
+    assert_eq!(state.view().style(body).overflow_y, acacia_ui_style::Overflow::Auto);
+    assert_eq!(
+        crate::systems::scroll::area(state.scroll_view(), root).unwrap().limit(),
+        [0.0, 0.0]
+    );
+    assert_eq!(
+        crate::systems::scroll::area(state.scroll_view(), body).unwrap().limit(),
+        [0.0, 200.0]
+    );
+}

@@ -122,10 +122,16 @@ impl DomAccess for MountedDom<'_> {
     }
 
     fn has_content(&self, idx: u32) -> bool {
-        self.dom.nodes[idx as usize].children.iter().any(|child| {
-            self.dom.nodes[*child as usize].is_element()
-                || MountedDom::text(*self, *child).is_some_and(|text| !text.is_empty())
-        })
+        let has_own_runtime_text = !self.dom.nodes[idx as usize].is_text()
+            && self.nodes[idx as usize]
+                .text
+                .as_deref()
+                .is_some_and(|text| !text.is_empty());
+        has_own_runtime_text
+            || self.dom.nodes[idx as usize].children.iter().any(|child| {
+                self.dom.nodes[*child as usize].is_element()
+                    || MountedDom::text(*self, *child).is_some_and(|text| !text.is_empty())
+            })
     }
 
     fn attribute(&self, idx: u32, name: &str) -> Option<&str> {

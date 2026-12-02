@@ -69,7 +69,7 @@ impl DocumentBuilder<'_> {
                 return;
             }
             match element.tag.as_str() {
-                COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG => return,
+                "head" | COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG => return,
                 USE_TAG => {
                     return self.expand_use(source, index, element, node.range(), parent, out);
                 }

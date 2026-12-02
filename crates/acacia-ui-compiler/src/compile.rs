@@ -90,7 +90,7 @@ pub fn compile_ui_source(
     // a name is resolved to the subgraph it already stands for rather than to
     // a promise a second pass keeps.
     builder.compile_item_templates(source);
-    let root = builder.compile_node(source, source.body(), None);
+    let root = builder.compile_node(source, source.html(), None);
     builder.compile_styles(source);
     builder.finish(root)
 }

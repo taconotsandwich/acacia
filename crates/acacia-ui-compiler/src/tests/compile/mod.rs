@@ -73,17 +73,32 @@ pub(super) fn texts(document: &CompiledUiDocument) -> Vec<&str> {
 
 /// The elements under the body, in order.
 pub(super) fn body_children(document: &CompiledUiDocument) -> Vec<CompiledNodeId> {
-    document.element(document.root()).unwrap().children.clone()
+    let body = document.element(document.root()).unwrap().children[0];
+    document.element(body).unwrap().children.clone()
 }
 
 #[test]
-fn compiles_the_body_subtree_with_provenance() {
-    let markup = "<html>\n<head></head>\n<body>\n<div id=\"main\" class=\"panel wide\">\n<label>Score</label>\n</div>\n</body>\n</html>\n";
+fn compiles_the_html_root_and_body_subtree_with_provenance() {
+    let markup = concat!(
+        "<html id=\"doc-root\" class=\"doc-root\" data-acacia-id=\"root-id\" style=\"width: 640px\">\n",
+        "<head><title>Ignored</title></head>\n",
+        "<body>\n<div id=\"main\" class=\"panel wide\">\n<label>Score</label>\n</div>\n</body>\n</html>\n",
+    );
     let document = compile(markup).expect("the document compiles");
 
     let root = document.root();
-    assert_eq!(document.string(document.element(root).unwrap().tag), "body");
-    let div = document.element(root).unwrap().children[0];
+    let html = document.element(root).unwrap();
+    assert_eq!(document.string(html.tag), "html");
+    assert_eq!(document.string(html.dom_id.unwrap()), "doc-root");
+    assert_eq!(document.string(html.local_id.unwrap()), "root-id");
+    let html_classes: Vec<&str> = html.classes.iter().map(|class| document.string(*class)).collect();
+    assert_eq!(html_classes, ["doc-root"]);
+    assert!(!html.inline_style.is_empty());
+    assert_eq!(html.children.len(), 1, "head is omitted and body is html's child");
+
+    let body = html.children[0];
+    assert_eq!(document.string(document.element(body).unwrap().tag), "body");
+    let div = document.element(body).unwrap().children[0];
     let element = document.element(div).expect("the div is an element");
     assert_eq!(document.string(element.dom_id.unwrap()), "main");
     let classes: Vec<&str> = element.classes.iter().map(|class| document.string(*class)).collect();
@@ -179,7 +194,7 @@ fn text_slots_cover_replaceable_text_only() {
     ))
     .expect("the document compiles");
 
-    let body = document.element(document.root()).unwrap().children.clone();
+    let body = body_children(&document);
     let (label, empty, mixed) = (body[0], body[1], body[2]);
     let slot = document.text_slot(label).expect("authored text is a slot");
     assert_eq!(document.text(slot.text.unwrap()), Some("Score"));
@@ -214,7 +229,7 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
     assert!(document.rules()[0].selector.specificity() > 0);
     assert_eq!(document.stylesheet_links().collect::<Vec<_>>(), ["theme.css"]);
 
-    let div = document.element(document.root()).unwrap().children[0];
+    let div = body_children(&document)[0];
     let inline = &document.element(div).unwrap().inline_style;
     assert!(matches!(inline[0].parsed(), Some(CssProperty::Width(_))));
     assert_eq!(
@@ -335,7 +350,7 @@ fn the_document_digest_follows_the_selected_packages() {
 fn indentation_between_elements_is_not_authored_text() {
     let markup = "<html>\n<body>\n  <div>\n    <span>hi</span>\n  </div>\n</body>\n</html>\n";
     let document = compile(markup).expect("the document compiles");
-    let div = document.element(document.root()).unwrap().children[0];
+    let div = body_children(&document)[0];
 
     let children = &document.element(div).unwrap().children;
     assert_eq!(children.len(), 1, "only the span is a child");
@@ -350,7 +365,7 @@ fn whitespace_among_boxes_that_can_never_share_a_line_is_indentation() {
     for separator in [" ", "\n  "] {
         let markup = format!("<html><body><div><label>Name</label>{separator}<div></div></div></body></html>");
         let document = compile(&markup).expect("the document compiles");
-        let row = document.element(document.root()).unwrap().children[0];
+        let row = body_children(&document)[0];
         let children = &document.element(row).unwrap().children;
         assert_eq!(children.len(), 2, "only the label and the box are children");
     }
@@ -374,7 +389,7 @@ fn whitespace_stays_wherever_its_siblings_can_still_flow() {
     ] {
         let markup = format!("<html><body>{body}</body></html>");
         let document = compile(&markup).expect("the document compiles");
-        let holder = document.element(document.root()).unwrap().children[0];
+        let holder = body_children(&document)[0];
         assert_eq!(document.element(holder).unwrap().children.len(), children, "{body}");
     }
 }
@@ -384,7 +399,7 @@ fn whitespace_between_sibling_elements_survives_for_runtime_inline_layout() {
     for separator in [" ", "\n  "] {
         let markup = format!("<html><body><div><span>First</span>{separator}<span>second</span></div></body></html>");
         let document = compile(&markup).expect("the document compiles");
-        let div = document.element(document.root()).unwrap().children[0];
+        let div = body_children(&document)[0];
         let children = &document.element(div).unwrap().children;
         assert_eq!(children.len(), 3);
         assert!(matches!(

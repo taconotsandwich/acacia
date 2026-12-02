@@ -17,7 +17,7 @@ fn a_component_expands_into_the_nodes_its_body_declares() {
     ))
     .expect("the document compiles");
 
-    assert_eq!(tags(&document), ["body", "span"]);
+    assert_eq!(tags(&document), ["html", "body", "span"]);
     assert_eq!(texts(&document), ["ready"]);
     let span = body_children(&document)[0];
     let classes: Vec<&str> = document
@@ -36,7 +36,7 @@ fn a_definition_mounts_nothing_of_its_own() {
 
     assert_eq!(
         tags(&document),
-        ["body", "div"],
+        ["html", "body", "div"],
         "the definition is compiled away, not mounted"
     );
     assert!(document.instances().is_empty(), "nothing was expanded");
@@ -81,7 +81,7 @@ fn a_nested_instance_extends_the_path_of_the_one_it_stands_in() {
     ))
     .expect("the document compiles");
 
-    assert_eq!(tags(&document), ["body", "div", "span"]);
+    assert_eq!(tags(&document), ["html", "body", "div", "span"]);
     assert_eq!(texts(&document), ["deep"], "the argument passes through");
     let div = body_children(&document)[0];
     let span = document.element(div).unwrap().children[0];
@@ -425,7 +425,7 @@ fn a_use_site_carries_the_authoring_identity_every_element_carries() {
     ))
     .expect("a use site may name itself the way every other authored element does");
 
-    assert_eq!(tags(&document), ["body", "span"]);
+    assert_eq!(tags(&document), ["html", "body", "span"]);
     let span = body_children(&document)[0];
     let element = document.element(span).expect("the span is an element");
     assert!(
