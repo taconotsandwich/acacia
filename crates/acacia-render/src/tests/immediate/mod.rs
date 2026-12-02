@@ -1,10 +1,14 @@
 use acacia_app::App;
+use acacia_core::Color as CoreColor;
 use acacia_ecs::World;
+use acacia_gizmos::{GizmoConfigStore, GizmoDepthMode, GizmoRenderFrame, Gizmos2D, Gizmos3D};
 use acacia_gpu::GpuTextureId;
 use glam::camera::rh::proj::directx::orthographic;
-use glam::{Mat4, Quat, Vec2};
+use glam::{Mat4, Quat, Vec2, Vec3};
 
-use crate::camera::{CameraClearMode, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
+use crate::camera::{
+    CameraClearMode, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
+};
 use crate::debug::compiled_pass_names;
 use crate::feature::RenderFeature;
 use crate::graph::RenderGraph;
@@ -12,8 +16,8 @@ use crate::plugin::RenderCorePlugin;
 use crate::reactive::REACTIVE;
 use crate::target_settings::RenderTargetSettings;
 
-use super::feature::{depth_batch_for_camera, world_view_projection};
-use super::{ImmediateDepthFeature, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateOverlayFeature, ImmediateVertex};
+use super::feature::{depth_batches_for_camera, overlay_batch_for_camera, world_view_projection};
+use super::{ImmediateDepthFeature, ImmediateOverlayFeature};
 
 fn world_view(space: RenderViewSpace) -> CurrentRenderView {
     CurrentRenderView::new(None, space, Mat4::IDENTITY, Quat::IDENTITY, None)
@@ -33,42 +37,12 @@ fn camera_output(pre_exposure: f32) -> CurrentRenderCameraOutput {
     }
 }
 
-#[test]
-fn vertex_layout_matches_gpu_stream() {
-    assert_eq!(std::mem::size_of::<ImmediateVertex>(), 28);
-    assert_eq!(std::mem::align_of::<ImmediateVertex>(), 4);
-}
-
-#[test]
-fn depth_and_overlay_batches_are_isolated() {
-    let mut queue = ImmediateDrawQueue::new();
-    queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [1.0; 4]);
-    queue.push_overlay_line([0.0; 3], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]);
-    queue.push_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0, 0.5]);
-    queue.push_overlay_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 0.5]);
-
-    let depth = queue.batch(ImmediateDrawLayer::DepthTested);
-    let overlay = queue.batch(ImmediateDrawLayer::Overlay);
-    assert_eq!(depth.line_count(), 1);
-    assert_eq!(depth.triangle_count(), 1);
-    assert_eq!(overlay.line_count(), 1);
-    assert_eq!(overlay.triangle_count(), 1);
-    assert_eq!(queue.vertex_count(), 10);
-    assert_eq!(queue.line_count(), 2);
-    assert_eq!(queue.triangle_count(), 2);
-}
-
-#[test]
-fn clear_removes_every_layer_and_topology() {
-    let mut queue = ImmediateDrawQueue::new();
-    queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [1.0; 4]);
-    queue.push_overlay_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0; 4]);
-
-    queue.clear();
-
-    assert!(queue.is_empty());
-    assert!(queue.batch(ImmediateDrawLayer::DepthTested).is_empty());
-    assert!(queue.batch(ImmediateDrawLayer::Overlay).is_empty());
+fn collect_frame(g2: &Gizmos2D, g3: &Gizmos3D) -> GizmoRenderFrame {
+    let mut frame = GizmoRenderFrame::default();
+    let cfg = GizmoConfigStore::new();
+    g2.collect_into(&cfg, &mut frame.batch_2d);
+    g3.collect_into(&cfg, &mut frame.batch_3d);
+    frame
 }
 
 #[test]
@@ -76,10 +50,11 @@ fn features_register_on_opposite_sides_of_presentation() {
     let mut world = World::new();
     world.insert_resource(world_view(RenderViewSpace::World3D));
     world.insert_resource(RenderTargetSettings::default());
-    let mut queue = ImmediateDrawQueue::new();
-    queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [1.0; 4]);
-    queue.push_overlay_line([0.0; 3], [0.0, 1.0, 0.0], [1.0; 4]);
-    world.insert_resource(queue);
+    let mut g3 = Gizmos3D::new();
+    g3.line(Vec3::ZERO, Vec3::X, CoreColor::WHITE);
+    g3.with_depth_mode(GizmoDepthMode::Overlay)
+        .line(Vec3::ZERO, Vec3::Y, CoreColor::WHITE);
+    world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
     let mut graph = RenderGraph::new(128, 128);
     graph.add_pass("scene", |builder| {
@@ -124,10 +99,12 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
     world.insert_resource(world_view(RenderViewSpace::World3D));
     world.insert_resource(RenderTargetSettings::default());
     world.insert_resource(camera_output(0.25));
-    let mut queue = ImmediateDrawQueue::new();
-    queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [0.25, 0.5, 0.75, 0.75]);
-    queue.push_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.25, 0.5]);
-    world.insert_resource(queue);
+    let mut g3 = Gizmos3D::new();
+    let line_c = CoreColor::new(0.25, 0.5, 0.75, 0.75);
+    let tri_c = CoreColor::new(1.0, 0.0, 0.25, 0.5);
+    g3.line(Vec3::ZERO, Vec3::X, line_c);
+    g3.triangle(Vec3::ZERO, Vec3::X, Vec3::Y, tri_c);
+    world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
@@ -139,23 +116,51 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
     ImmediateDepthFeature.build(&mut graph, &world);
 
     assert_eq!(graph.pass_count(), pass_count + 1);
-    let batch = depth_batch_for_camera(&world).expect("depth batch should be prepared");
-    assert_eq!(
-        batch
-            .line_vertices()
-            .iter()
-            .map(|vertex| vertex.color)
-            .collect::<Vec<_>>(),
-        vec![[0.25, 0.5, 0.75, 0.75]; 2]
-    );
-    assert_eq!(
-        batch
-            .triangle_vertices()
-            .iter()
-            .map(|vertex| vertex.color)
-            .collect::<Vec<_>>(),
-        vec![[1.0, 0.0, 0.25, 0.5]; 3]
-    );
+    let (visible, occluded) = depth_batches_for_camera(&world).expect("depth batch should be prepared");
+    assert!(occluded.segments.is_empty());
+    assert_eq!(visible.segments.len(), 1);
+    assert_eq!(visible.segments[0].color, line_c.to_linear().to_array());
+    assert_eq!(visible.triangles.len(), 1);
+    assert_eq!(visible.triangles[0].color, tri_c.to_linear().to_array());
+}
+
+#[test]
+fn gizmo_render_frame_splits_occluded_and_filters_by_camera_mask() {
+    let mut world = World::new();
+    world.insert_resource(world_view(RenderViewSpace::World3D));
+    world.insert_resource(CurrentRenderCamera {
+        entity: None,
+        is_main: true,
+        target_texture: None,
+        kind: None,
+        culling_mask: 0b0010,
+    });
+    let mut g3 = Gizmos3D::new();
+    {
+        let mut g3 = g3.with_layer_mask(0b0010);
+        let mut g3 = g3.with_depth_mode(GizmoDepthMode::Occluded(0.3));
+        g3.line(Vec3::ZERO, Vec3::X, CoreColor::RED);
+        let mut g3 = g3.with_depth_mode(GizmoDepthMode::Overlay);
+        g3.line(Vec3::ZERO, Vec3::Y, CoreColor::GREEN);
+    }
+    {
+        let mut g3 = g3.with_layer_mask(0b0001);
+        g3.line(Vec3::ZERO, Vec3::Z, CoreColor::BLUE);
+    }
+    let mut g2 = Gizmos2D::new();
+    {
+        let mut g2 = g2.with_layer_mask(0b0010);
+        g2.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
+    }
+    world.insert_resource(collect_frame(&g2, &g3));
+
+    let (vis, occ) = depth_batches_for_camera(&world).expect("depth batches");
+    assert_eq!(vis.segments.len(), 1);
+    assert_eq!(occ.segments.len(), 1);
+    let overlay3 = overlay_batch_for_camera(&world, RenderViewSpace::World3D).expect("3d overlay");
+    assert_eq!(overlay3.segments.len(), 1);
+    let overlay2 = overlay_batch_for_camera(&world, RenderViewSpace::World2D).expect("2d overlay");
+    assert_eq!(overlay2.segments.len(), 1);
 }
 
 #[test]
@@ -168,9 +173,9 @@ fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
             jitters,
             ..camera_output(1.0)
         });
-        let mut queue = ImmediateDrawQueue::new();
-        queue.push_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0; 4]);
-        world.insert_resource(queue);
+        let mut g3 = Gizmos3D::new();
+        g3.triangle(Vec3::ZERO, Vec3::X, Vec3::Y, CoreColor::WHITE);
+        world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
         let mut graph = RenderGraph::new(64, 64);
         graph.add_pass("scene", |builder| {
@@ -180,7 +185,6 @@ fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
         ImmediateDepthFeature.build(&mut graph, &world);
         assert_eq!(graph.has_resource(REACTIVE), jitters, "jitters {jitters}");
 
-        // The resolve that jitters the view reads the reactive pixels.
         let reactive = graph.has_resource(REACTIVE);
         graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
         graph.add_pass("resolve", |builder| {
@@ -216,10 +220,10 @@ fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     let mut world = World::new();
     world.insert_resource(world_view(RenderViewSpace::World2D));
     world.insert_resource(RenderTargetSettings::default());
-    let mut queue = ImmediateDrawQueue::new();
-    queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [1.0; 4]);
-    queue.push_overlay_line([0.0; 3], [0.0, 1.0, 0.0], [1.0; 4]);
-    world.insert_resource(queue);
+    let mut g2 = Gizmos2D::new();
+    g2.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
+    g2.line(Vec2::ZERO, Vec2::Y, CoreColor::WHITE);
+    world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));
 
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
@@ -240,12 +244,15 @@ fn render_core_clears_immediate_primitives_after_frame() {
     let mut app = App::new();
     app.add_plugin(RenderCorePlugin);
     {
-        let queue = app.world.resource_mut::<ImmediateDrawQueue>();
-        queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [1.0; 4]);
-        queue.push_overlay_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0; 4]);
+        let g3 = app.world.resource_mut::<Gizmos3D>();
+        g3.line(Vec3::ZERO, Vec3::X, CoreColor::WHITE);
+        g3.with_depth_mode(GizmoDepthMode::Overlay)
+            .triangle(Vec3::ZERO, Vec3::X, Vec3::Y, CoreColor::WHITE);
     }
 
     app.update();
 
-    assert!(app.world.resource::<ImmediateDrawQueue>().is_empty());
+    assert!(app.world.resource::<Gizmos3D>().is_empty());
+    assert!(app.world.resource::<Gizmos2D>().is_empty());
+    assert!(app.world.resource::<GizmoRenderFrame>().is_empty());
 }

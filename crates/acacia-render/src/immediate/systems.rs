@@ -1,9 +1,10 @@
-use acacia_ecs::{ResMut, World};
-use acacia_gpu::GpuDevice;
-use acacia_shader::{ShaderVariantCache, VariantKey};
 use std::collections::BTreeSet;
 
-use super::{ImmediateDrawGpu, ImmediateDrawQueue};
+use acacia_ecs::World;
+use acacia_gpu::GpuDevice;
+use acacia_shader::{ShaderVariantCache, VariantKey};
+
+use super::ImmediateDrawGpu;
 
 pub fn prepare_immediate_draw_gpu(world: &mut World) {
     if world.get_resource::<ImmediateDrawGpu>().is_some() {
@@ -16,18 +17,20 @@ pub fn prepare_immediate_draw_gpu(world: &mut World) {
         let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
             return;
         };
-        let key = VariantKey::new("immediate", BTreeSet::new());
-        let Ok(package) = shaders.library().package(&key) else {
+        let library = shaders.library();
+        let Ok(line_pkg) = library.package(&VariantKey::new("gizmo_line", BTreeSet::new())) else {
             return;
         };
-        let Ok(gpu_draw) = ImmediateDrawGpu::new(&gpu, package) else {
+        let Ok(marker_pkg) = library.package(&VariantKey::new("gizmo_marker", BTreeSet::new())) else {
+            return;
+        };
+        let Ok(solid_pkg) = library.package(&VariantKey::new("gizmo_solid", BTreeSet::new())) else {
+            return;
+        };
+        let Ok(gpu_draw) = ImmediateDrawGpu::new(&gpu, line_pkg, marker_pkg, solid_pkg) else {
             return;
         };
         gpu_draw
     };
     world.insert_resource(gpu_draw);
-}
-
-pub fn clear_immediate_draw_queue(mut queue: ResMut<ImmediateDrawQueue>) {
-    queue.clear();
 }

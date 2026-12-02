@@ -1,7 +1,9 @@
 use acacia_app::{App, FrameExecution};
+use acacia_core::Color;
+use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
-use acacia_render::ImmediateDrawQueue;
+use glam::Vec3;
 
 use super::{BufferWrites, counting_device, frame_writes};
 use crate::shader_scenes::mixed_camera_jobs::bare_mixed_app_with;
@@ -15,13 +17,21 @@ const STILL_FROM: usize = 4;
 /// Queues one line and one triangle in each layer, in front of the camera,
 /// which looks along +z.
 fn queue_primitives(app: &mut App) {
-    let queue = app.world.resource_mut::<ImmediateDrawQueue>();
-    let (a, b, c) = ([-8.0, -8.0, 10.0], [8.0, -8.0, 10.0], [0.0, 8.0, 10.0]);
-    let color = [1.0, 1.0, 0.0, 1.0];
-    queue.push_line(a, b, color);
-    queue.push_triangle(a, b, c, color);
-    queue.push_overlay_line(b, c, color);
-    queue.push_overlay_triangle(a, b, c, color);
+    let gizmos = app.world.resource_mut::<Gizmos3D>();
+    let (a, b, c) = (
+        Vec3::new(-8.0, -8.0, 10.0),
+        Vec3::new(8.0, -8.0, 10.0),
+        Vec3::new(0.0, 8.0, 10.0),
+    );
+    let yellow = Color::new(1.0, 1.0, 0.0, 1.0);
+    {
+        let mut depth = gizmos.with_depth_mode(GizmoDepthMode::DepthTested);
+        depth.line(a, b, yellow);
+        depth.triangle(a, b, c, yellow);
+    }
+    let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
+    overlay.line(b, c, yellow);
+    overlay.triangle(a, b, c, yellow);
 }
 
 /// The writes of the still frames of a mixed app that queues the same
