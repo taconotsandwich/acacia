@@ -1,7 +1,7 @@
 use acacia_ui_style::{
-    AlignContent, AlignItems, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow, GridEdge,
-    GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow,
-    OverflowAxes, Position, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    AlignContent, AlignItems, BoxSizing, Clear, ComputedStyle, Display, FlexDirection, FlexWrap, Float, GridAutoFlow,
+    GridEdge, GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage, LengthPercentageAuto,
+    Overflow, OverflowAxes, Position, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
@@ -64,6 +64,23 @@ fn convert_sides_lp(sides: &Sides<LengthPercentage>) -> taffy::Rect<taffy::Lengt
         right: convert_padding_side(&sides.right),
         top: convert_padding_side(&sides.top),
         bottom: convert_padding_side(&sides.bottom),
+    }
+}
+
+fn convert_float(float: Float) -> taffy::Float {
+    match float {
+        Float::None => taffy::Float::None,
+        Float::Left => taffy::Float::Left,
+        Float::Right => taffy::Float::Right,
+    }
+}
+
+fn convert_clear(clear: Clear) -> taffy::Clear {
+    match clear {
+        Clear::None => taffy::Clear::None,
+        Clear::Left => taffy::Clear::Left,
+        Clear::Right => taffy::Clear::Right,
+        Clear::Both => taffy::Clear::Both,
     }
 }
 
@@ -386,6 +403,9 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         // walk the document, so a densely packed item still paints and tests in
         // the order it was authored in.
         grid_auto_flow: convert_grid_auto_flow(&style.grid_auto_flow),
+
+        float: convert_float(style.float),
+        clear: convert_clear(style.clear),
 
         position: match style.position {
             Position::Static | Position::Relative | Position::Sticky => taffy::Position::Relative,

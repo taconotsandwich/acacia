@@ -153,10 +153,26 @@ pub struct InlineContextState {
     pub depth: usize,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BlockChildSlot {
+    Node(u32),
+    InlineRun(usize),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct SplitBlockRuns {
+    pub(crate) slots: Vec<BlockChildSlot>,
+    pub(crate) run_children: Vec<Vec<u32>>,
+    pub(crate) box_runs: HashMap<u32, usize>,
+    pub(crate) extra_contexts: Vec<InlineContextState>,
+}
+
 #[derive(Default)]
 pub struct InlineLayoutState {
     pub contexts: HashMap<u32, InlineContextState>,
     pub(crate) retired_contexts: HashMap<u32, InlineContextState>,
+    pub(crate) splits: HashMap<u32, SplitBlockRuns>,
+    pub(crate) retired_splits: HashMap<u32, Vec<InlineContextState>>,
     pub order: Vec<u32>,
     pub(crate) pending_order: HashSet<u32>,
     pub(crate) managed_by: HashMap<u32, u32>,
@@ -166,10 +182,30 @@ pub struct InlineLayoutState {
     /// What each context was last formatted into, kept until something it
     /// was formatted from moves.
     pub(crate) formatted: crate::systems::inline_layout::FormatCache,
-    pub(crate) installed: HashMap<u32, crate::systems::inline_layout::InstalledContext>,
+    pub(crate) installed: HashMap<(u32, usize), crate::systems::inline_layout::InstalledContext>,
 }
 
 impl InlineLayoutState {
+    pub(crate) fn run_count(&self, root: u32) -> usize {
+        self.splits.get(&root).map_or(1, |split| split.run_children.len())
+    }
+
+    pub(crate) fn context_at(&self, root: u32, run_index: usize) -> &InlineContextState {
+        if run_index == 0 {
+            &self.contexts[&root]
+        } else {
+            &self.splits[&root].extra_contexts[run_index - 1]
+        }
+    }
+
+    pub(crate) fn context_at_mut(&mut self, root: u32, run_index: usize) -> &mut InlineContextState {
+        if run_index == 0 {
+            self.contexts.get_mut(&root).unwrap()
+        } else {
+            &mut self.splits.get_mut(&root).unwrap().extra_contexts[run_index - 1]
+        }
+    }
+
     pub fn fragments(&self, node: u32) -> &[Rect] {
         self.fragments.get(&node).map_or(&[], Vec::as_slice)
     }

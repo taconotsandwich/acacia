@@ -544,3 +544,131 @@ fn converts_full_css_display_modes() {
     });
     assert_eq!(table_row.flex_direction, taffy::FlexDirection::Row);
 }
+
+#[test]
+fn block_normal_flow_collapses_margins_while_flow_root_isolates_bfc_and_floats() {
+    use acacia_ui_style::{Clear, Float};
+
+    // Adjacent + parent-child + empty block margin collapsing under default `align-content: normal`.
+    let mut tree = LayoutTree::new();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    let wrapper = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            ..Default::default()
+        }),
+        1,
+    );
+    let first = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            height: LengthPercentageAuto::Px(20.0),
+            margin: Sides {
+                top: LengthPercentageAuto::Px(15.0),
+                bottom: LengthPercentageAuto::Px(20.0),
+                ..Sides::all(LengthPercentageAuto::Px(0.0))
+            },
+            ..Default::default()
+        }),
+        2,
+    );
+    let empty = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            margin: Sides {
+                top: LengthPercentageAuto::Px(10.0),
+                bottom: LengthPercentageAuto::Px(30.0),
+                ..Sides::all(LengthPercentageAuto::Px(0.0))
+            },
+            ..Default::default()
+        }),
+        3,
+    );
+    let second = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            height: LengthPercentageAuto::Px(20.0),
+            margin: Sides {
+                top: LengthPercentageAuto::Px(25.0),
+                ..Sides::all(LengthPercentageAuto::Px(0.0))
+            },
+            ..Default::default()
+        }),
+        4,
+    );
+    tree.set_children(wrapper, &[first, empty, second]);
+    tree.set_children(root, &[wrapper]);
+    tree.compute(200.0, 200.0);
+
+    // Parent-child top margin (15) propagates through wrapper, leaving `first` at y = 0 inside wrapper.
+    assert!(
+        (tree.layout(first).y - 0.0).abs() < 0.01,
+        "first={:?}",
+        tree.layout(first)
+    );
+    // Margins 20 (first.bottom), 10/30 (empty), and 25 (second.top) collapse to max = 30 -> second at 20 + 30 = 50.
+    assert!(
+        (tree.layout(second).y - 50.0).abs() < 0.01,
+        "second={:?}",
+        tree.layout(second)
+    );
+
+    // `display: flow-root` prevents parent-child margin collapse and encloses floats.
+    let mut flow_tree = LayoutTree::new();
+    let outer = flow_tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    let bfc = flow_tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::FlowRoot,
+            ..Default::default()
+        }),
+        1,
+    );
+    let float_child = flow_tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            float: Float::Left,
+            width: LengthPercentageAuto::Px(60.0),
+            height: LengthPercentageAuto::Px(50.0),
+            ..Default::default()
+        }),
+        2,
+    );
+    let cleared = flow_tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            clear: Clear::Left,
+            height: LengthPercentageAuto::Px(20.0),
+            ..Default::default()
+        }),
+        3,
+    );
+    flow_tree.set_children(bfc, &[float_child, cleared]);
+    flow_tree.set_children(outer, &[bfc]);
+    flow_tree.compute(200.0, 200.0);
+
+    assert!((flow_tree.layout(float_child).x - 0.0).abs() < 0.01);
+    assert!(
+        (flow_tree.layout(cleared).y - 50.0).abs() < 0.01,
+        "cleared={:?}",
+        flow_tree.layout(cleared)
+    );
+    assert!(
+        (flow_tree.layout(bfc).height - 70.0).abs() < 0.01,
+        "bfc={:?}",
+        flow_tree.layout(bfc)
+    );
+}

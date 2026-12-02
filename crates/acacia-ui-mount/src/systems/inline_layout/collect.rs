@@ -10,10 +10,21 @@ use crate::mounted::MountedUiInstance;
 use super::format::InlineItem;
 use super::geometry::{resolve_dimension, sides_horizontal, sides_vertical};
 
-/// What `root`'s lines hold, in source order, with every box at the size it
+/// What `root`'s `run_index` lines hold, in source order, with every box at the size it
 /// takes on a line `width` wide.
-pub(super) fn collect_context(state: &MountedUiInstance, root: u32, width: f32) -> Vec<InlineItem> {
+pub(super) fn collect_context_run(
+    state: &MountedUiInstance,
+    root: u32,
+    run_index: usize,
+    width: f32,
+) -> Vec<InlineItem> {
     let mut items = Vec::new();
+    if let Some(split) = state.inline_layout.splits.get(&root) {
+        for &child in &split.run_children[run_index] {
+            collect_child(state, child, root, width, &mut Vec::new(), &mut items);
+        }
+        return items;
+    }
     if let Some(text) = state.text_at(root) {
         items.push(InlineItem::Text {
             node: root,
@@ -34,27 +45,38 @@ fn collect_items(
     items: &mut Vec<InlineItem>,
 ) {
     for &child in state.view().children(element) {
-        if state.style(child).display == Display::None {
-            continue;
-        }
-        if state.inline_layout.context_root(child) == Some(root) {
-            if let Some(text) = state.text_at(child) {
-                items.push(InlineItem::Text {
-                    node: child,
-                    owners: owners.clone(),
-                    text: PreparedText::verbatim(text),
-                });
-            } else {
-                owners.push(child);
-                collect_items(state, child, root, width, owners, items);
-                owners.pop();
-            }
-        } else if state.inline_layout.box_owner.get(&child) == Some(&root) && in_flow(state, child) {
-            items.push(InlineItem::Box {
+        collect_child(state, child, root, width, owners, items);
+    }
+}
+
+fn collect_child(
+    state: &MountedUiInstance,
+    child: u32,
+    root: u32,
+    width: f32,
+    owners: &mut Vec<u32>,
+    items: &mut Vec<InlineItem>,
+) {
+    if state.style(child).display == Display::None {
+        return;
+    }
+    if state.inline_layout.context_root(child) == Some(root) {
+        if let Some(text) = state.text_at(child) {
+            items.push(InlineItem::Text {
                 node: child,
-                size: box_size(state, child, width),
+                owners: owners.clone(),
+                text: PreparedText::verbatim(text),
             });
+        } else {
+            owners.push(child);
+            collect_items(state, child, root, width, owners, items);
+            owners.pop();
         }
+    } else if state.inline_layout.box_owner.get(&child) == Some(&root) && in_flow(state, child) {
+        items.push(InlineItem::Box {
+            node: child,
+            size: box_size(state, child, width),
+        });
     }
 }
 
@@ -91,5 +113,5 @@ fn box_size(state: &MountedUiInstance, node: u32, line_width: f32) -> [f32; 2] {
 /// label is: neither moves the words around it.
 fn in_flow(state: &MountedUiInstance, node: u32) -> bool {
     let style = state.style(node);
-    style.display != Display::None && style.position != Position::Absolute
+    style.display != Display::None && !matches!(style.position, Position::Absolute | Position::Fixed)
 }

@@ -40,6 +40,7 @@ include!("overflow.rs");
 include!("popups.rs");
 include!("visual_order.rs");
 include!("display_modes.rs");
+include!("block_flow.rs");
 include!("inline_layout.rs");
 include!("inline_intrinsic.rs");
 include!("text_scale.rs");

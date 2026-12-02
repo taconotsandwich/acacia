@@ -92,17 +92,21 @@ pub(crate) fn style_changed(state: &mut MountedUiInstance, node: u32, old: &Comp
             || old.height != new.height
             || old.position != new.position
             || old.display != new.display);
+    let flow_role_changed = old.display != new.display || old.float != new.float || old.position != new.position;
     if (old.display == acacia_ui_style::Display::Contents) != (new.display == acacia_ui_style::Display::Contents)
         && let Some(owner) = nearest_layout_ancestor(state, node)
     {
         state.pending_layout_structure.insert(owner);
     }
-    if text_changed || edges_changed || box_changed {
+    if text_changed || edges_changed || box_changed || flow_role_changed {
         state.inline_layout.invalidate_inputs(node);
+        if flow_role_changed && let Some(parent) = state.view().parent(node) {
+            state.inline_layout.invalidate_inputs(parent);
+        }
     }
 }
 
-fn nearest_layout_ancestor(state: &MountedUiInstance, mut node: u32) -> Option<u32> {
+pub(super) fn nearest_layout_ancestor(state: &MountedUiInstance, mut node: u32) -> Option<u32> {
     while let Some(parent) = state.view().parent(node) {
         if state.style(parent).display != acacia_ui_style::Display::Contents {
             return Some(parent);

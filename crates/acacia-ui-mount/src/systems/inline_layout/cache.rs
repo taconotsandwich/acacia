@@ -21,7 +21,7 @@ use super::format::{self, FormattedContext, InlineItem};
 /// from scratch starts without it.
 #[derive(Default)]
 pub(crate) struct FormatCache {
-    entries: HashMap<(u32, bool), Entry>,
+    entries: HashMap<(u32, usize, bool), Entry>,
     revision: u64,
 }
 
@@ -102,8 +102,8 @@ impl Key {
 }
 
 impl FormatCache {
-    pub fn laid_out(&self, root: u32) -> &FormattedContext {
-        &self.entries[&(root, true)].formatted
+    pub fn laid_out(&self, root: u32, run_index: usize) -> &FormattedContext {
+        &self.entries[&(root, run_index, true)].formatted
     }
 
     /// Forget everything formatted, for a change no node records.
@@ -112,11 +112,12 @@ impl FormatCache {
     }
 }
 
-/// `root` formatted at `width`, or the result it was last formatted into there
+/// `root`'s `run_index` formatted at `width`, or the result it was last formatted into there
 /// while nothing that result was formatted from has moved.
 pub(super) fn formatted<'a>(
     state: &'a mut MountedUiInstance,
     root: u32,
+    run_index: usize,
     width: f32,
     font_system: &mut FontSystem,
 ) -> &'a Entry {
@@ -131,8 +132,8 @@ pub(super) fn formatted<'a>(
         }
         ancestor = state.view().parent(node);
     }
-    let slot = (root, width.is_finite());
-    let input_revision = state.inline_layout.contexts[&root].input_revision;
+    let slot = (root, run_index, width.is_finite());
+    let input_revision = state.inline_layout.context_at(root, run_index).input_revision;
     let kept = state.inline_layout.formatted.entries.get(&slot).is_some_and(|entry| {
         entry.input_revision == input_revision
             && entry.key.width == width.to_bits()
@@ -146,7 +147,7 @@ pub(super) fn formatted<'a>(
         let items = if hidden {
             Vec::new()
         } else {
-            super::collect::collect_context(state, root, width)
+            super::collect::collect_context_run(state, root, run_index, width)
         };
         let key = Key::of(state, root, width, &items, hidden);
         let boxes = key

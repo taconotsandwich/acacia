@@ -464,7 +464,7 @@ impl Default for ComputedStyle {
             flex_shrink: 1.0,
             flex_basis: LengthPercentageAuto::Auto,
             flex_wrap: FlexWrap::NoWrap,
-            align_content: AlignContent::Stretch,
+            align_content: AlignContent::Normal,
             float: Float::None,
             clear: Clear::None,
             vertical_align: VerticalAlign::Baseline,
