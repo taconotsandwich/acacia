@@ -9,6 +9,8 @@ mod curve;
 #[cfg(feature = "plugin")]
 mod gui;
 #[cfg(feature = "plugin")]
+mod handles;
+#[cfg(feature = "plugin")]
 mod inspectors;
 #[cfg(feature = "plugin")]
 mod panels;
@@ -56,6 +58,8 @@ pub use build::{
 };
 #[cfg(feature = "plugin")]
 pub use gizmos::{EditorGizmos, GizmoTarget};
+#[cfg(feature = "plugin")]
+pub use handles::{EditorHandles, HandleChange, HandleInteraction};
 #[cfg(feature = "plugin")]
 mod assets;
 #[cfg(feature = "plugin")]
@@ -169,6 +173,10 @@ mod window_state_tests;
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/panels.rs"]
 mod panel_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/handles.rs"]
+mod handle_tests;
 
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/inspectors.rs"]

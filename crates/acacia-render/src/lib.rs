@@ -89,10 +89,7 @@ pub use frame_views::{
 pub use gpu_profiler::GpuProfiler;
 pub use graph::RenderGraph;
 #[cfg(feature = "immediate")]
-pub use immediate::{
-    ImmediateDepthFeature, ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateOverlayFeature,
-    ImmediatePrimitiveBatch, ImmediateVertex, clear_immediate_draw_queue, prepare_immediate_draw_gpu,
-};
+pub use immediate::{ImmediateDepthFeature, ImmediateDrawGpu, ImmediateOverlayFeature, prepare_immediate_draw_gpu};
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::{
     CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, RenderPipeline, unit_quad_vertex_buffer_layout,

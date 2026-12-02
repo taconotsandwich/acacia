@@ -272,6 +272,7 @@ env-filter = ["tracing-subscriber/env-filter"]
 # headless build.
 server = [
     "dep:ctrlc",
+    "acacia-gizmos?/server",
     "acacia-net?/server",
     "acacia-window?/server",
     "acacia-render?/server",
@@ -293,6 +294,7 @@ dimension-2d = [
     "acacia-app/dimension-2d",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
+    "acacia-gizmos?/dimension-2d",
     "acacia-audio?/dimension-2d",
     "acacia-net?/dimension-2d",
     "acacia-script-cs?/dimension-2d",
@@ -307,6 +309,7 @@ dimension-3d = [
     "acacia-app/dimension-3d",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
+    "acacia-gizmos?/dimension-3d",
     "acacia-audio?/dimension-3d",
     "acacia-net?/dimension-3d",
     "acacia-script-cs?/dimension-3d",
@@ -526,6 +529,8 @@ acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-image",
     "dep:acacia-render",
+    "acacia-render/immediate",
+    "dep:acacia-gizmos",
     "dep:acacia-rhi",
     "dep:acacia-shader",
     "acacia-script-cs?/acacia-rendering",
@@ -629,6 +634,7 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }

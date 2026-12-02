@@ -34,20 +34,13 @@ authoring = [
     "acacia-binary/authoring",
     "acacia-node?/authoring",
     "dep:acacia-paths",
-    # `authoring/brush_gizmo.rs` implements `GizmoSink` for
-    # `acacia_render::ImmediateDrawQueue` under `#[cfg(feature =
-    # "render-3d")]`, and that type is behind acacia-render's own
-    # `immediate` gate. The weak forward states the requirement where it is
-    # made instead of leaving it to feature unification: until now the only
-    # build with both features also pulled acacia-material, which selects
-    # `acacia-render/immediate` for its own reasons.
-    "acacia-render?/immediate",
 ]
 source = ["terrain3d", "dep:toml"]
 # GPU tile storage, clipmap meshing, and the render-feature/pipeline
 # modules, layered on top of `terrain3d`.
 render-3d = [
     "terrain3d",
+    "dep:acacia-gizmos",
     "dep:acacia-gpu",
     "dep:acacia-rhi",
     "dep:acacia-material",
@@ -99,6 +92,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }

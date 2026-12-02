@@ -1,0 +1,277 @@
+#nullable enable
+
+using System;
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Text;
+using Acacia.Engine.Mathematics;
+using Acacia.Engine.Serialization;
+using Xunit;
+using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
+
+namespace Acacia.Engine.Tests;
+
+public class GizmosApiTests
+{
+    [Fact]
+    public void Gizmos2D_EncodesHeaderPolygonIconAndLabelWithExpectedWireLayout()
+    {
+        Gizmos2D.Clear();
+        try
+        {
+            var iconGuid = new Guid("12345678-9abc-def0-1234-56789abcdef0");
+            Span<Vector2> tri = stackalloc Vector2[]
+            {
+                new(0f, 0f),
+                new(2f, 0f),
+                new(1f, 3f),
+            };
+
+            Gizmos2D.Line(new Vector2(1f, 2f), new Vector2(3f, 4f), Color.Red);
+            Gizmos2D.PolygonFilled(tri, Color.Green);
+            Gizmos2D.Icon(new Vector2(5f, 6f), new AssetId(iconGuid), 24f, Color.White);
+            Gizmos2D.Label(new Vector2(7f, 8f), "hello", Color.Blue, 18f);
+
+            byte[] bytes = Gizmos2D.CaptureAndResetForTests();
+            AssertHeader(bytes, expectedIs2D: true);
+
+            int offset = 8;
+            // 0x10 Line2D: a(8) + b(8) + color(16)
+            Assert.Equal(0x10, bytes[offset++]);
+            Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset, 4)));
+            Assert.Equal(2f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 4, 4)));
+            offset += 8 + 8 + 16;
+
+            // 0x1B Polygon2D: count(4) + pts(count * 8) + filled(1) + color(16)
+            Assert.Equal(0x1B, bytes[offset++]);
+            Assert.Equal(3u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, 4)));
+            offset += 4;
+            Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 16, 4)));
+            Assert.Equal(3f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 20, 4)));
+            offset += 3 * 8;
+            Assert.Equal(1, bytes[offset++]);
+            offset += 16;
+
+            // 0x50 Icon: pos(12) + uuidBigEndian(16) + sizePx(4) + color(16)
+            Assert.Equal(0x50, bytes[offset++]);
+            offset += 12;
+            Span<byte> expectedUuid = stackalloc byte[16];
+            UuidConvert.ToBigEndian(iconGuid, expectedUuid);
+            Assert.True(expectedUuid.SequenceEqual(bytes.AsSpan(offset, 16)));
+            offset += 16;
+            Assert.Equal(24f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset, 4)));
+            offset += 4 + 16;
+
+            // 0x51 Label: pos(12) + fontSizePx(4) + color(16) + len(4) + utf8
+            Assert.Equal(0x51, bytes[offset++]);
+            offset += 12;
+            Assert.Equal(18f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset, 4)));
+            offset += 4 + 16;
+            Assert.Equal(5u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, 4)));
+            offset += 4;
+            Assert.Equal("hello", Encoding.UTF8.GetString(bytes, offset, 5));
+            offset += 5;
+
+            Assert.Equal(bytes.Length, offset);
+        }
+        finally
+        {
+            Gizmos2D.Clear();
+        }
+    }
+
+    [Fact]
+    public void Gizmos3D_EncodesWireBoxFrustumAndPlaneCorrectly()
+    {
+        Gizmos3D.Clear();
+        try
+        {
+            var pose = new NodePose3D(
+                new Vector3(1f, 2f, 3f),
+                Quaternion.Identity,
+                new Vector3(2f, 3f, 4f));
+            var frustum = new Frustum(
+                new AcaciaPlane(Vector3.UnitX, 1f),
+                new AcaciaPlane(-Vector3.UnitX, 2f),
+                new AcaciaPlane(Vector3.UnitY, 3f),
+                new AcaciaPlane(-Vector3.UnitY, 4f),
+                new AcaciaPlane(Vector3.UnitZ, 5f),
+                new AcaciaPlane(-Vector3.UnitZ, 6f));
+
+            Gizmos3D.WireBox(pose, new Vector3(1f, 2f, 3f), Color.Red);
+            Gizmos3D.Frustum(frustum, Color.Blue);
+            Gizmos3D.Plane(new AcaciaPlane(Vector3.UnitY, 3f), 4f, Color.Green);
+
+            byte[] bytes = Gizmos3D.CaptureAndResetForTests();
+            AssertHeader(bytes, expectedIs2D: false);
+
+            int offset = 8;
+            // 0x37 WireBox3D: pos(12) + rot(16) + scaledSize(12) + color(16)
+            Assert.Equal(0x37, bytes[offset++]);
+            offset += 12 + 16;
+            Assert.Equal(2f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset, 4)));
+            Assert.Equal(6f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 4, 4)));
+            Assert.Equal(12f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 8, 4)));
+            offset += 12 + 16;
+
+            // 0x3E Frustum3D: 6 * (normal(12) + d(4)) + color(16)
+            Assert.Equal(0x3E, bytes[offset++]);
+            Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 12, 4)));
+            Assert.Equal(6f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 5 * 16 + 12, 4)));
+            offset += 6 * 16 + 16;
+
+            // 0x3F Plane3D: point(12) + normal(12) + size(4) + color(16)
+            Assert.Equal(0x3F, bytes[offset++]);
+            Assert.Equal(3f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 4, 4)));
+            Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 16, 4)));
+            Assert.Equal(4f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 24, 4)));
+            offset += 12 + 12 + 4 + 16;
+
+            Assert.Equal(bytes.Length, offset);
+        }
+        finally
+        {
+            Gizmos3D.Clear();
+        }
+    }
+
+    [Fact]
+    public void Scopes_AreBalancedAndDisposeIsIdempotent()
+    {
+        Gizmos2D.Clear();
+        Gizmos3D.Clear();
+        try
+        {
+            GizmoScope2D empty2 = default;
+            GizmoScope3D empty3 = default;
+            empty2.Dispose();
+            empty3.Dispose();
+
+            Assert.False(Gizmos2D.PopStyle());
+            Assert.False(Gizmos2D.PopMatrix());
+
+            using (GizmoScope3D s1 = Gizmos3D.WithColor(Color.Red))
+            using (GizmoScope3D s2 = Gizmos3D.WithPose(
+                new NodePose3D(new Vector3(4f, 0f, 0f), Quaternion.Identity, Vector3.One)))
+            {
+                Gizmos3D.Line(Vector3.Zero, Vector3.UnitZ, Color.White);
+                s2.Dispose();
+                s2.Dispose();
+            }
+
+            byte[] bytes = Gizmos3D.CaptureAndResetForTests();
+            AssertHeader(bytes, expectedIs2D: false);
+            int offset = 8;
+            Assert.Equal(0x01, bytes[offset]);
+            offset += 1 + 42;
+            Assert.Equal(0x03, bytes[offset]);
+            offset += 1 + 64;
+            Assert.Equal(0x30, bytes[offset]);
+            offset += 1 + 12 + 12 + 16;
+            Assert.Equal(0x04, bytes[offset++]);
+            Assert.Equal(0x02, bytes[offset++]);
+            Assert.Equal(bytes.Length, offset);
+        }
+        finally
+        {
+            Gizmos2D.Clear();
+            Gizmos3D.Clear();
+        }
+    }
+
+    [Fact]
+    public void AssetsAndRenderers_StampCleanlyWithoutNestedHeaders()
+    {
+        Gizmos2D.Clear();
+        Gizmos3D.Clear();
+        try
+        {
+            var asset2 = new GizmoAsset2D();
+            Assert.True(asset2.IsEmpty);
+            asset2.Circle(Vector2.Zero, 2f, Color.White);
+            Assert.False(asset2.IsEmpty);
+
+            var renderer2 = new GizmoRenderer2D { Asset = asset2, Enabled = false };
+            renderer2.Draw(NodePose2D.Identity);
+            Assert.Equal(8, Gizmos2D.CaptureAndResetForTests().Length);
+
+            renderer2.Enabled = true;
+            renderer2.Tint = Color.Red;
+            renderer2.Draw(new NodePose2D(new Vector2(5f, 1f), 0f, Vector2.One));
+            byte[] bytes2 = Gizmos2D.CaptureAndResetForTests();
+            AssertHeader(bytes2, expectedIs2D: true);
+            int off2 = 8;
+            Assert.Equal(0x01, bytes2[off2]);
+            off2 += 1 + 42;
+            Assert.Equal(0x03, bytes2[off2]);
+            off2 += 1 + 64;
+            Assert.Equal(0x13, bytes2[off2]);
+            off2 += 1 + 8 + 4 + 16;
+            Assert.Equal(0x04, bytes2[off2++]);
+            Assert.Equal(0x02, bytes2[off2++]);
+            Assert.Equal(bytes2.Length, off2);
+
+            asset2.Clear();
+            Assert.True(asset2.IsEmpty);
+
+            var asset3 = new GizmoAsset3D();
+            using (asset3.WithColor(Color.Green))
+            {
+                asset3.WireSphere(Vector3.Zero, 1.5f, Color.White);
+            }
+            var renderer3 = new GizmoRenderer3D { Asset = asset3, Group = GizmoGroup.Navigation };
+            renderer3.Draw(NodePose3D.Identity);
+            byte[] bytes3 = Gizmos3D.CaptureAndResetForTests();
+            AssertHeader(bytes3, expectedIs2D: false);
+            Assert.True(bytes3.Length > 8 + 43 + 65 + 29);
+        }
+        finally
+        {
+            Gizmos2D.Clear();
+            Gizmos3D.Clear();
+        }
+    }
+
+    [Fact]
+    public void ValidationGuards_RejectInvalidInputsBeforeBufferMutation()
+    {
+        Gizmos2D.Clear();
+        Gizmos3D.Clear();
+        try
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos2D.Circle(Vector2.Zero, -1f, Color.White));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => Gizmos2D.Line(new Vector2(float.NaN, 0f), Vector2.One, Color.White));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos3D.WithDuration(-0.5f));
+            Assert.Throws<ArgumentNullException>(() => Gizmos3D.Label(Vector3.Zero, null!, Color.White));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos3D.Label(Vector3.Zero, "x", Color.White, 0f));
+            Assert.Throws<EncoderFallbackException>(() => Gizmos3D.Label(Vector3.Zero, "\uD800", Color.White));
+            Assert.Throws<ArgumentNullException>(() => Gizmos2D.Asset(NodePose2D.Identity, null!));
+            Assert.Throws<ArgumentOutOfRangeException>(() => GizmoStyle.Default.WithLineWidth(0f));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => GizmoConfig.SetGroupStyle(GizmoGroup.General, 0f, 1f));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => GizmoConfig.SetGroupStyle(GizmoGroup.General, 1f, 1.5f));
+
+            Gizmos2D.Line(Vector2.Zero, Vector2.One, Color.White);
+            byte[] bytes = Gizmos2D.CaptureAndResetForTests();
+            Assert.Equal(8 + 1 + 8 + 8 + 16, bytes.Length);
+        }
+        finally
+        {
+            Gizmos2D.Clear();
+            Gizmos3D.Clear();
+        }
+    }
+
+    private static void AssertHeader(byte[] bytes, bool expectedIs2D)
+    {
+        Assert.True(bytes.Length >= 8);
+        Assert.Equal((byte)'A', bytes[0]);
+        Assert.Equal((byte)'G', bytes[1]);
+        Assert.Equal((byte)'Z', bytes[2]);
+        Assert.Equal((byte)'M', bytes[3]);
+        Assert.Equal((ushort)1, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4, 2)));
+        Assert.Equal(expectedIs2D ? (ushort)1 : (ushort)0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(6, 2)));
+    }
+}

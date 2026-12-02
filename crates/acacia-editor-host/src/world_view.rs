@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoTool, NodePose3D};
+use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -17,7 +17,7 @@ use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use acacia_editor_protocol::viewport::{ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
 pub mod canonicalize;
 #[cfg(any(test, feature = "test-support"))]
@@ -106,8 +106,12 @@ pub trait WorldView {
     /// Draw every frame through `frame` in place of a plain update, until
     /// cleared or until it fails.
     fn set_frame_override(&mut self, frame: Box<dyn FrameOverride>);
+    fn set_gizmo_pivot(&mut self, pivot: GizmoPivotMode);
     fn set_gizmo_tool(&mut self, tool: GizmoTool);
     fn set_gizmo_visible(&mut self, visible: bool);
+    fn set_snap_settings(&mut self, snap: SnapSettings);
+    fn set_transform_space(&mut self, space: TransformSpace);
+    fn hover_gizmo(&mut self, x: f64, y: f64) -> bool;
     fn set_navigation_overlay_visible(&mut self, visible: bool);
     fn set_profiling_enabled(&mut self, on: bool);
     fn set_screen_camera_preview_target(&mut self, width: u32, height: u32, scale_factor: f64) -> bool;

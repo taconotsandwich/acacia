@@ -130,12 +130,33 @@ impl fmt::Display for ShaderBackend {
 }
 
 /// Transform gizmo manipulation tool shown in editor viewports.
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GizmoTool {
     #[default]
-    Move,
-    Rotate,
-    Scale,
+    Move = 0,
+    Rotate = 1,
+    Scale = 2,
+    Universal = 3,
+    Rect = 4,
+}
+
+/// Reference coordinate space for transform manipulation handles.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TransformSpace {
+    #[default]
+    Global = 0,
+    Local = 1,
+}
+
+/// Pivot origin mode for multi-selection transform manipulation handles.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum GizmoPivotMode {
+    #[default]
+    Pivot = 0,
+    Center = 1,
 }
 
 /// Nearest-neighbor or linear texel / mipmap filtering mode.

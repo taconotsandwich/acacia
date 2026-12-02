@@ -2,8 +2,8 @@
 //! terrain surface so authors can see where the next sculpt / paint /
 //! hole stroke will land.
 //!
-//! Spec the design notes §8 ("Authoring (Editor Tools)") calls for an
-//! `ImmediateDrawQueue` gizmo: a projected ring at the brush radius,
+//! Spec the design notes §8 ("Authoring (Editor Tools)") calls for a
+//! [`GizmoSink`] brush gizmo: a projected ring at the brush radius,
 //! a fainter inner ring at the falloff knee, and (optionally) a small
 //! `+Y` axis tick at the brush centre for orientation. Each ring
 //! segment endpoint samples the live terrain height so the ring drapes
@@ -12,18 +12,16 @@
 //! ## Architecture
 //!
 //! The gizmo emits line segments through a [`GizmoSink`] trait rather
-//! than calling [`acacia_render::ImmediateDrawQueue`] directly. This
+//! than calling [`acacia_gizmos::Gizmos3D`] directly. This
 //! keeps the terrain crate's authoring layer testable without spinning
-//! up a render-graph fixture and lets the Slint / C# editor route the
-//! same draw calls to whatever overlay surface it prefers (a Skia
-//! 2D canvas, a separate gizmo pass, etc.). The blanket impl on
-//! [`acacia_render::ImmediateDrawQueue`] keeps the production path
-//! one line of glue.
+//! up a render-graph fixture and lets the editor route the
+//! same draw calls to whatever overlay surface it prefers. The impl on
+//! [`acacia_gizmos::Gizmos3D`] keeps the production path one line of glue.
 //!
 //! ## Example
 //!
 //! ```ignore
-//! use acacia_render::ImmediateDrawQueue;
+//! use acacia_gizmos::Gizmos3D;
 //! use acacia_terrain::authoring::{BrushFalloff, BrushGizmo};
 //! use acacia_terrain::{Terrain3D, TerrainData, TileSampleData};
 //! use glam::{UVec2, Vec2};
@@ -33,7 +31,7 @@
 //!     terrain: &Terrain3D,
 //!     terrain_data: &TerrainData,
 //!     cursor_xz: Vec2,
-//!     queue: &mut ImmediateDrawQueue,
+//!     gizmos: &mut Gizmos3D,
 //! ) {
 //!     let gizmo = BrushGizmo {
 //!         position: cursor_xz,
@@ -44,7 +42,7 @@
 //!     // Pale yellow ring, transparent so the terrain texture shows
 //!     // through.
 //!     let color = [1.0, 0.9, 0.3, 0.8];
-//!     gizmo.draw(terrain, terrain_data, queue, color, |_coord| {
+//!     gizmo.draw(terrain, terrain_data, gizmos, color, |_coord| {
 //!         // Wire up the active-tile lookup here; in the engine this
 //!         // is `collect_active_tile_data(world, terrain_entity)`.
 //!         None::<TileSampleData<'_>>
@@ -82,19 +80,19 @@ const CENTRE_TICK_LENGTH: f32 = 0.5;
 /// The terrain authoring layer is intentionally renderer-agnostic; this
 /// trait lets the gizmo emit segments into anything that can collect
 /// them, including a test-only `Vec` and the production
-/// [`acacia_render::ImmediateDrawQueue`]. Implementing
+/// [`acacia_gizmos::Gizmos3D`]. Implementing
 /// `GizmoSink` for a new render path is a single forwarding method.
 pub trait GizmoSink {
     /// Push a single line segment with one colour applied to both
     /// endpoints. Coordinates are world-space; the colour is RGBA in
-    /// `[0, 1]` (matching the immediate-draw queue convention).
+    /// `[0, 1]`.
     fn line(&mut self, p0: Vec3, p1: Vec3, color: [f32; 4]);
 }
 
 #[cfg(feature = "render-3d")]
-impl GizmoSink for acacia_render::ImmediateDrawQueue {
+impl GizmoSink for acacia_gizmos::Gizmos3D {
     fn line(&mut self, p0: Vec3, p1: Vec3, color: [f32; 4]) {
-        self.push_line(p0.to_array(), p1.to_array(), color);
+        self.line(p0, p1, acacia_core::Color::new(color[0], color[1], color[2], color[3]));
     }
 }
 

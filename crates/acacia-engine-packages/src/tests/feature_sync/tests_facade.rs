@@ -25,6 +25,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
             &[
                 "acacia-rendering",
                 "dep:acacia-render2d",
+                "acacia-gizmos?/dimension-2d",
                 "acacia-app/dimension-2d",
                 "acacia-ecs/dimension-2d",
                 "acacia-node/dimension-2d",
@@ -49,6 +50,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "dep:acacia-mesh",
                 "acacia-post/post3d",
                 "dep:acacia-render3d",
+                "acacia-gizmos?/dimension-3d",
                 "acacia-app/dimension-3d",
                 "acacia-ecs/dimension-3d",
                 "acacia-node/dimension-3d",

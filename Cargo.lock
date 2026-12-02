@@ -34,6 +34,7 @@ dependencies = [
  "acacia-curve",
  "acacia-ecs",
  "acacia-environment",
+ "acacia-gizmos",
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
@@ -2786,7 +2787,23 @@ dependencies = [
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
+ "acacia-ecs",
+ "bytemuck",
+ "glam 0.34.2",
+ "serde",
+]
+
+[[package]]
+name = "acacia-gizmos-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gizmos",
+ "acacia-scripting-core",
  "glam 0.34.2",
 ]
 
@@ -3617,15 +3634,16 @@ name = "acacia-navigation-core-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-core",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-host",
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
+ "acacia-gizmos",
  "acacia-navigation",
  "acacia-navigation3d",
- "acacia-render",
  "glam 0.34.2",
 ]
 
@@ -4332,6 +4350,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gizmos",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -4709,6 +4728,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gizmos",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -4852,6 +4872,7 @@ dependencies = [
  "acacia-events",
  "acacia-ffi-abi",
  "acacia-fs",
+ "acacia-gizmos",
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
@@ -4958,6 +4979,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-environment3d-ffi",
  "acacia-events",
+ "acacia-gizmos-ffi",
  "acacia-http-ffi",
  "acacia-input",
  "acacia-input-ffi",
@@ -5312,6 +5334,7 @@ dependencies = [
  "acacia-core",
  "acacia-curve",
  "acacia-ecs",
+ "acacia-gizmos",
  "acacia-gpu",
  "acacia-image",
  "acacia-light3d",

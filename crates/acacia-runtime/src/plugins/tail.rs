@@ -9,6 +9,14 @@ mod audio_cues;
 pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
+    #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+    if config.has_package("acacia-rendering")
+        && !config.has_package("acacia-rendering3d")
+        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::RenderPipeline>()
+        && !pipeline.has_feature("acacia::immediate_overlay")
+    {
+        pipeline.add_feature(Box::new(acacia_render::ImmediateOverlayFeature));
+    }
     #[cfg(all(feature = "acacia-ui", not(feature = "server")))]
     if config.has_package("acacia-ui") {
         let target = if config.has_package("acacia-rendering3d") {
@@ -42,6 +50,13 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
+    #[cfg(feature = "acacia-rendering")]
+    if config.has_package("acacia-rendering")
+        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::RenderPipeline>()
+        && !pipeline.has_feature("acacia::immediate_overlay")
+    {
+        pipeline.add_feature(Box::new(acacia_render::ImmediateOverlayFeature));
+    }
     #[cfg(feature = "acacia-ui")]
     if config.has_package("acacia-ui") {
         app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(

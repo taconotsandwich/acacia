@@ -17,7 +17,7 @@ authoring = [
     "acacia-binary/authoring",
     "acacia-node/authoring",
 ]
-immediate = []
+immediate = ["dep:acacia-gizmos"]
 # Threaded render-graph recording. Off, passes are recorded in dependency order
 # on the calling thread, which is what a game with a handful of passes does
 # anyway; on, independent passes record concurrently through `rayon`.
@@ -31,7 +31,7 @@ shader-authoring = ["acacia-shader/authoring"]
 # from headless builds by acacia-build's runtime feature planner. When another
 # crate deliberately keeps acacia-render in a server build, forward the cfg to
 # GPU so downstream client-only setup can still be gated consistently.
-server = ["acacia-gpu/server"]
+server = ["acacia-gpu/server", "acacia-gizmos?/server"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -39,6 +39,7 @@ acacia-asset = { path = "../acacia-asset", default-features = false, optional = 
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-value = { path = "../acacia-value" }
 acacia-app = { path = "../acacia-app" }

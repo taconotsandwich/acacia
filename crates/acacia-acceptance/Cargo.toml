@@ -276,6 +276,7 @@ acacia-rendering = [
     "acacia-editor-shaders?/acacia-rendering",
     "dep:acacia-gpu",
     "dep:acacia-image",
+    "dep:acacia-gizmos",
     "dep:acacia-render",
     "dep:acacia-rendering-ffi",
     "dep:acacia-rhi",

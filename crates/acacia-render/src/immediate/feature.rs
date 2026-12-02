@@ -1,27 +1,109 @@
 use acacia_ecs::World;
+use acacia_gizmos::{GizmoPrimitiveBatch, GizmoRenderFrame, unpack_depth_mode_tag};
 use acacia_rhi::Color;
 
-use crate::camera::{CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
+use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
 use crate::feature::{PipelineSlot, RenderFeature};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
 use crate::reactive::{REACTIVE, REACTIVE_FORMAT};
 use crate::target_settings::RenderTargetSettings;
 
-use super::gpu::ImmediatePipelineKey;
-use super::{ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue, ImmediatePrimitiveBatch};
+use super::ImmediateDrawGpu;
+use super::gpu::{GizmoPassKind, ImmediatePipelineKey};
 
-pub(super) fn depth_batch_for_camera(world: &World) -> Option<ImmediatePrimitiveBatch> {
-    let queue = world.get_resource::<ImmediateDrawQueue>()?;
-    let batch = queue.batch(ImmediateDrawLayer::DepthTested);
-    // Immediate draws are display-referred, written as authored.
-    (!batch.is_empty()).then(|| batch.clone())
+fn batch_has_primitives(batch: &GizmoPrimitiveBatch) -> bool {
+    !batch.segments.is_empty() || !batch.markers.is_empty() || !batch.triangles.is_empty()
 }
 
-/// Draws the depth-tested immediate primitives into `hdr`. They draw
-/// without the view's jitter, and in a jittered view they mark what they
-/// cover in [`REACTIVE`], so the resolve takes them from the current frame
-/// rather than smearing them over the history.
+pub(super) fn depth_batches_for_camera(world: &World) -> Option<(GizmoPrimitiveBatch, GizmoPrimitiveBatch)> {
+    let culling_mask = world
+        .get_resource::<CurrentRenderCamera>()
+        .map_or(u32::MAX, |cam| cam.culling_mask);
+
+    let mut visible = GizmoPrimitiveBatch::default();
+    let mut occluded = GizmoPrimitiveBatch::default();
+
+    if let Some(frame) = world.get_resource::<GizmoRenderFrame>() {
+        for seg in &frame.batch_3d.segments {
+            if (seg.layer_mask & culling_mask) == 0 {
+                continue;
+            }
+            match unpack_depth_mode_tag(seg.style_flags) {
+                0 => visible.segments.push(*seg),
+                1 => {
+                    visible.segments.push(*seg);
+                    occluded.segments.push(*seg);
+                }
+                _ => {}
+            }
+        }
+        for marker in &frame.batch_3d.markers {
+            if (marker.layer_mask & culling_mask) == 0 {
+                continue;
+            }
+            match unpack_depth_mode_tag(marker.style_flags) {
+                0 => visible.markers.push(*marker),
+                1 => {
+                    visible.markers.push(*marker);
+                    occluded.markers.push(*marker);
+                }
+                _ => {}
+            }
+        }
+        for tri in &frame.batch_3d.triangles {
+            if (tri.layer_mask & culling_mask) == 0 {
+                continue;
+            }
+            match unpack_depth_mode_tag(tri.style_flags) {
+                0 => visible.triangles.push(*tri),
+                1 => {
+                    visible.triangles.push(*tri);
+                    occluded.triangles.push(*tri);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    (batch_has_primitives(&visible) || batch_has_primitives(&occluded)).then_some((visible, occluded))
+}
+
+pub(super) fn overlay_batch_for_camera(world: &World, space: RenderViewSpace) -> Option<GizmoPrimitiveBatch> {
+    let culling_mask = world
+        .get_resource::<CurrentRenderCamera>()
+        .map_or(u32::MAX, |cam| cam.culling_mask);
+
+    let mut out = GizmoPrimitiveBatch::default();
+    if let Some(frame) = world.get_resource::<GizmoRenderFrame>() {
+        let src = match space {
+            RenderViewSpace::World2D => &frame.batch_2d,
+            RenderViewSpace::World3D => &frame.batch_3d,
+        };
+        let include_all = space == RenderViewSpace::World2D;
+        for seg in &src.segments {
+            if (seg.layer_mask & culling_mask) != 0 && (include_all || unpack_depth_mode_tag(seg.style_flags) == 2) {
+                out.segments.push(*seg);
+            }
+        }
+        for marker in &src.markers {
+            if (marker.layer_mask & culling_mask) != 0
+                && (include_all || unpack_depth_mode_tag(marker.style_flags) == 2)
+            {
+                out.markers.push(*marker);
+            }
+        }
+        for tri in &src.triangles {
+            if (tri.layer_mask & culling_mask) != 0 && (include_all || unpack_depth_mode_tag(tri.style_flags) == 2) {
+                out.triangles.push(*tri);
+            }
+        }
+    }
+
+    batch_has_primitives(&out).then_some(out)
+}
+
+/// Draws depth-tested and occluded-silhouette primitives into `hdr` without view jitter.
 pub struct ImmediateDepthFeature;
 
 impl RenderFeature for ImmediateDepthFeature {
@@ -38,7 +120,7 @@ impl RenderFeature for ImmediateDepthFeature {
     }
 
     fn description(&self) -> &str {
-        "Depth-tested world-space debug primitives"
+        "Depth-tested and occluded world-space SDF gizmo primitives"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -59,7 +141,7 @@ impl RenderFeature for ImmediateDepthFeature {
         let Some(view_projection) = world_view_projection(world) else {
             return;
         };
-        let Some(batch) = depth_batch_for_camera(world) else {
+        let Some((visible, occluded)) = depth_batches_for_camera(world) else {
             return;
         };
         let scene = graph.scene_color().to_owned();
@@ -73,12 +155,8 @@ impl RenderFeature for ImmediateDepthFeature {
         let reactive = world
             .get_resource::<CurrentRenderCameraOutput>()
             .is_some_and(|output| output.jitters);
-        let key = ImmediatePipelineKey {
-            color_format: target_settings.hdr_format,
-            depth_format: Some(target_settings.depth_format),
-            sample_count: graph.sample_count(),
-            reactive,
-        };
+        let viewport_size = [graph.viewport_width(), graph.viewport_height()];
+        let sample_count = graph.sample_count();
 
         graph.add_pass("immediate_depth", |builder| {
             builder.write_color(&scene, target_settings.hdr_format);
@@ -90,19 +168,32 @@ impl RenderFeature for ImmediateDepthFeature {
                 let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
                     return;
                 };
+                let pass = context.pass();
+                let base_key = ImmediatePipelineKey {
+                    color_format: target_settings.hdr_format,
+                    depth_format: Some(target_settings.depth_format),
+                    sample_count,
+                    reactive,
+                    pass_kind: GizmoPassKind::DepthVisible,
+                };
+                gpu_draw.draw(pass, resources.gpu, base_key, view_projection, viewport_size, &visible);
                 gpu_draw.draw(
-                    context.pass(),
+                    pass,
                     resources.gpu,
-                    key,
+                    ImmediatePipelineKey {
+                        pass_kind: GizmoPassKind::DepthOccluded,
+                        ..base_key
+                    },
                     view_projection,
-                    ImmediateDrawLayer::DepthTested,
-                    &batch,
+                    viewport_size,
+                    &occluded,
                 );
             });
         });
     }
 }
 
+/// Draws overlay primitives in both 2D and 3D views directly onto [`FRAME_TARGET_GRAPH_OUTPUT`].
 pub struct ImmediateOverlayFeature;
 
 impl RenderFeature for ImmediateOverlayFeature {
@@ -119,7 +210,7 @@ impl RenderFeature for ImmediateOverlayFeature {
     }
 
     fn description(&self) -> &str {
-        "World-space debug primitives drawn without depth testing"
+        "World-space SDF gizmo primitives drawn in 2D and 3D overlay passes"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -131,17 +222,16 @@ impl RenderFeature for ImmediateOverlayFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let Some(view_projection) = world_view_projection(world) else {
+        let Some(view) = world.get_resource::<CurrentRenderView>() else {
             return;
         };
-        let Some(queue) = world.get_resource::<ImmediateDrawQueue>() else {
+        let view_projection = view.unjittered_view_projection.to_cols_array_2d();
+        let Some(batch) = overlay_batch_for_camera(world, view.space) else {
             return;
         };
-        let batch = queue.batch(ImmediateDrawLayer::Overlay);
-        if batch.is_empty() || !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
+        if !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
             return;
         }
-        let batch = batch.clone();
         let viewport = graph.native_output_rect();
 
         graph.add_pass("immediate_overlay", |builder| {
@@ -164,6 +254,7 @@ impl RenderFeature for ImmediateOverlayFeature {
                     depth_format: None,
                     sample_count: 1,
                     reactive: false,
+                    pass_kind: GizmoPassKind::Overlay,
                 };
                 let pass = context.pass();
                 pass.set_viewport(
@@ -180,7 +271,7 @@ impl RenderFeature for ImmediateOverlayFeature {
                     resources.gpu,
                     key,
                     view_projection,
-                    ImmediateDrawLayer::Overlay,
+                    [viewport.2, viewport.3],
                     &batch,
                 );
             });

@@ -7,6 +7,8 @@ pub fn gizmo_tool_from_str(s: &str) -> GizmoTool {
     match s {
         "rotate" => GizmoTool::Rotate,
         "scale" => GizmoTool::Scale,
+        "universal" => GizmoTool::Universal,
+        "rect" => GizmoTool::Rect,
         _ => GizmoTool::Move,
     }
 }

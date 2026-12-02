@@ -12,8 +12,7 @@ use super::EditorOverlays3D;
 mod tests;
 
 /// The nearest loaded mesh whose world bounds the ray enters, and its
-/// distance. The gizmo handles and the ground grid carry meshes too; the
-/// editor overlays are never picked.
+/// distance. The ground grid carries a mesh too; the editor overlay is never picked.
 pub(super) fn nearest_mesh(
     world: &World,
     overlays: &EditorOverlays3D,
@@ -24,7 +23,7 @@ pub(super) fn nearest_mesh(
     // releasing the world borrow before we query transforms below.
     let mut candidates = Vec::new();
     world.for_each_instance::<MeshFilter3D>(Active, |entity, filter| {
-        if overlays.gizmo_axes.contains(&entity) || overlays.gizmo_tips.contains(&entity) || entity == overlays.grid {
+        if entity == overlays.grid {
             return;
         }
         if let Some(mesh) = filter.mesh.get() {

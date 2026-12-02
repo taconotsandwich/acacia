@@ -1,8 +1,10 @@
 use acacia_app::App;
+use acacia_core::Color;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers};
+use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
 use acacia_gpu::GpuDevice;
-use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, ImmediateDrawQueue};
+use acacia_render::{CameraClearMode, CameraViewport, FrameTarget};
 use acacia_render2d::Camera2D;
 use acacia_render3d::Camera3D;
 use acacia_ui_paint::{
@@ -354,12 +356,14 @@ fn the_screen_overlay_draws_under_the_immediate_overlay() {
     let (mut app, target, _) = ui_app(&gpu, true);
     show(&mut app, Canvas::Overlay, [64.0; 2], [0.0; 2], [64.0; 2]);
     // The Camera3D shows world x [-64, 0] at z = 0 on the left half.
-    let [a, b, c, d] = [[-64.0, -64.0], [0.0, -64.0], [0.0, 64.0], [-64.0, 64.0]].map(|[x, y]| [x, y, 0.0]);
-    let blue = [0.0, 0.0, 1.0, 1.0];
+    let [a, b, c, d] =
+        [[-64.0, -64.0], [0.0, -64.0], [0.0, 64.0], [-64.0, 64.0]].map(|[x, y]| glam::Vec3::new(x, y, 0.0));
+    let blue = Color::new(0.0, 0.0, 1.0, 1.0);
     {
-        let queue = app.world.resource_mut::<ImmediateDrawQueue>();
-        queue.push_overlay_triangle(a, b, c, blue);
-        queue.push_overlay_triangle(a, c, d, blue);
+        let gizmos = app.world.resource_mut::<Gizmos3D>();
+        let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
+        overlay.triangle(a, b, c, blue);
+        overlay.triangle(a, c, d, blue);
     }
     let pixels = render(&mut app, &target, &gpu);
     let got = [16, 48].map(|x| pixel(&pixels, x));

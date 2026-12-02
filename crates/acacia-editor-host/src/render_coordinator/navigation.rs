@@ -1,4 +1,5 @@
-use acacia_core::{Aabb3D, NodePose3D};
+use acacia_core::{Aabb3D, GizmoPivotMode, NodePose3D, TransformSpace};
+use acacia_editor_protocol::viewport::SnapSettings;
 
 use super::RenderCoordinator;
 use crate::viewport_contract::ViewportViewMode;
@@ -63,6 +64,22 @@ impl RenderCoordinator {
 
     pub fn end_gizmo_drag(&self) {
         self.views_mut(|views| views.viewport.end_gizmo_drag());
+    }
+
+    pub fn hover_gizmo(&self, x: f64, y: f64) -> bool {
+        self.views_mut(|views| views.viewport.hover_gizmo(x, y))
+    }
+
+    pub fn set_viewport_transform_space(&self, space: TransformSpace) {
+        self.views_mut(|views| views.viewport.set_transform_space(space));
+    }
+
+    pub fn set_viewport_gizmo_pivot(&self, pivot: GizmoPivotMode) {
+        self.views_mut(|views| views.viewport.set_gizmo_pivot(pivot));
+    }
+
+    pub fn set_viewport_snap_settings(&self, snap: SnapSettings) {
+        self.views_mut(|views| views.viewport.set_snap_settings(snap));
     }
 
     pub fn update_gizmo_drag(&self, x: f64, y: f64) -> (Option<NodePose3D>, Option<String>) {

@@ -1,7 +1,8 @@
 use acacia_core::GizmoTool;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
-use acacia_gizmos::GizmoAxis;
+use acacia_gizmos::{GizmoAxis, Gizmos2D};
 use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_rendering_editor::viewport::gizmo_2d::EDITOR_GIZMO_2D_ROTATE_RADIUS_PX;
 use acacia_rendering_editor::viewport::test_support::gizmo::identity_transform;
 use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_node;
 use glam::{Vec2, Vec3};
@@ -74,20 +75,31 @@ fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     let origin_x = f64::from((0.0 - rect.min.x) / rect.width() * r.width as f32);
     let origin_y = f64::from(rect.max.y / rect.height() * r.height as f32);
     // A point on the ring half way between where the X and Y arrows point.
-    let reach = 58.0 / std::f64::consts::SQRT_2;
+    let reach = f64::from(EDITOR_GIZMO_2D_ROTATE_RADIUS_PX) / std::f64::consts::SQRT_2;
     let on_ring = (origin_x + reach, origin_y - reach);
 
-    let drawn = r.presentable_frame();
-    r.set_gizmo_visible(false);
-    let bare = r.presentable_frame();
-    r.set_gizmo_visible(true);
+    r.update_gizmo();
+    assert!(
+        r.app.world.resource::<Gizmos2D>().segment_count() > 0,
+        "the rotate tool emits GPU ring segments"
+    );
+
+    let mut headless = ViewportRenderer::new_without_gpu(256, 256);
+    let h_renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    spawn_sprite_node(&mut headless, "sprite", Vec2::ZERO, h_renderer);
+    headless.set_selection(Some("sprite".to_string()));
+    headless.configure_editor_camera_2d();
+    headless.set_gizmo_tool(GizmoTool::Rotate);
+    let drawn = headless.presentable_frame();
+    headless.set_gizmo_visible(false);
+    let bare = headless.presentable_frame();
     let near = |frame: &[u8]| {
         let mut pixels = Vec::new();
         for dy in -1..=1 {
             for dx in -1..=1 {
                 let x = (on_ring.0.round() as i64 + dx) as usize;
                 let y = (on_ring.1.round() as i64 + dy) as usize;
-                let at = (y * r.width as usize + x) * 4;
+                let at = (y * headless.width as usize + x) * 4;
                 pixels.push(frame[at..at + 4].to_vec());
             }
         }

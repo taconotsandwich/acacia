@@ -1,6 +1,5 @@
 use acacia_core::GizmoTool;
-use acacia_ecs::GlobalTransform3D;
-use acacia_gizmos::GizmoAxis;
+use acacia_gizmos::{GizmoAxis, GizmoRenderFrame, Gizmos3D};
 use acacia_mesh::cube_mesh;
 use acacia_render3d::components::MeshFilter3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -24,24 +23,22 @@ fn gizmo_hidden_until_selection_then_follows_the_node() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.update_gizmo();
-    for &e in &overlays(&r).gizmo_axes {
-        assert!(!draws_mesh(&r, e));
-    }
+    assert!(r.app.world.resource::<Gizmos3D>().is_empty());
 
     node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
     r.set_selection(Some("n".to_string()));
     r.update_gizmo();
-    for &e in &overlays(&r).gizmo_axes {
-        assert!(draws_mesh(&r, e));
+    let mut frame = GizmoRenderFrame::default();
+    {
+        let gizmos = r.app.world.resource::<Gizmos3D>();
+        gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
     }
+    assert!(!frame.batch_3d.segments.is_empty());
     // The X handle extends out along +X from the node it follows.
-    let x_pos = r
-        .app
-        .world
-        .get_component::<GlobalTransform3D>(overlays(&r).gizmo_axes[0])
-        .unwrap()
-        .position;
-    assert!(x_pos.x > 2.0, "X handle should sit past the node, got {x_pos:?}");
+    assert!(
+        frame.batch_3d.segments.iter().any(|s| s.b[0] > 2.0),
+        "an X handle segment should extend past x = 2.0"
+    );
 }
 
 /// A selected general node carries no transform of any kind, so the gizmo
@@ -58,12 +55,10 @@ fn general_node_draws_no_gizmo_and_frames_false() {
     r.set_selection(Some("logic".to_string()));
 
     r.update_gizmo();
-    for &e in &overlays(&r).gizmo_axes {
-        assert!(
-            !draws_mesh(&r, e),
-            "the gizmo must not draw for a transform-less general node"
-        );
-    }
+    assert!(
+        r.app.world.resource::<Gizmos3D>().is_empty(),
+        "the gizmo must not draw for a transform-less general node"
+    );
     assert_eq!(
         r.gizmo_axis_at(128.0, 128.0),
         GizmoAxis::None,
@@ -89,18 +84,15 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
     // Move tool (default): gizmo shows and the X handle is grabbable.
     r.update_gizmo();
     assert!(r.gizmo_visible);
-    for &e in &overlays(&r).gizmo_axes {
-        assert!(draws_mesh(&r, e));
-    }
+    assert!(!r.app.world.resource::<Gizmos3D>().is_empty());
 
     // Select tool: gizmo hides even with a live selection, and a grab where
     // the X handle was now misses (so the click falls through to picking).
+    r.app.world.resource_mut::<Gizmos3D>().tick_and_clear_immediate(0.0);
     r.set_gizmo_visible(false);
     r.update_gizmo();
     assert!(!r.gizmo_visible);
-    for &e in &overlays(&r).gizmo_axes {
-        assert!(!draws_mesh(&r, e));
-    }
+    assert!(r.app.world.resource::<Gizmos3D>().is_empty());
     assert!(
         !r.try_begin_gizmo_drag(128.0, 128.0, identity_transform()),
         "Select tool must not start a gizmo drag"

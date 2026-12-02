@@ -52,8 +52,6 @@ pub trait WorldView3d {
     fn draw_editor(&self, world: &mut World, frame: EditorFrame3d);
     /// Draw the authored world from its own cameras.
     fn draw_runtime(&self, world: &mut World);
-    /// Show the transform gizmo at a position and scale, or hide it.
-    fn place_gizmo(&self, world: &mut World, placement: Option<(Vec3, f32)>);
     /// The nearest drawn mesh a world ray hits, and its distance.
     fn pick_ray(&self, world: &World, origin: Vec3, direction: Vec3) -> Option<(f32, Entity)>;
     /// The local bounds of an entity's loaded mesh.

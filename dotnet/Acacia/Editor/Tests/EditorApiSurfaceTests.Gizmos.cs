@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
@@ -99,6 +100,93 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Empty(result.RootElement.GetProperty("errors").EnumerateArray());
         Assert.Equal("normal", Assert.Throws<ArgumentException>(() => EditorGizmos.DrawWireDisc(Vector3.Zero, Vector3.Zero, 1)).ParamName);
         Assert.Equal("rotation", Assert.Throws<ArgumentException>(() => EditorGizmos.DrawWireRect(Vector3.Zero, default, Vector2.One)).ParamName);
+    }
+
+    [Fact]
+    public void EditorGizmos_DrawExtendedShapesAndViewportEnums()
+    {
+        Assert.Equal("universal", ViewportTool.Universal.Id);
+        Assert.Equal("rect", ViewportTool.Rect.Id);
+        Assert.Equal(0, (int)GizmoPivotMode.Pivot);
+        Assert.Equal(1, (int)GizmoPivotMode.Center);
+
+        var drawer = new GizmoDrawerEntry("game.Rich", "Fixture", "Draw", GizmoType.Selected, _ =>
+        {
+            var center = new Vector3(1, 2, 3);
+            EditorGizmos.DrawBox(center, Quaternion.Identity, Vector3.One);
+            EditorGizmos.DrawSphere(center, 1.5f);
+            EditorGizmos.DrawArrow(center, center + Vector3.UnitY, 0.25f);
+            EditorGizmos.DrawArc(center, Vector3.UnitY, Vector3.UnitX, 1f, MathF.PI);
+            EditorGizmos.DrawCapsule(center, Quaternion.Identity, 0.5f, 2f);
+            EditorGizmos.DrawCylinder(center, Quaternion.Identity, 0.5f, 2f);
+            EditorGizmos.DrawCone(center, Vector3.UnitY, 0.5f, 1f);
+            EditorGizmos.DrawPolyline(new[] { center, center + Vector3.UnitX }, closed: true);
+            EditorGizmos.DrawCross(center, 1f);
+            EditorGizmos.DrawAxes(center, Quaternion.Identity, 1f);
+            EditorGizmos.DrawMarker(center, 8f, "diamond");
+            EditorGizmos.DrawLabel(center, "Tag");
+        });
+        var request = new
+        {
+            component = "game.Rich",
+            targets = new[] { Target("node", selected: true, new[] { 1f, 2f, 3f }, new { }) },
+            runs = new[] { new { typeName = "Fixture", method = "Draw", targets = new[] { 0 } } },
+        };
+        var json = GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request));
+        using var result = JsonDocument.Parse(json);
+        var kinds = result.RootElement.GetProperty("shapes")
+            .EnumerateArray()
+            .Select(e => e.GetProperty("kind").GetString())
+            .ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "box", "sphere", "arrow", "arc", "capsule", "cylinder",
+                "cone", "polyline", "cross", "axes", "marker", "label",
+            },
+            kinds);
+        Assert.Empty(result.RootElement.GetProperty("errors").EnumerateArray());
+    }
+
+    [Fact]
+    public void EditorHandles_PositionRadiusAndButtonInteractCleanly()
+    {
+        var view = Matrix4x4.CreateLookAt(new Vector3(0, 0, 6), Vector3.Zero, Vector3.UnitY);
+        var proj = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3f, 800f / 600f, 0.1f, 100f);
+        var vp = view * proj;
+        var vs = new Vector2(800, 600);
+        Matrix4x4.Invert(vp, out var inv);
+
+        ToolPointerEvent EventAt(ToolPointerPhase phase, Vector3 world)
+        {
+            var clip = Vector4.Transform(new Vector4(world, 1f), vp);
+            var ndc = new Vector3(clip.X, clip.Y, clip.Z) / clip.W;
+            var px = new Vector2((ndc.X + 1f) * 0.5f * vs.X, (1f - ndc.Y) * 0.5f * vs.Y);
+            var near4 = Vector4.Transform(new Vector4(ndc.X, ndc.Y, 0f, 1f), inv);
+            var far4 = Vector4.Transform(new Vector4(ndc.X, ndc.Y, 1f, 1f), inv);
+            var near = new Vector3(near4.X, near4.Y, near4.Z) / near4.W;
+            var far = new Vector3(far4.X, far4.Y, far4.Z) / far4.W;
+            var ray = new Ray3D(near, Vector3.Normalize(far - near));
+            return new ToolPointerEvent(
+                phase, ToolPointerButton.Primary, ToolModifiers.None, px, ray, vp, vs);
+        }
+
+        var handles = new EditorHandles();
+        var pos = Vector3.Zero;
+        var draw = new Acacia.Editor.Authoring.ToolDrawContext(vp, vs);
+        var down = EventAt(ToolPointerPhase.Down, new Vector3(0.3f, 0, 0));
+        var start = handles.PositionHandle(1, ref pos, Quaternion.Identity, down, draw);
+        Assert.Equal(HandleChange.Started, start.Change);
+        Assert.True(start.Active);
+
+        var dragEvent = EventAt(ToolPointerPhase.Drag, new Vector3(1.5f, 0.4f, 0));
+        var drag = handles.PositionHandle(1, ref pos, Quaternion.Identity, dragEvent);
+        Assert.True(drag.IsChanged);
+        Assert.True(MathF.Abs(pos.X - 1.2f) < 0.05f);
+        Assert.True(MathF.Abs(pos.Y) < 1e-4f);
+        Assert.NotEmpty(draw.ToBytes());
+
+        Assert.True(handles.Button(2, Vector3.Zero, 14f, EventAt(ToolPointerPhase.Down, Vector3.Zero)));
     }
 
     private static object Target(string node, bool selected, float[] position, object fields) => new

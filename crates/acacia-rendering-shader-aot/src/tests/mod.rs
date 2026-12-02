@@ -37,13 +37,14 @@ fn unrelated_packages_select_no_shaders() {
 }
 
 #[test]
-fn render_only_selects_no_draw_shaders() {
+fn shared_render_selects_resolves_and_gizmo_shaders() {
     let registries = select(&["acacia-core", "acacia-rendering"]);
-    // Shared graph resolves cover depth, motion, nearest-sample alpha and
-    // the four packed color encodings, without scene draw shaders.
     assert_eq!(
         set_names(&registries),
         BTreeSet::from([
+            "gizmo_line",
+            "gizmo_marker",
+            "gizmo_solid",
             "depth_resolve",
             "packed_color_resolve",
             "separable_blur",
@@ -51,14 +52,14 @@ fn render_only_selects_no_draw_shaders() {
             "shadow",
         ])
     );
-    assert_eq!(variant_count(&registries), 10);
+    assert_eq!(variant_count(&registries), 13);
 }
 
 #[test]
-fn immediate_draws_require_the_3d_render_path() {
-    assert_eq!(
-        set_names(&select(&["acacia-rendering3d"])),
-        BTreeSet::from(["immediate"])
-    );
-    assert_eq!(variant_count(&select(&["acacia-rendering3d"])), 1);
+fn gizmo_shaders_are_installed_without_3d_render_path() {
+    let registries = select(&["acacia-rendering"]);
+    let names = set_names(&registries);
+    assert!(names.contains("gizmo_line"));
+    assert!(names.contains("gizmo_marker"));
+    assert!(names.contains("gizmo_solid"));
 }

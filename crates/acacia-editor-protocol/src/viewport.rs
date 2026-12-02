@@ -254,4 +254,91 @@ pub enum GizmoShape {
     },
     /// A marker of fixed screen size at `position`.
     Point { position: [f32; 3], color: [f32; 4] },
+    /// A solid/oriented box with `rotation` (x, y, z, w) and `size`.
+    Box {
+        center: [f32; 3],
+        rotation: [f32; 4],
+        size: [f32; 3],
+        color: [f32; 4],
+    },
+    /// A sphere outline of `radius` around `center`.
+    Sphere {
+        center: [f32; 3],
+        radius: f32,
+        color: [f32; 4],
+    },
+    /// A directional arrow from `from` to `to` with arrowhead size `head_size`.
+    Arrow {
+        from: [f32; 3],
+        to: [f32; 3],
+        #[serde(rename = "headSize")]
+        head_size: f32,
+        color: [f32; 4],
+    },
+    /// A circular arc centered at `center` sweeping `angle` radians from `from_dir` about `normal`.
+    Arc {
+        center: [f32; 3],
+        normal: [f32; 3],
+        #[serde(rename = "fromDir")]
+        from_dir: [f32; 3],
+        radius: f32,
+        angle: f32,
+        color: [f32; 4],
+    },
+    /// A capsule wireframe centered at `center`, turned by `rotation`.
+    Capsule {
+        center: [f32; 3],
+        rotation: [f32; 4],
+        radius: f32,
+        height: f32,
+        color: [f32; 4],
+    },
+    /// A cylinder wireframe centered at `center`, turned by `rotation`.
+    Cylinder {
+        center: [f32; 3],
+        rotation: [f32; 4],
+        radius: f32,
+        height: f32,
+        color: [f32; 4],
+    },
+    /// A cone wireframe from `tip` along `direction` of `height` and base `radius`.
+    Cone {
+        tip: [f32; 3],
+        direction: [f32; 3],
+        radius: f32,
+        height: f32,
+        color: [f32; 4],
+    },
+    /// A connected sequence of world-space vertices, optionally `closed`.
+    Polyline {
+        points: Vec<[f32; 3]>,
+        closed: bool,
+        color: [f32; 4],
+    },
+    /// A 3D crosshair at `center` with arm length `length`.
+    Cross {
+        center: [f32; 3],
+        length: f32,
+        color: [f32; 4],
+    },
+    /// A coordinate triad at `origin`, turned by `rotation`, with arm `length`.
+    Axes {
+        origin: [f32; 3],
+        rotation: [f32; 4],
+        length: f32,
+    },
+    /// A screen-sized marker at `position` with pixel size and shape name.
+    Marker {
+        position: [f32; 3],
+        #[serde(rename = "sizePx")]
+        size_px: f32,
+        shape: String,
+        color: [f32; 4],
+    },
+    /// A world-anchored label at `position`.
+    Label {
+        position: [f32; 3],
+        text: String,
+        color: [f32; 4],
+    },
 }

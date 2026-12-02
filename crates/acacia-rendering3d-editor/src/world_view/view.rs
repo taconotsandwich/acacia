@@ -18,7 +18,7 @@ use glam::{Mat4, Vec3};
 
 use super::camera_effects::FollowedCameraEffects;
 use super::guides::GuideView;
-use super::{EditorOverlays3D, camera, camera_effects, gizmo, grid, guides, picking, preview_markers, runtime_camera};
+use super::{EditorOverlays3D, camera, camera_effects, grid, guides, picking, preview_markers, runtime_camera};
 
 struct Editor3dView {
     camera: Entity,
@@ -39,10 +39,7 @@ fn create(app: &mut acacia_app::App, camera: Entity, pose: ViewPose, clear_color
             ..Camera3D::default()
         },
     );
-    let (gizmo_axes, gizmo_tips) = gizmo::spawn_gizmo_entities(app);
     let overlays = EditorOverlays3D {
-        gizmo_axes,
-        gizmo_tips,
         grid: grid::spawn_editor_grid(app),
     };
     app.world.insert_resource(overlays);
@@ -58,12 +55,9 @@ fn create(app: &mut acacia_app::App, camera: Entity, pose: ViewPose, clear_color
 }
 
 impl Editor3dView {
-    /// Show the grid or hide it; the gizmo shows only once placed.
+    /// Show or hide the grid overlay.
     fn show_overlays(&self, world: &mut World, grid: bool) {
         world.set_component_enabled::<MeshRenderer3D>(self.overlays.grid, grid);
-        for entity in self.overlays.gizmo_axes.into_iter().chain(self.overlays.gizmo_tips) {
-            world.set_component_enabled::<MeshRenderer3D>(entity, false);
-        }
     }
 }
 
@@ -138,10 +132,6 @@ impl WorldView3d for Editor3dView {
         world.remove_resource::<ExclusiveCamera3D>();
         world.set_component_enabled::<Camera3D>(self.camera, false);
         self.show_overlays(world, false);
-    }
-
-    fn place_gizmo(&self, world: &mut World, placement: Option<(Vec3, f32)>) {
-        gizmo::place(world, self.overlays.gizmo_axes, self.overlays.gizmo_tips, placement);
     }
 
     fn pick_ray(&self, world: &World, origin: Vec3, direction: Vec3) -> Option<(f32, Entity)> {

@@ -117,6 +117,7 @@ _lint-runtime *args:
         -p acacia-ffi-abi \
         -p acacia-file-lock \
         -p acacia-gizmos \
+        -p acacia-gizmos-ffi \
         -p acacia-gltf \
         -p acacia-gpu \
         -p acacia-gpu-test-support \

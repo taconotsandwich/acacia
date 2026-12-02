@@ -1,6 +1,6 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, NodePose3D};
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D};
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 use super::ViewportRenderer;
 use super::camera::framed_view_height;
@@ -28,8 +28,14 @@ impl ViewportRenderer {
     /// selected — including a general node, which carries no transform of any
     /// kind, so the gizmo draws nothing and hit-tests/drags no-op.
     pub(super) fn selected_world_position(&self) -> Option<Vec3> {
+        self.selected_world_pose().map(|pose| pose.position)
+    }
+
+    /// World-space pose (position, rotation, scale) of the selected node, or `None`
+    /// when nothing resolvable with a transform is selected.
+    pub(super) fn selected_world_pose(&self) -> Option<NodePose3D> {
         let entity = self.selected_entity()?;
-        self.world_position_of(entity)
+        self.world_pose_of(entity)
     }
 
     pub(super) fn selected_entity(&self) -> Option<Entity> {
@@ -39,21 +45,33 @@ impl ViewportRenderer {
     /// World-space position of `entity` from the preview world's transforms, or
     /// `None` when it carries none (a general-node entity has no transform).
     fn world_position_of(&self, entity: Entity) -> Option<Vec3> {
+        self.world_pose_of(entity).map(|pose| pose.position)
+    }
+
+    /// World-space pose of `entity` from the preview world's transforms, or
+    /// `None` when it carries none.
+    fn world_pose_of(&self, entity: Entity) -> Option<NodePose3D> {
         self.app
             .world
             .get_component::<GlobalTransform3D>(entity)
-            .map(|t| t.position)
+            .map(|t| NodePose3D::new(t.position, t.rotation, t.scale))
             .or_else(|| {
-                self.app
-                    .world
-                    .get_component::<GlobalTransform2D>(entity)
-                    .map(|t| Vec3::new(t.position.x, t.position.y, 0.0))
+                self.app.world.get_component::<GlobalTransform2D>(entity).map(|t| {
+                    NodePose3D::new(
+                        Vec3::new(t.position.x, t.position.y, 0.0),
+                        Quat::from_rotation_z(t.rotation),
+                        Vec3::new(t.scale.x, t.scale.y, 1.0),
+                    )
+                })
             })
             .or_else(|| {
-                self.app
-                    .world
-                    .get_component::<LocalTransform2D>(entity)
-                    .map(|t| Vec3::new(t.position.x, t.position.y, 0.0))
+                self.app.world.get_component::<LocalTransform2D>(entity).map(|t| {
+                    NodePose3D::new(
+                        Vec3::new(t.position.x, t.position.y, 0.0),
+                        Quat::from_rotation_z(t.rotation),
+                        Vec3::new(t.scale.x, t.scale.y, 1.0),
+                    )
+                })
             })
     }
 

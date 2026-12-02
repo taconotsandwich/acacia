@@ -850,6 +850,12 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-rendering"]]
 files = [
+  "Gizmos/GizmoAsset2D.cs",
+  "Gizmos/GizmoAsset3D.cs",
+  "Gizmos/GizmoCommandWriter.cs",
+  "Gizmos/GizmoStyle.cs",
+  "Gizmos/Gizmos2D.cs",
+  "Gizmos/Gizmos3D.cs",
   "Rendering/Graphics.cs",
   "Rendering/GraphicsCapabilitiesInfo.cs",
   "Rendering/GraphicsRuntimeInfo.cs",
@@ -1249,6 +1255,7 @@ files = [
   "EditorWindowStateStore.cs",
   "FieldDrawer.cs",
   "Gizmos.cs",
+  "Handles.cs",
   "InspectorGui.cs",
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",

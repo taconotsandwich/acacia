@@ -1,9 +1,9 @@
 use std::f32::consts::TAU;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color, NodePose3D};
 use acacia_editor_host::world_view::{geometry::tool_shape_wireframe, view_3d::WorldView3d};
 use acacia_editor_protocol::viewport::{ToolShape, ToolView};
-use acacia_render::{ImmediateDrawLayer, ImmediateDrawQueue};
+use acacia_gizmos::{GizmoDepthMode, GizmoGroup, Gizmos3D};
 use glam::{Mat4, Vec3};
 
 use super::assets::read_imported_output;
@@ -135,7 +135,7 @@ impl ViewportRenderer {
     }
 
     /// Queue the tool's depth-tested shapes and meshes for the editor frame
-    /// about to render. The queue is cleared after each frame.
+    /// about to render. Immediate draws clear after each frame.
     pub(super) fn queue_tool_shapes(&mut self) {
         let Self {
             app,
@@ -148,10 +148,11 @@ impl ViewportRenderer {
         if tool_shapes.is_empty() {
             return;
         }
-        let Some(queue) = app.world.get_resource_mut::<ImmediateDrawQueue>() else {
+        let Some(gizmos) = app.world.get_resource_mut::<Gizmos3D>() else {
             return;
         };
-        let layer = ImmediateDrawLayer::DepthTested;
+        let mut scoped = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
+        let mut scoped = scoped.with_depth_mode(GizmoDepthMode::DepthTested);
         for shape in tool_shapes.iter() {
             match *shape {
                 ToolShape::Line {
@@ -159,24 +160,30 @@ impl ViewportRenderer {
                     to,
                     color,
                     overlay: false,
-                } => queue.push_line_to(layer, from, to, color),
+                } => scoped.line(Vec3::from_array(from), Vec3::from_array(to), color_of(color)),
                 ToolShape::Triangle {
                     a,
                     b,
                     c,
                     color,
                     overlay: false,
-                } => queue.push_triangle_to(layer, a, b, c, color),
+                } => scoped.triangle(
+                    Vec3::from_array(a),
+                    Vec3::from_array(b),
+                    Vec3::from_array(c),
+                    color_of(color),
+                ),
                 ToolShape::WireBox {
                     rotation: None,
                     center,
                     size,
                     color,
                     overlay: false,
-                } => {
-                    let (center, half) = (Vec3::from(center), Vec3::from(size) * 0.5);
-                    queue.push_wire_box_to(layer, (center - half).to_array(), (center + half).to_array(), color);
-                }
+                } => scoped.wire_box(
+                    NodePose3D::new(Vec3::from_array(center), glam::Quat::IDENTITY, Vec3::ONE),
+                    Vec3::from_array(size),
+                    color_of(color),
+                ),
                 ToolShape::WireBox {
                     rotation: Some(_),
                     color,
@@ -188,9 +195,12 @@ impl ViewportRenderer {
                 }
                 | ToolShape::WireDisc {
                     color, overlay: false, ..
-                } => tool_shape_wireframe(shape, &mut |from, to| {
-                    queue.push_line_to(layer, from.to_array(), to.to_array(), color);
-                }),
+                } => {
+                    let c = color_of(color);
+                    tool_shape_wireframe(shape, &mut |from, to| {
+                        scoped.line(from, to, c);
+                    });
+                }
                 ToolShape::Mesh { ref mesh, world, tint } => {
                     let Ok(mesh) = mesh.parse::<AssetId>() else {
                         continue;
@@ -202,13 +212,14 @@ impl ViewportRenderer {
                         continue;
                     };
                     let world = Mat4::from_cols_array(&world);
+                    let tint = color_of(tint);
                     let corner = |index: u32| {
                         let position = mesh.positions.get(index as usize)?;
-                        Some(world.transform_point3(*position).to_array())
+                        Some(world.transform_point3(*position))
                     };
                     for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
                         if let (Some(a), Some(b), Some(c)) = (corner(a), corner(b), corner(c)) {
-                            queue.push_triangle_to(layer, a, b, c, tint);
+                            scoped.triangle(a, b, c, tint);
                         }
                     }
                 }
@@ -241,6 +252,10 @@ fn line(marks: &mut OverlayMarks, from: Option<[f32; 2]>, to: Option<[f32; 2]>, 
         let pixel = |point: [f32; 2]| (point[0].round() as i32, point[1].round() as i32);
         marks.line(pixel(from), pixel(to), rgba(color));
     }
+}
+
+fn color_of(rgba: [f32; 4]) -> Color {
+    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
 }
 
 fn rgba(color: [f32; 4]) -> [u8; 4] {

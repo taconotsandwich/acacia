@@ -64,7 +64,9 @@ acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-gizmos = { path = "../acacia-gizmos" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-image = { path = "../acacia-image" }

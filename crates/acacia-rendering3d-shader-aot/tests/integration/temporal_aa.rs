@@ -6,8 +6,9 @@
 //! pixels they cover from the current frame.
 
 use acacia_app::App;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
 use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -15,7 +16,7 @@ use acacia_post::TemporalAaFeature;
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::jitter::jitter_phase_count;
-use acacia_render::{FrameTarget, ImmediateDrawQueue, RenderPipeline, RenderTargetSettings};
+use acacia_render::{FrameTarget, RenderPipeline, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
@@ -146,13 +147,21 @@ impl TemporalView {
     /// view left of `edge` and a white immediate overlay band, and read its
     /// checked row back. The queue empties after each frame.
     fn immediate_frame(&mut self, gpu: &GpuDevice, edge: f32) -> Row {
-        let queue = self.app.world.resource_mut::<ImmediateDrawQueue>();
-        let [a, b, c, d] = pixel_rect(-(SIZE as f32), edge);
-        queue.push_triangle(a, b, c, GREEN);
-        queue.push_triangle(a, c, d, GREEN);
-        let [a, b, c, d] = pixel_rect(OVERLAY_LEFT, OVERLAY_RIGHT);
-        queue.push_overlay_triangle(a, b, c, WHITE);
-        queue.push_overlay_triangle(a, c, d, WHITE);
+        {
+            let gizmos = self.app.world.resource_mut::<Gizmos3D>();
+            let [a, b, c, d] = pixel_rect(-(SIZE as f32), edge).map(Vec3::from_array);
+            let green = Color::new(GREEN[0], GREEN[1], GREEN[2], GREEN[3]);
+            let white = Color::new(WHITE[0], WHITE[1], WHITE[2], WHITE[3]);
+            {
+                let mut depth = gizmos.with_depth_mode(GizmoDepthMode::DepthTested);
+                depth.triangle(a, b, c, green);
+                depth.triangle(a, c, d, green);
+            }
+            let [a, b, c, d] = pixel_rect(OVERLAY_LEFT, OVERLAY_RIGHT).map(Vec3::from_array);
+            let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
+            overlay.triangle(a, b, c, white);
+            overlay.triangle(a, c, d, white);
+        }
         self.frame(gpu)
     }
 

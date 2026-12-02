@@ -3708,7 +3708,6 @@ acacia_status_code acacia_data_evict(const uint8_t* asset_id_ptr, int32_t asset_
 acacia_status_code acacia_data_reload(const uint8_t* asset_id_ptr, int32_t asset_id_len, const uint8_t* payload_ptr, int32_t payload_len);
 acacia_status_code acacia_data_report_load_error(const uint8_t* message_ptr, int32_t message_len);
 void acacia_debug_log(uint8_t level, const uint8_t* msg_ptr, int32_t msg_len, const uint8_t* category_ptr, int32_t category_len, const uint8_t* file_ptr, int32_t file_len, uint32_t line, uint64_t context_entity);
-acacia_status_code acacia_debug_draw_line(acacia_vec3 from, acacia_vec3 to, acacia_color color, float duration);
 acacia_entity acacia_entity_create(void);
 acacia_status_code acacia_entity_create_batch(acacia_entity* out_entities, size_t count);
 acacia_status_code acacia_entity_destroy(acacia_entity entity);
@@ -3732,6 +3731,14 @@ void acacia_managed_report_bootstrap_error(const uint8_t* message, int32_t messa
 void acacia_managed_report_play_load_error(const uint8_t* message, int32_t message_len);
 acacia_status_code acacia_events_drain(uint32_t domain_mask, uint64_t entity_filter, uint64_t cursor, uint32_t flags, acacia_ffi_engine_event* out_events, int32_t event_capacity, uint8_t* out_arena, int32_t arena_capacity, acacia_ffi_engine_event_batch_info* out_info);
 acacia_entity acacia_find_entity_by_name(const uint8_t* name_ptr, int32_t name_len);
+acacia_status_code acacia_gizmos2d_submit_batch(const uint8_t* data, size_t len);
+acacia_status_code acacia_gizmos3d_submit_batch(const uint8_t* data, size_t len);
+acacia_status_code acacia_gizmos_set_enabled(uint8_t enabled);
+acacia_status_code acacia_gizmos_get_enabled(uint8_t* out_enabled);
+acacia_status_code acacia_gizmos_set_group_enabled(uint16_t group, uint8_t enabled);
+acacia_status_code acacia_gizmos_get_group_enabled(uint16_t group, uint8_t* out_enabled);
+acacia_status_code acacia_gizmos_set_group_style(uint16_t group, float line_width_scale, float opacity, int32_t depth_override, float occluded_alpha);
+acacia_status_code acacia_gizmos_clear(void);
 int32_t acacia_graphics_snapshot(uint8_t* out_buf, int32_t buf_len);
 acacia_entity acacia_entity_get_parent(acacia_entity entity);
 acacia_status_code acacia_entity_get_parent_batch(const acacia_entity* entities, acacia_entity* out_values, size_t count);

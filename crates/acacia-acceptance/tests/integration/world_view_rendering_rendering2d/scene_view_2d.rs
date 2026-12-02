@@ -69,16 +69,21 @@ fn a_no_post_scene_view_draws_world_debug_overlays() {
     };
     renderer
         .app
-        .add_exclusive_system(acacia_ecs::Phase::PreRender, |world| {
-            world
-                .resource_mut::<acacia_render::ImmediateDrawQueue>()
-                .push_overlay_triangle(
-                    [-0.2, -0.2, 0.0],
-                    [-0.1, -0.2, 0.0],
-                    [-0.15, -0.1, 0.0],
-                    [1.0, 1.0, 0.0, 1.0],
-                );
+        .add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "Test2DOverlay", |world| {
+            let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
+            let mut overlay = gizmos.with_depth_mode(acacia_gizmos::GizmoDepthMode::Overlay);
+            overlay.triangle(
+                glam::Vec2::new(-0.2, -0.2),
+                glam::Vec2::new(-0.1, -0.2),
+                glam::Vec2::new(-0.15, -0.1),
+                acacia_core::Color::new(1.0, 1.0, 0.0, 1.0),
+            );
         });
+    renderer.app.schedule.configure_set_order(
+        acacia_ecs::Phase::PreRender,
+        "Test2DOverlay",
+        acacia_gizmos::COLLECT_GIZMOS_SET,
+    );
     let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
     assert_eq!(
         scene_pixel(&pixels, 17, 47),

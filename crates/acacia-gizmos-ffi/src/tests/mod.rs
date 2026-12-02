@@ -1,0 +1,92 @@
+use acacia_core::Color;
+use acacia_ecs::World;
+use acacia_gizmos::{GizmoCommandEncoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup, Gizmos2D, Gizmos3D};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use glam::{Vec2, Vec3};
+
+use super::*;
+
+#[test]
+fn submit_batch_decodes_2d_and_3d_streams_into_world() {
+    let mut world = World::new();
+    enter_world(&mut world, |scope| {
+        let mut enc3 = GizmoCommandEncoder::new(false);
+        enc3.line_3d(Vec3::ZERO, Vec3::X, Color::RED);
+        let b3 = enc3.as_bytes();
+        // SAFETY: `b3` is a valid Rust slice.
+        let s3 = unsafe { acacia_gizmos3d_submit_batch(b3.as_ptr(), b3.len()) };
+        assert_eq!(s3, StatusCode::Ok);
+
+        let mut enc2 = GizmoCommandEncoder::new(true);
+        enc2.circle_2d(Vec2::ZERO, 2.0, false, Color::GREEN);
+        let b2 = enc2.as_bytes();
+        // SAFETY: `b2` is a valid Rust slice.
+        let s2 = unsafe { acacia_gizmos2d_submit_batch(b2.as_ptr(), b2.len()) };
+        assert_eq!(s2, StatusCode::Ok);
+
+        scope.with_mut(|world| {
+            assert_eq!(world.resource::<Gizmos3D>().segment_count(), 1);
+            assert!(world.resource::<Gizmos2D>().segment_count() >= 16);
+        });
+    })
+    .expect("world scope");
+}
+
+#[test]
+fn config_and_clear_exports_roundtrip_and_validate() {
+    let mut world = World::new();
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_gizmos_set_enabled(0), StatusCode::Ok);
+        let mut enabled = 1u8;
+        assert_eq!(acacia_gizmos_get_enabled(Out::from(&mut enabled)), StatusCode::Ok);
+        assert_eq!(enabled, 0);
+
+        assert_eq!(
+            acacia_gizmos_set_group_enabled(GizmoGroup::PHYSICS.0, 0),
+            StatusCode::Ok
+        );
+        let mut group_enabled = 1u8;
+        assert_eq!(
+            acacia_gizmos_get_group_enabled(GizmoGroup::PHYSICS.0, Out::from(&mut group_enabled)),
+            StatusCode::Ok
+        );
+        assert_eq!(group_enabled, 0);
+
+        assert_eq!(
+            acacia_gizmos_set_group_style(GizmoGroup::NAVIGATION.0, 2.0, 0.5, 1, 0.25),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_gizmos_set_group_style(GizmoGroup::NAVIGATION.0, -1.0, 0.5, -1, 0.25),
+            StatusCode::InvalidArgument
+        );
+
+        scope.with_mut(|world| {
+            let cfg = world.resource::<GizmoConfigStore>();
+            let nav = cfg.group(GizmoGroup::NAVIGATION);
+            assert_eq!(nav.line_width_scale, 2.0);
+            assert_eq!(nav.depth_override, Some(GizmoDepthMode::Occluded(0.25)));
+        });
+
+        assert_eq!(acacia_gizmos_clear(), StatusCode::Ok);
+    })
+    .expect("world scope");
+}
+
+#[test]
+fn submit_batch_rejects_malformed_bytes_and_missing_world() {
+    let garbage = [0xDEu8, 0xAD, 0xBE, 0xEF];
+    // SAFETY: `garbage` is valid slice.
+    let no_world_status = unsafe { acacia_gizmos3d_submit_batch(garbage.as_ptr(), garbage.len()) };
+    assert_eq!(no_world_status, StatusCode::InternalError);
+
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        // SAFETY: `garbage` is valid slice.
+        let status = unsafe { acacia_gizmos3d_submit_batch(garbage.as_ptr(), garbage.len()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    })
+    .expect("world scope");
+}

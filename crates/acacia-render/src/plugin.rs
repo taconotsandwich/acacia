@@ -8,7 +8,7 @@ use crate::depth_resolve::prepare_depth_resolve_gpu;
 use crate::filters::prepare_filter_gpu;
 use crate::graph::RenderGraph;
 #[cfg(feature = "immediate")]
-use crate::immediate::{ImmediateDrawQueue, clear_immediate_draw_queue, prepare_immediate_draw_gpu};
+use crate::immediate::prepare_immediate_draw_gpu;
 use crate::material::{MaterialInstanceLoader, MaterialShaderLoader};
 use crate::screen_capture::install_screen_capture;
 use crate::settings::RenderPipelineSettings;
@@ -52,12 +52,11 @@ impl Plugin for RenderCorePlugin {
             .add_exclusive_system(Phase::EarlyUpdate, prepare_filter_gpu);
         #[cfg(feature = "immediate")]
         {
-            app.add_resource(ImmediateDrawQueue::new());
+            #[cfg(not(feature = "server"))]
+            app.add_plugin(acacia_gizmos::GizmosPlugin);
             prepare_immediate_draw_gpu(&mut app.world);
             app.schedule
                 .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);
-            app.schedule
-                .add_system_to_set(Phase::PostRender, "ClearImmediateDrawQueue", clear_immediate_draw_queue);
         }
         if app.world.get_resource::<CameraViewportProviders>().is_none() {
             app.add_resource(CameraViewportProviders::new());

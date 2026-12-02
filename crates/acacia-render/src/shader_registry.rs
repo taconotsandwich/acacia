@@ -25,16 +25,31 @@
 
 use acacia_shader::ShaderVariantSet;
 
-const IMMEDIATE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/debug/immediate.wgsl"));
+const GIZMO_LINE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/debug/gizmo_line.wgsl"));
+const GIZMO_MARKER: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/debug/gizmo_marker.wgsl"));
+const GIZMO_SOLID: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/debug/gizmo_solid.wgsl"));
 
-pub const IMMEDIATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
-    name: "immediate",
-    root_path: "shaders/debug/immediate.wgsl",
-    root_source: IMMEDIATE,
-    includes: &[(
-        "shaders/common/view_uniform.wgsl",
-        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/view_uniform.wgsl")),
-    )],
+pub const GIZMO_LINE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "gizmo_line",
+    root_path: "shaders/debug/gizmo_line.wgsl",
+    root_source: GIZMO_LINE,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+pub const GIZMO_MARKER_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "gizmo_marker",
+    root_path: "shaders/debug/gizmo_marker.wgsl",
+    root_source: GIZMO_MARKER,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+pub const GIZMO_SOLID_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "gizmo_solid",
+    root_path: "shaders/debug/gizmo_solid.wgsl",
+    root_source: GIZMO_SOLID,
+    includes: &[],
     define_sets: &[&[]],
 };
 
@@ -104,8 +119,11 @@ pub const PACKED_COLOR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
 
 /// Shader surface installed by the shared render package in both 2D and 3D
 /// players. Every render graph resolves the multisampled depth its passes
-/// sample.
+/// sample and supplies SDF gizmo rendering in both 2D and 3D views.
 pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
+    GIZMO_LINE_VARIANTS,
+    GIZMO_MARKER_VARIANTS,
+    GIZMO_SOLID_VARIANTS,
     DEPTH_RESOLVE_VARIANTS,
     PACKED_COLOR_VARIANTS,
     SEPARABLE_BLUR_VARIANTS,
@@ -113,15 +131,11 @@ pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
     SHADOW_VARIANTS,
 ];
 
-/// Shader surface installed only when the 3D render package is present.
-/// acacia-material is the only crate that turns on acacia-render's
-/// `immediate` feature, so the debug module reaches a player through that
-/// package alone.
-pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[IMMEDIATE_VARIANTS];
-
 /// Every shader variant set acacia-render can feed to the GPU.
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
-    IMMEDIATE_VARIANTS,
+    GIZMO_LINE_VARIANTS,
+    GIZMO_MARKER_VARIANTS,
+    GIZMO_SOLID_VARIANTS,
     DEPTH_RESOLVE_VARIANTS,
     PACKED_COLOR_VARIANTS,
     SEPARABLE_BLUR_VARIANTS,

@@ -24,17 +24,6 @@ public class DebugProfilerApiValidationTests
     }
 
     [Fact]
-    public void DebugDraw_RejectsInvalidValuesBeforeNativeCall()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Debug.DrawLine(new Vector3(float.NaN, 0f, 0f), Vector3.One, Color.White));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Debug.DrawLine(Vector3.Zero, Vector3.One, Color.White, duration: -0.01f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Debug.DrawRay(Vector3.Zero, new Vector3(0f, float.PositiveInfinity, 0f), Color.White));
-    }
-
-    [Fact]
     public void Profiler_RejectsInvalidScopeAndMetricNamesBeforeNativeCall()
     {
         Assert.Throws<ArgumentNullException>(() => Profiler.BeginScope(null!));

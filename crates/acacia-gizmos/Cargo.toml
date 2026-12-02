@@ -9,10 +9,16 @@ publish = false
 # the design notes (ServerPlugins exclusion list).
 default = []
 server = []
+dimension-2d = ["acacia-ecs/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d"]
 
 [dependencies]
-acacia-core = { path = "../acacia-core", default-features = false }
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+bytemuck = { workspace = true }
 glam = { workspace = true }
+serde = { workspace = true }
 
 [lints]
 workspace = true

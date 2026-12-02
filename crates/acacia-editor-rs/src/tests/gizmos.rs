@@ -127,3 +127,46 @@ fn drawers_send_boxes_discs_rects_and_points() {
     assert!(EditorGizmos::draw_point([0.0; 3], None).is_err());
     session.shutdown();
 }
+
+#[draw_gizmo(Lamp, selected, component_id = "game::RichLamp")]
+fn extended_outline(target: GizmoTarget<Lamp>, _: GizmoType) {
+    let (center, rotation) = (target.position(), target.rotation());
+    EditorGizmos::draw_box(center, rotation, [1.0, 2.0, 3.0], None).unwrap();
+    EditorGizmos::draw_sphere(center, 1.5, None).unwrap();
+    EditorGizmos::draw_arrow(center, [center[0], center[1] + 2.0, center[2]], 0.3, None).unwrap();
+    EditorGizmos::draw_arc(center, [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], 1.0, 1.57, None).unwrap();
+    EditorGizmos::draw_capsule(center, rotation, 0.5, 2.0, None).unwrap();
+    EditorGizmos::draw_cylinder(center, rotation, 0.5, 2.0, None).unwrap();
+    EditorGizmos::draw_cone(center, [0.0, 1.0, 0.0], 0.5, 1.0, None).unwrap();
+    EditorGizmos::draw_polyline(&[center, [2.0, 3.0, 4.0]], true, None).unwrap();
+    EditorGizmos::draw_cross(center, 1.0, None).unwrap();
+    EditorGizmos::draw_axes(center, rotation, 1.0).unwrap();
+    EditorGizmos::draw_marker(center, 8.0, "diamond", None).unwrap();
+    EditorGizmos::draw_label(center, "Lamp", None).unwrap();
+    assert!(EditorGizmos::draw_cone(center, [0.0; 3], 0.5, 1.0, None).is_err());
+    assert!(EditorGizmos::draw_arc(center, [0.0, 1.0, 0.0], [0.0; 3], 1.0, 1.0, None).is_err());
+}
+
+#[test]
+fn drawers_send_extended_gizmo_shapes() {
+    let session = EditorPluginSession::new(|_, _| panic!("gizmos do not need host services"));
+    let request = json!({"component": "game::RichLamp", "targets": [
+        {"node": "lamp", "selected": true, "position": [1,2,3], "rotation": [0,0,0,1], "scale": [1,1,1], "fields": {}}
+    ], "runs": [{"typeName": module_path!(), "method": "extended_outline", "targets": [0]}]});
+    let result = session.call("gizmos", &request).unwrap();
+    assert_eq!(result["errors"], json!([]));
+    let kinds: Vec<_> = result["shapes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "box", "sphere", "arrow", "arc", "capsule", "cylinder", "cone", "polyline", "cross", "axes", "marker",
+            "label"
+        ]
+    );
+    session.shutdown();
+}

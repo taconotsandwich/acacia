@@ -148,9 +148,10 @@ use std::path::PathBuf;
 use acacia_editor_host::world_view::extensions::WorldViewImportStore;
 use acacia_editor_host::world_view::view_2d::WorldView2d;
 use acacia_editor_host::world_view::view_3d::WorldView3d;
-use acacia_core::{Entity, GizmoTool};
+use acacia_core::{Entity, GizmoPivotMode, GizmoTool, TransformSpace};
 #[cfg(any(test, feature = "test-support"))]
 use acacia_core::NodePose3D;
+use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
 #[cfg(any(test, feature = "test-support"))]
 use acacia_gpu_test_support::{GpuProbeFailure, GpuProbeFailureClass, gpu_action_or_skip};
 use acacia_render::config::{PipelineConfig, apply_authored_pipeline};
@@ -237,6 +238,16 @@ pub struct ViewportRenderer {
     /// Select tool, where a click only picks (no manipulation handles).
     #[doc(hidden)]
     $test_visibility gizmo_visible: bool,
+    /// Coordinate space for transform gizmo axes (`Global` vs `Local`).
+    gizmo_space: TransformSpace,
+    /// Pivot mode for transform gizmos (`Pivot` vs `Center`).
+    gizmo_pivot: GizmoPivotMode,
+    /// Snap specification active during gizmo drags.
+    gizmo_snap: GizmoSnapSpec,
+    /// Gizmo handle part currently hovered by the pointer.
+    gizmo_hovered: TransformGizmoPart,
+    /// Gizmo handle part currently pressed/dragged.
+    gizmo_active: TransformGizmoPart,
     /// The selected node id (mirrored from the host each frame) whose world
     /// transform the gizmo follows; `None` hides the gizmo.
     selected_node: Option<String>,

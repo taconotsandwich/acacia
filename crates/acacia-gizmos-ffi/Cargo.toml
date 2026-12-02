@@ -1,0 +1,23 @@
+[package]
+name = "acacia-gizmos-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+
+[dependencies]
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-gizmos = { path = "../acacia-gizmos" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[dev-dependencies]
+acacia-core = { path = "../acacia-core" }
+glam = { workspace = true }
+
+[lints]
+workspace = true

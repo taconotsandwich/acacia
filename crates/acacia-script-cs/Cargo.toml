@@ -156,6 +156,7 @@ acacia-post = ["acacia-rendering"]
 acacia-rendering = [
     "acacia-core",
     "dep:acacia-rendering-ffi",
+    "dep:acacia-gizmos-ffi",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
@@ -264,6 +265,7 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 uuid = { workspace = true, optional = true }
 crossbeam-channel = { workspace = true, optional = true }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false, optional = true }
+acacia-gizmos-ffi = { path = "../acacia-gizmos-ffi", default-features = false, optional = true }
 acacia-rendering2d-ffi = { path = "../acacia-rendering2d-ffi", default-features = false, optional = true }
 acacia-lighting2d-ffi = { path = "../acacia-lighting2d-ffi", default-features = false, optional = true }
 acacia-behavior-ffi = { path = "../acacia-behavior-ffi", default-features = false, optional = true }

@@ -13,14 +13,3 @@ params = [
     { name = "context_entity", type = "u64" },
 ]
 doc = "Log a message at the given severity level with category, source location, and optional context entity."
-
-[[functions]]
-name = "acacia_debug_draw_line"
-returns = "StatusCode"
-params = [
-    { name = "from", type = "Vec3" },
-    { name = "to", type = "Vec3" },
-    { name = "color", type = "Color" },
-    { name = "duration", type = "f32" },
-]
-doc = "Draw a debug line in the world."

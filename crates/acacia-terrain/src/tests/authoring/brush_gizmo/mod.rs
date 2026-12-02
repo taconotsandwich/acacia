@@ -331,10 +331,9 @@ fn gizmo_drops_invalid_inner_radius() {
 
 #[cfg(feature = "render-3d")]
 #[test]
-fn gizmo_emits_into_immediate_draw_queue() {
-    // Sanity-check that the `GizmoSink for ImmediateDrawQueue`
-    // impl is wired so production code can pass an actual queue
-    // without an adapter.
+fn gizmo_emits_into_gizmos_3d() {
+    // Sanity-check that the `GizmoSink for Gizmos3D` impl is wired so
+    // production code can pass the resource directly without an adapter.
     let terrain_data = make_terrain_data(0.0);
     let handle = Handle::<TerrainData>::new(AssetId::new());
     let terrain = make_terrain(handle);
@@ -346,11 +345,9 @@ fn gizmo_emits_into_immediate_draw_queue() {
         inner_radius: None,
     };
 
-    let mut queue = acacia_render::ImmediateDrawQueue::new();
-    gizmo.draw(&terrain, &terrain_data, &mut queue, [1.0; 4], |_| None);
+    let mut gizmos = acacia_gizmos::Gizmos3D::new();
+    gizmo.draw(&terrain, &terrain_data, &mut gizmos, [1.0; 4], |_| None);
 
-    // 64 outer-ring segments + 1 centre tick = 65 lines = 130
-    // vertices.
-    assert_eq!(queue.line_count(), RING_SEGMENTS as usize + 1);
-    assert_eq!(queue.vertex_count(), (RING_SEGMENTS as usize + 1) * 2);
+    // 64 outer-ring segments + 1 centre tick = 65 segments.
+    assert_eq!(gizmos.segment_count(), RING_SEGMENTS as usize + 1);
 }

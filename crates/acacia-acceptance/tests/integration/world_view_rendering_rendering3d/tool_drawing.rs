@@ -1,7 +1,8 @@
+use acacia_core::Color;
 use acacia_ecs::{Phase, Res, ResMut, Resource};
 use acacia_editor_protocol::viewport::ToolShape;
+use acacia_gizmos::GizmoRenderFrame;
 use acacia_mesh::cube_mesh;
-use acacia_render::{ImmediateDrawLayer, ImmediateDrawQueue, ImmediateVertex};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::tool_drawing::render_ready;
 use acacia_rendering_editor::viewport::test_support::tool_drawing::renderer_with_cube;
@@ -43,13 +44,25 @@ fn a_tool_mesh_draws_in_the_world_view() {
 
 /// The depth-tested triangles queued in each frame, in frame order.
 #[derive(Default)]
-struct CapturedToolTriangles(Vec<Vec<ImmediateVertex>>);
+struct CapturedToolTriangles(Vec<Vec<([f32; 3], [f32; 3], [f32; 3], [f32; 4])>>);
 
 impl Resource for CapturedToolTriangles {}
 
-fn capture_tool_triangles(queue: Res<ImmediateDrawQueue>, mut captured: ResMut<CapturedToolTriangles>) {
-    let triangles = queue.batch(ImmediateDrawLayer::DepthTested).triangle_vertices();
-    captured.0.push(triangles.to_vec());
+fn capture_tool_triangles(frame: Res<GizmoRenderFrame>, mut captured: ResMut<CapturedToolTriangles>) {
+    let triangles = frame
+        .batch_3d
+        .triangles
+        .iter()
+        .map(|tri| {
+            (
+                [tri.p0[0], tri.p0[1], tri.p0[2]],
+                [tri.p1[0], tri.p1[1], tri.p1[2]],
+                [tri.p2[0], tri.p2[1], tri.p2[2]],
+                tri.color,
+            )
+        })
+        .collect();
+    captured.0.push(triangles);
 }
 
 #[test]
@@ -61,7 +74,7 @@ fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
     renderer
         .app
         .schedule
-        .add_system_to_set(Phase::PreRender, "CaptureToolTriangles", capture_tool_triangles);
+        .add_system_to_set(Phase::Render, "CaptureToolTriangles", capture_tool_triangles);
     let world =
         Mat4::from_scale_rotation_translation(Vec3::splat(2.0), Quat::from_rotation_y(0.5), Vec3::new(1.0, 2.0, 3.0));
     let tint = [0.25, 0.5, 1.0, 0.75];
@@ -76,13 +89,18 @@ fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
     }
 
     let cube = cube_mesh();
+    let linear_tint = Color::new(tint[0], tint[1], tint[2], tint[3]).to_linear().to_array();
+    let corner = |index: u32| {
+        world
+            .transform_point3(Vec3::from(cube.positions[index as usize]))
+            .to_array()
+    };
     let expected: Vec<_> = cube
         .indices
+        .as_chunks::<3>()
+        .0
         .iter()
-        .map(|&index| {
-            let position = world.transform_point3(Vec3::from(cube.positions[index as usize]));
-            ImmediateVertex::new(position.to_array(), tint)
-        })
+        .map(|&[a, b, c]| (corner(a), corner(b), corner(c), linear_tint))
         .collect();
     assert!(!expected.is_empty());
     let frames = &renderer.app.world.resource::<CapturedToolTriangles>().0;
