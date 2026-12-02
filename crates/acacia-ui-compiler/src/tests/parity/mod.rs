@@ -40,8 +40,8 @@ const DOCUMENT: &str = r#"<html>
       <ui-param name="label" default="idle"></ui-param>
       <panel data-acacia-id="row">
         <label data-acacia-id="caption" data-bind-text="status">$label</label>
-        <ui-slot name="trailing"></ui-slot>
-        <ui-slot></ui-slot>
+        <slot name="trailing"></slot>
+        <slot></slot>
       </panel>
     </ui-component>
     <ui-use component="row" label="ready">

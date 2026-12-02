@@ -79,11 +79,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Element, "colgroup"),
             (Element, "list-view"),
             (Element, "table"),
-            (Element, "table-cell"),
-            (Element, "table-column"),
-            (Element, "table-header"),
-            (Element, "table-row"),
-            (Element, "table-view"),
             (Element, "tbody"),
             (Element, "td"),
             (Element, "template"),
@@ -92,7 +87,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Element, "thead"),
             (Element, "tr"),
             (Element, "tree-view"),
-            (Element, "ui-template"),
         ],
     },
     Scenario {
@@ -237,7 +231,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     },
     Scenario {
         assert: core::draw_lists,
-        entries: &[(Element, "canvas"), (Element, "ui-draw")],
+        entries: &[(Element, "canvas")],
     },
     Scenario {
         assert: core::input_prompts,
@@ -249,12 +243,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     },
     Scenario {
         assert: core::slots,
-        entries: &[
-            (Attribute, "slot"),
-            (Element, "slot"),
-            (Element, "ui-fill"),
-            (Element, "ui-slot"),
-        ],
+        entries: &[(Attribute, "slot"), (Element, "slot"), (Element, "ui-fill")],
     },
     Scenario {
         assert: core::audio_cues,

@@ -262,7 +262,7 @@ fn direct_input_errors_name_the_argument() {
 #[test]
 fn direct_collection_projection_and_typed_selection_share_document_scoped_bindings() {
     let mut world = setup();
-    let markup = r#"<html><head><ui-template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></ui-template></head><body><select id="pick" multiple data-bind-selected-keys="chosen" data-items="choices" data-item-template="choice"></select></body></html>"#;
+    let markup = r#"<html><head><template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></template></head><body><select id="pick" multiple data-bind-selected-keys="chosen" data-items="choices" data-item-template="choice"></select></body></html>"#;
     let mut mounts = Vec::new();
     for _ in 0..2 {
         let mut context = LoadContext::new(acacia_core::AssetId::new());

@@ -129,18 +129,18 @@
 </style>
 </head>
 <body>
-  <ui-template name="ui-debug-element-row">
+  <template name="ui-debug-element-row">
     <button id="ui-debug-element-row" class="ui-debug-row" data-item-key="$key" data-bind-class="$item.state" data-action="ui-debug-select" focusable="false">
       <label class="ui-debug-row-label" data-bind-text="$item.label"></label>
       <label class="ui-debug-row-flags" data-bind-text="$item.flags"></label>
     </button>
-  </ui-template>
-  <ui-template name="ui-debug-style-row">
+  </template>
+  <template name="ui-debug-style-row">
     <div id="ui-debug-style-row" class="ui-debug-style-row" data-item-key="$key" data-bind-class="$item.kind">
       <label class="ui-debug-prop" data-bind-text="$item.property"></label>
       <label class="ui-debug-val" data-bind-text="$item.value"></label>
     </div>
-  </ui-template>
+  </template>
   <div id="ui-live-debugger" class="ui-debug-root">
     <div class="ui-debug-toolbar">
       <button id="ui-debug-refresh" class="ui-debug-btn" data-action="ui-debug-refresh" focusable="false">Refresh</button>

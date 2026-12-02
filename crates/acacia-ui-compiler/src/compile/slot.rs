@@ -1,6 +1,6 @@
 //! Slots: where a component holds the content its use site writes.
 //!
-//! `<ui-slot>` marks the place, `<ui-fill>` supplies what stands there. Neither
+//! `<slot>` marks the place, `<ui-fill>` supplies what stands there. Neither
 //! reaches the compiled document: projected content is compiled where the slot
 //! stands, keeping the identity and provenance the author wrote and taking the
 //! projection path of the component that holds it.
@@ -94,7 +94,7 @@ impl DocumentBuilder<'_> {
         true
     }
 
-    /// Replace one `<ui-slot>` with what was projected into it, appending
+    /// Replace one `<slot>` with what was projected into it, appending
     /// whatever that compiles to to `out`.
     pub(crate) fn expand_slot(
         &mut self,

@@ -12,7 +12,7 @@ html, body { margin:0; padding:0; width:100%; height:100%; }
 .bar:hover { background-color:red; }
 .bar:nth-child(even) { border-top-width:1px; }
 .bar + .bar { color:green; }
-</style><ui-template name="bar"><div id="bar" class="bar" data-item-key="$key"></div></ui-template></head><body>
+</style><template name="bar"><div id="bar" class="bar" data-item-key="$key"></div></template></head><body>
 <div id="hierarchy"><span>Hierarchy</span></div>
 <div id="inspector"><span>Inspector</span></div>
 <div id="chart" data-items="frames" data-item-template="bar"></div>

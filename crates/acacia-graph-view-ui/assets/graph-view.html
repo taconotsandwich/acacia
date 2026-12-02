@@ -1,7 +1,7 @@
 <html>
 <head>
 <style>{{stylesheet}}</style>
-<ui-template name="group">
+<template name="group">
 <section class="graph-group" data-item-key="$key" data-acacia-id="item">
 <span data-bind-text="$item.label">
 </span>
@@ -22,8 +22,8 @@
 </span>
 </div>
 </section>
-</ui-template>
-<ui-template name="edge">
+</template>
+<template name="edge">
 <div class="graph-edge" data-item-key="$key" data-acacia-id="item">
 <span class="graph-wire-segment horizontal" data-acacia-id="wire-a">
 </span>
@@ -48,8 +48,8 @@
 </span>
 </div>
 </div>
-</ui-template>
-<ui-template name="note">
+</template>
+<template name="note">
 <aside class="graph-note" data-item-key="$key" data-acacia-id="item">
 <strong data-bind-text="$item.label">
 </strong>
@@ -72,8 +72,8 @@
 </span>
 </div>
 </aside>
-</ui-template>
-<ui-template name="element">
+</template>
+<template name="element">
 <div class="graph-element-frame" data-item-key="$key" data-acacia-id="item">
 <article class="graph-node" data-acacia-id="node" data-bind-visible="$item.node_visible">
 <header class="graph-node-header" data-acacia-id="header">
@@ -110,8 +110,8 @@
 </span>
 </div>
 </div>
-</ui-template>
-<ui-template name="variable">
+</template>
+<template name="variable">
 <button class="graph-variable" data-item-key="$key" data-acacia-id="item">
 <span data-bind-text="$item.label">
 </span>
@@ -134,7 +134,7 @@
 </span>
 </div>
 </button>
-</ui-template>
+</template>
 </head>
 <body>
 <main class="acacia-graph-view" data-acacia-id="surface" data-graph-surface="true">

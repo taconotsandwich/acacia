@@ -111,7 +111,7 @@ fn validate_library(path: &Path, source: &UiSourceDocument) -> Result<(), UiComp
                 let valid = match &node.kind {
                     UiSourceNodeKind::Text(text) => text.trim().is_empty(),
                     UiSourceNodeKind::Element(element) => {
-                        matches!(element.tag.as_str(), "ui-component" | "ui-template" | "style" | "link")
+                        matches!(element.tag.as_str(), "ui-component" | "template" | "style" | "link")
                     }
                 };
                 if !valid {

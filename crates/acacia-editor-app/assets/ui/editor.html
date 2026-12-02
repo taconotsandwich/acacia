@@ -1,13 +1,13 @@
 <html>
 <head><link rel="ui-component" href="pose_preview.html"><link rel="ui-component" href="retarget.html"><link rel="ui-component" href="montage.html"><link rel="ui-component" href="timeline_details.html"><link rel="ui-component" href="motion_database.html"><link rel="ui-component" href="ik.html"><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="animation.css"><link rel="stylesheet" href="icons.css"></head>
 <body>
-  <ui-template name="declared-tool">
+  <template name="declared-tool">
     <button id="declared-tool" data-action="viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" data-bind-visible="$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" data-bind-class="$item.builtin-icon" data-bind-visible="$item.builtin"></div><ui-use component="bound-tooltip" text="$item.label"></ui-use></button>
-  </ui-template>
-  <ui-template name="notification">
+  </template>
+  <template name="notification">
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" data-bind-text="$item.message"></label><div class="notification-slack"></div></button>
-  </ui-template>
-  <ui-template name="timeline-track">
+  </template>
+  <template name="timeline-track">
     <div id="timeline-track-row" class="timeline-track-row" data-item-key="$key" data-bind-class="$item.class">
       <div class="timeline-track-gutter">
         <div class="timeline-track-labels"><label id="timeline-track-name" data-bind-text="$item.name"></label><label class="timeline-caption" data-bind-text="$item.type"></label><label class="timeline-caption" data-bind-text="$item.binding"></label></div>
@@ -17,37 +17,37 @@
       <button id="timeline-track-select" class="timeline-track-select" data-action="timeline-track-select" focusable="false" accessibility-label="Select track"></button>
       <div class="timeline-track-selected" data-bind-visible="$item.selected"></div>
     </div>
-  </ui-template>
-  <ui-template name="timeline-tick">
+  </template>
+  <template name="timeline-tick">
     <div id="timeline-tick" class="timeline-tick" data-item-key="$key"><label data-bind-text="$item.label"></label></div>
-  </ui-template>
-  <ui-template name="timeline-clip">
+  </template>
+  <template name="timeline-clip">
     <div id="timeline-clip" class="timeline-clip" data-item-key="$key" data-bind-class="$item.class">
       <button id="timeline-clip-body" class="timeline-clip-body" data-bind-text="$item.label" focusable="false"></button>
       <button id="timeline-clip-start" class="timeline-clip-grip start" focusable="false" data-bind-visible="$item.trimmable" accessibility-label="Trim clip start"></button>
       <button id="timeline-clip-end" class="timeline-clip-grip end" focusable="false" data-bind-visible="$item.trimmable" accessibility-label="Trim clip end"></button>
     </div>
-  </ui-template>
-  <ui-template name="animation-lane">
+  </template>
+  <template name="animation-lane">
     <div id="animation-lane" class="animation-lane" data-item-key="$key">
       <div class="animation-property"><label data-bind-text="$item.group"></label><label class="animation-property-name" data-bind-text="$item.name"></label><label data-bind-text="$item.summary"></label></div>
       <div class="animation-lane-line"></div>
     </div>
-  </ui-template>
-  <ui-template name="animation-output">
+  </template>
+  <template name="animation-output">
     <div class="animation-output" data-item-key="$key">
       <label class="animation-output-label" data-bind-text="$item.label"></label>
       <label id="animation-output-value" class="animation-output-value" data-bind-text="$item.value"></label>
     </div>
-  </ui-template>
-  <ui-template name="animation-key">
+  </template>
+  <template name="animation-key">
     <div id="animation-key-span" class="animation-key-span" data-item-key="$key" data-bind-class="$item.class">
       <div id="animation-key-marker" class="animation-key-marker" data-bind-class="$item.problem-class"></div>
       <label class="animation-key-value" data-bind-visible="$item.selected" data-bind-text="$item.value"></label>
       <button id="animation-key" class="animation-key-hit" data-action="animation-select-key" data-bind-text="$item.label"></button>
     </div>
-  </ui-template>
-  <ui-template name="node-row">
+  </template>
+  <template name="node-row">
     <div id="hierarchy-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key" data-drop="asset">
       <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" context-menu="none" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"><ui-use component="bound-tooltip" text="$item.chevron-tooltip" offset="3"></ui-use></div></div>
       <ui-use component="bound-tooltip" text="$item.tooltip" align="start" offset="3" variant="row-tip"></ui-use>
@@ -59,11 +59,11 @@
       <div id="hierarchy-drop-before" class="hierarchy-drop before" data-bind-visible="$item.drop-before"></div>
       <div id="hierarchy-drop-after" class="hierarchy-drop after" data-bind-visible="$item.drop-after"></div>
     </div>
-  </ui-template>
-  <ui-template name="folder-row">
+  </template>
+  <template name="folder-row">
     <div id="folder-row" class="folder-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key"><label class="folder-name" data-bind-class="$item.indent" data-bind-text="$item.name"></label><label class="folder-count" data-bind-text="$item.count"></label></div>
-  </ui-template>
-  <ui-template name="structure-row">
+  </template>
+  <template name="structure-row">
     <div id="structure-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key">
       <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="structure-disclosure" class="hierarchy-disclosure" context-menu="none" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"><ui-use component="bound-tooltip" text="$item.chevron-tooltip" offset="3"></ui-use></div></div>
       <ui-use component="bound-tooltip" text="$item.tooltip" align="start" offset="3" variant="row-tip"></ui-use>
@@ -73,8 +73,8 @@
       <div class="hierarchy-drop before" data-bind-visible="$item.drop-before"></div>
       <div class="hierarchy-drop after" data-bind-visible="$item.drop-after"></div>
     </div>
-  </ui-template>
-  <ui-template name="asset-row">
+  </template>
+  <template name="asset-row">
     <button id="asset-entry" class="asset-entry" focusable="false" data-bind-class="$item.class" data-item-key="$key" data-action="select-asset-entry" data-drag="asset">
       <div id="asset-thumbnail" class="asset-thumbnail"><div class="asset-icon" data-bind-class="$item.icon"></div><img id="asset-thumbnail-image" class="asset-thumbnail-image"></div>
       <label class="asset-name" data-bind-text="$item.name"></label>
@@ -84,8 +84,8 @@
       <ui-use component="bound-tooltip" text="$item.tooltip" offset="3"></ui-use>
       <ui-use component="bound-tooltip" text="$item.list-tooltip" align="start" offset="3" variant="inset-tip"></ui-use>
     </button>
-  </ui-template>
-  <ui-template name="inspector-row">
+  </template>
+  <template name="inspector-row">
     <div class="inspector-row" data-item-key="$key" data-bind-class="$item.kind" focusable="false">
       <div id="field-header" class="inspector-section" data-bind-visible="$item.section" data-bind-class="$item.header">
         <div class="field-accent" data-bind-visible="$item.accent"></div>
@@ -176,8 +176,8 @@
       </div>
       <div id="field-gui" class="field-gui" data-bind-visible="$item.component-gui"></div>
     </div>
-  </ui-template>
-  <ui-template name="field-option">
+  </template>
+  <template name="field-option">
     <button id="field-option" class="picker-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state">
       <div class="picker-indent" data-bind-class="$item.depth"></div>
       <div class="picker-chevron" data-bind-visible="$item.folder"><img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed"><img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded"></div>
@@ -185,50 +185,50 @@
       <label class="picker-name" data-bind-text="$item.name"></label>
       <label class="picker-path" data-bind-text="$item.path"></label>
     </button>
-  </ui-template>
-  <ui-template name="component-option">
+  </template>
+  <template name="component-option">
     <button id="component-option" class="component-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state" focusable="false">
       <div id="component-option-icon" class="component-option-icon"><div id="component-option-icon-default" class="asset-icon" data-bind-class="$item.icon"></div><img id="component-option-icon-image"></div>
       <label class="component-option-name" data-bind-text="$item.name"></label>
       <label class="component-option-path" data-bind-text="$item.path"></label>
       <label class="component-option-badge">Add</label>
     </button>
-  </ui-template>
-  <ui-template name="dock-tab">
+  </template>
+  <template name="dock-tab">
     <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" focusable="true" tab-index="0">
       <label id="dock-tab-title" data-bind-class="$item.size" data-bind-text="$item.title"></label>
       <ui-use component="bound-tooltip" text="$item.tooltip" align="start" variant="inset-tip"></ui-use>
     </div>
-  </ui-template>
-  <ui-template name="dock-leaf">
+  </template>
+  <template name="dock-leaf">
     <div id="dock-leaf" class="dock-leaf" data-item-key="$key" data-bind-class="$item.class">
       <label id="dock-leaf-empty" class="dock-leaf-empty" data-bind-visible="$item.empty">Drop panels here</label>
     </div>
-  </ui-template>
-  <ui-template name="dock-extension">
+  </template>
+  <template name="dock-extension">
     <div id="dock-extension" class="dock-extension" data-item-key="$key" focusable="true" tab-index="0">
       <label data-bind-text="$item.id"></label>
       <label id="dock-extension-error" class="dock-extension-error" data-bind-text="$item.error" data-bind-visible="$item.failed"></label>
     </div>
-  </ui-template>
-  <ui-template name="viewport-overlay">
+  </template>
+  <template name="viewport-overlay">
     <div id="viewport-overlay" class="viewport-overlay" data-item-key="$key" data-bind-visible="$item.shown">
       <label class="viewport-overlay-title" data-bind-text="$item.title"></label>
       <div id="viewport-overlay-content" class="viewport-overlay-content" data-bind-visible="$item.has-content"></div>
     </div>
-  </ui-template>
-  <ui-template name="dock-splitter">
+  </template>
+  <template name="dock-splitter">
     <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" data-item-key="$key" focusable="false">
       <div class="dock-splitter-bar"></div>
       <div class="dock-splitter-grip"></div>
       <ui-use component="tooltip" text="Drag to resize panels" side="right" offset="-4" variant="vertical-tip"></ui-use>
       <ui-use component="tooltip" text="Drag to resize panels" offset="-4" variant="horizontal-tip"></ui-use>
     </div>
-  </ui-template>
-  <ui-template name="project-template">
+  </template>
+  <template name="project-template">
     <button class="project-template" data-item-key="$key" data-bind-class="$item.class" data-action="new-project-template" focusable="false"><label class="template-size" data-bind-text="$item.label"></label><label class="template-label" data-bind-text="$item.label"></label></button>
-  </ui-template>
-  <ui-template name="menu-row">
+  </template>
+  <template name="menu-row">
     <div id="menu-row" class="menu-row" data-item-key="$key">
       <div class="menu-separator" data-bind-visible="$item.separator"></div>
       <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
@@ -238,7 +238,7 @@
         <img class="menu-arrow" src="project://assets/ui/icons/menu-arrow.png" data-bind-visible="$item.submenu">
       </button>
     </div>
-  </ui-template>
+  </template>
   <div id="editor" data-bind-class="editor-class" tab-index="-1">
     <div class="menu-bar" data-bind-class="menu-bar-class" data-bind-visible="authored-menu-bar">
       <button id="menu-file-open" data-action="menu-file-open" data-bind-text="menu-file" focusable="false"></button>

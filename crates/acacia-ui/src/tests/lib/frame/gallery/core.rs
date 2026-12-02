@@ -198,7 +198,7 @@ pub(super) fn draw_lists() {
     acacia_ui_draw::test_support::draw_list::a_draw_list_paints_its_shapes_in_order_and_its_text_over_them();
     acacia_ui_draw::test_support::draw_list::draw_list_text_follows_the_element_font();
     acacia_ui_draw::test_support::draw_list::an_empty_list_clears_what_the_element_drew();
-    acacia_ui_mount::test_support::systems::draw_list::only_a_ui_draw_element_takes_a_list_it_can_draw();
+    acacia_ui_mount::test_support::systems::draw_list::only_a_canvas_element_takes_a_list_it_can_draw();
     let (world, entity) = input_canvas(r#"<html><body><canvas id="c"></canvas></body></html>"#, 100, 100);
     let node = node_index(&world, entity, "#c");
     assert_eq!(
@@ -377,7 +377,7 @@ pub(super) fn components() {
 }
 
 pub(super) fn slots() {
-    let markup = r#"<html><head><ui-component name="card"><header><ui-slot name="heading"><label>Fallback</label></ui-slot></header><section><ui-slot></ui-slot></section></ui-component></head><body><ui-use component="card"><p id="body">Body</p><ui-fill slot="heading"><h1 id="heading">Heading</h1></ui-fill></ui-use></body></html>"#;
+    let markup = r#"<html><head><ui-component name="card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></ui-component></head><body><ui-use component="card"><p id="body">Body</p><ui-fill slot="heading"><h1 id="heading">Heading</h1></ui-fill></ui-use></body></html>"#;
     let (world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let heading = state.dom().query_selector("header > h1").unwrap();

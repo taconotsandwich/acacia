@@ -820,7 +820,6 @@ crates/acacia-ui-compiler/src/tests/compile/component.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/panels.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/select.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/slot.rs	-	1
-crates/acacia-ui-compiler/src/tests/compile/table.rs	-	1
 crates/acacia-ui-compiler/src/tests/source/composition.rs	-	2
 crates/acacia-ui-draw/src/tests/lib/retained_collections/cache.rs	-	1
 crates/acacia-ui-draw/src/tests/lib/retained_collections/revisions.rs	-	1

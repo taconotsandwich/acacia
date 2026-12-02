@@ -29,4 +29,63 @@ fn table_fractional_columns_resize_with_the_viewport() {
     assert_eq!(state.layout_rect(state.resolve(header).unwrap()).unwrap().width, 280.0);
 }
 
+#[test]
+fn static_html_table_lays_out_sections_colspan_and_rowspan_via_grid() {
+    let markup = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; }
+        table { width: 200px; }
+        #side { width: 80px; }
+        #banner, #f1, #f2 { height: 20px; }
+        #a, #b { height: 30px; }
+    </style></head><body>
+        <table id="t">
+            <tfoot><tr id="f-row"><td id="f1">F1</td><td id="f2">F2</td></tr></tfoot>
+            <thead><tr id="h-row"><th id="banner" colspan="2">Banner</th></tr></thead>
+            <tbody>
+                <tr id="r1"><td id="side" rowspan="2">Side</td><td id="a">A</td></tr>
+                <tr id="r2"><td id="b">B</td></tr>
+            </tbody>
+        </table>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 300);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let rect = |id: &str| {
+        let handle = state.element_handle(id).unwrap();
+        state.layout_rect(state.resolve(handle).unwrap()).unwrap()
+    };
+
+    let banner = rect("banner");
+    let side = rect("side");
+    let a = rect("a");
+    let b = rect("b");
+    let f1 = rect("f1");
+    let f2 = rect("f2");
+
+    assert_eq!(banner.y, 0.0, "thead renders before tbody and tfoot");
+    assert_eq!(banner.width, 200.0, "colspan=2 spans both columns");
+    assert_eq!(side.x, 0.0);
+    assert_eq!(side.y, 20.0);
+    assert_eq!(side.width, 80.0);
+    assert_eq!(side.height, 60.0, "rowspan=2 spans rows r1 and r2");
+    assert_eq!(a.x, 80.0);
+    assert_eq!(a.y, 20.0);
+    assert_eq!(a.width, 120.0);
+    assert_eq!(b.x, 80.0, "row r2 skips column occupied by rowspan");
+    assert_eq!(b.y, 50.0);
+    assert_eq!(b.width, 120.0);
+    assert_eq!(f1.y, 80.0, "tfoot renders after tbody regardless of source order");
+    assert_eq!(f1.width, 80.0, "footer aligns with column 0 width");
+    assert_eq!(f2.x, 80.0);
+    assert_eq!(f2.width, 120.0, "footer aligns with column 1 width");
+
+    let r2 = rect("r2");
+    assert_eq!(r2.y, 50.0);
+    assert_eq!(r2.height, 30.0);
+    assert_eq!(r2.width, 200.0);
+}
+
 use crate::test_support::systems::table::{MARKUP, fill, key, record};

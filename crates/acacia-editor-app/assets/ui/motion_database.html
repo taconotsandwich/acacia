@@ -10,24 +10,24 @@
 .motion-database-item { display: flex; flex-direction: column; flex-shrink: 0; border-bottom-width: 1px; border-style: solid; border-color: #343434; padding: 4px 0; }
 .motion-database-heading { flex-shrink: 0; color: #9a9a9a; font-size: 11px; padding-top: 4px; }
 </style></head><body>
-<ui-template name="motion-database-bone">
+<template name="motion-database-bone">
   <div class="motion-database-item" data-item-key="$key">
     <div class="motion-database-row"><label>Bone</label><button id="motion-database-bone" class="flat-button motion-database-asset" data-action="motion-database-bone" data-bind-text="$item.name" focusable="false"></button><button id="motion-database-bone-remove" class="flat-button destructive" data-action="motion-database-bone-remove" focusable="false">Remove</button></div>
     <label id="motion-database-bone-issue" class="motion-database-issue" data-bind-visible="$item.has-issue" data-bind-text="$item.issue"></label>
   </div>
-</ui-template>
-<ui-template name="motion-database-trajectory-time">
+</template>
+<template name="motion-database-trajectory-time">
   <div class="motion-database-row" data-item-key="$key"><label>Seconds ahead</label><input id="motion-database-trajectory-time" accessibility-label="Trajectory time" data-bind-value="$item.time"><button id="motion-database-trajectory-remove" class="flat-button destructive" data-action="motion-database-trajectory-remove" focusable="false">Remove</button></div>
-</ui-template>
-<ui-template name="motion-database-clip">
+</template>
+<template name="motion-database-clip">
   <div class="motion-database-item" data-item-key="$key">
     <div class="motion-database-row"><button id="motion-database-clip" class="flat-button motion-database-asset" data-action="motion-database-clip" data-bind-text="$item.clip" focusable="false"></button><button id="motion-database-map" class="flat-button motion-database-asset" data-action="motion-database-map" data-bind-text="$item.map" focusable="false"></button><button id="motion-database-clip-remove" class="flat-button destructive" data-action="motion-database-clip-remove" focusable="false">Remove</button></div>
     <label id="motion-database-clip-issue" class="motion-database-issue" data-bind-visible="$item.has-issue" data-bind-text="$item.issue"></label>
   </div>
-</ui-template>
-<ui-template name="motion-database-candidate">
+</template>
+<template name="motion-database-candidate">
   <div data-item-key="$key"><label id="motion-database-candidate" class="motion-database-status" data-bind-text="$item.label"></label></div>
-</ui-template>
+</template>
 <ui-component name="motion-database-new">
   <div class="motion-database-row motion-database-new" data-bind-visible="motion-database-closed"><input id="motion-database-create-name" placeholder="Database name" data-bind-value="motion-database-create-name"><button id="motion-database-create" class="flat-button" data-action="motion-database-create" focusable="false">Create database</button><button id="motion-database-load" class="flat-button" data-action="motion-database-load" data-bind-visible="motion-database-selected" focusable="false">Open selected database</button></div>
 </ui-component>

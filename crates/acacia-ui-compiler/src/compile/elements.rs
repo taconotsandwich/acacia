@@ -136,12 +136,11 @@ impl DocumentBuilder<'_> {
             self.record_package_element(&entry, id);
         }
 
+        let is_virtual_table = element.tag == "table"
+            && (element.attribute(ITEMS_ATTRIBUTE).is_some() || element.attribute(ITEM_TEMPLATE_ATTRIBUTE).is_some());
         let mut compiled = self.compile_attributes(element, index, id, range);
-        let header = (element.tag == "table-view").then(|| self.compile_table_header(source, index, id, range));
         let options = (element.tag == "select").then(|| self.compile_select(source, index, id, range, &mut compiled));
-        let children = options
-            .or(header)
-            .map_or_else(|| self.compile_children(source, index, id), |popup| vec![popup]);
+        let children = options.map_or_else(|| self.compile_children(source, index, id), |popup| vec![popup]);
         let slot = text_slot(&children, &self.nodes);
         if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
             node.dom_id = compiled.dom_id;
@@ -159,8 +158,8 @@ impl DocumentBuilder<'_> {
         self.validate_panel(id, range);
         self.record_bindings(element, id, slot.is_some(), range);
         self.record_collection_view(element, options.unwrap_or(id), range);
-        if let Some(header) = header {
-            self.record_table(id, header, range);
+        if is_virtual_table {
+            self.record_table(id, range);
         }
         id
     }
@@ -238,7 +237,7 @@ impl DocumentBuilder<'_> {
                     compiled.attributes.push(CompiledAttribute { name, value });
                 }
                 LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, index, id, range),
-                ITEMS_ATTRIBUTE | ITEM_TEMPLATE_ATTRIBUTE => {}
+                ITEM_TEMPLATE_ATTRIBUTE => {}
                 ITEM_KEY_ATTRIBUTE => {
                     // A key names one record, so it belongs on the element a
                     // record is projected as and nowhere else. The template's

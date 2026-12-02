@@ -3,7 +3,7 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.UI;
 
-/// <summary>What one item of a <c>ui-draw</c> element's draw list paints.</summary>
+/// <summary>What one item of a <c>canvas</c> element's draw list paints.</summary>
 public enum UiDrawKind : uint
 {
     /// <summary>An SVG path, filled and then stroked.</summary>
@@ -15,7 +15,7 @@ public enum UiDrawKind : uint
 }
 
 /// <summary>
-/// One item a script draws into a <c>ui-draw</c> element, in the element's own
+/// One item a script draws into a <c>canvas</c> element, in the element's own
 /// pixels from the top left of its border box. Colours are straight-alpha sRGB,
 /// as a style colour is.
 /// </summary>
@@ -92,7 +92,7 @@ public readonly record struct UiDrawItem(
 public sealed partial class UiPresentation
 {
     /// <summary>
-    /// Replace everything the <c>ui-draw</c> element <paramref name="element"/> draws with
+    /// Replace everything the <c>canvas</c> element <paramref name="element"/> draws with
     /// <paramref name="items"/>. Shapes paint in order and text paints over them; the element keeps
     /// the list until the next replacement, and an empty list draws nothing.
     /// </summary>

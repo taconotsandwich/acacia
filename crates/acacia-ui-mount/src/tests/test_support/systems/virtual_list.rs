@@ -12,8 +12,8 @@ pub fn markup(policy: &str) -> String {
     html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     list-view {{ width: 200px; height: 100px; }}
     .row {{ height: 40px; }}
-    </style><ui-template name="row"><div id="row" class="row" data-item-key="$key">
-    <span id="position" data-bind-text="$index"></span></div></ui-template></head><body>
+    </style><template name="row"><div id="row" class="row" data-item-key="$key">
+    <span id="position" data-bind-text="$index"></span></div></template></head><body>
     <list-view id="list" data-items="rows" data-item-template="row" {policy}></list-view>
     </body></html>"#
     )

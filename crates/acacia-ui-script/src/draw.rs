@@ -1,4 +1,4 @@
-//! Replacing a `<ui-draw>` element's draw list from its wire records.
+//! Replacing a `<canvas>` element's draw list from its wire records.
 
 use acacia_core::Color;
 use acacia_ui_api::{UiCommandDrawList, UiCommandError, UiDrawRecord};

@@ -7,11 +7,11 @@ use super::{body_children, compile, document, kinds};
 use crate::diagnostic::UiCompileErrorKind;
 
 /// A template whose root carries a key and whose label reads a field.
-const ROW: &str = "<ui-template name=\"row\">\
+const ROW: &str = "<template name=\"row\">\
      <div data-item-key=\"$key\" class=\"row\">\
      <label data-bind-text=\"$item.label\"></label>\
      </div>\
-     </ui-template>";
+     </template>";
 
 /// The element that repeats `ROW`.
 const LIST: &str = "<div data-items=\"rows\" data-item-template=\"row\"></div>";
@@ -54,7 +54,7 @@ fn virtual_list_configuration_is_typed_and_rejects_invalid_extents() {
 #[test]
 fn template_local_ids_are_scoped_to_their_definition() {
     let compiled = compile(&document(
-        "<ui-template name=\"a\"><div data-item-key=\"$key\" data-acacia-id=\"row\"></div></ui-template><ui-template name=\"b\"><div data-item-key=\"$key\" data-acacia-id=\"row\"></div></ui-template>",
+        "<template name=\"a\"><div data-item-key=\"$key\" data-acacia-id=\"row\"></div></template><template name=\"b\"><div data-item-key=\"$key\" data-acacia-id=\"row\"></div></template>",
         "<div data-acacia-id=\"row\"></div>",
     )).expect("each template and the document have their own identity scope");
     assert!(CompiledUiDocument::from_bytes(&compiled.to_bytes()).is_ok());
@@ -91,12 +91,12 @@ fn a_template_compiles_once_where_the_document_root_does_not_reach_it() {
 
 #[test]
 fn a_template_binding_reads_a_field_a_key_or_a_position() {
-    let markup = "<ui-template name=\"row\">\
+    let markup = "<template name=\"row\">\
          <div data-item-key=\"$key\" data-bind-class=\"$key\">\
          <label data-bind-text=\"$item.label\"></label>\
          <span data-bind-text=\"$index\"></span>\
          </div>\
-         </ui-template>";
+         </template>";
     let compiled = compile(&document(markup, LIST)).expect("the document compiles");
 
     let label = UiCollectionFieldId::from_name("label");
@@ -122,12 +122,12 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
 
 #[test]
 fn one_field_carries_one_kind_across_every_template_that_reads_it() {
-    let markup = "<ui-template name=\"row\">\
+    let markup = "<template name=\"row\">\
          <div data-item-key=\"$key\">\
          <label data-bind-text=\"$item.label\"></label>\
          <input type=\"checkbox\" data-bind-checked=\"$item.label\">\
          </div>\
-         </ui-template>";
+         </template>";
     let errors = compile(&document(markup, LIST)).expect_err("one name cannot carry two kinds");
 
     assert_eq!(
@@ -142,11 +142,11 @@ fn one_field_carries_one_kind_across_every_template_that_reads_it() {
 
 #[test]
 fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
-    let markup = "<ui-template name=\"row\">\
+    let markup = "<template name=\"row\">\
          <div data-item-key=\"$key\">\
          <input type=\"range\" data-bind-value=\"$key\">\
          </div>\
-         </ui-template>";
+         </template>";
     let errors = compile(&document(markup, LIST)).expect_err("a key is not a number");
 
     assert_eq!(
@@ -161,11 +161,11 @@ fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
 
 #[test]
 fn a_declared_slot_name_inside_a_template_is_refused() {
-    let markup = "<ui-template name=\"row\">\
+    let markup = "<template name=\"row\">\
          <div data-item-key=\"$key\">\
          <label data-bind-text=\"title\"></label>\
          </div>\
-         </ui-template>";
+         </template>";
     let errors = compile(&document(markup, LIST)).expect_err("a template reads the record");
 
     assert_eq!(
@@ -193,11 +193,11 @@ fn a_record_reference_outside_a_template_is_refused() {
 
 #[test]
 fn an_unknown_reference_says_what_a_template_can_read() {
-    let markup = "<ui-template name=\"row\">\
+    let markup = "<template name=\"row\">\
          <div data-item-key=\"$key\">\
          <label data-bind-text=\"$row\"></label>\
          </div>\
-         </ui-template>";
+         </template>";
     let errors = compile(&document(markup, LIST)).expect_err("$row reads nothing");
 
     assert_eq!(
@@ -239,7 +239,7 @@ fn an_element_cannot_repeat_a_template_no_document_declares() {
 #[test]
 fn a_template_states_its_identity_on_its_root_and_only_there() {
     let missing = compile(&document(
-        "<ui-template name=\"row\"><div><label></label></div></ui-template>",
+        "<template name=\"row\"><div><label></label></div></template>",
         LIST,
     ))
     .expect_err("a record needs a key");
@@ -249,11 +249,11 @@ fn a_template_states_its_identity_on_its_root_and_only_there() {
     );
 
     let inner = compile(&document(
-        "<ui-template name=\"row\">\
+        "<template name=\"row\">\
          <div data-item-key=\"$key\">\
          <label data-item-key=\"$key\"></label>\
          </div>\
-         </ui-template>",
+         </template>",
         LIST,
     ))
     .expect_err("only the root stands for a record");
@@ -266,7 +266,7 @@ fn a_template_states_its_identity_on_its_root_and_only_there() {
 
 #[test]
 fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
-    let empty = compile(&document("<ui-template name=\"row\"></ui-template>", LIST))
+    let empty = compile(&document("<template name=\"row\"></template>", LIST))
         .expect_err("a template with no element projects nothing");
     assert_eq!(
         kinds(&empty),
@@ -277,10 +277,10 @@ fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
     );
 
     let many = compile(&document(
-        "<ui-template name=\"row\">\
+        "<template name=\"row\">\
          <div data-item-key=\"$key\"></div>\
          <div data-item-key=\"$key\"></div>\
-         </ui-template>",
+         </template>",
         LIST,
     ))
     .expect_err("a record is one element, not two");
@@ -298,9 +298,9 @@ fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
 
 #[test]
 fn a_template_does_not_project_a_collection_of_its_own() {
-    let markup = "<ui-template name=\"row\">\
+    let markup = "<template name=\"row\">\
          <div data-item-key=\"$key\" data-items=\"inner\" data-item-template=\"row\"></div>\
-         </ui-template>";
+         </template>";
     let errors = compile(&document(markup, LIST)).expect_err("a template repeats nothing itself");
 
     assert_eq!(kinds(&errors), [UiCompileErrorKind::CollectionInsideTemplate]);
@@ -325,8 +325,8 @@ fn a_collection_name_must_be_an_identity() {
 #[test]
 fn a_template_is_declared_once() {
     let errors = compile(&document(
-        "<ui-template name=\"row\"><div data-item-key=\"$key\"></div></ui-template>\
-         <ui-template name=\"row\"><span data-item-key=\"$key\"></span></ui-template>",
+        "<template name=\"row\"><div data-item-key=\"$key\"></div></template>\
+         <template name=\"row\"><span data-item-key=\"$key\"></span></template>",
         LIST,
     ))
     .expect_err("one name is one template");

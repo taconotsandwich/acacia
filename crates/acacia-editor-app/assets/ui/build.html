@@ -37,9 +37,9 @@
 .build-option:hover { background-color: #181818; }
 .build-option:active { background-color: #2b2b2b; }
 </style></head><body>
-<ui-template name="build-target-option">
+<template name="build-target-option">
   <button id="build-target-option" class="build-option" data-action="build-target-option" data-item-key="$key" data-bind-class="$item.state" focusable="false"><label data-bind-text="$item.label"></label></button>
-</ui-template>
+</template>
 <!-- Slint's BuildPanel: the platform combo, the profile chips, the last
      error, and the footer that starts a build. -->
 <ui-component name="build-panel">

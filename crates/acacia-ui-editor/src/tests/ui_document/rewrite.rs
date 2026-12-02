@@ -19,8 +19,8 @@ const COMPONENT: &str = r#"<html>
   <body>
     <ui-component name="row">
       <panel>
-        <ui-slot></ui-slot>
-        <ui-slot name="footer"></ui-slot>
+        <slot></slot>
+        <slot name="footer"></slot>
       </panel>
     </ui-component>
     <ui-use component="row">

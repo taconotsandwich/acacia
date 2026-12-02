@@ -227,7 +227,7 @@ button {width:40px;height:20px;}
 
     #[test]
     fn projected_split_fraction_and_expansion_follow_the_record_fields() {
-        let markup = r#"<html><head><ui-template name="row"><split-view id="split" data-item-key="$key" data-bind-value="$item.ratio" data-bind-expanded="$item.expanded"><panel></panel><panel></panel></split-view></ui-template></head><body><div id="list" data-items="rows" data-item-template="row"></div></body></html>"#;
+        let markup = r#"<html><head><template name="row"><split-view id="split" data-item-key="$key" data-bind-value="$item.ratio" data-bind-expanded="$item.expanded"><panel></panel><panel></panel></split-view></template></head><body><div id="list" data-items="rows" data-item-template="row"></div></body></html>"#;
         let (mut world, entity) = navigation_world(markup);
         let state = world
             .resource_mut::<UiDocumentStore>()

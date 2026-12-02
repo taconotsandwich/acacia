@@ -109,16 +109,16 @@
 .graph-plane-point { position: absolute; padding: 0; background-color: #eeeeee; border-width: 1px; border-style: solid; border-color: #050505; border-radius: 6px; pointer-events: box-only; }
 .graph-plane-label { position: absolute; left: 14px; top: -4px; width: 110px; height: 18px; line-height: 18px; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 </style></head><body>
-<ui-template name="graph-wire-row">
+<template name="graph-wire-row">
   <vector-path id="graph-wire" class="graph-wire" data-item-key="$key" data-bind-path="$item.path" data-bind-stroke-width="$item.stroke"></vector-path>
-</ui-template>
-<ui-template name="graph-backdrop-row">
+</template>
+<template name="graph-backdrop-row">
   <div id="graph-backdrop" class="graph-backdrop" data-item-key="$key" data-bind-class="$item.class">
     <label class="graph-backdrop-title" data-bind-text="$item.title"></label>
     <label class="graph-backdrop-text" data-bind-text="$item.description"></label>
   </div>
-</ui-template>
-<ui-template name="graph-item-row">
+</template>
+<template name="graph-item-row">
   <div id="graph-item" class="graph-item" data-item-key="$key">
     <button id="graph-node" class="graph-node" data-bind-visible="$item.graph-node">
       <div id="graph-node-header" class="graph-node-header"><label id="graph-node-title" class="graph-node-title" data-bind-text="$item.title"></label><label id="graph-node-kind" class="graph-node-kind" data-bind-text="$item.kind"></label></div>
@@ -150,26 +150,26 @@
       </div>
     </div>
   </div>
-</ui-template>
-<ui-template name="graph-variable-type-row">
+</template>
+<template name="graph-variable-type-row">
   <button id="graph-variable-add" class="flat-button" data-action="graph-variable-add" data-item-key="$key" focusable="false"><img src="project://assets/ui/icons/plus.png"><label data-bind-text="$item.label"></label><ui-use component="tooltip" text="Add a variable of this type"></ui-use></button>
-</ui-template>
-<ui-template name="graph-plane-point-row">
+</template>
+<template name="graph-plane-point-row">
   <button id="graph-plane-point" class="graph-plane-point" data-item-key="$key" focusable="false"><label class="graph-plane-label" data-bind-text="$item.label"></label></button>
-</ui-template>
-<ui-template name="graph-crumb-row">
+</template>
+<template name="graph-crumb-row">
   <div id="graph-crumb-item" class="graph-crumb-item" data-item-key="$key"><label class="graph-crumb-rule" data-bind-visible="$item.inner">/</label><button id="graph-crumb" class="flat-button graph-crumb" data-action="graph-crumb" data-bind-class="$item.class" focusable="false"><label data-bind-text="$item.label"></label></button></div>
-</ui-template>
-<ui-template name="graph-minimap-row">
+</template>
+<template name="graph-minimap-row">
   <div id="graph-minimap-node" class="graph-minimap-node" data-item-key="$key" data-bind-class="$item.class"></div>
-</ui-template>
-<ui-template name="graph-create-option-row">
+</template>
+<template name="graph-create-option-row">
   <button id="graph-create-option" class="graph-option" data-action="graph-create-option" data-item-key="$key" data-bind-class="$item.class" focusable="false"><label class="graph-option-label" data-bind-text="$item.label"></label><label class="graph-option-category" data-bind-text="$item.category"></label></button>
-</ui-template>
-<ui-template name="graph-enum-option-row">
+</template>
+<template name="graph-enum-option-row">
   <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" data-item-key="$key" data-bind-class="$item.class" default-focus="true"><label class="graph-option-label" data-bind-class="$item.tone" data-bind-text="$item.label"></label></button>
-</ui-template>
-<ui-template name="graph-context-row">
+</template>
+<template name="graph-context-row">
   <div id="menu-row" class="menu-row" data-item-key="$key">
     <div class="menu-separator" data-bind-visible="$item.separator"></div>
     <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
@@ -178,7 +178,7 @@
       <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
     </button>
   </div>
-</ui-template>
+</template>
 <ui-component name="graph-panel">
   <div id="graph-panel" class="panel" focusable="true" tab-index="-1">
     <div class="graph-toolbar">

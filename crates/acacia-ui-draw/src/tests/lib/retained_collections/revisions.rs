@@ -212,7 +212,7 @@ html,body { margin:0; width:100%; height:100%; }
 #line { width:100%; font-size:16px; line-height:20px; }
 #edge.wide { padding-left:20px; border-right-width:3px; }
 #box { display: inline-block; width:20px; height:20px; } #box.wide { width:80px; height:40px; }
-</style><ui-template name="bar"><div id="bar" data-item-key="$key"></div></ui-template>
+</style><template name="bar"><div id="bar" data-item-key="$key"></div></template>
 </head><body><div id="line">before <span id="edge">middle words</span><div id="box"></div> after</div>
 <div id="chart" data-items="frames" data-item-template="bar"></div></body></html>"#;
 

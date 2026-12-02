@@ -13,7 +13,7 @@ const ROW: &str = "<ui-component name=\"row\">\
 
 /// A component whose text a binding writes and a use site fills.
 const CAPTION: &str = "<ui-component name=\"caption\">\
-     <label data-bind-text=\"score\"><ui-slot></ui-slot></label>\
+     <label data-bind-text=\"score\"><slot></slot></label>\
      </ui-component>";
 
 /// The text one element's writable slot holds.
@@ -111,7 +111,7 @@ fn an_identity_a_body_declares_twice_is_reported_once() {
 #[test]
 fn projected_content_cannot_reclaim_an_identity_the_component_declared() {
     let definition = "<ui-component name=\"card\">\
-         <div data-acacia-id=\"tag\"><ui-slot></ui-slot></div>\
+         <div data-acacia-id=\"tag\"><slot></slot></div>\
          </ui-component>";
     let errors = compile(&document(
         definition,

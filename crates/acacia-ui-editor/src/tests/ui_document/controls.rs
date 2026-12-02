@@ -19,8 +19,8 @@ const COMPONENTS: &str = r#"<html>
       <ui-param name="count" type="number"></ui-param>
       <panel>
         <label>$caption</label>
-        <ui-slot></ui-slot>
-        <ui-slot name="footer"></ui-slot>
+        <slot></slot>
+        <slot name="footer"></slot>
       </panel>
     </ui-component>
     <ui-use component="row" count="3">

@@ -176,7 +176,7 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
 fn keyed_locators_follow_reorder_and_reject_removed_items() {
     let markup = r#"<html><head><style>
 html, body {margin: 0; padding: 0;} list-view {width: 200px; height: 100px;} input {width: 24px; height: 24px;}
-</style><ui-template name="row"><div data-item-key="$key"><input id="choice" type="checkbox"></div></ui-template></head>
+</style><template name="row"><div data-item-key="$key"><input id="choice" type="checkbox"></div></template></head>
 <body><list-view id="list" data-items="rows" data-item-template="row" item-height="30"></list-view></body></html>"#;
     let (mut world, aliases) = fixture_markup(1.0, markup);
     let canvas = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();

@@ -516,7 +516,7 @@ fn is_replaced_or_control(tag: &str) -> bool {
         "img"
             | "video"
             | "vector-path"
-            | "ui-draw"
+            | "canvas"
             | "input-prompt"
             | "button"
             | "input"
@@ -630,7 +630,8 @@ fn child_has_significant_inline(view: MountedDom<'_>, child: u32) -> bool {
 }
 
 fn is_virtual_collection_container(view: MountedDom<'_>, node: u32) -> bool {
-    matches!(view.node(node).tag.as_str(), "list-view" | "tree-view" | "table-view")
+    matches!(view.node(node).tag.as_str(), "list-view" | "tree-view")
+        || (view.node(node).tag == "table" && view.value(node, "data-items").is_some())
 }
 
 fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> Option<SplitPlan> {

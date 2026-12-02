@@ -420,6 +420,35 @@ impl LayoutTree {
         }
     }
 
+    /// The direct layout parent of `node`, when attached to one.
+    pub fn parent(&self, node: taffy::NodeId) -> Option<taffy::NodeId> {
+        self.node(node).parent
+    }
+
+    /// Record derived border-box bounds for a structural wrapper (such as `<tr>`
+    /// or `<tbody>`) whose cells are laid out directly under an ancestor grid.
+    pub fn set_wrapper_layout(&mut self, node: taffy::NodeId, rect: Rect) {
+        let layout = taffy::Layout {
+            order: 0,
+            location: taffy::Point { x: rect.x, y: rect.y },
+            size: taffy::Size {
+                width: rect.width,
+                height: rect.height,
+            },
+            ..Default::default()
+        };
+        let previous = self.final_layout(node);
+        let differed = previous.location != layout.location
+            || previous.size != layout.size
+            || previous.border != layout.border
+            || previous.padding != layout.padding;
+        self.rounded.insert(node, layout);
+        self.node_mut(node).final_layout = layout;
+        if differed {
+            self.changed.insert(node);
+        }
+    }
+
     /// The children of `node`, in layout order.
     pub fn children(&self, node: taffy::NodeId) -> Vec<taffy::NodeId> {
         self.node(node).children.clone()

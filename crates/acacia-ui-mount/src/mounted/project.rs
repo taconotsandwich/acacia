@@ -170,7 +170,16 @@ impl MountedUiInstance {
                 .tables
                 .iter()
                 .find(|table| table.view == element)
-                .and_then(|table| self.nodes[table.header as usize].taffy_node)
+                .and_then(|table| {
+                    let header = self
+                        .dom
+                        .nodes
+                        .get(table.header as usize)
+                        .and_then(|node| node.parent)
+                        .filter(|&parent| self.dom.nodes[parent as usize].tag == "thead")
+                        .unwrap_or(table.header);
+                    self.nodes[header as usize].taffy_node
+                })
                 .map(|header| self.layout_tree.layout(header).height + gap)
                 .unwrap_or(0.0);
             let geometry = geometry.unwrap_or(ProjectionGeometry { viewport, gap, origin });

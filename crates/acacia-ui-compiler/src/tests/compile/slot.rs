@@ -5,14 +5,14 @@ use crate::diagnostic::UiCompileErrorKind;
 
 /// A component with one unnamed slot.
 const CARD: &str = "<ui-component name=\"card\">\
-     <div class=\"card\"><ui-slot></ui-slot></div>\
+     <div class=\"card\"><slot></slot></div>\
      </ui-component>";
 
 /// A component with a named slot and a default one.
 const PANEL: &str = "<ui-component name=\"panel\">\
      <div class=\"panel\">\
-     <header><ui-slot name=\"head\"></ui-slot></header>\
-     <section><ui-slot></ui-slot></section>\
+     <header><slot name=\"head\"></slot></header>\
+     <section><slot></slot></section>\
      </div>\
      </ui-component>";
 
@@ -29,7 +29,7 @@ fn a_slot_stands_where_the_use_site_content_goes() {
     assert_eq!(
         tags(&compiled),
         ["html", "body", "div", "span"],
-        "neither <ui-slot> nor the content's place in it mounts"
+        "neither <slot> nor the content's place in it mounts"
     );
     assert_eq!(texts(&compiled), ["hi"]);
     let div = body_children(&compiled)[0];
@@ -60,7 +60,7 @@ fn a_named_fill_reaches_the_slot_that_names_it() {
 fn a_slot_no_one_filled_compiles_what_it_holds() {
     let definition = "<ui-component name=\"card\">\
          <ui-param name=\"tone\" default=\"calm\"></ui-param>\
-         <div><ui-slot><span>$tone</span></ui-slot></div>\
+         <div><slot><span>$tone</span></slot></div>\
          </ui-component>";
     let compiled = compile(&document(
         definition,
@@ -101,7 +101,7 @@ fn each_use_site_projects_its_own_content() {
 
 #[test]
 fn projected_content_keeps_its_identity_and_provenance() {
-    let markup = "<html>\n<body>\n<ui-component name=\"card\">\n<div class=\"card\"><ui-slot></ui-slot></div>\n</ui-component>\n<ui-use component=\"card\">\n<span data-acacia-id=\"tag\">hi</span>\n</ui-use>\n</body>\n</html>\n";
+    let markup = "<html>\n<body>\n<ui-component name=\"card\">\n<div class=\"card\"><slot></slot></div>\n</ui-component>\n<ui-use component=\"card\">\n<span data-acacia-id=\"tag\">hi</span>\n</ui-use>\n</body>\n</html>\n";
     let compiled = compile(markup).expect("the document compiles");
 
     let div = body_children(&compiled)[0];
@@ -156,7 +156,7 @@ fn projected_content_reads_the_scope_it_was_written_in() {
 fn projected_content_cannot_read_the_parameters_of_the_component_holding_it() {
     let definition = "<ui-component name=\"card\">\
          <ui-param name=\"tone\" default=\"calm\"></ui-param>\
-         <div class=\"$tone\"><ui-slot></ui-slot></div>\
+         <div class=\"$tone\"><slot></slot></div>\
          </ui-component>";
     let outer = "<ui-component name=\"outer\">\
          <ui-use component=\"card\"><span>$tone</span></ui-use>\
@@ -193,11 +193,11 @@ fn a_dollar_projected_from_document_scope_stays_the_text_the_author_wrote() {
 #[test]
 fn a_component_forwards_its_own_slot_into_another() {
     let frame = "<ui-component name=\"frame\">\
-         <section><ui-slot></ui-slot></section>\
+         <section><slot></slot></section>\
          </ui-component>";
     let card = "<ui-component name=\"card\">\
          <ui-use component=\"frame\">\
-         <ui-fill><div class=\"card\"><ui-slot name=\"body\"></ui-slot></div></ui-fill>\
+         <ui-fill><div class=\"card\"><slot name=\"body\"></slot></div></ui-fill>\
          </ui-use>\
          </ui-component>";
     let compiled = compile(&document(
@@ -276,7 +276,7 @@ fn one_slot_is_filled_once() {
 #[test]
 fn a_component_declares_each_slot_once() {
     let definition = "<ui-component name=\"card\">\
-         <div><ui-slot name=\"body\"></ui-slot><ui-slot name=\"body\"></ui-slot></div>\
+         <div><slot name=\"body\"></slot><slot name=\"body\"></slot></div>\
          </ui-component>";
     let errors = compile(&document(definition, "<div></div>")).expect_err("one name holds one place");
 
@@ -293,7 +293,7 @@ fn a_component_declares_each_slot_once() {
 fn a_slot_and_a_fill_are_rejected_where_nothing_reads_them() {
     let errors = compile(&document(
         CARD,
-        "<ui-slot></ui-slot><ui-fill slot=\"head\"><div></div></ui-fill>",
+        "<slot></slot><ui-fill slot=\"head\"><div></div></ui-fill>",
     ))
     .expect_err("neither stands where it can be read");
 
@@ -309,7 +309,7 @@ fn a_slot_and_a_fill_are_rejected_where_nothing_reads_them() {
 #[test]
 fn a_slot_name_that_is_no_identity_is_reported_once() {
     let definition = "<ui-component name=\"card\">\
-         <div><ui-slot name=\"9lives\"></ui-slot></div>\
+         <div><slot name=\"9lives\"></slot></div>\
          </ui-component>";
     let errors = compile(&document(
         definition,

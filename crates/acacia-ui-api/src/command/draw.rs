@@ -1,4 +1,4 @@
-//! A script's draw list: the items one `<ui-draw>` element paints, replaced
+//! A script's draw list: the items one `<canvas>` element paints, replaced
 //! whole by one command and kept until the next replaces them.
 
 use crate::arena::{UiSliceRef, UiStringRef};
@@ -43,7 +43,7 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// A command replacing everything one `<ui-draw>` element paints.
+    /// A command replacing everything one `<canvas>` element paints.
     pub struct UiCommandDrawList {
         /// Identity of this command.
         pub command: UiCommandId,

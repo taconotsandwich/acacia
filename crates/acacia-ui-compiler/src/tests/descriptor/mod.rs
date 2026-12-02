@@ -123,7 +123,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
         "<html><head><style></style></head><body>\
          <ui-component name=\"card\">\
          <ui-param name=\"tone\" default=\"calm\"></ui-param>\
-         <div><ui-slot></ui-slot></div>\
+         <div><slot></slot></div>\
          </ui-component>\
          <ui-use component=\"card\"><span>hi</span></ui-use>\
          </body></html>",
@@ -140,7 +140,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
             ("ui-component", UiAuthoredElementRole::Definition),
             ("ui-param", UiAuthoredElementRole::Definition),
             ("div", UiAuthoredElementRole::Mounted),
-            ("ui-slot", UiAuthoredElementRole::Definition),
+            ("slot", UiAuthoredElementRole::Definition),
             ("ui-use", UiAuthoredElementRole::Definition),
             ("span", UiAuthoredElementRole::Mounted),
         ],
@@ -154,7 +154,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
         .collect();
     assert_eq!(
         named,
-        ["ui-component", "ui-param", "div", "ui-slot", "ui-use", "span"],
+        ["ui-component", "ui-param", "div", "slot", "ui-use", "span"],
         "the document's own frame is the only thing an author never names"
     );
 }
@@ -214,8 +214,8 @@ fn a_component_describes_its_parameters_and_the_places_it_holds_content() {
         "<ui-param name=\"tone\" default=\"calm\"></ui-param>\n",
         "<ui-param name=\"count\" type=\"number\"></ui-param>\n",
         "<div>\n",
-        "<header><ui-slot name=\"head\"></ui-slot></header>\n",
-        "<ui-slot></ui-slot>\n",
+        "<header><slot name=\"head\"></slot></header>\n",
+        "<slot></slot>\n",
         "</div>\n",
         "</ui-component>\n",
         "</body>\n</html>\n"

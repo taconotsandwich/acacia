@@ -4,15 +4,17 @@ use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
 pub const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
-table-view { width: 300px; height: 124px; }
-table-header { height: 24px; }
-</style><ui-template name="row"><table-row id="row" data-item-key="$key">
-<table-cell id="label" name="label" data-bind-text="$item.label"></table-cell>
-<table-cell id="status" name="status" data-bind-text="$item.status"></table-cell>
-</table-row></ui-template></head><body><table-view id="table" selection-mode="single" data-items="rows" data-item-template="row" item-height="20" overscan="1">
-<table-column id="label-header" name="label" field="label" column-width="120" sortable>Label</table-column>
-<table-column id="status-header" name="status" field="status" column-width="1fr">Status</table-column>
-</table-view></body></html>"#;
+table { width: 300px; height: 124px; }
+thead { height: 24px; }
+</style><template name="row"><tr id="row" data-item-key="$key">
+<td id="label" data-bind-text="$item.label"></td>
+<td id="status" data-bind-text="$item.status"></td>
+</tr></template></head><body><table id="table" selection-mode="single" data-items="rows" data-item-template="row" item-height="20" overscan="1">
+<thead><tr>
+<th id="label-header" field="label" column-width="120" sortable>Label</th>
+<th id="status-header" field="status" column-width="1fr">Status</th>
+</tr></thead>
+</table></body></html>"#;
 
 pub fn key(value: i64) -> UiSelectionKey {
     UiSelectionKey::Integer(value)

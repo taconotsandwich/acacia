@@ -38,6 +38,13 @@ struct Checker<'a> {
 }
 
 impl Checker<'_> {
+    fn element_tag(&self, id: CompiledNodeId) -> Option<&str> {
+        match &self.parts.nodes[id.index() as usize].kind {
+            CompiledNodeKind::Element(element) => self.strings().get(element.tag),
+            CompiledNodeKind::Text(_) => None,
+        }
+    }
+
     fn tables(&self) -> Checked {
         for (index, table) in self.parts.tables.iter().enumerate() {
             let invalid = || CompiledUiDocumentError::InvalidTable {
@@ -45,6 +52,10 @@ impl Checker<'_> {
             };
             self.element(table.view)?;
             self.element(table.header)?;
+            let thead = self.parts.nodes[table.header.index() as usize]
+                .parent
+                .ok_or_else(invalid)?;
+            self.element(thead)?;
             let view = self
                 .parts
                 .collection_views
@@ -54,7 +65,11 @@ impl Checker<'_> {
             let root = self.parts.item_templates[view.template as usize].root;
             if table.columns.is_empty()
                 || view.layout.is_none()
-                || self.parts.nodes[table.header.index() as usize].parent != Some(table.view)
+                || self.element_tag(table.view) != Some("table")
+                || self.parts.nodes[thead.index() as usize].parent != Some(table.view)
+                || self.element_tag(thead) != Some("thead")
+                || self.element_tag(table.header) != Some("tr")
+                || self.element_tag(root) != Some("tr")
                 || self.parts.tables[..index]
                     .iter()
                     .any(|earlier| earlier.view == table.view)
@@ -67,7 +82,9 @@ impl Checker<'_> {
                 self.element(column.cell)?;
                 if !column.width.is_valid()
                     || self.parts.nodes[column.header.index() as usize].parent != Some(table.header)
+                    || self.element_tag(column.header) != Some("th")
                     || self.parts.nodes[column.cell.index() as usize].parent != Some(root)
+                    || self.element_tag(column.cell) != Some("td")
                     || !self
                         .parts
                         .collection_fields

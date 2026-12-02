@@ -14,18 +14,18 @@
 .timeline-marker-mark { top: 11px; background-color: #505050; }
 .timeline-key-mark.selected, .timeline-marker-mark.selected { background-color: #ffffff; }
 </style></head><body>
-<ui-template name="timeline-field">
+<template name="timeline-field">
   <div class="timeline-detail-row" data-item-key="$key"><label data-bind-text="$item.label"></label><input id="timeline-field-value" accessibility-label="Timeline field" data-bind-value="$item.value"><button id="timeline-field-next" class="flat-button" data-action="timeline-field-next" data-bind-visible="$item.has-choices" focusable="false" accessibility-label="Next choice">&gt;</button></div>
-</ui-template>
-<ui-template name="timeline-key">
+</template>
+<template name="timeline-key">
   <div class="timeline-detail-row timeline-key-row" data-item-key="$key" data-bind-class="$item.class"><input id="timeline-key-time" accessibility-label="Key time" data-bind-value="$item.time"><input id="timeline-key-value" accessibility-label="Key value" data-bind-value="$item.value"><button id="timeline-key-remove" class="flat-button" data-action="timeline-key-remove" focusable="false" accessibility-label="Remove key">x</button></div>
-</ui-template>
-<ui-template name="timeline-key-mark">
+</template>
+<template name="timeline-key-mark">
   <button id="timeline-key-mark" class="timeline-key-mark" data-item-key="$key" data-bind-class="$item.class" focusable="false" accessibility-label="Timeline key"></button>
-</ui-template>
-<ui-template name="timeline-marker-mark">
+</template>
+<template name="timeline-marker-mark">
   <button id="timeline-marker-mark" class="timeline-marker-mark" data-item-key="$key" data-bind-class="$item.class" focusable="false" accessibility-label="Timeline marker"></button>
-</ui-template>
+</template>
 <ui-component name="timeline-details">
   <div id="timeline-details" class="timeline-details" data-bind-visible="timeline-editable">
     <div id="timeline-fields" class="timeline-detail-list" data-items="timeline-fields" data-item-template="timeline-field"></div>

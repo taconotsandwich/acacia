@@ -4,9 +4,9 @@ use crate::{
 };
 use std::sync::Arc;
 
-const MARKUP: &str = r#"<html><head><ui-template name="row">
+const MARKUP: &str = r#"<html><head><template name="row">
     <div id="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div>
-    </ui-template></head><body><div id="list" selection-mode="multiple"
+    </template></head><body><div id="list" selection-mode="multiple"
     data-items="rows" data-item-template="row"></div><input id="field" type="text" value="abcdef"></input>
     <context-menu id="menu"><button id="action">act</button></context-menu></body></html>"#;
 
@@ -172,8 +172,8 @@ fn malformed_snapshot_leaves_the_receiving_asset_and_state_unchanged() {
 
 #[test]
 fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
-    let markup = r#"<html><head><ui-template name="row"><div id="row" data-item-key="$key">
-        <label id="label" data-bind-text="$item.label"></label></div></ui-template></head><body>
+    let markup = r#"<html><head><template name="row"><div id="row" data-item-key="$key">
+        <label id="label" data-bind-text="$item.label"></label></div></template></head><body>
         <tree-view id="list" data-items="rows" data-item-template="row" item-height="20" overscan="2"></tree-view>
         </body></html>"#;
     let mut source = mount(markup);

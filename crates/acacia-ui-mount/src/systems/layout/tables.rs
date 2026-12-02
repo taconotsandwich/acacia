@@ -3,6 +3,7 @@ use acacia_ui_core::compiled::table::CompiledColumnWidth;
 use acacia_ui_layout::computed_to_taffy;
 
 pub fn prepare(state: &mut MountedUiInstance) {
+    super::static_tables::prepare(state);
     for table in &state.tables {
         let Some(parent) = state.nodes[table.view as usize].taffy_node else {
             continue;
@@ -81,4 +82,8 @@ pub fn settle(state: &MountedUiInstance) -> bool {
         };
         (state.layout_tree.layout(parent).width - projection.table_width).abs() > 0.01
     })
+}
+
+pub(super) fn sync_wrappers(state: &mut MountedUiInstance) {
+    super::static_tables::sync_wrappers(state);
 }

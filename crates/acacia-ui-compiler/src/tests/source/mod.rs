@@ -75,7 +75,7 @@ fn the_tags_the_engine_calls_void_are_the_tags_its_parse_closes() {
         );
     }
 
-    for tag in ["panel", "label", "ui-slot"] {
+    for tag in ["panel", "label", "slot"] {
         let source = parse_ui_source(&format!("<html><body><{tag}><span>inside</span></{tag}></body></html>"));
         let element = source.element_by_tag(tag).expect("the element is parsed");
         let span = source.element_by_tag("span").expect("the span is parsed");
@@ -181,4 +181,17 @@ fn nested_unclosed_inline_elements_keep_their_nesting() {
 
     assert_eq!(source.node(bold).unwrap().parent, Some(paragraph));
     assert_eq!(source.node(italic).unwrap().parent, Some(bold));
+}
+
+#[test]
+fn template_fragment_preserves_table_row_and_cell_contents() {
+    let source = parse_ui_source(
+        "<template name=\"row\"><tr data-item-key=\"$key\"><td data-bind-text=\"$item.label\"></td></tr></template>",
+    );
+    let template = source.element_by_tag("template").expect("template is parsed");
+    let tr = source.element_by_tag("tr").expect("tr inside template is kept");
+    let td = source.element_by_tag("td").expect("td inside tr is kept");
+
+    assert_eq!(source.node(tr).unwrap().parent, Some(template));
+    assert_eq!(source.node(td).unwrap().parent, Some(tr));
 }

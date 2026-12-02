@@ -35,9 +35,9 @@
 .game-custom-row input:not([type="checkbox"]) { flex-grow: 1; min-width: 0; height: 22px; background-color: #0c0c0c; border-width: 1px; border-style: solid; border-color: #343434; }
 .game-custom-error { color: #f08080; min-height: 28px; }
 </style></head><body>
-<ui-template name="game-profile-option">
+<template name="game-profile-option">
   <button id="game-profile-option" class="game-option" data-action="game-profile-option" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><label data-bind-text="$item.label"></label></button>
-</ui-template>
+</template>
 <!-- Slint's GameViewPanel: the preview profile combo, the camera stats
      toggle, the hint that shows while the game holds the cursor, and the
      camera status over a black stage, which centres the frame at the

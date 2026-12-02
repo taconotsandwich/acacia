@@ -1,6 +1,6 @@
 //! Item templates: what a record looks like, compiled once.
 //!
-//! A `<ui-template>` is read here and never reaches the document as a child of
+//! A `<template>` is read here and never reaches the document as a child of
 //! anything. Its body is compiled once, as a subgraph the document's root does
 //! not walk to, and an element that writes `data-items` names it rather than
 //! holding it. That is the whole difference between a template and a component:
@@ -18,7 +18,7 @@ use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
 
 /// The tag that declares an item template.
-pub(crate) const TEMPLATE_TAG: &str = "ui-template";
+pub(crate) const TEMPLATE_TAG: &str = "template";
 
 /// The attribute naming the collection an element repeats.
 pub(crate) const ITEMS_ATTRIBUTE: &str = "data-items";
@@ -34,7 +34,7 @@ pub(crate) const ITEM_KEY_ATTRIBUTE: &str = "data-item-key";
 pub(crate) struct ItemTemplateDefinition {
     /// The name `data-item-template` names it by.
     pub(crate) name: String,
-    /// The authored lines the `<ui-template>` covers.
+    /// The authored lines the `<template>` covers.
     pub(crate) range: UiSourceRange,
     /// The source nodes its body is made of, in authored order.
     pub(crate) body: Vec<u32>,
@@ -61,7 +61,7 @@ impl ItemTemplateDefinitions {
     }
 }
 
-/// Read every `<ui-template>` in `source`, reporting what is wrong with each.
+/// Read every `<template>` in `source`, reporting what is wrong with each.
 ///
 /// Definitions are collected before anything is compiled, so `data-items` may
 /// name a template declared below the element that repeats it.
@@ -267,7 +267,7 @@ impl DocumentBuilder<'_> {
     ) -> Option<acacia_ui_core::compiled::collection::CompiledListLayout> {
         use acacia_ui_core::compiled::collection::CompiledListLayout;
         let attributes = ["item-height", "estimated-item-height", "overscan"];
-        if !matches!(element.tag.as_str(), "list-view" | "tree-view" | "table-view") {
+        if !matches!(element.tag.as_str(), "list-view" | "tree-view" | "table") {
             if attributes.iter().any(|name| element.attribute(name).is_some()) {
                 self.error(range, UiCompileErrorKind::InvalidListLayout);
             }

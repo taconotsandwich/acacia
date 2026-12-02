@@ -57,15 +57,15 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 .debugger-detail { flex-grow: 1; min-width: 0; }
 .debugger-row .debugger-detail { color: #9a9a9a; }
 </style></head><body>
-<ui-template name="log-row">
+<template name="log-row">
   <div id="log-row" class="log-row" data-item-key="$key" data-bind-class="$item.class" focusable="false">
     <div class="row-icon"></div>
     <label class="log-summary" data-bind-text="$item.summary"></label>
     <label class="log-source" data-bind-text="$item.source"></label>
     <ui-use component="bound-tooltip" text="$item.summary" align="start" variant="inset-tip"></ui-use>
   </div>
-</ui-template>
-<ui-template name="task-row">
+</template>
+<template name="task-row">
   <div class="task-row" data-item-key="$key" data-bind-class="$item.class">
     <div class="task-dot"></div>
     <label class="task-label" data-bind-text="$item.label"></label>
@@ -73,8 +73,8 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
     <label class="task-message" data-bind-text="$item.message"></label>
     <button id="task-cancel" class="task-cancel" data-action="task-cancel" data-bind-visible="$item.running" focusable="false" accessibility-label="Cancel task"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Cancel task"></ui-use></button>
   </div>
-</ui-template>
-<ui-template name="debugger-row">
+</template>
+<template name="debugger-row">
   <div class="debugger-row" data-item-key="$key" data-bind-class="$item.class">
     <div class="row-icon"></div>
     <label class="debugger-scope" data-bind-text="$item.scope"></label>
@@ -82,7 +82,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
     <label class="debugger-state" data-bind-text="$item.value"></label>
     <label class="debugger-detail" data-bind-text="$item.detail"></label>
   </div>
-</ui-template>
+</template>
 <!-- Slint's LogPanel: a toolbar of icon buttons and the command field, the
      entries, and the selected entry's detail pane. -->
 <ui-component name="log-panel">

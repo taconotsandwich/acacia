@@ -79,8 +79,8 @@ const DOCUMENT: &str = r#"<!doctype html>
       <ui-param name="caption" default="idle"></ui-param>
       <panel data-acacia-id="frame" class="meter">
         <label data-acacia-id="reading" data-bind-text="status">$caption</label>
-        <ui-slot name="readout"></ui-slot>
-        <ui-slot></ui-slot>
+        <slot name="readout"></slot>
+        <slot></slot>
       </panel>
     </ui-component>
     <panel data-acacia-id="hud" id="hud">

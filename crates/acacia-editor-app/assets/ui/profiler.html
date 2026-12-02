@@ -85,49 +85,49 @@
 .profiler-duration { display: flex; flex-direction: row; justify-content: flex-end; width: 56px; flex-shrink: 0; color: #9a9a9a; }
 .profiler-duration label { flex-shrink: 0; }
 </style></head><body>
-<ui-template name="profiler-frame">
+<template name="profiler-frame">
   <button id="profiler-frame" class="profiler-frame" data-item-key="$key" data-action="profiler-frame" data-bind-class="$item.class" focusable="false">
     <div id="profiler-bar" class="profiler-bar" data-bind-class="$item.height"></div>
   </button>
-</ui-template>
-<ui-template name="profiler-phase">
+</template>
+<template name="profiler-phase">
   <div class="profiler-row" data-item-key="$key">
     <label class="profiler-phase-name" data-bind-text="$item.name"></label>
     <div id="profiler-phase-track" class="profiler-phase-track"><div id="profiler-phase-fill" class="profiler-phase-fill"></div></div>
     <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
   </div>
-</ui-template>
-<ui-template name="profiler-system">
+</template>
+<template name="profiler-system">
   <div class="profiler-row" data-item-key="$key">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <label class="profiler-scope" data-bind-text="$item.scope"></label>
     <div class="profiler-duration"><label id="profiler-duration" data-bind-text="$item.duration"></label></div>
   </div>
-</ui-template>
-<ui-template name="profiler-span">
+</template>
+<template name="profiler-span">
   <div id="profiler-span" class="profiler-row" data-item-key="$key">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
   </div>
-</ui-template>
-<ui-template name="profiler-gpu">
+</template>
+<template name="profiler-gpu">
   <div class="profiler-row" data-item-key="$key">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
   </div>
-</ui-template>
-<ui-template name="profiler-counter">
+</template>
+<template name="profiler-counter">
   <div class="profiler-row" data-item-key="$key">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <div class="profiler-duration"><label data-bind-text="$item.value"></label></div>
   </div>
-</ui-template>
-<ui-template name="profiler-gauge">
+</template>
+<template name="profiler-gauge">
   <div class="profiler-row" data-item-key="$key">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <div class="profiler-duration"><label data-bind-text="$item.value"></label></div>
   </div>
-</ui-template>
+</template>
 <!-- Slint's ProfilerPanel: the recording controls, target & detail selectors,
      sparkline of recent frames, and frame phases, systems, spans, GPU passes, counters and gauges. -->
 <ui-component name="profiler-panel">

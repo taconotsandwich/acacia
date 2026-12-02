@@ -135,14 +135,14 @@ const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
 ///
 /// Neither mounts. A slot is replaced by the content its use site supplied,
 /// compiled where the slot stands.
-const SLOT_ELEMENTS: &[&str] = &["ui-slot", "ui-fill", "slot"];
+const SLOT_ELEMENTS: &[&str] = &["ui-fill", "slot"];
 
 /// Elements the compiler reads as item-template definitions.
 ///
 /// A template does not mount either. It is compiled once, as a subgraph
 /// nothing in the document reaches, and a mounted instance copies it for each
 /// record a collection holds.
-const TEMPLATE_ELEMENTS: &[&str] = &["ui-template", "template"];
+const TEMPLATE_ELEMENTS: &[&str] = &["template"];
 
 /// Elements HTML closes at their own tag.
 ///
@@ -364,7 +364,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
         (&["vector-path"][..], IMAGE_SCENARIO),
-        (&["ui-draw", "canvas"][..], IMAGE_SCENARIO),
+        (&["canvas"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (INPUT_PROMPT_ELEMENTS, INPUT_PROMPT_SCENARIO),
         (POPUP_ELEMENTS, POPUP_SCENARIO),
@@ -375,11 +375,6 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
             &[
                 "list-view",
                 "tree-view",
-                "table-view",
-                "table-header",
-                "table-column",
-                "table-row",
-                "table-cell",
                 "table",
                 "thead",
                 "tbody",
