@@ -27,8 +27,17 @@ public sealed class ZoneFieldSchema
     public string? AssetType { get; }
     public string? NameScope { get; }
 
-    public ZoneFieldSchema(string name, ZoneValueKind valueKind, ZoneFieldValue defaultValue, ZoneBlend blend,
-        string label, string units, ZoneRange? range, IEnumerable<ZoneEnumValue> enumValues, string? assetType, string? nameScope)
+    public ZoneFieldSchema(
+        string name,
+        ZoneValueKind valueKind,
+        ZoneFieldValue defaultValue,
+        ZoneBlend blend,
+        string label,
+        string units,
+        ZoneRange? range,
+        IEnumerable<ZoneEnumValue> enumValues,
+        string? assetType,
+        string? nameScope)
     {
         Name = name; ValueKind = valueKind; DefaultValue = defaultValue; Blend = blend;
         Label = label; Units = units; Range = range; EnumValues = Array.AsReadOnly(enumValues.ToArray());
@@ -45,9 +54,15 @@ public sealed class ZoneFieldSchema
         if (Blend == ZoneBlend.Lerp && ValueKind is not (ZoneValueKind.F32 or ZoneValueKind.Vec2 or ZoneValueKind.Vec3
             or ZoneValueKind.Vec4 or ZoneValueKind.Color)) Invalid("Lerp requires a floating field.");
         if ((ValueKind == ZoneValueKind.NameReference) != !string.IsNullOrEmpty(NameScope)
-            || ValueKind != ZoneValueKind.NameReference && NameScope != null) Invalid("NameReference requires a name scope.");
+            || ValueKind != ZoneValueKind.NameReference && NameScope != null)
+        {
+            Invalid("NameReference requires a name scope.");
+        }
         if ((ValueKind == ZoneValueKind.AssetReference) != !string.IsNullOrEmpty(AssetType)
-            || ValueKind != ZoneValueKind.AssetReference && AssetType != null) Invalid("AssetReference requires an asset type.");
+            || ValueKind != ZoneValueKind.AssetReference && AssetType != null)
+        {
+            Invalid("AssetReference requires an asset type.");
+        }
         if ((ValueKind == ZoneValueKind.Enum) == (EnumValues.Count == 0)
             || EnumValues.Any(v => string.IsNullOrEmpty(v.Name))
             || EnumValues.Select(v => v.Name).Distinct(StringComparer.Ordinal).Count() != EnumValues.Count
@@ -64,13 +79,25 @@ public sealed class ZoneFieldSchema
         foreach (double number in value.Components)
         {
             if (!double.IsFinite(number) || Range is ZoneRange range && (number < range.Min || number > range.Max))
-                throw new ZoneError(ZoneErrorCode.InvalidValue, "Field is nonfinite or outside its inclusive range.", field: Name);
+            {
+                throw new ZoneError(
+                    ZoneErrorCode.InvalidValue,
+                    "Field is nonfinite or outside its inclusive range.",
+                    field: Name);
+            }
         }
         if (value is ZoneFieldValue.Color color)
         {
             foreach (double channel in value.Components)
+            {
                 if (!double.IsFinite(channel) || channel < 0.0 || channel > 1.0)
-                    throw new ZoneError(ZoneErrorCode.InvalidValue, "Color channels must be finite values within 0..=1.", field: Name);
+                {
+                    throw new ZoneError(
+                        ZoneErrorCode.InvalidValue,
+                        "Color channels must be finite values within 0..=1.",
+                        field: Name);
+                }
+            }
         }
         if (value is ZoneFieldValue.Enum item && !EnumValues.Any(v => v.Value == item.Value))
             throw new ZoneError(ZoneErrorCode.InvalidValue, "Enum value is outside its declared domain.", field: Name);
@@ -91,11 +118,23 @@ public sealed class ZoneSchema
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(TypeName) || !Enum.IsDefined(ResolveMode))
-            throw new ZoneError(ZoneErrorCode.InvalidSchema, "Invalid type identity or resolve mode.", typeName: TypeName);
+        {
+            throw new ZoneError(
+                ZoneErrorCode.InvalidSchema,
+                "Invalid type identity or resolve mode.",
+                typeName: TypeName);
+        }
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (ZoneFieldSchema field in Fields)
         {
-            if (!names.Add(field.Name)) throw new ZoneError(ZoneErrorCode.InvalidSchema, "Duplicate field.", typeName: TypeName, field: field.Name);
+            if (!names.Add(field.Name))
+            {
+                throw new ZoneError(
+                    ZoneErrorCode.InvalidSchema,
+                    "Duplicate field.",
+                    typeName: TypeName,
+                    field: field.Name);
+            }
             field.Validate();
         }
     }

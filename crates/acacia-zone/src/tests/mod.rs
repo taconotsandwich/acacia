@@ -3,13 +3,16 @@ use acacia_ecs::{Entity, GlobalTransform3D, World};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::{Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType, ZoneValue, Zones};
+use crate::{
+    Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType, ZoneValue, Zones,
+};
 
 mod asset;
 mod budget;
 mod descriptor;
 mod evaluate;
 mod registry;
+mod snapshot;
 mod zone2d;
 
 /// A stand-in for an engine system's override: two lerped parameters and a
@@ -105,11 +108,14 @@ fn set_zone(world: &mut World, entity: Entity, zone: Zone3D) {
     world.add_component(entity, zone);
 }
 
-fn evaluate(world: &World, point: Vec3) -> Fog {
-    Zones::evaluate(world, point, u32::MAX, base())
+fn evaluate(world: &mut World, point: Vec3) -> Fog {
+    Zones::prepare(world);
+    let registry = world.resource::<ZoneOverrideRegistry>().clone();
+    let fog_type = binding::<Fog>(&registry);
+    Zones::evaluate_3d(world, point, ZoneLayerMask::ALL, &fog_type, base()).unwrap()
 }
 
-fn density_at(world: &World, point: Vec3) -> f32 {
+fn density_at(world: &mut World, point: Vec3) -> f32 {
     evaluate(world, point).density.value
 }
 

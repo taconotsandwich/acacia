@@ -1,7 +1,7 @@
 use crate::{CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView};
 use acacia_core::{AssetId, Entity};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RenderOutputDescriptor {
     pub camera_entity: Option<Entity>,
     pub is_main_camera: bool,
@@ -25,8 +25,8 @@ pub struct RenderOutputDescriptor {
     pub kind: Option<CameraSourceKind>,
     /// The layers the camera sees, all of them for an output with no camera.
     pub culling_mask: u32,
-    pub zone_point: Option<crate::ZonePoint>,
-    pub zone_layers: u32,
+    pub zone_query: Option<acacia_zone::ZoneQuery>,
+    pub zone_anchor: Option<Entity>,
     pub capture: bool,
 }
 
@@ -47,8 +47,8 @@ impl Default for RenderOutputDescriptor {
             renderer: None,
             kind: None,
             culling_mask: u32::MAX,
-            zone_point: None,
-            zone_layers: u32::MAX,
+            zone_query: None,
+            zone_anchor: None,
             capture: false,
         }
     }

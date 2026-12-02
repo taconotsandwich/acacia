@@ -5,7 +5,7 @@ use crate::{CurrentRenderZones, EnvironmentEffects};
 
 /// The immutable world-space receiver information retained before frame passes.
 /// Scene probe faces keep their actual query; capture never substitutes an origin.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct PlannedRenderView {
     pub camera_entity: Option<Entity>,
     pub inverse_view_projection: Mat4,

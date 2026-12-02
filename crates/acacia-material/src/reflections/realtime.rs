@@ -196,7 +196,9 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             let faces = entry
                 .cycle
                 .planned_faces(budget)
-                .map(|face| crate::systems::plan_probe_face(entity, transform.position, probe.culling_mask, face))
+                .map(|face| {
+                    crate::systems::plan_probe_face(world, entity, transform.position, probe.culling_mask, face)
+                })
                 .collect();
             jobs.push(CaptureJob { entity, faces });
         }
@@ -231,7 +233,7 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         let faces = entry
             .cycle
             .planned_faces(1)
-            .map(|face| crate::systems::plan_probe_face(entity, transform.position, probe.culling_mask, face))
+            .map(|face| crate::systems::plan_probe_face(world, entity, transform.position, probe.culling_mask, face))
             .collect();
         jobs.push(CaptureJob { entity, faces });
     }

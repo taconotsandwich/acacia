@@ -1,7 +1,7 @@
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
     crate::register();
-        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 160);
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 168);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, fov), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
@@ -37,18 +37,19 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, iso), 104);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 108);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 112);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 120);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 124);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 128);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 132);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 133);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 134);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 135);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 136);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 137);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 138);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, effects), 139);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 140);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_anchor), 120);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 128);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 132);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 136);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 140);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 141);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 142);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 143);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 144);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 145);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 146);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, effects), 147);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 148);
     }
 
     #[test]
@@ -96,6 +97,7 @@
                 exposure_metering: FfiExposureMetering::SPOT,
                 effects: 1,
                 target_texture: 99,
+                zone_anchor: FfiEntity::from(acacia_core::Entity::new(9, 2)),
                 culling_mask: 0b101,
                 zone_layers: 0b1010,
                 environment_effects: acacia_render::EnvironmentEffects::ALL.bits(),
@@ -143,6 +145,7 @@
             assert_eq!(out.exposure_low_percent, 5.0);
             assert_eq!(out.exposure_high_percent, 95.0);
             assert_eq!(out.target_texture, 99);
+            assert_eq!(out.zone_anchor, FfiEntity::from(acacia_core::Entity::new(9, 2)));
             assert_eq!(out.culling_mask, 0b101);
             assert_eq!(out.zone_layers, 0b1010);
             assert_eq!(out.renderer_id, [0x33; 16]);
@@ -150,6 +153,7 @@
                 let camera = world
                     .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
                     .expect("the set adds the camera");
+                assert_eq!(camera.zone_anchor, Some(acacia_core::Entity::new(9, 2)));
                 assert_eq!(
                     camera.renderer.asset(),
                     Some(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(

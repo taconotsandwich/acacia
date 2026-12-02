@@ -86,8 +86,14 @@ fn spawn_2d(world: &mut World, zone: Zone2D, transform: Option<GlobalTransform2D
     entity
 }
 
-fn density_at_2d(world: &World, point: Vec2) -> f32 {
-    Zones::evaluate_2d(world, point, u32::MAX, base()).density.value
+fn density_at_2d(world: &mut World, point: Vec2) -> f32 {
+    Zones::prepare(world);
+    let registry = world.resource::<ZoneOverrideRegistry>().clone();
+    let fog_type = binding::<Fog>(&registry);
+    Zones::evaluate_2d(world, point, ZoneLayerMask::ALL, &fog_type, base())
+        .unwrap()
+        .density
+        .value
 }
 
 fn assert_same(actual: &Zone2D, expected: &Zone2D) {
@@ -111,8 +117,8 @@ fn a_global_2d_zone_applies_everywhere() {
     let mut world = world();
     spawn_2d(&mut world, global_2d(1.0), None);
 
-    assert_eq!(density_at_2d(&world, Vec2::ZERO), 1.0);
-    assert_eq!(density_at_2d(&world, Vec2::new(1.0e4, -3.0)), 1.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 1.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(1.0e4, -3.0)), 1.0);
 }
 
 #[test]
@@ -124,10 +130,10 @@ fn a_rect_zone_applies_inside_and_not_outside() {
         Some(at(Vec2::new(10.0, 0.0))),
     );
 
-    assert_eq!(density_at_2d(&world, Vec2::new(10.5, 0.9)), 1.0);
-    assert_eq!(density_at_2d(&world, Vec2::new(11.0, 0.0)), 1.0, "on the edge");
-    assert_eq!(density_at_2d(&world, Vec2::new(11.5, 0.0)), 0.0);
-    assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(10.5, 0.9)), 1.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(11.0, 0.0)), 1.0, "on the edge");
+    assert_eq!(density_at_2d(&mut world, Vec2::new(11.5, 0.0)), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.0);
 }
 
 #[test]
@@ -145,10 +151,10 @@ fn a_rect_zone_follows_rotation_and_scale() {
 
     // A quarter turn lays the long local X axis along world Y, and the local
     // Y scale of 3 makes the rect 3 wide along world X.
-    assert_eq!(density_at_2d(&world, Vec2::new(0.0, 1.9)), 1.0);
-    assert_eq!(density_at_2d(&world, Vec2::new(1.4, 0.0)), 1.0);
-    assert_eq!(density_at_2d(&world, Vec2::new(0.0, 2.1)), 0.0);
-    assert_eq!(density_at_2d(&world, Vec2::new(1.6, 0.0)), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(0.0, 1.9)), 1.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(1.4, 0.0)), 1.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(0.0, 2.1)), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(1.6, 0.0)), 0.0);
 }
 
 #[test]
@@ -163,10 +169,10 @@ fn a_circle_zone_applies_inside_and_not_outside_scaled_by_the_larger_axis() {
         }),
     );
 
-    assert_eq!(density_at_2d(&world, Vec2::new(0.0, 10.0)), 1.0);
-    assert_eq!(density_at_2d(&world, Vec2::new(1.9, 10.0)), 1.0);
-    assert_eq!(density_at_2d(&world, Vec2::new(2.1, 10.0)), 0.0);
-    assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(0.0, 10.0)), 1.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(1.9, 10.0)), 1.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(2.1, 10.0)), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.0);
 }
 
 #[test]
@@ -174,9 +180,9 @@ fn a_2d_blend_distance_fades_the_zone_out_to_its_edge() {
     let mut world = world();
     spawn_2d(&mut world, circle(1.0, 2.0, 1.0), Some(at(Vec2::ZERO)));
 
-    assert_eq!(density_at_2d(&world, Vec2::new(1.0, 0.0)), 1.0, "shape edge");
-    assert_eq!(density_at_2d(&world, Vec2::new(2.0, 0.0)), 0.5, "halfway");
-    assert_eq!(density_at_2d(&world, Vec2::new(3.0, 0.0)), 0.0, "blend edge");
+    assert_eq!(density_at_2d(&mut world, Vec2::new(1.0, 0.0)), 1.0, "shape edge");
+    assert_eq!(density_at_2d(&mut world, Vec2::new(2.0, 0.0)), 0.5, "halfway");
+    assert_eq!(density_at_2d(&mut world, Vec2::new(3.0, 0.0)), 0.0, "blend edge");
 }
 
 #[test]
@@ -184,10 +190,10 @@ fn a_rect_blend_measures_distance_to_the_nearest_point_of_the_rect() {
     let mut world = world();
     spawn_2d(&mut world, rect(Vec2::splat(2.0), 1.0, 1.0), Some(at(Vec2::ZERO)));
 
-    assert_eq!(density_at_2d(&world, Vec2::new(1.5, 0.0)), 0.5);
-    assert_eq!(density_at_2d(&world, Vec2::new(0.0, -1.25)), 0.75);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(1.5, 0.0)), 0.5);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(0.0, -1.25)), 0.75);
     // Past a corner the distance is diagonal: sqrt(2) is beyond the blend.
-    assert_eq!(density_at_2d(&world, Vec2::new(2.0, 2.0)), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::new(2.0, 2.0)), 0.0);
 }
 
 #[test]
@@ -196,7 +202,7 @@ fn zone2d_priority_weight_layers_and_enablement_work_as_for_zone3d() {
     spawn_2d(&mut world, rect(Vec2::splat(2.0), 0.0, 0.25), Some(at(Vec2::ZERO)));
     spawn_2d(&mut world, global_2d(0.875), None);
     assert_eq!(
-        density_at_2d(&world, Vec2::ZERO),
+        density_at_2d(&mut world, Vec2::ZERO),
         0.25,
         "a priority tie applies the global zone first"
     );
@@ -211,18 +217,24 @@ fn zone2d_priority_weight_layers_and_enablement_work_as_for_zone3d() {
         },
         None,
     );
-    assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.5, "half weight on top");
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.5, "half weight on top");
+    Zones::prepare(&mut world);
+    let registry = world.resource::<ZoneOverrideRegistry>().clone();
+    let fog_type = binding::<Fog>(&registry);
     assert_eq!(
-        Zones::evaluate_2d(&world, Vec2::ZERO, 0b01, base()).density.value,
+        Zones::evaluate_2d(&world, Vec2::ZERO, ZoneLayerMask::new(0b01), &fog_type, base())
+            .unwrap()
+            .density
+            .value,
         0.25,
         "a query on other layers skips the zone"
     );
 
     world.set_component_enabled::<Zone2D>(top, false);
-    assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.25, "disabled zone");
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.25, "disabled zone");
     world.set_component_enabled::<Zone2D>(top, true);
     world.set_active(top, false);
-    assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.25, "inactive node");
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.25, "inactive node");
 }
 
 #[test]
@@ -231,7 +243,7 @@ fn a_shaped_2d_zone_without_a_transform_is_skipped() {
     spawn_2d(&mut world, circle(100.0, 0.0, 0.5), None);
     spawn_2d(&mut world, rect(Vec2::splat(100.0), 0.0, 0.5), None);
 
-    assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.0);
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.0);
 }
 
 #[test]
@@ -240,8 +252,8 @@ fn a_2d_point_sees_only_2d_zones_and_a_3d_point_only_3d_zones() {
     spawn_2d(&mut world, global_2d(0.25), None);
     spawn(&mut world, global(0.75), None);
 
-    assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.25);
-    assert_eq!(density_at(&world, Vec3::ZERO), 0.75);
+    assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.25);
+    assert_eq!(density_at(&mut world, Vec3::ZERO), 0.75);
 }
 
 #[test]

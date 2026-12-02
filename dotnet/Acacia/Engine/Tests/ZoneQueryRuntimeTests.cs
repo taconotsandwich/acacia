@@ -1,0 +1,251 @@
+using System.Numerics;
+using Acacia.Engine.Cameras2D;
+using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering3D;
+using Acacia.Engine.Zones;
+using Xunit;
+using ZoneRuntime = Acacia.Engine.Zones.Zones;
+
+namespace Acacia.Engine.Tests;
+
+[Collection("ZoneNative")]
+public sealed class ZoneQueryRuntimeTests
+{
+    [Fact]
+    public void ExposureSettings_DefaultsAndHelpersMatchRust()
+    {
+        var settings = new ExposureSettings();
+        Assert.Null(settings.Mode);
+        Assert.Equal(15.0f, settings.Ev100);
+        Assert.Equal(0.0f, settings.Compensation);
+        Assert.Equal(-4.0f, settings.MinEv100);
+        Assert.Equal(18.0f, settings.MaxEv100);
+        Assert.Equal(3.0f, settings.DarkToLightSpeed);
+        Assert.Equal(1.0f, settings.LightToDarkSpeed);
+        Assert.Equal(ExposureMetering.Average, settings.Metering);
+        Assert.Equal(10.0f, settings.LowPercent);
+        Assert.Equal(90.0f, settings.HighPercent);
+
+        float sunny16 = ExposureSettings.Ev100FromApertureShutterIso(16.0f, 1.0f / 125.0f, 100.0f);
+        Assert.InRange(sunny16, 14.9f, 15.1f);
+
+        var swapped = settings with { MinEv100 = 8.0f, MaxEv100 = 2.0f, LowPercent = 95.0f, HighPercent = -5.0f };
+        Assert.Equal((2.0f, 8.0f), swapped.Ev100Range());
+        Assert.Equal((0.0f, 0.95f), swapped.MeteredFractions());
+        Assert.Equal(5.0f, swapped.AutomaticTargetEv100(2.0f));
+        Assert.Equal(2.0f, swapped.AutomaticTargetEv100(float.NaN));
+
+        float adapted = settings.AdaptedEv100(2.0f, 10.0f, 1.0f);
+        float expected = 2.0f + 8.0f * (1.0f - MathF.Exp(-3.0f / 30.0f));
+        Assert.InRange(MathF.Abs(adapted - expected), 0.0f, 1e-5f);
+        Assert.Equal(10.0f, settings.AdaptedEv100(null, 10.0f, 0.016f));
+    }
+
+    [Fact]
+    public void Prepare_Snapshots_QueryBuffers_And_Disposals_WorkAcrossDimensions()
+    {
+        if (!NativeFfiFixture.IsAvailable(
+                "zones.queries",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_zone_prepare",
+                "acacia_zone_query_buffer_create",
+                "acacia_zone_query_buffer_reserve",
+                "acacia_zone_query_buffer_info",
+                "acacia_zone_query_buffer_release",
+                "acacia_zone_snapshot2d_acquire",
+                "acacia_zone_snapshot2d_info",
+                "acacia_zone_snapshot2d_release",
+                "acacia_zone_snapshot2d_query",
+                "acacia_zone_snapshot2d_query_into",
+                "acacia_zone_query2d_info",
+                "acacia_zone_query2d_contributions",
+                "acacia_zone_query2d_resolve",
+                "acacia_zone_query2d_release",
+                "acacia_zone_snapshot3d_acquire",
+                "acacia_zone_snapshot3d_info",
+                "acacia_zone_snapshot3d_release",
+                "acacia_zone_snapshot3d_query",
+                "acacia_zone_snapshot3d_query_into",
+                "acacia_zone_query3d_info",
+                "acacia_zone_query3d_contributions",
+                "acacia_zone_query3d_resolve",
+                "acacia_zone_query3d_release"))
+            return;
+
+        ZoneOverrideRuntimeTests.WithTestWorld(() =>
+        {
+            using var batch = ZoneOverrideRegistry.BeginRegistration("zone-query-csharp-tests");
+            using var parity = batch.Register<ParityZoneOverride>();
+            batch.Commit();
+            using var dynamicParity = ZoneOverrideRegistry.Bind("acacia.tests.ParityOverride");
+
+            ZoneRuntime.Install();
+            ZoneRuntime.Prepare();
+
+            using var snap2d = ZoneRuntime.Snapshot2D();
+            using var snap3d = ZoneRuntime.Snapshot3D();
+            Assert.Equal(0, snap2d.ZoneCount);
+            Assert.Equal(0, snap3d.ZoneCount);
+            Assert.True(snap2d.Revision >= 1ul);
+            Assert.True(snap3d.Revision >= 1ul);
+
+            var bad2d = Assert.Throws<ZoneError>(
+                () => { _ = snap2d.Query(new Vector2(float.NaN, 0f), ZoneLayerMask.All); });
+            Assert.Equal(ZoneErrorCode.InvalidValue, bad2d.Code);
+            var bad3d = Assert.Throws<ZoneError>(
+                () => { _ = snap3d.Query(new Vector3(0f, float.PositiveInfinity, 0f), ZoneLayerMask.All); });
+            Assert.Equal(ZoneErrorCode.InvalidValue, bad3d.Code);
+
+            using var buffer = new ZoneQueryBuffer(2);
+            Assert.True(buffer.Capacity >= 2);
+            buffer.Reserve(8);
+            Assert.True(buffer.Capacity >= 8);
+
+            using (var q2d = snap2d.QueryInto(new Vector2(3f, -4f), new ZoneLayerMask(0b101), buffer))
+            {
+                Assert.Equal(snap2d.Revision, q2d.SnapshotRevision);
+                Assert.Equal(new Vector2(3f, -4f), q2d.Point);
+                Assert.Equal(new ZoneLayerMask(0b101), q2d.Layers);
+                Assert.Empty(q2d.Contributions(parity));
+                Assert.Empty(q2d.Contributions(dynamicParity, _ => true));
+
+                var baseOverride = new ParityZoneOverride { Distance = ZoneValue<float>.Set(9.5f) };
+                Assert.Equal(9.5f, q2d.Resolve(parity, baseOverride).Distance.Value);
+
+                var reserveErr = Assert.Throws<ZoneError>(() => buffer.Reserve(16));
+                Assert.Equal(ZoneErrorCode.InvalidValue, reserveErr.Code);
+                var disposeErr = Assert.Throws<ZoneError>(() => buffer.Dispose());
+                Assert.Equal(ZoneErrorCode.InvalidValue, disposeErr.Code);
+                var reuseErr = Assert.Throws<ZoneError>(
+                    () => { _ = snap3d.QueryInto(Vector3.Zero, ZoneLayerMask.All, buffer); });
+                Assert.Equal(ZoneErrorCode.InvalidValue, reuseErr.Code);
+            }
+
+            using (var q3d = snap3d.QueryInto(new Vector3(1f, 2f, 3f), ZoneLayerMask.Default, buffer))
+            using (var shared = new ZoneQuery(q3d))
+            {
+                Assert.Equal(ZoneDimension.ThreeD, shared.Dimension);
+                Assert.Null(shared.Query2D);
+                Assert.Same(q3d, shared.Query3D);
+                Assert.Equal(snap3d.Revision, q3d.SnapshotRevision);
+                Assert.Equal(new Vector3(1f, 2f, 3f), q3d.Point);
+                Assert.Equal(ZoneLayerMask.Default, q3d.Layers);
+                Assert.Empty(shared.Contributions(parity));
+
+                var block = new ZoneFieldBlock(dynamicParity);
+                block.Set("distance", ZoneValue<ZoneFieldValue>.Set(new ZoneFieldValue.F32(6.25f)));
+                var resolvedBlock = shared.Resolve(dynamicParity, block, _ => true);
+                Assert.Equal(new ZoneFieldValue.F32(6.25f), resolvedBlock.Get("distance").Value);
+            }
+
+            Assert.Equal(4.25f, ZoneRuntime.Evaluate2D(
+                Vector2.Zero,
+                ZoneLayerMask.All,
+                parity,
+                new ParityZoneOverride { Distance = ZoneValue<float>.Set(4.25f) }).Distance.Value);
+            Assert.Equal(7.75f, ZoneRuntime.Evaluate3D(
+                Vector3.Zero,
+                ZoneLayerMask.All,
+                parity,
+                new ParityZoneOverride { Distance = ZoneValue<float>.Set(7.75f) }).Distance.Value);
+
+            snap2d.Dispose();
+            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneError>(() => { _ = snap2d.Revision; }).Code);
+        });
+    }
+
+    [Fact]
+    public void Cameras_ZoneAnchor_And_ExposureSettings_RoundTripThroughNative()
+    {
+        if (!NativeFfiFixture.IsAvailable(
+                "zones.camera_anchors",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_test_tween_camera_create",
+                "acacia_entity_create",
+                "acacia_camera2d_get",
+                "acacia_camera2d_set",
+                "acacia_camera3d_get",
+                "acacia_camera3d_set",
+                "acacia_zone_prepare",
+                "acacia_zone_snapshot3d_acquire",
+                "acacia_zone_snapshot3d_query",
+                "acacia_zone_query3d_release"))
+            return;
+
+        ZoneOverrideRuntimeTests.WithTestWorld(() =>
+        {
+            var anchor2d = new EntityRef(NativeMethods.acacia_entity_create());
+            var anchor3d = new EntityRef(NativeMethods.acacia_entity_create());
+            var cam2d = new Camera2D(new EntityRef(new Entity
+            {
+                Bits = NativeTestFixtures.acacia_test_tween_camera_create(2),
+            }));
+            var cam3d = new Camera3D(new EntityRef(new Entity
+            {
+                Bits = NativeTestFixtures.acacia_test_tween_camera_create(0),
+            }));
+
+            Assert.Null(cam2d.ZoneAnchor);
+            cam2d.ZoneAnchor = anchor2d;
+            Assert.Equal(anchor2d, cam2d.ZoneAnchor);
+            cam2d.ZoneAnchor = null;
+            Assert.Null(cam2d.ZoneAnchor);
+
+            Assert.Null(cam3d.ZoneAnchor);
+            cam3d.ZoneAnchor = anchor3d;
+            Assert.Equal(anchor3d, cam3d.ZoneAnchor);
+            cam3d.ZoneAnchor = null;
+            Assert.Null(cam3d.ZoneAnchor);
+
+            cam3d.ExposureEv100 = 11.5f;
+            cam3d.ExposureCompensation = -0.5f;
+            ZoneRuntime.Install();
+            ZoneRuntime.Prepare();
+
+            var unqueried = cam3d.ExposureSettings();
+            Assert.Equal(11.5f, unqueried.Ev100);
+            Assert.Equal(-0.5f, unqueried.Compensation);
+
+            using (var unregisteredQuery = new ZoneQuery(ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All)))
+            {
+                var fallback = cam3d.ExposureSettings(unregisteredQuery);
+                Assert.Equal(11.5f, fallback.Ev100);
+                Assert.Equal(-0.5f, fallback.Compensation);
+            }
+
+            using var batch = ZoneOverrideRegistry.BeginRegistration("acacia-rendering3d-query-test");
+            using var _exp = batch.Register<ExposureOverride>();
+            batch.Commit();
+
+            var staleQuery = new ZoneQuery(ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All));
+            var queried = cam3d.ExposureSettings(staleQuery);
+            Assert.Equal(11.5f, queried.Ev100);
+            Assert.Equal(-0.5f, queried.Compensation);
+
+            staleQuery.Dispose();
+            var staleErr = Assert.Throws<ZoneError>(() => cam3d.ExposureSettings(staleQuery));
+            Assert.Equal(ZoneErrorCode.StaleHandle, staleErr.Code);
+        });
+    }
+
+    [Fact]
+    public void CurrentRenderZones_ReadsAbsentStateAndRejectsMissingWorld()
+    {
+        if (!NativeFfiFixture.IsAvailable(
+                "zones.render_zones",
+                "acacia_render_zones_get",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall"))
+            return;
+
+        Assert.Throws<InvalidOperationException>(() => _ = CurrentRenderZones.Current);
+
+        ZoneOverrideRuntimeTests.WithTestWorld(() =>
+        {
+            Assert.Null(CurrentRenderZones.Current);
+        });
+    }
+}

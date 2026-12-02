@@ -1,11 +1,12 @@
 use crate::overlays::PendingCamera2D;
 use crate::types::FfiCamera2D;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_render::Renderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::validation::require_unit;
+use acacia_scripting_core::types::FfiEntity;
 
 fn invalid_camera_2d(message: &str) -> StatusCode {
     set_last_error(message);
@@ -58,6 +59,7 @@ pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
         viewport_width: f.viewport_width,
         viewport_height: f.viewport_height,
         target_texture: f.target_texture,
+        zone_anchor: (f.zone_anchor.0 != 0).then(|| Entity::from(f.zone_anchor)),
         culling_mask: f.culling_mask,
         zone_layers: f.zone_layers,
         priority: f.priority,
@@ -78,6 +80,7 @@ pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
         viewport_width: p.viewport_width,
         viewport_height: p.viewport_height,
         target_texture: p.target_texture,
+        zone_anchor: p.zone_anchor.map_or(FfiEntity(0), FfiEntity::from),
         culling_mask: p.culling_mask,
         zone_layers: p.zone_layers,
         priority: p.priority,
@@ -98,6 +101,7 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         viewport_width: camera.viewport[2],
         viewport_height: camera.viewport[3],
         target_texture: camera.target_texture,
+        zone_anchor: camera.zone_anchor.map_or(FfiEntity(0), FfiEntity::from),
         culling_mask: camera.culling_mask,
         zone_layers: camera.zone_layers,
         priority: camera.priority,
@@ -122,6 +126,7 @@ pub(super) fn camera_from_ffi(camera: FfiCamera2D) -> Camera2D {
             camera.viewport_height,
         ],
         target_texture: camera.target_texture,
+        zone_anchor: (camera.zone_anchor.0 != 0).then(|| Entity::from(camera.zone_anchor)),
         culling_mask: camera.culling_mask,
         zone_layers: camera.zone_layers,
         priority: camera.priority,

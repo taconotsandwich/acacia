@@ -89,6 +89,8 @@ impl Plugin for RenderPlugin3D {
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "FrustumCull");
         app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareZones", "FrustumCull");
+        app.schedule
             .configure_set_order(Phase::PreRender, "SyncMeshAssets", "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "UpdateCameraAspect", "FrustumCull");

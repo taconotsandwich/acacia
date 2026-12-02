@@ -44,10 +44,13 @@ fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
                 camera_entity: descriptor.camera_entity,
                 inverse_view_projection: view.unjittered_view_projection.inverse(),
                 clip_margin: glam::Vec2::ZERO,
-                zones: descriptor.zone_point.map(|point| acacia_render::CurrentRenderZones {
-                    point,
-                    layers: descriptor.zone_layers,
-                }),
+                zones: descriptor
+                    .zone_query
+                    .clone()
+                    .map(|query| acacia_render::CurrentRenderZones {
+                        query,
+                        anchor: descriptor.zone_anchor,
+                    }),
                 environment_effects: descriptor.environment_effects,
                 capture: descriptor.capture,
             }]));

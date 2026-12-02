@@ -167,7 +167,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
             if !view.environment_effects.contains(EnvironmentEffects::CLOUDS) {
                 continue;
             }
-            let Some(field) = field_for_query(world, CloudQuery::View(view.zones), 1.0)? else {
+            let Some(field) = field_for_query(world, CloudQuery::View(view.zones.clone()), 1.0)? else {
                 continue;
             };
             if !field.cast_shadows {
@@ -315,7 +315,7 @@ fn view(world: &mut World) -> Result<(), ShaderError> {
     if !receivers {
         return Ok(());
     }
-    let query = world.get_resource::<CurrentRenderZones>().map(|zones| *zones);
+    let query = world.get_resource::<CurrentRenderZones>().map(|zones| zones.clone());
     let Some(field) = field_for_query(world, CloudQuery::View(query), 1.0)? else {
         return Ok(());
     };

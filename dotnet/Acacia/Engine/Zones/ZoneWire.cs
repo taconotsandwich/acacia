@@ -20,8 +20,13 @@ internal static class ZoneWire
             ["default_value"] = new Dictionary<string, object>(StringComparer.Ordinal)
                 { [field.DefaultValue.Kind.ToString()] = field.DefaultValue.WireValue },
             ["blend"] = field.Blend.ToString(), ["label"] = field.Label, ["units"] = field.Units,
-            ["enum_values"] = field.EnumValues.Select(v => (object)new Dictionary<string, object>(StringComparer.Ordinal)
-                { ["name"] = v.Name, ["value"] = v.Value }).ToArray(),
+            ["enum_values"] = field.EnumValues.Select(v => (object)new Dictionary<string, object>(
+                    StringComparer.Ordinal)
+                {
+                    ["name"] = v.Name,
+                    ["value"] = v.Value,
+                })
+                .ToArray(),
         };
         if (field.Range is ZoneRange range)
         {
@@ -57,12 +62,22 @@ internal static class ZoneWire
                 var entry = (IReadOnlyDictionary<string, object>)item;
                 return new ZoneEnumValue((string)entry["name"], checked((int)(long)entry["value"]));
             });
-            return new ZoneFieldSchema((string)field["name"], kind, @default, Enum.Parse<ZoneBlend>((string)field["blend"]),
-                (string)field["label"], (string)field["units"], range, enums,
+            return new ZoneFieldSchema(
+                (string)field["name"],
+                kind,
+                @default,
+                Enum.Parse<ZoneBlend>((string)field["blend"]),
+                (string)field["label"],
+                (string)field["units"],
+                range,
+                enums,
                 field.TryGetValue("asset_type", out var assetType) ? (string)assetType : null,
                 field.TryGetValue("name_scope", out var scope) ? (string)scope : null);
         });
-        return new ZoneSchema((string)value["type_name"], Enum.Parse<ZoneResolveMode>((string)value["resolve_mode"]), fields);
+        return new ZoneSchema(
+            (string)value["type_name"],
+            Enum.Parse<ZoneResolveMode>((string)value["resolve_mode"]),
+            fields);
     }
 }
 
@@ -73,7 +88,9 @@ internal static class ZoneNative
     {
         if (status == StatusCode.Ok) return;
         string message = NativeErrors.Describe("Zone operation failed", status);
-        ZoneErrorCode code = status == StatusCode.InvalidHandle ? ZoneErrorCode.StaleHandle : ZoneErrorCode.InvalidValue;
+        ZoneErrorCode code = status == StatusCode.InvalidHandle
+            ? ZoneErrorCode.StaleHandle
+            : ZoneErrorCode.InvalidValue;
         foreach (ZoneErrorCode candidate in Enum.GetValues<ZoneErrorCode>())
             if (message.Contains(candidate + ":", StringComparison.Ordinal)) { code = candidate; break; }
         string? Context(string key)
@@ -95,7 +112,8 @@ internal static class ZoneNative
         if (required == 0) return Array.Empty<byte>();
         byte[] bytes = new byte[checked((int)required)];
         fixed (byte* ptr = bytes) Check(call((IntPtr)ptr, required, (IntPtr)(&required)));
-        if (required != bytes.Length) throw new ZoneError(ZoneErrorCode.InvalidValue, "Native zone output length changed.");
+        if (required != bytes.Length)
+            throw new ZoneError(ZoneErrorCode.InvalidValue, "Native zone output length changed.");
         return bytes;
     }
 }

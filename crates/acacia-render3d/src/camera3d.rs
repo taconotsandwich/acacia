@@ -108,6 +108,9 @@ pub struct Camera3D {
     #[serde(default)]
     #[node_component(rename = "EnvironmentEffects", group = acacia_render::EnvironmentEffects)]
     pub environment_effects: acacia_render::EnvironmentEffects,
+    #[serde(default)]
+    #[node_component(rename = "ZoneAnchor", group = acacia_node::node_component::OptionalEntityRefField)]
+    pub zone_anchor: Option<Entity>,
 }
 
 pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
@@ -213,6 +216,7 @@ impl Default for Camera3D {
             zone_layers: u32::MAX,
             target_texture: 0,
             renderer: Renderer3DId::default(),
+            zone_anchor: None,
         }
     }
 }

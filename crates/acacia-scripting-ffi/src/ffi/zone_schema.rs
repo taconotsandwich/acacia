@@ -50,7 +50,12 @@ impl ZoneHost {
     }
 }
 
-fn error(code: ZoneErrorCode, message: impl Into<String>) -> ZoneError {
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) fn clone_binding_in_world(world: &World, id: u64) -> Result<ZoneType<ZoneFieldBlock>, ZoneError> {
+    world.get_resource::<ZoneHost>().ok_or_else(stale)?.binding(id).cloned()
+}
+
+pub(crate) fn error(code: ZoneErrorCode, message: impl Into<String>) -> ZoneError {
     ZoneError {
         code,
         message: message.into(),
@@ -60,16 +65,16 @@ fn error(code: ZoneErrorCode, message: impl Into<String>) -> ZoneError {
         field: None,
     }
 }
-fn stale() -> ZoneError {
+pub(crate) fn stale() -> ZoneError {
     error(
         ZoneErrorCode::StaleHandle,
         "zone handle is stale, belongs to another world, or has the wrong kind",
     )
 }
-fn invalid(message: impl Into<String>) -> ZoneError {
+pub(crate) fn invalid(message: impl Into<String>) -> ZoneError {
     error(ZoneErrorCode::InvalidValue, message)
 }
-fn status(result: Result<(), ZoneError>) -> StatusCode {
+pub(crate) fn status(result: Result<(), ZoneError>) -> StatusCode {
     match result {
         Ok(()) => StatusCode::Ok,
         Err(error) => {
@@ -111,7 +116,7 @@ fn registry(world: &World) -> Result<ZoneOverrideRegistry, ZoneError> {
         .map(|registry| registry.clone())
         .ok_or_else(|| error(ZoneErrorCode::UnavailableContent, "zone registry is not installed"))
 }
-unsafe fn input<'a>(ptr: *const u8, len: u32) -> Result<&'a [u8], ZoneError> {
+pub(crate) unsafe fn input<'a>(ptr: *const u8, len: u32) -> Result<&'a [u8], ZoneError> {
     let len = i32::try_from(len).map_err(|_| invalid("byte span is too large"))?;
     // SAFETY: the export's caller supplies this readable span; the ABI helper checks its null/length contract.
     unsafe { slice(ptr, len) }.map_err(|e| invalid(e.to_string()))
@@ -120,7 +125,12 @@ unsafe fn text_input<'a>(ptr: *const u8, len: u32) -> Result<&'a str, ZoneError>
     // SAFETY: the export's caller supplies the readable span.
     std::str::from_utf8(unsafe { input(ptr, len) }?).map_err(|e| invalid(e.to_string()))
 }
-unsafe fn output(ptr: *mut u8, capacity: u32, required: Out<'_, u32>, bytes: &[u8]) -> Result<(), ZoneError> {
+pub(crate) unsafe fn output(
+    ptr: *mut u8,
+    capacity: u32,
+    required: Out<'_, u32>,
+    bytes: &[u8],
+) -> Result<(), ZoneError> {
     if required.is_null() {
         return Err(invalid("required length output is null"));
     }

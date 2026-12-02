@@ -13,52 +13,9 @@ use acacia_node::{
 
 use crate::profile::ZoneProfile;
 
-/// The fields every zone has, whatever its dimension.
-pub(crate) struct Common<'a> {
-    pub priority: i32,
-    pub blend_distance: f32,
-    pub weight: f32,
-    pub layers: u32,
-    pub profile: &'a Handle<ZoneProfile>,
-}
-
-/// A zone of one dimension, as evaluation and its node descriptor read it.
+/// A zone component with a profile handle for node descriptor registration.
 pub(crate) trait Zone: Component + NodeComponent {
-    /// The point a zone of this dimension is evaluated at.
-    type Point: Copy;
-    /// The global transform that places a zone of this dimension.
-    type Transform: Component;
-
-    fn common(&self) -> Common<'_>;
-
     fn profile_mut(&mut self) -> &mut Handle<ZoneProfile>;
-
-    /// Whether the zone covers everywhere, which puts it first among zones of
-    /// the same priority.
-    fn is_global(&self) -> bool;
-
-    /// World-space distance from `point` to the prepared zone shape: zero
-    /// inside, and always zero for a global zone. `None` when a shaped zone has
-    /// no valid transform or valid geometry.
-    fn prepared_distance(&self, point: Self::Point, transform: Option<&Self::Transform>) -> Option<f32>;
-}
-
-/// How strongly a zone applies at `distance` from its shape:
-/// `weight * (1 - saturate(distance / blend_distance))`, with finite weights
-/// clamped to [0, 1]. A non-positive finite blend distance is a hard edge;
-/// non-finite parameters contribute 0.
-pub(crate) fn blend_factor(weight: f32, blend_distance: f32, distance: f32) -> f32 {
-    if !weight.is_finite() || !blend_distance.is_finite() || !distance.is_finite() {
-        return 0.0;
-    }
-    let weight = weight.clamp(0.0, 1.0);
-    if blend_distance > 0.0 {
-        weight * (1.0 - (distance / blend_distance).clamp(0.0, 1.0))
-    } else if distance <= 0.0 {
-        weight
-    } else {
-        0.0
-    }
 }
 
 /// Register zone type `Z`'s node descriptor with `registry`, replacing an

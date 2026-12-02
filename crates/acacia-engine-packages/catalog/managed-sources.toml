@@ -283,6 +283,8 @@ files = [
   "Zones/ZoneDeclarations.cs",
   "Zones/ZoneShapeValidation.cs",
   "Zones/ZoneGeometry.cs",
+  "Zones/ZoneQueries.cs",
+  "Zones/Zones.cs",
 ]
 
 [[projects.groups]]
@@ -883,6 +885,7 @@ files = [
   "Rendering/GraphicsCapabilitiesInfo.cs",
   "Rendering/GraphicsRuntimeInfo.cs",
   "Rendering/GraphicsRuntimeInfoJson.cs",
+  "Rendering/CurrentRenderZones.cs",
   "Rendering/RenderTexture.cs",
   "Rendering/Renderer.cs",
   "Enablement/Renderer.g.cs",
@@ -918,6 +921,7 @@ requirements = [["acacia-rendering3d"]]
 files = [
   "Cameras3D/Camera3D.cs",
   "Cameras3D/Camera3D.Exposure.cs",
+  "Cameras3D/ExposureSettings.cs",
   "Cameras3D/Camera3D.Rendering.cs",
   "Cameras3D/CameraEffects.cs",
   "Cameras3D/CameraLens.cs",

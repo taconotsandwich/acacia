@@ -31,7 +31,7 @@ pub(crate) struct CloudField {
 
 /// Scene outputs retain their explicit query, including no query for a retained
 /// upload. Only the environment cubemap is sampled at origin/full layers.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum CloudQuery {
     View(Option<CurrentRenderZones>),
     EnvironmentOrigin,
@@ -62,7 +62,7 @@ pub(super) fn prepare_field(
     query: CloudQuery,
     pre_exposure: f32,
 ) -> Result<Option<CloudField>, ShaderError> {
-    let Some(clouds) = clouds_for_query(world, query) else {
+    let Some(clouds) = clouds_for_query(world, query.clone()) else {
         return Ok(None);
     };
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 use acacia_binary::Value;
@@ -11,12 +12,22 @@ use crate::profile_document::{decode_document, encode_document};
 use crate::registry::{Inventory, RegistryState};
 use crate::{ZoneError, ZoneErrorCode, ZoneFieldBlock, ZoneOverrideRegistry, ZoneType};
 
+static NEXT_PROFILE_REVISION: AtomicU64 = AtomicU64::new(1);
+
+fn next_profile_revision() -> u64 {
+    NEXT_PROFILE_REVISION.fetch_add(1, Ordering::Relaxed)
+}
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) type CompiledBlocks = Arc<Vec<Option<ZoneFieldBlock>>>;
+
 #[derive(Clone)]
 pub(crate) struct ProfileData {
     pub raw: BTreeMap<String, Vec<Value>>,
     pub inventory: Arc<Inventory>,
-    pub blocks: Vec<Option<ZoneFieldBlock>>,
+    pub blocks: Arc<Vec<Option<ZoneFieldBlock>>>,
     pub allow_unknown_types: bool,
+    pub revision: u64,
 }
 
 impl ProfileData {
@@ -41,8 +52,9 @@ impl ProfileData {
         Ok(Self {
             raw: self.raw.clone(),
             inventory,
-            blocks,
+            blocks: Arc::new(blocks),
             allow_unknown_types,
+            revision: next_profile_revision(),
         })
     }
 }
@@ -63,8 +75,9 @@ impl Default for ZoneProfile {
             data: Arc::new(RwLock::new(ProfileData {
                 raw: BTreeMap::new(),
                 inventory: Arc::default(),
-                blocks: Vec::new(),
+                blocks: Arc::default(),
                 allow_unknown_types: cfg!(feature = "authoring"),
+                revision: next_profile_revision(),
             })),
             registry: None,
         }
@@ -77,7 +90,9 @@ impl Clone for ZoneProfile {
             .registry
             .as_ref()
             .map(|r| r.write().expect("zone registry poisoned"));
-        let data = Arc::new(RwLock::new(self.data.read().expect("zone profile poisoned").clone()));
+        let mut cloned = self.data.read().expect("zone profile poisoned").clone();
+        cloned.revision = next_profile_revision();
+        let data = Arc::new(RwLock::new(cloned));
         if let Some(mut state) = state_guard {
             state.profiles.push(Arc::downgrade(&data));
         }
@@ -114,7 +129,8 @@ impl ZoneProfile {
             let mut data = self.data.write().expect("zone profile poisoned");
             let mut compiled = data.recompile(state.inventory.clone(), state.allow_unknown_types)?;
             compiled.raw.insert(block.schema().type_name.clone(), fields);
-            compiled.blocks[slot] = Some(block);
+            Arc::make_mut(&mut compiled.blocks)[slot] = Some(block);
+            compiled.revision = next_profile_revision();
             *data = compiled;
             state.profiles.push(Arc::downgrade(&self.data));
             self.registry = Some(binding.registry.clone());
@@ -131,7 +147,8 @@ impl ZoneProfile {
         let fields = crate::profile_document::encode_fields(&block)?;
         let mut data = self.data.write().expect("zone profile poisoned");
         data.raw.insert(block.schema().type_name.clone(), fields);
-        data.blocks[slot] = Some(block);
+        Arc::make_mut(&mut data.blocks)[slot] = Some(block);
+        data.revision = next_profile_revision();
         Ok(())
     }
 
@@ -154,10 +171,35 @@ impl ZoneProfile {
         let type_name = &binding.schema_unchecked().type_name;
         let mut data = self.data.write().expect("zone profile poisoned");
         let removed = data.raw.remove(type_name).is_some();
-        if let Some(block) = data.blocks.get_mut(slot) {
-            *block = None;
+        if data.blocks.get(slot).is_some_and(Option::is_some) {
+            Arc::make_mut(&mut data.blocks)[slot] = None;
+        }
+        if removed {
+            data.revision = next_profile_revision();
         }
         Ok(removed)
+    }
+
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn snapshot_revision(&self) -> u64 {
+        self.data.read().expect("zone profile poisoned").revision
+    }
+
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn snapshot_blocks(
+        &self,
+        inventory: &Arc<Inventory>,
+        allow_unknown_types: bool,
+    ) -> Result<(u64, CompiledBlocks), ZoneError> {
+        let data = self.data.read().expect("zone profile poisoned");
+        if data.inventory.epoch == inventory.epoch && Arc::ptr_eq(&data.inventory, inventory) {
+            return Ok((data.revision, data.blocks.clone()));
+        }
+        if data.raw.is_empty() {
+            return Ok((data.revision, Arc::default()));
+        }
+        let recompiled = data.recompile(inventory.clone(), allow_unknown_types)?;
+        Ok((data.revision, recompiled.blocks))
     }
 
     pub fn type_names(&self) -> impl Iterator<Item = String> {

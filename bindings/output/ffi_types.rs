@@ -339,3 +339,45 @@ pub struct FfiZoneBounds3D {
     pub min: Vec3,
     pub max: Vec3,
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneSnapshotInfo {
+    pub revision: u64,
+    pub zone_count: u32,
+    pub _pad0: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneQuery2DInfo {
+    pub snapshot_revision: u64,
+    pub point: Vec2,
+    pub layers: u32,
+    pub _pad0: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneQuery3DInfo {
+    pub snapshot_revision: u64,
+    pub point: Vec3,
+    pub layers: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneContributionHeader {
+    pub source: FfiEntity,
+    pub profile_id: [u8; 16],
+    pub resolved_weight: f64,
+    pub factor: f32,
+    pub priority: i32,
+    pub block_offset: u32,
+    pub block_len: u32,
+    pub is_global: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+    pub _pad3: u32,
+}

@@ -2,8 +2,8 @@ use super::*;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_loader::Handle;
-use acacia_render::{CurrentRenderZones, ZonePoint};
-use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+use acacia_render::CurrentRenderZones;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
 use glam::Vec3;
 
 use crate::VolumetricClouds;
@@ -60,14 +60,13 @@ fn coverage(value: f32) -> CloudCoverageOverride {
 }
 
 fn query(world: &mut World, point: Vec3, layers: u32) {
-    world.insert_resource(CurrentRenderZones {
-        point: ZonePoint::Point3D(point),
-        layers,
-    });
+    Zones::prepare(world);
+    let query = ZoneQuery::Query3D(Zones::query_3d(world, point, ZoneLayerMask::new(layers)).unwrap());
+    world.insert_resource(CurrentRenderZones { query, anchor: None });
 }
 
 fn view_query(world: &World) -> CloudQuery {
-    CloudQuery::View(world.get_resource::<CurrentRenderZones>().map(|zones| *zones))
+    CloudQuery::View(world.get_resource::<CurrentRenderZones>().map(|zones| zones.clone()))
 }
 
 #[test]
@@ -178,7 +177,7 @@ fn invalid_resolved_coverage_preserves_every_authored_medium_field() {
         assert_eq!(err.code, acacia_zone::ZoneErrorCode::InvalidValue);
         assert_eq!(coverage(invalid).apply(&base), base);
         query(&mut world, Vec3::ZERO, 1);
-        let zones = world.get_resource::<CurrentRenderZones>().map(|zones| *zones);
+        let zones = world.get_resource::<CurrentRenderZones>().map(|zones| zones.clone());
         assert_eq!(crate::cloud_zone::for_query(&world, &base, zones.as_ref()), base);
         assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1), base);
     }
@@ -240,5 +239,6 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
         },
         Vec3::ZERO,
     );
+    Zones::prepare(&mut world);
     assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1).coverage, 0.5);
 }

@@ -55,9 +55,21 @@ impl Default for ContactShadowOverride {
 impl ContactShadowFeature {
     pub(super) fn config_for_view(&self, world: &World) -> ContactShadowConfig {
         let base = ContactShadowOverride::from_base(self.config);
-        let value = world
-            .get_resource::<CurrentRenderZones>()
-            .map_or(base, |zones| zones.evaluate(world, base));
+        let binding = world
+            .get_resource::<crate::zone_overrides::MaterialZoneBindings>()
+            .map(|bindings| bindings.contact_shadows.clone())
+            .or_else(|| {
+                world
+                    .get_resource::<acacia_zone::ZoneOverrideRegistry>()
+                    .and_then(|registry| registry.register().ok())
+            });
+        let value = match (CurrentRenderZones::current(world), binding) {
+            (Some(zones), Some(binding)) => zones.evaluate(&binding, base, None).unwrap_or_else(|error| {
+                tracing::warn!("contact shadow zone evaluation failed: {error}");
+                base
+            }),
+            _ => base,
+        };
         ContactShadowConfig {
             length: value.length.value,
             max_distance: value.max_distance.value,

@@ -28,6 +28,8 @@ fn per_camera_visibility_uses_current_skin_and_morph_bounds() {
         settings: camera_settings(&world, camera_entity, &camera),
         camera,
         transform: GlobalTransform3D::identity(),
+        zone_query: None,
+        zone_anchor: None,
         is_main: true,
     };
     rebuild_visibility_for_camera(&mut world, &job);

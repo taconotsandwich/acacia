@@ -26,9 +26,8 @@ impl Resource for Observed {}
 
 fn amount(world: &World) -> f32 {
     let base = Look::default();
-    world
-        .get_resource::<crate::CurrentRenderZones>()
-        .map(|zones| zones.evaluate(world, base.clone()))
+    crate::CurrentRenderZones::current(world)
+        .map(|zones| zones.evaluate(&binding(world), base.clone(), None).unwrap())
         .unwrap_or(base)
         .amount
         .value
@@ -124,6 +123,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         },
     );
 
+    acacia_zone::Zones::prepare(&mut world);
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(ZoneFeature));
     world.insert_resource(pipeline);
@@ -135,22 +135,32 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
-    use crate::ZonePoint::{Point2D, Point3D};
     let outputs = [
-        (Some(Point3D(Vec3::ZERO)), 1),
-        (Some(Point3D(Vec3::splat(10.0))), 1),
-        (Some(Point2D(Vec2::ZERO)), 2),
-        (Some(Point3D(Vec3::ZERO)), 2),
-        (Some(Point2D(Vec2::ZERO)), 1),
-        (None, u32::MAX),
-        (Some(Point3D(Vec3::ZERO)), 4),
+        Some(acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+        )),
+        Some(acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&world, Vec3::splat(10.0), acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+        )),
+        Some(acacia_zone::ZoneQuery::Query2D(
+            acacia_zone::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
+        )),
+        Some(acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
+        )),
+        Some(acacia_zone::ZoneQuery::Query2D(
+            acacia_zone::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+        )),
+        None,
+        Some(acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(4)).unwrap(),
+        )),
     ];
-    for (zone_point, zone_layers) in outputs {
+    for zone_query in outputs {
         frame.render_output(
             &mut world,
             RenderOutputDescriptor {
-                zone_point,
-                zone_layers,
+                zone_query,
                 ..Default::default()
             },
         );

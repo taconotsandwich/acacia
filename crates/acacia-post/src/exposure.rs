@@ -206,7 +206,11 @@ fn exposure_needs_frames(world: &World, history: &CurrentViewHistory, meter: &Lu
     let Some(camera) = world.get_component::<Camera3D>(entity) else {
         return false;
     };
-    let exposure = acacia_render3d::camera3d_exposure(world, entity, &camera);
+    let exposure = if let Some(zones) = acacia_render::CurrentRenderZones::current(world) {
+        acacia_render3d::camera3d_exposure_for_query(world, entity, &camera, Some(&zones.query))
+    } else {
+        acacia_render3d::camera3d_exposure(world, entity, &camera)
+    };
     let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
     if convergence.stable_frames() <= 1 {
         meter.expect_new_measurement();

@@ -135,7 +135,7 @@ fn a_successful_output_does_not_hide_another_outputs_render_error() {
                     ..Default::default()
                 };
                 if order.include_invalid && order.first {
-                    frame.render_output(world, bad);
+                    frame.render_output(world, bad.clone());
                 }
                 frame.render_output(world, acacia_render::RenderOutputDescriptor::default());
                 if order.include_invalid && !order.first {

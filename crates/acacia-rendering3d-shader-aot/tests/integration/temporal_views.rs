@@ -410,24 +410,24 @@ fn each_camera_view_carries_its_kept_texture_to_its_next_frame() {
             let d = camera(4, RIGHT, texture);
 
             for frame in 1..=3 {
-                temporal.render(&[a, b, c]);
+                temporal.render(&[a.clone(), b.clone(), c.clone()]);
                 assert_eq!(temporal.frame_counts(), showing([frame; 2]), "{config}");
                 assert_eq!(temporal.texture_counts(), showing([frame; 2]), "{config}");
             }
 
             // B skips a frame and starts over when it comes back; A and C
             // go on.
-            temporal.render(&[a, c]);
+            temporal.render(&[a.clone(), c.clone()]);
             assert_eq!(temporal.frame_counts()[0], Counts::from([4]), "{config}");
             assert_eq!(temporal.texture_counts(), showing([4; 2]), "{config}");
-            temporal.render(&[a, b, c]);
+            temporal.render(&[a.clone(), b.clone(), c.clone()]);
             assert_eq!(temporal.frame_counts(), showing([5, 1]), "{config}");
             assert_eq!(temporal.texture_counts(), showing([5; 2]), "{config}");
 
             // Resizing the frame target starts its views over; the render
             // texture's goes on beside a camera added there.
             temporal.resize(RESIZED);
-            temporal.render(&[a, b, c, d]);
+            temporal.render(&[a.clone(), b.clone(), c.clone(), d.clone()]);
             assert_eq!(temporal.frame_counts(), showing([1, 1]), "{config}");
             assert_eq!(temporal.texture_counts(), showing([6, 1]), "{config}");
             temporal.render(&[a, b, c, d]);

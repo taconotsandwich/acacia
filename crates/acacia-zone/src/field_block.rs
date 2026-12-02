@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::ZoneBlend;
 use crate::{ZoneError, ZoneErrorCode, ZoneFieldValue, ZoneSchema, ZoneType, ZoneValue};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,19 +44,6 @@ impl ZoneFieldBlock {
             .map(|f| ZoneValue::inherit(f.default_value.clone()))
             .collect();
         Self { schema, values }
-    }
-
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub(crate) fn apply(&mut self, source: &Self, factor: f32) {
-        for ((target, source), field) in self.values.iter_mut().zip(&source.values).zip(&self.schema.fields) {
-            if source.overrides {
-                match field.blend {
-                    ZoneBlend::Lerp => target.value = target.value.lerp(&source.value, factor),
-                    ZoneBlend::Step if factor >= 0.5 => target.value = source.value.clone(),
-                    ZoneBlend::Step => {}
-                }
-            }
-        }
     }
 }
 

@@ -8,10 +8,10 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, 
 use glam::Vec2;
 
 use crate::ZoneError;
-use crate::geometry2d::{ZoneGeometry2D, ZoneShape2D};
+use crate::geometry2d::ZoneShape2D;
 use crate::profile::ZoneProfile;
 use crate::validation::check_zone_falloff;
-use crate::zone::{Common, Zone, decode_coord_list, decode_coords, encode_coords, register_descriptor, shape_error};
+use crate::zone::{Zone, decode_coord_list, decode_coords, encode_coords, register_descriptor, shape_error};
 
 /// A 2D counterpart of [`crate::Zone3D`]: an area that blends settings from
 /// a [`ZoneProfile`] into anything evaluated at a 2D point.
@@ -67,35 +67,8 @@ impl Zone2D {
 }
 
 impl Zone for Zone2D {
-    type Point = Vec2;
-    type Transform = GlobalTransform2D;
-
-    fn common(&self) -> Common<'_> {
-        Common {
-            priority: self.priority,
-            blend_distance: self.blend_distance,
-            weight: self.weight,
-            layers: self.layers,
-            profile: &self.profile,
-        }
-    }
-
     fn profile_mut(&mut self) -> &mut Handle<ZoneProfile> {
         &mut self.profile
-    }
-
-    fn is_global(&self) -> bool {
-        matches!(self.shape, ZoneShape2D::Global)
-    }
-
-    fn prepared_distance(&self, point: Vec2, transform: Option<&GlobalTransform2D>) -> Option<f32> {
-        if matches!(self.shape, ZoneShape2D::Global) {
-            return Some(0.0);
-        }
-        let transform = transform?;
-        ZoneGeometry2D::prepare(&self.shape, transform.position, transform.rotation, transform.scale)
-            .ok()
-            .map(|geometry| geometry.project(point).distance)
     }
 }
 

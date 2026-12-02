@@ -42,6 +42,7 @@ pub(crate) fn camera2d_clears_color(camera: &Camera2D) -> bool {
 }
 
 pub(crate) fn camera2d_render_output(
+    world: &World,
     camera: &RenderCamera2D,
     is_main: bool,
     first_on_target: bool,
@@ -61,6 +62,7 @@ pub(crate) fn camera2d_render_output(
     };
     let [r, g, b, a] = camera.camera.background_color;
     let planned = camera2d_planned_output(camera);
+    let (zone_query, zone_anchor) = resolve_camera2d_zone_query(world, camera);
     RenderOutputDescriptor {
         camera_entity: planned.camera_entity,
         is_main_camera: is_main,
@@ -81,9 +83,53 @@ pub(crate) fn camera2d_render_output(
         renderer: planned.renderer,
         kind: planned.kind,
         culling_mask: camera.camera.culling_mask,
-        zone_point: Some(acacia_render::ZonePoint::Point2D(camera.transform.position)),
-        zone_layers: camera.camera.zone_layers,
+        zone_query,
+        zone_anchor,
         capture: false,
+    }
+}
+
+fn resolve_camera2d_zone_query(
+    world: &World,
+    camera: &RenderCamera2D,
+) -> (Option<acacia_zone::ZoneQuery>, Option<Entity>) {
+    let layers = acacia_zone::ZoneLayerMask::new(camera.camera.zone_layers);
+    if let Some(anchor) = camera.camera.zone_anchor {
+        if let Some(anchor_tx) = world.query_one::<&GlobalTransform2D, Active, ()>(anchor) {
+            let pos = anchor_tx.get().position;
+            match acacia_zone::Zones::query_2d(world, pos, layers) {
+                Ok(query) => return (Some(acacia_zone::ZoneQuery::Query2D(query)), Some(anchor)),
+                Err(error) => {
+                    tracing::warn!(
+                        target: "acacia_render2d",
+                        camera = ?camera.entity,
+                        anchor = ?anchor,
+                        %error,
+                        "camera2d zone anchor has invalid transform position; falling back to camera transform"
+                    );
+                }
+            }
+        } else {
+            tracing::warn!(
+                target: "acacia_render2d",
+                camera = ?camera.entity,
+                anchor = ?anchor,
+                "camera2d zone anchor missing/inactive or without GlobalTransform2D; \
+                 falling back to camera transform"
+            );
+        }
+    }
+    match acacia_zone::Zones::query_2d(world, camera.transform.position, layers) {
+        Ok(query) => (Some(acacia_zone::ZoneQuery::Query2D(query)), None),
+        Err(error) => {
+            tracing::warn!(
+                target: "acacia_render2d",
+                camera = ?camera.entity,
+                %error,
+                "camera2d transform position is invalid for zone query"
+            );
+            (None, None)
+        }
     }
 }
 
@@ -152,6 +198,7 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
 /// `Render` system for 2D compositions: renders each active `Camera2D` as its
 /// own job, or the pipeline once with the default output when there is none.
 pub fn render2d_pipeline_system(world: &mut World) {
+    acacia_zone::Zones::prepare(world);
     drive_render_pipeline(
         world,
         |_| Ok(()),
@@ -202,7 +249,10 @@ fn render_camera2d_job(world: &mut World, frame: &mut RenderPipelineFrame<'_>, j
         .unwrap_or_default();
     let size = camera2d_target_size(world, &job.camera);
     let (view, _) = sprite_view_data(job, &size, &ppu);
-    frame.render_output(world, camera2d_render_output(job, is_main, first_on_target, view));
+    frame.render_output(
+        world,
+        camera2d_render_output(world, job, is_main, first_on_target, view),
+    );
 }
 
 #[cfg(test)]

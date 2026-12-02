@@ -53,7 +53,7 @@ pub fn warm_output_pipeline(world: &mut World, output: &RenderOutputDescriptor) 
         .map_or(0, |gpu| gpu.max_multiview_view_count());
     world.insert_resource(crate::MultiviewSupport(view_count));
     install_output_context(world, output);
-    crate::zones::set_output_zones(world, output.zone_point, output.zone_layers);
+    crate::zones::set_output_zones(world, output.zone_query.clone(), output.zone_anchor);
     let pipeline = with_output_pipeline(world, output.renderer, output.kind, Clone::clone);
     let reads_motion = pipeline.reads_motion(world);
     let jitters = pipeline.jitters(world);

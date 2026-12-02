@@ -4383,6 +4383,7 @@ dependencies = [
  "acacia-shader",
  "acacia-ui-paint",
  "acacia-wgsl-minify",
+ "acacia-zone",
  "bytemuck",
  "glam 0.34.2",
  "half",
@@ -4420,6 +4421,7 @@ dependencies = [
  "pollster 1.0.1",
  "proptest",
  "serde",
+ "tracing",
  "uuid",
 ]
 
@@ -4497,6 +4499,7 @@ dependencies = [
  "acacia-shader",
  "acacia-value",
  "acacia-vfx",
+ "acacia-zone",
  "glam 0.34.2",
  "serde",
  "serde_json",
@@ -6756,6 +6759,8 @@ dependencies = [
  "parry3d",
  "serde",
  "toml",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

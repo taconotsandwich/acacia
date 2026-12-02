@@ -114,6 +114,23 @@ impl<T> ZoneType<T> {
         self.checked_slot_with(&state)
     }
 
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn checked_epoch_and_slot(&self) -> Result<(u64, usize), ZoneError> {
+        let state = self.registry.read().expect("zone registry poisoned");
+        let slot = self.checked_slot_with(&state)?;
+        Ok((state.inventory.epoch, slot))
+    }
+
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn encode_value(&self, value: &T) -> Result<ZoneFieldBlock, ZoneError> {
+        (self.encode)(value)
+    }
+
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn decode_value(&self, block: &ZoneFieldBlock) -> Result<T, ZoneError> {
+        (self.decode)(block)
+    }
+
     fn typed<U: ZoneOverride>(self) -> ZoneType<U> {
         ZoneType {
             registry: self.registry,

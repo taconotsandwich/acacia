@@ -1,0 +1,14 @@
+ffi_group = "RenderZones"
+
+[[functions]]
+name = "acacia_render_zones_get"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_has_zones", type = "*mut u8", web_single_value = true },
+    { name = "out_dimension", type = "*mut u8", web_single_value = true },
+    { name = "out_has_anchor", type = "*mut u8", web_single_value = true },
+    { name = "out_anchor", type = "*mut Entity", web_single_value = true },
+    { name = "out_query", type = "*mut u64", web_single_value = true },
+]
+doc = "Acquire the active render output's frozen zone query handle and optional selected anchor."

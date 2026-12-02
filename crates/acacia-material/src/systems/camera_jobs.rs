@@ -21,6 +21,8 @@ pub(super) struct CameraRenderJob {
     pub(super) camera: Camera3D,
     pub(super) transform: GlobalTransform3D,
     pub(super) settings: ActiveCameraSettings,
+    pub(super) zone_query: Option<acacia_zone::ZoneQuery>,
+    pub(super) zone_anchor: Option<Entity>,
     pub(super) is_main: bool,
 }
 
@@ -46,8 +48,8 @@ impl ActiveCameraSettings {
             renderer: self.renderer,
             kind: camera_entity.map(|_| acacia_render::CameraSourceKind::Camera3D),
             culling_mask: self.culling_mask,
-            zone_point: None,
-            zone_layers: u32::MAX,
+            zone_query: None,
+            zone_anchor: None,
             capture: false,
         }
     }
@@ -67,7 +69,7 @@ fn pre_exposure(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) ->
     acacia_render3d::camera3d_exposure(world, entity, camera).pre_exposure
 }
 
-pub(super) fn camera_settings(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) -> ActiveCameraSettings {
+fn camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> ActiveCameraSettings {
     let (color_clear, clear_depth, draws_sky) = match camera.clear_mode {
         CameraClearMode::Sky => (Some(acacia_rhi::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
@@ -94,18 +96,14 @@ pub(super) fn camera_settings(world: &acacia_ecs::World, entity: Entity, camera:
                 .environment_effects
                 .contains(acacia_render::EnvironmentEffects::SKY),
         environment_effects: camera.environment_effects,
-        pre_exposure: pre_exposure(world, entity, camera),
+        pre_exposure,
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
         culling_mask: camera.culling_mask,
     }
 }
 
-pub(super) fn overlay_camera_settings(
-    world: &acacia_ecs::World,
-    entity: Entity,
-    camera: &Camera3D,
-) -> ActiveCameraSettings {
+fn overlay_camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> ActiveCameraSettings {
     let clear_depth = camera.clear_mode != CameraClearMode::DontClear;
     ActiveCameraSettings {
         viewport: camera.viewport,
@@ -114,11 +112,24 @@ pub(super) fn overlay_camera_settings(
         clear_depth,
         draws_sky: false,
         environment_effects: camera.environment_effects,
-        pre_exposure: pre_exposure(world, entity, camera),
+        pre_exposure,
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
         culling_mask: camera.culling_mask,
     }
+}
+
+pub(super) fn camera_settings(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) -> ActiveCameraSettings {
+    camera_settings_with_pre_exposure(camera, pre_exposure(world, entity, camera))
+}
+
+#[allow(dead_code)]
+pub(super) fn overlay_camera_settings(
+    world: &acacia_ecs::World,
+    entity: Entity,
+    camera: &Camera3D,
+) -> ActiveCameraSettings {
+    overlay_camera_settings_with_pre_exposure(camera, pre_exposure(world, entity, camera))
 }
 
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
@@ -158,23 +169,27 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
         {
             return;
         }
+        let (zone_query, zone_anchor) =
+            acacia_render3d::camera3d_zone_query(world, entity, camera, Some(transform.position));
+        let pre_exposure =
+            acacia_render3d::camera3d_exposure_for_query(world, entity, camera, zone_query.as_ref()).pre_exposure;
+        let settings = match camera.render_type {
+            CameraRenderType::Base => camera_settings_with_pre_exposure(camera, pre_exposure),
+            CameraRenderType::Overlay => overlay_camera_settings_with_pre_exposure(camera, pre_exposure),
+        };
         let job = CameraRenderJob {
             entity,
             camera: camera.clone(),
             transform: *transform,
-            settings: camera_settings(world, entity, camera),
+            settings,
+            zone_query,
+            zone_anchor,
             is_main: false,
         };
 
         match camera.render_type {
             CameraRenderType::Base => base_cameras.push(job),
-            CameraRenderType::Overlay => overlay_cameras.push((
-                entity,
-                CameraRenderJob {
-                    settings: overlay_camera_settings(world, entity, camera),
-                    ..job
-                },
-            )),
+            CameraRenderType::Overlay => overlay_cameras.push((entity, job)),
         }
     });
 
@@ -305,8 +320,8 @@ impl CameraRenderJob {
         view: Option<acacia_render::CurrentRenderView>,
     ) -> acacia_render::RenderOutputDescriptor {
         acacia_render::RenderOutputDescriptor {
-            zone_point: Some(acacia_render::ZonePoint::Point3D(self.transform.position)),
-            zone_layers: self.camera.zone_layers,
+            zone_query: self.zone_query.clone(),
+            zone_anchor: self.zone_anchor,
             ..self.settings.render_output(Some(self.entity), self.is_main, view)
         }
     }

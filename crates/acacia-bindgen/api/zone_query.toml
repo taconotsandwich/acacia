@@ -149,3 +149,315 @@ params = [
     { name = "geometry", type = "u64" },
 ]
 doc = "Release a prepared 3D zone geometry handle."
+
+[[types]]
+name = "ZoneSnapshotInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneSnapshotInfo"
+doc = "Summary header for a committed zone snapshot handle."
+fields = [
+    { name = "revision", type = "u64" },
+    { name = "zone_count", type = "u32" },
+    { name = "_pad0", type = "u32" },
+]
+
+[[types]]
+name = "ZoneQuery2DInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneQuery2DInfo"
+doc = "Immutable metadata of a 2D zone query handle."
+fields = [
+    { name = "snapshot_revision", type = "u64" },
+    { name = "point", type = "Vec2" },
+    { name = "layers", type = "u32" },
+    { name = "_pad0", type = "u32" },
+]
+
+[[types]]
+name = "ZoneQuery3DInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneQuery3DInfo"
+doc = "Immutable metadata of a 3D zone query handle."
+fields = [
+    { name = "snapshot_revision", type = "u64" },
+    { name = "point", type = "Vec3" },
+    { name = "layers", type = "u32" },
+]
+
+[[types]]
+name = "ZoneContributionHeader"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneContributionHeader"
+doc = "Fixed ABI header for one zone contribution inside a contribution byte buffer."
+fields = [
+    { name = "source", type = "Entity" },
+    { name = "profile_id", type = "AssetRef<ZoneProfile>" },
+    { name = "resolved_weight", type = "f64" },
+    { name = "factor", type = "f32" },
+    { name = "priority", type = "i32" },
+    { name = "block_offset", type = "u32" },
+    { name = "block_len", type = "u32" },
+    { name = "is_global", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+    { name = "_pad3", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_zone_prepare"
+package = "acacia-core"
+returns = "StatusCode"
+params = []
+doc = "Prepare dirty zone snapshots on the control thread for the live world."
+
+[[functions]]
+name = "acacia_zone_query_buffer_create"
+package = "acacia-core"
+returns = "StatusCode"
+params = [
+    { name = "capacity", type = "u32" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Allocate a reusable zone query scratch buffer handle with at least capacity entries."
+
+[[functions]]
+name = "acacia_zone_query_buffer_reserve"
+package = "acacia-core"
+returns = "StatusCode"
+params = [
+    { name = "buffer", type = "u64" },
+    { name = "capacity", type = "u32" },
+]
+doc = "Reserve additional capacity on an unleased zone query buffer handle."
+
+[[functions]]
+name = "acacia_zone_query_buffer_info"
+package = "acacia-core"
+returns = "StatusCode"
+params = [
+    { name = "buffer", type = "u64" },
+    { name = "out_capacity", type = "*mut u32", web_single_value = true },
+]
+doc = "Read the allocated capacity of a zone query buffer handle."
+
+[[functions]]
+name = "acacia_zone_query_buffer_release"
+package = "acacia-core"
+returns = "StatusCode"
+params = [
+    { name = "buffer", type = "u64" },
+]
+doc = "Release an unleased zone query buffer handle."
+
+[[functions]]
+name = "acacia_zone_snapshot2d_acquire"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Acquire a handle to the latest committed 2D zone snapshot without rescanning ECS."
+
+[[functions]]
+name = "acacia_zone_snapshot2d_info"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "snapshot", type = "u64" },
+    { name = "out", type = "*mut ZoneSnapshotInfo", web_single_value = true },
+]
+doc = "Read the monotonic revision and zone count of a 2D zone snapshot handle."
+
+[[functions]]
+name = "acacia_zone_snapshot2d_release"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "snapshot", type = "u64" },
+]
+doc = "Release a 2D zone snapshot handle."
+
+[[functions]]
+name = "acacia_zone_snapshot2d_query"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "snapshot", type = "u64" },
+    { name = "point", type = "Vec2" },
+    { name = "layers", type = "u32" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Query a 2D zone snapshot into an owned 2D zone query handle."
+
+[[functions]]
+name = "acacia_zone_snapshot2d_query_into"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "snapshot", type = "u64" },
+    { name = "point", type = "Vec2" },
+    { name = "layers", type = "u32" },
+    { name = "buffer", type = "u64" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Query a 2D zone snapshot into a preallocated zone query buffer without reallocating."
+
+[[functions]]
+name = "acacia_zone_query2d_info"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+    { name = "out", type = "*mut ZoneQuery2DInfo", web_single_value = true },
+]
+doc = "Read the snapshot revision, point, and layer mask of a 2D zone query handle."
+
+[[functions]]
+name = "acacia_zone_query2d_contributions"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+    { name = "binding", type = "u64" },
+    { name = "eligibility_ptr", type = "*const u8" },
+    { name = "eligibility_len", type = "u32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+    { name = "required", type = "*mut u32", web_single_value = true },
+]
+doc = "Serialize type-bearing 2D zone contributions and normalized/ordered weights into caller bytes."
+
+[[functions]]
+name = "acacia_zone_query2d_resolve"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+    { name = "binding", type = "u64" },
+    { name = "base_ptr", type = "*const u8" },
+    { name = "base_len", type = "u32" },
+    { name = "eligibility_ptr", type = "*const u8" },
+    { name = "eligibility_len", type = "u32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+    { name = "required", type = "*mut u32", web_single_value = true },
+]
+doc = "Resolve a schema-bound zone override block across a 2D zone query."
+
+[[functions]]
+name = "acacia_zone_query2d_release"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+]
+doc = "Release a 2D zone query handle and any buffer lease it holds."
+
+[[functions]]
+name = "acacia_zone_snapshot3d_acquire"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Acquire a handle to the latest committed 3D zone snapshot without rescanning ECS."
+
+[[functions]]
+name = "acacia_zone_snapshot3d_info"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "snapshot", type = "u64" },
+    { name = "out", type = "*mut ZoneSnapshotInfo", web_single_value = true },
+]
+doc = "Read the monotonic revision and zone count of a 3D zone snapshot handle."
+
+[[functions]]
+name = "acacia_zone_snapshot3d_release"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "snapshot", type = "u64" },
+]
+doc = "Release a 3D zone snapshot handle."
+
+[[functions]]
+name = "acacia_zone_snapshot3d_query"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "snapshot", type = "u64" },
+    { name = "point", type = "Vec3" },
+    { name = "layers", type = "u32" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Query a 3D zone snapshot into an owned 3D zone query handle."
+
+[[functions]]
+name = "acacia_zone_snapshot3d_query_into"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "snapshot", type = "u64" },
+    { name = "point", type = "Vec3" },
+    { name = "layers", type = "u32" },
+    { name = "buffer", type = "u64" },
+    { name = "out", type = "*mut u64", web_single_value = true },
+]
+doc = "Query a 3D zone snapshot into a preallocated zone query buffer without reallocating."
+
+[[functions]]
+name = "acacia_zone_query3d_info"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+    { name = "out", type = "*mut ZoneQuery3DInfo", web_single_value = true },
+]
+doc = "Read the snapshot revision, point, and layer mask of a 3D zone query handle."
+
+[[functions]]
+name = "acacia_zone_query3d_contributions"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+    { name = "binding", type = "u64" },
+    { name = "eligibility_ptr", type = "*const u8" },
+    { name = "eligibility_len", type = "u32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+    { name = "required", type = "*mut u32", web_single_value = true },
+]
+doc = "Serialize type-bearing 3D zone contributions and normalized/ordered weights into caller bytes."
+
+[[functions]]
+name = "acacia_zone_query3d_resolve"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+    { name = "binding", type = "u64" },
+    { name = "base_ptr", type = "*const u8" },
+    { name = "base_len", type = "u32" },
+    { name = "eligibility_ptr", type = "*const u8" },
+    { name = "eligibility_len", type = "u32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+    { name = "required", type = "*mut u32", web_single_value = true },
+]
+doc = "Resolve a schema-bound zone override block across a 3D zone query."
+
+[[functions]]
+name = "acacia_zone_query3d_release"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+]
+doc = "Release a 3D zone query handle and any buffer lease it holds."

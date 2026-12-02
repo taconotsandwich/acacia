@@ -200,6 +200,8 @@ impl Plugin for UnlitPlugin {
         // the EV100 automatic exposure adapted to and the frame clock.
         app.schedule
             .add_exclusive_system_to_set(Phase::PreRender, "PrepareCameraUniforms", prepare_camera_uniforms);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareZones", "PrepareCameraUniforms");
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "InvalidateMeshGpuCache",

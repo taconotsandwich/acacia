@@ -10,14 +10,19 @@ public sealed class ZoneFieldBlock
     internal ZoneFieldBlock(ZoneSchema schema)
     {
         Schema = schema;
-        _values = schema.Fields.ToDictionary(f => f.Name, f => ZoneValue<ZoneFieldValue>.Inherit(f.DefaultValue), StringComparer.Ordinal);
+        _values = schema.Fields.ToDictionary(
+            f => f.Name,
+            f => ZoneValue<ZoneFieldValue>.Inherit(f.DefaultValue),
+            StringComparer.Ordinal);
     }
     public ZoneValue<ZoneFieldValue> Get(string name) => _values.TryGetValue(name, out var value)
-        ? value : throw new ZoneError(ZoneErrorCode.UnknownField, "Unknown field.", typeName: Schema.TypeName, field: name);
+        ? value
+        : throw new ZoneError(ZoneErrorCode.UnknownField, "Unknown field.", typeName: Schema.TypeName, field: name);
     public void Set(string name, ZoneValue<ZoneFieldValue> value)
     {
         var field = Schema.Fields.FirstOrDefault(field => field.Name == name)
-            ?? throw new ZoneError(ZoneErrorCode.UnknownField, "Unknown field.", typeName: Schema.TypeName, field: name);
+            ?? throw new ZoneError(
+                ZoneErrorCode.UnknownField, "Unknown field.", typeName: Schema.TypeName, field: name);
         field.ValidateValue(value.Value);
         _values[name] = value;
     }
@@ -50,7 +55,8 @@ public sealed class ZoneFieldBlock
             var field = (IReadOnlyDictionary<string, object>)item;
             string name = (string)field["name"];
             var descriptor = schema.Fields.Single(f => f.Name == name);
-            block.Set(name, new((bool)field["overrides"], ZoneFieldValue.FromWire(descriptor.ValueKind, field["value"])));
+            var value = ZoneFieldValue.FromWire(descriptor.ValueKind, field["value"]);
+            block.Set(name, new((bool)field["overrides"], value));
         }
         return block;
     }

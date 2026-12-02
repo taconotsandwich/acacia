@@ -32731,6 +32731,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Acquire the active render output's frozen zone query handle and optional selected anchor.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_zones_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_zones_get_native(IntPtr out_has_zones, IntPtr out_dimension, IntPtr out_has_anchor, IntPtr out_anchor, IntPtr out_query);
+
+    internal static StatusCode acacia_render_zones_get(IntPtr out_has_zones, IntPtr out_dimension, IntPtr out_has_anchor, IntPtr out_anchor, IntPtr out_query)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_zones_get_native(out_has_zones, out_dimension, out_has_anchor, out_anchor, out_query);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_zones_get_native(out_has_zones, out_dimension, out_has_anchor, out_anchor, out_query);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("RenderZones", FfiCallMode.Direct, "acacia_render_zones_get", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Rigidbody3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get")]
@@ -41704,6 +41728,512 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_geometry3d_release", __ffiStart);
+        }
+    }
+
+    /// <summary>Prepare dirty zone snapshots on the control thread for the live world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_prepare")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_prepare_native();
+
+    internal static StatusCode acacia_zone_prepare()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_prepare_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_prepare_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_prepare", __ffiStart);
+        }
+    }
+
+    /// <summary>Allocate a reusable zone query scratch buffer handle with at least capacity entries.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query_buffer_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query_buffer_create_native(uint capacity, IntPtr @out);
+
+    internal static StatusCode acacia_zone_query_buffer_create(uint capacity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query_buffer_create_native(capacity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query_buffer_create_native(capacity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query_buffer_create", __ffiStart);
+        }
+    }
+
+    /// <summary>Reserve additional capacity on an unleased zone query buffer handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query_buffer_reserve")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query_buffer_reserve_native(ulong buffer, uint capacity);
+
+    internal static StatusCode acacia_zone_query_buffer_reserve(ulong buffer, uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query_buffer_reserve_native(buffer, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query_buffer_reserve_native(buffer, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query_buffer_reserve", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the allocated capacity of a zone query buffer handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query_buffer_info")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query_buffer_info_native(ulong buffer, IntPtr out_capacity);
+
+    internal static StatusCode acacia_zone_query_buffer_info(ulong buffer, IntPtr out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query_buffer_info_native(buffer, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query_buffer_info_native(buffer, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query_buffer_info", __ffiStart);
+        }
+    }
+
+    /// <summary>Release an unleased zone query buffer handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query_buffer_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query_buffer_release_native(ulong buffer);
+
+    internal static StatusCode acacia_zone_query_buffer_release(ulong buffer)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query_buffer_release_native(buffer);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query_buffer_release_native(buffer);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query_buffer_release", __ffiStart);
+        }
+    }
+
+    /// <summary>Acquire a handle to the latest committed 2D zone snapshot without rescanning ECS.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot2d_acquire")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot2d_acquire_native(IntPtr @out);
+
+    internal static StatusCode acacia_zone_snapshot2d_acquire(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot2d_acquire_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot2d_acquire_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot2d_acquire", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the monotonic revision and zone count of a 2D zone snapshot handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot2d_info")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot2d_info_native(ulong snapshot, IntPtr @out);
+
+    internal static StatusCode acacia_zone_snapshot2d_info(ulong snapshot, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot2d_info_native(snapshot, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot2d_info_native(snapshot, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot2d_info", __ffiStart);
+        }
+    }
+
+    /// <summary>Release a 2D zone snapshot handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot2d_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot2d_release_native(ulong snapshot);
+
+    internal static StatusCode acacia_zone_snapshot2d_release(ulong snapshot)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot2d_release_native(snapshot);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot2d_release_native(snapshot);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot2d_release", __ffiStart);
+        }
+    }
+
+    /// <summary>Query a 2D zone snapshot into an owned 2D zone query handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot2d_query")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot2d_query_native(ulong snapshot, Vec2 point, uint layers, IntPtr @out);
+
+    internal static StatusCode acacia_zone_snapshot2d_query(ulong snapshot, Vec2 point, uint layers, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot2d_query_native(snapshot, point, layers, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot2d_query_native(snapshot, point, layers, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot2d_query", __ffiStart);
+        }
+    }
+
+    /// <summary>Query a 2D zone snapshot into a preallocated zone query buffer without reallocating.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot2d_query_into")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot2d_query_into_native(ulong snapshot, Vec2 point, uint layers, ulong buffer, IntPtr @out);
+
+    internal static StatusCode acacia_zone_snapshot2d_query_into(ulong snapshot, Vec2 point, uint layers, ulong buffer, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot2d_query_into_native(snapshot, point, layers, buffer, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot2d_query_into_native(snapshot, point, layers, buffer, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot2d_query_into", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the snapshot revision, point, and layer mask of a 2D zone query handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query2d_info")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query2d_info_native(ulong query, IntPtr @out);
+
+    internal static StatusCode acacia_zone_query2d_info(ulong query, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query2d_info_native(query, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query2d_info_native(query, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query2d_info", __ffiStart);
+        }
+    }
+
+    /// <summary>Serialize type-bearing 2D zone contributions and normalized/ordered weights into caller bytes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query2d_contributions")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query2d_contributions_native(ulong query, ulong binding, IntPtr eligibility_ptr, uint eligibility_len, IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_zone_query2d_contributions(ulong query, ulong binding, IntPtr eligibility_ptr, uint eligibility_len, IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query2d_contributions_native(query, binding, eligibility_ptr, eligibility_len, out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query2d_contributions_native(query, binding, eligibility_ptr, eligibility_len, out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query2d_contributions", __ffiStart);
+        }
+    }
+
+    /// <summary>Resolve a schema-bound zone override block across a 2D zone query.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query2d_resolve")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query2d_resolve_native(ulong query, ulong binding, IntPtr base_ptr, uint base_len, IntPtr eligibility_ptr, uint eligibility_len, IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_zone_query2d_resolve(ulong query, ulong binding, IntPtr base_ptr, uint base_len, IntPtr eligibility_ptr, uint eligibility_len, IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query2d_resolve_native(query, binding, base_ptr, base_len, eligibility_ptr, eligibility_len, out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query2d_resolve_native(query, binding, base_ptr, base_len, eligibility_ptr, eligibility_len, out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query2d_resolve", __ffiStart);
+        }
+    }
+
+    /// <summary>Release a 2D zone query handle and any buffer lease it holds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query2d_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query2d_release_native(ulong query);
+
+    internal static StatusCode acacia_zone_query2d_release(ulong query)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query2d_release_native(query);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query2d_release_native(query);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query2d_release", __ffiStart);
+        }
+    }
+
+    /// <summary>Acquire a handle to the latest committed 3D zone snapshot without rescanning ECS.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot3d_acquire")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot3d_acquire_native(IntPtr @out);
+
+    internal static StatusCode acacia_zone_snapshot3d_acquire(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot3d_acquire_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot3d_acquire_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot3d_acquire", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the monotonic revision and zone count of a 3D zone snapshot handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot3d_info")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot3d_info_native(ulong snapshot, IntPtr @out);
+
+    internal static StatusCode acacia_zone_snapshot3d_info(ulong snapshot, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot3d_info_native(snapshot, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot3d_info_native(snapshot, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot3d_info", __ffiStart);
+        }
+    }
+
+    /// <summary>Release a 3D zone snapshot handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot3d_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot3d_release_native(ulong snapshot);
+
+    internal static StatusCode acacia_zone_snapshot3d_release(ulong snapshot)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot3d_release_native(snapshot);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot3d_release_native(snapshot);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot3d_release", __ffiStart);
+        }
+    }
+
+    /// <summary>Query a 3D zone snapshot into an owned 3D zone query handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot3d_query")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot3d_query_native(ulong snapshot, Vec3 point, uint layers, IntPtr @out);
+
+    internal static StatusCode acacia_zone_snapshot3d_query(ulong snapshot, Vec3 point, uint layers, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot3d_query_native(snapshot, point, layers, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot3d_query_native(snapshot, point, layers, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot3d_query", __ffiStart);
+        }
+    }
+
+    /// <summary>Query a 3D zone snapshot into a preallocated zone query buffer without reallocating.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_snapshot3d_query_into")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_snapshot3d_query_into_native(ulong snapshot, Vec3 point, uint layers, ulong buffer, IntPtr @out);
+
+    internal static StatusCode acacia_zone_snapshot3d_query_into(ulong snapshot, Vec3 point, uint layers, ulong buffer, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_snapshot3d_query_into_native(snapshot, point, layers, buffer, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_snapshot3d_query_into_native(snapshot, point, layers, buffer, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_snapshot3d_query_into", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the snapshot revision, point, and layer mask of a 3D zone query handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query3d_info")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query3d_info_native(ulong query, IntPtr @out);
+
+    internal static StatusCode acacia_zone_query3d_info(ulong query, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query3d_info_native(query, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query3d_info_native(query, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query3d_info", __ffiStart);
+        }
+    }
+
+    /// <summary>Serialize type-bearing 3D zone contributions and normalized/ordered weights into caller bytes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query3d_contributions")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query3d_contributions_native(ulong query, ulong binding, IntPtr eligibility_ptr, uint eligibility_len, IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_zone_query3d_contributions(ulong query, ulong binding, IntPtr eligibility_ptr, uint eligibility_len, IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query3d_contributions_native(query, binding, eligibility_ptr, eligibility_len, out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query3d_contributions_native(query, binding, eligibility_ptr, eligibility_len, out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query3d_contributions", __ffiStart);
+        }
+    }
+
+    /// <summary>Resolve a schema-bound zone override block across a 3D zone query.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query3d_resolve")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query3d_resolve_native(ulong query, ulong binding, IntPtr base_ptr, uint base_len, IntPtr eligibility_ptr, uint eligibility_len, IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_zone_query3d_resolve(ulong query, ulong binding, IntPtr base_ptr, uint base_len, IntPtr eligibility_ptr, uint eligibility_len, IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query3d_resolve_native(query, binding, base_ptr, base_len, eligibility_ptr, eligibility_len, out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query3d_resolve_native(query, binding, base_ptr, base_len, eligibility_ptr, eligibility_len, out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query3d_resolve", __ffiStart);
+        }
+    }
+
+    /// <summary>Release a 3D zone query handle and any buffer lease it holds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query3d_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query3d_release_native(ulong query);
+
+    internal static StatusCode acacia_zone_query3d_release(ulong query)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query3d_release_native(query);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query3d_release_native(query);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query3d_release", __ffiStart);
         }
     }
 

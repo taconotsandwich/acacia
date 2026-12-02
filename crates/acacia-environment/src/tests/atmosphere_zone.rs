@@ -33,6 +33,7 @@ fn world(value: AtmosphereOverride, weight: f32) -> World {
         },
     );
     world.insert(zone, GlobalTransform3D::default());
+    acacia_zone::Zones::prepare(&mut world);
     world
 }
 

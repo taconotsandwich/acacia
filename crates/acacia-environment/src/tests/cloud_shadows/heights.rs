@@ -3,8 +3,8 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
-use acacia_render::{PlannedRenderView, ZonePoint};
-use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+use acacia_render::PlannedRenderView;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
 use glam::{Mat4, Quat, Vec2};
 
 fn qualify(gpu: &GpuDevice) {
@@ -54,12 +54,13 @@ fn qualify(gpu: &GpuDevice) {
         },
     );
     app.update();
-    let zones = |layers| CurrentRenderZones {
-        point: ZonePoint::Point3D(query_point),
-        layers,
+    Zones::prepare(&mut app.world);
+    let zones = |world: &World, layers| CurrentRenderZones {
+        query: ZoneQuery::Query3D(Zones::query_3d(world, query_point, ZoneLayerMask::new(layers)).unwrap()),
+        anchor: None,
     };
     let other_camera = app.world.spawn();
-    let receiver = |camera_entity, layers| PlannedRenderView {
+    let receiver = |camera_entity, zone| PlannedRenderView {
         camera_entity: Some(camera_entity),
         inverse_view_projection: Mat4::from_scale_rotation_translation(
             Vec3::new(1000.0, 2000.0, 1000.0),
@@ -67,19 +68,23 @@ fn qualify(gpu: &GpuDevice) {
             query_point,
         ),
         clip_margin: Vec2::ZERO,
-        zones: Some(zones(layers)),
+        zones: Some(zone),
         environment_effects: EnvironmentEffects::CLOUDS,
         capture: false,
     };
-    app.world
-        .insert_resource(FrameRenderViews(vec![receiver(camera, 1), receiver(other_camera, 2)]));
+    let frames = vec![
+        receiver(camera, zones(&app.world, 1)),
+        receiver(other_camera, zones(&app.world, 2)),
+    ];
+    app.world.insert_resource(FrameRenderViews(frames));
     let sun = app.world.spawn();
     app.world.insert_resource(CloudShadowSun {
         entity: sun,
         direction: Vec3::NEG_Y,
     });
 
-    let scene_field = field_for_query(&mut app.world, CloudQuery::View(Some(zones(1))), 1.0)
+    let scene_zones = zones(&app.world, 1);
+    let scene_field = field_for_query(&mut app.world, CloudQuery::View(Some(scene_zones)), 1.0)
         .unwrap()
         .unwrap();
     let environment_field = field_for_query(&mut app.world, CloudQuery::EnvironmentOrigin, 1.0)
@@ -117,16 +122,14 @@ fn qualify(gpu: &GpuDevice) {
     // Scene captures keep their actual query; capture=true never selects
     // EnvironmentOrigin or changes the density height to the origin's field.
     app.world.resource_mut::<CurrentRenderCameraOutput>().capture = true;
-    app.world.insert_resource(CurrentRenderZones {
-        point: ZonePoint::Point3D(query_point),
-        layers: 1,
-    });
-    let scene_capture = field_for_query(&mut app.world, CloudQuery::View(Some(zones(1))), 1.0)
+    let capture_zones = zones(&app.world, 1);
+    app.world.insert_resource(capture_zones.clone());
+    let scene_capture = field_for_query(&mut app.world, CloudQuery::View(Some(capture_zones.clone())), 1.0)
         .unwrap()
         .unwrap();
     assert_eq!(scene_capture.key.params.layer[0], 1500.0);
     crate::gpu_tests::clouds::noise(&mut app, gpu, [128; 2]);
-    let replacement = field_for_query(&mut app.world, CloudQuery::View(Some(zones(1))), 1.0)
+    let replacement = field_for_query(&mut app.world, CloudQuery::View(Some(capture_zones)), 1.0)
         .unwrap()
         .unwrap();
     assert!(!Arc::ptr_eq(&retained.noise, &replacement.noise));

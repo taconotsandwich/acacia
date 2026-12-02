@@ -159,9 +159,18 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             }
         };
         schemas.push(quote! {
-            ::acacia_zone::ZoneFieldSchema { name: #name.into(), value_kind: ::acacia_zone::ZoneValueKind::#kind,
-                default_value: ::acacia_zone::ZoneFieldValue::#kind(#default), blend: ::acacia_zone::ZoneBlend::#blend,
-                label: #label.into(), units: #units.into(), range: #range, enum_values: #enum_values, asset_type: #asset_type, name_scope: #name_scope }
+            ::acacia_zone::ZoneFieldSchema {
+                name: #name.into(),
+                value_kind: ::acacia_zone::ZoneValueKind::#kind,
+                default_value: ::acacia_zone::ZoneFieldValue::#kind(#default),
+                blend: ::acacia_zone::ZoneBlend::#blend,
+                label: #label.into(),
+                units: #units.into(),
+                range: #range,
+                enum_values: #enum_values,
+                asset_type: #asset_type,
+                name_scope: #name_scope,
+            }
         });
         let encoded = match kind_name {
             "Enum" => quote!(self.#ident.value.clone().into()),
@@ -196,7 +205,12 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
         } else {
             quote!(field.value.try_into()?)
         };
-        decoders.push(quote!(#ident: { let field = block.get(#name)?; ::acacia_zone::ZoneValue { overrides: field.overrides, value: #decoded } }));
+        decoders.push(quote! {
+            #ident: {
+                let field = block.get(#name)?;
+                ::acacia_zone::ZoneValue { overrides: field.overrides, value: #decoded }
+            }
+        });
     }
     let ident = &input.ident;
     let default_init = needs_default.then(|| quote!(let default = Self::default();));
@@ -204,8 +218,11 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
         impl ::acacia_zone::ZoneOverride for #ident {
             fn schema() -> ::acacia_zone::ZoneSchema {
                 #default_init
-                ::acacia_zone::ZoneSchema { type_name: #type_name.into(), resolve_mode: ::acacia_zone::ZoneResolveMode::#mode,
-                    fields: vec![#(#schemas),*] }
+                ::acacia_zone::ZoneSchema {
+                    type_name: #type_name.into(),
+                    resolve_mode: ::acacia_zone::ZoneResolveMode::#mode,
+                    fields: vec![#(#schemas),*],
+                }
             }
             fn encode_fields(&self) -> Result<::acacia_zone::ZoneFieldBlock, ::acacia_zone::ZoneError> {
                 (Self::schema(), vec![#(#encoders),*]).try_into()

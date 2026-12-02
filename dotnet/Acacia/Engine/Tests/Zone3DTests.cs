@@ -83,6 +83,9 @@ public class Zone3DTests
         Assert.Equal(8u, ZoneLayerMask.GetMask(3));
         Assert.Equal(0x80000000u, ZoneLayerMask.GetMask(31));
         Assert.Throws<ArgumentOutOfRangeException>(() => ZoneLayerMask.GetMask(32));
+        Assert.Equal(0u, ZoneLayerMask.NamesToMask());
+        Assert.Throws<ArgumentNullException>(() => ZoneLayerMask.NamesToMask(null!));
+        Assert.Throws<ArgumentException>(() => ZoneLayerMask.NamesToMask(" "));
         Assert.Throws<ArgumentException>(() => ZoneLayerMask.NameToLayer(" "));
         Assert.Throws<ArgumentOutOfRangeException>(() => ZoneLayerMask.LayerToName(-1));
     }

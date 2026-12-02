@@ -23,6 +23,8 @@ render = [
     "dep:acacia-app",
     "dep:acacia-render",
     "acacia-render/dimension-2d",
+    "dep:acacia-zone",
+    "acacia-zone/dimension-2d",
     "dep:acacia-api-desc",
     "dep:acacia-gpu",
     "dep:acacia-rhi",
@@ -47,6 +49,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }

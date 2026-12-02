@@ -1431,6 +1431,7 @@ internal unsafe struct FfiCamera3D
     public float Iso;
     public int Priority;
     public ulong TargetTexture;
+    public Entity ZoneAnchor;
     public uint CullingMask;
     public uint LensBladeCount;
     public uint ZoneLayers;
@@ -2671,6 +2672,7 @@ internal unsafe struct FfiCamera2D
     public float ViewportWidth;
     public float ViewportHeight;
     public ulong TargetTexture;
+    public Entity ZoneAnchor;
     public uint CullingMask;
     public uint ZoneLayers;
     public int Priority;
@@ -3094,5 +3096,47 @@ internal struct FfiZoneBounds3D
 {
     public Vec3 Min;
     public Vec3 Max;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneSnapshotInfo
+{
+    public ulong Revision;
+    public uint ZoneCount;
+    public uint Pad0;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneQuery2DInfo
+{
+    public ulong SnapshotRevision;
+    public Vec2 Point;
+    public uint Layers;
+    public uint Pad0;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneQuery3DInfo
+{
+    public ulong SnapshotRevision;
+    public Vec3 Point;
+    public uint Layers;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneContributionHeader
+{
+    public Entity Source;
+    public FfiAssetRef ProfileId;
+    public double ResolvedWeight;
+    public float Factor;
+    public int Priority;
+    public uint BlockOffset;
+    public uint BlockLen;
+    public byte IsGlobal;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public uint Pad3;
 }
 

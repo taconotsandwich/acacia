@@ -159,6 +159,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<GlobalTransform3D>(zone)
         .unwrap()
         .position = Vec3::ZERO;
+    acacia_zone::Zones::prepare(&mut zoned.scene.app.world);
     let origin = cloud_render::capture_field(&mut zoned.scene.app.world).unwrap();
     assert_eq!(origin.key.params.layer[2], 0.5);
     assert_eq!(origin.key.params.offset[3], 1.0);
@@ -169,6 +170,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<GlobalTransform3D>(zone)
         .unwrap()
         .position = a.position;
+    acacia_zone::Zones::prepare(&mut zoned.scene.app.world);
     assert!(cloud_render::capture_field(&mut zoned.scene.app.world).is_none());
     let after_capture = zoned.render(gpu, a, options);
     let expected_after_capture = authored.render(gpu, authored_view, options);

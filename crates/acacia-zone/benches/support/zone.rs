@@ -8,8 +8,8 @@ use criterion::Criterion;
 use glam::{Quat, Vec2, Vec3};
 
 use super::zone_api::{
-    Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType, ZoneValue,
-    Zones,
+    Zone2D, Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType,
+    ZoneValue, Zones,
 };
 
 pub const ZONES: usize = 256;
@@ -134,21 +134,25 @@ pub fn crowded_world_2d() -> World {
 pub fn run(criterion: &mut Criterion<Instructions>) {
     eprintln!("zone evaluation realtime budget: {REALTIME_BUDGET:?} per evaluation");
     let mut group = criterion.benchmark_group("zone");
-    let world = crowded_world();
+    let mut world = crowded_world();
+    Zones::prepare(&mut world);
+    let fog_3d = binding::<Fog>(&world);
     criterion_case!(group, "zone.evaluate-256.3d", |bencher| {
         bencher.iter(|| {
             for step in 0..8 {
                 let point = Vec3::new(step as f32 * 0.25, 0.5, 0.0);
-                black_box(Zones::evaluate(&world, black_box(point), u32::MAX, base()));
+                black_box(Zones::evaluate_3d(&world, black_box(point), ZoneLayerMask::ALL, &fog_3d, base()).unwrap());
             }
         });
     });
-    let world = crowded_world_2d();
+    let mut world = crowded_world_2d();
+    Zones::prepare(&mut world);
+    let fog_2d = binding::<Fog>(&world);
     criterion_case!(group, "zone.evaluate-256.2d", |bencher| {
         bencher.iter(|| {
             for step in 0..8 {
                 let point = Vec2::new(step as f32 * 0.25, 0.5);
-                black_box(Zones::evaluate_2d(&world, black_box(point), u32::MAX, base()));
+                black_box(Zones::evaluate_2d(&world, black_box(point), ZoneLayerMask::ALL, &fog_2d, base()).unwrap());
             }
         });
     });

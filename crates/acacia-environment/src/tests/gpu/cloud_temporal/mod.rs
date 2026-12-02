@@ -10,7 +10,7 @@ use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
 use acacia_render::{
     CameraSourceKind, CurrentRenderZones, EnvironmentEffects, RenderGraph, RenderTargetSettings, ViewHistoryStore,
-    ViewKey, ViewShape, ViewTarget, ZonePoint,
+    ViewKey, ViewShape, ViewTarget,
     camera::{CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace},
 };
 use acacia_render3d::{CloudQuality, SceneCameraBuffer};
@@ -254,10 +254,12 @@ impl Fixture {
                 output.environment_effects = output.environment_effects & !EnvironmentEffects::CLOUDS;
             }
         }
-        app.world.insert_resource(CurrentRenderZones {
-            point: ZonePoint::Point3D(view.position),
-            layers: view.layers,
-        });
+        acacia_zone::Zones::prepare(&mut app.world);
+        let query = acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&app.world, view.position, acacia_zone::ZoneLayerMask::new(view.layers))
+                .unwrap(),
+        );
+        app.world.insert_resource(CurrentRenderZones { query, anchor: None });
         let mut current = CurrentRenderView::new(
             Some(view.camera),
             RenderViewSpace::World3D,

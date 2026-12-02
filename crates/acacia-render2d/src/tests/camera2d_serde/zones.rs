@@ -43,3 +43,33 @@ fn authored_zone_layers_select_all_layers() {
         "authored camera zone layers default to all layers"
     );
 }
+
+#[test]
+fn camera_zone_anchor_round_trips_via_node_uuid() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera2d_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera2D").unwrap();
+
+    let anchor = world.spawn();
+    world.assign_id(anchor);
+    let camera_entity = world.spawn();
+    world.add_component(
+        camera_entity,
+        Camera2D {
+            zone_anchor: Some(anchor),
+            ..Default::default()
+        },
+    );
+
+    let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, camera_entity)
+        .unwrap()
+        .unwrap();
+    let loaded = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, loaded, &encoded).unwrap();
+    assert_eq!(
+        world.get_component::<Camera2D>(loaded).unwrap().zone_anchor,
+        Some(anchor)
+    );
+}

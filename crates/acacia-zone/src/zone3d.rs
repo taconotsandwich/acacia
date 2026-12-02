@@ -8,10 +8,10 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, 
 use glam::Vec3;
 
 use crate::ZoneError;
-use crate::geometry3d::{ZoneGeometry3D, ZoneShape3D};
+use crate::geometry3d::ZoneShape3D;
 use crate::profile::ZoneProfile;
 use crate::validation::check_zone_falloff;
-use crate::zone::{Common, Zone, decode_coord_list, decode_coords, encode_coords, register_descriptor, shape_error};
+use crate::zone::{Zone, decode_coord_list, decode_coords, encode_coords, register_descriptor, shape_error};
 
 /// A region that overrides engine settings near a 3D point.
 ///
@@ -65,35 +65,8 @@ impl Zone3D {
 }
 
 impl Zone for Zone3D {
-    type Point = Vec3;
-    type Transform = GlobalTransform3D;
-
-    fn common(&self) -> Common<'_> {
-        Common {
-            priority: self.priority,
-            blend_distance: self.blend_distance,
-            weight: self.weight,
-            layers: self.layers,
-            profile: &self.profile,
-        }
-    }
-
     fn profile_mut(&mut self) -> &mut Handle<ZoneProfile> {
         &mut self.profile
-    }
-
-    fn is_global(&self) -> bool {
-        matches!(self.shape, ZoneShape3D::Global)
-    }
-
-    fn prepared_distance(&self, point: Vec3, transform: Option<&GlobalTransform3D>) -> Option<f32> {
-        if matches!(self.shape, ZoneShape3D::Global) {
-            return Some(0.0);
-        }
-        let transform = transform?;
-        ZoneGeometry3D::prepare(&self.shape, transform.position, transform.rotation, transform.scale)
-            .ok()
-            .map(|geometry| geometry.project(point).distance)
     }
 }
 

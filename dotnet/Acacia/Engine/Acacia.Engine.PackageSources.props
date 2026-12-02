@@ -266,6 +266,8 @@
     <Compile Include="Zones/ZoneDeclarations.cs" />
     <Compile Include="Zones/ZoneShapeValidation.cs" />
     <Compile Include="Zones/ZoneGeometry.cs" />
+    <Compile Include="Zones/ZoneQueries.cs" />
+    <Compile Include="Zones/Zones.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
     <Compile Include="Animation2D/Animator2D.Playback.cs" />
@@ -770,6 +772,7 @@
     <Compile Include="Rendering/GraphicsCapabilitiesInfo.cs" />
     <Compile Include="Rendering/GraphicsRuntimeInfo.cs" />
     <Compile Include="Rendering/GraphicsRuntimeInfoJson.cs" />
+    <Compile Include="Rendering/CurrentRenderZones.cs" />
     <Compile Include="Rendering/RenderTexture.cs" />
     <Compile Include="Rendering/Renderer.cs" />
     <Compile Include="Enablement/Renderer.g.cs" />
@@ -796,6 +799,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Cameras3D/Camera3D.cs" />
     <Compile Include="Cameras3D/Camera3D.Exposure.cs" />
+    <Compile Include="Cameras3D/ExposureSettings.cs" />
     <Compile Include="Cameras3D/Camera3D.Rendering.cs" />
     <Compile Include="Cameras3D/CameraEffects.cs" />
     <Compile Include="Cameras3D/CameraLens.cs" />

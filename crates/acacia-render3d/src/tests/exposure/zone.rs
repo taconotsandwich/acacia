@@ -64,7 +64,8 @@ fn spawn_camera(world: &mut World, camera: Camera3D, position: Option<Vec3>) -> 
     entity
 }
 
-fn exposure_of(world: &World, entity: Entity) -> CameraExposure {
+fn exposure_of(world: &mut World, entity: Entity) -> CameraExposure {
+    acacia_zone::Zones::prepare(world);
     let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
     camera3d_exposure(world, entity, &camera)
 }
@@ -82,16 +83,16 @@ fn zones_blend_the_exposure_of_the_cameras_in_them_by_weight() {
 
     // Half way from the camera's EV100 12 and compensation 0 to the zone's.
     let inside = spawn_camera(&mut world, fixed.clone(), Some(Vec3::new(1.0, 2.0, 3.0)));
-    let exposure = exposure_of(&world, inside);
+    let exposure = exposure_of(&mut world, inside);
     assert_eq!(exposure.ev100, 9.0);
     assert_eq!(exposure.settings.compensation, 0.5);
     assert_eq!(exposure.settings.min_ev100, -4.0, "a parameter it leaves alone");
     assert!(close(exposure.pre_exposure, 2f32.powf(0.5) / (1.2 * 2f32.powf(9.0))));
 
     let outside = spawn_camera(&mut world, fixed.clone(), Some(Vec3::new(20.0, 0.0, 0.0)));
-    assert_eq!(exposure_of(&world, outside).ev100, 12.0);
+    assert_eq!(exposure_of(&mut world, outside).ev100, 12.0);
     let unplaced = spawn_camera(&mut world, fixed.clone(), None);
-    assert_eq!(exposure_of(&world, unplaced).ev100, 12.0);
+    assert_eq!(exposure_of(&mut world, unplaced).ev100, 12.0);
     let other_layers = spawn_camera(
         &mut world,
         Camera3D {
@@ -100,7 +101,7 @@ fn zones_blend_the_exposure_of_the_cameras_in_them_by_weight() {
         },
         Some(Vec3::ZERO),
     );
-    assert_eq!(exposure_of(&world, other_layers).ev100, 12.0);
+    assert_eq!(exposure_of(&mut world, other_layers).ev100, 12.0);
 }
 
 #[test]
@@ -120,7 +121,39 @@ fn zones_bound_how_far_automatic_exposure_goes() {
     adapt_automatic_exposure(&mut world, |_, _| Some(7.0));
     assert_eq!(adapted(&world, inside), Some(8.0));
     assert_eq!(adapted(&world, outside), Some(10.0));
-    assert_eq!(exposure_of(&world, inside).ev100, 8.0);
+    assert_eq!(exposure_of(&mut world, inside).ev100, 8.0);
+}
+
+#[test]
+fn camera3d_exposure_settings_and_zone_anchor_follow_prepared_queries() {
+    let mut world = zoned_world();
+    let zone_override = ExposureOverride {
+        ev100: ZoneValue::set(4.0),
+        ..ExposureOverride::default()
+    };
+    spawn_zone(&mut world, zone_override, 1.0);
+    let anchor = world.spawn();
+    world.add_component(anchor, placed(Vec3::ZERO));
+
+    let anchored_camera = Camera3D {
+        exposure: ExposureSettings {
+            mode: Some(ExposureMode::Fixed),
+            ev100: 12.0,
+            ..ExposureSettings::default()
+        },
+        zone_anchor: Some(anchor),
+        ..Camera3D::default()
+    };
+    let entity = spawn_camera(&mut world, anchored_camera.clone(), Some(Vec3::new(30.0, 0.0, 0.0)));
+    assert_eq!(anchored_camera.exposure_settings(None).ev100, 12.0);
+    assert_eq!(exposure_of(&mut world, entity).ev100, 4.0);
+
+    // Disabling the anchor falls back to camera position outside the zone.
+    world.set_active(anchor, false);
+    assert_eq!(exposure_of(&mut world, entity).ev100, 12.0);
+    let (fallback_query, resolved_anchor) = camera3d_zone_query(&world, entity, &anchored_camera, None);
+    assert!(fallback_query.is_some());
+    assert_eq!(resolved_anchor, None);
 }
 
 #[test]

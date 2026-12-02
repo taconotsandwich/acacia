@@ -3,21 +3,25 @@
 extern crate self as acacia_zone;
 
 mod error;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod evaluate;
 mod field_block;
 #[cfg(feature = "dimension-2d")]
 mod geometry2d;
 #[cfg(feature = "dimension-3d")]
 mod geometry3d;
+mod layer_mask;
 mod loader;
 mod native_schemas;
 #[doc(hidden)]
 pub use native_schemas::__private;
 mod profile;
 mod profile_document;
+mod query;
 mod registry;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod resolve;
 mod schema;
+mod snapshot;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod validation;
 mod value;
@@ -34,7 +38,13 @@ pub use field_block::ZoneFieldBlock;
 pub use geometry2d::{ZoneBounds2D, ZoneGeometry2D, ZoneProjection2D, ZoneShape2D};
 #[cfg(feature = "dimension-3d")]
 pub use geometry3d::{ZoneBounds3D, ZoneGeometry3D, ZoneProjection3D, ZoneShape3D};
+pub use layer_mask::ZoneLayerMask;
 pub use profile::ZoneProfile;
+pub use query::{ZoneContribution, ZoneDimension, ZoneQuery, ZoneQueryBuffer};
+#[cfg(feature = "dimension-2d")]
+pub use query::{ZoneQuery2D, ZoneSnapshot2D};
+#[cfg(feature = "dimension-3d")]
+pub use query::{ZoneQuery3D, ZoneSnapshot3D};
 pub use registry::{ZoneOverride, ZoneOverrideRegistry, ZoneRegistration, ZoneType};
 pub use schema::{
     ZoneEnumValue, ZoneFieldSchema, ZoneFieldValue, ZoneRange, ZoneResolveMode, ZoneSchema, ZoneValueKind,
@@ -61,6 +71,7 @@ impl Zones {
         zone2d::install(world);
         #[cfg(feature = "dimension-3d")]
         zone3d::install(world);
+        snapshot::ZonesState::install(world);
         let registry = world.resource::<ZoneOverrideRegistry>().clone();
         if let Some(server) = world.get_resource_mut::<AssetServer>() {
             server.register_loader(loader::ZoneProfileLoader::new(registry));

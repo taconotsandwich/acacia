@@ -3,8 +3,9 @@ use super::*;
 fn mirrored_face_camera_rays_match_the_shared_cube_convention() {
     let uv = Vec2::new(0.37, -0.21);
     for face in 0..6 {
-        let entity = World::new().spawn();
-        let planned = plan_probe_face(entity, Vec3::ZERO, u32::MAX, face);
+        let mut world = World::new();
+        let entity = world.spawn();
+        let planned = plan_probe_face(&world, entity, Vec3::ZERO, u32::MAX, face);
         let inverse = planned.receiver().inverse_view_projection;
         let got = inverse.project_point3(Vec3::new(-uv.x, -uv.y, 0.5)).normalize();
         let expected = match face {
@@ -25,20 +26,21 @@ fn mirrored_face_camera_rays_match_the_shared_cube_convention() {
 
 #[test]
 fn planned_probe_receiver_retains_actual_query_and_unjittered_camera() {
-    let entity = World::new().spawn();
+    let mut world = World::new();
+    let entity = world.spawn();
     let position = Vec3::new(12.0, 7.0, -4.0);
-    let planned = plan_probe_face(entity, position, 3, 4);
+    let planned = plan_probe_face(&world, entity, position, 3, 4);
     let receiver = planned.receiver();
     assert!(receiver.capture);
     assert_eq!(receiver.clip_margin, Vec2::ZERO);
     assert_eq!(receiver.camera_entity, Some(entity));
-    assert_eq!(
-        receiver.zones,
-        Some(CurrentRenderZones {
-            point: acacia_render::ZonePoint::Point3D(position),
-            layers: u32::MAX,
-        })
-    );
+    let zones = receiver.zones.as_ref().expect("probe receiver retains zone query");
+    assert!(matches!(
+        &zones.query,
+        acacia_zone::ZoneQuery::Query3D(query) if query.point() == position
+    ));
+    assert_eq!(zones.query.layers(), acacia_zone::ZoneLayerMask::ALL);
+    assert_eq!(zones.anchor, None);
     assert_eq!(planned.job.camera.culling_mask, 3);
     assert_eq!(receiver.inverse_view_projection, planned.view.view_projection.inverse());
     assert!(receiver.corners().iter().all(|corner| corner.is_finite()));

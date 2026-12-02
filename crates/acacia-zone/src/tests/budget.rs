@@ -18,7 +18,7 @@ fn every_zone_in_the_budget_world_reaches_the_query_point() {
         let t = transform.copied().unwrap_or_default();
         let geometry = ZoneGeometry3D::prepare(&zone.shape, t.position, t.rotation, t.scale).unwrap();
         let distance = geometry.project(Vec3::new(1.75, 0.5, 0.0)).distance;
-        if crate::zone::blend_factor(zone.weight, zone.blend_distance, distance) > 0.0 {
+        if crate::query::falloff(zone.weight, zone.blend_distance, distance) > 0.0 {
             reached += 1;
         }
     });
@@ -33,7 +33,7 @@ fn every_zone_in_the_2d_budget_world_reaches_the_query_point() {
         let t = transform.copied().unwrap_or_default();
         let geometry = ZoneGeometry2D::prepare(&zone.shape, t.position, t.rotation, t.scale).unwrap();
         let distance = geometry.project(Vec2::new(1.75, 0.5)).distance;
-        if crate::zone::blend_factor(zone.weight, zone.blend_distance, distance) > 0.0 {
+        if crate::query::falloff(zone.weight, zone.blend_distance, distance) > 0.0 {
             reached += 1;
         }
     });

@@ -4,8 +4,8 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::AssetServer;
-use acacia_render::{CurrentRenderZones, ZonePoint};
-use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue};
+use acacia_render::CurrentRenderZones;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
 use glam::Vec3;
 
 #[test]
@@ -70,16 +70,15 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
         ..Default::default()
     };
     let feature = ContactShadowFeature::with_config(base);
+    Zones::prepare(&mut app.world);
     for (point, layers, expected) in [
         (Vec3::ZERO, 1, [1.5, 30.0, 0.2]),
         (Vec3::splat(10.0), 1, [0.5, 50.0, 0.1]),
         (Vec3::ZERO, 2, [0.5, 50.0, 0.1]),
         (Vec3::ZERO, 1, [1.5, 30.0, 0.2]),
     ] {
-        app.world.insert_resource(CurrentRenderZones {
-            point: ZonePoint::Point3D(point),
-            layers,
-        });
+        let query = ZoneQuery::Query3D(Zones::query_3d(&app.world, point, ZoneLayerMask::new(layers)).unwrap());
+        app.world.insert_resource(CurrentRenderZones { query, anchor: None });
         let actual = feature.config_for_view(&app.world);
         for (value, expected) in [actual.length, actual.max_distance, actual.thickness]
             .into_iter()
@@ -125,10 +124,9 @@ fn inherited_contact_parameters_keep_the_renderer_value() {
             ..Default::default()
         },
     );
-    app.world.insert_resource(CurrentRenderZones {
-        point: ZonePoint::Point3D(Vec3::ZERO),
-        layers: 1,
-    });
+    Zones::prepare(&mut app.world);
+    let query = ZoneQuery::Query3D(Zones::query_3d(&app.world, Vec3::ZERO, ZoneLayerMask::new(1)).unwrap());
+    app.world.insert_resource(CurrentRenderZones { query, anchor: None });
     let feature = ContactShadowFeature::with_config(ContactShadowConfig {
         max_distance: 17.0,
         thickness: 0.7,

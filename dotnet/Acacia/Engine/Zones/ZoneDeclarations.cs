@@ -24,13 +24,17 @@ public static class ZoneDeclarations
         Staged.Clear();
         try
         {
-            foreach (var pair in Declared.OrderBy(pair => pair.Key, StringComparer.Ordinal)) Stage(pair.Key, pair.Value);
+            foreach (var pair in Declared.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+                Stage(pair.Key, pair.Value);
         }
         catch { Abort(); throw; }
     }
     private static void Stage(string owner, ZoneSchema[] schemas)
     {
-        if (!Staged.Add(owner)) throw new ZoneError(ZoneErrorCode.SchemaConflict, "An assembly declared zone schemas twice during registration.");
+        if (!Staged.Add(owner))
+            throw new ZoneError(
+                ZoneErrorCode.SchemaConflict,
+                "An assembly declared zone schemas twice during registration.");
         foreach (var schema in schemas)
             using (var binding = _pending!.RegisterSchema(schema)) { }
     }

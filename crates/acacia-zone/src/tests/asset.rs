@@ -179,19 +179,19 @@ fn a_reloaded_profile_reaches_the_next_evaluation() {
         },
         None,
     );
-    assert_eq!(density_at(&world, Vec3::ZERO), 0.25);
+    assert_eq!(density_at(&mut world, Vec3::ZERO), 0.25);
     world
         .resource::<AssetServer>()
         .perform_reload(id, &baked(0.75))
         .unwrap();
-    assert_eq!(density_at(&world, Vec3::ZERO), 0.75);
+    assert_eq!(density_at(&mut world, Vec3::ZERO), 0.75);
     assert!(
         world
             .resource::<AssetServer>()
             .perform_reload(id, b"not a profile")
             .is_err()
     );
-    assert_eq!(density_at(&world, Vec3::ZERO), 0.75);
+    assert_eq!(density_at(&mut world, Vec3::ZERO), 0.75);
 }
 
 fn hydrate<Z: NodeComponent>(world: &mut World, zone: &Z) -> Entity {
@@ -231,7 +231,7 @@ fn a_zone_read_from_a_node_file_starts_its_profile_through_the_asset_server() {
             ..Zone3D::default()
         },
     );
-    assert_eq!(density_at(&world, Vec3::ZERO), 0.5);
+    assert_eq!(density_at(&mut world, Vec3::ZERO), 0.5);
 }
 
 #[test]
@@ -248,8 +248,12 @@ fn a_zone2d_read_from_a_node_file_starts_its_profile_through_the_asset_server() 
             ..Zone2D::default()
         },
     );
+    Zones::prepare(&mut world);
+    let registry = world.resource::<ZoneOverrideRegistry>().clone();
+    let fog_type = binding::<Fog>(&registry);
     assert_eq!(
-        Zones::evaluate_2d(&world, glam::Vec2::ZERO, u32::MAX, base())
+        Zones::evaluate_2d(&world, glam::Vec2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+            .unwrap()
             .density
             .value,
         0.5

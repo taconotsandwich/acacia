@@ -1,9 +1,17 @@
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
-use acacia_render::{RenderFeature, RenderGraph, ZonePoint};
-use acacia_zone::{Zone2D, Zone3D, ZoneBlend, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D};
+use acacia_render::{RenderFeature, RenderGraph};
+use acacia_zone::{
+    Zone2D, Zone3D, ZoneBlend, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, Zones,
+};
 use glam::{Quat, Vec2, Vec3};
+
+#[derive(Clone, Copy)]
+enum ZonePoint {
+    Point2D(Vec2),
+    Point3D(Vec3),
+}
 
 use super::*;
 use crate::{BloomFeature, ColorGradingFeature, TonemapFeature};
@@ -49,7 +57,13 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
 
 /// Build the views that follow as a camera at `point` on zone `layers`.
 fn view_at(world: &mut World, point: ZonePoint, layers: u32) {
-    world.insert_resource(CurrentRenderZones { point, layers });
+    Zones::prepare(world);
+    let layers = ZoneLayerMask::new(layers);
+    let query = match point {
+        ZonePoint::Point2D(p) => ZoneQuery::Query2D(Zones::query_2d(world, p, layers).unwrap()),
+        ZonePoint::Point3D(p) => ZoneQuery::Query3D(Zones::query_3d(world, p, layers).unwrap()),
+    };
+    world.insert_resource(CurrentRenderZones { query, anchor: None });
 }
 
 /// A zone look that dims the bloom, greys the image and steepens the tone

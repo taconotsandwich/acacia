@@ -38,6 +38,7 @@ acacia-zone = { path = "../acacia-zone", default-features = false, features = ["
 glam.workspace = true
 bytemuck.workspace = true
 serde.workspace = true
+tracing.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
