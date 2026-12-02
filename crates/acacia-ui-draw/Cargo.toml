@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-ui-mount/test-support"]
+test-support = ["acacia-ui-mount/test-support", "acacia-ui-core/authoring", "acacia-loader/development"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

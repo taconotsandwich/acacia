@@ -75,9 +75,12 @@ fn ui_preview_mode_message(mode: UiDocumentPreviewMode) -> String {
     }
 }
 
+#[cfg(any(feature = "shell", feature = "world-view"))]
 pub(crate) const UI_PREVIEW_REFERENCE_WIDTH: u32 = 960;
+#[cfg(any(feature = "shell", feature = "world-view"))]
 pub(crate) const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
 
+#[cfg(any(feature = "shell", feature = "world-view"))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct UiDocumentCanvasPreviewSettings {
     pub reference_resolution: [f32; 2],
@@ -88,6 +91,7 @@ pub(crate) struct UiDocumentCanvasPreviewSettings {
     pub face_camera: bool,
 }
 
+#[cfg(any(feature = "shell", feature = "world-view"))]
 impl Default for UiDocumentCanvasPreviewSettings {
     fn default() -> Self {
         Self {
@@ -101,6 +105,7 @@ impl Default for UiDocumentCanvasPreviewSettings {
     }
 }
 
+#[cfg(any(feature = "shell", feature = "world-view"))]
 pub(crate) fn ui_document_canvas_preview_settings(
     snapshot: &EditorPanelSnapshot,
     asset_id: &str,
@@ -116,6 +121,7 @@ pub(crate) fn ui_document_canvas_preview_settings(
         .unwrap_or_default()
 }
 
+#[cfg(any(feature = "shell", feature = "world-view"))]
 fn ui_document_canvas_preview_settings_from_table(canvas: &acacia_binary::Table) -> UiDocumentCanvasPreviewSettings {
     let mut settings = UiDocumentCanvasPreviewSettings::default();
     if let Some(resolution) = canvas
@@ -151,6 +157,7 @@ fn ui_document_canvas_preview_settings_from_table(canvas: &acacia_binary::Table)
     settings
 }
 
+#[cfg(any(feature = "shell", feature = "world-view"))]
 fn toml_value_as_f32(value: &acacia_binary::Value) -> Option<f32> {
     match value {
         acacia_binary::Value::Float(value) => Some(*value as f32),
