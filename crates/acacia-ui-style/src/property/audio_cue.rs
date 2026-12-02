@@ -1,28 +1,9 @@
 //! Declarative per-event, per-phase UI audio cues (`audio-cue-*`).
 
 use acacia_core::AssetId;
+use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_api::{UiEventId, UiEventPhase};
 use serde::{Deserialize, Serialize};
-
-/// Audio asset referenced by a declarative UI audio cue
-/// (`none | url("...") | asset("<uuid>")`).
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum AudioCueSource {
-    /// No audio cue.
-    #[default]
-    None,
-    /// A project/asset key or URL string.
-    Url(String),
-    /// A resolved asset identifier.
-    Asset(AssetId),
-}
-
-impl AudioCueSource {
-    /// Whether this source names no asset.
-    pub fn is_none(&self) -> bool {
-        matches!(self, Self::None) || matches!(self, Self::Url(url) if url.is_empty())
-    }
-}
 
 /// One declarative UI audio cue: the sound asset to play and its per-cue linear gain.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

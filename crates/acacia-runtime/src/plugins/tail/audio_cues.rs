@@ -13,7 +13,7 @@ use acacia_audio::{
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_ui::{AudioCueSource, UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
+use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
 
 pub(super) fn install(app: &mut App) {
     if let Some(player) = app.world.get_resource_mut::<UiAudioCuePlayer>() {

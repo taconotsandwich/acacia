@@ -364,6 +364,8 @@ acacia-ui = [
     "dep:acacia-ui-mount",
     "dep:acacia-ui-core",
     "dep:acacia-ui",
+    "dep:acacia-ui-api",
+    "acacia-ui-api/ecs",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-paint",
     "acacia-render2d?/ui-integration",
@@ -679,6 +681,7 @@ acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }

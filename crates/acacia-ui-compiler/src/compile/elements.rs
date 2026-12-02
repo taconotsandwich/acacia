@@ -9,13 +9,14 @@ use acacia_ui_core::authoring::{
 mod select;
 #[path = "table.rs"]
 mod table;
+use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_core::compiled::{
     CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind,
     CompiledPackageElement, CompiledPackageRequirement, CompiledStringId, CompiledTextSlot, bound_property,
     writable_text_slot,
 };
 use acacia_ui_core::dom::is_inline_text_element;
-use acacia_ui_style::{AudioCue, AudioCueSlot, AudioCueSource};
+use acacia_ui_style::{AudioCue, AudioCueSlot};
 
 use crate::compile::DocumentBuilder;
 use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};

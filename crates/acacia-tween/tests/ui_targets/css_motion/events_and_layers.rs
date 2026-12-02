@@ -497,8 +497,7 @@ fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
 fn css_transition_and_animation_audio_cues_fire_without_data_on() {
     use std::sync::{Arc, Mutex};
 
-    use acacia_ui::{UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
-    use acacia_ui_style::AudioCueSource;
+    use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
 
     type CueCall = (u32, UiEventId, UiEventPhase, AudioCueSource);
 

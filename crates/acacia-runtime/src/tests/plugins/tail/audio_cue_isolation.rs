@@ -1,5 +1,5 @@
 use acacia_app::{App, MinimalPlugins};
-use acacia_ui::UiAudioCuePlayer;
+use acacia_ui_api::audio_cue::UiAudioCuePlayer;
 
 use super::*;
 

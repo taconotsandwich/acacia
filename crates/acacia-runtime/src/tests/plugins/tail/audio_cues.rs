@@ -5,7 +5,7 @@ use acacia_input::InputResource;
 use acacia_loader::AssetServer;
 use acacia_loader::catalog::TomlCatalog;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui::UiAudioCuePlayer;
+use acacia_ui_api::audio_cue::UiAudioCuePlayer;
 use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
