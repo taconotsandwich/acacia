@@ -10,7 +10,7 @@ mod length_calc;
 
 use cssparser::{ParseError, Parser, Token};
 
-pub use length_calc::{CalcId, LengthCalc, resolve_taffy_ptr};
+pub use length_calc::{CalcId, LengthCalc};
 
 /// Evaluated result of a CSS math function for a `<length-percentage>` consumer.
 #[derive(Debug, Clone, Copy, PartialEq)]

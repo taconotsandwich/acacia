@@ -3,6 +3,7 @@ mod taffy_view;
 use acacia_core::Rect;
 use std::collections::{HashMap, HashSet};
 
+use crate::calc_style::{LayoutStyle, NodeCalc};
 use crate::dirty::DirtyFlags;
 use taffy_view::LayoutTreeView;
 
@@ -35,6 +36,7 @@ struct NodeSlot {
 
 struct LayoutNode {
     style: taffy::Style,
+    calc: Option<Box<NodeCalc>>,
     establishes_fixed_containing_block: bool,
     is_top_layer: bool,
     data: UiNodeData,
@@ -60,12 +62,12 @@ pub struct LayoutTree {
 }
 
 // SAFETY: `taffy::Style` contains `taffy::CompactLength`, which carries a
-// `*const ()` only in its `calc()` / `fit_content_calc()` variants. Every calc
-// handle produced by `acacia_ui_layout::convert` is an integer `CalcId`
-// packed via `std::ptr::without_provenance` into `CalcId::to_taffy_ptr()` that
-// resolves purely against the `Send + Sync` global interner in
-// `acacia_ui_style`, never a borrowed or thread-local pointer. `UiNodeData`
-// and all tree storage fields are `Send + Sync` on their own.
+// `*const ()` only in its `calc()` / `fit_content_calc()` variants. The
+// workspace builds `taffy` without its `calc` feature, which compiles out
+// those constructors so no value of `taffy::Style` can carry a pointer at all.
+// Deferred mixed `calc()` expressions live separately in `NodeCalc` as
+// `Send + Sync` `CalcId` integer handles, and `UiNodeData` and all tree storage
+// fields are `Send + Sync` on their own.
 unsafe impl Send for LayoutTree {}
 // SAFETY: see the `Send` impl above.
 unsafe impl Sync for LayoutTree {}
@@ -118,9 +120,11 @@ impl LayoutTree {
         }
     }
 
-    pub fn add_node(&mut self, style: taffy::Style, dom_index: u32) -> taffy::NodeId {
+    pub fn add_node(&mut self, style: impl Into<LayoutStyle>, dom_index: u32) -> taffy::NodeId {
+        let (style, calc) = style.into().into_parts();
         let layout_node = LayoutNode {
             style,
+            calc,
             establishes_fixed_containing_block: false,
             is_top_layer: false,
             data: UiNodeData {
@@ -256,9 +260,14 @@ impl LayoutTree {
         self.free.push(index);
     }
 
-    pub fn set_style(&mut self, node: taffy::NodeId, style: taffy::Style) {
-        self.node_mut(node).style = style;
-        self.mark_taffy_dirty(node);
+    pub fn set_style(&mut self, node: taffy::NodeId, style: impl Into<LayoutStyle>) {
+        let (style, calc) = style.into().into_parts();
+        let entry = self.node_mut(node);
+        if entry.style != style || entry.calc != calc {
+            entry.style = style;
+            entry.calc = calc;
+            self.mark_taffy_dirty(node);
+        }
     }
 
     pub fn set_establishes_fixed_containing_block(&mut self, node: taffy::NodeId, claims: bool) {
@@ -333,6 +342,14 @@ impl LayoutTree {
     {
         self.viewport_size = (width > 0.0 && height > 0.0).then_some([width, height]);
         if let Some(root) = self.root {
+            let root_entry = self.node_mut(root);
+            if let Some(calc) = root_entry.calc.as_deref() {
+                let viewport = taffy::Size {
+                    width: Some(width),
+                    height: Some(height),
+                };
+                calc.resolve_box(&mut root_entry.style, viewport, Some(width));
+            }
             let mut view = LayoutTreeView {
                 tree: self,
                 measure_function: |input: taffy::LayoutInput,
@@ -342,7 +359,7 @@ impl LayoutTree {
                     let mut output = taffy::compute_leaf_layout(
                         input,
                         style,
-                        acacia_ui_style::resolve_taffy_ptr,
+                        |_, _| 0.0,
                         |known, available| measure_fn(known, available, node, context.as_deref_mut(), style),
                     );
                     if output.baselines.first.is_none()
@@ -352,14 +369,8 @@ impl LayoutTree {
                             output.baselines = taffy::Baselines::from_first(Some(baseline));
                         } else if let Some(content_baseline) = data.measured_baseline {
                             use taffy::ResolveOrZero;
-                            let padding_top = style
-                                .padding
-                                .top
-                                .resolve_or_zero(input.parent_size.width, acacia_ui_style::resolve_taffy_ptr);
-                            let border_top = style
-                                .border
-                                .top
-                                .resolve_or_zero(input.parent_size.width, acacia_ui_style::resolve_taffy_ptr);
+                            let padding_top = style.padding.top.resolve_or_zero(input.parent_size.width, |_, _| 0.0);
+                            let border_top = style.border.top.resolve_or_zero(input.parent_size.width, |_, _| 0.0);
                             output.baselines =
                                 taffy::Baselines::from_first(Some(padding_top + border_top + content_baseline));
                         }

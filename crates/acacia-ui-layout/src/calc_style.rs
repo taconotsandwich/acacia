@@ -1,0 +1,367 @@
+use acacia_ui_style::{CalcId, LengthPercentage, TrackBreadth, TrackComponent, TrackRepeat, TrackSize};
+use std::ops::{Deref, DerefMut};
+
+/// Resolved `taffy::Style` paired with optional deferred `calc()` expressions.
+///
+/// Taffy is compiled without its `calc` feature so `CompactLength` never stores
+/// raw pointers and `LayoutTree` stays compiler-safe for `Send` + `Sync`. Mixed
+/// length-percentage `calc()` expressions live here as `CalcId` handles and are
+/// resolved into pixel lengths on the node style right before Taffy reads them.
+#[derive(Clone, Debug, Default)]
+pub struct LayoutStyle {
+    pub style: taffy::Style,
+    pub(crate) calc: Option<Box<CalcOverrides>>,
+}
+
+impl PartialEq for LayoutStyle {
+    fn eq(&self, other: &Self) -> bool {
+        self.style == other.style
+            && self.calc.as_ref().map(|entry| &entry.node) == other.calc.as_ref().map(|entry| &entry.node)
+    }
+}
+
+impl Deref for LayoutStyle {
+    type Target = taffy::Style;
+
+    fn deref(&self) -> &Self::Target {
+        &self.style
+    }
+}
+
+impl DerefMut for LayoutStyle {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.style
+    }
+}
+
+impl From<taffy::Style> for LayoutStyle {
+    fn from(style: taffy::Style) -> Self {
+        Self { style, calc: None }
+    }
+}
+
+impl From<LayoutStyle> for taffy::Style {
+    fn from(layout: LayoutStyle) -> Self {
+        layout.style
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct CalcOverrides {
+    pub(crate) node: NodeCalc,
+    pub(crate) expected: taffy::Style,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct NodeCalc {
+    pub(crate) width: Option<CalcId>,
+    pub(crate) height: Option<CalcId>,
+    pub(crate) flex_basis: Option<CalcId>,
+    pub(crate) min_width: Option<CalcId>,
+    pub(crate) min_height: Option<CalcId>,
+    pub(crate) max_width: Option<CalcId>,
+    pub(crate) max_height: Option<CalcId>,
+    pub(crate) margin: taffy::Rect<Option<CalcId>>,
+    pub(crate) padding: taffy::Rect<Option<(CalcId, f32)>>,
+    pub(crate) border: taffy::Rect<Option<CalcId>>,
+    pub(crate) inset: taffy::Rect<Option<CalcId>>,
+    pub(crate) column_gap: Option<CalcId>,
+    pub(crate) row_gap: Option<CalcId>,
+    pub(crate) grid_template_columns: Option<Vec<TrackComponent>>,
+    pub(crate) grid_template_rows: Option<Vec<TrackComponent>>,
+    pub(crate) grid_auto_columns: Option<Vec<TrackSize>>,
+    pub(crate) grid_auto_rows: Option<Vec<TrackSize>>,
+}
+
+impl NodeCalc {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.width.is_none()
+            && self.height.is_none()
+            && self.flex_basis.is_none()
+            && self.min_width.is_none()
+            && self.min_height.is_none()
+            && self.max_width.is_none()
+            && self.max_height.is_none()
+            && rect_is_empty(&self.margin)
+            && rect_is_empty(&self.padding)
+            && rect_is_empty(&self.border)
+            && rect_is_empty(&self.inset)
+            && self.column_gap.is_none()
+            && self.row_gap.is_none()
+            && self.grid_template_columns.is_none()
+            && self.grid_template_rows.is_none()
+            && self.grid_auto_columns.is_none()
+            && self.grid_auto_rows.is_none()
+    }
+
+    /// Resolve node box properties against the containing block's percentage basis.
+    pub(crate) fn resolve_box(
+        &self,
+        style: &mut taffy::Style,
+        parent_size: taffy::Size<Option<f32>>,
+        flex_basis_parent: Option<f32>,
+    ) {
+        resolve_dim(self.width, parent_size.width, &mut style.size.width);
+        resolve_dim(self.height, parent_size.height, &mut style.size.height);
+        resolve_dim(self.flex_basis, flex_basis_parent, &mut style.flex_basis);
+        resolve_lpa_auto(self.min_width, parent_size.width, &mut style.min_size.width);
+        resolve_lpa_auto(self.min_height, parent_size.height, &mut style.min_size.height);
+        resolve_lpa_auto(self.max_width, parent_size.width, &mut style.max_size.width);
+        resolve_lpa_auto(self.max_height, parent_size.height, &mut style.max_size.height);
+
+        resolve_lpa_zero(self.margin.left, parent_size.width, &mut style.margin.left);
+        resolve_lpa_zero(self.margin.right, parent_size.width, &mut style.margin.right);
+        resolve_lpa_zero(self.margin.top, parent_size.width, &mut style.margin.top);
+        resolve_lpa_zero(self.margin.bottom, parent_size.width, &mut style.margin.bottom);
+
+        resolve_pad_side(self.padding.left, parent_size.width, &mut style.padding.left);
+        resolve_pad_side(self.padding.right, parent_size.width, &mut style.padding.right);
+        resolve_pad_side(self.padding.top, parent_size.width, &mut style.padding.top);
+        resolve_pad_side(self.padding.bottom, parent_size.width, &mut style.padding.bottom);
+
+        resolve_lp_zero(self.border.left, parent_size.width, &mut style.border.left);
+        resolve_lp_zero(self.border.right, parent_size.width, &mut style.border.right);
+        resolve_lp_zero(self.border.top, parent_size.width, &mut style.border.top);
+        resolve_lp_zero(self.border.bottom, parent_size.width, &mut style.border.bottom);
+
+        resolve_lpa_auto(self.inset.left, parent_size.width, &mut style.inset.left);
+        resolve_lpa_auto(self.inset.right, parent_size.width, &mut style.inset.right);
+        resolve_lpa_auto(self.inset.top, parent_size.height, &mut style.inset.top);
+        resolve_lpa_auto(self.inset.bottom, parent_size.height, &mut style.inset.bottom);
+    }
+
+    /// Resolve container-inner-size properties (`gap` and grid track `fit-content()`).
+    pub(crate) fn resolve_container(&self, style: &mut taffy::Style, inner_size: taffy::Size<Option<f32>>) {
+        resolve_lp_zero(self.column_gap, inner_size.width, &mut style.gap.width);
+        resolve_lp_zero(self.row_gap, inner_size.height, &mut style.gap.height);
+
+        if let Some(components) = &self.grid_template_columns {
+            let (tracks, _) = convert_track_list_with(components, |id| resolve_fit_content(id, inner_size.width));
+            style.grid_template_columns = tracks;
+        }
+        if let Some(components) = &self.grid_template_rows {
+            let (tracks, _) = convert_track_list_with(components, |id| resolve_fit_content(id, inner_size.height));
+            style.grid_template_rows = tracks;
+        }
+        if let Some(tracks) = &self.grid_auto_columns {
+            style.grid_auto_columns = tracks
+                .iter()
+                .map(|track| convert_track_sizing_with(track, &|id| resolve_fit_content(id, inner_size.width)))
+                .collect();
+        }
+        if let Some(tracks) = &self.grid_auto_rows {
+            style.grid_auto_rows = tracks
+                .iter()
+                .map(|track| convert_track_sizing_with(track, &|id| resolve_fit_content(id, inner_size.height)))
+                .collect();
+        }
+    }
+}
+
+impl LayoutStyle {
+    pub(crate) fn with_calc(style: taffy::Style, node: NodeCalc) -> Self {
+        if node.is_empty() {
+            Self { style, calc: None }
+        } else {
+            let expected = style.clone();
+            Self {
+                style,
+                calc: Some(Box::new(CalcOverrides { node, expected })),
+            }
+        }
+    }
+
+    pub(crate) fn into_parts(self) -> (taffy::Style, Option<Box<NodeCalc>>) {
+        let Self { style, calc } = self;
+        let Some(overrides) = calc else {
+            return (style, None);
+        };
+        let CalcOverrides { mut node, expected } = *overrides;
+        macro_rules! drop_if_edited {
+            ($slot:expr, $cur:expr, $exp:expr) => {
+                if $cur != $exp {
+                    $slot = None;
+                }
+            };
+        }
+        drop_if_edited!(node.width, style.size.width, expected.size.width);
+        drop_if_edited!(node.height, style.size.height, expected.size.height);
+        drop_if_edited!(node.flex_basis, style.flex_basis, expected.flex_basis);
+        drop_if_edited!(node.min_width, style.min_size.width, expected.min_size.width);
+        drop_if_edited!(node.min_height, style.min_size.height, expected.min_size.height);
+        drop_if_edited!(node.max_width, style.max_size.width, expected.max_size.width);
+        drop_if_edited!(node.max_height, style.max_size.height, expected.max_size.height);
+
+        drop_if_edited!(node.margin.left, style.margin.left, expected.margin.left);
+        drop_if_edited!(node.margin.right, style.margin.right, expected.margin.right);
+        drop_if_edited!(node.margin.top, style.margin.top, expected.margin.top);
+        drop_if_edited!(node.margin.bottom, style.margin.bottom, expected.margin.bottom);
+
+        drop_if_edited!(node.padding.left, style.padding.left, expected.padding.left);
+        drop_if_edited!(node.padding.right, style.padding.right, expected.padding.right);
+        drop_if_edited!(node.padding.top, style.padding.top, expected.padding.top);
+        drop_if_edited!(node.padding.bottom, style.padding.bottom, expected.padding.bottom);
+
+        drop_if_edited!(node.border.left, style.border.left, expected.border.left);
+        drop_if_edited!(node.border.right, style.border.right, expected.border.right);
+        drop_if_edited!(node.border.top, style.border.top, expected.border.top);
+        drop_if_edited!(node.border.bottom, style.border.bottom, expected.border.bottom);
+
+        drop_if_edited!(node.inset.left, style.inset.left, expected.inset.left);
+        drop_if_edited!(node.inset.right, style.inset.right, expected.inset.right);
+        drop_if_edited!(node.inset.top, style.inset.top, expected.inset.top);
+        drop_if_edited!(node.inset.bottom, style.inset.bottom, expected.inset.bottom);
+
+        drop_if_edited!(node.column_gap, style.gap.width, expected.gap.width);
+        drop_if_edited!(node.row_gap, style.gap.height, expected.gap.height);
+
+        drop_if_edited!(
+            node.grid_template_columns,
+            style.grid_template_columns,
+            expected.grid_template_columns
+        );
+        drop_if_edited!(
+            node.grid_template_rows,
+            style.grid_template_rows,
+            expected.grid_template_rows
+        );
+        drop_if_edited!(
+            node.grid_auto_columns,
+            style.grid_auto_columns,
+            expected.grid_auto_columns
+        );
+        drop_if_edited!(node.grid_auto_rows, style.grid_auto_rows, expected.grid_auto_rows);
+
+        let calc = (!node.is_empty()).then(|| Box::new(node));
+        (style, calc)
+    }
+}
+
+fn rect_is_empty<T>(rect: &taffy::Rect<Option<T>>) -> bool {
+    rect.left.is_none() && rect.right.is_none() && rect.top.is_none() && rect.bottom.is_none()
+}
+
+fn resolve_dim(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::Dimension) {
+    if let Some(id) = calc {
+        *dst = basis.map_or_else(taffy::Dimension::auto, |b| taffy::Dimension::length(id.evaluate(b)));
+    }
+}
+
+fn resolve_lpa_auto(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::LengthPercentageAuto) {
+    if let Some(id) = calc {
+        *dst = basis.map_or_else(taffy::LengthPercentageAuto::auto, |b| {
+            taffy::LengthPercentageAuto::length(id.evaluate(b))
+        });
+    }
+}
+
+fn resolve_lpa_zero(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::LengthPercentageAuto) {
+    if let Some(id) = calc {
+        *dst = taffy::LengthPercentageAuto::length(basis.map_or(0.0, |b| id.evaluate(b)));
+    }
+}
+
+fn resolve_lp_zero(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::LengthPercentage) {
+    if let Some(id) = calc {
+        *dst = taffy::LengthPercentage::length(basis.map_or(0.0, |b| id.evaluate(b)));
+    }
+}
+
+fn resolve_pad_side(calc: Option<(CalcId, f32)>, basis: Option<f32>, dst: &mut taffy::LengthPercentage) {
+    if let Some((id, extra)) = calc {
+        *dst = taffy::LengthPercentage::length(basis.map_or(0.0, |b| id.evaluate(b)) + extra);
+    }
+}
+
+fn resolve_fit_content(id: CalcId, basis: Option<f32>) -> taffy::MaxTrackSizingFunction {
+    match basis {
+        Some(b) => taffy::MaxTrackSizingFunction::fit_content_px(id.evaluate(b)),
+        // Match Taffy's indefinite fit-content(%) / calc() semantics: no outer limit.
+        None => taffy::MaxTrackSizingFunction::fit_content_percent(1.0),
+    }
+}
+
+pub(crate) fn tracks_have_calc(tracks: &[TrackSize]) -> bool {
+    tracks
+        .iter()
+        .any(|track| matches!(track.max, TrackBreadth::FitContent(LengthPercentage::Calc(_))))
+}
+
+pub(crate) fn components_have_calc(components: &[TrackComponent]) -> bool {
+    components.iter().any(|component| match component {
+        TrackComponent::Single(track) => matches!(track.max, TrackBreadth::FitContent(LengthPercentage::Calc(_))),
+        TrackComponent::Repeat { tracks, .. } => tracks_have_calc(tracks),
+        TrackComponent::LineNames(_) => false,
+    })
+}
+
+pub(crate) fn convert_track_sizing_with(
+    track: &TrackSize,
+    calc_fit_content: &impl Fn(CalcId) -> taffy::MaxTrackSizingFunction,
+) -> taffy::TrackSizingFunction {
+    let min = match track.min {
+        TrackBreadth::Px(value) => taffy::MinTrackSizingFunction::length(value),
+        TrackBreadth::Percent(value) => taffy::MinTrackSizingFunction::percent(value / 100.0),
+        TrackBreadth::MinContent => taffy::MinTrackSizingFunction::min_content(),
+        TrackBreadth::MaxContent => taffy::MinTrackSizingFunction::max_content(),
+        TrackBreadth::Auto | TrackBreadth::Fr(_) | TrackBreadth::FitContent(_) => taffy::MinTrackSizingFunction::auto(),
+    };
+    let max = match track.max {
+        TrackBreadth::Px(value) => taffy::MaxTrackSizingFunction::length(value),
+        TrackBreadth::Percent(value) => taffy::MaxTrackSizingFunction::percent(value / 100.0),
+        TrackBreadth::Fr(value) => taffy::MaxTrackSizingFunction::fr(value),
+        TrackBreadth::MinContent => taffy::MaxTrackSizingFunction::min_content(),
+        TrackBreadth::MaxContent => taffy::MaxTrackSizingFunction::max_content(),
+        TrackBreadth::Auto => taffy::MaxTrackSizingFunction::auto(),
+        TrackBreadth::FitContent(LengthPercentage::Px(value)) => taffy::MaxTrackSizingFunction::fit_content_px(value),
+        TrackBreadth::FitContent(LengthPercentage::Percent(value)) => {
+            taffy::MaxTrackSizingFunction::fit_content_percent(value / 100.0)
+        }
+        TrackBreadth::FitContent(LengthPercentage::Calc(id)) => calc_fit_content(id),
+    };
+    taffy::TrackSizingFunction { min, max }
+}
+
+pub(crate) fn convert_track_list_with<S: taffy::CheapCloneStr>(
+    components: &[TrackComponent],
+    calc_fit_content: impl Fn(CalcId) -> taffy::MaxTrackSizingFunction,
+) -> (Vec<taffy::GridTemplateComponent<S>>, Vec<Vec<S>>) {
+    let mut tracks = Vec::new();
+    let mut names = vec![Vec::new()];
+    for component in components {
+        match component {
+            TrackComponent::LineNames(list) => {
+                names
+                    .last_mut()
+                    .unwrap()
+                    .extend(list.iter().map(|name| S::from(name.as_str())));
+            }
+            TrackComponent::Single(track) => {
+                tracks.push(taffy::GridTemplateComponent::Single(convert_track_sizing_with(
+                    track,
+                    &calc_fit_content,
+                )));
+                names.push(Vec::new());
+            }
+            TrackComponent::Repeat { count, tracks: rep } => {
+                tracks.push(taffy::GridTemplateComponent::Repeat(taffy::GridTemplateRepetition {
+                    count: match count {
+                        TrackRepeat::Count(count) => taffy::RepetitionCount::Count(*count),
+                        TrackRepeat::AutoFill => taffy::RepetitionCount::AutoFill,
+                        TrackRepeat::AutoFit => taffy::RepetitionCount::AutoFit,
+                    },
+                    tracks: rep
+                        .iter()
+                        .map(|track| convert_track_sizing_with(track, &calc_fit_content))
+                        .collect(),
+                    line_names: Vec::new(),
+                }));
+                names.push(Vec::new());
+            }
+        }
+    }
+    if names.iter().all(Vec::is_empty) {
+        names.clear();
+    }
+    (tracks, names)
+}
