@@ -31,6 +31,7 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 pub mod anchor;
 pub mod bar;
 pub(crate) mod into_view;
+pub(crate) mod snap;
 pub mod wheel;
 
 pub use bar::ScrollbarGrab;
@@ -340,6 +341,39 @@ pub fn scroll_to(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> 
     Some(moved)
 }
 
+/// How [`navigate_scroll`] carried out a navigation/programmatic scroll.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum ScrollAdvance {
+    Moved([f32; 2]),
+    StartedSmooth,
+}
+
+/// Apply `scroll-snap` and `scroll-behavior` to a navigation or programmatic
+/// scroll target on `node`, starting a smooth glide when `scroll-behavior: smooth`
+/// is set or jumping immediately otherwise.
+pub(crate) fn navigate_scroll(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> Option<ScrollAdvance> {
+    let area = area(state.scroll_view(), node)?;
+    let snapped = snap::snap_offset(state.scroll_view(), node, &area, offset);
+    if snapped == area.offset {
+        return None;
+    }
+    if state.view().style(node).scroll_behavior == acacia_ui_style::ScrollBehavior::Smooth {
+        wheel::start_smooth(state, node, area.offset, snapped);
+        Some(ScrollAdvance::StartedSmooth)
+    } else {
+        scroll_to(state, node, snapped).map(ScrollAdvance::Moved)
+    }
+}
+
+/// Navigate `node` to `offset` with `scroll-snap` and `scroll-behavior` applied,
+/// returning only synchronous movement deltas (smooth scrolls advance via frame ticks).
+pub(crate) fn navigate_to(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> Option<[f32; 2]> {
+    match navigate_scroll(state, node, offset)? {
+        ScrollAdvance::Moved(delta) => Some(delta),
+        ScrollAdvance::StartedSmooth => None,
+    }
+}
+
 /// Move the box holding `from` that a movement of the content reaches, and
 /// report what moved by how much.
 ///
@@ -373,7 +407,7 @@ pub fn step(state: &mut MountedUiInstance, from: u32, op: StepOp) -> Option<(u32
         StepOp::End => area.limit()[1],
         StepOp::Increment | StepOp::Decrement => return None,
     };
-    Some((node, scroll_to(state, node, [area.offset[0], wanted])?))
+    Some((node, navigate_to(state, node, [area.offset[0], wanted])?))
 }
 
 /// Route a pixel movement out of `from` and apply it, axis by axis.
@@ -502,6 +536,8 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
     } else {
         [0.0, 0.0]
     };
+    let mut has_child = [false, false];
+    let mut max_child = [f32::NEG_INFINITY, f32::NEG_INFINITY];
     let mut visited_oof = std::collections::HashSet::new();
     let mut stack: Vec<(u32, [f32; 2], [bool; 2])> = vec![(node, initial_origin, [true, true])];
     while let Some((parent, origin, open)) = stack.pop() {
@@ -518,7 +554,7 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
             {
                 continue;
             }
-            push_extent_child(view, child, origin, open, &mut extent, &mut stack);
+            push_extent_child(view, child, origin, open, &mut max_child, &mut has_child, &mut stack);
         }
         if let Some(parent_taffy) = view.dom.nodes[parent as usize].taffy_node {
             let root = view.dom.root();
@@ -533,8 +569,17 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
                 if root_viewport_fixed_skip && view.dom.style(child).position == acacia_ui_style::Position::Fixed {
                     continue;
                 }
-                push_extent_child(view, child, origin, open, &mut extent, &mut stack);
+                push_extent_child(view, child, origin, open, &mut max_child, &mut has_child, &mut stack);
             }
+        }
+    }
+    let trailing = view.dom.nodes[node as usize].taffy_node.map_or([0.0, 0.0], |taffy| {
+        let (right, bottom) = view.layout_tree.trailing_inset(taffy);
+        [right, bottom]
+    });
+    for axis in AXES {
+        if has_child[axis] {
+            extent[axis] = extent[axis].max(max_child[axis] + trailing[axis]);
         }
     }
     extent
@@ -545,7 +590,8 @@ fn push_extent_child(
     child: u32,
     origin: [f32; 2],
     open: [bool; 2],
-    extent: &mut [f32; 2],
+    max_child: &mut [f32; 2],
+    has_child: &mut [bool; 2],
     stack: &mut Vec<(u32, [f32; 2], [bool; 2])>,
 ) {
     let Some(child_box) = box_of(view, child) else {
@@ -554,7 +600,8 @@ fn push_extent_child(
     let corner = [origin[0] + child_box[0], origin[1] + child_box[1]];
     for axis in AXES {
         if open[axis] {
-            extent[axis] = extent[axis].max(corner[axis] + child_box[2 + axis]);
+            has_child[axis] = true;
+            max_child[axis] = max_child[axis].max(corner[axis] + child_box[2 + axis]);
         }
     }
     let cuts = view.dom.style(child).overflow();

@@ -457,6 +457,15 @@ impl LayoutTree {
         )
     }
 
+    /// Trailing border + padding resolved on `node`: right and bottom edges.
+    pub fn trailing_inset(&self, node: taffy::NodeId) -> (f32, f32) {
+        let layout = self.final_layout(node);
+        (
+            layout.border.right + layout.padding.right,
+            layout.border.bottom + layout.padding.bottom,
+        )
+    }
+
     /// The box the last layout gave `node`, rounded; one the root has never
     /// reached keeps its unrounded/initial layout.
     fn final_layout(&self, node: taffy::NodeId) -> &taffy::Layout {

@@ -154,7 +154,7 @@ pub fn ui_layout_system(world: &mut World) {
             // Every box that had scrolled now holds the offset that keeps what it
             // was showing where it was, which is a different number whenever the
             // content above it changed size.
-            super::scroll::anchor::restore(state, &anchors);
+            super::scroll::anchor::restore(state, stream.as_mut(), entity, &anchors);
 
             geometry::settle(state);
             // When the font system was unavailable, text leaves only got a

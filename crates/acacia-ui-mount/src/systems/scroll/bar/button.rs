@@ -10,7 +10,7 @@ use acacia_ui_paint::UiPathVertex;
 use acacia_ui_style::{ScrollbarButtonShape, ScrollbarStyle};
 
 use super::motion::Icon;
-use super::{BarHover, BarPaint, THUMB_FILL, fill};
+use super::{BarHover, BarPaint, fill};
 
 /// The lengths of a bar's buttons, read from its owner's style.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -78,11 +78,17 @@ impl Buttons {
 /// How the two buttons of the bar along `axis` are drawn, start then end, as
 /// `hover` has the bar: a button at rest, one the pointer is on, and one held
 /// down, which shrinks to its pressed width and keeps its shape.
-pub fn icons(style: &ScrollbarStyle, axis: usize, buttons: Option<&Buttons>, hover: Option<BarHover>) -> [Icon; 2] {
+pub fn icons(
+    style: &ScrollbarStyle,
+    axis: usize,
+    buttons: Option<&Buttons>,
+    hover: Option<BarHover>,
+    default_thumb: [f32; 4],
+) -> [Icon; 2] {
     let Some(buttons) = buttons else {
         return [Icon::default(); 2];
     };
-    let rest = fill(style.button_color, fill(style.thumb_color, THUMB_FILL));
+    let rest = fill(style.button_color, fill(style.thumb_color, default_thumb));
     let hovered = fill(style.hover_button_color, rest);
     let active = fill(style.active_button_color, hovered);
     let natural = buttons.natural(axis);

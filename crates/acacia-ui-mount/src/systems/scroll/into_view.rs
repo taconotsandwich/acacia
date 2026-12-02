@@ -23,20 +23,22 @@ use acacia_ui_api::UiScrollAlignment;
 
 use crate::mounted::MountedUiInstance;
 
-use super::{AXES, ScrollArea, area, rect_within, scroll_to};
+use super::{AXES, ScrollAdvance, ScrollArea, area, navigate_scroll, rect_within};
 
 /// Scroll every box between `node` and the root until `node` is shown, and
-/// report the pixels each one took.
+/// report the pixels each one took immediately plus whether any scroll changed
+/// (including starting a smooth scroll).
 pub(crate) fn into_view(
     state: &mut MountedUiInstance,
     node: u32,
     block: UiScrollAlignment,
     inline: UiScrollAlignment,
-) -> Vec<(u32, [f32; 2])> {
+) -> (Vec<(u32, [f32; 2])>, bool) {
     // The inline axis runs across the page and the block axis down it, which is
     // the order every pair here is written in.
     let alignment = [inline, block];
     let mut moved = Vec::new();
+    let mut changed = false;
     let mut target = node;
     let mut current = state.view().parent(node);
     while let Some(container) = current {
@@ -52,11 +54,20 @@ pub(crate) fn into_view(
             };
             AXES.map(|axis| align(&area, axis, [rect[axis], rect[2 + axis]], alignment[axis]))
         };
-        moved.extend(scroll_to(state, container, wanted).map(|took| (container, took)));
+        match navigate_scroll(state, container, wanted) {
+            Some(ScrollAdvance::Moved(took)) => {
+                moved.push((container, took));
+                changed = true;
+            }
+            Some(ScrollAdvance::StartedSmooth) => {
+                changed = true;
+            }
+            None => {}
+        }
         // Whatever the box did, it is the thing the box above it has to show.
         target = container;
     }
-    moved
+    (moved, changed)
 }
 
 /// The offset `area` must hold along `axis` for the run `[start, length]` of

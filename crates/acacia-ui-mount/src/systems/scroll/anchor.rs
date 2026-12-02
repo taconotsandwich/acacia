@@ -19,10 +19,18 @@
 //! band to push it, and holding its first row still is exactly what would stop
 //! a list from growing into its own top.
 //!
-//! None of this publishes anything. An offset that changes to keep the content
-//! still moved nothing anyone can see, and reporting it would tell a consumer
-//! the view scrolled when it visibly did not.
+//! `overflow-anchor: none` excludes an element and its subtree from serving as
+//! an anchor (or disables anchoring entirely when authored on the scroll
+//! container itself). When anchoring shifts an offset, it updates the geometry
+//! and publishes `Scroll(Update)` (and settles `Scroll(End)`) like other
+//! programmatic offset adjustments.
 
+use acacia_core::Entity;
+use acacia_ui_api::UiActionModifiers;
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::OverflowAnchor;
+
+use crate::action_events::UiActionSink;
 use crate::mounted::MountedUiInstance;
 
 use super::{AXES, ScrollArea, area, rect_within};
@@ -50,7 +58,11 @@ pub fn capture(state: &MountedUiInstance) -> Vec<ScrollAnchor> {
         if state.nodes[node as usize].virtual_extent.is_some() {
             continue;
         }
-        let overflow = view.dom.style(node).overflow();
+        let style = view.dom.style(node);
+        if style.overflow_anchor == OverflowAnchor::None {
+            continue;
+        }
+        let overflow = style.overflow();
         if !overflow.x.scrolls() && !overflow.y.scrolls() {
             continue;
         }
@@ -65,13 +77,22 @@ pub fn capture(state: &MountedUiInstance) -> Vec<ScrollAnchor> {
     anchors
 }
 
-/// Put each anchored box back where its anchor is now.
-pub fn restore(state: &mut MountedUiInstance, anchors: &[ScrollAnchor]) {
-    let mut moved: Vec<(u32, [f32; 2])> = Vec::new();
+/// Put each anchored box back where its anchor is now and emit `Scroll` events
+/// for any offset adjustments.
+pub fn restore(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: Entity,
+    anchors: &[ScrollAnchor],
+) {
+    let mut moved: Vec<(u32, [f32; 2], [f32; 2])> = Vec::new();
     {
         let view = state.scroll_view();
         for anchor in anchors {
             if state.resolve(anchor.container_id).is_err() || state.resolve(anchor.node_id).is_err() {
+                continue;
+            }
+            if view.dom.style(anchor.container).overflow_anchor == OverflowAnchor::None {
                 continue;
             }
             let (Some(rect), Some(area)) = (
@@ -82,28 +103,48 @@ pub fn restore(state: &mut MountedUiInstance, anchors: &[ScrollAnchor]) {
             };
             let wanted = area.clamped(AXES.map(|axis| area.offset[axis] + rect[axis] - anchor.position[axis]));
             if wanted != area.offset {
-                moved.push((anchor.container, wanted));
+                let delta = AXES.map(|axis| wanted[axis] - area.offset[axis]);
+                moved.push((anchor.container, wanted, delta));
             }
         }
     }
-    for (node, offset) in moved {
+    let window = state.target_window;
+    for (node, offset, delta) in moved {
         state.nodes[node as usize].scroll_offset = offset;
         state.placements.invalidate(node);
+        let mut stack = vec![node];
+        while let Some(idx) = stack.pop() {
+            state.nodes[idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+            stack.extend_from_slice(state.view().children(idx));
+        }
+        crate::systems::push_scroll(
+            stream.as_deref_mut(),
+            canvas,
+            state,
+            node,
+            window,
+            UiActionModifiers::EMPTY,
+            delta,
+        );
     }
 }
 
 /// The descendant `container` is holding still: the first one in document
 /// order that the box is actually showing.
 ///
-/// The walk stops at a box that cuts its own overflow off, because what such a
-/// box shows is its own to decide and moves with its own offset rather than
-/// this one's.
+/// The walk stops at a box that cuts its own overflow off or carries
+/// `overflow-anchor: none`, because neither that box nor its descendants can
+/// be selected as an anchor.
 fn choose(state: &MountedUiInstance, container: u32, area: &ScrollArea) -> Option<ScrollAnchor> {
     let view = state.scroll_view();
     let start = area.offset[1];
     let end = start + area.viewport[1];
     let mut stack: Vec<u32> = view.dom.children(container).iter().rev().copied().collect();
     while let Some(node) = stack.pop() {
+        let style = view.dom.style(node);
+        if style.overflow_anchor == OverflowAnchor::None {
+            continue;
+        }
         let Some(rect) = rect_within(view, container, node) else {
             continue;
         };
@@ -116,7 +157,7 @@ fn choose(state: &MountedUiInstance, container: u32, area: &ScrollArea) -> Optio
                 position: [rect[0], rect[1]],
             });
         }
-        let cuts = view.dom.style(node).overflow();
+        let cuts = style.overflow();
         if !cuts.x.clips() && !cuts.y.clips() {
             stack.extend(view.dom.children(node).iter().rev().copied());
         }

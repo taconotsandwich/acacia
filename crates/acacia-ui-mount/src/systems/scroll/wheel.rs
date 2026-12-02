@@ -53,6 +53,8 @@ pub mod touch;
 
 /// How long one notch of a wheel glides for, in seconds.
 const GLIDE: f64 = 0.18;
+/// How long a programmatic smooth scroll animates for, in seconds.
+const SMOOTH_DURATION: f64 = 0.25;
 /// How fast a flung box slows, in logical pixels per second per second.
 const DECELERATION: f32 = 2000.0;
 /// How long an outer box that moved for the wheel keeps it from the boxes
@@ -109,6 +111,8 @@ pub(crate) struct WheelBox {
     motion: Option<Motion>,
     /// Whether the box moved after it last said it came to rest.
     unsettled: bool,
+    /// Whether the box has a deferred scroll-snap adjustment pending gesture end.
+    needs_snap: bool,
 }
 
 impl WheelBox {
@@ -116,6 +120,7 @@ impl WheelBox {
         !self.captured
             && !self.panned
             && !self.unsettled
+            && !self.needs_snap
             && self.latch.is_none()
             && self.recent.is_empty()
             && self.motion.is_none()
@@ -168,16 +173,20 @@ struct Motion {
     /// Whether a notch arriving mid-motion adds what the motion has left: a
     /// glide does, until the box refuses a report.
     merges: bool,
+    /// Whether this motion is a CSS `scroll-behavior: smooth` animation that
+    /// also ticks during `ui_motion_frame_system` when input isn't routing.
+    smooth: bool,
 }
 
 impl Motion {
-    fn new(now: f64, from: [f32; 2], curves: [Option<AxisMotion>; 2], merges: bool) -> Option<Self> {
+    fn new(now: f64, from: [f32; 2], curves: [Option<AxisMotion>; 2], merges: bool, smooth: bool) -> Option<Self> {
         curves.iter().any(Option::is_some).then_some(Self {
             start: now,
             from,
             curves,
             wrote: from,
             merges,
+            smooth,
         })
     }
 
@@ -203,6 +212,14 @@ impl AxisMotion {
     fn glide(distance: f32) -> Self {
         Self {
             duration: GLIDE,
+            distance,
+        }
+    }
+
+    /// Covers `distance` over [`SMOOTH_DURATION`], slowing quadratically to rest.
+    fn smooth(distance: f32) -> Self {
+        Self {
+            duration: SMOOTH_DURATION,
             distance,
         }
     }
@@ -251,11 +268,23 @@ struct Report {
 /// it has run its course, once its box can go no further, or once something
 /// else has moved its box.
 pub fn tick(state: &mut MountedUiInstance, now: f64) -> Vec<(u32, [f32; 2])> {
+    tick_matching(state, now, false)
+}
+
+/// Step active CSS `scroll-behavior: smooth` animations during `ui_motion_frame_system`.
+pub(crate) fn tick_smooth(state: &mut MountedUiInstance, now: f64) -> Vec<(u32, [f32; 2])> {
+    tick_matching(state, now, true)
+}
+
+fn tick_matching(state: &mut MountedUiInstance, now: f64, only_smooth: bool) -> Vec<(u32, [f32; 2])> {
     let mut moved = Vec::new();
     let running: Vec<(u32, Motion)> = state
         .wheel_boxes
         .iter()
-        .filter_map(|(&node, held)| Some((node, held.motion?)))
+        .filter_map(|(&node, held)| {
+            let motion = held.motion?;
+            (!only_smooth || motion.smooth).then_some((node, motion))
+        })
         .collect();
     for (node, mut motion) in running {
         let goes_on = advance(state, node, &mut motion, now, &mut moved);
@@ -267,6 +296,59 @@ pub fn tick(state: &mut MountedUiInstance, now: f64) -> Vec<(u32, [f32; 2])> {
         held.latch = held.latch.filter(|(when, _)| now - when < INTERCEPT);
         !held.idle()
     });
+    moved
+}
+
+/// Mark `node` as needing scroll-snap settlement once any active drag/pan ends.
+pub(crate) fn mark_needs_snap(state: &mut MountedUiInstance, node: u32) {
+    if super::snap::snap_axes(state.view().style(node)).is_some() {
+        state.wheel_boxes.entry(node).or_default().needs_snap = true;
+    }
+}
+
+/// Start a CSS `scroll-behavior: smooth` animation on `node` from `from` to `wanted`.
+pub(crate) fn start_smooth(state: &mut MountedUiInstance, node: u32, from: [f32; 2], wanted: [f32; 2]) {
+    let curves = AXES.map(|axis| {
+        let distance = wanted[axis] - from[axis];
+        (distance.abs() > 0.01).then_some(AxisMotion::smooth(distance))
+    });
+    let now = state.scroll_clock_secs;
+    if let Some(motion) = Motion::new(now, from, curves, false, true) {
+        let held = state.wheel_boxes.entry(node).or_default();
+        held.motion = Some(motion);
+        held.needs_snap = false;
+        held.unsettled = true;
+    }
+}
+
+/// Snap any box whose drag/pan/trackpad gesture has ended and is no longer held.
+pub(crate) fn snap_idle(state: &mut MountedUiInstance) -> Vec<(u32, [f32; 2])> {
+    let grabbed = state.scrollbar_grab.map(|grab| grab.node);
+    let pending: Vec<u32> = state
+        .wheel_boxes
+        .iter()
+        .filter_map(|(&node, held)| {
+            let holding = held.captured || held.panned || held.motion.is_some() || grabbed == Some(node);
+            (!holding && held.needs_snap).then_some(node)
+        })
+        .collect();
+    let mut moved = Vec::new();
+    for node in pending {
+        if let Some(held) = state.wheel_boxes.get_mut(&node) {
+            held.needs_snap = false;
+        }
+        let Some(area) = area(state.scroll_view(), node) else {
+            continue;
+        };
+        let snapped = super::snap::snap_offset(state.scroll_view(), node, &area, area.offset);
+        if snapped != area.offset {
+            if state.view().style(node).scroll_behavior == acacia_ui_style::ScrollBehavior::Smooth {
+                start_smooth(state, node, area.offset, snapped);
+            } else {
+                put(state, node, snapped, &mut moved);
+            }
+        }
+    }
     moved
 }
 
@@ -517,7 +599,11 @@ fn offer(
         held.motion = None;
     }
     match phase {
-        WindowWheelPhase::Cancelled => put(state, node, wanted, moved),
+        WindowWheelPhase::Cancelled => {
+            let snapped = super::snap::snap_offset(state.scroll_view(), node, area, wanted);
+            held.needs_snap = false;
+            put(state, node, snapped, moved);
+        }
         WindowWheelPhase::Started => {
             held.recent.clear();
             held.captured = true;
@@ -525,17 +611,28 @@ fn offer(
         }
         WindowWheelPhase::Moved if held.captured => {
             held.sample(now, delta);
+            held.needs_snap = super::snap::snap_axes(state.view().style(node)).is_some();
             put(state, node, wanted, moved);
         }
         WindowWheelPhase::Moved => {
-            let curves = delta.map(|distance| (distance != 0.0).then_some(AxisMotion::glide(distance)));
-            held.motion = Motion::new(now, current, curves, true);
+            let snapped = super::snap::snap_offset(state.scroll_view(), node, area, wanted);
+            let glide_delta = [snapped[0] - current[0], snapped[1] - current[1]];
+            let curves = glide_delta.map(|distance| (distance != 0.0).then_some(AxisMotion::glide(distance)));
+            held.motion = Motion::new(now, current, curves, true, false);
+            held.needs_snap = false;
         }
         WindowWheelPhase::Ended => {
             if held.captured {
-                fling(held, current, now);
+                fling(state, node, area, held, current, now);
             }
             held.captured = false;
+            if held.motion.is_none() && held.needs_snap {
+                held.needs_snap = false;
+                let snapped = super::snap::snap_offset(state.scroll_view(), node, area, current);
+                if snapped != current {
+                    put(state, node, snapped, moved);
+                }
+            }
             return held.holds(HOLD, position, now);
         }
     }
@@ -550,8 +647,9 @@ fn offer(
 }
 
 /// Fling the box from `from` at the speed the gesture last moved, if it was
-/// still moving when the fingers lifted.
-fn fling(held: &mut WheelBox, from: [f32; 2], now: f64) {
+/// still moving when the fingers lifted, snapping the projected landing spot
+/// when `scroll-snap-type` is active.
+fn fling(state: &MountedUiInstance, node: u32, area: &ScrollArea, held: &mut WheelBox, from: [f32; 2], now: f64) {
     let Some(&(last, _)) = held.recent.last() else {
         return;
     };
@@ -559,8 +657,27 @@ fn fling(held: &mut WheelBox, from: [f32; 2], now: f64) {
     if now - last >= FLING_WINDOW || velocity == [0.0, 0.0] {
         return;
     }
-    let curves = velocity.map(|speed| (speed != 0.0).then_some(AxisMotion::fling(speed)));
-    held.motion = Motion::new(now, from, curves, false);
+    let mut curves = velocity.map(|speed| (speed != 0.0).then_some(AxisMotion::fling(speed)));
+    if super::snap::snap_axes(state.view().style(node)).is_some() {
+        let projected = AXES.map(|axis| from[axis] + curves[axis].map_or(0.0, |c| c.distance));
+        let snapped = super::snap::snap_offset(state.scroll_view(), node, area, projected);
+        for axis in AXES {
+            let delta = snapped[axis] - from[axis];
+            curves[axis] = if delta.abs() > 0.01 {
+                let duration = curves[axis].map_or(GLIDE, |c| c.duration.max(GLIDE));
+                Some(AxisMotion {
+                    duration,
+                    distance: delta,
+                })
+            } else {
+                None
+            };
+        }
+    }
+    held.motion = Motion::new(now, from, curves, false, false);
+    if held.motion.is_some() {
+        held.needs_snap = false;
+    }
 }
 
 /// Whether the box has any room at all along an axis `delta` moves on.
@@ -576,10 +693,12 @@ fn jump(state: &mut MountedUiInstance, node: u32, axis: usize, travel: f32, move
     };
     if let Some(held) = state.wheel_boxes.get_mut(&node) {
         held.motion = None;
+        held.needs_snap = false;
     }
     let mut wanted = area.offset;
     wanted[axis] -= travel;
-    put(state, node, wanted, moved);
+    let snapped = super::snap::snap_offset(state.scroll_view(), node, &area, wanted);
+    put(state, node, snapped, moved);
 }
 
 fn put(state: &mut MountedUiInstance, node: u32, wanted: [f32; 2], moved: &mut Vec<(u32, [f32; 2])>) {

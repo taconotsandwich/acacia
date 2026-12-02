@@ -1,10 +1,13 @@
 use acacia_ui_style::{
     AlignContent, AlignItems, BoxSizing, Clear, ComputedStyle, Direction, Display, FlexDirection, FlexWrap, Float,
     GridAutoFlow, GridEdge, GridLine, GridPlacementSpec, GridTemplateAreas, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, Overflow, OverflowAxes, Position, Sides, TrackBreadth, TrackComponent, TrackRepeat,
-    TrackSize,
+    LengthPercentageAuto, Overflow, OverflowAxes, Position, ScrollbarGutter, ScrollbarWidth, Sides, TrackBreadth,
+    TrackComponent, TrackRepeat, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
+
+pub const DEFAULT_SCROLLBAR_WIDTH: f32 = 12.0;
+pub const THIN_SCROLLBAR_WIDTH: f32 = 6.0;
 
 fn convert_lpa(value: &LengthPercentageAuto) -> taffy::LengthPercentageAuto {
     match value {
@@ -356,11 +359,42 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
 pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -> taffy::Style {
     let (grid_template_columns, grid_template_column_names) = convert_track_list(&style.grid_template_columns);
     let (grid_template_rows, grid_template_row_names) = convert_track_list(&style.grid_template_rows);
+    let overflow = style.overflow();
+    let bar_thickness = match style.scrollbar_width {
+        ScrollbarWidth::Auto => style.scrollbar.size.or(DEFAULT_SCROLLBAR_WIDTH).max(0.0),
+        ScrollbarWidth::Thin => style.scrollbar.size.or(THIN_SCROLLBAR_WIDTH).max(0.0),
+        ScrollbarWidth::None => 0.0,
+    };
+    let scrollbar_width = match style.scrollbar_gutter {
+        ScrollbarGutter::Auto => 0.0,
+        ScrollbarGutter::Stable | ScrollbarGutter::StableBothEdges => bar_thickness,
+    };
+    let mut padding = style.padding.clone();
+    let mut width = style.width;
+    if style.scrollbar_gutter == ScrollbarGutter::StableBothEdges && scrollbar_width > 0.0 && overflow.y.scrolls() {
+        let start_edge = if style.direction == Direction::Rtl {
+            &mut padding.right
+        } else {
+            &mut padding.left
+        };
+        if let LengthPercentage::Px(value) = start_edge {
+            *start_edge = LengthPercentage::Px(*value + scrollbar_width);
+            // In content-box sizing, Taffy keeps the outer border-box unchanged for its built-in
+            // `scrollbar_width` gutter on the inline-end edge, whereas extra inline-start padding
+            // would expand `box_sizing_adjustment`. Trim an explicit `Px` width symmetrically.
+            if style.box_sizing == BoxSizing::ContentBox
+                && let LengthPercentageAuto::Px(w) = width
+            {
+                width = LengthPercentageAuto::Px((w - scrollbar_width).max(0.0));
+            }
+        }
+    }
     taffy::Style {
         display: convert_display(&style.display),
         item_is_replaced: is_replaced,
         direction: convert_direction(style.direction),
-        overflow: convert_overflow(style.overflow()),
+        overflow: convert_overflow(overflow),
+        scrollbar_width,
 
         flex_direction: if style.display == Display::TableRow {
             taffy::FlexDirection::Row
@@ -380,7 +414,7 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
         flex_basis: convert_dimension(&style.flex_basis),
 
         size: taffy::Size {
-            width: convert_dimension(&style.width),
+            width: convert_dimension(&width),
             height: convert_dimension(&style.height),
         },
         // 0.14 narrowed min_size/max_size from `Dimension` to
@@ -399,7 +433,7 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
         aspect_ratio: style.aspect_ratio,
 
         margin: convert_sides_lpa(&style.margin),
-        padding: convert_sides_lp(&style.padding),
+        padding: convert_sides_lp(&padding),
         border: convert_sides_lp(&style.border_width),
 
         // Taffy's gap size is (inline, block): its width is the space between

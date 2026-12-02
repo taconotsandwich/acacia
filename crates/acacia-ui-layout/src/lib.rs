@@ -3,7 +3,10 @@ pub mod dirty;
 pub mod order;
 pub mod tree;
 
-pub use convert::{computed_to_taffy, computed_to_taffy_for_element, establishes_fixed_containing_block};
+pub use convert::{
+    DEFAULT_SCROLLBAR_WIDTH, THIN_SCROLLBAR_WIDTH, computed_to_taffy, computed_to_taffy_for_element,
+    establishes_fixed_containing_block,
+};
 pub use dirty::DirtyFlags;
 pub use order::{VisualOrder, orders_children};
 pub use tree::{LayoutError, LayoutTree, UiNodeData};

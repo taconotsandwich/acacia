@@ -33,9 +33,11 @@ pub use hold::{ScrollbarGrab, drag, press, release};
 pub(crate) use motion::BarMotions;
 pub use motion::step;
 
-use acacia_ui_layout::DirtyFlags;
+use acacia_ui_layout::{DEFAULT_SCROLLBAR_WIDTH, DirtyFlags, THIN_SCROLLBAR_WIDTH};
 use acacia_ui_paint::{UiPathVertex, UiRectInstance};
-use acacia_ui_style::{AutoColor, ComputedStyle, Display, ScrollbarStyle, ScrollbarVisibility, Visibility};
+use acacia_ui_style::{
+    AutoColor, ComputedStyle, Display, ScrollbarColors, ScrollbarVisibility, ScrollbarWidth, Visibility,
+};
 
 use crate::mounted::MountedUiInstance;
 use crate::systems::coordinates::{ChildSpace, absolute_node_coordinates, node_coordinates};
@@ -45,7 +47,9 @@ use button::Buttons;
 use motion::{Icon, Pose};
 
 /// How deep a bar is drawn where its box says `auto`, in logical pixels.
-const SIZE: f32 = 12.0;
+const SIZE: f32 = DEFAULT_SCROLLBAR_WIDTH;
+/// How deep a bar is drawn where its box says `thin`, in logical pixels.
+const THIN_SIZE: f32 = THIN_SCROLLBAR_WIDTH;
 /// The shortest a thumb is drawn where its box says `auto`, so a very long
 /// page still leaves something to take hold of.
 const MIN_THUMB: f32 = 24.0;
@@ -94,12 +98,19 @@ struct Look {
 impl Look {
     /// The look of the bar along `axis`, where `hover` is what a pointer is
     /// doing to its owner's bars.
-    fn of(style: &ScrollbarStyle, axis: usize, hover: Option<BarHover>) -> Self {
+    fn of(computed: &ComputedStyle, axis: usize, hover: Option<BarHover>) -> Self {
+        let style = &computed.scrollbar;
         let hover = hover.filter(|hover| hover.axis == axis);
-        let size = style.size.or(SIZE);
+        let default_size = match computed.scrollbar_width {
+            ScrollbarWidth::Auto => SIZE,
+            ScrollbarWidth::Thin => THIN_SIZE,
+            ScrollbarWidth::None => 0.0,
+        };
+        let size = style.size.or(default_size);
         let thumb_inset = style.thumb_inset.or(0.0);
         let resting = style.thumb_size.or((size - thumb_inset).max(0.0));
         let buttons = Buttons::of(style, size);
+        let default_thumb = colors_for(computed).1;
         Self {
             size,
             thumb_size: if hover.is_some() {
@@ -111,7 +122,7 @@ impl Look {
             track_inset: style.track_inset.or(0.0),
             thumb_min_length: style.thumb_min_length.or(MIN_THUMB),
             buttons,
-            icons: button::icons(style, axis, buttons.as_ref(), hover),
+            icons: button::icons(style, axis, buttons.as_ref(), hover, default_thumb),
         }
     }
 }
@@ -175,9 +186,10 @@ fn shows(area: &ScrollArea, visibility: ScrollbarVisibility, axis: usize) -> boo
 }
 
 /// Which bars the box styled by `style` shows. A box `visibility` hides draws
-/// nothing, so it shows none, whatever `scrollbar-visibility` says.
+/// nothing, and `scrollbar-width: none` suppresses scrollbars without disabling
+/// scrolling.
 fn visibility(style: &ComputedStyle) -> ScrollbarVisibility {
-    if style.visibility == Visibility::Hidden {
+    if style.visibility == Visibility::Hidden || style.scrollbar_width == ScrollbarWidth::None {
         ScrollbarVisibility::Hidden
     } else {
         style.scrollbar_visibility
@@ -200,7 +212,7 @@ fn bars_at(
     let visibility = visibility(style);
     let shows = AXES.map(|axis| shows(area, visibility, axis));
     AXES.map(|axis| {
-        let look = Look::of(&style.scrollbar, axis, hover);
+        let look = Look::of(style, axis, hover);
         let corner = if shows[1 - axis] { look.size } else { 0.0 };
         shows[axis].then(|| bar(area, axis, border_box, corner, look, shown[axis]))
     })
@@ -421,7 +433,8 @@ pub fn paint(view: ScrollView<'_>, node: u32, border_box: [f32; 4], mut push: im
     let hovered = view.dom.nodes[node as usize].scrollbar_hover.map(|hover| hover.axis);
     let look = &style.scrollbar;
     let radius = look.radius.or(0.0);
-    let resting = fill(look.track_color, TRACK_FILL);
+    let (default_track, default_thumb) = colors_for(style);
+    let resting = fill(look.track_color, default_track);
     for (axis, bar) in bars(view, node, &area, border_box).into_iter().enumerate() {
         let Some(bar) = bar else { continue };
         let track = if hovered == Some(axis) {
@@ -430,10 +443,21 @@ pub fn paint(view: ScrollView<'_>, node: u32, border_box: [f32; 4], mut push: im
             resting
         };
         push_rect(&mut push, bar.track, track, radius);
-        push_rect(&mut push, bar.thumb, fill(look.thumb_color, THUMB_FILL), radius);
+        push_rect(&mut push, bar.thumb, fill(look.thumb_color, default_thumb), radius);
         if let Some((buttons, rects)) = bar.buttons.filter(|_| hovered == Some(axis)) {
             button::paint(axis, &buttons, rects, bar.pose.icons, &mut push);
         }
+    }
+}
+
+/// Default `[track, thumb]` linear fills resolved from CSS `scrollbar-color`.
+fn colors_for(style: &ComputedStyle) -> ([f32; 4], [f32; 4]) {
+    match style.scrollbar_color {
+        ScrollbarColors::Auto => (TRACK_FILL, THUMB_FILL),
+        ScrollbarColors::Custom { thumb, track } => (
+            crate::systems::geometry::linear_rgba(track, 1.0),
+            crate::systems::geometry::linear_rgba(thumb, 1.0),
+        ),
     }
 }
 
