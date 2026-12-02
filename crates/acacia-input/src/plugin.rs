@@ -10,7 +10,11 @@ use crate::devices::PhysicalDevices;
 use crate::users::UserRegistry;
 use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::EventWriter;
-use acacia_ecs::{Event, Phase, Resource};
+use acacia_ecs::{Event, Phase, Resource, ScheduleNodeKey};
+use acacia_ui_api::input_port::{
+    INPUT_EARLY_UI_CONTEXT_SYNC_SET, INPUT_LATE_UI_CONTEXT_SYNC_SET, INPUT_POLL_SET, UI_EARLY_CURSOR_SYNC_SET,
+    UI_EARLY_INPUT_SET, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET, UI_WINDOW_INPUT_FEED_SET, UiInputPort,
+};
 
 #[cfg(feature = "action-maps")]
 use crate::config::InputConfig;
@@ -423,7 +427,11 @@ pub fn input_poll(
             input.add_provider(provider);
         }
     }
-    if ui_port.is_some() {
+    let ui_active = input.ui_port_installed
+        || ui_port
+            .as_deref()
+            .is_some_and(|port| port.ui_installed || !port.reports.is_empty());
+    if ui_active {
         input.enable_ui_actions();
     }
     let delta = time.as_deref().map_or(0.0, |time| f64::from(time.delta_secs()));
@@ -434,7 +442,7 @@ pub fn input_poll(
     if let Some(caps) = pointer_caps {
         input.custom_cursor_images = caps.custom_images;
     }
-    if let Some(port) = ui_port.as_deref_mut() {
+    if let Some(port) = ui_port.as_deref_mut().filter(|_| ui_active) {
         input.sync_ui_port(feed.as_deref(), port);
     } else if let Some(feed) = feed.as_deref() {
         for win in &feed.windows {
@@ -541,6 +549,9 @@ impl Plugin for InputPlugin {
         {
             app.add_resource(acacia_input_core::window_feed::WindowFramesFeed::default());
         }
+        if app.world.get_resource::<UiInputPort>().is_none() {
+            app.add_resource(UiInputPort::default());
+        }
         app.add_event::<DeviceConnectedEvent>();
         app.add_event::<DeviceDisconnectedEvent>();
         #[cfg(feature = "action-maps")]
@@ -550,10 +561,47 @@ impl Plugin for InputPlugin {
             app.add_event::<InputUnpairedDeviceUse>();
             app.add_event::<crate::InputRebindFinished>();
         }
+        const INPUT_EARLY_SYNC_KEY: ScheduleNodeKey = ScheduleNodeKey::new(u64::from_be_bytes(*b"ACINPUT1"), 0);
+        const INPUT_LATE_SYNC_KEY: ScheduleNodeKey = ScheduleNodeKey::new(u64::from_be_bytes(*b"ACINPUT1"), 1);
+
         app.schedule
-            .add_system_to_set(Phase::EarlyUpdate, "input_poll", input_poll);
+            .add_system_to_set(Phase::EarlyUpdate, INPUT_POLL_SET, input_poll);
+        app.schedule.upsert_exclusive_system(
+            Phase::EarlyUpdate,
+            INPUT_EARLY_SYNC_KEY,
+            INPUT_EARLY_UI_CONTEXT_SYNC_SET,
+            crate::sync_world_ui_context_and_cursor,
+        );
         app.schedule
-            .configure_set_order(Phase::EarlyUpdate, "input_poll", "script_network_pump");
+            .configure_set_order(Phase::EarlyUpdate, UI_WINDOW_INPUT_FEED_SET, INPUT_POLL_SET);
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, INPUT_POLL_SET, "script_network_pump");
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, INPUT_POLL_SET, UI_EARLY_INPUT_SET);
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, INPUT_EARLY_UI_CONTEXT_SYNC_SET);
+        app.schedule.configure_set_order(
+            Phase::EarlyUpdate,
+            INPUT_EARLY_UI_CONTEXT_SYNC_SET,
+            UI_EARLY_CURSOR_SYNC_SET,
+        );
+
+        app.schedule.upsert_exclusive_system(
+            Phase::LateUpdate,
+            INPUT_LATE_SYNC_KEY,
+            INPUT_LATE_UI_CONTEXT_SYNC_SET,
+            crate::sync_world_ui_context_and_cursor,
+        );
+        app.schedule.configure_set_order(
+            Phase::LateUpdate,
+            UI_LATE_CONTEXT_CLAIMS_SET,
+            INPUT_LATE_UI_CONTEXT_SYNC_SET,
+        );
+        app.schedule.configure_set_order(
+            Phase::LateUpdate,
+            INPUT_LATE_UI_CONTEXT_SYNC_SET,
+            UI_LATE_CURSOR_SYNC_SET,
+        );
         app.add_resource(InputPluginInstalled);
     }
 }

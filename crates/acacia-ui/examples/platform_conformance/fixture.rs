@@ -73,6 +73,7 @@ impl Fixture {
         app.add_resource(primary);
         app.add_resource(windows);
         app.add_resource(WindowCommands::default());
+        app.add_plugin(acacia_input::InputPlugin);
         app.add_plugin(UiPlugin);
         let primary = app.world.spawn();
         let secondary = app.world.spawn();

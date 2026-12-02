@@ -15,7 +15,6 @@ const NAVIGATE_UP: ActionId = ActionId(1);
 const GAMEPAD: DeviceId = DeviceId(17);
 
 pub fn conformance(fixture: &mut Fixture) {
-    fixture.app.add_resource(InputResource::new());
     fixture.ask("second", acacia_window::WindowAccessibilityRequest::Focus);
     mapped_navigation(fixture);
     fixture.frame(&[]);

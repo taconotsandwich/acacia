@@ -26,7 +26,6 @@ fn a_frame_drawn_without_an_update_lays_canvases_out_for_the_resized_window() {
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    app.add_resource(InputResource::new());
     app.add_plugin(UiPlugin);
     let canvas = app.world.spawn();
     app.world

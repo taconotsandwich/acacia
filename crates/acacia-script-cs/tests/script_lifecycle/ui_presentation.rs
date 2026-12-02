@@ -102,6 +102,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
     assert!(handle.set_loaded(document));
 
     let mut app = App::new();
+    app.add_plugin(acacia_input::InputPlugin);
     app.add_plugin(UiPlugin);
     let primary = WindowState {
         width: 320,
@@ -120,7 +121,6 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
     app.add_resource(windows);
     app.add_resource(WindowCommands::default());
     app.add_resource(WindowInputFrames::default());
-    app.add_resource(acacia_input::InputResource::new());
     let canvases = [
         mount(&mut app, handle.clone(), PRIMARY_WINDOW_ID),
         mount(&mut app, handle, SECONDARY),

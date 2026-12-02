@@ -65,6 +65,7 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
     let _fixture_guard = super::super::fixtures::lock_fixtures();
     let mut app = super::super::fixture_app();
     script_fixture::script_ui_plugin_reset();
+    app.add_plugin(acacia_input::InputPlugin);
     UiPlugin.build(&mut app);
     let primary = WindowState {
         width: 320,
@@ -83,7 +84,6 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
     app.add_resource(primary);
     app.add_resource(windows);
     app.add_resource(WindowCommands::default());
-    app.add_resource(acacia_input::InputResource::new());
     let canvases = [canvas(&mut app, PRIMARY_WINDOW_ID), canvas(&mut app, secondary)];
     app.run_once();
     assert_eq!(app.world.resource::<UiPresentationSnapshot>().documents().len(), 2);

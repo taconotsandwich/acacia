@@ -61,6 +61,7 @@ impl Fixture {
         );
         let mut app = App::new();
         app.world.register_event::<acacia_loader::AssetEvent>();
+        app.add_plugin(acacia_input::InputPlugin);
         app.add_plugin(UiPlugin);
         let primary = WindowState {
             width: 1120,
@@ -71,7 +72,6 @@ impl Fixture {
         app.add_resource(primary);
         app.add_resource(WindowCommands::default());
         app.add_resource(WindowInputFrames::default());
-        app.add_resource(acacia_input::InputResource::new());
         app.add_resource(LauncherState::new(controller, template_presets().unwrap()));
         NativeScriptHost::expose_resource::<LauncherState>(&mut app).unwrap();
         NativeScriptHost::wire(&mut app).unwrap();

@@ -30,7 +30,6 @@ test-support = ["acacia-ui-style/test-support", "acacia-ui-mount/test-support"]
 
 [dependencies]
 acacia-ui-input = { path = "../acacia-ui-input" }
-acacia-input = { path = "../acacia-input", default-features = false }
 acacia-ui-draw = { path = "../acacia-ui-draw" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-script = { path = "../acacia-ui-script" }

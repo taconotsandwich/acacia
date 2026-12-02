@@ -392,7 +392,7 @@ pub fn fixture_with_document(
     NativeScriptHost::expose_resource::<acacia_window::WindowInputFrames>(&mut app).unwrap();
     NativeScriptHost::expose_resource::<acacia_window::TextInputClaims>(&mut app).unwrap();
     NativeScriptHost::expose_resource::<acacia_editor_ui::game_text::GameTextInput>(&mut app).unwrap();
-    app.add_resource(acacia_input::InputResource::new());
+    app.add_plugin(acacia_input::InputPlugin);
     app.add_resource(thread.handle());
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
     NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(&mut app).unwrap();

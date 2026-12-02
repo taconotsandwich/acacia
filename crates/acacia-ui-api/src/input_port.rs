@@ -6,6 +6,25 @@
 
 use std::sync::Arc;
 
+/// EarlyUpdate schedule set where window backends feed raw input frames.
+pub const UI_WINDOW_INPUT_FEED_SET: &str = "ui_window_input_feed";
+/// EarlyUpdate schedule set where `acacia-input` polls and reduces input state.
+pub const INPUT_POLL_SET: &str = "input_poll";
+/// EarlyUpdate schedule set where UI consumes input frames and emits actions/claims.
+pub const UI_EARLY_INPUT_SET: &str = "ui_early_input";
+/// EarlyUpdate schedule set where `acacia-input` applies UI claims and cursor requests.
+pub const INPUT_EARLY_UI_CONTEXT_SYNC_SET: &str = "input_early_ui_context_sync";
+/// EarlyUpdate schedule set where the window backend applies resolved cursor commands.
+pub const UI_EARLY_CURSOR_SYNC_SET: &str = "ui_early_cursor_sync";
+/// LateUpdate schedule set where UI publishes updated context claims after layout.
+pub const UI_LATE_CONTEXT_CLAIMS_SET: &str = "ui_late_context_claims";
+/// LateUpdate schedule set where `acacia-input` applies post-layout UI claims and cursors.
+pub const INPUT_LATE_UI_CONTEXT_SYNC_SET: &str = "input_late_ui_context_sync";
+/// LateUpdate schedule set where the window backend applies post-layout cursor commands.
+pub const UI_LATE_CURSOR_SYNC_SET: &str = "ui_late_cursor_sync";
+/// LateUpdate schedule set running UI semantics, snapshots, audio cues, and motion after cursor sync.
+pub const UI_POST_CURSOR_SET: &str = "ui_post_cursor";
+
 #[cfg(feature = "ecs")]
 use acacia_ecs::Resource;
 
@@ -459,6 +478,7 @@ pub struct UiInputPort {
     pub reports: Vec<UiWindowReport>,
     pub pending_forget_nodes: Vec<(u64, Vec<u32>)>,
     pub backend_installed: bool,
+    pub ui_installed: bool,
     gesture_port: Box<dyn UiGesturePort>,
     pub prompts: Vec<UiInputPromptInfo>,
     pub active_scheme: Option<String>,
@@ -473,6 +493,7 @@ impl Default for UiInputPort {
             reports: Vec::new(),
             pending_forget_nodes: Vec::new(),
             backend_installed: false,
+            ui_installed: false,
             gesture_port: Box::new(NoopGesturePort),
             prompts: Vec::new(),
             active_scheme: None,

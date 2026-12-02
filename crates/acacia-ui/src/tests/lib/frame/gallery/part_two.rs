@@ -1,7 +1,7 @@
 use crate::plugin::UiPlugin;
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_input::InputResource;
+use acacia_input::{InputPlugin, InputResource};
 use acacia_loader::Handle;
 use acacia_ui_api::input_port::{
     UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputPort, UiInputWindowFrame, UiTextInputPurpose,
@@ -30,7 +30,7 @@ fn gallery_app() -> App {
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    app.add_resource(InputResource::new());
+    app.add_plugin(InputPlugin);
     app.add_plugin(UiPlugin);
     if !app.world.resources().contains::<UiInputPort>() {
         app.add_resource(UiInputPort::default());

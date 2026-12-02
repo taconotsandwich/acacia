@@ -29,6 +29,7 @@ test-fixtures = [
     "acacia-ui-input/test-support",
     "dep:acacia-loader",
     "dep:acacia-window",
+    "dep:acacia-input",
 ]
 script-bridge = []
 
@@ -56,6 +57,7 @@ acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
+acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 uuid = { workspace = true, optional = true }
 acacia-script-time = { path = "../acacia-script-time" }
 glam = { workspace = true }

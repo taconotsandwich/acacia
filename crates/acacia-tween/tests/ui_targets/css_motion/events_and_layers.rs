@@ -216,6 +216,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
         scale_factor: 1.0,
         ..Default::default()
     });
+    app.add_plugin(acacia_input::InputPlugin);
     app.add_plugin(UiPlugin);
     app.add_plugin(TweenPlugin::default());
 
