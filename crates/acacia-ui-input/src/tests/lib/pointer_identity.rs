@@ -289,38 +289,54 @@ fn click_lands_when_release_hits_a_descendant_of_the_pressed_element() {
     assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
 }
 
-/// A mouse let go of over something drawn above the element it pressed still
-/// clicks that element, as long as it lets go inside it.
+/// A mouse let go of over an occluding overlay above the element it pressed
+/// does not click the occluded element underneath; `pointer-events: none` on
+/// the overlay lets the release hit the button beneath it instead.
 #[test]
-fn click_lands_through_an_overlay_above_the_pressed_element() {
+fn click_is_blocked_by_an_occluding_overlay_unless_pointer_events_none() {
     let (mut world, entity) = input_canvas(PRESSED_BUTTON_DOC, 200, 100);
-    let target = node_index(&world, entity, "#target");
     let badge = node_index(&world, entity, "#badge");
     assert_eq!(
         press_drift_release(&mut world, entity, [10.0, 20.0], [90.0, 20.0]),
         Some(badge),
-        "the pointer let go over the badge"
+        "the pointer let go over the occluding badge"
     );
     assert_eq!(
         addressed(&world, (UiEventId::Click, UiEventPhase::End)),
-        vec![(entity, target)],
-        "the release inside the button clicks it"
+        Vec::new(),
+        "an opaque overlay at the release point prevents a click on the button under it"
     );
-    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)), Vec::new());
 
     // Let go of past the button's end, the press clicks nothing.
     press_drift_release(&mut world, entity, [10.0, 20.0], [150.0, 20.0]);
     assert_eq!(addressed(&world, (UiEventId::Click, UiEventPhase::End)), Vec::new());
+
+    let pass_through_doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#target { position: absolute; left: 0; top: 0; width: 100px; height: 40px; padding: 0; border-width: 0; }
+#badge { position: absolute; left: 80px; top: 0; width: 20px; height: 40px; pointer-events: none; }
+</style></head><body><button id="target" data-action="activate"></button><div id="badge"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(pass_through_doc, 200, 100);
+    let target = node_index(&world, entity, "#target");
+    assert_eq!(
+        press_drift_release(&mut world, entity, [10.0, 20.0], [90.0, 20.0]),
+        Some(target),
+        "pointer-events: none lets the release hit the button underneath"
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        vec![(entity, target)]
+    );
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
 }
 
-/// A mouse that pressed a part of a control and lets go elsewhere on it clicks
-/// the part it pressed, which the control's action answers: the press and the
-/// release are both the control's.
+/// A mouse that pressed a child of a control and lets go on its control
+/// resolves the click to their lowest common ancestor (the control).
 #[test]
-fn click_lands_when_release_leaves_the_pressed_part_for_its_control() {
+fn click_lands_on_lca_when_release_leaves_the_pressed_part_for_its_control() {
     let (mut world, entity) = input_canvas(PRESSED_BUTTON_DOC, 200, 100);
     let target = node_index(&world, entity, "#target");
-    let label = node_index(&world, entity, "#label");
     assert_eq!(
         press_drift_release(&mut world, entity, [50.0, 20.0], [20.0, 20.0]),
         Some(target),
@@ -328,10 +344,100 @@ fn click_lands_when_release_leaves_the_pressed_part_for_its_control() {
     );
     assert_eq!(
         addressed(&world, (UiEventId::Click, UiEventPhase::End)),
-        vec![(entity, label)],
-        "the release inside the button clicks the label it pressed"
+        vec![(entity, target)],
+        "the release inside the button clicks the press/release LCA"
     );
     assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+}
+
+#[test]
+fn click_synthesizes_on_sibling_lca_and_only_for_primary_button() {
+    let sibling_doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#card { position: absolute; left: 0; top: 0; width: 120px; height: 40px; }
+#left { position: absolute; left: 0; top: 0; width: 50px; height: 40px; }
+#right { position: absolute; left: 60px; top: 0; width: 50px; height: 40px; }
+</style></head><body>
+  <div id="card" data-on="click"><span id="left"></span><span id="right"></span></div>
+</body></html>"#;
+    let (mut world, entity) = input_canvas(sibling_doc, 200, 100);
+    let card = node_index(&world, entity, "#card");
+    let left = node_index(&world, entity, "#left");
+    let right = node_index(&world, entity, "#right");
+
+    assert_eq!(
+        press_drift_release(&mut world, entity, [20.0, 20.0], [80.0, 20.0]),
+        Some(right)
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        vec![(entity, card)],
+        "pressing one child and releasing a sibling emits Click on their LCA"
+    );
+
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [20.0, 20.0], &["RightButton"]);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [20.0, 20.0], &[]);
+    assert_eq!(
+        addressed(&world, (UiEventId::Press, UiEventPhase::End)),
+        vec![(entity, left)],
+        "secondary release still emits Press::End"
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        Vec::new(),
+        "secondary button release never synthesizes Click::End"
+    );
+
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [20.0, 20.0], &["MiddleButton"]);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [20.0, 20.0], &[]);
+    assert_eq!(
+        addressed(&world, (UiEventId::Press, UiEventPhase::End)),
+        vec![(entity, left)],
+        "auxiliary middle release still emits Press::End"
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        Vec::new(),
+        "auxiliary middle button release never synthesizes Click::End"
+    );
+}
+
+#[test]
+fn click_is_blocked_by_a_floating_popup_overlay() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#target { position: absolute; left: 0; top: 0; width: 120px; height: 40px; }
+#cover { position: absolute; left: 40px; top: 0; width: 60px; height: 40px; }
+</style></head><body><button id="target" data-action="activate"></button><div id="cover"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 100);
+    let cover = node_index(&world, entity, "#cover");
+    let canvas_entity = entity;
+
+    pointer_frame(&mut world, [10.0, 20.0], &["LeftButton"]);
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(canvas_entity).unwrap();
+        let _ = acacia_ui_mount::systems::popup::open(
+            state,
+            None,
+            canvas_entity,
+            cover,
+            acacia_ui_api::UiActionModifiers::default(),
+        );
+    }
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [60.0, 20.0], &[]);
+
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        Vec::new(),
+        "releasing on an open floating popup over the pressed button does not click through it"
+    );
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)), Vec::new());
 }
 
 #[test]

@@ -11,21 +11,40 @@ use acacia_ui_style::StateReach;
 
 use super::*;
 
-/// What a press at `from` clicks once it lets go: the nearest control or
-/// `data-action` owner it is part of, so a press on a button's label that lets
-/// go over its icon clicks the button, or `from` itself, part of neither. A
-/// split view holds its panes rather than being made of them, so what they
-/// hold is no part of it.
-pub(crate) fn click_owner(view: MountedDom<'_>, from: u32) -> u32 {
+/// The nearest control or `data-action` owner whose containment boundary `from`
+/// sits inside, if any. A split view holds its panes rather than being made of
+/// them, so what they hold is no part of it.
+pub(crate) fn click_owner_requiring_containment(view: MountedDom<'_>, from: u32) -> Option<u32> {
     let mut current = Some(from);
     while let Some(node) = current {
         let control = control_kind(view, node).filter(|kind| *kind != ControlKind::SplitView);
         if control.is_some() || view.node(node).attribute("data-action").is_some() {
-            return node;
+            return Some(node);
         }
         current = view.parent(node);
     }
-    from
+    None
+}
+
+/// The lowest common element ancestor containing both `a` and `b` in the
+/// mounted DOM, if both share an element ancestor.
+pub(crate) fn lowest_common_ancestor(view: MountedDom<'_>, a: u32, b: u32) -> Option<u32> {
+    let mut ancestors = Vec::new();
+    let mut current = Some(a);
+    while let Some(node) = current {
+        if view.node(node).is_element() {
+            ancestors.push(node);
+        }
+        current = view.parent(node);
+    }
+    let mut current = Some(b);
+    while let Some(node) = current {
+        if view.node(node).is_element() && ancestors.contains(&node) {
+            return Some(node);
+        }
+        current = view.parent(node);
+    }
+    None
 }
 
 /// The element a press at `from` focuses, if the press moves focus at all.

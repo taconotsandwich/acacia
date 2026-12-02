@@ -346,20 +346,7 @@ impl UiGestureEnv for StateGestureEnv<'_> {
 
     fn common_ancestor(&self, a: u32, b: u32) -> u32 {
         let view = self.state.view();
-        let mut chain = Vec::new();
-        let mut current = Some(a);
-        while let Some(index) = current {
-            chain.push(index);
-            current = view.parent(index);
-        }
-        let mut current = Some(b);
-        while let Some(index) = current {
-            if chain.contains(&index) {
-                return index;
-            }
-            current = view.parent(index);
-        }
-        view.root()
+        reduce::lowest_common_ancestor(view, a, b).unwrap_or_else(|| view.root())
     }
 
     fn release_lands(&self, node: u32, position: [f32; 2]) -> bool {

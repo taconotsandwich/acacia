@@ -259,27 +259,29 @@ pub(super) fn release(
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
     let key = UiEventId::Press.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
-    let lands = primary
-        .position
-        .is_some_and(|point| release_lands(state, target, point));
-    if !lands || !matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray) || dragged {
+    if button != UiPointerButton::Primary
+        || !matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray)
+        || dragged
+    {
         return None;
     }
+    let click_target = primary
+        .position
+        .filter(|_| primary.hovered.is_some())
+        .and_then(|point| release_click_target(state, target, point))?;
     let key = UiEventId::Click.at(UiEventPhase::End);
-    push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
-    if button == UiPointerButton::Primary
-        && invoke_pointer(
-            state,
-            stream,
-            routed.canvas,
-            routed.window,
-            routed.modifiers,
-            target,
-            primary.position,
-            pressed_disclosure,
-        )
-    {
-        return Some(target);
+    push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
+    if invoke_pointer(
+        state,
+        stream,
+        routed.canvas,
+        routed.window,
+        routed.modifiers,
+        click_target,
+        primary.position,
+        pressed_disclosure,
+    ) {
+        return Some(click_target);
     }
     None
 }

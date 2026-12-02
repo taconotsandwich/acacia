@@ -1,17 +1,39 @@
 use super::*;
 use acacia_ui_mount::systems::hit_test::{
-    canvas_pointer_position, walk_boxes_at, world_space_canvas_position, world_space_canvas_ray_position,
+    canvas_pointer_position, world_space_canvas_position, world_space_canvas_ray_position,
 };
 
-/// Whether a release at `canvas_position` lets go inside what `pressed` is
-/// part of, [`super::reduce::click_owner`], on the layout pointers are hit
-/// tested against: its box where it is drawn, cut by every clip above it,
-/// whatever is drawn over it there.
+/// The element clicked when a press on `pressed` lets go at `canvas_position`.
+///
+/// Uses the top-most hittable node at `canvas_position` so occluding elements
+/// and floating overlays stop clicks underneath, then resolves the lowest
+/// common element ancestor of press and release while staying within any
+/// control or `data-action` boundary owning `pressed`.
+pub(super) fn release_click_target(state: &MountedUiInstance, pressed: u32, canvas_position: [f32; 2]) -> Option<u32> {
+    if !node_accepts_input(state, pressed) {
+        return None;
+    }
+    let released = hit_test_canvas_at(state, canvas_position)?;
+    if !node_accepts_input(state, released) {
+        return None;
+    }
+    let view = state.view();
+    let lca = super::reduce::lowest_common_ancestor(view, pressed, released)?;
+    if !node_accepts_input(state, lca) {
+        return None;
+    }
+    if let Some(owner) = super::reduce::click_owner_requiring_containment(view, pressed)
+        && !focus::contains(view, owner, lca)
+    {
+        return None;
+    }
+    Some(lca)
+}
+
+/// Whether a release at `canvas_position` lets go inside what `pressed` may
+/// click on the layout pointers are hit tested against.
 pub(super) fn release_lands(state: &MountedUiInstance, pressed: u32, canvas_position: [f32; 2]) -> bool {
-    let owner = super::reduce::click_owner(state.view(), pressed);
-    let mut holds = false;
-    walk_boxes_at(state, canvas_position, |idx, _| holds |= idx == owner);
-    holds
+    release_click_target(state, pressed, canvas_position).is_some()
 }
 
 /// Where each pointer lands on every world-space canvas among `canvases`.
