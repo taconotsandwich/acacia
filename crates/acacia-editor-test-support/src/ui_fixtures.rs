@@ -105,29 +105,10 @@ pub fn preview_dom_index(state: &acacia_ui_mount::MountedUiInstance, acacia_id: 
         .unwrap()
 }
 
-/// Normalized centre of an element's computed rect, in the same [0,1] texture
-/// space the panel produces. The absolute rect is accumulated from taffy origins
-/// root -> element (matching `hit_test_node`), then divided by the canvas layout
-/// size; for both overlay and full-window screen-camera previews this equals the
-/// fraction of the preview window the panel maps a click to.
+/// Normalized centre of an element's computed rect, in the same `[0, 1]` texture
+/// space the panel produces.
 pub fn preview_normalized_center(state: &acacia_ui_mount::MountedUiInstance, acacia_id: &str) -> [f32; 2] {
-    let dom_index = preview_dom_index(state, acacia_id);
-    let mut path = Vec::new();
-    let mut cursor = Some(dom_index);
-    while let Some(idx) = cursor {
-        path.push(idx);
-        cursor = state.view().parent(idx);
-    }
-    let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-    for &idx in path.iter().rev() {
-        if let Some(taffy_id) = state.nodes[idx as usize].taffy_node {
-            let layout = state.layout_tree.layout(taffy_id);
-            x += layout.x;
-            y += layout.y;
-            w = layout.width;
-            h = layout.height;
-        }
-    }
+    let [x, y, w, h] = preview_element_rect(state, acacia_id);
     let [layout_w, layout_h] = state.last_layout_size.expect("layout size computed");
     [(x + w / 2.0) / layout_w, (y + h / 2.0) / layout_h]
 }
@@ -141,27 +122,12 @@ pub const PREVIEW_PICK_FIXTURE: &str = concat!(
     "</body></html>"
 );
 
-/// Absolute layout rect `[x, y, width, height]` of an element, accumulated from
-/// taffy origins root -> element, mirroring the production highlight derivation.
+/// Absolute layout rect `[x, y, width, height]` of an element, mirroring the
+/// production highlight derivation in `selection_highlight_rect`.
 pub fn preview_element_rect(state: &acacia_ui_mount::MountedUiInstance, acacia_id: &str) -> [f32; 4] {
     let dom_index = preview_dom_index(state, acacia_id);
-    let mut path = Vec::new();
-    let mut cursor = Some(dom_index);
-    while let Some(idx) = cursor {
-        path.push(idx);
-        cursor = state.dom().nodes[idx as usize].parent;
-    }
-    let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-    for &idx in path.iter().rev() {
-        if let Some(taffy_id) = state.nodes[idx as usize].taffy_node {
-            let layout = state.layout_tree.layout(taffy_id);
-            x += layout.x;
-            y += layout.y;
-            w = layout.width;
-            h = layout.height;
-        }
-    }
-    [x, y, w, h]
+    let rect = state.layout_rect(dom_index).expect("element has a layout rect");
+    [rect.x, rect.y, rect.width, rect.height]
 }
 
 pub fn approx4(a: [f32; 4], b: [f32; 4]) -> bool {
