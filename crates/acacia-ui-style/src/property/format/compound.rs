@@ -1,8 +1,9 @@
 use crate::property::{
-    BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue,
-    BorderImageSliceValue, BorderImageWidthValue, BoxShadow, ClipPath, FilterList, FilterOp, GradientGeometry,
-    LinearDirection, ScrollbarMotion, ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent,
-    TrackRepeat, TrackSize,
+    BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize,
+    BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
+    FilterList, FilterOp, Float, GradientGeometry, LinearDirection, ListStyleType, MaskClip, ScrollSnapAlign,
+    ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarMotion, ScrollbarTransition,
+    ShapeRadius, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
@@ -105,6 +106,7 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                 })
                 .collect::<Vec<_>>()
                 .join(", ");
+            let prefix = if grad.repeating { "repeating-" } else { "" };
             match grad.geometry {
                 GradientGeometry::Linear { direction } => {
                     let dir = match direction {
@@ -115,7 +117,7 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                             format!("to {v} {h}")
                         }
                     };
-                    format!("linear-gradient({dir}, {stops})")
+                    format!("{prefix}linear-gradient({dir}, {stops})")
                 }
                 GradientGeometry::Radial { shape, center } => {
                     let shape = match shape {
@@ -123,12 +125,12 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                         UiRadialGradientShape::Ellipse => "ellipse",
                     };
                     format!(
-                        "radial-gradient({shape} at {}, {stops})",
+                        "{prefix}radial-gradient({shape} at {}, {stops})",
                         fmt_background_position(center)
                     )
                 }
                 GradientGeometry::Conic { from, center } => format!(
-                    "conic-gradient(from {}deg at {}, {stops})",
+                    "{prefix}conic-gradient(from {}deg at {}, {stops})",
                     fmt_num(from.degrees()),
                     fmt_background_position(center)
                 ),
@@ -177,6 +179,115 @@ pub(super) fn fmt_background_repeat(repeat: BackgroundRepeat) -> String {
         x.to_string()
     } else {
         format!("{x} {y}")
+    }
+}
+
+pub(super) fn fmt_border_style(v: BorderStyle) -> &'static str {
+    match v {
+        BorderStyle::None => "none",
+        BorderStyle::Hidden => "hidden",
+        BorderStyle::Solid => "solid",
+        BorderStyle::Dotted => "dotted",
+        BorderStyle::Dashed => "dashed",
+        BorderStyle::Double => "double",
+    }
+}
+
+pub(super) fn fmt_float(v: Float) -> &'static str {
+    match v {
+        Float::None => "none",
+        Float::Left => "left",
+        Float::Right => "right",
+    }
+}
+
+pub(super) fn fmt_clear(v: Clear) -> &'static str {
+    match v {
+        Clear::None => "none",
+        Clear::Left => "left",
+        Clear::Right => "right",
+        Clear::Both => "both",
+    }
+}
+
+pub(super) fn fmt_vertical_align(v: VerticalAlign) -> String {
+    match v {
+        VerticalAlign::Baseline => "baseline".to_string(),
+        VerticalAlign::Top => "top".to_string(),
+        VerticalAlign::Middle => "middle".to_string(),
+        VerticalAlign::Bottom => "bottom".to_string(),
+        VerticalAlign::Sub => "sub".to_string(),
+        VerticalAlign::Super => "super".to_string(),
+        VerticalAlign::TextTop => "text-top".to_string(),
+        VerticalAlign::TextBottom => "text-bottom".to_string(),
+        VerticalAlign::Length(len) => fmt_len(len),
+    }
+}
+
+pub(super) fn fmt_background_box(v: BackgroundBox) -> &'static str {
+    match v {
+        BackgroundBox::BorderBox => "border-box",
+        BackgroundBox::PaddingBox => "padding-box",
+        BackgroundBox::ContentBox => "content-box",
+    }
+}
+
+pub(super) fn fmt_mask_clip(v: MaskClip) -> &'static str {
+    match v {
+        MaskClip::BorderBox => "border-box",
+        MaskClip::PaddingBox => "padding-box",
+        MaskClip::ContentBox => "content-box",
+        MaskClip::NoClip => "no-clip",
+    }
+}
+
+pub(super) fn fmt_list_style_type(v: ListStyleType) -> &'static str {
+    match v {
+        ListStyleType::Disc => "disc",
+        ListStyleType::Circle => "circle",
+        ListStyleType::Square => "square",
+        ListStyleType::Decimal => "decimal",
+        ListStyleType::None => "none",
+    }
+}
+
+pub(super) fn fmt_scroll_snap_type(v: ScrollSnapType) -> String {
+    match v {
+        ScrollSnapType::None => "none".to_string(),
+        ScrollSnapType::Typed { axis, strictness } => {
+            let axis = match axis {
+                ScrollSnapAxis::X => "x",
+                ScrollSnapAxis::Y => "y",
+                ScrollSnapAxis::Block => "block",
+                ScrollSnapAxis::Inline => "inline",
+                ScrollSnapAxis::Both => "both",
+            };
+            match strictness {
+                ScrollSnapStrictness::Proximity => axis.to_string(),
+                ScrollSnapStrictness::Mandatory => format!("{axis} mandatory"),
+            }
+        }
+    }
+}
+
+fn fmt_scroll_snap_align_val(v: ScrollSnapAlignValue) -> &'static str {
+    match v {
+        ScrollSnapAlignValue::None => "none",
+        ScrollSnapAlignValue::Start => "start",
+        ScrollSnapAlignValue::End => "end",
+        ScrollSnapAlignValue::Center => "center",
+    }
+}
+
+pub(super) fn fmt_scroll_snap_align(v: ScrollSnapAlign) -> String {
+    if v.block == v.inline {
+        fmt_scroll_snap_align_val(v.block).to_string()
+    } else {
+        format!(
+            "{} {}",
+            fmt_scroll_snap_align_val(v.block),
+            fmt_scroll_snap_align_val(v.inline)
+        )
     }
 }
 

@@ -449,12 +449,234 @@ pub(crate) fn parse_scrollbar_length<'i>(input: &mut Parser<'i>) -> Result<Scrol
     }
 }
 
-/// The engine's `scrollbar-*` colours: `auto | <color>`.
-pub(crate) fn parse_scrollbar_color<'i>(input: &mut Parser<'i>) -> Result<ScrollbarColor, ()> {
+/// `auto | <color>` (`scrollbar-*-color` and `accent-color`).
+pub(crate) fn parse_auto_color<'i>(input: &mut Parser<'i>) -> Result<AutoColor, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
-        return Ok(ScrollbarColor::Auto);
+        return Ok(AutoColor::Auto);
     }
-    parse_color(input).map(ScrollbarColor::Color)
+    parse_color(input).map(AutoColor::Color)
+}
+
+pub(crate) fn parse_border_style<'i>(input: &mut Parser<'i>) -> Result<BorderStyle, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "none" => Ok(BorderStyle::None),
+        "hidden" => Ok(BorderStyle::Hidden),
+        "solid" => Ok(BorderStyle::Solid),
+        "dotted" => Ok(BorderStyle::Dotted),
+        "dashed" => Ok(BorderStyle::Dashed),
+        "double" => Ok(BorderStyle::Double),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_vertical_align<'i>(input: &mut Parser<'i>) -> Result<VerticalAlign, ()> {
+    if let Ok(ident) = input.try_parse(|i| i.expect_ident_cloned()) {
+        return match ident.to_ascii_lowercase().as_str() {
+            "baseline" => Ok(VerticalAlign::Baseline),
+            "top" => Ok(VerticalAlign::Top),
+            "middle" => Ok(VerticalAlign::Middle),
+            "bottom" => Ok(VerticalAlign::Bottom),
+            "sub" => Ok(VerticalAlign::Sub),
+            "super" => Ok(VerticalAlign::Super),
+            "text-top" => Ok(VerticalAlign::TextTop),
+            "text-bottom" => Ok(VerticalAlign::TextBottom),
+            _ => Err(()),
+        };
+    }
+    parse_length_percentage(input).map(VerticalAlign::Length)
+}
+
+/// CSS `scrollbar-color`: `auto | <color> <color>`.
+pub(crate) fn parse_scrollbar_colors<'i>(input: &mut Parser<'i>) -> Result<ScrollbarColors, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(ScrollbarColors::Auto);
+    }
+    let thumb = parse_color(input)?;
+    let track = parse_color(input)?;
+    Ok(ScrollbarColors::Custom { thumb, track })
+}
+
+/// CSS `scrollbar-gutter`: `auto | stable && both-edges?`.
+pub(crate) fn parse_scrollbar_gutter<'i>(input: &mut Parser<'i>) -> Result<ScrollbarGutter, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(ScrollbarGutter::Auto);
+    }
+    let mut stable = false;
+    let mut both_edges = false;
+    for _ in 0..2 {
+        let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|s| s.to_ascii_lowercase())) else {
+            break;
+        };
+        match ident.as_str() {
+            "stable" if !stable => stable = true,
+            "both-edges" if !both_edges => both_edges = true,
+            _ => return Err(()),
+        }
+    }
+    if !stable {
+        return Err(());
+    }
+    Ok(if both_edges {
+        ScrollbarGutter::StableBothEdges
+    } else {
+        ScrollbarGutter::Stable
+    })
+}
+
+/// CSS `scroll-snap-type`: `none | [ x | y | block | inline | both ] [ mandatory | proximity ]?`.
+pub(crate) fn parse_scroll_snap_type<'i>(input: &mut Parser<'i>) -> Result<ScrollSnapType, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    let axis = match ident.to_ascii_lowercase().as_str() {
+        "none" => return Ok(ScrollSnapType::None),
+        "x" => ScrollSnapAxis::X,
+        "y" => ScrollSnapAxis::Y,
+        "block" => ScrollSnapAxis::Block,
+        "inline" => ScrollSnapAxis::Inline,
+        "both" => ScrollSnapAxis::Both,
+        _ => return Err(()),
+    };
+    let strictness = if let Ok(mod_ident) = input.try_parse(|i| i.expect_ident().map(|s| s.to_ascii_lowercase())) {
+        match mod_ident.as_str() {
+            "mandatory" => ScrollSnapStrictness::Mandatory,
+            "proximity" => ScrollSnapStrictness::Proximity,
+            _ => return Err(()),
+        }
+    } else {
+        ScrollSnapStrictness::Proximity
+    };
+    Ok(ScrollSnapType::Typed { axis, strictness })
+}
+
+fn parse_scroll_snap_align_val<'i>(input: &mut Parser<'i>) -> Result<ScrollSnapAlignValue, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "none" => Ok(ScrollSnapAlignValue::None),
+        "start" => Ok(ScrollSnapAlignValue::Start),
+        "end" => Ok(ScrollSnapAlignValue::End),
+        "center" => Ok(ScrollSnapAlignValue::Center),
+        _ => Err(()),
+    }
+}
+
+/// CSS `scroll-snap-align`: `[ none | start | end | center ]{1,2}`.
+pub(crate) fn parse_scroll_snap_align<'i>(input: &mut Parser<'i>) -> Result<ScrollSnapAlign, ()> {
+    let block = parse_scroll_snap_align_val(input)?;
+    let inline = input.try_parse(parse_scroll_snap_align_val).unwrap_or(block);
+    Ok(ScrollSnapAlign { block, inline })
+}
+
+pub(crate) fn parse_flex_direction<'i>(input: &mut Parser<'i>) -> Result<FlexDirection, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "row" => Ok(FlexDirection::Row),
+        "column" => Ok(FlexDirection::Column),
+        "row-reverse" => Ok(FlexDirection::RowReverse),
+        "column-reverse" => Ok(FlexDirection::ColumnReverse),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_flex_wrap<'i>(input: &mut Parser<'i>) -> Result<FlexWrap, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "nowrap" => Ok(FlexWrap::NoWrap),
+        "wrap" => Ok(FlexWrap::Wrap),
+        "wrap-reverse" => Ok(FlexWrap::WrapReverse),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_justify_content<'i>(input: &mut Parser<'i>) -> Result<JustifyContent, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "flex-start" => Ok(JustifyContent::FlexStart),
+        "flex-end" => Ok(JustifyContent::FlexEnd),
+        "center" => Ok(JustifyContent::Center),
+        "space-between" => Ok(JustifyContent::SpaceBetween),
+        "space-around" => Ok(JustifyContent::SpaceAround),
+        "space-evenly" => Ok(JustifyContent::SpaceEvenly),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_align_items<'i>(input: &mut Parser<'i>) -> Result<AlignItems, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "flex-start" => Ok(AlignItems::FlexStart),
+        "flex-end" => Ok(AlignItems::FlexEnd),
+        "center" => Ok(AlignItems::Center),
+        "stretch" => Ok(AlignItems::Stretch),
+        "baseline" => Ok(AlignItems::Baseline),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_align_self<'i>(input: &mut Parser<'i>) -> Result<Option<AlignItems>, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(None);
+    }
+    parse_align_items(input).map(Some)
+}
+
+pub(crate) fn parse_align_content<'i>(input: &mut Parser<'i>) -> Result<AlignContent, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "flex-start" => Ok(AlignContent::FlexStart),
+        "flex-end" => Ok(AlignContent::FlexEnd),
+        "center" => Ok(AlignContent::Center),
+        "space-between" => Ok(AlignContent::SpaceBetween),
+        "space-around" => Ok(AlignContent::SpaceAround),
+        "space-evenly" => Ok(AlignContent::SpaceEvenly),
+        "stretch" => Ok(AlignContent::Stretch),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_container_type<'i>(input: &mut Parser<'i>) -> Result<ContainerType, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "normal" => Ok(ContainerType::Normal),
+        "inline-size" => Ok(ContainerType::InlineSize),
+        "size" => Ok(ContainerType::Size),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_font_style<'i>(input: &mut Parser<'i>) -> Result<FontStyle, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "normal" => Ok(FontStyle::Normal),
+        "italic" => Ok(FontStyle::Italic),
+        "oblique" => Ok(FontStyle::Oblique),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_line_width<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
+    if let Ok(ident) = input.try_parse(|i| i.expect_ident_cloned()) {
+        return match ident.to_ascii_lowercase().as_str() {
+            "thin" => Ok(LengthPercentage::Px(1.0)),
+            "medium" => Ok(LengthPercentage::Px(3.0)),
+            "thick" => Ok(LengthPercentage::Px(5.0)),
+            _ => Err(()),
+        };
+    }
+    let width = parse_length_percentage(input)?;
+    match width {
+        LengthPercentage::Px(v) | LengthPercentage::Percent(v) if v < 0.0 => Err(()),
+        _ => Ok(width),
+    }
+}
+
+pub(crate) fn parse_background_box<'i>(input: &mut Parser<'i>) -> Result<BackgroundBox, ()> {
+    let ident = input.expect_ident_cloned().map_err(|_| ())?;
+    match ident.to_ascii_lowercase().as_str() {
+        "border-box" => Ok(BackgroundBox::BorderBox),
+        "padding-box" => Ok(BackgroundBox::PaddingBox),
+        "content-box" => Ok(BackgroundBox::ContentBox),
+        _ => Err(()),
+    }
 }
 
 /// `placeholder-color`: `auto | <color>`.

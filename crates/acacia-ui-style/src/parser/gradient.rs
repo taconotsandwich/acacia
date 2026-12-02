@@ -61,28 +61,41 @@ pub(crate) fn parse_background_image<'i>(input: &mut Parser<'i>) -> Result<Backg
 /// `<gradient>`: one gradient function and its whole argument list.
 fn parse_gradient<'i>(input: &mut Parser<'i>) -> Result<Gradient, ()> {
     let name = input.expect_function().map_err(|_| ())?.as_ref().to_ascii_lowercase();
-    let function = match name.as_str() {
-        "linear-gradient" => GradientFunction::Linear,
-        "radial-gradient" => GradientFunction::Radial,
-        "conic-gradient" => GradientFunction::Conic,
+    let (function, repeating) = match name.as_str() {
+        "linear-gradient" => (GradientFunction::Linear, false),
+        "repeating-linear-gradient" => (GradientFunction::Linear, true),
+        "radial-gradient" => (GradientFunction::Radial, false),
+        "repeating-radial-gradient" => (GradientFunction::Radial, true),
+        "conic-gradient" => (GradientFunction::Conic, false),
+        "repeating-conic-gradient" => (GradientFunction::Conic, true),
         _ => return Err(()),
     };
     // A body that fails leaves its block unconsumed, which the nested parser
     // reports as an error of its own; both ways out are the same refusal.
     input
-        .parse_nested_block(|inner| Ok::<Option<Gradient>, ParseError<()>>(parse_gradient_body(inner, function).ok()))
+        .parse_nested_block(|inner| {
+            Ok::<Option<Gradient>, ParseError<()>>(parse_gradient_body(inner, function, repeating).ok())
+        })
         .map_err(|_: ParseError<()>| ())?
         .ok_or(())
 }
 
-fn parse_gradient_body<'i>(input: &mut Parser<'i>, function: GradientFunction) -> Result<Gradient, ()> {
+fn parse_gradient_body<'i>(
+    input: &mut Parser<'i>,
+    function: GradientFunction,
+    repeating: bool,
+) -> Result<Gradient, ()> {
     let geometry = match function {
         GradientFunction::Linear => parse_linear_geometry(input)?,
         GradientFunction::Radial => parse_radial_geometry(input)?,
         GradientFunction::Conic => parse_conic_geometry(input)?,
     };
     let stops = parse_color_stops(input, function)?;
-    Ok(Gradient { geometry, stops })
+    Ok(Gradient {
+        geometry,
+        stops,
+        repeating,
+    })
 }
 
 /// `[ <angle> | to <side-or-corner> ] ,` , or nothing at all.

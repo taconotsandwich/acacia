@@ -24,6 +24,8 @@ pub enum CssProperty {
     Display(Display),
     FlexDirection(FlexDirection),
     JustifyContent(JustifyContent),
+    JustifyItems(AlignItems),
+    JustifySelf(Option<AlignItems>),
     AlignItems(AlignItems),
     AlignSelf(Option<AlignItems>),
     FlexGrow(f32),
@@ -31,6 +33,11 @@ pub enum CssProperty {
     FlexBasis(LengthPercentageAuto),
     FlexWrap(FlexWrap),
     AlignContent(AlignContent),
+    Float(Float),
+    Clear(Clear),
+    VerticalAlign(VerticalAlign),
+    BoxDecorationBreak(BoxDecorationBreak),
+    Isolation(Isolation),
     RowGap(LengthPercentage),
     ColumnGap(LengthPercentage),
     /// `order`: where a flex or grid item sits in the visual order its
@@ -64,8 +71,13 @@ pub enum CssProperty {
     BorderRightWidth(LengthPercentage),
     BorderBottomWidth(LengthPercentage),
     BorderLeftWidth(LengthPercentage),
+    BorderTopStyle(BorderStyle),
+    BorderRightStyle(BorderStyle),
+    BorderBottomStyle(BorderStyle),
+    BorderLeftStyle(BorderStyle),
 
     Color(Color),
+    AccentColor(AutoColor),
     BackgroundColor(Color),
 
     BorderTopColor(Color),
@@ -96,6 +108,11 @@ pub enum CssProperty {
     TextDecorationColor(ColorOrCurrent),
     TextDecorationThickness(TextDecorationThickness),
     TextDecorationStyle(TextDecorationStyle),
+    TextIndent(LengthPercentage),
+    TextUnderlineOffset(LengthPercentageAuto),
+    TextDecorationSkipInk(TextDecorationSkipInk),
+    ListStyleType(ListStyleType),
+    ListStylePosition(ListStylePosition),
     Direction(Direction),
     TextTransform(TextTransform),
     FontStyle(FontStyle),
@@ -123,9 +140,9 @@ pub enum CssProperty {
     ScrollbarTrackInset(ScrollbarLength),
     ScrollbarThumbInset(ScrollbarLength),
     ScrollbarRadius(ScrollbarLength),
-    ScrollbarThumbColor(ScrollbarColor),
-    ScrollbarTrackColor(ScrollbarColor),
-    ScrollbarHoverTrackColor(ScrollbarColor),
+    ScrollbarThumbColor(AutoColor),
+    ScrollbarTrackColor(AutoColor),
+    ScrollbarHoverTrackColor(AutoColor),
     /// The buttons a bar draws at either end of its strip, how a press beside
     /// its thumb acts, and which of its parts ease to a new value.
     ScrollbarButtonShape(ScrollbarButtonShape),
@@ -134,13 +151,20 @@ pub enum CssProperty {
     ScrollbarButtonInset(ScrollbarLength),
     ScrollbarButtonRadius(ScrollbarLength),
     ScrollbarButtonTipRadius(ScrollbarLength),
-    ScrollbarButtonColor(ScrollbarColor),
-    ScrollbarHoverButtonColor(ScrollbarColor),
-    ScrollbarActiveButtonColor(ScrollbarColor),
+    ScrollbarButtonColor(AutoColor),
+    ScrollbarHoverButtonColor(AutoColor),
+    ScrollbarActiveButtonColor(AutoColor),
     ScrollbarActiveButtonShrink(ScrollbarLength),
     ScrollbarButtonStep(ScrollbarLength),
     ScrollbarTrackPress(ScrollbarTrackPress),
     ScrollbarTransition(ScrollbarTransition),
+    ScrollbarWidth(ScrollbarWidth),
+    ScrollbarColor(ScrollbarColors),
+    ScrollbarGutter(ScrollbarGutter),
+    ScrollBehavior(ScrollBehavior),
+    ScrollSnapType(ScrollSnapType),
+    ScrollSnapAlign(ScrollSnapAlign),
+    OverflowAnchor(OverflowAnchor),
     /// `container-type`: what a `@container` rule may ask this box about.
     ContainerType(ContainerType),
     /// `container-name`: the name a `@container` rule may call this box by.
@@ -208,6 +232,8 @@ pub enum CssProperty {
     BackgroundSize(BackgroundSize),
     BackgroundPosition(BackgroundPosition),
     BackgroundRepeat(BackgroundRepeat),
+    /// `background-origin`: the positioning box for background images.
+    BackgroundOrigin(BackgroundBox),
     /// `background-clip`: which of the element's three boxes its background
     /// colour and background image are painted inside.
     BackgroundClip(BackgroundBox),
@@ -276,6 +302,11 @@ pub enum CssProperty {
     MaskImage(BackgroundImage),
     /// `mask-mode`: which channel of that image is read.
     MaskMode(MaskMode),
+    MaskOrigin(BackgroundBox),
+    MaskClip(MaskClip),
+    MaskSize(BackgroundSize),
+    MaskPosition(BackgroundPosition),
+    MaskRepeat(BackgroundRepeat),
 
     /// `fill`: the colour that paints the inside of a drawn path.
     Fill(Color),

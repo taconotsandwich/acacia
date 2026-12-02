@@ -345,18 +345,22 @@ pub(crate) fn parse_content<'i>(input: &mut Parser<'i>) -> Result<GeneratedConte
 }
 
 pub(crate) fn parse_background_size<'i>(input: &mut Parser<'i>) -> Result<BackgroundSize, ()> {
-    let size = if input.try_parse(|i| i.expect_ident_matching("cover")).is_ok() {
-        BackgroundSize::Cover
+    let size = parse_background_size_inner(input)?;
+    background_value_complete(input).then_some(size).ok_or(())
+}
+
+pub(crate) fn parse_background_size_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundSize, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("cover")).is_ok() {
+        Ok(BackgroundSize::Cover)
     } else if input.try_parse(|i| i.expect_ident_matching("contain")).is_ok() {
-        BackgroundSize::Contain
+        Ok(BackgroundSize::Contain)
     } else {
         let width = parse_background_size_value(input)?;
         let height = input
             .try_parse(parse_background_size_value)
             .unwrap_or(BackgroundSizeValue::Auto);
-        BackgroundSize::Explicit { width, height }
-    };
-    background_value_complete(input).then_some(size).ok_or(())
+        Ok(BackgroundSize::Explicit { width, height })
+    }
 }
 
 fn parse_background_size_value<'i>(input: &mut Parser<'i>) -> Result<BackgroundSizeValue, ()> {
@@ -545,22 +549,26 @@ fn parse_edge_offset_background_position(tokens: &[BackgroundPositionToken]) -> 
 }
 
 pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
-    let repeat = if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
-        BackgroundRepeat {
+    let repeat = parse_background_repeat_inner(input)?;
+    background_value_complete(input).then_some(repeat).ok_or(())
+}
+
+pub(crate) fn parse_background_repeat_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
+        Ok(BackgroundRepeat {
             x: UiBackgroundRepeatStyle::Repeat,
             y: UiBackgroundRepeatStyle::NoRepeat,
-        }
+        })
     } else if input.try_parse(|i| i.expect_ident_matching("repeat-y")).is_ok() {
-        BackgroundRepeat {
+        Ok(BackgroundRepeat {
             x: UiBackgroundRepeatStyle::NoRepeat,
             y: UiBackgroundRepeatStyle::Repeat,
-        }
+        })
     } else {
         let x = parse_background_repeat_style(input)?;
         let y = input.try_parse(parse_background_repeat_style).unwrap_or(x);
-        BackgroundRepeat { x, y }
-    };
-    background_value_complete(input).then_some(repeat).ok_or(())
+        Ok(BackgroundRepeat { x, y })
+    }
 }
 
 fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<UiBackgroundRepeatStyle, ()> {

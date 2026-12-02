@@ -8,6 +8,8 @@ use acacia_core::Color;
 use acacia_curve::Ease;
 use serde::{Deserialize, Serialize};
 
+use super::AutoColor;
+
 /// CSS `overscroll-behavior-x` and `overscroll-behavior-y`: what a scroll does
 /// once this box has no more room along the axis.
 ///
@@ -80,27 +82,6 @@ impl ScrollbarLength {
     }
 }
 
-/// One of the engine's `scrollbar-*` colours: `auto`, which is the engine's
-/// own bar, or a colour.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub enum ScrollbarColor {
-    /// The engine's own bar.
-    #[default]
-    Auto,
-    /// An authored colour.
-    Color(Color),
-}
-
-impl ScrollbarColor {
-    /// The authored colour, or `None` where this is `auto`.
-    pub fn authored(self) -> Option<Color> {
-        match self {
-            Self::Auto => None,
-            Self::Color(color) => Some(color),
-        }
-    }
-}
-
 /// `scrollbar-button-shape`: what a bar draws at either end of its strip.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ScrollbarButtonShape {
@@ -121,6 +102,97 @@ pub enum ScrollbarTrackPress {
     /// the box by the pointer's travel at the thumb's own rate, so the box
     /// never jumps to where the press landed.
     Drag,
+}
+
+/// CSS `scrollbar-width`: preferred thickness of scrollbars on a box.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollbarWidth {
+    #[default]
+    Auto,
+    Thin,
+    None,
+}
+
+/// CSS `scrollbar-color`: `auto | <color> <color>` (thumb then track).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum ScrollbarColors {
+    #[default]
+    Auto,
+    Custom {
+        thumb: Color,
+        track: Color,
+    },
+}
+
+/// CSS `scrollbar-gutter`: whether space is reserved for scrollbars.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollbarGutter {
+    #[default]
+    Auto,
+    Stable,
+    StableBothEdges,
+}
+
+/// CSS `scroll-behavior`: `auto | smooth`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollBehavior {
+    #[default]
+    Auto,
+    Smooth,
+}
+
+/// Axis captured by CSS `scroll-snap-type`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollSnapAxis {
+    X,
+    Y,
+    Block,
+    Inline,
+    Both,
+}
+
+/// Strictness modifier of CSS `scroll-snap-type`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollSnapStrictness {
+    #[default]
+    Proximity,
+    Mandatory,
+}
+
+/// CSS `scroll-snap-type`: `none | [ x | y | block | inline | both ] [ mandatory | proximity ]?`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollSnapType {
+    #[default]
+    None,
+    Typed {
+        axis: ScrollSnapAxis,
+        strictness: ScrollSnapStrictness,
+    },
+}
+
+/// One axis value of CSS `scroll-snap-align`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollSnapAlignValue {
+    #[default]
+    None,
+    Start,
+    End,
+    Center,
+}
+
+/// CSS `scroll-snap-align`: `[ none | start | end | center ]{1,2}`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScrollSnapAlign {
+    pub block: ScrollSnapAlignValue,
+    pub inline: ScrollSnapAlignValue,
+}
+
+/// CSS `overflow-anchor`: `auto | none`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OverflowAnchor {
+    #[default]
+    Auto,
+    None,
 }
 
 /// How one part of a bar moves to a new value: over `duration` seconds, once
@@ -191,12 +263,12 @@ pub struct ScrollbarStyle {
     /// to half its own depth.
     pub radius: ScrollbarLength,
     /// `scrollbar-thumb-color`.
-    pub thumb_color: ScrollbarColor,
+    pub thumb_color: AutoColor,
     /// `scrollbar-track-color`: the strip's colour at rest.
-    pub track_color: ScrollbarColor,
+    pub track_color: AutoColor,
     /// `scrollbar-hover-track-color`: the strip's colour while the bar is
     /// hovered. `auto` keeps the colour it has at rest.
-    pub hover_track_color: ScrollbarColor,
+    pub hover_track_color: AutoColor,
     /// `scrollbar-button-shape`: the shape each end's button draws.
     pub button_shape: ScrollbarButtonShape,
     /// `scrollbar-button-breadth`: how wide a button is across the bar.
@@ -216,13 +288,13 @@ pub struct ScrollbarStyle {
     pub button_tip_radius: ScrollbarLength,
     /// `scrollbar-button-color`: a button's colour at rest. `auto` is the
     /// thumb's.
-    pub button_color: ScrollbarColor,
+    pub button_color: AutoColor,
     /// `scrollbar-hover-button-color`: a button's colour while the pointer is
     /// on it. `auto` keeps its colour at rest.
-    pub hover_button_color: ScrollbarColor,
+    pub hover_button_color: AutoColor,
     /// `scrollbar-active-button-color`: a button's colour while it is held
     /// down. `auto` keeps its hovered colour.
-    pub active_button_color: ScrollbarColor,
+    pub active_button_color: AutoColor,
     /// `scrollbar-active-button-shrink`: how much narrower a button's shape is
     /// drawn while it is held down, its height keeping its proportions.
     /// `auto` is none.

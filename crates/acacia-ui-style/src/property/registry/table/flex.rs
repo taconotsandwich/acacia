@@ -7,58 +7,34 @@ macro_rules! rows_flex {
         $cb! { [$($rest),*] $($rows)*
 
         20, "flex-direction", FlexDirection -> flex_direction,
-            grammar keywords!(CssProperty::FlexDirection {
-                "row" => FlexDirection::Row,
-                "column" => FlexDirection::Column,
-                "row-reverse" => FlexDirection::RowReverse,
-                "column-reverse" => FlexDirection::ColumnReverse,
-            }),
+            grammar grammar!(parse_flex_direction => CssProperty::FlexDirection,
+                values ["row", "column", "row-reverse", "column-reverse"]),
             initial "row",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         21, "flex-wrap", FlexWrap -> flex_wrap,
-            grammar keywords!(CssProperty::FlexWrap {
-                "nowrap" => FlexWrap::NoWrap,
-                "wrap" => FlexWrap::Wrap,
-                "wrap-reverse" => FlexWrap::WrapReverse,
-            }),
+            grammar grammar!(parse_flex_wrap => CssProperty::FlexWrap,
+                values ["nowrap", "wrap", "wrap-reverse"]),
             initial "nowrap",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         22, "justify-content", JustifyContent -> justify_content,
-            grammar keywords!(CssProperty::JustifyContent {
-                "flex-start" => JustifyContent::FlexStart,
-                "flex-end" => JustifyContent::FlexEnd,
-                "center" => JustifyContent::Center,
-                "space-between" => JustifyContent::SpaceBetween,
-                "space-around" => JustifyContent::SpaceAround,
-                "space-evenly" => JustifyContent::SpaceEvenly,
-            }),
+            grammar grammar!(parse_justify_content => CssProperty::JustifyContent,
+                values ["flex-start", "flex-end", "center", "space-between", "space-around", "space-evenly"]),
             initial "flex-start",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         23, "align-items", AlignItems -> align_items,
-            grammar keywords!(CssProperty::AlignItems {
-                "flex-start" => AlignItems::FlexStart,
-                "flex-end" => AlignItems::FlexEnd,
-                "center" => AlignItems::Center,
-                "stretch" => AlignItems::Stretch,
-                "baseline" => AlignItems::Baseline,
-            }),
+            grammar grammar!(parse_align_items => CssProperty::AlignItems,
+                values ["flex-start", "flex-end", "center", "stretch", "baseline"]),
             initial "stretch",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         // `auto` defers to the parent's `align-items`, so it is stored as no value
         // of its own rather than as a copy of the parent's.
         24, "align-self", AlignSelf -> align_self,
-            grammar keywords!(CssProperty::AlignSelf {
-                "auto" => None,
-                "flex-start" => Some(AlignItems::FlexStart),
-                "flex-end" => Some(AlignItems::FlexEnd),
-                "center" => Some(AlignItems::Center),
-                "stretch" => Some(AlignItems::Stretch),
-                "baseline" => Some(AlignItems::Baseline),
-            }),
+            grammar grammar!(parse_align_self => CssProperty::AlignSelf,
+                values ["auto", "flex-start", "flex-end", "center", "stretch", "baseline"]),
             initial "auto",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
@@ -84,15 +60,9 @@ macro_rules! rows_flex {
         // a shorthand over the two axis longhands below, so 28 stays retired.
 
         29, "align-content", AlignContent -> align_content,
-            grammar keywords!(CssProperty::AlignContent {
-                "flex-start" => AlignContent::FlexStart,
-                "flex-end" => AlignContent::FlexEnd,
-                "center" => AlignContent::Center,
-                "space-between" => AlignContent::SpaceBetween,
-                "space-around" => AlignContent::SpaceAround,
-                "space-evenly" => AlignContent::SpaceEvenly,
-                "stretch" => AlignContent::Stretch,
-            }),
+            grammar grammar!(parse_align_content => CssProperty::AlignContent,
+                values ["flex-start", "flex-end", "center", "space-between",
+                    "space-around", "space-evenly", "stretch"]),
             initial "stretch",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
@@ -118,6 +88,18 @@ macro_rules! rows_flex {
             grammar grammar!(parse_integer => CssProperty::Order),
             initial "0",
             kinds [Integer], editor control::INTEGER, damage LAYOUT | PAINT;
+
+        33, "justify-items", JustifyItems -> justify_items,
+            grammar grammar!(parse_align_items => CssProperty::JustifyItems,
+                values ["flex-start", "flex-end", "center", "stretch", "baseline"]),
+            initial "stretch",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
+
+        34, "justify-self", JustifySelf -> justify_self,
+            grammar grammar!(parse_align_self => CssProperty::JustifySelf,
+                values ["auto", "flex-start", "flex-end", "center", "stretch", "baseline"]),
+            initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         }
     };

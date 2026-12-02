@@ -76,7 +76,7 @@ macro_rules! rows_scrollbar {
 
         // `auto` is a dark thumb that reads on any light surface.
         287, "scrollbar-thumb-color", ScrollbarThumbColor -> scrollbar.thumb_color,
-            grammar grammar!(parse_scrollbar_color => CssProperty::ScrollbarThumbColor,
+            grammar grammar!(parse_auto_color => CssProperty::ScrollbarThumbColor,
                 values ["auto"]),
             initial "auto",
             inherit yes,
@@ -84,7 +84,7 @@ macro_rules! rows_scrollbar {
 
         // The strip at rest; `auto` is a faint shade over the content.
         288, "scrollbar-track-color", ScrollbarTrackColor -> scrollbar.track_color,
-            grammar grammar!(parse_scrollbar_color => CssProperty::ScrollbarTrackColor,
+            grammar grammar!(parse_auto_color => CssProperty::ScrollbarTrackColor,
                 values ["auto"]),
             initial "auto",
             inherit yes,
@@ -93,7 +93,7 @@ macro_rules! rows_scrollbar {
         // The strip while the bar is hovered or its thumb held; `auto` keeps
         // the colour it has at rest.
         289, "scrollbar-hover-track-color", ScrollbarHoverTrackColor -> scrollbar.hover_track_color,
-            grammar grammar!(parse_scrollbar_color => CssProperty::ScrollbarHoverTrackColor,
+            grammar grammar!(parse_auto_color => CssProperty::ScrollbarHoverTrackColor,
                 values ["auto"]),
             initial "auto",
             inherit yes,
@@ -155,7 +155,7 @@ macro_rules! rows_scrollbar {
 
         // A button at rest; `auto` is the thumb's colour.
         296, "scrollbar-button-color", ScrollbarButtonColor -> scrollbar.button_color,
-            grammar grammar!(parse_scrollbar_color => CssProperty::ScrollbarButtonColor,
+            grammar grammar!(parse_auto_color => CssProperty::ScrollbarButtonColor,
                 values ["auto"]),
             initial "auto",
             inherit yes,
@@ -163,7 +163,7 @@ macro_rules! rows_scrollbar {
 
         // A button under the pointer; `auto` keeps its colour at rest.
         297, "scrollbar-hover-button-color", ScrollbarHoverButtonColor -> scrollbar.hover_button_color,
-            grammar grammar!(parse_scrollbar_color => CssProperty::ScrollbarHoverButtonColor,
+            grammar grammar!(parse_auto_color => CssProperty::ScrollbarHoverButtonColor,
                 values ["auto"]),
             initial "auto",
             inherit yes,
@@ -171,7 +171,7 @@ macro_rules! rows_scrollbar {
 
         // A button held down; `auto` keeps its hovered colour.
         298, "scrollbar-active-button-color", ScrollbarActiveButtonColor -> scrollbar.active_button_color,
-            grammar grammar!(parse_scrollbar_color => CssProperty::ScrollbarActiveButtonColor,
+            grammar grammar!(parse_auto_color => CssProperty::ScrollbarActiveButtonColor,
                 values ["auto"]),
             initial "auto",
             inherit yes,
@@ -215,6 +215,28 @@ macro_rules! rows_scrollbar {
             initial "none",
             inherit yes,
             kinds [Keyword], editor control::TEXT, damage NONE;
+
+        303, "scrollbar-width", ScrollbarWidth -> scrollbar_width,
+            grammar keywords!(CssProperty::ScrollbarWidth {
+                "auto" => ScrollbarWidth::Auto,
+                "thin" => ScrollbarWidth::Thin,
+                "none" => ScrollbarWidth::None,
+            }),
+            initial "auto",
+            inherit yes,
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
+        304, "scrollbar-color", ScrollbarColor -> scrollbar_color,
+            grammar grammar!(parse_scrollbar_colors => CssProperty::ScrollbarColor),
+            initial "auto",
+            inherit yes,
+            kinds [], editor control::TEXT, damage PAINT;
+
+        305, "scrollbar-gutter", ScrollbarGutter -> scrollbar_gutter,
+            grammar grammar!(parse_scrollbar_gutter => CssProperty::ScrollbarGutter,
+                values ["auto", "stable", "stable both-edges"]),
+            initial "auto",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
         }
     };

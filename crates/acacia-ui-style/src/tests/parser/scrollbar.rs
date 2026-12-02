@@ -33,16 +33,16 @@ fn a_scrollbar_length_refuses_percentages_and_negative_lengths() {
 fn a_scrollbar_colour_is_auto_or_a_colour() {
     assert!(matches!(
         single_property(".x { scrollbar-thumb-color: #ffffff14; }"),
-        CssProperty::ScrollbarThumbColor(ScrollbarColor::Color(c))
+        CssProperty::ScrollbarThumbColor(AutoColor::Color(c))
             if (c.r - 1.0).abs() < 1e-6 && (c.a - 20.0 / 255.0).abs() < 1e-3
     ));
     assert!(matches!(
         single_property(".x { scrollbar-track-color: transparent; }"),
-        CssProperty::ScrollbarTrackColor(ScrollbarColor::Color(c)) if c.a == 0.0
+        CssProperty::ScrollbarTrackColor(AutoColor::Color(c)) if c.a == 0.0
     ));
     assert!(matches!(
         single_property(".x { scrollbar-hover-track-color: auto; }"),
-        CssProperty::ScrollbarHoverTrackColor(ScrollbarColor::Auto)
+        CssProperty::ScrollbarHoverTrackColor(AutoColor::Auto)
     ));
 }
 
@@ -88,7 +88,7 @@ fn a_scrollbar_button_takes_lengths_colours_and_a_step() {
     ));
     assert!(matches!(
         single_property(".x { scrollbar-hover-button-color: rgb(255 255 255 / 0.429); }"),
-        CssProperty::ScrollbarHoverButtonColor(ScrollbarColor::Color(c))
+        CssProperty::ScrollbarHoverButtonColor(AutoColor::Color(c))
             if (c.a - 0.429).abs() < 1e-4
     ));
     assert!(properties(".x { scrollbar-active-button-shrink: -2px; }").is_empty());

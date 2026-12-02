@@ -11,6 +11,20 @@ macro_rules! rows_box_and_stacking {
                 "block" => Display::Block,
                 "flex" => Display::Flex,
                 "grid" => Display::Grid,
+                "inline" => Display::Inline,
+                "inline-block" => Display::InlineBlock,
+                "inline-flex" => Display::InlineFlex,
+                "inline-grid" => Display::InlineGrid,
+                "flow-root" => Display::FlowRoot,
+                "contents" => Display::Contents,
+                "list-item" => Display::ListItem,
+                "table" => Display::Table,
+                "inline-table" => Display::InlineTable,
+                "table-header-group" => Display::TableHeaderGroup,
+                "table-row-group" => Display::TableRowGroup,
+                "table-footer-group" => Display::TableFooterGroup,
+                "table-row" => Display::TableRow,
+                "table-cell" => Display::TableCell,
                 "none" => Display::None,
             }),
             initial "block",
@@ -21,6 +35,8 @@ macro_rules! rows_box_and_stacking {
                 "static" => Position::Static,
                 "relative" => Position::Relative,
                 "absolute" => Position::Absolute,
+                "fixed" => Position::Fixed,
+                "sticky" => Position::Sticky,
             }),
             initial "static",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
@@ -98,11 +114,8 @@ macro_rules! rows_box_and_stacking {
         // reads is measured where every box is, so a box that becomes a query
         // container is laid out again to be measured at all.
         10, "container-type", ContainerType -> container_type,
-            grammar keywords!(CssProperty::ContainerType {
-                "normal" => ContainerType::Normal,
-                "inline-size" => ContainerType::InlineSize,
-                "size" => ContainerType::Size,
-            }),
+            grammar grammar!(parse_container_type => CssProperty::ContainerType,
+                values ["normal", "inline-size", "size"]),
             initial "normal",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
@@ -179,6 +192,25 @@ macro_rules! rows_box_and_stacking {
             }),
             initial "auto",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
+        18, "float", Float -> float,
+            grammar keywords!(CssProperty::Float {
+                "none" => Float::None,
+                "left" => Float::Left,
+                "right" => Float::Right,
+            }),
+            initial "none",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
+
+        19, "clear", Clear -> clear,
+            grammar keywords!(CssProperty::Clear {
+                "none" => Clear::None,
+                "left" => Clear::Left,
+                "right" => Clear::Right,
+                "both" => Clear::Both,
+            }),
+            initial "none",
+            kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
         }
     };

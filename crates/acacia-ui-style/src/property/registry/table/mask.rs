@@ -27,6 +27,40 @@ macro_rules! rows_mask {
             initial "match-source",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
+        262, "mask-origin", MaskOrigin -> mask_origin,
+            grammar keywords!(CssProperty::MaskOrigin {
+                "border-box" => BackgroundBox::BorderBox,
+                "padding-box" => BackgroundBox::PaddingBox,
+                "content-box" => BackgroundBox::ContentBox,
+            }),
+            initial "border-box",
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
+        263, "mask-clip", MaskClip -> mask_clip,
+            grammar keywords!(CssProperty::MaskClip {
+                "border-box" => MaskClip::BorderBox,
+                "padding-box" => MaskClip::PaddingBox,
+                "content-box" => MaskClip::ContentBox,
+                "no-clip" => MaskClip::NoClip,
+            }),
+            initial "border-box",
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
+        264, "mask-size", MaskSize -> mask_size,
+            grammar grammar!(parse_background_size => CssProperty::MaskSize),
+            initial "auto",
+            kinds [], editor control::TEXT, damage PAINT;
+
+        265, "mask-position", MaskPosition -> mask_position,
+            grammar grammar!(parse_background_position => CssProperty::MaskPosition),
+            initial "0% 0%",
+            kinds [Position2], editor control::TEXT, damage PAINT;
+
+        266, "mask-repeat", MaskRepeat -> mask_repeat,
+            grammar grammar!(parse_background_repeat => CssProperty::MaskRepeat),
+            initial "repeat",
+            kinds [], editor control::TEXT, damage PAINT;
+
         }
     };
 }

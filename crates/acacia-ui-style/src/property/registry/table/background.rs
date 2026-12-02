@@ -47,6 +47,15 @@ macro_rules! rows_background {
             initial "border-box",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
+        156, "background-origin", BackgroundOrigin -> background_origin,
+            grammar keywords!(CssProperty::BackgroundOrigin {
+                "border-box" => BackgroundBox::BorderBox,
+                "padding-box" => BackgroundBox::PaddingBox,
+                "content-box" => BackgroundBox::ContentBox,
+            }),
+            initial "padding-box",
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
         }
     };
 }

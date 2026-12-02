@@ -58,6 +58,21 @@ macro_rules! rows_text_paint {
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
+        365, "text-underline-offset", TextUnderlineOffset -> text_underline_offset,
+            grammar grammar!(parse_length_percentage_auto => CssProperty::TextUnderlineOffset,
+                values ["auto"]),
+            initial "auto",
+            kinds [Keyword, LengthPercentage], editor control::TEXT, damage PAINT;
+
+        366, "text-decoration-skip-ink", TextDecorationSkipInk -> text_decoration_skip_ink,
+            grammar keywords!(CssProperty::TextDecorationSkipInk {
+                "auto" => TextDecorationSkipInk::Auto,
+                "none" => TextDecorationSkipInk::None,
+            }),
+            initial "auto",
+            inherit yes,
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
         }
     };
 }

@@ -213,11 +213,8 @@ macro_rules! rows_text_and_font {
         // as well as the ink: a real italic is a different design with its own
         // widths, and a synthesized one is skewed after the outline is chosen.
         188, "font-style", FontStyle -> font_style,
-            grammar keywords!(CssProperty::FontStyle {
-                "normal" => FontStyle::Normal,
-                "italic" => FontStyle::Italic,
-                "oblique" => FontStyle::Oblique,
-            }),
+            grammar grammar!(parse_font_style => CssProperty::FontStyle,
+                values ["normal", "italic", "oblique"]),
             initial "normal",
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;

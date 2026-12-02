@@ -49,3 +49,24 @@ impl PlaceholderColor {
         }
     }
 }
+
+/// A colour that may defer to `auto`, which leaves the choice to the engine
+/// (`scrollbar-*-color` and `accent-color`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum AutoColor {
+    /// The engine's own colour.
+    #[default]
+    Auto,
+    /// An authored colour.
+    Color(Color),
+}
+
+impl AutoColor {
+    /// The authored colour, or `None` where this is `auto`.
+    pub fn authored(self) -> Option<Color> {
+        match self {
+            Self::Auto => None,
+            Self::Color(color) => Some(color),
+        }
+    }
+}

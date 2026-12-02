@@ -85,6 +85,7 @@ pub struct GradientStop {
 pub struct Gradient {
     pub geometry: GradientGeometry,
     pub stops: Vec<GradientStop>,
+    pub repeating: bool,
 }
 
 /// The computed value of `background-image`, and of `mask-image`, which is

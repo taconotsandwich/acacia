@@ -56,10 +56,21 @@ fn convert_sides_lp(sides: &Sides<LengthPercentage>) -> taffy::Rect<taffy::Lengt
 
 fn convert_display(display: &Display) -> taffy::Display {
     match display {
-        Display::Flex => taffy::Display::Flex,
-        Display::Grid => taffy::Display::Grid,
-        Display::Block => taffy::Display::Block,
-        Display::None => taffy::Display::None,
+        Display::Flex | Display::InlineFlex => taffy::Display::Flex,
+        Display::Grid | Display::InlineGrid => taffy::Display::Grid,
+        Display::Block
+        | Display::Inline
+        | Display::InlineBlock
+        | Display::FlowRoot
+        | Display::ListItem
+        | Display::Table
+        | Display::InlineTable
+        | Display::TableHeaderGroup
+        | Display::TableRowGroup
+        | Display::TableFooterGroup
+        | Display::TableRow
+        | Display::TableCell => taffy::Display::Block,
+        Display::None | Display::Contents => taffy::Display::None,
     }
 }
 
@@ -278,9 +289,8 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         grid_auto_flow: convert_grid_auto_flow(&style.grid_auto_flow),
 
         position: match style.position {
-            Position::Static => taffy::Position::Relative,
-            Position::Relative => taffy::Position::Relative,
-            Position::Absolute => taffy::Position::Absolute,
+            Position::Static | Position::Relative | Position::Sticky => taffy::Position::Relative,
+            Position::Absolute | Position::Fixed => taffy::Position::Absolute,
         },
         inset: convert_sides_lpa(&style.inset),
 

@@ -1,10 +1,27 @@
 use super::*;
 pub(crate) fn parse_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackComponent>, ()> {
+    let tracks = parse_track_list_prefix(input)?;
+    if !input.is_exhausted() {
+        return Err(());
+    }
+    Ok(tracks)
+}
+
+pub(crate) fn parse_track_list_prefix(input: &mut Parser<'_>) -> Result<Vec<TrackComponent>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
     }
     let mut tracks = Vec::new();
     while !input.is_exhausted() {
+        let is_slash = {
+            let state = input.state();
+            let slash = input.try_parse(|i| i.expect_delim('/')).is_ok();
+            input.reset(&state);
+            slash
+        };
+        if is_slash {
+            break;
+        }
         if tracks.len() >= MAX_GRID_TRACKS {
             return Err(());
         }

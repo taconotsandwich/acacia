@@ -214,14 +214,24 @@ fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
     // stretched column items give their text the available content width.
     // Keep explicit column cross-axis alignment on the intrinsic text box.
     match style.display {
-        Display::Block | Display::Grid => true,
-        Display::Flex => {
+        Display::Block
+        | Display::Grid
+        | Display::InlineGrid
+        | Display::FlowRoot
+        | Display::ListItem
+        | Display::Table
+        | Display::TableHeaderGroup
+        | Display::TableRowGroup
+        | Display::TableFooterGroup
+        | Display::TableRow
+        | Display::TableCell => true,
+        Display::Flex | Display::InlineFlex => {
             matches!(
                 style.flex_direction,
                 FlexDirection::Column | FlexDirection::ColumnReverse
             ) && style.align_items == AlignItems::Stretch
         }
-        Display::None => false,
+        Display::Inline | Display::InlineBlock | Display::InlineTable | Display::Contents | Display::None => false,
     }
 }
 

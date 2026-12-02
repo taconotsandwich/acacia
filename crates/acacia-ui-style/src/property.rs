@@ -56,6 +56,55 @@ pub enum Display {
     Grid,
     Block,
     None,
+    Inline,
+    InlineBlock,
+    InlineFlex,
+    InlineGrid,
+    FlowRoot,
+    Contents,
+    ListItem,
+    Table,
+    InlineTable,
+    TableHeaderGroup,
+    TableRowGroup,
+    TableFooterGroup,
+    TableRow,
+    TableCell,
+}
+
+/// CSS `float`: side floating within a block formatting context.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Float {
+    #[default]
+    None,
+    Left,
+    Right,
+}
+
+/// CSS `clear`: which floating edges an element moves below.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Clear {
+    #[default]
+    None,
+    Left,
+    Right,
+    Both,
+}
+
+/// CSS `box-decoration-break`: how box fragments render decorations across breaks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BoxDecorationBreak {
+    #[default]
+    Slice,
+    Clone,
+}
+
+/// CSS `isolation`: whether the element forms a new stacking/isolation context.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Isolation {
+    #[default]
+    Auto,
+    Isolate,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -304,6 +353,8 @@ pub enum Position {
     Static,
     Relative,
     Absolute,
+    Fixed,
+    Sticky,
 }
 
 /// How a movement is paced: what fraction of it is done at each fraction of

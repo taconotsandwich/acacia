@@ -457,3 +457,128 @@ fn all_shorthand_accepts_only_css_wide_keywords_and_excludes_direction() {
         );
     }
 }
+
+#[test]
+fn border_and_border_side_shorthands_expand_correctly() {
+    let props = properties(".x { border: 2px dashed red; }");
+    assert_eq!(props.len(), 12);
+    assert!(matches!(props[0], CssProperty::BorderTopWidth(LengthPercentage::Px(2.0))));
+    assert!(matches!(props[4], CssProperty::BorderTopStyle(BorderStyle::Dashed)));
+    assert!(matches!(props[8], CssProperty::BorderTopColor(c) if (c.r - 1.0).abs() < 1e-4));
+
+    let side = properties(".x { border-left: solid 3px #00ff00; }");
+    assert_eq!(
+        side,
+        vec![
+            CssProperty::BorderLeftWidth(LengthPercentage::Px(3.0)),
+            CssProperty::BorderLeftStyle(BorderStyle::Solid),
+            CssProperty::BorderLeftColor(Color {
+                r: 0.0,
+                g: 1.0,
+                b: 0.0,
+                a: 1.0
+            }),
+        ]
+    );
+
+    let bstyle = properties(".x { border-style: solid dotted; }");
+    assert_eq!(
+        bstyle,
+        vec![
+            CssProperty::BorderTopStyle(BorderStyle::Solid),
+            CssProperty::BorderRightStyle(BorderStyle::Dotted),
+            CssProperty::BorderBottomStyle(BorderStyle::Solid),
+            CssProperty::BorderLeftStyle(BorderStyle::Dotted),
+        ]
+    );
+}
+
+#[test]
+fn background_mask_and_font_shorthands_expand_and_validate_layers() {
+    let bg = properties(
+        ".x { background: repeating-linear-gradient(red, blue), url(\"bg.png\") center / cover white; }",
+    );
+    assert_eq!(bg.len(), 7);
+    assert!(matches!(bg[0], CssProperty::BackgroundColor(c) if (c.r - 1.0).abs() < 1e-4));
+    assert!(matches!(bg[1], CssProperty::BackgroundImage(BackgroundImage::Gradient(ref g)) if g.repeating));
+    assert!(properties(".x { background: red, url(\"bg.png\"); }").is_empty());
+
+    let bg_boxes = properties(".x { background: content-box; }");
+    assert!(bg_boxes.contains(&CssProperty::BackgroundOrigin(BackgroundBox::ContentBox)));
+    assert!(bg_boxes.contains(&CssProperty::BackgroundClip(BackgroundBox::ContentBox)));
+
+    let mask_props = properties(
+        ".x { mask: url(\"m.png\") 10px 20% / contain no-repeat luminance padding-box no-clip; }",
+    );
+    assert_eq!(mask_props.len(), 7);
+    assert!(mask_props.contains(&CssProperty::MaskMode(MaskMode::Luminance)));
+    assert!(mask_props.contains(&CssProperty::MaskOrigin(BackgroundBox::PaddingBox)));
+    assert!(mask_props.contains(&CssProperty::MaskClip(MaskClip::NoClip)));
+    assert!(mask_props.contains(&CssProperty::MaskSize(BackgroundSize::Contain)));
+
+    let font_props = properties(".x { font: italic small-caps bold 18px/1.5 \"Inter\", sans-serif; }");
+    assert_eq!(
+        font_props,
+        vec![
+            CssProperty::FontStyle(FontStyle::Italic),
+            CssProperty::FontWeight(700),
+            CssProperty::FontSize(LengthPercentage::Px(18.0)),
+            CssProperty::LineHeight(LineHeight::Number(1.5)),
+            CssProperty::FontFamily(String::from("Inter,sans-serif")),
+        ]
+    );
+}
+
+#[test]
+fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
+    assert_eq!(
+        properties(".x { inset: 1px auto; }"),
+        vec![
+            CssProperty::Top(LengthPercentageAuto::Px(1.0)),
+            CssProperty::Right(LengthPercentageAuto::Auto),
+            CssProperty::Bottom(LengthPercentageAuto::Px(1.0)),
+            CssProperty::Left(LengthPercentageAuto::Auto),
+        ]
+    );
+    assert_eq!(
+        properties(".x { flex-flow: wrap column-reverse; }"),
+        vec![
+            CssProperty::FlexDirection(FlexDirection::ColumnReverse),
+            CssProperty::FlexWrap(FlexWrap::Wrap),
+        ]
+    );
+    assert_eq!(
+        properties(".x { place-items: center; place-self: flex-end auto; place-content: center space-evenly; }"),
+        vec![
+            CssProperty::AlignItems(AlignItems::Center),
+            CssProperty::JustifyItems(AlignItems::Center),
+            CssProperty::AlignSelf(Some(AlignItems::FlexEnd)),
+            CssProperty::JustifySelf(None),
+            CssProperty::AlignContent(AlignContent::Center),
+            CssProperty::JustifyContent(JustifyContent::SpaceEvenly),
+        ]
+    );
+    assert_eq!(
+        properties(".x { grid-template: 40px 1fr / repeat(2, 100px); grid-area: 1 / 2 / 3; container: card / size; }"),
+        vec![
+            CssProperty::GridTemplateRows(vec![
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Px(40.0))),
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Fr(1.0))),
+            ]),
+            CssProperty::GridTemplateColumns(vec![TrackComponent::Repeat {
+                count: TrackRepeat::Count(2),
+                tracks: vec![TrackSize::single(TrackBreadth::Px(100.0))],
+            }]),
+            CssProperty::GridRow(GridLine {
+                start: Some(1),
+                end: Some(3),
+            }),
+            CssProperty::GridColumn(GridLine {
+                start: Some(2),
+                end: None,
+            }),
+            CssProperty::ContainerName(Some(String::from("card"))),
+            CssProperty::ContainerType(ContainerType::Size),
+        ]
+    );
+}

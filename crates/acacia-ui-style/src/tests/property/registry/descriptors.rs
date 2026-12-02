@@ -258,6 +258,10 @@ fn damage_classes_match_documented_css_behavior() {
             "scrollbar-button-step",
             "scrollbar-track-press",
             "scrollbar-transition",
+            "scroll-behavior",
+            "scroll-snap-type",
+            "scroll-snap-align",
+            "overflow-anchor",
             "hit-test-alpha",
             "audio-cue-hover-start",
             "audio-cue-hover-end",
@@ -370,6 +374,8 @@ fn inheritance_matches_documented_css_behavior() {
             "scrollbar-button-step",
             "scrollbar-track-press",
             "scrollbar-transition",
+            "scrollbar-width",
+            "scrollbar-color",
             "fill",
             "fill-rule",
             "text-stroke-width",
@@ -377,7 +383,12 @@ fn inheritance_matches_documented_css_behavior() {
             "text-shadow",
             "font-size-fit",
             "text-rendering",
+            "text-decoration-skip-ink",
             "audio-cue-volume",
+            "text-indent",
+            "list-style-type",
+            "list-style-position",
+            "accent-color",
         ]
     );
 }
@@ -486,7 +497,12 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
             "animation-direction",
             "animation-fill-mode",
             "animation-play-state",
+            "mask-size",
+            "mask-repeat",
+            "scrollbar-color",
             "font-size-fit",
+            "scroll-snap-type",
+            "scroll-snap-align",
         ],
         "a longhand may only lose its canonical payload deliberately"
     );

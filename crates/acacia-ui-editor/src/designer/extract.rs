@@ -174,8 +174,8 @@ fn resolve_lp(value: acacia_ui_style::LengthPercentage, basis: f32) -> f32 {
 fn designer_position(position: Position) -> DesignerPosition {
     match position {
         Position::Static => DesignerPosition::Static,
-        Position::Relative => DesignerPosition::Relative,
-        Position::Absolute => DesignerPosition::Absolute,
+        Position::Relative | Position::Sticky => DesignerPosition::Relative,
+        Position::Absolute | Position::Fixed => DesignerPosition::Absolute,
     }
 }
 

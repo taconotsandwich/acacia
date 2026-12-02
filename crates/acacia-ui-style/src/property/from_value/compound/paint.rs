@@ -76,7 +76,11 @@ pub(super) fn gradient(value: UiGradient, arena: &[u8]) -> Option<Gradient> {
             })
         })
         .collect::<Option<_>>()?;
-    Some(Gradient { geometry, stops })
+    Some(Gradient {
+        geometry,
+        stops,
+        repeating: false,
+    })
 }
 
 fn radius(value: UiLengthPercentage) -> Option<LengthPercentage> {

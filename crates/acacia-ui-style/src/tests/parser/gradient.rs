@@ -188,9 +188,6 @@ fn a_gradient_that_cannot_be_drawn_is_a_diagnostic_rather_than_a_value() {
         // A conic stop is a share of a turn, which a length is not.
         "conic-gradient(red 10px, blue)",
         "conic-gradient(from 10px, red, blue)",
-        // Neither is a gradient the paint path knows.
-        "repeating-conic-gradient(red, blue)",
-        "repeating-linear-gradient(red, blue)",
     ] {
         let css = format!(".x {{ background-image: {value}; }}");
         let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
@@ -199,6 +196,20 @@ fn a_gradient_that_cannot_be_drawn_is_a_diagnostic_rather_than_a_value() {
             "{value:?} should not have parsed"
         );
         assert!(!diagnostics.is_empty(), "{value:?} should say why");
+    }
+}
+
+#[test]
+fn repeating_gradients_preserve_repeating_flag_and_format() {
+    for value in [
+        "repeating-linear-gradient(45deg, red 0px, blue 20px)",
+        "repeating-radial-gradient(circle at 20% 30%, red 0px, blue 10px)",
+        "repeating-conic-gradient(from 90deg at 50% 50%, red 0deg, blue 45deg)",
+    ] {
+        let grad = gradient(value);
+        assert!(grad.repeating, "{value} sets repeating=true");
+        let prop = CssProperty::BackgroundImage(BackgroundImage::Gradient(grad));
+        assert!(prop.format_css().starts_with("repeating-"), "formats repeating prefix");
     }
 }
 

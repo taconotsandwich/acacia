@@ -715,3 +715,66 @@ fn tags_attributes_and_keywords_match_ascii_case_insensitively() {
     assert_eq!(style.font_weight, 700);
     assert_eq!(style.text_align, TextAlign::Center);
 }
+
+#[test]
+fn aim1_new_properties_and_enums_cascade_and_inherit() {
+    let parent_dom = TestDom::single("div").with_inline_style(
+        "display: inline-block; position: sticky; float: left; clear: both; \
+         vertical-align: -2px; box-decoration-break: clone; isolation: isolate; \
+         accent-color: #ff0000; text-indent: 10%; text-underline-offset: 4px; \
+         text-decoration-skip-ink: none; list-style-type: decimal; list-style-position: inside; \
+         scrollbar-width: thin; scrollbar-color: #112233 #445566; scrollbar-gutter: stable both-edges; \
+         scroll-behavior: smooth; scroll-snap-type: y mandatory; scroll-snap-align: center start; \
+         overflow-anchor: none;",
+    );
+    let parent_style = resolve_style(&parent_dom, 0, None, &[]);
+    assert_eq!(parent_style.display, Display::InlineBlock);
+    assert_eq!(parent_style.position, Position::Sticky);
+    assert_eq!(parent_style.float, Float::Left);
+    assert_eq!(parent_style.clear, Clear::Both);
+    assert_eq!(
+        parent_style.vertical_align,
+        VerticalAlign::Length(LengthPercentage::Px(-2.0))
+    );
+    assert_eq!(parent_style.box_decoration_break, BoxDecorationBreak::Clone);
+    assert_eq!(parent_style.isolation, Isolation::Isolate);
+    assert!(matches!(parent_style.accent_color, AutoColor::Color(_)));
+    assert_eq!(parent_style.text_indent, LengthPercentage::Percent(10.0));
+    assert_eq!(parent_style.text_underline_offset, LengthPercentageAuto::Px(4.0));
+    assert_eq!(parent_style.text_decoration_skip_ink, TextDecorationSkipInk::None);
+    assert_eq!(parent_style.list_style_type, ListStyleType::Decimal);
+    assert_eq!(parent_style.list_style_position, ListStylePosition::Inside);
+    assert_eq!(parent_style.scrollbar_width, ScrollbarWidth::Thin);
+    assert!(matches!(parent_style.scrollbar_color, ScrollbarColors::Custom { .. }));
+    assert_eq!(parent_style.scrollbar_gutter, ScrollbarGutter::StableBothEdges);
+    assert_eq!(parent_style.scroll_behavior, ScrollBehavior::Smooth);
+    assert_eq!(
+        parent_style.scroll_snap_type,
+        ScrollSnapType::Typed {
+            axis: ScrollSnapAxis::Y,
+            strictness: ScrollSnapStrictness::Mandatory,
+        }
+    );
+    assert_eq!(
+        parent_style.scroll_snap_align,
+        ScrollSnapAlign {
+            block: ScrollSnapAlignValue::Center,
+            inline: ScrollSnapAlignValue::Start,
+        }
+    );
+    assert_eq!(parent_style.overflow_anchor, OverflowAnchor::None);
+
+    let child_dom = TestDom::single("span");
+    let child_style = resolve_style(&child_dom, 0, Some(&parent_style), &[]);
+    // Inherited properties flow down; non-inherited stay initial.
+    assert_eq!(child_style.accent_color, parent_style.accent_color);
+    assert_eq!(child_style.text_indent, parent_style.text_indent);
+    assert_eq!(child_style.text_decoration_skip_ink, TextDecorationSkipInk::None);
+    assert_eq!(child_style.list_style_type, ListStyleType::Decimal);
+    assert_eq!(child_style.list_style_position, ListStylePosition::Inside);
+    assert_eq!(child_style.scrollbar_width, ScrollbarWidth::Thin);
+    assert_eq!(child_style.scrollbar_color, parent_style.scrollbar_color);
+    assert_eq!(child_style.text_underline_offset, LengthPercentageAuto::Auto);
+    assert_eq!(child_style.scrollbar_gutter, ScrollbarGutter::Auto);
+    assert_eq!(child_style.float, Float::None);
+}

@@ -10,14 +10,15 @@ use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, Appearance, AudioCue, AudioCueSource, BackgroundBox, BoxSizing, ColorOrCurrent,
-    ContainerType, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
-    GeneratedContent, GridAutoFlow, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    MaskMode, OutlineStyle, Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection,
-    PointerEvents, Position, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarTrackPress,
-    ScrollbarVisibility, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow,
-    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    AlignContent, AlignItems, Appearance, AudioCue, AudioCueSource, AutoColor, BoxDecorationBreak, BoxSizing,
+    ColorOrCurrent, ContainerType, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit,
+    FontStyle, GeneratedContent, GridAutoFlow, Isolation, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor,
+    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior,
+    ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility,
+    ScrollbarWidth, TextAlign, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -52,6 +53,8 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::Display(value) => fmt_display(*value).to_string(),
         CssProperty::FlexDirection(value) => fmt_flex_direction(*value).to_string(),
         CssProperty::JustifyContent(value) => fmt_justify_content(*value).to_string(),
+        CssProperty::JustifyItems(value) => fmt_align_items(*value).to_string(),
+        CssProperty::JustifySelf(value) => value.map_or_else(|| "auto".to_string(), |v| fmt_align_items(v).to_string()),
         CssProperty::AlignItems(value) => fmt_align_items(*value).to_string(),
         CssProperty::AlignSelf(value) => value.map_or_else(|| "auto".to_string(), |v| fmt_align_items(v).to_string()),
         CssProperty::FlexGrow(value) | CssProperty::FlexShrink(value) | CssProperty::HitTestAlpha(value) => {
@@ -80,6 +83,15 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::Position(Position::Static) => "static".to_string(),
         CssProperty::Position(Position::Relative) => "relative".to_string(),
         CssProperty::Position(Position::Absolute) => "absolute".to_string(),
+        CssProperty::Position(Position::Fixed) => "fixed".to_string(),
+        CssProperty::Position(Position::Sticky) => "sticky".to_string(),
+        CssProperty::Float(value) => compound::fmt_float(*value).to_string(),
+        CssProperty::Clear(value) => compound::fmt_clear(*value).to_string(),
+        CssProperty::VerticalAlign(value) => compound::fmt_vertical_align(*value),
+        CssProperty::BoxDecorationBreak(BoxDecorationBreak::Slice) => "slice".to_string(),
+        CssProperty::BoxDecorationBreak(BoxDecorationBreak::Clone) => "clone".to_string(),
+        CssProperty::Isolation(Isolation::Auto) => "auto".to_string(),
+        CssProperty::Isolation(Isolation::Isolate) => "isolate".to_string(),
         CssProperty::ZIndex(ZIndex::Auto) => "auto".to_string(),
         CssProperty::ZIndex(ZIndex::Integer(n)) => n.to_string(),
         CssProperty::Top(value) | CssProperty::Right(value) | CssProperty::Bottom(value) | CssProperty::Left(value) => {
@@ -107,7 +119,13 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         | CssProperty::BorderTopLeftRadius(value)
         | CssProperty::BorderTopRightRadius(value)
         | CssProperty::BorderBottomRightRadius(value)
-        | CssProperty::BorderBottomLeftRadius(value) => fmt_len(*value),
+        | CssProperty::BorderBottomLeftRadius(value)
+        | CssProperty::TextIndent(value) => fmt_len(*value),
+        CssProperty::BorderTopStyle(value)
+        | CssProperty::BorderRightStyle(value)
+        | CssProperty::BorderBottomStyle(value)
+        | CssProperty::BorderLeftStyle(value) => compound::fmt_border_style(*value).to_string(),
+        CssProperty::AccentColor(value) => fmt_auto_color(*value),
         CssProperty::Color(value)
         | CssProperty::BackgroundColor(value)
         | CssProperty::BorderTopColor(value)
@@ -137,6 +155,12 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::TextDecorationThickness(TextDecorationThickness::Auto) => "auto".to_string(),
         CssProperty::TextDecorationThickness(TextDecorationThickness::Px(px)) => format!("{}px", fmt_num(*px)),
         CssProperty::TextDecorationStyle(value) => fmt_text_decoration_style(*value).to_string(),
+        CssProperty::TextUnderlineOffset(value) => fmt_len_auto(*value),
+        CssProperty::TextDecorationSkipInk(TextDecorationSkipInk::Auto) => "auto".to_string(),
+        CssProperty::TextDecorationSkipInk(TextDecorationSkipInk::None) => "none".to_string(),
+        CssProperty::ListStyleType(value) => compound::fmt_list_style_type(*value).to_string(),
+        CssProperty::ListStylePosition(ListStylePosition::Outside) => "outside".to_string(),
+        CssProperty::ListStylePosition(ListStylePosition::Inside) => "inside".to_string(),
         CssProperty::Direction(Direction::Auto) => "auto".to_string(),
         CssProperty::Direction(Direction::Ltr) => "ltr".to_string(),
         CssProperty::Direction(Direction::Rtl) => "rtl".to_string(),
@@ -161,14 +185,17 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::Visibility(Visibility::Visible) => "visible".to_string(),
         CssProperty::Visibility(Visibility::Hidden) => "hidden".to_string(),
         CssProperty::BackgroundImage(image) | CssProperty::MaskImage(image) => compound::fmt_background_image(image),
-        CssProperty::BackgroundSize(size) => compound::fmt_background_size(*size),
-        CssProperty::BackgroundPosition(pos) | CssProperty::ObjectPosition(pos) => {
+        CssProperty::BackgroundSize(size) | CssProperty::MaskSize(size) => compound::fmt_background_size(*size),
+        CssProperty::BackgroundPosition(pos) | CssProperty::MaskPosition(pos) | CssProperty::ObjectPosition(pos) => {
             compound::fmt_background_position(*pos)
         }
-        CssProperty::BackgroundRepeat(repeat) => compound::fmt_background_repeat(*repeat),
-        CssProperty::BackgroundClip(BackgroundBox::BorderBox) => "border-box".to_string(),
-        CssProperty::BackgroundClip(BackgroundBox::PaddingBox) => "padding-box".to_string(),
-        CssProperty::BackgroundClip(BackgroundBox::ContentBox) => "content-box".to_string(),
+        CssProperty::BackgroundRepeat(repeat) | CssProperty::MaskRepeat(repeat) => {
+            compound::fmt_background_repeat(*repeat)
+        }
+        CssProperty::BackgroundOrigin(value) | CssProperty::BackgroundClip(value) | CssProperty::MaskOrigin(value) => {
+            compound::fmt_background_box(*value).to_string()
+        }
+        CssProperty::MaskClip(value) => compound::fmt_mask_clip(*value).to_string(),
         CssProperty::ObjectFit(value) => fmt_object_fit(*value).to_string(),
         CssProperty::ImageRendering(UiImageSampler::Smooth) => "auto".to_string(),
         CssProperty::ImageRendering(UiImageSampler::Pixelated) => "pixelated".to_string(),
@@ -250,7 +277,23 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         | CssProperty::ScrollbarHoverTrackColor(value)
         | CssProperty::ScrollbarButtonColor(value)
         | CssProperty::ScrollbarHoverButtonColor(value)
-        | CssProperty::ScrollbarActiveButtonColor(value) => fmt_scrollbar_color(*value),
+        | CssProperty::ScrollbarActiveButtonColor(value) => fmt_auto_color(*value),
+        CssProperty::ScrollbarWidth(ScrollbarWidth::Auto) => "auto".to_string(),
+        CssProperty::ScrollbarWidth(ScrollbarWidth::Thin) => "thin".to_string(),
+        CssProperty::ScrollbarWidth(ScrollbarWidth::None) => "none".to_string(),
+        CssProperty::ScrollbarColor(ScrollbarColors::Auto) => "auto".to_string(),
+        CssProperty::ScrollbarColor(ScrollbarColors::Custom { thumb, track }) => {
+            format!("{} {}", fmt_color(*thumb), fmt_color(*track))
+        }
+        CssProperty::ScrollbarGutter(ScrollbarGutter::Auto) => "auto".to_string(),
+        CssProperty::ScrollbarGutter(ScrollbarGutter::Stable) => "stable".to_string(),
+        CssProperty::ScrollbarGutter(ScrollbarGutter::StableBothEdges) => "stable both-edges".to_string(),
+        CssProperty::ScrollBehavior(ScrollBehavior::Auto) => "auto".to_string(),
+        CssProperty::ScrollBehavior(ScrollBehavior::Smooth) => "smooth".to_string(),
+        CssProperty::ScrollSnapType(value) => compound::fmt_scroll_snap_type(*value),
+        CssProperty::ScrollSnapAlign(value) => compound::fmt_scroll_snap_align(*value),
+        CssProperty::OverflowAnchor(OverflowAnchor::Auto) => "auto".to_string(),
+        CssProperty::OverflowAnchor(OverflowAnchor::None) => "none".to_string(),
         CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::None) => "none".to_string(),
         CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::Triangle) => "triangle".to_string(),
         CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),
@@ -734,6 +777,20 @@ fn fmt_display(v: Display) -> &'static str {
         Display::Flex => "flex",
         Display::Grid => "grid",
         Display::Block => "block",
+        Display::Inline => "inline",
+        Display::InlineBlock => "inline-block",
+        Display::InlineFlex => "inline-flex",
+        Display::InlineGrid => "inline-grid",
+        Display::FlowRoot => "flow-root",
+        Display::Contents => "contents",
+        Display::ListItem => "list-item",
+        Display::Table => "table",
+        Display::InlineTable => "inline-table",
+        Display::TableHeaderGroup => "table-header-group",
+        Display::TableRowGroup => "table-row-group",
+        Display::TableFooterGroup => "table-footer-group",
+        Display::TableRow => "table-row",
+        Display::TableCell => "table-cell",
         Display::None => "none",
     }
 }
@@ -795,10 +852,10 @@ fn fmt_scrollbar_length(v: ScrollbarLength) -> String {
     }
 }
 
-fn fmt_scrollbar_color(v: ScrollbarColor) -> String {
+fn fmt_auto_color(v: AutoColor) -> String {
     match v {
-        ScrollbarColor::Auto => "auto".to_string(),
-        ScrollbarColor::Color(c) => fmt_color(c),
+        AutoColor::Auto => "auto".to_string(),
+        AutoColor::Color(c) => fmt_color(c),
     }
 }
 
