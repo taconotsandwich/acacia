@@ -166,13 +166,13 @@ fn bank_impulse_is_retained_before_its_deferred_preparation() {
         .unwrap();
     drop(source);
     banks.unload(bank).unwrap();
-    receiver.recv().unwrap();
+    receiver.try_recv().unwrap();
     mixer.update_impulse_responses(|_| panic!("bank impulse must already be retained"));
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
         ..
-    } = receiver.recv().unwrap()
+    } = receiver.try_recv().unwrap()
     else {
         panic!("prepared impulse");
     };
@@ -203,7 +203,7 @@ fn configured_impulse_waits_for_loading_then_installs_audible_convolution() {
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
         ..
-    } = receiver.recv().unwrap()
+    } = receiver.try_recv().unwrap()
     else {
         panic!("prepared effect command")
     };
@@ -222,7 +222,7 @@ fn impulse_is_resampled_to_the_output_rate_before_preparation() {
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
         ..
-    } = receiver.recv().unwrap()
+    } = receiver.try_recv().unwrap()
     else {
         panic!("prepared effect")
     };
@@ -259,12 +259,12 @@ fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
     let handle = loaded(&[1.0], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
     assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
-    receiver.recv().unwrap();
+    receiver.try_recv().unwrap();
     mixer.update_impulse_responses(|_| panic!("prepared IR must be reused"));
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
     let AudioCommand::SetBusEffect {
         effect: Some(effect), ..
-    } = receiver.recv().unwrap()
+    } = receiver.try_recv().unwrap()
     else {
         panic!("prepared effect")
     };
@@ -310,14 +310,14 @@ fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_loa
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
-    receiver.recv().unwrap();
+    receiver.try_recv().unwrap();
     mixer.set_impulse_response(slot, &clip).unwrap();
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
     mixer.update_impulse_responses(|_| panic!("direct assignment must cancel pending asset load"));
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
         ..
-    } = receiver.recv().unwrap()
+    } = receiver.try_recv().unwrap()
     else {
         panic!("prepared effect")
     };
@@ -339,13 +339,13 @@ fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effec
     mixer.set_effect_bypass(slot, true).unwrap();
     let clip = loaded(&[1.0], 48_000).get().unwrap();
     mixer.set_impulse_response(slot, &clip).unwrap();
-    receiver.recv().unwrap();
-    receiver.recv().unwrap();
+    receiver.try_recv().unwrap();
+    receiver.try_recv().unwrap();
     let AudioCommand::SetBusEffect {
         effect: Some(effect),
         bypass,
         ..
-    } = receiver.recv().unwrap()
+    } = receiver.try_recv().unwrap()
     else {
         panic!("prepared effect")
     };
@@ -441,7 +441,7 @@ fn impulse_conversion_refusal_preserves_the_installed_effect_and_allows_retry() 
     let AudioCommand::SetBusEffect {
         effect: Some(mut original),
         ..
-    } = receiver.recv().unwrap()
+    } = receiver.try_recv().unwrap()
     else {
         panic!("installed impulse");
     };
@@ -475,7 +475,7 @@ fn impulse_conversion_refusal_preserves_the_installed_effect_and_allows_retry() 
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
         ..
-    } = receiver.recv().unwrap()
+    } = receiver.try_recv().unwrap()
     else {
         panic!("replacement impulse");
     };

@@ -78,3 +78,7 @@ impl<H: ControlHost> AudioMixer<H> {
 fn generations(bus: &BusInfo) -> [Option<u64>; MAX_EFFECTS] {
     std::array::from_fn(|slot| bus.effects[slot].as_ref().map(|effect| effect.generation))
 }
+
+#[cfg(test)]
+#[path = "../../tests/control/preset_loading.rs"]
+mod tests;
