@@ -1,3 +1,5 @@
+use acacia_core::{CompareFunction, FilterMode};
+
 use super::{
     validate_bind_group_layout, validate_bind_group_shape, validate_buffer_binding, validate_buffer_descriptor,
     validate_sampler_binding, validate_texture_binding,
@@ -382,6 +384,36 @@ fn storage_buffer_binding_size_is_four_byte_aligned() {
 fn sampler_binding_mismatch_is_descriptor_error() {
     let layout_entry = entry(0, BindingType::Sampler(SamplerBindingType::Comparison));
     assert_invalid_descriptor(validate_sampler_binding(&layout_entry, &SamplerDescriptor::default()));
+}
+
+#[test]
+fn each_sampler_binding_takes_only_the_samplers_it_can_sample_with() {
+    let binding = |ty| entry(0, BindingType::Sampler(ty));
+    let plain = SamplerDescriptor::default();
+    let comparing = SamplerDescriptor {
+        compare: Some(CompareFunction::Never),
+        ..SamplerDescriptor::default()
+    };
+    let linear = SamplerDescriptor {
+        mag_filter: FilterMode::Linear,
+        ..SamplerDescriptor::default()
+    };
+    validate_sampler_binding(&binding(SamplerBindingType::Filtering), &plain).expect("filtering takes plain");
+    validate_sampler_binding(&binding(SamplerBindingType::Filtering), &linear).expect("filtering takes linear");
+    validate_sampler_binding(&binding(SamplerBindingType::NonFiltering), &plain).expect("nearest is unfiltered");
+    validate_sampler_binding(&binding(SamplerBindingType::Comparison), &comparing).expect("comparison compares");
+    assert_invalid_descriptor(validate_sampler_binding(
+        &binding(SamplerBindingType::Filtering),
+        &comparing,
+    ));
+    assert_invalid_descriptor(validate_sampler_binding(
+        &binding(SamplerBindingType::NonFiltering),
+        &comparing,
+    ));
+    assert_invalid_descriptor(validate_sampler_binding(
+        &binding(SamplerBindingType::NonFiltering),
+        &linear,
+    ));
 }
 
 #[test]
