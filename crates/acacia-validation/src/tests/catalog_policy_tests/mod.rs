@@ -335,6 +335,43 @@ fn evidence_cannot_substitute_definition_or_environment_identity() {
     );
 }
 
+#[test]
+fn partial_catalog_admits_candidate_only_context_but_never_qualifies_scope() {
+    let mut requirement = requirement("test.catalog.partial-candidate-context");
+    requirement.sources = vec![SourceProvenance {
+        origin: "candidate notes".to_owned(),
+        revision: "unreconciled".to_owned(),
+        document: "candidate.md".to_owned(),
+        locator: "context only".to_owned(),
+        authority: SourceAuthority::UntrustedCandidate,
+        source_use: SourceUse::Contextual,
+        disposition: SourceDisposition::Disputed,
+    }];
+    let catalog = ValidationCatalog {
+        completeness: CatalogCompleteness::Partial {
+            rationale: "the fixture covers one candidate-only requirement".to_owned(),
+            omitted_scopes: vec!["requirements with trusted normative sources".to_owned()],
+        },
+        ..catalog(vec![requirement.clone()])
+    };
+    catalog.validate().unwrap();
+    let run = run(&catalog);
+
+    let passed = mapping(
+        &run,
+        &requirement,
+        &requirement.evidence[0],
+        ValidationOutcome::Passed,
+        "candidate context passed",
+    );
+    let assessment = catalog
+        .assess(&EvidenceBundle::new(run, vec![passed]).unwrap())
+        .unwrap();
+    assert_eq!(assessment.requirements[0].outcome, ValidationOutcome::Passed);
+    assert_eq!(assessment.outcome(), ValidationOutcome::NotRun);
+    assert!(!assessment.qualifies_scope());
+}
+
 fn requirement(id: &str) -> Requirement {
     let requirement_id = RequirementId::parse(id).unwrap();
     Requirement {

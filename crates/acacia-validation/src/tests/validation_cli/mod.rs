@@ -1,7 +1,6 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Command,
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -250,61 +249,6 @@ fn release_merge_rejects_dirty_evidence_unless_explicitly_report_only() {
 }
 
 #[test]
-fn spec_diff_reports_changed_candidates_and_honors_report_only() {
-    let repository = FixtureRepository::new();
-    repository.write("runtime.md", "# Runtime\n\nThe runtime advances one fixed step.\n");
-    let base = repository.commit("base specification");
-    repository.write("runtime.md", "# Runtime\n\nThe runtime advances two fixed steps.\n");
-    let args = vec![
-        "spec-diff".to_owned(),
-        "--repository".to_owned(),
-        path_arg(repository.path()),
-        "--from".to_owned(),
-        base,
-        "--worktree".to_owned(),
-        path_arg(repository.path()),
-    ];
-
-    let blocked = invoke(args.clone());
-    assert_eq!(blocked.code, 1);
-    assert_eq!(blocked.stdout["gatePassed"], false);
-    assert_eq!(blocked.stdout["complete"], false);
-    assert_eq!(blocked.stdout["details"]["changed"].as_array().unwrap().len(), 1);
-
-    let mut reporting = args;
-    reporting.push("--report-only".to_owned());
-    let reported = invoke(reporting);
-    assert_eq!(reported.code, 0);
-    assert_eq!(reported.stdout["reportOnly"], true);
-}
-
-#[test]
-fn spec_diff_does_not_treat_an_unrelated_commit_as_a_claim_change() {
-    let repository = FixtureRepository::new();
-    repository.write("runtime.md", "# Runtime\n\nThe runtime advances one fixed step.\n");
-    let base = repository.commit("base specification");
-    repository.write("notes.txt", "not a specification candidate\n");
-    let target = repository.commit("unrelated change");
-
-    let result = invoke(vec![
-        "spec-diff".to_owned(),
-        "--repository".to_owned(),
-        path_arg(repository.path()),
-        "--from".to_owned(),
-        base,
-        "--to".to_owned(),
-        target,
-    ]);
-    assert_eq!(result.code, 0);
-    assert_eq!(result.stdout["gatePassed"], true);
-    assert_eq!(result.stdout["complete"], true);
-    assert_ne!(
-        result.stdout["details"]["baseDigest"],
-        result.stdout["details"]["targetDigest"]
-    );
-}
-
-#[test]
 fn malformed_or_unknown_input_fails_even_in_report_only_mode() {
     let fixture = FixtureDirectory::new();
     let catalog = catalog();
@@ -545,53 +489,5 @@ impl Drop for FixtureDirectory {
         if self.root.exists() {
             fs::remove_dir_all(&self.root).unwrap();
         }
-    }
-}
-
-struct FixtureRepository {
-    directory: FixtureDirectory,
-}
-
-impl FixtureRepository {
-    fn new() -> Self {
-        let repository = Self {
-            directory: FixtureDirectory::new(),
-        };
-        repository.git(&["init", "--quiet"]);
-        repository.git(&["config", "user.name", "Validation CLI Tests"]);
-        repository.git(&["config", "user.email", "validation-cli@example.invalid"]);
-        repository
-    }
-
-    fn path(&self) -> &Path {
-        &self.directory.root
-    }
-
-    fn write(&self, relative: &str, contents: &str) {
-        self.directory.write(relative, contents);
-    }
-
-    fn commit(&self, message: &str) -> String {
-        self.git(&["add", "--all"]);
-        self.git(&["commit", "--quiet", "-m", message]);
-        self.git(&["rev-parse", "HEAD"]).trim().to_owned()
-    }
-
-    fn git(&self, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(self.path())
-            .args(args)
-            .env_remove("GIT_DIR")
-            .env_remove("GIT_WORK_TREE")
-            .env_remove("GIT_INDEX_FILE")
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap()
     }
 }

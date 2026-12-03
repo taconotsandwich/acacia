@@ -898,7 +898,6 @@ crates/acacia-ui/src/tests/text_renderer_descriptor/mod.rs	-	1
 crates/acacia-ui/tests/integration/scripting_ffi/direct.rs	-	1
 crates/acacia-ui/tests/integration/scripting_ffi/mod.rs	-	1
 crates/acacia-validation/src/projection/error.rs	-	2
-crates/acacia-validation/src/seed.rs	-	1
 crates/acacia-validation/src/tests/validation_cli/catalog_binding_tests.rs	-	1
 crates/acacia-vfx-shader-aot/tests/integration/vfx_particles.rs	-	1
 crates/acacia-vfx/src/render/feature.rs	-	1
