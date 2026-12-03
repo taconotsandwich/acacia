@@ -1,0 +1,97 @@
+# acacia-editor-ui
+
+The editor shell script: the `EditorShell` Rust script on the editor
+world's canvas that reads the session snapshot and the UI presentation
+each frame, draws every editor panel into the shell document, and turns
+UI actions into session commands.
+
+Package: `acacia-editor`. Zone: tooling.
+
+## Responsibilities
+
+- Polls the shell document's elements and each panel's own elements from
+  the `UiPresentationSnapshot`, and writes their contents through
+  `UiPresentationCommands`.
+- Lays out the dock: reflows each window's tree to its bounds, handles tab
+  drags and floating windows through `EditorDock`.
+- Presents the hierarchy, inspector, asset browser and preview, activity
+  log, build, profiler, notifications, menus and project panels.
+- Runs viewport and Game View input, toolbars, overlays and cursors, and
+  publishes the surfaces to render as `EditorSurfaces`.
+- Mounts the documents managed and Rust editor code present: windows in
+  their dock panels, overlays in the viewport and settings pages in the
+  inspector.
+- Sends edits through the `SessionHandle`: route commands, inspector and
+  asset structure edits, selection and Play composition.
+- Hosts the panels package editor crates add (`SHELL_PANELS`) and their
+  asset creation items (`ASSET_CREATE_ITEMS`).
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| crate root | `EditorShell` and its `Update` |
+| `elements`, `collection_elements`, `presentation`, `follow_up` | Element lookup, collection rows, presentation checks, follow-up frames |
+| `dock`, `shell_dock` | `EditorDock`, the dock view in `src/dock/view.rs` |
+| `hierarchy`, `tree_drag`, `tree_input`, `rename` | Hierarchy rows, drag and drop, keyboard and rename |
+| `inspector`, `component_guis`, `component_icons` | Inspector rows, drafts, pickers and component editor GUIs |
+| `asset_browser`, `asset_actions`, `asset_drag`, `asset_preview`, `asset_structure` | Asset panels and their actions |
+| `viewport` | Viewport and Game View pointer, keyboard, text input, toolbar and overlays |
+| `menus`, `native_context`, `shell_keys`, `key_claims`, `extension_keys` | Menus, context menus and key routing |
+| `panels`, `shell_packages`, `managed_windows`, `ui_designer` | Package panels, managed editor documents, the UI designer canvas |
+| `authoring`, `workflow`, `surfaces`, `thumbnails`, `platform`, `profiler`, `game_text` | The resources shared with the editor app |
+| `shell_field`, `list_field`, `reference_field`, `slider`, `combo`, `wheel` | Reusable controls package shells use too |
+
+## Key types
+
+- `EditorShell`: the `#[script]` that holds every panel's state and
+  declares the resources it reads and writes.
+- `ShellPanel`: a package's panel; `ShellPanelProvider` makes one per
+  package.
+- `EditorSurfaces`: the surfaces the shell laid out, their sizes and
+  kinds, and what the Game View camera reported.
+
+## Invariants and decisions
+
+1. The shell reaches the session only through `SessionHandle`, whose
+   calls run on the session thread; it owns no session state.
+2. The document stays hidden until it is laid out for its window, so a
+   window never opens on unfilled markup.
+3. Package panels run in package order, so link order never shows, and
+   each answers only for its own elements, popups and actions.
+4. Keys are taken in a fixed order: a menu shortcut, then an open popup,
+   then the editor's shortcut scope, then the focused panel. Declared
+   chords claim their keys first.
+5. An editor field has the keyboard only while the UI claims the window's
+   text input; a focused Game View may claim it for the game.
+6. A command that changed nothing is not reported as a failure.
+7. No unsafe code: the crate forbids it.
+
+## Dependencies
+
+- `acacia-editor-host`, `acacia-editor`, `acacia-editor-protocol`,
+  `acacia-editor-theme`, `acacia-editor-shaders`, `acacia-script-rs`,
+  `acacia-ui-script`, `acacia-ui-core`, `acacia-ui-mount`,
+  `acacia-ui-style`, `acacia-ui-api`, `acacia-ui-controls`,
+  `acacia-window`, `acacia-app`, `acacia-curve`, `acacia-profiler`,
+  `linkme`.
+- Dependents: `acacia-editor-app`, the package editor crates that add
+  shell panels (`acacia-graph-editor`, `acacia-ui-editor`,
+  `acacia-timeline-editor`, `acacia-animation3d-editor`,
+  `acacia-audio-workspace-editor`) and `acacia-acceptance`.
+
+## Testing
+
+- `tests/integration.rs` with `tests/editor/`: the shell driven through a
+  test host, panel by panel.
+- `examples/editor_perf/`: the editor-perf harness; its checks in
+  `examples/editor_perf/tests.rs` run as the `editor_perf` test.
+- Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`,
+  `breadth.acacia-editor-ui.integration`, `fast.editor-ui-tests`,
+  `gpu.editor-perf`, `formal.reachability.benchmark-workloads`.
+
+## Entry points
+
+- `acacia_editor_ui::EditorShell`, named in the editor world's node
+  scripts.
+- The `hierarchy-driver`, `editor-perf` and `ui-spikes` examples.

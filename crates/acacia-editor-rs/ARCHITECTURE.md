@@ -1,0 +1,100 @@
+# acacia-editor-rs
+
+The Rust editor extension SDK: the traits, attribute macros and session
+an editor extension is written against, the ABI a compiled editor image
+exports, and the loader the editor host uses to run that image.
+
+Package: none. Zone: tooling.
+
+## Responsibilities
+
+- Gives extension authors editor windows, overlays, settings pages,
+  component editors, field drawers, viewport tools, gizmos, handles,
+  curve editors, asset postprocessors, preview providers, build
+  processors and agentic tools, each declared through an attribute from
+  `acacia_script_rs::editor` and registered in a linkme slice.
+- Runs those extensions in an `EditorPluginSession`: lifecycle hooks,
+  events, commands, previews, processors and tool calls, with host
+  requests going back through a callback.
+- Exports an editor image's entry points (`export_editor_plugin!`) and
+  serves them over the two-phase byte exchange (`native::dispatch`).
+- Loads such an image in the host (`LoadedEditorImage`, feature `host`),
+  or runs linked package editors in process (`LinkedEditorSession`,
+  `LinkedEditors`).
+- Embeds package editor assets as `package://<package>/<path>`
+  (`package_asset!`).
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| crate root | Re-exports, `declarations`, and the `__private` items the macros expand to |
+| `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their UI presentation and saved window state |
+| `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
+| `tool`, `viewport`, `gizmos`, `handles` | Viewport tools, `SnapSettings`, gizmo drawing and handle interaction |
+| `session` | `EditorPluginSession`; `src/session/` holds commands, previews, processors and tools |
+| `linked`, `linked_editors`, `plugins` | In-process sessions and the plugin scope a session runs |
+| `native` | `HostRequest`, `GuiTarget`, `ABI_VERSION`, `export_editor_plugin!`, `dispatch` |
+| `host` | `LoadedEditorImage`, `EditorHostCallback` |
+| `agentic`, `assets`, `build`, `context`, `lighting` | Agentic tools, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting` |
+| `package_assets`, `graph_schemas` | Embedded package assets; graph schemas behind `graph` |
+
+## Key types
+
+- `EditorPluginSession`: one running set of extensions, created with the
+  function that answers host requests.
+- `LoadedEditorImage`: a loaded editor library checked against
+  `ABI_VERSION`. It owns one session from `initialize` to `shutdown`.
+- `EditorWindow`, `ComponentEditor`, `FieldDrawer`, `EditorTool`: the
+  main traits an extension implements.
+
+## Invariants and decisions
+
+1. An editor image holds editor code only: `declarations` fails when game
+   script callbacks are linked in.
+2. A loaded image owns at most one session and stays on the thread that
+   loaded it.
+3. Every image crossing is a bounded byte exchange checked by
+   `valid_exchange_buffers`, and panics are caught before they reach the
+   host.
+4. A separately compiled image asks the editor for plugin functions by
+   name (`HostRequest::PluginFunction`) instead of linking them.
+5. A linked session runs only the plugins its project enables, though
+   every linked plugin is compiled in.
+6. Attribute misuse fails at compile time; the trybuild fixtures in
+   `tests/fixtures/` pin those diagnostics.
+
+## Dependencies
+
+- `acacia-editor-protocol`, `acacia-script-manifest`,
+  `acacia-scripting-tools`, `acacia-ui-api`, `acacia-value`,
+  `acacia-binary`, `acacia-core`, `acacia-input-core`, `glam`,
+  `schemars`; optional `acacia-script-rs`, `acacia-dylib` and
+  `acacia-graph`.
+- Dependents: `acacia-editor-host` (feature `host`), `acacia-editor-app`,
+  `acacia-editor-ui`, the package editor crates,
+  `acacia-package-editor-fixture` and `acacia-acceptance`.
+
+## Features
+
+- `plugin` (default): the extension SDK and image exports, through
+  `acacia-script-rs/plugin`.
+- `graph`: graph domain schemas for editors of packages that author
+  graphs.
+- `host`: `LoadedEditorImage`, through `acacia-dylib/library`.
+
+## Testing
+
+- `src/tests/`: sessions, hooks, events, windows, panels, inspectors,
+  curves, gizmos, handles, previews, processors, native exports and
+  trybuild diagnostics.
+- `tests/integration/agentic.rs`: declared agentic tools end to end.
+- Steps: `breadth.acacia-editor-rs`, `fast.editor-rs-tests` (all
+  features).
+
+## Entry points
+
+- The attribute macros re-exported from `acacia_script_rs::editor`, such
+  as `editor_window`, `editor_tool` and `component_editor`.
+- `export_editor_plugin!` in an editor image crate.
+- `LoadedEditorImage::load` in the host.

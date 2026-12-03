@@ -1,0 +1,118 @@
+# acacia-editor
+
+The editor core: the authoring session that owns an open project, its
+worlds, assets, selection, undo history, jobs, previews and play state;
+the host that serves every Rust-bound route against that session; and
+the panel snapshot every editor surface reads.
+
+Package: `acacia-editor`. Zone: tooling.
+
+## Responsibilities
+
+- Owns one authoring session (`EditorSession`): project open and
+  replacement, world and node edits, asset create, import, rename and
+  delete, settings, scripts, builds, jobs, previews, play and remote
+  inspection.
+- Serves routes: `EditorHost` validates each `EditorHostRequest` against
+  its `RouteSpec`, dispatches it to the session and publishes the result.
+- Publishes the session as an `EditorPanelSnapshot` through a
+  `SnapshotHandle` that other threads read.
+- Records undoable commands with an `EditorTransactionId` and journals
+  file rewrites so undo and redo restore exact bytes.
+- Holds editor view state apart from widgets (`EditorPresentation`) and
+  the dock layout tree, solver and persistence (`dock`).
+- Defines the seams a package editor crate registers into (`package`)
+  and the package routes it serves (`PackageRouteHandler`).
+- Exposes the host over a C ABI for the managed editor
+  (`create_editor_host`, `acacia_editor_host_dispatch_json`).
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `session` | `EditorSession`, `EditorCommandResult`, `EditorRefreshHint`; one file or folder per domain under `src/session/` |
+| `host` | `EditorHost`, route dispatch, query answers from the snapshot, the C ABI, `package_routes`, `route_args`; route areas in `src/host/routes/` |
+| `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle` |
+| `project` | Project files: asset documents, lifecycle, registry, import settings, builds, scripts, settings tables, the edit journal |
+| `presentation`, `panels`, `viewport` | View state, panel descriptors and availability, viewport surface types |
+| `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
+| `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, lifecycle hooks |
+| `protocol` | Refresh hints, `normalize_snapshot`, the session replay log |
+| `recent` | `RecentProjectEntry`, `LauncherService` |
+| `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings and preferences |
+| `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, file change stamps, per-project panel and build target availability |
+| `play` | Re-exports `acacia-editor-play` |
+| `test_play_backend` | A play backend that runs no game (`test-support`) |
+
+## Key types
+
+- `EditorSession`: the single owner of authoring state; the workspace
+  domain swaps state, import service and file history together when a
+  project is replaced.
+- `EditorHost`: a stateless dispatcher over a session.
+- `SnapshotHandle`: a versioned shared slot holding the latest
+  `EditorPanelSnapshot`.
+- `LauncherService`: the entry point for opening, creating and
+  registering projects and tracking recent ones.
+
+## Invariants and decisions
+
+1. A query route is answered from the published snapshot and never
+   reaches the session's route table; every other route runs against the
+   session and then publishes, so a query after a command sees its
+   effect.
+2. Every host surface validates the api, argument shape and host binding
+   through `validate_request_spec` before running a route.
+3. Readers take the snapshot by `Arc`, never a deep clone, and every
+   publish raises the version, even one equal to the last.
+4. A fresh `EditorTransactionId` is generated per undoable command;
+   labels never correlate history.
+5. A journaled file rewrite refuses to replay unless the file still
+   holds the bytes the operation left, so an edit made outside the editor
+   is never overwritten.
+6. Package seams and package routes are editor registry entries; core
+   code names no package, and lookups keep package order.
+7. Previews have owners, and the session tears them down when a document
+   closes, an asset is replaced, the project switches or Play starts or
+   stops. Preview ids are never reused.
+8. `PlaySessionState` belongs to the session alone; other surfaces read
+   it as a projection.
+
+## Dependencies
+
+- `acacia-editor-protocol`, `acacia-editor-play`, `acacia-editor-theme`,
+  `acacia-api-desc`, `acacia-api-manifest`, `acacia-app`, `acacia-asset`,
+  `acacia-node`, `acacia-ecs`, `acacia-import`, `acacia-project`,
+  `acacia-engine-packages`, `acacia-scripting-build`,
+  `acacia-script-fields`, `acacia-inspection`, `acacia-profiler`,
+  `acacia-render`, `acacia-ui-controls`, `acacia-pkg`, `acacia-fs`,
+  `acacia-paths`, `toml_edit`, `image`.
+- Dependents: `acacia-editor-host`, `acacia-editor-app`,
+  `acacia-editor-cli`, `acacia-editor-runtime`, `acacia-editor-cdylib`,
+  the package editor crates and `acacia-acceptance`.
+
+## Features
+
+- `test-support`: panel snapshot counting, comparable responses and the
+  Play fixture package editors test against.
+- `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`.
+- `import-worker-fixtures`, `dotnet-sdk-acceptance`: forwarded to
+  `acacia-import` and `acacia-scripting-build`.
+
+## Testing
+
+- `src/tests/`: host routes, session domains, state, project files, dock,
+  panels, presentation, protocol replay and field descriptors.
+- `tests/integration/`: control parity, headless panel consumers and Game
+  View custom sizes, scale and persistence.
+- Steps: `fast.editor-tests`, `isolation.editor-default-check`,
+  `isolation.editor-only-lint`, `release.editor-build-streaming`,
+  `replay.protocol-unit`, `animation.preview.play-exit.every-preview`,
+  `animation.preview.play-exit.dead-run`.
+
+## Entry points
+
+- `EditorSession::default` and `EditorHost::new` with `dispatch` or
+  `dispatch_json`, from every composition root.
+- `install_play_backend` to give a session its play backend.
+- `create_editor_host` behind the C ABI.

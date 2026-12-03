@@ -1,0 +1,105 @@
+# acacia-editor-play
+
+The editor's play-mode contract: the `PlayModeBackend` trait every play
+session is driven through, the line-framed wire that carries it to an
+out-of-process play child, the shared-memory frame ring beside that
+wire, and the host-side proxy that spawns, watches and retires the child.
+
+Package: `acacia-editor`. Zone: tooling.
+
+## Responsibilities
+
+- Defines `PlayModeBackend`: enter, step, exit, snapshot, poll, render,
+  live node edits, script reloads, input, inspection and navmesh bakes,
+  with `PlaySessionState` as the lifecycle the editor session owns.
+- Carries each trait call as one `RequestEnvelope` and one
+  `ResponseEnvelope` of compact JSON per line (`ipc`), so the wire lives
+  here rather than in the child.
+- Forwards every call to a child process through `IpcPlayBackend`, and
+  picks which child to run for a project through `PlayChild`.
+- Moves rendered frames through a `FrameRing` mapped by both processes,
+  with pixels in the file or in shared GPU textures (`SharedFrameSlots`)
+  when both share an adapter.
+- Sends the running world and input state to the editor as diffs
+  (`PlayWorldTracker` to `PlayWorldMirror`, `PlayInputTracker` to
+  `PlayInputMirror`).
+- Ships `backend_contract`, a conformance suite any crate owning a
+  backend runs from its own tests.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| crate root | `PlaySessionState`, `PlayViewport`, `PresentTarget`, `PlayRunMode`, `PlayStepResult`, `PlayProgress`, `RenderedFrame`, `LiveNodeEdit`, `PlayError` |
+| `backend` | `PlayModeBackend` |
+| `backend_contract` | Conformance cases over the trait alone; `src/backend_contract/transcript.rs` |
+| `ipc` | `Request`, `Response`, the envelopes, `encode` and `decode` |
+| `ipc_backend` | `IpcPlayBackend`, `CHILD_PATH_VAR`, `REQUEST_TIMEOUT`; `src/ipc_backend/channel.rs` and `src/ipc_backend/workloads.rs` |
+| `play_child` | `PlayChild`, `bake_navmesh_in_new_child` |
+| `frame_ring`, `frame_descriptor` | `FrameRing`, `FRAME_RING_SLOTS`, `FrameDescriptor` |
+| `frame_handles` | `SharedFrameSlots`, handle passing in `src/frame_handles/linux.rs` and `src/frame_handles/macos.rs` |
+| `world_diff`, `input`, `input_diff` | World and input values and their diffs |
+| `cursor`, `text_input`, `nav_bake` | `PlayCursor`, `PlayTextInput`, `NavBakeParams` and `NavBakeReport` |
+
+## Key types
+
+- `PlayModeBackend`: the synchronous trait an editor session drives.
+  A capability a backend lacks, such as input injection or rendering,
+  answers with a `PlayError` by default.
+- `IpcPlayBackend`: a proxy holding one outstanding call at a time to a
+  child process, with request ids counting up.
+- `PlayChild`: a backend that starts a fresh child per entry, keeps the
+  viewport, present target, frame slots and run mode the host set, and
+  applies them to each child it starts.
+
+## Invariants and decisions
+
+1. Every trait method, defaulted ones included, has a request variant, so
+   a backend reached over the wire is the same backend as one reached
+   directly; refusals travel as ordinary `PlayError` values.
+2. Input is the one one-way message: it carries no id and is never
+   answered, so a busy game never holds up the editor.
+3. Pixels never cross the control wire. The ring has `FRAME_RING_SLOTS`
+   slots; neither side waits on the other: the child skips a frame when no
+   slot is free, and the editor shows the newest frame it has not shown.
+4. Every call carries a deadline (`REQUEST_TIMEOUT`); past it the child
+   is killed and reaped and the failure is kept for the calls that
+   follow. Dropping the proxy retires its child, so no child outlives its
+   host. A navmesh bake runs in a child of its own with a longer deadline.
+5. A project with Rust scripts plays in its own linked play executable;
+   otherwise the child named by `ACACIA_PLAY_CHILD_PATH`, or the
+   `acacia-play-child` installed beside the editor, runs it.
+6. Only the node the Inspector shows travels whole in a world diff; every
+   other node travels as its outline. A mirror that missed a revision is
+   answered with the whole world.
+
+## Dependencies
+
+- `acacia-binary`, `acacia-core`, `acacia-inspection`,
+  `acacia-process-supervisor`, `acacia-project`, `acacia-node`
+  (`authoring`, so a `NodeFile` travels as JSON), `acacia-paths`,
+  `acacia-rhi`, `acacia-scripting-core`, `acacia-window`, `memmap2`,
+  `serde_json`, `uuid`; `rustix` on Linux and `mach2` on macOS for passing
+  GPU memory handles.
+- Dependents: `acacia-editor`, `acacia-editor-runtime`,
+  `acacia-editor-cli`, `acacia-play-child`, the package editor crates and
+  `acacia-acceptance`.
+
+## Features
+
+- `benchmarks`: exposes `workloads` and builds the `ipc_latency` example.
+
+## Testing
+
+- `src/tests/lib/`: the backend contract suite, backend equivalence,
+  frame ring and frame handles, input and world diffs, inspection, the
+  wire, and the proxy against real child processes (containment, wrong
+  answers).
+- Steps: `fast.editor-play-tests`, `formal.reachability.benchmark-workloads`.
+
+## Entry points
+
+- `PlayChild::new` for an editor session's play backend.
+- `IpcPlayBackend::spawn` and `IpcPlayBackend::from_env` for a direct
+  proxy.
+- `bake_navmesh_in_new_child` for a bake off the session.

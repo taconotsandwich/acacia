@@ -1,0 +1,65 @@
+# acacia-launcher-app
+
+The launcher application: an Acacia tool project whose application plugin
+loads the launcher's settings into the UI script's state and answers its
+folder and delete requests with native dialogs.
+
+Package: `acacia-editor`. Zone: tooling.
+
+## Responsibilities
+
+- Declares the launcher as a project (`acacia.toml`, kind `tool`) with its
+  startup world, UI documents and icons, and two native plugins: this
+  crate and the `acacia-launcher-ui` script crate.
+- Registers the `acacia-launcher` `ApplicationPlugin`, which builds the
+  `LauncherController` from the user's files and adds `LauncherState`.
+- Shows the folder picker and the delete confirmation through `rfd` and
+  hands each answer back to `LauncherState`.
+
+## Layout
+
+| Path | Responsibility |
+|---|---|
+| `src/lib.rs` | The `APPLICATION_PLUGINS` entry and its `install` |
+| `src/native_dialogs.rs` | The dialog system, `delete_buttons` and `removal` |
+| `acacia.toml` | Project manifest: engine packages, startup world, native plugins |
+| `assets/ui/` | `launcher.html`, `launcher.css`, `tooltip.html` and icons |
+| `assets/worlds/main.acacia` | Startup world holding the `LauncherShell` canvas |
+| `assets/scripts/rust/` | The `acacia-launcher-ui` crate |
+| `imports/`, `settings/` | The project's import registry and player settings |
+
+## Key types
+
+- `LAUNCHER`: the `ApplicationPlugin` whose `install` runs
+  `LauncherStore::discover`, `load_config`,
+  `current_editor_package_manifest` and `template_presets`, sets the
+  window title and minimum size, and exposes `LauncherState` to native
+  scripts.
+
+## Invariants and decisions
+
+1. One native dialog is open at a time. A pending folder request goes
+   before a pending delete request, and each answer clears the open flag
+   through `folder_result` or `delete_result`.
+2. The delete dialog offers only the removals the `DeleteRequest` allows
+   and maps the pressed button back by its label; any other answer keeps
+   the project.
+3. A dialog answer wakes the host through `FrameDemand`, and the script
+   shows it on the next frame.
+
+## Dependencies
+
+- `acacia-launcher`, `acacia-launcher-ui`, `acacia-runtime` (features
+  `application`, `scripting-rs`, `acacia-ui`, `wgpu-alternative`),
+  `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-window` with
+  `editor-native-dialogs`, `rfd`, `tracing`.
+
+## Testing
+
+- `src/tests/native_dialogs/`: the buttons offered per request and the
+  removal chosen per answer.
+- Step: `breadth.acacia-launcher-app`.
+
+## Entry points
+
+- The `acacia-launcher` application plugin, run when the project starts.
