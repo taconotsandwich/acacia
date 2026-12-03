@@ -1,16 +1,61 @@
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
 
-use super::{UiAuthoringContributor, UiAuthoringRegistry, selected_ui_authoring_fragments, ui_authoring_manifest};
+use super::{
+    UiAuthoringContributor, UiAuthoringRegistry, register_ui_authoring_contributor, register_ui_authoring_fragment,
+    selected_ui_authoring_fragments, ui_authoring_manifest,
+};
 
+fn owners(fragments: &[UiAuthoringFragment]) -> Vec<&str> {
+    fragments.iter().map(|fragment| fragment.owner().as_str()).collect()
+}
+
+fn global_function_fragment() -> UiAuthoringFragment {
+    SampleContributor {
+        owner: "acacia-global-function",
+        element: "global-function-widget",
+        schema_version: 1,
+    }
+    .fragment()
+}
+
+/// The only test that touches the process-wide registry, so no other test
+/// sees what it registers part way through.
 #[test]
 fn the_selected_packages_merge_into_one_manifest() {
+    register_ui_authoring_fragment(global_function_fragment);
+    register_ui_authoring_contributor(SampleContributor {
+        owner: "acacia-global-contributor",
+        element: "global-contributor-widget",
+        schema_version: 1,
+    });
+
     let manifest = ui_authoring_manifest().expect("the selected fragments merge");
 
     // The engine's own surface is always there, whatever the selection.
     assert!(manifest.entry(UiAuthoringEntryKind::Element, "div").is_some());
     assert!(manifest.entry(UiAuthoringEntryKind::Property, "color").is_some());
-    for fragment in selected_ui_authoring_fragments() {
+    assert!(
+        manifest
+            .entry(UiAuthoringEntryKind::Element, "global-function-widget")
+            .is_some()
+    );
+    assert!(
+        manifest
+            .entry(UiAuthoringEntryKind::Element, "global-contributor-widget")
+            .is_some()
+    );
+    let selected = selected_ui_authoring_fragments();
+    let selected_owners = owners(&selected);
+    assert!(
+        selected_owners.contains(&"acacia-global-function"),
+        "{selected_owners:?}"
+    );
+    assert!(
+        selected_owners.contains(&"acacia-global-contributor"),
+        "{selected_owners:?}"
+    );
+    for fragment in &selected {
         assert!(
             manifest.package(fragment.owner()).is_some(),
             "{} contributed but is not in the manifest",
@@ -65,6 +110,34 @@ fn registry_merges_contributors_deterministically_and_deduplicates_identical_reg
     let manifest = registry.manifest().expect("contributors merge cleanly");
     assert!(manifest.entry(UiAuthoringEntryKind::Element, "alpha-widget").is_some());
     assert!(manifest.entry(UiAuthoringEntryKind::Element, "zeta-widget").is_some());
+}
+
+fn beta_fragment() -> UiAuthoringFragment {
+    SampleContributor {
+        owner: "acacia-beta",
+        element: "beta-widget",
+        schema_version: 1,
+    }
+    .fragment()
+}
+
+#[test]
+fn registry_takes_fragment_functions_and_closures() {
+    let mut registry = UiAuthoringRegistry::new();
+    registry.register(|| {
+        SampleContributor {
+            owner: "acacia-gamma",
+            element: "gamma-widget",
+            schema_version: 1,
+        }
+        .fragment()
+    });
+    registry.register_fragment(beta_fragment);
+
+    assert_eq!(owners(&registry.fragments()), ["acacia-beta", "acacia-gamma"]);
+    let manifest = registry.manifest().expect("contributors merge cleanly");
+    assert!(manifest.entry(UiAuthoringEntryKind::Element, "beta-widget").is_some());
+    assert!(manifest.entry(UiAuthoringEntryKind::Element, "gamma-widget").is_some());
 }
 
 #[test]
