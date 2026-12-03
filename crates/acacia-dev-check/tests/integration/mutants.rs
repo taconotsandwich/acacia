@@ -199,7 +199,11 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
     assert_failed_with("failing cargo mutants", &output, "cargo mutants failed");
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
     let diff_path = fs::read_to_string(root.path().join("diff-path")).unwrap();
-    let out = root.path().canonicalize().unwrap().join("target/mutants");
+    let out = root
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("target/mutants/diff/mutation-diff-fixture");
     assert_eq!(
         args.lines().collect::<Vec<_>>(),
         [
@@ -212,10 +216,12 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
             &diff_path,
             "--package",
             "mutation-diff-fixture",
+            "--no-default-features",
             "--exclude",
             "unused.rs",
         ]
     );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("==> Mutating mutation-diff-fixture"));
     assert!(String::from_utf8_lossy(&output.stdout).contains("==> Not compiled on this host, left out: unused.rs"));
     let copied = fs::read_to_string(root.path().join("source-path")).unwrap();
     assert_ne!(Path::new(copied.trim()), root.path());
@@ -269,6 +275,75 @@ fn host_compilation_excludes_the_other_platform_module_but_keeps_the_host_module
     assert!(!stdout.contains("left out: host.rs"));
 }
 
+/// A package run of the fixture with a module behind feature `gated`, whose
+/// one breadth step runs `step`; returns the files left out and the
+/// arguments cargo-mutants got.
+fn gated_run(step: &str) -> (Vec<String>, Vec<String>) {
+    let root = repository();
+    fs::write(
+        root.path().join("Cargo.toml"),
+        concat!(
+            "[package]\n",
+            "name = 'mutation-diff-fixture'\n",
+            "version = '0.1.0'\n",
+            "edition = '2021'\n",
+            "[lib]\n",
+            "path = 'source file.rs'\n",
+            "[features]\n",
+            "default = ['plain']\n",
+            "plain = []\n",
+            "gated = []\n",
+            "[workspace]\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("source file.rs"),
+        "#[cfg(feature = \"gated\")] mod gated;\n",
+    )
+    .unwrap();
+    fs::write(root.path().join("gated.rs"), "pub fn gated() -> bool { true }\n").unwrap();
+    git(root.path(), &["add", "."]);
+    let plan = format!(r#"{{"steps":[{{"id":"breadth.mutation-diff-fixture","command":{step}}}],"left_out":[]}}"#);
+    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], &plan, 0);
+    assert_failed_with("recorded gated package", &output, "cargo mutants failed");
+    let args: Vec<_> = fs::read_to_string(root.path().join("mutants-args"))
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let excluded = args
+        .windows(2)
+        .filter(|pair| pair[0] == "--exclude")
+        .map(|pair| pair[1].clone())
+        .collect();
+    (excluded, args)
+}
+
+#[test]
+fn a_package_is_mutated_with_every_feature_its_breadth_steps_turn_on() {
+    let (excluded, args) = gated_run(r#"["cargo","test","-p","mutation-diff-fixture","--features","gated"]"#);
+    assert_eq!(excluded, ["unused.rs"]);
+    assert!(
+        args.windows(3).any(|window| window
+            == [
+                "--no-default-features",
+                "--features",
+                "mutation-diff-fixture/default,mutation-diff-fixture/gated"
+            ]),
+        "{args:?}"
+    );
+
+    // Without the feature the module is not compiled, so it is left out.
+    let (excluded, args) = gated_run(r#"["cargo","test","-p","mutation-diff-fixture"]"#);
+    assert_eq!(excluded, ["gated.rs", "unused.rs"]);
+    assert!(
+        args.windows(3)
+            .any(|window| window == ["--no-default-features", "--features", "mutation-diff-fixture/default"]),
+        "{args:?}"
+    );
+}
+
 #[test]
 fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
     let root = repository();
@@ -302,6 +377,7 @@ fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
             "mutation-diff-fixture",
             "--test-package",
             "mutation-diff-fixture",
+            "--no-default-features",
             "--shard",
             "0/8",
             "--sharding",
@@ -427,7 +503,9 @@ fn a_diff_whose_lines_hold_no_mutant_passes_and_never_reads_an_earlier_report() 
     let root = repository();
     fs::write(root.path().join("source file.rs"), "// no mutant\nfn original() {}\n").unwrap();
     fs::write(root.path().join("no-mutants"), "").unwrap();
-    let earlier = root.path().join("target/mutants/mutants.out");
+    let earlier = root
+        .path()
+        .join("target/mutants/diff/mutation-diff-fixture/mutants.out");
     fs::create_dir_all(&earlier).unwrap();
     fs::write(
         earlier.join("outcomes.json"),
@@ -446,7 +524,7 @@ fn a_diff_whose_lines_hold_no_mutant_passes_and_never_reads_an_earlier_report() 
     assert!(!earlier.exists());
     assert!(
         root.path()
-            .join("target/mutants/mutants.out.old/outcomes.json")
+            .join("target/mutants/diff/mutation-diff-fixture/mutants.out.old/outcomes.json")
             .is_file()
     );
 }

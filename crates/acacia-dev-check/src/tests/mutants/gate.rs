@@ -98,10 +98,12 @@ fn environment_merge_keeps_fixture_values_and_refuses_conflicts() {
             ("ACACIA_FIXTURE".to_string(), "/fixtures/worker".to_string()),
             ("CARGO_TARGET_DIR".to_string(), "/baseline/target".to_string()),
         ]),
+        command: None,
     };
     let same = PlanStep {
         id: "breadth.tests".to_string(),
         env: BTreeMap::from([("ACACIA_FIXTURE".to_string(), "/fixtures/worker".to_string())]),
+        command: None,
     };
     assert_eq!(
         merge_environment(&[first.clone(), same]).unwrap(),
@@ -110,10 +112,43 @@ fn environment_merge_keeps_fixture_values_and_refuses_conflicts() {
     let conflicting = PlanStep {
         id: "breadth.other-tests".to_string(),
         env: BTreeMap::from([("ACACIA_FIXTURE".to_string(), "/fixtures/other".to_string())]),
+        command: None,
     };
     let error = merge_environment(&[first, conflicting]).unwrap_err();
     assert!(error.contains("breadth.game"));
     assert!(error.contains("breadth.other-tests"));
+}
+
+#[test]
+fn a_package_is_built_with_what_each_of_its_breadth_steps_turns_on() {
+    let gate = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.audio.device", "command": ["cargo", "test", "-p", "audio"]},
+                    {"id": "breadth.audio.full", "command": ["cargo", "test", "-p", "audio", "--all-features"]},
+                    {"id": "breadth.audio-io", "command": ["cargo", "test", "-p", "audio-io", "--features", "wav"]},
+                    {"id": "breadth.recipe", "command": null}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    let steps = gate.step_features("audio");
+    assert_eq!(steps.len(), 2);
+    assert!(!steps[0].all && steps[1].all, "{steps:?}");
+    assert_eq!(gate.step_features("audio-io")[0].listed, ["wav"]);
+    assert!(gate.step_features("absent").is_empty());
+    // A step that runs a recipe has no cargo command: it builds the default
+    // features.
+    assert_eq!(
+        gate.step_features("recipe"),
+        [step_features(&[])],
+        "a recipe step keeps the defaults"
+    );
 }
 
 #[test]

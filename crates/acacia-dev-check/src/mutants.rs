@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     ffi::OsStr,
     path::{Path, PathBuf},
     process::Command,
@@ -11,6 +11,9 @@ use acacia_dev_support::{
     cargo_subcommand_command, process_helpers::exit_status_label, require_tool_in_path, workspace_root,
 };
 
+use crate::cargo_hack::SourceSnapshot;
+
+mod features;
 mod gate;
 mod host_files;
 mod ledger;
@@ -147,49 +150,43 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger
         println!("No Rust source changes to test.");
         return Ok(());
     }
-    let packages = scoped_packages(root, Some(&changed), options)?;
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    let packages = scoped_packages(root, &gate, Some(&changed))?;
     if packages.is_empty() {
         println!("No host-runnable Rust source changes to test.");
         return Ok(());
     }
-    let equivalent = equivalent_mutants(root, ledger, &packages)?;
-    let output = root.join("target/mutants");
-    run_scope(
+    run_each(
         root,
-        ScopeRun {
-            scope: &["--in-diff".as_ref(), diff.path().as_os_str()],
-            package_names: &packages,
-            output: &output,
-            test_packages: &[],
-            shard: None,
-            baseline: None,
-            environment: &BTreeMap::new(),
-            equivalent: &equivalent,
-            may_find_none: true,
+        &gate,
+        ledger,
+        &packages,
+        &EachScope {
+            args: &["--in-diff".as_ref(), diff.path().as_os_str()],
+            output: root.join("target/mutants/diff"),
+            none: "==> No mutants in the changed lines.",
+            needs_one: false,
         },
     )
 }
 
 fn run_sweep(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
-    let packages = scoped_packages(root, None, options)?;
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    let packages = scoped_packages(root, &gate, None)?;
     if packages.is_empty() {
         println!("No host-runnable packages to test.");
         return Ok(());
     }
-    let equivalent = equivalent_mutants(root, ledger, &packages)?;
-    let output = root.join("target/mutants");
-    run_scope(
+    run_each(
         root,
-        ScopeRun {
-            scope: &[],
-            package_names: &packages,
-            output: &output,
-            test_packages: &[],
-            shard: None,
-            baseline: None,
-            environment: &BTreeMap::new(),
-            equivalent: &equivalent,
-            may_find_none: false,
+        &gate,
+        ledger,
+        &packages,
+        &EachScope {
+            args: &[],
+            output: root.join("target/mutants/sweep"),
+            none: "==> No mutants in this package.",
+            needs_one: true,
         },
     )
 }
@@ -207,20 +204,31 @@ fn run_package(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry])
     let step_ids = gate.package_steps(package, &options.test_package);
     let environment = gate.selected_environment(root, &step_ids)?;
     let baseline = gate.baseline(root, &step_ids, &output.join("baseline"))?;
+    // cargo-mutants runs the test packages' tests in place of the package's
+    // own, so their cargo commands select only the test packages.
+    let selected = if options.test_package.is_empty() {
+        &packages[..]
+    } else {
+        &options.test_package[..]
+    };
+    let snapshot = prepare_snapshot(root)?;
     run_scope(
-        root,
+        &snapshot,
+        &gate,
         ScopeRun {
             scope: &[],
             package_names: &packages,
+            selected,
             output: &output,
             test_packages: &options.test_package,
             shard: options.shard.as_deref(),
             baseline: Some(baseline),
             environment: &environment,
             equivalent: &equivalent,
-            may_find_none: false,
+            none: None,
         },
     )
+    .map(|_| ())
 }
 
 fn run_render(root: &Path, options: &MutationOptions) -> Result<(), String> {
@@ -233,11 +241,9 @@ fn run_render(root: &Path, options: &MutationOptions) -> Result<(), String> {
     enforce_mutation_score(&output)
 }
 
-fn scoped_packages(root: &Path, changed: Option<&[PathBuf]>, options: &MutationOptions) -> Result<Vec<String>, String> {
+fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) -> Result<Vec<String>, String> {
     let metadata = host_files::metadata_at(root)?;
-    let packages = host_files::package_names(&metadata, changed);
-    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
-    Ok(gate.admit(&packages))
+    Ok(gate.admit(&host_files::package_names(&metadata, changed)))
 }
 
 /// The ledger's entries for `packages`, checked against the mutants they have
@@ -251,28 +257,108 @@ fn equivalent_mutants<'a>(
     ledger::applicable(ledger, &members, packages, |packages| ledger::list(root, packages))
 }
 
+/// A run of several packages, `diff` or `sweep`.
+struct EachScope<'a> {
+    args: &'a [&'a OsStr],
+    /// Each package reports to its own folder in this one.
+    output: PathBuf,
+    /// Printed for a package whose scope holds no mutant.
+    none: &'static str,
+    /// Whether the run fails when no package's scope holds a mutant.
+    needs_one: bool,
+}
+
+/// Each of `packages` in a cargo-mutants run of its own, all in one
+/// snapshot: cargo-mutants gives every cargo command it runs the same
+/// feature arguments, and each package is built with its own breadth
+/// steps' features. Every package runs; the run fails naming each that
+/// failed.
+fn run_each(
+    root: &Path,
+    gate: &gate::Gate,
+    ledger: &[ledger::Entry],
+    packages: &[String],
+    scope: &EachScope<'_>,
+) -> Result<(), String> {
+    let equivalent = equivalent_mutants(root, ledger, packages)?;
+    let snapshot = prepare_snapshot(root)?;
+    let mut tested = false;
+    let mut failures = Vec::new();
+    for package in packages {
+        println!("==> Mutating {package}");
+        let names = std::slice::from_ref(package);
+        let equivalent: Vec<_> = equivalent
+            .iter()
+            .copied()
+            .filter(|entry| entry.package == *package)
+            .collect();
+        let run = ScopeRun {
+            scope: scope.args,
+            package_names: names,
+            selected: names,
+            output: &scope.output.join(package),
+            test_packages: &[],
+            shard: None,
+            baseline: None,
+            environment: &BTreeMap::new(),
+            equivalent: &equivalent,
+            none: Some(scope.none),
+        };
+        match run_scope(&snapshot, gate, run) {
+            Ok(found) => tested |= found,
+            Err(error) => failures.push(format!("{package}: {error}")),
+        }
+    }
+    if !failures.is_empty() {
+        return Err(failures.join("\n"));
+    }
+    if scope.needs_one && !tested {
+        return Err(format!(
+            "cargo mutants found no mutants to test in {}; an empty scope means the gate is inert",
+            packages.join(", ")
+        ));
+    }
+    Ok(())
+}
+
 struct ScopeRun<'a> {
     scope: &'a [&'a OsStr],
     package_names: &'a [String],
+    /// The packages cargo-mutants' test commands select: the test packages,
+    /// or else the mutated ones. They are built with their breadth steps'
+    /// features.
+    selected: &'a [String],
     output: &'a Path,
     test_packages: &'a [String],
     shard: Option<&'a str>,
     baseline: Option<Duration>,
     environment: &'a BTreeMap<String, String>,
     equivalent: &'a [&'a ledger::Entry],
-    /// A diff may change only lines that hold no mutant, and then passes. A
-    /// package or sweep that finds none tests nothing, and fails.
-    may_find_none: bool,
+    /// What a scope that holds no mutant prints, and then passes. Without
+    /// it, a scope that finds none tests nothing, and fails.
+    none: Option<&'static str>,
 }
 
-fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
+/// One cargo-mutants run in `snapshot`; true when it found mutants to test.
+fn run_scope(snapshot: &SourceSnapshot, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<bool, String> {
     require_mutants()?;
     let mut command = cargo_subcommand_command("mutants");
-    let snapshot = configure_mutants(&mut command, root, run.output)?;
+    configure_mutants(&mut command, snapshot, run.output)?;
     command.envs(run.environment);
     let metadata = host_files::metadata(&command)?;
     let packages = host_files::named_packages(&metadata, run.package_names)?;
-    let excluded = host_files::exclude(&command, &packages)?;
+    let selected = host_files::named_packages(&metadata, run.selected)?;
+    let mut enabled = BTreeSet::new();
+    for package in &selected {
+        let declared = package.features.keys().map(String::as_str).collect();
+        enabled.extend(features::enabled(
+            package.name.as_str(),
+            &declared,
+            &gate.step_features(package.name.as_str()),
+        ));
+    }
+    let features = features::arguments(&enabled);
+    let excluded = host_files::exclude(&command, &packages, &selected, &features)?;
     command.args(run.scope);
     for package in run.package_names {
         command.arg("--package").arg(package);
@@ -280,6 +366,7 @@ fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
     for package in run.test_packages {
         command.arg("--test-package").arg(package);
     }
+    command.args(&features);
     if let Some(shard) = run.shard {
         // Shard k of N takes every Nth mutant, so any one shard samples the
         // whole package instead of one run of its files.
@@ -304,13 +391,13 @@ fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
     let completed = status.success() || status.code() == Some(2);
-    snapshot.finish(completed)?;
     if completed {
+        snapshot.require_lockfile()?;
         // cargo-mutants writes no report when it finds nothing to test.
         if status.success() && !run.output.join("mutants.out/outcomes.json").is_file() {
-            if run.may_find_none {
-                println!("==> No mutants in the changed lines.");
-                return Ok(());
+            if let Some(none) = run.none {
+                println!("{none}");
+                return Ok(false);
             }
             return Err(format!(
                 "cargo mutants found no mutants to test in {}; an empty scope means the gate is inert",
@@ -320,15 +407,16 @@ fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
         gate::print_summary(run.output)?;
     }
     if status.success() {
-        Ok(())
+        Ok(true)
     } else {
         Err(format!("cargo mutants failed with {}", exit_status_label(status)))
     }
 }
 
 fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
+    let snapshot = prepare_snapshot(root)?;
     let mut command = cargo_subcommand_command("mutants");
-    let snapshot = configure_mutants(&mut command, root, output)?;
+    configure_mutants(&mut command, &snapshot, output)?;
     let status = command
         .args([
             "--package",
@@ -352,12 +440,14 @@ fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
     }
 }
 
-fn configure_mutants(
-    command: &mut Command,
-    root: &Path,
-    output: &Path,
-) -> Result<crate::cargo_hack::SourceSnapshot, String> {
-    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop();
+/// A disposable copy of the tracked source, removed when dropped.
+fn prepare_snapshot(root: &Path) -> Result<SourceSnapshot, String> {
+    Ok(SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop())
+}
+
+/// `command` runs cargo-mutants in `snapshot`, with a target of its own
+/// there, and reports to `output`.
+fn configure_mutants(command: &mut Command, snapshot: &SourceSnapshot, output: &Path) -> Result<(), String> {
     snapshot.configure(command);
     let target = command
         .get_current_dir()
@@ -369,8 +459,7 @@ fn configure_mutants(
     command
         .args(["--in-place", "--config", "mutants.toml", "--output"])
         .arg(output);
-    retire_report(output)?;
-    Ok(snapshot)
+    retire_report(output)
 }
 
 fn enforce_mutation_score(output: &Path) -> Result<(), String> {

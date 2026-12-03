@@ -10,6 +10,8 @@ use serde::Deserialize;
 
 use acacia_dev_support::process_helpers::exit_status_label;
 
+use super::features::{StepFeatures, step_features};
+
 #[derive(Debug, Deserialize)]
 struct Plan {
     steps: Vec<PlanStep>,
@@ -21,6 +23,9 @@ struct PlanStep {
     id: String,
     #[serde(default)]
     env: BTreeMap<String, String>,
+    /// The step's cargo command; none for a step that runs a recipe.
+    #[serde(default)]
+    command: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -115,6 +120,15 @@ impl Gate {
             }
         }
         steps
+    }
+
+    /// What each breadth step of `package` that runs on this host turns on.
+    pub(super) fn step_features(&self, package: &str) -> Vec<StepFeatures> {
+        self.steps
+            .iter()
+            .filter(|(id, _)| package_step(id, package))
+            .map(|(_, step)| step_features(step.command.as_deref().unwrap_or_default()))
+            .collect()
     }
 
     pub(super) fn admit(&self, names: &[String]) -> Vec<String> {

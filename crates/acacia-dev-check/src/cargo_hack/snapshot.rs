@@ -230,9 +230,14 @@ impl SourceSnapshot {
 
     pub(crate) fn finish(self, succeeded: bool) -> Result<(), String> {
         if succeeded {
-            Lockfile::read(&self.source)?.require_subset_of(&self.lockfile)?;
+            self.require_lockfile()?;
         }
         Ok(())
+    }
+
+    /// The copy's lockfile still holds only what the caller's locks.
+    pub(crate) fn require_lockfile(&self) -> Result<(), String> {
+        Lockfile::read(&self.source)?.require_subset_of(&self.lockfile)
     }
 }
 

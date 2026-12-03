@@ -78,10 +78,14 @@ just prove mutants sweep
 
 | Scope | Mutates | Output |
 |---|---|---|
-| `diff` (default) | the Rust lines changed since the merge base with `--base` (default `main`), uncommitted edits included, in the packages that own them | `target/mutants` |
-| `package <name>` | one package; `--test-package` adds a package whose tests also run, `--shard k/N` takes every Nth mutant from the kth (round-robin), so one shard samples the whole package | `target/mutants/<name>`, or `target/mutants/<name>-<k>-of-<N>` |
+| `diff` (default) | the Rust lines changed since the merge base with `--base` (default `main`), uncommitted edits included, in the packages that own them | `target/mutants/diff/<package>` |
+| `package <name>` | one package; `--test-package` names the packages whose tests run in place of its own (name the package too to keep its tests), `--shard k/N` takes every Nth mutant from the kth (round-robin), so one shard samples the whole package | `target/mutants/<name>`, or `target/mutants/<name>-<k>-of-<N>` |
 | `render` | `crates/acacia-render/src/config/merge.rs` and `config/registry.rs`, against a score floor | `target/mutants` |
-| `sweep` | every workspace member; manual or overnight only | `target/mutants` |
+| `sweep` | every workspace member; manual or overnight only | `target/mutants/sweep/<package>` |
+
+`diff` and `sweep` run cargo-mutants once per package, each printing
+`==> Mutating <package>` and its own outcomes; the run fails naming every
+package that failed.
 
 `--base` is only for `diff`; a package name, `--test-package` and
 `--shard` are only for `package`.
@@ -116,14 +120,21 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
 3. **Snapshot.** The tracked source is copied to a disposable snapshot
    with its own target, and cargo-mutants runs there with `--in-place
    --config mutants.toml --output <output>`, with the same pinned
-   `local/` tools on PATH as `just check`.
-4. **Host files**, every scope but `render`, which mutates its two fixed
-   files. A `cargo check --locked --all-targets` of the scoped
-   packages in the snapshot lists every source file this host compiles.
-   Each other `.rs` file under those packages is excluded and printed:
+   `local/` tools on PATH as `just check`. Only tracked files are
+   copied: stage a new file before a run.
+4. **Features**, every scope but `render`. A package is built as its
+   breadth steps build it: cargo-mutants gets `--no-default-features
+   --features <package>/<feature>,...` with every feature one of the
+   breadth steps of the packages whose tests run (the test packages, else
+   the mutated one) turns on, `--all-features` as all they declare.
+5. **Host files**, every scope but `render`, which mutates its two fixed
+   files. A `cargo check --locked --all-targets` in the snapshot of the
+   packages whose tests run, with those features, lists every source file
+   of the mutated packages this host compiles. Each other `.rs` file
+   under them is excluded and printed:
    `==> Not compiled on this host, left out: <path>`. A `#[cfg]` item
    inside a compiled file is still mutated.
-5. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
+6. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
    --step <breadth step>... --log-dir <output>/baseline` runs every
    breadth step of the package and of each test package planned on this
    host, with their producers, timed. A red baseline stops the run.
@@ -148,9 +159,11 @@ Every scope ends with:
 
 - The score is caught over caught plus missed plus timeout. Unviable
   mutants (they don't build) don't count. A run with no mutants, or none
-  that built, is an error, except a `diff` whose changed lines hold no
-  mutant (tests, comments, left-out files): it prints
-  `==> No mutants in the changed lines.` and passes. A run moves the last
+  that built, is an error, except in a `diff`, where a package whose
+  changed lines hold no mutant (tests, comments, left-out files) prints
+  `==> No mutants in the changed lines.` and passes, and in a `sweep`,
+  where a package with none prints `==> No mutants in this package.` and
+  the sweep fails only when no package has one. A run moves the last
   report aside to `mutants.out.old` first, so it never reads it as its
   own.
 - **Missed:** no test noticed that change. `missed.txt` lists each with

@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and leaves out its mutants |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and leaves out its mutants |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -52,7 +52,8 @@ Package: none. Zone: dev.
 2. `mutants <scope>`: plan the breadth steps for the host tiers, run the
    matching steps as the baseline (`--skip-tier` for cross tiers), then
    `cargo mutants --in-place` in a discarded copy with the baseline-based
-   timeout and host-only exclusions.
+   timeout, the breadth steps' features and host-only exclusions. `diff`
+   and `sweep` run cargo-mutants once per package, in one copy.
 3. `profile-run`: spawn the script, sample processes, memory, disk and
    GPU every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the
    target directory, and exit with the script's status.
@@ -93,8 +94,16 @@ Package: none. Zone: dev.
 10. Results are the run's own: each run moves the last `mutants.out`
     aside before cargo-mutants starts, since cargo-mutants writes no
     report when it finds nothing to test. A `diff` whose changed lines
-    hold no mutant passes; a `package` or `sweep` with none fails as
-    inert.
+    hold no mutant passes; a `package` with none, or a `sweep` where no
+    package has one, fails as inert.
+11. A package is mutated as its breadth steps build it: cargo-mutants'
+    test commands, and the host check that leaves out uncompiled files,
+    select the packages whose tests run (the test packages, else the
+    mutated one) with `--no-default-features` and every feature one of
+    their breadth steps turns on, each named `<package>/<feature>`.
+    cargo-mutants gives every cargo command the same feature arguments
+    and cargo refuses a feature of a package a command does not select,
+    so `diff` and `sweep` run each package on its own.
 
 ## Dependencies
 

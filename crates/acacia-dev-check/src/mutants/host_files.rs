@@ -100,13 +100,22 @@ pub(super) fn named_packages<'a>(metadata: &'a Metadata, names: &[String]) -> Re
         .collect()
 }
 
-pub(super) fn exclude(template: &Command, packages: &[&Package]) -> Result<Vec<String>, String> {
+/// The sources of `packages` this host does not compile when cargo builds
+/// `selected`, every target, with `features`: as cargo-mutants' test
+/// commands build them.
+pub(super) fn exclude(
+    template: &Command,
+    packages: &[&Package],
+    selected: &[&Package],
+    features: &[String],
+) -> Result<Vec<String>, String> {
     let root = template.get_current_dir().expect("snapshot working directory");
     let mut command = cargo_command(template, "check");
     command.args(["--locked", "--all-targets", "--message-format=json"]);
-    for package in packages {
+    for package in selected {
         command.args(["-p", package.name.as_str()]);
     }
+    command.args(features);
     let output = command
         .output()
         .map_err(|error| format!("check host mutation sources: {error}"))?;
