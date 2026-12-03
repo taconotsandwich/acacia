@@ -108,7 +108,9 @@ Package: `acacia-audio`. Zone: runtime.
   traits and grids answer (`gain`, `best_path`, `slot`, `resolve`, grid
   lines, nesting depth). `selection` pins the seeded draw sequence, each
   mode's choices and the memory selections charge; `parameter_value`
-  pins glides. Playing the model is tested in `acacia-audio-event`.
+  pins glides; `schema` pins the conversion codec and rate rules and the
+  references each document lists. Playing the model is tested in
+  `acacia-audio-event`.
 - Steps: `breadth.acacia-audio-event-model.full`, and the
   `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

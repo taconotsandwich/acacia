@@ -25,3 +25,7 @@ pub mod localization;
 pub mod midi_sampler;
 
 pub mod state_group;
+
+#[cfg(test)]
+#[path = "tests/schema.rs"]
+pub(crate) mod tests;
