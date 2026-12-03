@@ -127,6 +127,9 @@ if [ -f "$MUTATION_CALLER/outcomes.json" ]; then
     /bin/mkdir -p "$output/mutants.out"
     /bin/cp "$MUTATION_CALLER/outcomes.json" "$output/mutants.out/outcomes.json"
     printf '%s\n' "$MUTATION_MISSED" > "$output/mutants.out/missed.txt"
+    if [ -f "$MUTATION_CALLER/exit-status" ]; then
+        exit "$(/bin/cat "$MUTATION_CALLER/exit-status")"
+    fi
     exit 2
 fi
 exit 7
@@ -496,6 +499,25 @@ fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
     fs::write(root.path().join(LEDGER), format!("mutation-diff-fixture\t{ORIGINAL}\n")).unwrap();
     let output = run(root.path(), &[]);
     assert_failed_with("malformed ledger", &output, ".config/mutants-equivalent.tsv: line 1:");
+}
+
+#[test]
+fn a_sample_with_a_timed_out_mutant_reports_its_outcomes_then_fails() {
+    // cargo-mutants exits 3 when a mutant timed out, missed ones or not.
+    let root = repository();
+    fs::write(
+        root.path().join("outcomes.json"),
+        r#"{"total_mutants":4,"missed":1,"caught":2,"timeout":1,"unviable":0}"#,
+    )
+    .unwrap();
+    fs::write(root.path().join("exit-status"), "3").unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("==> Mutation outcomes: 2 caught, 1 missed, 1 timeout, 0 unviable, score 50.00%"),
+        "{stdout}"
+    );
+    assert_failed_with("timed out", &output, "cargo mutants failed with exit status 3");
 }
 
 #[test]

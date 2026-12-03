@@ -2,7 +2,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::OsStr,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, ExitStatus},
     time::Duration,
 };
 
@@ -390,7 +390,7 @@ fn run_scope(snapshot: &SourceSnapshot, gate: &gate::Gate, run: ScopeRun<'_>) ->
     let status = command
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
-    let completed = status.success() || status.code() == Some(2);
+    let completed = completed(status);
     if completed {
         snapshot.require_lockfile()?;
         // cargo-mutants writes no report when it finds nothing to test.
@@ -429,8 +429,8 @@ fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
         ])
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
-    snapshot.finish(status.success() || status.code() == Some(2))?;
-    if status.success() || status.code() == Some(2) {
+    snapshot.finish(completed(status))?;
+    if completed(status) {
         Ok(())
     } else {
         Err(format!(
@@ -438,6 +438,14 @@ fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
             exit_status_label(status)
         ))
     }
+}
+
+/// Whether cargo-mutants tested every mutant and wrote its report: it exits
+/// 0 when every mutant was caught or unviable, 2 when one was missed, and 3
+/// when one timed out, missed ones or not. Any other status is a failure of
+/// the run itself, such as a red baseline (4).
+fn completed(status: ExitStatus) -> bool {
+    status.success() || matches!(status.code(), Some(2 | 3))
 }
 
 /// A disposable copy of the tracked source, removed when dropped.

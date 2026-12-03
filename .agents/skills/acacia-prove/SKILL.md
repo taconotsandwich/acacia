@@ -172,8 +172,9 @@ Every scope ends with:
   score.
 - `<output>/mutants.out/` also holds cargo-mutants' `outcomes.json`,
   `mutants.json` and a log per mutant.
-- In `diff`, `package` and `sweep`, a missed mutant fails the run: the
-  summary still prints (cargo-mutants exits 2), then the run fails.
+- In `diff`, `package` and `sweep`, a missed or timed-out mutant fails
+  the run: the summary still prints (cargo-mutants exits 2 for a miss, 3
+  for a timeout, missed ones or not), then the run fails.
 - `render` fails only below its floor, 76 %, and then lists the surviving
   mutants. Above it, it prints `==> Mutation score floor OK: ...`. The
   floor is a ratchet: raise it as the score rises, never lower it.
