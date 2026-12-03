@@ -1,0 +1,108 @@
+# acacia-dev-catalog
+
+The verifier's step catalog and the Cargo inventory it is checked against:
+reads the `verify` recipes, generates the breadth and feature-coverage
+rows, and guards that the steps run every test target the workspace has.
+
+Package: none. Zone: dev.
+
+## Responsibilities
+
+- Reads the justfile's verifier recipes (`just --dump`) into
+  `CatalogStep`s; a recipe with `id` metadata is a step and one with
+  `rows` metadata expands to its family's generated rows.
+- Generates the `breadth` and `feature-coverage` row families as the JSON
+  lines `.config/just/run-steps` expands, with host gates, probes, needs,
+  resources and waits.
+- Builds the Cargo inventory (targets, features, feature-gated modules and
+  their tests) by walking sources with `syn`, and checks every step
+  against it.
+- Checks the step package rule and prints the build group of each cargo
+  test step.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `step_catalog` | `CatalogStep`, `catalog_steps`, `live_catalog_steps`, `named_steps`; recipe bodies (`src/step_catalog/body.rs`), the justfile dump, the shared fixture environment (`.config/just/fixture-env.json`) |
+| `src/step_catalog/guard.rs`, `src/step_catalog/omissions.rs`, `src/step_catalog/deferred_targets.tsv` | `validate_cargo_test_targets`: the Cargo test target guard and the ledger of targets no step runs, each with its reason |
+| `src/step_catalog/build_group.rs`, `src/step_catalog/build_folder.rs`, `src/step_catalog/cargo_test.rs` | `StepGroup`, `build_groups`, `print_build_groups`: which cargo test steps build the same executables and which build folders only some steps use |
+| `rows` | `Row`, `Host`, `RowKind`, `Family`, `BIN_LANES`, `ROW_BIN_LANES`; `rows` prints a family |
+| `src/rows/breadth.rs`, `src/rows/breadth/` | One breadth row per package outside `NAMED_STEP_PACKAGES` and `EXCLUDED_PACKAGES`, the explicit rows of `src/rows/breadth/policy.tsv`, host labels, GPU test ownership and `Capability` |
+| `src/rows/feature_coverage.rs`, `cargo_hack` | Feature-check rows from `package_checks`: per-package feature selections and Windows support |
+| `cargo_inventory`, `cargo_selection` | `CargoInventory`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection` and which targets and tests a cargo command runs |
+| `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` of every member target; packages whose sources test a host-distinguishing cfg; GPU test sources and their host gates |
+| `package_steps` | `package_steps`, `check_step`: which engine packages a step's cargo command turns on |
+| `test_support` | Fixture inventories and steps for tests here and in dependents |
+
+## Key types
+
+- `CatalogStep`: id, tiers, host gate, probes, needs, resources, runner
+  kind, engine packages, environment, command, every line it runs, and
+  the steps it waits for.
+- `Row`: one generated step: cargo arguments, timeout, host, tiers,
+  environment, waits and a `RowKind` (a libtest row with its suites and
+  `Capability`, or a feature check with its lanes).
+- `CargoInventory`: Cargo metadata of every member package plus the
+  test-bearing modules of each target, read from sources.
+
+## Flow
+
+`acacia-dev-catalog breadth` or `feature-coverage` loads the workspace
+inventory, generates the family's rows and prints one JSON line each;
+the `rows-breadth` and `rows-feature-coverage` recipes expose them to the
+step runner. `build-groups` prints each cargo test step's build group,
+`package-steps` checks the step package rule and writes its violations,
+and `with-benchmark-features` runs a cargo command with the benchmark
+features of the packages it names.
+
+## Invariants and decisions
+
+1. Every cargo test step runs targets the workspace has; every target no
+   step runs is in the deferred-target ledger with a reason; every test
+   group of a target a step runs is run by some step.
+2. Breadth rows and named steps split the packages: a package in
+   `NAMED_STEP_PACKAGES` must be run by a named step with exact evidence,
+   so the list cannot become an unverified allowlist.
+3. A row's host is `any` unless its result can differ by host (a device
+   or adapter probe, a host browser, running after a host-dependent step,
+   or a platform cfg in its package's sources).
+4. A row that tests a package in `BIN_LANES` holds that bin's lane, so it
+   never rebuilds a bin another step is running.
+5. The step package rule never blocks planning: it runs inside the
+   `fast.engine-package-sync` step, not when the catalog loads, and
+   writes its violations to target/step-package-rule/violations.json.
+6. The module walk cannot expand macros, so it refuses an item macro that
+   may add tests or modules unless every rule it reaches adds neither.
+7. `supports_windows` is exhaustive: a workspace member needs an explicit
+   choice.
+
+## Dependencies
+
+- `acacia-engine-packages` (package specs and features),
+  `acacia-module-files` (module declarations), `acacia-dev-fixtures`
+  (fixture names and build folders), `acacia-bench` (benchmark registry),
+  `acacia-dev-support`; `cargo_metadata`, `syn`, `toml`.
+- Dependents: `acacia-dev-formal` (steps and inventory),
+  `acacia-dev-policy` (module walk), `acacia-dev-check` (feature-check
+  matrix), `acacia-dev-packages` (live steps).
+
+## Testing
+
+- `src/tests/`: catalog pins and host labels, the live Cargo test target
+  guard, breadth and feature rows, cargo selection, inventory, source
+  modules, platform cfgs, GPU inventory and step overlap, package steps,
+  and the acceptance catalog (`src/tests/acceptance_catalog/`).
+- Steps: `fast.dev-tests-catalog`; `fast.engine-package-sync` runs
+  `package-steps`. No breadth step (`NAMED_STEP_PACKAGES`).
+
+## Entry points
+
+- The `acacia-dev-catalog` binary: `breadth`, `feature-coverage`,
+  `build-groups`, `package-steps`, `with-benchmark-features`; run by the
+  `rows-breadth`, `rows-feature-coverage` and `build-groups` recipes in
+  `.config/just/verify/rows.just` and by clippy recipes in
+  `.config/just/lint.just`.
+- Library: `catalog_steps`, `live_catalog_steps`,
+  `validate_cargo_test_targets`, `breadth_rows`, `feature_coverage_rows`,
+  `CargoInventory::workspace`.
