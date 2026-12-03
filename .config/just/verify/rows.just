@@ -14,3 +14,8 @@ build-groups:
 [metadata("rows=feature-coverage", "needs=cargo-hack")]
 rows-feature-coverage:
     @cargo run --quiet -p acacia-dev-catalog --locked -- feature-coverage
+
+# The steps that check a change to the paths of a JSON array, one id per line, for run-steps --covering.
+[private, metadata("covering=steps")]
+covering-steps paths:
+    @cargo run --quiet -p acacia-dev-catalog --locked -- covering {{ quote(paths) }}

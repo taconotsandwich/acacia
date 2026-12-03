@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Checks the steps that cover the crates changed since a base revision.
+# Checks the steps that cover the changes since a base revision.
 #   covering.sh [base] [tier...]
-# The base defaults to main. Each changed crate, uncommitted and untracked
-# files included, becomes an --only filter. Changes outside crates/ need
-# filters chosen by hand.
+# The base defaults to main. Every changed path, uncommitted and untracked
+# files included, becomes a --covering filter: the steps that build or test
+# the workspace member holding it, or a member that depends on it directly.
+# The check names each path no member holds (recipes, containers, scripts,
+# root files); choose the steps that check those by hand.
 # Every run also checks the engine package contract
 # (fast.engine-package-sync) whenever its tier is selected: it is the one
 # step that sees which packages every crate and every step reaches, so a
@@ -16,13 +18,16 @@ base=${1:-main}
 (($#)) && shift
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-mapfile -t crates < <(
-    { git diff --name-only "$base"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } |
-        sed -n 's#^crates/\([^/]*\)/.*#\1#p' | sort -u
+mapfile -d '' -t paths < <(
+    {
+        git diff -z --name-only "$base"...HEAD
+        git diff -z --name-only HEAD
+        git ls-files -z --others --exclude-standard
+    } | sort -zu
 )
-((${#crates[@]})) || echo "covering.sh: no crate changed since $base; choose --only filters by hand" >&2
-only=()
-for crate in "${crates[@]}"; do only+=(--only "$crate"); done
+((${#paths[@]})) || echo "covering.sh: nothing changed since $base" >&2
+filters=()
+for path in "${paths[@]}"; do filters+=(--covering "$path"); done
 tiers=("$@")
 case "$(uname -s)" in
 Linux) ((${#tiers[@]})) || tiers=(any any-dev-only-host host dev-only-host linux web no-std) ;;
@@ -30,8 +35,8 @@ Linux) ((${#tiers[@]})) || tiers=(any any-dev-only-host host dev-only-host linux
 esac
 for tier in "${tiers[@]}"; do
     case $tier in
-    fast | any-dev-only-host) only+=(--only fast.engine-package-sync) && break ;;
+    fast | any-dev-only-host) filters+=(--only fast.engine-package-sync) && break ;;
     esac
 done
-((${#only[@]})) || exit 2
-exec just --justfile "$root/justfile" check "${tiers[@]}" "${only[@]}" --keep-going
+((${#filters[@]})) || exit 2
+exec just --justfile "$root/justfile" check "${tiers[@]}" "${filters[@]}" --keep-going

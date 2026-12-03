@@ -15,6 +15,7 @@ fn main() -> ExitCode {
     acacia_dev_support::task_exit(match args.as_slice() {
         [command] if command == "build-groups" => acacia_dev_catalog::step_catalog::print_build_groups(),
         [command] if command == "package-steps" => acacia_dev_catalog::package_steps::package_steps(),
+        [command, paths] if command == "covering" => acacia_dev_catalog::covering::print(paths),
         _ => acacia_dev_catalog::rows::rows(args),
     })
 }

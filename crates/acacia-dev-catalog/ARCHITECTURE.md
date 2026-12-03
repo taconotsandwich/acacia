@@ -33,6 +33,7 @@ Package: none. Zone: dev.
 | `cargo_inventory`, `cargo_selection` | `CargoInventory`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection` and which targets and tests a cargo command runs |
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` of every member target; packages whose sources test a host-distinguishing cfg; GPU test sources and their host gates |
 | `package_steps` | `package_steps`, `check_step`: which engine packages a step's cargo command turns on |
+| `covering` | `covering`, `reach`, `dependents`: the steps that check a change to some paths |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
 ## Key types
@@ -53,8 +54,10 @@ inventory, generates the family's rows and prints one JSON line each;
 the `rows-breadth` and `rows-feature-coverage` recipes expose them to the
 step runner. `build-groups` prints each cargo test step's build group,
 `package-steps` checks the step package rule and writes its violations,
-and `with-benchmark-features` runs a cargo command with the benchmark
-features of the packages it names.
+`covering` prints the steps that check a change to a JSON array of
+paths for the step runner's `--covering` filter, through the
+`covering-steps` recipe, and `with-benchmark-features` runs a cargo
+command with the benchmark features of the packages it names.
 
 ## Invariants and decisions
 
@@ -86,6 +89,13 @@ features of the packages it names.
    Breadth rows fail to load while an entry names no row, or names a
    package's own row `breadth.<package>` although a target it runs holds
    a test, so a package that gains tests is judged again.
+10. A change to a path checks every step whose cargo command builds or
+    tests the member holding it (the innermost where members nest), or
+    a member whose code depends on that one directly; a member that
+    uses it only as a dev-dependency is checked only by steps that
+    compile its tests. A feature-coverage row's package is its id's.
+    Dependents of dependents are not reached. A step whose cargo
+    command cannot be read fails the selection rather than drop out.
 
 ## Dependencies
 
@@ -102,15 +112,16 @@ features of the packages it names.
 - `src/tests/`: catalog pins and host labels, the live Cargo test target
   guard, breadth and feature rows, cargo selection, inventory, source
   modules, platform cfgs, GPU inventory and step overlap, package steps,
-  and the acceptance catalog (`src/tests/acceptance_catalog/`).
+  covering steps and the acceptance catalog (`src/tests/acceptance_catalog/`).
 - Steps: `fast.dev-tests-catalog`; `fast.engine-package-sync` runs
   `package-steps`. No breadth step (`NAMED_STEP_PACKAGES`).
 
 ## Entry points
 
 - The `acacia-dev-catalog` binary: `breadth`, `feature-coverage`,
-  `build-groups`, `package-steps`, `with-benchmark-features`; run by the
-  `rows-breadth`, `rows-feature-coverage` and `build-groups` recipes in
+  `build-groups`, `package-steps`, `covering`, `with-benchmark-features`;
+  run by the `rows-breadth`, `rows-feature-coverage`, `build-groups` and
+  `covering-steps` recipes in
   `.config/just/verify/rows.just` and by clippy recipes in
   `.config/just/lint.just`.
 - Library: `catalog_steps`, `live_catalog_steps`,

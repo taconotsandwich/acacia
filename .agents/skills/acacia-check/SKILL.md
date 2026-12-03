@@ -11,10 +11,10 @@ acacia-verify skill's job (`.agents/skills/acacia-verify/SKILL.md`).
 ## `just check` and `just plan`
 
 ```bash
-just check [<tier>...] [--skip-tier <tier>]... [--only <text>]... [--step <id>]... [--kind <kind>]...
+just check [<tier>...] [--skip-tier <tier>]... [--only <text>]... [--step <id>]... [--covering <path>]... [--kind <kind>]...
            [--env <name>=<value>]... [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
            [--profile]
-just plan  [<tier>...] [--skip-tier <tier>]... [--only <text>]... [--step <id>]... [--kind <kind>]...
+just plan  [<tier>...] [--skip-tier <tier>]... [--only <text>]... [--step <id>]... [--covering <path>]... [--kind <kind>]...
            [--jobs <n>] [--json]
 just check tiers
 ```
@@ -36,8 +36,14 @@ gate.
   breadth.acacia-audio-io` also keeps that crate's variant steps and any
   crate whose name starts the same way.
 - `--step <id>` keeps one exact id. An id outside the catalog, or in a
-  skipped tier, is an error naming it. `--step` and `--only` together keep
-  the union.
+  skipped tier, is an error naming it.
+- `--covering <path>` keeps the steps that check a change to that path,
+  relative to the repository root: every step whose cargo command builds or
+  tests the workspace member holding it, or a member whose code depends on
+  it directly. A member whose tests alone use it (a dev-dependency) is
+  checked only by steps that compile its tests. A path no member holds is
+  named on stderr and selects nothing.
+- `--step`, `--only` and `--covering` together keep the union.
 - `--kind libtest|nextest|dotnet` keeps the steps of that test runner,
   after the tier and id filters.
 - `--env <name>=<value>` (`check` only) sets a variable for the steps the
@@ -110,18 +116,18 @@ The run's width comes from the host profile, with the machine's ratio from
 .agents/skills/acacia-check/scripts/covering.sh main linux # one tier
 ```
 
-[scripts/covering.sh](scripts/covering.sh) maps every crate changed since
-the base, including uncommitted and untracked files, to `--only <crate>`,
+[scripts/covering.sh](scripts/covering.sh) passes every path changed since
+the base, including uncommitted and untracked files, as `--covering <path>`,
 and adds `fast.engine-package-sync` when the `fast` or `any-dev-only-host` tier
-is selected. Then it runs `just check <tiers> --only ... --keep-going`
+is selected. Then it runs `just check <tiers> --covering ... --keep-going`
 bare metal on the machine, on every platform. No tiers selects the
 default Linux tiers on Linux (`any any-dev-only-host host dev-only-host
 linux web no-std`) and every platform tier on macOS and Windows, and the
 host gates leave out what this machine can't run.
 
-Changes outside `crates/` (recipes, containers, scripts) aren't mapped.
-Run `just check` with `--only` or `--step` filters naming the steps of that
-area instead.
+Paths no workspace member holds (recipes, containers, scripts, root files)
+aren't mapped; the check names each one. Run `just check` with `--only` or
+`--step` filters naming the steps of that area instead.
 
 ## Single-crate clippy
 

@@ -50,12 +50,12 @@ pub struct StepPackages {
 
 /// The build a cargo command asks for.
 #[derive(Debug)]
-struct Request {
-    selected: Vec<String>,
+pub(crate) struct Request {
+    pub(crate) selected: Vec<String>,
     /// Whether it builds every member: `--workspace`, or no `-p`.
-    workspace: bool,
+    pub(crate) workspace: bool,
     selection: FeatureSelection,
-    dev_dependencies: bool,
+    pub(crate) dev_dependencies: bool,
 }
 
 /// What `step` turns on, or `None` when its tool runs no cargo command that
@@ -235,7 +235,7 @@ fn list<'a>(ids: impl Iterator<Item = &'a str>) -> String {
 
 /// The build a step's tool asks Cargo for, or `None` when it runs no cargo
 /// subcommand that compiles a package selection.
-fn request(command: &[String]) -> Option<Result<Request, String>> {
+pub(crate) fn request(command: &[String]) -> Option<Result<Request, String>> {
     let mut words = command.iter().map(String::as_str).collect::<Vec<_>>();
     if words.first() == Some(&ANDROID_NDK) {
         words.remove(0);
