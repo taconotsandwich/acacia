@@ -95,3 +95,21 @@ fn format_change_or_source_destruction_finishes_without_reinterpreting_queued_fr
         assert_eq!(reader.read(&mut [0.0; 8]).unwrap().frames, 0);
     }
 }
+
+#[test]
+fn reader_capacity_is_bounded_to_a_mebiframe() {
+    let format = AudioPcmFormat {
+        sample_rate: 1000,
+        channels: 2,
+    };
+    for (capacity_frames, valid) in [(0, false), (1, true), (1_048_576, true), (1_048_577, false)] {
+        let options = AudioPcmOptions { capacity_frames };
+        assert_eq!(options.validate(format).is_ok(), valid, "{capacity_frames} frames");
+    }
+}
+
+#[test]
+fn a_tap_reports_its_analyzer_name() {
+    let (tap, _reader) = pair(8);
+    assert_eq!(tap.name(), "PCM subscription");
+}

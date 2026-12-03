@@ -46,3 +46,7 @@ impl ManagedSubscriptions {
             .expect("PCM subscription id space exhausted")
     }
 }
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "tests/managed.rs"]
+mod tests;

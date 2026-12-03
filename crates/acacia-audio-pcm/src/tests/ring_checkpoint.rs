@@ -23,3 +23,18 @@ fn pcm_checkpoint_saturates_restored_capture_counters() {
     assert_eq!(reader.pop_frames(&mut samples).frames, 1);
     assert_eq!(samples, [0.25]);
 }
+
+#[test]
+fn a_checkpoint_never_captures_more_frames_than_the_device_delivered() {
+    let ring = || pcm_ring(4, 4, 1, 48000, Arc::new(DspClock::new(48000)), None).unwrap();
+    let (mut writer, _reader) = ring();
+    let mut saved = writer.pcm_checkpoint().unwrap();
+    saved.device_frames = 7;
+    saved.captured = 5;
+    saved.last_source_frame = Some(5);
+    writer.restore_pcm_checkpoint(saved).unwrap();
+    let (mut writer, _reader) = ring();
+    saved.captured = 8;
+    saved.last_source_frame = Some(8);
+    assert!(writer.restore_pcm_checkpoint(saved).is_err());
+}

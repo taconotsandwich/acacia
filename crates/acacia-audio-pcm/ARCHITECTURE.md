@@ -104,9 +104,11 @@ tap through a bounded queue.
 
 ## Testing
 
-- Unit tests in `src/tests/`: readers (`pcm`, `pcm_memory`), takes
-  (`recording`), file recording and its worker, crash recovery
-  (`src/tests/pcm/file_recording/crash.rs`) and ring checkpoints, under
+- Unit tests in `src/tests/`: readers (`pcm`, `pcm_memory`) and their
+  capacity bounds, takes (`recording`) and tap snapshots, file
+  recording and its worker, crash recovery
+  (`src/tests/pcm/file_recording/crash.rs`), ring checkpoints, input
+  control, push streams over a fake backend and managed ids, under
   `ThreadCountingAllocator`.
 - Steps: `breadth.acacia-audio-pcm.full`,
   and the `isolation.audio-default-lint`, `isolation.audio-2d-lint`,

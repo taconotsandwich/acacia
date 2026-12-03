@@ -274,3 +274,31 @@ fn file_recording_memory_depends_on_queue_capacity_not_take_duration() {
     assert!(reserved[0] > 0);
     assert_eq!(reserved[0], reserved[1]);
 }
+
+#[test]
+fn a_marked_discontinuity_is_counted_even_when_the_source_frames_are_contiguous() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("marked.wav");
+    let (mut tap, recording) = start_at(&path, 16);
+    tap.write_stamped(&[0.25, -0.25], AudioPcmRead::default());
+    tap.write_stamped(
+        &[0.5, -0.5],
+        AudioPcmRead {
+            source_frame: 1,
+            discontinuous: true,
+            ..Default::default()
+        },
+    );
+    drop(tap);
+    let status = recording.finish();
+    assert_eq!(
+        (status.frames, status.dropped_frames, status.discontinuities),
+        (2, 0, 1)
+    );
+    let spans = events(&path);
+    let AudioFileRecordingEvent::Frames { file_frame, read } = &spans[2] else {
+        panic!("second span")
+    };
+    assert_eq!((*file_frame, read.source_frame), (1, 1));
+    assert!(read.discontinuous);
+}

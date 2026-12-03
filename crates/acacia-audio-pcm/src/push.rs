@@ -231,3 +231,7 @@ impl Drop for AudioPcmStream {
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name, reason }
 }
+
+#[cfg(test)]
+#[path = "tests/push.rs"]
+mod tests;
