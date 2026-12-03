@@ -69,6 +69,16 @@ A dependency is broken: a crates.io release, a driver or a toolchain bug.
   that the defect is upstream (for example, the failure reproduces with
   the unmodified dependency, or upstream's own issue).
 
+## A red under mutation
+
+`just prove mutants diff` and `package` need the package's tests green
+before any mutant: cargo-mutants' own unmutated pass in `diff`, the
+breadth steps in `package`. A red there means no mutation result is
+true yet. Classify it with the classes above and fix it first; if it is
+outside your lane, stop and report it, with the mutation run left
+undone and named in the report. A test whose outcome depends on which
+tests ran before it is a flake: it catches and misses mutants at random.
+
 ## Never a fix
 
 - `[patch]`, vendored forks or dependency overrides

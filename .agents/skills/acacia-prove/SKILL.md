@@ -86,6 +86,11 @@ just prove mutants sweep
 `--base` is only for `diff`; a package name, `--test-package` and
 `--shard` are only for `package`.
 
+`diff` runs only the tests of the packages that own the changed lines,
+never their dependents', on purpose: a crate's own tests judge its code.
+A mutant caught only by a dependent's tests is a test to move or write
+in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
+
 ### What a run does
 
 1. **Package gate.** One `just plan <host-tiers> --skip-tier <each cross
@@ -127,8 +132,10 @@ just prove mutants sweep
    baseline and `mutants.toml`'s timeout (multiplier 5, at least 120 s).
 
 `mutants.toml` never mutates generated bindings, bindgen, the derive and
-macro crates, the bench and dev tools, the LTC table, shaders, or `tests/`
-directories, nor `Debug` formatting.
+macro crates, the bench and dev tools, the LTC table, shaders, benchmark
+workloads (`src/` `workloads` folders, `workloads.rs`, `*_workload.rs`
+and three `workload.rs` modules it names), or `tests/` directories, nor
+`Debug` formatting. `testing` modules are mutated.
 
 ### Reading outcomes
 
