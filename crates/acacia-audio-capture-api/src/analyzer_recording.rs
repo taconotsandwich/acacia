@@ -315,3 +315,7 @@ where
         AnalyzerRecording::replace_trace(self, trace)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/analyzer_recording.rs"]
+mod tests;

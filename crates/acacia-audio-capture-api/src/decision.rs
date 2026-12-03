@@ -141,3 +141,7 @@ impl DecisionTrace {
 #[cfg(test)]
 #[path = "tests/decision_memory.rs"]
 mod memory_tests;
+
+#[cfg(test)]
+#[path = "tests/decision.rs"]
+mod tests;

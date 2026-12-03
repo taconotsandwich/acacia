@@ -342,3 +342,7 @@ impl RecordedStreamReplacement {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/stream.rs"]
+mod tests;

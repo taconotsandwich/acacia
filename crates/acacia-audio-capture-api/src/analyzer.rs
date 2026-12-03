@@ -167,3 +167,7 @@ impl RecordedAnalyzerEvent {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/analyzer.rs"]
+mod tests;

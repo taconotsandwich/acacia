@@ -234,3 +234,7 @@ impl RenderPosition {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/receipt.rs"]
+mod tests;
