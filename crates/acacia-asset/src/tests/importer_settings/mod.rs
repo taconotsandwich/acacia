@@ -382,6 +382,38 @@ fn schema_rejects_invalid_declarations() {
 }
 
 #[test]
+fn schema_keys_are_lowercase_snake_case_at_every_level() {
+    let accepted =
+        ImporterSettingsSchema::new([("mip_level_2", ImporterSettingField::boolean(true))]).expect("snake-case key");
+    assert!(accepted.fields().contains_key("mip_level_2"));
+
+    for key in ["Srgb", "2x", "_hidden", "mip-level", "mip level", ""] {
+        assert_eq!(
+            ImporterSettingsSchema::new([(key, ImporterSettingField::boolean(true))]),
+            Err(ImporterSettingsError::InvalidKey {
+                path: "$".to_owned(),
+                key: key.to_owned(),
+            }),
+            "{key:?}"
+        );
+    }
+
+    let nested = ImporterSettingField::new(
+        ImporterSettingType::Object {
+            fields: BTreeMap::from([("Gamma".to_owned(), ImporterSettingType::Boolean)]),
+        },
+        Value::Table(BTreeMap::from([("Gamma".to_owned(), Value::Boolean(true))])),
+    );
+    assert_eq!(
+        nested,
+        Err(ImporterSettingsError::InvalidKey {
+            path: "$".to_owned(),
+            key: "Gamma".to_owned(),
+        })
+    );
+}
+
+#[test]
 fn serde_round_trip_preserves_the_canonical_object() {
     let settings = schema().defaults();
     let encoded = serde_json::to_vec(&settings).expect("serialize settings");

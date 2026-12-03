@@ -375,3 +375,27 @@ fn removing_source_records_preserves_unmaterialized_outputs_of_other_targets() {
     );
     assert!(!after.object_path(&absent).exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn optional_metadata_reads_only_a_missing_path_as_absent() {
+    use super::layout::optional_metadata;
+
+    let project = tempfile::tempdir().expect("project");
+    let file = project.path().join("file.bin");
+    std::fs::write(&file, b"file").expect("file fixture");
+
+    assert!(
+        optional_metadata(&project.path().join("missing"))
+            .expect("missing path")
+            .is_none()
+    );
+    assert!(optional_metadata(&file).expect("present file").is_some());
+    let Err(error) = optional_metadata(&file.join("child")) else {
+        panic!("a path below a regular file read as absent or present");
+    };
+    assert!(
+        matches!(&error, AssetRegistryError::Io(source) if source.kind() == std::io::ErrorKind::NotADirectory),
+        "{error}"
+    );
+}

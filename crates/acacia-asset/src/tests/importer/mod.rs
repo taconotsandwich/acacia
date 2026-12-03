@@ -356,3 +356,54 @@ fn tolerant_registry_validation_rejects_invalid_importer_settings() {
         .to_string();
     assert!(error.contains("invalid settings for importer 'image'"));
 }
+
+#[test]
+fn default_settings_validation_checks_the_declared_schema() {
+    let importer = CopyImporter;
+    importer
+        .validate_settings(&ImportValidateSettingsRequest {
+            settings: ImporterSettings::empty(),
+        })
+        .expect("settings the empty schema declares");
+
+    let settings = ImporterSettings::new([("unexpected", acacia_binary::Value::Boolean(true))]).unwrap();
+    let error = importer
+        .validate_settings(&ImportValidateSettingsRequest { settings })
+        .unwrap_err();
+    assert_eq!(error.to_string(), "import error: unknown importer setting $.unexpected");
+}
+
+#[test]
+fn materializing_registry_defaults_fills_omitted_optional_settings_of_project_sources() {
+    let schema = ImporterSettingsSchema::new([(
+        "srgb",
+        ImporterSettingField::optional(ImporterSettingField::boolean(true)),
+    )])
+    .unwrap();
+    let catalog = ImporterCatalog::new(vec![
+        ImporterCatalogEntry::new(
+            ImporterDeclaration::new(
+                ImporterMetadata::new("image", "1", "acacia-rendering", ["png"], ImportStage::Source),
+                schema,
+            )
+            .unwrap(),
+            ImporterImplementation::BuiltIn,
+            "test-engine",
+        )
+        .unwrap(),
+    ])
+    .unwrap();
+    let mut registry = registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+
+    assert_eq!(catalog.materialize_registry_defaults(&mut registry).unwrap(), 1);
+    let binding = registry
+        .lookup_by_path("assets/hero.png")
+        .and_then(RegistryEntry::importer)
+        .expect("importer binding");
+    assert_eq!(binding.importer_id(), "image");
+    assert_eq!(
+        binding.settings().get("srgb"),
+        Some(&acacia_binary::Value::Boolean(true))
+    );
+    assert_eq!(catalog.materialize_registry_defaults(&mut registry).unwrap(), 0);
+}
