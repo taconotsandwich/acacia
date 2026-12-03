@@ -1,14 +1,14 @@
 <html><head><style>
-.motion-database-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 6px; }
+.motion-database-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 6px; background-color: var(--bg-panel); }
 .motion-database-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
 .motion-database-new { flex-basis: 0; flex-grow: 1; min-width: 0; }
 .motion-database-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
 .motion-database-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
 .motion-database-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.motion-database-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
-.motion-database-issue { flex-shrink: 0; white-space: pre-wrap; color: #e0a040; font-size: 11px; }
-.motion-database-item { display: flex; flex-direction: column; flex-shrink: 0; border-bottom-width: 1px; border-style: solid; border-color: #343434; padding: 4px 0; }
-.motion-database-heading { flex-shrink: 0; color: #9a9a9a; font-size: 11px; padding-top: 4px; }
+.motion-database-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: 11px; }
+.motion-database-issue { flex-shrink: 0; white-space: pre-wrap; color: var(--warn); font-size: 11px; }
+.motion-database-item { display: flex; flex-direction: column; flex-shrink: 0; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-subpanel); margin-bottom: 4px; padding: 6px; }
+.motion-database-heading { flex-shrink: 0; color: var(--text-2); font-size: 11px; font-weight: 600; padding-top: 4px; }
 </style></head><body>
 <template name="motion-database-bone">
   <div class="motion-database-item" data-item-key="$key">
