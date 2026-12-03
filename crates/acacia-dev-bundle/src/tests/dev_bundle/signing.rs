@@ -107,17 +107,32 @@ fn environment_profile_requires_a_non_ad_hoc_identity() {
 }
 
 #[test]
-fn install_identity_prefers_the_flag_then_environment_then_ad_hoc() {
+fn install_identity_prefers_the_flag_then_the_environment() {
     for (flag, environment, expected) in [
         (Some("flag-identity"), "env-identity", "flag-identity"),
         (Some("-"), "env-identity", "-"),
+        (Some("-"), "", "-"),
         (None, "env-identity", "env-identity"),
-        (None, "", "-"),
-        (None, " \t", "-"),
     ] {
         let overrides = overrides(environment, "ignored-profile");
-        let resolved = MacosPackageOptions::for_install(flag, &overrides);
+        let (resolved, warning) = MacosPackageOptions::for_install(flag, &overrides);
         assert_eq!(resolved.signing_identity, expected);
         assert_eq!(resolved.notarize_profile, None, "install never notarizes");
+        assert_eq!(warning, None, "a chosen identity, ad hoc included, needs no warning");
+    }
+}
+
+#[test]
+fn install_without_an_identity_signs_ad_hoc_with_a_warning() {
+    for environment in [None, Some(""), Some(" \t")] {
+        let overrides = EnvOverrides {
+            codesign_identity: environment.map(str::to_owned),
+            notarize_profile: None,
+        };
+        let (resolved, warning) = MacosPackageOptions::for_install(None, &overrides);
+        assert_eq!(resolved.signing_identity, "-");
+        let warning = warning.unwrap();
+        assert!(warning.contains(EnvOverrides::CODESIGN_IDENTITY), "{warning}");
+        assert!(warning.contains("--signing-identity -"), "{warning}");
     }
 }

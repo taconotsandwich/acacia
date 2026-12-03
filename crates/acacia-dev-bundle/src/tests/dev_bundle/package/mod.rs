@@ -230,6 +230,34 @@ fn an_installed_copy_of_the_staged_app_seals_and_verifies_ad_hoc() {
     );
 }
 
+/// The install's signing check signs a throwaway file with the chosen
+/// identity before the build: ad hoc signs offline, an identity the keychain
+/// lacks is refused by name, and neither leaves the probe behind.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_signing_check_refuses_an_identity_codesign_cannot_use() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let probe = package_root(root).join("signing-check");
+    let ad_hoc = MacosPackageOptions {
+        signing_identity: "-",
+        notarize_profile: None,
+    };
+    check_signing_identity(root, &ad_hoc).unwrap();
+    assert!(!probe.exists());
+
+    let missing = MacosPackageOptions {
+        signing_identity: "Acacia Signing Check Missing Identity",
+        notarize_profile: None,
+    };
+    let error = check_signing_identity(root, &missing).unwrap_err();
+    assert!(
+        error.starts_with("signing identity Acacia Signing Check Missing Identity cannot sign"),
+        "{error}"
+    );
+    assert!(!probe.exists());
+}
+
 /// Linux/CLI packaging is platform-neutral (tar), so it runs on the macOS
 /// test host. Proves the tarball carries real files with their executable
 /// bits under a single top-level versioned directory, with no binary staged

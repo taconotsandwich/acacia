@@ -6,7 +6,9 @@ use std::{
 use acacia_dev_support::{parse_clap, prepare_clap_args};
 
 use crate::{
-    build_bundle, host_target_platform,
+    build_bundle,
+    dev_bundle::package::{self, MacosPackageOptions},
+    host_target_platform,
     target_platform::{BundleTargetPlatform, TargetPlatform},
 };
 
@@ -59,24 +61,31 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
     if layout.installed()?.is_none() && reinstall {
         return Err("Acacia is not installed; run just bundle install first".to_string());
     }
-    let output = build_bundle(vec!["--release".to_string()], overrides.clone())?;
     let root = acacia_dev_support::workspace_root()?;
+    let (signing, warning) = platform
+        .is_macos()
+        .then(|| MacosPackageOptions::for_install(options.signing_identity.as_deref(), &overrides))
+        .unzip();
+    let warning = warning.flatten();
+    if let Some(warning) = &warning {
+        eprintln!("warning: {warning}");
+    }
+    if let Some(signing) = &signing {
+        package::check_signing_identity(&root, signing)?;
+    }
+    let output = build_bundle(vec!["--release".to_string()], overrides.clone())?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
-        if platform.is_macos() {
-            crate::dev_bundle::package::sign_macos_app(
-                &root,
-                staged,
-                &crate::dev_bundle::package::MacosPackageOptions::for_install(
-                    options.signing_identity.as_deref(),
-                    &overrides,
-                ),
-            )?;
+        if let Some(signing) = &signing {
+            package::sign_macos_app(&root, staged, signing)?;
         }
         Ok(())
     })?;
     println!("installed Acacia at {}", layout.payload.display());
     if let Some(command) = command {
         println!("linked {} to its CLI", command.display());
+    }
+    if let Some(warning) = &warning {
+        eprintln!("warning: {warning}");
     }
     Ok(())
 }
@@ -119,7 +128,7 @@ fn print_install_help(command: &str) {
     println!();
     println!("  --prefix <absolute-path>   macOS application directory or Linux install prefix.");
     println!("  --signing-identity <id>    macOS codesign identity; overrides ACACIA_CODESIGN_IDENTITY.");
-    println!("                            Defaults to ad-hoc signing when neither is set.");
+    println!("                            Without one, signs ad hoc with a warning. Checked before the build.");
     println!("  -h, --help                Show this help.");
 }
 

@@ -32,13 +32,27 @@ pub(crate) struct MacosPackageOptions<'a> {
 }
 
 impl<'a> MacosPackageOptions<'a> {
-    pub(crate) fn for_install(signing_identity: Option<&'a str>, overrides: &'a acacia_build::EnvOverrides) -> Self {
-        Self {
-            signing_identity: signing_identity
-                .or_else(|| nonblank(overrides.codesign_identity.as_deref()))
-                .unwrap_or("-"),
+    /// An install signs with the flag's identity, then the environment's, then
+    /// ad hoc. Falling back to ad hoc returns a warning, since an app signed ad
+    /// hoc loses its TCC grants on every reinstall; an explicit `-` does not.
+    pub(crate) fn for_install(
+        signing_identity: Option<&'a str>,
+        overrides: &'a acacia_build::EnvOverrides,
+    ) -> (Self, Option<String>) {
+        let chosen = chosen_identity(signing_identity, overrides);
+        let warning = chosen.is_none().then(|| {
+            format!(
+                "no signing identity, so the app is signed ad hoc and macOS forgets its permissions on every \
+                 reinstall: pass --signing-identity <identity> or set {}; --signing-identity - signs ad hoc \
+                 without this warning",
+                acacia_build::EnvOverrides::CODESIGN_IDENTITY
+            )
+        });
+        let options = Self {
+            signing_identity: chosen.unwrap_or("-"),
             notarize_profile: None,
-        }
+        };
+        (options, warning)
     }
 
     pub(super) fn for_package(
@@ -46,8 +60,10 @@ impl<'a> MacosPackageOptions<'a> {
         notarize_profile: Option<&'a str>,
         overrides: &'a acacia_build::EnvOverrides,
     ) -> Result<Self, String> {
-        let mut options = Self::for_install(signing_identity, overrides);
-        options.notarize_profile = notarize_profile.or_else(|| nonblank(overrides.notarize_profile.as_deref()));
+        let options = Self {
+            signing_identity: chosen_identity(signing_identity, overrides).unwrap_or("-"),
+            notarize_profile: notarize_profile.or_else(|| nonblank(overrides.notarize_profile.as_deref())),
+        };
         if options.notarize_profile.is_some() && options.is_ad_hoc() {
             return Err("--notarize-profile requires a non-ad-hoc --signing-identity".to_string());
         }
@@ -57,6 +73,10 @@ impl<'a> MacosPackageOptions<'a> {
     fn is_ad_hoc(&self) -> bool {
         self.signing_identity == "-"
     }
+}
+
+fn chosen_identity<'a>(flag: Option<&'a str>, overrides: &'a acacia_build::EnvOverrides) -> Option<&'a str> {
+    flag.or_else(|| nonblank(overrides.codesign_identity.as_deref()))
 }
 
 fn nonblank(value: Option<&str>) -> Option<&str> {
@@ -142,6 +162,19 @@ pub(super) fn package_macos_app(root: &Path, app_dir: &Path, options: &MacosPack
 
     println!("signed app: {}", signed_app.display());
     Ok(dmg)
+}
+
+/// Sign a throwaway file with the identity and timestamp flags the app will
+/// be signed with, before anything is built: a missing, ambiguous or locked
+/// identity, or an unreachable timestamp server, fails in seconds instead of
+/// after the build.
+pub(crate) fn check_signing_identity(root: &Path, options: &MacosPackageOptions) -> Result<(), String> {
+    require_tool_in_path("codesign")?;
+    let probe = package_root(root).join("signing-check");
+    write_text_file(&probe, "acacia signing check\n")?;
+    let signed = codesign(root, options, None, &probe);
+    std::fs::remove_file(&probe).map_err(|error| format!("remove {}: {error}", probe.display()))?;
+    signed.map_err(|error| format!("signing identity {} cannot sign: {error}", options.signing_identity))
 }
 
 pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOptions) -> Result<(), String> {
