@@ -275,7 +275,8 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
         let document = store.get(entity).unwrap();
         let style = document.view().style(document.resolve(source.element).unwrap());
         assert_eq!(style.border_color.top.r, 1.0);
-        assert_eq!(style.border_color.top.g, 107.0 / 255.0);
+        let green = f32::from(acacia_editor_theme::ERROR_TEXT.green) / 255.0;
+        assert!((style.border_color.top.g - green).abs() < 0.002);
     }
     type_field(&mut app, entity, &source, "2");
     submit_field(&mut app, entity, source);

@@ -6,9 +6,14 @@ publish = false
 
 [dependencies]
 acacia-core = { path = "../acacia-core", default-features = false }
+acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

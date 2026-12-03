@@ -49,6 +49,23 @@ impl EditorShell {
                 return Some(Ok(()));
             }
         }
+        let palette = {
+            let mut commands = cx.resource_mut::<UiPresentationCommands>();
+            self.palette
+                .handle_event(event, &self.elements, commands.as_deref_mut())
+        };
+        if let Some(result) = palette {
+            if let crate::command_palette::PaletteEvent::Activate(target) = result {
+                self.execute_palette_target(
+                    target,
+                    cx,
+                    session,
+                    Some(acacia_window::WindowId(event.window())),
+                    metrics,
+                );
+            }
+            return Some(Ok(()));
+        }
         if self.inspector.take_picker_build(event, session) {
             return self.command(
                 acacia_ui_api::UiActionId::from_name("build-scripts"),

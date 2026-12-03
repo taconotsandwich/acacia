@@ -70,6 +70,9 @@ impl Inspector {
         );
         let changed = self.target.as_ref().is_some_and(|last| *last != target);
         self.target = Some(target);
+        if changed {
+            self.fields.scrub.clear();
+        }
         let Some(window) = window.filter(|_| changed && text_focused) else {
             return;
         };

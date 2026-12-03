@@ -4,43 +4,46 @@ extern crate acacia_launcher_ui;
 mod delete;
 #[path = "launcher/framework.rs"]
 mod framework;
+#[path = "launcher/inspector.rs"]
+mod inspector;
+#[path = "launcher/keys.rs"]
+mod keys;
+#[path = "launcher/new_project.rs"]
+mod new_project;
+#[path = "launcher/notices.rs"]
+mod notices;
 #[path = "launcher/parity.rs"]
 mod parity;
+#[path = "launcher/progress.rs"]
+mod progress;
+#[path = "launcher/projects.rs"]
+mod projects;
+#[path = "launcher/settings.rs"]
+mod settings;
 
 use acacia_app::App;
-use acacia_core::{Entity, GraphicsBackendPreference};
-use acacia_launcher::{
-    LauncherConfig, LauncherStore,
-    presentation::{LauncherController, ProjectRemoval},
-    template_presets,
-};
-use acacia_launcher_ui::state::{FolderTarget, LauncherState};
+use acacia_core::Entity;
+use acacia_engine_identity::EngineBuildIdentity;
+use acacia_launcher::config::{EditorSession, LauncherConfig};
+use acacia_launcher::presentation::{LauncherController, ProjectRemoval};
+use acacia_launcher::project::template_presets;
+use acacia_launcher::store::LauncherStore;
+use acacia_launcher_ui::state::LauncherState;
 use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowState, Windows};
+use acacia_window::{
+    PRIMARY_WINDOW_ID, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames, WindowMenus, WindowState,
+    Windows,
+};
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
     acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore},
 };
-
-fn document() -> acacia_ui_core::CompiledUiDocument {
-    let markup = include_str!("../../../ui/launcher.html").replace(
-        "<link rel=\"stylesheet\" href=\"launcher.css\">",
-        &format!("<style>{}</style>", include_str!("../../../ui/launcher.css")),
-    );
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/launcher.html");
-    let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
-    let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
-    CompiledUiDocumentLoader
-        .load(&compiled.to_bytes(), &mut LoadContext::new(acacia_core::AssetId::new()))
-        .unwrap()
-}
 
 struct Fixture {
     app: App,
@@ -48,13 +51,34 @@ struct Fixture {
     directory: tempfile::TempDir,
 }
 
+/// The build the fixture launcher says it came from.
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+fn engine(dirty: bool) -> EngineBuildIdentity {
+    EngineBuildIdentity::new("0.4.0".into(), COMMIT.into(), dirty).unwrap()
+}
+
 impl Fixture {
     fn new() -> Self {
+        Self::with(engine(false), &[])
+    }
+
+    /// A launcher from the build `engine`, with this test's process on record
+    /// as the editor of each project in `running`, named as created later.
+    fn with(engine: EngineBuildIdentity, running: &[&str]) -> Self {
         let directory = tempfile::tempdir().unwrap();
+        let projects = directory.path().join("projects");
         let controller = LauncherController::new(
             LauncherStore::at(directory.path().join("user-data")),
             LauncherConfig {
-                project_root: directory.path().join("projects"),
+                active_sessions: running
+                    .iter()
+                    .map(|name| EditorSession {
+                        project_path: projects.join(name),
+                        pid: std::process::id(),
+                    })
+                    .collect(),
+                project_root: projects,
                 ..Default::default()
             },
             None,
@@ -71,14 +95,20 @@ impl Fixture {
         app.add_resource(Windows::from_primary(primary.clone()));
         app.add_resource(primary);
         app.add_resource(WindowCommands::default());
+        app.add_resource(WindowMenus::default());
         app.add_resource(WindowInputFrames::default());
-        app.add_resource(LauncherState::new(controller, template_presets().unwrap()));
+        app.add_resource(acacia_input::InputResource::new());
+        app.add_resource(LauncherState::new(controller, template_presets().unwrap(), engine));
+        NativeScriptHost::expose_resource::<WindowInputFrames>(&mut app).unwrap();
+        NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();
+        NativeScriptHost::expose_resource::<WindowMenus>(&mut app).unwrap();
+        NativeScriptHost::expose_resource::<Windows>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<LauncherState>(&mut app).unwrap();
         NativeScriptHost::wire(&mut app).unwrap();
         PendingScriptFields::register(&mut app.world);
         let handle = Handle::new(acacia_core::AssetId::new());
         assert!(handle.set_loading());
-        assert!(handle.set_loaded(document()));
+        assert!(handle.set_loaded(Self::document()));
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
@@ -115,6 +145,30 @@ impl Fixture {
         fixture
     }
 
+    fn document() -> acacia_ui_core::CompiledUiDocument {
+        let markup = [
+            ("theme.css", include_str!("../../../ui/theme.css")),
+            ("launcher.css", include_str!("../../../ui/launcher.css")),
+        ]
+        .into_iter()
+        .fold(
+            include_str!("../../../ui/launcher.html").to_owned(),
+            |markup, (href, css)| {
+                markup.replace(
+                    &format!("<link rel=\"stylesheet\" href=\"{href}\">"),
+                    &format!("<style>{css}</style>"),
+                )
+            },
+        );
+        let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+        let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/launcher.html");
+        let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
+        let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
+        CompiledUiDocumentLoader
+            .load(&compiled.to_bytes(), &mut LoadContext::new(acacia_core::AssetId::new()))
+            .unwrap()
+    }
+
     fn settle(&mut self) {
         for _ in 0..4 {
             self.app.update();
@@ -129,7 +183,7 @@ impl Fixture {
             .unwrap()
             .document
             .clone();
-        assert!(handle.reload_with(document()));
+        assert!(handle.reload_with(Self::document()));
         self.app
             .world
             .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -189,10 +243,94 @@ impl Fixture {
 
     fn click(&mut self, element: acacia_ui_api::UiElementId) {
         let point = self.center(element);
+        self.click_at(point);
+    }
+
+    /// Press and release the left button at `point` in the window.
+    fn click_at(&mut self, point: [f32; 2]) {
         for buttons in [&["LeftButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();
             frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
+            self.app.update();
+        }
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    fn double_click(&mut self, element: acacia_ui_api::UiElementId) {
+        let point = self.center(element);
+        for buttons in [&["LeftButton"][..], &[][..], &["LeftButton"][..], &[][..]] {
+            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            frames.begin_frame();
+            frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
+            self.app.update();
+        }
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    fn secondary(&mut self, element: acacia_ui_api::UiElementId) {
+        let point = self.center(element);
+        for buttons in [&["RightButton"][..], &[][..]] {
+            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            frames.begin_frame();
+            frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
+            self.app.update();
+        }
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    fn popup_open(&self, id: &str) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        document
+            .resolve(self.element(id))
+            .is_ok_and(|node| document.view().is_open_popup(node))
+    }
+
+    /// Press `key` and let it go with `held` down around it, in one frame, as
+    /// the platform reports a chord. Keys are named as the device names them.
+    fn press(&mut self, held: &[&str], key: &str) {
+        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        let edges = held
+            .iter()
+            .map(|name| (*name, true))
+            .chain([(key, true), (key, false)])
+            .chain(held.iter().rev().map(|name| (*name, false)));
+        for (name, pressed) in edges {
+            frames.ingest(&WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind: WindowEventKind::KeyboardInput {
+                    control_path: format!("Keyboard/{name}"),
+                    pressed,
+                },
+            });
+        }
+        self.app.update();
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    /// Whether keyboard focus is on `element`.
+    fn focused(&self, element: acacia_ui_api::UiElementId) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        document.focused_node.is_some() && document.focused_node == document.resolve(element).ok()
+    }
+
+    /// Switch away from the window and back, as the user does after changing
+    /// projects on disk.
+    fn refocus(&mut self) {
+        for focused in [false, true] {
+            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            frames.begin_frame();
+            frames.ingest(&WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind: WindowEventKind::Focused(focused),
+            });
             self.app.update();
         }
         self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
@@ -232,6 +370,33 @@ impl Fixture {
     fn state(&self) -> impl std::ops::Deref<Target = LauncherState> + '_ {
         self.app.world.resource::<LauncherState>()
     }
+
+    /// Whether `element` is shown.
+    fn shows(&self, element: acacia_ui_api::UiElementId) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        document.is_visible_at(document.resolve(element).unwrap())
+    }
+
+    /// The text of the label or field `element`.
+    fn label(&self, element: acacia_ui_api::UiElementId) -> String {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        acacia_ui_mount::presentation_text(store.get(self.canvas).unwrap(), element).unwrap()
+    }
+
+    fn has_class(&self, element: acacia_ui_api::UiElementId, class: &str) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        let node = document.resolve(element).unwrap();
+        document.view().classes(node).iter().any(|name| name == class)
+    }
+
+    /// Whether `element` is disabled.
+    fn disabled(&self, element: acacia_ui_api::UiElementId) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        document.view().is_disabled(document.resolve(element).unwrap())
+    }
 }
 
 /// The words a tooltip shows.
@@ -254,165 +419,4 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         self.app.shutdown().unwrap();
     }
-}
-
-#[test]
-fn pointer_creation_keeps_failed_drafts_and_selects_created_project() {
-    let mut fixture = Fixture::new();
-    fixture.click(fixture.element("new-project"));
-    assert!(fixture.state().controller.wizard().open);
-    let choices = fixture.state().controller.wizard().rows();
-    fixture.text("project-name", "Invalid Name");
-    fixture.click(fixture.element("create-project"));
-    assert!(!fixture.state().create_error.is_empty());
-    assert_eq!(fixture.state().project_name, "Invalid Name");
-    assert_eq!(fixture.state().controller.wizard().rows(), choices);
-    fixture.text("project-name", "new-project");
-    fixture.click(fixture.element("create-project"));
-    assert!(!fixture.state().controller.wizard().open);
-    assert!(fixture.state().create_error.is_empty());
-    let created = fixture.directory.path().join("projects/new-project");
-    assert!(created.join("acacia.toml").is_file());
-    assert_eq!(fixture.state().controller.selection().unwrap().path, created);
-}
-
-#[test]
-fn folder_picker_result_updates_the_authored_form_and_survives_document_reload() {
-    let mut fixture = Fixture::new();
-    fixture.click(fixture.element("browse-external"));
-    assert!(matches!(fixture.state().folder_request, Some(FolderTarget::External)));
-    assert!(fixture.state().folder_open);
-    let external = fixture.directory.path().join("external");
-    fixture
-        .app
-        .world
-        .resource_mut::<LauncherState>()
-        .folder_result(FolderTarget::External, Some(external.clone()));
-    fixture.settle();
-    fixture.reload_document();
-    let store = fixture.app.world.resource::<UiDocumentStore>();
-    assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element("external-path"))
-            .unwrap(),
-        external.to_str().unwrap()
-    );
-    assert!(!fixture.state().folder_open);
-}
-
-#[test]
-fn filtered_package_actions_keep_their_package_key() {
-    let mut fixture = Fixture::new();
-    fixture.click(fixture.element("new-project"));
-    let row = fixture
-        .state()
-        .controller
-        .wizard()
-        .rows()
-        .into_iter()
-        .find(|row| !row.is_header && row.editable && !row.requested && !row.action.is_empty())
-        .unwrap();
-    fixture.text("package-filter", &row.id);
-    fixture.click(fixture.item("packages", &row.id, "package-toggle"));
-    assert!(
-        fixture
-            .state()
-            .controller
-            .wizard()
-            .rows()
-            .iter()
-            .find(|current| current.id == row.id)
-            .unwrap()
-            .requested
-    );
-    assert_eq!(fixture.state().controller.wizard().filter, row.id);
-}
-
-/// Slint's icon buttons say what they do while the pointer rests on them, and
-/// a package card's button says whether it adds or removes its package.
-#[test]
-fn icon_buttons_say_what_they_do() {
-    let mut fixture = Fixture::new();
-    for (id, words) in [
-        ("refresh", "Refresh project list"),
-        ("browse-root", "Browse for folder"),
-        ("browse-external", "Browse for folder"),
-    ] {
-        assert_eq!(fixture.hint(fixture.element(id)).as_deref(), Some(words), "{id}");
-    }
-    let project = {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
-        let project = state.controller.create("first").unwrap();
-        state.revision += 1;
-        project.path
-    };
-    fixture.settle();
-    fixture.click(fixture.item("projects", project.to_str().unwrap(), "project-card"));
-    for (id, words) in [("reveal", "Reveal in Finder"), ("delete-project", "Delete project")] {
-        assert_eq!(fixture.hint(fixture.element(id)).as_deref(), Some(words), "{id}");
-    }
-    fixture.click(fixture.element("new-project"));
-    let row = fixture
-        .state()
-        .controller
-        .wizard()
-        .rows()
-        .into_iter()
-        .find(|row| !row.is_header && row.editable && row.action == "Add")
-        .unwrap();
-    fixture.text("package-filter", &row.id);
-    let toggle = fixture.item("packages", &row.id, "package-toggle");
-    assert_eq!(fixture.hint(toggle).as_deref(), Some("Add package"));
-    fixture.click(toggle);
-    assert_eq!(fixture.hint(toggle).as_deref(), Some("Remove package"));
-}
-
-#[test]
-fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
-    let mut fixture = Fixture::new();
-    let native = if cfg!(target_os = "macos") { "Metal" } else { "Vulkan" };
-    {
-        let store = fixture.app.world.resource::<UiDocumentStore>();
-        let launcher = store.get(fixture.canvas).unwrap();
-        for (id, label) in [("graphics-native", native), ("graphics-wgpu", "wgpu")] {
-            assert_eq!(
-                acacia_ui_mount::presentation_text(launcher, fixture.element(id)).unwrap(),
-                label
-            );
-        }
-    }
-    assert_eq!(
-        fixture.selected_key("graphics-backend"),
-        Some(acacia_ui_mount::UiSelectionKey::Text("native".into()))
-    );
-
-    fixture.click(fixture.element("graphics-backend"));
-    fixture.click(fixture.element("graphics-wgpu"));
-
-    assert_eq!(
-        fixture.state().controller.graphics_backend(),
-        GraphicsBackendPreference::Wgpu
-    );
-    assert_eq!(
-        fixture.selected_key("graphics-backend"),
-        Some(acacia_ui_mount::UiSelectionKey::Text("wgpu".into()))
-    );
-    let saved = LauncherStore::at(fixture.directory.path().join("user-data"))
-        .load_config()
-        .unwrap();
-    assert_eq!(saved.graphics_backend, GraphicsBackendPreference::Wgpu);
-
-    // The select shows the controller's choice, not only the last click.
-    {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
-        state
-            .controller
-            .change_graphics_backend(GraphicsBackendPreference::Native)
-            .unwrap();
-        state.revision += 1;
-    }
-    fixture.settle();
-    assert_eq!(
-        fixture.selected_key("graphics-backend"),
-        Some(acacia_ui_mount::UiSelectionKey::Text("native".into()))
-    );
 }

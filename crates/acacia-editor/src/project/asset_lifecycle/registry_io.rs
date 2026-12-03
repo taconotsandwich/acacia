@@ -2,7 +2,11 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
-use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
+use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep};
+use acacia_import::{
+    HostPluginRole, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOutcome,
+    ProjectImportService, RegistryValidationMode,
+};
 
 use super::super::EditorProjectError;
 
@@ -58,7 +62,9 @@ pub(crate) enum EditorTargetHeal {
 pub(crate) fn prepare_editor_target(
     service: &ProjectImportService,
     project_dir: &Path,
+    progress: StartupProgress<'_>,
 ) -> Result<EditorTargetHeal, EditorProjectError> {
+    progress(import_step("checking for changed assets"));
     let store = ProjectImportStore::open(project_dir)?;
     let from_baseline = store.is_baseline();
     let had_editor_target = !from_baseline && store.manifest(service.target()).is_some();
@@ -67,7 +73,16 @@ pub(crate) fn prepare_editor_target(
     }
     let had_other_targets = store.has_manifests();
     drop(store);
-    let outcomes = service.import_all()?;
+    progress(import_step(if had_editor_target {
+        "refreshing changed assets"
+    } else if from_baseline {
+        "first import on this machine"
+    } else if had_other_targets {
+        "first import for the editor"
+    } else {
+        "first import"
+    }));
+    let outcomes = import_all_reporting(service, progress)?;
     let imported = outcomes.iter().filter(|outcome| !outcome.is_skipped()).count();
     Ok(if had_editor_target {
         EditorTargetHeal::RefreshedStale { imported }
@@ -78,6 +93,54 @@ pub(crate) fn prepare_editor_target(
     } else {
         EditorTargetHeal::FirstImport { imported }
     })
+}
+
+fn import_step(detail: &str) -> StartupEvent {
+    StartupEvent::Step {
+        step: StartupStep::Import,
+        detail: detail.to_owned(),
+    }
+}
+
+/// Import every asset, reporting each one as it starts and as it finishes.
+fn import_all_reporting(
+    service: &ProjectImportService,
+    progress: StartupProgress<'_>,
+) -> Result<Vec<ImportOutcome>, EditorProjectError> {
+    let mut done = 0;
+    let mut total = None;
+    let mut report = |event: ImportBatchProgress| {
+        let action = match event {
+            ImportBatchProgress::Planned { actions } => {
+                total = Some(actions.len() as u64);
+                return;
+            }
+            ImportBatchProgress::ActionStarted { action } => action,
+            ImportBatchProgress::ActionCompleted {
+                action,
+                completed,
+                total: planned,
+                ..
+            } => {
+                done = completed as u64;
+                total = Some(planned as u64);
+                action
+            }
+            _ => return,
+        };
+        progress(StartupEvent::Item {
+            done,
+            total,
+            label: action.source_path,
+        });
+    };
+    let cancellation = ImportBatchCancellation::new();
+    match service.import_all_with_progress(&cancellation, &mut report)? {
+        ImportBatchCompletion::Published { outcomes, .. } => Ok(outcomes),
+        ImportBatchCompletion::Cancelled => {
+            unreachable!("a fresh import-all cancellation token cannot be cancelled")
+        }
+    }
 }
 
 /// Open the import service the editor reads a project through.

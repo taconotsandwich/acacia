@@ -21,18 +21,67 @@ fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
                 .unwrap()
         };
         assert!(document.element_handle("project-name").is_none());
+        let top_bar = rect("top-bar");
+        assert_eq!(
+            (top_bar.x, top_bar.y, top_bar.width.get(), top_bar.height.get()),
+            (0.0, 0.0, 1280.0, 36.0)
+        );
         let file = rect("menu-file-open");
-        assert_eq!((file.x, file.y, file.height.get()), (0.0, 0.0, 40.0));
+        assert_eq!((file.y, file.height.get()), (6.0, 24.0));
         let edit = rect("menu-edit-open");
         assert_eq!(
             (edit.x, edit.y, edit.height.get()),
-            (file.x + file.width.get() + 10.0, 0.0, 40.0)
+            (file.x + file.width.get() + 2.0, 6.0, 24.0)
         );
         let dock = rect("dock-area");
-        assert_eq!((dock.y, dock.y + dock.height.get()), (40.0, 700.0));
+        assert_eq!(
+            (dock.x, dock.y, dock.width.get(), dock.y + dock.height.get()),
+            (4.0, 40.0, 1272.0, 694.0)
+        );
         let status = rect("status");
-        assert_eq!((status.y, status.height.get()), (700.0, 20.0));
+        assert_eq!((status.y, status.height.get()), (698.0, 22.0));
+        let mode = document.element_handle("status-mode").unwrap();
+        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "EDIT");
     }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn project_switcher_opens_menu_and_routes_return_to_launcher() {
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    let trigger = menus::point(&app, entity, "project-switcher", None);
+    click_at(&mut app, trigger);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let switcher = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("project-switcher").unwrap(),
+        )
+        .unwrap();
+        let menu = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("project-switcher-menu").unwrap(),
+        )
+        .unwrap();
+        let popup = document
+            .resolve(document.element_handle("project-switcher-menu").unwrap())
+            .unwrap();
+        assert!(document.view().is_open_popup(popup));
+        assert_eq!((menu.x, menu.y), (switcher.x, switcher.y + switcher.height.get()));
+    }
+    let back = menus::point(&app, entity, "project-switcher-menu", Some("return-to-launcher"));
+    click_at(&mut app, back);
+    let platform = app.world.resource::<acacia_editor_ui::platform::EditorPlatform>();
+    assert!(matches!(
+        platform.requests.as_slice(),
+        [acacia_editor_ui::platform::PlatformRequest::ReturnToLauncher]
+    ));
+    drop(platform);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -186,6 +235,73 @@ fn panel_text_follows_the_editor_type_scale() {
             )
             .unwrap();
         assert_eq!(document.style(document.resolve(tab).unwrap()).font_size, 11.0);
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn editor_shell_surfaces_use_borderless_tokens_without_legacy_grays() {
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let assert_bg = |selector: &str, token: acacia_editor_theme::Rgba8| {
+            let node = document.dom().query_selector(selector).unwrap();
+            let color = document.style(node).background_color;
+            let expected = [
+                f32::from(token.red) / 255.0,
+                f32::from(token.green) / 255.0,
+                f32::from(token.blue) / 255.0,
+                1.0,
+            ];
+            let actual = [color.r, color.g, color.b, color.a];
+            assert!(
+                actual
+                    .iter()
+                    .zip(expected)
+                    .all(|(channel, want)| (channel - want).abs() < 0.002),
+                "{selector}: expected {expected:?}, got {actual:?}"
+            );
+            node
+        };
+        assert_bg(".panel", acacia_editor_theme::PANEL_BG);
+        let dock_leaf = assert_bg(".dock-leaf", acacia_editor_theme::PANEL_BG);
+        assert_eq!(
+            document.style(dock_leaf).border_width.top.resolve(0.0),
+            0.0,
+            ".dock-leaf border must be zero"
+        );
+        assert_bg(".menu-bar", acacia_editor_theme::HEADER_BG);
+        assert_bg(".status", acacia_editor_theme::STATUS_BG);
+        let legacy: [[u8; 3]; 5] = [
+            [0x0a, 0x0a, 0x0a],
+            [0x11, 0x11, 0x11],
+            [0x34, 0x34, 0x34],
+            [0x50, 0x50, 0x50],
+            [0x00, 0x78, 0xd4],
+        ];
+        for node in 0..document.view().len() as u32 {
+            let style = document.style(node);
+            let mut paints = Vec::new();
+            if style.background_color.a > 0.0 {
+                paints.push(("background", style.background_color));
+            }
+            if style.border_width.top.resolve(0.0) > 0.0 && style.border_color.top.a > 0.0 {
+                paints.push(("border", style.border_color.top));
+            }
+            for (kind, color) in paints {
+                for rgb in legacy {
+                    let expected = rgb.map(|c| f32::from(c) / 255.0);
+                    let matches = [color.r, color.g, color.b]
+                        .iter()
+                        .zip(expected)
+                        .all(|(channel, want)| (channel - want).abs() < 0.002);
+                    assert!(!matches, "node {node} {kind} retained legacy color {rgb:02x?}");
+                }
+            }
+        }
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();

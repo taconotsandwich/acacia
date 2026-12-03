@@ -26,7 +26,7 @@ pub fn reach_first_frame(
     #[cfg(feature = "benchmarks")]
     let adapter_identity = format!("{:?}", gpu.adapter_info());
     let paths = acacia_paths::AcaciaPaths::from_root(state);
-    let prepared = prepare_editor(project, true, None).map_err(|error| error.to_string())?;
+    let prepared = prepare_editor(project, true, None, &|_| {}).map_err(|error| error.to_string())?;
     if let Some(failure) = prepared.failure {
         return Err(failure);
     }

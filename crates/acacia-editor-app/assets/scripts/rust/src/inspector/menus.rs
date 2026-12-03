@@ -1,5 +1,5 @@
 use acacia_editor::{
-    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
+    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel, options},
     session::InspectorNodeAction,
     state::EditorPanelSnapshot,
 };
@@ -12,11 +12,13 @@ use crate::{actions, elements::Elements, menus::model::item};
 
 const COMPONENT: &str = "inspector-component-menu";
 const OVERRIDES: &str = "inspector-overrides-menu";
+const MORE: &str = "inspector-more-menu";
 
 #[derive(Clone)]
 enum Target {
     Component { component: String, script: bool },
     Overrides,
+    More,
 }
 
 #[derive(Clone)]
@@ -28,11 +30,16 @@ struct Captured {
 #[derive(Clone, Default)]
 pub struct Menus {
     target: Option<Captured>,
+    add_component: bool,
 }
 
 impl Menus {
     pub fn cancel(&mut self) {
         self.target = None;
+    }
+
+    pub fn take_add_component(&mut self) -> bool {
+        std::mem::take(&mut self.add_component)
     }
 
     pub fn handle(
@@ -44,42 +51,49 @@ impl Menus {
         commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
         let id = event.authored_id();
-        if event.what() == (UiEventId::Popup, UiEventPhase::End) && matches!(id, COMPONENT | OVERRIDES) {
+        if event.what() == (UiEventId::Popup, UiEventPhase::End) && matches!(id, COMPONENT | OVERRIDES | MORE) {
             self.cancel();
             return Some(Ok(()));
         }
         let snapshot = session.read().snapshot;
-        if panel.target.target_type != "node"
-            || snapshot.inspector_selection_count > 1
-            || snapshot.play_session_state.is_active()
-        {
+        if snapshot.play_session_state.is_active() {
             return None;
         }
-        // As Slint's header, the menu opens from the title, not the chevron.
-        let secondary = id == "field-fold"
-            && event.what() == (UiEventId::Press, UiEventPhase::Start)
-            && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer))
-                if pointer.button == UiPointerButton::Secondary);
-        let (popup, target) = if id == "inspector-overrides"
+        let (popup, target) = if id == "inspector-more"
             && event.what() == (UiEventId::Command, UiEventPhase::End)
-            && snapshot.selected_is_node_instance
+            && panel.target.has_selection
         {
-            (OVERRIDES, Target::Overrides)
-        } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End)) || secondary {
-            let row = panel.rows.iter().find(|row| {
-                Some(row.key.as_str()) == event.item_text_key()
-                    && row.editor_kind == "section-header"
-                    && row.is_removable
-            })?;
-            (
-                COMPONENT,
-                Target::Component {
-                    component: row.component.clone(),
-                    script: row.script,
-                },
-            )
+            (MORE, Target::More)
         } else {
-            return None;
+            if panel.target.target_type != "node" || snapshot.inspector_selection_count > 1 {
+                return None;
+            }
+            // As Slint's header, the menu opens from the title, not the chevron.
+            let secondary = id == "field-fold"
+                && event.what() == (UiEventId::Press, UiEventPhase::Start)
+                && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer))
+                    if pointer.button == UiPointerButton::Secondary);
+            if id == "inspector-overrides"
+                && event.what() == (UiEventId::Command, UiEventPhase::End)
+                && snapshot.selected_is_node_instance
+            {
+                (OVERRIDES, Target::Overrides)
+            } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End)) || secondary {
+                let row = panel.rows.iter().find(|row| {
+                    Some(row.key.as_str()) == event.item_text_key()
+                        && row.editor_kind == "section-header"
+                        && row.is_removable
+                })?;
+                (
+                    COMPONENT,
+                    Target::Component {
+                        component: row.component.clone(),
+                        script: row.script,
+                    },
+                )
+            } else {
+                return None;
+            }
         };
         self.target = Some(Captured {
             stamp: panel.target.stamp.clone(),
@@ -137,6 +151,38 @@ impl Menus {
                     item("inspector-unpack", "Unpack Instance", enabled, None, true),
                 ]
             }
+            Target::More if popup == MORE => {
+                let base_enabled = target.stamp == panel.target.stamp
+                    && panel.target.has_selection
+                    && !snapshot.play_session_state.is_active();
+                let mut entries = vec![
+                    check_item(
+                        "inspector-more-lock",
+                        "Lock Inspector",
+                        base_enabled,
+                        snapshot.inspector_locked,
+                    ),
+                    check_item(
+                        "inspector-more-debug",
+                        "Debug Inspector",
+                        base_enabled,
+                        snapshot.inspector_debug,
+                    ),
+                ];
+                if panel.target.target_type == "node" && snapshot.inspector_selection_count <= 1 {
+                    let can_add = !options::component_options(snapshot, "").is_empty()
+                        || options::component_picker_needs_build(snapshot);
+                    entries.push(WindowMenuEntry::Separator);
+                    entries.push(item(
+                        "inspector-more-add-component",
+                        "Add Component…",
+                        base_enabled && can_add,
+                        None,
+                        true,
+                    ));
+                }
+                entries
+            }
             _ => return None,
         };
         Some(WindowMenu::new(popup, "Inspector", entries))
@@ -147,6 +193,7 @@ impl Menus {
         let popup = match self.target.as_ref().map(|target| &target.target) {
             Some(Target::Component { .. }) => COMPONENT,
             Some(Target::Overrides) => OVERRIDES,
+            Some(Target::More) => MORE,
             None => return Err("The inspector menu has no target.".into()),
         };
         let enabled = self.menu(&snapshot, popup).is_some_and(|menu| {
@@ -157,6 +204,29 @@ impl Menus {
         let target = self.target.take().unwrap();
         if !enabled {
             return Err("The inspector target changed; the menu action was discarded.".into());
+        }
+        if matches!(target.target, Target::More) {
+            return match command {
+                "inspector-more-lock" => {
+                    let locked = !snapshot.inspector_locked;
+                    session
+                        .command(move |session| session.set_inspector_locked(locked))
+                        .map(actions::result)
+                        .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+                }
+                "inspector-more-debug" => {
+                    let debug = !snapshot.inspector_debug;
+                    session
+                        .command(move |session| session.set_inspector_debug(debug))
+                        .map(actions::result)
+                        .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+                }
+                "inspector-more-add-component" => {
+                    self.add_component = true;
+                    Ok(())
+                }
+                _ => unreachable!("validated inspector menu command"),
+            };
         }
         let command = command.to_owned();
         session
@@ -193,4 +263,12 @@ impl Menus {
             .map(actions::result)
             .unwrap_or_else(|| Err("Editor session has stopped.".into()))
     }
+}
+
+fn check_item(id: &str, label: &str, enabled: bool, checked: bool) -> WindowMenuEntry {
+    let mut entry = item(id, label, enabled, None, true);
+    if let WindowMenuEntry::Item(menu_item) = &mut entry {
+        menu_item.checked = Some(checked);
+    }
+    entry
 }

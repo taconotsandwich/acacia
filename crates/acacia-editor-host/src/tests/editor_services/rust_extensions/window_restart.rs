@@ -26,7 +26,7 @@ fn restart(placement: bool) {
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
     let first = services(&fixture, &paths);
-    first.initialize_extensions(true).unwrap();
+    first.initialize_extensions(true, &|_| {}).unwrap();
     first.dock().borrow_mut().open_or_select_panel("fixture.window");
     first.sync_extension_windows();
     first.execute_extension_command("menu:Fixture/New Window").unwrap();
@@ -63,7 +63,7 @@ fn restart(placement: bool) {
     std::fs::write(fixture.project.path().join("window-control"), "startup-open").unwrap();
     let start = fixture.calls().len();
     let second = services(&fixture, &paths);
-    second.initialize_extensions(true).unwrap();
+    second.initialize_extensions(true, &|_| {}).unwrap();
     second.sync_extension_windows();
     let calls = fixture.calls();
     let restarted = &calls[start..];
@@ -147,7 +147,7 @@ fn mixed_providers_report_a_bad_shared_state_file_only_once() {
     let mut logs = crate::logs::LogService::new(receiver);
     let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
     let _subscriber = tracing::subscriber::set_default(subscriber);
-    session.initialize_extensions(true).unwrap();
+    session.initialize_extensions(true, &|_| {}).unwrap();
     logs.drain_into(&mut session.session().borrow_mut(), 1024);
     let snapshot = session.session().borrow().snapshot();
     let reports: Vec<_> = snapshot

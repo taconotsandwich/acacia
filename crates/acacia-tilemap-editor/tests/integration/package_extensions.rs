@@ -64,7 +64,7 @@ fn changing_enabled_packages_reloads_their_editor_surfaces() {
     let (mut session, _) = EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
     set_enabled(&mut session, &["acacia-ui"]);
     let services = services_for_session(session);
-    services.initialize_extensions(true).unwrap();
+    services.initialize_extensions(true, &|_| {}).unwrap();
     let thumbnails = ThumbnailCache::new(|image| image);
     assert_eq!(tilemap_surfaces(&services), (false, false));
 

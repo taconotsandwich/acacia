@@ -1,6 +1,10 @@
 use std::collections::BTreeSet;
 
-use super::{COLOR_TOKENS, CONTENT_INSET, LENGTH_TOKENS, STRING_TOKENS, TEXT_COLUMN};
+use super::{
+    ACCENT, COLOR_TOKENS, CONTENT_INSET, CONTROL_IDLE_BG, CONTROL_RADIUS, DROP_HIGHLIGHT, FIELD_BG, HEADER_BG,
+    HOVER_BG, LENGTH_TOKENS, PACKAGE_BASE_CSS, PANEL_BG, PANEL_RADIUS, POPUP_BG, RAISED_ACTIVE_BG, RAISED_HOVER_BG,
+    Rgba8, STRING_TOKENS, SUBPANEL_BG, TEXT_COLUMN, THEME_CSS, WINDOW_BG,
+};
 
 fn token_names() -> impl Iterator<Item = &'static str> {
     COLOR_TOKENS
@@ -48,4 +52,70 @@ fn token_arrays_are_non_empty() {
 #[test]
 fn text_column_is_derived_from_content_inset() {
     assert_eq!(TEXT_COLUMN, CONTENT_INSET + 10.0);
+}
+
+#[test]
+fn stepped_surfaces_and_radii_match_borderless_hierarchy() {
+    let ramp = [
+        ("window", WINDOW_BG),
+        ("field", FIELD_BG),
+        ("panel", PANEL_BG),
+        ("header", HEADER_BG),
+        ("popup", POPUP_BG),
+        ("subpanel", SUBPANEL_BG),
+        ("hover", HOVER_BG),
+        ("control-idle", CONTROL_IDLE_BG),
+    ];
+    for pair in ramp.windows(2) {
+        let (low_name, low) = pair[0];
+        let (high_name, high) = pair[1];
+        assert!(
+            low.red <= high.red,
+            "{low_name} ({}) must not be brighter than {high_name} ({})",
+            low.red,
+            high.red
+        );
+    }
+    assert_eq!(std::hint::black_box(PANEL_RADIUS), 8.0);
+    assert_eq!(std::hint::black_box(CONTROL_RADIUS), 4.0);
+    assert!(f32::from(std::hint::black_box(DROP_HIGHLIGHT).red) / 255.0 > 0.5);
+}
+
+#[test]
+fn theme_and_package_stylesheets_use_valid_root_and_tokens() {
+    let base = std::hint::black_box(PACKAGE_BASE_CSS);
+    assert!(base.starts_with(THEME_CSS));
+    for unsupported in [":root", ":is(", "-webkit-"] {
+        assert!(!base.contains(unsupported), "unsupported selector `{unsupported}`");
+    }
+    let accent_hex = format!("#{:02x}{:02x}{:02x}", ACCENT.red, ACCENT.green, ACCENT.blue);
+    assert!(THEME_CSS.contains(&accent_hex), "missing {accent_hex} in THEME_CSS");
+}
+
+#[test]
+fn borderless_luminance_ramp_and_no_legacy_monochrome_hexes() {
+    let luma = |color: Rgba8| u16::from(color.red) + u16::from(color.green) + u16::from(color.blue);
+    let ramp = [
+        ("window", WINDOW_BG),
+        ("field", FIELD_BG),
+        ("panel", PANEL_BG),
+        ("subpanel", SUBPANEL_BG),
+        ("control-idle", CONTROL_IDLE_BG),
+        ("raised-hover", RAISED_HOVER_BG),
+        ("raised-active", RAISED_ACTIVE_BG),
+    ];
+    for pair in ramp.windows(2) {
+        let (low_name, low) = pair[0];
+        let (high_name, high) = pair[1];
+        assert!(luma(low) < luma(high), "{low_name} must be darker than {high_name}");
+    }
+    for (name, color) in COLOR_TOKENS {
+        assert!(color.alpha > 0, "{name} must not have zero alpha");
+    }
+    let lowered_theme = THEME_CSS.to_ascii_lowercase();
+    let lowered_base = PACKAGE_BASE_CSS.to_ascii_lowercase();
+    for legacy in ["#0a0a0a", "#111111", "#343434", "#505050", "#0078d4"] {
+        assert!(!lowered_theme.contains(legacy), "THEME_CSS retained {legacy}");
+        assert!(!lowered_base.contains(legacy), "PACKAGE_BASE_CSS retained {legacy}");
+    }
 }

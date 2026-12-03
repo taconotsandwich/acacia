@@ -28,6 +28,7 @@ mod browser;
 mod build;
 pub mod collection_elements;
 mod combo;
+mod command_palette;
 mod component_guis;
 mod component_icons;
 pub mod dock;
@@ -115,6 +116,7 @@ pub struct EditorShell {
     profiler: profiler::Profiler,
     notifications: notifications::Notifications,
     menus: menus::Menus,
+    palette: command_palette::CommandPalette,
     native_context: Option<native_context::NativeContext>,
     native_menus: bool,
     pending_native_context: Option<UiActionEvent>,
@@ -194,6 +196,9 @@ impl Update for EditorShell {
             .is_some_and(|snapshot| self.inspector.observe(&snapshot, &self.elements));
         changed |= cx
             .resource::<UiPresentationSnapshot>()
+            .is_some_and(|snapshot| self.palette.observe(&snapshot, &self.elements));
+        changed |= cx
+            .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.hierarchy.icons.observe(&snapshot, self.elements.get("hierarchy")));
         let mut cancel_dock = false;
         if let (Some(snapshot), Some(frames)) = (
@@ -250,11 +255,22 @@ impl Update for EditorShell {
         let now = cx.elapsed();
         let events: Vec<_> = cx.events::<UiActionEvent>().iter().cloned().collect();
         self.dock.begin_frame();
+        let prev_action = self.last_action;
+        self.menus.begin_events(canvas, prev_action, &events, &self.elements);
         for event in &events {
             if event.canvas != canvas || event.sequence() <= self.last_action {
                 continue;
             }
             self.last_action = event.sequence();
+            if self.menus.dismissed_click_away() && !menus::Menus::is_bar_trigger(event) {
+                if event.what().0 == acacia_ui_api::UiEventId::Popup
+                    && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>()
+                {
+                    self.menus.observe(event, &self.elements, &mut commands, now);
+                }
+                changed = true;
+                continue;
+            }
             let committed = self.inspector.commit_before_press(event, &session);
             changed |= committed.is_some();
             self.notifications.report(now, committed.unwrap_or(Ok(())));
@@ -455,9 +471,39 @@ impl Update for EditorShell {
                 continue;
             }
         }
+        self.menus.finish_events(canvas, prev_action, &events);
+        if let Some(window) = window
+            && self.palette.is_open()
+        {
+            let presses = cx
+                .resource::<WindowInputFrames>()
+                .and_then(|frames| {
+                    let frame = frames.get(window)?;
+                    (frame.focused() && !frame.focus_lost()).then(|| frame.key_presses().to_vec())
+                })
+                .unwrap_or_default();
+            if !presses.is_empty() {
+                let focused = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+                    snapshot
+                        .documents()
+                        .iter()
+                        .find(|document| document.canvas == canvas)
+                        .and_then(|document| document.focused.get())
+                });
+                let target = cx.resource_mut::<UiPresentationCommands>().and_then(|mut commands| {
+                    self.palette
+                        .handle_keys(window, &presses, focused, &self.elements, &mut commands)
+                });
+                if let Some(target) = target {
+                    self.execute_palette_target(target, cx, &session, Some(window), metrics);
+                    changed = true;
+                }
+            }
+        }
         let modal_open = cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            || self.palette.is_open()
             || self.inspector.picker_open();
         if modal_open {
             self.pending_native_context = None;

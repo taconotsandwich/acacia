@@ -1,41 +1,41 @@
 <html><head><link rel="ui-component" href="tooltip.html"><link rel="ui-component" href="transport.html"><style>
-.game-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px 1px 8px; gap: 6px; border-width: 0 0 1px 0; border-style: solid; border-color: #343434; background-color: #111111; }
-.game-combo { display: flex; flex-direction: row; align-items: center; width: 168px; height: 22px; flex-shrink: 0; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; font-size: 11px; text-align: left; cursor: pointer; pointer-events: auto; }
+.game-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px 1px 8px; gap: 6px; border-width: 0 0 1px 0; border-style: solid; border-color: transparent; background-color: var(--bg-header, #21232b); }
+.game-combo { display: flex; flex-direction: row; align-items: center; width: 168px; height: 22px; flex-shrink: 0; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-style: solid; border-color: transparent; border-radius: var(--r-sm, 4px); background-color: var(--bg-inset, #13141a); color: var(--text, #ececf2); font-size: 11px; text-align: left; cursor: pointer; pointer-events: auto; }
 .game-combo > * { pointer-events: none; }
 .game-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .game-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
-.game-combo:hover { border-color: #ffffff; background-color: #0c0c0c; }
-.game-combo:active { background-color: #2b2b2b; }
-.game-combo.picker-open { border-color: #343434; }
+.game-combo:hover { border-color: var(--accent, #6e94cc); background-color: var(--bg-hover, #282a35); }
+.game-combo:active { background-color: var(--bg-raised-active, #444959); }
+.game-combo.picker-open { border-color: var(--accent, #6e94cc); }
 .game-combo.picker-open .tooltip { visibility: hidden; }
 .game-toolbar .game-scale { width: 84px; height: 22px; flex-shrink: 0; }
 .game-toolbar .game-scale-label { width: 42px; height: 22px; padding: 0; font-size: 11px; }
-.game-separator { align-self: flex-start; width: 1px; height: 16px; flex-shrink: 0; background-color: #343434; }
-#game-cursor-hint { flex-shrink: 0; height: 22px; align-content: center; white-space: nowrap; color: #9a9a9a; font-size: 11px; pointer-events: none; }
+.game-separator { align-self: flex-start; width: 1px; height: 16px; flex-shrink: 0; background-color: var(--hairline, #2a2c36); }
+#game-cursor-hint { flex-shrink: 0; height: 22px; align-content: center; white-space: nowrap; color: var(--text-2, #a8a5b2); font-size: 11px; pointer-events: none; }
 .game-status { position: relative; flex-grow: 1; min-width: 0; height: 22px; }
-#game-camera-status { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; font-size: 11px; pointer-events: none; }
-.game-stage { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #000000; }
+#game-camera-status { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-2, #a8a5b2); font-size: 11px; pointer-events: none; }
+.game-stage { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #08090d; }
 .game-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-shrink: 0; overflow: hidden; }
-.game-frame-border { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-width: 1px; border-style: solid; border-color: #505050; pointer-events: none; }
-#game-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: #9a9a9a; font-size: 12px; pointer-events: none; }
-.game-stats { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; max-width: 460px; height: 30px; padding: 0 7px; border-width: 1px; border-style: solid; border-color: #343434; background-color: #000000cc; font-size: 11px; pointer-events: none; }
+.game-frame-border { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-width: 1px; border-style: solid; border-color: var(--border-loud, #424554); pointer-events: none; }
+#game-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: var(--text-2, #a8a5b2); font-size: 12px; pointer-events: none; }
+.game-stats { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; max-width: 460px; height: 30px; padding: 0 8px; border-width: 0; border-radius: var(--r-md, 6px); background-color: rgba(26, 27, 34, 0.90); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44); font-size: 11px; pointer-events: none; }
 .game-stats label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .game-stats label:first-child { flex-grow: 1; }
-.game-stats label:last-child { flex-shrink: 0; color: #9a9a9a; text-align: right; }
-.game-profile-popup { position: relative; padding: 0; border-width: 1px; border-style: solid; border-color: #505050; background-color: #070707; overflow: hidden; }
-#game-profile-options { position: absolute; left: -1px; top: -1px; right: -1px; bottom: -1px; display: flex; flex-direction: column; overflow-y: auto; }
-.game-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 3px; background-color: transparent; color: #eeeeee; font-size: 11px; text-align: left; cursor: pointer; pointer-events: auto; }
+.game-stats label:last-child { flex-shrink: 0; color: var(--text-2, #a8a5b2); text-align: right; }
+.game-profile-popup { position: relative; padding: 1px 0; border-width: 0; border-radius: var(--r-lg, 8px); background-color: var(--bg-overlay, #22242d); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56); overflow: hidden; }
+#game-profile-options { position: absolute; left: 0; top: 1px; right: 0; bottom: 1px; display: flex; flex-direction: column; overflow-y: auto; }
+.game-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 3px; background-color: transparent; color: var(--text, #ececf2); font-size: 11px; text-align: left; cursor: pointer; pointer-events: auto; }
 .game-option > * { pointer-events: none; }
 .game-option label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
-.game-option.current { background-color: #202020; font-weight: 700; }
-.game-option:hover { background-color: #181818; }
-.game-option:active { background-color: #2b2b2b; }
-.game-option:disabled { color: #838383; cursor: default; }
-.game-custom { width: 300px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-width: 1px; border-style: solid; border-color: #505050; background-color: #111111; font-size: 11px; }
+.game-option.current { background-color: var(--bg-selected, #2b3344); font-weight: 700; }
+.game-option:hover { background-color: var(--bg-hover, #282a35); }
+.game-option:active { background-color: var(--bg-raised-active, #444959); }
+.game-option:disabled { color: var(--text-3, #6f6c7a); cursor: default; }
+.game-custom { width: 300px; padding: 10px; display: flex; flex-direction: column; gap: 6px; border-width: 0; border-radius: var(--r-xl, 10px); background-color: var(--bg-panel, #1a1b22); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56); font-size: 11px; }
 .game-custom-row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 22px; }
 .game-custom-row > label { width: 58px; flex-shrink: 0; }
-.game-custom-row input:not([type="checkbox"]) { flex-grow: 1; min-width: 0; height: 22px; background-color: #0c0c0c; border-width: 1px; border-style: solid; border-color: #343434; }
-.game-custom-error { color: #f08080; min-height: 28px; }
+.game-custom-row input:not([type="checkbox"]) { flex-grow: 1; min-width: 0; height: 22px; background-color: var(--bg-inset, #13141a); border-width: 1px; border-style: solid; border-color: transparent; border-radius: var(--r-sm, 4px); }
+.game-custom-error { color: var(--danger, #ff6369); min-height: 28px; }
 </style></head><body>
 <template name="game-profile-option">
   <button id="game-profile-option" class="game-option" data-action="game-profile-option" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><label data-bind-text="$item.label"></label></button>

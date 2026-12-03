@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use acacia_editor::{host::EditorHost, recent::LauncherService, session::EditorSession, state::ConsoleEntry};
+use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep};
 use acacia_paths::AcaciaPaths;
 
-use crate::project_init::{empty_editor, open_project};
+use crate::project_init::{empty_editor, open_project_with_progress};
 use crate::project_packages::validate_startup_editor_package_support;
 
 pub mod paths;
@@ -24,15 +25,19 @@ pub struct PreparedEditor {
 /// The session keeps its recent projects in `user_paths`, the folders the
 /// editor keeps across projects, and the startup project is registered there.
 /// Without them the session keeps no recent projects.
+///
+/// The packages, project, import and world steps of the start are reported to
+/// `progress` as they begin.
 pub fn prepare_editor(
     project: &Path,
     strict: bool,
     user_paths: Option<&AcaciaPaths>,
+    progress: StartupProgress<'_>,
 ) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
     let launcher = user_paths
         .map(|paths| LauncherService::with_recents_path(paths.editor_recents_file()))
         .unwrap_or_default();
-    match prepare_project(project, launcher.clone()) {
+    match prepare_project(project, launcher.clone(), progress) {
         Ok(editor) => Ok(editor),
         Err(error) if strict => Err(error),
         Err(error) => {
@@ -52,9 +57,17 @@ pub fn prepare_editor(
     }
 }
 
-fn prepare_project(project: &Path, launcher: LauncherService) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
+fn prepare_project(
+    project: &Path,
+    launcher: LauncherService,
+    progress: StartupProgress<'_>,
+) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
+    progress(StartupEvent::Step {
+        step: StartupStep::Packages,
+        detail: String::new(),
+    });
     validate_startup_editor_package_support(project).map_err(std::io::Error::other)?;
-    let (host, session) = open_project(project)?;
+    let (host, session) = open_project_with_progress(project, progress)?;
     let mut session = session.with_launcher(launcher);
     let project_path = session.project_path().to_owned();
     if let Err(error) = session.register_existing_project(&project_path) {

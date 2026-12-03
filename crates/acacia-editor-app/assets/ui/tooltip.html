@@ -1,12 +1,12 @@
 <html><head><style>
 .tooltip { pointer-events: none; padding: 0; font-weight: 400; }
-.tooltip .tooltip-bubble { position: relative; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; height: 24px; max-width: 260px; padding: 0 7px; border-width: 1px; border-style: solid; border-color: #505050; border-radius: 2px; background-color: #050505ee; }
+.tooltip .tooltip-bubble { position: relative; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; height: 24px; max-width: 260px; padding: 0 8px; border-width: 0; border-radius: 6px; background-color: var(--bg-overlay, #22242d); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44); }
 .tooltip .tooltip-size { visibility: hidden; min-width: 0; padding: 0; overflow: hidden; white-space: nowrap; font-size: 11px; }
-.tooltip .tooltip-text { position: absolute; left: 5px; right: 5px; top: 0; bottom: 0; padding: 0; line-height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: #eeeeee; font-size: 11px; }
-.tooltip .tooltip-caret { position: absolute; top: -8px; left: 50%; margin-left: -6px; box-sizing: border-box; width: 12px; height: 7px; border-width: 0 0 1px 0; border-style: solid; border-color: #505050; }
-.tooltip .tooltip-caret-cut { position: absolute; left: 0; top: -1px; width: 12px; height: 7px; overflow: hidden; }
-.tooltip .tooltip-caret-fill { position: absolute; left: 0; top: 2px; box-sizing: border-box; width: 12px; height: 12px; border-width: 1.19px; border-style: solid; border-color: #505050; background-color: #050505ee; transform: scale(0.7847, 0.9155) rotate(45deg); }
-.tooltip.above .tooltip-caret { top: 23px; border-width: 1px 0 0 0; border-style: solid; }
+.tooltip .tooltip-text { position: absolute; left: 6px; right: 6px; top: 0; bottom: 0; padding: 0; line-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: var(--text, #ececf2); font-size: 11px; }
+.tooltip .tooltip-caret { position: absolute; top: -7px; left: 50%; margin-left: -6px; box-sizing: border-box; width: 12px; height: 7px; }
+.tooltip .tooltip-caret-cut { position: absolute; left: 0; top: 0; width: 12px; height: 7px; overflow: hidden; }
+.tooltip .tooltip-caret-fill { position: absolute; left: 0; top: 2px; box-sizing: border-box; width: 12px; height: 12px; border-width: 0; background-color: var(--bg-overlay, #22242d); transform: scale(0.7847, 0.9155) rotate(45deg); }
+.tooltip.above .tooltip-caret { top: 24px; }
 .tooltip.above .tooltip-caret-cut { top: 0; }
 .tooltip.above .tooltip-caret-fill { top: -7px; }
 </style></head><body>

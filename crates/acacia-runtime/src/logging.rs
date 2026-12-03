@@ -33,8 +33,13 @@ pub fn init_logging() {
     not(all(feature = "tracing-max-off", not(debug_assertions)))
 ))]
 pub fn init_logging() {
+    use std::io::IsTerminal;
     use tracing_subscriber::util::SubscriberInitExt;
-    let subscriber = with_boot_filter!(tracing_subscriber::fmt()).finish();
+    // Colour only a terminal: output sent to a file or a pipe, such as the
+    // log the launcher keeps for each editor it starts, is read as text.
+    let subscriber = with_boot_filter!(tracing_subscriber::fmt())
+        .with_ansi(std::io::stdout().is_terminal())
+        .finish();
     #[cfg(feature = "application")]
     let subscriber = {
         use tracing_subscriber::layer::SubscriberExt;

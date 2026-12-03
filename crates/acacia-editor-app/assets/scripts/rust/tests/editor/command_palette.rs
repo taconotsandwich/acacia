@@ -1,0 +1,169 @@
+use super::*;
+use acacia_editor_ui::dock::{DockAction, EditorDock};
+
+fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    acacia_ui_mount::presentation_visible(document, document.element_handle("command-palette-backdrop").unwrap())
+        .unwrap()
+}
+
+fn input_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UiActionSource {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let input = document.element_handle("command-palette-input").unwrap();
+    acacia_ui_mount::UiActionSource::new(document, document.resolve(input).unwrap())
+}
+
+fn selected_key(app: &App, entity: acacia_core::Entity) -> Option<String> {
+    activity::rows(app, entity, "command-palette-results")
+        .into_iter()
+        .find(|row| {
+            row.field(acacia_ui_api::UiCollectionFieldId::from_name("palette-state"))
+                .and_then(acacia_ui_mount::UiBindingValue::as_text)
+                == Some("selected")
+        })
+        .map(|row| format!("{:?}", row.key))
+}
+
+#[test]
+fn command_palette_opens_via_trigger_and_shortcut_and_dismisses_cleanly() {
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    assert!(!is_open(&app, entity));
+
+    let trigger = menus::point(&app, entity, "command-palette-trigger", None);
+    click_at(&mut app, trigger);
+    assert!(is_open(&app, entity));
+    let input = input_source(&app, entity);
+    assert_eq!(menu_keys::focused(&app, entity), Some(input.node));
+
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    assert!(!is_open(&app, entity));
+
+    viewport::keys(
+        &mut app,
+        &[
+            (PRIMARY_MODIFIER, true),
+            ("KeyK", true),
+            ("KeyK", false),
+            (PRIMARY_MODIFIER, false),
+        ],
+    );
+    assert!(is_open(&app, entity));
+    let scrim = asset_browser::rect(&app, entity, "command-palette-backdrop", None);
+    click_at(&mut app, [scrim.x + 8.0, scrim.y + 8.0]);
+    assert!(!is_open(&app, entity));
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
+    let (mut app, thread, entity) = fixture();
+    let (first, second) = thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+            let first = session.snapshot().selected_node_id;
+            assert!(session.rename_node(&first, "BeaconAnchor").is_success());
+            assert!(session.create_node().is_success());
+            let second = session.snapshot().selected_node_id;
+            assert!(session.rename_node(&second, "CameraRig").is_success());
+            (first, second)
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    assert_eq!(thread.handle().read().snapshot.selected_node_id, second);
+
+    let trigger = menus::point(&app, entity, "command-palette-trigger", None);
+    click_at(&mut app, trigger);
+    let source = input_source(&app, entity);
+    type_field(&mut app, entity, &source, "BeaconAnchor");
+    assert_eq!(
+        selected_key(&app, entity),
+        Some(format!(
+            "{:?}",
+            acacia_ui_mount::UiSelectionKey::Text(format!("node:{first}"))
+        ))
+    );
+    submit_field(&mut app, entity, source);
+    assert!(!is_open(&app, entity));
+    assert_eq!(thread.handle().read().snapshot.selected_node_id, first);
+
+    viewport::keys(
+        &mut app,
+        &[
+            (PRIMARY_MODIFIER, true),
+            ("KeyK", true),
+            ("KeyK", false),
+            (PRIMARY_MODIFIER, false),
+        ],
+    );
+    assert!(is_open(&app, entity));
+    let initial = selected_key(&app, entity);
+    viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);
+    assert_ne!(selected_key(&app, entity), initial);
+    viewport::keys(&mut app, &[("ArrowUp", true), ("ArrowUp", false)]);
+    assert_eq!(selected_key(&app, entity), initial);
+
+    let source = input_source(&app, entity);
+    type_field(&mut app, entity, &source, "Game View");
+    let _ = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
+    submit_field(&mut app, entity, source);
+    assert!(!is_open(&app, entity));
+    let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
+    assert!(
+        requests
+            .iter()
+            .any(|request| matches!(&request.action, DockAction::Select(panel) if panel == "game-view")),
+        "expected DockAction::Select(game-view) among {} requests",
+        requests.len()
+    );
+
+    click_at(&mut app, trigger);
+    let source = input_source(&app, entity);
+    type_field(&mut app, entity, &source, "unmatched_palette_query_xyz");
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert!(
+            acacia_ui_mount::presentation_visible(document, document.element_handle("command-palette-empty").unwrap())
+                .unwrap()
+        );
+        assert!(
+            !acacia_ui_mount::presentation_visible(
+                document,
+                document.element_handle("command-palette-results").unwrap(),
+            )
+            .unwrap()
+        );
+    }
+    type_field(&mut app, entity, &source, "Project Settings");
+    let row = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let list = document.element_handle("command-palette-results").unwrap();
+        let entry = document
+            .collection_item_handle(
+                list,
+                &acacia_ui_mount::UiSelectionKey::Text("cmd:project-settings".into()),
+                "command-palette-row",
+            )
+            .unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, entry).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
+    };
+    click_at(&mut app, row);
+    assert!(!is_open(&app, entity));
+    assert!(
+        !thread.handle().read().snapshot.selected_asset_id.is_empty()
+            || thread.handle().read().snapshot.selected_node_id.is_empty(),
+        "activating Project Settings clears world node selection"
+    );
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

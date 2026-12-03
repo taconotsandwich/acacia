@@ -13,10 +13,10 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
     std::fs::create_dir_all(&images).unwrap();
     write(&images.join("current.json"), "invalid previous publication");
 
-    let prepared = crate::startup::prepare_editor(project.path(), false, None).unwrap();
+    let prepared = crate::startup::prepare_editor(project.path(), false, None, &|_| {}).unwrap();
     assert!(prepared.failure.is_none());
     let services = crate::editor_services::fixture::services_for_session(prepared.session);
-    services.initialize_extensions(false).unwrap();
+    services.initialize_extensions(false, &|_| {}).unwrap();
     assert!(
         services
             .session()

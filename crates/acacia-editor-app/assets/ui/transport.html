@@ -1,9 +1,10 @@
 <html><head><link rel="ui-component" href="tooltip.html"><style>
-.transport { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: row; gap: 1px; padding: 1px; border-width: 1px; border-style: solid; border-color: #343434; border-radius: 4px; background-color: #111111; pointer-events: none; }
-.transport button { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: 2px; background-color: transparent; cursor: pointer; pointer-events: auto; }
-.transport button:hover { background-color: #181818; }
-.transport button:active, .transport button.active { background-color: #2b2b2b; }
-.transport button:disabled { background-color: transparent; cursor: default; }
+.transport { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: row; gap: 1px; padding: 2px; border-width: 0; border-radius: var(--r-md, 6px); background-color: rgba(26, 27, 34, 0.94); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44); pointer-events: none; }
+.transport button { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-sm, 4px); background-color: transparent; cursor: pointer; pointer-events: auto; }
+.transport button:hover { background-color: var(--bg-hover, #282a35); }
+.transport button:active, .transport button.active { background-color: var(--bg-selected, #2b3344); box-shadow: inset 0 -2px 0 var(--accent, #6e94cc); }
+.transport button[data-action="stop"].active { background-color: rgba(224, 192, 144, 0.20); box-shadow: inset 0 -2px 0 var(--accent-gold, #e0c090); }
+.transport button:disabled { background-color: transparent; box-shadow: none; cursor: default; }
 .transport img { width: 16px; height: 16px; pointer-events: none; }
 </style></head><body>
 <ui-component name="transport-pill">

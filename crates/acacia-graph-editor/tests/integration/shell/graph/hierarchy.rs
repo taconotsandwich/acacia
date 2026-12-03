@@ -165,6 +165,8 @@ struct HierarchyFixture {
     nodes: Nodes,
 }
 
+const REGION_PAN: [f32; 2] = [-200.0, -230.0];
+
 fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> HierarchyFixture {
     let a = node(STATE, [0.0, 0.0], None, None);
     let b = node(STATE, [420.0, 0.0], None, None);
@@ -193,7 +195,7 @@ fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> HierarchyFixture 
         .unwrap()
         .source_bytes()
         .to_vec();
-    let (_temp, mut app, thread, entity, source) = project_fixture_source(&bytes);
+    let (_temp, app, thread, entity, source) = project_fixture_source(&bytes);
     thread
         .handle()
         .command(move |session| session.graphs_mut().replace_graph_schemas(vec![schema()], hooks))
@@ -202,15 +204,16 @@ fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> HierarchyFixture 
         .handle()
         .with_services(|services| services.domain::<GraphSurfaceState>().set_snap_enabled(false))
         .unwrap();
-    run_until_idle(&mut app);
-    HierarchyFixture {
+    let mut fixture = HierarchyFixture {
         _temp,
         app,
         thread,
         entity,
         source,
         nodes,
-    }
+    };
+    fixture.look(REGION_PAN);
+    fixture
 }
 
 impl HierarchyFixture {
@@ -293,7 +296,7 @@ impl HierarchyFixture {
     fn enter(&mut self, node: NodeId) {
         let point = self.node_point(node);
         self.double_click(point);
-        self.look([-200.0, -200.0]);
+        self.look(REGION_PAN);
     }
 
     fn drag(&mut self, start: [f32; 2], end: [f32; 2]) {

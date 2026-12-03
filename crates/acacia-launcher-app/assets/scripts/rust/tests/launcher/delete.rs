@@ -1,5 +1,5 @@
-//! Delete asks the OS to confirm, and the answer acts on the project the
-//! dialog asked about.
+//! Remove from List and Move to Trash ask the OS to confirm, and the answer
+//! acts on the project the dialog asked about.
 
 use std::{fs, path::Path};
 
@@ -7,11 +7,12 @@ use acacia_launcher_ui::state::DeleteRequest;
 
 use super::*;
 
-/// Ask to delete the project at `path`, and take the request as the native
-/// dialog takes it.
-fn ask(fixture: &mut Fixture, path: &Path) -> DeleteRequest {
+/// Choose `item` in the More menu for the project at `path`, and take the
+/// request as the native dialog takes it.
+fn ask(fixture: &mut Fixture, path: &Path, item: &str) -> DeleteRequest {
     fixture.click(fixture.item("projects", path.to_str().unwrap(), "project-card"));
-    fixture.click(fixture.element("delete-project"));
+    fixture.click(fixture.element("more-actions"));
+    fixture.click(fixture.element(item));
     let state = fixture.app.world.resource_mut::<LauncherState>();
     state.delete_request.take().unwrap()
 }
@@ -36,11 +37,11 @@ fn listed(fixture: &Fixture, path: &Path) -> bool {
         .any(|project| project.path == path)
 }
 
-/// The dialog offers only the removals the project allows and says what each
-/// one does; Cancel, or a dialog that fails, leaves the project alone. The
+/// Each menu item asks a native dialog about the one removal it names and says
+/// what it does; Cancel, or a dialog that fails, leaves the project alone. The
 /// status line keeps what it said, as it does while the folder picker is open.
 #[test]
-fn delete_asks_a_native_dialog_what_to_remove() {
+fn removal_asks_a_native_dialog_to_confirm() {
     let mut fixture = Fixture::new();
     let first = {
         let state = fixture.app.world.resource_mut::<LauncherState>();
@@ -49,7 +50,7 @@ fn delete_asks_a_native_dialog_what_to_remove() {
         first
     };
     fixture.settle();
-    let request = ask(&mut fixture, &first);
+    let request = ask(&mut fixture, &first, "trash-project");
     assert_eq!(fixture.state().status, "Ready");
     let name = &request.name;
     assert_eq!(
@@ -78,19 +79,17 @@ fn delete_asks_a_native_dialog_what_to_remove() {
         fixture.settle();
     };
     register(&mut fixture);
-    let request = ask(&mut fixture, &moved);
+    let request = ask(&mut fixture, &moved, "remove-project");
     let name = &request.name;
     assert_eq!(
         (&request.message, request.remove, request.trash),
         (
             &format!(
-                "Remove {name} from the list, or move it to Trash?\n\nRemove from List \
-                 forgets the project and leaves its folder in place. Move to Trash moves \
-                 the folder to the Trash:\n{}",
+                "Remove {name} from the list?\n\nIts folder stays where it is:\n{}",
                 moved.display()
             ),
             true,
-            true
+            false
         )
     );
     assert_eq!(
@@ -102,8 +101,8 @@ fn delete_asks_a_native_dialog_what_to_remove() {
 
     register(&mut fixture);
     fs::rename(&moved, outside.join("gone")).unwrap();
-    fixture.click(fixture.element("refresh"));
-    let request = ask(&mut fixture, &moved);
+    fixture.refocus();
+    let request = ask(&mut fixture, &moved, "remove-project");
     let name = &request.name;
     assert_eq!(
         (&request.message, request.remove, request.trash),
@@ -139,7 +138,7 @@ fn collection_actions_and_the_delete_answer_use_project_identity() {
         (asked, selected)
     };
     fixture.settle();
-    let request = ask(&mut fixture, &asked);
+    let request = ask(&mut fixture, &asked, "remove-project");
     assert!(request.path == asked && request.remove);
     fixture.click(fixture.item("projects", selected.to_str().unwrap(), "project-card"));
     assert_eq!(fixture.state().controller.selection().unwrap().path, selected);
@@ -165,7 +164,7 @@ fn a_trash_answer_for_a_folder_that_went_says_nothing_moved() {
         first
     };
     fixture.settle();
-    let request = ask(&mut fixture, &first);
+    let request = ask(&mut fixture, &first, "trash-project");
     let gone = fixture.directory.path().join("gone");
     fs::rename(&first, &gone).unwrap();
     assert_eq!(
@@ -184,8 +183,8 @@ fn a_delete_answer_for_a_project_no_longer_listed_says_so() {
     let loose = fixture.directory.path().join("projects").join("loose");
     fs::create_dir_all(&loose).unwrap();
     fs::write(loose.join("acacia.toml"), "").unwrap();
-    fixture.click(fixture.element("refresh"));
-    let request = ask(&mut fixture, &loose);
+    fixture.refocus();
+    let request = ask(&mut fixture, &loose, "trash-project");
     let gone = fixture.directory.path().join("gone");
     fs::rename(&loose, &gone).unwrap();
     assert_eq!(

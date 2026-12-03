@@ -1,50 +1,46 @@
-use std::io::{Read, Seek, SeekFrom};
-use std::time::{Duration, Instant};
+use std::fs::{self, File, OpenOptions};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 
+use acacia_editor_protocol::startup::{STARTUP_DIR_ENV, StartupFiles};
+use acacia_engine_packages::{
+    EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, parse_editor_package_build_manifest_v1,
+};
 use acacia_paths::install::{InstallLayout, Tool};
+use acacia_project::manifest::ProjectManifest;
 
-use super::lifecycle::sanitize_filename;
-use super::project::mark_recent;
-use super::*;
+use acacia_core::GraphicsBackendPreference;
 
-use acacia_editor_protocol::startup::StartupStatus;
+use crate::LauncherError;
+use crate::config::{EditorSession, LauncherConfig};
+use crate::project::{ProjectInfo, expand_user_path, mark_recent};
+use crate::sessions::{clean_inactive_sessions, editor_running};
+use crate::store::LauncherStore;
 
-/// How long a launch waits for the editor's verdict. A cold start on a large
-/// project pays for GPU initialization, the managed editor assembly and a full
-/// project open before the shell can answer, so this has to outlast the slowest
-/// honest start rather than the common one.
-pub const EDITOR_STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
+pub mod progress;
+pub mod watch;
 
-const EDITOR_STARTUP_POLL_INTERVAL: Duration = Duration::from_millis(50);
-
-/// What the editor reported about opening the project it was launched with.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EditorStartup {
-    Ready,
-    /// The editor named a reason the project did not open. It may still be on
-    /// screen showing that reason, so the process is not assumed to be gone.
-    Failed(String),
-    /// The editor never answered. Distinct from `Failed`: nothing is known
-    /// about the project, only that the editor stopped being worth watching.
-    TimedOut,
+pub struct EditorLaunchPlan {
+    pub executable: PathBuf,
+    pub project_path: PathBuf,
+    pub log_path: PathBuf,
 }
 
-/// A spawned editor process together with the log window its startup verdict
-/// will appear in. The caller owns `child` exactly as it did before the verdict
-/// existed, including on a failed or silent start.
+/// A spawned editor, where it reports its start, and the log it writes to.
 pub struct EditorLaunch {
     pub child: Child,
-    log_path: PathBuf,
-    log_offset: u64,
+    pub files: StartupFiles,
+    pub log_path: PathBuf,
+    /// Where this launch begins in the log, which earlier launches wrote too.
+    pub log_start: u64,
 }
 
-impl EditorLaunch {
-    /// Block until the editor reports the project opened, reports why it could
-    /// not, or stops answering. This waits out a whole cold start, so a caller
-    /// on a UI thread has to run it off that thread.
-    pub fn wait_for_startup(&mut self) -> EditorStartup {
-        wait_for_editor_startup(&self.log_path, self.log_offset, &mut self.child, EDITOR_STARTUP_TIMEOUT)
-    }
+pub enum Launch {
+    Started(EditorLaunch),
+    /// An editor has the project open already.
+    AlreadyOpen,
 }
 
 pub fn launch_plan(store: &LauncherStore, project_path: impl AsRef<Path>) -> Result<EditorLaunchPlan, LauncherError> {
@@ -56,126 +52,99 @@ pub fn launch_plan(store: &LauncherStore, project_path: impl AsRef<Path>) -> Res
     launch_plan_with_editor(store, project_path, executable)
 }
 
+/// Start the editor on the project at `project_path`. The project is read
+/// again first, so a change since the last scan stops the launch; an editor
+/// that has the project open already is left alone.
 pub fn launch_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
     project_path: impl AsRef<Path>,
-) -> Result<EditorLaunch, LauncherError> {
+) -> Result<Launch, LauncherError> {
     let plan = launch_plan(store, project_path)?;
-    store.ensure_dirs()?;
-    let stdout = open_launch_log(&plan.log_path)?;
-    // The log is appended to across launches of the same project, so pin where
-    // this session's output starts before the editor writes a byte of it.
-    let log_offset = stdout.metadata()?.len();
-    let stderr = stdout.try_clone()?;
-    let mut command = editor_command(&plan, config.graphics_backend);
+    start_editor(store, config, plan)
+}
+
+/// Start the editor `plan` names, unless one has its project open already.
+pub(crate) fn start_editor(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    plan: EditorLaunchPlan,
+) -> Result<Launch, LauncherError> {
+    clean_inactive_sessions(config);
+    if editor_running(store, config, &plan.project_path)? {
+        return Ok(Launch::AlreadyOpen);
+    }
+    let files = store.startup_files(&plan.project_path);
+    // A snapshot an earlier start left behind is never read as this one's.
+    match fs::remove_file(files.current()) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(source) => {
+            return Err(LauncherError::StartupDir {
+                path: files.dir().display().to_string(),
+                source,
+            });
+        }
+    }
+    let log_error = |source| LauncherError::LaunchLog {
+        path: plan.log_path.display().to_string(),
+        source,
+    };
+    let (stdout, log_start) = open_launch_log(&plan.log_path).map_err(log_error)?;
+    let stderr = stdout.try_clone().map_err(log_error)?;
+    let mut command = editor_command(&plan, config.graphics_backend, &files);
     command.stdout(Stdio::from(stdout)).stderr(Stdio::from(stderr));
-    let child = command.spawn()?;
+    let child = command.spawn().map_err(|source| LauncherError::EditorSpawn {
+        path: plan.executable.display().to_string(),
+        source,
+    })?;
 
     config.active_sessions.push(EditorSession {
         project_path: plan.project_path.clone(),
         pid: child.id(),
     });
     mark_recent(config, plan.project_path);
-    store.save_config(config)?;
-    Ok(EditorLaunch {
+    // The editor runs whether or not this is saved; the session and the
+    // recent order wait for the next save that works.
+    let _ = store.save_config(config);
+    Ok(Launch::Started(EditorLaunch {
         child,
+        files,
         log_path: plan.log_path,
-        log_offset,
-    })
+        log_start,
+    }))
 }
 
 /// The editor is always told which backend to start on, so a value the
 /// launcher itself inherited never decides it. It also finds Rustup's `cargo`
 /// when the launcher was opened from the desktop, whose `PATH` leaves it out,
 /// since plugin and script builds run `cargo` and `rustc` from `PATH`.
-pub(crate) fn editor_command(plan: &EditorLaunchPlan, graphics: GraphicsBackendPreference) -> Command {
+pub(crate) fn editor_command(
+    plan: &EditorLaunchPlan,
+    graphics: GraphicsBackendPreference,
+    files: &StartupFiles,
+) -> Command {
     let mut command = acacia_project::toolchain::editor_process_command(&plan.executable, &plan.project_path);
-    command.env("ACACIA_GRAPHICS_BACKEND", graphics.name());
+    command
+        .env("ACACIA_GRAPHICS_BACKEND", graphics.name())
+        .env(STARTUP_DIR_ENV, files.dir());
     command
 }
 
-fn open_launch_log(path: &Path) -> Result<File, LauncherError> {
+/// The log at `path`, opened to append, and its length before this launch.
+fn open_launch_log(path: &Path) -> io::Result<(File, u64)> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    Ok(OpenOptions::new().create(true).append(true).open(path)?)
+    let file = OpenOptions::new().create(true).append(true).open(path)?;
+    let start = file.metadata()?.len();
+    Ok((file, start))
 }
 
-pub(crate) fn wait_for_editor_startup(
-    log_path: &Path,
-    log_offset: u64,
-    child: &mut Child,
-    timeout: Duration,
-) -> EditorStartup {
-    let mut tail = match EditorLogTail::open(log_path, log_offset) {
-        Ok(tail) => tail,
-        Err(err) => return EditorStartup::Failed(format!("could not read the editor log: {err}")),
-    };
-    let deadline = Instant::now() + timeout;
-    loop {
-        if let Some(startup) = tail.next_verdict() {
-            return startup;
-        }
-        match child.try_wait() {
-            Ok(None) => {}
-            // The verdict is written before the shell exits, so one last read
-            // settles the race between that write and the exit itself.
-            Ok(Some(status)) => {
-                return tail.next_verdict().unwrap_or_else(|| {
-                    EditorStartup::Failed(format!("editor exited ({status}) without opening the project"))
-                });
-            }
-            Err(err) => {
-                return EditorStartup::Failed(format!("could not watch the editor process: {err}"));
-            }
-        }
-        if Instant::now() >= deadline {
-            return EditorStartup::TimedOut;
-        }
-        std::thread::sleep(EDITOR_STARTUP_POLL_INTERVAL);
-    }
-}
-
-/// Incremental reader over an editor launch log. A poll can land in the middle
-/// of a line, so the tail keeps its own read position and holds an unterminated
-/// remainder back until the rest of it arrives.
-struct EditorLogTail {
-    file: File,
-    pending: String,
-}
-
-impl EditorLogTail {
-    fn open(path: &Path, offset: u64) -> Result<Self, std::io::Error> {
-        let mut file = File::open(path)?;
-        file.seek(SeekFrom::Start(offset))?;
-        Ok(Self {
-            file,
-            pending: String::new(),
-        })
-    }
-
-    fn next_verdict(&mut self) -> Option<EditorStartup> {
-        let mut appended = Vec::new();
-        if self.file.read_to_end(&mut appended).is_err() {
-            return None;
-        }
-        self.pending.push_str(&String::from_utf8_lossy(&appended));
-        while let Some(line_end) = self.pending.find('\n') {
-            let line = self.pending.drain(..=line_end).collect::<String>();
-            if let Some(startup) = parse_readiness_line(&line) {
-                return Some(startup);
-            }
-        }
-        None
-    }
-}
-
-fn parse_readiness_line(line: &str) -> Option<EditorStartup> {
-    StartupStatus::from_line(line).map(|status| match status {
-        StartupStatus::Ready => EditorStartup::Ready,
-        StartupStatus::Failed(reason) => EditorStartup::Failed(reason),
-    })
+/// The log an editor opening `project_path` writes to.
+pub(crate) fn log_path(store: &LauncherStore, project_path: &Path) -> PathBuf {
+    let name = sanitize_filename(project_path);
+    store.logs_dir().join(format!("editor-{name}.log"))
 }
 
 pub(crate) fn launch_plan_with_editor(
@@ -184,13 +153,10 @@ pub(crate) fn launch_plan_with_editor(
     executable: PathBuf,
 ) -> Result<EditorLaunchPlan, LauncherError> {
     ensure_editor_build_supports_project(&executable, &project_path)?;
-    let log_path = store
-        .logs_dir()
-        .join(format!("editor-{}.log", sanitize_filename(&project_path)));
     Ok(EditorLaunchPlan {
         executable,
+        log_path: log_path(store, &project_path),
         project_path,
-        log_path,
     })
 }
 
@@ -223,7 +189,7 @@ pub fn current_editor_package_manifest() -> Result<Option<EditorPackageBuildMani
     load_editor_package_manifest_for_executable(&executable)
 }
 
-pub(super) fn apply_editor_manifest_support(
+pub(crate) fn apply_editor_manifest_support(
     mut project: ProjectInfo,
     editor_manifest: Option<&EditorPackageBuildManifest>,
 ) -> ProjectInfo {
@@ -279,3 +245,20 @@ pub(crate) fn resolve_editor_executable_for(launcher: &Path) -> Result<PathBuf, 
         Err(LauncherError::EditorNotFound(editor.display().to_string()))
     }
 }
+
+fn sanitize_filename(path: &Path) -> String {
+    path.to_string_lossy()
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+                ch
+            } else {
+                '-'
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "tests/launch/mod.rs"]
+mod tests;

@@ -1,0 +1,140 @@
+use acacia_editor_protocol::startup::report::StartupReport;
+
+use super::*;
+use crate::config::EditorSession;
+use crate::project::{create_project_with_git, set_project_root};
+use crate::test_support::{MockTrash, exited_pid, profile_packages};
+
+fn project(store: &LauncherStore, config: &mut LauncherConfig, root: &Path, name: &str) -> std::path::PathBuf {
+    set_project_root(store, config, root.join("projects")).unwrap();
+    create_project_with_git(store, config, name, &profile_packages("3d"), true)
+        .unwrap()
+        .path
+}
+
+#[test]
+fn delete_project_uses_trash_and_removes_records() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    let path = project(&store, &mut config, temp.path(), "delete-me");
+    let trash = MockTrash::new();
+
+    delete_project(&store, &mut config, &path, &trash).unwrap();
+
+    assert_eq!(trash.paths.borrow().as_slice(), &[path]);
+    assert!(config.known_projects.is_empty());
+    assert!(config.recent_projects.is_empty());
+}
+
+#[test]
+fn unregister_project_removes_records_without_trashing() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    let path = project(&store, &mut config, temp.path(), "unregister-me");
+
+    unregister_project(&store, &mut config, &path).unwrap();
+
+    assert!(path.exists(), "unregister must not touch the folder");
+    assert!(config.known_projects.is_empty());
+    assert!(config.recent_projects.is_empty());
+}
+
+#[test]
+fn a_project_with_a_running_session_is_neither_unregistered_nor_trashed() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    let path = project(&store, &mut config, temp.path(), "in-use");
+    config.active_sessions.push(EditorSession {
+        project_path: path.clone(),
+        pid: std::process::id(),
+    });
+    let trash = MockTrash::new();
+
+    let unregister = unregister_project(&store, &mut config, &path).unwrap_err();
+    let delete = delete_project(&store, &mut config, &path, &trash).unwrap_err();
+
+    for error in [unregister, delete] {
+        assert!(
+            matches!(&error, LauncherError::ProjectInUse(named) if *named == path.display().to_string()),
+            "{error}"
+        );
+    }
+    assert!(trash.paths.borrow().is_empty());
+    assert_eq!(config.known_projects.len(), 1);
+}
+
+/// An editor whose session is not on record, such as one another launcher
+/// started, still holds the project's lock. The test holding it stands in
+/// for that editor, since a lock is per open file.
+#[test]
+fn a_project_whose_lock_is_held_is_neither_unregistered_nor_trashed() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    let path = project(&store, &mut config, temp.path(), "locked");
+    let editor = StartupReport::to_dir(store.startup_files(&path), 1).unwrap();
+    let trash = MockTrash::new();
+
+    assert!(matches!(
+        unregister_project(&store, &mut config, &path),
+        Err(LauncherError::ProjectInUse(_))
+    ));
+    assert!(matches!(
+        delete_project(&store, &mut config, &path, &trash),
+        Err(LauncherError::ProjectInUse(_))
+    ));
+    drop(editor);
+    unregister_project(&store, &mut config, &path).unwrap();
+    assert!(config.known_projects.is_empty());
+}
+
+#[test]
+fn an_editor_runs_while_its_session_runs_or_it_holds_the_lock() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    let by_session = temp.path().join("by-session");
+    let by_lock = temp.path().join("by-lock");
+    let stale = temp.path().join("stale");
+    config.active_sessions.push(EditorSession {
+        project_path: by_session.clone(),
+        pid: std::process::id(),
+    });
+    config.active_sessions.push(EditorSession {
+        project_path: stale.clone(),
+        pid: exited_pid(),
+    });
+    let editor = StartupReport::to_dir(store.startup_files(&by_lock), 1).unwrap();
+
+    assert!(editor_running(&store, &config, &by_session).unwrap());
+    assert!(editor_running(&store, &config, &by_lock).unwrap());
+    assert!(!editor_running(&store, &config, &stale).unwrap());
+    assert!(!editor_running(&store, &config, &temp.path().join("never-opened")).unwrap());
+    drop(editor);
+    assert!(!editor_running(&store, &config, &by_lock).unwrap());
+}
+
+#[test]
+fn cleaning_drops_only_the_sessions_whose_editor_exited() {
+    let mut config = LauncherConfig {
+        active_sessions: vec![
+            EditorSession {
+                project_path: "/running".into(),
+                pid: std::process::id(),
+            },
+            EditorSession {
+                project_path: "/stale".into(),
+                pid: exited_pid(),
+            },
+        ],
+        ..LauncherConfig::default()
+    };
+
+    assert!(clean_inactive_sessions(&mut config));
+    assert!(!clean_inactive_sessions(&mut config));
+    assert_eq!(config.active_sessions.len(), 1);
+    assert_eq!(config.active_sessions[0].pid, std::process::id());
+}

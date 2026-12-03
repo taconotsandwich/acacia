@@ -305,7 +305,11 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
     push(&mut app);
     let (lower, _) = chip(&app, "0");
     super::menu_keys::hover(&mut app, lower);
-    assert_eq!(chip(&app, "0").1, 0x18, "the hovered chip washes");
+    assert_eq!(
+        chip(&app, "0").1,
+        acacia_editor_theme::HOVER_BG.red,
+        "the hovered chip washes"
+    );
     push(&mut app);
     let (upper, _) = chip(&app, "0");
     assert!(upper[1] < lower[1], "the older chip moves up");
@@ -313,7 +317,7 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
     super::menu_keys::hover(&mut app, [upper[0] + 1.0, upper[1]]);
     assert_eq!(
         (chip(&app, "0").1, chip(&app, "1").1),
-        (0x18, 0x11),
+        (acacia_editor_theme::HOVER_BG.red, acacia_editor_theme::POPUP_BG.red),
         "only the chip under the pointer washes"
     );
     app.shutdown().unwrap();

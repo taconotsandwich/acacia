@@ -1,0 +1,15 @@
+Repository: https://github.com/tailwindlabs/heroicons
+Tag: v2.2.0
+Commit: 0435d4ca364a608cc75e2f8683d374e55abbae26
+License: MIT (see LICENSE)
+Style/source size: optimized/20/solid (20px solid), matching the existing icons.
+Output: 64x64 white RGBA PNGs; SVGs are not vendored.
+Rasterizer: ImageMagick 7.1.2-32, internal MSVG renderer.
+Preparation: replace fill="currentColor" with fill="#ffffff" and add
+fill="#ffffff" to every path.
+Command: magick -background none -density 384 MSVG:icon.svg -resize 64x64 PNG32:icon.png
+New icons: adjustments-horizontal, bars-arrow-down, code-bracket, link,
+map-pin, moon, no-symbol, share, shield-check, sparkles, speaker-wave, sun, tag.
+Existing PNGs are retained. This recipe reproduces 54 existing Heroicon PNGs
+pixel for pixel; ellipsis-vertical and light-bulb retain older geometry.
+menu-arrow and menu-check are existing menu artwork, not Heroicons.

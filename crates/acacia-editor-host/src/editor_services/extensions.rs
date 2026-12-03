@@ -1,3 +1,5 @@
+use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep};
+
 use super::*;
 use crate::managed_editor::{
     ExtensionProvider, LoadedEditorDeclarations, ManagedEditorLoadError, apply_declared_tools,
@@ -52,6 +54,13 @@ fn extension_scope(services: &Rc<EditorServices>) -> ExtensionScope<'_> {
     }
 }
 
+fn layout_step() -> StartupEvent {
+    StartupEvent::Step {
+        step: StartupStep::Layout,
+        detail: String::new(),
+    }
+}
+
 impl EditorServices {
     pub(super) fn extension_providers(&self) -> Vec<ExtensionProvider> {
         let mut providers = Vec::new();
@@ -74,8 +83,20 @@ impl EditorServices {
 
     /// Activate plugins only after their live host exists, without holding a
     /// session borrow across callbacks into user code.
-    pub fn initialize_extensions(self: &Rc<Self>, strict: bool) -> Result<(), String> {
+    pub fn initialize_extensions(self: &Rc<Self>, strict: bool, progress: StartupProgress) -> Result<(), String> {
         let _host = self.extension_scope();
+        let phase = |done, label: &str| {
+            progress(StartupEvent::Item {
+                done,
+                total: Some(2),
+                label: label.into(),
+            })
+        };
+        progress(StartupEvent::Step {
+            step: StartupStep::Extensions,
+            detail: String::new(),
+        });
+        phase(0, "editor declarations");
         let user_paths = self.dock.borrow().user_paths().cloned();
         let loaded = self.linked_declarations().and_then(|linked| match self.project_root() {
             Some(project) => load_project_editor_declarations(
@@ -103,6 +124,7 @@ impl EditorServices {
                             format!("Built-in editor declarations are unavailable: {error}. Repair the editor installation to restore its authoring menus."),
                             "editor",
                         ));
+                        progress(layout_step());
                         crate::startup::initialize_dock(&mut self.session.borrow_mut(), &mut self.dock.borrow_mut());
                         self.session.borrow_mut().publish_snapshot();
                         return Ok(());
@@ -110,7 +132,9 @@ impl EditorServices {
                 }
             }
         };
+        phase(1, "editor extensions");
         self.install_extensions(declarations)?;
+        progress(layout_step());
         // The managed startup has restored its extra instances. Register all
         // their panel ids before the saved layout validates its panel set.
         self.refresh_managed_windows()?;

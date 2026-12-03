@@ -109,15 +109,23 @@ fn fill(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 4
     [color.r, color.g, color.b, color.a]
 }
 
-fn assert_fill(app: &App, entity: acacia_core::Entity, element: UiElementId, gray: u8) {
-    let expected = f32::from(gray) / 255.0;
+fn assert_fill(app: &App, entity: acacia_core::Entity, element: UiElementId, color: acacia_editor_theme::Rgba8) {
+    let expected = [
+        f32::from(color.red) / 255.0,
+        f32::from(color.green) / 255.0,
+        f32::from(color.blue) / 255.0,
+        f32::from(color.alpha) / 255.0,
+    ];
     let actual = fill(app, entity, element);
     assert!(
         actual
             .iter()
-            .zip([expected, expected, expected, 1.0])
+            .zip(expected)
             .all(|(channel, expected)| (channel - expected).abs() < 0.002),
-        "expected #{gray:02x}{gray:02x}{gray:02x}, got {actual:?}"
+        "expected #{:02x}{:02x}{:02x}, got {actual:?}",
+        color.red,
+        color.green,
+        color.blue
     );
 }
 
@@ -206,7 +214,12 @@ fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
     assert_eq!(selected(&thread), sorted(&[a, b, c]));
     assert_eq!(&thread.handle().read().snapshot.selected_node_id, a);
     for id in [a, b, c] {
-        assert_fill(&app, entity, item(&app, entity, id, "hierarchy-row"), 0x2b);
+        assert_fill(
+            &app,
+            entity,
+            item(&app, entity, id, "hierarchy-row"),
+            acacia_editor_theme::SELECTION_BG,
+        );
     }
     assert!(text(&app, entity, named(&app, entity, "status-context")).ends_with("3 selected nodes"));
 
@@ -294,7 +307,7 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
     let first = world_hierarchy_rows(&thread.handle().read().snapshot)[0].id.clone();
     let panel = named(&app, entity, "hierarchy-panel");
     let [panel_x, panel_y, _, _] = rect(&app, entity, panel);
-    assert_fill(&app, entity, panel, 0x0a);
+    assert_fill(&app, entity, panel, acacia_editor_theme::PANEL_BG);
     let parent_label = item(&app, entity, &parent, "hierarchy-label");
     let child_label = item(&app, entity, &child, "hierarchy-label");
     let icon = item(&app, entity, &parent, "hierarchy-icon");
@@ -384,8 +397,13 @@ fn hierarchy_drag_marks_its_zone_and_keeps_tracking_outside_the_panel() {
     pointer_frame(&mut app, source, true);
     pointer_frame(&mut app, [x, target[1] + target[3] / 2.0], true);
     run_until_idle(&mut app);
-    assert_fill(&app, entity, target_row, 0xff);
-    assert_fill(&app, entity, item(&app, entity, a, "hierarchy-row"), 0x18);
+    assert_fill(&app, entity, target_row, acacia_editor_theme::DROP_HIGHLIGHT);
+    assert_fill(
+        &app,
+        entity,
+        item(&app, entity, a, "hierarchy-row"),
+        acacia_editor_theme::HOVER_BG,
+    );
     assert!(!visible(&app, entity, before) && !visible(&app, entity, after));
 
     pointer_frame(&mut app, [x, target[1] + 2.0], true);
@@ -401,10 +419,10 @@ fn hierarchy_drag_marks_its_zone_and_keeps_tracking_outside_the_panel() {
     let outside = [inspector[0] + inspector[2] / 2.0, target[1] + target[3] / 2.0];
     pointer_frame(&mut app, outside, true);
     run_until_idle(&mut app);
-    assert_fill(&app, entity, target_row, 0xff);
+    assert_fill(&app, entity, target_row, acacia_editor_theme::DROP_HIGHLIGHT);
     // Slint's row gesture ignores keys, so Escape leaves the drag running.
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    assert_fill(&app, entity, target_row, 0xff);
+    assert_fill(&app, entity, target_row, acacia_editor_theme::DROP_HIGHLIGHT);
     release(&mut app, outside);
     assert_eq!(parent(&thread, a).as_deref(), Some(b.as_str()));
     // The move selects the node it carried, as the session does for Slint.

@@ -20,9 +20,9 @@ impl ScriptTest for CreateProject {
             0 => window.element("new-project").click(),
             1 => window.element("project-name").click(),
             2 => window.element("project-name").type_text("Invalid Name"),
-            3 => window.element("create-project").click(),
+            3 => window.element("create-project").expect_enabled(false),
             4 => {
-                Expect::is_false(state.create_error.is_empty())?;
+                Expect::is_true(state.create_error.is_empty())?;
                 window.element("project-name").expect_text("Invalid Name");
                 self.package = state
                     .controller
@@ -78,22 +78,29 @@ impl ScriptTest for CreateProject {
                     .item(project.path.to_string_lossy().into_owned(), "project-card")
                     .click();
             }
-            12 => window.element("delete-project").click(),
-            13 => {
+            12 => {
+                // No editor sits beside the test launcher, so the open fails
+                // before the editor starts, and says so in place of the
+                // inspector.
+                window
+                    .element("opening-heading")
+                    .expect_text("Couldn't start the editor");
+                window.element("dismiss-opening").click();
+            }
+            13 => window.element("more-actions").click(),
+            14 => window.element("trash-project").click(),
+            15 => {
                 drop(state);
                 // The native dialog answers Cancel.
                 let mut state = cx.resource_mut::<LauncherState>().unwrap();
                 let request = state
                     .delete_request
                     .take()
-                    .ok_or_else(|| TestFailure::assertion("Delete asked no dialog".to_string()))?;
+                    .ok_or_else(|| TestFailure::assertion("Trash asked no dialog".to_string()))?;
                 state.delete_result(request, None);
             }
-            14 => {
+            16 => {
                 Expect::equal("Delete canceled", state.status.as_str())?;
-                window.element("refresh").click();
-            }
-            15 => {
                 Expect::equal(1, state.controller.projects().len())?;
                 Expect::is_true(state.controller.projects()[0].path.join("acacia.toml").is_file())?;
                 test.observe("created-package", &self.package)?;

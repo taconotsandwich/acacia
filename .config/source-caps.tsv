@@ -582,7 +582,6 @@ crates/acacia-input/src/tests/plugin/haptics.rs	-	4
 crates/acacia-input/src/tests/plugin/raw.rs	-	6
 crates/acacia-input/src/tests/plugin/rebinding.rs	-	2
 crates/acacia-input/src/tests/plugin/schemes.rs	-	4
-crates/acacia-launcher-app/assets/scripts/rust/src/presentation.rs	-	7
 crates/acacia-light3d/src/lighting_lookup/ltc/block_0.rs	-	512
 crates/acacia-light3d/src/lighting_lookup/ltc/block_1.rs	-	512
 crates/acacia-light3d/src/lighting_lookup/ltc/block_2.rs	-	512

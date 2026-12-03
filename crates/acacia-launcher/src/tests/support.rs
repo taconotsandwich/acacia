@@ -1,12 +1,21 @@
-use super::*;
-use std::cell::RefCell;
+//! Fixtures the launcher's module tests share.
 
-struct MockTrash {
-    paths: RefCell<Vec<PathBuf>>,
+use std::cell::RefCell;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use acacia_engine_packages::{EditorPackageBuildManifest, EnginePackageDomain, resolve_engine_packages};
+
+use crate::LauncherError;
+use crate::store::Trash;
+
+pub(crate) struct MockTrash {
+    pub(crate) paths: RefCell<Vec<PathBuf>>,
 }
 
 impl MockTrash {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             paths: RefCell::new(Vec::new()),
         }
@@ -20,11 +29,11 @@ impl Trash for MockTrash {
     }
 }
 
-fn packages(ids: &[&str]) -> Vec<String> {
+pub(crate) fn packages(ids: &[&str]) -> Vec<String> {
     ids.iter().map(|id| (*id).to_string()).collect()
 }
 
-fn profile_packages(id: &str) -> Vec<String> {
+pub(crate) fn profile_packages(id: &str) -> Vec<String> {
     let mut packages = acacia_engine_packages::resolve_bundled_editor_build_profile(id)
         .unwrap()
         .profile
@@ -40,7 +49,7 @@ fn profile_packages(id: &str) -> Vec<String> {
     packages
 }
 
-fn write_editor_manifest(dir: &Path, mode: &str, requested: &[&str]) -> EditorPackageBuildManifest {
+pub(crate) fn write_editor_manifest(dir: &Path, mode: &str, requested: &[&str]) -> EditorPackageBuildManifest {
     fs::create_dir_all(dir).unwrap();
     let packages = resolve_engine_packages(requested.iter().copied()).unwrap();
     let manifest = EditorPackageBuildManifest::new(mode, &packages);
@@ -52,5 +61,10 @@ fn write_editor_manifest(dir: &Path, mode: &str, requested: &[&str]) -> EditorPa
     manifest
 }
 
-mod launch_and_lifecycle;
-mod projects;
+/// A pid that used to be real but has already exited.
+pub(crate) fn exited_pid() -> u32 {
+    let mut exited = Command::new("true").spawn().unwrap();
+    let pid = exited.id();
+    exited.wait().unwrap();
+    pid
+}

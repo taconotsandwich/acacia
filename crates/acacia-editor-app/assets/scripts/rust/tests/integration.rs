@@ -24,6 +24,8 @@ mod inspector_drafts;
 mod inspector_header;
 #[path = "editor/inspector_instance_scripts.rs"]
 mod inspector_instance_scripts;
+#[path = "editor/inspector_redesign.rs"]
+mod inspector_redesign;
 #[path = "editor/tree_input.rs"]
 mod tree_input;
 
@@ -252,6 +254,8 @@ mod fields;
 #[path = "editor/settings.rs"]
 mod settings;
 
+#[path = "editor/command_palette.rs"]
+mod command_palette;
 #[path = "editor/shell.rs"]
 mod shell;
 

@@ -446,3 +446,67 @@ fn pointer_facts() -> UiPointerFacts {
         click_count: 1,
     }
 }
+
+#[test]
+fn graph_view_stylesheet_uses_borderless_subpanel_nodes_without_legacy_grays() {
+    let asset = fixture_asset();
+    let asset_handle = loaded_asset_handle(asset);
+    let mut world = graph_ui_world();
+    let bundle = GraphViewUiBundle::new(asset_handle, overlay_canvas());
+    let entity = bundle.spawn(&mut world);
+
+    graph_view_ui_system(&mut world);
+    ui_canvas_sync_system(&mut world);
+    graph_view_ui_system(&mut world);
+    acacia_ui_mount::systems::ui_style_resolution_system(&mut world);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("generated document is mounted");
+    let view = state.element_handle("elements").unwrap();
+    let id = GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(NODE_A)));
+    let handle = state
+        .collection_item_handle(view, &crate::projection::key(id), "node")
+        .unwrap();
+    let style = state.style(state.resolve(handle).unwrap());
+    let actual = [
+        style.background_color.r,
+        style.background_color.g,
+        style.background_color.b,
+        style.background_color.a,
+    ];
+    let expected = [35.0 / 255.0, 37.0 / 255.0, 46.0 / 255.0, 1.0];
+    assert!(
+        actual
+            .iter()
+            .zip(expected)
+            .all(|(channel, want)| (channel - want).abs() < 0.002),
+        "expected SUBPANEL_BG #23252e, got {actual:?}"
+    );
+    assert_eq!(style.border_width.top.resolve(0.0), 0.0);
+
+    let legacy: [[u8; 3]; 4] = [
+        [0x05, 0x05, 0x05],
+        [0x0a, 0x0a, 0x0a],
+        [0x34, 0x34, 0x34],
+        [0x50, 0x50, 0x50],
+    ];
+    for node in 0..state.view().len() as u32 {
+        let node_style = state.style(node);
+        let mut paints = Vec::new();
+        if node_style.background_color.a > 0.0 {
+            paints.push(("background", node_style.background_color));
+        }
+        if node_style.border_width.top.resolve(0.0) > 0.0 && node_style.border_color.top.a > 0.0 {
+            paints.push(("border", node_style.border_color.top));
+        }
+        for (kind, color) in paints {
+            for rgb in legacy {
+                let expected = rgb.map(|c| f32::from(c) / 255.0);
+                let matches = [color.r, color.g, color.b]
+                    .iter()
+                    .zip(expected)
+                    .all(|(channel, want)| (channel - want).abs() < 0.002);
+                assert!(!matches, "node {node} {kind} retained legacy color {rgb:02x?}");
+            }
+        }
+    }
+}

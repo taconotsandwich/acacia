@@ -67,6 +67,8 @@ impl EditorShell {
             &self.elements,
             game_display_scale,
         );
+        let focused_panel = dock_frame.as_ref().and_then(|frame| self.panel_focus.panel(frame));
+        let playing = session.read().snapshot.play_session_state.is_active();
         if self.document == Some((document, generation))
             && self.revision == revision
             && self.ui_designer_generation == ui_designer_generation
@@ -75,9 +77,10 @@ impl EditorShell {
             && self.viewport.game.fitted(game_stage)
             && self.viewport.game.shows(self.viewport.game_cursor())
             && !changed
+            && !self.palette.is_dirty()
             && found.is_empty()
             && self.workflow == workflow
-            && self.dock.matches(dock_frame.as_ref())
+            && self.dock.matches(dock_frame.as_ref(), focused_panel, playing)
             && (self.presented || !settled)
         {
             // Profiler updates stream in on every tick while it records, and
@@ -139,6 +142,7 @@ impl EditorShell {
         if cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            || self.palette.is_open()
             || self.inspector.picker_open()
         {
             for menu in &mut menu_model {
@@ -177,6 +181,7 @@ impl EditorShell {
             self.inspector = inspector::Inspector::default();
             self.collections.clear();
             self.menus = menus::Menus::default();
+            self.palette = crate::command_palette::CommandPalette::default();
             self.rename = rename::Rename::default();
             self.build = build::Build::default();
             self.viewport.game = Default::default();
@@ -238,10 +243,12 @@ impl EditorShell {
         let floating = dock_frame
             .as_ref()
             .is_some_and(|frame| matches!(frame.owner, acacia_editor::dock::controller::DockWindow::Floating(_)));
+        let switcher_menu = menus::model::switcher(&snapshot.snapshot);
         self.menus.publish(
             &mut commands,
             document,
             &menu_model,
+            &switcher_menu,
             !native_menus && !floating,
             text_focused,
             &mut self.collections,
@@ -256,6 +263,7 @@ impl EditorShell {
             self.inspector
                 .menus
                 .menu(&snapshot.snapshot, "inspector-overrides-menu"),
+            self.inspector.menus.menu(&snapshot.snapshot, "inspector-more-menu"),
         ];
         let packages = self.panels.iter().flat_map(|panel| {
             panel
@@ -339,6 +347,13 @@ impl EditorShell {
             &self.elements,
             &mut self.follow_up,
         );
+        self.palette.publish(
+            &mut commands,
+            document,
+            &self.elements,
+            &mut self.collections,
+            &mut self.follow_up,
+        );
         presentation::publish_transport(&mut commands, document, &snapshot.snapshot, &workflow);
         self.build.publish(
             &mut commands,
@@ -370,6 +385,8 @@ impl EditorShell {
                 document,
                 generation,
                 frame,
+                focused,
+                snapshot.snapshot.play_session_state.is_active(),
                 &self.authoring.declarations.windows,
                 &self.elements,
                 &mut self.collections,

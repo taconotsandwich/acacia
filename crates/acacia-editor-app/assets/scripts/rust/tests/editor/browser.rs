@@ -27,10 +27,16 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
         .unwrap();
     let color = document.style(document.resolve(row).unwrap()).background_color;
     let fill = [color.r, color.g, color.b, color.a];
-    let selection = 43.0 / 255.0;
+    let selection = acacia_editor_theme::SELECTION_BG;
+    let expected = [
+        f32::from(selection.red) / 255.0,
+        f32::from(selection.green) / 255.0,
+        f32::from(selection.blue) / 255.0,
+        1.0,
+    ];
     assert!(
         fill.iter()
-            .zip([selection, selection, selection, 1.0])
+            .zip(expected)
             .all(|(channel, expected)| (channel - expected).abs() < 0.002),
         "{fill:?}"
     );

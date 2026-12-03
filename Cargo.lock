@@ -2204,6 +2204,7 @@ dependencies = [
 name = "acacia-editor-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-editor-theme",
  "acacia-ui-compiler",
  "tempfile",
 ]
@@ -2439,9 +2440,12 @@ name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-file-lock",
  "acacia-scripting-tools",
  "serde",
  "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]
@@ -3335,6 +3339,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-editor-protocol",
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-paths",
  "acacia-process-supervisor",
@@ -3373,6 +3378,9 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-core",
+ "acacia-editor-protocol",
+ "acacia-engine-identity",
+ "acacia-engine-packages",
  "acacia-events",
  "acacia-input",
  "acacia-launcher",

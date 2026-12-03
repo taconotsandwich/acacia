@@ -185,6 +185,7 @@ impl Ranges {
         view: Option<UiElementId>,
         rows: &[&InspectorRow],
         refresh: bool,
+        scrub: Option<(&str, f32)>,
     ) {
         let rows = rows
             .iter()
@@ -194,7 +195,8 @@ impl Ranges {
                     .drag
                     .as_ref()
                     .filter(|drag| drag.key == row.key && drag.edit.dragging)
-                    .map(|drag| drag.edit.preview);
+                    .map(|drag| drag.edit.preview)
+                    .or_else(|| scrub.filter(|(key, _)| *key == row.key).map(|(_, fraction)| fraction));
                 (row.key.as_str(), preview.unwrap_or_else(|| fraction(row)))
             })
             .collect::<BTreeMap<_, _>>();

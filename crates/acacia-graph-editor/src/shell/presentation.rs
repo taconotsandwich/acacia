@@ -367,7 +367,7 @@ impl Graph {
                 let edge = if item.selected || dragged { 2.0 } else { 1.0 } * hairline;
                 let mut body = Paint::new(&item.key, "graph-node");
                 body.lengths.extend(BORDER_WIDTHS.map(|name| (name, edge)));
-                body.lengths.extend(BORDER_RADII.map(|name| (name, 2.0 * hairline)));
+                body.lengths.extend(BORDER_RADII.map(|name| (name, 6.0 * hairline)));
                 paints.push(body);
                 // The header sits over the edge, and its top inset balances
                 // the rule so the title stays centred.

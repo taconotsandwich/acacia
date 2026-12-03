@@ -5,6 +5,7 @@ use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     startup::{create_dock, prepare_editor},
 };
+use acacia_editor_protocol::startup::StartupStep;
 use acacia_gpu::GpuDevice;
 
 pub fn create(
@@ -18,11 +19,12 @@ pub fn create(
     // The dock resolves the user's folders once; the session keeps its recent
     // projects there too.
     let dock = create_dock();
-    let prepared = prepare_editor(project, false, dock.user_paths()).map_err(|error| error.to_string())?;
+    let prepared = prepare_editor(project, false, dock.user_paths(), &|event| startup.report(event))
+        .map_err(|error| error.to_string())?;
     if let Some(failure) = &prepared.failure {
         startup.failed(failure.clone());
-        tracing::error!(project = %project.display(), %failure, "startup project failed to load");
     }
+    startup.step(StartupStep::Renderers);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     let (session, world_views) = {
         use acacia_editor_host::{model_thumbnails::THUMBNAIL_RENDER_SIZE, startup::renderers::initialize_renderers};

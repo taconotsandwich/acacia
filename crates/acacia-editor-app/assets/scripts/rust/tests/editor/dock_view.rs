@@ -83,9 +83,9 @@ fn an_empty_leaf_asks_for_panels_and_a_leaf_with_tabs_does_not() {
     let leaf = app.world.resource::<EditorDock>().frames[&0].leaves[0].clone();
     let area = app.world.resource::<EditorDock>().bounds[&0];
     let [x, y, w, h] = rect(&app, entity, empty);
-    // Below the 26 px strip the leaf would have, across the leaf.
+    // Below the 28 px header band the leaf would have, across the leaf.
     assert!(near(x, area[0] + leaf.x) && near(w, leaf.w));
-    assert!(near(y, area[1] + leaf.y + 26.0) && near(y + h, area[1] + leaf.y + leaf.h));
+    assert!(near(y, area[1] + leaf.y + 28.0) && near(y + h, area[1] + leaf.y + leaf.h));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -159,12 +159,14 @@ fn a_dragged_tab_keeps_its_drag_and_its_hover_fill_while_its_window_draws_the_av
     );
     run_until_idle(&mut app);
     let held = red(&app, entity, tab);
-    assert!((held - 24.0 / 255.0).abs() < 0.002, "{}", held * 255.0);
+    let hover_r = f32::from(acacia_editor_theme::HOVER_BG.red) / 255.0;
+    assert!((held - hover_r).abs() < 0.002, "{}", held * 255.0);
     // With the pointer out of the window it draws no avatar, and the tab is
-    // back to its resting fill, #0a0a0a.
+    // back to its resting fill (`HEADER_BG`).
     set_avatar(&mut app, None);
     run_until_idle(&mut app);
-    assert!((red(&app, entity, tab) - 10.0 / 255.0).abs() < 0.002);
+    let header_r = f32::from(acacia_editor_theme::HEADER_BG.red) / 255.0;
+    assert!((red(&app, entity, tab) - header_r).abs() < 0.002);
     pointer_frame(&mut app, away, false);
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
@@ -212,7 +214,8 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let style = |element| document.style(document.resolve(element).unwrap());
-    assert!((style(tab).background_color.r - 17.0 / 255.0).abs() < 0.002);
+    let panel_r = f32::from(acacia_editor_theme::PANEL_BG.red) / 255.0;
+    assert!((style(tab).background_color.r - panel_r).abs() < 0.002);
     assert_eq!(style(title).font_size, 10.0);
     drop(store);
     app.shutdown().unwrap();

@@ -144,7 +144,7 @@ use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 pub use lifecycle::{
     LoadedProjectInfo, create_project_into_state, load_project_world_file, open_project_into_state,
-    save_project_world_from_state,
+    open_project_into_state_with_progress, save_project_world_from_state,
 };
 pub use native_plugin_freshness::{NativePluginBuildState, native_plugin_build_state};
 pub use node_asset::{edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset};

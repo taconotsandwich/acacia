@@ -57,27 +57,25 @@ pub(super) fn records(menu: Option<&WindowMenu>, current: Option<usize>, text_fo
         .collect()
 }
 
+pub(crate) fn shortcut_text(shortcut: &acacia_window::WindowShortcut) -> String {
+    let key = shortcut.key.strip_prefix("Keyboard/").unwrap_or(&shortcut.key);
+    format!(
+        "{}{}{}{}",
+        if shortcut.primary {
+            if cfg!(target_os = "macos") { "Cmd+" } else { "Ctrl+" }
+        } else {
+            ""
+        },
+        if shortcut.shift { "Shift+" } else { "" },
+        if shortcut.alt { "Alt+" } else { "" },
+        key_label(key)
+    )
+}
+
 fn row_with(index: usize, entry: &WindowMenuEntry, text_focused: bool, class: &str) -> UiCollectionRow {
     let (label, enabled, checked, shortcut) = match entry {
         WindowMenuEntry::Item(item) => {
-            let shortcut = item
-                .shortcut
-                .as_ref()
-                .map(|shortcut| {
-                    let key = shortcut.key.strip_prefix("Keyboard/").unwrap_or(&shortcut.key);
-                    format!(
-                        "{}{}{}{}",
-                        if shortcut.primary {
-                            if cfg!(target_os = "macos") { "Cmd+" } else { "Ctrl+" }
-                        } else {
-                            ""
-                        },
-                        if shortcut.shift { "Shift+" } else { "" },
-                        if shortcut.alt { "Alt+" } else { "" },
-                        key_label(key)
-                    )
-                })
-                .unwrap_or_default();
+            let shortcut = item.shortcut.as_ref().map(shortcut_text).unwrap_or_default();
             (
                 item.label.as_str(),
                 item.enabled_for(text_focused),

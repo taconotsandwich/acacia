@@ -19,56 +19,62 @@ impl Rgba8 {
     }
 }
 
-/// High-contrast palette shared across every panel. Kept monochrome except for
-/// error-text/warn-text: those two colors carry real severity meaning (Log and
-/// Debugger rows branch on level to pick them) and used to be indistinguishable
-/// from ordinary text/dim-text, which made every Warn row - including harmless
-/// driver chatter and actionable warnings alike - look identical.
-pub const WINDOW_BG: Rgba8 = Rgba8::new(0x05, 0x05, 0x05, 0xff);
-pub const PANEL_BG: Rgba8 = Rgba8::new(0x0a, 0x0a, 0x0a, 0xff);
-pub const HEADER_BG: Rgba8 = Rgba8::new(0x11, 0x11, 0x11, 0xff);
-pub const STATUS_BG: Rgba8 = Rgba8::new(0x08, 0x08, 0x08, 0xff);
-/// Popup/overlay surface, darker than any panel so it floats above them.
-pub const POPUP_BG: Rgba8 = Rgba8::new(0x07, 0x07, 0x07, 0xff);
-pub const BORDER: Rgba8 = Rgba8::new(0x34, 0x34, 0x34, 0xff);
-pub const SOFT_BORDER: Rgba8 = Rgba8::new(0x20, 0x20, 0x20, 0xff);
-pub const LOUD_BORDER: Rgba8 = Rgba8::new(0x50, 0x50, 0x50, 0xff);
-pub const FIELD_BG: Rgba8 = Rgba8::new(0x0c, 0x0c, 0x0c, 0xff);
-/// Idle fill for flat (non-prominent) buttons: a barely-there white wash.
-pub const CONTROL_IDLE_BG: Rgba8 = Rgba8::new(0xff, 0xff, 0xff, 0x0a);
-pub const TEXT: Rgba8 = Rgba8::new(0xee, 0xee, 0xee, 0xff);
-pub const DIM_TEXT: Rgba8 = Rgba8::new(0x9a, 0x9a, 0x9a, 0xff);
-pub const ACCENT: Rgba8 = Rgba8::new(0xff, 0xff, 0xff, 0xff);
-/// Shared by selected rows and active/pressed controls (e.g. the pressed
-/// transform-tool buttons in the toolbar segmented group).
-pub const SELECTION_BG: Rgba8 = Rgba8::new(0x2b, 0x2b, 0x2b, 0xff);
-/// Dim selection fill. Shares its #202020 value with soft-border by
-/// coincidence, not intent: distinct roles (dim fill vs hairline border),
-/// so the two are deliberately kept as separate tokens.
-pub const SELECTION_BG_DIM: Rgba8 = Rgba8::new(0x20, 0x20, 0x20, 0xff);
-pub const HOVER_BG: Rgba8 = Rgba8::new(0x18, 0x18, 0x18, 0xff);
-pub const ERROR_TEXT: Rgba8 = Rgba8::new(0xff, 0x6b, 0x6b, 0xff);
-pub const WARN_TEXT: Rgba8 = Rgba8::new(0xe8, 0xb3, 0x39, 0xff);
-pub const DROP_HIGHLIGHT: Rgba8 = Rgba8::new(0xff, 0xff, 0xff, 0x22);
+/// Borderless obsidian and graphite palette shared across every panel and
+/// launcher surface. Hierarchy comes from stepped surface luminance and
+/// subtle shadow separation rather than rectangle outlines; chromatic accents
+/// (cobalt, cyan-violet, warm brass, and semantic status colors) remain
+/// intentional and restrained.
+pub const WINDOW_BG: Rgba8 = Rgba8::new(0x0d, 0x0e, 0x12, 0xff);
+pub const PANEL_BG: Rgba8 = Rgba8::new(0x1a, 0x1b, 0x22, 0xff);
+pub const SUBPANEL_BG: Rgba8 = Rgba8::new(0x23, 0x25, 0x2e, 0xff);
+pub const HEADER_BG: Rgba8 = Rgba8::new(0x21, 0x23, 0x2b, 0xff);
+pub const STATUS_BG: Rgba8 = Rgba8::new(0x0d, 0x0e, 0x12, 0xff);
+/// Popup/overlay surface, elevated above panels with drop shadow separation.
+pub const POPUP_BG: Rgba8 = Rgba8::new(0x22, 0x24, 0x2d, 0xff);
+pub const BORDER: Rgba8 = Rgba8::new(0x08, 0x08, 0x0c, 0xff);
+pub const SOFT_BORDER: Rgba8 = Rgba8::new(0x2a, 0x2c, 0x36, 0xff);
+pub const LOUD_BORDER: Rgba8 = Rgba8::new(0x42, 0x45, 0x54, 0xff);
+pub const FIELD_BG: Rgba8 = Rgba8::new(0x13, 0x14, 0x1a, 0xff);
+/// Idle, hover, and active fills for raised non-prominent controls.
+pub const CONTROL_IDLE_BG: Rgba8 = Rgba8::new(0x2f, 0x32, 0x3e, 0xff);
+pub const RAISED_HOVER_BG: Rgba8 = Rgba8::new(0x39, 0x3d, 0x4b, 0xff);
+pub const RAISED_ACTIVE_BG: Rgba8 = Rgba8::new(0x44, 0x49, 0x59, 0xff);
+pub const TEXT: Rgba8 = Rgba8::new(0xec, 0xec, 0xf2, 0xff);
+pub const DIM_TEXT: Rgba8 = Rgba8::new(0xa8, 0xa5, 0xb2, 0xff);
+pub const FAINT_TEXT: Rgba8 = Rgba8::new(0x6f, 0x6c, 0x7a, 0xff);
+pub const ACCENT: Rgba8 = Rgba8::new(0x6e, 0x94, 0xcc, 0xff);
+pub const ACCENT_CYAN: Rgba8 = Rgba8::new(0x8a, 0xb8, 0xec, 0xff);
+pub const ACCENT_VIOLET: Rgba8 = Rgba8::new(0xa4, 0x80, 0xdc, 0xff);
+pub const ACCENT_GOLD: Rgba8 = Rgba8::new(0xe0, 0xc0, 0x90, 0xff);
+/// Shared by selected rows and active list/tree items.
+pub const SELECTION_BG: Rgba8 = Rgba8::new(0x2b, 0x33, 0x44, 0xff);
+/// Dim selection fill for unfocused selection scopes.
+pub const SELECTION_BG_DIM: Rgba8 = Rgba8::new(0x21, 0x27, 0x36, 0xff);
+pub const HOVER_BG: Rgba8 = Rgba8::new(0x28, 0x2a, 0x35, 0xff);
+pub const OK_TEXT: Rgba8 = Rgba8::new(0x4c, 0xc3, 0x8a, 0xff);
+pub const ERROR_TEXT: Rgba8 = Rgba8::new(0xff, 0x63, 0x69, 0xff);
+pub const WARN_TEXT: Rgba8 = Rgba8::new(0xff, 0x8f, 0x40, 0xff);
+pub const INFO_TEXT: Rgba8 = Rgba8::new(0x5e, 0xb1, 0xff, 0xff);
+pub const DROP_HIGHLIGHT: Rgba8 = Rgba8::new(0x8a, 0xb8, 0xec, 0xff);
 
-/// Shared geometry for the approved editor widget system.
-pub const PANEL_RADIUS: f32 = 2.0;
-pub const CONTROL_RADIUS: f32 = 2.0;
+/// Shared geometry for the borderless rounded-rectangle widget system.
+pub const PANEL_RADIUS: f32 = 8.0;
+pub const CONTROL_RADIUS: f32 = 4.0;
 
-pub const MENU_HEIGHT: f32 = 30.0;
+pub const MENU_HEIGHT: f32 = 36.0;
 /// Item-row heights inside dropdown menus and combo-box lists.
 pub const MENU_ROW_HEIGHT: f32 = 24.0;
 pub const COMBO_ROW_HEIGHT: f32 = 24.0;
 /// Shared height for the panel header strips (Assets / Game View / Log /
 /// Debugger / Tasks / Hierarchy / Profiler), so they line up across the dock.
 pub const TOOLBAR_HEIGHT: f32 = 26.0;
-pub const STATUS_HEIGHT: f32 = 20.0;
+pub const STATUS_HEIGHT: f32 = 22.0;
 pub const ROW_HEIGHT: f32 = 20.0;
 pub const FIELD_HEIGHT: f32 = 22.0;
 /// Inner horizontal text inset of flat text fields.
 pub const FIELD_PAD_H: f32 = 3.0;
 pub const ICON_BUTTON_SIZE: f32 = 24.0;
-pub const TAB_HEIGHT: f32 = 26.0;
+pub const TAB_HEIGHT: f32 = 28.0;
 pub const TAB_WIDTH: f32 = 120.0;
 pub const ICON_SIZE: f32 = 16.0;
 /// Compact glyph size for dense secondary icons: dropdown/disclosure chevrons,
@@ -156,9 +162,10 @@ pub const ASSET_TILE_PREVIEW: f32 = 56.0;
 pub const ASSET_TILE_CAPTION_BLOCK: f32 = 26.0;
 pub const ASSET_LIST_THUMB_SIZE: f32 = 18.0;
 
-pub const COLOR_TOKENS: [(&str, Rgba8); 19] = [
+pub const COLOR_TOKENS: [(&str, Rgba8); 28] = [
     ("window-bg", WINDOW_BG),
     ("panel-bg", PANEL_BG),
+    ("subpanel-bg", SUBPANEL_BG),
     ("header-bg", HEADER_BG),
     ("status-bg", STATUS_BG),
     ("popup-bg", POPUP_BG),
@@ -167,14 +174,22 @@ pub const COLOR_TOKENS: [(&str, Rgba8); 19] = [
     ("loud-border", LOUD_BORDER),
     ("field-bg", FIELD_BG),
     ("control-idle-bg", CONTROL_IDLE_BG),
+    ("raised-hover-bg", RAISED_HOVER_BG),
+    ("raised-active-bg", RAISED_ACTIVE_BG),
     ("text", TEXT),
     ("dim-text", DIM_TEXT),
+    ("faint-text", FAINT_TEXT),
     ("accent", ACCENT),
+    ("accent-cyan", ACCENT_CYAN),
+    ("accent-violet", ACCENT_VIOLET),
+    ("accent-gold", ACCENT_GOLD),
     ("selection-bg", SELECTION_BG),
     ("selection-bg-dim", SELECTION_BG_DIM),
     ("hover-bg", HOVER_BG),
+    ("ok-text", OK_TEXT),
     ("error-text", ERROR_TEXT),
     ("warn-text", WARN_TEXT),
+    ("info-text", INFO_TEXT),
     ("drop-highlight", DROP_HIGHLIGHT),
 ];
 
@@ -230,6 +245,233 @@ pub const LENGTH_TOKENS: [(&str, f32); 48] = [
 ];
 
 pub const STRING_TOKENS: [(&str, &str); 1] = [("ui-font", UI_FONT)];
+
+macro_rules! theme_css_literal {
+    () => {
+        "\
+html, body {
+    --bg-window: #0d0e12;
+    --bg-status: #0d0e12;
+    --bg-inset: #13141a;
+    --bg-panel: #1a1b22;
+    --bg-header: #21232b;
+    --bg-overlay: #22242d;
+    --bg-subpanel: #23252e;
+    --bg-hover: #282a35;
+    --bg-selected: #2b3344;
+    --bg-selected-dim: #212736;
+    --bg-raised: #2f323e;
+    --bg-raised-hover: #393d4b;
+    --bg-raised-active: #444959;
+    --border: #08080c;
+    --border-subtle: #2a2c36;
+    --border-strong: #424554;
+    --text: #ececf2;
+    --text-2: #a8a5b2;
+    --text-3: #6f6c7a;
+    --text-on-accent: #0e1320;
+    --text-on-gold: #1c1509;
+    --accent: #6e94cc;
+    --accent-hover: #82a6da;
+    --accent-pressed: #587db5;
+    --accent-subtle: rgba(110, 148, 204, 0.22);
+    --focus-ring: rgba(110, 148, 204, 0.58);
+    --accent-cyan: #8ab8ec;
+    --accent-violet: #a480dc;
+    --accent-gold: #e0c090;
+    --accent-gold-subtle: rgba(224, 192, 144, 0.20);
+    --accent-gradient: linear-gradient(135deg, #7ba8e0 0%, #7c92d8 52%, #a480dc 100%);
+    --accent-gradient-h: linear-gradient(90deg, #82b0e8 0%, #7c92d8 52%, #a882e0 100%);
+    --drop-highlight: #8ab8ec;
+    --ok: #4cc38a;
+    --warn: #ff8f40;
+    --danger: #ff6369;
+    --info: #5eb1ff;
+    --axis-x: #ff6b6b;
+    --axis-y: #7bd88f;
+    --axis-z: #6cb6ff;
+    --r-xs: 3px;
+    --r-sm: 4px;
+    --r-md: 6px;
+    --r-lg: 8px;
+    --r-xl: 10px;
+    --r-pill: 999px;
+    --shadow-1: 0 2px 6px rgba(0, 0, 0, 0.34);
+    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.44);
+    --shadow-3: 0 10px 28px rgba(0, 0, 0, 0.56);
+    --font-ui: \"JetBrains Mono\";
+    --fs-xs: 10px;
+    --fs-sm: 11px;
+    --fs-md: 12px;
+    --fs-lg: 13px;
+    --fs-xl: 16px;
+    --scrollbar-thumb: rgba(236, 236, 242, 0.14);
+    --scrollbar-track-hover: rgba(255, 255, 255, 0.04);
+    --scrollbar-button: rgba(236, 236, 242, 0.08);
+    --scrollbar-button-hover: rgba(236, 236, 242, 0.45);
+}"
+    };
+}
+
+/// Canonical CSS custom properties for Acacia editor and launcher documents.
+pub const THEME_CSS: &str = theme_css_literal!();
+
+/// Layout-neutral borderless defaults shared by compiled package editor panels.
+pub const PACKAGE_BASE_CSS: &str = concat!(
+    theme_css_literal!(),
+    "
+* { box-sizing: border-box; }
+html, body {
+    background-color: var(--bg-panel);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: var(--fs-md);
+    accent-color: var(--accent);
+    scrollbar-size: 14px;
+    scrollbar-thumb-size: 2px;
+    scrollbar-hover-thumb-size: 6px;
+    scrollbar-thumb-inset: 4px;
+    scrollbar-track-inset: 16px;
+    scrollbar-thumb-min-length: 16px;
+    scrollbar-radius: 7px;
+    scrollbar-thumb-color: var(--scrollbar-thumb);
+    scrollbar-track-color: transparent;
+    scrollbar-hover-track-color: var(--scrollbar-track-hover);
+    scrollbar-button-shape: triangle;
+    scrollbar-button-breadth: 8px;
+    scrollbar-button-length: 6px;
+    scrollbar-button-inset: 4px;
+    scrollbar-button-radius: 1px;
+    scrollbar-button-tip-radius: 1.474px;
+    scrollbar-button-color: var(--scrollbar-button);
+    scrollbar-hover-button-color: var(--scrollbar-button-hover);
+    scrollbar-active-button-color: var(--scrollbar-thumb);
+    scrollbar-active-button-shrink: 2px;
+    scrollbar-button-step: 10px;
+    scrollbar-track-press: drag;
+}
+a[href] { color: var(--accent-cyan); }
+hr { border-width: 0; height: 1px; background-color: var(--border-subtle); }
+button {
+    box-sizing: border-box;
+    background-color: var(--bg-raised);
+    border-width: 0;
+    border-radius: var(--r-sm);
+    padding: 2px 8px;
+    color: var(--text);
+    cursor: pointer;
+}
+button:hover { background-color: var(--bg-raised-hover); }
+button:active { background-color: var(--bg-raised-active); }
+button:disabled { opacity: 0.45; cursor: default; }
+input, textarea {
+    box-sizing: border-box;
+    background-color: var(--bg-inset);
+    border-width: 0;
+    border-radius: var(--r-sm);
+    padding: 2px 6px;
+    color: var(--text);
+    cursor: text;
+}
+input:disabled, textarea:disabled, select:disabled { opacity: 0.45; cursor: default; }
+select {
+    box-sizing: border-box;
+    background-color: var(--bg-raised);
+    border-width: 0;
+    border-radius: var(--r-sm);
+    padding: 2px 8px;
+    color: var(--text);
+    cursor: pointer;
+}
+select:hover { background-color: var(--bg-raised-hover); }
+select > context-menu {
+    background-color: var(--bg-overlay);
+    border-width: 0;
+    border-radius: var(--r-md);
+    padding: 4px;
+    color: var(--text);
+    box-shadow: var(--shadow-3);
+}
+option {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--r-sm);
+    color: var(--text);
+}
+option:hover { background-color: var(--bg-hover); }
+option:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 700; }
+input[type=\"checkbox\"], input[type=\"radio\"], input[type=\"range\"] {
+    padding: 0;
+    border-width: 0;
+    background-color: transparent;
+    cursor: default;
+}
+details {
+    background-color: var(--bg-subpanel);
+    border-radius: var(--r-md);
+    padding: 6px 8px;
+}
+summary { color: var(--text); font-weight: 600; cursor: pointer; }
+table { border-radius: var(--r-md); background-color: var(--bg-panel); }
+th { background-color: var(--bg-header); color: var(--text-2); font-weight: 600; padding: 4px 8px; }
+td { padding: 4px 8px; color: var(--text); }
+.subpanel {
+    background-color: var(--bg-subpanel);
+    border-width: 0;
+    border-radius: var(--r-md);
+    padding: 10px 12px;
+}
+.inset-box {
+    background-color: var(--bg-inset);
+    border-width: 0;
+    border-radius: var(--r-md);
+    padding: 8px 10px;
+}
+.chip {
+    background-color: var(--bg-raised);
+    color: var(--text-2);
+    border-width: 0;
+    border-radius: var(--r-pill);
+    padding: 2px 8px;
+}
+#audio-doc-panels {
+    width: 160px;
+    height: 22px;
+    flex-shrink: 0;
+    padding: 2px 18px 0 8px;
+    border-width: 0;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-raised);
+    color: var(--text);
+    font-size: 12px;
+}
+#audio-doc-panels:hover { background-color: var(--bg-raised-hover); }
+#audio-doc-panels > context-menu {
+    display: flex;
+    flex-direction: column;
+    width: 160px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 4px;
+    border-width: 0;
+    border-radius: var(--r-md);
+    background-color: var(--bg-overlay);
+    color: var(--text);
+    box-shadow: var(--shadow-3);
+}
+.audio-doc-panel {
+    height: 22px;
+    flex-shrink: 0;
+    padding: 0 8px;
+    align-content: center;
+    border-radius: var(--r-sm);
+    font-size: 12px;
+}
+.audio-doc-panel:hover { background-color: var(--bg-hover); }
+.audio-doc-panel:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 700; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+"
+);
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

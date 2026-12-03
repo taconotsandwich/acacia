@@ -1,6 +1,59 @@
-use super::launch::apply_editor_manifest_support;
-use super::lifecycle::now_unix;
-use super::*;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use acacia_engine_packages::{
+    EditorPackageBuildManifest, EnginePackageDomain, EnginePackageKind, catalog, enabled_platform_build_targets,
+    resolve_engine_packages,
+};
+use acacia_project::manifest::ProjectManifest;
+use acacia_project::scaffold::{PackageScaffoldOptions, ScaffoldOptions};
+
+use crate::LauncherError;
+use crate::config::{LauncherConfig, ProjectRecord};
+use crate::launch::apply_editor_manifest_support;
+use crate::store::LauncherStore;
+
+pub mod checks;
+
+use checks::ProjectCheck;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectInfo {
+    pub name: String,
+    pub path: PathBuf,
+    pub valid: bool,
+    pub external: bool,
+    /// The project's folder is gone from disk. Distinct from `!valid`, which
+    /// also covers a folder that exists but has an unreadable/unsupported
+    /// manifest. Drives whether the launcher offers "Remove from List"
+    /// (a missing folder can never be moved to Trash, so it would otherwise be
+    /// stuck in the list forever).
+    pub missing: bool,
+    pub status: String,
+    /// The engine version `acacia.toml` names, when it loads.
+    pub engine_version: Option<String>,
+    /// What the inspector reports about the project; a check that blocks
+    /// opening it also leaves `valid` false.
+    pub checks: Vec<ProjectCheck>,
+    pub requested_engine_packages: Vec<String>,
+    pub engine_packages: Vec<String>,
+    pub platform_targets: Vec<String>,
+    pub last_opened_unix: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectPackageInfo {
+    pub id: String,
+    pub display_name: String,
+    pub description: String,
+    pub domain: String,
+    pub supported: bool,
+    pub requested: bool,
+    pub enabled: bool,
+    pub editable: bool,
+}
 
 pub fn default_project_root() -> PathBuf {
     acacia_project::manifest::default_projects_root(dirs::home_dir().as_deref())
@@ -58,7 +111,12 @@ pub fn scan_projects_with_editor_manifest(
     paths
         .into_iter()
         .map(|(path, last_opened_unix)| {
-            apply_editor_manifest_support(project_info(config, path, last_opened_unix), editor_manifest)
+            let mut project =
+                apply_editor_manifest_support(project_info(config, path, last_opened_unix), editor_manifest);
+            project.checks.extend(
+                editor_manifest.and_then(|manifest| checks::editor_support(manifest, &project.engine_packages)),
+            );
+            project
         })
         .collect()
 }
@@ -77,6 +135,8 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
             external,
             missing: true,
             status: "Missing folder".to_string(),
+            engine_version: None,
+            checks: vec![ProjectCheck::FolderMissing],
             requested_engine_packages: Vec::new(),
             engine_packages: Vec::new(),
             platform_targets: Vec::new(),
@@ -96,6 +156,8 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                         external,
                         missing: false,
                         status: err.to_string(),
+                        checks: vec![checks::manifest_error(&err)],
+                        engine_version: Some(manifest.engine.version),
                         requested_engine_packages: manifest.engine.packages.enabled.clone(),
                         engine_packages: Vec::new(),
                         platform_targets: Vec::new(),
@@ -103,10 +165,15 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                     };
                 }
             };
-            let platform_targets = enabled_platform_build_targets(&resolved)
+            let platform_targets: Vec<_> = enabled_platform_build_targets(&resolved)
                 .into_iter()
                 .map(|target| target.label.to_string())
                 .collect();
+            let checks = checks::manifest_checks(
+                &manifest.engine.version,
+                acacia_engine_identity::ENGINE_VERSION,
+                &platform_targets,
+            );
             ProjectInfo {
                 name: manifest.project.name,
                 path,
@@ -114,6 +181,8 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                 external,
                 missing: false,
                 status: "Ready".to_string(),
+                engine_version: Some(manifest.engine.version),
+                checks,
                 requested_engine_packages: manifest.engine.packages.enabled.clone(),
                 engine_packages: resolved.enabled().to_vec(),
                 platform_targets,
@@ -131,21 +200,14 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
             external,
             missing: false,
             status: err.to_string(),
+            engine_version: None,
+            checks: vec![checks::manifest_error(&err)],
             requested_engine_packages: Vec::new(),
             engine_packages: Vec::new(),
             platform_targets: Vec::new(),
             last_opened_unix,
         },
     }
-}
-
-pub fn create_project(
-    store: &LauncherStore,
-    config: &mut LauncherConfig,
-    name: &str,
-    engine_packages: &[String],
-) -> Result<ProjectInfo, LauncherError> {
-    create_project_with_git(store, config, name, engine_packages, false)
 }
 
 pub fn create_project_with_git(
@@ -185,6 +247,7 @@ pub fn create_project_from_template(
     config: &mut LauncherConfig,
     name: &str,
     template_id: &str,
+    skip_git_init: bool,
 ) -> Result<ProjectInfo, LauncherError> {
     let slug = slug_from_project_name(name)?;
     fs::create_dir_all(&config.project_root)?;
@@ -198,6 +261,7 @@ pub fn create_project_from_template(
         &slug,
         ScaffoldOptions {
             template_id: template_id.to_string(),
+            skip_git_init,
             engine_paths: None,
             ..Default::default()
         },
@@ -229,6 +293,10 @@ pub fn register_project(
     add_known_project(config, path.clone());
     store.save_config(config)?;
     Ok(project_info(config, path, None))
+}
+
+pub fn reveal_project(path: impl AsRef<Path>) -> Result<(), LauncherError> {
+    opener::reveal(path.as_ref()).map_err(|err| LauncherError::RevealFailed(err.to_string()))
 }
 
 pub fn package_options_for_selection(
@@ -300,7 +368,7 @@ fn add_known_project(config: &mut LauncherConfig, path: PathBuf) {
     }
 }
 
-pub(super) fn mark_recent(config: &mut LauncherConfig, path: PathBuf) {
+pub(crate) fn mark_recent(config: &mut LauncherConfig, path: PathBuf) {
     let now = now_unix();
     upsert_record(&mut config.known_projects, path.clone(), Some(now));
     acacia_project::manifest::prepend_recent_unique(
@@ -321,3 +389,14 @@ fn upsert_record(records: &mut Vec<ProjectRecord>, path: PathBuf, last_opened_un
         records.push(ProjectRecord { path, last_opened_unix });
     }
 }
+
+fn now_unix() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+#[path = "tests/project/mod.rs"]
+mod tests;

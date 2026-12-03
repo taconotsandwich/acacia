@@ -1,61 +1,61 @@
 <html><head><link rel="ui-component" href="tooltip.html"><style>
-.log-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 4px; background-color: #111111; }
+.log-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 4px; background-color: var(--bg-header); }
 .log-toolbar .flat-button, .tasks-footer .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
-.log-toolbar .flat-button:active, .tasks-footer .flat-button:active { background-color: #2b2b2b; }
-.log-levels { flex-shrink: 0; color: #9a9a9a; font-size: 10px; font-weight: 700; }
+.log-toolbar .flat-button:active, .tasks-footer .flat-button:active { background-color: var(--bg-raised-active); }
+.log-levels { flex-shrink: 0; color: var(--text-2); font-size: 10px; font-weight: 700; }
 .mono-check-wrap { position: relative; display: flex; flex-direction: row; align-items: center; min-width: 86px; height: 22px; padding: 0 0 0 22px; flex-shrink: 0; }
-input[type="checkbox"].mono-check { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: 2px; background-color: transparent; cursor: pointer; }
-input[type="checkbox"].mono-check:hover { background-color: #181818; }
+input[type="checkbox"].mono-check { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-xs); background-color: transparent; cursor: pointer; }
+input[type="checkbox"].mono-check:hover { background-color: var(--bg-hover); }
 input[type="checkbox"].mono-check::before, input[type="checkbox"].mono-check::after { display: none; }
-.mono-box { position: absolute; left: 4px; top: 7px; width: 8px; height: 8px; border-width: 1px; border-style: solid; border-color: #eeeeee; pointer-events: none; }
-.mono-dot { position: absolute; left: 2px; top: 2px; width: 2px; height: 2px; background-color: #eeeeee; display: none; }
+.mono-box { position: absolute; left: 4px; top: 7px; width: 8px; height: 8px; border-width: 1px; border-style: solid; border-color: var(--border-loud); border-radius: 2px; background-color: var(--bg-inset); pointer-events: none; }
+.mono-dot { position: absolute; left: 2px; top: 2px; width: 2px; height: 2px; background-color: var(--accent-cyan); display: none; }
 input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block; }
 .mono-check-wrap label { white-space: nowrap; pointer-events: none; }
-#console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 0 2px; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 12px; }
-#console-command:focus { border-color: #ffffff; }
+#console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 0 4px; background-color: var(--bg-inset); border-color: transparent; border-radius: var(--r-sm); font-size: 12px; }
+#console-command:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus-ring); }
 #logs, #tasks, #debugger, #input-debugger, #input-trace { flex-grow: 1; min-height: 0; }
 .log-row, .task-row, .debugger-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 6px; overflow: hidden; }
 .log-row { cursor: pointer; }
-.log-row[aria-selected="true"] { background-color: #202020; }
+.log-row[aria-selected="true"] { background-color: var(--bg-selected); }
 .row-icon { width: 14px; height: 20px; flex-shrink: 0; background-image: url(project://assets/ui/icons/information-circle.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; }
 .Warn .row-icon { background-image: url(project://assets/ui/icons/exclamation-triangle.png); }
 .Error .row-icon { background-image: url(project://assets/ui/icons/x-circle.png); }
 .log-summary { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.log-row.Warn .log-summary, .log-detail-heading.Warn .log-level { color: #e8b339; }
-.log-row.Error .log-summary, .log-detail-heading.Error .log-level { color: #ff6b6b; }
-.log-source { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; }
-.log-detail { display: flex; flex-direction: column; height: 33.333%; min-height: 96px; max-height: 240px; flex-shrink: 0; padding: 3px 8px 4px; gap: 4px; border-top-width: 1px; border-style: solid; border-color: #343434; background-color: #111111; overflow: hidden; }
+.log-row.Warn .log-summary, .log-detail-heading.Warn .log-level { color: var(--warn); }
+.log-row.Error .log-summary, .log-detail-heading.Error .log-level { color: var(--danger); }
+.log-source { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-2); }
+.log-detail { display: flex; flex-direction: column; height: 33.333%; min-height: 96px; max-height: 240px; flex-shrink: 0; padding: 3px 8px 4px; gap: 4px; border-top-width: 1px; border-style: solid; border-color: var(--hairline); background-color: var(--bg-subpanel); overflow: hidden; }
 .log-detail-heading { display: flex; flex-direction: row; align-items: flex-start; height: 40px; flex-shrink: 0; gap: 6px; }
 .log-level { min-width: 56px; flex-shrink: 0; white-space: nowrap; font-weight: 700; }
 .log-detail-summary { flex-grow: 1; min-width: 0; max-height: 32px; overflow: hidden; line-height: 16px; }
-.log-detail-source { width: 140px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; }
-.log-detail-message { flex-grow: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
+.log-detail-source { width: 140px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-2); }
+.log-detail-message { flex-grow: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; color: var(--text-2); font-size: 11px; }
 .activity-empty { padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.task-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background-color: #9a9a9a; }
-.task-row.running .task-dot { background-color: #ffffff; }
-.task-row.failed .task-dot { background-color: #ff6b6b; }
+.task-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background-color: var(--text-3); }
+.task-row.running .task-dot { background-color: var(--accent-cyan); }
+.task-row.failed .task-dot { background-color: var(--danger); }
 .task-label { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.task-row.failed .task-label { color: #ff6b6b; }
-.task-track { position: relative; width: 60px; height: 4px; flex-shrink: 0; border-radius: 2px; background-color: #0c0c0c; }
-.task-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: 2px; background-color: #ffffff; }
-.task-message { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9a9a9a; }
-.task-cancel { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: 2px; background-color: transparent; cursor: pointer; }
-.task-cancel:hover { background-color: #181818; }
-.task-cancel:active { background-color: #2b2b2b; }
+.task-row.failed .task-label { color: var(--danger); }
+.task-track { position: relative; width: 60px; height: 4px; flex-shrink: 0; border-radius: var(--r-pill); background-color: var(--bg-inset); }
+.task-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: var(--r-pill); background-color: var(--accent-cyan); }
+.task-message { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
+.task-cancel { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-xs); background-color: transparent; cursor: pointer; }
+.task-cancel:hover { background-color: var(--bg-hover); }
+.task-cancel:active { background-color: var(--bg-raised-active); }
 .task-cancel img { width: 12px; height: 12px; pointer-events: none; }
-.tasks-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-start; height: 26px; flex-shrink: 0; padding: 1px 8px 0; border-top-width: 1px; border-style: solid; border-color: #343434; background-color: #111111; }
-.debugger-columns { position: relative; display: flex; flex-direction: row; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; gap: 6px; color: #9a9a9a; font-size: 10px; font-weight: 700; }
-.debugger-columns::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background-color: #343434; }
+.tasks-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-start; height: 26px; flex-shrink: 0; padding: 1px 8px 0; border-top-width: 1px; border-style: solid; border-color: var(--hairline); background-color: var(--bg-header); }
+.debugger-columns { position: relative; display: flex; flex-direction: row; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; gap: 6px; color: var(--text-2); font-size: 10px; font-weight: 700; }
+.debugger-columns::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background-color: var(--hairline); }
 .debugger-columns label, .debugger-row label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .debugger-icon { width: 14px; flex-shrink: 0; }
 .debugger-scope { width: 96px; flex-shrink: 0; }
-.debugger-row .debugger-scope { color: #9a9a9a; }
+.debugger-row .debugger-scope { color: var(--text-2); }
 .debugger-signal { width: 160px; flex-shrink: 0; }
-.debugger-row.Error .debugger-signal { color: #ff6b6b; }
+.debugger-row.Error .debugger-signal { color: var(--danger); }
 .debugger-state { width: 140px; flex-shrink: 0; }
-.debugger-row .debugger-state { height: 20px; padding: 0 5px; border-width: 1px; border-style: solid; border-color: #202020; border-radius: 2px; background-color: #0c0c0c; align-content: center; }
+.debugger-row .debugger-state { height: 20px; padding: 0 5px; border-width: 1px; border-style: solid; border-color: transparent; border-radius: var(--r-sm); background-color: var(--bg-inset); align-content: center; }
 .debugger-detail { flex-grow: 1; min-width: 0; }
-.debugger-row .debugger-detail { color: #9a9a9a; }
+.debugger-row .debugger-detail { color: var(--text-2); }
 </style></head><body>
 <template name="log-row">
   <div id="log-row" class="log-row" data-item-key="$key" data-bind-class="$item.class" focusable="false">

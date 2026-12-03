@@ -39,7 +39,13 @@ fn foldout_depth(depth: usize) -> String {
     }
 }
 
-pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -> UiCollectionRow {
+pub fn field_row(
+    row: &InspectorRow,
+    feedback: &FieldFeedback,
+    cx: RowContext,
+    card_slice: &str,
+    scrub: Option<(Option<usize>, f64, &str)>,
+) -> UiCollectionRow {
     let kind = row.editor_kind.as_str();
     let channels = match kind {
         "vec2" => 2,
@@ -69,6 +75,34 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let help = section && !row.help_url.is_empty();
     let ranged = super::range::shows(row);
     let invalid = (feedback.stamp == row.stamp && !feedback.message.is_empty()) || !row.diagnostic.is_empty();
+    let scrubbable = field && super::scrub::scalar_scrubbable(row);
+    let value_text = match scrub {
+        Some((None, _, text)) => text,
+        _ => row.value.as_str(),
+    };
+    let x_text = match scrub {
+        Some((Some(0), _, text)) => text,
+        _ => row.value_x.as_str(),
+    };
+    let y_text = match scrub {
+        Some((Some(1), _, text)) => text,
+        _ => row.value_y.as_str(),
+    };
+    let z_text = match scrub {
+        Some((Some(2), _, text)) => text,
+        _ => row.value_z.as_str(),
+    };
+    let w_text = match scrub {
+        Some((Some(3), _, text)) => text,
+        _ => row.value_w.as_str(),
+    };
+    let range_value = match scrub {
+        Some((None, number, _)) => row.hints.range.map_or_else(
+            || super::range::fraction(row),
+            |range| acacia_ui_controls::fraction_of_value(range.min as f32, range.max as f32, number as f32),
+        ),
+        _ => super::range::fraction(row),
+    };
     let ui_row = UiCollectionRow::new(&row.key)
         .text(
             "kind",
@@ -88,10 +122,13 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 "ui-element"
             } else if gui {
                 "component-gui"
+            } else if scrubbable {
+                "scrub"
             } else {
                 ""
             },
         )
+        .text("card-slice", card_slice)
         .text(
             "foldout-depth",
             if field || foldout {
@@ -126,7 +163,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("axis-w", if kind == "rgba" { "A" } else { "W" })
         .flag("color", matches!(kind, "rgba" | "ui-style-color"))
         .text("swatch-class", if kind == "ui-style-color" { "css-color" } else { "" })
-        .text("value", &row.value)
+        .text("value", value_text)
         .text("section-title", &row.group)
         // A node's section shows its component's icon before the title, or
         // the icon the Add Component picker shows for its kind.
@@ -157,10 +194,10 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .flag("component-gui", gui)
         .flag("collapsed", row.collapsed)
         .flag("expanded", !row.collapsed)
-        .text("x", &row.value_x)
-        .text("y", &row.value_y)
-        .text("z", &row.value_z)
-        .text("w", &row.value_w)
+        .text("x", x_text)
+        .text("y", y_text)
+        .text("z", z_text)
+        .text("w", w_text)
         .flag("editable", row.editable)
         .flag("readonly", !row.editable)
         .text(
@@ -173,7 +210,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             },
         )
         .flag("range", ranged)
-        .number("range-value", super::range::fraction(row).into())
+        .number("range-value", range_value.into())
         .text("value-tooltip", if kind == "none" { row.value.as_str() } else { "" })
         .flag("digits-only", matches!(kind, "int" | "node-asset-int"))
         .flag("section", section)
