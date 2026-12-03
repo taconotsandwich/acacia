@@ -23,3 +23,23 @@ fn combine_mode_priority_resolve_and_from_u8() {
 
     assert!((CombineMode::resolve(0.2, CombineMode::Maximum, 0.8, CombineMode::Average) - 0.8).abs() < f32::EPSILON);
 }
+
+#[test]
+fn combine_mode_resolve_applies_the_higher_priority_rule() {
+    assert_eq!(
+        CombineMode::resolve(0.25, CombineMode::Average, 0.75, CombineMode::Average),
+        0.5
+    );
+    assert_eq!(
+        CombineMode::resolve(0.25, CombineMode::Average, 0.75, CombineMode::Minimum),
+        0.25
+    );
+    assert_eq!(
+        CombineMode::resolve(0.5, CombineMode::Multiply, 0.75, CombineMode::Minimum),
+        0.375
+    );
+    assert_eq!(
+        CombineMode::resolve(0.5, CombineMode::Multiply, 0.75, CombineMode::Maximum),
+        0.75
+    );
+}

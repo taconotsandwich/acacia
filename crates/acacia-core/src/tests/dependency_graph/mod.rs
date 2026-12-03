@@ -50,6 +50,15 @@ fn graph_reports_unresolved_cycle_nodes() {
 }
 
 #[test]
+fn a_graph_with_nodes_is_not_empty() {
+    let graph = DependencyGraph::new(1, []).unwrap();
+
+    assert!(!graph.is_empty());
+    assert_eq!(graph.len(), 1);
+    assert_eq!(graph.topological_order().unwrap(), vec![0]);
+}
+
+#[test]
 fn empty_graph_has_an_empty_order() {
     let graph = DependencyGraph::new(0, []).unwrap();
 

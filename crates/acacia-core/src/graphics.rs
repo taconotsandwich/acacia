@@ -289,3 +289,7 @@ pub enum MaterialPipelineKind {
     Pbr,
     Stylized,
 }
+
+#[cfg(test)]
+#[path = "tests/graphics.rs"]
+mod tests;

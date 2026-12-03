@@ -5,6 +5,13 @@ fn unit_box() -> Aabb3D {
 }
 
 #[test]
+fn from_center_size_spans_half_the_size_each_way() {
+    let a = Aabb3D::from_center_size(Vec3::new(1.0, 2.0, 3.0), Vec3::new(2.0, 4.0, 6.0));
+    assert_eq!(a.min, Vec3::ZERO);
+    assert_eq!(a.max, Vec3::new(2.0, 4.0, 6.0));
+}
+
+#[test]
 fn from_center_half_extents_roundtrip() {
     let a = Aabb3D::from_center_half_extents(Vec3::new(1.0, 2.0, 3.0), Vec3::splat(0.5));
     assert_eq!(a.center(), Vec3::new(1.0, 2.0, 3.0));

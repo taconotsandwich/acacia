@@ -42,6 +42,26 @@ fn handles_are_unique_nonzero_and_read_active_while_queued() {
 }
 
 #[test]
+fn next_id_is_the_handle_the_table_issues_next() {
+    let table = PlaybackTable::new();
+    assert_eq!(table.next_id(), 1);
+    let first = table.issue();
+    table.issue();
+    assert_eq!(first.id(), 1);
+    assert_eq!(table.next_id(), 3);
+}
+
+#[test]
+fn a_copy_equals_its_table_until_the_table_issues_a_handle() {
+    let table = PlaybackTable::new();
+    let copy = table.clone();
+    assert_eq!(copy, table);
+    table.issue();
+    assert_ne!(copy, table);
+    assert_eq!(table.clone(), table);
+}
+
+#[test]
 fn begin_refuses_handles_it_did_not_issue_or_already_saw() {
     let mut table = PlaybackTable::new();
     assert!(!table.begin(PlaybackHandle::INVALID, PlaybackOwner::NONE));
