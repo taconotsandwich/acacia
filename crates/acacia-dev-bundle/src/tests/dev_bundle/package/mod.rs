@@ -46,7 +46,10 @@ fn compile_macho(dir: &Path, name: &str) -> PathBuf {
 /// binaries as symlinks.
 #[cfg(target_os = "macos")]
 fn stage_signable_app(root: &Path) -> PathBuf {
-    use super::super::stage::{AcaciaBundleStage, stage_macos_acacia_bundle};
+    use super::super::{
+        dotnet::ManagedBuild,
+        stage::{AcaciaBundleStage, stage_macos_acacia_bundle},
+    };
 
     let bin_dir = root.join("target/release");
     std::fs::create_dir_all(&bin_dir).unwrap();
@@ -72,7 +75,10 @@ fn stage_signable_app(root: &Path) -> PathBuf {
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
-            dotnet_config: "Debug",
+            managed: ManagedBuild {
+                config: "Debug",
+                defines: "",
+            },
             manifest_path: &manifest_path,
             artifacts: &[],
         },
@@ -268,7 +274,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
 
-    use super::super::stage::stage_cli_bundle;
+    use super::super::{dotnet::ManagedBuild, stage::stage_cli_bundle};
     use acacia_engine_packages::BundleArtifact;
 
     let temp = tempfile::tempdir().unwrap();
@@ -289,7 +295,10 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
         &bundle_dir,
         &cli_bin,
         &import_worker_bin,
-        "Debug",
+        ManagedBuild {
+            config: "Debug",
+            defines: "",
+        },
         &[BundleArtifact::Cli],
         &acacia_engine_identity::compiled(),
     )

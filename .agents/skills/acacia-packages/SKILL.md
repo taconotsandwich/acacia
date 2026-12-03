@@ -79,6 +79,11 @@ Notice why `AcaciaEnginePackageDefines` is set in the environment: MSBuild
 splits unescaped `;` on `-p:Name=a;b`, so `-p:` without `%3B` escaping
 drops every package define after the first.
 
+A build with package defines writes to `target/dotnet/filtered/bin`, not
+`target/dotnet/bin`: the repository's `Directory.Build.props` keeps the
+whole engine's outputs, which tests read without building, apart from
+every selection's.
+
 ## 3. Staged development bundles (`just bundle`)
 
 ```bash

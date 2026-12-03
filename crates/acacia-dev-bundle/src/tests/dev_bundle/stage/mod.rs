@@ -43,7 +43,10 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
-            dotnet_config: "Debug",
+            managed: ManagedBuild {
+                config: "Debug",
+                defines: "",
+            },
             manifest_path: &manifest_path,
             artifacts: &[],
         },
@@ -99,7 +102,10 @@ fn missing_play_child_preserves_the_previous_bundle() {
                 play_child_bin: &missing_child,
                 cli_bin: &binary,
                 import_worker_bin: &binary,
-                dotnet_config: "Debug",
+                managed: ManagedBuild {
+                    config: "Debug",
+                    defines: "",
+                },
                 manifest_path: &root.join("manifest.json"),
                 artifacts: &[],
             },
@@ -151,7 +157,10 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
             play_child_bin: &tools,
             cli_bin: &tools,
             import_worker_bin: &tools,
-            dotnet_config: "Debug",
+            managed: ManagedBuild {
+                config: "Debug",
+                defines: "",
+            },
             manifest_path: &manifest,
             artifacts: &[],
         };
@@ -215,7 +224,10 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
         &bundle_dir,
         &cli_bin,
         &import_worker_bin,
-        "Debug",
+        ManagedBuild {
+            config: "Debug",
+            defines: "",
+        },
         &[BundleArtifact::Cli],
         &acacia_engine_identity::compiled(),
     )
@@ -271,7 +283,10 @@ fn staged_bundles_are_found_again_from_every_tool() {
         play_child_bin: &tool,
         cli_bin: &tool,
         import_worker_bin: &tool,
-        dotnet_config: "Debug",
+        managed: ManagedBuild {
+            config: "Debug",
+            defines: "",
+        },
         manifest_path: &manifest,
         artifacts: &[],
     };
@@ -285,7 +300,10 @@ fn staged_bundles_are_found_again_from_every_tool() {
         &cli_tree,
         &tool,
         &tool,
-        "Debug",
+        ManagedBuild {
+            config: "Debug",
+            defines: "",
+        },
         &[BundleArtifact::Cli],
         &identity,
     )
