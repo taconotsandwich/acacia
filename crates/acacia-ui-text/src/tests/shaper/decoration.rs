@@ -131,3 +131,36 @@ fn a_cut_line_decorates_only_what_it_kept() {
         run.width
     );
 }
+
+/// Each rule is as thick as its face says that rule is, scaled from the em to
+/// the font size: the strikeout states a thickness of its own, which the
+/// line-through takes rather than the underline's.
+#[test]
+fn each_rule_is_as_thick_as_its_face_states() {
+    let mut fs = FontSystem::new();
+    let shaped = shape_plain(&mut fs, "decorated", 16.0);
+    let line = &shaped.lines[0];
+    let glyph = line.glyphs[0];
+    let run = line.decorations[0];
+
+    let font = fs
+        .inner_mut()
+        .get_font(glyph.font_id, glyph.font_weight)
+        .expect("the shaping face reads");
+    let metrics = font.metrics();
+    let em = f32::from(metrics.units_per_em);
+    let underline = metrics.underline.expect("the face states an underline");
+    let strikeout = metrics.strikeout.expect("the face states a strikeout");
+    assert!(
+        (run.underline_thickness - underline.thickness / em * 16.0).abs() <= 1e-4,
+        "underline {} against the face's {}",
+        run.underline_thickness,
+        underline.thickness / em * 16.0
+    );
+    assert!(
+        (run.line_through_thickness - strikeout.thickness / em * 16.0).abs() <= 1e-4,
+        "line-through {} against the face's {}",
+        run.line_through_thickness,
+        strikeout.thickness / em * 16.0
+    );
+}

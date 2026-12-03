@@ -197,6 +197,65 @@ fn shaper_created_without_faces_activates_after_font_registration() {
     assert!(shaped.height > 0.0);
 }
 
+/// A face can leave a font system as well as join it. Once the last one has
+/// gone there is nothing to shape in, so plain and rich text alike shape to
+/// nothing, whatever faces the system started with.
+#[test]
+fn shaping_after_every_face_has_left_degrades_gracefully() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let faces: Vec<_> = fs.inner().db().faces().map(|face| face.id).collect();
+    for face in faces {
+        fs.inner_mut().db_mut().remove_face(face);
+    }
+    assert_eq!(fs.face_count(), 0);
+
+    let text = verbatim("Hello World");
+    let plain = shaper.shape(&mut fs, &text, TextAttributes::default(), 500.0);
+    let rich = shaper.shape_rich(
+        &mut fs,
+        &[ShapingSpan {
+            text: &text,
+            family: None,
+            font_size: 16.0,
+            line_height: 20.0,
+            weight: 400,
+            style: FontStyle::Normal,
+            letter_spacing: 0.0,
+            word_spacing: 0.0,
+            metadata: 0,
+        }],
+        BreakPolicy::default(),
+        Direction::Auto,
+        LineOverflow::Clip,
+        500.0,
+    );
+    for shaped in [plain, rich] {
+        assert!(shaped.lines.is_empty());
+        assert_eq!((shaped.width, shaped.height), (0.0, 0.0));
+    }
+}
+
+/// A rich text of no spans has no paragraph to lay out, unlike an empty
+/// string, which is one empty line: it shapes to no line at all.
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_rich_text_of_no_spans_shapes_no_line() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+
+    let shaped = shaper.shape_rich(
+        &mut fs,
+        &[],
+        BreakPolicy::default(),
+        Direction::Auto,
+        LineOverflow::Clip,
+        500.0,
+    );
+    assert!(shaped.lines.is_empty());
+    assert_eq!((shaped.width, shaped.height), (0.0, 0.0));
+}
+
 #[cfg(feature = "embedded-font")]
 #[test]
 fn clusters_report_source_offsets_across_collapsed_white_space() {

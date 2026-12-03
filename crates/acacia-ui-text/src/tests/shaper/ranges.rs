@@ -114,3 +114,12 @@ fn a_range_past_the_text_or_inside_a_character_is_clamped() {
     let shaped = shape_ranges("ab", &[range(5..9, None)], 0.0);
     assert_eq!(marks(&shaped), vec![vec![(0, 0), (1, 0)]]);
 }
+
+/// A range the text has since shrunk out from under is clamped to the text's
+/// end, where nothing is left for it to cover: it makes no piece of its own,
+/// so the text shapes in the one piece it would with no range on it.
+#[test]
+fn a_range_with_nothing_left_to_cover_makes_no_piece() {
+    let text = verbatim("abc");
+    assert_eq!(crate::text_ranges::segments(&text, &[range(5..9, None)]), [(0..3, 0)]);
+}
