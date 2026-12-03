@@ -1,0 +1,108 @@
+# acacia-input-core
+
+The input vocabulary that providers, windows and the input pipeline share:
+control paths and ids, raw device state, the provider trait, device
+layouts, cursor and pointer requests, and the per-window input feed.
+
+Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
+
+## Responsibilities
+
+- Defines what a provider reports (`InputProvider`, `RawInputEvent`,
+  `DeviceInfo`) and the raw per-device state those events fill.
+- Resolves device layouts and their `extends` chains, and checks that a
+  device lists the controls its layout declares.
+- Carries the cursor, pointer and window-feed types that `acacia-window`
+  and `acacia-winit` exchange with `acacia-input` without depending on it.
+- Holds no systems, plugins or action logic; those live in `acacia-input`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `control_path` | `ControlId`, `ActionId`, `MapId`, `DeviceId`, `InputUser` and the `ControlPathInterner` |
+| `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, device and event types, `NullProvider` and `MockProvider` |
+| `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state; the `Key` enum and `KEY_NAMES` in `src/raw/keys.rs` |
+| `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
+| `types` | `ActionValue`, `ActionValueType`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `ControlBindingKind` |
+| `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
+| `window_feed` | `WindowFramesFeed` and its per-window `WindowFeedFrame` records |
+| `key_labels`, `hash` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet` |
+
+## Key types
+
+- `InputProvider`: a `Send + Sync` source of devices. `poll` appends
+  `RawInputEvent`s with interned `ControlId`s; `resolution` says whether a
+  device's controls go through the user's bindings
+  (`InputResolution::Bindings`) or arrive as `ProviderActionEvent`s from
+  `poll_actions` (`InputResolution::Actions`).
+- `InputProviderRegistry`: an `InputProvider` over many providers; every
+  per-device call (haptics, display names, glyphs) reaches only the
+  provider that owns the device.
+- `PendingInputProviders`: the resource a platform backend such as
+  `acacia-winit` hands its provider through before the input pipeline
+  takes it.
+- `ControlPathInterner`: maps "Layout/control" paths to `ControlId`s.
+- `ActionId`, `MapId`: 64-bit ids from `from_key`, an xxh64 hash with
+  seed 0 of the action or map key.
+- `LayoutTable`: every known layout with inheritance resolved. A layout
+  that extends another has all of its base's controls and usages, and a
+  control keeps the name of the layout that declares it ("Gamepad/South").
+- `RawDeviceState`: keyboard, mouse, gamepad, touch and generic control
+  state for the current frame; `begin_frame` clears the per-frame edges.
+- `WindowFramesFeed`: a window-neutral snapshot of each window's pointer,
+  wheel, key and text events. `acacia-window` writes it and `acacia-input`
+  reads it.
+- `CursorState`: the cursor each window should show. `acacia-input`
+  writes the requests and the window backend drains and applies them.
+
+## Invariants and decisions
+
+1. Input maps use `foldhash::fast::FixedState` through the `hash` module.
+   `InputResource` is handed to native plugin scripts as host memory, and
+   a plugin dylib links its own `hashbrown`; a per-process seed would
+   make lookups silently miss across that boundary. The keys are paths
+   and ids the engine mints, so collision flooding is not a concern.
+2. `ActionId::from_key` and `MapId::from_key` match the ids
+   `acacia-input-macros` and the C# `InputActionsGenerator` compute; all
+   three use xxh64 with seed 0.
+3. `Key` is named by the W3C `KeyboardEvent.code` and keeps the order of
+   winit's `KeyCode` and the C# `Key` enum. "Keyboard/KeyW" is the key a
+   US layout prints W on, wherever the active layout puts W; `KeyLabels`
+   gives the label the installed layout prints.
+4. A layout set fails to load on a duplicate layout, an unknown base, an
+   `extends` cycle, or a duplicate control or usage (`LayoutError`).
+   `Layout::declaration_errors` reports a device whose controls differ
+   from its layout's.
+5. `CursorIcon` is a closed, engine-owned set, and `CursorIcon::Hidden` is
+   a shape rather than the absence of a request.
+6. The crate forbids unsafe code.
+
+## Dependencies
+
+- `acacia-core` (without default features) and `acacia-ecs` for
+  resources; `hashbrown`, `foldhash`, `xxhash-rust`, `serde`; `toml`
+  under `layout-files`.
+- Must not depend on `acacia-input`, `acacia-window` or `acacia-winit`,
+  which depend on it.
+- Dependents: `acacia-input`, `acacia-window`, `acacia-winit`;
+  `acacia-script-rs` and `acacia-editor-rs` for `Key`.
+
+## Features
+
+- `layout-files`: `LayoutFile::parse` reads a typed `.acaciadata` source
+  with `type = "InputDeviceLayoutAsset"`. `acacia-input` turns it on
+  under `action-maps`; `acacia-winit` turns it on in its tests.
+
+## Testing
+
+- `src/tests/`, a module per source module, with `src/tests/raw/` split
+  by device and `src/tests/provider/platform_users.rs` for platform user
+  ids.
+- Step: `breadth.acacia-input-core`.
+
+## Entry points
+
+- None; the crate is a library of types. `acacia-input` re-exports its
+  `control_path`, `cursor`, `hash`, `layout`, `pointer`, `provider`, `raw`
+  and `types` modules and `Key`.

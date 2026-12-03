@@ -1,0 +1,134 @@
+# acacia-input
+
+The engine's input pipeline: it polls providers into raw device state,
+resolves each user's action maps into actions, and feeds UI input,
+gestures and cursors, all from one `input_poll` system.
+
+Package: `acacia-input`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `InputResource` and `InputPlugin`: providers, the interner, device
+  layouts, raw state, users, action maps and the events they produce.
+- Resolves bindings, composites, processors, interactions, contexts and
+  control schemes into per-user actions; records them in an intent log.
+- Runs rebinding, binding overrides, device pairing, haptics, fixed-step
+  frames and frame snapshots.
+- Bridges window frames to the UI input port and resolves window cursors.
+- Ships the gilrs gamepad provider and the built-in device layouts.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `plugin` | `InputResource`, `InputPlugin`, `input_poll` and the events; `src/plugin/resource.rs` holds `poll_tick`, the other files one concern each (assets, bindings, conflicts, rebinding, users, haptics, persistence, action mode) |
+| `devices`, `raw_control`, `layouts` | Per-device raw state folded into `raw_state`; reading a control path's value; `builtin_layouts` from `layouts/*.acaciadata` |
+| `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution; value processors; Press, Hold, Tap, SlowTap, MultiTap and Threshold |
+| `config`, `project_input`, `settings` | `InputConfig` from input assets; the project `[input]` table; `InputSettings` |
+| `context`, `accessibility`, `users`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state; the `IntentLog`; `FrameInput` capture and inject |
+| `rebind`, `fixed`, `controls` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits |
+| `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
+| `gesture`, `multi_tap`, `ui_port_sync`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition; click counts; the `UiInputPort` bridge; the default "UI" map; keys a text claim keeps |
+| `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |
+
+## Key types
+
+- `InputResource`: the world resource holding everything above. Built
+  with `InputResource::new` or `with_config`; `add_provider` and
+  `set_provider` install providers, `add_layouts` adds device layouts.
+- `InputPlugin`: inserts the resources, registers `InputSettings` and the
+  events, and schedules `input_poll` and the UI context sync.
+- `ActionMapSet`: the merged action maps and `ControlScheme`s; each
+  `ActionMap` holds `ActionDef`s and their `Binding`s.
+- `UserState`: one user's paired devices, active scheme, context stack,
+  binding overrides, interaction state and intent log.
+- `InputQueue`, `PendingInput`: the handle to an injection provider and
+  the held-state description play sessions apply to it each frame.
+- `FixedInput`: each user's frame of one map at a fixed step.
+- `InputPollError`: why an event or injected frame was rejected.
+
+## Flow
+
+`input_poll` runs in `Phase::EarlyUpdate` in `INPUT_POLL_SET`. It moves
+providers out of `PendingInputProviders`, then `poll_tick`:
+
+1. Polls every provider for raw and text events and, for devices in
+   action mode, provider actions.
+2. Drops malformed events into `rejected_events`, advances the frame and
+   clears per-frame edges.
+3. Syncs devices against the providers, sending connect and disconnect
+   events, and drops events from devices no provider lists.
+4. Detects each user's scheme and active maps, then applies each event to
+   its device, folds devices into `raw_state` and samples user bindings.
+5. Completes each user's frame: interactions, phases, the intent log.
+
+Then it syncs the `UiInputPort` (or runs gameplay gestures without UI),
+publishes engine events, resolves window cursors into `CursorState`, and
+sends action, scheme, unpaired-use and rebind events.
+
+## Invariants and decisions
+
+1. `InputPlugin::build` is idempotent: a second call finds
+   `InputPluginInstalled` and returns, keeping one poll per frame.
+2. Every event is sampled as it applies, so a press and a release in one
+   poll both reach the bindings.
+3. An injected `FrameInput` that does not match the maps fails the tick;
+   a malformed provider event is dropped and the rest of the frame runs.
+4. Action maps come from input assets, never project settings
+   (`InputConfigError::SettingsMaps`). Asset maps merge onto the project
+   definitions in asset-id order and are validated before
+   `apply_prepared_asset_maps` swaps them in, which cancels open rebinds.
+5. A device a provider resolves in action mode gives its user the
+   provider's actions, and that user's bindings skip it.
+6. An unplugged gamepad stays in the aggregate, disconnected and with its
+   buttons released, until the device returns.
+7. The `action-maps` layer is off the path from a provider event to
+   `raw_state`, so a build without it still polls providers and keeps
+   `raw_state`, which is all a game reading raw controls needs.
+8. A raw poll in steady state allocates no strings: controls travel as
+   interned ids.
+9. The crate forbids unsafe code, and `extern crate self as acacia_input`
+   lets `#[controls]` expand inside its own tests.
+
+## Dependencies
+
+- `acacia-input-core` for the shared vocabulary; `acacia-app`,
+  `acacia-ecs`, `acacia-events` for plugins, resources and engine
+  events; `acacia-ui-api` for `UiInputPort` and the input sets;
+  `acacia-binary` for settings values; `acacia-input-macros` and `toml`
+  under `action-maps`; `gilrs` under `gilrs`.
+- Must not depend on `acacia-window`, `acacia-ui`, `acacia-input-ffi` or
+  `acacia-input-editor`, which depend on it.
+- Dependents: `acacia-runtime`, `acacia`, `acacia-window`
+  (`input-injection`), `acacia-ui`, `acacia-ui-input`, `acacia-input-ffi`,
+  `acacia-input-editor`, `acacia-editor`, `acacia-build`.
+
+## Features
+
+- `action-maps` (default): the action layer and the `#[controls]` macro.
+  Runtime edges turn it off; `acacia-runtime` `input-maps` turns it on.
+- `gilrs` (default): `GilrsProvider` on Linux, macOS, Windows and wasm32,
+  added by `InputPlugin`. `acacia-runtime` `gamepad` turns it on.
+- `authoring`: `InputConfig::from_toml`, `from_asset_toml` and the
+  `InputSettings` authoring provider, for the editor and build.
+- `test-support`: exposes `provider_conformance` outside the crate's
+  unit tests; `provider_conformance_feature` uses it.
+
+## Testing
+
+- `src/tests/` mirrors the modules; `src/tests/plugin/` covers the poll
+  end to end and `src/tests/raw_only/` runs without `action-maps`.
+- `tests/integration/`: `steady_state_poll` counts string allocations,
+  `input_phase_gate` holds insta snapshots in
+  `tests/integration/snapshots/`, `provider_conformance_feature` checks
+  `test-support`.
+- `tests/controls_diagnostics.rs` is a trybuild compile-fail test on
+  `tests/fixtures/controls/`.
+- Steps: `breadth.acacia-input` (`authoring`, `test-support`),
+  `quality.input-controls-diagnostics`.
+
+## Entry points
+
+- `InputPlugin`, which `acacia-runtime` installs, and `input_poll`.
+- `sync_world_ui_input_port`, `sync_world_ui_context_and_cursor`.
+- `InputQueue::install` for injection; the `controls` attribute macro.
