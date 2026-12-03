@@ -21,16 +21,18 @@ hold the detail; the index at the end says when to read each one.
 - Read a crate's `ARCHITECTURE.md` before editing the crate. Update it in
   the same commit when the crate's responsibilities, invariants,
   dependencies, features or entry points change.
-- Build and check by platform, only through the repo's entry points:
-  - **Light runs build bare metal on every platform:** single-crate
-    builds, narrow engine-profile or package-scoped builds (never `full`
-    in inner loops; see the acacia-packages skill), lint, format and the
-    repo checks in the acacia-check skill.
-  - **The covering check** runs on the shared CI on Linux
-    (`just ci submit`), and bare metal on macOS and Windows, through
-    `just check` and `just plan`.
+- Build and check bare metal on every platform, scoped to your change,
+  only through the repo's entry points:
+  - **Light runs:** single-crate builds, narrow engine-profile or
+    package-scoped builds (never `full` in inner loops; see the
+    acacia-packages skill), lint, format and the repo checks in the
+    acacia-check skill.
+  - **The covering check** runs through `just check` and `just plan`,
+    with the steps and tiers that cover the change.
   - Bare-metal runs use the host profile, with the machine's ratio from
     `local/check.env`.
+- The shared local CI runs only when the user explicitly asks for a CI
+  run.
 - Never hand-set jobs, CPUs, memory or disk. Never change a machine's
   `local/check.env` or saved CI settings.
 - Git rules are in `CONTRIBUTING.md`. The only commit trailer is its
@@ -47,6 +49,8 @@ hold the detail; the index at the end says when to read each one.
 - JavaScript tooling uses npm and node.
 
 ## Sharing the CI
+
+These rules apply when the user has asked for a CI run.
 
 - The local CI is shared by every session on this machine. Submit runs
   scoped to your change with `--only`, from your own worktree.
@@ -92,8 +96,8 @@ and why; tool skills say how to run a tool and read its result.
 - When running `just packages` or `just bundle`, scoping a build by
   engine profile or package list, or touching `packages.toml` or
   `managed-sources.toml`: read `.agents/skills/acacia-packages/SKILL.md`.
-- When submitting, watching or reading CI runs: read
-  `.agents/skills/acacia-ci/SKILL.md`.
+- Only when the user explicitly asks for a CI run, to submit, watch or
+  read it: read `.agents/skills/acacia-ci/SKILL.md`.
 - When running, adding or reading acceptance scenarios: read
   `.agents/skills/acacia-acceptance/SKILL.md`.
 - When running `just coverage` or reading a coverage report: read

@@ -23,7 +23,7 @@ log dir the run was given (the acacia-check skill,
 The step passed before a change and fails after it.
 
 - Find the change: rerun only that step at each suspect revision, as a
-  scoped run of that commit (acacia-ci on Linux, acacia-check bare metal).
+  scoped bare-metal run of that commit (acacia-check).
 
 - Fix the cause in code. If the cause is in another agent's lane, report
   it rather than editing their branch.
@@ -33,7 +33,8 @@ The step passed before a change and fails after it.
 The same revision both passes and fails.
 
 1. Reproduce it: run the step at least 20 times on one revision, and
-   record the failure rate (the acacia-ci skill's iterations).
+   record the failure rate (on a CI run the user asked for, the acacia-ci
+   skill's iterations).
 2. Find the root cause: an ordering race, an unsettled first use, a
    shared resource, or a timing assumption.
 3. Fix the cause, then show 30 passes in a row.
@@ -46,15 +47,16 @@ assert.
 The code is fine; the run's environment isn't.
 
 - Vendored native sources missing or stale: `just vendor`.
-- Wrong place: a Linux covering check that didn't run on the CI isn't
-  valid evidence. Rerun it on the CI. Light runs bare metal are fine.
-- The step outgrows the machine's saved worker size. The evidence is an
-  OOM kill, an eviction or a full disk in `result.json` or the workload log.
-  Resubmit that step with more memory or disk (the acacia-ci skill's
-  resources) and say so in the report. Never change the machine's saved CI
-  settings.
-- On macOS and Windows, an OOM under the machine's `local/check.env`
-  ratio is reported to the integrator. Don't change the ratio.
+- Wrong place: a covering check that didn't run bare metal through
+  `just check` isn't valid evidence, unless it is a CI run the user asked
+  for. Rerun it bare metal.
+- On a CI run the user asked for, the step outgrows the machine's saved
+  worker size. The evidence is an OOM kill, an eviction or a full disk in
+  `result.json` or the workload log. Resubmit that step with more memory
+  or disk (the acacia-ci skill's resources) and say so in the report.
+  Never change the machine's saved CI settings.
+- An OOM in a bare-metal run, under the machine's `local/check.env`
+  ratio, is reported to the integrator. Don't change the ratio.
 - The cluster itself is broken (image missing, nodes not ready): report it
   to the integrator, who owns the lifecycle.
 

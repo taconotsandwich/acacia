@@ -1,16 +1,14 @@
 ---
 name: acacia-verify
-description: Chooses the checks that cover a change in the Acacia repository and says when it passes - light runs (single-crate builds, lint, format, lockfiles, source caps, package contracts) bare metal on every platform, and the covering check as a scoped CI run on Linux or scoped bare-metal checks on macOS and Windows. Use before committing, after rebasing, and whenever asked whether a change passes.
+description: Chooses the checks that cover a change in the Acacia repository and says when it passes - light runs (single-crate builds, lint, format, lockfiles, source caps, package contracts) and the scoped covering check, bare metal on every platform, with the shared CI only when the user asks for a CI run. Use before committing, after rebasing, and whenever asked whether a change passes.
 ---
 
 # Verifying a change
 
-Checks are scoped to what you changed and run where the platform says:
-
-| Platform | Light runs: inner loop and repo checks | Covering check |
-|---|---|---|
-| Linux | Bare metal | The shared CI, in the fixed 1:1 unit (`ACACIA_CHECK_UNIT=1`) |
-| macOS, Windows | Bare metal | Bare metal, through `just check` and `just plan` |
+Checks are scoped to what you changed and run bare metal on every
+platform: light runs (the inner loop and repo checks) and the covering
+check, through `just check` and `just plan`. The shared CI runs only when
+the user explicitly asks for a CI run (the acacia-ci skill).
 
 The acacia-check skill (`.agents/skills/acacia-check/SKILL.md`) says how to
 run each of them and how to read the result.
@@ -35,8 +33,8 @@ automatically: choose the steps of that area by hand. For example, a change
 under `.config/just/ci/` needs the CI's own test steps. Ask the integrator
 when you can't tell which steps cover it.
 
-Don't run unscoped tiers unless asked. On Linux they hold CI workers the
-other agents need. Unscoped runs happen at the push gate.
+Don't run unscoped tiers unless asked. They hold the cores and memory the
+other agents on the machine need. Unscoped runs happen at the push gate.
 
 ## 3. What the change also needs
 
@@ -61,8 +59,8 @@ run it.
 
 ## Done means
 
-- The covering check passed. On Linux, its CI run id is in your report; on
-  macOS and Windows, the platform and the run-steps summary line are.
+- The covering check passed. Your report names the platform and the
+  run-steps summary line, and the run id of each CI run the user asked for.
 - Every row above that applies is clean, with zero warnings.
 - Nothing beyond the covering set and the rows that apply ran unless
   someone asked for it.

@@ -245,7 +245,7 @@ Hand this back when the work is done or blocked:
 ```
 Branch: <branch> (base <commit>)
 Changed: <one line per change>
-Runs: <CI run id, or platform and run-steps summary> <tiers> --only <filters>: <outcome>
+Runs: <platform and run-steps summary, or CI run id if the user asked> <tiers> --only <filters>: <outcome>
 Red: <step id>: <regression|flake|environment|upstream>: <evidence path>
 Exceptions: none | <rule>: <why>: <who approved>
 Model: <provider>/<model>

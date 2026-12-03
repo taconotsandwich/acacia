@@ -113,16 +113,11 @@ The run's width comes from the host profile, with the machine's ratio from
 [scripts/covering.sh](scripts/covering.sh) maps every crate changed since
 the base, including uncommitted and untracked files, to `--only <crate>`,
 and adds `fast.engine-package-sync` when the `fast` or `any-dev-only-host` tier
-is selected. Then:
-
-- **On Linux** it submits one run to the shared CI from the worktree's
-  files: `just ci submit --source worktree --command just check <tiers>
-  --only ... --keep-going`. No tiers selects the CI's default Linux tiers.
-  It prints the run's spec; the run id is its `id` field. The acacia-ci
-  skill (`.agents/skills/acacia-ci/SKILL.md`) says how to follow it.
-- **On macOS and Windows** it runs `just check <tiers> --only ...
-  --keep-going` on the machine. No tiers selects every platform tier, and
-  the host gates leave out what this machine can't run.
+is selected. Then it runs `just check <tiers> --only ... --keep-going`
+bare metal on the machine, on every platform. No tiers selects the
+default Linux tiers on Linux (`any any-dev-only-host host dev-only-host
+linux web no-std`) and every platform tier on macOS and Windows, and the
+host gates leave out what this machine can't run.
 
 Changes outside `crates/` (recipes, containers, scripts) aren't mapped.
 Run `just check` with `--only` or `--step` filters naming the steps of that

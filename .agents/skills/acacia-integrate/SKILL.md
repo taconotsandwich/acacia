@@ -1,6 +1,6 @@
 ---
 name: acacia-integrate
-description: Brings finished lanes onto main in the Acacia repository - diff and trailer audit, a no-fast-forward merge, lockfile refresh, covering CI runs on the merged result, worktree cleanup, the CI health routine, and the push gate. Use only as the integrator when merging lane branches, preparing main for a push, or cleaning up branches and worktrees.
+description: Brings finished lanes onto main in the Acacia repository - diff and trailer audit, a no-fast-forward merge, lockfile refresh, covering runs on the merged result, worktree cleanup, the CI health routine, and the push gate. Use only as the integrator when merging lane branches, preparing main for a push, or cleaning up branches and worktrees.
 ---
 
 # Integrating lanes
@@ -87,12 +87,12 @@ At integration time, or when asked for CI status:
 
 `main` is pushed only when all of these hold on the exact commit:
 
-- the default Linux tiers are green in one unscoped CI run of that commit
-  (the acacia-ci skill);
+- the default Linux tiers are green in one unscoped bare-metal run of
+  that commit on a Linux machine (the acacia-check skill);
 - the `windows` tier is green bare metal on a Windows machine (the
   acacia-check skill);
 - the `android` tier is green in its own CI run of that commit (the
   acacia-ci skill);
 - the user says push.
 
-Report the run ids and outcomes, and wait for the user.
+Report the runs and outcomes, and wait for the user.
