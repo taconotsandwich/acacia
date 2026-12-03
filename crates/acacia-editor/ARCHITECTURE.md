@@ -13,6 +13,11 @@ Package: `acacia-editor`. Zone: tooling.
   replacement, world and node edits, asset create, import, rename and
   delete, settings, scripts, builds, jobs, previews, play and remote
   inspection.
+- Reports the Project, Import (each asset as an item) and World steps
+  of an editor start while it opens a project
+  (`project::open_project_into_state_with_progress`);
+  `EditorSession::from_project` builds the session around the opened
+  state.
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
   its `RouteSpec`, dispatches it to the session and publishes the result.
 - Publishes the session as an `EditorPanelSnapshot` through a
@@ -101,8 +106,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: host routes, session domains, state, project files, dock,
-  panels, presentation, protocol replay and field descriptors.
+- `src/tests/`: host routes, session domains, state, project files and
+  the startup steps a project open reports, dock, panels, presentation,
+  protocol replay and field descriptors.
 - `tests/integration/`: control parity, headless panel consumers and Game
   View custom sizes, scale and persistence.
 - Steps: `fast.editor-tests`, `isolation.editor-default-check`,

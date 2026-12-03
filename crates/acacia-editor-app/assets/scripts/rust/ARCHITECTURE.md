@@ -13,9 +13,20 @@ Package: `acacia-editor`. Zone: tooling.
   the `UiPresentationSnapshot`, and writes their contents through
   `UiPresentationCommands`.
 - Lays out the dock: reflows each window's tree to its bounds, handles tab
-  drags and floating windows through `EditorDock`.
+  drags and floating windows through `EditorDock`. Tabs mark the focused
+  panel and whether Play runs.
 - Presents the hierarchy, inspector, asset browser and preview, activity
   log, build, profiler, notifications, menus and project panels.
+- Presents the top bar: the project switcher (recent projects, create,
+  open, Return to Launcher), the project name and the EDIT, PLAY or
+  PAUSED mode badge. Return to Launcher raises
+  `PlatformRequest::ReturnToLauncher` for the app.
+- Runs the command palette, opened with Cmd+K or Ctrl+K: a modal search
+  over commands, dock panels, world nodes and assets.
+- Lets inspector scalar labels and vector or color axis badges scrub
+  their value with the pointer, committing one undoable `Draft` on
+  release, and offers the inspector's More menu (lock, debug, add
+  component).
 - Runs viewport and Game View input, toolbars, overlays and cursors, and
   publishes the surfaces to render as `EditorSurfaces`.
 - Mounts the documents managed and Rust editor code present: windows in
@@ -34,10 +45,11 @@ Package: `acacia-editor`. Zone: tooling.
 | `elements`, `collection_elements`, `presentation`, `follow_up` | Element lookup, collection rows, presentation checks, follow-up frames |
 | `dock`, `shell_dock` | `EditorDock`, the dock view in `src/dock/view.rs` |
 | `hierarchy`, `tree_drag`, `tree_input`, `rename` | Hierarchy rows, drag and drop, keyboard and rename |
-| `inspector`, `component_guis`, `component_icons` | Inspector rows, drafts, pickers and component editor GUIs |
+| `inspector`, `component_guis`, `component_icons` | Inspector rows, drafts, pickers, menus, pointer scrubbing (`src/inspector/scrub.rs`) and component editor GUIs |
+| `command_palette` | `CommandPalette` and the `PaletteTarget` it runs |
 | `asset_browser`, `asset_actions`, `asset_drag`, `asset_preview`, `asset_structure` | Asset panels and their actions |
 | `viewport` | Viewport and Game View pointer, keyboard, text input, toolbar and overlays |
-| `menus`, `native_context`, `shell_keys`, `key_claims`, `extension_keys` | Menus, context menus and key routing |
+| `menus`, `native_context`, `shell_keys`, `key_claims`, `extension_keys` | Menus and the project switcher, context menus and key routing |
 | `panels`, `shell_packages`, `managed_windows`, `ui_designer` | Package panels, managed editor documents, the UI designer canvas |
 | `authoring`, `workflow`, `surfaces`, `thumbnails`, `platform`, `profiler`, `game_text` | The resources shared with the editor app |
 | `shell_field`, `list_field`, `reference_field`, `slider`, `combo`, `wheel` | Reusable controls package shells use too |
@@ -50,6 +62,9 @@ Package: `acacia-editor`. Zone: tooling.
   package.
 - `EditorSurfaces`: the surfaces the shell laid out, their sizes and
   kinds, and what the Game View camera reported.
+- `CommandPalette`: the palette's query, catalog and selection; it
+  resolves to a `PaletteTarget` (a command, panel, node or asset) that
+  the shell runs.
 
 ## Invariants and decisions
 
@@ -66,6 +81,10 @@ Package: `acacia-editor`. Zone: tooling.
    text input; a focused Game View may claim it for the game.
 6. A command that changed nothing is not reported as a failure.
 7. No unsafe code: the crate forbids it.
+8. Menu commands wait while the command palette, a dialog, the project
+   creation form or the component picker is open.
+9. A click that closes a menu by clicking away does nothing else, unless
+   it lands on a menu bar trigger.
 
 ## Dependencies
 
@@ -83,7 +102,9 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `tests/integration.rs` with `tests/editor/`: the shell driven through a
-  test host, panel by panel.
+  test host, panel by panel, with the command palette and the
+  inspector's cards, More menu and scrubbing in `command_palette.rs` and
+  `inspector_redesign.rs`.
 - `examples/editor_perf/`: the editor-perf harness; its checks in
   `examples/editor_perf/tests.rs` run as the `editor_perf` test.
 - Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`,

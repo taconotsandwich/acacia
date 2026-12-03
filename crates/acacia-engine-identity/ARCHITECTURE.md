@@ -79,7 +79,8 @@ Package: `acacia-core`. Zone: runtime.
 - No workspace crates. External: `serde` and `tracing` without `std`;
   `serde_json` and `toml` with `capture` and in `build.rs`.
 - Runtime dependents: `acacia-boot`, `acacia-runtime`, `acacia-loader`.
-  Tooling: `acacia-cli`, `acacia-editor`, `acacia-editor-runtime`; with
+  Tooling: `acacia-cli`, `acacia-editor`, `acacia-editor-runtime`,
+  `acacia-launcher` and `acacia-launcher-ui`; with
   `capture`, `acacia-build`, `acacia-project`, `acacia-dev-bundle`,
   `acacia-dev-packages` and `acacia-dev-check`. Tests:
   `acacia-acceptance`.

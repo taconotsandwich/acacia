@@ -12,7 +12,10 @@ Package: `acacia-editor`. Zone: tooling.
 
 - Prepares a project for the editor before windows open
   (`prepare_editor`) and builds the services around the session
-  (`EditorServices` from `EditorServiceInputs`).
+  (`EditorServices` from `EditorServiceInputs`). Both report the steps of
+  an editor start to a `StartupProgress`: `prepare_editor` the Packages
+  step and, through `open_project_with_progress`, the Project, Import and
+  World steps; `initialize_extensions` the Extensions and Layout steps.
 - Runs the session and its services on a thread of their own behind a
   `SessionHandle` (`SessionThread`), answering query routes from the
   snapshot on the calling thread (`SnapshotQueryRouter`).

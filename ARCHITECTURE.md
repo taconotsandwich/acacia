@@ -148,8 +148,10 @@ How they connect:
   `build_project`, like games; each `-app` crate installs itself into
   `APPLICATION_PLUGINS`. The bundle stages them with the play child, the
   CLI, the import worker, the managed assemblies and the sample templates.
-- The launcher spawns the editor for a project and waits for its
-  `StartupStatus` (`acacia-editor-protocol`) in the editor's log.
+- The launcher spawns the editor for a project with
+  `ACACIA_EDITOR_STARTUP_DIR` set and follows the startup snapshot the
+  editor keeps there (`startup` in `acacia-editor-protocol`). The lock
+  the editor holds in that directory tells every launcher it runs.
 - Play is the `PlayModeBackend` trait of `acacia-editor-play`. Its
   `ipc_backend` sends each call to the play child over a line-framed
   channel (`LineChannel`, `acacia-process-supervisor`); frames come back

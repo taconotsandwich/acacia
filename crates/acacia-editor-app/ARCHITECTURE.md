@@ -20,9 +20,14 @@ Package: `acacia-editor`. Zone: tooling.
   resources to native scripts.
 - Opens the live control endpoint (`--serve`), or one named after the
   process so `acacia editor live` can find it.
+- Reports its start to the launcher that started it (`EditorStartup`):
+  each step from boot to the window, then Ready once the shell document
+  shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names.
 - Provides the native side of the shell: floating panel windows,
   dialogs through `rfd`, the window title and minimum size, surface
-  frames from the World Views, and asset thumbnails as UI images.
+  frames from the World Views, asset thumbnails as UI images, and the
+  return to the launcher (`PlatformRequest::ReturnToLauncher` starts the
+  install's launcher and quits through the document workflow).
 - Loads the UI documents editor code shows in its windows by asset id.
 - Links the package editor crates per engine package through
   `package_editors`.
@@ -35,7 +40,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/services.rs`, `src/startup.rs`, `src/arguments.rs` | Service construction, startup reporting, command line |
 | `src/control.rs` | The control endpoint (Unix only) |
 | `src/native_windows.rs` | Floating panel windows; drag, actions and session sync in `src/native_windows/` |
-| `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs |
+| `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs; the return to the launcher |
 | `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI |
 | `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window title, presentation endpoint, editor UI documents |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
@@ -46,7 +51,12 @@ Package: `acacia-editor`. Zone: tooling.
 ## Key types
 
 - `EDITOR`: the `ApplicationPlugin` named `acacia-editor`; a failed
-  install is reported through the startup state and fails the app.
+  install is reported to the launcher as the start's failure and fails
+  the app.
+- `EditorStartup`: the editor's `StartupReport`, a resource for the
+  app's life so the editor lock lives as long. Service construction and
+  extension startup report the Packages to Layout steps through it, and
+  `install` reports Window.
 - `SurfaceSources`: where the UI samples each surface's frames, as the
   World View that renders it publishes them.
 
@@ -64,6 +74,9 @@ Package: `acacia-editor`. Zone: tooling.
 5. A failed floating window returns its panel to the dock before the
    failure is reported.
 6. No unsafe code: the crate forbids it.
+7. An editor started without `ACACIA_EDITOR_STARTUP_DIR`, as from the
+   command line, reports nothing and takes no lock. One whose report
+   cannot open logs a warning and starts anyway.
 
 ## Dependencies
 
@@ -89,8 +102,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: arguments, asset images, the editor driver, editor UI
-  documents, native dialogs and windows, session presentation and
-  surfaces.
+  documents, native dialogs and windows, session presentation, startup
+  reporting and surfaces.
 - `tests/integration/`: play overlay, photometric exposure and texture
   sources.
 - Steps: `breadth.acacia-editor-app`, `breadth.acacia-editor-app.lib`,

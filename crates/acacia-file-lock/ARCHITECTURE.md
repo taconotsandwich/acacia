@@ -48,7 +48,8 @@ Package: none. Zone: runtime.
   link; a utility depends only on other utilities.
 - Dependents: `acacia-process-supervisor`, `acacia-paths`, `acacia-asset`,
   `acacia-project`, `acacia-pkg`, `acacia-build`, `acacia-editor-cli`,
-  `acacia-editor-host`, `acacia-scripting-build`, `acacia-test-runner`,
+  `acacia-editor-host`, `acacia-editor-protocol` (the editor startup
+  lock), `acacia-scripting-build`, `acacia-test-runner`,
   `acacia-dev-check`, `acacia-dev-fixtures`, `acacia-dev-bundle` and
   `acacia-bench`; `acacia-cli`, `acacia-editor`, `acacia-audio` and
   `acacia-boot-linkcheck` in their tests.

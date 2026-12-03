@@ -81,7 +81,8 @@ Package: `acacia-graph`. Zone: runtime.
 
 - `src/tests/lib`: projection content and record ids, a bundle mounted in
   a UI world where a click changes only selection, stale input against a
-  recycled record, and the scene descriptor round trip.
+  recycled record, the scene descriptor round trip, and borderless node
+  styles from the stylesheet.
 - `tests/integration/main.rs`: the manifest boundary and a `cargo tree`
   check that `acacia-runtime` with `acacia-graph` reaches this crate but
   not graph authoring or the encoder.

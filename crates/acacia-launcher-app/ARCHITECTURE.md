@@ -23,7 +23,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/lib.rs` | The `APPLICATION_PLUGINS` entry and its `install` |
 | `src/native_dialogs.rs` | The dialog system, `delete_buttons` and `removal` |
 | `acacia.toml` | Project manifest: engine packages, startup world, native plugins |
-| `assets/ui/` | `launcher.html`, `launcher.css`, `tooltip.html` and icons |
+| `assets/ui/` | `launcher.html` and the components it links (`project_list.html`, `inspector.html`, `startup_progress.html`, `new_project.html`, `settings.html`, `notice.html`, `tooltip.html`), `theme.css`, `launcher.css` and icons |
 | `assets/worlds/main.acacia` | Startup world holding the `LauncherShell` canvas |
 | `assets/scripts/rust/` | The `acacia-launcher-ui` crate |
 | `imports/`, `settings/` | The project's import registry and player settings |
@@ -32,9 +32,11 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `LAUNCHER`: the `ApplicationPlugin` whose `install` runs
   `LauncherStore::discover`, `load_config`,
-  `current_editor_package_manifest` and `template_presets`, sets the
-  window title and minimum size, and exposes `LauncherState` to native
-  scripts.
+  `current_editor_package_manifest` and `template_presets`, builds
+  `LauncherState` with the boot's `EngineBuildIdentity`, opens the window
+  maximized with its title and minimum size, and exposes `LauncherState`
+  and the window resources (`WindowInputFrames`, `WindowCommands`,
+  `WindowMenus`, `Windows`) to native scripts.
 
 ## Invariants and decisions
 
@@ -46,6 +48,10 @@ Package: `acacia-editor`. Zone: tooling.
    the project.
 3. A dialog answer wakes the host through `FrameDemand`, and the script
    shows it on the next frame.
+4. The launcher starts without the editor or its package manifest: the
+   problem becomes a notice, and a missing editor only blocks opening
+   projects (`open_blocked`). A settings or state file `load_config` set
+   aside becomes a notice too.
 
 ## Dependencies
 
@@ -56,6 +62,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
+- `src/tests/lib/`: the window opens maximized, titled, and never
+  smaller than the project list beside the inspector needs.
 - `src/tests/native_dialogs/`: the buttons offered per request and the
   removal chosen per answer.
 - Step: `breadth.acacia-launcher-app`.

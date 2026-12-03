@@ -1,15 +1,21 @@
 # acacia-editor-theme
 
 The editor's design tokens: the colors, lengths and font that every
-editor panel and package editor draws with, as plain constants.
+editor panel and package editor draws with, as plain constants and as
+CSS custom properties.
 
 Package: none. Zone: tooling.
 
 ## Responsibilities
 
-- Owns one high-contrast palette (`Rgba8` constants), the geometry of the
-  editor widget system (radii, row, field, tab, toolbar and inspector
-  heights, spacing and insets) and the UI font name (`UI_FONT`).
+- Owns one borderless palette (`Rgba8` constants): stepped dark
+  surfaces, text in three strengths, a blue accent with cyan, violet and
+  gold, and status colors. Also the geometry of the editor widget system
+  (radii, row, field, tab, toolbar and inspector heights, spacing and
+  insets) and the UI font name (`UI_FONT`).
+- Writes the same tokens as CSS custom properties (`THEME_CSS`), and the
+  control defaults every package editor document starts from
+  (`PACKAGE_BASE_CSS`).
 - Holds no logic, no state and no dependencies, so any editor crate can
   take it without pulling in UI or engine code.
 
@@ -17,7 +23,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `Rgba8`, the token constants, and the `COLOR_TOKENS`, `LENGTH_TOKENS` and `STRING_TOKENS` tables |
+| crate root (`src/lib.rs`) | `Rgba8`, the token constants, the `COLOR_TOKENS`, `LENGTH_TOKENS` and `STRING_TOKENS` tables, `THEME_CSS` and `PACKAGE_BASE_CSS` |
 
 ## Key types
 
@@ -25,13 +31,20 @@ Package: none. Zone: tooling.
   palette entry is a `const`.
 - `COLOR_TOKENS`, `LENGTH_TOKENS`, `STRING_TOKENS`: each token paired
   with its kebab-case style name (`panel-bg`, `tab-height`, `ui-font`).
+- `THEME_CSS`: the custom properties (`--bg-panel`, `--accent`, `--r-md`
+  and more) on `html, body`. `PACKAGE_BASE_CSS` is `THEME_CSS` followed
+  by borderless defaults for buttons, fields, selects, tables and the
+  `.subpanel`, `.inset-box` and `.chip` classes; `acacia-editor-build`
+  puts it ahead of every package editor document.
 
 ## Invariants and decisions
 
-1. The palette is monochrome except `ERROR_TEXT` and `WARN_TEXT`, which
-   carry severity: log and debugger rows pick them by level.
-2. `SELECTION_BG_DIM` and `SOFT_BORDER` share a value but stay separate
-   tokens because their roles differ.
+1. Hierarchy comes from stepped surface luminance rather than outlines:
+   from the window through fields, panels and subpanels to raised
+   controls, each surface is lighter than the one before.
+2. No color token is fully transparent, and `PACKAGE_BASE_CSS` begins
+   with `THEME_CSS`, so a package document has every custom property its
+   defaults use.
 3. `TEXT_COLUMN` is derived from `CONTENT_INSET`, so section titles move
    with the shared leading inset.
 4. Token style names are unique, start with a lowercase letter and use
@@ -41,14 +54,16 @@ Package: none. Zone: tooling.
 
 - No workspace or external crates.
 - Dependents: `acacia-editor` (re-exported as `acacia_editor::theme`),
-  `acacia-editor-ui`, `acacia-animation3d-editor` and
-  `acacia-timeline-editor`.
+  `acacia-editor-ui`, `acacia-editor-build`, `acacia-animation3d-editor`
+  and `acacia-timeline-editor`.
 
 ## Testing
 
 - `src/tests/lib/mod.rs` checks name uniqueness, the style-identifier
-  rules, that the tables are non-empty and that `TEXT_COLUMN` derives
-  from `CONTENT_INSET`.
+  rules, that the tables are non-empty, that `TEXT_COLUMN` derives from
+  `CONTENT_INSET`, the surface ramp and the radii, that `THEME_CSS`
+  carries the accent, and that `PACKAGE_BASE_CSS` starts with it and
+  names no unsupported selector such as `:root`.
 - Step: `breadth.acacia-editor-theme`.
 
 ## Entry points

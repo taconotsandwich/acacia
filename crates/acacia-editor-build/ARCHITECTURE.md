@@ -17,7 +17,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `compile_package_editor_assets`, `prepare_assets`, asset collection and stylesheet inlining |
+| crate root (`src/lib.rs`) | `compile_package_editor_assets`, `prepare_assets`, asset collection, stylesheet inlining and the shared package base styles |
 
 ## Key types
 
@@ -37,10 +37,14 @@ Package: `acacia-editor`. Zone: tooling.
    embedded document has no asset store to load a linked one from. A link
    must be a relative path inside the asset folder.
 3. The package id is lowercase letters, digits and hyphens.
+4. Every document gets `PACKAGE_BASE_CSS` from `acacia-editor-theme` as
+   the first `<style>` in its head, adding a head when it has none, so
+   package panels share the editor's tokens and control defaults while
+   the document's own rules follow them in cascade order.
 
 ## Dependencies
 
-- `acacia-ui-compiler`.
+- `acacia-ui-compiler`, `acacia-editor-theme` (`PACKAGE_BASE_CSS`).
 - Build-dependency of the package editor crates that embed assets
   (`acacia-ui-editor`, `acacia-graph-editor`, `acacia-terrain-editor`,
   `acacia-tilemap-editor`, `acacia-zone-editor`, the audio editors) and
@@ -49,7 +53,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `src/tests/mod.rs`: documents compile and icons copy under their
-  package path, linked stylesheets inline, and stylesheets outside the
+  package path, linked stylesheets inline, the base styles come before
+  a document's own and reach its rules, and stylesheets outside the
   folder and bad package ids are refused.
 - Step: `breadth.acacia-editor-build`.
 

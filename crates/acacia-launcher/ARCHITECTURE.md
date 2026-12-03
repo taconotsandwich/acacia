@@ -2,7 +2,7 @@
 
 The launcher's model: the project list and its settings, project
 creation, removal and reveal, and starting the installed editor on a
-project and waiting for its verdict. It has no UI of its own.
+project and following its start. It has no UI of its own.
 
 Package: none. Zone: tooling.
 
@@ -12,46 +12,68 @@ Package: none. Zone: tooling.
   graphics backend), state (known and recent projects, active editor
   sessions), launch logs and cache, through `LauncherStore`.
 - Lists projects under the project root and those registered from
-  elsewhere, with their engine packages and whether the installed editor
-  build supports them.
+  elsewhere, with their engine packages, whether the installed editor
+  build supports them, and the checks the inspector shows
+  (`ProjectCheck`).
 - Creates projects through `acacia_project::scaffold`, by package list
   or template, and removes them by moving to the trash or by dropping the
   list entry only.
-- Starts the editor that ships beside the launcher and reads its startup
-  verdict from the launch log.
+- Starts the editor that ships beside the launcher, follows its start
+  through the snapshot the editor keeps (`acacia_editor_protocol::startup`)
+  and watches it until it exits.
 - Holds the presentation state the launcher UI binds to
-  (`LauncherController`, `ProjectWizard`); draws nothing.
+  (`LauncherController`, `ProjectWizard`, the project list, notices and
+  the opening panel); draws nothing.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| crate root | `LauncherError`, `LauncherConfig`, `LauncherStore`, `ProjectInfo`, `ProjectPackageInfo`, `EditorLaunchPlan`, the `Trash` trait and `SystemTrash` |
-| `project` | Project root, scanning, creation, registration, package and template options |
-| `lifecycle` | `delete_project`, `unregister_project`, `active_session_pid`, `reveal_project` |
-| `launch` | `launch_plan`, `launch_project`, `EditorLaunch`, `EditorStartup`, the editor package manifest check, `resolve_editor_executable` |
-| `presentation` | `LauncherController`, `ProjectRemoval`, `ProjectOpen`, dialog and detail text; `src/presentation/wizard.rs` holds `ProjectWizard` and its package rows |
+| crate root | `LauncherError` |
+| `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
+| `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
+| `project` | `ProjectInfo`, `ProjectPackageInfo`, project root, scanning, creation, registration, reveal, package and template options; `project::checks` holds `ProjectCheck` |
+| `sessions` | `delete_project`, `unregister_project`, `editor_running` |
+| `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`) |
+| `presentation` | `LauncherController`, `EditorNews`, `ProjectRemoval`, `ProjectOpen`; `list` (`ProjectList`, `ProjectSort`, the Running and Recent sections), `notices` (`Notice`), `opening` (`OpeningPanel`); `src/presentation/wizard.rs` holds `ProjectWizard` and its package rows |
 
 ## Key types
 
 - `LauncherStore`: where the files live. `load_config` and `save_config`
   join and split the settings and state files into one `LauncherConfig`.
+  `startup_files` names the `startup` directory in a project's state
+  directory, where its editor reports.
 - `LauncherController`: the selected project, the project list, the
-  wizard and the open, remove and reveal actions a UI calls.
-- `EditorLaunch`: a spawned editor and the point in its log where this
-  launch's output starts.
+  wizard, the starts it follows and the open, remove, reveal and stop
+  actions a UI calls. `take_news` hands over each start that ended and
+  each editor that closed (`EditorNews`).
+- `EditorLaunch`: a spawned editor, its `StartupFiles`, and the point in
+  its log where this launch's output starts.
+- `OpeningProgress`: one start as the launcher sees it: the editor's last
+  `StartupSnapshot`, whether it can be cancelled, and its
+  `OpeningOutcome` (`Ready`, `Failed`, `Cancelled`, `Exited` with the log
+  tail, `NotStarted`, `Unfollowable`).
+- `ProjectCheck`: a problem with a project; `blocks_open` says whether
+  the editor can open it anyway.
 
 ## Flow
 
-`LauncherController::open` returns `ProjectOpen::AlreadyOpen` when a live
-session holds the project. Otherwise `launch_project` resolves the editor
-in the install layout (`InstallLayout`, `Tool::Editor`), refuses a project
-whose packages the editor build lacks (`UnsupportedEditorPackages`),
-appends the editor's output to a per-project log, records the session and
-recent entry, and spawns the editor with `ACACIA_GRAPHICS_BACKEND` set. A
-thread then runs `wait_for_startup`, which tails the log from the pinned
-offset for a `StartupStatus` line and reports `Ready`, `Failed` or
-`TimedOut` after `EDITOR_STARTUP_TIMEOUT`.
+`LauncherController::open` returns `ProjectOpen::Opening` while a start
+of the project is followed. Otherwise `launch_project` resolves the
+editor in the install layout (`InstallLayout`, `Tool::Editor`) and
+refuses a project whose packages the editor build lacks
+(`UnsupportedEditorPackages`). `start_editor` returns
+`Launch::AlreadyOpen` when `editor_running` finds an editor on the
+project. Otherwise it removes the last start's `current.json`, appends
+the editor's output to a per-project log, spawns the editor with
+`ACACIA_GRAPHICS_BACKEND` and `ACACIA_EDITOR_STARTUP_DIR` set, and
+records the session and recent entry. A thread then runs `follow_start`,
+which reads the snapshot every 50 ms until its verdict, a cancel or the
+editor's exit, and `wait_exit`, which watches an opened editor until it
+closes and says how it ended when it did not exit cleanly. Both ends
+reach the UI through `take_news`. `refresh` also follows the editors an
+earlier launcher started, found by the lock each holds. `opening_panel`
+weighs each step by how long it took in the project's `last.json`.
 
 ## Invariants and decisions
 
@@ -59,27 +81,41 @@ offset for a `StartupStatus` line and reports `Ready`, `Failed` or
    inherited never decides it.
 2. Only an install ships an editor package manifest; without one every
    project counts as supported.
-3. A session whose process has exited is pruned on the next
-   `load_config`, since nothing watches an editor close. A project with a
-   live session is never deleted or unregistered (`ProjectInUse`).
-4. Removing from the list never touches disk; it is offered for missing
+3. A start has no time limit: it is followed while the editor runs. Only
+   a start this launcher spawned can be cancelled, which stops the
+   editor; one found by its lock is only watched.
+4. A project is open when a recorded session's process runs or an editor
+   holds the project's startup lock, which also finds editors no session
+   records. An open project is never deleted or unregistered
+   (`ProjectInUse`). Sessions whose process exited are pruned on
+   `load_config` and `refresh`.
+5. A snapshot an earlier start left behind is never read as this one's:
+   `start_editor` removes `current.json` before it spawns.
+6. Removing from the list never touches disk; it is offered for missing
    and external projects (`removable_from_list`). A missing folder never
    goes to the trash (`movable_to_trash`).
-5. Settings and state files reject unknown keys.
+7. Settings and state files reject unknown keys. A file that cannot be
+   read is renamed aside (`SetAside`) and its defaults are used, so one
+   bad file never stops the launcher. Each file is written beside itself
+   and renamed over itself, so another launcher never reads part of one.
 
 ## Dependencies
 
 - `acacia-core`, `acacia-paths`, `acacia-project`,
-  `acacia-engine-packages`, `acacia-editor-protocol` (`StartupStatus`),
+  `acacia-engine-packages`, `acacia-engine-identity` (`ENGINE_VERSION`
+  for the engine version check), `acacia-editor-protocol` (`startup`),
   `acacia-process-supervisor`; `objc2-foundation` for the macOS trash,
   `trash` elsewhere.
 - Dependents: `acacia-launcher-app` and `acacia-launcher-ui`.
 
 ## Testing
 
-- `src/tests/lib/` (`projects`, `launch_and_lifecycle`) and
-  `src/tests/presentation/` (`wizard`), on temporary roots through
-  `LauncherStore::at` and fake `Trash` implementations.
+- `src/tests/` per module: `store`, `sessions`, `project` (with
+  `checks`), `launch` (with `progress` and `watch`, against fake editors
+  and snapshots written through `StartupReport`) and `presentation`
+  (`list`, `notices`, `opening`, `wizard`), on temporary roots through
+  `LauncherStore::at`. `src/tests/support.rs` holds the shared helpers
+  and a fake `Trash`.
 - Step: `breadth.acacia-launcher`.
 
 ## Entry points

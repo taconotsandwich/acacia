@@ -20,7 +20,11 @@ Package: none. Zone: tooling.
   statuses and session registration records.
 - Holds the data types both sides of the editor share: asset changes and
   previews, build profiles and targets, editor event kinds, field paths,
-  `StartupStatus` and viewport tool and gizmo shapes.
+  and viewport tool and gizmo shapes.
+- Defines how an editor reports its start to the launcher (`startup`):
+  the steps and events, the snapshot and lock files in the directory
+  `ACACIA_EDITOR_STARTUP_DIR` names, the editor's `StartupReport` and the
+  launcher's reads of those files.
 
 ## Layout
 
@@ -32,7 +36,8 @@ Package: none. Zone: tooling.
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `AgenticJobStatus`, `SessionRegistration`, `sessions_dir`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
-| `assets`, `build`, `events`, `field_path`, `startup`, `viewport` | Shared value types |
+| `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types |
+| `startup` | `STARTUP_DIR_ENV`, `StartupStep`, `StartupEvent`, `StartupProgress`, `StartupFiles`, `unix_now_ms`; `startup::report` holds `StartupReport`, `startup::snapshot` holds `StartupSnapshot`, `StartupVerdict` and `StepDuration` |
 
 ## Key types
 
@@ -45,6 +50,12 @@ Package: none. Zone: tooling.
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.
+- `StartupFiles`: one project's startup directory: `current.json` (the
+  latest start), `last.json` (the last start that reached Ready) and
+  `editor.lock`. `editor_running` probes the lock.
+- `StartupReport`: the editor's side of a start. It applies each
+  `StartupEvent` to a `StartupSnapshot` and writes it, and holds the lock
+  while it lives; `disabled` reports nothing.
 
 ## Invariants and decisions
 
@@ -63,20 +74,30 @@ Package: none. Zone: tooling.
    numbers are refused rather than written as null.
 6. The registry is installed at most once; `ensure_editor_registry_with`
    builds it on first use.
+7. The editor never waits on its launcher. A step or verdict is on disk
+   when `record` returns, items at most every 50 ms; a failed write is
+   logged once and the start goes on. Each write renames a whole file
+   over the snapshot, and nothing is taken after the first verdict.
+8. The editor holds the lock exclusively for its whole life, so
+   `StartupReport::to_dir` fails for a second editor on the project. A
+   launcher's probe holds it shared for an instant and never waits.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-scripting-tools`, `serde`, `serde_json`.
+- `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (the
+  editor lock), `serde`, `serde_json`, `tracing`.
 - Dependents: every editor crate (`acacia-editor`, `acacia-editor-host`,
   `acacia-editor-client`, `acacia-editor-mcp`, `acacia-editor-cli`,
   `acacia-editor-runtime`, `acacia-editor-rs`, `acacia-play-child`), the
-  package editor crates, `acacia-launcher`, `acacia-build`,
+  package editor crates, `acacia-launcher`, `acacia-launcher-ui`,
+  `acacia-build`,
   `acacia-bindgen` and `acacia-acceptance`.
 
 ## Testing
 
 - `src/tests/`: registry, envelope helpers, asset, build, callback,
-  event, field path and startup types.
+  event and field path types; `src/tests/startup/` covers the files and
+  lock, snapshot updates and durations, and when the report writes.
 - `tests/integration/`: one binary covering wire shapes, route names,
   kinds, result types, similar-name hints, the fingerprint, the registry
   contract, and source scans that keep route literals and wire types in
