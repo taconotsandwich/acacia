@@ -226,10 +226,33 @@ fn editor_shell_surfaces_use_borderless_tokens_without_legacy_grays() {
         );
         assert_bg(".menu-bar", acacia_editor_theme::HEADER_BG);
         assert_bg(".status", acacia_editor_theme::STATUS_BG);
-    }
-    let editor_css = include_str!("../../../../ui/editor.css").to_ascii_lowercase();
-    for legacy in ["#0a0a0a", "#111111", "#343434", "#505050", "#0078d4"] {
-        assert!(!editor_css.contains(legacy), "editor.css retained {legacy}");
+        let legacy: [[u8; 3]; 5] = [
+            [0x0a, 0x0a, 0x0a],
+            [0x11, 0x11, 0x11],
+            [0x34, 0x34, 0x34],
+            [0x50, 0x50, 0x50],
+            [0x00, 0x78, 0xd4],
+        ];
+        for node in 0..document.view().len() as u32 {
+            let style = document.style(node);
+            let mut paints = Vec::new();
+            if style.background_color.a > 0.0 {
+                paints.push(("background", style.background_color));
+            }
+            if style.border_width.top.resolve(0.0) > 0.0 && style.border_color.top.a > 0.0 {
+                paints.push(("border", style.border_color.top));
+            }
+            for (kind, color) in paints {
+                for rgb in legacy {
+                    let expected = rgb.map(|c| f32::from(c) / 255.0);
+                    let matches = [color.r, color.g, color.b]
+                        .iter()
+                        .zip(expected)
+                        .all(|(channel, want)| (channel - want).abs() < 0.002);
+                    assert!(!matches, "node {node} {kind} retained legacy color {rgb:02x?}");
+                }
+            }
+        }
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();

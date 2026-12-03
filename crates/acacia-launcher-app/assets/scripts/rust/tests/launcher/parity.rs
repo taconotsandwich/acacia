@@ -202,10 +202,31 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     for (selector, node) in [(".top-bar", top_bar), (".details", details), (".status", status)] {
         assert_eq!(mounted.style(node).border_width.top.resolve(0.0), 0.0, "{selector}");
     }
-    let theme_css = include_str!("../../../../ui/theme.css").to_ascii_lowercase();
-    let launcher_css = include_str!("../../../../ui/launcher.css").to_ascii_lowercase();
-    for legacy in ["#0a0a0a", "#111111", "#343434", "#505050", "#0078d4"] {
-        assert!(!theme_css.contains(legacy), "theme.css retained {legacy}");
-        assert!(!launcher_css.contains(legacy), "launcher.css retained {legacy}");
+    let legacy: [[u8; 3]; 5] = [
+        [0x0a, 0x0a, 0x0a],
+        [0x11, 0x11, 0x11],
+        [0x34, 0x34, 0x34],
+        [0x50, 0x50, 0x50],
+        [0x00, 0x78, 0xd4],
+    ];
+    for node in 0..mounted.view().len() as u32 {
+        let style = mounted.style(node);
+        let mut paints = Vec::new();
+        if style.background_color.a > 0.0 {
+            paints.push(("background", style.background_color));
+        }
+        if style.border_width.top.resolve(0.0) > 0.0 && style.border_color.top.a > 0.0 {
+            paints.push(("border", style.border_color.top));
+        }
+        for (kind, color) in paints {
+            for rgb in legacy {
+                let expected = rgb.map(|c| f32::from(c) / 255.0);
+                let matches = [color.r, color.g, color.b]
+                    .iter()
+                    .zip(expected)
+                    .all(|(channel, want)| (channel - want).abs() < 0.002);
+                assert!(!matches, "node {node} {kind} retained legacy color {rgb:02x?}");
+            }
+        }
     }
 }

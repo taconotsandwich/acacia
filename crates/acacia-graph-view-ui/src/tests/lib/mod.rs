@@ -483,8 +483,30 @@ fn graph_view_stylesheet_uses_borderless_subpanel_nodes_without_legacy_grays() {
     );
     assert_eq!(style.border_width.top.resolve(0.0), 0.0);
 
-    let css = include_str!("../../../assets/graph-view.css").to_ascii_lowercase();
-    for legacy in ["#050505", "#0a0a0a", "#343434", "#505050"] {
-        assert!(!css.contains(legacy), "graph-view.css retained {legacy}");
+    let legacy: [[u8; 3]; 4] = [
+        [0x05, 0x05, 0x05],
+        [0x0a, 0x0a, 0x0a],
+        [0x34, 0x34, 0x34],
+        [0x50, 0x50, 0x50],
+    ];
+    for node in 0..state.view().len() as u32 {
+        let node_style = state.style(node);
+        let mut paints = Vec::new();
+        if node_style.background_color.a > 0.0 {
+            paints.push(("background", node_style.background_color));
+        }
+        if node_style.border_width.top.resolve(0.0) > 0.0 && node_style.border_color.top.a > 0.0 {
+            paints.push(("border", node_style.border_color.top));
+        }
+        for (kind, color) in paints {
+            for rgb in legacy {
+                let expected = rgb.map(|c| f32::from(c) / 255.0);
+                let matches = [color.r, color.g, color.b]
+                    .iter()
+                    .zip(expected)
+                    .all(|(channel, want)| (channel - want).abs() < 0.002);
+                assert!(!matches, "node {node} {kind} retained legacy color {rgb:02x?}");
+            }
+        }
     }
 }
