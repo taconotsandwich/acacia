@@ -127,16 +127,14 @@ fn with_package_base_styles(markup: &str) -> String {
 fn tag_end(markup: &str, tag: &str) -> Option<usize> {
     let lower = markup.to_ascii_lowercase();
     let needle = format!("<{tag}");
-    let mut offset = 0;
-    while let Some(rel) = lower[offset..].find(&needle) {
-        let start = offset + rel;
-        let next = lower.as_bytes().get(start + needle.len()).copied();
-        if matches!(next, Some(b'>' | b' ' | b'\t' | b'\r' | b'\n')) {
-            return markup[start..].find('>').map(|end| start + end + 1);
+    lower.match_indices(&needle).find_map(|(start, _)| {
+        let after = lower.get(start + needle.len()..)?.as_bytes().first().copied()?;
+        if after == b'>' || after.is_ascii_whitespace() {
+            markup[start..].find('>').map(|end| start + end + 1)
+        } else {
+            None
         }
-        offset = start + needle.len();
-    }
-    None
+    })
 }
 
 fn insert_at(markup: &str, index: usize, snippet: &str) -> String {
