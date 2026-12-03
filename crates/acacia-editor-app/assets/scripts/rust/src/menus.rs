@@ -13,6 +13,7 @@ pub(crate) mod nodes;
 mod rows;
 
 use rows::entry_key;
+pub(crate) use rows::shortcut_text;
 
 /// How long a row stays highlighted before its submenu opens, or before the
 /// submenu open beside it closes: Slint's `open-sub-menu-after-timeout`.
@@ -553,6 +554,10 @@ impl Menus {
     /// The context menu item chosen, with the context menu it is from.
     pub fn take_chosen(&mut self) -> Option<(&'static str, String)> {
         self.chosen.take()
+    }
+
+    pub fn entries(&self) -> &[WindowMenu] {
+        &self.model
     }
 
     pub fn text_focused(&self, current: bool) -> bool {

@@ -15,49 +15,125 @@ impl EditorShell {
             if cx
                 .resource::<EditorPlatform>()
                 .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+                || self.palette.is_open()
                 || self.inspector.picker_open()
             {
                 continue;
             }
-            if let Some(result) = authoring::execute(&action, session) {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-                continue;
-            }
-            if let Some(path) = action.strip_prefix("recent:") {
-                if let Some(mut platform) = cx.resource_mut::<EditorPlatform>()
-                    && !platform.dialog_open
-                    && !platform.new_project.open
-                {
-                    platform
-                        .requests
-                        .push(platform::PlatformRequest::OpenRecentProject(path.into()));
-                }
-                changed = true;
-                continue;
-            }
-            if let Some(window) = window {
-                let dock_action = action
-                    .strip_prefix("panel:")
-                    .map(|panel| dock::DockAction::Toggle(panel.into()))
-                    .or_else(|| (action == "reset-layout").then_some(dock::DockAction::Reset));
-                if let Some(action) = dock_action {
-                    if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
-                        dock.requests.push(dock::DockRequest {
-                            window: window.0,
-                            action,
-                        });
-                    }
-                    changed = true;
-                    continue;
-                }
-            }
-            if let Some(result) = self.command(acacia_ui_api::UiActionId::from_name(&action), cx, session, metrics) {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-            }
+            changed |= self.run_menu_command(&action, cx, session, window, metrics);
         }
         (changed, claimed)
+    }
+
+    pub(super) fn run_menu_command(
+        &mut self,
+        action: &str,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        window: Option<acacia_window::WindowId>,
+        metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
+    ) -> bool {
+        if let Some(result) = authoring::execute(action, session) {
+            self.notifications.report(cx.elapsed(), result);
+            return true;
+        }
+        if let Some(path) = action.strip_prefix("recent:") {
+            if let Some(mut platform) = cx.resource_mut::<EditorPlatform>()
+                && !platform.dialog_open
+                && !platform.new_project.open
+            {
+                platform
+                    .requests
+                    .push(platform::PlatformRequest::OpenRecentProject(path.into()));
+            }
+            return true;
+        }
+        if action == "command-palette" {
+            self.open_command_palette(cx, session, window.map_or(0, |id| id.0));
+            return true;
+        }
+        if let Some(window) = window {
+            let dock_action = action
+                .strip_prefix("panel:")
+                .map(|panel| dock::DockAction::Toggle(panel.into()))
+                .or_else(|| (action == "reset-layout").then_some(dock::DockAction::Reset));
+            if let Some(action) = dock_action {
+                if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                    dock.requests.push(dock::DockRequest {
+                        window: window.0,
+                        action,
+                    });
+                }
+                return true;
+            }
+        }
+        if let Some(result) = self.command(acacia_ui_api::UiActionId::from_name(action), cx, session, metrics) {
+            self.notifications.report(cx.elapsed(), result);
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn execute_palette_target(
+        &mut self,
+        target: crate::command_palette::PaletteTarget,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        window: Option<acacia_window::WindowId>,
+        metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
+    ) {
+        match target {
+            crate::command_palette::PaletteTarget::Command(action) => {
+                self.run_menu_command(&action, cx, session, window, metrics);
+            }
+            crate::command_palette::PaletteTarget::Panel(panel) => {
+                if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                    dock.requests.push(dock::DockRequest {
+                        window: window.map_or(0, |id| id.0),
+                        action: dock::DockAction::Select(panel),
+                    });
+                }
+            }
+            crate::command_palette::PaletteTarget::Node(node) => {
+                if let Some(result) = session.command(move |session| session.select_node(&node)) {
+                    self.notifications.report(cx.elapsed(), actions::result(result));
+                }
+            }
+            crate::command_palette::PaletteTarget::Asset(asset) => {
+                if let Some(result) = session.command(move |session| session.select_asset(&asset)) {
+                    self.notifications.report(cx.elapsed(), actions::result(result));
+                }
+            }
+        }
+    }
+
+    fn open_command_palette(&mut self, cx: &mut ScriptCtx, session: &SessionHandle, window: u64) {
+        if cx
+            .resource::<EditorPlatform>()
+            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            || self.inspector.picker_open()
+        {
+            return;
+        }
+        let dock_frame = cx
+            .resource::<EditorDock>()
+            .and_then(|dock| dock.frames.get(&window).cloned());
+        let snapshot = session.read();
+        let fallback;
+        let menus = if self.menus.entries().is_empty() {
+            fallback = menus::model::build(
+                &snapshot.snapshot,
+                &self.workflow,
+                dock_frame.as_ref(),
+                &self.authoring,
+                self.native_menus,
+            );
+            &fallback
+        } else {
+            self.menus.entries()
+        };
+        self.palette
+            .open(&snapshot.snapshot, menus, dock_frame.as_ref(), &self.authoring);
     }
 
     pub(super) fn command(
@@ -135,6 +211,10 @@ impl EditorShell {
             .resource_mut::<EditorPlatform>()
             .is_some_and(|mut platform| platform.command(action))
         {
+            return Some(Ok(()));
+        }
+        if action == acacia_ui_api::UiActionId::from_name("command-palette") {
+            self.open_command_palette(cx, session, window);
             return Some(Ok(()));
         }
         if action == acacia_ui_api::UiActionId::from_name("open-build") {

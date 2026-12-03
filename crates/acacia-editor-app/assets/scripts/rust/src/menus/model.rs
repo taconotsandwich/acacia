@@ -181,6 +181,13 @@ pub fn build(
     if let Some(overlays) = overlays(authoring) {
         panels.push(overlays);
     }
+    panels.push(item(
+        "command-palette",
+        "Command Palette…",
+        true,
+        Some(("KeyK", false)),
+        true,
+    ));
     panels.push(item("reset-layout", "Reset Layout", true, None, true));
     let assets = super::assets::menu(snapshot, capabilities);
     let mut menus = vec![

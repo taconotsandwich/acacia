@@ -252,6 +252,8 @@ mod fields;
 #[path = "editor/settings.rs"]
 mod settings;
 
+#[path = "editor/command_palette.rs"]
+mod command_palette;
 #[path = "editor/shell.rs"]
 mod shell;
 

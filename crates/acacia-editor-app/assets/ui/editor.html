@@ -241,6 +241,14 @@
       </button>
     </div>
   </template>
+  <template name="command-palette-row">
+    <button id="command-palette-row" class="command-palette-row" data-item-key="$key" data-bind-class="$item.palette-state" data-action="command-palette-select" focusable="false">
+      <div class="command-palette-icon" data-bind-class="$item.palette-icon"></div>
+      <label class="command-palette-label" data-bind-text="$item.palette-label"></label>
+      <label class="command-palette-category" data-bind-text="$item.palette-category"></label>
+      <label class="command-palette-shortcut" data-bind-visible="$item.palette-has-shortcut" data-bind-text="$item.palette-shortcut"></label>
+    </button>
+  </template>
   <div id="editor" data-bind-class="editor-class" tabindex="-1">
     <div id="top-bar" class="top-bar" data-bind-visible="main-window">
       <div class="top-bar-left">
@@ -563,6 +571,17 @@
           <div class="dialog-group"><label class="dialog-label">Template</label><div class="project-templates" data-items="project-templates" data-item-template="project-template" data-bind-enabled="new-project-editable"></div></div>
           <label id="new-project-error" data-bind-visible="new-project-has-error" data-bind-text="new-project-error"></label>
           <div class="dialog-actions"><button id="new-project-cancel" class="flat-button" data-action="new-project-cancel" data-bind-enabled="new-project-editable" focusable="false"><label>Cancel</label><ui-use component="tooltip" text="Cancel"></ui-use></button><button id="new-project-confirm" class="flat-button prominent" data-action="new-project-confirm" data-bind-enabled="new-project-editable" focusable="false"><label>Create</label><ui-use component="tooltip" text="Create"></ui-use></button></div>
+        </div>
+      </div>
+      <div id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" data-bind-visible="command-palette-open" data-action="command-palette-cancel" focusable="false">
+        <div id="command-palette-dialog" class="command-palette-dialog" data-action="modal-panel" focusable="false">
+          <div class="command-palette-header">
+            <div class="command-palette-search"></div>
+            <input id="command-palette-input" placeholder="Type a command, panel, node, or asset…" data-bind-value="command-palette-query">
+            <label class="kbd-hint">ESC</label>
+          </div>
+          <list-view id="command-palette-results" data-items="command-palette-results" data-item-template="command-palette-row" item-height="32" overscan="4" data-bind-visible="command-palette-has-results"></list-view>
+          <div id="command-palette-empty" class="command-palette-empty" data-bind-visible="command-palette-empty"><label>No matching commands, panels, nodes, or assets</label></div>
         </div>
       </div>
     </div>

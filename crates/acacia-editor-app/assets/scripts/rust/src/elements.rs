@@ -159,6 +159,8 @@ impl Elements {
             "dock-splitters",
             "dock-drop",
             "dock-avatar",
+            "command-palette-input",
+            "command-palette-results",
             "project-switcher-menu",
             "menu-file",
             "menu-world",

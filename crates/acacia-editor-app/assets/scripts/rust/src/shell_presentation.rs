@@ -77,6 +77,7 @@ impl EditorShell {
             && self.viewport.game.fitted(game_stage)
             && self.viewport.game.shows(self.viewport.game_cursor())
             && !changed
+            && !self.palette.is_dirty()
             && found.is_empty()
             && self.workflow == workflow
             && self.dock.matches(dock_frame.as_ref(), focused_panel, playing)
@@ -141,6 +142,7 @@ impl EditorShell {
         if cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            || self.palette.is_open()
             || self.inspector.picker_open()
         {
             for menu in &mut menu_model {
@@ -179,6 +181,7 @@ impl EditorShell {
             self.inspector = inspector::Inspector::default();
             self.collections.clear();
             self.menus = menus::Menus::default();
+            self.palette = crate::command_palette::CommandPalette::default();
             self.rename = rename::Rename::default();
             self.build = build::Build::default();
             self.viewport.game = Default::default();
@@ -341,6 +344,13 @@ impl EditorShell {
             &snapshot.snapshot,
             &mut self.collections,
             &self.elements,
+            &mut self.follow_up,
+        );
+        self.palette.publish(
+            &mut commands,
+            document,
+            &self.elements,
+            &mut self.collections,
             &mut self.follow_up,
         );
         presentation::publish_transport(&mut commands, document, &snapshot.snapshot, &workflow);
