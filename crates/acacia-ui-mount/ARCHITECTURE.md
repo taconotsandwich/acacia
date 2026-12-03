@@ -129,8 +129,11 @@ Package: `acacia-ui`. Zone: runtime.
 ## Testing
 
 - `src/tests/systems/`: one file per pass or concern (focus, scrolling,
-  popups, container and media queries, inline flow, pointer, semantics,
-  screen flow and more).
+  wheel chaining, scrollbars, popups, container and media queries, inline
+  flow, pointer, semantics, screen flow and more).
+- `src/tests/systems/controls/`: control values and ranges, with
+  `radio_groups.rs` for which radios a press answers for and
+  `field_lines.rs` for where a text field puts its lines, caret and hits.
 - `src/tests/mounted/`, `src/tests/presentation/`, `src/tests/popup/`,
   `src/tests/snapshot/`, `src/tests/extension/`, `src/tests/packages/`.
 - Steps: `breadth.acacia-ui-mount`, and

@@ -1,4 +1,8 @@
 use super::*;
+
+mod field_lines;
+mod radio_groups;
+
 #[test]
 fn control_kind_classifies_by_tag() {
     for (tag, attrs, kind) in [
@@ -46,6 +50,15 @@ fn a_range_input_defaults_to_zero_through_hundred_at_midpoint() {
     let state = mounted("input", &[("type", "range")]);
     assert_eq!(control_range(state.view(), CONTROL), (0.0, 100.0));
     assert_eq!(control_value(state.view(), CONTROL), 50.0);
+}
+
+/// A number field that names no bounds keeps any finite value, below zero as
+/// well as above it.
+#[test]
+fn a_number_field_without_bounds_keeps_a_value_below_zero() {
+    let state = mounted("input", &[("type", "number"), ("value", "-5")]);
+    assert_eq!(control_range(state.view(), CONTROL), (-f32::MAX, f32::MAX));
+    assert_eq!(control_value(state.view(), CONTROL), -5.0);
 }
 
 #[test]

@@ -135,6 +135,53 @@ fn inline_pseudo_elements_and_br_wbr_behave_per_css() {
 }
 
 #[test]
+fn a_br_inside_an_inline_box_breaks_a_line_as_tall_as_that_box_says() {
+    let html = r#"
+        <style>
+            html, body { margin: 0; width: 400px; }
+            #para { width: 300px; font-size: 16px; line-height: 20px; }
+            #tall { line-height: 60px; }
+            br { line-height: 4px; }
+        </style>
+        <body><div id="para">A<br><span id="tall"><br></span>B</div></body>
+    "#;
+    let (world, entity) = input_canvas(html, 400, 300);
+    let state = canvas(&world, entity);
+
+    let height = state.layout_rect(node_index(&world, entity, "#para")).unwrap().height;
+    assert!(
+        (height - 100.0).abs() < 1.0,
+        "lines of 20, 60 and 20: the blank line the span breaks takes the span's height, got {height}"
+    );
+}
+
+#[test]
+fn a_box_wraps_when_the_padding_of_the_span_around_it_does_not_fit() {
+    let html = r#"
+        <style>
+            html, body { margin: 0; width: 400px; }
+            #row { width: 300px; font-size: 16px; line-height: 20px; }
+            #pad { padding: 0 20px; }
+            #box { display: inline-block; width: 270px; height: 10px; }
+        </style>
+        <body><div id="row"><span id="lead">A</span><span id="pad"><span id="box"></span></span></div></body>
+    "#;
+    let (world, entity) = input_canvas(html, 400, 300);
+    let state = canvas(&world, entity);
+
+    let lead = state.layout_rect(node_index(&world, entity, "#lead")).unwrap();
+    let boxed = state.layout_rect(node_index(&world, entity, "#box")).unwrap();
+    assert!(
+        lead.width < 20.0,
+        "the box alone fits after the lead, so only the padding can push it on: {lead:?}"
+    );
+    assert!(
+        boxed.y >= lead.y + 19.5,
+        "270 pixels of box and 40 of padding do not fit beside the lead: lead={lead:?} box={boxed:?}"
+    );
+}
+
+#[test]
 fn flex_baseline_and_inline_vertical_align_position_items_accurately() {
     let html = r#"
         <style>
