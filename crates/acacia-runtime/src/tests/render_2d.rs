@@ -298,116 +298,94 @@ fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
     assert_eq!(renders_camera2d_jobs(&["acacia-rendering2d"]), (false, false));
 }
 
+/// Managed code resolves its imports from the program image. The runtime
+/// keeps them there through bindgen's generated retention and through
+/// `package_ffi::register`, which keeps each package's domain table; on Linux
+/// the build script exports `acacia_*` from this test executable as it does
+/// from the player. Each group links under the feature named on it.
+#[cfg(all(feature = "scripting", target_os = "linux"))]
 #[test]
 fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
-    let ffi_exports_src = include_str!("../ffi_exports.rs");
-    let package_ffi_src = include_str!("../../../acacia-script-cs/src/package_ffi.rs");
-    let generated_src = include_str!("../../../../bindings/output/ffi_retain.rs");
-    let http_src = include_str!("../../../acacia-http-server-ffi/src/lib.rs");
-    let (_, http_exports) = http_src
-        .split_once("acacia_scripting_core::domain_ffi_exports! {")
-        .expect("http-server-ffi must own its domain export table");
+    let imports: &[&[&str]] = &[
+        &[
+            "acacia_ffi_main_program_marker",
+            "acacia_get_last_error",
+            "acacia_clear_error",
+            "acacia_application_native_library_directory",
+            "acacia_application_native_resource_directory",
+            "acacia_script_quarantine_count",
+            "acacia_script_quarantine_get_name",
+        ],
+        #[cfg(feature = "test-fixtures")]
+        &["acacia_test_package_ffi_register"],
+        #[cfg(feature = "acacia-audio")]
+        &["acacia_audio_play"],
+        #[cfg(feature = "acacia-rendering2d")]
+        &["acacia_render2d_sprite_renderer_set_flip_x"],
+        #[cfg(feature = "acacia-particles2d")]
+        &["acacia_particle_system2d_play"],
+        #[cfg(feature = "acacia-terrain3d")]
+        &["acacia_terrain_create_tile"],
+        #[cfg(feature = "acacia-http-server")]
+        &[
+            "acacia_http_server_abi_v1",
+            "acacia_http_server_register_pump_callback",
+            "acacia_http_server_register_route",
+            "acacia_http_server_clear_routes",
+            "acacia_http_server_start",
+            "acacia_http_server_begin_stop",
+            "acacia_http_server_report_fatal_error",
+            "acacia_http_server_stop",
+            "acacia_http_server_set_ready",
+            "acacia_http_server_status",
+            "acacia_http_server_bound_address",
+            "acacia_http_server_stats",
+            "acacia_http_server_request_probe",
+            "acacia_http_server_request_copy",
+            "acacia_http_server_aborted_drain",
+            "acacia_http_server_complete",
+        ],
+        #[cfg(feature = "acacia-networking")]
+        &[
+            "acacia_net_stop",
+            "acacia_net_authenticated_abi_v1",
+            "acacia_net_server_start",
+            "acacia_net_standalone_create",
+            "acacia_net_session_status",
+            "acacia_net_session_stats",
+            "acacia_net_ecs_ir_message_type_id",
+            "acacia_net_ecs_ir_set_session",
+            "acacia_net_ecs_ir_peer_connected",
+            "acacia_net_ecs_ir_peer_disconnected",
+            "acacia_net_ecs_ir_disconnect_lease",
+            "acacia_net_ecs_ir_disconnect_complete",
+            "acacia_net_ecs_ir_push_inbound",
+            "acacia_net_ecs_ir_outbound_next_len",
+            "acacia_net_ecs_ir_outbound_lease",
+            "acacia_net_ecs_ir_outbound_complete",
+        ],
+    ];
 
+    crate::retain_managed_pinvoke_exports();
+    let unexported = imports
+        .iter()
+        .flat_map(|group| group.iter())
+        .filter(|symbol| !main_program_exports(symbol))
+        .collect::<Vec<_>>();
     assert!(
-        !ffi_exports_src.contains("supplemental"),
-        "runtime FFI exports entrypoint must not reference deleted supplemental retainer module"
+        unexported.is_empty(),
+        "the program image must export every retained managed import: {unexported:?}"
     );
-    assert!(
-        ffi_exports_src.contains("acacia_script_cs::package_ffi::register"),
-        "runtime FFI exports entrypoint must retain package_ffi::register"
-    );
-    assert!(
-        ffi_exports_src.contains("retain_generated_ffi_exports();"),
-        "runtime FFI exports entrypoint must retain generated API-described exports"
-    );
-    for symbol in [
-        "acacia_audio_play",
-        "acacia_render2d_sprite_renderer_set_flip_x",
-        "acacia_particle_system2d_play",
-        "acacia_terrain_create_tile",
-        "acacia_get_last_error",
-        "acacia_clear_error",
-        "acacia_application_native_library_directory",
-        "acacia_application_native_resource_directory",
-        "acacia_script_quarantine_count",
-        "acacia_script_quarantine_get_name",
-        "acacia_http_server_register_route",
-        "acacia_http_server_start",
-        "acacia_http_server_complete",
-        "acacia_net_stop",
-        "acacia_net_authenticated_abi_v1",
-        "acacia_net_server_start",
-        "acacia_net_standalone_create",
-        "acacia_net_session_status",
-        "acacia_net_session_stats",
-        "acacia_net_ecs_ir_message_type_id",
-        "acacia_net_ecs_ir_set_session",
-        "acacia_net_ecs_ir_peer_connected",
-        "acacia_net_ecs_ir_peer_disconnected",
-        "acacia_net_ecs_ir_disconnect_lease",
-        "acacia_net_ecs_ir_disconnect_complete",
-        "acacia_net_ecs_ir_push_inbound",
-        "acacia_net_ecs_ir_outbound_next_len",
-        "acacia_net_ecs_ir_outbound_lease",
-        "acacia_net_ecs_ir_outbound_complete",
-    ] {
-        assert!(
-            generated_src.contains(symbol),
-            "generated FFI retention must own modeled symbol `{symbol}`"
-        );
-    }
+}
 
-    let navigation_fixtures = include_str!("../../../acacia-navigation3d-ffi/src/lib.rs");
-    for symbol in [
-        "acacia_tiled_nav_bake_test_grid_tile",
-        "acacia_tiled_nav_free_test_bytes",
-        "acacia_test_world_install",
-        "acacia_test_world_uninstall",
-    ] {
-        assert!(
-            navigation_fixtures.contains(&format!("#[cfg(feature = \"test-fixtures\")]\n        {symbol},")),
-            "gated navigation fixture retention must own `{symbol}`"
-        );
-        assert!(
-            !ffi_exports_src.contains(symbol) && !generated_src.contains(symbol),
-            "navigation fixture `{symbol}` must not be retained outside its gate"
-        );
-    }
-
-    assert_eq!(
-        package_ffi_src.matches("acacia_http_server_ffi::register();").count(),
-        1,
-        "package_ffi must register the http-server-ffi domain table once"
-    );
-    for symbol in [
-        "acacia_http_server_abi_v1",
-        "acacia_http_server_register_pump_callback",
-        "acacia_http_server_register_route",
-        "acacia_http_server_clear_routes",
-        "acacia_http_server_start",
-        "acacia_http_server_begin_stop",
-        "acacia_http_server_report_fatal_error",
-        "acacia_http_server_stop",
-        "acacia_http_server_set_ready",
-        "acacia_http_server_status",
-        "acacia_http_server_bound_address",
-        "acacia_http_server_stats",
-        "acacia_http_server_request_probe",
-        "acacia_http_server_request_copy",
-        "acacia_http_server_aborted_drain",
-        "acacia_http_server_complete",
-    ] {
-        assert!(
-            http_exports
-                .lines()
-                .any(|line| line.trim().strip_suffix(',') == Some(symbol)),
-            "http-server-ffi domain export table must own cdylib symbol `{symbol}`"
-        );
-        assert!(
-            !ffi_exports_src.contains(symbol),
-            "runtime ffi_exports must not hand-retain http-server-ffi symbol `{symbol}`"
-        );
-    }
+#[cfg(all(feature = "scripting", target_os = "linux"))]
+fn main_program_exports(symbol: &str) -> bool {
+    let name = std::ffi::CString::new(symbol).expect("an export name holds no NUL");
+    // SAFETY: the address is only tested for presence and is never called or
+    // read through, so a raw pointer stands for the export's real type.
+    let lookup =
+        unsafe { acacia_dylib::main_program_symbol_value::<*const std::ffi::c_void>(name.as_bytes_with_nul()) };
+    lookup.expect("the main program image is searchable").is_some()
 }
 
 #[test]
