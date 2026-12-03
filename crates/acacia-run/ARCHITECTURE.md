@@ -1,0 +1,106 @@
+# acacia-run
+
+The `acacia run` command: builds a project for one target through
+`acacia-build`, deploys the result to the host, an Android device, an iOS
+Simulator or a local browser, and launches it.
+
+Package: none. Zone: tooling.
+
+## Responsibilities
+
+- Owns deploying and launching what `acacia-build` produced: the packaged
+  desktop player, the Android APK over `adb`, the iOS Simulator `.app`
+  over `xcrun simctl`, the Web bundle on a localhost server, and the
+  dedicated server executable.
+- Owns the `--smoke-seconds` check (the app must still be alive when the
+  time is up) and the `--inspect` plumbing for each target.
+- Builds nothing itself: every run starts with `cmd_build` or
+  `cmd_build_with_options` and finds its output through `BuildContext` or
+  the bundle layout `acacia-build` writes in the project's builds
+  directory.
+- Holds no unsafe code (`#![forbid(unsafe_code)]`).
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `run` | `cmd_run` dispatch by `TargetPlatform`, `cmd_run_server`, `RunInspectConfig`, smoke duration validation |
+| `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or Ctrl-C |
+| `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
+| `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
+| `web` | A small HTTP static server over the Web bundle: `GET` and `HEAD`, content types, path traversal refused, WebSocket upgrades routed to the relay |
+| `web_relay` | `WebInspectRelay`, the inspection relay for the browser player |
+| `error` | `RunError`: build, manifest, I/O or a message |
+
+## Key types
+
+- `RunInspectConfig`: the `--inspect` listen address from
+  `parse_inspect_arg` and an `InspectToken`, read from
+  `ENV_INSPECT_TOKEN` or generated. Desktop and server players receive
+  them as `ENV_INSPECT_LISTEN` and `ENV_INSPECT_TOKEN`; the iOS Simulator
+  through `SIMCTL_CHILD_` variables; Android through `adb forward` and an
+  `acacia_inspect.env` file written with `run-as`, which `acacia-runtime`
+  reads at start.
+- `WebInspectRelay`: bridges the browser player's WebSocket at
+  `/__acacia/inspect/player` and native `RemoteInspectionClient` peers,
+  over raw TCP on the inspect address or WebSocket at
+  `/__acacia/inspect/client`. It forwards frames without reading them;
+  the page gets the token in its `inspect_token` query and the handshake
+  runs end to end. Frames for a player not connected wait in a queue of
+  at most `MAX_PENDING_FRAMES`.
+
+## Flow
+
+`acacia-cli` parses `acacia run` and calls `cmd_run`, or `cmd_run_server`
+with `--server`. `cmd_run` resolves the smoke duration and inspect
+config, rejects `--web-port` and `--no-open` off the Web target, and
+dispatches: Android, iOS Simulator and Web by name, any target that
+`supports_server_build` to the desktop runner, anything else is an error.
+Each runner builds with `ImportRole::Client`, locates its artifact,
+deploys and launches. With a smoke duration it waits, checks the app is
+still alive and stops it; Android and iOS print the device log tail, and
+the Web server simply stops serving. `cmd_run_server` builds with
+`ImportRole::Server`, opens `BuildContext::new_server` and runs the
+`linked_executable_path` to completion.
+
+## Invariants and decisions
+
+1. A target runs only on a host that can execute it: desktop and server
+   runs check `is_native_host` before building, so a cross target fails
+   fast and points at `acacia build`.
+2. With a smoke duration, an app that exits before the deadline fails the
+   run even with a success status; a smoke duration of zero is refused.
+3. A desktop player always dies with the run: `RunningPlayer` terminates
+   its `ProcessContainment` and kills the child on drop.
+4. The Web server binds `127.0.0.1` only and serves only canonical files
+   inside the bundle directory.
+
+## Dependencies
+
+- `acacia-build` (builds, `BuildContext`, `TargetPlatform`,
+  `resolve_android_sdk`, `sanitize_identifier`), `acacia-project`
+  (`ProjectManifest`), `acacia-inspection` (`remote` wire format, tokens),
+  `acacia-process-supervisor` (`ProcessContainment`), `acacia-fs`
+  (`find_executable` for `adb`, `xcrun`, `xcodebuild`).
+- Dependent: `acacia-cli`, behind its `run` feature.
+
+## Features
+
+- One feature per engine package, each forwarding to the same feature of
+  `acacia-build`, all on by default. `just packages sync --write`
+  generates them from `crates/acacia-engine-packages/catalog/packages.toml`;
+  `acacia-cli` forwards its own package features to them.
+
+## Testing
+
+- `src/tests/`: `run` covers smoke validation, server host checks and the
+  `simctl` device parser; `src/tests/desktop.rs` runs shell-script players
+  for exit propagation and the smoke deadline; `src/tests/run/web`
+  covers path resolution, content types, `GET` and `HEAD`, browser
+  launch commands, and a relay round trip between a fake player and TCP
+  and WebSocket clients.
+- Steps: `breadth.acacia-run`.
+
+## Entry points
+
+- `cmd_run` and `cmd_run_server`, called by `acacia-cli` for `acacia run`.

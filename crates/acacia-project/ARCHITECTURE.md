@@ -1,0 +1,138 @@
+# acacia-project
+
+The project model the tools share: `acacia.toml` and its settings files,
+project scaffolding from the samples, the native plugin builds (the Play
+image, editor images and importer snapshots), bundle staging and tag
+renames across authored files.
+
+Package: none. Zone: tooling.
+
+## Responsibilities
+
+- Parses and validates `acacia.toml` into `ProjectManifest`, including the
+  engine package selection, which it resolves through
+  `acacia-engine-packages`.
+- Creates projects by copying a canonical sample and rewriting it for its
+  name, packages, engine paths and C# project files.
+- Builds a project's Rust code: native plugins, the generated executable
+  that links the project's script crates (the Play image), the editor
+  image and editor native plugins, and host importer snapshots. Each is
+  published whole into the project cache from `acacia-paths`.
+- Stages `[bundle]` native libraries and resources for a packaged bundle
+  and for an editor Play session with one set of rules.
+- Holds no editor, runtime or world state; every function takes a project
+  directory.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]`, `[build.release]`, `[build.features]` |
+| `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog; `dotnet_project` writes csproj, sln, `Directory.Build.props` and `global.json`; `rust_project` anchors plugin path dependencies |
+| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `NativePluginError`; `cargo_graph` asks `cargo metadata` whether a crate links `acacia-script-rs` |
+| `native_plugins::play_image` | `ProjectImageBuild` and `ProjectPlayImage`; `benchmarks` with the `benchmarks` feature |
+| `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image; the plugins opted in to the editor process |
+| `engine_source`, `shared_build`, `host_artifact`, `runtime_build` (in `native_plugins`) | `EngineSource` pinning; `SharedBuildDir`; `prepare_host_importer_artifacts`; `build_runtime_plugins` |
+| `native_plugin_features` | `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |
+| `bundle_staging` | `stage_native_libraries`, `stage_resources`, `stage_editor_play_native_payload`, `StagedDestinations` |
+| `classification` | `tag_reference_changes` and `apply_changes`: tag renames as checked, reversible file edits |
+| `cargo_workspace`, `toolchain` | The workspace and profiles a project owns; editor launch commands, ASIO and MinGW tool lookup |
+
+## Key types
+
+- `ProjectManifest`: every table of `acacia.toml`, unknown keys refused.
+  `[engine.packages]` is required, and bundle paths must be
+  project-relative and stay inside the project.
+- `ResolvedNativePlugin`: a `[native_plugins]` crate with its Cargo
+  manifest and features; `links_script_api` says whether Play links it
+  statically into the Play image instead of loading it as a library.
+- `EngineSource`: the engine checkout a project's scripts build against
+  and its `EngineBuildIdentity`.
+- `ProjectImageBuild`: one Play or inspection image build, holding the
+  project's build lock and a `SharedBuildDir`. `ProjectPlayImage` is what
+  it publishes and what Play loads.
+- `FileChange`: one file's bytes before and after an edit.
+
+## Flow
+
+`build_runtime_plugins` resolves the plugins, then builds each plugin
+that does not link the script API as a library under its own build lock.
+The script crates go to `ProjectImageBuild::generate`, which pins the
+`EngineSource`, picks the shared build directory and writes a generated
+crate. `ProjectImageBuild::command` runs Cargo on it, and `publish`
+copies the executable into an image directory named by its digest, runs
+it with `--emit-script-manifests` and `--emit-editor-declarations`,
+checks both outputs and writes `current.json` last.
+`editor_native::build` then publishes the editor plugins. `acacia-build`
+and `acacia-test-runner` drive `ProjectImageBuild` directly for shipping
+and test builds.
+
+## Invariants and decisions
+
+1. A published image is complete or absent. Outputs are written to a
+   pending name and renamed; `current.json` is replaced only after
+   compilation and metadata both succeed, so a cancelled or failed build
+   leaves the previous image in use. Server and inspection builds never
+   replace it.
+2. Images are content addressed by the executable digest, and metadata
+   that changes without a different executable is an error.
+3. Scripts build only against the engine the editor was compiled from:
+   `EngineSource::require_current` compares identities, and two dirty
+   trees match only when they are the same directory.
+4. Engine build units are shared between projects. `SharedBuildDir` keys
+   a Cargo build directory by engine, toolchain and target, holds a shared
+   lock on it while in use, and prunes the least recently used directories
+   beyond three only when no build holds one.
+5. Loading an image or editor image checks that it belongs to this
+   project, its plugin set and its cache directory; a mismatch asks for a
+   rebuild instead of loading stale code. Opening a project never runs
+   Cargo.
+6. Importer and editor plugin libraries are published as immutable
+   snapshots under their digest, and refused before publication when they
+   link dependencies the loader cannot use.
+7. `apply_changes` checks every file still holds the expected bytes
+   before writing, writes atomically and rolls back written files on an
+   error; the same changes applied in reverse undo it.
+8. Bundle and Play staging share the platform filters and the
+   destination reservations, so a collision fails in both; reservations
+   are case-insensitive on Windows and Apple platforms.
+
+## Dependencies
+
+- `acacia-engine-packages` (package resolution), `acacia-paths` (cache
+  and install directories, atomic writes), `acacia-engine-identity`
+  (engine identity and toolchain), `acacia-process-supervisor` (cancellable
+  processes and lock waits), `acacia-file-lock`, `acacia-fs`,
+  `acacia-dylib` (library names, importer dependency checks),
+  `acacia-asset` (digests), `acacia-script-manifest` (Play metadata),
+  `acacia-api-desc` (tag field ids), `acacia-core`.
+- Dependents: `acacia-build`, `acacia-run`, `acacia-cli`,
+  `acacia-test-runner`, `acacia-import`, `acacia-import-cli`,
+  `acacia-launcher`, the editor crates (`acacia-editor`,
+  `acacia-editor-host`, `acacia-editor-runtime`, `acacia-editor-play`,
+  `acacia-editor-cli`, `acacia-editor-app`, `acacia-editor-manifest`),
+  several domain editor crates and the dev tools.
+
+## Features
+
+- `benchmarks`: compiles `native_plugins::play_image::benchmarks` for the
+  `play_image_reuse` example, which the `play-image-reuse` benchmark in
+  `benchmarks.toml` runs.
+
+## Testing
+
+- `src/tests/` mirrors the modules. Tests that build real plugins,
+  images or C# projects are `#[ignore]` and run by named steps;
+  `src/tests/toolchain_support.rs` checks which Rust toolchain a build
+  command selects. `src/proofs/classification.rs` holds Kani proofs of
+  tag membership renames.
+- Steps: `breadth.acacia-project`,
+  `breadth.acacia-project.managed-output-exclusions`
+  (`scaffold::tests::redirected_outputs_exclude_conventional_bin_and_obj_compile_items`),
+  `editor.play-image-reuse`
+  (`a_second_project_compiles_no_engine_units`) and `kani.classification`.
+
+## Entry points
+
+- Library only; `DEFAULT_MATERIAL_UUID` names the project default
+  material. `build.rs` records the target triple as `TARGET_TRIPLE`.
