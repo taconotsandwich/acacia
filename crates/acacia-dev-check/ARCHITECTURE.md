@@ -13,7 +13,7 @@ Package: none. Zone: dev.
   runner makes before it starts steps, and `just prove mutants`.
 - Owns `SourceSnapshot`, the per-lane copy of the git-visible sources in
   which every feature-coverage row and every mutation run builds, so
-  neither touches the caller's checkout or its target directory.
+  neither touches the caller's sources or their ordinary builds.
 - Builds and measures the `sample-nostd-minimal` template for the
   desktop and bare no-std hosts.
 - Links no engine crate; the engine is reached only through `cargo`,
@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and leaves out its mutants |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and leaves out its mutants; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -37,6 +37,8 @@ Package: none. Zone: dev.
 - `SourceSnapshot`: a lane's source copy in `TMPDIR`, its target
   directory, the original `Lockfile`, the engine identity captured from
   the caller's git, and the lane `FileLock` held for its whole life.
+- `Scratch`: a mutation run's disposable `SourceSnapshot` and its build
+  directory, `target/mutants/build` in the caller's checkout.
 - `Gate`: the breadth steps `just plan` selects for the host tiers,
   used to admit packages, run their baseline and set the mutant timeout.
 - `ToolchainPins`: the pins read from `rust-toolchain.toml`,
@@ -75,7 +77,11 @@ Package: none. Zone: dev.
    dirty those crates every time. The identity is exported for the same
    reason, so the identity build script does not rerun.
 5. The snapshot must live outside the caller's sources; a `TMPDIR`
-   inside the checkout is refused.
+   inside the checkout is refused. A mutation run builds outside
+   `TMPDIR`, which may be memory with a quota, in
+   `target/mutants/build`: empty when the run takes its snapshot lock and
+   removed before it releases it, since the copy keeps source times that
+   can precede the last mutant's build.
 6. Version probes never let rustup install a toolchain, and Kani is
    accepted only when its recorded bundle is set up
    (`kani_setup::require_setup`).

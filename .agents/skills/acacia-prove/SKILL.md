@@ -118,10 +118,12 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    and prints `==> No test can catch it (<reason>), left out: <mutant>`.
    There is no `#[mutants::skip]`.
 3. **Snapshot.** The tracked source is copied to a disposable snapshot
-   with its own target, and cargo-mutants runs there with `--in-place
+   in `TMPDIR`, and cargo-mutants runs there with `--in-place
    --config mutants.toml --output <output>`, with the same pinned
    `local/` tools on PATH as `just check`. Only tracked files are
-   copied: stage a new file before a run.
+   copied: stage a new file before a run. The run builds in
+   `target/mutants/build` of the checkout, on disk: empty when it starts
+   and removed when it ends, so no build of mutated code outlives it.
 4. **Features**, every scope but `render`. A package is built as its
    breadth steps build it: cargo-mutants gets `--no-default-features
    --features <package>/<feature>,...` with every feature one of the

@@ -11,12 +11,13 @@ use acacia_dev_support::{
     cargo_subcommand_command, process_helpers::exit_status_label, require_tool_in_path, workspace_root,
 };
 
-use crate::cargo_hack::SourceSnapshot;
-
 mod features;
 mod gate;
 mod host_files;
 mod ledger;
+mod scratch;
+
+use scratch::Scratch;
 
 // Committed whole-percent floor for the pinned mutation-testing scope. This is a
 // ratchet: raise it as the score rises, and never lower it. A run below the floor
@@ -211,9 +212,9 @@ fn run_package(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry])
     } else {
         &options.test_package[..]
     };
-    let snapshot = prepare_snapshot(root)?;
+    let scratch = Scratch::prepare(root)?;
     run_scope(
-        &snapshot,
+        &scratch,
         &gate,
         ScopeRun {
             scope: &[],
@@ -269,7 +270,7 @@ struct EachScope<'a> {
 }
 
 /// Each of `packages` in a cargo-mutants run of its own, all in one
-/// snapshot: cargo-mutants gives every cargo command it runs the same
+/// scratch copy: cargo-mutants gives every cargo command it runs the same
 /// feature arguments, and each package is built with its own breadth
 /// steps' features. Every package runs; the run fails naming each that
 /// failed.
@@ -281,7 +282,7 @@ fn run_each(
     scope: &EachScope<'_>,
 ) -> Result<(), String> {
     let equivalent = equivalent_mutants(root, ledger, packages)?;
-    let snapshot = prepare_snapshot(root)?;
+    let scratch = Scratch::prepare(root)?;
     let mut tested = false;
     let mut failures = Vec::new();
     for package in packages {
@@ -304,7 +305,7 @@ fn run_each(
             equivalent: &equivalent,
             none: Some(scope.none),
         };
-        match run_scope(&snapshot, gate, run) {
+        match run_scope(&scratch, gate, run) {
             Ok(found) => tested |= found,
             Err(error) => failures.push(format!("{package}: {error}")),
         }
@@ -339,11 +340,11 @@ struct ScopeRun<'a> {
     none: Option<&'static str>,
 }
 
-/// One cargo-mutants run in `snapshot`; true when it found mutants to test.
-fn run_scope(snapshot: &SourceSnapshot, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<bool, String> {
+/// One cargo-mutants run in `scratch`; true when it found mutants to test.
+fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<bool, String> {
     require_mutants()?;
     let mut command = cargo_subcommand_command("mutants");
-    configure_mutants(&mut command, snapshot, run.output)?;
+    configure_mutants(&mut command, scratch, run.output)?;
     command.envs(run.environment);
     let metadata = host_files::metadata(&command)?;
     let packages = host_files::named_packages(&metadata, run.package_names)?;
@@ -392,7 +393,7 @@ fn run_scope(snapshot: &SourceSnapshot, gate: &gate::Gate, run: ScopeRun<'_>) ->
         .map_err(|err| format!("failed to start cargo: {err}"))?;
     let completed = completed(status);
     if completed {
-        snapshot.require_lockfile()?;
+        scratch.snapshot.require_lockfile()?;
         // cargo-mutants writes no report when it finds nothing to test.
         if status.success() && !run.output.join("mutants.out/outcomes.json").is_file() {
             if let Some(none) = run.none {
@@ -414,9 +415,9 @@ fn run_scope(snapshot: &SourceSnapshot, gate: &gate::Gate, run: ScopeRun<'_>) ->
 }
 
 fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
-    let snapshot = prepare_snapshot(root)?;
+    let scratch = Scratch::prepare(root)?;
     let mut command = cargo_subcommand_command("mutants");
-    configure_mutants(&mut command, &snapshot, output)?;
+    configure_mutants(&mut command, &scratch, output)?;
     let status = command
         .args([
             "--package",
@@ -429,8 +430,8 @@ fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
         ])
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
-    snapshot.finish(completed(status))?;
     if completed(status) {
+        scratch.snapshot.require_lockfile()?;
         Ok(())
     } else {
         Err(format!(
@@ -448,22 +449,9 @@ fn completed(status: ExitStatus) -> bool {
     status.success() || matches!(status.code(), Some(2 | 3))
 }
 
-/// A disposable copy of the tracked source, removed when dropped.
-fn prepare_snapshot(root: &Path) -> Result<SourceSnapshot, String> {
-    Ok(SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop())
-}
-
-/// `command` runs cargo-mutants in `snapshot`, with a target of its own
-/// there, and reports to `output`.
-fn configure_mutants(command: &mut Command, snapshot: &SourceSnapshot, output: &Path) -> Result<(), String> {
-    snapshot.configure(command);
-    let target = command
-        .get_current_dir()
-        .expect("snapshot working directory")
-        .join("target");
-    command
-        .env("CARGO_TARGET_DIR", &target)
-        .env("CARGO_BUILD_BUILD_DIR", target.join("build"));
+/// `command` runs cargo-mutants in `scratch` and reports to `output`.
+fn configure_mutants(command: &mut Command, scratch: &Scratch, output: &Path) -> Result<(), String> {
+    scratch.configure(command);
     command
         .args(["--in-place", "--config", "mutants.toml", "--output"])
         .arg(output);

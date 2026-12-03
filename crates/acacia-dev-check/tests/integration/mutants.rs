@@ -109,6 +109,7 @@ for arg in "$@"; do
 done
 printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
 pwd -P > "$MUTATION_CALLER/source-path"
+printf '%s' "$CARGO_TARGET_DIR" > "$MUTATION_CALLER/target-dir"
 output=
 while [ "$#" -gt 0 ]; do
     if [ "$1" = --in-diff ]; then
@@ -232,6 +233,11 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
         !Path::new(copied.trim()).exists(),
         "mutation source survived command failure"
     );
+    // The host-file check built there before cargo-mutants started.
+    let target = fs::read_to_string(root.path().join("target-dir")).unwrap();
+    let build = root.path().canonicalize().unwrap().join("target/mutants/build");
+    assert_eq!(Path::new(&target), build);
+    assert!(!build.exists(), "mutation build survived command failure");
     let diff = fs::read_to_string(root.path().join("received.diff")).unwrap();
     assert!(diff.contains("source file.rs"));
     assert!(diff.contains("+fn changed() {}"));
