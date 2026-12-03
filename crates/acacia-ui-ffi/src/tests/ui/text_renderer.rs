@@ -48,6 +48,35 @@ fn text_arguments_name_the_parameter() {
 }
 
 #[test]
+fn visible_is_zero_or_one() {
+    let mut world = setup();
+    world.register_component::<acacia_ui_mount::TextRenderer>("TextRenderer");
+    let entity = FfiEntity::from(world.spawn());
+    enter_world(&mut world, |_| {
+        let hidden = FfiTextRenderer { visible: 0, ..data() };
+        assert_eq!(
+            // SAFETY: a zero length never reads the text.
+            unsafe { acacia_ui_text_renderer_add(entity, Some(&hidden), std::ptr::null(), 0) },
+            StatusCode::Ok
+        );
+        assert_eq!(renderer_of(entity).map(|renderer| renderer.visible), Ok(0));
+
+        let unknown = FfiTextRenderer { visible: 2, ..data() };
+        assert_eq!(
+            acacia_ui_text_renderer_set(entity, Some(&unknown)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "Visible must be zero or one");
+        assert_eq!(
+            renderer_of(entity).map(|renderer| renderer.visible),
+            Ok(0),
+            "a refused update leaves the renderer as it was"
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() {
     let mut world = setup();
     world.register_component::<acacia_ui_mount::TextRenderer>("TextRenderer");

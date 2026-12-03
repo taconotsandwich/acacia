@@ -82,3 +82,58 @@ fn screen_flow_ffi_push_replace_pop_and_top_round_trip() {
     })
     .expect("no world bound");
 }
+
+#[test]
+fn screen_push_keeps_its_context_map_and_name_and_refuses_text_that_is_not_utf8() {
+    use acacia_scripting_core::FfiBool;
+    let mut world = setup();
+    enter_world(&mut world, |scope| {
+        let canvas = scope.with_mut(|w| w.spawn());
+        assert_eq!(
+            acacia_ui_canvas_add(FfiEntity::from(canvas), Some(&default_ffi_canvas())),
+            StatusCode::Ok
+        );
+        let push = |map: &[u8], name: &[u8], out: &mut u64| {
+            // SAFETY: `map` and `name` are readable for their lengths and `out` is writable.
+            unsafe {
+                acacia_ui_screen_push(
+                    FfiEntity::from(canvas),
+                    FfiBool::TRUE,
+                    FfiBool::TRUE,
+                    FfiBool::FALSE,
+                    0,
+                    map.as_ptr(),
+                    map.len() as i32,
+                    name.as_ptr(),
+                    name.len() as i32,
+                    Out::from(out),
+                )
+            }
+        };
+
+        let mut id = 0_u64;
+        assert_eq!(push(b"Pause", b"pause-menu", &mut id), StatusCode::Ok);
+        scope.with_mut(|world| {
+            let stack = world
+                .get_resource::<acacia_ui_mount::screen_flow::UiScreenStack>()
+                .expect("a push makes the stack");
+            let entry = stack.find_by_id(id).expect("the pushed screen is on the stack");
+            assert_eq!(entry.context_map.as_deref(), Some("Pause"));
+            assert_eq!(entry.name, "pause-menu");
+        });
+
+        for (map, name, error) in [
+            (&[0xff][..], &b"menu"[..], "context_map is not valid UTF-8"),
+            (&b"Pause"[..], &[0xff][..], "name is not valid UTF-8"),
+        ] {
+            let mut refused = 0_u64;
+            assert_eq!(push(map, name, &mut refused), StatusCode::InvalidArgument, "{error}");
+            assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), error);
+            assert_eq!(refused, 0, "a refused push names no screen");
+        }
+        let mut depth = -1_i32;
+        assert_eq!(acacia_ui_screen_depth(0, Out::from(&mut depth)), StatusCode::Ok);
+        assert_eq!(depth, 1, "a refused push leaves the stack as it was");
+    })
+    .expect("no world bound");
+}
