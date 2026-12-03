@@ -104,3 +104,7 @@ impl StreamBufferOptionsInternal for StreamBufferOptions {
             .map_err(|_| AudioError::InvalidClipMetadata)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/stream/buffers.rs"]
+mod tests;

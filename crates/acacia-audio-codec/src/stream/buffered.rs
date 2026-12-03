@@ -93,3 +93,7 @@ fn decode_chunks(
     }
     Ok(total)
 }
+
+#[cfg(test)]
+#[path = "../tests/stream/buffered.rs"]
+mod tests;

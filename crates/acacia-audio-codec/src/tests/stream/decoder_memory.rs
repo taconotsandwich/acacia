@@ -156,3 +156,27 @@ fn wav_decoder_objects_match_live_allocations_and_admit_before_open() {
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
 }
+
+#[cfg(feature = "opus")]
+#[test]
+fn opus_admission_grows_by_a_decoded_frame_buffer_per_channel() {
+    let memory = AudioMemory::default();
+    let source = StreamSource::Bytes(std::sync::Arc::from([]));
+    let reserved = |channels| {
+        let prepared = PreparedDecoder::new(
+            AudioCodec::Opus,
+            source.clone(),
+            Some((48_000, channels)),
+            Some(&memory),
+        )
+        .unwrap();
+        let bytes = memory.usage(None).reserved_bytes;
+        drop(prepared);
+        bytes
+    };
+    let mono = reserved(1);
+    let stereo = reserved(2);
+    // The decoder holds one longest Opus frame of `f32` samples per channel.
+    let frame_buffer = (crate::stream::opus::MAX_FRAME_SAMPLES * size_of::<f32>()) as u64;
+    assert!(stereo >= mono + frame_buffer, "mono {mono}, stereo {stereo}");
+}

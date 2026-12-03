@@ -118,8 +118,10 @@ Package: `acacia-audio`. Zone: runtime.
 ## Testing
 
 - Unit tests in `src/tests/stream/`, one module per codec plus `probe`,
-  `imported`, `io`, `source` and `decoder_memory`, over fixtures in
-  `src/tests/stream/fixtures/`. A test global allocator
+  `imported`, `io`, `source`, `buffered`, `buffers` and `decoder_memory`,
+  over fixtures in `src/tests/stream/fixtures/`. The Opus tests encode a
+  stereo stream with `ropus` and `ogg`, and the QOA tests build their
+  streams by hand. A test global allocator
   (`ThreadCountingAllocator`) lets `decoder_memory` and `source` check
   that reservations match live allocations.
 - `examples/timing_meter.rs` measures `Stopwatch` and `IoMeasure`

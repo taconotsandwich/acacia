@@ -94,3 +94,8 @@ fn random_seeks_include_packet_edges_eof_and_unknown_duration() {
         }
     }
 }
+
+#[test]
+fn flac_loader_claims_the_flac_extension() {
+    assert_eq!(SymphoniaLoader::new(AudioCodec::Flac).extensions(), &["flac"]);
+}
