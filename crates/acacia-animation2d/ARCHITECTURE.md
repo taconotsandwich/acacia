@@ -1,0 +1,116 @@
+# acacia-animation2d
+
+The 2D sprite animation domain: the `SpriteAnimationClip` asset and its
+loader, the `Animator2D` playback component and its tick, the plugin that
+registers them, and the inspection readings of sprite playbacks.
+
+Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the clip, its stored form `StoredSpriteAnimationClip`, and the
+  playback helpers that define frame traversal for every reader.
+- Owns `Animator2D` playback: direct and owned plays, results in the
+  shared `acacia_core::playback` table, finish events.
+- Draws nothing: the frame reaches `acacia-render2d`'s collect step
+  through its effective-sprite registry, so this crate sits above
+  `acacia-render2d` and the dependency stays one-way.
+- Holds no importer (`acacia-animation2d-import`), no C ABI
+  (`acacia-animation2d-ffi`) and no editor UI.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `clip` | `SpriteAnimationClip`, `StoredSpriteAnimationClip`, `PlaybackDirection`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`, `ClipTiming` and `ClipPlaybackCursor`; built without `render` |
+| `animator` | `Animator2D`, `SpritePlayOptions`, `SpriteReplacement`, `Animator2DFinishedEvent`, `animator2d_tick_system` |
+| `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
+| `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator2d_descriptor` |
+| `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
+
+## Key types
+
+- `SpriteAnimationClip`: sprite handles, cumulative `frame_offsets` (one
+  per frame plus the traversal end), repeat count and direction.
+- `Animator2D`: the clip handle, playhead, speed, clock domain and the
+  `PlaybackTable` of owned plays. `current_sprite` is what gets drawn.
+- `ClipPlaybackCursor`: the mutable view over playback fields that both
+  `Animator2D` and `acacia-tilemap`'s tile animation advance.
+
+## Flow
+
+1. `AnimationPlugin2D` registers `Animator2D` and its finish event, the
+   `Animator2DTick` system in `Phase::Update`, the node descriptor, the
+   loader and the effective-sprite contributor.
+2. `animator2d_tick_system` advances each active animator by its clock's
+   delta; a finite clip that completes sends `Animator2DFinishedEvent` and
+   pushes `ANIMATOR2D_FINISHED` on the `EngineEventQueue`.
+3. The 2D collect step asks the registry, which calls
+   `animator2d_effective_sprite` and draws that frame in place of the
+   renderer's authored sprite.
+
+## Invariants and decisions
+
+1. The renderer's authored sprite is never written, so editors and
+   scripts always read the authored frame.
+2. The `clip` helpers are the one definition of directional traversal:
+   the animator, the loader's validation and tile animation all use them,
+   so a clip samples the same wherever it is read. Ping-pong repeats
+   alternate direction and do not replay the turning frame.
+3. Indefinite playback wraps to its shortest cycle so float precision
+   stays bounded; finite playback stops after exactly `repeat_count`
+   traversals and pulses `just_finished` for one tick.
+4. A sprite has nothing to fade: a playback keeps contributing its frame,
+   whatever its result, until another request replaces it or its clip is
+   lost. A loading clip holds; a failed or missing one loses an owned
+   playback.
+5. An owned play names a `SpriteReplacement`: `Interrupt` ends what runs
+   as `Interrupted`, `Reject` refuses the request. Handles are issued at
+   once (`issue_playback`) for deferred script commands, and
+   `play_owned_as` ignores a handle it did not issue.
+6. The loader refuses mismatched frame and duration counts and any
+   duration that is not finite and positive.
+7. The plugin is data-only, with no GPU dependency, so headless and
+   server builds install it.
+8. Inspection only reads. The provider installs the recorder only in an
+   inspected session; `SpriteAnimationPreview` runs one animator in a
+   world of its own that moves only when stepped and needs no asset
+   server.
+
+## Dependencies
+
+- `acacia-core`, `acacia-binary`, `acacia-loader`, `acacia-node`,
+  `acacia-render2d`; `render` adds `acacia-ecs`, `acacia-events`,
+  `acacia-app`, `acacia-inspection`.
+- Dependents: `acacia`, `acacia-runtime`, `acacia-tilemap`,
+  `acacia-animation2d-ffi`, `acacia-animation2d-import`,
+  `acacia-animation2d-editor`, `acacia-animation3d-editor`,
+  `acacia-animation3d-ffi`, `acacia-rendering2d-editor`, `acacia-build`,
+  `acacia-editor-manifest`, `acacia-acceptance`.
+
+## Features
+
+- `render` (default): everything beyond `clip`.
+- `asset-data`: clip data only, with `acacia-render2d/asset-data`; used by
+  `acacia-animation2d-import` and `acacia-tilemap`.
+- `authoring`: authoring support in `acacia-binary`, `acacia-node` and
+  `acacia-render2d`; turned on by `acacia-build`.
+
+## Testing
+
+- `src/tests/` mirrors the modules; `src/tests/animator/playback.rs`
+  holds the playback contract. `tests/integration/main.rs` drives
+  `collect_sprites` through the effective-sprite override.
+- Steps: `breadth.acacia-animation2d`; the sprite `animation.playback.*`
+  and the `animation.assets.*` steps in `.config/just/verify/animation.just`
+  and the sprite `animation.inspection.*` steps in
+  `.config/just/verify/animation-inspection.just` run its tests by exact
+  name.
+
+## Entry points
+
+- `AnimationPlugin2D`, added by `acacia-runtime`, `acacia-editor-manifest`
+  and the World View stage of `acacia-animation2d-editor`.
+- `SpriteInspectionProvider` in `LINKED_INSPECTION_PROVIDERS`;
+  `install_sprite_animation_inspection`; `SpriteAnimationPreview`, used by
+  `acacia-animation3d-editor`.

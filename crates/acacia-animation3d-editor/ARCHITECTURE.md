@@ -1,0 +1,124 @@
+# acacia-animation3d-editor
+
+The editor side of the `acacia-animation3d` package: authoring of clips,
+sprite frames, montages, motion databases, retarget maps, IK and pose
+masks, their panel and viewport previews, the animation routes and the
+inspection of running animators, all registered with the editor through
+`register`.
+
+Package: `acacia-animation3d`. Zone: tooling.
+
+## Responsibilities
+
+- Owns the animation session commands, project-file edits, panel text,
+  viewport markers, shell panels and host routes of the animation package,
+  so the editor itself knows nothing of animation.
+- Owns the editor previews: clip sampling, graph pose previews, an
+  animator preview with its own world and clock, and the sprite clip
+  preview.
+- Holds no runtime animation and no importer: sampling, evaluation and
+  inspection call `acacia-animation3d` (and `acacia-animation2d` for
+  sprites), and bakes go through the project's import.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `authoring_draft` | `AssetDraft<D>` over a `DraftDocument`: saved and active document, undo and redo, revision |
+| `montage_authoring`, `motion_database_authoring`, `retarget_authoring` | `MontageDocument`, `MotionDatabaseDocument`, `RetargetMapDocument`: parse, typed edits that keep the TOML layout, compile or validate, `check_saved_source`; each with a draft and preview submodule |
+| `clip_preview`, `pose_preview`, `pose_layers`, `ik_authoring` | `ClipPreviewPlayer` (one imported clip, sampled); `PoseGraphPreview` (a graph's imported artifact, run); the pose-layer stack and `PoseMaskEditor`; the IK panel's view of a graph node |
+| `session` | The session traits implemented on `EditorSession`: `AnimationEditing`, `AnimationKeys`, `SpriteFrames`, `ClipPreviewing`, `MontageEditing`, `MotionDatabaseEditing`, `RetargetEditing`, `PosePreviewing`, `IkEditing`, `PoseMaskEditing`, `AnimatorPreviewing`, `AnimationInspecting`, `SpritePreviewing`; file facts and asset creation |
+| `project` | Clip documents and their keys, sprite frames, imported clips and editable copies, skeletons, montages, motion databases and retarget maps, read and written through the editor's project API |
+| `presentation` | Panel text: clip preview rows, montage, motion database and retarget captions, skeleton structure, the sprite preview player, viewport markers |
+| `routes`, `host` | `AnimationRoute` (`ROUTES`) and its `PackageRouteHandler` for the `acacia-animation3d` package |
+| `shell` | The asset preview's skeleton panel and, with `animation2d`, the Animation panel |
+| `world_view`, `imported_assets` | The World View app stage and asset hydration; the imported-asset hydrator for worlds outside the World View |
+
+## Key types
+
+- `AssetDraft<D>`: the buffer every authoring draft edits; the montage,
+  motion database and retarget documents are its `DraftDocument`s.
+- `AnimationRoute`: the `Acacia.Editor.Authoring.Animation.*` routes:
+  inspect, reveal an entry, and open, step, play a state in, interrupt
+  and close a preview.
+- `AnimationInspection`: one reading of running animators
+  (`InspectedAnimator`, `InspectedSprite`) and the source it came from.
+- `ClipPreviewPlayer`, `PoseGraphPreview`: the clip and graph previews.
+
+## Flow
+
+1. Shell panels and host routes call the session traits on
+   `EditorSession`; `host` maps each `AnimationRoute` to one of them.
+2. Edits go through the editor's edit context into `project`, which
+   writes the source document; the commit is journaled and the snapshot
+   published.
+3. `presentation` reads the published snapshot and its extensions into
+   panel rows, captions and viewport markers.
+
+## Invariants and decisions
+
+1. A clip preview owns no entity: it reports what a pose would do and
+   drives nothing, so scrubbing cannot fire a tag or move a body.
+2. A graph preview runs the graph's imported artifact, so it shows the
+   last successful build, and a failed build leaves it running.
+3. The animator preview owns a world and clock of its own that move only
+   when stepped, and ends when its graph is replaced, the project
+   switches, or Play starts or stops. A behavior graph is refused, since
+   its leaves run managed code.
+4. A reading that outlived its source is refused, and so is revealing a
+   node of a graph revision the document has left.
+5. An imported clip is read-only and belongs to its source file. Editing
+   keys makes an editable copy the project owns; reimport never writes to
+   it, and taking the source's keys again is an explicit, undoable
+   refresh.
+6. Document edits change only what they change, so untouched values keep
+   their comments, and a write first checks the saved revision against
+   the file (`ExternalSourceChange`).
+7. The sprite preview plays a real `Animator2D` under an owned playback
+   in a world of its own, so its timing and results are the runtime's.
+8. Commands name the selection or stamp they were made against; a stale
+   one is discarded.
+
+## Dependencies
+
+- `acacia-animation3d` (`runtime`), `acacia-editor-protocol`,
+  `acacia-editor-play`, `acacia-inspection`, `acacia-app`, `acacia-ecs`,
+  `acacia-core`, `acacia-binary`, `acacia-curve`; per feature
+  `acacia-editor`, `acacia-asset`, `acacia-import`, `acacia-loader`,
+  `acacia-graph-editor`, `acacia-graph`, `acacia-animation2d`,
+  `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-ui` and
+  the `acacia-ui-script`, `acacia-ui-style`, `acacia-ui-mount`,
+  `acacia-ui-api`, `acacia-ui-controls` crates.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
+  `acacia-play-child`, `acacia-acceptance`, each calling `register` from
+  its package editor list.
+
+## Features
+
+- `host`: the in-process editor (authoring, previews, project edits,
+  session commands) and `routes`; turned on by `acacia-editor-app` and
+  `acacia-editor-cli`.
+- `graph`: animator and pose previews, IK, pose masks and the route
+  handler, over `acacia-graph-editor` and `graph-authoring`.
+- `animation2d`: the sprite clip preview and the shell's Animation panel.
+- `shell`: the editor shell panels; turned on by `acacia-editor-app`.
+- `world-view`: the World View stage and hydration; `rendering3d` adds
+  `AnimationPlugin3D` there instead of `AnimationRuntimePlugin`.
+- `runtime`: the imported-asset hydrator, linked by `acacia-play-child`.
+
+## Testing
+
+- `src/tests/` mirrors `session`, `project`, `presentation` and the
+  authoring documents; `tests/integration/` (needs `runtime`) holds
+  `host`, `shell` and `world_view` suites, and checks that the image
+  links the animator inspection provider.
+- Steps: `breadth.acacia-animation3d-editor` (features `runtime`, `host`,
+  `graph`, `animation2d`, `shell`, `world-view`, `rendering3d`; the
+  `import-worker-managed-editor` fixture and a .NET toolchain).
+
+## Entry points
+
+- `register`, called by the package editor lists of `acacia-editor-app`,
+  `acacia-editor-cli`, `acacia-play-child` and `acacia-acceptance`.
+- The session traits re-exported from `session`, used by the shell and by
+  acceptance tests.
