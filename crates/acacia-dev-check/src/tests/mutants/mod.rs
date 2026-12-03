@@ -106,10 +106,15 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), source);
 
     // An ordinary check of the next copy must use original code even though
-    // its restored source mtimes precede the last mutant's compilation.
-    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output).unwrap();
+    // its restored source mtimes precede the last mutant's compilation. A
+    // feature check keeps its copy, keyed by the checkout's path; this
+    // temporary checkout's goes with the test.
+    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)
+        .unwrap()
+        .discard_on_drop();
     let mut baseline = Command::new("cargo");
     snapshot.configure(&mut baseline);
+    let checked = baseline.get_current_dir().unwrap().to_path_buf();
     let output = baseline
         .args(["test", "--lib", "--locked", "--offline"])
         .output()
@@ -121,4 +126,5 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
         String::from_utf8_lossy(&output.stderr)
     );
     snapshot.finish(true).unwrap();
+    assert!(!checked.exists(), "the test's source copy outlived it");
 }
