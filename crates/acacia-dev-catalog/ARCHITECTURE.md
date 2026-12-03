@@ -76,6 +76,11 @@ features of the packages it names.
    may add tests or modules unless every rule it reaches adds neither.
 7. `supports_windows` is exhaustive: a workspace member needs an explicit
    choice.
+8. A red step names every test that failed: a cargo test step that runs
+   tests under nextest, or more than one target under `cargo test`, has
+   `--no-fail-fast`, and every libtest row gets it. `build-groups` lists
+   each cargo test step the catalog refuses, so `just plan` shows all of
+   them at once.
 
 ## Dependencies
 

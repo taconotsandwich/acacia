@@ -8,14 +8,14 @@ video-fixture-generator:
 # video playback core tests
 [private, metadata("id=video.playback-core", "timeout=900", "host=per-host", "resource=acacia-video-fixtures-bin", "kind=libtest")]
 video-playback-core: video-fixture-generator
-    cargo test -p acacia-video --locked
+    cargo test -p acacia-video --locked --no-fail-fast
 
 # video decode backend conformance
 [private, metadata("id=video.decode-conformance", "timeout=900", "host=any-dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-decode-conformance:
-    cargo nextest run --locked -p acacia-video-fixtures --no-default-features --lib conformance::tests::
+    cargo nextest run --no-fail-fast --locked -p acacia-video-fixtures --no-default-features --lib conformance::tests::
 
 # VideoToolbox AV1 hardware decode against rav1d and the declared tolerance
 [private, metadata("id=video.videotoolbox-decoder", "timeout=900", "host=macos-aarch64", "probe=apple-hardware-av1-decoder", "kind=libtest", "optional=true")]
@@ -32,7 +32,7 @@ video-videotoolbox-registry:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-importer:
-    cargo nextest run -p acacia-video-import --lib video_importer::tests:: --locked
+    cargo nextest run --no-fail-fast -p acacia-video-import --lib video_importer::tests:: --locked
 
 # packed video lifecycle (this host)
 [private, group("packed-player")]

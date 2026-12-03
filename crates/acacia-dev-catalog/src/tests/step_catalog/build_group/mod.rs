@@ -6,6 +6,7 @@ mod published_readers;
 use super::*;
 use crate::cargo_inventory::{InventoryKind, InventoryPackage};
 use crate::step_catalog::tests::{catalog_step, fixture_target, owned};
+use crate::test_support::no_fail_fast;
 
 const ROOT: &str = "/workspace";
 
@@ -42,8 +43,9 @@ fn inventory() -> CargoInventory {
     }
 }
 
+/// A step that runs `command`, each of its targets whichever fails.
 fn step(id: &str, command: &[&str]) -> CatalogStep {
-    catalog_step(id, None, command)
+    catalog_step(id, None, &no_fail_fast(command))
 }
 
 fn with_env(mut step: CatalogStep, name: &str, value: EnvValue) -> CatalogStep {

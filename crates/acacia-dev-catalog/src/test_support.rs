@@ -97,6 +97,21 @@ pub fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> CatalogSt
     }
 }
 
+/// `command` with `--no-fail-fast` before its harness arguments when it runs
+/// cargo tests, as the catalog requires of a step that runs more than one
+/// target; any other command as it is.
+pub fn no_fail_fast<'a>(command: &[&'a str]) -> Vec<&'a str> {
+    let mut command = command.to_vec();
+    if matches!(
+        command.as_slice(),
+        ["cargo", "test", ..] | ["cargo", "nextest", "run", ..]
+    ) {
+        let separator = command.iter().position(|word| *word == "--").unwrap_or(command.len());
+        command.insert(separator, "--no-fail-fast");
+    }
+    command
+}
+
 pub(crate) fn owned(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
 }

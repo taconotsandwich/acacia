@@ -125,4 +125,4 @@ editor-project-tests-audio-native:
 [private, group("fast")]
 [metadata("id=fast.editor-rs-tests", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=acacia-graph")]
 fast-editor-rs-tests:
-    cargo test --locked -p acacia-editor-rs --all-features
+    cargo test --locked -p acacia-editor-rs --all-features --no-fail-fast

@@ -36,7 +36,14 @@ fn runs(custom: bool, targets: &[ExecutingTarget]) -> Option<Result<CargoTest, V
 fn a_cargo_test_step_runs_one_exact_package() {
     for command in [
         &["cargo", "test", "-p", "fixture", "--lib"][..],
-        &["cargo", "nextest", "run", "--package=fixture", "--lib"],
+        &[
+            "cargo",
+            "nextest",
+            "run",
+            "--package=fixture",
+            "--lib",
+            "--no-fail-fast",
+        ],
         // Harness arguments after `--` name tests, not packages.
         &["cargo", "test", "-p", "fixture", "--lib", "--", "--exact", "other"],
     ] {
@@ -121,7 +128,10 @@ fn a_libtest_step_runs_only_libtest_suites() {
         runs(false, &[ExecutingTarget::Example("demo".to_owned())])
     );
     assert_eq!(
-        classified(None, &["cargo", "test", "-p", "fixture", "--all-targets"]),
+        classified(
+            None,
+            &["cargo", "test", "-p", "fixture", "--all-targets", "--no-fail-fast"]
+        ),
         runs(
             false,
             &[ExecutingTarget::Library, ExecutingTarget::Example("demo".to_owned())]
@@ -136,6 +146,42 @@ fn a_libtest_step_runs_only_libtest_suites() {
         ),
         runs(false, &[ExecutingTarget::Example("demo".to_owned())])
     );
+}
+
+#[test]
+fn a_step_runs_every_test_whichever_fails() {
+    let both = [ExecutingTarget::Library, ExecutingTarget::Example("demo".to_owned())];
+    assert_eq!(
+        error(None, &["cargo", "test", "-p", "fixture", "--all-targets"]),
+        "fixture.step: runs 2 test targets without `--no-fail-fast`, so its first failing target hides the rest"
+    );
+    assert_eq!(
+        error(None, &["cargo", "nextest", "run", "-p", "fixture", "--lib"]),
+        "fixture.step: nextest runs without `--no-fail-fast`, so its first failing test cancels the rest"
+    );
+    for (command, targets) in [
+        // One target has no other target to hide.
+        (&["cargo", "test", "-p", "fixture", "--lib"][..], &both[..1]),
+        (
+            &["cargo", "test", "-p", "fixture", "--all-targets", "--no-fail-fast"],
+            &both[..],
+        ),
+        (
+            &["cargo", "nextest", "run", "-p", "fixture", "--lib", "--no-fail-fast"],
+            &both[..1],
+        ),
+        // A step that only builds runs no test.
+        (
+            &["cargo", "test", "-p", "fixture", "--all-targets", "--no-run"],
+            &both[..],
+        ),
+        (
+            &["cargo", "nextest", "run", "-p", "fixture", "--lib", "--no-run"],
+            &both[..1],
+        ),
+    ] {
+        assert_eq!(classified(None, command), runs(false, targets), "{command:?}");
+    }
 }
 
 #[test]
@@ -290,7 +336,7 @@ fn a_filter_may_select_a_module_another_executed_target_builds() {
         library.modules = BTreeMap::from([("gated_module".to_owned(), library_gate)]);
         let inventory = fixture_inventory(vec![suite.clone(), library, gated_twice.clone()]);
         let command = [
-            &["cargo", "test", "-p", "fixture"][..],
+            &["cargo", "test", "-p", "fixture", "--no-fail-fast"][..],
             targets,
             &["--", "gated_module::case"],
         ]

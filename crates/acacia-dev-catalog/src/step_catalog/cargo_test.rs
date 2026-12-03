@@ -134,6 +134,21 @@ fn classify(inventory: &CargoInventory, step: &CatalogStep, args: &[&str]) -> Re
             return Err(errors);
         }
     }
+    // A failing test stops neither the targets after it nor, under nextest, the
+    // tests after it: a red step names every test that failed.
+    if step.is_test_bearing() && !cargo.execution_flags.contains(&"--no-fail-fast") {
+        if args.first() == Some(&"nextest") {
+            return Err(vec![
+                "nextest runs without `--no-fail-fast`, so its first failing test cancels the rest".to_owned(),
+            ]);
+        }
+        if targets.len() > 1 {
+            return Err(vec![format!(
+                "runs {} test targets without `--no-fail-fast`, so its first failing target hides the rest",
+                targets.len()
+            )]);
+        }
+    }
     let test_groups = reached_groups(package, &targets, &selection, &enabled)?;
     Ok(CargoTest {
         package: (*package_name).to_owned(),

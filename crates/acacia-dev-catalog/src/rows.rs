@@ -217,8 +217,13 @@ impl Row {
         command.extend(&self.args[..separator]);
         // Feature checks prune dev-dependencies in their source copy; the
         // lockfile guard permits pruning without changing dependency identities.
-        if matches!(self.kind, RowKind::Libtest(_)) && !self.args[..separator].contains(&"--locked") {
-            command.push("--locked");
+        // A test row runs every target it selects, whichever of them fails.
+        if matches!(self.kind, RowKind::Libtest(_)) {
+            for flag in ["--locked", "--no-fail-fast"] {
+                if !self.args[..separator].contains(&flag) {
+                    command.push(flag);
+                }
+            }
         }
         command.extend(&self.args[separator..]);
         command

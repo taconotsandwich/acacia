@@ -64,21 +64,21 @@ fast-dev-tests:
 [metadata("id=fast.dev-tests-bench", "timeout=3600", "host=dev-only-host", "resource=acacia-dev-test-bin", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-bench:
-    cargo test -p acacia-bench --locked
+    cargo test -p acacia-bench --locked --no-fail-fast
 
 # step catalog and bin lane guard unit tests
 [private, group("fast")]
 [metadata("id=fast.dev-tests-catalog", "timeout=3600", "host=dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-catalog:
-    cargo test -p acacia-dev-catalog --locked
+    cargo test -p acacia-dev-catalog --locked --no-fail-fast
 
 # gate and package check unit tests
 [private, group("fast")]
 [metadata("id=fast.dev-tests-check", "timeout=3600", "host=dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-check:
-    cargo test -p acacia-dev-check --locked
+    cargo test -p acacia-dev-check --locked --no-fail-fast
 
 # API site generator unit tests
 [private, group("fast")]
@@ -92,21 +92,21 @@ fast-dev-tests-docs:
 [metadata("id=fast.dev-tests-fixtures", "timeout=3600", "host=dev-only-host", "kind=libtest", "packages=acacia-rendering")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-fixtures:
-    cargo test -p acacia-dev-fixtures --features benchmarks --locked
+    cargo test -p acacia-dev-fixtures --features benchmarks --locked --no-fail-fast
 
 # formal catalog and proof runner unit tests
 [private, group("fast")]
 [metadata("id=fast.dev-tests-formal", "timeout=3600", "host=dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-formal:
-    cargo test -p acacia-dev-formal --locked
+    cargo test -p acacia-dev-formal --locked --no-fail-fast
 
 # sample inspection unit tests
 [private, group("fast")]
 [metadata("id=fast.dev-tests-inspect", "timeout=3600", "host=dev-only-host", "resource=acacia-dev-test-bin", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-inspect:
-    cargo test -p acacia-dev-inspect --no-default-features --locked
+    cargo test -p acacia-dev-inspect --no-default-features --locked --no-fail-fast
 
 # LTC table generator unit tests
 [private, group("fast")]
@@ -120,14 +120,14 @@ fast-dev-tests-ltc-table:
 [metadata("id=fast.dev-tests-policy", "timeout=3600", "host=dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-policy:
-    cargo test -p acacia-dev-policy --locked
+    cargo test -p acacia-dev-policy --locked --no-fail-fast
 
 # dev tool support unit tests
 [private, group("fast")]
 [metadata("id=fast.dev-tests-support", "timeout=3600", "host=dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-support:
-    cargo test -p acacia-dev-support --locked
+    cargo test -p acacia-dev-support --locked --no-fail-fast
 
 # native Windows jobserver and argument boundary
 [private, metadata("id=fast.windows-jobserver", "timeout=600", "host=windows", "kind=libtest")]
@@ -140,7 +140,7 @@ fast-windows-jobserver:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-command-output:
-    cargo nextest run --locked -p acacia-cli --no-default-features --test integration -- command_output::
+    cargo nextest run --no-fail-fast --locked -p acacia-cli --no-default-features --test integration -- command_output::
 
 # acacia build lighting writes probe volume data beside the scene
 [private, group("fast")]
@@ -148,40 +148,40 @@ fast-cli-command-output:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-bake-lighting:
-    cargo nextest run --locked -p acacia-cli --no-default-features --features lighting,acacia-rendering3d --lib --bin acacia -- bake_lighting
+    cargo nextest run --no-fail-fast --locked -p acacia-cli --no-default-features --features lighting,acacia-rendering3d --lib --bin acacia -- bake_lighting
 
 # ECS ordinary tests
 [private, group("fast")]
 [metadata("id=fast.ecs-tests", "timeout=900", "host=any", "kind=libtest")]
 fast-ecs-tests:
-    cargo test -p acacia-ecs --features dimension-2d --locked
+    cargo test -p acacia-ecs --features dimension-2d --locked --no-fail-fast
 
 # Lighting baker tests: BVH, lights, SH projection, deterministic path tracing
 # and scene probe-volume bakes
 [private, group("fast")]
 [metadata("id=fast.lightbake-tests", "timeout=900", "host=any", "kind=libtest", "packages=acacia-rendering3d")]
 fast-lightbake-tests:
-    cargo test -p acacia-lightbake --features scene --locked
+    cargo test -p acacia-lightbake --features scene --locked --no-fail-fast
 
 # Value-tree codecs, serde bridge and C#-authored golden fixtures
 [private, group("fast")]
 [metadata("id=fast.tree-tests", "timeout=900", "host=any", "kind=libtest")]
 fast-tree-tests:
-    cargo test -p acacia-tree --locked
+    cargo test -p acacia-tree --locked --no-fail-fast
 
 # Rust scripting sequential executor tests
 [private, group("fast")]
 [metadata("id=fast.script-rs-tests", "timeout=900", "host=any", "kind=libtest")]
 [env("ACACIA_TEST_SCRIPT_EXECUTOR", "sequential")]
 fast-script-rs-tests:
-    cargo test -p acacia-script-rs --lib --test plugin --test data_only --test integration --locked -- --include-ignored
+    cargo test -p acacia-script-rs --lib --test plugin --test data_only --test integration --locked --no-fail-fast -- --include-ignored
 
 # Rust scripting parallel executor tests
 [private, group("fast")]
 [metadata("id=fast.script-rs-parallel-tests", "timeout=900", "host=any", "kind=libtest")]
 [env("ACACIA_TEST_SCRIPT_EXECUTOR", "parallel")]
 fast-script-rs-parallel-tests:
-    cargo test -p acacia-script-rs --lib --test plugin --test data_only --features acacia-ecs/parallel --locked -- --include-ignored
+    cargo test -p acacia-script-rs --lib --test plugin --test data_only --features acacia-ecs/parallel --locked --no-fail-fast -- --include-ignored
 
 # Rust scripting documentation tests
 [private, group("fast")]
@@ -199,7 +199,7 @@ fast-script-rs-persistence-tests:
 [private, group("fast")]
 [metadata("id=fast.import-format-contracts", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=every")]
 fast-import-format-contracts:
-    cargo test -p acacia-import-cli --no-default-features --features acacia-import-fbx,acacia-import-gltf,acacia-import-obj --locked
+    cargo test -p acacia-import-cli --no-default-features --features acacia-import-fbx,acacia-import-gltf,acacia-import-obj --locked --no-fail-fast
 
 # import CLI model imports through the fixture worker
 [private, group("fast")]
@@ -214,27 +214,27 @@ fast-import-cli-worker-imports: import-fixture-worker
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-sprite-atlas-option-rejection:
-    cargo nextest run -p acacia-rendering2d-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored --locked -- --exact
+    cargo nextest run --no-fail-fast -p acacia-rendering2d-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored --locked -- --exact
 
 # build-tool tests with the sibling import fixture worker
 [private, group("fast")]
 [metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "kind=libtest", "needs=node", "packages=every")]
 fast-build-tests: import-build-libtest-worker
-    cargo test -p acacia-build --locked
+    cargo test -p acacia-build --locked --no-fail-fast
 
 # editor crate unit and integration tests
 [private, group("fast")]
 [metadata("id=fast.editor-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 fast-editor-tests: import-fixture-worker
-    cargo test -p acacia-editor --features import-worker-fixtures,test-support --locked
+    cargo test -p acacia-editor --features import-worker-fixtures,test-support --locked --no-fail-fast
 
 # editor Play protocol and backend equivalence tests
 [private, group("fast")]
 [metadata("id=fast.editor-play-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=play-child")]
 fast-editor-play-tests: editor-play-child-fixture
-    cargo test -p acacia-editor-play --locked
+    cargo test -p acacia-editor-play --locked --no-fail-fast
 
 # editor runtime ordinary tests
 [private, group("fast")]
@@ -244,14 +244,14 @@ fast-editor-play-tests: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
-    cargo test -p acacia-editor-runtime --features test-support --locked
+    cargo test -p acacia-editor-runtime --features test-support --locked --no-fail-fast
 
 # Play child protocol and manifest tests
 [private, group("fast")]
 [metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 [metadata("fixtures=play-child")]
 fast-play-child-tests: editor-play-child-fixture
-    cargo test -p acacia-play-child --no-default-features --features play-backend --locked
+    cargo test -p acacia-play-child --no-default-features --features play-backend --locked --no-fail-fast
 
 # editor host contract and contribution tests
 [private, group("fast")]
@@ -269,7 +269,7 @@ fast-editor-host-tests: import-fixture-worker editor-play-child-fixture editor-m
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-managed-source-tests:
-    cargo nextest run -p acacia-engine-packages --lib managed_sources::tests:: --locked
+    cargo nextest run --no-fail-fast -p acacia-engine-packages --lib managed_sources::tests:: --locked
 
 # editor managed engine assembly sniff
 [private, group("fast")]
@@ -277,7 +277,7 @@ fast-managed-source-tests:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-managed-engine-sniff:
-    cargo nextest run -p acacia-engine-packages --lib managed::tests:: --locked
+    cargo nextest run --no-fail-fast -p acacia-engine-packages --lib managed::tests:: --locked
 
 # runtime pending-script diagnostic contract
 [private, group("fast")]
@@ -285,7 +285,7 @@ fast-managed-engine-sniff:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-runtime-pending-script-diagnostics:
-    cargo nextest run -p acacia-runtime --no-default-features --features scripting-rs --lib pending_script_diagnostics::tests:: --locked
+    cargo nextest run --no-fail-fast -p acacia-runtime --no-default-features --features scripting-rs --lib pending_script_diagnostics::tests:: --locked
 
 # runtime plugin dylib script contracts
 [private, group("fast")]
@@ -326,20 +326,20 @@ fast-editor-app-tests: import-fixture-worker
 [env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
 [metadata("fixtures=import-worker,editor-dotnet")]
 fast-editor-ui-tests: import-fixture-worker editor-managed-declarations
-    cargo nextest run -p acacia-editor-ui --lib --test integration --locked
+    cargo nextest run --no-fail-fast -p acacia-editor-ui --lib --test integration --locked
 
 # authored launcher UI tests
 [private, group("fast")]
 [metadata("id=fast.launcher-ui-tests", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=acacia-editor")]
 fast-launcher-ui-tests:
-    cargo test -p acacia-launcher-ui --lib --test integration --locked
+    cargo test -p acacia-launcher-ui --lib --test integration --locked --no-fail-fast
 
 # MCP protocol tests
 [private, group("fast")]
 [metadata("id=fast.editor-mcp-tests", "timeout=900", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 fast-editor-mcp-tests: import-fixture-worker
-    cargo test -p acacia-editor-mcp --locked
+    cargo test -p acacia-editor-mcp --locked --no-fail-fast
 
 # managed native FFI libraries
 [private, group("fast")]
@@ -454,7 +454,7 @@ fast-coroutines-parallel-registration:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-window-library:
-    cargo nextest run -p acacia-winit --lib --locked
+    cargo nextest run --no-fail-fast -p acacia-winit --lib --locked
 
 # window backend documentation tests
 [private, group("fast")]
@@ -516,7 +516,7 @@ fast-test-framework-runner-docs:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-runner:
-    cargo nextest run --locked -p acacia-test-runner --no-default-features --lib
+    cargo nextest run --no-fail-fast --locked -p acacia-test-runner --no-default-features --lib
 
 # project test CLI selection, progress, and reports
 [private, group("fast"), group("test-framework")]
@@ -524,7 +524,7 @@ fast-test-framework-runner:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-cli:
-    cargo nextest run --locked -p acacia-cli --no-default-features --features test --lib --bin acacia
+    cargo nextest run --no-fail-fast --locked -p acacia-cli --no-default-features --features test --lib --bin acacia
 
 # project test CLI process cancellation and typed failure responses
 [private, group("fast"), group("test-framework")]
@@ -532,7 +532,7 @@ fast-test-framework-cli:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-cli-process:
-    cargo nextest run --locked -p acacia-cli --no-default-features --features test,scripting-rs --test integration -- project_test_process::
+    cargo nextest run --no-fail-fast --locked -p acacia-cli --no-default-features --features test,scripting-rs --test integration -- project_test_process::
 
 # project test App session lifecycle and input delivery
 [private, group("fast"), group("test-framework")]

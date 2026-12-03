@@ -2,7 +2,7 @@
 [private, group("tween"), group("general")]
 [metadata("id=tween.native", "timeout=1800", "host=per-host", "kind=libtest")]
 tween-native:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features dimension-2d,dimension-3d,script-bridge,profiler,measurement -- --include-ignored
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features dimension-2d,dimension-3d,script-bridge,profiler,measurement --no-fail-fast -- --include-ignored
 
 # Audio adapter lifecycle and native bridge errors.
 [private, group("tween"), group("general")]
@@ -26,7 +26,7 @@ tween-native-material-color:
 [private, group("tween"), group("general")]
 [metadata("id=tween.native-ui", "timeout=1800", "host=per-host", "kind=libtest", "packages=acacia-ui")]
 tween-native-ui:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features ui,test-fixtures --test ui_targets --test ui_image_targets
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features ui,test-fixtures --test ui_targets --test ui_image_targets --no-fail-fast
 
 # Allocation assertions without profiler instrumentation.
 [private, group("tween"), group("general")]
@@ -38,7 +38,7 @@ tween-allocations:
 [private, group("tween"), group("general")]
 [metadata("id=tween.allocations-audio", "timeout=1200", "host=per-host", "kind=libtest", "packages=acacia-audio")]
 tween-allocations-audio:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio,script-bridge --test allocations --test integration -- audio
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio,script-bridge --test allocations --test integration --no-fail-fast -- audio
 
 # Adapter-capable libraries for the required-native managed acceptance suite.
 [private, group("tween"), group("general")]

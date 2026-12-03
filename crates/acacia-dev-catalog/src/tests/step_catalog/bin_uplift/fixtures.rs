@@ -11,6 +11,7 @@ use super::reach::Analysis;
 use super::source::unit_of;
 use super::workspace::{Member, Workspace};
 use super::*;
+use crate::test_support::no_fail_fast;
 
 struct Fixture {
     analysis: Analysis,
@@ -63,9 +64,10 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
     }
 }
 
-/// A step that runs `command` on `host`, or anywhere.
+/// A step that runs `command` on `host`, or anywhere, each of its targets
+/// whichever fails.
 fn step(id: &str, host: Option<&str>, command: &[&str]) -> CatalogStep {
-    let mut step = catalog_step(id, None, command);
+    let mut step = catalog_step(id, None, &no_fail_fast(command));
     step.host = host.unwrap_or("any").to_owned();
     step
 }
