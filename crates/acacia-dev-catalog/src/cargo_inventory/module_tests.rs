@@ -92,6 +92,24 @@ pub fn possibly_contains_test(root: &Path, name: &str, libraries: &MacroLibrarie
         }))
 }
 
+/// The libtest name of the first test the crate root `root` holds, in the
+/// root or in any module it declares, read as [`root_tests`] reads them;
+/// `None` when it holds none.
+pub fn first_test(root: &Path, libraries: &MacroLibraries) -> Result<Option<String>, String> {
+    let source = parse_source(root)?;
+    let macros = ItemMacros::new(root, libraries);
+    let (tests, modules) = root_tests(root, &source.items, &macros)?;
+    if let Some(test) = tests.into_iter().next() {
+        return Ok(Some(test.name));
+    }
+    for module in &modules {
+        if let Some(test) = module_tests(module, &macros)?.into_iter().next() {
+            return Ok(Some(test.name));
+        }
+    }
+    Ok(None)
+}
+
 struct TestWalk<'a> {
     tests: Vec<ModuleTest>,
     /// The top-level modules, collected instead of walked.

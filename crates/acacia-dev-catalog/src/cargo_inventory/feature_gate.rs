@@ -10,7 +10,7 @@ use syn::{
 
 use item_macros::ItemMacros;
 pub use item_macros::MacroLibraries;
-pub use module_tests::{GatedModule, ModuleTest, possibly_contains_test};
+pub use module_tests::{GatedModule, ModuleTest, first_test, possibly_contains_test};
 use module_tests::{module_tests, root_tests};
 
 #[path = "item_macros.rs"]

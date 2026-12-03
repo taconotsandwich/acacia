@@ -19,8 +19,9 @@ mod partition;
 pub use partition::{EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_packages, coverage_partition};
 mod policy;
 pub use policy::Capability;
-pub(super) use policy::ROWS_WITHOUT_TESTS;
 use policy::{Catalog, DefaultPolicy, Fixture, StepPolicy, Target};
+mod without_tests;
+pub(super) use without_tests::ROWS_WITHOUT_TESTS;
 
 pub const BUILD_IMPORT_WORKER_FIXTURE: &str = "import.build-libtest-worker";
 const IMPORT_WORKER_FIXTURE: &str = "import.fixture-worker";
@@ -143,7 +144,9 @@ pub fn breadth_rows(root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>,
     let tree = crate::source_modules::workspace_tree(root)?;
     let mut rows = generate_rows(inventory, &catalog, &packages)?;
     labels::label(&mut rows, &crate::platform_cfgs::platform_cfgs(root, &tree)?, &named)?;
-    ownership::partition(root, inventory, &tree, &named, rows)
+    let rows = ownership::partition(root, inventory, &tree, &named, rows)?;
+    without_tests::validate(root, &rows)?;
+    Ok(rows)
 }
 
 fn generate_rows(

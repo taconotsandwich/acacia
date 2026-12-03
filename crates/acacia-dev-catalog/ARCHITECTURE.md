@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `src/step_catalog/guard.rs`, `src/step_catalog/omissions.rs`, `src/step_catalog/deferred_targets.tsv` | `validate_cargo_test_targets`: the Cargo test target guard and the ledger of targets no step runs, each with its reason |
 | `src/step_catalog/build_group.rs`, `src/step_catalog/build_folder.rs`, `src/step_catalog/cargo_test.rs` | `StepGroup`, `build_groups`, `print_build_groups`: which cargo test steps build the same executables and which build folders only some steps use |
 | `rows` | `Row`, `Host`, `RowKind`, `Family`, `BIN_LANES`, `ROW_BIN_LANES`; `rows` prints a family |
-| `src/rows/breadth.rs`, `src/rows/breadth/` | One breadth row per package outside `NAMED_STEP_PACKAGES` and `EXCLUDED_PACKAGES`, the explicit rows of `src/rows/breadth/policy.tsv`, host labels, GPU test ownership and `Capability` |
+| `src/rows/breadth.rs`, `src/rows/breadth/` | One breadth row per package outside `NAMED_STEP_PACKAGES` and `EXCLUDED_PACKAGES`, the explicit rows of `src/rows/breadth/policy.tsv`, host labels, GPU test ownership, the rows without tests and `Capability` |
 | `src/rows/feature_coverage.rs`, `cargo_hack` | Feature-check rows from `package_checks`: per-package feature selections and Windows support |
 | `cargo_inventory`, `cargo_selection` | `CargoInventory`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection` and which targets and tests a cargo command runs |
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` of every member target; packages whose sources test a host-distinguishing cfg; GPU test sources and their host gates |
@@ -81,6 +81,11 @@ features of the packages it names.
    `--no-fail-fast`, and every libtest row gets it. `build-groups` lists
    each cargo test step the catalog refuses, so `just plan` shows all of
    them at once.
+9. The step runner's zero-test guard judges every libtest row except
+   those in `ROWS_WITHOUT_TESTS` (`src/rows/breadth/without_tests.rs`).
+   Breadth rows fail to load while an entry names no row, or names a
+   package's own row `breadth.<package>` although a target it runs holds
+   a test, so a package that gains tests is judged again.
 
 ## Dependencies
 

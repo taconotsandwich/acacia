@@ -10,7 +10,7 @@ use acacia_dev_support::workspace_metadata;
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
-pub use feature_gate::{FeaturePredicate, GatedModule, MacroLibraries, ModuleTest, possibly_contains_test};
+pub use feature_gate::{FeaturePredicate, GatedModule, MacroLibraries, ModuleTest, first_test, possibly_contains_test};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum InventoryKind {
@@ -448,7 +448,7 @@ fn inventory_target(
     })
 }
 
-fn is_library_kind(kind: &TargetKind) -> bool {
+pub(crate) fn is_library_kind(kind: &TargetKind) -> bool {
     matches!(
         kind,
         TargetKind::Lib

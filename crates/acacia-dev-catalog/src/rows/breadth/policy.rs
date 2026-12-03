@@ -7,27 +7,6 @@ use crate::rows::valid_step_id;
 const HEADER: &str = "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
 const POLICY_PATH: &str = "crates/acacia-dev-catalog/src/rows/breadth/policy.tsv";
 
-/// Rows printed without a runner kind, so the step runner's zero-test guard
-/// does not judge them.
-pub const ROWS_WITHOUT_TESTS: &[&str] = &[
-    // The package only builds a native script plugin and defines no tests.
-    "breadth.acacia-acceptance-native-script-probe",
-    // The dependency-free audio plugin SDK defines no tests: acacia-bindgen's
-    // audio_processor_abi checks its layouts against the C header, and
-    // acacia-audio's processor tests register and load plugins through it.
-    "breadth.acacia-audio-plugin-api",
-    // Named GPU steps own every current test of the viewport target, so the
-    // row skips them all. It still runs a test that no step owns.
-    "breadth.acacia-editor-app.viewport",
-    // The package only embeds editor assets and defines no tests.
-    "breadth.acacia-package-editor-fixture",
-    // These package editors hold no code yet: their World View lines still
-    // live in acacia-editor-host.
-    "breadth.acacia-navigation2d-editor",
-    "breadth.acacia-navigation3d-editor",
-    "breadth.acacia-physics2d-editor",
-];
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Fixture {
     None,
