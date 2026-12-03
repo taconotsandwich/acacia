@@ -1,0 +1,150 @@
+# acacia-core
+
+The bottom layer of the engine: the ids, bounds, poses, colors and shared
+enums that crates, node files, saves, the C ABI and C# agree on, and the
+shims that let all of it build without `std`.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Owns value types that cross crate boundaries: identities (`AssetId`,
+  `AssetRef`, `Entity`, `EntityId`, `ClockId`), bounds and poses
+  (`Aabb2D`, `Aabb3D`, `Rect`, `RectInt`, `BoundsInt`, `Frustum`,
+  `NodePose2D`, `NodePose3D`), `Color` and `Color32`, and the enums several
+  domains share, so they agree on one definition: `BodyType` serves the
+  physics crates, `acacia-navigation2d` and `acacia-bindgen`;
+  `ShaderBackend` serves `acacia-build`, `acacia-shader-aot` and
+  `acacia-editor-shaders`.
+- Owns deterministic primitives whose output is stored or compared across
+  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`),
+  the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable`
+  generations.
+- Owns the playback contract every animator shares (`playback`).
+- Re-exports the component registry types of `acacia-reflect`
+  (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
+- Builds with and without `std`; `std` is the default feature.
+- Holds no world, no systems, no plugins, no I/O and no logging.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `__private` | Hidden support for engine crates: `collections` (std maps, or `hashbrown`), `sync` (`lock_api` locks over `parking_lot`, or the spin locks in `src/__private/raw_lock.rs`, and `Once`), `panic` (unwind helpers), `fresh_uuid` |
+| `asset_id` | `AssetId`, typed `AssetRef<T>`, the `Resource` and `Asset` traits, `AssetTypeId` |
+| `asset_resolution` | `resolve_asset_reference`: the assigned asset if available, else the project default, else built-in |
+| `asset_state` | `AssetState`, a runtime handle's residency and loading state |
+| `aabb2d`, `aabb3d`, `rect`, `rect_int`, `bounds_int`, `frustum` | Float and integer bounds; `Frustum` and `Plane` culling tests |
+| `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (four joints and weights) |
+| `color` | `Color` (sRGB floats with linear conversion) and `Color32` (bytes) |
+| `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |
+| `entity` | `Entity`, `EntityId`, `ArchetypeId`, `EntityMeta` |
+| `slot_map` | `SlotTable<T>`, generational slot storage |
+| `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
+| `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
+| `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
+| `persistence` | `SaveDocument` and `SaveSlotInfo`, a save as storage keeps it |
+| `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
+
+## Key types
+
+- `AssetId`: a UUID naming an asset. `AssetId::NIL` means none; the
+  `Default` id is a fresh one, not nil. `AssetRef<T>` is an `AssetId`
+  typed by the `Resource` it names and serializes as the bare id, so
+  components store references in node files. `AssetTypeId` numbers asset
+  types in first-use order, so it is valid only within one process.
+- `Entity` and `EntityId`: the runtime handle (index and generation in a
+  `u64`) and the UUID that node files and saves store. `acacia-ecs` keeps
+  the mapping and an `EntityMeta` per slot.
+- `ClockId`: a `Copy` clock name. `ClockId::GAME` and `ClockId::REAL` are
+  built in; `acacia_app::Time` keys its clocks by it.
+- `PlaybackTable`: one animator's playbacks, used by `acacia-animation2d`
+  and `acacia-animation3d`. `PlaybackRow` and `PlaybackHistory` are the
+  form every animator answers inspection in, so a reader needs no
+  animator crate.
+- `DependencyGraph`: collapses duplicate edges and takes the lowest ready
+  index first. `has_unique_topological_order` tells a scheduler whether a
+  graph has parallel work. Used by `acacia-ecs`, `acacia-import`,
+  `acacia-net` and `acacia-audio-source-graph`.
+- `SlotTable<T>`: generations start at 1; a slot whose generation reaches
+  `u32::MAX` is retired instead of wrapping.
+
+## Flow
+
+A playback's identity moves through `PlaybackTable` in order. The caller
+gets a handle from `PlaybackTable::issue` at once, under read-only world
+access, while its script command is still deferred; the handle reads
+`Active` until the request applies. The animator then calls `begin` with
+the caller's `PlaybackOwner`, records the outcome with `finish` and what
+still shows with `set_contribution`: a cancelled playback can still be
+fading out. `release` and `release_owner` give handles up; a released
+playback that ends lands in a short reclaimed list, so `reclaimed_since`
+can tell an inspector how it ended. Animators report their tables as
+`PlaybackRow`s, and `PlaybackHistory::observe` turns two readings into
+`Started` and `Ended` events.
+
+## Invariants and decisions
+
+1. `AssetId::subasset` (UUID v5 over `acacia://asset/{parent}#{fragment}`)
+   and `AssetId::from_stable_name` (SHA-256 of the name, shaped as a
+   version 5 UUID) name stored data: imported subassets and staged project
+   settings. Neither derivation may change. `from_stable_name` must match
+   the managed `AssetId.FromStableName` in `dotnet/Acacia/Engine/Asset.cs`
+   byte for byte; a golden test pins it.
+2. Without `std`, fresh ids are not random. `fresh_uuid` mixes the seed
+   from `set_fresh_id_seed` (zero by default) with a counter: v4-shaped,
+   distinct within a run, and the same sequence for the same seed. With
+   `std` they come from the operating system and the seed is ignored.
+3. The crate is `no_std` with `alloc` when `std` is off, and the lints
+   `clippy::std_instead_of_core`, `std_instead_of_alloc` and
+   `alloc_instead_of_core` keep it that way. Engine crates that build
+   without `std` take maps, locks, `Once` and panic catching from
+   `__private`. Without `std`, `catch_unwind` runs the closure directly:
+   bare targets abort on panic.
+4. The only `unsafe` code is the `lock_api` implementations in
+   `src/__private/raw_lock.rs`.
+5. Zero never names a live thing: generation 0 is never a live `Entity`
+   (`Entity::PLACEHOLDER` has it) or `SlotTable` entry, `PlaybackHandle`
+   0 is `INVALID` and `PlaybackOwner` 0 is `NONE`.
+6. `PlaybackTable` keeps the first terminal result. A result stays
+   queryable until its handle or owner is released or more than
+   `PLAYBACK_RESULT_RETENTION` newer results have ended, then reads
+   `Unknown`; `PlaybackHistory` keeps `PLAYBACK_HISTORY_CAPACITY` events.
+   The table is plain serde data, so a snapshot restores it exactly, and
+   `is_valid` rejects decoded tables it could not have produced.
+7. `hash`, `random` and `DependencyGraph::topological_order` give the same
+   result on every platform and run. `random` is shared by CPU simulation,
+   `acacia-water` and `acacia-lightbake` so backends agree bit for bit.
+
+## Dependencies
+
+- Workspace: `acacia-reflect` only. External: `glam` (no-std with
+  `libm`), `uuid`, `serde`, `thiserror`, `sha2`, `hashbrown`, `lock_api`,
+  `spin` and `portable-atomic`; `parking_lot` with `std`.
+- Every other engine crate builds on this one, so it depends on none of
+  them.
+- Most workspace crates depend on it directly: `acacia-ecs`, `acacia-app`,
+  `acacia-value`, `acacia-asset`, `acacia-loader`, `acacia-node`, the RHI
+  crates and the domain crates. Many take it with
+  `default-features = false`; `acacia-boot`'s `std` feature turns
+  `acacia-core/std` on.
+
+## Testing
+
+- Unit tests in `src/tests/`, with `proptest` for `asset_id` and
+  `entity`. `tests/integration/main.rs` holds the fresh-id tests; the
+  sequence and seed tests compile only without `std`.
+- `breadth.acacia-core` runs the default build;
+  `breadth.acacia-core.fresh-ids` runs the integration tests with
+  `--no-default-features`.
+- Named steps run single `playback` tests by name:
+  `animation.playback.retained-results.core`,
+  `animation.identity.stale-completion.passed-over`,
+  `animation.identity.invalidated-handle.foreign`, and the
+  `animation.inspection.playback.*` and `animation.inspection.history.*`
+  steps. Renaming such a test breaks its step.
+
+## Entry points
+
+- `set_fresh_id_seed`: a bare-metal host calls it once at boot with
+  entropy, before drawing ids (`Host::boot` in `acacia-boot`).
