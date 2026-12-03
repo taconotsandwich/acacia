@@ -11,23 +11,9 @@ macro_rules! retain {
 pub(super) fn retain_supplemental_ffi_exports() {
     retain_application_path_exports();
     retain_script_quarantine_exports();
-    #[cfg(all(feature = "acacia-tweening", feature = "test-fixtures"))]
-    retain!(acacia_script_cs::test_fixtures::tween::retain_domain_ffi_exports);
-    #[cfg(all(feature = "acacia-input", feature = "test-fixtures"))]
-    retain!(acacia_script_cs::test_fixtures::retain_domain_ffi_exports);
-    #[cfg(all(
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d",
-        feature = "test-fixtures"
-    ))]
-    retain!(acacia_script_cs::retain_domain_ffi_exports);
-    #[cfg(all(feature = "acacia-navigation3d", feature = "test-fixtures"))]
-    retain_navigation_test_exports();
     retain_ffi_symbol(acacia_script_cs::package_ffi::register as *const () as usize);
     #[cfg(feature = "test-fixtures")]
-    retain!(acacia_script_cs::test_fixtures::acacia_test_package_ffi_register);
-    #[cfg(feature = "internal-server-http")]
-    retain_http_exports();
+    retain!(acacia_script_cs::package_ffi::acacia_test_package_ffi_register);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
     retain_net_exports();
 }
@@ -40,20 +26,6 @@ fn retain_application_path_exports() {
 fn retain_script_quarantine_exports() {
     retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_count);
     retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_get_name);
-}
-
-#[cfg(all(feature = "acacia-navigation3d", feature = "test-fixtures"))]
-fn retain_navigation_test_exports() {
-    retain!(acacia_navigation3d_ffi::acacia_tiled_nav_bake_test_grid_tile);
-    retain!(acacia_navigation3d_ffi::acacia_tiled_nav_free_test_bytes);
-    retain!(acacia_navigation3d_ffi::acacia_test_world_install);
-    retain!(acacia_navigation3d_ffi::acacia_test_world_register_component);
-    retain!(acacia_navigation3d_ffi::acacia_test_world_uninstall);
-}
-
-#[cfg(feature = "internal-server-http")]
-fn retain_http_exports() {
-    retain!(acacia_http_ffi::retain_domain_ffi_exports);
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]

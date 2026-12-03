@@ -88,26 +88,6 @@ files = [
   "HelpURLAttribute.cs",
   "HideInAddComponentMenuAttribute.cs",
   "HideInInspectorAttribute.cs",
-  "Http/AcaciaHttp.Operations.cs",
-  "Http/AcaciaHttp.OutboundRequests.cs",
-  "Http/AcaciaHttp.Verbs.cs",
-  "Http/AcaciaHttp.cs",
-  "Http/HttpContext.cs",
-  "Http/HttpJson.cs",
-  "Http/HttpNativeBackend.cs",
-  "Http/HttpNativeInterop.cs",
-  "Http/HttpNativeRuntime.cs",
-  "Http/HttpNativeWire.cs",
-  "Http/HttpResults.cs",
-  "Http/HttpRouting.Router.cs",
-  "Http/HttpRouting.cs",
-  "Http/HttpServer.Backend.cs",
-  "Http/HttpServer.Lifecycle.cs",
-  "Http/HttpServer.Run.cs",
-  "Http/HttpServer.cs",
-  "Http/NativeHttpRequestCancellations.cs",
-  "Http/NativeHttpServerBackend.Pump.cs",
-  "Http/ServerHttp.cs",
   "IEnableableComponent.cs",
   "IHandle.cs",
   "IGeneratedScriptMethods.cs",
@@ -602,6 +582,41 @@ files = [
   "Environments/VolumetricFog.cs",
   "Enablement/VolumetricFog.g.cs",
   "Enablement/VolumetricClouds.g.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-http"]]
+files = [
+  "Http/AcaciaHttp.Operations.cs",
+  "Http/AcaciaHttp.OutboundRequests.cs",
+  "Http/AcaciaHttp.Verbs.cs",
+  "Http/AcaciaHttp.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-http", "acacia-http-server"]]
+files = [
+  "Http/HttpJson.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-http-server"]]
+files = [
+  "Http/HttpContext.cs",
+  "Http/HttpNativeBackend.cs",
+  "Http/HttpNativeInterop.cs",
+  "Http/HttpNativeRuntime.cs",
+  "Http/HttpNativeWire.cs",
+  "Http/HttpResults.cs",
+  "Http/HttpRouting.Router.cs",
+  "Http/HttpRouting.cs",
+  "Http/HttpServer.Backend.cs",
+  "Http/HttpServer.Lifecycle.cs",
+  "Http/HttpServer.Run.cs",
+  "Http/HttpServer.cs",
+  "Http/NativeHttpRequestCancellations.cs",
+  "Http/NativeHttpServerBackend.Pump.cs",
+  "Http/ServerHttp.cs",
 ]
 
 [[projects.groups]]

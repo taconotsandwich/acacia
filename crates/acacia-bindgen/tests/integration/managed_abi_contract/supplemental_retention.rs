@@ -4,7 +4,7 @@
 //! export the API descriptors do not generate retention for. Both `retain!`
 //! and its underlying `retain_ffi_symbol` pointer call are inventoried:
 //!
-//! - `retain!(acacia_http::ffi::acacia_http_server_start);` retains one
+//! - `retain!(acacia_http_server::ffi::acacia_http_server_start);` retains one
 //!   export. The last segment is the C symbol and must be `acacia_*`.
 //! - `retain!(acacia_tween_ffi::retain_domain_ffi_exports);` retains a whole
 //!   domain table through the entry point `domain_ffi_exports!` emits under
@@ -168,6 +168,128 @@ fn retained_symbols(
         }
     }
     Ok(exports)
+}
+
+pub(super) fn parse_package_ffi_unmodeled_exports(
+    root: &Path,
+    modeled: &BTreeMap<String, usize>,
+    exports: &mut BTreeMap<String, Vec<usize>>,
+) -> Result<(), String> {
+    let package_ffi_path = root.join("crates/acacia-script-cs/src/package_ffi.rs");
+    let source = fs::read_to_string(&package_ffi_path).map_err(|error| {
+        format!(
+            "cannot read package FFI registry {}: {error}",
+            package_ffi_path.display()
+        )
+    })?;
+    let code = code_only(&source)?;
+    let bytes = code.as_bytes();
+    let needle = b"::register";
+    let mut cursor = 0_usize;
+    while let Some(offset) = find_bytes(&bytes[cursor..], needle) {
+        let pos = cursor + offset;
+        cursor = pos + needle.len();
+        let mut after = cursor;
+        while bytes.get(after).is_some_and(u8::is_ascii_whitespace) {
+            after += 1;
+        }
+        if bytes.get(after) != Some(&b'(') {
+            continue;
+        }
+        let Some(close) = matching_delimiter(bytes, after, b'(', b')') else {
+            continue;
+        };
+        let mut semi = close + 1;
+        while bytes.get(semi).is_some_and(u8::is_ascii_whitespace) {
+            semi += 1;
+        }
+        if bytes.get(semi) != Some(&b';') {
+            continue;
+        }
+        let mut start = pos;
+        while start > 0 && is_identifier_byte(bytes[start - 1]) {
+            start -= 1;
+        }
+        let crate_ident = &code[start..pos];
+        if !crate_ident.starts_with("acacia_") || !crate_ident.ends_with("_ffi") {
+            continue;
+        }
+        let line = line_number(bytes, start);
+        for symbol in package_crate_domain_exports(root, crate_ident)? {
+            if !modeled.contains_key(&symbol) {
+                exports.entry(symbol).or_default().push(line);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn package_crate_domain_exports(root: &Path, module: &str) -> Result<Vec<String>, String> {
+    let crate_dir = root.join("crates").join(module.replace('_', "-")).join("src");
+    let exports_file = crate_dir.join("exports.rs");
+    if crate_dir.join("lib.rs").is_file() && exports_file.is_file() {
+        return read_exports_macro_chain(&exports_file, &crate_dir.join("exports"));
+    }
+    domain_table_exports(root, module)
+}
+
+fn read_exports_macro_chain(exports_file: &Path, exports_dir: &Path) -> Result<Vec<String>, String> {
+    let mut files = vec![exports_file.to_path_buf()];
+    if exports_dir.is_dir() {
+        for entry in
+            fs::read_dir(exports_dir).map_err(|error| format!("cannot read {}: {error}", exports_dir.display()))?
+        {
+            let path = entry
+                .map_err(|error| format!("cannot read entry in {}: {error}", exports_dir.display()))?
+                .path();
+            if path.extension().is_some_and(|ext| ext == "rs") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    let mut collected = Vec::new();
+    for file in files {
+        let source = fs::read_to_string(&file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+        let code = code_only(&source)?;
+        let bytes = code.as_bytes();
+        let body = if let Some(offset) = find_bytes(bytes, DOMAIN_TABLE_MACRO.as_bytes()) {
+            let list = find_bytes(&bytes[offset..], b"exports:")
+                .map(|inner| offset + inner)
+                .ok_or_else(|| format!("{}: {DOMAIN_TABLE_MACRO} missing exports:", file.display()))?;
+            let open = bytes[list..]
+                .iter()
+                .position(|b| *b == b'[')
+                .map(|i| list + i)
+                .ok_or_else(|| format!("{}: missing [", file.display()))?;
+            let close =
+                matching_delimiter(bytes, open, b'[', b']').ok_or_else(|| format!("{}: missing ]", file.display()))?;
+            &code[open + 1..close]
+        } else if let Some(offset) = find_bytes(bytes, b"_exports!") {
+            let open = bytes[offset..]
+                .iter()
+                .position(|b| *b == b'{')
+                .map(|i| offset + i)
+                .ok_or_else(|| format!("{}: missing {{", file.display()))?;
+            let close =
+                matching_delimiter(bytes, open, b'{', b'}').ok_or_else(|| format!("{}: missing }}", file.display()))?;
+            &code[open + 1..close]
+        } else {
+            continue;
+        };
+        for raw in strip_attributes(body).split(',') {
+            let entry = raw.trim();
+            if entry.is_empty() || entry.starts_with('$') {
+                continue;
+            }
+            let symbol = entry.rsplit("::").next().unwrap_or(entry).trim();
+            if !is_identifier(symbol) || !symbol.starts_with("acacia_") {
+                return Err(format!("{}: invalid export entry `{entry}`", file.display()));
+            }
+            collected.push(symbol.to_owned());
+        }
+    }
+    Ok(collected)
 }
 
 /// The export names the `domain_ffi_exports!` table of `module` declares.

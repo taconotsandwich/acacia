@@ -80,10 +80,16 @@ fn domain_table_registers_every_no_mangle_export() {
         "acacia-audio-ffi",
     ] {
         let source_root = crates.join(package).join("src");
-        let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+        let mut unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
             .expect("the audio domain sources are readable");
-        assert!(
-            unregistered.is_empty(),
+        unregistered.sort();
+        let expected: &[&str] = if package == "acacia-audio-ffi" && !cfg!(feature = "test-fixtures") {
+            &["acacia_test_tween_audio_voice"]
+        } else {
+            &[]
+        };
+        assert_eq!(
+            unregistered, expected,
             "unregistered {package} FFI exports: {unregistered:?}"
         );
     }

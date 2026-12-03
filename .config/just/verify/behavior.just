@@ -95,7 +95,7 @@ behavior-scheduling-native-abi:
 [private, group("behavior")]
 [metadata("id=behavior.scheduling.script-lifecycle", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
 behavior-scheduling-script-lifecycle:
-    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::agent_brain_owns_its_clock_and_feedback_through_the_script_lifecycle -- --exact --test-threads=1
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-behavior,test-support --test script_lifecycle behavior_lifecycle::agent_brain_owns_its_clock_and_feedback_through_the_script_lifecycle -- --exact --test-threads=1
 
 # Behavior identity: re-entered nodes
 [private, group("behavior")]
@@ -132,19 +132,19 @@ behavior-identity-invalidated-handle:
 [private, group("behavior")]
 [metadata("id=behavior.native-managed.matching-results", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
 behavior-native-managed-matching-results:
-    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::behavior_regions::agent_brain_matches_a_natively_driven_execution -- --exact --test-threads=1
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-behavior,test-support --test script_lifecycle behavior_lifecycle::behavior_regions::agent_brain_matches_a_natively_driven_execution -- --exact --test-threads=1
 
 # Behavior native and managed: failing callbacks and lost owners
 [private, group("behavior")]
 [metadata("id=behavior.native-managed.failing-callbacks", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
 behavior-native-managed-failing-callbacks:
-    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::agent_brain_follows_the_execution_contract_through_the_script_lifecycle -- --exact --test-threads=1
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-behavior,test-support --test script_lifecycle behavior_lifecycle::agent_brain_follows_the_execution_contract_through_the_script_lifecycle -- --exact --test-threads=1
 
 # Behavior native and managed: parallel regions
 [private, group("behavior")]
 [metadata("id=behavior.native-managed.parallel-regions", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
 behavior-native-managed-parallel-regions:
-    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::behavior_regions::agent_brain_runs_gameplay_and_body_regions_in_parallel -- --exact --test-threads=1
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-behavior,test-support --test script_lifecycle behavior_lifecycle::behavior_regions::agent_brain_runs_gameplay_and_body_regions_in_parallel -- --exact --test-threads=1
 
 # Behavior native and managed: owner cleanup through the ABI
 [private, group("behavior")]

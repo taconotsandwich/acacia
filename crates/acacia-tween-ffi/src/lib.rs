@@ -54,13 +54,21 @@ mod capacity;
 mod control;
 mod definition;
 pub use definition::{acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release};
+#[cfg(all(feature = "test-fixtures", feature = "camera-2d", feature = "camera-3d"))]
+mod camera_fixture;
 mod diagnostics;
 mod dispatch;
 mod error;
 mod output;
+#[cfg(all(feature = "test-fixtures", feature = "camera-2d", feature = "camera-3d"))]
+pub use camera_fixture::{
+    acacia_test_tween_camera_create, acacia_test_tween_camera_resize, acacia_test_tween_camera_zoom,
+};
 #[cfg(feature = "test-fixtures")]
 #[path = "output_fixture.rs"]
 pub mod output_test_fixtures;
+#[cfg(feature = "test-fixtures")]
+pub use output_test_fixtures::{acacia_test_tween_host_dispatch, acacia_test_tween_native_output_failure};
 mod playback;
 pub use output::{acacia_tween_output_create, acacia_tween_output_release};
 mod preview;
@@ -108,6 +116,16 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_playback_observe, acacia_tween_advance_manual, acacia_tween_advance, acacia_tween_advance_clock,
         acacia_tween_dispatch, acacia_tween_active_count, acacia_tween_kill_all_for_entity,
         acacia_tween_init, acacia_tween_reset,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_native_output_failure,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_host_dispatch,
+        #[cfg(all(feature = "test-fixtures", feature = "camera-2d", feature = "camera-3d"))]
+        acacia_test_tween_camera_create,
+        #[cfg(all(feature = "test-fixtures", feature = "camera-2d", feature = "camera-3d"))]
+        acacia_test_tween_camera_resize,
+        #[cfg(all(feature = "test-fixtures", feature = "camera-2d", feature = "camera-3d"))]
+        acacia_test_tween_camera_zoom,
     ],
 }
 

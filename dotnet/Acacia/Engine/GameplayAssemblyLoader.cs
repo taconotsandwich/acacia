@@ -1,7 +1,7 @@
 #if ACACIA_EDITOR
 using System.Reflection;
 using System.Runtime.Loader;
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using Acacia.Engine.Http;
 #endif
 using Acacia.Engine.Serialization;
@@ -70,7 +70,7 @@ internal static partial class GameplayAssemblyLoader
     {
         AddAssemblyFieldMapPath(assemblyPath);
         var context = new GameplayAssemblyLoadContext(assemblyPath);
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
         HttpTypeRegistry.BeginGameplayScope(context);
 #endif
         _context = context;
@@ -117,7 +117,7 @@ internal static partial class GameplayAssemblyLoader
             return;
         }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
         ServerHttp.ReleaseGameplayAssembly();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
@@ -130,7 +130,7 @@ internal static partial class GameplayAssemblyLoader
         ScriptRuntime.ResetFieldMapLoadState();
         ScriptSerializer.ClearGeneratedBindings();
         _loadedAssembly = null;
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
         HttpTypeRegistry.EndGameplayScope(context);
 #endif
         _context = null;

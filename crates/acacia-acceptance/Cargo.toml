@@ -198,6 +198,7 @@ default = [
     "acacia-navigation3d",
     "acacia-networking",
     "acacia-http",
+    "acacia-http-server",
     "acacia-persistence",
     "acacia-behavior",
     "acacia-collections",
@@ -633,14 +634,6 @@ acacia-networking = [
     "acacia-editor-shaders?/acacia-networking",
     "dep:acacia-net",
 ]
-acacia-http = [
-    "acacia-core",
-    "acacia-runtime/acacia-http",
-    "acacia-editor-manifest?/editor-package-acacia-http",
-    "acacia-import?/acacia-http",
-    "acacia?/acacia-http",
-    "acacia-editor-shaders?/acacia-http",
-]
 acacia-persistence = [
     "acacia-core",
     "acacia-runtime/acacia-persistence",
@@ -717,6 +710,17 @@ acacia-physics = [
     "acacia-editor-manifest?/editor-package-acacia-physics",
     "acacia-import?/acacia-physics",
     "acacia-editor-shaders?/acacia-physics",
+]
+acacia-http = [
+    "acacia-core",
+    "acacia-editor-manifest?/editor-package-acacia-http",
+]
+acacia-http-server = [
+    "acacia-core",
+    "acacia-http",
+    "acacia-editor-manifest?/editor-package-acacia-http-server",
+    "acacia?/acacia-http-server",
+    "acacia-runtime/acacia-http-server",
 ]
 
 [dependencies]

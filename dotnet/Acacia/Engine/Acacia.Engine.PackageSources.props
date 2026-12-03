@@ -71,26 +71,6 @@
     <Compile Include="HelpURLAttribute.cs" />
     <Compile Include="HideInAddComponentMenuAttribute.cs" />
     <Compile Include="HideInInspectorAttribute.cs" />
-    <Compile Include="Http/AcaciaHttp.Operations.cs" />
-    <Compile Include="Http/AcaciaHttp.OutboundRequests.cs" />
-    <Compile Include="Http/AcaciaHttp.Verbs.cs" />
-    <Compile Include="Http/AcaciaHttp.cs" />
-    <Compile Include="Http/HttpContext.cs" />
-    <Compile Include="Http/HttpJson.cs" />
-    <Compile Include="Http/HttpNativeBackend.cs" />
-    <Compile Include="Http/HttpNativeInterop.cs" />
-    <Compile Include="Http/HttpNativeRuntime.cs" />
-    <Compile Include="Http/HttpNativeWire.cs" />
-    <Compile Include="Http/HttpResults.cs" />
-    <Compile Include="Http/HttpRouting.Router.cs" />
-    <Compile Include="Http/HttpRouting.cs" />
-    <Compile Include="Http/HttpServer.Backend.cs" />
-    <Compile Include="Http/HttpServer.Lifecycle.cs" />
-    <Compile Include="Http/HttpServer.Run.cs" />
-    <Compile Include="Http/HttpServer.cs" />
-    <Compile Include="Http/NativeHttpRequestCancellations.cs" />
-    <Compile Include="Http/NativeHttpServerBackend.Pump.cs" />
-    <Compile Include="Http/ServerHttp.cs" />
     <Compile Include="IEnableableComponent.cs" />
     <Compile Include="IHandle.cs" />
     <Compile Include="IGeneratedScriptMethods.cs" />
@@ -537,6 +517,32 @@
     <Compile Include="Environments/VolumetricFog.cs" />
     <Compile Include="Enablement/VolumetricFog.g.cs" />
     <Compile Include="Enablement/VolumetricClouds.g.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;'))))">
+    <Compile Include="Http/AcaciaHttp.Operations.cs" />
+    <Compile Include="Http/AcaciaHttp.OutboundRequests.cs" />
+    <Compile Include="Http/AcaciaHttp.Verbs.cs" />
+    <Compile Include="Http/AcaciaHttp.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;'))))">
+    <Compile Include="Http/HttpJson.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;'))))">
+    <Compile Include="Http/HttpContext.cs" />
+    <Compile Include="Http/HttpNativeBackend.cs" />
+    <Compile Include="Http/HttpNativeInterop.cs" />
+    <Compile Include="Http/HttpNativeRuntime.cs" />
+    <Compile Include="Http/HttpNativeWire.cs" />
+    <Compile Include="Http/HttpResults.cs" />
+    <Compile Include="Http/HttpRouting.Router.cs" />
+    <Compile Include="Http/HttpRouting.cs" />
+    <Compile Include="Http/HttpServer.Backend.cs" />
+    <Compile Include="Http/HttpServer.Lifecycle.cs" />
+    <Compile Include="Http/HttpServer.Run.cs" />
+    <Compile Include="Http/HttpServer.cs" />
+    <Compile Include="Http/NativeHttpRequestCancellations.cs" />
+    <Compile Include="Http/NativeHttpServerBackend.Pump.cs" />
+    <Compile Include="Http/ServerHttp.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
     <Compile Include="ControlScheme.cs" />

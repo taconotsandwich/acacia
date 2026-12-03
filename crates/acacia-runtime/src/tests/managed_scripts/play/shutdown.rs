@@ -235,7 +235,7 @@ fn shutdown_recovery_preserves_the_original_teardown_panic() {
     assert_eq!(state.steps, ["initial-stop", "teardown", "recover", "post-stop"]);
 }
 
-#[cfg(feature = "internal-server-http")]
+#[cfg(feature = "acacia-http-server")]
 mod http {
     use std::cell::Cell;
     use std::sync::Mutex;
@@ -246,7 +246,7 @@ mod http {
     };
     use crate::managed_scripts::play::shutdown::{ManagedPlayShutdownSteps, run_managed_play_shutdown_sequence};
 
-    static SERVER: Mutex<Option<acacia_http::HttpServer>> = Mutex::new(None);
+    static SERVER: Mutex<Option<acacia_http_server::HttpServer>> = Mutex::new(None);
     static STATUS: AtomicI32 = AtomicI32::new(0);
     static CALLS: AtomicUsize = AtomicUsize::new(0);
     static SAW_RUNNING: AtomicBool = AtomicBool::new(false);
@@ -260,7 +260,7 @@ mod http {
         let server = SERVER.lock().expect("HTTP exit test server");
         if server
             .as_ref()
-            .is_some_and(|server| server.status().state != acacia_http::HttpServerState::Stopped)
+            .is_some_and(|server| server.status().state != acacia_http_server::HttpServerState::Stopped)
         {
             SAW_RUNNING.store(true, Ordering::SeqCst);
         }
@@ -273,7 +273,7 @@ mod http {
 
     extern "C" fn free(_ptr: *mut u8) {}
 
-    struct Guard(acacia_http::HttpServer);
+    struct Guard(acacia_http_server::HttpServer);
 
     impl Drop for Guard {
         fn drop(&mut self) {
@@ -285,9 +285,9 @@ mod http {
     #[test]
     fn native_http_is_stopped_before_managed_exit_and_retry_is_idempotent() {
         let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
-        let server = acacia_http::HttpServer::new();
+        let server = acacia_http_server::HttpServer::new();
         server
-            .start(acacia_http::HttpServerConfig::localhost(0))
+            .start(acacia_http_server::HttpServerConfig::localhost(0))
             .expect("start HTTP exit test server");
         let _cleanup = Guard(server.clone());
         *SERVER.lock().expect("HTTP exit test server") = Some(server.clone());
@@ -312,8 +312,8 @@ mod http {
                 ManagedPlayShutdownSteps::<acacia_ecs::World, usize> {
                     stop_services: Box::new(stop_native_play_services),
                     teardown_gameplay: Box::new(|world| {
-                        if world.resource::<acacia_http::HttpServer>().status().state
-                            != acacia_http::HttpServerState::Stopped
+                        if world.resource::<acacia_http_server::HttpServer>().status().state
+                            != acacia_http_server::HttpServerState::Stopped
                         {
                             return Err("HTTP server remained active during gameplay teardown".to_string());
                         }

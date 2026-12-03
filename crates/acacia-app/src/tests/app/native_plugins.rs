@@ -308,7 +308,7 @@ export_plugin! {
 #[test]
 fn native_plugin_loading_rejects_engine_import_names_before_file_access() {
     let mut app = App::new();
-    for name in ["acacia_ffi", "acacia_net", "acacia_http"] {
+    for name in ["acacia_ffi", "acacia_net", "acacia_http_server"] {
         let result = app.load_dylib_plugin(name, std::path::Path::new("does-not-exist"));
         assert!(matches!(
             result,

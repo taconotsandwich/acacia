@@ -38,43 +38,6 @@ pub mod hosting;
 
 pub mod package_ffi;
 
-#[cfg(feature = "test-fixtures")]
-pub mod test_fixtures;
-
-#[cfg(all(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "test-fixtures"
-))]
-use test_fixtures::animation::{
-    acacia_test_animation_begin_script, acacia_test_animation_catalog_unloadable, acacia_test_animation_end_script,
-    acacia_test_animation_load_graph, acacia_test_animation_load_montage, acacia_test_animation_load_pose_clip,
-    acacia_test_animation_load_sprite_clip, acacia_test_animation_step, acacia_test_animation_world_install,
-    acacia_test_animation_world_uninstall, acacia_test_animator3d_attach,
-};
-
-#[cfg(all(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "test-fixtures"
-))]
-acacia_scripting_core::domain_ffi_exports! {
-    domain: "acacia-script-cs",
-    exports: [
-        acacia_test_animation_world_install,
-        acacia_test_animation_world_uninstall,
-        acacia_test_animation_step,
-        acacia_test_animation_begin_script,
-        acacia_test_animation_end_script,
-        acacia_test_animation_catalog_unloadable,
-        acacia_test_animation_load_sprite_clip,
-        acacia_test_animation_load_pose_clip,
-        acacia_test_animation_load_montage,
-        acacia_test_animation_load_graph,
-        acacia_test_animator3d_attach,
-    ],
-}
-
 pub struct ScriptingPlugin;
 
 impl acacia_app::plugin::Plugin for ScriptingPlugin {

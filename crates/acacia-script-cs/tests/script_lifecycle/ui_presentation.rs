@@ -13,7 +13,9 @@ use acacia_ui_ffi::test_support::{
     UiPointerFacts, UiPointerId, UiPointerType, UiSelectionKey, UiUnitScalar, assemble_authoring_manifest,
     compile_ui_document, presentation_collection, presentation_element_rect, presentation_text,
 };
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
+use acacia_window_ffi::test_support::{
+    PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows,
+};
 
 const SECONDARY: WindowId = WindowId(27);
 const MARKUP: &str = r#"<html><head><style>
@@ -102,7 +104,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
     assert!(handle.set_loaded(document));
 
     let mut app = App::new();
-    app.add_plugin(acacia_input::InputPlugin);
+    app.add_plugin(acacia_input_ffi::test_support::InputPlugin);
     app.add_plugin(UiPlugin);
     let primary = WindowState {
         width: 320,

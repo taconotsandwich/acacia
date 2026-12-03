@@ -17,9 +17,9 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
         #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
         app.add_plugin(acacia_net::EcsIrReplicationPlugin);
     }
-    #[cfg(feature = "internal-server-http")]
-    if config.has_package("acacia-http") {
-        app.add_plugin(acacia_http::HttpPlugin::new());
+    #[cfg(feature = "acacia-http-server")]
+    if config.has_package("acacia-http-server") {
+        app.add_plugin(acacia_http_server::HttpPlugin::new());
     }
     #[cfg(all(feature = "acacia-input", not(feature = "server")))]
     if config.has_package("acacia-input") {

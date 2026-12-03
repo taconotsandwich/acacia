@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+test-support = []
 window = ["dep:acacia-window", "dep:acacia-gpu", "dep:acacia-rhi", "dep:acacia-window-ffi"]
 
 [dependencies]

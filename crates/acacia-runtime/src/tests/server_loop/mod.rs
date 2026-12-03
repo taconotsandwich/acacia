@@ -66,14 +66,14 @@ fn stop_if_fixed_update_stalls(mut count: ResMut<FrameCount>, exit: Res<AppExit>
     }
 }
 
-#[cfg(feature = "internal-server-http")]
+#[cfg(feature = "acacia-http-server")]
 #[test]
 fn fatal_http_service_error_stops_the_dedicated_server_loop() {
     let mut app = App::new();
-    app.add_plugin(acacia_http::HttpPlugin::new());
+    app.add_plugin(acacia_http_server::HttpPlugin::new());
     app.world.insert_resource(FixedTimestep::default());
     app.world
-        .resource::<acacia_http::HttpServer>()
+        .resource::<acacia_http_server::HttpServer>()
         .report_fatal_error("required HTTP bind failed");
     let timing = ServerLoopTiming {
         tick_delta: Duration::from_millis(16),
