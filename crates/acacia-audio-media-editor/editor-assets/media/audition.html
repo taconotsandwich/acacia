@@ -1,10 +1,10 @@
 <html>
   <head>
     <style>
-      #audition-surface { position: relative; flex-shrink: 0; width: 640px; height: 160px; overflow: hidden; background-color: #101010; }
-      #audition-selection { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: #5a8ab8; pointer-events: none; }
-      #audition-wave { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: #9fd0ff; pointer-events: none; }
-      #audition-playhead { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: #ffcc00; pointer-events: none; }
+      #audition-surface { position: relative; flex-shrink: 0; width: 640px; height: 160px; overflow: hidden; border-radius: var(--r-sm, 4px); background-color: var(--bg-inset, #13141a); }
+      #audition-selection { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: var(--accent, #6e94cc); pointer-events: none; }
+      #audition-wave { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: var(--accent-cyan, #8ab8ec); pointer-events: none; }
+      #audition-playhead { position: absolute; left: 0; top: 0; width: 640px; height: 160px; color: var(--accent-gold, #e0c090); pointer-events: none; }
       .audition-row { display: flex; flex-direction: row; flex-shrink: 0; }
       .audition-field { flex-shrink: 0; width: 80px; }
     </style>
