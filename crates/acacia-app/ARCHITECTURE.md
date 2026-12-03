@@ -120,9 +120,9 @@ calls `shutdown`.
 ## Testing
 
 - `src/tests/`: `app` (frames, exit, shutdown, signals, native plugins),
-  `time`, `frame_demand`, `settings`, `player_config`,
-  `layer_settings`, `tag_settings.rs`, `plugin_group_tests`,
-  `console_plugin` and `profiler_plugin`.
+  `time`, `controlled_clock.rs`, `frame_demand`, `settings`,
+  `player_config`, `layer_settings`, `tag_settings.rs`,
+  `plugin_group_tests`, `console_plugin` and `profiler_plugin`.
 - `breadth.acacia-app` runs the default features.
 
 ## Entry points

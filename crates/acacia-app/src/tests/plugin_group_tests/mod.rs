@@ -101,3 +101,19 @@ fn player_settings_are_not_loaded_from_project_scope() {
         PlayerConfig::default().default_width
     );
 }
+
+#[test]
+#[cfg(feature = "std")]
+fn minimal_plugins_advance_time_once_per_update() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+
+    app.update();
+    assert_eq!(app.world.resource::<Time>().frame_count(), 1);
+
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.25);
+    app.update();
+    let time = app.world.resource::<Time>();
+    assert_eq!(time.frame_count(), 2);
+    assert_eq!(time.delta_secs(), 0.25);
+}

@@ -57,3 +57,7 @@ impl ControlledClock {
         app.world.resource_mut::<FixedTimestep>().delta_secs = game_delta_secs;
     }
 }
+
+#[cfg(test)]
+#[path = "tests/controlled_clock.rs"]
+mod tests;

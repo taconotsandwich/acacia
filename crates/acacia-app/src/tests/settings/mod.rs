@@ -255,6 +255,21 @@ fn scan_settings_dir_finds_files() {
 
 #[test]
 #[cfg(feature = "std")]
+fn scan_authored_settings_dir_reads_source_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(settings_dir.join("input.acaciadata"), "log_capacity = 120\n").unwrap();
+
+    let files = scan_authored_settings_dir(dir.path()).unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].key, "input");
+    assert_eq!(files[0].data["log_capacity"], Value::Integer(120));
+    assert!(scan_settings_dir(dir.path()).is_err());
+}
+
+#[test]
+#[cfg(feature = "std")]
 fn scan_settings_dir_rejects_invalid_binary_without_partial_results() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();

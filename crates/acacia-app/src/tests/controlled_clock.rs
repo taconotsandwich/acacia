@@ -1,0 +1,44 @@
+use super::*;
+
+#[test]
+fn install_refuses_an_invalid_clock_before_touching_the_app() {
+    let mut app = App::new();
+    let too_long = ControlledClock {
+        frame_delta_secs: 0.5,
+        fixed_delta_secs: None,
+    };
+
+    assert_eq!(
+        too_long.install(&mut app).unwrap_err(),
+        "controlled runtime frame delta must be finite and between 0.00001 and 0.1 seconds, found 0.5"
+    );
+    assert!(app.world.get_resource::<Time>().is_none());
+    assert!(app.world.get_resource::<FixedTimestep>().is_none());
+}
+
+#[test]
+fn install_adds_the_clocks_and_restarts_the_fixed_step() {
+    let mut app = App::new();
+    let clock = ControlledClock {
+        frame_delta_secs: 0.05,
+        fixed_delta_secs: Some(0.02),
+    };
+    clock.install(&mut app).unwrap();
+    assert_eq!(app.world.resource::<Time>().frame_count(), 0);
+    assert_eq!(app.world.resource::<FixedTimestep>().fixed_delta_secs, 0.02);
+
+    {
+        let fixed = app.world.resource_mut::<FixedTimestep>();
+        fixed.delta_secs = 0.1;
+        fixed.accumulator = 0.5;
+    }
+    let keep_rate = ControlledClock {
+        fixed_delta_secs: None,
+        ..clock
+    };
+    keep_rate.install(&mut app).unwrap();
+    let fixed = app.world.resource::<FixedTimestep>();
+    assert_eq!(fixed.fixed_delta_secs, 0.02);
+    assert_eq!(fixed.delta_secs, 0.0);
+    assert_eq!(fixed.accumulator, 0.0);
+}
