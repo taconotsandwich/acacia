@@ -70,3 +70,24 @@ fn docking_uses_both_axes_and_disable_cancels_an_active_drag() {
     );
     assert_eq!(gesture.phase, Phase::Idle);
 }
+
+/// The threshold is a distance from where the press landed, not from the
+/// origin of the space: a press far from it starts a drag only once the
+/// pointer has moved past the threshold, in either direction.
+#[test]
+fn a_drag_starts_by_moving_away_from_the_press() {
+    let mut gesture = PointerGesture::default();
+    gesture.transition(Event::Press, "panel", [100.0, 40.0], true, Policy::DOCK);
+    assert_eq!(
+        gesture.transition(Event::Move, "panel", [104.0, 40.0], true, Policy::DOCK),
+        Effect::None
+    );
+    assert_eq!(
+        gesture.transition(Event::Move, "panel", [100.0, 44.0], true, Policy::DOCK),
+        Effect::None
+    );
+    assert_eq!(
+        gesture.transition(Event::Move, "panel", [94.0, 40.0], true, Policy::DOCK),
+        Effect::Start
+    );
+}
