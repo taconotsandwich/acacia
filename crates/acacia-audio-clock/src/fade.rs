@@ -65,3 +65,7 @@ impl FadeInternal for Fade {
         (f64::from(self.seconds) * f64::from(sample_rate)).min(f64::from(u32::MAX)) as u32
     }
 }
+
+#[cfg(test)]
+#[path = "tests/fade.rs"]
+mod tests;

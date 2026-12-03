@@ -286,3 +286,7 @@ impl BeatClockSchedulingInternal for BeatClock {
         }))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/clock/deadline.rs"]
+mod tests;

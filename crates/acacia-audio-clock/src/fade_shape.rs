@@ -21,3 +21,7 @@ impl FadeShape {
         ease.evaluate(t)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/fade_shape.rs"]
+mod tests;

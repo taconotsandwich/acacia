@@ -76,3 +76,35 @@ fn output_latency_is_zero_until_a_stream_reports_it_and_stays_off_the_render_cop
     assert_eq!(clock.output_latency_seconds(), 0.016);
     assert_eq!(clock.render_clock().output_latency_frames(), 0);
 }
+
+struct FailedSession;
+
+impl super::SessionRuntime for FailedSession {
+    fn state(&self) -> crate::AudioSessionState {
+        crate::AudioSessionState::Unavailable
+    }
+
+    fn error(&self) -> Option<String> {
+        Some("device lost".to_owned())
+    }
+
+    fn resume(self: std::sync::Arc<Self>) -> Result<(), acacia_audio_core::AudioError> {
+        Ok(())
+    }
+
+    fn suspended(&self) -> bool {
+        false
+    }
+
+    fn output_mode_changed(&self) {}
+}
+
+#[test]
+fn session_error_reports_only_what_the_platform_session_reports() {
+    let clock = DspClock::new(48_000);
+    assert_eq!(clock.session_error(), None);
+    assert_eq!(clock.session_state(), crate::AudioSessionState::Active);
+    clock.session_runtime(|_| std::sync::Arc::new(FailedSession));
+    assert_eq!(clock.session_error().as_deref(), Some("device lost"));
+    assert_eq!(clock.session_state(), crate::AudioSessionState::Unavailable);
+}

@@ -101,10 +101,13 @@ bars, ticks and subscribed subdivisions since the last poll.
 
 ## Testing
 
-- Unit tests in `src/tests/`: `clock::dsp_clock`, the scheduling
-  modules (`notes`, `ticks`, `subdivisions`, `subscriptions`, with
-  `proptest` grids), `deadline_memory` under `ThreadCountingAllocator`,
-  and the transport.
+- Unit tests in `src/tests/`: `clock::dsp_clock` with the session it
+  reports, `clock::beat_clock` (tempo segments, bars, several beats in
+  one sample), the scheduling modules (`notes`, `ticks`, `subdivisions`,
+  `subscriptions`, with `proptest` grids), `clock::deadline` (tempo
+  edits, identities, replay validation), `deadline_memory` under
+  `ThreadCountingAllocator`, `clock::automation` curves and target
+  ranges, `Fade` and `FadeShape`, and the transport.
 - Steps: `breadth.acacia-audio-clock.full`,
   and the `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

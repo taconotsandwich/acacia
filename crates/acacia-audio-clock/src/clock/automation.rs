@@ -178,3 +178,7 @@ impl AutomationCurveInternal for AutomationCurve {
         validate_bounds(self.bounds(), min, max)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/clock/automation.rs"]
+mod tests;
