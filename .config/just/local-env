@@ -64,6 +64,9 @@ acacia_local_env() {
     else
         base=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || return 2
         base=${base%/*}/local
+        # Named for what the recipe starts, such as a build in a copied tree.
+        ACACIA_LOCAL_ROOT=$base
+        export ACACIA_LOCAL_ROOT
     fi
     os=$(uname -s)
     case "$os" in

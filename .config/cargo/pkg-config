@@ -1,0 +1,25 @@
+#!/bin/sh
+# pkg-config for x86_64 Linux targets (see .cargo/config.toml). A host that
+# cannot install some library's devel files, such as an immutable one, keeps
+# them in sysroot/ under the main checkout's local/ (or ACACIA_LOCAL_ROOT),
+# with .pc files that name that folder. Its pkgconfig folders come after the
+# host's own, so a host's devel files still win; then the host's pkg-config
+# runs. CI workers bring their own libraries.
+set -eu
+tool=pkg-config
+command -v "$tool" >/dev/null 2>&1 || tool=pkgconf
+base=
+if [ "${ACACIA_CHECK_UNIT-}" = 1 ]; then
+    :
+elif [ -n "${ACACIA_LOCAL_ROOT-}" ]; then
+    base=$ACACIA_LOCAL_ROOT
+elif common=$(git -C "${0%/*}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+    base=${common%/*}/local
+fi
+sysroot=$base/sysroot/usr
+if [ -n "$base" ] && [ -d "$sysroot" ]; then
+    libdir=${PKG_CONFIG_LIBDIR-$("$tool" --variable pc_path pkg-config)}
+    PKG_CONFIG_LIBDIR=$libdir:$sysroot/lib64/pkgconfig:$sysroot/share/pkgconfig
+    export PKG_CONFIG_LIBDIR
+fi
+exec "$tool" "$@"
