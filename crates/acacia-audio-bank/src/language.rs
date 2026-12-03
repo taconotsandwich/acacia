@@ -75,3 +75,7 @@ impl<H: ControlHost> Registry<H> {
             .collect()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/language.rs"]
+pub(crate) mod tests;

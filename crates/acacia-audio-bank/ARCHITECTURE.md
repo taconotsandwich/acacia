@@ -108,11 +108,12 @@ first until the target residency is met.
 ## Testing
 
 - Unit tests in `src/tests/` (`banks`, `banks/*`, `bank_loading`,
-  `asset`). Test builds install `ThreadCountingAllocator` as the global
-  allocator, so `storage` and `dependency_memory` compare retained
-  allocations with the memory the registry reports. `asset` pins which
-  clip fields, allocations and document values make two loaded assets
-  the same version.
+  `asset`, `language`). Test builds install `ThreadCountingAllocator` as
+  the global allocator, so `storage` and `dependency_memory` compare
+  retained allocations with the memory the registry reports. `asset`
+  pins which clip fields, allocations and document values make two
+  loaded assets the same version; `language` pins the selected language,
+  the language inspection and which documents a switch consults.
 - Steps: `breadth.acacia-audio-bank.full`
   (every codec), and the `isolation.audio-default-lint`,
   `isolation.audio-2d-lint`, `isolation.audio-3d-lint`,
