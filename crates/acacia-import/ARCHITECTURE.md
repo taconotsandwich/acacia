@@ -1,0 +1,149 @@
+# acacia-import
+
+The project import pipeline: plans, runs and publishes the import of a
+project's source assets for one target, with every importer running in a
+contained worker process.
+
+Package: none. Zone: tooling.
+
+## Responsibilities
+
+- Owns `ProjectImportService`, the entry for one project, target and
+  host role: it starts the importers, runs import batches in
+  transactions and commits import store generations.
+- Owns planning and execution: discovery, analysis, source claims,
+  dependency order, freshness, the shared action cache and publication.
+- Owns both halves of the import worker: the coordinator's process
+  pool and the `acacia-import-worker` binary, whose runtime registers
+  built-in, native and managed importers.
+- Owns asset hot reload for editor and development apps.
+- Holds no format logic: format and domain importers live in their own
+  crates and register through `acacia-import-core`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl`; importer reload, action cache setup, batch progress |
+| `project_catalog` | `HostPluginRole` and a project's `WorkerInitialization`: engine packages, native importer artifacts for the host role, script crates under the assets |
+| `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, resolution, publication and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `ImportBatchProgress`, `RegistryValidationMode` |
+| `registry`, `evaluation` | `ImporterRegistry`, the worker catalog and supervisor behind `analyze` and `execute`; `ImportEvaluation`, whether a recorded action is current |
+| `action_cache` | `ActionCacheTransport`, `HttpActionCacheTransport`, `ActionCacheStats` |
+| `worker` | Coordinator: `WorkerSupervisor` (`client`), `WorkerProcess` and its protocol driver (`process`), `WorkerPoolConfig`, executable lookup, failures. Worker: `runtime`, `capabilities`, `builtins` |
+| `acaciadata_importer`, `node_importer`, `managed_importer` | Worker importers: typed `.acaciadata` sources (materials, timelines, shape profiles, 3D tilesets), `.acacia` nodes, and C# importers through the hosted .NET runtime |
+| `morph_bindings` | Republishes morph binding descriptors after each commit for the managed source generator |
+| `watcher`, `systems`, `plugin` | `AssetWatcher`, `poll_watcher_system`, `AssetWatcherPlugin` |
+| `rename_detect` | `RenameDetector`, rename detection by content hash |
+| `src/bin/acacia-import-worker.rs` | The worker binary (`import-worker`) |
+
+## Key types
+
+- `ProjectImportService`: a cloneable handle, also an ECS resource,
+  that holds the importer catalog, the pipeline and what it needs to
+  reload importers.
+- `ProjectImportTransaction`: one batch over the pipeline's registry
+  and manifest; `commit` writes one generation, and dropping it
+  unfinished restores the baseline.
+- `ImporterRegistry`: the catalog the first worker reported and the
+  `WorkerSupervisor` that sends requests to the pool.
+- `ImportReport`: timings, executed and skipped counts, worker spawns
+  and action cache statistics of one batch.
+
+## Flow
+
+Opening a service reads the project manifest into a
+`WorkerInitialization`, finds the worker as the `ImportWorker` tool of
+the host's `InstallLayout` (or takes a given path) and starts the first
+worker, whose catalog the service keeps. A batch begins a transaction,
+discovers files under the assets folder (skipping dot entries and
+script crates), prunes deleted sources, analyzes every source in the
+worker, resolves claims and builds the dependency graph. The scheduler
+admits ready actions on scoped threads up to the pool size. Each action
+takes a shared cache hit, reuses a current local record or executes in
+a worker; its source is then analyzed again and its outputs validated.
+Commit writes registry and manifest as one store generation and
+republishes morph bindings.
+
+## Invariants and decisions
+
+1. Importers never run in the host process. Each worker is contained,
+   proves the session token in its hello and reports its own
+   executable hash as its build identity; a later worker must have the
+   same hash and the same catalog as the first.
+2. A worker refuses an engine package it was not compiled with, as
+   reported by `build.rs`. Editor targets always register the
+   `acacia-ui` importers, scoped editor-only when the package is off.
+3. Native importer libraries load only with the digest the coordinator
+   sent; managed assemblies are read once, checked against their digest
+   and loaded from exactly those bytes.
+4. A worker that fails, times out or is canceled is terminated and the
+   request hooks clean up after it; an importer error returns the
+   worker to the pool.
+5. A batch is all or nothing: a failure or cancellation restores the
+   registry and manifest it started with, and nothing is visible until
+   commit.
+6. Changed declarations or inputs found by the second analysis fail the
+   action with `InputsChanged` instead of publishing a mixed result.
+7. A claimed source has exactly one retained owner; cyclic claims fail
+   planning.
+8. `RegistryValidationMode::Strict` rejects any registry entry the
+   catalog cannot account for; `TolerateUnbound` forgives only entries
+   bound to an importer no enabled package provides.
+9. The HTTP action cache needs HTTPS with a bearer token and allows
+   plain HTTP only on loopback; objects are size and hash checked while
+   they stream, and each socket wait is bounded by an idle timeout.
+10. A morph binding publication failure is logged, never reported as an
+    import failure, because the generation is already durable.
+
+## Dependencies
+
+- `acacia-asset` (`authoring`) for registry, manifest, import store and
+  importer requests; `acacia-import-protocol` for the worker wire;
+  `acacia-process-supervisor` for containment; `acacia-import-core` for
+  the importer registry trait, copy importer and request hooks.
+- `acacia-project` for manifests and native importer artifacts,
+  `acacia-paths`, `acacia-core`; `acacia-fs` (`watch`), `acacia-loader`
+  (`hot-reload`), `acacia-ecs` and `acacia-app` for hot reload;
+  `acacia-node` and `acacia-binary` for built-in importers; `ureq` for
+  the action cache.
+- Engine package features add the format and domain import crates;
+  `import-worker` adds `acacia-dylib`, `acacia-engine-packages` and
+  `acacia-script-cs`.
+- Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
+  `acacia-editor-cli`, `acacia-build`, `acacia-import-cli`,
+  `acacia-test-runner`, `acacia-dev-fixtures`, the domain editor crates
+  and `acacia-acceptance`.
+
+## Features
+
+- Engine package features (the `default` list), written from the
+  package catalog by `just packages sync --write`; each adds the
+  importers of one package.
+- `import-worker`: the worker runtime and binary, with `acacia-ui`,
+  `acacia-process-supervisor/trace`, .NET hosting and native importer
+  loading.
+- `import-worker-fixtures`: test importers inside the worker and the
+  fixture constructors such as `start_project_import_service_fixture`.
+
+## Testing
+
+- `src/tests/` covers planning, claims, the batch graph, scheduling,
+  the action cache, state and evaluation; worker startup, cleanup,
+  supervisor control, request hooks, catalog scoping and capabilities;
+  the service, the built-in importers, morph bindings, the watcher and
+  rename detection.
+- `tests/integration/` imports through a real worker: selective
+  reimport, ids kept on identical content, deletion cleanup, corrupt
+  and large files, the strict catalog contract, and a native importer
+  built from `tests/fixtures/native-importer-workflow`, including an
+  abort.
+- Steps: `breadth.acacia-import` (with `import-worker-fixtures` and the
+  import worker fixture), `isolation.import-default-check`,
+  `isolation.editor-only-lint`.
+
+## Entry points
+
+- `ProjectImportService::open` and its variants, used by the editor,
+  `acacia-build` and `acacia-import-cli`.
+- `run_import_worker_stdio`, the body of the worker binary.
+- `AssetWatcherPlugin` for hot reload.

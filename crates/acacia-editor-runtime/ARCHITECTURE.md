@@ -1,0 +1,112 @@
+# acacia-editor-runtime
+
+The live-engine play backend: a `PlayModeBackend` that owns a windowless
+`App`, enters a project's world into it, ticks frames, reads the world
+back and renders it offscreen, with extension points the package editor
+crates fill so the runtime names no package.
+
+Package: `acacia-editor`. Zone: tooling.
+
+## Responsibilities
+
+- Implements `PlayModeBackend` as `RuntimePlayBackend`: enter, step, exit,
+  snapshots and world diffs, live node edits, script commands and input,
+  script reloads, inspection and navmesh bakes.
+- Builds the play app from the project's engine packages, authored
+  settings, imported assets and scripts: C# scripts through
+  `acacia-script-cs`, and Rust scripts linked into the image or loaded
+  from plugin dylibs with `native-play`.
+- Renders a world to an image outside Play (`render_frame`) in an app of
+  its own built on the player's plugin assembly.
+- Drives frames from a `ControlledClock` instead of wall time when a test
+  or comparison asks for one.
+- Hosts project tests with `project-tests`: the session, its fixture and
+  an offscreen World View capture.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| crate root | `RuntimePlayBackend`, its builders and test accessors |
+| `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application |
+| `session`, `live_world`, `world_node`, `node_hierarchy` | `PlaySession`, the running world as the editor reads it, live edits |
+| `app_stack`, `logs`, `script_command`, `script_reload` | Scripting install, console capture, field commands, reloads |
+| `native_play` | Plugin dylib loading and Rust script registration (`native-play`) |
+| `clock` | `ControlledClock` |
+| `offscreen_render`, `imported_assets` | Screenshots outside Play and `ImportedAssetHydrator` |
+| `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `navmesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUiProvider`, `CameraDescriber`, `NavMeshBaker` |
+| `editor_capture`, `testing` | Project test sessions and `EditorCapture` (`project-tests`) |
+| `test_support` | Play helpers for tests in and outside this crate |
+
+## Key types
+
+- `RuntimePlayBackend`: built with the engine packages its host links;
+  holds at most one `PlaySession` and the inspection providers it serves.
+- `PlaySession`: one live world with the identity needed to read it back
+  into a node file and the state each linked package keeps for it.
+- `PlayPresenter`: what opens the device a session draws with, shows its
+  frames in the Game View and captures them.
+
+## Invariants and decisions
+
+1. Extension points are entries in the editor registry, read with
+   `entries`: a package editor crate registers its presenter, setup,
+   session extension, UI provider, camera describer or baker, and
+   carrying the package is all the runtime does about it.
+2. Play refuses a project that enables an engine package the host does
+   not link.
+3. With no presenter linked, Play runs the game headless and draws
+   nothing; a bake with no baker registered is refused.
+4. Authored settings load before the world, and packages start after
+   them, as in a built player.
+5. Each tick runs through `update_guarded`: a panicking script ends the
+   session with a reason instead of taking the editor down.
+6. Built C# scripts load into a fresh collectible managed context, which
+   is released on Stop.
+7. In-process native play is opt-in (`native-play`), because only it
+   puts the script ABI and `acacia-script-rs` in the dependency closure;
+   the play child enables it.
+8. A controlled clock is installed only while play is inactive.
+
+## Dependencies
+
+- `acacia-editor-play`, `acacia-editor-protocol`,
+  `acacia-editor-manifest`, `acacia-editor-shaders`, `acacia-app`,
+  `acacia-runtime`, `acacia-ecs`, `acacia-node`, `acacia-asset`,
+  `acacia-loader`, `acacia-render`, `acacia-gpu`, `acacia-inspection`,
+  `acacia-project`, `acacia-script-cs`, `acacia-scripting-core`,
+  `acacia-script-fields`, `acacia-scripting-ffi`, `acacia-dylib`;
+  optional `acacia-script-rs`, `acacia-test`, `acacia-test-host` and
+  `acacia-editor`.
+- Dependents: `acacia-play-child`, `acacia-editor-app`, the package
+  editor crates and `acacia-acceptance`.
+
+## Features
+
+- `native-play`: loads project plugin dylibs and registers their Rust
+  scripts in process.
+- `project-tests`: project test sessions; implies `native-play` and
+  `test-support`.
+- `dimension-2d`, `dimension-3d`: forwarded to `acacia-runtime`.
+- `test-support`, `import-worker-fixtures`.
+
+## Testing
+
+- `src/tests/`: the backend contract and backend equivalence, entry
+  hydration and hooks, stepping, world diffs, live authoring, script
+  reloads, native plugins, offscreen render, inspection and logs.
+- `tests/scripted_play.rs`, `tests/native_live_fields.rs`,
+  `tests/editor_play_native_payload.rs`, `tests/integration/`.
+- Steps: `fast.editor-runtime-tests`,
+  `fast.editor-runtime-plugin-embedded-host`,
+  `fast.test-framework-sessions`, `fast.test-framework-clocks`,
+  `coreclr.scripted-play-compile`, `coreclr.scripted-play`,
+  `editor.native-live-fields`, `editor.project-tests-enter-hooks`,
+  `editor.project-tests-logs`, `editor.project-tests-authoring`,
+  `isolation.editor-runtime-editor-only-lint`.
+
+## Entry points
+
+- `RuntimePlayBackend::new` with the host's linked packages, then
+  `with_linked_inspection_providers`.
+- `enable_modifiable_assemblies` from a process's `main`.

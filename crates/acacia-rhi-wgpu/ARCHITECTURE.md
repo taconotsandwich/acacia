@@ -1,0 +1,120 @@
+# acacia-rhi-wgpu
+
+The portable `acacia-rhi` backend over `wgpu`: Metal on Apple targets,
+Vulkan or Direct3D 12 on Windows, Vulkan on Linux and Android, and
+WebGPU in the browser.
+
+Package: none. Zone: runtime.
+
+## Responsibilities
+
+- Implements `RhiBackendFactory` (`WgpuBackendFactory`) and `RhiDevice`
+  on wgpu: object creation, submission, polling, buffer mapping,
+  timestamps and surfaces.
+- Accepts only WGSL shader artifacts tagged for wgpu, validates them with
+  `naga` and owns their backend ABI (`WgpuBackendAbi`).
+- Leaves validation rules to `acacia-rhi`; this crate translates values
+  and keeps native objects alive.
+- Has no shared textures: those `RhiDevice` methods keep their
+  `Unsupported` defaults.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `factory` | `WgpuBackendFactory`: one `wgpu::Instance` over the primary backends; caches the last enumeration per surface so `open_device` opens the adapter its index named |
+| `device`, `lifecycle` | `WgpuDevice`: a `Table` per object kind, the API gate, deferred destruction, `poll`, `map_buffer`; `graphics_api` |
+| `capabilities`, `formats`, `binding_map`, `descriptor_map` | wgpu features, limits, formats and descriptors to and from the RHI; `requested_limits` |
+| `resources`, `pipelines`, `pipeline_shader`, `pipeline_bindings` | Object creation after the RHI validators; pipelines check reflected shader bindings against their layouts |
+| `shader_artifact`, `shader_reflection`, `abi` | WGSL artifact checks, entry interfaces and overrides from `naga`; `decode_wgpu_backend_abi` and `encode_wgpu_backend_abi` |
+| `commands`, `passes`, `pass_commands` | `submit`: validation, transfers as queue writes, render and compute passes |
+| `resolver` | `ValidationResolver` and `SubmissionCatalog` over the tables |
+| `surface`, `timestamps` | Surfaces with synchronous frame acquisition; timestamp resolve and readback |
+| `pipeline_cache`, `vulkan_interop` | The Vulkan pipeline cache kept on disk through `DiskPipelineCache`; the video decode query through `acacia-vulkan-video-capabilities` |
+
+## Key types
+
+- `WgpuBackendFactory`: the factory `acacia-gpu` and the test harnesses
+  open devices through.
+- `WgpuBackendAbi`: what a WGSL artifact carries beside its source: the
+  `ShaderAbiCore` entry points, `WgpuOverrideMap`s from logical pipeline
+  constants to emitted override names, and the immediate data size and
+  stages.
+
+## Flow
+
+1. `submit` takes the API gate, validates the submission when
+   `submit-validation` is on, then walks the operations in order.
+2. A transfer becomes a `wgpu::Queue` write. wgpu runs a queue write
+   before every command buffer submitted after it, so the stream first
+   submits the open encoder; one RHI submission can become several native
+   submissions. Passes encode into the current encoder.
+3. The last native submission index is stored against the issued
+   `SubmissionId`, and `on_submitted_work_done` raises the completed
+   counter.
+4. `poll` drops deferred native objects whose submission has completed.
+   `map_buffer` maps the range once its submission completes; on the web
+   the browser's event loop resolves the mapping.
+
+## Invariants and decisions
+
+1. A shader must name `BackendId::WGPU` and
+   `ArtifactFormatId::WGPU_WGSL`, carry nonzero digests and an ABI whose
+   interface digest matches the descriptor, and pass `naga` validation
+   with the capabilities the device enabled. The ABI header records the
+   pinned wgpu major version (`WGPU_API_MAJOR`); another version is
+   rejected.
+2. Devices open at every limit the adapter reports (`requested_limits`),
+   not wgpu's downlevel defaults; multiview and immediate data stay
+   closed unless their features are on.
+3. `buffer_idle` always answers `false`: wgpu does not report which
+   submissions use a buffer, so callers stage their writes.
+4. `destroy` removes the handle at once and keeps the native object until
+   the latest submission at that moment completes. A buffer reserved for
+   readback, a texture of an acquired surface frame and a surface with an
+   acquired frame cannot be destroyed.
+5. On `wasm32` the factory and device data sit in a `SendWrapper`:
+   browser GPU handles belong to the thread that created them.
+6. The pipeline cache exists only on Vulkan adapters with the
+   `PIPELINE_CACHE` feature, keyed by adapter info, OS and architecture.
+7. No external textures: `fast.external-texture` forbids
+   `ExternalTexture` and its WGSL spellings in every crate, because wgpu
+   leaves them unimplemented on Vulkan and GLES.
+
+## Dependencies
+
+- `acacia-rhi`, `acacia-core`; `acacia-paths` off the web;
+  `acacia-vulkan-video-capabilities` on Linux, Android and Windows.
+  External: `wgpu` with per-target backends, `naga` (`wgsl-in`).
+- Dependents: `acacia-gpu` (optional on macOS, Linux and Windows,
+  required elsewhere), `acacia-shader` and `acacia-shader-aot` with
+  `authoring`, and the tests of `acacia-material`,
+  `acacia-shader-test-support`, `acacia-rendering3d-shader-aot` and
+  `acacia-acceptance`.
+
+## Features
+
+- `submit-validation` (default): runs `OrderedSubmission::validate` and
+  the access walk on every submission. `acacia-gpu` forwards its own
+  `submit-validation` to it.
+- `authoring`: exports `encode_wgpu_backend_abi` for the shader compilers.
+
+## Testing
+
+- `src/tests/`, a module per source module. `src/tests/surface` runs on
+  wgpu's `noop` backend; `src/tests/commands` compiles only without
+  `submit-validation`.
+- `src/tests/headless_tests/` opens a real adapter through one shared
+  `test_factory`, since a second Vulkan instance can fault while the
+  loader unloads drivers. `ACACIA_GPU_TEST_ADAPTER` picks hardware or
+  software; `ACACIA_REQUIRE_GPU` turns a missing adapter into a failure.
+- Steps: `breadth.acacia-rhi-wgpu`; `gpu.ordered-compute-readback` and
+  `gpu-software.ordered-compute-readback` run
+  `ordered_compute_copy_readback_matches_independent_oracle_and_negative_control`
+  by exact name; `gpu.wgpu-timestamps` and `gpu-software.wgpu-timestamps`
+  run `timestamps::tests::`.
+
+## Entry points
+
+- `WgpuBackendFactory::new`, registered as a backend by `acacia-gpu`.
+- `graphics_api` names the API a wgpu device runs on.

@@ -1,6 +1,6 @@
 //! Agent steering system. Implements path resolution, waypoint advancement,
-//! off-mesh-link detection, and preferred-velocity computation. Per spec §5
-//! the system runs in `Phase::FixedUpdate` in set `"NavAgentUpdate"`, between
+//! off-mesh-link detection, and preferred-velocity computation. The system
+//! runs in `Phase::FixedUpdate` in set `"NavAgentUpdate"`, between
 //! `"NavObstacleCarve"` and `"NavRvoStep"`.
 
 use acacia_app::Time;

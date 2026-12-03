@@ -1,0 +1,150 @@
+# acacia-vfx
+
+The particle engine: the `ParticleEffect` asset, one simulation that runs
+on the CPU and the GPU in 2D and 3D, and the pass that draws both. The
+crate docs in `src/lib.rs` describe what users see; this file describes
+how the crate is built.
+
+Package: `acacia-rendering`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the effect document, its validation, its loader and its compiled
+  form, and the simulation, GPU executor and render pass that run it.
+- Defines no concrete component. `acacia-particles3d` and
+  `acacia-particles2d` invoke `define_particle_system!`, register their
+  views, GPU executors and node descriptors through
+  `unstable::component_kit`, and supply a `CollisionProvider` over
+  physics.
+- Depends on no 2D or 3D renderer, no physics crate and no scripting
+  crate. The C ABI lives in `acacia-rendering-ffi` (`particle_system`)
+  and the `acacia-particles2d-ffi` and `acacia-particles3d-ffi` crates.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `effect`, `value`, `parameters` | The `ParticleEffect` document: sections, varying values (`ParticleValue`, `ParticleColor`), named parameters and `ParameterOverrides`; `src/effect/schema.rs` reads and writes documents |
+| `validate` | `validate_effect` and `validate_effect_for`; `src/validate/capability.rs` holds `CAPABILITIES` and `ValidationTarget` |
+| `loader` | `ParticleEffectLoader`: decodes the importer's binary value, resolves dependencies, refuses an effect with errors |
+| `compiled` | `CompiledEffect`, what both backends run: curve tables (`lut`), ops in authored order (`ops`), shapes, values, buffer layout; `CompiledEffectCache` |
+| `emitter` | `define_particle_system!`, `ParticleSystemComponent`, `EmitterCore`, the playback state machine, controls, particle access; `src/emitter/system.rs` holds every component method once |
+| `buffer`, `space`, `random`, `kill`, `budget`, `lod` | SoA `ParticleBuffer<V>` over `ParticleVec`; `SimVec` (rotation and shapes per dimension); counter-based random; swap-remove death; `VfxBudget` and `CullingConfig`; `LodConfig` spawn scaling |
+| `simulate` | `drive_emitter` and the `StepRunner` the backends implement, the CPU step, `simulate_particle_system`, budget accounting, frustum culling |
+| `sub_emitter`, `events` | Child effects released on parent particle events; event configs, `CollisionProvider`, publishing to the engine event queue |
+| `gpu` | The device-free GPU half: `GpuFramePlan` and `GpuRunner`, the `GpuProgram` encoding, `ParticlePool` sizing, `decide_admission` |
+| `render_gpu` | The GPU executor: slots, pipelines, uploads, encoding, sort, depth collision, alive-count readback, `read_gpu_pool` |
+| `render` | `VfxBillboardFeature` and its pass, `VfxRenderResources`, textures, `VfxViewRegistry`, instance prep and draw order |
+| `instance`, `geometry`, `mesh_source` | CPU instance packing; trail and mesh vertices; mesh surface sampling and its GPU triangle layout |
+| `node_descriptors`, `plugin` | Node-file descriptors for the four component keys; `VfxPlugin`, `VfxRenderPlugin` and the system sets |
+| `shader_registry` | `SHADER_VARIANT_SETS` for the offline shader compiler; built with `shader-authoring` or in tests |
+| `authoring`, `ui` | `<vfx-view>` authoring data and its mounted UI extension |
+
+## Key types
+
+- `CompiledEffect`: a `ParticleEffect` lowered once per asset revision
+  and shared through `CompiledEffectCache`. Both backends run it, which
+  is what makes them agree.
+- `ParticleSystemComponent`: what a component exposes (`Vec`, `Events`,
+  `BACKEND`, authored fields, an `EmitterCore`). `define_particle_system!`
+  implements it and forwards each public method to `src/emitter/system.rs`,
+  so a component crate holds no simulation logic.
+- `EmitterCore<V, E>`: an emitter's runtime state: particles, timeline,
+  queued emits and seeks, sub-emitters, events, the next `GpuFramePlan`.
+
+## Flow
+
+1. `Update`: `vfx_budget_begin_frame` (`ParticleBudgetReset`), then
+   `vfx_budget_account` per component (`ParticleBudgetAccount`), then each
+   particle crate's simulate systems (`PARTICLE_SIMULATE_SET`), which call
+   `simulate_particle_system`: resolve the effect through the
+   `AssetServer`, fetch its `CompiledEffect`, apply LOD and culling, run
+   `drive_emitter`. That owns the timeline (start, prewarm, seek, step,
+   finish) for both backends: `CpuRunner` steps the particles in place,
+   `GpuRunner` records each step into the emitter's `GpuFramePlan`.
+2. `PreRender`: `prepare_gpu_particles_system` admits GPU emitters under
+   the memory budget, uploads changed programs, curves and spawn records,
+   encodes every recorded step's spawn, simulate and compact dispatches,
+   then sub-emitters and the sort, in one submission, and publishes a
+   `GpuDrawList`.
+3. Render: the output preparer of `acacia::vfx_billboard` stages each
+   registered view; `VfxBillboardFeature` draws CPU emitters (instanced)
+   and GPU emitters (indirect) in one ordered loop. Depth collision runs
+   in the render graph once scene depth exists.
+4. On native targets a worker thread reads GPU live counts back a few
+   frames later; a finishing GPU emitter finishes from them.
+
+## Invariants and decisions
+
+1. One program, two backends. `GpuProgram` is laid out exactly like its
+   twin in `shaders/vfx/particle_common.wgsl`, which ports the
+   counter-based random (`random`); the GPU samples the same 64-tap curve
+   tables (`src/compiled/lut.rs`) and draws seeds from a device-side spawn
+   counter. A change on one side is made on both.
+2. The component type is the backend; nothing falls back. A feature the
+   backend or dimension does not run is an error from
+   `validate_effect_for`, a build failure in `acacia-build`
+   (`particle_validation`) and a one-time warning at runtime. A GPU
+   emitter over the memory budget reclaims the warm pool, shrinks or waits
+   (`decide_admission`); it never moves to the CPU.
+3. The budget throttles spawns and never kills particles. The set order
+   reset, account, simulate counts every live particle before any spawn.
+4. One kernel set runs every effect by interpreting its encoded program,
+   so content adds no shader variants. Every kernel binds at most four
+   storage buffers, the downlevel `maxStorageBuffersPerShaderStage`.
+5. Pipelines come from the baked `ShaderLibrary`; shader sources compile
+   in only with `shader-authoring` or in tests, from the copies `build.rs`
+   minifies out of `shaders/`. Without a `GpuDevice`, a `RenderPipeline`
+   or the baked kernels the render and GPU systems do nothing, so
+   `VfxRenderPlugin` is safe in headless builds.
+6. Components serialize only authored fields, through the `...Authored`
+   shadow; `EmitterCore` is rebuilt at runtime. Sub-emitters never write
+   the child asset and stop at one level (`SUB_EMITTER_CHAIN_LIMIT`).
+7. Documents are strict: an unknown key is an error, only
+   `CURRENT_SCHEMA` loads, and the loader refuses an effect with errors.
+8. The crate root is the supported API; `unstable` is `#[doc(hidden)]`
+   engine plumbing that changes with its callers.
+9. `authoring`, `shader-authoring` and `ui-authoring` are tooling features
+   no game-linked edge turns on (`edge-feature-purity`).
+
+## Dependencies
+
+- `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`,
+  `acacia-binary`, `acacia-node`, `acacia-api-desc`, `acacia-value`,
+  `acacia-curve`, `acacia-events`; `acacia-render`, `acacia-gpu`,
+  `acacia-rhi`, `acacia-shader` and `acacia-image` to draw;
+  `acacia-wgsl-minify` to build. `ui` adds `acacia-ui-*` and
+  `acacia-window`.
+- Dependents: the particle crates and their `-ffi` crates,
+  `acacia-rendering-ffi`, `acacia-rendering-import`,
+  `acacia-vfx-shader-aot`, `acacia-build`, `acacia-runtime`, `acacia`
+  (which re-exports the root), `acacia-dev-docs`, `acacia-acceptance`.
+
+## Testing
+
+- `src/tests/` mirrors the modules; `src/tests/support` defines test
+  components with `define_particle_system!`, and
+  `src/tests/authored_ledger` requires one consumer claim per authored
+  field. Only the `gpu::buffers` tests need a device.
+- `tests/integration/`: `api_surface` pins signatures at compile time;
+  `api_snapshot` is an `insta` snapshot of the root exports of
+  `acacia_vfx`, `acacia_particles3d` and `acacia_particles2d`, parsed
+  with `syn` and macros expanded, `unstable` left out: a difference is an
+  API change. `spec` checks `CAPABILITIES` against the validator;
+  `example_effects` checks each `tests/fixtures/effects/*.acaciadata`
+  against its `# targets:` and `# rejects:` lines.
+- Steps: `breadth.acacia-vfx` (needs a GPU adapter),
+  `gpu.vfx-buffer-pool`, `isolation.vfx-featureless-build`. Kernel parity
+  with the CPU backend runs in `acacia-vfx-shader-aot`, which bakes the
+  kernels: `gpu.particle-parity`, `gpu.particle-parity-2d` and
+  `gpu.vfx-depth-collision`.
+
+## Entry points
+
+- `VfxPlugin` and `VfxRenderPlugin`, added by the particle crates through
+  `build_particle_plugin` and `build_particle_render_plugin`.
+- `unstable::component_kit` hooks: `register_vfx_view`,
+  `register_gpu_particle_system`, `register_particle_system_descriptor`.
+- `unstable::SHADER_VARIANT_SETS` (`shader-authoring`), `unstable::ui`
+  (`<vfx-view>`); `run_gpu_particles` and `set_gpu_particle_readback` for
+  tests.

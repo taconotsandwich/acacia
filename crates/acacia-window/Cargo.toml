@@ -5,10 +5,8 @@ edition = "2024"
 publish = false
 
 [features]
-# W7: workspace-wide `server` feature gate. acacia-window is on the spec's
-# `ServerPlugins` exclusion list (the design notes). Used here
-# as the demonstrator for `#[cfg(feature = "server")]` -- see
-# `src/lib.rs` for the actual gate.
+# Server builds leave acacia-window out. Used here as the demonstrator for
+# `#[cfg(feature = "server")]` -- see `src/lib.rs` for the actual gate.
 default = []
 server = []
 input-injection = ["dep:acacia-input"]

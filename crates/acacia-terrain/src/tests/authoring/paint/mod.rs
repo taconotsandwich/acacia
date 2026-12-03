@@ -239,7 +239,6 @@ fn paint_returns_none_for_zero_dt() {
 
 #[test]
 fn paint_never_pushes_a_byte_negative_or_above_255() {
-    // Phase Gate property: spec §15 line 1840.
     let mut tile = empty_tile(17, 4);
     let terrain = terrain(17, 16);
     for layer in 0..16u8 {
@@ -301,7 +300,6 @@ fn apply_weight_gain_keeps_bytes_in_range() {
 
 // -----------------------------------------------------------------
 // Proptest: 1000-frame splatmap-non-negative invariant
-// (spec §15 line 1840-1842).
 // -----------------------------------------------------------------
 
 mod properties {
@@ -311,8 +309,8 @@ mod properties {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(8))]
 
-        /// Spec §15 Phase Gate "Splatmap weights are non-negative
-        /// before GPU upload": after 1000 random brush ticks the
+        /// Splatmap weights are non-negative
+        /// before GPU upload: after 1000 random brush ticks the
         /// paint tool's splatmap bytes are all in `[0, 255]`.
         #[test]
         fn paint_keeps_all_bytes_in_unit_byte_range(

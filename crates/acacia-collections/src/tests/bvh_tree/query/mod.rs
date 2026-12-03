@@ -60,7 +60,7 @@ fn query_sphere_finds_containing_aabb() {
     assert_eq!(tree.query_sphere(Vec3::splat(100.0), 0.5).count(), 0);
 }
 
-/// Spec §13 Integration Test #4 — overlap parity vs brute force.
+/// Overlap parity vs brute force.
 #[test]
 fn aabb_query_matches_brute_force_on_1000_entities() {
     let mut rng = StdRng::seed_from_u64(0xACAC1A_u64);
@@ -108,7 +108,7 @@ fn aabb_query_matches_brute_force_on_1000_entities() {
     }
 }
 
-/// Spec §13 Integration Test #7 — raycast results are non-decreasing in
+/// Raycast results are non-decreasing in
 /// distance and contain every brute-force hit.
 #[test]
 fn raycast_results_ordered_and_complete() {

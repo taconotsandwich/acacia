@@ -27,7 +27,7 @@ mip_streaming = true
 #[test]
 fn tile_transition_gate_allows_only_spec_edges() {
     use TileState::*;
-    // Spec-defined edges.
+    // Allowed edges.
     for (from, to) in [
         (Unloaded, Loading),
         (Loading, Loaded),

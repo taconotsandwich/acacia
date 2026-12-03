@@ -63,8 +63,7 @@ impl EditorState {
         let (position, rotation, scale) = transform.unwrap_or(([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]));
         let node_dim = dimension;
         // A general node has no transform of any kind; an explicit transform for
-        // one is a caller error rather than a silent drop (spec: placement of a
-        // thing with no transform is a caller error).
+        // one is a caller error rather than a silent drop.
         if node_dim == NodeDimension::General && transform.is_some() {
             return Err(EditorStateError::GeneralNodeTransform);
         }

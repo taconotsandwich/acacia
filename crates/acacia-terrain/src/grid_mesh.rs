@@ -1,9 +1,9 @@
 //! Shared clipmap grid index buffer.
 //!
-//! Spec the design notes §5 ("Geometry and Rendering"): the terrain
-//! renderer draws concentric square *rings* of grid geometry centred
-//! on the camera. Every ring is a `base_resolution × base_resolution`
-//! grid of vertices — the *positions* differ per ring (driven by
+//! The terrain renderer draws concentric square *rings* of grid
+//! geometry centred on the camera. Every ring is a
+//! `base_resolution × base_resolution` grid of vertices — the
+//! *positions* differ per ring (driven by
 //! `RingUniform.world_offset` and `RingUniform.cell_scale` consumed in
 //! the WGSL vertex shader) but the *topology* is identical. That lets
 //! every draw call against every ring reuse a single shared index
@@ -27,7 +27,7 @@
 //!
 //! When `N * N <= 65_536` the buffer is `u16`; otherwise `u32`. The
 //! breakpoint matters because every byte of the index buffer pages
-//! through the GPU on every draw — at `N = 256` (the spec's largest
+//! through the GPU on every draw — at `N = 256` (the largest
 //! suggested ring) the `u16` path is 295 KiB vs `u32`'s 590 KiB.
 //!
 //! ## Multi-resolution scenes

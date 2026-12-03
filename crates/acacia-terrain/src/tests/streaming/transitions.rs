@@ -25,7 +25,7 @@ fn tile_centre_xz_at_origin_is_grid_relative() {
 }
 
 // -----------------------------------------------------------------
-// Pure decision function (covers Phase Gate hysteresis property)
+// Pure decision function (covers the hysteresis property)
 // -----------------------------------------------------------------
 
 #[test]
@@ -122,9 +122,9 @@ fn source_index_matches_linear_nearest_across_cell_boundaries() {
     }
 }
 
-/// Phase Gate property: hysteresis prevents oscillation. Walk a
+/// Property: hysteresis prevents oscillation. Walk a
 /// camera across the boundary in 3 steps and assert the tile
-/// transitions in/out only at the spec-defined radii.
+/// transitions in/out only at the configured radii.
 #[test]
 fn hysteresis_band_prevents_oscillation() {
     let cfg = config_at(100.0, 20.0);
@@ -400,7 +400,7 @@ fn memory_budget_never_evicts_scripted_tile() {
     );
 }
 
-/// Phase Gate property: TileState transitions only follow spec
+/// Property: TileState transitions only follow allowed
 /// edges. Drive the streaming system across many random camera
 /// jumps and assert every observed transition is allowed.
 #[test]

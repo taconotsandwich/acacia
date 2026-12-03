@@ -1,0 +1,128 @@
+# acacia-editor-host
+
+The frontend-neutral editor runtime around an `EditorSession`: the
+services and background workers that operate on it, the session thread
+and control socket that let other processes drive it, the render
+coordinator behind its viewports, and the managed and Rust editor code
+it loads.
+
+Package: `acacia-editor`. Zone: tooling.
+
+## Responsibilities
+
+- Prepares a project for the editor before windows open
+  (`prepare_editor`) and builds the services around the session
+  (`EditorServices` from `EditorServiceInputs`). Both report the steps of
+  an editor start to a `StartupProgress`: `prepare_editor` the Packages
+  step and, through `open_project_with_progress`, the Project, Import and
+  World steps; `initialize_extensions` the Extensions and Layout steps.
+- Runs the session and its services on a thread of their own behind a
+  `SessionHandle` (`SessionThread`), answering query routes from the
+  snapshot on the calling thread (`SnapshotQueryRouter`).
+- Serves the live control socket (`control`) that `acacia-editor-mcp`
+  and NDJSON clients use, and the routes bound to the live editor
+  (`live_routes`), answered in the host's response envelope.
+- Coordinates script, player and platform builds (`BuildService`),
+  auto-import (`ImportWatcher`), lighting and navigation bakes and other
+  background work (`BackgroundWorkCoordinator`).
+- Drives Play from the editor side: entry, build gates, presentation in
+  the Game View and per-frame device input forwarded to the play child.
+- Schedules the World View surfaces (`RenderCoordinator`, `WorldView`)
+  and prepares thumbnails and model previews.
+- Loads editor code: the CoreCLR editor session and its declarations,
+  Rust editor images and linked package editors (`managed_editor`,
+  `RustEditor`), and delivers play-mode hooks and `EditorEvent`
+  notifications to them.
+- Runs the jobs of the agentic tools on a shared board (`agentic`).
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `startup`, `project_init`, `project_packages`, `new_project` | Startup preparation, dock setup, project creation and package changes |
+| `editor_services`, `background_work`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `NotificationQueue` |
+| `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
+| `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`; `ControlRoute` |
+| `builds`, `script_build`, `play_builds` | `BuildService` and its workers; the play build gate |
+| `play_runtime`, `play_presentation`, `play_input` | Play actions, Game View presentation, device forwarding |
+| `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces, the 2D or 3D scene mode |
+| `viewport_contract`, `viewport_input`, `viewport_preview`, `viewport_startup` | Viewport surface contract, input, previews and startup |
+| `thumbnails`, `model_thumbnails`, `model_meshes`, `model_assets` | Asset previews and model data for tools |
+| `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import and bakes as background jobs |
+| `managed_editor`, `editor_events`, `extension_hooks` | Editor code loading, declarations, gizmos, tools, hooks and events |
+| `agentic` | The jobs board, job store and outputs |
+| `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows, document save decisions, `PresentationProvider` |
+| `profiler_projection`, `profiler_metrics_projection`, `frame_diagnostics`, `game_view_metrics` | Profiler rows and frame metrics |
+| `route_samples` | One sample request per host route (`route-samples`) |
+
+## Key types
+
+- `SessionHandle`: a `Send + Sync + Clone` handle of a query router and
+  one channel; each mutating route is one message with a private reply.
+- `RenderCoordinator`: sole owner of the engine-backed render surfaces
+  and their scheduling; clones share it.
+- `EditorServices`: the shared session plus the workers that operate on
+  it, for one frontend.
+- `BuildService`: owns the exclusive build lease, worker channels,
+  cancellation and joins.
+
+## Invariants and decisions
+
+1. A query route never reaches the session: `SnapshotQueryRouter` holds
+   no path to an `EditorSession`, so it can answer while the session is
+   busy and cannot disturb it.
+2. The session publishes its snapshot before a reply is sent, so a query
+   issued after a command's reply observes that command.
+3. The session thread owns every mutation and the final drop; with
+   `run_frames` it also ticks surfaces and background work between
+   messages and raises `revision` when something shown changes.
+4. Control connections run side by side and requests on one connection
+   are answered in order. Connection count and line length are bounded,
+   and a client that stops reading never pins shutdown.
+5. The World View is linked in by the composition root, or none; a
+   request that needs it answers accordingly. No lighting package
+   registered means lighting is not baked.
+6. The play child opens no devices, so the editor reads the devices a
+   package names and forwards them only while Play runs.
+7. A Rust editor hook keeps a token, not the editor, calls it only on
+   the session thread that bound it, and fails once its code unloads.
+8. Both compiled halves of a project, C# and Rust, are checked on every
+   Play entry, and the prompt names what is stale.
+
+## Dependencies
+
+- `acacia-editor`, `acacia-editor-protocol`, `acacia-editor-manifest`,
+  `acacia-editor-rs` (`host`), `acacia-editor-shaders`, `acacia-import`,
+  `acacia-project`, `acacia-scripting-build`, `acacia-script-cs`,
+  `acacia-script-manifest`, `acacia-scripting-tools`, `acacia-runtime`,
+  `acacia-render`, `acacia-gpu`, `acacia-ui`, `acacia-ui-mount`,
+  `acacia-window`, `acacia-file-lock`; optional
+  `acacia-editor-test-support` and `acacia-gpu-test-support`.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`, the package editor
+  crates and `acacia-acceptance`.
+
+## Features
+
+- `test-support`: fixtures shared with the package editors' live tests.
+- `route-samples`: exposes `route_samples`.
+- `benchmarks`: the `session_latency` and `control_shutdown` examples.
+- `profiler-tracy`, `profiler-tracy-gpu`, `import-worker-fixtures`.
+
+## Testing
+
+- `src/tests/`: session thread, snapshot queries against the session
+  route table, control, builds and declaration reload, managed editor,
+  render ticks and capture, import watcher, play gates and presentation.
+- Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
+  `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
+  `isolation.editor-host-ui-lint`,
+  `formal.reachability.benchmark-workloads`.
+
+## Entry points
+
+- `SessionThread::spawn_services` with a constructor that builds
+  `EditorServices`: `prepare_editor` and `EditorServices::new` in the
+  windowed editor, `EditorServices::headless` in the headless host.
+- `SessionThread::spawn` for a bare session, as the internal session and
+  replay verbs use.
+- `control::spawn` for the live control socket.

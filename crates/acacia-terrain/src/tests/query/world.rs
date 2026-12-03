@@ -27,7 +27,7 @@ fn world_xz_past_grid_max_returns_none() {
 
 #[test]
 fn world_xz_exactly_on_upper_edge_is_treated_as_oob() {
-    // Spec: the terrain footprint is half-open [0, grid * size).
+    // The terrain footprint is half-open [0, grid * size).
     // x = grid.x * tile_world_size lands exactly on the upper
     // edge and must return no height rather than panicking on an
     // out-of-grid index.
@@ -169,11 +169,11 @@ fn world_xz_with_unloaded_tile_returns_none() {
 }
 
 // ------------------------------------------------------------------
-// Spec §15 regression snapshot — central-difference normals on a
+// Regression snapshot — central-difference normals on a
 // sinusoidal bump.
 // ------------------------------------------------------------------
 
-/// Spec §15 Phase Gate "Normal computation snapshot": for a 9x9
+/// Normal computation snapshot: for a 9x9
 /// heightmap with a sinusoidal bump, run the CPU normal
 /// computation (central difference formula from `query.rs`) and
 /// snapshot the resulting normal vectors. Drift in

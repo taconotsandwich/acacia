@@ -6,9 +6,6 @@ namespace Acacia.Engine.Timeline;
 /// Editor-only grouping of tracks for organization in the timeline panel. Carries no runtime
 /// behavior: groups do not affect evaluation, blending, or marker dispatch.
 /// </summary>
-/// <remarks>
-/// Spec: the design notes section 9.4.
-/// </remarks>
 public sealed class TrackGroup
 {
     private readonly TimelineTrackId[] _trackIds;

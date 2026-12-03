@@ -1,0 +1,148 @@
+# acacia-asset
+
+Asset identity and the import data model: `AssetKey` URIs, the packed
+asset group format, and, with `authoring`, the asset registry, importer
+contracts, import targets and manifests, and the transactional project
+import store that holds every imported output.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `AssetKey`, the readable source identity (`project://`, `pkg://`,
+  `builtin://`, with `#` fragments for subassets), beside the runtime
+  `AssetId` from `acacia-core`.
+- Owns the asset group format: `AssetGroupV1` decoding in every build,
+  `encode_asset_group_v1` with `authoring`.
+- Owns `resolve_node_instance_source` and `ResolvedNodeInstanceSource`,
+  so every consumer resolves node `instance` paths alike without a
+  dependency on `acacia-node`.
+- With `authoring`, owns `AssetRegistry` (path, key and id of every
+  source and subasset, with its importer binding), the `Importer` trait
+  and `ImporterCatalog`, `ImporterSettings` and its schema, the import
+  action types, `ImportTarget`, `ImportManifest`, and
+  `ProjectImportStore` with its write transactions.
+- Holds no loading or decoding of asset payloads; `acacia-loader` and the
+  importer crates do that.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `uri` | `AssetKey`, `AssetUriError`, editor-folder detection, `resolve_assets_uri` (`std`) |
+| `group` | `AssetGroupV1`, `AssetGroupRecordV1`, the encoder |
+| `node_instance` | Instance source resolution; `ProjectNodeInstanceSourceResolver` over one generation in `src/node_instance/project_registry.rs` |
+| `error` | `AssetRegistryError` |
+| `registry` | `AssetRegistry`, `RegistryEntry`, `ImporterBinding`; edits in `src/registry/mutations.rs` |
+| `importer` | `Importer`, `ImporterCatalog`, declarations; source scope, validation and progress in `src/importer_source_scope.rs`, `src/importer_validation.rs`, `src/importer_progress.rs` |
+| `importer_settings` | `ImporterSettings`, `ImporterSettingsSchema`, field types and validation |
+| `import_action` | Analyze, execute and settings requests, `ImportActionIdentity`, `invoke_importer`; `src/import_action/identity.rs`, `src/import_action/execute.rs` |
+| `target`, `manifest` | `ImportTarget`, `ImportRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput` |
+| `project_import_store` | The store: layout, schema, reads, transactions, baseline publishing, the write fence, garbage collection |
+| `hash`, `kind`, `acaciadata` | `Sha256Digest`; model-extension classification; the `.acaciadata` type header |
+
+## Key types
+
+- `AssetKey`: `deterministic_id` is the UUIDv5 of the key, used for
+  package assets; `subasset_id` derives a subasset's id from its parent's
+  id and fragment. `is_editor_only` marks assets under an `editor`
+  folder, which player builds leave out.
+- `AssetRegistry`: the asset-id map, serialized as TOML. An authored or
+  imported source gets a random id at first registration and keeps it
+  across moves (`retarget_project_source`).
+- `ImportActionIdentity`: everything an import depends on (the primary
+  input's content hash, other source inputs, asset dependencies,
+  settings, target, and the importer's id, algorithm version, package
+  and engine identity and implementation), normalized and hashed with
+  `sha256`.
+- `ImportManifest`: per target, one `ImportRecord` per source: the
+  action identity and its outputs, each with id, type, object hash and
+  dependencies.
+- `ProjectImportStore`: one validated, immutable generation of the
+  registry and every target's manifest, selected by a HEAD file.
+- `ProjectImportWrite`: a write transaction over the store, with
+  savepoints that stage importer outputs.
+
+## Flow
+
+An importer's `analyze` declares its inputs and dependencies; the caller
+builds the `ImportActionIdentity`, and `matches_action` says whether the
+target's manifest already holds that exact action. If not, `execute`
+writes outputs into a savepoint's
+staging directory; `prepare` hashes them and `publish_savepoint` moves
+them into the content-addressed object store. `commit` writes the
+registry and manifests into a generation named by its own SHA-256,
+publishes it, loads it back, and then switches HEAD. `invoke_importer`
+runs the same three actions behind `ImporterRequest` and
+`ImporterResponse` for out-of-process workers.
+
+## Invariants and decisions
+
+1. Each project keeps two trees: the machine-local store under its
+   caches folder, where every write, object, lock and staging entry
+   lives, and the tracked baseline in its imports folder, which the
+   store only reads. A project never imported on this machine boots
+   from the baseline, and `publish_baseline` is the only way a
+   generation reaches it.
+2. A generation is immutable and content-addressed; HEAD moves by an
+   atomic replace, so readers see the old or the complete one. A failed
+   commit restores HEAD and removes its published generation.
+3. A missing or mismatched object reads as a stale record, never as
+   data, so the import pipeline rebuilds it. `read_output` checks the
+   object's hash before returning bytes.
+4. One writer per store across processes: a writer holds the lock file
+   exclusively, a reader shares it while it loads a generation, and an
+   in-process gate orders threads. A pending write-fence marker blocks
+   reads and writes until recovery is authorized.
+5. Store files open without following links and must stay inside the
+   project; instance paths and import sources that escape the project
+   are refused.
+6. Every importer id is unique and every extension has one owner. Cargo
+   manifests and files inside script crates are never import sources.
+7. `validate_for` refuses an analysis that depends on its own source or
+   an unknown asset, or resolves a reference differently from the
+   request; `validate_result` refuses an output that depends on itself
+   or on an asset the action did not declare.
+8. `AssetGroupV1` rejects a bad magic, an unknown version, duplicate
+   ids, truncated records and trailing bytes.
+9. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
+   without `std`, keeping `AssetKey`, the group decoder and the errors.
+
+## Dependencies
+
+- Workspace: `acacia-core` without default features; with `authoring`,
+  `acacia-binary` (its `Value` is `ImporterSettingValue`),
+  `acacia-file-lock` and `acacia-paths` (durable replace and directory
+  sync). External: `serde`, `thiserror`, `uuid`; with `authoring`,
+  `libc`, `serde_json`, `serde_with`, `sha2`, `toml`, and `same-file` on
+  Windows.
+- Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)
+  flags a game-linkable edge that turns on `authoring` here.
+- Dependents: about 60 crates: `acacia-loader`, the importers,
+  `acacia-import`, `acacia-build`, `acacia-pkg`, `acacia-project` and the
+  editor crates.
+
+## Features
+
+- `std` (default): `std` in the dependencies, I/O errors and
+  `resolve_assets_uri`.
+- `authoring`: every import module above. Tests compile those modules
+  with `std` alone.
+
+## Testing
+
+- `src/tests/`: one directory per module; `src/tests/project_import_store/`
+  covers baselines, the fence, garbage collection, integrity, OS metadata
+  files, durability and recovery after injected commit faults, and
+  `src/tests/registry/` pins the TOML form with an `insta` snapshot.
+- `breadth.acacia-asset` runs the tests with the default features.
+- The feature-coverage rows also check it without default features on
+  a bare target.
+
+## Entry points
+
+- `AssetKey::parse`, `AssetGroupV1::from_bytes`,
+  `resolve_node_instance_source`.
+- With `authoring`: `ProjectImportStore::open`,
+  `ProjectImportStore::begin_write`, `AssetRegistry`, `ImporterCatalog`
+  and `invoke_importer`.

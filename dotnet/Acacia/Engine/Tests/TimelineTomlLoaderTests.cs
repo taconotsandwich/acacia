@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Tests the dictionary-based timeline loader. Inputs mirror the deserialized shape an
 /// engine-side TOML parser would hand over (mixed long/double numerics, nested arrays-of-
-/// tables for clips/keyframes). Covers the spec section 10 schema for the track types whose
+/// tables for clips/keyframes). Covers the inline TOML schema for the track types whose
 /// binders are fully implemented today.
 /// </summary>
 public partial class TimelineTomlLoaderTests

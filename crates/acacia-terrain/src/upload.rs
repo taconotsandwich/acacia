@@ -1,7 +1,6 @@
 //! Tile-texture GPU upload.
 //!
-//! Spec the design notes §5 plus the §14 file-tree entry for
-//! `upload.rs`. The render pass reads tile heightmaps, splatmaps, and
+//! The render pass reads tile heightmaps, splatmaps, and
 //! the layer textures as texture arrays. Each tile slot is one layer
 //! index into the corresponding texture array. The streaming system
 //! decides which tile occupies which slot (the streaming/asset
@@ -13,12 +12,12 @@
 //! Two design choices documented here:
 //! - **Heightmap format on GPU**: this slice uploads as `R16Unorm` or
 //!   `R32Float` to match the source format. `R16Unorm` saves memory
-//!   (the spec's preferred default) and decodes via `height_range`
+//!   (the preferred default) and decodes via `height_range`
 //!   in the shader; `R32Float` lets the shader read absolute heights
 //!   without remapping.
 //! - **Splatmap format on GPU**: always `Rgba8Unorm` — one splatmap
 //!   per slot, four layer channels per splatmap, up to 4 slots per
-//!   tile = 16 layers total (spec §3 "Splatmap Format").
+//!   tile = 16 layers total.
 
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::Texture;
@@ -27,7 +26,7 @@ use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, T
 use crate::components::TexelRect;
 use acacia_core::HeightmapFormat;
 
-/// Spec §3 "Splatmap Format" maxima: 4 splatmap chunks per tile,
+/// Splatmap maxima: 4 splatmap chunks per tile,
 /// each chunk packing 4 RGBA layer weights -> 16 material layers
 /// per terrain. The GPU storage reserves this many array layers
 /// per tile so every chunk has somewhere to land without
@@ -54,8 +53,8 @@ pub struct TerrainGpuTextures {
     pub splatmap: Texture,
     pub layer_albedo: Texture,
     pub layer_normal: Texture,
-    /// Per-tile precomputed world-space normal map (spec §5 / §11
-    /// `TERRAIN_PRECOMPUTED_NORMALS`). One array layer per tile slot,
+    /// Per-tile precomputed world-space normal map
+    /// (`TERRAIN_PRECOMPUTED_NORMALS`). One array layer per tile slot,
     /// sized like the heightmap. `Rgba8Unorm` — the vertex shader
     /// decodes `(rgb * 2.0 - 1.0)` into a unit vector. A tile slot is
     /// exposed to rendering only after its required normal map has
@@ -85,7 +84,7 @@ pub struct TerrainGpuAllocation {
     pub tile_capacity: u32,
     pub heightmap_resolution: u32,
     pub splatmap_resolution: u32,
-    /// Per-layer texture resolution. Per spec layers are pre-baked at
+    /// Per-layer texture resolution. Layers are pre-baked at
     /// import time so this is typically 1024 or 2048.
     pub layer_resolution: u32,
     /// Max layer count (= number of slots in the albedo/normal texture
@@ -100,8 +99,8 @@ pub struct TerrainGpuAllocation {
     /// refine to mip 0 as the camera approaches. The splatmap /
     /// layer textures are intentionally single-mip — fragment
     /// derivative-based mip selection isn't useful for splatmaps
-    /// (each layer is sampled at a per-pixel rate) and the spec
-    /// reserves it for the heightmap only.
+    /// (each layer is sampled at a per-pixel rate), so mips are
+    /// reserved for the heightmap only.
     pub heightmap_mip_levels: u32,
 }
 
@@ -170,7 +169,7 @@ pub fn allocate_terrain_textures(
     )?;
 
     // Splatmap layout reserves 4 array layers per tile so a single
-    // terrain can carry the spec's maximum of 16 material layers
+    // terrain can carry the maximum of 16 material layers
     // (4 splatmap chunks * 4 RGBA channels). Tile T's chunks live
     // in array layers `T * SPLATMAP_CHUNKS_PER_TILE ..
     // T * SPLATMAP_CHUNKS_PER_TILE + 3`. The shader currently
@@ -226,8 +225,8 @@ pub fn allocate_terrain_textures(
         .with_label("acacia.terrain.layer_normal"),
     )?;
 
-    // Precomputed per-tile world-space normal map (spec §5 / §11
-    // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer layout
+    // Precomputed per-tile world-space normal map
+    // (`TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer layout
     // as the heightmap so the vertex shader's existing `tile_slot_map`
     // doubles as the normal-map slot lookup. `Rgba8Unorm` (filterable
     // float) so it satisfies the BGL binding 9 entry that the shader

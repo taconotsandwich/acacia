@@ -1,20 +1,15 @@
 use std::{
-    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
 
 use acacia_validation::{
     CompletenessInventory, CompletenessRatchet, EvidenceBundle, EvidenceBundleSet, EvidenceDigest, EvidenceMergeMode,
-    SpecificationCandidate, SpecificationScanner, SpecificationSnapshot, SpecificationSnapshotSource,
     ValidationCatalog, ValidationOutcome,
 };
 use serde_json::{Value, json};
 
-use super::{
-    CliError, VerdictReport,
-    parse::{SpecTarget, ValidationCommand},
-};
+use super::{CliError, VerdictReport, parse::ValidationCommand};
 
 pub(super) fn execute(command: ValidationCommand) -> Result<VerdictReport, CliError> {
     match command {
@@ -35,12 +30,6 @@ pub(super) fn execute(command: ValidationCommand) -> Result<VerdictReport, CliEr
             mode,
             report_only,
         } => merge_bundles(&bundles, mode, report_only),
-        ValidationCommand::SpecDiff {
-            repository,
-            from,
-            target,
-            report_only,
-        } => spec_diff(&repository, &from, target, report_only),
     }
 }
 
@@ -226,64 +215,6 @@ fn merge_bundles(
     ))
 }
 
-fn spec_diff(repository: &Path, from: &str, target: SpecTarget, report_only: bool) -> Result<VerdictReport, CliError> {
-    let base =
-        SpecificationScanner::scan_revision(repository, from).map_err(|error| CliError::new(error.to_string()))?;
-    let target = match target {
-        SpecTarget::Revision(revision) => SpecificationScanner::scan_revision(repository, &revision)
-            .map_err(|error| CliError::new(error.to_string()))?,
-        SpecTarget::Worktree(path) => {
-            SpecificationScanner::scan_worktree(path).map_err(|error| CliError::new(error.to_string()))?
-        }
-    };
-    ensure_comparable_sources(&base.source, &target.source)?;
-    let base_candidates = candidate_index(&base);
-    let target_candidates = candidate_index(&target);
-    let added = target_candidates
-        .iter()
-        .filter(|(id, _)| !base_candidates.contains_key(*id))
-        .map(|(_, candidate)| candidate_json(candidate))
-        .collect::<Vec<_>>();
-    let removed = base_candidates
-        .iter()
-        .filter(|(id, _)| !target_candidates.contains_key(*id))
-        .map(|(_, candidate)| candidate_json(candidate))
-        .collect::<Vec<_>>();
-    let changed = target_candidates
-        .iter()
-        .filter_map(|(id, candidate)| {
-            let previous = base_candidates.get(id)?;
-            (previous.content_digest != candidate.content_digest).then(|| {
-                json!({
-                    "id": id,
-                    "beforeDigest": previous.content_digest,
-                    "afterDigest": candidate.content_digest,
-                })
-            })
-        })
-        .collect::<Vec<_>>();
-    let gate_passed = added.is_empty() && removed.is_empty() && changed.is_empty();
-    Ok(VerdictReport::new(
-        "spec-diff",
-        gate_passed,
-        gate_passed,
-        report_only,
-        if gate_passed {
-            "specification candidate set is unchanged"
-        } else {
-            "specification candidates changed and require explicit triage"
-        },
-        json!({
-            "baseDigest": base.digest,
-            "targetDigest": target.digest,
-            "targetDirty": target.source.is_dirty(),
-            "added": added,
-            "changed": changed,
-            "removed": removed,
-        }),
-    ))
-}
-
 fn read_catalog(path: &Path) -> Result<ValidationCatalog, CliError> {
     let encoded = read_text(path, "catalog")?;
     ValidationCatalog::parse_json(&encoded).map_err(|error| CliError::new(error.to_string()))
@@ -323,48 +254,5 @@ fn merge_mode_name(mode: EvidenceMergeMode) -> &'static str {
     match mode {
         EvidenceMergeMode::Development => "development",
         EvidenceMergeMode::Release => "release",
-    }
-}
-
-fn candidate_index(snapshot: &SpecificationSnapshot) -> BTreeMap<&str, &SpecificationCandidate> {
-    snapshot
-        .candidates
-        .iter()
-        .map(|candidate| (candidate.id.as_str(), candidate))
-        .collect()
-}
-
-fn candidate_json(candidate: &SpecificationCandidate) -> Value {
-    json!({
-        "id": candidate.id.as_str(),
-        "contentDigest": candidate.content_digest,
-    })
-}
-
-fn ensure_comparable_sources(
-    base: &SpecificationSnapshotSource,
-    target: &SpecificationSnapshotSource,
-) -> Result<(), CliError> {
-    let base_repository = source_repository(base);
-    let target_repository = source_repository(target);
-    if base_repository != target_repository {
-        return Err(CliError::new("spec-diff inputs resolve to different repositories"));
-    }
-    if let SpecificationSnapshotSource::Worktree {
-        repository,
-        selected_path,
-        ..
-    } = target
-        && selected_path != repository
-    {
-        return Err(CliError::new("spec-diff worktree path must select the repository root"));
-    }
-    Ok(())
-}
-
-fn source_repository(source: &SpecificationSnapshotSource) -> &Path {
-    match source {
-        SpecificationSnapshotSource::GitRevision { repository, .. }
-        | SpecificationSnapshotSource::Worktree { repository, .. } => repository,
     }
 }

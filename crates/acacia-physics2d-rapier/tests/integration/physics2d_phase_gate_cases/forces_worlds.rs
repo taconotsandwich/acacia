@@ -370,8 +370,8 @@ fn interpolation_publish_writes_previous_global_each_tick() {
     );
 
     // The None body's shadow ALSO publishes (per writeback.rs:write_prev
-    // — unconditionally writes the prev global). Match-actual-behavior, not
-    // spec: the field is there, and the field tracks. The renderer is what
+    // — unconditionally writes the prev global). Match the actual
+    // behavior: the field is there, and the field tracks. The renderer is what
     // chooses to read it based on interpolation mode.
     assert!(
         (prev_b.position.y - g_b_1).abs() < 1e-3,

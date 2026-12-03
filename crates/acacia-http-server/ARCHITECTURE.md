@@ -1,0 +1,118 @@
+# acacia-http-server
+
+An embedded HTTP/1 and HTTP/2 server for a game or dedicated server: a
+`HttpServer` resource that accepts requests on its own thread, queues them
+for the engine thread, and sends back the responses the game writes.
+
+Package: `acacia-http-server`. Zone: runtime.
+
+## Responsibilities
+
+- Owns routing, request and response limits, admission and backpressure,
+  the hyper transport, graceful shutdown, the built-in health and metrics
+  endpoints, and the binary request frame scripts read.
+- Runs no handler: a request waits in a queue until the engine side
+  claims it and calls `complete`, or until its deadline.
+- Holds no C ABI; `acacia-http-server-ffi` exposes it to C#.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `config` | `HttpLimits`, `HttpServerConfig` and their validation |
+| `error` | `HttpError` |
+| `route` | `RouteId`, `ExecutionKind`, `RouteParam`; the route table, templates, specificity order, percent-decoding, reserved paths |
+| `server` | `HttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin` |
+| `src/server/lifecycle.rs` | `HttpServer`: routes, start, stop, readiness, fatal error, the request cycle; `install_start_admission` |
+| `src/server/bridge.rs` | `RunShared`: per-run queue, responders, abort queue, admission counters, ingress byte budget |
+| `src/server/transport.rs` | The tokio runtime and hyper service: limits, routing, enqueue, deadline, graceful shutdown |
+| `src/server/response.rs` | Built-in endpoints, Prometheus-format metrics, response validation |
+| `wire` | The request frame (`AHRQ` v1) and the response header frame magic (`AHRS` v1) |
+
+## Key types
+
+- `HttpServer`: a cloneable handle and ECS resource. Routes change only
+  while it is `Stopped`; each `start` snapshots them into a `RunShared`
+  tagged with a fresh generation.
+- `HttpRequest`: one queued request with its generation, request id,
+  route, `ExecutionKind`, method, target, headers, params and body.
+  `remaining_time` is what is left of its deadline.
+- `HttpResponse`: status, headers and body, checked against the limits
+  before it is sent.
+- `HttpStartAdmission`: a process-wide hook, set once with
+  `install_start_admission`, that every `start` must pass.
+
+## Flow
+
+1. `start` validates the config, passes the admission, binds a
+   `std` listener, and spawns the thread `acacia-http-server-<generation>`,
+   which runs a two-worker tokio runtime with a hyper auto (HTTP/1 and
+   HTTP/2) builder. It waits up to two seconds for the runtime to report.
+2. Per request: decode the path; answer `/health/live`, `/health/ready`
+   and `/metrics` directly; refuse while draining (503); admit under
+   `max_concurrent_requests`; check target, header and body limits;
+   resolve the route (405 with `Allow`, or 404); reserve body bytes under
+   `max_pending_bytes`; read the body; enqueue.
+3. The engine side takes the head of the queue with `try_next_request`,
+   or `request_probe` and `copy_next_request` for the encoded frame, which
+   claims it; then calls `complete` with the generation and request id.
+4. The connection task waits until the deadline (504 after it). When it
+   ends without a response, by timeout or disconnect, the request is
+   cancelled; a claimed one is reported once through
+   `drain_aborted_requests`.
+5. `begin_stop` or `stop` stops accepting, waits up to `shutdown_grace`,
+   then answers every open request with 503.
+
+## Invariants and decisions
+
+1. Generations make completions safe across restarts: `complete` for
+   another generation or an unclaimed request is `StaleCompletion`, and
+   `copy_next_request` for any request but the queue head is
+   `RequestChanged`.
+2. Every queue is bounded. Claiming reserves a slot in the abort queue,
+   bounded by `max_pending_requests`, so an abort notice is never dropped;
+   when the engine does not drain them, claims fail with `Backpressure`.
+3. Routes are ordered by specificity (a literal segment counts 1000, a
+   parameter 1), then by id. Re-registering an identical route
+   returns its id; the same method and shape otherwise is
+   `DuplicateRoute`.
+4. The reserved paths are compared after percent-decoding, so no route
+   can take or shadow them (`ReservedRoute`); an encoded `/` is refused.
+5. `/health/live` is always 200; `/health/ready` is 200 only while
+   accepting and after `set_ready`. These bypass request admission.
+6. `validate` refuses zero limits, a zero timeout or grace, more
+   connections than the tokio semaphore allows, and framed limits that do
+   not fit a `u32`, so the wire frames cannot overflow.
+7. `HttpPlugin` refuses a second `HttpServer` in one World and adds the
+   `http-server` shutdown hook, which stops a running server.
+
+## Dependencies
+
+- `acacia-app` and `acacia-ecs`; `hyper`, `hyper-util`, `http`,
+  `http-body-util`, `bytes` and `tokio` for the transport.
+- Dependents: `acacia-http-server-ffi`; `acacia-runtime` (feature
+  `acacia-http-server`), which adds `HttpPlugin` in
+  `crates/acacia-runtime/src/plugins/base/domain.rs` and turns
+  `fatal_error` into a server loop error; `acacia`, which re-exports it
+  as `http_server`.
+
+## Features
+
+- `script-bridge`: adds `completion_wire_limits`, the per-request bounds
+  the C ABI checks before reading response buffers. Turned on by
+  `acacia-http-server-ffi` and by `acacia-runtime`.
+
+## Testing
+
+- `src/tests/` covers routes, the bridge and responses.
+- `tests/integration/http_server.rs` drives real sockets: limits,
+  timeouts and aborts, restarts with stale completions, graceful stop,
+  connection ceilings. `tests/integration/common/mod.rs` is shared with
+  `acacia-http-server-ffi`.
+- Steps: `breadth.acacia-http-server`,
+  `isolation.runtime-server-product-check`.
+
+## Entry points
+
+- `HttpPlugin`, and `HttpServer` taken from the World.
+- `install_start_admission`, called by `acacia-http-server-ffi`.

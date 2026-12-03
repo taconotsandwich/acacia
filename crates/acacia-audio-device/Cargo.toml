@@ -5,8 +5,6 @@ edition = "2024"
 publish = false
 
 [features]
-# W7: workspace-wide `server` feature gate. See
-# the design notes (ServerPlugins exclusion list).
 default = []
 # Internal renderer access for cross-crate integration tests only.
 test-support = ["acacia-audio-analysis/test-support", "acacia-audio-capture/test-support", "acacia-audio-mixer/test-support", "acacia-audio-effects/test-support", "acacia-audio-midi/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support", "acacia-audio-source-graph/test-support", "acacia-audio-io/test-support", "acacia-audio-event-model/test-support", "acacia-audio-bank/test-support", "acacia-audio-midi-io/test-support", "acacia-audio-mixer-control/test-support"]

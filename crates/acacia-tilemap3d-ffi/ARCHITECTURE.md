@@ -1,0 +1,74 @@
+# acacia-tilemap3d-ffi
+
+The C ABI that C# scripts use for 3D tilemaps: `extern "C"` exports over
+`Tilemap3D` in `acacia-tilemap`, and a script-owned `TileData3D` codec.
+
+Package: `acacia-tilemap3d`. Zone: runtime.
+
+## Responsibilities
+
+- Exports cell reads and writes, box fills, bounds edits, the tilemap-wide
+  settings, collision and property queries against the loaded
+  `Tileset3D`, coordinate conversion and raycasts.
+- Exports the `TileData3D` codec: decode, edit, raycast and encode asset
+  bytes through `u64` handles.
+- Holds no tilemap logic of its own.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `cells`, `settings` | Tiles, box fill, used cells and bounds; cell size, tile anchor and shadow casting |
+| `coordinates`, `properties` | Cell, local and world conversion and the world raycast; collision and typed property queries |
+| `codec` | The `acacia_tilemap3d_tile_data_*` handle exports |
+| `common`, `pending`, `component_probe` | Lookup, argument checks and the apply-or-queue path; a script's pending cell writes; the component-existence probe |
+| `api/tilemap3d.toml` | The export descriptors `acacia-bindgen` reads through `API_SOURCE_DIRS` |
+
+## Key types
+
+- `TileData3D` handles: generational `u64` ids in a `SyncHandleTable`.
+  Every call but `acacia_tilemap3d_tile_data_new`,
+  `acacia_tilemap3d_tile_data_decode` and
+  `acacia_tilemap3d_tile_data_dispose` fails `InvalidArgument` on id 0 and
+  `InvalidHandle` on a dead id.
+
+## Invariants and decisions
+
+1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
+   table in `src/lib.rs`.
+2. Cells cross as three `i32`s, tile ids as `i32` with `-1` for empty, and
+   orientations as their `u8` index below 24. A real id is checked against
+   the loaded tileset; clearing a cell needs no tileset.
+3. An edit is checked against the committed component, then applied, or
+   queued with `push_world_command` during script dispatch. `pending`
+   records what queued writes, fills, clears and resizes leave in each
+   cell, so cell reads see the script's own writes; settings read back
+   their queued value. A queued edit whose entity or component is gone at
+   the flush is dropped.
+4. Coordinates and raycasts read the committed component and its
+   `GlobalTransform3D`, through the same math as the renderer and the
+   chunk colliders.
+
+## Dependencies
+
+- `acacia-tilemap` (`tilemap3d` only, default features off),
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
+  `acacia-core`, `acacia-loader`, `acacia-binary`, `glam`;
+  `acacia-ffi-abi` on Windows MSVC.
+- Dependent: `acacia-script-cs` (its `acacia-tilemap3d` feature).
+
+## Testing
+
+- `tests/integration/tilemap3d_ffi.rs` with `codec`, `queries` and
+  `settings`; `ffi_domain_table_registers_every_no_mangle_export` holds
+  invariant 1. `src/tests/component_probe.rs` covers the probe.
+- `dotnet/Acacia/Engine/Tests/Tilemap3DApiTests.cs` checks the C# surface.
+- Steps: `breadth.acacia-tilemap3d-ffi`, `tilemap.tilemap3d-ffi`,
+  `fast.bindgen-consistency`.
+
+## Entry points
+
+- The C exports, kept linked by `acacia-runtime` through
+  `bindings/output/ffi_retain.rs`.
+- `register` installs the component probe; `acacia-script-cs` calls it
+  from `crates/acacia-script-cs/src/package_ffi.rs`.

@@ -1,6 +1,6 @@
 // Shared declarations for the terrain shader family.
 //
-// Spec the design notes §11.1. Every terrain entry point includes this
+// Every terrain entry point includes this
 // file via the shader preprocessor before its own contents — so the
 // uniform layout, push-constant layout, and helper functions stay in
 // one place.
@@ -40,8 +40,8 @@
 //                                         `frame.use_precomputed_normals == 1u`
 //                                         and passed as a flat varying to the
 //                                         fragment, which then skips the
-//                                         central-difference gradient. Spec
-//                                         §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`.)
+//                                         central-difference gradient:
+//                                         `TERRAIN_PRECOMPUTED_NORMALS`.)
 //
 // The exact group/binding numbers are mirrored in `pipeline.rs` so a
 // drift in either file causes the shader_parse test to fail.
@@ -91,7 +91,7 @@ struct TerrainFrameUniform {
     // fragment shader uses `slot * hole_mask_words_per_slot` as the
     // base offset for the tile's hole bits.
     hole_mask_words_per_slot: u32,
-    // Triplanar projection toggle (0 = off, 1 = on) — spec §5 / §11.
+    // Triplanar projection toggle (0 = off, 1 = on).
     // When on the fragment shader projects layer textures along the
     // world XY / XZ / YZ planes and blends by `abs(normal)`. When
     // off the fragment falls back to the XZ planar sample so flat
@@ -104,9 +104,9 @@ struct TerrainFrameUniform {
     triplanar_threshold: f32,
     // `pow(blend, sharpness)` exponent applied to the per-axis
     // triplanar weights so the dominant plane punches through.
-    // Spec range 3-8; default 4.
+    // Range 3-8; default 4.
     triplanar_sharpness: f32,
-    // Inline LOD-color overlay toggle (0 = off, 1 = on). Spec §11
+    // Inline LOD-color overlay toggle (0 = off, 1 = on),
     // `TERRAIN_DEBUG_LOD`. When on the fragment shader mixes the
     // final albedo with a per-LOD tint (blue / green / red / ...)
     // at 30/70 (tint/real) so the ring boundaries pop out visually
@@ -119,7 +119,7 @@ struct TerrainFrameUniform {
     // sample between this ring's resolution and the next-coarser
     // ring's resolution across this band so vertices near the ring
     // boundary do not pop discontinuously as the camera moves
-    // between LOD levels. Spec §5 "LOD Transition Blending".
+    // between LOD levels.
     // Default 0.1. The outermost ring (RingPushConstants.is_outermost
     // == 1u) skips the blend.
     lod_transition_width: f32,
@@ -127,8 +127,8 @@ struct TerrainFrameUniform {
     // When on, the vertex shader samples the per-tile normal map at
     // group 2 binding 9 and passes the world-space normal as a flat
     // varying; the fragment shader then uses that normal instead of
-    // the central-difference gradient. Spec §5 "Normal Computation"
-    // / §11 `TERRAIN_PRECOMPUTED_NORMALS`.
+    // the central-difference gradient
+    // (`TERRAIN_PRECOMPUTED_NORMALS`).
     use_precomputed_normals: u32,
     // The exposure the drawing camera multiplies scene light by before
     // it reaches `hdr`. Only the forward pass reads it; deferred
@@ -268,8 +268,7 @@ fn lookup_tile(world_xz: vec2<f32>) -> TileLookup {
 // Triplanar projection
 // ---------------------------------------------------------------------------
 //
-// Spec the design notes §5 ("Normal Computation" / texture detail on
-// slopes) and §11 ("Triplanar"). Standard convention used here:
+// Keeps texture detail on steep slopes. Standard convention used here:
 //
 //     uv_yz = world.yz   (faces +/-X — weighted by |normal.x|)
 //     uv_xz = world.xz   (faces +/-Y — weighted by |normal.y|)

@@ -1,0 +1,112 @@
+# acacia-editor-protocol
+
+The editor's wire contract: the request and response envelope, the route
+registry every host, client, package editor and generated binding names
+routes from, the agentic tool arguments, and the shared value types of
+assets, builds, events, field paths, startup and viewport tools.
+
+Package: none. Zone: tooling.
+
+## Responsibilities
+
+- Defines `EditorHostRequest`, `EditorHostResponse`, `EditorHostValue`
+  and `EditorHostError` with their JSON encode and decode functions.
+- Declares every Rust-served route once as a `RouteSpec`: constant, api
+  name, kind, requirements, arguments, result, refresh targets and the
+  surface binding. Managed (C#) route names are listed beside them.
+- Merges package route groups from the process-wide `EditorRegistry`
+  into `ROUTE_GROUPS` in a fixed order.
+- Defines the three agentic tools and their arguments, limits, job
+  statuses and session registration records.
+- Holds the data types both sides of the editor share: asset changes and
+  previews, build profiles and targets, editor event kinds, field paths,
+  and viewport tool and gizmo shapes.
+- Defines how an editor reports its start to the launcher (`startup`):
+  the steps and events, the snapshot and lock files in the directory
+  `ACACIA_EDITOR_STARTUP_DIR` names, the editor's `StartupReport` and the
+  launcher's reads of those files.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| crate root | Envelope types, `EditorRegistry`, `install_editor_registry`, `ensure_editor_registry_with`, `editor_registry` |
+| `routes` | `RouteSpec`, `RouteKind`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
+| `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed.rs` lists managed route ids; `ROUTE_GROUPS` |
+| `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
+| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `AgenticJobStatus`, `SessionRegistration`, `sessions_dir`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
+| `callback` | Two-phase byte exchange helpers for managed editor callbacks |
+| `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types |
+| `startup` | `STARTUP_DIR_ENV`, `StartupStep`, `StartupEvent`, `StartupProgress`, `StartupFiles`, `unix_now_ms`; `startup::report` holds `StartupReport`, `startup::snapshot` holds `StartupSnapshot`, `StartupVerdict` and `StepDuration` |
+
+## Key types
+
+- `RouteSpec`: one route's full description. `descriptor` renders it
+  for the host's route description queries, and `route_descriptor` turns
+  it into an agentic tool with input and output schemas.
+- `RouteBinding`: which surface serves a route: the host session
+  (`HostRoute`), the live windowed editor (`LiveRoute`), or both
+  (`Override`).
+- `EditorRegistry`: a type-keyed set of lists, installed once per process,
+  through which package editor crates contribute `PackageRouteGroup`
+  entries and other extensions.
+- `StartupFiles`: one project's startup directory: `current.json` (the
+  latest start), `last.json` (the last start that reached Ready) and
+  `editor.lock`. `editor_running` probes the lock.
+- `StartupReport`: the editor's side of a start. It applies each
+  `StartupEvent` to a `StartupSnapshot` and writes it, and holds the lock
+  while it lives; `disabled` reports nothing.
+
+## Invariants and decisions
+
+1. Route names follow `Acacia.Editor.<Area>.<Service>.<Operation>`, and
+   each api string has exactly one literal in production code: its
+   registry constant.
+2. `registry_fingerprint` is a 64-bit FNV-1a digest of every descriptor
+   in registry order, so a client can tell when the routes it holds
+   differ from the host's.
+3. Only queries and the routes in `UndoableRoutes` may run inside an
+   atomic batch, whose rollback is one undo.
+4. Every job route answers with one shape on every surface: a job id, or
+   null when the work finished before the answer.
+5. Wire types have one definition, here; consumers import them from this
+   crate. Requests and responses reject unknown fields, and non-finite
+   numbers are refused rather than written as null.
+6. The registry is installed at most once; `ensure_editor_registry_with`
+   builds it on first use.
+7. The editor never waits on its launcher. A step or verdict is on disk
+   when `record` returns, items at most every 50 ms; a failed write is
+   logged once and the start goes on. Each write renames a whole file
+   over the snapshot, and nothing is taken after the first verdict.
+8. The editor holds the lock exclusively for its whole life, so
+   `StartupReport::to_dir` fails for a second editor on the project. A
+   launcher's probe holds it shared for an instant and never waits.
+
+## Dependencies
+
+- `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (the
+  editor lock), `serde`, `serde_json`, `tracing`.
+- Dependents: every editor crate (`acacia-editor`, `acacia-editor-host`,
+  `acacia-editor-client`, `acacia-editor-mcp`, `acacia-editor-cli`,
+  `acacia-editor-runtime`, `acacia-editor-rs`, `acacia-play-child`), the
+  package editor crates, `acacia-launcher`, `acacia-launcher-ui`,
+  `acacia-build`,
+  `acacia-bindgen` and `acacia-acceptance`.
+
+## Testing
+
+- `src/tests/`: registry, envelope helpers, asset, build, callback,
+  event and field path types; `src/tests/startup/` covers the files and
+  lock, snapshot updates and durations, and when the report writes.
+- `tests/integration/`: one binary covering wire shapes, route names,
+  kinds, result types, similar-name hints, the fingerprint, the registry
+  contract, and source scans that keep route literals and wire types in
+  this crate (`registry_architecture`, `wire_ownership`).
+- Steps: `breadth.acacia-editor-protocol`,
+  `replay.route-registry-contract`, `replay.route-registry-architecture`.
+
+## Entry points
+
+- `route_specs`, `route_spec` and `api` for route lookups.
+- `decode_request`, `encode_response` and their pairs for the wire.
+- `ensure_editor_registry_with` at process start.

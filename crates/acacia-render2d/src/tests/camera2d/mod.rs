@@ -54,7 +54,7 @@ fn viewport_rect_matches_spec_formula() {
 
 #[test]
 fn viewport_rect_zoom_zero_is_finite() {
-    // Spec failure mode: zoom = 0 must not panic and must produce a
+    // Failure mode: zoom = 0 must not panic and must produce a
     // finite rect.
     let cam = Camera2D {
         zoom: 0.0,

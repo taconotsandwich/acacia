@@ -1,7 +1,6 @@
 //! Terrain layer texture upload.
 //!
-//! Spec the design notes §3 ("Terrain Layer Definition") + §5
-//! ("Render Passes"): every [`crate::TerrainLayer`] contributes an
+//! Every [`crate::TerrainLayer`] contributes an
 //! albedo and (optionally) a normal texture. These are uploaded
 //! into the `layer_albedo` / `layer_normal` array slots inside the
 //! parent terrain's [`crate::TerrainGpuStorage`] so the fragment

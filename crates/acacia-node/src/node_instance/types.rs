@@ -327,8 +327,8 @@ impl<'a> OverrideDelta<'a> {
     }
 
     /// Reject any `dimension` key appearing in a property-override delta. A
-    /// node's kind is defined solely by its source file and is never overridable
-    /// (see the node-dimensionality spec). The key is checked on the root delta
+    /// node's kind is defined solely by its source file and is never overridable.
+    /// The key is checked on the root delta
     /// (keyed by `root_id`) and on every `nodes.<uuid>` section (keyed by that
     /// uuid). Added-node tables legitimately carry `dimension` and are validated
     /// separately as full nodes.

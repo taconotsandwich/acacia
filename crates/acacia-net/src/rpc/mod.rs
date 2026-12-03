@@ -1,8 +1,7 @@
 //! Typed RPCs over `NetMessage`.
 //!
-//! Implements the `rpc/` module described in the design notes §RPCs
-//! (~lines 658-675). RPCs are plain `NetMessage` events with a direction
-//! marker and (for client-bound delivery) a target routing helper.
+//! RPCs are plain `NetMessage` events with a direction marker and (for
+//! client-bound delivery) a target routing helper.
 //!
 //! # Surface
 //!
@@ -27,10 +26,8 @@
 //!
 //! # Channel
 //!
-//! All RPCs default to `ChannelKind::ReliableOrdered`. The spec calls for
-//! per-RPC selection (reliable for state-changing, unreliable for
-//! ephemeral VFX); a future `#[server_rpc(channel = "...")]` attribute
-//! parameter is a W5+ follow-up (see the derive crate's TODO).
+//! All RPCs default to `ChannelKind::ReliableOrdered`; there is no per-RPC
+//! channel selection.
 //!
 //! # Authority
 //!

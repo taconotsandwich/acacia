@@ -1,9 +1,9 @@
-//! Phase-gate property from spec §13 item 4: RVO non-collision guarantee.
+//! Property: RVO non-collision guarantee.
 //!
 //! With two agents on a direct collision course running one RVO step, the
 //! chosen velocities must produce non-overlapping positions at time `tau`.
 //! This is the local single-step formal property; global crowd dynamics are
-//! out of scope of the phase gate.
+//! out of scope.
 
 use acacia_core::Entity;
 use acacia_navigation::rvo::{RvoAgentParams, RvoSimulation};

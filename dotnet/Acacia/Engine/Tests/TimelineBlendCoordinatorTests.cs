@@ -9,7 +9,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 /// <remarks>
 /// Uses a recording binder so we can read the value that would have been written to the
-/// component without an entity. Spec section 8.4: weighted-sum normalization for scalar /
+/// component without an entity. Blending: weighted-sum normalization for scalar /
 /// vector tracks, chained weighted slerp for quaternion tracks.
 /// </remarks>
 public class TimelineBlendCoordinatorTests
@@ -174,7 +174,7 @@ public class TimelineBlendCoordinatorTests
     [Fact]
     public void SamePropertyPath_DifferentBinderClasses_BlendTogether()
     {
-        // Spec section 8.4 wants two custom binder classes targeting the same property to
+        // Two custom binder classes targeting the same property should
         // participate in the same weighted blend. The previous (entity, TrackTypeId) key
         // routed them into separate pools; the new property-path key makes them collide
         // correctly. Two distinct binder INSTANCES both returning "Transform3D.LocalPosition"

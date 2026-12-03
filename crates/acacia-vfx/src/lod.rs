@@ -1,7 +1,7 @@
 //! Distance-based level of detail for particle emitters.
 //!
 //! An emitter's distance to the camera selects one of three LOD bands (see
-//! [the spec](crate::spec#level-of-detail-culling-and-budgets)):
+//! [the crate docs](crate#level-of-detail-culling-and-budgets)):
 //!
 //! | Band    | Distance              | Spawn scale |
 //! |---------|-----------------------|-------------|

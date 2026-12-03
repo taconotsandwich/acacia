@@ -1,15 +1,12 @@
 //! Debug overlays and runtime render toggles for the terrain renderer.
 //!
-//! Spec the design notes §11 `terrain_debug.wgsl` and §15
-//! "regression snapshot — LOD color visualization". The LOD-color
-//! overlay tints each clipmap ring with a distinct colour band so
-//! geometry seams pop out visually. Useful for debugging the
-//! clipmap math (`compute_clipmap_state` + `snap_to_grid`) and the
-//! ring vertex layout, neither of which is verifiable in software
-//! rasterisation (see spec §15 "Verification Boundary").
+//! The LOD-color overlay tints each clipmap ring with a distinct
+//! colour band so geometry seams pop out visually. Useful for
+//! debugging the clipmap math (`compute_clipmap_state` +
+//! `snap_to_grid`) and the ring vertex layout, neither of which is
+//! verifiable in software rasterisation.
 //!
-//! Lives in its own file per spec §14 ("Crate Structure"). The
-//! actual `RenderFeature` impl is in `render.rs` alongside the
+//! The actual `RenderFeature` impl is in `render.rs` alongside the
 //! GBuffer and shadow features so they share the
 //! `set_execute_with_world` pattern; this module only owns the
 //! toggle Resource and the public re-exports.
@@ -25,11 +22,10 @@ use acacia_ecs::Resource;
 #[derive(Debug, Default, Clone, Copy)]
 pub struct TerrainDebugSettings {
     /// When `true`, render the LOD-color overlay over the
-    /// swapchain output. Spec §15 "regression snapshot": each
+    /// swapchain output. Each
     /// ring is drawn in a distinct colour band so geometry seams
     /// pop out visually. The pixel-exact reference snapshot lives
-    /// outside the crate (manual capture per spec verification
-    /// boundary).
+    /// outside the crate (manual capture).
     pub lod_overlay: bool,
 }
 
@@ -50,7 +46,7 @@ impl TerrainDebugSettings {
 /// behind an off-by-default toggle so the cheaper planar / no-overlay
 /// paths remain the production default:
 ///
-/// - **Triplanar projection** (spec §5 / §11): when on, the GBuffer
+/// - **Triplanar projection**: when on, the GBuffer
 ///   fragment shader projects layer textures along the world XY / XZ
 ///   / YZ planes and blends by surface normal — keeping texture detail
 ///   consistent on steep slopes at the cost of three samples per layer
@@ -58,7 +54,7 @@ impl TerrainDebugSettings {
 ///   above which the fragment falls back to the planar XZ sample, and
 ///   `sharpness` is the `pow()` exponent applied to the per-axis
 ///   weights so the dominant plane wins more aggressively.
-/// - **Inline DEBUG_LOD overlay** (spec §11 `TERRAIN_DEBUG_LOD`):
+/// - **Inline DEBUG_LOD overlay** (`TERRAIN_DEBUG_LOD`):
 ///   when on, the GBuffer fragment shader mixes the final albedo with
 ///   a per-LOD-ring tint at 30% / 70% so geometry seams pop out without
 ///   losing underlying terrain shading. Distinct from the dedicated
@@ -66,7 +62,7 @@ impl TerrainDebugSettings {
 ///   [`TerrainDebugSettings::lod_overlay`].
 ///
 /// `TerrainRenderPlugin3D` installs this resource defaulted to
-/// "production-safe" values (everything off, spec-default thresholds).
+/// "production-safe" values (everything off, default thresholds).
 /// Toggle features at runtime by writing the resource:
 ///
 /// ```ignore
@@ -84,15 +80,14 @@ impl TerrainDebugSettings {
 #[derive(Debug, Clone, Copy)]
 pub struct TerrainRenderSettings {
     /// Toggle the triplanar GBuffer fragment-shader path. `false`
-    /// (default) keeps the planar XZ sample for every fragment —
-    /// matches the spec's "off by default" production guidance.
+    /// (default) keeps the planar XZ sample for every fragment.
     pub enable_triplanar: bool,
     /// `abs(normal.y)` above which the fragment falls back to the
     /// planar XZ sample even when `enable_triplanar` is `true`.
-    /// Spec default `0.5`.
+    /// Default `0.5`.
     pub triplanar_threshold: f32,
     /// `pow(blend, sharpness)` exponent applied to the per-axis
-    /// triplanar weights. Spec range 3–8; default `4.0`.
+    /// triplanar weights. Range 3–8; default `4.0`.
     pub triplanar_sharpness: f32,
     /// Toggle the inline DEBUG_LOD overlay in the GBuffer fragment
     /// shader. `false` (default) keeps the production shading path.
@@ -101,8 +96,8 @@ pub struct TerrainRenderSettings {
 
 impl Default for TerrainRenderSettings {
     fn default() -> Self {
-        // Spec §5 / §11 defaults: everything off, thresholds at the
-        // spec-recommended midpoints (`0.5` slope cutoff, `4.0`
+        // Defaults: everything off, thresholds at the
+        // recommended midpoints (`0.5` slope cutoff, `4.0`
         // sharpness exponent). Holding these constants in sync with
         // the GBuffer pipeline keeps the production path stable when
         // a future user inserts the resource with only one field

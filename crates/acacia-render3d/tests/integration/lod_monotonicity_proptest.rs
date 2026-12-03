@@ -7,7 +7,7 @@
 //!
 //! The pure function under test is `acacia_render3d::lod_screen_size`. There
 //! is already a hand-written monotone test in `crates/acacia-render3d/src/tests/lod/math.rs`;
-//! this file adds the `proptest`-based property exercise the spec asks for.
+//! this file adds a `proptest`-based property exercise.
 
 use acacia_render3d::lod_screen_size;
 use proptest::prelude::*;

@@ -60,7 +60,7 @@ fn local_transform_validator_accepts_within_speed() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn local_transform_validator_rejects_speed_hack() {
-    // Speed-hack scenario from the task spec:
+    // Speed-hack scenario:
     //   move 100m in 1ms at max_speed = 50 m/s -> SpeedHack.
     let world = World::new();
     let mut c = ValidationCtx::defaults(&world);

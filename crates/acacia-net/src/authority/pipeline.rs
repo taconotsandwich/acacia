@@ -152,7 +152,7 @@ impl Plugin for AuthorityPlugin {
             // this, `ValidationBaseline` retains entries indefinitely for
             // entities still carrying `NetworkOwner(stale_conn)`.
             app.add_exclusive_system_to_set(Phase::EarlyUpdate, NET_VALIDATE_SET, net_authority_handle_disconnect);
-            // Marker for spec-compliant ordering: `net_validate` runs before
+            // Marker for the required ordering: `net_validate` runs before
             // `net_sync` in LateUpdate, and its disconnect cleanup runs after
             // `net_drain` in EarlyUpdate.
             app.schedule

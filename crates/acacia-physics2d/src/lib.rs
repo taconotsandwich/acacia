@@ -1,6 +1,5 @@
 //! 2D physics for Acacia, wrapping `rapier2d` behind a component-based ECS
-//! interface. See the design notes
-//! for the full design.
+//! interface.
 //!
 //! Slice A scope: `Rigidbody2D` + Circle/Box `Collider2D` + gravity + force
 //! buffer + multi-world registry + script-driven `Simulate(dt)` mode +

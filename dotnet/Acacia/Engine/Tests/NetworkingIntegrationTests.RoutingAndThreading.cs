@@ -61,7 +61,7 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     // -----------------------------------------------------------------------
-    // (6) W7: source-generator runs on test code.
+    // (6) Source-generator runs on test code.
     //
     // The test csproj wires the SG as `OutputItemType="Analyzer"` so the
     // generator runs against test compilation units. The `[NetMessage]

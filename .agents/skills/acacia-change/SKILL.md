@@ -1,6 +1,6 @@
 ---
 name: acacia-change
-description: Rules for making any code change in the Acacia repository - worktree and branch, scope, which crate package code lives in, refactors without shims, dependency changes without patches, tests, commit message and trailer, and the report an agent hands back. Use before editing code, when planning a refactor or crate split, when touching Cargo manifests or dependencies, and before committing.
+description: Rules for making any code change in the Acacia repository - worktree and branch, scope, which crate package code lives in, refactors without shims, dependency changes without patches, tests, the crate ARCHITECTURE.md template and rules, commit message and trailer, and the report an agent hands back. Use before editing code, when planning a refactor or crate split, when touching Cargo manifests or dependencies, when writing or updating an ARCHITECTURE.md, and before committing.
 ---
 
 # Making a change
@@ -76,6 +76,153 @@ A refactor leaves no trace of the old layout:
 - Don't add a new CI step. If a check misses a bug that actually happened,
   extend the existing step that owns that area.
 
+## Architecture docs
+
+Every crate holds an `ARCHITECTURE.md` beside its `Cargo.toml`: the map of
+that crate for agents and people, saying what the crate is, how it is put
+together and what must stay true. The root `ARCHITECTURE.md` covers what
+spans crates; a crate's file never repeats it.
+
+- Read a crate's `ARCHITECTURE.md` before editing the crate.
+- Update it in the same commit when the crate's responsibilities,
+  invariants, dependencies, features or entry points change. A commit that
+  adds a crate adds its `ARCHITECTURE.md`; a move or split updates the file
+  of every crate it touches.
+- Before writing one, read the reference example closest to the crate:
+  `crates/acacia-core/ARCHITECTURE.md` (a large crate),
+  `crates/acacia-vfx/ARCHITECTURE.md` (a domain crate) or
+  `crates/acacia-physics3d-ffi/ARCHITECTURE.md` (a C ABI crate).
+
+### Template
+
+```markdown
+# <crate name>
+
+<One or two sentences: what the crate is for.>
+
+Package: `<package id>`. Zone: runtime.
+
+## Responsibilities
+
+- What the crate owns.
+- What it must not do or depend on.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `foo` | ... |
+
+## Key types
+
+- `Type`: its role and how it relates to the others.
+
+## Flow
+
+How control or data moves through the crate.
+
+## Invariants and decisions
+
+1. The invariant or decision, and why it holds.
+
+## Dependencies
+
+- Workspace crates it depends on, and for what.
+- Crates it must not depend on.
+- Its main dependents.
+
+## Features
+
+- Each Cargo feature that changes what the crate does, and who turns it on.
+
+## Testing
+
+- Where the tests live, their harnesses and fixtures.
+- The verifier steps that cover it (`breadth.<crate>`, ...).
+
+## Entry points
+
+- Plugins, registration hooks, C ABI exports, binaries, CLI commands.
+```
+
+### Rules
+
+- **Headings:** `# <crate name>` exactly as in `Cargo.toml`, then the `##`
+  sections of the template in its order. Every section is required except
+  `## Flow` and `## Features`, which are left out when there is no flow
+  worth describing or no feature that changes behavior. A required section
+  with nothing to say holds the single line `None.`
+- **Header line:** the paragraph right after the purpose sentence is
+  exactly one line, `Package: <ids>. Zone: <zone>.`
+  - `<ids>`: the package ids whose `crates` or `editor_crates` list in
+    `crates/acacia-engine-packages/catalog/packages.toml` contains the
+    crate, each in backticks, joined with `, ` (several only for crates in
+    `ALLOWED_SHARED_CRATES`); `none`, without backticks, when no package
+    lists it.
+  - `<zone>`: `runtime`, `tooling` or `dev`, as in "Zones" below.
+- **Size:** at most 150 lines, scaled to the crate: a small `-ffi`,
+  `-shader-aot` or `-derive` crate needs 30 to 60. A large crate groups
+  related modules into one `Layout` row to fit. Prose wraps at about 76
+  columns; tables may run longer.
+- **Content:** what the code can't say by itself: responsibilities,
+  boundaries, invariants (including what must never happen), the reasons
+  behind decisions, how the pieces fit. Name crates, modules, types,
+  functions, features and files; never cite line numbers (`file.rs:123`)
+  and never paste code.
+- **Paths:** paths inside the crate are relative to it (`src/...`,
+  `tests/...`); any other path is from the repository root.
+- **Prohibitions:** under "Crates it must not depend on" and in
+  Responsibilities, name only rules a check enforces
+  (`dependency_contract`, `edge-feature-purity`, ...) or that would create
+  a dependency cycle. Never invent a rule.
+- **Verifier steps:** `acacia-dev-catalog` generates `breadth.<crate>`;
+  crates in `NAMED_STEP_PACKAGES` or `EXCLUDED_PACKAGES`
+  (`crates/acacia-dev-catalog/src/rows/breadth/partition.rs`) have no
+  breadth step. Extra rows are in
+  `crates/acacia-dev-catalog/src/rows/breadth/policy.tsv`, named steps in
+  `crates/acacia-dev-catalog/src/rows.rs` and `.config/just/verify/*.just`.
+  List the steps that cover the crate, including named steps that run one
+  of its tests by exact name, since renaming that test breaks the step.
+- **Truth:** every name and claim holds for the code in the worktree.
+  Check each against the code; leave out anything you are unsure of.
+- **No status wording:** no dates, commit hashes, branch names, plans,
+  phases, TODOs or workstream labels, and no "yet", "for now",
+  "currently", "today", "will", "planned", "moved", "previously",
+  "no longer" or "new" (code names in backticks such as `AssetId::new`
+  are fine).
+- **No licensing content** and no references to external design
+  documents. Never call an API frozen, locked or stable.
+- Plain, concise English.
+
+### Zones
+
+- `runtime`: ships in a game. Reachable through normal dependencies from
+  `acacia`, `acacia-runtime`, `acacia-runtime-cdylib`, `acacia-boot`,
+  `acacia-net-cdylib` or `acacia-http-server-cdylib`, with every feature
+  of every workspace crate on, for any target.
+- `tooling`: the editor, launcher, CLI, build, import or a
+  build-dependency; never in a game. Not `runtime`, but reachable through
+  normal or build dependencies from those roots or from a tool's top
+  crate: `acacia-cli`, `acacia-editor-app`, `acacia-editor-cdylib`,
+  `acacia-editor-mcp`, `acacia-launcher-app` or `acacia-play-child`.
+- `dev`: repository tools, tests, fixtures and benchmarks, in no product.
+  Reachable from none of them.
+
+This prints the zone of `<crate>`. `cargo tree` builds nothing, so it runs
+bare metal on any host. `--target all` keeps crates for other platforms,
+such as `acacia-rhi-metal` on Linux, in the graph.
+
+```bash
+crate=<crate>
+runtime='acacia|acacia-runtime|acacia-runtime-cdylib|acacia-boot|acacia-net-cdylib|acacia-http-server-cdylib'
+tools='acacia-cli|acacia-editor-app|acacia-editor-cdylib|acacia-editor-mcp|acacia-launcher-app|acacia-play-child'
+deps() { cargo tree --workspace --all-features --target all --prefix none -e "$1" -i "$crate"; }
+if deps normal | grep -qE "^($runtime) v"; then echo runtime
+elif deps normal,build | grep -qE "^($runtime|$tools) v"; then echo tooling
+else echo dev
+fi
+```
+
 ## Commit
 
 - Message form from `CONTRIBUTING.md`: `type(area): what you did`, a body
@@ -98,7 +245,7 @@ Hand this back when the work is done or blocked:
 ```
 Branch: <branch> (base <commit>)
 Changed: <one line per change>
-Runs: <CI run id, or platform and run-steps summary> <tiers> --only <filters>: <outcome>
+Runs: <platform and run-steps summary, or CI run id if the user asked> <tiers> --only <filters>: <outcome>
 Red: <step id>: <regression|flake|environment|upstream>: <evidence path>
 Exceptions: none | <rule>: <why>: <who approved>
 Model: <provider>/<model>

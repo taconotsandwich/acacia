@@ -1,0 +1,149 @@
+# acacia-video
+
+Video playback: the `VideoClip` asset, the decode backend registry with
+its software AV1 decoder, playback sessions with audio sync, and the
+`<video>` UI element that presents them.
+
+Package: `acacia-video`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the clip asset and loader, the `DecodeBackend` and `VideoDecoder`
+  contracts, the registry that picks a backend per clip, rav1d (AV1) and
+  ropus (Opus) over a Symphonia demuxer, transport, A/V sync, events and
+  the UI presenter.
+- Plays AV1 with Opus in WebM, Matroska or MP4; other media reaches it
+  only through the importer. Hardware backends and the C ABI live in
+  `acacia-video-vulkan`, `acacia-video-videotoolbox`, `acacia-video-ffi`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `plugin` | `VideoPlugin`: state, loader, settings, UI hooks, shutdown hook |
+| `clip`, `source`, `artifact`, `format` | `VideoClip` and `VideoClipLoader` (`VIDEO_LOADER_EXTENSIONS`); `VideoSource` with `MemorySource` and `FileSource`; the `AVTR` envelope the importer writes; `VideoCodec`, `VideoContainer`, `VideoAudioCodec` |
+| `decode` | `VideoDecoder`, `VideoFrame`, `Yuv420Planes`, `FrameColor`, `DisplayGeometry`; `default_registry`, `install_backends`; `registry`, `budget` (`DecodeBudget`), `limits`, `timing` (`FrameTimeline`), `seek` (`SeekLanding`), `convert`, `opus` |
+| `decode::av1`, `decode::container` | `Av1Backend` over rav1d (`native` wraps its dav1d API); `Demuxer` over Symphonia, a bounded Matroska header reader, MP4 `av1C` recovery, OBU helpers |
+| `session`, `stream`, `worker` | `PlaybackSession` (transport, `PlaybackClock`, hot reload); `StreamState`, one decode worker thread per surface; reaping detached workers |
+| `audio_route`, `audio_stream`, `audio_settings` | The mixer voice and Opus soundtrack worker (`audio`); per-surface `VideoAudioSettings` |
+| `instance`, `control`, `snapshot`, `presentation`, `filesystem` | `VideoState`, `VideoSurfaceId`, `VideoSurfaceToken`; the typed `VideoSurface` control; `VideoSnapshot`; `VideoPresentation`; `FilesystemSources`, `VideoFilesystemSettings` |
+| `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `PlaybackError`, `VideoErrorCategory` |
+| `ui`, `authoring` | `VideoUiExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
+| `contract`, `workloads` | The media contract, docs only; benchmark workloads (`benchmarks`, tests) |
+
+## Key types
+
+- `BackendRegistry`: backends in preference order under a
+  `BackendPolicy`. `open` returns a decoder and a `Selection` naming the
+  chosen `BackendId` and why each earlier one was `Declined`.
+- `PlaybackSession`: one playing clip, owning transport, clock, stream
+  and voice but no surface identity; `VideoState` maps surfaces to
+  sessions and holds the per-world `DecodeBudget`.
+
+## Flow
+
+1. `VideoClip::from_bytes` strips the artifact envelope and reads
+   `VideoMetadata` through `Av1Backend` directly (`open_canonical`).
+2. Each frame acacia-ui runs `VideoUiExtension` over the `<video>`
+   elements: apply markup changes, resolve `src` (catalog first, then a
+   path `FilesystemSources` approves), open a `PlaybackSession` into
+   `VideoState` and `tick` it, which moves the clock (the mixer's sample
+   cursor with `audio`) and points the `StreamState` at its frame.
+3. `StreamState::for_clip` reserves a `DecodeLease`, then
+   `VideoClip::open_decoder` asks `default_registry`; the decoder runs on
+   a worker thread behind bounded channels.
+4. `video_ui_bind_pump` (in `UiDynamicFramePumps`) hands changed planar
+   frames to acacia-ui-paint, which converts them in
+   `shaders/ui/ui_image.wgsl` (`PLANAR_YUV`). `flush_video_events` copies
+   events into `Events<VideoEvent>` and the `EngineEventQueue`.
+
+Choosing a decoder: `default_registry` is built once per process from
+the backends passed to `install_backends`, in that order, then
+`Av1Backend`. `BackendRegistry::open` skips what the policy disallows
+(recorded as `Unsupported::Disabled`), asks each `DecodeBackend::probe`
+with a `DecodeRequest` built from the clip's metadata, and keeps the
+first whose `open` succeeds. `acacia-video-vulkan` serves Linux and
+Windows on the renderer's native Vulkan device, and
+`acacia-video-videotoolbox` arm64 macOS, iOS and visionOS;
+`BackendId::WebCodecs` has no implementation. Only tests call
+`install_backends`, so players and the editor decode with rav1d.
+
+## Invariants and decisions
+
+1. Exactly one terminal backend, last: `BackendRegistry::new` refuses
+   none, several, or one ahead of others. `Av1Backend` probes the media
+   only, so what it declines no device plays; the importer asks
+   `BackendRegistry::terminal` before preserving a source.
+2. Backend crates depend on this one, so the registry cannot name them.
+   `install_backends` runs once, before the first `default_registry`;
+   installing twice or late is an error, not a no-op.
+3. Forcing (`BackendPolicy::force`; `ACACIA_VIDEO_BACKEND` for
+   `default_registry`) removes the fallback: a forced backend that fails
+   is an error, never a quiet rav1d decode. Conformance runs force.
+4. Frames are 8-bit planar YUV 4:2:0 (`FramePayload::Yuv420Planar`);
+   `Av1Decoder` refuses any other bit depth or chroma layout. The GPU
+   converts colour; `VideoFrame::to_rgba8` serves CPU paths (editor
+   posters) from the same coefficients.
+5. Every backend runs its timestamps through `FrameTimeline`, and a seek
+   drops the frames that end before its target (`SeekLanding`).
+6. At most `DecodeBudget::MAX_DECODERS` decoders per `VideoState`, each
+   told a fixed thread count and reserved before opening; past the cap a
+   surface fails with the retryable `Capacity` category.
+7. Teardown never blocks: a dropped `StreamState` detaches an unfinished
+   worker, which keeps its lease until it exits; `worker::reap` joins it.
+8. Filesystem reads are denied by default. Roots come only from
+   `VideoFilesystemSettings` (the `video_filesystem` project setting) or
+   `VideoState::allow_filesystem_root`, never from the environment.
+9. A compile-time assertion in `src/lib.rs` holds the event, backend
+   capability and artifact versions equal to `VIDEO_MANAGED_ABI_V1`.
+10. On Linux `decode::av1::native` hides rav1d's `dav1d_*` symbols, so an
+    FFmpeg in the same process resolves its own libdav1d.
+
+## Dependencies
+
+- `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-events`,
+  `acacia-loader`, `acacia-binary` (baked settings); `ui` adds
+  `acacia-ui-mount`, `acacia-ui-paint`, `acacia-ui-layout`,
+  `acacia-ui-style`, `acacia-ui-api`, `acacia-api-desc`, `acacia-window`;
+  `audio` adds `acacia-audio`.
+- Never FFmpeg: `just deps copyleft` (`quality.engine-copyleft`) bans
+  `ffmpeg-next` from what a game ships. No other `acacia-video-*` crate
+  (a cycle).
+- Dependents: `acacia-runtime` (adds `VideoPlugin`, not with `server`),
+  `acacia` (re-exports it as `video`), the other `acacia-video-*` crates,
+  `acacia-dev-docs`, `acacia-acceptance`.
+
+## Features
+
+- `ui`, `audio` (default): the presenter; mixer routing and the audio
+  clock. `acacia-runtime` and `acacia` take the defaults; among the video
+  crates only `acacia-video-import` (`audio`) and `acacia-video-editor`'s
+  `world-view` (both) turn them on.
+- `authoring`: the data-only `authoring` module, for
+  `acacia-video-editor`, `acacia-video-import` and `acacia-dev-docs`.
+- `benchmarks`, `counter-benchmarks`: `workloads` and the examples
+  `benchmarks.toml` runs; the second adds a measuring global allocator.
+
+## Testing
+
+- `src/tests/` mirrors the modules; `src/tests/decode/av1` checks fixture
+  hashes against `src/decode/fixtures/manifest.json`, and
+  `src/tests/stream/stress_soak` runs `acacia-video-fixtures --large`.
+  `tests/installed_backends.rs` and `tests/late_backend_install.rs` are
+  binaries of their own because installation is process-wide.
+- `src/decode/fixtures/`: the WebM matrix, its rav1d `references` and
+  the importer's `author` media, written by `acacia-video-fixtures`, and
+  two committed MP4 clips in `contracts`.
+- Steps (no breadth step): `video.playback-core` after
+  `video.fixture-generator`; `video.packed-lifecycle`;
+  `isolation.video-featureless-lint`, `isolation.video-ui-only-lint`,
+  `isolation.video-audio-only-lint`; through other crates
+  `gpu.video-presentation`, `video.packaged-contract`,
+  `video.decode-conformance`. Benchmarks: the `video` set.
+
+## Entry points
+
+- `VideoPlugin`, which registers `VideoUiExtension`, `video_ui_bind_pump`
+  and the `video-playback` shutdown hook; `install_backends`.
+- Examples `release-workload`, `audio-sync-device`, `resource-soak`,
+  `decoder-shutdown`, `clip-allocations`.

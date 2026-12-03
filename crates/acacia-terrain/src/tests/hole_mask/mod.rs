@@ -32,7 +32,7 @@ fn new_mask_is_all_solid() {
 
 #[test]
 fn corner_vertices_round_trip() {
-    // 129 is the smallest spec-legal heightmap resolution, exercised
+    // 129 is the smallest legal heightmap resolution, exercised
     // here for the four corner vertices.
     let mut mask = HoleMask::new(129);
     for &(x, y) in &[(0u32, 0u32), (128, 0), (0, 128), (128, 128)] {

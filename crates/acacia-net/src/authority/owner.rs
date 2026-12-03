@@ -3,7 +3,7 @@
 //! `NetworkOwner` marks an entity as owned (predicted) by a specific
 //! connection. **Multiple entities may share a `NetworkOwner`** -- a
 //! player, their vehicle, and their pet can all be owned by the same
-//! connection simultaneously (Con 8 mitigation, spec ~line 614).
+//! connection simultaneously.
 //!
 //! `NetworkAuthorityScope` resolves coupled-authority cases when more than
 //! one entity shares prediction authority: which one owns the transform vs.

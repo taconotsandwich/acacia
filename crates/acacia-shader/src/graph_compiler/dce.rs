@@ -1,4 +1,4 @@
-//! Dead node elimination (spec §7.1 stage 4).
+//! Dead node elimination.
 //!
 //! A node affects the output only if there is a directed path from it to the
 //! master node. We compute that reachable set with a backward BFS from the

@@ -32,8 +32,8 @@ use acacia_rhi::{
 ///   normal computation reuses `sample_height_multitile`, which
 ///   indexes the slot map per fragment.
 /// - Binding 8 (hole-mask buffer) is the packed per-vertex hole bits
-///   the fragment shader reads to `discard` over hole cells (spec §3
-///   "Hole Mask" + §11 `TERRAIN_HOLES`). Fragment-only — the vertex
+///   the fragment shader reads to `discard` over hole cells
+///   (`TERRAIN_HOLES`). Fragment-only — the vertex
 ///   stage falls back to `frame.height_min` for hole vertices via
 ///   the existing collider sentinel, which keeps geometry stable
 ///   even when the discard path is skipped.
@@ -45,7 +45,7 @@ use acacia_rhi::{
 ///   passes it as a flat varying to the fragment, which uses it
 ///   instead of running the central-difference gradient. Vertex-only
 ///   visibility — the fragment reads the varying, not the texture
-///   directly. Spec §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`. In the
+///   directly (`TERRAIN_PRECOMPUTED_NORMALS`). In the
 ///   The render pass binds the per-tile normal texture decoded from
 ///   the tile payload.
 pub fn terrain_texture_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {

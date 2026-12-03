@@ -1,5 +1,4 @@
-//! Bindless texture array registry for GPU-driven multi-material batching
-//! (spec task #15).
+//! Bindless texture array registry for GPU-driven multi-material batching.
 //!
 //! Owns a single `binding_array<texture_2d<f32>>` plus one shared sampler on a
 //! dedicated bind group (group 3). The GPU-driven unlit pipeline's `BINDLESS`

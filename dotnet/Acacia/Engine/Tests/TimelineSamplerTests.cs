@@ -5,7 +5,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Sampler math + the formally verifiable properties enumerated in spec section 14:
+/// Sampler math + the formally verifiable properties:
 /// linear-clip sampling correctness, seek correctness (statelessness), and blend weight
 /// normalization. Stateful properties (marker fire timing, fired-set behavior) belong on the
 /// TimelinePlayer test suite and land alongside that class.
@@ -157,7 +157,7 @@ public class TimelineSamplerTests
     }
 
     // ---------------------------------------------------------------------
-    // Crossfade blends -- spec section 5.2 verifiable properties
+    // Crossfade blends -- verifiable properties
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -198,7 +198,7 @@ public class TimelineSamplerTests
     }
 
     // ---------------------------------------------------------------------
-    // Spec section 14 -- formally verifiable property: seek correctness
+    // Formally verifiable property: seek correctness
     // ---------------------------------------------------------------------
     //
     // Statelessness means asking the sampler the same question twice at the same time
@@ -229,7 +229,7 @@ public class TimelineSamplerTests
     }
 
     // ---------------------------------------------------------------------
-    // Spec section 14 -- linear clip sampling correctness (via Curve)
+    // Linear clip sampling correctness (via Curve)
     // ---------------------------------------------------------------------
     //
     // Sampler integrates with Curve: at t=start it returns v0, at t=end

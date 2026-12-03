@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-# W7: this crate keeps the `rlib` surface for workspace consumers, while
+# This crate keeps the `rlib` surface for workspace consumers, while
 # `acacia-net-cdylib` owns the stable-load C ABI surface under the
 # `acacia_net` filename (`libacacia_net.so`/`libacacia_net.dylib`/`acacia_net.dll`).
 [lib]
@@ -43,9 +43,6 @@ script-bridge = ["script-replication", "interest"]
 # Native managed hosts additionally expose the authenticated QUIC entrypoints.
 ffi-quic = ["script-bridge", "quic"]
 
-# W7: workspace-wide `server` feature gate. See the design notes
-# Build and Deployment section. Server builds elide client-only paths
-# (rendering, audio, UI, etc.) via `#[cfg(not(feature = "server"))]`.
 # acacia-net itself is server-side primary so the feature is a no-op
 # here today; we declare it so the workspace propagation works.
 server = []

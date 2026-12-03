@@ -44,7 +44,7 @@ struct CullParamsGpu {
 
 const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 176);
 
-/// Configuration for the multi-batch GPU-driven cull variant (spec task #5).
+/// Configuration for the multi-batch GPU-driven cull variant.
 ///
 /// When [`GpuCullFeature::multi_batch`] is `Some(this)`, the `indirect_args`
 /// buffer is an `array<DrawIndexedIndirectArgs>` of `batch_count` entries (one
@@ -61,7 +61,7 @@ pub struct MultiBatchCull {
     pub max_per_batch: u32,
 }
 
-/// Configuration for the two-phase HiZ occlusion cull (spec task #14).
+/// Configuration for the two-phase HiZ occlusion cull.
 ///
 /// When [`GpuCullFeature::two_phase`] is `Some(this)`, the feature additionally
 /// produces a `rejected_indices` storage buffer and can compile the two
@@ -157,15 +157,15 @@ pub struct GpuCullFeature {
     /// is performed regardless of whether the HiZ pyramid is available.
     pub hiz_enabled: bool,
 
-    /// Opt-in multi-batch routing (spec task #5). `None` (the default) builds
-    /// the single-batch #4 variant: one `DrawIndexedIndirectArgs` record and
+    /// Opt-in multi-batch routing. `None` (the default) builds
+    /// the single-batch variant: one `DrawIndexedIndirectArgs` record and
     /// the `cs_main` path that appends to one visible list. `Some` compiles the
     /// shader with `MULTI_BATCH`, sizes `indirect_args` as a `batch_count`-entry
     /// array, and routes each instance to batch `mesh_id`.
     pub multi_batch: Option<MultiBatchCull>,
 
-    /// Opt-in two-phase HiZ occlusion cull (spec task #14). `None` (the
-    /// default) leaves the single-phase #3-#5 behaviour byte-identical. `Some`
+    /// Opt-in two-phase HiZ occlusion cull. `None` (the
+    /// default) leaves the single-phase behaviour byte-identical. `Some`
     /// additionally produces a `rejected_indices` buffer and enables the
     /// `cs_phase1` / `cs_phase2` entry points so a falsely-occluded instance is
     /// recovered the same frame instead of after a one-frame lag. See
@@ -292,7 +292,7 @@ impl RenderFeature for GpuCullFeature {
             b.read_buffer("instance_data");
             // COPY_SRC is included so the `indirect_args.instance_count`
             // field can be read back from the GPU for parity tests against
-            // the CPU reference culling implementation (spec property #7).
+            // the CPU reference culling implementation.
             // COPY_DST is required because the execute closure resets the args
             // to zero via `queue.write_buffer` before the atomicAdd compaction;
             // without it, running this pass through the render graph (as the

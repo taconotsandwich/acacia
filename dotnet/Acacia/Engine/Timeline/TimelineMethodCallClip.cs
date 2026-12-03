@@ -4,9 +4,6 @@ namespace Acacia.Engine.Timeline;
 /// Method-call clip: at <see cref="TimelineClip.StartTime"/> the binder fires the named
 /// <c>void</c> method on the named component of the target entity. Duration is always zero.
 /// </summary>
-/// <remarks>
-/// Spec: the design notes section 4.3.
-/// </remarks>
 public sealed class TimelineMethodCallClip : TimelineClip
 {
     /// <summary>Component type name to look up on the target entity at fire time.</summary>

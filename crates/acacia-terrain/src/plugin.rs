@@ -1,23 +1,21 @@
 //! Plugin wiring for the terrain runtime.
 //!
-//! Spec the design notes §4 ("ECS Integration") and §6 ("Streaming").
-//!
 //! [`TerrainPlugin3D`] is the data + simulation half of the engine
 //! integration. It is responsible for:
 //!
 //! - registering the [`Terrain3D`], [`TerrainStreamingSource`], [`TerrainTile`],
 //!   [`TerrainCollider`], and [`Collider3D`] components so scene-loaded
 //!   entities can carry them and the collider-sync system can attach a
-//!   Rapier heightfield even when `PhysicsPlugin3D` is omitted (spec §4
-//!   table makes `PhysicsPlugin3D` a soft dep);
+//!   Rapier heightfield even when `PhysicsPlugin3D` is omitted
+//!   (`PhysicsPlugin3D` is a soft dep);
 //! - registering [`TileDataLoader`] with the shared
 //!   [`AssetServer`] so the asset pipeline can resolve baked
 //!   `*.terrain-tile` imports;
 //! - scheduling [`terrain_streaming_system`] (camera-driven tile
 //!   load/unload) and [`sync_terrain_colliders_system`] (Rapier
-//!   heightfield insert/remove) in [`Phase::EarlyUpdate`], per spec
-//!   §4 "Phase Placement". `TerrainUploadSystem` and
-//!   `TerrainClipmapSystem` land in `PreRender` with the render slice.
+//!   heightfield insert/remove) in [`Phase::EarlyUpdate`].
+//!   `TerrainUploadSystem` and `TerrainClipmapSystem` land in `PreRender`
+//!   with the render slice.
 //!
 //! The GPU half (render passes, debug LOD overlay) lives in
 //! `TerrainRenderPlugin3D`, which lands in the render slice.
@@ -99,7 +97,7 @@ impl Plugin for TerrainPlugin3D {
             // `ColliderProps3D` is owned by `PhysicsPlugin3D`
             // but `register_component` is idempotent, and the terrain
             // collider sync system writes both onto each tile entity
-            // when its state becomes `Active` (per spec §7 `[physics]`).
+            // when its state becomes `Active`.
             // Registering here keeps tests + plugin-less embeddings
             // working when `PhysicsPlugin3D` is absent.
             app.world.register_component::<ColliderProps3D>("ColliderProps3D");
@@ -138,7 +136,7 @@ impl Plugin for TerrainPlugin3D {
             app.add_resource(TerrainGpuReleaseQueue::default());
         }
 
-        // Spec §4 "Phase Placement" pins both systems to `EarlyUpdate`
+        // Both systems are pinned to `EarlyUpdate`
         // so the rest of the frame (FixedUpdate physics, PreRender
         // upload/clipmap, Render passes) sees a fully-resolved tile
         // residency state. Insertion order within a phase is preserved

@@ -1,0 +1,132 @@
+# acacia-app
+
+The application shell over the ECS: `App` with its world and schedule,
+plugins and plugin groups, the clock table, frame demand, the settings
+pipeline, exit and shutdown, application signals, native plugin loading,
+and the optional console and profiler plugins.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `App`, the builder that adds plugins, systems, resources, events,
+  settings providers and shutdown hooks, and runs frames on its
+  `Schedule`.
+- Owns `Plugin`, `PluginGroup` and the groups `MinimalPlugins`,
+  `DefaultPlugins` and `ServerPlugins`.
+- Owns `Time` and its clocks (`ClockId`, `ClockState`, `ClockError`) and
+  `ControlledClock` for a host that fixes the frame delta.
+- Owns `FrameDemand` and `FrameWork`, the update and render demand a
+  host loop reads to decide whether to run a frame.
+- Owns the settings pipeline: `SettingsProvider`, `SettingsRegistry`,
+  `SettingsScope`, the scan and load functions and, with `authoring`, the
+  schema types the editor's settings UI reads.
+- Owns the engine's own settings: `PlayerConfig`, `TagSettings`,
+  `RenderLayerSettings`, `CollisionSettings` and `ZoneLayerSettings`.
+- Owns `AppExit`, the shutdown hooks, `ApplicationFocus` and the
+  `ApplicationSignalCursor` that turns focus and exit into edges.
+- Holds no domain logic; render, input, audio and the rest arrive as
+  plugins from other crates.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `app` | `App`; `src/app/builder.rs`, `src/app/runtime.rs` (frames, `TickPanic`), `src/app/exit.rs`, `src/app/shutdown.rs`, `src/app/signals.rs`, `src/app/native_plugins.rs` |
+| `plugin` | `Plugin`, `PluginGroup` |
+| `time` | `Time`, `ClockId`, `ClockState`, `ClockError` |
+| `controlled_clock` | `ControlledClock` |
+| `frame_demand` | `FrameDemand`, `FrameWork` |
+| `settings` | Provider trait, registry, schema; file scan in `src/settings/files.rs`, apply in `src/settings/load.rs`, declaration order in `src/settings/order.rs` |
+| `player_config` | `PlayerConfig`, `FrameUpdateMode`, `FrameRenderMode`, window and colour options |
+| `layer_settings`, `tag_settings` | Layer, collision and tag settings |
+| `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |
+| `profiler_plugin` (`profiler`) | `ProfilerPlugin`, `ProfilerConfigRes`, `ProfilerStateRes` |
+
+## Key types
+
+- `App`: public `world` and `schedule`. `update` runs one full frame;
+  `run_frame` runs the update or render half; `end_unrendered_frame`
+  closes a frame whose render half is skipped; the guarded variants turn
+  a system panic into `TickPanic`. `build_schedule` builds a schedule
+  for an existing world.
+- `Time`: a clock table whose first two entries are the built-in game
+  and real clocks; custom clocks step with the same raw delta at their
+  own scale.
+- `FrameDemand`: shared atomic state; `take_work` consumes pending
+  requests and a due timed frame, and continuous modes always yield
+  work. `waker` and `set_waker` wake a sleeping host loop.
+- `SettingsProvider`: a resource with a `KEY`, a `SCOPE` (project,
+  player or user) and a decoder from a value table; `prepare_apply`
+  validates before anything is written.
+
+## Flow
+
+`App::new` creates the world with `FrameDemand`, the engine event queue
+and the application events. The host adds plugin groups and plugins, each
+of which registers systems and resources. Settings load with
+`load_all_settings` from the project's settings directories. Each frame,
+`run_frame` begins the event queue frame and runs the schedule; the time
+system in `EarlyUpdate` advances `Time` unless the host already advanced
+it; then focus and exit edges are published as events. On exit the host
+calls `shutdown`.
+
+## Invariants and decisions
+
+1. The real clock is always unpaused at scale 1 and cannot be removed;
+   only custom clocks can be removed. Scales must be finite and
+   non-negative.
+2. A host that calls `advance_before_schedule` sets the frame delta
+   itself, and the schedule's time update then leaves it alone; without
+   `std` time advances only that way.
+3. Settings load all or nothing: every table is matched to a provider of
+   the same scope and prepared first, and nothing is applied if any
+   step fails. A duplicate provider key panics at registration.
+4. The first `AppExit` request sets the exit code; later requests leave
+   it. The signal cursor reports quit once, and a focus loss before it.
+5. Shutdown hooks run once in reverse registration order, each under
+   `catch_unwind`; failures are collected, and the result is cached for
+   later calls.
+6. `ConsolePlugin` drains at most a batch per frame and replaces any
+   overflow with one warning entry.
+7. Native plugins load in-process and are trusted like project scripts;
+   the scripting host is told through `PluginLibraryNotifier`, a pair of
+   C function pointers, because this crate does not depend on it.
+
+## Dependencies
+
+- Workspace: `acacia-binary`, `acacia-core`, `acacia-ecs`,
+  `acacia-events` (with `ecs`); `acacia-paths` with `std`;
+  `acacia-console`, `acacia-profiler` and `acacia-dylib` by feature.
+  External: `serde`, `thiserror`, `tracing`; `toml` with `authoring`;
+  `web-time` and `web-sys` on `wasm32`.
+- `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
+  keeps `acacia-editor`, `acacia-editor-host` and `acacia-editor-app` out
+  of this crate's dependency closure.
+- Dependents: over a hundred crates, most runtime plugins, the editor
+  and the tools.
+
+## Features
+
+- `std` (default): file settings, wall-clock time, guarded frames.
+- `authoring`: authored settings files and schema types, with `toml`.
+- `console`: `ConsolePlugin`. `profiler`, `profiler-gpu`,
+  `profiler-tracy`, `profiler-tracy-gpu`: `ProfilerPlugin` and the
+  matching `acacia-profiler` and `acacia-ecs` features.
+- `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`.
+- `native-plugin-dylib`, `native-plugin-embedded`, `hot-reload`: native
+  plugin loading through `acacia-dylib`, off `wasm32`.
+
+## Testing
+
+- `src/tests/`: `app` (frames, exit, shutdown, signals, native plugins),
+  `time`, `frame_demand`, `settings`, `player_config`,
+  `layer_settings`, `tag_settings.rs`, `plugin_group_tests`,
+  `console_plugin` and `profiler_plugin`.
+- `breadth.acacia-app` runs the default features.
+
+## Entry points
+
+- `App::new`, `App::add_plugins`, `App::update`, `App::shutdown`.
+- `DefaultPlugins`, `MinimalPlugins`, `ServerPlugins`.
+- `load_all_settings` and `FrameDemand::take_work`.

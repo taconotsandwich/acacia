@@ -4,13 +4,13 @@ namespace Acacia.Engine.Timeline;
 /// <summary>
 /// A time-bounded segment on a <see cref="TimelineTrack"/>. Carries shared timing and blend
 /// metadata; track-specific payload (curves, audio handles, method targets) is attached by the
-/// concrete clip subtype introduced when binders land (see the design notes section 6 codegen).
+/// concrete clip subtype introduced when binders land.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Spec: the design notes section 5.1. Reuses <see cref="Ease"/> from
-/// <c>Acacia.Engine</c> rather than introducing a parallel <c>EaseKind</c> enum --
-/// the existing easing set covers every curve the spec mentions and the rest of the engine.
+/// Reuses <see cref="Ease"/> from <c>Acacia.Engine</c> rather than introducing a parallel
+/// <c>EaseKind</c> enum -- the existing easing set covers every curve timelines use and the
+/// rest of the engine.
 /// </para>
 /// <para>
 /// <see cref="StartTime"/> and <see cref="Duration"/> are construction-time invariants; the
@@ -21,8 +21,8 @@ namespace Acacia.Engine.Timeline;
 public class TimelineClip
 {
     /// <summary>
-    /// Construct a clip with its immutable timing boundaries. Defaults match the spec
-    /// (speed = 1, blends at 0 with linear curves, no extrapolation).
+    /// Construct a clip with its immutable timing boundaries. Defaults: speed = 1, blends at 0
+    /// with linear curves, no extrapolation.
     /// </summary>
     public TimelineClip(TimelineClipId id, float startTime, float duration)
     {
@@ -44,7 +44,7 @@ public class TimelineClip
 
     /// <summary>
     /// Duration in seconds. Zero is permitted for instantaneous events (method-call tracks);
-    /// on value tracks a zero-duration clip is a build-time warning (see spec section 5.4).
+    /// on value tracks a zero-duration clip is a build-time warning.
     /// </summary>
     public float Duration { get; }
 

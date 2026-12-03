@@ -247,8 +247,8 @@ fn rasterize_surface(
             continue;
         }
         let normal = normal_raw / normal_len;
-        // Slope check. Spec section 4: "slopes steeper than `max_slope` are
-        // non-walkable" -- one-sided, only upward-facing triangles qualify.
+        // Slope check: slopes steeper than `max_slope` are
+        // non-walkable -- one-sided, only upward-facing triangles qualify.
         // When `two_sided_surfaces` is enabled we fall back to the Recast
         // behavior that accepts either orientation via `normal.y.abs()`.
         let walkable_slope = if settings.two_sided_surfaces {

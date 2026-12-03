@@ -83,7 +83,7 @@ fn toml_format_matches_spec() {
 }
 
 // ---------------------------------------------------------------------------
-// Batch 2 phase gate tests
+// Batch 2 tests
 // ---------------------------------------------------------------------------
 
 /// Build a node file with 20 entities, save it, parse the TOML back, collect all

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-// W7: top-level AcaciaScript. Previously the test nested this inside
+// Top-level AcaciaScript. Previously the test nested this inside
 // `MarshalHelperTests` and got away with it because the SG was not being
 // run against the test assembly; the test csproj now references the SG as
 // an Analyzer (matching Acacia.Engine.csproj), which surfaces ACACIA005

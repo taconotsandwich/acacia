@@ -1,5 +1,5 @@
 //! Project-level navigation configuration loaded from `acacia.toml`
-//! (`[navigation]` table). Mirrors the layout documented in spec section 9.
+//! (`[navigation]` table).
 
 #[cfg(any(feature = "authoring", test))]
 use acacia_app::AuthoringSettingsProvider;

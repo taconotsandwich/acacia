@@ -5,8 +5,6 @@
 //! engine-integration primitives). Game-layer concepts (replication,
 //! prediction, interest, authority, rpc) live in sibling modules behind
 //! Cargo features and are not visible from here.
-//!
-//! Layout matches the design notes Architecture section.
 
 pub mod auth;
 pub mod channel;

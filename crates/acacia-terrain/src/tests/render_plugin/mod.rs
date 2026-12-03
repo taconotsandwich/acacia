@@ -67,7 +67,7 @@ fn plugin_default_debug_settings_have_lod_overlay_off() {
 
 #[test]
 fn plugin_installs_default_render_settings() {
-    // Spec §5 / §11 defaults: triplanar off, threshold 0.5,
+    // Defaults: triplanar off, threshold 0.5,
     // sharpness 4.0, DEBUG_LOD overlay off. `TerrainRenderPlugin3D`
     // is the install site so the runtime always sees a resource;
     // the draw loop's `unwrap_or_default()` is the belt-and-braces

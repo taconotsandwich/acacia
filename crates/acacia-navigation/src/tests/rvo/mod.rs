@@ -8,7 +8,7 @@ fn priority_share_equal_priorities_returns_half() {
 
 #[test]
 fn priority_share_high_importance_self_gets_permissive_plane() {
-    // Spec §7: priority 0 = "barely adjusts its velocity"; priority 99
+    // Priority 0 = "barely adjusts its velocity"; priority 99
     // = adjusts the most. The ORCA half-plane is more permissive when
     // `share` is high (the plane offset is pushed further along the
     // avoidance direction). With `share = priority_other / (sum)`, the

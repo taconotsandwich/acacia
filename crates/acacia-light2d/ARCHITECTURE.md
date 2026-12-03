@@ -1,0 +1,121 @@
+# acacia-light2d
+
+Optional 2D lighting: point, directional and ambient lights, polygon
+shadow casters, the per-output light upload, the compute pass that builds
+a 1D shadow map per shadowed light, and the fullscreen pass that lights
+the sprites `acacia-render2d` draws.
+
+Package: `acacia-lighting2d`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the components `PointLight2D` (radius and falloff),
+  `DirectionalLight2D`, `AmbientLight2D` and `ShadowCaster2D` (a closed
+  polygon in local space), with their node descriptors.
+- Owns the resources `LightActive2D`, `LightViewport2D`,
+  `ShadowPreparedFrame`, `LightBuffer2D` and `ShadowMap2D`.
+- Collects shadow-caster edges once per frame and gives each shadowed
+  point light a slot and an edge range (`prepare_shadow_frame`).
+- Uploads the lights an output sees (`prepare_lights_2d`).
+- Draws the shadow map (`ShadowRenderFeature2D`) and the lighting
+  composite (`LightRenderFeature2D`).
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs` | `LightPlugin2D`, `add_light2d_render_features` |
+| `components` | The light and caster components, `LightActive2D`, `LightViewport2D` |
+| `node_descriptors` | Node descriptors; the colour and direction key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
+| `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
+| `shadow`, `shadow_pass` | `prepare_shadow_frame` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
+| `render_feature` | `LightRenderFeature2D`; its pipeline cache (`src/render_feature/resources.rs`) |
+| `shader_package`, `shader_registry` | Baked shader lookup; `VARIANT_SETS`, with `shader-authoring` |
+
+## Key types
+
+- `LightPlugin2D`: registers the components and descriptors, inserts the
+  resources, schedules `prepare_shadow_frame` in `PreRender`, creates the
+  GPU resources when a `GpuDevice` exists, and adds the light pass to a
+  `RenderPipeline` it finds.
+- `LightViewport2D`: the camera's world rectangle and viewport, used to
+  cull point lights and to rebuild world positions in the shader.
+- `GpuLight2D`: the 64-byte light record; the point light's falloff and
+  shadow slot ride in `spot_angles`.
+- `LightRenderFeature2D` (`acacia::light2d`): reads `sprite_color`,
+  `sprite_normal` and `shadow_map_2d` and writes its target, `ldr` when
+  the pipeline has `acacia::composite` or `acacia::tonemap`, else the
+  frame output.
+- `ShadowRenderFeature2D` (`acacia::light2d::shadow`): writes
+  `SHADOW_MAP_2D_NAME`, an `R32Float` texture of `SHADOW_ANGLE_SAMPLES`
+  angles by `SHADOW_LIGHT_SLOTS` lights holding the nearest occluder
+  distance.
+
+## Flow
+
+1. `PreRender`: `prepare_shadow_frame` turns every caster into world
+   edges and assigns shadow slots.
+2. Per output, `acacia-render2d` writes `LightViewport2D` and calls
+   `prepare_lights_2d`, which uploads ambient, directional and visible
+   point lights into `LightBuffer2D`.
+3. The sprite feature builds `ShadowRenderFeature2D` when it draws lit
+   sprites; a lit `Camera2D` layer draws colour and normals.
+4. The `light2d` pass lights the sprites into the target, over the
+   camera's background when the camera clears.
+
+## Invariants and decisions
+
+1. Lighting is opt-in: nothing changes until a game or package adds
+   `LightPlugin2D`. `LightActive2D` tells `acacia-render2d` to draw
+   normals, and the light pass adds nothing to a graph without
+   `sprite_color` and `sprite_normal`.
+2. This crate does not depend on `acacia-render2d`: it owns
+   `LightViewport2D` and seeds its default, and `acacia-render2d`, which
+   owns `Camera2D`, writes it.
+3. A point light uploads only if its radius circle meets the viewport,
+   so an off-screen light's shadow is culled with it. Without a viewport
+   (a 3D camera's world sprites) every point light uploads.
+4. At most `MAX_LIGHTS_2D` lights upload per output. At most
+   `SHADOW_LIGHT_SOFT_CAP` point lights get a shadow slot, taken in
+   entity order among lights whose bounds touch an edge; the edge list
+   stops at `MAX_SHADOW_EDGES_2D`, so every range stays inside the GPU
+   buffer. Other lights upload slot -1 and cast no shadow.
+5. Shaders come from the baked `ShaderVariantCache`. A missing package,
+   resource or device makes a pass warn and skip, never panic.
+6. Descriptor keys stay in the `acacia.render2d.*` namespace, since
+   authored node files carry them.
+
+## Dependencies
+
+- `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-shader`,
+  `acacia-ecs`, `acacia-app`, `acacia-node`, `acacia-api-desc`,
+  `acacia-binary`, `acacia-core`; `acacia-wgsl-minify` in `build.rs`.
+- Dependents: `acacia-render2d` (`lighting-2d`), `acacia-runtime`,
+  `acacia-lighting2d-ffi`, `acacia-lighting2d-shader-aot`,
+  `acacia-rendering3d-shader-aot`, `acacia-terrain2d-shader-aot`,
+  `acacia-editor-manifest`, `acacia-build`, `acacia`,
+  `acacia-acceptance`.
+
+## Features
+
+- `authoring`: node authoring in `acacia-api-desc`, `acacia-binary` and
+  `acacia-node`.
+- `shader-authoring`: `shader_registry`, for
+  `acacia-lighting2d-shader-aot`.
+
+## Testing
+
+- `src/tests/` mirrors the modules. `tests/integration/`: `plugin`
+  (registration, round trips, GPU bootstrap) and `shader_compile`
+  (`shader-authoring`).
+- Steps: `breadth.acacia-light2d` (GPU adapter),
+  `breadth.acacia-light2d.shader`, `gpu.light2d-plugin`,
+  `gpu.light-draw-resources`.
+
+## Entry points
+
+- `LightPlugin2D`, added by `acacia-runtime` for the `acacia-lighting2d`
+  package and by `acacia-editor-manifest`.
+- `add_light2d_render_features`, called by `acacia-render2d`'s
+  `InterleavedCamera2DPlugin`.
+- `prepare_lights_2d`, called by `acacia-render2d` per output.

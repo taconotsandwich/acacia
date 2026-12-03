@@ -1,7 +1,7 @@
 use std::{ffi::OsString, path::PathBuf};
 
 use acacia_validation::EvidenceMergeMode;
-use clap::{Args, Parser, Subcommand, ValueEnum, builder::TypedValueParser};
+use clap::{Parser, Subcommand, ValueEnum, builder::TypedValueParser};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum ValidationCommand {
@@ -22,18 +22,6 @@ pub(super) enum ValidationCommand {
         mode: EvidenceMergeMode,
         report_only: bool,
     },
-    SpecDiff {
-        repository: PathBuf,
-        from: String,
-        target: SpecTarget,
-        report_only: bool,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum SpecTarget {
-    Revision(String),
-    Worktree(PathBuf),
 }
 
 impl ValidationCommand {
@@ -42,7 +30,6 @@ impl ValidationCommand {
             Self::CheckStructure { .. } => "check-structure",
             Self::Run { .. } => "run",
             Self::Merge { .. } => "merge",
-            Self::SpecDiff { .. } => "spec-diff",
         }
     }
 
@@ -50,8 +37,7 @@ impl ValidationCommand {
         match self {
             Self::CheckStructure { report_only, .. }
             | Self::Run { report_only, .. }
-            | Self::Merge { report_only, .. }
-            | Self::SpecDiff { report_only, .. } => *report_only,
+            | Self::Merge { report_only, .. } => *report_only,
         }
     }
 }
@@ -64,7 +50,7 @@ pub(super) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Validati
 #[command(
     name = "validation",
     version,
-    about = "Gate the validation catalog, its evidence, and specification drift.",
+    about = "Gate the validation catalog and its evidence.",
     disable_help_subcommand = true,
     color = clap::ColorChoice::Never
 )]
@@ -117,35 +103,6 @@ enum ParsedCommand {
         #[arg(long)]
         report_only: bool,
     },
-    /// Report specification candidates that changed since a revision.
-    SpecDiff(SpecDiffArgs),
-}
-
-#[derive(Debug, Args)]
-struct SpecDiffArgs {
-    /// Repository holding the specification candidates.
-    #[arg(long, value_name = "path", value_parser = path_value())]
-    repository: PathBuf,
-    /// Revision the comparison starts from.
-    #[arg(long, value_name = "revision", value_parser = text_value)]
-    from: String,
-    #[command(flatten)]
-    target: ParsedSpecTarget,
-    /// Report the verdict without failing the gate.
-    #[arg(long)]
-    report_only: bool,
-}
-
-// The group makes clap require exactly one of the two targets.
-#[derive(Debug, Args)]
-#[group(required = true, multiple = false)]
-struct ParsedSpecTarget {
-    /// Revision to compare against.
-    #[arg(long, value_name = "revision", value_parser = text_value)]
-    to: Option<String>,
-    /// Worktree to compare against.
-    #[arg(long, value_name = "path", value_parser = path_value())]
-    worktree: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -188,22 +145,6 @@ impl From<ParsedCommand> for ValidationCommand {
                 mode: mode.into(),
                 report_only,
             },
-            ParsedCommand::SpecDiff(arguments) => Self::SpecDiff {
-                repository: arguments.repository,
-                from: arguments.from,
-                target: arguments.target.into(),
-                report_only: arguments.report_only,
-            },
-        }
-    }
-}
-
-impl From<ParsedSpecTarget> for SpecTarget {
-    fn from(target: ParsedSpecTarget) -> Self {
-        match (target.to, target.worktree) {
-            (Some(revision), None) => Self::Revision(revision),
-            (None, Some(path)) => Self::Worktree(path),
-            _ => unreachable!("the clap group admits exactly one spec-diff target"),
         }
     }
 }

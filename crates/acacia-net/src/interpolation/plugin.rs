@@ -47,8 +47,8 @@ type BufferInstaller = Box<dyn FnOnce(&mut App) + Send>;
 
 /// Plugin builder. Add via `app.add_plugin(plugin)` after `NetPlugin`.
 ///
-/// Default [`InterpolationConfig`] is the spec defaults (`delay = 1`,
-/// `cap = 6`). Override via [`Self::config`].
+/// Default [`InterpolationConfig`] is `delay = 1`, `cap = 6`. Override
+/// via [`Self::config`].
 pub struct InterpolationPlugin {
     config: InterpolationConfig,
     types: Mutex<Vec<InterpolatedTypeRecord>>,
@@ -58,7 +58,7 @@ pub struct InterpolationPlugin {
 }
 
 impl InterpolationPlugin {
-    /// Construct with spec-default tuning. Use [`Self::config`] or
+    /// Construct with default tuning. Use [`Self::config`] or
     /// [`Self::interpolate`] to adjust before `add_plugin`.
     pub fn new() -> Self {
         Self {

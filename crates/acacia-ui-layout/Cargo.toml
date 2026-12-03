@@ -5,8 +5,6 @@ edition = "2024"
 publish = false
 
 [features]
-# W7: workspace-wide `server` feature gate. See
-# the design notes (ServerPlugins exclusion list).
 default = []
 server = []
 

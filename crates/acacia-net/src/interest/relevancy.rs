@@ -43,7 +43,7 @@ pub type RelevancyPredicate = Arc<dyn Fn(&World, Entity, ConnectionId) -> bool +
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TeamId(pub u32);
 
-/// Per-entity network relevancy policy (spec §Interest, line 591).
+/// Per-entity network relevancy policy.
 ///
 /// Entities carry at most one `NetworkRelevancy` value (stored in the
 /// [`RelevancyRules`] table, or directly via
@@ -76,7 +76,7 @@ pub enum NetworkRelevancy {
     /// modify world state and must be `Send + Sync` (may be called from a
     /// LateUpdate system).
     ///
-    /// `Arc<dyn Fn>` is non-negotiable per spec §Interest.
+    /// `Arc<dyn Fn>` is non-negotiable.
     Custom(RelevancyPredicate),
 }
 

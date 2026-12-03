@@ -36,7 +36,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
             return;
         };
         // Tilemaps honour only their transform position (rotation/scale
-        // are out of scope per the 2D spec). Hit-testing is
+        // are out of scope). Hit-testing is
         // cell-precise: only an occupied tile cell counts, so a
         // higher-layer map's empty cells fall through to whatever
         // renders beneath them.

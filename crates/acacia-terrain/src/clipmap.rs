@@ -1,7 +1,6 @@
 //! Clipmap LOD geometry tables and grid-snapping math.
 //!
-//! Spec the design notes section 5 ("Geometry and Rendering"). The
-//! terrain renderer draws concentric square *rings* of grid geometry
+//! The terrain renderer draws concentric square *rings* of grid geometry
 //! centred on the camera, each ring at twice the cell spacing (and
 //! hence half the resolution) of the ring inside it. The innermost
 //! level (LOD 0) is a filled grid; every outer level is a hollow ring
@@ -20,7 +19,7 @@
 //! GPU upload, instance buffer allocation, and the render passes
 //! themselves land with slice 5.
 //!
-//! # Phase Gate properties verified here
+//! # Properties verified here
 //!
 //! 1. **Clipmap ring LOD is monotonically coarser with distance**:
 //!    `ring[i].scale < ring[i+1].scale` for every adjacent pair.
@@ -37,8 +36,7 @@ use crate::MAX_CLIPMAP_LEVELS;
 
 /// Per-ring transform data uploaded to the GPU as instance data.
 ///
-/// Fields mirror the spec table at sec 5 ("Shared Grid Mesh"). The
-/// heightmap UV fields default to a unit mapping until the streaming
+/// The heightmap UV fields default to a unit mapping until the streaming
 /// system populates them with the actual tile-texture-array slot in a
 /// later slice.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -86,7 +84,7 @@ pub struct ClipmapState {
 /// Each ring `i`:
 /// - Has `cell_scale = finest_cell_size * 2^i`
 /// - Is centred on the camera, with its corner snapped to its own
-///   texel grid (spec's "grid snapping" — line 436)
+///   texel grid (grid snapping)
 /// - Has lod_level = i
 ///
 /// Returns an empty state for `levels == 0` or `base_resolution == 0`.
@@ -147,8 +145,8 @@ pub fn compute_clipmap_state(
 /// `base_resolution × base_resolution` ring grid, starting at
 /// `ring.world_offset` (corner of the ring) and stepping by
 /// `ring.cell_scale`. Returns an empty `Vec` when `base_resolution`
-/// is zero. Used by the spec's "clipmap geometry snapshot"
-/// regression test (§15 Phase Gate); the GPU vertex shader produces
+/// is zero. Used by the "clipmap geometry snapshot"
+/// regression test; the GPU vertex shader produces
 /// the same positions from `world_offset + (vertex_xy * cell_scale)`.
 pub fn ring_vertex_positions(ring: &ClipmapRingInstance, base_resolution: u32) -> Vec<Vec2> {
     if base_resolution == 0 {
@@ -171,7 +169,7 @@ pub fn ring_vertex_positions(ring: &ClipmapRingInstance, base_resolution: u32) -
 ///
 /// `snapped = floor(value / step) * step`
 ///
-/// This is the spec's grid-snap formula (sec 5 line 436). For any
+/// This is the grid-snap formula. For any
 /// finite `value` and positive `step`, the result is divisible by
 /// `step` within `f32::EPSILON * step` worth of floating-point noise.
 /// Returns `0.0` for non-finite or non-positive `step`.

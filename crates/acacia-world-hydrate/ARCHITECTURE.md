@@ -1,0 +1,75 @@
+# acacia-world-hydrate
+
+Loads imported mesh and material artifacts straight into a live `World`,
+for editor-time worlds that have no built runtime catalog.
+
+Package: `acacia-rendering3d`. Zone: tooling.
+
+## Responsibilities
+
+- Fills the `MeshFilter3D` and `MeshRenderer3D` references of a world
+  from import-store artifacts the caller resolves, so a fresh project's
+  imported geometry draws before anything is packaged.
+- Reloads and unloads meshes and their LOD subassets when imports change
+  or disappear, and removes the materials it inserted.
+- Reads no files and knows no import store: every byte comes through a
+  caller-supplied `resolve` closure.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `mesh` | `hydrate_mesh_assets`, `rehydrate_mesh_assets`, `remove_mesh_assets`: mesh handles and their LOD subassets |
+| `material` | `hydrate_material_assets` and `clear_direct_hydrated_material_assets`: materials routed by their `type` header into the `MaterialStore`, then their textures |
+
+## Key types
+
+None.
+
+## Flow
+
+1. `hydrate_mesh_assets` decodes each unloaded `MeshFilter3D` mesh with
+   `MeshLoader`, sets the handle loaded and rebuilds `lod_meshes` from the
+   LOD subassets, falling back to LOD geometry embedded in the base.
+2. `hydrate_material_assets` reads each `MeshRenderer3D` material missing
+   from the `MaterialStore`, picks `PbrMaterialLoader`,
+   `StylizedMaterialLoader` or the unlit `MaterialLoader` from the
+   artifact's `type` key, inserts it, and loads its texture dependencies
+   through `resolve_texture`.
+
+## Invariants and decisions
+
+1. Inactive entities hydrate too (`IncludeInactive`), so enabling one
+   later needs no second pass.
+2. Textures load onto the exact handles the material holds, since each
+   loader makes its own handle per slot; bytes decode once per id. A
+   missing or undecodable texture leaves the handle unloaded, and the
+   renderer keeps its white fallback.
+3. Materials already in the store are left untouched, and a
+   `DirectHydratedMaterialIds` resource records which ids this crate
+   inserted, so clearing them never removes materials a program inserted
+   itself.
+4. The interactive viewport and the offscreen screenshot renderer both
+   hydrate here, so a screenshot shows what the viewport draws.
+
+## Dependencies
+
+- `acacia-render3d` (`MeshFilter3D`, `MeshRenderer3D`), `acacia-mesh`,
+  `acacia-material`, `acacia-image`, `acacia-loader` (with `lz4` and
+  `zstd`), `acacia-binary`, `acacia-ecs`, `acacia-core`.
+- Dependents: `acacia-rendering3d-editor` and `acacia-lightbake`
+  (`scene`).
+
+## Testing
+
+- `src/tests/material`: albedo, extension and effect-mask textures,
+  idempotence, missing textures, rejected raw PNG artifacts, and cleanup
+  that keeps programmatic materials. `src/tests/mesh.rs`: external LOD
+  subassets hydrate and reload.
+- Steps: `breadth.acacia-world-hydrate`.
+
+## Entry points
+
+- The five public functions, called by the World View and imported-asset
+  handling of `acacia-rendering3d-editor` and by the scene load of
+  `acacia-lightbake`.

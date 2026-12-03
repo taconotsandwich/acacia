@@ -1,7 +1,7 @@
 //! [`NavMeshAreaModifier`] applies an area override to navmesh cells that
 //! fall inside its volume. Verify that the override is reflected in the
 //! baked polygon `area` field and that pathfinding then steers toward the
-//! cheaper area (spec §9).
+//! cheaper area.
 
 use std::sync::Arc;
 

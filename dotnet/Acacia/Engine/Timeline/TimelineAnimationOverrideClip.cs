@@ -8,10 +8,9 @@ namespace Acacia.Engine.Timeline;
 /// <see cref="AnimationOverrideBinder"/>, not by the shared clip.
 /// </summary>
 /// <remarks>
-/// Spec: the design notes section 4.4. Does not inherit from
-/// <see cref="TimelineCurveClip{T}"/> because that type is sealed (and intentionally so --
-/// it is the value-track shape and other track types should not extend it transparently).
-/// The override clip carries its own curve field.
+/// Does not inherit from <see cref="TimelineCurveClip{T}"/> because that type is sealed (and
+/// intentionally so -- it is the value-track shape and other track types should not extend it
+/// transparently). The override clip carries its own curve field.
 /// </remarks>
 public sealed class TimelineAnimationOverrideClip : TimelineClip
 {

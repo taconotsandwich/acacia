@@ -8,7 +8,7 @@ namespace Acacia.Engine.Tests;
 /// are deterministic and no engine loop is required.
 /// </summary>
 /// <remarks>
-/// Covers the stateful spec section 14 verifiable properties that live on the player rather
+/// Covers the stateful verifiable properties that live on the player rather
 /// than the sampler: marker fire timing (fires exactly once per forward crossing, never on
 /// backward), method-call fired-set bookkeeping, and wrap-mode arithmetic.
 /// </remarks>
@@ -109,7 +109,7 @@ public class TimelinePlayerTests
     }
 
     // ---------------------------------------------------------------------
-    // Seek correctness (spec section 14)
+    // Seek correctness
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -145,7 +145,7 @@ public class TimelinePlayerTests
     }
 
     // ---------------------------------------------------------------------
-    // Marker fire timing (spec section 14)
+    // Marker fire timing
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -169,7 +169,7 @@ public class TimelinePlayerTests
     [Fact]
     public void Marker_AtZero_FiresOnFirstForwardTick()
     {
-        // Spec section 6: "Markers at t = 0 fire on the first frame of playback." The marker
+        // Markers at t = 0 fire on the first frame of playback. The marker
         // condition uses an inclusive lower bound to cover this; the fired-set ensures the
         // marker does not re-fire on subsequent ticks within the same play session.
         var p = MakePlayer(MakeAsset(markers: new[] { Marker("Begin", 0f) }));
@@ -232,7 +232,7 @@ public class TimelinePlayerTests
     }
 
     // ---------------------------------------------------------------------
-    // Wrap modes (spec section 8.3)
+    // Wrap modes
     // ---------------------------------------------------------------------
 
     [Fact]

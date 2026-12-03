@@ -1,0 +1,150 @@
+# acacia-scripting-core
+
+The language-neutral core of scripting: script identity, the deferred
+command queue, the world borrow scopes, the managed dispatch packets and
+the core C exports that every script host and domain `-ffi` crate builds on.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `ScriptTypeId`, the status and last-error ABI, handle ids, the
+  deferred `CoreCommand` queue, the thread-local world frames behind every
+  export, the packet wire to the C# host, and managed script storage.
+- Is the meeting point of the languages: Rust script claims and methods
+  are published here so the managed side never depends on
+  `acacia-script-rs`.
+- Defines no domain behavior. Domain crates reach the queue through
+  `push_world_command` and export through `domain_ffi_exports!`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_get_last_error` |
+| `handle_ids`, `handle_tables` | One id space for asset, group, node-load and save handles; the generational `SyncHandleTable` |
+| `script_commands` | `CoreCommand`, `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
+| `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time, events, transforms); `world_ptr` frames; `Ffi*` types and layout assertions |
+| `domain_ffi`, `scripted_component`, `host_marker` | `domain_ffi_exports!` and export retention; whole-component reads and writes for domain exports; `acacia_ffi_main_program_marker` |
+| `dispatch`, `managed_dispatch`, `managed_phase_dispatch`, `managed_control_dispatch` | `ScriptDispatcher`, the managed play gate, phase and control packets, poisoning |
+| `script_packet` | The packet wire (`wire`, `Opcode`), `limits`, `revision`, prepared reference transactions |
+| `script_type_map`, `script_quarantine`, `script_rpc`, `managed_lifecycle` | Registration sets of script types, refused types, RPC methods, lifecycle descriptors |
+| `native_script_claims`, `native_script_methods` | Rust script ids and methods published for the managed side |
+| `managed_script_store`, `script_slot`, `managed_component`, `script_mutation` | Managed script instances per entity, their GC handles and fixed blobs, the mutation journal |
+| `script_teardown`, `script_fatal`, `bootstrap_error`, `play_load_error`, `report_slot` | Despawn teardown, engine-access fatals, process-wide failure messages |
+| `assets`, `data_store`, `data_dispatch`, `spawn`, `zone_schema_records` | Asset operations over an explicit world, data assets, deferred node spawns, `NATIVE_ZONE_SCHEMAS` |
+
+## Key types
+
+- `ScriptTypeId`: the xxh64 of a script's fully-qualified name, one id
+  space for every language.
+- `CoreCommand`: a structural world change (despawn, parent, component
+  insert or remove, active, recursive clone) queued during dispatch.
+  `WorldCommand` carries a domain closure.
+- `DeferredCommandScope`: a nested slice of the queue that keeps its
+  commands only after `commit`.
+- `ScriptDispatcher`: holds the one reverse packet crossing,
+  `ManagedScriptDispatchPacketFn`, used for every phase and control event.
+- `ManagedScriptStore`: managed instances keyed by entity and
+  `ScriptTypeId`; each `ManagedScriptEntry` holds a `ScriptSlot` and a
+  `FixedFieldAllocation`. `ScriptMutationJournal` records their changes
+  for replication in `acacia-net`.
+
+## Flow
+
+1. The host registers types in a set (`begin_registration_set`,
+   `commit_registration_set`); a refused type goes to `ScriptQuarantine`.
+2. The driver in `acacia-scripting-ffi` opens a deferred window and calls
+   `dispatch_phase`, which encodes one `Opcode::DispatchPhase` packet and
+   crosses once through `ScriptDispatcher`. While `is_deferred` holds,
+   exports queue structural changes as `CoreCommand` values; the
+   `PendingTransform3D` and `PendingTransform2D` overlays give scripts
+   read-your-writes on transforms.
+3. The driver then calls `flush_core_commands`, which applies the queue;
+   a `SetActive` it applies fires the observers of
+   `register_activity_observer` in the same drain.
+   `bail_if_managed_dispatch_failed` turns a reported engine-access fatal
+   into poison and a native panic.
+4. Control events go through `dispatch_controls`, or
+   `dispatch_or_defer_controls` while a dispatch is running.
+5. A despawn runs `fire_entity_script_teardown` from the observer that
+   `install_script_teardown_observer` in `acacia-scripting-ffi` installs.
+
+## Invariants and decisions
+
+1. C# names use `.` and Rust names use `::`, so `ScriptTypeId` values of
+   the two languages never collide; `NativeScriptClaims` makes a collision
+   that does occur a boot error.
+2. Every export runs inside a frame of `world_ptr`. A frame derives from a
+   live exclusive borrow and lends it to one party at a time
+   (`with_world`, `with_world_mut`, `cross_world`).
+3. A dropped uncommitted `DeferredCommandScope` truncates its own suffix
+   and keeps the outer prefix. Drop never panics; it leaks reserved clone
+   roots to `take_leaked_reserved_roots` instead.
+4. Queued commands apply in order and skip dead targets. A parent change
+   checks `edge_allowed` from `acacia-script-fields` first.
+5. A managed exception never unwinds across the boundary. The host
+   reports it through `acacia_script_report_engine_access_fatal` and
+   `bail_if_fatal` panics on the native side.
+6. A failed dispatch poisons the world (`is_managed_dispatch_poisoned`)
+   until `reset_managed_dispatch_after_play_exit`. `ReverseDispatchGate`
+   asserts that reverse dispatch cannot re-enter.
+7. `PACKET_MAGIC` mirrors `Magic` in
+   `dotnet/Acacia/Engine/ScriptPacketWire.Core.cs`; the fixed-arena limits
+   in `limits` are const-asserted equal to `fixed_field_arena`.
+8. The `Ffi*` types come from `bindings/output/ffi_types.rs`, and
+   `src/generated/layout_assertions.rs` is written by `acacia-bindgen`
+   (`emit_rust_assertions`); neither is edited by hand.
+9. A domain crate's `DOMAIN_FFI_EXPORTS` must list every `no_mangle`
+   export in its sources; `unregistered_domain_ffi_exports` scans them,
+   and `acacia-runtime` retains the tables so the linker keeps them.
+10. Without `std` the crate is `no_std` with `alloc`, and the error
+    buffer is process-global.
+
+## Dependencies
+
+- `acacia-script-fields` (field storage, `node_guard`), `acacia-core`,
+  `acacia-ecs`, `acacia-events`, `acacia-binary`; `acacia-ffi-abi`
+  re-exported as `abi`; `glam` re-exported. `linkme` collects
+  `NATIVE_ZONE_SCHEMAS`. `managed` adds `acacia-app` and
+  `acacia-script-time`; `assets` adds `acacia-loader`.
+- Must not depend on `acacia-scripting-ffi`, `acacia-script-rs`,
+  `acacia-script-cs`, `acacia-node` or a domain `-ffi` crate (cycles).
+- Dependents: `acacia-scripting-ffi`, every domain `-ffi` crate,
+  `acacia-script-rs`, `acacia-script-cs`, `acacia-net`, `acacia-runtime`,
+  `acacia-boot`, `acacia-build`, the editor crates, `acacia-zone`,
+  `acacia-test-host`, `acacia-acceptance`.
+
+## Features
+
+- `std` (default): thread-local error buffer and `handle_tables`.
+- `managed-data`: `script_packet` and `script_type_map`, without a host;
+  the `replication` feature of `acacia-script-rs` turns it on.
+- `assets`: the `assets` module without `managed`, for games that
+  script only in Rust; `acacia-script-rs` and `acacia-runtime` turn it on.
+- `managed`: everything that talks to the C# host. Every domain `-ffi`
+  crate and `acacia-scripting-ffi` turn it on.
+- `dimension-2d` and `dimension-3d`: the 2D and 3D transform exports.
+- `authoring`: `managed` for the editor crates. It is a tooling feature
+  no game-linked edge turns on (`edge-feature-purity`).
+
+## Testing
+
+- `src/tests/` mirrors the modules; `src/tests/node_guard.rs` supplies
+  test `NodeGuardHooks`. `benches/script_command_queue.rs` measures
+  queue allocation.
+- Steps: `breadth.acacia-scripting-core` (with `managed`, `dimension-2d`,
+  `dimension-3d`), `isolation.engine-no-std-aarch64-check`,
+  `isolation.scripting-core-default-lint`,
+  `net.script-commands-native`, `net.script-commands-managed`,
+  `net.managed-storage-release`, `net.script-dispatch`,
+  `net.script-rpc-registry`, `formal.reachability.scripting-command-queue`.
+
+## Entry points
+
+- C exports under `ffi`, plus `acacia_get_last_error`,
+  `acacia_clear_error`, `acacia_ffi_main_program_marker`,
+  `acacia_managed_report_bootstrap_error`,
+  `acacia_managed_report_play_load_error`.
+- `domain_ffi_exports!`, `push_world_command`, `register_activity_observer`
+  and `install_managed_play_hooks`.

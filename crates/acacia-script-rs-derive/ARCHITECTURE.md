@@ -1,0 +1,60 @@
+# acacia-script-rs-derive
+
+The author-facing proc macros for Rust plugins: `#[script]`, `#[data]`, the
+value-tree codec, inspector attributes and the editor declarations.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Turns annotated items into records and declarations `acacia-script-rs`
+  collects, with no runtime types of its own: generated paths go through
+  `acacia_script_rs` (`__private`, `editor`), so a plugin depends on it alone.
+- Rejects bad arguments at expansion as `syn::Error` compile errors.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `parse` (`data_args`, `field_args`, `presentation`) | `#[script]` and `#[data]` arguments, the struct and its `#[field]` markers |
+| `emit` (`fields`, `record`) | The record builder: field deserialization, metadata and defaults; callback probes, access axes, layout claims |
+| `serializable`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
+| `editor`, `editor_types`, `editor_panels`, `editor_windows`, `editor_window_state` | The code and play-mode hooks, `menu_item`, `shortcut`, `draw_gizmo`; `overlay`, `settings_page`, `editor_window` and its window field capture |
+| `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `asset_preview_provider`, `build_processor`, `asset_postprocessor` |
+| `agentic`, `syn_ext` | `agentic_tool` and the `AgenticSchema` derive; shared parsing helpers |
+
+## Key types
+
+- `ScriptInput`, `DataInput`, `FieldSpec`: what `parse` hands to `emit`.
+
+## Invariants and decisions
+
+1. Names are derived, never authored: `<crate>::<TypeIdent>` from `CARGO_CRATE_NAME`.
+2. A record is a runtime builder fn in `SCRIPT_RECORD_BUILDERS` or
+   `DATA_RECORD_BUILDERS`, since autoref-specialization probes cannot run in
+   `const` evaluation; mask bits and thunk slots come from the same probes.
+3. `#[data]` takes only an optional dotted `name`, naming its `TreeObject`
+   codec; `Asset::TYPE_NAME` is that codec's `SIMPLE_NAME`.
+4. Editor attributes append to `EDITOR_DECLARATIONS` and `EDITOR_CALLBACKS`;
+   function pointers stay in the editor image, hosts read declaration JSON.
+5. Arguments are checked by `acacia_script_manifest::editor`, by
+   `is_absolute_http_url` and `EditorIcons::name` from `acacia-api-desc`,
+   and agentic tool names by `acacia_scripting_tools::is_valid_name`.
+
+## Dependencies
+
+- `acacia-api-desc`, `acacia-script-manifest`, `acacia-scripting-tools`,
+  `syn`, `quote`, `proc-macro2`.
+- The one dependent, `acacia-script-rs`, re-exports the macros; depending on
+  it would be a cycle.
+
+## Testing
+
+- `src/tests/`, wired by `#[path]` from the module each tests. Steps:
+  `breadth.acacia-script-rs-derive`; `quality.scripting-diagnostics` runs the
+  `trybuild` fixtures in `crates/acacia-script-rs/tests/fixtures/scripting/`.
+
+## Entry points
+
+- The macros in `src/lib.rs`, the hooks among them made by `editor_hook`;
+  `acacia-script-rs` re-exports them.

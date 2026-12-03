@@ -5,7 +5,7 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 public enum TimelineDiagnosticSeverity : byte
 {
-    /// <summary>Spec violation that breaks playback or evaluation. Should fail loud.</summary>
+    /// <summary>Rule violation that breaks playback or evaluation. Should fail loud.</summary>
     Error = 0,
     /// <summary>Authoring smell that does not break playback but produces nothing useful.</summary>
     Warning = 1,
@@ -32,14 +32,14 @@ public readonly record struct TimelineValidationDiagnostic(
 /// </summary>
 /// <remarks>
 /// <para>
-/// Spec: the design notes section 7. Implemented checks:
+/// Implemented checks:
 /// </para>
 /// <list type="bullet">
 /// <item><description><strong>Three-way overlap</strong> (Error) -- within any track, at most
 /// two clips may overlap at any point in time. A third overlapping clip breaks the sampler's
 /// two-clip crossfade contract and is rejected.</description></item>
 /// <item><description><strong>Zero-duration clip on a value track</strong> (Warning) --
-/// spec section 5.4 calls these out because they produce no visible effect.</description></item>
+/// these produce no visible effect.</description></item>
 /// <item><description><strong>Extrapolation</strong> (Error) -- only curve clips with a positive
 /// local length extrapolate, each gap between clip ranges is filled by at most one clip, and
 /// that clip must not ramp its weight on the side facing the gap.</description></item>

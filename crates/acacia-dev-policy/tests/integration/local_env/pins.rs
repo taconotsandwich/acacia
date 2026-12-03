@@ -17,23 +17,69 @@ struct Tool {
     executable: String,
 }
 
-fn bootstrap_cmake() -> Tool {
-    let pins = fs::read_to_string(root().join(".config/dev-tools.toml")).unwrap();
-    let version = pins
-        .lines()
-        .find_map(|line| {
-            line.strip_prefix("cmake = \"")
-                .and_then(|value| value.strip_suffix('"'))
-        })
-        .expect("bootstrap's CMake pin")
-        .to_owned();
-    let bootstrap = fs::read_to_string(root().join(".config/vendor/cmake.sh")).unwrap();
-    let executable = bootstrap
-        .lines()
-        .find_map(|line| line.strip_prefix("executable="))
-        .expect("bootstrap's executable layout")
-        .to_owned();
-    Tool { version, executable }
+/// Trace the CMake bootstrap's own check as `host` runs it, without fetching
+/// anything. This reads its pin and executable layout from the script rather
+/// than copying either into the test; `None` means the host keeps its cmake.
+fn bootstrap_cmake(host: &str) -> Option<Tool> {
+    let (os, arch) = match host {
+        "osx-arm64" => ("Darwin", "arm64"),
+        "osx-x64" => ("Darwin", "x86_64"),
+        "linux-arm64" => ("Linux", "aarch64"),
+        "linux-x64" => ("Linux", "x86_64"),
+        "win-arm64" => ("MINGW64_NT-10.0", "aarch64"),
+        "win-x64" => ("MINGW64_NT-10.0", "x86_64"),
+        other => panic!("no uname for {other}"),
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let startup = temp.path().join("uname.sh");
+    fs::write(
+        &startup,
+        r#"uname() {
+    case "$1" in
+    -s) printf '%s\n' "$UNAME_S" ;;
+    -m) printf '%s\n' "$UNAME_M" ;;
+    esac
+}
+"#,
+    )
+    .unwrap();
+    let output = crate::line_endings::bash_command()
+        .arg("-x")
+        .arg(slashed(&root().join(".config/vendor/cmake.sh")))
+        .arg(slashed(&root()))
+        .arg("--check")
+        .env("BASH_ENV", slashed(&startup))
+        .env("PS4", "+ ")
+        .env("UNAME_S", os)
+        .env("UNAME_M", arch)
+        .env("ACACIA_LOCAL_ROOT", slashed(&temp.path().join("unfetched")))
+        .env_remove("ACACIA_CHECK_UNIT")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!temp.path().join("unfetched").exists());
+    if output.status.success() {
+        assert_eq!(output.stdout, b"cmake\n", "{host}");
+        return None;
+    }
+    let trace = String::from_utf8(output.stderr).unwrap();
+    let assigned = |name: &str| {
+        let prefix = format!("+ {name}=");
+        trace
+            .lines()
+            .find_map(|line| line.strip_prefix(&prefix))
+            .unwrap_or_else(|| panic!("{host}: bootstrap assigns no {name}: {trace}"))
+            .to_owned()
+    };
+    let version = assigned("version");
+    assert!(
+        trace.contains(&format!("cmake {version}: missing or stale in ")),
+        "{host}: {trace}"
+    );
+    Some(Tool {
+        version,
+        executable: assigned("executable"),
+    })
 }
 
 /// Expand the real receipt check without downloading or installing anything.
@@ -99,8 +145,8 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             .iter()
             .filter_map(|tool| install_call(&host, tool).map(|call| (tool.as_str(), call)))
             .collect::<BTreeMap<_, _>>();
-        if suffix == "MACOS" {
-            installed.insert("cmake", bootstrap_cmake());
+        if let Some(cmake) = bootstrap_cmake(&host) {
+            installed.insert("cmake", cmake);
         }
         let mut declared = std::collections::BTreeSet::new();
         let mut on_path = std::collections::BTreeSet::new();

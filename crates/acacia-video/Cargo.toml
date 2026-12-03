@@ -25,7 +25,6 @@ ui = [
 # Route a video's decoded PCM to the acacia-audio mixer and sync video frame
 # selection to the audio sample clock.
 audio = ["dep:acacia-audio"]
-# Workspace-wide `server` feature gate (see the design notes).
 server = []
 
 [dependencies]

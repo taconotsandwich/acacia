@@ -3,11 +3,11 @@
 //! `end_to_end.rs` but exercises the collision-generation path rather than
 //! the render-prep path.
 //!
-//! The 32×32 mixed-pattern test is the spec gate (lines 868–870): every solid
+//! The 32×32 mixed-pattern test is the coverage gate: every solid
 //! tile must be covered by at least one generated `Collider2D::Box` and no
 //! collider may overlap an empty cell.
 //!
-//! The runtime-edit test is the spec gate (lines 876–877): mutating a tile
+//! The runtime-edit test is the re-generation gate: mutating a tile
 //! in-place must cause the system to re-generate the collider set on the next
 //! tick.
 

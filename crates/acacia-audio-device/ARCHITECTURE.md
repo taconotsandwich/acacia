@@ -1,0 +1,150 @@
+# acacia-audio-device
+
+The control-thread audio state: `AudioState`, the ECS resource that
+starts and steers voices, owns the output device and its secondary
+outputs, tracks sources, rooms and geometry, admits voices through
+concurrency groups, and captures commands for replay. It is also the
+`ControlHost` (`DeviceHost`) the rest of the audio crates are
+instantiated with. Games reach it through `acacia-audio`.
+
+Package: `acacia-audio`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `AudioState`: the command sender, `VoicePool`, tracked voices
+  (`TrackedVoice`), banks, processors, the `StreamDriver`, reverb sends,
+  spatializers and per-domain lane state.
+- Owns playback control: `play` for a clip or source graph, streamed
+  and live voices, oscillators, granular and MIDI voices; stop, pause,
+  seek, loops, volume, rate, pan, placement, presets, effects,
+  modulators, sends, automation, time stretch and tape speed.
+- Owns the output: device and mode switching, manual rendering, haptic
+  motors, audio objects, soundfield output and secondary outputs.
+- Owns source tracking (`AudioSourceTracking`, `AudioSourceKey`), source
+  poses and velocities, listener occlusion, geometry occlusion queries,
+  room paths and reflections.
+- Owns concurrency groups, ducking and `AudioNotice`s (`event`).
+- Owns command capture and replay (`AudioCommandCapture`,
+  `AudioCommandReplay`) and the `Recorded*` aliases over `DeviceHost`.
+- Defines `DeviceHost` and the aliases bound to it: `AudioMixer`,
+  `AudioBanks`, `AudioProcessors`, `SourceGraphDefinition`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs`, `control_host` | `DeviceHost` and the host-bound aliases; re-exports |
+| `state` | `AudioState`, `TrackedVoice`, `AudioLaneStates`; `try_send`, `mixer_parts`, runtime install and replacement |
+| `state::play`, `state::playback`, `state::playhead` | `play`, voice controls and queries (`prepare`, `group`, `transition`, `command`); seek and loops |
+| `state::effects`, `state::preset`, `state::modulation`, `state::routing`, `state::automation` | Voice effect chains and impulse responses; voice presets; modulators; sends; `AutomationHost` for voices |
+| `state::source_graph`, `state::oscillator`, `state::granular`, `state::midi`, `state::time_stretch`, `state::tape` | Per-source controls |
+| `state::spatial`, `state::listeners`, `state::geometry`, `state::reflect`, `state::reverb_sends`, `state::spatializers`, `state::ambisonics` | Cones, occlusion, room paths (`spatial::rooms`), physics ray occlusion, reflections, `AudioReverbSendState`, named spatializers |
+| `state::source_tracking`, `state::source_pose`, `state::source_velocity` | Entity-to-voice tracking, poses, `AudioSourceVelocityCache` |
+| `state::output`, `state::session` | Device and mode switching, `render`; `haptics`, `objects`, `soundfield`, `secondary`; the platform session |
+| `state::stream`, `state::pcm`, `state::delivery`, `state::command_sink` | Streamed and live voices, `MonitorHost`; PCM taps and recordings; deliveries; `ScheduleHost`, `MidiHost` |
+| `state::internal` | `AudioStateInternal`: what `acacia-audio-event` and `acacia-audio-ffi` call |
+| `event` | `concurrency` (`Concurrency`, `ConcurrencyDecision`), `ducking`, `notices` (`AudioNotice`, `Notices`) |
+| `command_capture` | `AudioCommandCapture`, `AudioCommandReplay`, the `Recorded*` aliases |
+| `mixer`, `plugin::mixer_settings` | Per-frame mixer systems; applying mixer settings and concurrency groups from config |
+| `processor`, `source_graph`, `pcm` | `AudioProcessorRegistry`; `SourceGraphLoader`, `AudioPlayable`; PCM tests |
+
+## Key types
+
+- `AudioState`: built by `acacia-audio-event` from an output runtime
+  (`from_runtime`), or with `new` over a plain channel. `try_send`
+  returns a refused command with its payload intact.
+- `DeviceHost`: the `ControlHost` whose `State` is `AudioState`.
+  `AudioState` also implements `ScheduleHost`, `SpatializerHost`,
+  `MidiHost`, `MonitorHost` and `AutomationHost`.
+- `AudioPlayable`: the sealed trait `play` accepts: `AudioClip`,
+  `SourceGraph`, or an `Arc` of either.
+- `Concurrency`: group limits, admissions, steals and the decisions
+  published as `AudioNotice::ConcurrencyDecision`.
+- `AudioCommandReplay`: renders a captured log offline and reads back
+  its PCM, recordings and analysis taps.
+
+## Flow
+
+`acacia-audio-event` opens the output runtime, builds `AudioState` from
+it and inserts it with an `AudioMixer` built from `mixer_parts`. A
+`play` reserves storage, prepares the voice on the control thread,
+admits it through concurrency and the `VoicePool`, and sends the start
+command. Each frame the event plugin's systems drive `AudioState`
+through `AudioStateInternal`: stream pumping on wasm32, room paths and
+reflections, geometry rays, audio objects, secondary outputs, pending
+output requests, and the `mixer` systems for impulse responses and PCM
+reaping.
+
+## Invariants and decisions
+
+1. A refused start rolls back its voice allocation and leaves tracking
+   unchanged; storage is reserved before the command is sent.
+2. Banks and sample budgets survive a runtime replacement; voices,
+   sources, reverb sends and pending output requests do not, and the
+   concurrency clock is rebased onto the replacement's clock.
+3. A device switch or output loss keeps live voices and mixer state;
+   native loss retries the selected device, then the host default.
+4. A secondary output reads one bus through a PCM subscription and
+   never reaches into the main stream, so its failure costs the main
+   output nothing.
+5. Room paths and reflections send no command when nothing changed;
+   a full queue keeps the old value and retries next update.
+6. Haptic motors are driven only from the main thread from levels the
+   audio thread publishes through atomics.
+7. A concurrency group with members playing refuses removal and change
+   when the mixer settings are reapplied, and keeps its settings until
+   they finish.
+8. Dropping `AudioState` retires command capture, retires its runtime
+   generation and retires monitors.
+
+## Dependencies
+
+- Audio: `acacia-audio-core`, `acacia-audio-clock`,
+  `acacia-audio-capture-api`, `acacia-audio-codec`, `acacia-audio-dsp`,
+  `acacia-audio-effects`, `acacia-audio-spatial`, `acacia-audio-analysis`,
+  `acacia-audio-pcm`, `acacia-audio-voice`, `acacia-audio-source-graph`,
+  `acacia-audio-midi`, `acacia-audio-midi-io`, `acacia-audio-mixer`,
+  `acacia-audio-mixer-control`, `acacia-audio-capture`, `acacia-audio-io`,
+  `acacia-audio-event-model`, `acacia-audio-bank`.
+- Engine: `acacia-core`, `acacia-ecs`, `acacia-events`, `acacia-loader`,
+  `acacia-binary`, `acacia-graph` (`graph-authoring`); `cpal` (not
+  wasm32-unknown-unknown), `glam`, `serde_json`, `crossbeam-channel`.
+- Dependents: `acacia-audio-event`, `acacia-audio-ffi`, `acacia-audio`;
+  optionally `acacia-audio-session-editor` and `acacia-acceptance`;
+  `acacia-audio-import` in tests.
+
+## Features
+
+- `wav`, `convolution`, `analysis`, `hrtf`, `authoring`,
+  `graph-authoring`, `physics-2d`, `physics-3d`, `dimension-2d`,
+  `dimension-3d`: forwarded to the audio crates below; `physics-2d` and
+  `physics-3d` add geometry occlusion queries.
+- `vorbis`, `flac`, `mp3`, `opus`, `qoa`: forwarded to
+  `acacia-audio-codec`.
+- `asio`, `jack`, `pipewire`, `pulseaudio`, `web-worklet`: forwarded to
+  `acacia-audio-io`; `server` to `acacia-audio-mixer`.
+- `script-bridge`: the state the `acacia-audio-ffi` exports read.
+- `test-support`: makes state internals public.
+- `acacia-audio-event` turns on every feature except the codec ones;
+  `acacia-audio-ffi` turns on `wav`, `convolution`, `analysis` and the
+  dimension features; `acacia-audio` turns on `script-bridge`.
+
+## Testing
+
+- Unit tests in `src/tests/` under `ThreadCountingAllocator`: state and
+  playback, voices, presets and effects, automation, streams
+  (`src/tests/stream/`), command capture (`src/tests/command_capture/`),
+  source graphs (`src/tests/source_graph_authoring`,
+  `src/tests/source_graph_wind`), spatial, geometry, outputs and
+  soundfields, analysis, input, MIDI and PCM.
+- Steps: `breadth.acacia-audio-device.full`,
+  `isolation.audio-backend-tests-check`,
+  `formal.reachability.benchmark-workloads`, and the
+  `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
+  `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and
+  `isolation.audio-wasm-lint` lints.
+
+## Entry points
+
+- `SourceGraphLoader`, the `.acaciadata` source graph loader rehosted on
+  `DeviceHost`.

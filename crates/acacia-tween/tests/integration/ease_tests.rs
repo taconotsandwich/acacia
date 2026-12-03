@@ -1,4 +1,4 @@
-//! Easing function boundary and monotonicity tests (see spec 7f §10.1 item 1).
+//! Easing function boundary and monotonicity tests.
 
 use acacia_tween::Ease;
 use proptest::prelude::*;

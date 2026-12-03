@@ -15,8 +15,7 @@
 //!
 //! The plugin opens two internal channels: `ReplicationMessage` and
 //! `ReplicationAck`. Both run on `ReliableOrdered` because dropped deltas
-//! invalidate baselines. Spec leaves the channel kind up to the
-//! implementation (5h:525).
+//! invalidate baselines.
 
 use std::sync::{Arc, Mutex};
 
@@ -218,7 +217,7 @@ impl Plugin for ReplicationPlugin {
             }
         }
 
-        // 4) Register the spec-named system set marker.
+        // 4) Register the named system set marker.
         systems::register_net_sync_marker(app);
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_sync");

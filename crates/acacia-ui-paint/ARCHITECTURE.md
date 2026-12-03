@@ -1,0 +1,150 @@
+# acacia-ui-paint
+
+Turns painted UI into draw lists of batches, clips and layers, uploads
+them to the GPU and draws them through render features in overlay,
+camera and world space.
+
+Package: `acacia-ui`. Zone: runtime.
+
+## Responsibilities
+
+- Holds the frame records paint emits (`UiDrawList`, `ClipTree`,
+  `UiLayerTree`, instance types) and builds them with no device.
+- Owns the GPU side: pipelines, per-frame buffers, image textures, the
+  text atlas binding and the material cache, all filled by
+  `ui_gpu_upload_system`.
+- Implements the UI render features and registers their constructors
+  for the authored `acacia::ui_overlay`, `acacia::ui_screen_camera` and
+  `acacia::ui_world_space` features.
+- Answers the renderer questions the mounting crates ask (camera
+  viewports, view projection, world canvas placement) with its own
+  records, so `acacia-ui` never names a render type for them.
+- Takes per-frame images from package-owned dynamic sources and
+  catalog keys resolved by package `UiImageResolver`s.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/batch.rs`, `src/batcher.rs` | `UiDrawList`, `UiBatch`, canvas draw entries, `build_draw_list` |
+| `src/paint_list.rs`, `src/painter.rs` | `PaintList` and the `UiPainter` clip stack |
+| `src/instance.rs` | CPU and GPU instance records for rects, text, shadows, images, gradients |
+| `src/clip.rs`, `src/clip/` | `ClipTree`, `ClipShape`, clip mask uniforms |
+| `src/layer.rs`, `src/layer/` | the layer graph, effects, layer plans and surface sizes |
+| `src/gradient.rs`, `src/gradient/` | `NormalizedGradient` and gradient lines |
+| `src/dynamic_source.rs`, `src/dynamic_source/` | dynamic image sources, admission and frame pumps |
+| `src/upload.rs`, `src/upload/` | `ui_gpu_upload_system`, image fit, gradients, text, resolvers |
+| `src/gpu_buffers.rs`, `src/gpu_buffers/` | `UiGpuBuffers`: frame slots, image entries, planar and path data |
+| `src/pipeline.rs`, `src/pipeline/` | `UiPipelines`, layouts, blend and stencil flavours |
+| `src/feature.rs`, `src/feature/` | overlay, screen-camera and world features, backdrop, stencil cuts |
+| `src/renderer.rs` | camera viewports, view projection, world canvas transform |
+| `src/authored_features.rs` | `register_authored_feature_constructors` |
+| `src/material/` | authored UI material loading and `UiMaterialGpuCache` |
+| `src/image_metrics.rs`, `src/image_coverage.rs` | natural image sizes and alpha coverage for hit tests |
+| `src/pixel_grid.rs`, `src/color.rs` | canvas-to-pixel snapping, sRGB conversion |
+| `src/shader_registry.rs` | `VARIANT_SETS` for the eight UI shaders |
+
+## Key types
+
+- `UiDrawList`: one frame's batches, clip tree, layer tree and instance
+  arrays; `UiOverlayDrawList`, `UiScreenCameraDrawList` and
+  `UiWorldSpaceDrawList` hold the canvas entries for each space.
+- `UiBatch`: a kind, an instance range, a `ClipId`, an optional image
+  source and sampler, and a `view_slot`.
+- `ClipTree` / `ClipId`: the frame's nested clips, read by draw and hit
+  test alike.
+- `UiLayerTree` / `UiLayerPlan`: subtrees drawn into a surface of their
+  own and the steps that composite them back.
+- `UiGpuBuffers`, `UiPipelines`: device residency and pipelines.
+- `UiDynamicImageSources`, `UiDynamicFramePumps`: the contract between a
+  package that produces pixels and paint.
+- `UiImageResolvers`: packages that turn a catalog key into UVs.
+
+## Flow
+
+1. `acacia-ui-draw` walks the mounted tree and writes batches and
+   canvas entries into the draw lists.
+2. `ui_gpu_upload_system` ensures pipelines for every target format,
+   works out the layer plans, resolves images and writes instances,
+   view matrices and composite uniforms into the frame slot.
+3. The UI render features add passes to the render graph; world UI is
+   prepared by the 2D renderer through `prepare_world_ui_passes`.
+
+## Invariants and decisions
+
+1. Nothing upstream of upload names a device. A world with no renderer
+   still mounts, lays out and paints into its draw lists, and
+   `ui_gpu_upload_system` returns when no `GpuDevice` or shader cache is
+   present.
+2. Clips are nested once per frame in `ClipTree`; batches carry a
+   `ClipId`. The same shape under the same parent is one node. A
+   rectangular chain draws with a scissor; a shaped clip keeps its
+   bounding rectangle for the scissor and its own shape for coverage,
+   so the scissor is only ever too generous.
+3. A batch's transform goes into a view matrix named by `view_slot`;
+   instances stay axis aligned, so a box that only turns is never
+   tessellated again. Slot zero is the canvas's untransformed view.
+4. The layer plan is computed in the upload and again when the render
+   graph is built, from the same draw list, so slots and buffer sizes
+   come from one calculation. An effect states only how far outside
+   its subtree it reads; the layer tree sizes the surface.
+5. `UiDynamicSourceId` is a window plus a mounted element, so a remount
+   is a different source and a frame for a retired one never lands on
+   its replacement. `UiDynamicImageSources::admit` settles every CPU
+   check before the device is reached.
+6. `UiGradient` in `acacia-ui-api` stays the only gradient description;
+   paint stores only `NormalizedGradient`, with positions resolved.
+7. A change of target formats rebuilds `UiPipelines`, and every bind
+   group is rebuilt with the layout it belongs to.
+8. `acacia::ui_overlay` composites directly under a 3D renderer and
+   targets the graph output under a 2D one; camera and world UI test
+   scene depth only under a 3D renderer.
+
+## Dependencies
+
+- `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-shader`: render
+  graph, device and shader library.
+- `acacia-ui-api` (style and element records), `acacia-ui-text` (glyph
+  atlas), `acacia-image`, `acacia-loader`, `acacia-window`,
+  `acacia-ecs`, `acacia-core`, `acacia-value`, `bytemuck`, `glam`.
+- `build.rs` mirrors the minified `shaders/` into `OUT_DIR`.
+- Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-mount`,
+  `acacia-ui-input`, `acacia-ui-ffi`, `acacia-ui-editor`,
+  `acacia-ui-shader-aot`, `acacia-render2d`, `acacia-runtime`,
+  `acacia-editor-app`, `acacia-rendering-editor`, `acacia-tween`,
+  `acacia-vfx`, `acacia-video`, `acacia-acceptance`.
+
+## Features
+
+- `dimension-2d`, `dimension-3d`: world canvases read
+  `GlobalTransform2D` or `GlobalTransform3D` placements; without the
+  feature that placement resolves to none. Turned on by the matching
+  `acacia-ui` features, which `acacia-runtime` and `acacia` forward.
+- `authoring`: turns on `acacia-render/authoring`; turned on by
+  `acacia-ui/authoring`.
+- `shader-authoring`: exposes `shader_registry` and its integration
+  test; turned on by `acacia-ui-shader-aot` and the breadth row.
+
+## Testing
+
+- `src/tests/<module>/`: unit tests per module, including clip nesting,
+  batching, layer planning, dynamic admission and image fit.
+- `tests/integration/layer_graph.rs`: isolated layers get a surface and
+  a pass, blurs split in two passes, only blends that read the backdrop
+  copy it, and the layered graph executes on a device.
+- `tests/integration/shader_registry.rs`: every variant composes and
+  validates with no device.
+- Device tests return early with no adapter; `gpu.ui-layer-graph` and
+  `gpu.ui-view-slots` (`gpu_buffers::tests::`) set
+  `ACACIA_REQUIRE_GPU`. Pixel output is covered by `gpu.ui-pixels` in
+  `acacia-ui-shader-aot`.
+- Steps: `breadth.acacia-ui-paint`, `gpu.ui-layer-graph`,
+  `gpu.ui-view-slots`.
+
+## Entry points
+
+- `ui_gpu_upload_system`, `register_ui_image_loader`,
+  `install_authored_feature_constructors` and `insert_ui_features`,
+  called from `crates/acacia-ui/src/plugin.rs`.
+- `prepare_world_ui_passes`, called from the 2D render feature in
+  `acacia-render2d`.

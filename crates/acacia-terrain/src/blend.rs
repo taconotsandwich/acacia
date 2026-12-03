@@ -1,8 +1,7 @@
 //! Height-weighted splatmap blending math (CPU mirror of
 //! `terrain_fragment.wgsl::height_blend`).
 //!
-//! Spec the design notes §11.3, fragment-shader function. The Rust
-//! port lets the spec's Phase Gate splatmap-blend regression test
+//! The Rust port lets the splatmap-blend regression test
 //! run without a GPU and pins the algorithm so a future WGSL refactor
 //! (e.g. SIMD path) cannot silently change the blend output.
 //!

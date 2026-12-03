@@ -246,7 +246,7 @@ impl<'g> EmitCtx<'g> {
     }
 
     /// Emit the deferred PBR fragment producing a `GBufferOutput`. Master inputs
-    /// map directly onto the G-buffer channels (spec §5.7); an unconnected
+    /// map directly onto the G-buffer channels; an unconnected
     /// normal falls back to the interpolated world normal.
     fn emit_pbr_master(&mut self, master_id: NodeId) -> Result<String, CompileError> {
         let albedo = self.master_vec3(master_id, PBR_ALBEDO, "vec3<f32>(0.5, 0.5, 0.5)")?;

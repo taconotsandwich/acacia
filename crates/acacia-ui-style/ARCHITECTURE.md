@@ -1,0 +1,113 @@
+# acacia-ui-style
+
+The UI style engine: CSS parsing, the property registry, selector
+matching, the cascade into `ComputedStyle`, and the units, conditions,
+transitions and animations that depend on it.
+
+Package: `acacia-ui`. Zone: runtime.
+
+## Responsibilities
+
+- Parses stylesheets, inline styles, selectors, `@media`, `@container`,
+  `@keyframes` and `@font-face` into `Stylesheet` and its rules, with
+  `CssDiagnostic`s for what it drops.
+- Declares every longhand once in the property registry and reads
+  parsing, inheritance, damage, interpolation and editor controls from
+  that one row.
+- Matches selectors against any tree through `DomAccess` and resolves
+  each element's and pseudo-element's `ComputedStyle`.
+- Resolves units, `calc()`, custom properties and `env()` values, and
+  samples transitions and keyframe animations of computed styles.
+- Publishes what it implements as an authoring fragment.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules |
+| `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`) |
+| `src/specified.rs` | `Declaration`, `SpecifiedValue`, presentation declarations, refusals |
+| `src/selector.rs`, `src/selector/` | `CanonicalSelector`, authored pseudo-classes, compile and match |
+| `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach |
+| `src/computed.rs` | `ComputedStyle` |
+| `src/style_rules.rs` | `StyleRules`: immutable rules and selector candidates |
+| `src/media.rs`, `src/media/` | media and container conditions, `MediaEnvironment` |
+| `src/units.rs`, `src/calc.rs`, `src/dimension.rs`, `src/env.rs` | lengths, math functions, angles and times, safe area |
+| `src/custom.rs`, `src/custom_state.rs` | custom properties and `:state()` names |
+| `src/animation.rs`, `src/animation/`, `src/keyframes.rs`, `src/transition.rs` | interpolation, timelines, keyframes, transitions |
+| `src/transform.rs` | the canonical transform of a subtree and its origin |
+| `src/important.rs`, `src/pseudo.rs`, `src/range_class.rs`, `src/font_face.rs` | `!important` queries, pointer states, text range classes, font faces |
+| `src/authoring.rs` | `style_authoring_fragment` |
+
+## Key types
+
+- `Stylesheet` / `StyleRule`: parsed CSS; `StyleRules` adds selector
+  candidates for matching.
+- `UiPropertyDescriptor`: one longhand's identifier, name, grammar,
+  initial value, inheritance, `UiDamage`, interpolation and editor
+  control.
+- `CanonicalSelector`: a compiled selector matched through `DomAccess`.
+- `StyleResolver` with `StyleContext`: the cascade; `ComputedStyle` is
+  its result.
+- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: what a rule or
+  a runtime presentation write says before the cascade reads it.
+
+## Invariants and decisions
+
+1. The registry is the only property table. A longhand is writable at
+   runtime exactly when it has a row, and the written value is checked
+   against that row's grammar. Identifiers are explicit numbers in the
+   reserved `UI_PROPERTY_BLOCKS` ranges, never declaration positions.
+2. Shorthands have no identifier: they expand into longhands before the
+   cascade, so none is a runtime mutation target.
+3. A runtime presentation override outranks everything the document
+   says about the element, `!important` included.
+4. The cascade picks a winner before reading any value: a losing
+   declaration is never read, and one that refuses to read leaves its
+   longhand inherited or initial, with a `StyleDiagnostic` from
+   `resolve_with_diagnostics`.
+5. A pseudo-element inherits only from its element and is reached only
+   by authored rules; a slot no rule names has no style at all.
+6. Pseudo-classes and pseudo-elements are closed sets: an unknown name
+   is refused at the parse with a diagnostic, never left unmatched.
+7. A `@container` query reads only sizes, and a query no container
+   answers matches nothing.
+8. The authoring fragment's property, shorthand and keyword entries are
+   generated from the registry, so the two cannot disagree. Keywords are
+   filed once for the engine and keyed by spelling.
+
+## Dependencies
+
+- `acacia-ui-api` (property, state and authoring ids), `acacia-api-desc`,
+  `acacia-core`, `acacia-curve`, `acacia-value`.
+- `cssparser` and `selectors` (with `precomputed-hash`) for the CSS
+  grammar; `glam`, `serde`, `thiserror`, `uuid`, `bitflags`.
+- Dependents: `acacia-ui`, `acacia-ui-core`, `acacia-ui-compiler`,
+  `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-mount`,
+  `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-script`,
+  `acacia-ui-ffi`, `acacia-ui-editor`; also `acacia-editor-host`,
+  `acacia-editor-app`, `acacia-graph-view-ui`, `acacia-tween`,
+  `acacia-video`, `acacia-bindgen`, `acacia-dev-docs` and several
+  editor crates.
+
+## Features
+
+- `test-support`: counts selector match attempts
+  (`CanonicalSelector::take_match_attempts`); turned on by the
+  `acacia-ui` and `acacia-ui-mount` dev-dependencies.
+
+## Testing
+
+- `src/tests/<module>/`: unit tests per module; `src/tests/lib/` covers
+  the cascade end to end (selectors, container queries, custom
+  properties, font-relative units, safe area, presentation states).
+- Step: `breadth.acacia-ui-style`.
+
+## Entry points
+
+- `parse_stylesheet_with_diagnostics`, called from `acacia-ui-core`'s
+  CSS loader and `acacia-ui-compiler`.
+- `StyleResolver::resolve_with_diagnostics`, called from
+  `crates/acacia-ui-mount/src/systems/style.rs`.
+- `style_authoring_fragment`, merged by `assemble_authoring_manifest`
+  in `acacia-ui-compiler`.

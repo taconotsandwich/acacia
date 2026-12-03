@@ -1,0 +1,150 @@
+# acacia-build
+
+The player build behind `acacia build`: imports and packs a project's
+content, compiles its scripts and shaders, compiles a runtime host with
+only the engine packages the project enables, and stages and bundles the
+player for one target platform.
+
+Package: none. Zone: tooling.
+
+## Responsibilities
+
+- Owns the build from an authored project to a bundle: package
+  resolution, import, node and content-group packing, the shader library,
+  C# and native script compilation, the runtime host compile, staging and
+  per-platform bundling, client or dedicated server (`ImportRole`).
+- Owns the target vocabulary its callers share (`TargetPlatform`,
+  `BuildProfile`, `ManagedHostMode`, `ResolvedBuildTarget`) and the bundle
+  formats: a signed macOS `.app`, Windows and Linux folders, an Android
+  Gradle project, an iOS Xcode project, a Web bundle, a bare-metal host.
+- Owns `validate_dlc`, which checks a DLC catalog against its base.
+- Never produces an editor build: `ImportRole::Editor` is refused.
+- Reads no user override from the environment: the binary entry point
+  reads `EnvOverrides` (`ACACIA_CODESIGN_IDENTITY`,
+  `ACACIA_NOTARIZE_PROFILE`) and passes the values in.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `build` | `BuildOptions`, `cmd_build`, `cmd_build_with_options`, `build_project`, `build_project_report_outcome` (an editor-protocol `BuildReport`), and the step order |
+| `context`, `profile_options`, `host_config`, `window_config`, `release_profile`, `scripting_package`, `engine_paths` | `BuildContext` and the checks that run before any work: host profile, window features, release `build-std` settings, the C# scripting package against the sources present |
+| `packages`, `package_dependencies` | Project packages through `acacia-pkg`: install, `packages.lock`, local overrides |
+| `assets`, `import_lifetime`, `authoring_registry`, `node_capabilities`, `zone_validation` | Import through the project import service, package asset merge, node packing with descriptor-id component keys, capabilities derived from packed nodes, zone profile validation |
+| `shader_validation`, `particle_validation`, `package_shaders` | The baked shader library; particle effects and the emitters that play them |
+| `managed`, `managed_*`, `dotnet_command`, `web_managed`, `web_bridge`, `web_boot`, `browser_wasm` | C#: IL weaver and source generator, `Directory.Build.props`, CoreCLR or NativeAOT, browser-wasm for Web, script metadata, project test assemblies |
+| `native_plugins`, `project_play`, `cargo_graph` | Native plugins: built as dylibs into the data directory, or handed to the host graph (release, no-std, Rust scripts); script inspection; engine checkout mismatch checks |
+| `runtime`, `embedded_host`, `no_std_host`, `runtime_cache`, `runtime_toolchain`, `release_paths`, `cargo_jobs`, `gamepad`, `audio_toolchain` | The runtime compile: the generated host crate, its cargo features, cross toolchains, path remapping, the `runtime-build.toml` receipt |
+| `content_groups`, `content_group_assets`, `content_group_format`, `content_image` | Content groups and the `catalog.bin` catalog |
+| `runtime_manifest` | `runtime.bin` and the staged project settings |
+| `runtime_stage`, `wasm` | `step_link`: copies runtime, scripts and data into the build's `linked` directory; `wasm-bindgen` for Web |
+| `bundle_step`, `web_bundle`, `size_report`, `progress` | Dispatch to a bundler, the Web bundle, the optional size report, stage timings |
+| `bundle` | `bundle_macos` (with signing), `bundle_windows`, `bundle_linux`, `bundle_android`, `bundle_ios`, `bundle_bare`, `assemble_mobile_application` |
+| `platform` | `TargetPlatform`, `BuildProfile`, `ManagedHostMode`, `ResolvedBuildTarget`, managed host resolution |
+| `player_testing` | `build_packaged_project_tests`, a project-tests player |
+| `dlc`, `error`, `env_overrides` | `validate_dlc`; `BuildError`; `EnvOverrides` |
+
+## Key types
+
+- `BuildContext`: one build's state: the loaded `ProjectManifest`,
+  resolved engine packages, target, profile, role, host selection, build,
+  cache and asset directories, and what earlier steps hand to later ones
+  (plugin outputs, script reference fields, zone schemas). A build
+  writes under the project's `builds` directory, by target and profile
+  (by host profile for `bare`); a server build adds a `server` level.
+- `BuildOptions`: what a caller may change without editing the project:
+  host profile, managed mode, AOT, startup node, bundle directory, import
+  worker, size report, runtime-only plugin features.
+- `TargetPlatform`: the build targets, from `windows` to `bare`, with
+  each target's Rust triple, package token and server support.
+
+## Flow
+
+`build_project_outcome` rejects the editor role and server builds for
+targets without server support, opens the import store, and creates the
+`BuildContext`. `build_context_outcome` then validates host, window,
+release and managed-mode settings, the platform package and the
+scripting package, and runs the stages of `BuildStage` in order, timing
+each: resolve packages, import assets, merge package assets, validate
+audio buses, compile scripts, compile shaders, build native plugins,
+write `runtime.bin`, stage project settings, pack nodes (then check
+emitters against their effects), pack content groups, write
+`catalog.bin`, compile the runtime, stage the player (`step_link`),
+bundle, and optionally measure the bundle. The import service is shut
+down after node packing, whether the steps succeeded or not.
+
+## Invariants and decisions
+
+1. A build tool refuses a project that enables a package it was not
+   compiled with: `build.rs` records its packages with
+   `emit_compiled_packages`, and `BuildContext` checks them with
+   `first_uncompiled_package` before any work.
+2. Every std runtime compiles through one generated `acacia-runtime-host`
+   crate (`embedded_host`) on `acacia-runtime` without default features.
+   Embedded plugins join that cargo graph, so the engine links once;
+   `validate_generated_host_graph` catches a plugin anchored to another
+   engine checkout.
+3. Runtime features come from the content, not from guesses: the package
+   set (`runtime_cargo_features_for_build`), node reference support from
+   the packed nodes (`PackedNodeCapabilities`) and the lz4 or zstd
+   decoders from the written `catalog.bin`.
+4. Packed nodes store descriptor-id component keys. `AuthoringComponents`
+   rewrites authored names and fails the build on a component whose
+   package the project does not enable.
+5. The runtime build receipt is written only if the engine identity is
+   unchanged since the build started (`require_unchanged`).
+6. Release builds remap home, cargo, engine and project paths
+   (`release_paths`). `wasm-bindgen` runs at the version in the
+   workspace `Cargo.lock`.
+7. The size report is read-only and best-effort: it never fails a build.
+
+## Dependencies
+
+- Project and packages: `acacia-project`, `acacia-pkg`,
+  `acacia-engine-packages` (also a build-dependency), `acacia-paths`,
+  `acacia-fs`, `acacia-file-lock`, `acacia-process-supervisor`,
+  `acacia-engine-identity`.
+- Content: `acacia-import`, `acacia-asset`, `acacia-loader`, `acacia-node`,
+  `acacia-binary`, `acacia-zone`; package crates (rendering, physics,
+  audio, UI, particles, ...) behind their package features, for
+  descriptor schemas and validation; `-shader-aot` crates for shaders.
+- Scripting: `acacia-scripting-build`, `acacia-script-manifest`,
+  `acacia-script-fields`, `acacia-script-rs`, `acacia-bindgen`.
+- `acacia-editor-protocol` for `BuildReport` and stage timings.
+- Dependents: `acacia-cli`, `acacia-run`, `acacia-test-runner`,
+  `acacia-dev-bundle`, `acacia-dev-fixtures`, `acacia-acceptance`.
+
+## Features
+
+- One feature per engine package, all on by default, generated by
+  `just packages sync --write`. Each forwards to `acacia-import` and
+  turns on the crates that package needs at build time: `acacia-rendering`
+  adds the shader library and `package_shaders`, the particle features
+  the emitter check, `acacia-input` the input asset check. `acacia-cli`,
+  `acacia-run` and `acacia-test-runner` forward their package features.
+- `dotnet-sdk-acceptance` forwards to `acacia-scripting-build`, which
+  then lets acceptance runs replace the pinned .NET SDK through
+  `ACACIA_ACCEPTANCE_DOTNET_SDK_SPEC` and
+  `ACACIA_ACCEPTANCE_DOTNET_SDK_CACHE`; `acacia-cli` forwards it.
+
+## Testing
+
+- `src/tests/` mirrors the modules; `src/tests/build` holds end-to-end
+  builds of fixture projects (NativeAOT, no-std, embedded Rust, Web).
+  They import through the import fixture worker staged beside the test
+  executable (`fixture_import_worker_path`).
+- Steps: `breadth.acacia-build` (needs node and the sibling import
+  worker); `breadth.acacia-build.nativeaot`, which runs
+  `desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig`
+  by exact name; `fast.build-tests` after `import.build-libtest-worker`;
+  `release.build-target-profile-contracts` (`platform::tests::`);
+  `release.desktop-bundle-contracts` (`bundle::tests::test_bundle_`).
+
+## Entry points
+
+- `cmd_build`, `cmd_build_with_options`, `build_project` and
+  `build_project_report_outcome`, for `acacia-cli` and `acacia-run`.
+- `build_packaged_project_tests` and `compile_managed_project_tests`, for
+  `acacia-test-runner`; `validate_dlc`, for `acacia check`.
+- The `bake_player_library` example bakes the player shader library for a
+  package set and backend.

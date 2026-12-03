@@ -10,15 +10,14 @@ namespace Acacia.Engine.Timeline;
 /// and network sync produce identical output regardless of playback history.
 /// </summary>
 /// <remarks>
-/// Spec: the design notes sections 5.2, 5.3, 8.2. The verifiable properties enumerated
-/// in section 14 (linear sampling correctness, seek correctness, blend weight normalization)
-/// have direct unit-test coverage alongside this class.
+/// The verifiable properties (linear sampling correctness, seek correctness, blend weight
+/// normalization) have direct unit-test coverage alongside this class.
 /// </remarks>
 public static class TimelineSampler
 {
     /// <summary>
     /// Resolved set of clips active on a track at a given timeline time, ordered earliest
-    /// first. The spec caps overlap at two clips; <see cref="Secondary"/> is null when only
+    /// first. Overlap is capped at two clips; <see cref="Secondary"/> is null when only
     /// one clip is active.
     /// </summary>
     public readonly record struct ActiveClipPair(
@@ -255,7 +254,7 @@ public static class TimelineSampler
     }
 
     // ------------------------------------------------------------------
-    // Crossfade blends -- weighted-average normalization per spec 5.2.
+    // Crossfade blends -- weighted-average normalization.
     // ------------------------------------------------------------------
 
     /// <summary>

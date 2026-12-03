@@ -137,7 +137,7 @@ public partial class TimelinePlayer {
     /// clips it is inside, with no events for the clips in between. Stateless sampling
     /// guarantees that Tick produces output equivalent to having played to that time from the
     /// start. Markers and method-call clips between the previous and new time never fire; they
-    /// fire on subsequent forward crossings only (spec section 6).
+    /// fire on subsequent forward crossings only.
     /// </summary>
     public void Seek(float time)
     {
@@ -190,7 +190,7 @@ public partial class TimelinePlayer {
 
         // Lower bound is inclusive so a marker at the same time as the previous tick fires on
         // the first forward step. The fired-set guards against re-fire on subsequent ticks.
-        // Spec section 6: "Markers at t = 0 fire on the first frame of playback."
+        // Markers at t = 0 fire on the first frame of playback.
         var markers = Timeline.Markers;
         for (int i = 0; i < markers.Count; i++)
         {
@@ -315,7 +315,7 @@ public partial class TimelinePlayer {
         // TimelinePlayers driving the same property and calls Apply once during LateUpdate.
         // The clip's own blend ramps are folded into the weight so per-clip blend-in/out
         // still works alongside per-player blending. When two clips on the same track
-        // overlap (spec 5.2), both contribute to the per-(entity, property path) pool so the
+        // overlap, both contribute to the per-(entity, property path) pool so the
         // crossfade math is handled by the coordinator's normalization.
         bool posted = TryPostClipToBlendPool(targetEntity, binder, primary, timelineTime);
         if (active.Secondary is not null)

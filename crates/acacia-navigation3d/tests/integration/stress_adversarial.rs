@@ -5,7 +5,7 @@
 //! degrade gracefully (return an error, an empty result, or a sentinel
 //! velocity) and never panic.
 //!
-//! Hardening pass per spec §13: this file documents the contract on bad
+//! Hardening pass: this file documents the contract on bad
 //! inputs. If a behavioral change requires touching the public API surface,
 //! flag the test `#[ignore]` with the rationale and write up the deferral.
 

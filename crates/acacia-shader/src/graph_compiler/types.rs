@@ -1,6 +1,6 @@
-//! The graph type system: the implicit-conversion lattice (spec §4.3) and the
-//! polymorphic unification used by math nodes (spec §5.1, "T unifies to the
-//! widest vector type among the inputs").
+//! The graph type system: the implicit-conversion lattice and the
+//! polymorphic unification used by math nodes (T unifies to the
+//! widest vector type among the inputs).
 
 use crate::graph_compiler::ir::PortType;
 

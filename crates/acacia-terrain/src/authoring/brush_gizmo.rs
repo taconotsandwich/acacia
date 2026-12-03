@@ -2,8 +2,7 @@
 //! terrain surface so authors can see where the next sculpt / paint /
 //! hole stroke will land.
 //!
-//! Spec the design notes §8 ("Authoring (Editor Tools)") calls for a
-//! [`GizmoSink`] brush gizmo: a projected ring at the brush radius,
+//! A [`GizmoSink`] brush gizmo: a projected ring at the brush radius,
 //! a fainter inner ring at the falloff knee, and (optionally) a small
 //! `+Y` axis tick at the brush centre for orientation. Each ring
 //! segment endpoint samples the live terrain height so the ring drapes
@@ -71,7 +70,7 @@ const RING_LIFT_Y: f32 = 0.05;
 
 /// Length of the optional `+Y` orientation tick drawn at the brush
 /// centre, in world units. Half a metre is roughly knee-high on the
-/// spec's character-controller — long enough to read in the viewport
+/// character controller — long enough to read in the viewport
 /// without colliding with the inner ring at small radii.
 const CENTRE_TICK_LENGTH: f32 = 0.5;
 
@@ -102,9 +101,9 @@ impl GizmoSink for acacia_gizmos::Gizmos3D {
 /// (a `TerrainBrush` carries the strength + shape; the gizmo only
 /// needs the geometry).
 ///
-/// Spec the design notes §8 calls for the gizmo to follow the cursor in
-/// world space and to project onto the live terrain so the ring drapes
-/// over hills. [`BrushGizmo::draw`] does exactly that.
+/// The gizmo follows the cursor in world space and projects onto the
+/// live terrain so the ring drapes over hills; [`BrushGizmo::draw`]
+/// does exactly that.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BrushGizmo {
     /// World-space XZ position of the brush centre. Y is sampled from

@@ -108,7 +108,7 @@ impl World {
     ///
     /// The swap-remove and archetype removal happen first, then on_remove hooks
     /// fire. Hooks cannot read the despawned entity's component data -- this is
-    /// intentional per spec.
+    /// intentional.
     pub fn despawn(&mut self, entity: Entity) -> bool {
         self.materialize_reserved();
         if !self.is_alive(entity) {
@@ -220,7 +220,7 @@ impl World {
         }
 
         // Fire on_remove hooks AFTER the swap-remove. The entity's component
-        // data is no longer accessible -- this is intentional per spec.
+        // data is no longer accessible -- this is intentional.
         if !component_types.is_empty() {
             self.fire_on_remove_hooks(entity, &component_types);
         }

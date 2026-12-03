@@ -1,4 +1,4 @@
-//! TweenRegistry: custom-component property bindings (see spec 7f §4.8).
+//! TweenRegistry: custom-component property bindings.
 
 use acacia_core::ComponentTypeId;
 use hashbrown::HashMap;

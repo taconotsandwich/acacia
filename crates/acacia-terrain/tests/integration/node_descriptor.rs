@@ -155,7 +155,7 @@ MipStreaming = false
 #[test]
 fn deserialise_minimal_terrain_node_component_uses_defaults() {
     // Author-friendly minimal form: just the data handle + grid layout.
-    // All other fields should fall through to the spec defaults.
+    // All other fields should fall through to the defaults.
     let data_id = AssetId::new();
     let toml_text = format!(
         r#"
@@ -188,7 +188,7 @@ TileWorldSize = 128.0
     assert_eq!(terrain.collision_resolution, 0);
 
     // StreamingConfig defaults pulled straight from
-    // `StreamingConfig::default()` (spec §6 defaults).
+    // `StreamingConfig::default()`.
     let defaults = StreamingConfig::default();
     assert_eq!(terrain.streaming_config, defaults);
 }

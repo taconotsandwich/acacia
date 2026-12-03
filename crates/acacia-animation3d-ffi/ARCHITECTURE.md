@@ -1,0 +1,75 @@
+# acacia-animation3d-ffi
+
+The C ABI that C# scripts use for 3D animation: `extern "C"` exports
+over the `Animator3D` component and the assets of `acacia-animation3d`.
+
+Package: `acacia-animation3d`. Zone: runtime.
+
+## Responsibilities
+
+- Exports animator properties and parameters, state and montage
+  playback, checkpoints, bone LOD, ragdolls, clip streaming, cadence,
+  diagnostics, skeleton lookups and blend-shape weights. Holds no
+  animation logic: every export reads or writes `acacia-animation3d`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs`, `parameters`, `graph`, `lod`, `skeleton` | Speed, update mode, clock, root motion, tags; parameters; graph binding; bone LOD; bones |
+| `playback`, `state_playback`, `montage` | Play, follow, seek and stop; query and release `PlaybackHandle` results |
+| `checkpoints`, `runtime`, `ragdoll`, `blend_shapes` | Snapshots; streaming, cadence, diagnostics; ragdolls; morph weights |
+| `commands`, `conversions`, `registration` | `AnimationCommand` and its `apply`; `Ffi*` conversions; `register` |
+| `ffi_types` | Includes `src/ffi_types_animation3d.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/animation.toml` |
+| `test_fixtures`, `benchmarks` | Managed-test fixture exports; the `AnimationDispatchWorkload` bench |
+
+## Key types
+
+- `AnimationCommand`: one variant per write a script can defer.
+
+## Invariants and decisions
+
+1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
+   table in `src/lib.rs`, under the same feature as its definition.
+2. A write during script dispatch (`is_deferred`) becomes an
+   `AnimationCommand` for `commands::apply`. A deferred play writes its
+   handle at once (`Animator3D::issue_playback`), so handles keep call
+   order; a refused play still gets a handle that reads `Rejected`.
+3. A gone target reads `TargetLost` and an empty handle `Unknown`; a
+   query never fails because a playback ended.
+4. Checkpoints run only in `AnimationCheckpointRestore` (early update)
+   and `AnimationCheckpointCapture` (late update), installed by the
+   `before_dispatch` hook. Ragdolls need `AnimationUpdateMode::Fixed`.
+
+## Dependencies
+
+- `acacia-animation3d` (`runtime`), `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-app`,
+  `acacia-loader`, `acacia-binary`, `acacia-value`, `acacia-curve`;
+  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+
+## Features
+
+- `rendering3d`: the blend-shape exports, over `acacia-render3d`.
+- `physics3d`: ragdoll bodies checked against `acacia-physics3d`; without
+  it every ragdoll mapping is refused.
+- `test-fixtures`: the `acacia_test_animation_*` exports, which also load
+  sprite clips through `acacia-animation2d` and `acacia-animation2d-ffi`.
+- `acacia-script-cs` turns on all three; `benchmarks` exposes
+  `AnimationDispatchWorkload` for `benches/animation_state_playback.rs`.
+
+## Testing
+
+- `src/tests/`, a module per domain.
+- Steps: `breadth.acacia-animation3d-ffi`;
+  `animation.scheduling.feedback.call-order`,
+  `animation.identity.invalidated-handle.montage`,
+  `animation.native-managed.results.native-values` and
+  `animation.native-managed.owner-gone.montage-*` run `playback::tests`
+  by name; `formal.reachability.benchmark-workloads`.
+
+## Entry points
+
+- The C exports. `register` installs the command applier, component
+  probe, checkpoint hook and loaded-clip query; `acacia-script-cs`
+  calls it from `crates/acacia-script-cs/src/package_ffi.rs`.

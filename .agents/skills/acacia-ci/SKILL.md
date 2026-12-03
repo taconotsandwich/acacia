@@ -1,9 +1,13 @@
 ---
 name: acacia-ci
-description: Uses Acacia's shared local CI - submitting scoped runs from a worktree or commit, choosing tiers, iterations and resources, watching, reading logs and evidence, cancelling your own runs, and, for the integrator only, the cluster lifecycle. Use when submitting or checking CI runs, reading CI evidence, or asked for CI status.
+description: Uses Acacia's shared local CI - submitting scoped runs from a worktree or commit, choosing tiers, iterations and resources, watching, reading logs and evidence, cancelling your own runs, and, for the integrator only, the cluster lifecycle. Use only when the user explicitly asks for a CI run or for CI status: submitting or checking that run, or reading its evidence.
 ---
 
 # The shared local CI
+
+The CI runs only when the user explicitly asks for a CI run. Every other
+check runs bare metal through `just check`, as the acacia-check skill
+describes.
 
 The CI runs on this machine for every agent at once:
 - Each `just ci submit` captures an immutable snapshot of the submitter's
@@ -43,8 +47,7 @@ just ci submit --root <worktree> --source worktree|commit [--revision <rev>] \
   the tier.
 - **`--command`** runs your own step list in one worker, for example
   `--command just check <tiers> --only <filter> --keep-going --log-dir /output/steps-0`.
-  The acacia-check skill's `covering.sh` submits this form. A run's
-  outcome is the command's exit status. When you chain commands in
+  A run's outcome is the command's exit status. When you chain commands in
   `sh -c`, exit non-zero if any of them failed, or a failed command shows
   as a passed run.
 - **`--iterations <n>`** repeats the workload, for flakes.
@@ -76,9 +79,8 @@ only your share of it:
   snapshots whatever the tree holds at that moment. If another session
   might be editing the same tree, commit first and submit `--source commit`.
 - **Your runs:** your runs are the ids `submit` printed for you.
-  - `covering.sh` names its runs after your branch:
+  - Name each run after your branch with `--name`:
     `<branch>-<UTC time>-<random>`.
-  - When you submit a single run by hand, pass `--name` in the same form.
   - Read anyone's `status` and `logs`, but cancel and clean up only your
     own ids.
 - **Queue recipes:** nothing runs in the background. Each `just ci wait`

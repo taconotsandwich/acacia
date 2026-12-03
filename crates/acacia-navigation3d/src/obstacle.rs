@@ -39,7 +39,7 @@ impl Default for ObstacleShape3D {
 }
 
 /// Compute the conservative XZ footprint of an obstacle, expanded by
-/// `agent_radius` per spec §12, alongside its world-space Y extent.
+/// `agent_radius`, alongside its world-space Y extent.
 /// Returns one or more [`ObstacleVolume`]s ready to be fed to the carving
 /// pipeline.
 ///

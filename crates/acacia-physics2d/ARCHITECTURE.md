@@ -1,0 +1,126 @@
+# acacia-physics2d
+
+The engine-facing 2D physics API: components, events, queries, the world
+registry and the systems that sync ECS state into a backend, step it and
+write poses back. The backend itself sits behind the `PhysicsBackend2D`
+trait.
+
+Package: `acacia-physics2d`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the 2D physics components (`Rigidbody2D`, `Collider2D`,
+  `ColliderProps2D`, `Joint2D`, `CharacterController2D`), their events,
+  query types, node-file descriptors and the `physics2d` settings.
+- Owns the systems; `PhysicsPlugin2D` in `acacia-physics2d-rapier`
+  schedules them and supplies the backend.
+- Holds no physics engine and no plugin. Nothing here names a Rapier
+  type.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `backend` | `PhysicsBackend2D`, the object-safe backend contract; `PhysicsLiveEntities2D` |
+| `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` (Circle, Box, Capsule, Polygon, Edge), `ColliderProps2D`, `Joint2D`, `CharacterController2D`, `Interpolation2D`, `PrevGlobalTransform2D` |
+| `events` | `CollisionEvent2D`, `TriggerEvent2D`, `JointBreakEvent2D`, `ContactPoint2D` |
+| `queries` | `PhysicsQuery2D`, `QueryShape2D`, `QueryTriggerMode2D`, `PhysicsHit2D`, `OverlapHit2D` |
+| `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsConfig2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics2d_inspection` |
+| `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
+| `app_ext` | `AppPhysicsExt2D` (script-driven stepping) and `AppQueriesExt2D` (queries by world id) |
+| `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, collider-props and character-controller descriptors |
+
+## Key types
+
+- `PhysicsBackend2D`: `Send + Sync`, object-safe, and spoken entirely in
+  engine types (`Entity`, `Vec2`, `f32` angles, this crate's components,
+  queries and events). A backend's own handles never cross it.
+- `PhysicsWorld2D`: a facade over `Box<dyn PhysicsBackend2D>`, built with
+  `from_backend`; it carries the world's gravity and its pending joint
+  break events.
+- `PhysicsWorlds2D`: maps `WorldId2D` to worlds. `get_or_default` mints a
+  missing world through the injected `PhysicsBackendFactory2D`;
+  `step_all` steps every world.
+- `PhysicsConfig2D`: the `physics2d` settings table (gravity, fixed
+  timestep, `SimulationMode2D`, solver iterations), validated through
+  `acacia-physics-core`.
+
+## Flow
+
+1. `physics_cleanup_2d` collects the active rigidbodies, bare colliders
+   and joints and drops every backend object whose entity is not among
+   them.
+2. `physics_sync_2d` snapshots rigidbodies and colliders, releasing its
+   query borrows before it mutates `PhysicsWorlds2D`. A body whose
+   `world` changed leaves its old world. A child collider attaches to the
+   nearest ancestor body found with `resolve_owning_body_by`; a collider
+   with no ancestor body becomes a static body in `WorldId2D(0)`.
+   `joint_sync_2d` inserts joints.
+3. `physics_step_2d` drains `ForceBuffer2D`, routes each force to its
+   body's world, and steps every world at the configured fixed delta.
+4. `joint_break_check_2d` estimates force as impulse over dt and breaks
+   joints past their thresholds.
+5. `cache_parent_transforms_2d` and `physics_writeback_2d` write every
+   non-static body's world pose and parent-relative local pose back.
+6. `physics_publish_events_2d` drains every world's events into ECS
+   events and, when the resource exists, the `EngineEventQueue`.
+
+In `SimulationMode2D::Script`, `physics_step_2d` does nothing; the game
+calls `physics2d_simulate`, which runs the exclusive cleanup, sync,
+force routing, step, writeback and publish once at the given dt.
+
+## Invariants and decisions
+
+1. Adding a backend means adding a crate: this crate defines the contract
+   and never depends on an engine.
+2. There is no default backend. Worlds exist only through a factory, so a
+   build without a backend crate cannot step.
+3. `physics2d_simulate` warns and does nothing unless the mode is Script,
+   so a world is never stepped twice in one tick.
+4. A joint lives in its bodies' world; a joint whose bodies sit in two
+   worlds is skipped with a warning. A broken joint's constraint is
+   removed and `broken` is set on its component before the event is sent.
+5. `CollisionEvent2D` orders `entity_a` and `entity_b` by id, sends Stay
+   for each continuing pair, and carries a scalar tangent impulse.
+6. `inspection_snapshot` sorts worlds by id, so inspection output does
+   not depend on map order.
+7. Writeback leaves an unmoved body's transforms untouched, so change
+   filters and transform propagation pass it by.
+8. `authoring` is a tooling feature no game-linked edge turns on
+   (`edge-feature-purity`).
+
+## Dependencies
+
+- `acacia-physics-core` (generic components, character solver, config
+  checks, inspection), `acacia-core`, `acacia-ecs`, `acacia-events`,
+  `acacia-app` (settings), `acacia-node` and `acacia-api-desc`
+  (descriptors), `acacia-binary`.
+- Dependents: `acacia-physics2d-rapier`, `acacia-physics2d-ffi`,
+  `acacia-navigation2d`, `acacia-particles2d`, `acacia-tilemap`,
+  `acacia-terrain`, `acacia-audio-event`, `acacia-runtime`, `acacia`,
+  `acacia-build`, `acacia-editor-manifest`, `acacia-acceptance`.
+
+## Features
+
+- `authoring`: forwards `authoring` to `acacia-api-desc`, `acacia-app`,
+  `acacia-binary`, `acacia-node` and `acacia-physics-core`; implements
+  `AuthoringSettingsProvider` for `PhysicsConfig2D` and adds the
+  collider descriptor's serializer. Turned on by the `editor-host`
+  feature of `acacia-runtime` and by `acacia-editor-manifest`.
+
+## Testing
+
+- Unit tests under `src/tests/` (components, events, node descriptors,
+  queries, config, world, sync, character) run without a real backend.
+  Backend-driven tests live in `acacia-physics2d-rapier`.
+- Steps: `physics.2d-api`, `isolation.editor-runtime-2d-check`,
+  `tilemap.collision-invalidation`, `tilemap.collision-integration`,
+  `formal.reachability.tilemap-collision-regeneration`.
+
+## Entry points
+
+- `AppPhysicsExt2D` and `AppQueriesExt2D` on `App`.
+- The public systems, scheduled by `PhysicsPlugin2D` in
+  `acacia-physics2d-rapier`.
+- `register_rigidbody_descriptor_2d` and its sibling descriptor
+  functions, for a node component registry.

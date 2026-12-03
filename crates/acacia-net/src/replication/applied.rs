@@ -23,7 +23,7 @@
 //! - Replication "owns" the typed wire decode (it has the registry of
 //!   apply closures); interpolation cleanly observes the *applied*
 //!   stream. The data flow is "decode -> apply -> fan-out -> interpolate"
-//!   which matches the spec's mental model: replication is authoritative
+//!   which matches the design's mental model: replication is authoritative
 //!   for component state, interpolation is a cosmetic smoother on top.
 //! - Other future consumers (prediction's replication bridge, replays,
 //!   debug overlays) can subscribe to the same fan-out without touching

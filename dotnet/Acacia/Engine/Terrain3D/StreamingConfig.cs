@@ -1,7 +1,6 @@
 // C# wrapper for the Rust `acacia_terrain::StreamingConfig`.
 //
-// Spec the design notes §12 "C# API" and §6 "Streaming". This is a
-// plain-old-data record carrying the load/unload distances and GPU
+// A plain-old-data record carrying the load/unload distances and GPU
 // memory budget the streaming system reads each tick.
 //
 // `Terrain3D.StreamingConfig` (see `Terrain3D.cs`) reads it from the
@@ -24,7 +23,7 @@ public sealed record StreamingConfig
 
     /// <summary>
     /// Distance inside which an <c>Unloaded</c> tile begins loading.
-    /// Defaults to <c>1000.0</c> per spec §6 "Streaming Configuration".
+    /// Defaults to <c>1000.0</c>.
     /// </summary>
     public float LoadDistance
     {
@@ -35,7 +34,7 @@ public sealed record StreamingConfig
     /// <summary>
     /// Extra distance past <see cref="LoadDistance"/> a tile must
     /// travel before transitioning back to <c>Unloaded</c>. Drives
-    /// the spec's hysteresis guarantee that prevents oscillation
+    /// the hysteresis guarantee that prevents oscillation
     /// when the camera sits on the boundary. Defaults to
     /// <c>128.0</c>.
     /// </summary>
@@ -57,15 +56,14 @@ public sealed record StreamingConfig
     /// Maximum number of tiles in the <c>Loading</c> state at any
     /// one time. Caps concurrent async tile loads issued each tick;
     /// further candidates wait (still <c>Unloaded</c>) until a slot
-    /// frees up. Defaults to <c>4</c> per spec §6 "Streaming
-    /// Configuration". Must be at least <c>1</c>: assigning a
-    /// configuration with <c>0</c> to a terrain is refused.
+    /// frees up. Defaults to <c>4</c>. Must be at least <c>1</c>:
+    /// assigning a configuration with <c>0</c> to a terrain is refused.
     /// </summary>
     public uint MaxConcurrentLoads { get; init; } = 4;
 
     /// <summary>
     /// Toggle the per-tile mip-streaming policy. When <c>true</c>
-    /// (the spec default) distant tiles upload a coarser heightmap
+    /// (the default) distant tiles upload a coarser heightmap
     /// mip first and refine to the base mip as the camera
     /// approaches — capping peak GPU memory and letting streaming
     /// finish sooner for far-away grid cells. When <c>false</c>,
@@ -91,7 +89,7 @@ public sealed record StreamingConfig
         }
     }
 
-    /// <summary>The spec defaults (1 km / 128 m / 512 MB / 4 loads).</summary>
+    /// <summary>The defaults (1 km / 128 m / 512 MB / 4 loads).</summary>
     public static StreamingConfig Default => new();
 
     internal void Validate()

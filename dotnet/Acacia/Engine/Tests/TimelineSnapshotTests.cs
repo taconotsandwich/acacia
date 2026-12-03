@@ -6,7 +6,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Regression snapshots called for in spec section 14: deterministic per-frame traces over
+/// Regression snapshots: deterministic per-frame traces over
 /// a small set of reference timelines. The expected output is computed analytically (not
 /// captured from a prior run) so the test files themselves document the desired behavior.
 /// Any divergence -- sampler math, clip-blend weighting, wrap handling -- shows up here as a
@@ -45,7 +45,7 @@ public class TimelineSnapshotTests
     // Snapshot 1: three tracks, ten clips total, 120 frames at exact-float dt
     // ---------------------------------------------------------------------
     //
-    // Spec section 14 calls for 120 frames at 60 Hz (dt = 1/60). Using 1/60 introduces
+    // The snapshot calls for 120 frames at 60 Hz (dt = 1/60). Using 1/60 introduces
     // accumulated float drift that obscures regressions. We run an equivalent 120 frames at
     // dt = 1/64 which is exact in IEEE 754 -- the snapshot still exercises the same code
     // paths and stays deterministic frame-for-frame.

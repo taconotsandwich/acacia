@@ -1,6 +1,5 @@
-//! Binary ANAV navmesh asset format. The on-wire layout is documented in
-//! spec section 4; we serialize the fields in the order listed there using
-//! little-endian primitives.
+//! Binary ANAV navmesh asset format. We serialize the fields in the order
+//! listed in the format summary below, using little-endian primitives.
 //!
 //! Format summary:
 //!

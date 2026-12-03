@@ -1,8 +1,7 @@
 //! Derived `NodeComponentDescriptor` registration for [`Terrain3D`] and
 //! [`TerrainStreamingSource`].
 //!
-//! Value representation (mirrors the spec's the design notes §10 node-file
-//! example):
+//! Value representation:
 //!
 //! ```toml
 //! [node.components.Terrain3D]
@@ -29,7 +28,7 @@
 //! used by `sprite_renderer_serde.rs`. The nested `[Streaming]` table
 //! holds the [`StreamingConfig`] sub-fields.
 //!
-//! Most fields are optional and fall back to the spec defaults
+//! Most fields are optional and fall back to the defaults
 //! ([`StreamingConfig::default`], clipmap level 6, base resolution 64,
 //! collision resolution auto). `GridSizeX`/`GridSizeY`/`TileWorldSize`
 //! mirror the values stored on the referenced `[terrain]` asset header

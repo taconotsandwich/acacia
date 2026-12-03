@@ -1,9 +1,8 @@
 //! Multi-source distance-driven streaming for terrain tiles.
 //!
-//! Spec the design notes section 6 ("Streaming"). The system walks every
-//! [`TerrainTile`] entity child of a [`Terrain3D`], computes its XZ-plane
-//! distance to the nearest streaming source, and pushes it through the
-//! [`TileState`] machine:
+//! The system walks every [`TerrainTile`] entity child of a
+//! [`Terrain3D`], computes its XZ-plane distance to the nearest
+//! streaming source, and pushes it through the [`TileState`] machine:
 //!
 //! - Within `load_distance` and `Unloaded` → `Loading`. When an
 //!   [`AssetServer`] is available and the parent [`TerrainData`]
@@ -151,7 +150,7 @@ pub fn evaluate_tile_transition(
         }
         TileState::Loading => {
             if distance_to_camera > unload_radius {
-                // Spec: "Loading -> Unloaded (cancel)".
+                // Loading -> Unloaded (cancel).
                 Some(TileTransition::Unload)
             } else if handle_state == AssetState::Loaded {
                 Some(TileTransition::Promote(TileState::Loaded))
@@ -189,7 +188,7 @@ pub fn evaluate_tile_transition(
 }
 
 /// XZ-plane distance from a source to a tile's centre. The streaming
-/// decision ignores the source's Y coordinate per spec sec 6.
+/// decision ignores the source's Y coordinate.
 pub fn camera_tile_xz_distance(camera: Vec3, tile_centre_xz: (f32, f32)) -> f32 {
     let dx = camera.x - tile_centre_xz.0;
     let dz = camera.z - tile_centre_xz.1;
@@ -347,8 +346,8 @@ pub fn terrain_streaming_system(world: &mut World, source_world: Vec3) {
 /// evictor: if the total estimated GPU memory across all `Active`
 /// tiles exceeds the terrain's `streaming_config.memory_budget_mb`,
 /// the most-distant `Active` tiles are demoted to `Loaded` until the
-/// total fits. This satisfies spec §15 Phase Gate "GPU memory budget
-/// exceeded": the system never panics or overshoots the limit, even
+/// total fits. This covers the "GPU memory budget exceeded" failure
+/// mode: the system never panics or overshoots the limit, even
 /// when sources are parked next to a high-resolution grid.
 pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]) {
     let terrain_entities = collect_terrain_entities(world);
@@ -460,8 +459,7 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
     }
 }
 
-/// Conservative per-tile GPU memory estimate. Mirrors the spec's
-/// "Data Size Per Tile" table (sec 3): heightmap + splatmap +
+/// Conservative per-tile GPU memory estimate: heightmap + splatmap +
 /// detail-density map. Layer textures are shared across all tiles in
 /// a terrain and are accounted for separately when the streaming
 /// system needs the full picture; the per-tile estimator only counts
@@ -501,8 +499,7 @@ fn enforce_memory_budget(
     // Per-tile residency estimate. Without a loaded `TileData`
     // we can't read the exact splatmap count, so we use a conservative
     // estimate derived from the parent `TerrainData` once it's
-    // available; otherwise we fall back to a 1-splatmap default
-    // (matches the spec's "Splatmap Format" Tier 1).
+    // available; otherwise we fall back to a 1-splatmap default.
     let (heightmap_resolution, heightmap_format, splatmap_count) = match terrain.terrain_data.get() {
         Some(data) => (
             data.heightmap_resolution,

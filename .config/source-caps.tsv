@@ -5,7 +5,6 @@
 # number of lines above 120 Unicode code points, excluding a trailing CR.
 # path<TAB>lines<TAB>wide, sorted by path. A - means that cap is met.
 # the source, replace a satisfied count with -, and delete rows with
-.agents/skills/acacia-check/scripts/covering.sh	-	1
 .config/just/ci/common.sh	-	15
 .config/just/ci/fixture.sh	-	4
 .config/just/ci/inputs.sh	-	8
@@ -898,7 +897,6 @@ crates/acacia-ui/src/tests/text_renderer_descriptor/mod.rs	-	1
 crates/acacia-ui/tests/integration/scripting_ffi/direct.rs	-	1
 crates/acacia-ui/tests/integration/scripting_ffi/mod.rs	-	1
 crates/acacia-validation/src/projection/error.rs	-	2
-crates/acacia-validation/src/seed.rs	-	1
 crates/acacia-validation/src/tests/validation_cli/catalog_binding_tests.rs	-	1
 crates/acacia-vfx-shader-aot/tests/integration/vfx_particles.rs	-	1
 crates/acacia-vfx/src/render/feature.rs	-	1

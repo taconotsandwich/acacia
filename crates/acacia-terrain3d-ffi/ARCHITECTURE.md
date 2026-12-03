@@ -1,0 +1,77 @@
+# acacia-terrain3d-ffi
+
+The C ABI that C# scripts use for 3D heightmap terrain: `extern "C"`
+exports over the `Terrain3D` queries, settings, script-supplied tiles and
+editor brushes of `acacia-terrain`.
+
+Package: `acacia-terrain3d`. Zone: runtime.
+
+## Responsibilities
+
+- Exports sampling, raycasts, terrain metadata, the clipmap, collision and
+  streaming settings, tile content and lifecycle, and the brush strokes.
+  Holds no terrain logic: the brushes are `acacia-terrain`'s `authoring`
+  tools.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `queries` | Height, normal, splat and hole sampling and `acacia_terrain_raycast`, over tile lookups built from the root's `TerrainTile` children |
+| `metadata`, `settings` | Grid, resolution and physics accessors; `FfiTerrainSettings` read and write |
+| `tile_content` | `acacia_terrain_create_tile`, `acacia_terrain_update_tile`, height reads and writes, tile state and release |
+| `editor` | The `acacia_terrain_editor_*` brush strokes (`authoring`) |
+| `component_probe`, `ffi_types` | The component-existence probe; `src/ffi_types_terrain3d.rs`, written by `acacia-bindgen` from `api/terrain.toml` |
+
+## Key types
+
+- `FfiTerrainSettings` and `FfiTerrainPhysics`: the generated settings
+  and physics records.
+
+## Invariants and decisions
+
+1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
+   table in `src/lib.rs`; brush exports are listed under `authoring`.
+2. Brushes compile only with `authoring`, and `acacia-bindgen` retains
+   them only under `internal-terrain-authoring`, so a game carries the
+   sampling ABI without brush tools.
+3. Tile edits clone the tile's `TileData`, run the tool on the copy, swap
+   it back with `Handle::reload_with` and mark `dirty_region`; the asset
+   is never mutated in place.
+4. A settings write is validated here, so direct callers get the C#
+   limits, and keeps the editor-only `StreamingConfig::auto_save`. During
+   script dispatch it is queued and recorded in the overlay, so a later
+   read in the same callback sees it.
+5. A script tile fills only an empty cell, becomes `Active` at once and
+   sets `TerrainTile::scripted`; `acacia_terrain_release_tile` releases
+   only such tiles. Height sampling never returns the collider's hole
+   sentinel.
+
+## Dependencies
+
+- `acacia-terrain` (`terrain3d`), `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-loader`, `acacia-core`;
+  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+
+## Features
+
+- `authoring`: the brush exports; `acacia-script-cs` turns it on through
+  `internal-terrain-authoring`. `test-support`: the `test_support`
+  re-exports of `acacia-terrain` types.
+
+## Testing
+
+- `tests/integration/main.rs` (requires `authoring`, since the export
+  scan is textual) `include!`s one file per area: sampling, editor, tiles,
+  settings, arguments. `domain_table_registers_every_no_mangle_export`
+  holds invariant 1.
+- Steps: `breadth.acacia-terrain3d-ffi` (with `authoring`),
+  `fast.bindgen-consistency`; `breadth.acacia-script-cs.terrain` drives
+  the exports from C#.
+
+## Entry points
+
+- The C exports, kept linked by `acacia-runtime` through
+  `bindings/output/ffi_retain.rs`.
+- `register` installs the component probe; `acacia-script-cs` calls it
+  from `crates/acacia-script-cs/src/package_ffi.rs`.

@@ -1,0 +1,148 @@
+# acacia-shader
+
+The shader runtime and its authoring front end: the baked
+`ShaderLibrary` a game ships, the `Shader` asset that names one of its
+variants and the cache that turns variants into GPU modules, plus,
+behind features, the WGSL preprocessor, variant composition and the
+shader graph compiler that build tools use.
+
+Package: `acacia-rendering`. Zone: runtime.
+
+## Responsibilities
+
+- Runtime: decodes a baked `ShaderLibrary`, loads `Shader` assets and
+  creates GPU shader modules per `VariantKey` on demand.
+- Authoring (`authoring`): resolves `#import`, `#ifdef`, `#else`,
+  `#endif` and `#define`, composes and validates variant sets with naga,
+  maps diagnostics back to source files, and encodes libraries and
+  assets.
+- Graph authoring (`graph-authoring`): compiles shader graphs to WGSL.
+- Never compiles WGSL at runtime; per-backend artifacts come from
+  `acacia-shader-aot`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs` | `ShaderPlugin` and the public surface |
+| `asset` | `Shader`, `ShaderLoader`, `ShaderCodecError`; the `ACSA` asset codec in `src/asset/codec.rs` |
+| `variant_cache` | `VariantKey`, `ShaderLibrary`, `ShaderLibraryError`, `ShaderVariantCache` |
+| `library_codec` | The `ACSL` library codec and `EMPTY_SHADER_LIBRARY` |
+| `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
+| `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
+| `registry` | `ShaderVariantSet`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
+| `graph` | `ShaderGraph`, a small node graph `compile_wgsl` turns into a fragment shader (`graph-authoring`) |
+| `graph_authoring` | `ShaderGraphCompiler` for the `acacia.shader` graph domain (`graph-authoring`) |
+| `graph_compiler` | Private lowering: `validate`, `sort`, `dce`, `emit`, then `preprocess` and naga validation; `GraphMaterialLayout` for bind group 3 |
+
+## Key types
+
+- `ShaderLibrary`: every baked variant, `VariantKey` to
+  `ShaderArtifactPackage` (one artifact per backend). A duplicate key is
+  `ShaderLibraryError::DuplicateVariant`.
+- `VariantKey`: a shader name and its sorted define set.
+- `Shader`: the runtime asset. It holds a `VariantKey` and, with
+  `compute`, its `ComputeShaderMetadata`; it carries no source.
+- `ShaderVariantCache`: the resource mapping `VariantKey` to
+  `GpuShaderModuleId`. `get_or_create` builds the module through
+  `ShaderModuleStore` and rebuilds one whose handle went stale; `clear`
+  destroys them all.
+- `ShaderVariantSet`: a root source, its includes and its define sets;
+  `validate_variant_set` yields one `ComposedVariant` per define set.
+- `SourceMap`: composed-output lines back to file and line, so
+  `VariantValidationError` points at the authored file.
+- `ShaderGraphCompiler`: the `GraphCompiler` that turns a Shader Graph
+  document into WGSL bytes of kind `acacia.shader.shader`.
+
+## Flow
+
+1. Each package's `-shader-aot` crate declares `ShaderVariantSet`s.
+   `acacia-shader-aot` validates them with `validate_variant_set`,
+   compiles each variant per backend and builds a `ShaderLibrary`,
+   written with its `encode`.
+2. `acacia-runtime` embeds the library at `ACACIA_SHADER_LIBRARY_PATH`,
+   decodes it and installs `ShaderPlugin`; `acacia-editor-shaders`
+   decodes the editor library from `ACACIA_EDITOR_SHADER_LIBRARY_PATH`.
+3. `ShaderPlugin` registers `ShaderLoader` and adds `ShaderVariantCache`.
+   Renderers resolve a `Shader` asset's key through the cache.
+
+## Invariants and decisions
+
+1. The runtime never sees WGSL source. `ShaderLoader` takes the `wgsl`
+   extension but decodes only baked `ACSA` bytes;
+   `raw_wgsl_cannot_enter_the_runtime_asset_loader` checks it. Without
+   `authoring` the crate has no naga and no preprocessor.
+2. The codecs are strict: magic and version checked, duplicate defines
+   and trailing bytes rejected, and a declared LZ4 body larger than
+   `MAX_LZ4_EXPANSION` times its input refused. Without `compute`, an
+   asset that carries compute metadata fails to decode instead of
+   losing it.
+3. Library encoding is deterministic: variants in key order, artifacts
+   sorted by backend, payloads and backend ABIs interned once in a blob
+   table. The body is LZ4-compressed only when that is smaller.
+4. `crates/acacia-runtime/build.rs` hand-copies `EMPTY_SHADER_LIBRARY`
+   for the fallback library when `ACACIA_SHADER_LIBRARY_PATH` is unset,
+   so it stays readable without the encoder; a codec test pins the
+   bytes.
+5. Authoring code stays out of games. `edge-feature-purity` forbids
+   crates reachable from `acacia` or `acacia-runtime` from enabling
+   `authoring`, `graph-authoring` or a renderer's `shader-authoring` on
+   first-party edges. `graph_feature_boundary` pins the
+   `graph-authoring` gates.
+6. `graph_compiler` depends only on this crate's preprocessor and naga.
+   It must not depend on `acacia-material`, which depends on this crate.
+   Generated graphs resolve `#import` from `GENERATED_ROOT_PATH`, beside
+   the hand-written shaders.
+7. `EmitCtx::emit_node` is pinned at complexity 210 in
+   `LEGACY_OVER_CEILING` (`fast.complexity`): any change to its
+   complexity fails until it drops under the ceiling and the entry is
+   deleted.
+8. `ShaderPlugin` panics unless `AssetLoaderPlugin` is installed first.
+
+## Dependencies
+
+- `acacia-gpu` (no default features) for `ShaderArtifactPackage`,
+  `ShaderModuleStore` and compute metadata; `acacia-rhi`;
+  `acacia-loader` for assets; `acacia-app` and `acacia-ecs` for the
+  plugin; `acacia-binary`; `acacia-core`; `lz4_flex`.
+- Optional: `naga` and `xxhash-rust` (`authoring`), `acacia-graph`
+  (`graph-authoring`).
+- Must not depend on `acacia-material` (cycle).
+- Dependents: `acacia-runtime`, `acacia`, the renderer crates
+  (`acacia-render`, `acacia-render2d`, `acacia-render3d`,
+  `acacia-material`, `acacia-post`, `acacia-light2d`, `acacia-light3d`
+  and others), `acacia-shader-aot` and every `-shader-aot` crate,
+  `acacia-build`, `acacia-editor-shaders`, `acacia-graph-import`,
+  `acacia-graph-editor` and the rendering FFI crates.
+
+## Features
+
+- `authoring`: naga, the preprocessor, variant composition and the
+  encoders. On in `acacia-shader-aot`, every `-shader-aot` crate,
+  `acacia-shader-groups`, `acacia-shader-test-support` and
+  `acacia-acceptance`; renderer crates forward it as their own
+  `shader-authoring`, which their `-shader-aot` crate turns on.
+- `compute`: compute metadata on `Shader` (`acacia-gpu/compute`). On in
+  `acacia-shader-aot`, `acacia-compute-ffi` and the `acacia-compute`
+  feature of `acacia` and `acacia-runtime`.
+- `graph-authoring`: `authoring` plus `graph`, `graph_authoring` and
+  `graph_compiler`. On in `acacia-graph-import` and
+  `acacia-graph-editor`.
+
+## Testing
+
+- `src/tests/` mirrors the modules. The `variant_cache` tests create
+  modules on a wgpu device from `GpuTestHarness`, so
+  `breadth.acacia-shader` needs a GPU adapter.
+- `tests/integration/main.rs`: `graph_authoring` (`graph-authoring`),
+  `graph_feature_boundary`, and `shader_phase_gate` (`authoring` and
+  `compute`): baked assets through the registered loader and plugin.
+- Steps: `breadth.acacia-shader`, `breadth.acacia-shader.graph`,
+  `breadth.acacia-shader.phase`, `gpu.shader-variant-cache` (runs
+  `variant_cache::tests::`) and `fast.complexity`.
+
+## Entry points
+
+- `ShaderPlugin::new`, installed by `acacia-runtime` and the editor.
+- `ShaderGraphCompiler` and `shader_graph_domain`, registered by
+  `acacia-graph-import` and used by `acacia-graph-editor`.

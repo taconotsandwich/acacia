@@ -43,7 +43,7 @@ fn ssr_params_gpu_layout_matches_shader() {
     assert_eq!(SsrParamsGpu::SHADER_SIZE.get() % 16, 0);
 }
 
-/// Spec requirement: for a flat mirror with normal (0,0,-1) in view space,
+/// Requirement: for a flat mirror with normal (0,0,-1) in view space,
 /// the reflected ray of view direction (0,0,-1) equals (0,0,1).
 #[test]
 fn ssr_ray_direction_flat_mirror() {

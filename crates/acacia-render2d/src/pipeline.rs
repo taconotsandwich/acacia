@@ -214,7 +214,7 @@ pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuE
 /// Color format used for the `sprite_normal` MRT attachment when the sprite
 /// pass runs in lit mode.
 ///
-/// `Rgba16Float`, not the `Rgba8Snorm` quoted in the spec: `Rgba8Snorm` lacks
+/// `Rgba16Float`, not `Rgba8Snorm`: `Rgba8Snorm` lacks
 /// the `RENDER_ATTACHMENT` capability across most wgpu backends (validated
 /// against the wgpu format table), and the sprite pass needs to *write* to
 /// this texture, not just sample it. `Rgba16Float` is the smallest renderable
@@ -336,7 +336,7 @@ pub fn create_sprite_pipeline(
     // resolved later in the `light2d` pass — there's no need for the sprite
     // pass to combine normals across draws (the topmost sprite per pixel
     // owns the normal, matching what the color target does for opaque
-    // sprites and matching the spec).
+    // sprites).
     let normal_target = ColorTargetState {
         format: SPRITE_NORMAL_FORMAT,
         blend: None,

@@ -56,7 +56,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
 
     /// <summary>
     /// A stable per-entity sort key used to break priority ties (lower wins,
-    /// "created earlier"). Derived from the raw entity bits, matching the spec's
+    /// "created earlier"). Derived from the raw entity bits, matching the
     /// "lower entity index" rule.
     /// </summary>
     public ulong EntityIndex

@@ -168,7 +168,7 @@ public class TimelineValidatorTests
     [Fact]
     public void Validate_MarkerAtDuration_DoesNotWarn()
     {
-        // Spec section 6: markers fire on previous_t < s <= current_t. A marker at duration
+        // Markers fire on previous_t < s <= current_t. A marker at duration
         // fires exactly when playback reaches the end.
         var asset = Asset(
             duration: 5f,

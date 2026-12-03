@@ -1,0 +1,136 @@
+# acacia-window
+
+The platform-neutral window model: window ids and state, the commands a
+game queues for its windows, the events a backend reports, and the input
+frame each window folds from those events. It opens no window itself;
+`acacia-winit` is the backend that serves it.
+
+Package: `acacia-window`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the window resources every backend and consumer shares:
+  `Windows`, `WindowState`, `WindowCommands`, `WindowEvents`,
+  `WindowInputFrames`, and the exchanges a backend answers (clipboard,
+  accessibility, menus, close requests, preparation, text input claims,
+  cursor).
+- Keeps one per-window input model that UI routing and gameplay input
+  both read, and hands it to `acacia-input-core`'s window-neutral
+  `WindowFramesFeed` through `sync_window_input_feed`.
+- Holds no platform code and no event loop (`#![forbid(unsafe_code)]`);
+  native windows appear only as `raw-window-handle` traits.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs` | `WindowId`, `WindowDescriptor`, `WindowState`, `WindowSafeArea`, `Windows`, `WindowEvent`, `WindowEventKind`, `WindowEvents`, `CurrentRenderWindow`, `IS_HEADLESS_BUILD` |
+| `commands` | `WindowCommand` and the `WindowCommands` queue, with per-window helpers such as `create_for` |
+| `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed` |
+| `text`, `text_claims` | `WindowTextEvent` and `WindowComposition`; `TextInputClaims` between UI fields and the game |
+| `cursor` | `CursorIcon`, `PointerCapabilities` checks, and the bridge from `acacia-input-core`'s `CursorState` to window commands |
+| `clipboard` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult` |
+| `accessibility` | `WindowAccessibility`: trees producers publish, the updates and action requests a backend takes |
+| `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus and the actions they activate |
+| `close`, `preparation` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows |
+| `coordinates` | `WindowState::point_to`, a point from one window into another |
+| `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
+| `injection` | `window_events`: injected input as window events (feature `input-injection`) |
+| `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd` (feature `editor-native-dialogs`) |
+
+## Key types
+
+- `Windows`: every window's `WindowState`, keyed by `WindowId`;
+  `WindowId::PRIMARY` is 0. `WindowState` is also kept as its own
+  resource for the primary window; `sync_primary_state` copies it in.
+- `WindowCommands`: what the game asks of a window (create, title, size,
+  fullscreen, vsync, cursor, text input, clipboard, close); the backend
+  drains and applies it.
+- `WindowEvents`: what the backend reports; drained at the frame
+  boundary into `WindowInputFrames`.
+- `WindowInputFrames`: one retained `WindowInputFrame` per window that
+  reported input.
+- `TextInputClaims`: who wants text input on a window, `TextInputOwner`
+  `Ui` or `Game`; `claim_text_input` updates the window state at once and
+  queues only changes.
+- `WindowAccessibility`: `publish` keeps the last tree per window and
+  hands the backend only the difference.
+
+## Flow
+
+The backend appends `WindowEvent`s as the platform reports them. At the
+frame boundary it calls `WindowInputFrames::begin_frame`, then `ingest`
+for each drained event. Systems read the frames (`sync_window_input_feed`
+copies them with each window's scale into `WindowFramesFeed` for
+`acacia-input`), queue `WindowCommand`s, and the backend applies the
+queue after the frame presents. Hosts without a platform window drive
+the same frames through `drive_pointer`, `drive_ray_pointer` and
+`drive_wheel`.
+
+## Invariants and decisions
+
+1. Positions are physical window pixels, as the platform reports them;
+   conversion to logical units belongs to the consumer that knows the
+   target window's scale.
+2. An event folds only into its own window's frame. Resize, minimize
+   and close carry no input fact and never create a frame; a clipboard
+   answer or pointer leave only updates a frame that exists.
+3. `begin_frame` drops edges and accumulations and keeps held state.
+4. Focus loss releases held keys in the same frame, as key transitions
+   with `focus_lost_cancel`. A held pointer press stays held, since the
+   platform reports its release, unless the pointer left the window.
+5. Clipboard requests stay pending on the asking window's frame until
+   answered; focus loss abandons them, and request ids are unique across
+   windows.
+6. `Windows::remove` refuses the primary window, and `Windows::create`
+   allocates an id above every existing one, never 0.
+7. `CursorIcon::Hidden` is a shape: only a change into or out of
+   `Hidden` touches cursor visibility.
+8. A focused UI field's caret area and purpose win over the game's claim
+   on the same window; the game's area stands only while no field has
+   focus.
+9. `WindowPreparation` checks only inspect published state and must
+   never wait; a successful first present releases the window for
+   showing.
+
+## Dependencies
+
+- `acacia-input-core` (cursor, pointer capabilities, `WindowFramesFeed`),
+  `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node` (`WindowId` is a
+  `DescriptorField`), `acacia-api-desc`, `acacia-binary`,
+  `raw-window-handle`, `serde`; optional `acacia-input` and `rfd`.
+- Must not depend on `acacia-winit`, `acacia-runtime` or any of its
+  dependents: they depend on it, so that would be a cycle.
+- Dependents include `acacia-winit`, `acacia-window-ffi`,
+  `acacia-window-editor`, `acacia-runtime`, `acacia`, `acacia-ui`,
+  `acacia-ui-input`, `acacia-input-ffi`, `acacia-input-editor`,
+  `acacia-script-cs`, `acacia-editor-app` and `acacia-launcher-app`.
+
+## Features
+
+- `server`: sets `IS_HEADLESS_BUILD`; `acacia-runtime`'s `server`
+  feature turns it on.
+- `input-injection`: the `injection` module, mapping
+  `PendingInputEvent`s to window events (gamepad events are dropped).
+  Turned on by `acacia-input-editor` and `acacia-test-host`'s `input`.
+- `editor-native-dialogs`: the `native_dialogs` module, file and message
+  dialogs parented to the focused or primary window. Turned on by
+  `acacia-editor-app` and `acacia-launcher-app`; an `editor` feature, so
+  `edge-feature-purity` keeps it off game-linkable edges.
+
+## Testing
+
+- Unit tests in `src/tests/`, a module per area;
+  `src/tests/cursor_input.rs` and `src/tests/injection/` build only with
+  `input-injection`.
+- Step: `breadth.acacia-window`; `isolation.runtime-wasm-window-check`
+  and `isolation.runtime-android-lint` build it for wasm32 and Android
+  through `acacia-runtime`.
+
+## Entry points
+
+- No plugin: `acacia-winit`'s `WinitPlugin` inserts the resources, and
+  `acacia-ui`'s plugin adds the `sync_window_input_feed` and
+  `sync_input_cursor_commands` systems.
+- `claim_text_input`, called from `acacia-ui-input` and
+  `acacia-input-ffi`.

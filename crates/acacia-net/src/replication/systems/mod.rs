@@ -23,7 +23,7 @@ pub use state::{ReplicationBudgets, ReplicationChangeReader, ReplicationState};
 // Marker system registration helpers
 // ---------------------------------------------------------------------------
 
-/// Register the spec-named "net_sync" system set inside `LateUpdate`. The
+/// Register the named "net_sync" system set inside `LateUpdate`. The
 /// marker function has no body; it lets regular systems observe the same
 /// ordering graph as the exclusive replication systems.
 pub(crate) fn register_net_sync_marker(app: &mut acacia_app::App) {

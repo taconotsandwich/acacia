@@ -6,13 +6,13 @@ use glam::{BVec2, Vec2};
 use serde::{Deserialize, Serialize};
 
 /// Multi-world physics registry key. Default `WorldId2D(0)` is the engine's
-/// implicit world. See spec deviation §5 in the plan.
+/// implicit world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct WorldId2D(pub u32);
 
-/// Per-body render-rate interpolation toggle. Default `None` matches spec
-/// behavior; `Interpolate` causes writeback to additionally publish the
+/// Per-body render-rate interpolation toggle. Default `None` keeps the
+/// standard behavior; `Interpolate` causes writeback to additionally publish the
 /// previous frame's `GlobalTransform2D` into `PrevGlobalTransform2D` so the
 /// renderer can lerp between ticks. Two variants intentionally — Unity's
 /// `Extrapolate` is omitted because it overshoots collisions.
@@ -24,8 +24,8 @@ pub enum Interpolation2D {
     Interpolate,
 }
 
-/// Acacia 2D rigid body component. Spec section 3 plus three extension fields
-/// (`world`, `interpolation`) — see plan deviations §5 and §7.
+/// Acacia 2D rigid body component, with three extension fields
+/// (`world`, `interpolation`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct Rigidbody2D {

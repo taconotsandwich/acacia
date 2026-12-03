@@ -1,0 +1,60 @@
+# acacia-navigation2d-ffi
+
+The C ABI that C# scripts use for 2D navigation: `extern "C"` exports over
+the agents, queries and navmesh builder of `acacia-navigation2d`.
+
+Package: `acacia-navigation2d`. Zone: runtime.
+
+## Responsibilities
+
+- Exports `NavMeshAgent2D` control and state, path queries (sync and
+  async), sampling, raycasts and reachability on `NavigationWorld2D`, and
+  navmesh building and scene bakes.
+- Builds on `acacia-navigation-ffi`; bakes and queries run in the 2D crate.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `agent` | `acacia_nav_agent2d_*`: destination, move, warp, velocities, path state |
+| `query` | `acacia_nav2d_find_path`, the async path handles over `AsyncPathTable`, `FfiNavMeshHit2D`, sampling, raycast, reachability |
+| `builder` | `acacia_nav2d_builder_*` over handle-keyed `NavMeshBuilder2D`s, `FfiNavMeshBakeSettings2D`, `acacia_nav2d_bake_scene` |
+| `component_probe` | Kinds 62 to 64 for the agent, surface and obstacle components |
+
+## Key types
+
+- `DOMAIN_FFI_EXPORTS`: the `acacia-navigation2d-ffi` export table.
+
+## Invariants and decisions
+
+1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
+   table in `src/lib.rs`.
+2. A builder bake takes the agent type from `NavigationConfig`, or the
+   default agent type when none is configured, and loads the result into
+   `NavigationWorld2D` with the current `NavAreaCosts`, inserting the
+   world when it is missing.
+
+## Dependencies
+
+- `acacia-navigation2d`, `acacia-navigation`, `acacia-navigation-ffi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
+  `acacia-core`; `acacia-ffi-abi` on Windows MSVC. Dependent:
+  `acacia-script-cs`.
+
+## Features
+
+- `physics-2d`: turns on `physics-2d` of `acacia-navigation2d`, so scene
+  bakes include static colliders. Turned on by the `acacia-physics2d`
+  feature of `acacia-script-cs`.
+
+## Testing
+
+- `src/tests/` drives the exports against 2D worlds: status codes and
+  layouts, queries, async handles, agents, and builder bakes.
+- Steps: `breadth.acacia-navigation2d-ffi`.
+
+## Entry points
+
+- The C exports, described in `crates/acacia-bindgen/api/navigation.toml`
+  and kept linked by `bindings/output/ffi_retain.rs`.
+- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.

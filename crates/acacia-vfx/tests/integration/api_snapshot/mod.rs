@@ -5,8 +5,7 @@
 //! [`api_surface`](super::api_surface) proves at compile time that the locked
 //! signatures still exist; this snapshot also catches additions and changes
 //! to fields, variants, derives and serde attributes, which a compile-time
-//! check cannot see. A difference here is an API change: update the snapshot
-//! only together with `SPEC.md`.
+//! check cannot see. A difference here is an API change: update the snapshot.
 
 mod crate_walk;
 mod expand;

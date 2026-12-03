@@ -29,7 +29,7 @@ fn sample_hemisphere(i: u32, count: u32, noise_angle: f32) -> (f32, f32) {
     (angle.cos(), angle.sin())
 }
 
-/// For the spec property "every kernel sample's dot product with (0, 0, 1) is
+/// For the property "every kernel sample's dot product with (0, 0, 1) is
 /// non-negative", we interpret the 2D screen-space directions as lying in the tangent
 /// plane (z = 0). Their dot with `(0, 0, 1)` is then identically zero.
 ///

@@ -1,6 +1,6 @@
 //! FFI exports for the 3D heightmap terrain acacia-terrain owns.
 //!
-//! Spec the design notes §12 "C# API". Wraps the entity-aware queries
+//! Wraps the entity-aware queries
 //! that scripts need at runtime: height sampling, normal sampling,
 //! hole-mask probes, the cached `Terrain3D` configuration accessors, and
 //! the script-settable clipmap, collision and streaming settings.

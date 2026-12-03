@@ -1,6 +1,6 @@
 //! `NodeComponentDescriptor` registration for [`Tilemap2D`].
 //!
-//! value representation (mirrors the spec's node-file example):
+//! value representation:
 //!
 //! ```toml
 //! [node.components.Tilemap2D]

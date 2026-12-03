@@ -11,9 +11,9 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Spec: the design notes section 8.4. Blending is per-(entity, property path): posts
-/// with the same <see cref="ITrackBinder.PropertyPath"/> on the same entity coalesce into one
-/// blend pool, and the first value type posted to a pool keeps it.
+/// Blending is per-(entity, property path): posts with the same
+/// <see cref="ITrackBinder.PropertyPath"/> on the same entity coalesce into one blend pool, and
+/// the first value type posted to a pool keeps it.
 /// </para>
 /// <para>
 /// A player owns every property it posts, across frames, until it releases it. The first owner

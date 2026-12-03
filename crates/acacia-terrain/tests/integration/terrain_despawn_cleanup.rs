@@ -122,7 +122,7 @@ fn force_all_active(world: &mut World, terrain_entity: Entity, camera: Vec3) -> 
         .unwrap_or_default()
 }
 
-/// Spec ST4: spawn a 1x2 terrain (so we get exactly two tiles),
+/// Spawn a 1x2 terrain (so we get exactly two tiles),
 /// drive both to `Active`, assign GPU slots on the parent's
 /// [`TerrainGpuStorage`] by hand (no GPU device in unit-test land),
 /// then despawn the parent terrain. The cleanup system should

@@ -1,6 +1,6 @@
 // Terrain shadow pass — depth-only, multi-cascade.
 //
-// Spec the design notes §11.4. Same vertex transform as the GBuffer
+// Same vertex transform as the GBuffer
 // pass but with no fragment outputs; the raster fills the shadow
 // atlas depth buffer.
 //
@@ -14,8 +14,8 @@
 // light still render terrain depth (legacy single-cascade
 // behaviour).
 //
-// The "coarser clipmap for distant shadows" optimisation from spec
-// §15 is still deferred — distant cascades reuse the same clipmap
+// The "coarser clipmap for distant shadows" optimisation
+// is still deferred — distant cascades reuse the same clipmap
 // geometry as the GBuffer pass for now.
 
 struct LightViewUniform {

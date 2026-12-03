@@ -6,7 +6,7 @@
 //!
 //! The CPU-side ordering in `DecalFeature::collect_decal_render_items` is
 //! `(priority, entity_index)`. Entity index is monotonically assigned by the
-//! ECS spawn loop, which is the "registration order" the spec calls for. Two
+//! ECS spawn loop, which is the "registration order" tiebreak. Two
 //! overlapping same-priority decals are therefore ordered by which one was
 //! spawned first.
 //!
@@ -89,7 +89,7 @@ fn two_overlapping_same_priority_decals_have_deterministic_order() {
 #[test]
 fn collect_render_order_is_stable_across_repeated_runs() {
     // Build a stable world, evaluate the public ordering rule N times, and
-    // assert the same sequence each time. Determinism is the spec property
+    // assert the same sequence each time. Determinism is the property
     // we care about; ECS reset between runs would defeat the test, so we
     // observe the ordering directly via the documented sort key.
     let mut world = World::new();

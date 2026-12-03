@@ -6,7 +6,7 @@ use super::*;
 /// passes the world-resolved values; tests pass synthetic settings
 /// and assert the bit-flag mapping (`bool` → `0`/`1`).
 ///
-/// Spec §5 / §11 fields (`enable_triplanar`, `triplanar_threshold`,
+/// The toggle fields (`enable_triplanar`, `triplanar_threshold`,
 /// `triplanar_sharpness`, `debug_lod_overlay`) come from
 /// [`TerrainRenderSettings`]; everything else (origin, height range,
 /// hole-mask layout, `use_precomputed_normals`) is derived from the
@@ -34,19 +34,19 @@ pub(super) fn build_frame_uniform(
         enable_triplanar: u32::from(render_settings.enable_triplanar),
         triplanar_threshold: render_settings.triplanar_threshold,
         triplanar_sharpness: render_settings.triplanar_sharpness,
-        // Inline LOD-color overlay: spec §11 `TERRAIN_DEBUG_LOD`.
+        // Inline LOD-color overlay: `TERRAIN_DEBUG_LOD`.
         // Distinct from `TerrainDebugSettings::lod_overlay`, which
         // gates the dedicated replacement-mode debug pipeline. This
         // flag mixes the LOD tint into the GBuffer fragment output
         // without replacing the underlying shading.
         debug_lod_overlay: u32::from(render_settings.debug_lod_overlay),
-        // Spec §5 default: 10% of the ring's edge length is the
+        // Default: 10% of the ring's edge length is the
         // blend band where the vertex shader morphs this ring's
         // height samples into the next-coarser ring's sample
         // resolution. The outermost ring (flagged in
         // `RingUniform.is_outermost`) skips the blend.
         lod_transition_width: 0.1,
-        // `TERRAIN_PRECOMPUTED_NORMALS` (spec §5 / §11). Auto-on
+        // `TERRAIN_PRECOMPUTED_NORMALS`. Auto-on
         // once the upload system has populated a resident slot with
         // its required baked normal map. Baked tiles all carry the
         // normal-map payload, and a slot whose upload fails is withheld

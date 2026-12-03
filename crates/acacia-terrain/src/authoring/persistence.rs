@@ -1,9 +1,9 @@
 //! Disk persistence for in-memory tile edits.
 //!
-//! Spec the design notes §8 line ~838 — "modified tile data is written
-//! to disk" once the editing stroke ends. The runtime authoring tools
-//! mutate the in-memory [`TileData`] via the FFI bridge; the
-//! upload system flushes the GPU sub-rectangle and clears
+//! Modified tile data is written to disk once the editing stroke
+//! ends. The runtime authoring tools mutate the in-memory
+//! [`TileData`] via the FFI bridge; the upload system flushes the GPU
+//! sub-rectangle and clears
 //! [`TerrainTile::dirty_region`], which latches
 //! [`TerrainTile::pending_save`] beside the collider's
 //! [`TerrainTile::pending_collider_rebuild`]. The persistence layer

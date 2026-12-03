@@ -171,12 +171,11 @@ fn plugin_drives_2x2_grid_into_loading_state() {
     // terrain, place a streaming source at the grid centre, run one frame,
     // and assert every tile entered the load pipeline.
     //
-    // Phase Gate calls for full promotion to `Active`, which
-    // requires the upload system slice to consume the loaded
-    // asset. The synthetic handle here never resolves, so tiles
-    // sit at `Loading`; the corresponding `Active`-state test
-    // arrives with the upload-system slice (see TerrainPlugin3D
-    // module docs for the deferred dependency).
+    // Full promotion to `Active` requires the upload system slice to
+    // consume the loaded asset. The synthetic handle here never
+    // resolves, so tiles sit at `Loading`; the corresponding
+    // `Active`-state test arrives with the upload-system slice (see
+    // TerrainPlugin3D module docs for the deferred dependency).
     let mut app = make_app();
     let tile_size = 256.0;
     spawn_terrain(&mut app, UVec2::new(2, 2), tile_size);

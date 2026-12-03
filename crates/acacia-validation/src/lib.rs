@@ -17,8 +17,6 @@ mod model;
 mod mutation;
 mod projection;
 mod provenance;
-mod seed;
-mod specification;
 pub mod target_runtime;
 
 pub use assessment::{AssessmentError, CatalogAssessment, RequirementAssessment};
@@ -65,13 +63,6 @@ pub use provenance::{
     GitCommit, GitCommitError, NamedDigest, RepositoryState, RunProvenance, RunProvenanceInput,
     RunProvenanceParseError, ToolVersion,
 };
-pub use seed::representative_catalog;
-pub use specification::{
-    CandidatePresence, CandidateVersion, DecisionRecord, SpecificationCandidate, SpecificationCandidateId,
-    SpecificationCandidateLocation, SpecificationCandidateRecord, SpecificationReconciliation, SpecificationScanError,
-    SpecificationScanner, SpecificationSnapshot, SpecificationSnapshotSource, SpecificationTriageDecision,
-    SpecificationTriageError, SpecificationTriageLedger, SpecificationTriageState,
-};
 
 #[cfg(test)]
 #[path = "tests/catalog_policy_tests/mod.rs"]
@@ -91,12 +82,6 @@ mod negative_control_tests;
 #[cfg(test)]
 #[path = "tests/projection_tests/mod.rs"]
 mod projection_tests;
-#[cfg(test)]
-#[path = "tests/seed_tests/mod.rs"]
-mod seed_tests;
-#[cfg(test)]
-#[path = "tests/specification_tests/mod.rs"]
-mod specification_tests;
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;

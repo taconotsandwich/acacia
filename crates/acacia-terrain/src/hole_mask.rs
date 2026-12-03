@@ -1,12 +1,12 @@
 //! Per-vertex hole mask for terrain tiles.
 //!
-//! Spec the design notes section 3 ("Hole Mask"): 1 bit per vertex, packed
-//! into a `u32` array of length `ceil(resolution * resolution / 32)`. Bit
-//! `(y * resolution + x)` is set when vertex `(x, y)` is a hole. Holes are
-//! rendered as `discard` fragments and are mapped to a sentinel height in
-//! the Rapier `HeightField` so they remove collision as well.
+//! 1 bit per vertex, packed into a `u32` array of length
+//! `ceil(resolution * resolution / 32)`. Bit `(y * resolution + x)` is set
+//! when vertex `(x, y)` is a hole. Holes are rendered as `discard`
+//! fragments and are mapped to a sentinel height in the Rapier
+//! `HeightField` so they remove collision as well.
 //!
-//! The Phase Gate calls out four invariants this module must uphold:
+//! This module must uphold four invariants:
 //! corner vertices, interior vertices, word-boundary crossings (indices
 //! 31, 32, 63, 64), and the guarantee that mutating one bit never disturbs
 //! an adjacent bit. The tests at the bottom of this file cover all four

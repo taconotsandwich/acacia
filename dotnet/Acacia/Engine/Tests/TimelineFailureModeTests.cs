@@ -4,7 +4,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Failure-mode coverage for spec section 14. The dead-entity guard is exercised in the
+/// Failure-mode coverage. The dead-entity guard is exercised in the
 /// player's existing tests; this suite focuses on scenarios that previously had no test:
 /// unresolved bindings, unbound TrackTypeId validation, non-existent component references
 /// in method-call clips, and stale animation override snapshots across back-to-back overrides.
@@ -130,7 +130,7 @@ public class TimelineFailureModeTests
     }
 
     // ---------------------------------------------------------------------
-    // Spec section 14 explicit failure modes
+    // Explicit failure modes
     // ---------------------------------------------------------------------
 
     [Fact]

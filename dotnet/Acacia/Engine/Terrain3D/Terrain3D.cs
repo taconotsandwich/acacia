@@ -1,6 +1,6 @@
 // C# wrapper for the Rust `acacia_terrain::Terrain3D` ECS component.
 //
-// Spec the design notes §12 "C# API". Exposes the terrain root
+// Exposes the terrain root
 // component to scripts: read-only configuration (read through the FFI
 // from the component and its loaded `TerrainData` asset), the
 // clipmap, collision and streaming settings (read and written through
@@ -21,7 +21,7 @@ using System.Numerics;
 namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
-/// Root terrain component. Spec §12 "Terrain3D Component Wrapper".
+/// Root terrain component.
 ///
 /// One instance per terrain entity. Children carry the per-tile
 /// <c>TerrainTile</c> Rust component, spawned dynamically by the
@@ -150,7 +150,7 @@ public sealed partial class Terrain3D : Component3D
     // physics sync and the streaming system use.
 
     /// <summary>
-    /// Number of clipmap LOD rings. Spec default: 6. Higher values
+    /// Number of clipmap LOD rings. Default: 6. Higher values
     /// extend the visible terrain at the cost of vertex count. A write
     /// takes effect on the next rendered frame.
     /// </summary>
@@ -169,7 +169,7 @@ public sealed partial class Terrain3D : Component3D
 
     /// <summary>
     /// Vertices per ring edge for the shared clipmap grid mesh.
-    /// Spec default: 64. A write takes effect on the next rendered
+    /// Default: 64. A write takes effect on the next rendered
     /// frame.
     /// </summary>
     public int ClipmapBaseResolution
@@ -187,8 +187,8 @@ public sealed partial class Terrain3D : Component3D
 
     /// <summary>
     /// Vertices per tile edge for the Rapier heightfield collider.
-    /// Spec §7 ("Physics Integration") calls for a separately-sized
-    /// physics heightfield (typically <see cref="HeightmapResolution"/> / 2)
+    /// The physics heightfield is sized separately
+    /// (typically <see cref="HeightmapResolution"/> / 2)
     /// so the collider stays cheap to query and store without
     /// changing the visible mesh fidelity.
     ///
@@ -226,7 +226,7 @@ public sealed partial class Terrain3D : Component3D
 
     /// <summary>
     /// Friction coefficient applied to the terrain's Rapier collider.
-    /// Spec §7 <c>[physics]</c> block; default <c>1.0</c> (higher than
+    /// Default <c>1.0</c> (higher than
     /// the generic <c>PhysicsMaterial</c> default <c>0.5</c> because
     /// terrain surfaces grip more than the typical loose object).
     /// </summary>
@@ -234,7 +234,7 @@ public sealed partial class Terrain3D : Component3D
 
     /// <summary>
     /// Restitution (bounciness) coefficient applied to the terrain's
-    /// Rapier collider. Spec §7 <c>[physics]</c> block; default
+    /// Rapier collider. Default
     /// <c>0.0</c> (terrain absorbs all bounce energy by default).
     /// </summary>
     public float Restitution => ReadPhysics().Restitution;
@@ -446,7 +446,7 @@ public sealed partial class Terrain3D : Component3D
 /// <summary>
 /// Content for a single terrain tile supplied by a script through
 /// <see cref="Terrain3D.CreateTile"/> / <see cref="Terrain3D.UpdateTile"/>.
-/// Spec §12: terrain STRUCTURE is authored; this is the per-tile
+/// Terrain STRUCTURE is authored; this is the per-tile
 /// CONTENT. A <c>ref struct</c> so the backing spans can be stack data
 /// the FFI reads once, without an intermediate heap copy.
 /// </summary>

@@ -1,0 +1,107 @@
+# acacia-test-host
+
+The in-process side of project tests: runs one Rust or C# test case
+against a world, applies its commands, keeps its evidence, and serves the
+worker protocol over stdio, TCP or a browser bridge. Packaged test
+players, the play child and the editor runtime embed it.
+
+Package: `acacia-editor`. Zone: tooling.
+
+## Responsibilities
+
+- Owns `TestSession`, which enforces a case's frame and time budgets,
+  applies its `TestCommand`s, collects logs, observations, snapshots and
+  captures, and turns it all into a `TestResult`.
+- Owns `Host`, the trait every place a test runs implements: step, clock,
+  capture a frame, run a UI action, queue input, dispatch to the managed
+  test dispatcher, shut down.
+- Owns the worker loop (`worker::serve`) and the packaged-player worker
+  that answers discovery and session requests for a built project.
+- Holds no runner logic: building images and spawning workers are
+  `acacia-test-runner`'s.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `session` | `TestSession`, `shutdown` |
+| `worker` | `serve` and `serve_stdio`: one JSON request line in, one response line out, 16 MiB per request |
+| `managed` | C# tests through `Host::dispatch_managed`: `discover`, `parse_discovery`, `start`, `poll`, `cancel` |
+| `evidence` | `Evidence` and its `EvidenceStore`s (`FileEvidenceStore`, `MemoryEvidenceStore`), log capture, snapshot baselines, image captures, `RemoteEvidence` for browser and device workers |
+| `runtime_host` | `ApplicationHost`, a `Host` over an `App` on a `ControlledClock`; `run_native` for App tests; fixture loading |
+| `player` | `run_packaged_player` (stdio) and `run_packaged_player_tcp` (devices) |
+| `web` | `WebTestWorker`, the wasm-bindgen worker of a Web test player |
+| `input`, `ui`, `rendering`, `windows` | Input injection, UI target resolution, offscreen capture, test windows |
+
+## Key types
+
+- `TestSession`: one running case. `advance` steps the host once and
+  fails the case on `Timeout` past `max_frames` or `timeout_ms`; `finish`
+  cancels a running case, captures, shuts the host down and validates
+  evidence.
+- `Evidence`: an artifact root and its store. Captured images and
+  snapshots compare against baselines in the project, or replace them
+  when the request sets `update_baselines`.
+- `RemoteEvidence`: an in-memory store under virtual `/project` and
+  `/artifacts`; the desktop runner copies baselines in and evidence out
+  through `EvidenceRequest` chunks.
+
+## Flow
+
+A packaged player built with `project-tests` calls `run_packaged_player`.
+`Discover` boots the project, lists native tests with
+`acacia_test::native::discover` and managed tests through the dispatcher,
+and returns both. `Start` boots a fresh app for the case's fixture with
+the case's clock, appends the native driver script for a Rust case or
+starts the C# case, and opens a `TestSession`; each `Advance` returns a
+`TestProgress`; `Finish` returns the `TestResult`. On Android and iOS the
+same worker listens on loopback TCP instead of stdio.
+
+## Invariants and decisions
+
+1. Gameplay faults drained from the native fault observer fail the case,
+   during the run and at teardown.
+2. Evidence transfer is refused while a case runs, and paths in
+   `RemoteEvidence` cannot escape its two roots.
+3. The TCP transport accepts one connection within 15 seconds and then
+   stops listening.
+4. A worker that loses its client still calls `shutdown_test_worker`, so a
+   broken pipe never leaks a running world.
+
+## Dependencies
+
+- `acacia-test` (protocol), `acacia-app`, `acacia-ecs`,
+  `acacia-script-rs`, `acacia-core`, `acacia-binary`, `acacia-console`;
+  optionally `acacia-runtime` (with `project-tests`), `acacia-gpu`,
+  `acacia-render`, `acacia-window`, `acacia-input`, `acacia-ui-mount`,
+  `acacia-ui-api`, `wasm-bindgen`.
+- Dependents: `acacia-editor-runtime` (implements `Host` for a play
+  session), `acacia-play-child` (`serve_stdio`), `acacia-input-editor`,
+  and every project-test player, whose generated host crate
+  `acacia-build` gives it `player` or `web` plus the matching
+  `managed`, `input`, `rendering`, `ui` and `window` features.
+
+## Features
+
+- `native` (default): Rust tests, through `acacia-test/native`.
+- `application`: `ApplicationHost` over `acacia-runtime`; `player` adds
+  the packaged-player worker; `managed` adds C# scripting; `web` the
+  browser worker.
+- `input`, `window`, `rendering`, `ui`: input injection, test windows,
+  frame capture and UI routing.
+
+## Testing
+
+- `src/tests/`: session budgets and faults, the worker loop, evidence
+  stores and baselines, remote transfer, input, UI, managed discovery,
+  native runs and the TCP transport.
+- Steps: `fast.test-framework-host` and `fast.test-framework-host-docs`
+  (`player,input`). End-to-end runs through packaged players are
+  `acacia-test-runner`'s steps.
+
+## Entry points
+
+- `run_packaged_player`, `run_packaged_player_tcp`, `WebTestWorker`: the
+  entries of a generated test player (`acacia-build`'s
+  `embedded_host`).
+- `worker::serve_stdio`, `run_native`, `Host`.

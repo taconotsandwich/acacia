@@ -1,0 +1,54 @@
+# acacia-physics3d-ffi
+
+The C ABI that C# scripts use for 3D physics: `extern "C"` exports over
+the components, world and queries of `acacia-physics3d`.
+
+Package: `acacia-physics3d`. Zone: runtime.
+
+## Responsibilities
+
+- Exports rigidbodies, colliders, joints, character controllers, scene
+  queries, gravity and debug drawing. Holds no physics of its own and
+  links Rapier only in its tests.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `rigidbody`, `collider`, `joints`, `character`, `physics_query`, `physics_debug` | The exports of one `api/` descriptor domain each |
+| `conversions`, `overlays`, `component_probe` | `Ffi*` to `acacia-physics3d` types; a script's pending rigidbody and joint writes; the component-existence probe |
+| `ffi_types` | Includes `src/ffi_types_physics3d.rs`, written by `acacia-bindgen` from `api/*.toml` |
+
+## Key types
+
+- `DOMAIN_FFI_EXPORTS`: the `physics3d` export table.
+
+## Invariants and decisions
+
+1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
+   table in `src/lib.rs`, one table for all six domains.
+2. A setter called during script dispatch defers through
+   `script_commands::push_world_command`; rigidbody and joint getters read
+   the overlay first, so a script sees its own pending writes.
+
+## Dependencies
+
+- `acacia-physics3d`, `acacia-physics-core`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`; `acacia-ffi-abi`
+  on Windows MSVC. Dependent: `acacia-script-cs`.
+
+## Testing
+
+- `tests/integration/`, a module per domain; `live_rigidbody` and
+  `plugin_joint` run on Rapier, and
+  `domain_table_registers_every_no_mangle_export` holds invariant 1.
+- Steps: `breadth.acacia-physics3d-ffi`, `isolation.physics3d-ffi-build`,
+  `fast.bindgen-consistency`.
+
+## Entry points
+
+- The C exports, kept linked by `acacia-runtime` through
+  `bindings/output/ffi_retain.rs`.
+- `register` installs the component probe; `acacia-script-cs` calls it
+  from `crates/acacia-script-cs/src/package_ffi.rs`, and its tests turn
+  on `test-support`.

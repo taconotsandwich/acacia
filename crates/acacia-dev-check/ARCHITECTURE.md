@@ -1,0 +1,116 @@
+# acacia-dev-check
+
+The repository gate binary: source ratchets, tool pin checks, the
+disposable source copy that feature coverage and mutation testing run
+in, the no-std host probes, and the `--profile` run recorder.
+
+Package: none. Zone: dev.
+
+## Responsibilities
+
+- Owns the checks `just check complexity`, `just check toolchain` and
+  `just check external-texture` run, the environment check the step
+  runner makes before it starts steps, and `just prove mutants`.
+- Owns `SourceSnapshot`, the per-lane copy of the git-visible sources in
+  which every feature-coverage row and every mutation run builds, so
+  neither touches the caller's checkout or its target directory.
+- Builds and measures the `sample-nostd-minimal` template for the
+  desktop and bare no-std hosts.
+- Links no engine crate; the engine is reached only through `cargo`,
+  `just` and the `acacia` CLI it builds.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/main.rs`, `tasks` | Dispatch: `check <complexity\|toolchain\|environment>`, `external-texture`, `feature-check`, `mutants`, `nostd-host-probe`, `profile-run` |
+| `complexity` | Per-function cyclomatic complexity over the git-visible Rust sources with `syn`; `COMPLEXITY_CEILING` and `LEGACY_OVER_CEILING` |
+| `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
+| `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
+| `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/host_files.rs` excludes sources this host does not compile |
+| `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
+| `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
+
+## Key types
+
+- `SourceSnapshot`: a lane's source copy in `TMPDIR`, its target
+  directory, the original `Lockfile`, the engine identity captured from
+  the caller's git, and the lane `FileLock` held for its whole life.
+- `Gate`: the breadth steps `just plan` selects for the host tiers,
+  used to admit packages, run their baseline and set the mutant timeout.
+- `ToolchainPins`: the pins read from `rust-toolchain.toml`,
+  `global.json` and `.config/nextest.toml`; the rest come from `PINS`.
+
+## Flow
+
+1. `feature-check cargo hack ...`: check the cargo-hack pin, claim a
+   lane (`ACACIA_CHECK_JOBS`), refresh the lane's copy from
+   `git ls-files`, prepare vendored native sources, capture the engine
+   identity, refuse any package path outside the copy, run cargo-hack,
+   then require the lockfile to be a subset of the original.
+2. `mutants <scope>`: plan the breadth steps for the host tiers, run the
+   matching steps as the baseline (`--skip-tier` for cross tiers), then
+   `cargo mutants --in-place` in a discarded copy with the baseline-based
+   timeout and host-only exclusions.
+3. `profile-run`: spawn the script, sample processes, memory, disk and
+   GPU every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the
+   target directory, and exit with the script's status.
+
+## Invariants and decisions
+
+1. Ratchets only move one way: `COMPLEXITY_CEILING` is lowered, never
+   raised; each `LEGACY_OVER_CEILING` entry must match its function
+   exactly, so it can only be paid down; `MUTATION_SCORE_FLOOR_PCT` is
+   raised, never lowered; an `UNRELATED_CRATES` entry whose crate
+   stops using the name fails the gate.
+2. Generated bindings (`bindings/output`,
+   `crates/acacia-scripting-core/src/generated`) are exempt from the
+   complexity gate; `just check bindgen` verifies them.
+3. A feature check may prune `Cargo.lock` (dropping dev-dependencies)
+   but never change the version, source or checksum of an entry in it.
+4. Each lane keeps one source path: Cargo records files read from
+   outside a package by absolute path, so a fresh path per run would
+   dirty those crates every time. The identity is exported for the same
+   reason, so the identity build script does not rerun.
+5. The snapshot must live outside the caller's sources; a `TMPDIR`
+   inside the checkout is refused.
+6. Version probes never let rustup install a toolchain, and Kani is
+   accepted only when its recorded bundle is set up
+   (`kani_setup::require_setup`).
+7. `REQUIRED_RUST_TARGETS` mirrors `acacia_build::TargetPlatform` without
+   depending on it; `pin_formats_deserialize_expected_fields` holds the
+   two equal.
+
+## Dependencies
+
+- `acacia-dev-support`, `acacia-file-lock` (lane locks),
+  `acacia-chrome-for-testing` (locating the pinned browser);
+  `cargo_metadata`, `syn`, `toml_edit`.
+- Must not link engine crates: `ci_tools_do_not_link_engine_crates` in
+  `acacia-dev-policy` (`dependency_contract`).
+- Dev-dependencies: `acacia-dev-catalog` (the feature matrix under
+  test), `acacia-engine-identity` with `capture`.
+- Dependents: none. Callers: the justfile, `.config/just/prove.just`,
+  `.config/just/profile`, `.config/just/run-steps`,
+  `.config/just/run-steps-environment`, and the step catalog of
+  `acacia-dev-catalog`.
+
+## Testing
+
+- `src/tests/`, a module per command; the `cargo_hack` and `mutants`
+  tests build small git fixture workspaces and run real snapshots.
+- `tests/integration/`: `command_help`, `environment`, `mutants` (git
+  fixtures and a fake cargo) and `profile_run`.
+- Steps: `fast.dev-tests-check`, `fast.complexity`,
+  `fast.external-texture`, `quality.toolchain-pins`,
+  `quality.mutation-score`, `isolation.nostd-host-desktop-build`,
+  `isolation.nostd-host-bare-build`. Every feature-coverage row runs
+  `feature-check`. The crate is in `NAMED_STEP_PACKAGES`, so it has no
+  breadth step.
+
+## Entry points
+
+- Binary `acacia-dev-check`: `just check complexity|toolchain`,
+  `just check external-texture`, `just prove mutants`, and the
+  `--profile` flag of Just recipes (`profile-run`).

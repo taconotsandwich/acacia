@@ -8,12 +8,11 @@
 //!   struct or fieldless enum that RPCs exchange with C# peers.
 //! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
 //!   per-field diff function for component types intended for network
-//!   replication. See the design notes §replication.
+//!   replication.
 //!
 //! Avoiding `std::any::TypeId` is required: `TypeId` is documented as not
 //! stable across builds, but the wire format requires bit-identical IDs across
-//! builds, optimization levels, and host platforms (the design notes, Stable
-//! tier).
+//! builds, optimization levels, and host platforms.
 //!
 //! The `NetMessage` and `Replicated` expansions do not emit unsafe code into
 //! downstream crates.
@@ -383,7 +382,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 /// Optional attributes (forwarded to `NetMessage`):
 /// - `#[server_rpc(compress)]` opts into per-message LZ4 (compress feature).
 ///
-/// Channel kind defaults to `ReliableOrdered` (spec: reliable for
+/// Channel kind defaults to `ReliableOrdered` (reliable for
 /// state-changing RPCs). A future `#[server_rpc(channel = "Unreliable")]`
 /// knob is a W5+ TODO.
 #[proc_macro_derive(ServerRpc, attributes(server_rpc))]

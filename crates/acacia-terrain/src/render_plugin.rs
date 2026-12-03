@@ -22,7 +22,7 @@
 //!
 //! `TerrainRenderSettings` is inserted alongside, defaulted to
 //! production-safe values (triplanar off, DEBUG_LOD overlay off,
-//! spec thresholds). Scripts / the editor toggle the shader variants
+//! default thresholds). Scripts / the editor toggle the shader variants
 //! by overwriting this resource at runtime.
 
 use acacia_app::{App, Plugin};
@@ -64,9 +64,9 @@ impl Plugin for TerrainRenderPlugin3D {
             app.add_resource(TerrainDebugSettings::default());
         }
         // `TerrainRenderSettings` carries the runtime knobs for the
-        // triplanar + inline DEBUG_LOD shader variants (spec §5 / §11).
+        // triplanar + inline DEBUG_LOD shader variants.
         // Defaulted to production-safe values (everything off,
-        // spec-default thresholds). Scripts / the editor overwrite
+        // default thresholds). Scripts / the editor overwrite
         // this resource at runtime to flip the shader paths on.
         if app.world.get_resource::<TerrainRenderSettings>().is_none() {
             app.add_resource(TerrainRenderSettings::default());

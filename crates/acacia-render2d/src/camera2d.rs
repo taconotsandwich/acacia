@@ -24,7 +24,7 @@ pub const DEFAULT_FAR: f32 = 1000.0;
 pub const DEFAULT_ZOOM: f32 = 1.0;
 /// 2D camera marker + zoom + clear color.
 ///
-/// Spec section "Conventions and Defaults":
+/// Defaults:
 /// - `zoom = 1.0`
 /// - `background_color = [0, 0, 0, 1]` (opaque black)
 /// - `priority = 0` (active camera selected by highest priority; ties broken
@@ -197,7 +197,7 @@ pub(crate) fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &Pi
 
 /// Compute the camera's viewport rect in world space.
 ///
-/// Matches the spec formula:
+/// Formula:
 /// `[p.x - w/(2z), p.x + w/(2z)] x [p.y - h/(2z), p.y + h/(2z)]`
 /// where `p` is the camera world position, `z` is the effective zoom, and
 /// `w/h` are the screen dimensions in world units (i.e., divided by `ppu`).

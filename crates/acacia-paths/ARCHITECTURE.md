@@ -1,0 +1,104 @@
+# acacia-paths
+
+Where Acacia keeps things on disk: the per-user directories, the
+machine-local folders inside a project, the layout of an install, the
+per-user runtime directory, and the crash-safe and private file writes
+the rest of the engine builds on.
+
+Package: none. Zone: runtime.
+
+## Responsibilities
+
+- Names every per-user and per-project location in one place, so the
+  launcher, the editor, the CLI, the build and the player agree on it.
+- Owns how one engine executable finds the others in an install, the
+  managed runtime and the resources.
+- Owns atomic file replacement, user-private files and the GPU pipeline
+  cache on disk.
+- Reads no project manifest and knows no package.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`), `editor_scripts_native_dir`, `project_path_key`, `engine_workspace_root`, `find_workspace_root` |
+| `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`) and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
+| `runtime` | The per-user runtime directory (`runtime_dir`, `ensure_runtime_dir`) and the editor control socket names (`editor_control_socket`, `editor_control_sockets`) |
+| `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
+| `private_file` | `create_private_file`: a file only the current user can open |
+| `pipeline_cache` | `DiskPipelineCache`, the GPU pipeline cache file; left out on wasm32 |
+
+## Key types
+
+- `AcaciaPaths`: the user's directories, from the platform (`discover`)
+  or under one root (`from_root`, or `ACACIA_HOME`). Its methods name the
+  launcher, editor, per-project and package-cache files inside them.
+- `InstallLayout`: `Bundle` (macOS app or prefix tree) or `Flat` (Cargo
+  output); `tool` gives the path of any `Tool`.
+- `DiskPipelineCache`: one pipeline cache file per executable digest,
+  backend and device, loaded and saved by `acacia-rhi-ash` and
+  `acacia-rhi-wgpu`.
+
+## Invariants and decisions
+
+1. `project_path_key` is a UUID v5 over a fixed project-path URL prefix
+   and the canonical path's bytes (UTF-16 LE on Windows). Per-project
+   state and settings directories and the control socket names are keyed
+   by it, so it must not change. A socket name keeps 16 hex digits of it
+   so the whole path fits the 104 bytes macOS allows.
+2. The machine-local stores of a project (build cache, package
+   checkouts, generated bindings) live under `PROJECT_MACHINE_LOCAL_DIR`,
+   so a project needs one ignore rule. The build cache
+   (`project_cache_dir`) holds only what a build writes again. The
+   bindings root (`project_bindings_dir`) sits beside it, not inside,
+   because a `dotnet clean` wipes the build cache and the generators read
+   these files, and outside the asset root, where the watcher would
+   import them.
+3. On Unix `ensure_runtime_dir` creates the directory mode 0700 and
+   refuses one that is not a directory, belongs to another user or is
+   open to others, so a directory planted by another local user cannot
+   capture a control socket. On Linux it is an `acacia` directory under
+   `XDG_RUNTIME_DIR` when that is absolute; elsewhere on Unix it is a
+   per-uid directory under the temp directory.
+4. A directory is an install only when its resources hold
+   `INSTALL_IDENTITY_FILE` (`engine-build.json`), so a Cargo or system
+   bin directory never counts. `InstallLayout::of_executable` judges the
+   launch path before the canonical one, so a linked CLI stays with the
+   install it was started from. `acacia-dev-bundle` stages bundles from
+   the same `Bundle` and `Tool` table every tool looks them up in.
+5. `atomic_write` writes a unique sibling, syncs it, renames it over the
+   target and syncs the directory; on Windows the rename is `MoveFileExW`
+   with write-through.
+6. `create_private_file` creates mode 0600 on Unix; on Windows the file is
+   opened unshared until a protected DACL with only the current user's
+   entry is in place.
+7. `DiskPipelineCache::load` returns `None` for any file whose magic, key,
+   length or SHA-256 does not match. `save` writes under an exclusive
+   `.lock` through a temporary file, prunes the oldest files to stay under
+   64 files and 128 MiB, and refuses empty payloads and payloads over
+   `MAX_PIPELINE_CACHE_BYTES`.
+8. `engine_workspace_root` is the checkout the crate was compiled from
+   (`CARGO_MANIFEST_DIR`), for tools that read engine sources.
+
+## Dependencies
+
+- No workspace crate except `acacia-file-lock` (not on wasm32). External:
+  `dirs`, `uuid`, `thiserror`, `sha2`, `tempfile`; `libc` on Unix,
+  `windows-sys` on Windows.
+- Dependents: runtime crates (`acacia-app`, `acacia-asset`, `acacia-node`,
+  `acacia-storage`, `acacia-scripting-ffi`, `acacia-terrain`,
+  `acacia-rhi-ash`, `acacia-rhi-wgpu`) and the tools (`acacia-project`,
+  `acacia-build`, `acacia-cli`, `acacia-pkg`, `acacia-import`,
+  `acacia-launcher`, `acacia-play-child`, the editor crates,
+  `acacia-dev-bundle`).
+
+## Testing
+
+- `src/tests/` mirrors the modules, with `src/tests/private_file/windows.rs`
+  reading the DACL back on Windows.
+- Step: `breadth.acacia-paths`.
+
+## Entry points
+
+- Environment: `ACACIA_HOME` (an absolute root for every user directory)
+  and `ACACIA_PIPELINE_CACHE_DIR` (the pipeline cache directory).

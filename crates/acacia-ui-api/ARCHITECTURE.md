@@ -1,0 +1,105 @@
+# acacia-ui-api
+
+The language-neutral UI contract: identities, values, actions,
+commands, snapshots and style payloads that cross every UI language
+boundary, with their checked byte layout and codecs.
+
+Package: none. Zone: runtime.
+
+## Responsibilities
+
+- Declares every record C#, direct Rust and Rust scripts exchange with
+  the running UI, as `#[repr(C)]` layouts with validating codecs.
+- Frames those records into `UiMessage`s: a header, one root record and
+  one byte arena for strings and lists.
+- Publishes the ABI manifest (`abi/manifest.txt`) generated from the
+  declarations themselves.
+- Holds the authoring inventory types and `merge_authoring_fragments`.
+- Defines the ports other systems fill without linking the UI: input
+  (`UiInputPort`), gestures, motion and property tweens
+  (`UiMotionPort`, `UiPropertyPort`) and audio cues
+  (`UiAudioCuePlayer`), plus the schedule set names they run in.
+- Owns no renderer, platform backend or document model.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/abi.rs`, `src/abi/` | `AbiRecord`, `AbiType`, scalar and compound codecs, record macros |
+| `src/arena.rs`, `src/message.rs`, `src/message/` | `UiSliceRef`, `UiStringRef`, `UiMessage`, `UiMessageWriter`, limits |
+| `src/manifest.rs`, `src/manifest/` | the checked manifest text and its type registry |
+| `src/ids.rs`, `src/property.rs` | `UiElementId`, `UiPropertyId` and the other identities |
+| `src/value.rs`, `src/option.rs` | `UiValue`, collection keys, named option records |
+| `src/style.rs`, `src/style/` | typed style payloads: lengths, gradients, filters, transforms, tracks |
+| `src/action.rs`, `src/action/`, `src/input.rs` | semantic action records, `UI_EVENT_TABLE`, pointer facts |
+| `src/command.rs`, `src/command/` | presentation commands, queries and their results |
+| `src/binding.rs`, `src/snapshot.rs`, `src/geometry.rs` | bindings, collections, snapshots, rects and hit tests |
+| `src/presentation.rs` | owned Rust-side presentation records |
+| `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
+| `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
+| `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input, motion and audio ports, schedule set names |
+
+## Key types
+
+- `UiMessage` / `UiMessageWriter`: one wire message and its builder.
+- `UiActionBatch`, `UiActionEvent`, `UiActionPayload`: what happened,
+  keyed by `UiEventId` and `UiEventPhase` through `UI_EVENT_TABLE`.
+- `UiPresentationCommand` and `UiCommandResult`: what a script asks of
+  the UI and the answer.
+- `UiValue`, `UiPropertyValue`: runtime values and typed style values.
+- `UiAuthoringFragment`, `UiAuthoringManifest`, `UiAuthoringEntryId`:
+  the authoring inventory and its merge result.
+
+## Invariants and decisions
+
+1. Every ABI record has explicit integer widths, no pointers, no Rust
+   enum layout and no platform-sized integers. Optionality is a named
+   record, a union is a discriminant beside a fixed payload, and a list
+   or string is an offset into the message arena.
+2. Decoding rejects unknown discriminants, bad ranges, non-finite
+   numbers, invalid UTF-8, non-zero reserved bytes and payload-kind
+   mismatches before a caller sees the record.
+3. The manifest reads sizes and offsets back from the compiler, and a
+   unit test fails when `abi/manifest.txt` differs from the
+   declarations, so no layout changes without showing in review.
+4. Identifiers are opaque numbers of fixed width; no surface derives
+   meaning from their order.
+5. `merge_authoring_fragments` is independent of fragment order and
+   refuses duplicate keys, id collisions, owner mismatches, schema
+   version conflicts, missing coverage owners and duplicate surfaces.
+6. Geometry results are logical window units; no record carries a
+   physical pixel or a device scale factor.
+
+## Dependencies
+
+- `acacia-api-desc`, `acacia-core`, `acacia-curve`, `acacia-events`,
+  `acacia-value`, optional `acacia-ecs`; `glam`, `serde`, `thiserror`,
+  `uuid`.
+- Its direct and transitive dependencies are limited to shared
+  descriptor crates (`ui_api_depends_only_on_shared_descriptors` in
+  `dependency_contract`).
+- Dependents: every UI crate but `acacia-ui-layout`, `acacia-ui-text`,
+  `acacia-ui-controls` and `acacia-ui-import` (`acacia-ui-shader-aot`
+  only in tests); also `acacia-input`,
+  `acacia-runtime`, `acacia-tween`, `acacia-bindgen`, `acacia-editor-host`,
+  `acacia-editor-app`, `acacia-editor-rs`, `acacia-test-host`,
+  `acacia-vfx`, `acacia-video` and several editor crates.
+
+## Features
+
+- `ecs`: makes the port holders ECS resources and adds the
+  world-facing port traits (`UiAudioCuePort`, `UiPropertyBackend`,
+  `UiMotionHost`). Turned on by `acacia-ui-mount`, `acacia-input`,
+  `acacia-runtime` and the `ui` feature of `acacia-tween`.
+
+## Testing
+
+- `src/tests/<module>/`: codec round trips and refusals per record
+  family, the event table, authoring merge, and `src/tests/manifest/`
+  for the committed manifest.
+- Steps: `breadth.acacia-ui-api`, `quality.dependency-contract`, and
+  `fast.bindgen-consistency` for the generated bindings.
+
+## Entry points
+
+None.

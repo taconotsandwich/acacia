@@ -20,9 +20,6 @@ namespace Acacia.Engine.Timeline;
 /// validator rejects extrapolation on any other clip, a gap claimed by two clips, and a clip
 /// that fills a gap on the side where it ramps its weight.
 /// </para>
-/// <para>
-/// Spec: the design notes section 5.1.
-/// </para>
 /// </remarks>
 public enum ClipExtrapolation : byte
 {

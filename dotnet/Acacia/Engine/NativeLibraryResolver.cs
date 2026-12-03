@@ -261,7 +261,7 @@ internal static class NativeLibraryResolver
 #if ACACIA_BROWSER
         return IntPtr.Zero;
 #else
-        // W7: network FFI ships as its own cdylib (`libacacia_net.so` /
+        // Network FFI ships as its own cdylib (`libacacia_net.so` /
         // `acacia_net.dll` / `libacacia_net.dylib`) so dotnet-test hosts can
         // load it by name without the runtime aggregate being present.
         // Try the file-on-disk path first; production-runtime hosts that link

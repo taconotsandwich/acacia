@@ -22,8 +22,6 @@ submit-validation = [
 wgpu-alternative = ["dep:acacia-rhi-wgpu"]
 # Also make wgpu the default backend in place of the native one.
 wgpu = ["wgpu-alternative"]
-# W7: workspace-wide `server` feature gate. See
-# the design notes (ServerPlugins exclusion list).
 server = []
 
 [dependencies]

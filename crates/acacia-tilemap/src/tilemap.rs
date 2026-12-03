@@ -1,6 +1,6 @@
 //! `Tilemap2D` runtime component.
 //!
-//! Per the 2D spec, a `Tilemap2D` references a [`Tileset`] asset, carries
+//! A `Tilemap2D` references a [`Tileset`] asset, carries
 //! cell bounds, the dense row-major tiles inside them, and sort metadata.
 //! Multiple `Tilemap2D` components on separate entities make up
 //! multi-layer scenes (ground, decoration, foreground).
@@ -9,9 +9,9 @@
 //! binary asset whose contents fill the `tiles` array. The descriptor (see
 //! `tilemap_serde`) parses the asset reference from the node file; a
 //! hydration system attaches the decoded data to the component once the
-//! asset is loaded. The handle field is not part of the public spec data
+//! asset is loaded. The handle field is not part of the public data
 //! shape but mirrors the way `acacia-render2d::SpriteRenderer` carries
-//! `Handle<Sprite>` alongside the spec fields.
+//! `Handle<Sprite>` alongside the data fields.
 
 use acacia_core::RectInt;
 use acacia_ecs::Component;

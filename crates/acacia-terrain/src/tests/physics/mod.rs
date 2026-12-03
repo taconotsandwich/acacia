@@ -91,7 +91,7 @@ fn hole_vertex_becomes_sentinel() {
     assert!(heights[1][3] != HOLE_SENTINEL_HEIGHT);
 }
 
-/// Phase Gate failure-mode test (spec §15 line 1909): a tile with
+/// Failure-mode test: a tile with
 /// every vertex a hole produces an all-sentinel HeightField and
 /// Collider3D::heightfield does not panic.
 #[test]
@@ -194,11 +194,11 @@ fn terrain_collider_marker_is_zero_sized_and_eq() {
 }
 
 // ---------------------------------------------------------------
-// collision_resolution downsample (spec §7 "Physics Integration")
+// collision_resolution downsample
 // ---------------------------------------------------------------
 //
-// The four tests below pin the four behaviours the spec calls out
-// for the per-terrain `collision_resolution` field: `0` -> auto
+// The four tests below pin the four behaviours
+// of the per-terrain `collision_resolution` field: `0` -> auto
 // half-res, explicit value passes through, oversized clamps down
 // to the source, and the world extent is independent of the grid
 // resolution. `Collider3D::Heightfield::heights` in this codebase
@@ -212,8 +212,8 @@ fn terrain_collider_marker_is_zero_sized_and_eq() {
 // collider grid resolution by design (Rapier's per-cell math
 // adapts to whatever row/col count we hand it).
 
-/// `collision_resolution = 0` resolves to `source / 2` per the
-/// spec default.
+/// `collision_resolution = 0` resolves to `source / 2`, the
+/// default.
 #[test]
 fn collision_resolution_zero_uses_half_heightmap_res() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
@@ -312,13 +312,13 @@ fn collision_resolution_downsample_keeps_origin_vertex() {
 }
 
 // -----------------------------------------------------------------
-// Physics material wiring (spec §7 `[physics]` block)
+// Physics material wiring
 // -----------------------------------------------------------------
 //
 // `create_terrain_physics_props` is the bridge between the
 // `TerrainData` asset and the [`ColliderProps3D`]
 // components the `physics_sync` system reads. The tests below
-// pin: (1) the default values match the spec defaults
+// pin: (1) the default values
 // (`friction = 1.0`, `restitution = 0.0`, groups = `0xFFFFFFFF`),
 // and (2) custom values on the asset propagate through to the
 // components untouched.

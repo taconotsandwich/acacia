@@ -4,7 +4,7 @@
 //!
 //! - [`Interpolate`]: the math operations the runtime needs to blend two
 //!   snapshots and to extrapolate beyond the last one. Impls ship for
-//!   `f32`, `glam::Vec3`, and `glam::Quat` (the spec-mandated three).
+//!   `f32`, `glam::Vec3`, and `glam::Quat`.
 //!   Users can implement it for their own types.
 //!
 //! - [`Interpolated`]: the **opt-in** trait a `Replicated` component

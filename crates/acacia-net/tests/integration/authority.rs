@@ -1,10 +1,8 @@
 //! Integration tests for the `acacia-net::authority` module.
 //!
-//! Covers the spec verification properties from the design notes
-//! §authority and the task spec's required test list:
+//! Covers:
 //!
-//! 1. `NetworkOwner` allows multi-entity per `ConnectionId` (Con 8
-//!    mitigation, spec ~line 631 / line 614).
+//! 1. `NetworkOwner` allows multi-entity per `ConnectionId`.
 //! 2. `LocalTransform3D` speed-hack rejection — 100m in 1ms at max_speed=50
 //!    triggers `ViolationKind::SpeedHack`; mirrored for `LocalTransform2D`.
 //! 3. `Health` range clamp — setting `current = -10.0` clamps to 0.
@@ -57,7 +55,7 @@ fn network_owner_supports_multi_entity_per_connection() {
     let client_id = ConnectionId(7);
 
     // Spawn three entities all owned by the same connection
-    // (player + vehicle + pet scenario from spec ~line 614).
+    // (player + vehicle + pet scenario).
     let player = world.spawn();
     let vehicle = world.spawn();
     let pet = world.spawn();

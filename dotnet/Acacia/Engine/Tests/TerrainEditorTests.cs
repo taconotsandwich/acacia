@@ -1,5 +1,4 @@
-// Tests for `Acacia.Engine.Terrain3D.TerrainEditor`. Spec
-// the design notes §12 "TerrainEditor (Editor-Only)".
+// Tests for `Acacia.Engine.Terrain3D.TerrainEditor`.
 //
 // Invalid argument and detached-terrain checks are handled entirely
 // in managed code before the edit-mode probe or authoring FFI calls.

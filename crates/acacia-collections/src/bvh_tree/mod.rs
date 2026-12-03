@@ -9,11 +9,10 @@
 //! Build once, query many: every `insert`, `remove`, and `update` triggers a
 //! full rebuild of the underlying parry BVH. Queries can then assume the BVH
 //! is in sync with the slot table and walk it without any extra bookkeeping.
-//! This is intentional for Phase 5 — the spec calls out tree quality matters
-//! more than mutation throughput here, and an eager rebuild keeps query
-//! correctness trivial. Bulk loaders should call `build` (single rebuild) or
-//! `insert_batch` followed by manual `rebuild` if the batch helper is ever
-//! optimized to defer.
+//! This is intentional — tree quality matters more than mutation throughput
+//! here, and an eager rebuild keeps query correctness trivial. Bulk loaders
+//! should call `build` (single rebuild) or `insert_batch` followed by manual
+//! `rebuild` if the batch helper is ever optimized to defer.
 
 #[cfg(test)]
 use alloc::vec;
@@ -86,7 +85,7 @@ impl<T: Clone> BvhTree<T> {
     /// Rebuild the underlying parry BVH from the current live slots.
     ///
     /// All mutating methods already do this eagerly; the public method is
-    /// kept for parity with the spec and for tests that want to assert
+    /// kept for tests that want to assert
     /// rebuilds are idempotent.
     pub fn rebuild(&mut self) {
         self.rebuild_bvh();

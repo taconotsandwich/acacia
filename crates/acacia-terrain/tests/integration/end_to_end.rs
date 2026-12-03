@@ -57,7 +57,7 @@ fn binary_loader_extension_is_acaciadata() {
 
 #[test]
 fn smallest_spec_legal_tile_round_trips() {
-    // Spec section 3 gives 129 as the smallest practical heightmap
+    // 129 is the smallest practical heightmap
     // resolution. End-to-end consumer must be able to round-trip it.
     let tile = small_tile(129, 1);
     let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode 129x129");

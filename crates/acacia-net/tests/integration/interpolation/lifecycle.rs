@@ -99,7 +99,7 @@ fn registry_is_empty_until_interpolate_called() {
     // No interpolate::<T>() calls. After build, the registry exists
     // and is empty. We can't run build() in isolation, but we can
     // check the public surface compiles + the default config matches
-    // the spec.
+    // the documented defaults.
     let cfg = InterpolationConfig::default();
     assert_eq!(cfg.interpolation_delay, 1);
     assert_eq!(cfg.extrapolation_cap, 6);

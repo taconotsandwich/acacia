@@ -1,6 +1,6 @@
 //! Terrain authoring runtime for Acacia.
 //!
-//! This crate implements heightmap-based terrain per spec the design notes.
+//! This crate implements heightmap-based terrain.
 //! The system is built in slices. Landed so far:
 //!
 //! - [`HoleMask`]: packed bit-array of per-vertex hole flags
@@ -19,7 +19,7 @@
 //!
 /// Hard upper bound on per-tile vertex resolution.
 ///
-/// The spec table caps practical authoring at 1025 vertices per edge.
+/// Practical authoring caps at 1025 vertices per edge.
 /// `8192` leaves four doublings of headroom while bounding the
 /// worst-case [`HoleMask`] allocation to a few megabytes. Every
 /// resolution-bearing public constructor and decoder rejects values
@@ -36,7 +36,7 @@ pub const MAX_GRID_AXIS: u32 = 1024;
 
 /// Hard upper bound on clipmap LOD levels. Per
 /// [`clipmap::compute_clipmap_state`] each ring scales by `1 << level`;
-/// `level >= 32` would overflow the shift. The spec defaults to 6.
+/// `level >= 32` would overflow the shift. The default is 6.
 pub const MAX_CLIPMAP_LEVELS: u32 = 16;
 
 /// Hard lower bound on `Terrain3D::clipmap_base_resolution`.
@@ -50,7 +50,7 @@ pub const MIN_BASE_RESOLUTION: u32 = 2;
 /// Hard upper bound on `Terrain3D::clipmap_base_resolution`.
 ///
 /// `1024 * 1024 = ~1M` vertices per ring is already past any sane
-/// clipmap configuration (the spec defaults to 64). Capping at this
+/// clipmap configuration (the default is 64). Capping at this
 /// limit bounds the worst-case index buffer to ~24 MiB (`u32` * 6 *
 /// 1023^2). Grid-mesh constructors clamp inputs down so a malformed or
 /// adversarial asset cannot drive an OOM-class allocation, and the
@@ -59,7 +59,7 @@ pub const MAX_BASE_RESOLUTION: u32 = 1024;
 
 /// Returns `true` for terrain heightmap resolutions of the form
 /// `2^n + 1`, e.g. 129, 257, 513, or 1025. This is the authored
-/// asset shape required by the spec so neighboring tiles can share
+/// asset shape required so neighboring tiles can share
 /// edge vertices exactly.
 pub fn is_power_of_two_plus_one_resolution(resolution: u32) -> bool {
     resolution >= 2 && (resolution - 1).is_power_of_two()
@@ -206,7 +206,7 @@ pub use view_buffer::prepare_terrain_view_uniform_system;
 // WGSL shader sources.
 // ---------------------------------------------------------------------------
 //
-// Spec the design notes §11 lists 5 shader files: `terrain_common.wgsl`
+// The terrain has 5 shader files: `terrain_common.wgsl`
 // (shared types), `terrain_vertex.wgsl`, `terrain_fragment.wgsl`,
 // `terrain_shadow.wgsl`, `terrain_debug.wgsl`. WGSL has no `#include`,
 // so the four entry-point modules consume `terrain_common.wgsl` by

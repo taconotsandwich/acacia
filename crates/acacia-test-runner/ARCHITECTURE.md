@@ -1,0 +1,125 @@
+# acacia-test-runner
+
+The host side of project tests: builds a project's test image, starts a
+test worker from it on the desktop, in a browser or on a mobile device,
+drives each case over the `acacia-test` worker protocol and writes the
+run report.
+
+Package: none. Zone: tooling.
+
+## Responsibilities
+
+- Owns discovery, selection, per-case worker sessions, cancellation,
+  evidence retention, baseline upload, contract coverage and the JSON and
+  JUnit reports.
+- Builds images only through `acacia-build` and `acacia-project` (feature
+  `build`); without it a caller supplies its own builder.
+- Holds no test protocol of its own: requests, responses, descriptors
+  and failures are `acacia-test` types.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `target`, `request` | `TestTarget`, `TestRuntime`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
+| `build`, `import_worker` | `project_image`: the editor-style play image for discovery and the packaged Player image for `TestHost::Player`; `stage_fresh_import_worker` for tests |
+| `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), `run_image_case` for prebuilt device images |
+| `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
+| `browser` | `BrowserLease`: a local HTTP server for the web bundle, the socket bridge to the page, console capture, and a pinned Chrome for Testing |
+| `device` | `DeviceLease`: Android (`adb`) and iOS simulator (`xcrun simctl`) device selection, install, launch, port forwarding, cleanup and a per-device file lock (`src/device/lease.rs`) |
+| `evidence` | Uploads a project's baselines folder (tests/baselines) to remote workers and copies case evidence back, under the `acacia-test` size limits |
+| `coverage`, `report` | `contract_coverage` against an `acacia-validation` catalog; `TestRunReport`, `write_json`, `write_junit` |
+
+## Key types
+
+- `TestRunner`: holds the image builder and the cancel flags of active
+  runs. `TestRunner::new` builds with `project_image`;
+  `TestRunner::with_builder` takes any builder, which the unit tests and
+  the CLI's tests use.
+- `TestRunRequest`: project, filter, tags, ids, host, target, runtime,
+  device, presentation, GPU adapter, artifact root, contract catalog and
+  baseline update.
+- `TestImage`: a built image: target, artifact, executable and bundle id.
+- `TestRunReport`: run id, discovered count, every `TestResult`, the
+  artifact root and optional `ContractCoverageReport`.
+
+## Flow
+
+1. `run` registers a run id and cancel flag, rejects invalid request
+   combinations, then builds the default image and discovers its cases
+   through a worker (`TestSessionRequest::Discover`).
+2. Discovered ids must validate and be unique; the request selects
+   cases, and an empty selection or an unknown requested id fails setup.
+3. Each case gets its own worker, spawned for the image's target. A case
+   whose host is `TestHost::Player` uses a Player image, built once per
+   run. Rust cases on the Web target fail with `FailureKind::Capability`.
+4. The case uploads baselines, sends `TestSessionRequest::Start`, relays
+   progress as `TestEvent`s, retains evidence into
+   `<artifact root>/<run id>/<index>`, then shuts the worker down.
+5. With a contract catalog, coverage is written to `coverage.json`; the
+   report always goes to `results.json`.
+
+## Invariants and decisions
+
+1. One worker per case, so a crash or hang fails only that case and no
+   state leaks between cases.
+2. Target and managed runtime other than native and default need the
+   Player host; a device selector needs an Android or iOS simulator
+   target; a microphone grant needs an explicit device.
+3. Device images must use a bundle id ending in `.acaciatests`, so a test
+   install never replaces a real app; one lease file per device
+   serializes runs across processes.
+4. Remote workers see the fixed roots `/project`, `/artifacts` and
+   `/user`; baselines that escape the project, are symlinks or exceed
+   the per-file limit are refused.
+5. Cleanup of browsers and devices runs on its own bounded budget, even
+   after the caller cancels.
+6. Coverage correlates authored covers claims with passing cases only;
+   it does not qualify the catalog's evidence policies.
+
+## Dependencies
+
+- `acacia-test` (protocol and types), `acacia-validation` (catalogs),
+  `acacia-process-supervisor` (channels, containment, cancellation),
+  `acacia-file-lock`, `acacia-chrome-for-testing`; optional
+  `acacia-build`, `acacia-project`, `acacia-gpu-test-support`.
+- Dependents: `acacia-cli` (`project_test`) and
+  `acacia-target-device-runner`.
+
+## Features
+
+- `build`: turns on `acacia-build` and `acacia-project`, `project_image`,
+  `TestRunner::new` and `stage_fresh_import_worker`.
+- One feature per engine package, generated from
+  `crates/acacia-engine-packages/catalog/packages.toml`, each forwarding
+  to `acacia-build`; `acacia-rendering` also adds
+  `acacia-gpu-test-support`. The default set turns on every package.
+
+## Testing
+
+- `src/tests/`: discovery, execution, build budget, cancellation,
+  evidence, coverage, browser server and device leases over fake `adb`
+  and `xcrun` scripts in `src/device/fixtures/`.
+- `tests/integration/`, one binary: ignored project suites
+  (`native_project`, `managed_project`, `managed_editor_project`,
+  `player_project`, `managed_player_project`, `managed_web_project`,
+  `audio_project`, `video_project`) that build and run real fixture
+  projects; `examples/video_packaged.rs` prepares packaged video images.
+- Steps: `fast.test-framework-runner`, `fast.test-framework-runner-docs`;
+  the project steps `editor.project-tests-native`,
+  `editor.project-tests-audio-native`, `coreclr.project-tests-managed`,
+  `coreclr.project-tests-managed-editor`,
+  `coreclr.project-tests-audio-managed`,
+  `coreclr.project-tests-audio-timeline`, `player.project-tests-native`,
+  `player.project-tests-coreclr`, `player.project-tests-nativeaot`,
+  `player.project-tests-audio-coreclr`,
+  `player.project-tests-audio-nativeaot`, `web.project-tests-managed`,
+  `web.project-tests-managed-schemes`, `web.project-tests-managed-capture`
+  and `video.packaged-contract`, most by exact test name.
+
+## Entry points
+
+- `TestRunner` (`discover`, `run`, `cancel`, `cancel_all`),
+  `run_image_case`, `project_image`, `contract_coverage`, `write_json`,
+  `write_junit`; `cmd_test` in `acacia-cli` drives them for the
+  `acacia test` command.

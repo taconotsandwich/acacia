@@ -7,12 +7,12 @@ namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// Constructs a <see cref="TimelineDefinition"/> from a pre-deserialized dictionary representation
-/// of the spec section 10 inline TOML schema. The caller is responsible for parsing the TOML
+/// of the inline TOML schema. The caller is responsible for parsing the TOML
 /// string itself (engine deserializers hand over already-typed maps).
 /// </summary>
 /// <remarks>
 /// <para>
-/// Expected input shape (matching the design notes section 10):
+/// Expected input shape:
 /// </para>
 /// <code>
 /// {

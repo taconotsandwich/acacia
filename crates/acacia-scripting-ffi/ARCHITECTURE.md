@@ -1,0 +1,146 @@
+# acacia-scripting-ffi
+
+The engine side of managed scripting: the `ScriptingPlugin` that schedules
+C# lifecycle callbacks inside the engine phases, the core C ABI exports
+scripts call, and the hooks domain `-ffi` crates plug into.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Schedules managed Start, Update, FixedUpdate and LateUpdate callbacks as
+  frame graph nodes, one per script type and stage, plus enable and
+  disable transitions and application signals.
+- Exports the core C ABI: script registration, attach, fields and packet
+  exchange; nodes, node assets, assets, data assets, zones, curves,
+  layers, debug logging and profiler scopes and counters.
+- Fires script teardown, clone and activity callbacks from ECS observers.
+- Gives domain `-ffi` crates hook registries and a deferred domain command
+  buffer, so they plug in without this crate depending on them (that
+  would be a cycle: they all depend on this crate).
+- Hosts no .NET runtime; `acacia-script-cs` does.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `plugin` | `ScriptingPlugin`; `src/plugin/schedule.rs` installs the script clock, application signals and network ordering |
+| `lifecycle_graph` | Builds the managed frame nodes; runs one-shot enable, disable and attach event waves |
+| `systems` | `ScriptDispatchIndex`, the sequential phase runners, dispatch guards, and the teardown, clone and activity observers |
+| `ffi` | The `extern "C"` exports, a submodule per area; `src/ffi/script.rs` holds registration, attach, fields, the fixed arena, overlays, RPC and the packet exchange |
+| `package_hooks` | Owner-keyed hook registries; `package_hooks::data_assets` holds data-asset prepare hooks |
+| `domain_commands` | Thread-local buffer of type-erased `DomainCommand`s applied after dispatch |
+| `node_persistence` | Installs `ManagedScriptFieldReaders`, which node saving uses to read managed script fields |
+| `script_spawn` | Queues node asset and node file spawns with placement |
+| `test_support` | `Slot` and `property` helpers behind `test-support` |
+
+## Key types
+
+- `ScriptingPlugin`: inserts the dispatch resources, installs the
+  observers, the script schedule and the lifecycle graph.
+- `ManagedLifecycleRegistry`: per-type lifecycle descriptors (access
+  mode, declared reads and writes) set by
+  `acacia_script_set_lifecycle_descriptor`.
+- `ManagedLifecycleFrame`: what one phase's nodes share: the managed
+  callback, storage epoch, delta, entries per stage and type, the started
+  list and a cancelled flag.
+- `ScriptDispatchIndex`: the attached scripts in dispatch order, with
+  per-phase entry lists and activity tracking; the lifecycle frame, the
+  sequential runners and the activity transitions read it.
+- `ScheduleHooks`, `SystemHooks`, `DetachHook`, `PluginBuildHook`: what a
+  domain `-ffi` crate registers to run around dispatch.
+
+## Flow
+
+`ScriptingPlugin` runs the plugin-build hooks, inserts resources, installs
+the observers, then `install_script_schedule` and
+`reconcile_managed_lifecycle_graph`. Per frame, EarlyUpdate runs
+`script_network_pump` and `script_active_transitions`. Update runs
+`acacia::managed::update::prepare`, the Start nodes for unstarted
+scripts, `acacia::managed::update::start-checkpoint`, the Update nodes,
+then `acacia::managed::update::finish`; FixedUpdate and LateUpdate follow
+the same prepare, nodes, finish shape. A node whose type declares its
+access is a `ManagedDeclaredSystem` that runs on any worker; a
+`WorldExclusive` type runs `run_fallback_stage` with the world. Script
+writes made through the exports defer as script and domain commands;
+`finish_lifecycle_phase` flushes them. `script_application_signals`
+runs at `Phase::PostRender`.
+
+## Invariants and decisions
+
+1. The engine has no Startup phase: Start runs inside Update, only for
+   unstarted scripts, and every Start of a frame runs before its Updates.
+2. Within a stage, nodes run in `execution_order`, then registration
+   order, so dispatch order never depends on schedule insertion.
+3. Managed finish runs before the native script sets
+   (`NATIVE_SCRIPTS_UPDATE_SET` and the others) in every phase, and
+   before `AnimEvaluate` and `net_replication_emit`, so animation and
+   replication see the frame's script writes.
+4. Reconciling removes the nodes it installed and clears ordering under
+   `acacia::managed::` before rebuilding, so `acacia-runtime` can call it
+   again after every assembly load or reload.
+5. A panic in a node sets the frame's cancelled flag before unwinding;
+   `abort_lifecycle_dispatch`, registered with `SchedulePanicCleanup`,
+   drops deferred controls, core commands and domain commands, so a
+   failed frame applies none of them. The sequential runners keep the
+   same rule through `ScriptDispatchWindow`: commit on return, roll back
+   on unwind.
+6. `install_script_time` shares one script clock with the native Rust
+   script host, so both see one time driver.
+7. One despawn observer fires `OnDisable` and `OnDestroy` for every
+   despawn path, including timer-delayed `tick_delayed_destroys`.
+8. `OnApplicationQuit` fires once, at PostRender, so every script has run
+   Start, and always before `OnDisable` and `OnDestroy`.
+9. A cloned entity's scripts are deep copies with managed handles
+   neutralized, staged through `PendingScriptFields`, so a clone never
+   aliases a live managed instance.
+10. `acacia_script_exchange` bounds the packet length and catches panics;
+    a panic or fatal status goes to `report_packet_fatal` instead of
+    unwinding across the C ABI.
+11. The `component_exists!` probe checks at compile time that the
+    bindgen enablement flag matches `Component::ENABLEABLE`.
+12. Hook registries are keyed by owner `TypeId`; a second registration by
+    the same owner does nothing.
+
+## Dependencies
+
+- `acacia-scripting-core`, `acacia-script-fields` and
+  `acacia-script-time` (managed dispatch, fields, clock), `acacia-ecs`,
+  `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`,
+  `acacia-curve`, `acacia-binary`, `acacia-core` and smaller
+  `acacia-*` crates; `acacia-ffi-abi` on Windows MSVC.
+- Dependents: `acacia-script-cs`, `acacia-script-rs`,
+  `acacia-editor-runtime`, `acacia-acceptance`, and nearly every domain
+  `-ffi` crate.
+
+## Features
+
+- `profiler` (default): links `acacia-profiler`; without it the profiler
+  exports return Ok and do nothing.
+- `authoring`: zone schema encoding; without it those exports report
+  unavailable content.
+- `dimension-2d`, `dimension-3d`: the zone exports, spawn placement and
+  2D or 3D component probes.
+- `test-support`: the `test_support` module.
+
+## Testing
+
+- `src/tests/` mirrors the modules; `tests/integration/main.rs` runs
+  `production_script_invariants` and `script_spawn`; the
+  `dispatch_index` bench drives the sequential runners.
+- Steps: `breadth.acacia-scripting-ffi`,
+  `animation.scheduling.feedback.after-managed` (runs
+  `animation_runs_after_managed_callbacks_across_reconciliation`),
+  `isolation.node-spawn-2d-only-tests`, `net.script-clock-dispatch`,
+  `net.node-commands-native`, `net.node-commands-managed`,
+  `net.script-rpc-ffi`, `net.script-packet-ffi`, `net.node-asset-ffi`,
+  `formal.reachability.benchmark-workloads`.
+
+## Entry points
+
+- `ScriptingPlugin` and `reconcile_managed_lifecycle_graph`, both through
+  `acacia-script-cs`.
+- The `register_*` functions in `package_hooks`, `register_domain_command`
+  and `push_domain_command`, for domain `-ffi` crates.
+- The C exports, kept linked by `acacia-runtime` through
+  `bindings/output/ffi_retain.rs`.

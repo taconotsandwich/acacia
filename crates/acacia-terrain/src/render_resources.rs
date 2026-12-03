@@ -2,9 +2,8 @@
 //! layouts + linear sampler shared by the GBuffer, shadow, and debug
 //! render features.
 //!
-//! Spec the design notes §11 (shaders) and §5 (render passes). The
-//! G-buffer and shadow pipelines are constructed once per `(depth_format,
-//! sample_count)` combination and reused frame to frame; the
+//! The G-buffer and shadow pipelines are constructed once per
+//! `(depth_format, sample_count)` combination and reused frame to frame; the
 //! `prepare_terrain_render_resources_system` checks for staleness
 //! and rebuilds whenever the depth format or MSAA setting changes
 //! (e.g. user toggles MSAA in the inspector). The debug overlay's
@@ -69,7 +68,7 @@ pub struct TerrainRenderResources {
     debug_pipelines: Mutex<HashMap<TextureFormat, Option<acacia_gpu::api::RenderPipeline>>>,
     /// Linear sampler bound at every group 2 sampler slot. Per-tile
     /// custom filter modes would land alongside per-layer sampler
-    /// overrides in a follow-up; this matches the spec default.
+    /// overrides in a follow-up; linear filtering is the default.
     pub linear_sampler: Sampler,
     pub gbuffer_targets: GBufferTargets,
     /// Cache of shared clipmap grid index buffers, keyed by

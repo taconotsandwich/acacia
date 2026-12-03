@@ -17,7 +17,7 @@ type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
 /// `direction` does not need to be normalised; the function
 /// normalises internally so `max_distance` is in world metres.
 /// `step_size` controls the stepped-intersection granularity; pass
-/// `tile_world_size / heightmap_resolution` for the spec default.
+/// `tile_world_size / heightmap_resolution` for the default.
 ///
 /// Every `out_*` is optional: pass null for outputs you don't need.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

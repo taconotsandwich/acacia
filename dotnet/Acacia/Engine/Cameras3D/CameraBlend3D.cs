@@ -12,7 +12,7 @@ namespace Acacia.Engine.Cameras3D;
 ///   <c>from</c> state toward the current target over a fixed duration using an
 ///   <see cref="Ease"/> curve.</item>
 /// </list>
-/// The blend-continuity-at-interruption rule (spec 8d §7) is enforced by
+/// The blend-continuity-at-interruption rule is enforced by
 /// <see cref="SetTarget"/>: whenever the target changes mid-blend, the current
 /// interpolated state is snapshotted as the new <c>from</c>, so the output never
 /// pops. This type has no dependency on the ECS, the App, or any FFI and is

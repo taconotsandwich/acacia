@@ -1,7 +1,5 @@
 //! Replication: ECS component state mirroring over the network.
 //!
-//! See the design notes §replication (lines 487-535).
-//!
 //! Public surface:
 //! - `#[derive(Replicated)]` proc macro (re-exported from
 //!   `acacia-net-derive`). Generates per-field diff/apply on a component.

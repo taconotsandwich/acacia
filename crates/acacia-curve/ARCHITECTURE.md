@@ -1,0 +1,102 @@
+# acacia-curve
+
+The easing functions and keyed curves that scripts, tweens, UI
+transitions, animation and camera blends share, over the plain math types
+and the dynamic `acacia_value::Value`.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `Ease`: linear, the 30 Penner functions and a spring (the 32
+  built-ins), parameterized back and elastic, cubic-bezier with the CSS
+  keyword presets (`Ease::EASE`, `Ease::EASE_IN`, ...), and CSS-style
+  steps.
+- Owns `Curve<T>`: keys with optional tangents and a per-key `Ease`,
+  sampled with `Step`, `Linear`, `CubicSpline` (Catmull-Rom) or
+  `CubicHermite` interpolation; `ValueCurve` is `Curve<Value>`.
+- Owns `EaseWire`, the fixed 20-byte form of an `Ease` that the C ABI and
+  the UI ABI pass.
+- Holds no clock and no playback state: callers sample at the time they
+  choose. Builds with and without `std`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `ease` | `Ease`, `EaseDirection`, `StepPosition`, `EaseWire`; evaluation, names, built-in indices, the wire form, `push_critical_points` |
+| `curve` | `Curve<T>`, `CurveKey`, `CurveInterpolation`, `CurveBacking`, `MAX_CURVE_KEYS`; segment search, sampling, `bake`, serde |
+| `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color`, `Length` and `Value`; `hermite_coefficients` |
+| `error` | `CurveError` |
+
+## Key types
+
+- `Ease`: one easing function. `evaluate` clamps finite input to 0..1 and
+  returns 0 for non-finite input; `try_evaluate` validates first.
+  `from_name` reads variant names and CSS keywords.
+- `Curve<T>`: lossless keys or an `Arc<dyn CurveBacking<T>>`
+  (`from_compressed`), which `acacia-animation3d` uses for its ACL clips.
+  `sample` clamps outside the key range; `try_evaluate` refuses
+  non-finite time and empty curves.
+- `CurveValue`: what a key type supplies: zero, finiteness, step, lerp,
+  Catmull-Rom and Hermite evaluation. The `Value` impl blends through
+  `acacia_value::interpolate`.
+- `CurveError`: the reasons a key list, an easing or a wire value is
+  refused.
+
+## Flow
+
+`sample` takes the held key directly for `Step` (`step_index`);
+otherwise `find_segment` binary-searches the segment and its fraction,
+the left key's `Ease` reshapes the fraction, and the interpolation mode
+blends the neighbouring keys. `sample_segment`, `find_segment_by` and
+`step_index_by` expose the same steps for callers with their own key
+storage.
+
+## Invariants and decisions
+
+1. `Curve::new` sorts keys by `f32::total_cmp`, so lookup is total and
+   never panics. `try_new` and `try_normalized` instead refuse unsorted,
+   duplicate-time, non-finite or overflowing Hermite keys and more than
+   `MAX_CURVE_KEYS`; `try_normalized` also requires endpoints at 0 and 1,
+   as tween curves do.
+2. Deserialization refuses non-finite times and invalid eases, then
+   sorts through `Curve::new`. Human-readable formats omit a `Linear`
+   interpolation; a compressed curve serializes its decoded keys.
+3. `EaseWire` tags reuse the built-in indices (`BUILT_IN_ALL` is in tag
+   order) and carry parameters as raw `f32` bits; the scripting and tween
+   C ABIs and `acacia-ui-api` read them, so a tag changes only together
+   with every reader.
+4. `Ease::back`, `elastic`, `cubic_bezier` and `steps` validate their
+   parameters; `validate` checks an `Ease` built from fields directly.
+5. No `unsafe` code (`forbid(unsafe_code)`).
+
+## Dependencies
+
+- Workspace: `acacia-core` and `acacia-value`, without default features.
+  External: `glam`, `libm`, `serde`.
+- `acacia-ui-api` depends on it, and `dependency_contract` limits that
+  crate's first-party closure to `acacia-api-desc`, `acacia-binary`,
+  `acacia-core`, this crate, `acacia-derive`, `acacia-ecs`,
+  `acacia-events`, `acacia-profiler`, `acacia-reflect` and
+  `acacia-value`.
+- Dependents: `acacia-tween`, `acacia-ui`, `acacia-ui-api`,
+  `acacia-ui-style`, `acacia-animation3d`, `acacia-vfx`,
+  `acacia-audio-spatial`, `acacia-terrain`, the model importers,
+  `acacia-scripting-ffi`, `acacia-tween-ffi` and `acacia`.
+
+## Features
+
+- `std` (default): turns on `std` in `acacia-core`, `acacia-value`,
+  `glam` and `serde`.
+
+## Testing
+
+- `src/tests/mod.rs`: Penner and spring endpoints, CSS presets and steps,
+  validation, Hermite and per-key eases, `ValueCurve` over every shape,
+  Catmull-Rom and slerp, serde, and `proptest` properties.
+- `breadth.acacia-curve`.
+
+## Entry points
+
+None.

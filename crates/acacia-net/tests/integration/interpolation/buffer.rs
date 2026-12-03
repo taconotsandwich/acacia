@@ -61,7 +61,7 @@ fn extrapolation_cap_single_snapshot_freezes() {
 
     // With only one snapshot, there is no velocity to extrapolate;
     // the buffer returns the single value regardless of render_tick.
-    // Mimic the spec test: advance render tick by `delay + cap + 1`.
+    // Advance render tick by `delay + cap + 1`.
     let delay = 1u32;
     let cap = 6u32;
     let render_tick = 10 + delay + cap + 1; // 18

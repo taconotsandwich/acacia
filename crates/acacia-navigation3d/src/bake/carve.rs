@@ -23,8 +23,7 @@
 //! rebuilt at the end so kept-to-retriangulated edges connect
 //! properly. The BVH is rebuilt at the end over the final polygon set.
 //!
-//! See spec §3 (Carving) and §12 ("Obstacle carving strategy?") for
-//! the design rationale: obstacle footprints are conservatively
+//! Design rationale: obstacle footprints are conservatively
 //! expanded by `agent_radius` upstream in
 //! [`crate::obstacle::obstacle_footprint`], so the carved boundary
 //! still leaves the agent at least one radius of clearance from the

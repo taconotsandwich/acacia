@@ -31,10 +31,9 @@ internal delegate TimelineClip TimelineClipBuilder(
 /// names are reserved and always use the canonical v1 clip shape.
 /// </summary>
 /// <remarks>
-/// Spec: the design notes sections 4 and 10. The runtime <see cref="TimelineRegistry"/>
-/// handles the orthogonal concern of binder factories; together the two registries let a
-/// plugin ship a fully-loaded custom track type (parser + binder) without touching the
-/// engine source.
+/// The runtime <see cref="TimelineRegistry"/> handles the orthogonal concern of binder
+/// factories; together the two registries let a plugin ship a fully-loaded custom track type
+/// (parser + binder) without touching the engine source.
 /// </remarks>
 internal static class TimelineClipBuilderRegistry
 {

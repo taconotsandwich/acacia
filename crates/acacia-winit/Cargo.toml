@@ -5,8 +5,6 @@ edition = "2024"
 publish = false
 
 [features]
-# W7: workspace-wide `server` feature gate. See
-# the design notes (ServerPlugins exclusion list).
 default = ["accessibility", "x11", "wayland", "wayland-decorations"]
 x11 = ["winit/x11", "copypasta/x11", "dep:x11-dl", "dep:xkbcommon-dl", "xkbcommon-dl/x11"]
 wayland = ["winit/wayland", "winit/wayland-dlopen", "copypasta/wayland", "copypasta/wayland-dlopen", "dep:wayland-backend", "dep:wayland-client", "dep:xkbcommon-dl"]

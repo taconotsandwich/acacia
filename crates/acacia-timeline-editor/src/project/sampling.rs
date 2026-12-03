@@ -165,7 +165,7 @@ fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampl
 }
 
 /// Collect the (<=2) clips active on a track at `time`, in lane order, paired
-/// with each clip's blend weight. The spec caps simultaneous overlap at two clips.
+/// with each clip's blend weight. Simultaneous overlap is capped at two clips.
 fn timeline_active_clips<V>(
     clips: &[acacia_binary::Value],
     time: f32,

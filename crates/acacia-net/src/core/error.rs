@@ -4,9 +4,8 @@ use thiserror::Error;
 
 /// Errors emitted by the public networking surface.
 ///
-/// The `Backpressure` variant is a Stable-tier invariant (the design notes
-/// Stable Tier list): callers receive it when a bounded outbound queue is
-/// full so they can choose drop / retry / escalate, never blocking on the
+/// Callers receive the `Backpressure` variant when a bounded outbound queue
+/// is full so they can choose drop / retry / escalate, never blocking on the
 /// hot path.
 #[derive(Debug, Error)]
 pub enum NetError {

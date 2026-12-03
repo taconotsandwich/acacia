@@ -60,7 +60,7 @@ fn indirect_draw_buffer_with_zero_entries_emits_no_call() {
     assert!(buf.args().is_empty());
 
     // Both multi-draw capability configurations must produce zero calls when the draw
-    // count is 0 -- this is the spec'd "no GPU error, no validation warning"
+    // count is 0 -- this is the "no GPU error, no validation warning"
     // contract restated as "no dispatch happens".
     for supports_multi_draw in [true, false] {
         let mut rec = RecordingDispatcher::default();
@@ -101,7 +101,7 @@ fn gpu_cull_pass_indirect_args_buffer_size_is_still_20_when_max_instances_is_zer
     // The pass declares the indirect-args buffer at a fixed 20-byte size
     // independent of `max_instances`, so a culling scene that never adds an
     // instance still produces a valid (zeroed) args buffer. This is the
-    // resource-shape side of the spec's "no GPU error" guarantee.
+    // resource-shape side of the "no GPU error" guarantee.
     let feature = GpuCullFeature {
         max_instances: 0,
         ..Default::default()

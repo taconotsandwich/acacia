@@ -76,7 +76,7 @@ pub(crate) fn draw_terrain_passes(
     }
 
     // Resolve the runtime render toggles once per pass. Missing
-    // resource → spec-default values (everything off, threshold 0.5,
+    // resource → default values (everything off, threshold 0.5,
     // sharpness 4.0); the `TerrainRenderPlugin3D` installs the default
     // resource at startup so the `Option` only resolves to `None` in
     // headless tests that skip the render plugin.
@@ -128,7 +128,7 @@ pub(crate) fn draw_terrain_passes(
 
         // Build per-frame uniform. Triplanar + inline DEBUG_LOD
         // toggles are pulled from `TerrainRenderSettings` (resolved
-        // above once per pass); spec §5 / §11 defaults map to
+        // above once per pass); the defaults map to
         // "everything off, threshold 0.5, sharpness 4.0" so the
         // GBuffer fragment shader keeps the planar XZ sample path
         // unless the resource flips a flag on.
@@ -151,7 +151,6 @@ pub(crate) fn draw_terrain_passes(
         // `last_index` flags the outermost (coarsest) ring so the
         // vertex shader's LOD transition blend can short-circuit:
         // there is no next-coarser ring at that level to mix toward.
-        // Spec §5 "LOD Transition Blending".
         let last_ring_index = state.rings.len().saturating_sub(1);
         for (i, ring) in state.rings.iter().enumerate() {
             let offset = i * ring_aligned as usize;
@@ -256,8 +255,8 @@ pub(crate) fn draw_terrain_passes(
             dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
             ..Default::default()
         });
-        // Per-tile precomputed world-space normal map (spec §5 / §11
-        // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer
+        // Per-tile precomputed world-space normal map
+        // (`TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer
         // layout as the heightmap so the vertex stage's
         // `tile_slot_map` lookup doubles as the normal-map slot
         // index. Unloaded slots carry zero-init bytes — the runtime
@@ -332,8 +331,8 @@ pub(crate) fn draw_terrain_passes(
                     binding: 8,
                     resource: hole_mask_buf.as_entire_binding(),
                 },
-                // Binding 9: precomputed normal map (spec §5 / §11
-                // `TERRAIN_PRECOMPUTED_NORMALS`). Now wired to the
+                // Binding 9: precomputed normal map
+                // (`TERRAIN_PRECOMPUTED_NORMALS`). Now wired to the
                 // dedicated `terrain_normal` texture populated by
                 // `upload_tile_normal_map` from the tile's normal-map
                 // payload. The vertex stage gates its sample against

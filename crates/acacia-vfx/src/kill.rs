@@ -23,8 +23,7 @@ use crate::test_support::events::TestDeathEvent;
 /// Iterates the live range, swap-removing expired particles in place. Returns
 /// the number of particles killed. Particles with non-positive lifetime are
 /// treated as already-expired (`age` starts at `0.0`, so `0.0 >= 0.0` kills
-/// them on the frame they are spawned — matching the spec's `lifetime = 0`
-/// degenerate case).
+/// them on the frame they are spawned — the `lifetime = 0` degenerate case).
 #[cfg(test)]
 pub fn kill_expired<V: ParticleVec>(particles: &mut ParticleBuffer<V>) -> u32 {
     let mut killed = 0;

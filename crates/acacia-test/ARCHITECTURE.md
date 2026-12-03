@@ -1,0 +1,102 @@
+# acacia-test
+
+The project test model behind `acacia test`: the descriptor, command,
+result and worker protocol types that runner, host and workers share, and,
+with `native`, the SDK Rust project tests are written against.
+
+Package: none. Zone: tooling.
+
+## Responsibilities
+
+- Owns the wire types of a project test session: what a test is
+  (`TestDescriptor`, `TestOptions`), what a worker is asked and answers
+  (`TestSessionRequest`, `TestSessionResponse`, `WorkerRequestEnvelope`,
+  `WorkerResponseEnvelope`), what a test asks its host to do
+  (`TestCommand`), and how it ends (`TestResult`, `TestFailure`).
+- Owns tolerances and comparisons a host applies to evidence:
+  `compare_snapshot` with `SnapshotTolerance`, `ImageTolerance`,
+  `InputRecording` validation, and `fixture_aliases`, which names fixture
+  nodes by name and by id.
+- With `native`: the Rust test SDK (`ScriptTest`, `TestContext`, `Expect`,
+  `TestInput`, `EventProbe`, UI handles), static registration and the
+  driver script that runs the selected case inside a world.
+- Spawns no process and owns no host; `acacia-test-runner` drives
+  workers and `acacia-test-host` serves them.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `descriptor` | `TestDescriptor`, `TestOptions` (with defaults and `validate`), `TestHost`, `TestPresentation`, `TestGpuAdapter`, `TestLanguage`, `SourceLocation` |
+| `session`, `worker` | Session requests and responses, `TestProgress`; the `ProjectTestWorker` trait, request and response envelopes, evidence transfer and its size limits |
+| `command`, `ui` | `TestCommand` (capture, UI, snapshot and input commands) and `UiTestAction`; UI targets, windows, keys |
+| `result`, `observation`, `recording` | `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `InputRecording` |
+| `snapshot`, `image`, `aliases` | Snapshot comparison, image tolerance, fixture aliases |
+| `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `metadata` and `ui` |
+
+## Key types
+
+- `TestDescriptor`: one discovered test, Rust or C#, with its id, source,
+  options, covered contract names and case parameters. Hosts and the
+  runner call `validate` on every descriptor they accept.
+- `ProjectTestWorker`: what a worker process implements; one line of JSON
+  per `WorkerRequestEnvelope`, answered by a `WorkerResponseEnvelope`
+  with the same id.
+- `ScriptTest`: a Rust test case. `resume` returns
+  `TestStep::WaitFrames`, `WaitFixedTicks` or `Complete`, and the driver
+  calls it again when the wait is over; `before_each` and `after_each`
+  wrap the run.
+- `NativeTestDriver` (`native::driver`): a `#[script]` with the largest
+  execution order, so it runs after gameplay scripts each `Update` and
+  `FixedUpdate`; it resumes the active case and collects its commands.
+
+## Flow
+
+A host calls `native::discover`, which builds every registration in
+`TEST_REGISTRATIONS`, validates it and rejects duplicate ids. To run one,
+the host calls `native::begin` with the id, the fixture aliases and the
+options, adds the driver script by `NATIVE_TEST_DRIVER_NAME` to the
+fixture, steps the world, reads progress with
+`snapshot` and `drain_commands`, and ends with `cancel` or `clear`. The
+active case is thread-local: one native test per engine thread.
+
+## Invariants and decisions
+
+1. `TestOptions` defaults are part of the contract: headless App host,
+   1/60 s frames, 600 frames, 30 s. `validate` keeps deltas between
+   0.00001 and 0.1 s and frame and time budgets above zero.
+2. Discovery never constructs a case; only the selected one is built, from
+   `Default` plus its case parameters.
+3. Evidence moves in chunks of `EVIDENCE_CHUNK_BYTES`, with per-file and
+   per-transfer caps, so a device worker cannot flood the runner.
+4. Unknown fields in `TestOptions`, tolerances and recordings are errors.
+
+## Dependencies
+
+- `serde`, `serde_json`, `uuid`. `native` adds `acacia-test-derive`,
+  `acacia-script-rs`, `acacia-ecs` and `linkme`.
+- Dependents: `acacia-test-runner`, `acacia-test-host`,
+  `acacia-target-device-runner`, `acacia-cli`, `acacia-editor-runtime`,
+  `acacia-input-editor`, `acacia-rendering3d-editor`,
+  `acacia-acceptance`; generated test players through `acacia-build`'s
+  embedded host.
+
+## Features
+
+- `native`: the Rust test SDK and the `#[acacia_test]`, `#[before_each]`
+  and `#[after_each]` macros. Off for the runner side, which only needs
+  the protocol.
+
+## Testing
+
+- `src/tests/`: protocol round trips (`protocol_tests`), snapshot,
+  recording, image and alias tests, and `src/tests/native/`, which runs cases in
+  a world (attributes, waits, input, UI, events, failures, recordings).
+- Steps: `fast.test-framework-native-sdk` and
+  `fast.test-framework-native-sdk-docs`. The C# side of the model,
+  `Acacia.Testing`, is `fast.dotnet-testing-tests`.
+
+## Entry points
+
+- `native::discover`, `begin`, `snapshot`, `drain_commands`, `cancel`,
+  `clear`, `install_editor_host`: the hooks a test host calls.

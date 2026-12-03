@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-// W7: top-level AcaciaScript so the BehaviourRegistrationGenerator (which
+// Top-level AcaciaScript so the BehaviourRegistrationGenerator (which
 // the test csproj now wires up as an Analyzer; see csproj for rationale)
 // accepts it.
 internal partial class ManualScript : AcaciaScript

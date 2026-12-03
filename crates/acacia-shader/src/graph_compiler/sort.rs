@@ -2,7 +2,7 @@
 //!
 //! Ported from the proven animation-graph compiler (`acacia-animation3d`
 //! `graph/compiler.rs`). The queue is re-sorted after each step so the output
-//! order is deterministic for a given graph (spec §13.1.4).
+//! order is deterministic for a given graph.
 
 use std::collections::HashMap;
 

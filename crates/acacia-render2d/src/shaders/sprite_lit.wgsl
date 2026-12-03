@@ -3,7 +3,7 @@
 // Compiled when the sprite pipeline runs under `LightPlugin2D`. Shares vertex,
 // uniform, and group(0)/group(1) bindings with `sprite.wgsl`; adds a group(2)
 // normal-map texture+sampler and a second `@location(1)` float normal output
-// (Rgba16Float; the spec calls for Rgba8Snorm, but wgpu's render-attachment
+// (Rgba16Float, not Rgba8Snorm: wgpu's render-attachment
 // support for Rgba8Snorm isn't reliable across backends — see SPRITE_NORMAL_FORMAT).
 //
 // Vertex slot 0 = shared unit quad (positions in [0, 1], uv in [0, 1]).

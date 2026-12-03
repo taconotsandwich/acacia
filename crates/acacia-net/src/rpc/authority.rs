@@ -1,6 +1,6 @@
 //! Authority enforcement for received `ServerRpc`s.
 //!
-//! Per the spec: when a client sends a `ServerRpc` for an entity they
+//! When a client sends a `ServerRpc` for an entity they
 //! don't own, the server must drop the message and log a warning. This
 //! module exposes the helper functions a user system invokes inside its
 //! `NetInbox<T>` drain loop:

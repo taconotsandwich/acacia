@@ -17,7 +17,7 @@ use crate::skeleton::{BoneTransform, Skeleton};
 /// Full Body IK solver (Position-Based IK).
 ///
 /// Modifies the pose in-place to satisfy multiple effector targets simultaneously.
-/// Uses iterative constraint projection following the algorithm in spec section 9.5.
+/// Uses iterative constraint projection.
 pub fn solve_full_body_ik(
     skeleton: &Skeleton,
     pose: &mut PoseBuffer,
@@ -301,7 +301,7 @@ fn quat_from_euler(x: f32, y: f32, z: f32) -> Quat {
 }
 
 /// Clamp an angle (radians) according to an AxisLimit.
-/// AxisLimit min/max values are specified in degrees per the spec and are
+/// AxisLimit min/max values are specified in degrees and are
 /// converted to radians here before clamping.
 fn clamp_axis(angle: f32, limit: &AxisLimit) -> f32 {
     match limit {

@@ -1,0 +1,71 @@
+# acacia-input-ffi
+
+The C ABI that C# scripts use for input: `extern "C"` exports over
+`acacia-input`.
+
+Package: `acacia-input`. Zone: runtime.
+
+## Responsibilities
+
+- Exports reads and writes of `InputResource` and registers the input
+  schedule hooks, system hooks and input asset loader with the scripting
+  host. Holds no input logic of its own.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `action_lookup`, `action_state`, `action_history`, `fixed` | Action ids, values, phases and history; fixed-step readers |
+| `control_reads`, `device_reads`, `device_inventory`, `raw_keyboard`, `raw_mouse`, `touch`, `platform_users`, `system` | Raw controls, device lists, the frame number and delta |
+| `users`, `schemes`, `contexts`, `names` | Users and pairing, control schemes, the context stack; interned names and layout queries |
+| `bindings`, `binding_overrides`, `rebinding`, `binding_display`, `haptics` | Binding inspection, overrides, interactive rebinding, glyphs, rumble |
+| `providers`, `provider_*` | Managed providers: `ManagedDevice` streams, layouts, actions and the binding panel |
+| `cursor`, `text` | Custom cursors; text input sessions |
+| `test_world`, `test_devices`, `test_haptics` | `acacia_input_test_world_*` exports for project tests |
+| `registration`, `data_asset`, `conversions`, `common` | Hooks; `InputActionMapAsset` loading; `Ffi*` conversions |
+| `ffi_types` | Includes `src/ffi_types_input.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/input.toml` |
+
+## Key types
+
+- `DOMAIN_FFI_EXPORTS`: the `input` export table.
+- `ManagedDevice`: the `InputProvider` a C# provider context feeds.
+
+## Invariants and decisions
+
+1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
+   table in `src/lib.rs`.
+2. `script_input_providers` runs before `input_poll`, and `input_poll`
+   before `script_active_transitions`, so managed providers feed the poll
+   and action callbacks see its result.
+3. The fixed-step hook runs only when `has_fixed_readers`, the provider
+   hook only while a provider context is open.
+4. Managed device ids count down below the injection queue's keyboard
+   and mouse ids, skip ids a provider lists, and are never reused.
+5. Asset maps are prepared without mutating the world, then swapped in
+   by `apply_prepared_asset_maps`: a bad asset never half-applies.
+
+## Dependencies
+
+- `acacia-input` (`action-maps`), `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-app`, `acacia-ecs`, `acacia-events`,
+  `acacia-core`, `acacia-binary`; `acacia-ffi-abi` on Windows MSVC.
+  Dependent: `acacia-script-cs`.
+
+## Features
+
+- `window`: the primary window's id for cursors, custom cursor pictures
+  from runtime textures, and text input claims through `acacia-window`
+  and `acacia-window-ffi`. `acacia-script-cs` `acacia-window` turns it on.
+- `test-support`: the `test_support` re-exports for `acacia-script-cs`.
+
+## Testing
+
+- `src/tests/`, a module per area; `every_input_export_is_registered`
+  holds invariant 1 and `schedule` holds invariants 2 and 3.
+- Steps: `breadth.acacia-input-ffi`, `fast.bindgen-consistency`.
+
+## Entry points
+
+- The C exports, kept linked by `acacia-runtime` through
+  `bindings/output/ffi_retain.rs`.
+- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.

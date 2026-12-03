@@ -4,9 +4,6 @@ namespace Acacia.Engine.Timeline;
 /// Activation-track clip. Toggles the target node's enabled state at the clip boundary;
 /// carries no curve data.
 /// </summary>
-/// <remarks>
-/// Spec: the design notes section 4.2.
-/// </remarks>
 public sealed class TimelineActivationClip : TimelineClip
 {
     /// <summary>

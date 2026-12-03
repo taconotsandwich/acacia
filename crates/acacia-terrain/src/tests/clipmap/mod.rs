@@ -1,7 +1,7 @@
 use super::*;
 
 fn default_config() -> (u32, u32, f32) {
-    // Spec defaults: 6 LOD levels, 64 verts per edge, 1m finest cell.
+    // Defaults: 6 LOD levels, 64 verts per edge, 1m finest cell.
     (6, 64, 1.0)
 }
 
@@ -37,7 +37,7 @@ fn each_level_doubles_the_cell_scale() {
     }
 }
 
-/// Phase Gate property: clipmap LOD selection is monotonically
+/// Property: clipmap LOD selection is monotonically
 /// coarser with distance — for every adjacent pair of rings the
 /// outer ring's scale is strictly greater than the inner ring's.
 #[test]
@@ -212,7 +212,7 @@ fn ring_vertex_positions_returns_empty_for_zero_resolution() {
     assert!(ring_vertex_positions(&ring, 0).is_empty());
 }
 
-/// Spec §15 Phase Gate "Clipmap geometry snapshot": render a flat
+/// Clipmap geometry snapshot: render a flat
 /// terrain (all heights = 0) with 4 LOD levels and capture the
 /// vertex positions of the first 128 vertices per ring. The
 /// snapshot compares against a checked-in reference; any drift in
@@ -220,7 +220,7 @@ fn ring_vertex_positions_returns_empty_for_zero_resolution() {
 /// update.
 ///
 /// The camera is parked at the origin so the snapshot is
-/// deterministic. `base_resolution = 64` matches the spec default.
+/// deterministic. `base_resolution = 64` matches the default.
 #[test]
 fn clipmap_first_128_vertices_per_ring_snapshot() {
     let levels = 4;
@@ -237,7 +237,7 @@ fn clipmap_first_128_vertices_per_ring_snapshot() {
 }
 
 // -----------------------------------------------------------------
-// Property-based tests (Phase Gate)
+// Property-based tests
 // -----------------------------------------------------------------
 
 mod properties {
@@ -245,7 +245,7 @@ mod properties {
     use proptest::prelude::*;
 
     proptest! {
-        /// Phase Gate: clipmap LOD selection is monotonically
+        /// Clipmap LOD selection is monotonically
         /// coarser with distance — across every legal config and
         /// camera position, every adjacent ring pair must satisfy
         /// `ring[i].cell_scale < ring[i+1].cell_scale`.
@@ -273,7 +273,7 @@ mod properties {
             }
         }
 
-        /// Phase Gate: grid snapping eliminates sub-texel offsets.
+        /// Grid snapping eliminates sub-texel offsets.
         /// `snap_to_grid(p, ts)` must be an integer multiple of
         /// `ts` for any finite `p` and positive `ts` — i.e.
         /// `snapped % ts` is below the FP-noise floor.
@@ -296,7 +296,7 @@ mod properties {
         }
 
         /// Per-ring world_offset must lie on its own ring's grid.
-        /// This is the spec's "Grid snapping eliminates sub-texel
+        /// This is the "Grid snapping eliminates sub-texel
         /// offsets" property as it actually appears in
         /// `ClipmapRingInstance`.
         #[test]

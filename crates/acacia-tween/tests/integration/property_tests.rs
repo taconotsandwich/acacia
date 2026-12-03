@@ -1,4 +1,4 @@
-//! TweenProperty write/interpolate tests (see spec 7f §4.2, §4.11, §10.1 item 4).
+//! TweenProperty write/interpolate tests.
 
 use std::alloc::Layout;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};

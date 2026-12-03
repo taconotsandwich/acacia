@@ -1,9 +1,8 @@
 //! CPU heightmap and splatmap sampling helpers.
 //!
-//! Spec the design notes section 12 ("C# API") lists `SampleHeight`,
-//! `SampleNormal`, `SampleSplat`, and a `Raycast` as the runtime
-//! queries the C# wrapper exposes. This module implements the
-//! Rust-side primitives those wrappers will call into.
+//! The C# wrapper exposes `SampleHeight`, `SampleNormal`,
+//! `SampleSplat`, and a `Raycast` as runtime queries. This module
+//! implements the Rust-side primitives those wrappers will call into.
 //!
 //! Public API:
 //!
@@ -376,7 +375,7 @@ pub struct TerrainRaycastHit {
 /// frame budget; for batch queries (AI line-of-sight at 10 km)
 /// use a DDA over tile coordinates with per-tile heightmap traversal instead.
 ///
-/// Spec §12 "C# API" / `Terrain3D.Raycast(origin, direction,
+/// C# API: `Terrain3D.Raycast(origin, direction,
 /// maxDistance, out hitPoint, out hitNormal)`.
 #[allow(clippy::too_many_arguments)]
 pub fn raycast_terrain<'a, F>(

@@ -1,12 +1,8 @@
 //! Server-side authority and per-component input validation.
 //!
-//! Implements the `authority/` module described in
-//! the design notes (Authority section ~lines 604–657):
-//!
 //! - [`NetworkOwner`] grants prediction authority to a `ConnectionId`. The
 //!   engine does **not** enforce one-owned-entity-per-connection -- a player
-//!   can simultaneously own player + vehicle + pet (Con 8 mitigation;
-//!   spec ~line 631 / line 614).
+//!   can simultaneously own player + vehicle + pet.
 //! - [`NetworkAuthorityScope`] resolves coupled-authority cases such as
 //!   player-drives-vehicle: `Parent` drives the hierarchy transform,
 //!   `Child` inherits and does not predict locally, `Independent` predicts

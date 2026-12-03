@@ -1,8 +1,8 @@
 //! Shared WGSL helper functions.
 //!
 //! Procedural/UV nodes that need a reusable function register its id; the
-//! emitter then emits each referenced helper's body exactly once per module
-//! (spec §5.5 / §13.2.3), before the fragment entry point so the functions are
+//! emitter then emits each referenced helper's body exactly once per module,
+//! before the fragment entry point so the functions are
 //! declared before use.
 
 /// Value/gradient noise approximating Perlin noise, range ~[-1, 1].

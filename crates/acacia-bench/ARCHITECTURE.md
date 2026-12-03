@@ -1,0 +1,100 @@
+# acacia-bench
+
+The `just bench` tool and the schema of `benchmarks.toml`: validates the
+benchmark registry, prepares and caches workload programs, measures
+repeated runs and compares them against named baselines kept outside
+`target`.
+
+Package: none. Zone: dev.
+
+## Responsibilities
+
+- The library (`registry`) owns the registry schema: targets, sets,
+  cases, metrics, capabilities, fixtures and manual experiments, with
+  their validation against Cargo metadata.
+- The binary owns discovery of declared cases in Rust benches and managed
+  workloads, preparation, execution under each `Runner`, host quiet
+  qualification, provenance, durable storage, retention and comparison.
+- Never hides a measured value: a noisy host makes relative timing
+  inconclusive, while absolute limits and workload failures always fail.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`), `Cases`, `Metric` and `MetricTable` |
+| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run` and `compare` commands and help |
+| `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/rust_discovery.rs`, `src/bench/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
+| `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; capability probes |
+| `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate |
+| `src/bench/quiet.rs`, `src/bench/metrics.rs`, `src/bench/provenance.rs` | Host quiet qualification; metric parsing; the source digest and tool environment of a run |
+| `src/bench/storage.rs`, `src/bench/storage/` | Namespaces per worktree, latest runs, baselines and their promotion, retained programs, retention |
+| `src/bench/command_status.rs`, `src/bench/options.rs` | The status file a CI caller asks for; command-line options |
+
+## Key types
+
+- `BenchmarkRegistry`: the parsed `benchmarks.toml` with Cargo metadata;
+  `select` resolves a set or target id into a `BenchmarkSelection` of
+  targets, capabilities and fixtures.
+- `Runner`: the execution adapter of a target (Criterion, Callgrind
+  instructions, counters, examples, .NET workloads or a command), which
+  fixes the metric categories it accepts.
+- `TimingSource`: whether timing is qualified on the host or trusted from
+  the workload.
+
+## Flow
+
+`check` validates the whole registry and source coverage. `build` and
+`run` open the worktree's namespace, reserve it and drop prepared
+manifests of removed targets; `build` prepares inputs, and `run` also
+measures the requested repeats and saves the latest run. `compare` reads
+the latest current-source run against a named baseline and, with
+`--set-baseline` and a reason, promotes its conclusive samples.
+
+## Invariants and decisions
+
+1. Unknown fields are rejected in every registry record, and ids start
+   with a lowercase letter or digit.
+2. Durable state lives outside `target` (`ACACIA_BENCH_HOME` or the
+   platform state directory), so cleaning a build never erases the
+   reference a regression is judged against.
+3. Namespaces are keyed by worktree path and attempt, so parallel
+   worktrees and CI attempts never replace each other's runs; baselines
+   and content-addressed objects are shared across them.
+4. Promotion needs a nonempty reason, conclusive samples and a source
+   digest equal to the current worktree's; editing source makes a run
+   stale.
+5. Quiet qualifies relative limits only: available targets always run
+   and absolute bounds always apply. Inconclusive commands exit 3.
+6. Retention follows published references, not age or run count.
+7. Instruction runners always build with the Callgrind shim of
+   `acacia-benchmark-support`; without it every instruction measurement
+   fails.
+
+## Dependencies
+
+- `acacia-dev-support`; with `cli`, `acacia-fs`, `acacia-file-lock`,
+  `sha2`, `clap` and `syn`. `cargo_metadata`, `serde`, `toml`.
+- Dependents: `acacia-dev-catalog` (registry only, without `cli`).
+
+## Features
+
+- `cli` (default): the `acacia-bench` binary and its dependencies.
+
+## Testing
+
+- `src/tests/`: registry, cases and metrics, options, discovery,
+  preparation and cache, runner, quiet, storage and baselines, command
+  status.
+- `tests/integration/`: command help, separate processes sharing inputs
+  without pruning an active namespace, and the `all` set against
+  baselines with noisy timing limits, with
+  `tests/fixtures/command-workload.py` as a command workload.
+- Steps: `fast.dev-tests-bench`. No breadth step
+  (`NAMED_STEP_PACKAGES`).
+
+## Entry points
+
+- The `acacia-bench` binary behind `just bench`: `list`, `check`,
+  `build`, `run`, `compare`.
+- Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`.
