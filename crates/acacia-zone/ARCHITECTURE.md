@@ -1,0 +1,150 @@
+# acacia-zone
+
+Zones: 2D and 3D regions whose `ZoneProfile` assets hold typed
+overrides that other engine systems declare, plus the per-world
+registry of those override types, the prepared zone snapshots, and the
+point queries that blend every zone covering a point into one value.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the `Zone2D` and `Zone3D` node components, their shapes, and
+  `ZoneGeometry2D` and `ZoneGeometry3D` with projection and bounds.
+- Owns `ZoneOverrideRegistry`, the `ZoneOverride` trait, `ZoneType`
+  bindings and `ZoneRegistration` batches, and the schema model
+  (`ZoneSchema`, `ZoneFieldSchema`, `ZoneFieldValue`, `ZoneFieldBlock`,
+  `ZoneValue`, `ZoneBlend`, `ZoneResolveMode`).
+- Owns the `ZoneProfile` asset, its binary document and its loader.
+- Owns snapshots, point queries (`ZoneQueryBuffer`, `ZoneContribution`)
+  with resolution, and `ZoneLayerMask`.
+- Knows no consumer: render, post, material, environment and audio
+  crates register their own override types and query this crate.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs` | `Zones::install` and the descriptor registration functions |
+| `zone`, `zone2d`, `zone3d` | The components, their node descriptors and shape field groups |
+| `geometry2d`, `geometry3d` | Shapes, shape validation, `parry` geometry, `PlacedZone2D`, `PlacedZone3D` |
+| `registry`, `native_schemas` | Registry, bindings, batches; `register_schema_records` and the `__private` items the derive uses |
+| `schema`, `field_block`, `value` | Schemas and field values; field blocks; `ZoneValue`, `ZoneBlend` |
+| `profile`, `profile_document`, `loader` | `ZoneProfile`; the document codec; `ZoneProfileLoader` for `.acaciadata` |
+| `snapshot` | Per-dimension change tracking and the committed snapshots |
+| `query`, `resolve`, `evaluate` | Hits and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
+| `layer_mask`, `error`, `validation` | `ZoneLayerMask`; `ZoneError`, `ZoneErrorCode`; shape and falloff checks |
+
+## Key types
+
+- `ZoneOverrideRegistry`: a world resource holding the inventory, every
+  schema sorted by type name with its owner, at an epoch.
+- `ZoneType<T>`: a binding of one override type to its inventory slot,
+  with the codec of `T`; `bind` gives the untyped `ZoneFieldBlock` form.
+- `ZoneProfile`: the asset (`TYPE_NAME` `acacia.zone.zoneprofile`). It
+  keeps the stored field tables by type name, the blocks compiled
+  against the inventory, and a revision that advances on each edit.
+- `ZoneFieldBlock`: one type's values, each a `ZoneValue` whose
+  `overrides` flag says whether the zone sets that field.
+- `ZoneSnapshot3D` (and 2D): the prepared zones at a revision, global
+  rows and rows with bounds grown by the blend distance. `ZoneQuery3D`
+  holds one point's hits; `ZoneQuery` carries either dimension.
+
+## Flow
+
+`Zones::install` adds the registry, the components, the tracking state
+and, with an `AssetServer`, the profile loader. Systems register their
+override types in a batch per owner; generated native schemas arrive
+through `register_schema_records`. `Zones::prepare`, which frame
+planning in `acacia-material` and `acacia-render2d` calls, rebuilds the
+rows of zones and transforms that changed, recompiles profiles when a
+profile's state or revision or the registry epoch changed, and publishes
+the next snapshot revision; with nothing changed the snapshot stays.
+A query skips rows outside its layer mask or the grown bounds, projects
+the point onto the rest, and takes the factor as the weight times a
+falloff of 1 inside, falling linearly to 0 at the blend distance. Hits
+sort by priority, global before bounded at a tie, then by entity.
+`resolve` starts from the caller's base value. Ordered types apply each
+overriding field in hit order, Lerp by the factor and Step once the
+factor reaches 0.5. Normalized types split weight from the highest
+priority down, each priority group sharing what is left, then Lerp
+fields take the weighted sum with the base holding the rest, and a Step
+field takes the heaviest source of at least 0.5 that outweighs the base.
+
+## Invariants and decisions
+
+1. Bad zone data never fails a frame. A non-finite weight or blend
+   distance, invalid geometry, or a shape without an active global
+   transform leaves the zone out with a `tracing` warning; a weight
+   outside 0 to 1 is clamped, a negative blend distance is a hard edge,
+   and a missing or failing profile leaves the zone with no overrides.
+2. Each type name has one owner, and one batch is pending at a time. A
+   commit replaces only its owner's schemas, recompiles every live
+   profile and advances the epoch when anything changed. Dropping a
+   `ZoneRegistration` aborts it; `unregister` commits an empty batch.
+3. A binding from an earlier epoch or from another world's registry
+   fails with `StaleBinding`, so consumers bind again after a commit.
+4. An authoring registry keeps a profile's blocks for types nobody has
+   registered and resolves them once one does. A runtime registry fails
+   such a profile with `UnavailableContent`, and a commit that would
+   leave a live profile so fails and keeps the inventory unchanged.
+5. Field names are snake case; Lerp needs an `F32`, vector or `Color`
+   kind; name references need a scope, asset references a type, enums
+   a unique domain. Values are finite and in range, colours within 0
+   to 1 and blended in linear light; normalized results clamp to range.
+6. The profile document refuses unknown keys, a duplicate type block or
+   field, and an unknown field of a registered type.
+7. Preparation bakes scale and refuses a zero axis a shape needs;
+   circles and spheres scale by the largest axis. Polygons need three
+   distinct, non-collinear vertices, hulls four points with volume.
+8. `ZoneSnapshot2D::query_into` writes into a `ZoneQueryBuffer` and
+   fails with `InsufficientCapacity` instead of growing it.
+9. No `unsafe` code (`forbid(unsafe_code)`). The crate needs `std`.
+
+## Dependencies
+
+- Workspace: `acacia-api-desc`, `acacia-binary`, `acacia-core`;
+  `acacia-ecs`, `acacia-loader`, `acacia-node` and
+  `acacia-scripting-core` without default features. External: `glam`,
+  `linkme`, `serde`, `tracing`; `parry2d` and `parry3d` by dimension.
+- `dependency_contract` (`zone_core_excludes_render_audio_and_physics`)
+  keeps every first-party audio (but `acacia-audio-plugin-api`), GPU,
+  light, material, physics, post, render, RHI, shader and VFX crate,
+  every Rapier crate, and `ash`, `cpal`, `metal`, `naga` and `wgpu` out
+  of the non-dev closure;
+  `zone_geometry_dependencies_use_minimal_pinned_point_queries` keeps
+  `parry2d` and `parry3d` optional, pinned to 0.31.1, and limited to the
+  `alloc` and `required-features` features.
+- Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)
+  flags a game-linkable edge that turns on `authoring` here.
+- Dependents: 18 crates: the render, post, material, environment and
+  audio crates, `acacia-runtime`, `acacia-build`, `acacia-scripting-ffi`
+  and `acacia-zone-editor`.
+
+## Features
+
+- `dimension-2d`, `dimension-3d` (default): `Zone2D` or `Zone3D`, its
+  `parry` geometry, snapshots and queries. With neither, the registry,
+  schemas, profiles and layer masks remain.
+- `authoring`: registries and profiles keep unknown types by default,
+  `ZoneProfile::encode`, and the descriptors' authoring codecs; turns on
+  `authoring` in `acacia-api-desc`, `acacia-binary` and `acacia-node`.
+
+## Testing
+
+- `src/tests/`: one file per area, compiled with both dimensions, and
+  the geometry tests per dimension. A counting allocator from
+  `acacia-benchmark-support` checks that a reused query buffer allocates
+  nothing and that resolution allocations stay bounded.
+- `breadth.acacia-zone` runs the tests with the default features; the
+  feature-coverage rows check each feature on Linux, macOS and Windows.
+- `formal.reachability.benchmark-workloads` compiles
+  `benches/zone_budget.rs` and `benches/zone_budget_wall.rs`.
+
+## Entry points
+
+- `Zones::install`, `Zones::prepare`, and `#[derive(ZoneOverride)]`
+  from `acacia-derive` with `ZoneOverrideRegistry::register`.
+- `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair;
+  `ZoneSnapshot3D::query_into` with a `ZoneQueryBuffer`.
+- `ZoneProfile::publish` and `ZoneProfile::load`.

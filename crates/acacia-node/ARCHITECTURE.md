@@ -1,0 +1,143 @@
+# acacia-node
+
+Node files, the engine's scene and prefab format: the `NodeFile` model,
+its packed binary form, the component registry that decodes each
+component by descriptor id, loading and instancing into a `World`, node
+instance expansion, and `NodePlugin` with asynchronous loads. TOML
+parsing, saving, merging and canonical form exist with `authoring`.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `NodeFile`, `NodeHeader` and `NodeData`: format version
+  `NODE_FILE_FORMAT`, per-node UUID, name, parent, `dimension` (general,
+  2D or 3D), transform, components and script tables.
+- Owns the packed form in `binary`: `read_binary` in every build,
+  `write_binary` with `authoring`.
+- Owns the `NodeComponent` trait (derived through `acacia-derive`),
+  `NodeComponentDescriptor` and `NodeComponentRegistry`, keyed by name,
+  `DescriptorId` and descriptor key, with component groups.
+- Owns loading and instancing (`load_node_file`, `instantiate_node_file`),
+  `NodeLoadPolicy`, `NodeDimension` and the dimension edge rule.
+- Owns node instance expansion: `expand_all_instances`, overrides and
+  the script references inside expanded subtrees.
+- Owns `NodePlugin`, `LoadedNodeRegistry`, `NodeLoadOperation`,
+  `load_node_async`, `unload_node` and `ScenePreparers`.
+- With `authoring`: `parse_node_file`, `save_node`, `three_way_merge`,
+  `canonicalize_node_components` and `LazyNodeFile`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `file` | `NodeFile`, `NodeData`, transform data, reference tables, `stable_node_uuid` and `stable_component_payload` |
+| `binary` | Packed format; `src/binary/layout.rs`, `src/binary/read.rs`, `src/binary/write.rs`, entries, value interning, references (`node-references`), scripts |
+| `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup`, the derive's registration glue |
+| `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
+| `load` | Format checks, validation, names, component decoding, tree load, instancing, reference remapping |
+| `node_instance` | Instance expansion, override merging, script layer normalization |
+| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, console |
+| `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
+| `policy`, `name`, `error`, `instance` | `NodeLoadPolicy`; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
+| `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, three-way merge, descriptor-id form, skeleton reads |
+| `reference_persistence` (`managed-scripting`) | Script reference tables |
+
+## Key types
+
+- `NodeData`: at most one transform, matching its `dimension`; a general
+  node has none.
+- `NodeComponentDescriptor`: the `ComponentDescriptor` with its seeded
+  ids and field schema, a decoder, an optional asset dependency collector, and
+  with `authoring` the encoder and default factory.
+- `NodeDimension`: a marker stamped on every node at creation and load,
+  never inferred from which transform is present.
+- `NodeAssetLoader`: the `acacia-loader` loader for packed `.acacia`
+  assets, producing `NodeAsset`.
+- `NodeLoadOperation`: an asynchronous load over an asset group; states
+  Loading, Ready, Queued, Complete, Failed and Cancelled; progress up to
+  0.9 while assets load.
+
+## Flow
+
+Authored TOML is parsed and validated with `parse_node_file`, rewritten
+to descriptor ids by `canonicalize_node_components`, and packed with
+`write_binary`. At runtime `NodeAssetLoader` reads the packed bytes.
+`NodePlugin` ticks load operations in `EarlyUpdate`; `allow_activation`
+queues a ready one, and `loaded_node_system` in `PostRender` processes
+unloads and queued loads. A load applies `NodeLoadPolicy`, normalizes
+script layers, validates ids, parents and dimensions, spawns entities,
+decodes each component through the registry, and runs the
+`ScenePreparers`. `PreRender` propagates 2D and 3D transforms in the
+`PropagateTransforms` set.
+
+## Invariants and decisions
+
+1. A load validates the whole file before it spawns; a later failure,
+   a preparer's included, despawns every entity the load spawned.
+2. A component that matches no registration fails the load with
+   `UnknownComponent` unless `NodeLoadPolicy` ignores its identity. A
+   missing script never fails the load; its fields stay staged.
+3. A parent edge is legal when either side is general or both share a
+   dimension. `NodePlugin` installs `NodeGuardHooks` so the scripting
+   write paths in `acacia-script-fields` apply the same rule.
+4. Expanded instance ids are UUIDv5 of the instance root and source node
+   (`remap_descendant_id`), so override keys resolve across loads. A
+   source that includes itself fails with `CyclicInstance`.
+5. `DESCRIPTOR_KEY` seeds every `DescriptorId` and field id, which baked
+   assets and the managed side share.
+6. The packed reader rejects a bad magic and checks every offset and
+   count, so a corrupt file is a `NodeError`. Without `node-references`
+   or `scripting`, a file carrying those tables is refused.
+7. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
+   without `std`.
+
+## Dependencies
+
+- Workspace: `acacia-api-desc`, `acacia-app`, `acacia-binary`,
+  `acacia-core`, `acacia-ecs`, `acacia-loader`, all without default
+  features, and `acacia-derive`; `acacia-script-fields` with
+  `scripting`, `acacia-console` with `console`, `acacia-paths` with
+  `authoring`. External: `glam`, `serde`, `thiserror`, `tracing`, `uuid`,
+  `xxhash-rust`; `serde_json` and `toml` with `authoring`.
+- `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
+  keeps `acacia-editor`, `acacia-editor-host` and `acacia-editor-app` out
+  of this crate's dependency closure.
+- Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)
+  flags a game-linkable edge that turns on `authoring` here.
+- Dependents: about 70 crates: domain plugins, importers, `acacia-zone`,
+  `acacia-runtime`, `acacia-build`, `acacia-cli` and the editor crates.
+
+## Features
+
+- `std` (default): `load_node_async`, scene asset readiness and the
+  asset server.
+- `console` (default): the `node.load` console command.
+- `scripting`: script table decoding; off, files with script tables are
+  refused. `managed-scripting` (default) adds C# script fields.
+- `node-references` (default): the packed reference table codec.
+- `dimension-2d`, `dimension-3d` (default): transforms and propagation.
+- `authoring`: TOML, saving, merge, canonical form and lazy reads; turns
+  on `node-references`, `managed-scripting` and both dimensions.
+
+## Testing
+
+- `src/tests/`: one directory per module, with `proptest` load tests.
+- `tests/integration/main.rs`: dimension boundaries; phase gating and 2D
+  nodes with `authoring`; `rust_scripting_boundary` with `scripting` and
+  `dimension-2d`.
+- `tests/node_component_diagnostics.rs`: `trybuild` cases under
+  `tests/fixtures/node_component/`, run only by
+  `quality.node-component-diagnostics`.
+- `breadth.acacia-node` runs with `authoring`. Feature isolation:
+  `isolation.node-featureless-tests`,
+  `isolation.node-scripting-only-tests`,
+  `isolation.node-file-users-unified-check`. `net.node-spawn` and
+  `net.native-node-spawn` run the load and native script tests.
+
+## Entry points
+
+- `NodePlugin`, `load_node_async`, `unload_node`.
+- `load_node_file_into_world` and `instantiate_node_file`.
+- `#[derive(NodeComponent)]` and `NodeComponentRegistry`.
+- With `authoring`: `parse_node_file`, `save_node`, `three_way_merge`.

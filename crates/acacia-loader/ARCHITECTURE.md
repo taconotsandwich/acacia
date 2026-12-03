@@ -1,0 +1,150 @@
+# acacia-loader
+
+The runtime asset loading system: `AssetServer` with its typed handles,
+catalogs that map ids and keys to content groups, providers that fetch
+group bytes, `AssetLoader` decoders, dependency tracking, hot reload,
+eviction under a memory budget, and the binary formats a packed game
+boots from.
+
+Package: `acacia-core`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `AssetServer`: loader registration, catalogs, providers, handle
+  issue, loading, reloading, release, eviction and `AssetEvent`s.
+- Owns `Handle<T>` and `UntypedHandle`, which carry the `AssetState` from
+  `acacia-core` and a logical reference count, and `GroupHandle` for the
+  progress of a batch.
+- Owns the `AssetLoader` trait with `BytesLoader` and `TextLoader`; the
+  `Catalog` trait with `ComposableCatalog`, `BinaryCatalog` and, with
+  `authoring`, `TomlCatalog`; the `AssetProvider` trait with
+  `MemoryProvider`, `PackedMemoryProvider`, `LocalProvider`,
+  `AsyncAssetProvider` off `wasm32` and `HttpProvider` with `http`.
+- Owns eviction (`PriorityTier`, `LruPool`, `AssetMemoryConfig`,
+  `MemoryPressureEvent`) and the resident memory census
+  (`ResidentFootprint`, `ResidentMemory`, `ResidentMemorySnapshot`).
+- Owns `AssetLoaderPlugin`, the `RuntimeManifest` codec, and
+  `ContentImage`, the content blob booted by generated `no_std` hosts.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `server` | `AssetServer`, `AssetEvent`; handle issue in `src/server/core.rs`, the load path and dependencies in `src/server/loading.rs`, `src/server/reload.rs`, release and eviction in `src/server/residency.rs`, `src/server/project_imports.rs` |
+| `handle` | `Handle`, `UntypedHandle` and the payload slot; `src/handle/create.rs`, `src/handle/erased.rs` |
+| `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` and their loaders |
+| `catalog`, `binary_catalog`, `compress` | Catalog trait, layering, TOML catalog; packed catalog codec; group compression |
+| `provider` | Provider traits and implementations; `src/provider/group_reads.rs` shares overlapping reads of one group file |
+| `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |
+| `group_handle`, `plugin`, `error` | `GroupHandle`; `AssetLoaderPlugin` and its systems; `AssetError` |
+| `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, import snapshot mounts in `src/development/project_import.rs` |
+| `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest`; `ContentImage`, `ContentImageBuilder` |
+| `inspection`, `registry` | The `acacia.loader` inspection provider; private maps and queues |
+
+## Key types
+
+- `AssetServer`: every method takes `&self`, because the server is a
+  resource many systems share. Provider-backed loads run on its own
+  Tokio runtime with `async-loading` and synchronously without it.
+- `Handle<T>`: an `Arc`-backed pointer. Its `ref_count` is a logical
+  count separate from the `Arc`'s; at zero the asset becomes an eviction
+  candidate, and its data stays until evicted. `get` returns an `Arc<T>`,
+  so a reader keeps its data across a reload.
+- `CatalogEntry`: asset id, type name, content group, offset, compressed
+  and uncompressed sizes, dependencies, keys and labels. Its
+  `GroupDescriptor` names the group file, compression and
+  `always_loaded`.
+- `ResidentMemorySnapshot`: decoded payload allocations classed as
+  pinned, referenced or unreferenced; not process or GPU memory.
+
+## Flow
+
+`load` claims the id under one lock, so concurrent callers share one
+handle and start one load. A fresh handle goes to Loading; the catalog
+resolves the entry and its group, the loader registered for the type is
+chosen, and the first provider whose `can_serve` holds fetches the
+group. The entry is cut out of the group, decompressed and decoded by
+the loader. The catalog's dependencies and those the loader records in
+`LoadContext` load too; a parent with pending dependencies is parked and
+becomes Loaded when all of them load, Failed if one fails. In
+`EarlyUpdate`, `asset_tick_system` processes parked loads and sends the
+drained `AssetEvent`s into the world, and `ref_count_cleanup_system`
+runs `enforce_memory_budget` every 30 frames.
+
+## Invariants and decisions
+
+1. A missing catalog entry, group, loader or provider fails the handle
+   with an `AssetError` and sends `AssetEvent::Failed`. A catalog type
+   that differs from the requested type fails the handle the same way.
+2. Extraction checks the entry's offset and sizes against the group
+   record before and after decompression, so a corrupt group is an
+   error, as are the packed catalog, the runtime manifest or the content
+   image with a bad magic, an unknown version or trailing bytes. Without
+   `lz4` or `zstd`, a group with that compression fails to decompress.
+3. Providers are asked in order and the first that holds the entry
+   wins. `HttpProvider` claims every entry, so it belongs last.
+   `ComposableCatalog` resolves an id to the last catalog added.
+4. A reload keeps the loaded data until the reloaded payload and its
+   dependencies are ready, then swaps it in one step; a failed reload
+   sends `ReloadFailed` and leaves the old data live.
+5. Eviction takes only Loaded, unreferenced assets with no live reader:
+   Low, then Normal, then High, oldest first within a tier. Critical
+   assets, by default an `always_loaded` group's, are never evicted.
+6. `budget_mb` of 0 means no total budget; `unreferenced_pool_mb` (256
+   by default) caps the unreferenced pool. Overshoot eviction cannot
+   clear sends `MemoryPressureEvent` each time the overshoot changes.
+7. The registry hands out clones and snapshots, never guards, so no lock
+   outlives its call while the server calls back into itself.
+8. No `unsafe` code (`forbid(unsafe_code)`). Without `std` the crate keeps
+   handles, loaders, `RuntimeManifest`, `ContentImage` and the memory
+   types; the server, catalogs, providers and eviction need `std`.
+
+## Dependencies
+
+- Workspace: `acacia-engine-identity`; `acacia-core`, `acacia-ecs`,
+  `acacia-app`, `acacia-asset` and `acacia-binary` without default
+  features; `acacia-inspection` with `std`. External: `serde`,
+  `thiserror`, `uuid`, and by feature `tracing`, `hashlink`, `arc-swap`,
+  `dashmap`, `flume`, `lz4_flex`, `zstd`, `toml`, and off `wasm32`
+  `tokio`, `reqwest`, `ureq` and `webpki-root-certs`.
+- Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)
+  flags a game-linkable edge that turns on `authoring` here.
+- Dependents: about a hundred crates: `acacia-node`, `acacia-image`,
+  domain plugins, importers, `acacia-runtime` and the editor crates.
+
+## Features
+
+- `std` (default): the server, catalogs, providers, eviction, the plugin
+  and inspection.
+- `async-loading` (default): provider fetches on a Tokio runtime.
+- `lockfree-handles` (default): an `arc-swap` payload slot; off, a
+  `parking_lot` lock (`spin` without `std`). `concurrent-registry`
+  (default): `dashmap` maps and `flume` queues; off, one lock per map.
+  Runtime edges take `default-features = false` with `std`, which is
+  where these two are switched.
+- `authoring`: TOML catalogs, compression, `ContentImageBuilder`, the
+  catalog generator, and `development` (`DevelopmentCatalog`,
+  `DevelopmentProvider`, `load_uri`).
+- `hot-reload`: `request_reload` and `hot_reload_system`. `http`:
+  `HttpProvider`. `lz4`, `zstd`: the matching decompressors.
+
+## Testing
+
+- `src/tests/`: one directory or file per module, with `src/tests/server/`
+  covering async loads, concurrency, dependencies, groups and unloads.
+- `tests/integration/main.rs`: `dlc` and `loader` with `authoring`,
+  `eviction_contract` with `std`.
+- `breadth.acacia-loader` runs the tests with `authoring`;
+  `isolation.loader-no-default-lint` lints without default features.
+- `formal.reachability.loader-eviction` and
+  `formal.reachability.loader-eviction-allocations` compile the benches
+  in `benches/eviction.rs` and `benches/eviction_allocations.rs`.
+- The feature-coverage rows check it bare without default features, and
+  on desktop each feature plus a powerset of the defaults, `hot-reload`
+  and, off Windows, `authoring`.
+
+## Entry points
+
+- `AssetLoaderPlugin`; `AssetServer::add_catalog`, `add_provider`,
+  `register_loader`, `load` and `load_key`.
+- `Handle::get`, `Handle::state`, and `AssetEvent` readers.
