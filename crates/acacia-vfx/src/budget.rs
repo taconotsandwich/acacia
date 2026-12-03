@@ -1,7 +1,7 @@
 //! Global particle budget and frustum-culling behavior.
 //!
 //! Two concerns live here (see
-//! [the spec](crate::spec#level-of-detail-culling-and-budgets)):
+//! [the crate docs](crate#level-of-detail-culling-and-budgets)):
 //!
 //! - **Global particle budget** ([`VfxBudget`]): a cap on the total number of
 //!   live particles across *all* emitters, plus the memory caps of each

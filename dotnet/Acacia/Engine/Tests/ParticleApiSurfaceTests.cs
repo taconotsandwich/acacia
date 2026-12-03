@@ -10,8 +10,7 @@ namespace Acacia.Engine.Tests;
 /// The particle scripting API is frozen: every public type of the particle
 /// namespaces and every public member is pinned in
 /// <c>ApiSnapshots/Particles.api.txt</c>. A difference is an API change for
-/// scripts; regenerate the file (set <c>ACACIA_UPDATE_API_SNAPSHOTS=1</c>)
-/// only together with the acacia-vfx <c>SPEC.md</c>.
+/// scripts; regenerate the file (set <c>ACACIA_UPDATE_API_SNAPSHOTS=1</c>).
 /// </summary>
 public class ParticleApiSurfaceTests
 {

@@ -42,9 +42,9 @@ impl TestDeathEvent {
 
 /// Emitted when a particle penetrates a collider.
 ///
-/// CPU-only in Phase 1 (see the spec). The collided [`Entity`] is `None` when
-/// the collision source cannot attribute the hit to a specific entity (e.g. a
-/// heightfield or an unowned static collider).
+/// Only the CPU backend raises collision events. The collided [`Entity`] is
+/// `None` when the collision source cannot attribute the hit to a specific
+/// entity (e.g. a heightfield or an unowned static collider).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TestCollisionEvent {
     /// The emitter's entity ([`Entity::PLACEHOLDER`] for an emitter stepped

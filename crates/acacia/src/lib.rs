@@ -96,8 +96,8 @@ pub mod particles {
         Particle, ParticleBackend, ParticleColor, ParticleDimension, ParticleEffect, ParticleValue, RandomMode,
         RenderConfig, RenderMode, RotationModifier, SeedMode, Severity, ShapeOptions, SimulationSpace, SizeModifier,
         SortMode, StopBehavior, StretchConfig, SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig,
-        ValidationTarget, ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect, spec,
-        unstable, validate_effect, validate_effect_for,
+        ValidationTarget, ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect, unstable,
+        validate_effect, validate_effect_for,
     };
 }
 #[cfg(feature = "acacia-video")]
