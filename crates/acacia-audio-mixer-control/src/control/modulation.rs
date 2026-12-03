@@ -93,3 +93,7 @@ impl<H: ControlHost> AudioMixer<H> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/modulation.rs"]
+mod tests;

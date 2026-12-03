@@ -434,6 +434,9 @@ pub mod snapshots;
 pub mod spectrum;
 
 #[cfg(test)]
+#[path = "tests/control/bus_state.rs"]
+mod bus_state_tests;
+#[cfg(test)]
 #[path = "tests/control/control_memory.rs"]
 pub(crate) mod memory_tests;
 #[cfg(feature = "analysis")]
