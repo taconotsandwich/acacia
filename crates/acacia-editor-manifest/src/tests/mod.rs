@@ -294,7 +294,7 @@ fn builtin_manifest_carries_component_dimensions() {
         ("AudioListener3D", ComponentDimension::Requires3D),
         // Dimension-agnostic components are `Any` and may attach to a general
         // node. RenderLayers is a bare mask; UICanvas consumes a transform only
-        // opportunistically (the spec precedent).
+        // opportunistically.
         ("RenderLayers", ComponentDimension::Any),
     ];
 

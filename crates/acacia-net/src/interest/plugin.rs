@@ -2,7 +2,7 @@
 //!
 //! # System placement
 //!
-//! Per spec §W3-deviations, the spatial-grid update system lives in
+//! The spatial-grid update system lives in
 //! `LateUpdate` inside the `"net_interest"` set, which runs **before**
 //! `"net_sync"` so the replication module sees an up-to-date relevancy set
 //! during its own LateUpdate systems.
@@ -11,10 +11,9 @@
 //! LateUpdate:  net_interest  →  net_sync  →  net_flush
 //! ```
 //!
-//! Per spec compliance: the set is named `"net_interest"` (matching the
-//! other modules' shorthand). The spec previously called it
-//! `"net_interest_update"`; the module function is named that for symmetry,
-//! but external set-ordering callers should use `"net_interest"`.
+//! The set is named `"net_interest"` (matching the other modules'
+//! shorthand). The module function is named `"net_interest_update"`, but
+//! external set-ordering callers should use `"net_interest"`.
 //!
 //! # Usage
 //!

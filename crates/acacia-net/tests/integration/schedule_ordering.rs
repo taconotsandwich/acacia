@@ -97,7 +97,7 @@ fn all_plugins_late_update_marker_order_is_canonical() {
     // plugins inside `AllPlugins::build`, the `configure_set_order`
     // edges installed by each plugin must still enforce the canonical
     // sequence: this test fails the moment the set-ordering graph
-    // disagrees with the spec.
+    // disagrees with it.
     app.add_plugins(AllPlugins {
         net,
         authority: Some(AuthorityPlugin::new()),

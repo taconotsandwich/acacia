@@ -2,18 +2,17 @@
 //! mistakes (duplicate track names, missing required fields, well-known type mismatches)
 //! before any C# is emitted.
 //!
-//! Spec: the design notes section 7. The runtime validator in
-//! `dotnet/Acacia/Engine/Timeline/TimelineValidator.cs` handles asset-level invariants
-//! (three-way clip overlap, marker-past-duration, etc.); this module handles
-//! schema-definition-level invariants that are only checkable at build time when the full
-//! track-type table is in hand.
+//! The runtime validator in `dotnet/Acacia/Engine/Timeline/TimelineValidator.cs` handles
+//! asset-level invariants (three-way clip overlap, marker-past-duration, etc.); this module
+//! handles schema-definition-level invariants that are only checkable at build time when the
+//! full track-type table is in hand.
 
 use crate::timeline_loader::TimelineApi;
 
 /// Severity of a [`TimelineApiDiagnostic`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {
-    /// Spec violation that should fail the build.
+    /// Rule violation that should fail the build.
     Error,
     /// Authoring smell that does not block the build but suggests a fix.
     Warning,

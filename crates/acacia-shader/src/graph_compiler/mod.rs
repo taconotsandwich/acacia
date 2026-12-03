@@ -11,7 +11,7 @@
 //! graph dependency lives here. Those layers can adapt into this private IR
 //! without making its numeric node/port representation a source contract.
 //!
-//! Pipeline (spec §3.4 / §7): validate -> topological sort -> emit WGSL ->
+//! Pipeline: validate -> topological sort -> emit WGSL ->
 //! `preprocess` (resolve `#import`) -> `naga` parse + validate.
 
 mod dce;
@@ -47,7 +47,7 @@ pub(crate) struct CompiledGraph {
     /// Bind-group-3 layout (uniform fields + texture slots) for the render side
     /// to build a matching bind group and resolve property names to offsets.
     pub layout: GraphMaterialLayout,
-    /// Non-fatal diagnostics (e.g. dead nodes eliminated). Spec §7.1 stage 4.
+    /// Non-fatal diagnostics (e.g. dead nodes eliminated).
     pub warnings: Vec<String>,
 }
 
@@ -96,7 +96,7 @@ pub(crate) enum CompileError {
 /// `defines` are variant symbols (e.g. `HAS_NORMAL_MAP`) forwarded to the
 /// preprocessor so `#ifdef` blocks resolve identically to hand-written shaders.
 pub(crate) fn compile_graph(graph: &GraphIR, defines: &BTreeSet<String>) -> Result<CompiledGraph, CompileError> {
-    // Structural validation first, reported as a batch (spec §7.1 stage 2).
+    // Structural validation first, reported as a batch.
     let structural = validate::validate_structure(graph);
     if !structural.is_empty() {
         return Err(CompileError::Validation(
@@ -108,7 +108,7 @@ pub(crate) fn compile_graph(graph: &GraphIR, defines: &BTreeSet<String>) -> Resu
     let order = sort::topological_sort(graph)?;
 
     // Dead node elimination: drop nodes not reachable from the master, warning
-    // about each (spec §7.1 stage 4).
+    // about each.
     let reachable = dce::reachable_from_master(graph, master_id);
     let mut warnings = Vec::new();
     for node in &graph.nodes {

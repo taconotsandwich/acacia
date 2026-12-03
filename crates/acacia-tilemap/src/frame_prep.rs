@@ -266,7 +266,7 @@ struct TilemapPreparedTables {
 /// render feature filters these out before issuing a draw call.
 ///
 /// The `world_origin` argument is the tilemap entity's `GlobalTransform2D`
-/// position; tilemap rotation/scale are not supported by the spec's
+/// position; tilemap rotation/scale are not supported by the
 /// visible-range formula and are silently ignored here.
 ///
 /// Every tile draws its own image: tile animation needs the shared clock, so

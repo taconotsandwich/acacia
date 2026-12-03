@@ -1,12 +1,11 @@
 // Terrain debug visualisation pass.
 //
-// Spec the design notes §11.5 and §15 Regression Snapshots. Renders
-// each LOD ring in a distinct colour band so a pixel-diff against a
-// reference image verifies that ring count, position, and ordering
-// have not drifted.
+// Renders each LOD ring in a distinct colour band so a pixel-diff
+// against a reference image verifies that ring count, position, and
+// ordering have not drifted.
 //
-// This is the shader the Phase Gate "LOD color visualization
-// snapshot" test (slice 5c) renders.
+// This is the shader the "LOD color visualization snapshot" test
+// renders.
 
 struct DebugVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -38,7 +37,7 @@ fn vs_debug(@builtin(vertex_index) vertex_index: u32) -> DebugVertexOutput {
     return out;
 }
 
-// Pick a colour band per LOD level. 6 fixed bands cover the spec
+// Pick a colour band per LOD level. 6 fixed bands cover the
 // default of 6 levels; extras wrap modulo 6.
 fn lod_colour(level: u32) -> vec3<f32> {
     let bands = array<vec3<f32>, 6>(

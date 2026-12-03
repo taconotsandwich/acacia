@@ -211,7 +211,7 @@ fn connect_same_addr_returns_same_conn_id() {
     // The connection is now live. A repeat connect is allowed to either
     // (a) dedup-by-conn (existing entry is gone, so a fresh dial is fine)
     // or (b) dedup-by-pending if a new pending entry was just installed.
-    // Either way the spec is "in-flight dial is deduped"; once the dial
+    // Either way the contract is "in-flight dial is deduped"; once the dial
     // completes, the policy becomes the caller's problem.
     let _ = client.world.resource::<NetworkSession>().connect(addr(2801));
 }

@@ -7,7 +7,7 @@ use thiserror::Error;
 
 /// Composition mode for [`StampTool`].
 ///
-/// Spec §8 "Sculpt Tools" leaves the mode set open; this slice ships
+/// The mode set is open; this slice ships
 /// the three most common: an additive blend (the default), a non-
 /// destructive max-blend (useful for "carving up" terrain without
 /// dipping below the existing surface) and a multiplicative blend
@@ -127,8 +127,8 @@ impl StampPattern {
 ///
 /// Unlike the time-based tools, the stamp is a one-shot operation
 /// (it does not multiply by `dt`). The brush falloff still gates the
-/// composition so the stamp fades out toward the brush edge, matching
-/// the soft-stamp behaviour the spec illustrates in §8.
+/// composition so the stamp fades out toward the brush edge, a
+/// soft-stamp behaviour.
 #[derive(Debug, Clone)]
 pub struct StampTool {
     /// Pattern sampled per texel inside the brush footprint.

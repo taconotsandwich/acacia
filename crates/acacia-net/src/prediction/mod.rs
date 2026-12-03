@@ -1,7 +1,5 @@
 //! Client-side prediction + reconciliation.
 //!
-//! Spec: the design notes §`prediction/` (~lines 536-565).
-//!
 //! ## Layout
 //!
 //! - [`seq`]: monotonic `InputSeq(u32)` with wraparound-safe comparison.
@@ -39,8 +37,8 @@
 //!
 //! ## Mapping to `[Replicated(predict: true)]`
 //!
-//! The spec (~line 692) defines a `[Replicated(predict: true)]`
-//! attribute on the C# side. The intended Rust equivalent is a
+//! The C# side defines a `[Replicated(predict: true)]`
+//! attribute. The intended Rust equivalent is a
 //! `#[replicated(predict)]` flag on the replication module's
 //! `Replicated` derive (sibling agent's territory). When that lands,
 //! `Predicted` is the trait the derive emits an impl for; until then

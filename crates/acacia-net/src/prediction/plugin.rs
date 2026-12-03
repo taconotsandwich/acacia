@@ -16,7 +16,7 @@
 //! Channel selection: inputs ride `ReliableOrdered` (server must process
 //! every input in order); snapshots ride `Unreliable` (the server sends
 //! one snapshot per tick; an older one missed is not worth waiting for).
-//! Both are spec-mandated defaults the user can override via the builder.
+//! Both are defaults the user can override via the builder.
 
 use std::sync::{Arc, Mutex};
 
@@ -34,7 +34,7 @@ use crate::prediction::systems::{
     net_predict_system, net_reconcile_system,
 };
 
-/// Spec-compliant prediction plugin.
+/// Prediction plugin.
 ///
 /// Wire registration is delegated to a borrowed `&NetPlugin` so the
 /// caller controls transport selection and other top-level concerns.

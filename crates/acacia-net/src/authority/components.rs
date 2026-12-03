@@ -3,7 +3,7 @@
 //! The default validators for `LocalTransform2D`, `LocalTransform3D`,
 //! `Velocity`, and `Health` ship in `defaults.rs`. Both local transforms
 //! live in `acacia-ecs`; this module defines authority-level `Velocity`
-//! and `Health` that match the semantics the spec assumes (signed
+//! and `Health` that match the semantics the validators assume (signed
 //! floating-point with `current`/`max` so range clamping is meaningful).
 //! The pre-existing `acacia_ecs::component::Health` is an unsigned tag for
 //! the ECS test suite and is not the same type.
@@ -48,7 +48,7 @@ impl Component for Velocity {
 }
 
 /// Signed floating-point health with a max-capacity ceiling. The
-/// validator clamps `current` into `[0.0, max]` -- spec test:
+/// validator clamps `current` into `[0.0, max]` -- for example,
 /// `current = -10.0` clamps to `0`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Health {

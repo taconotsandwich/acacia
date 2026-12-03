@@ -1,7 +1,7 @@
 //! Pathological scenarios. These build up a known-tricky configuration and
 //! check the system doesn't deadlock, doesn't produce nonsense, and reports
-//! its limits honestly (e.g. RVO global-deadlock-freedom is not guaranteed
-//! per spec §13 verification boundaries).
+//! its limits honestly (e.g. RVO global-deadlock-freedom is not
+//! guaranteed).
 
 use std::sync::Arc;
 
@@ -124,7 +124,7 @@ fn single_quad_navmesh(side: f32) -> NavMesh3D {
 
 #[test]
 fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
-    // Spec §13 documents that ORCA global deadlock-freedom is not provable
+    // ORCA global deadlock-freedom is not provable
     // for arbitrary crowd configurations. The 3-agent rotational case (each
     // agent prefers the next agent's position) is the canonical failure
     // mode: every pair's LP is locally feasible but the cycle is globally
@@ -144,7 +144,7 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
         neighbor_distance: 20.0,
         priority: 50,
     };
-    // Equilateral triangle of side 4 around origin (per task spec).
+    // Equilateral triangle of side 4 around origin.
     // Apex above, two below; side length = 4, circumradius ~= 2.309.
     let radius = 4.0 / 3.0_f32.sqrt();
     let start_positions = [

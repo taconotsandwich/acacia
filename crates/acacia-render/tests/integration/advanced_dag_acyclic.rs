@@ -240,7 +240,7 @@ fn full_pass_set_topological_order_respects_edges() {
             .unwrap_or_else(|| panic!("pass `{n}` missing from compiled order: {names:?}"))
     };
 
-    // Spec edges:
+    // Required edges:
     assert!(pos("upload_instances") < pos("gpu_cull"));
     assert!(pos("gpu_cull") < pos("gbuffer"));
     assert!(pos("gbuffer") < pos("depth_copy"));

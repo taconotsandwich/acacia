@@ -31,7 +31,7 @@ pub fn sample_height_bilinear(
     }
 
     let (u, v) = (uv.0.clamp(0.0, 1.0), uv.1.clamp(0.0, 1.0));
-    // Spec uses (resolution - 1) as the divisor so UV (1, 1) lands on
+    // Use (resolution - 1) as the divisor so UV (1, 1) lands on
     // the last vertex, not past it.
     let max_index = (resolution - 1) as f32;
     let fx = u * max_index;

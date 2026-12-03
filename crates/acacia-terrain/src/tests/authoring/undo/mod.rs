@@ -99,7 +99,7 @@ fn undo_then_redo_returns_to_same_snapshot() {
     assert_eq!(stack.redo_len(), 0);
 }
 
-/// Spec §15 Phase Gate integration test (line 1861): sculpt a
+/// Integration test: sculpt a
 /// region, capture snapshot, undo, assert heightmap matches
 /// pre-edit, redo, assert heightmap matches post-edit.
 #[test]
@@ -292,7 +292,7 @@ fn splatmap_crop_paste_round_trip() {
 /// The `HoleMask` packs 32 bits per word in row-major order, so
 /// any rectangle whose row stride is not a multiple of 32
 /// straddles word boundaries. Indices 31, 32, 63, 64 are the
-/// canonical regression cases per the original spec test for
+/// canonical regression cases for
 /// `HoleMask::set_hole`/`is_hole`. Round-tripping a region that
 /// crosses these boundaries must produce byte-identical bits.
 #[test]
@@ -302,7 +302,7 @@ fn hole_mask_crop_paste_round_trip_at_word_boundaries() {
     // ... which crosses 31/32, 63/64 etc.
     let resolution = 33u32;
     let mut original = HoleMask::new(resolution);
-    // Punch sentinel bits at the spec's regression indices.
+    // Punch sentinel bits at the regression indices.
     for &(x, y) in &[
         (0, 0),
         (31, 0),

@@ -1,8 +1,7 @@
 //! Hole punch tool.
 //!
-//! Spec the design notes §8 "Hole Punching": the tool toggles
-//! [`crate::hole_mask::HoleMask`] bits within the brush footprint.
-//! Direction depends on which mouse button is held:
+//! The tool toggles [`crate::hole_mask::HoleMask`] bits within the
+//! brush footprint. Direction depends on which mouse button is held:
 //!
 //! - [`HoleAction::Set`] — left-click in the editor, marks vertices
 //!   as holes (the vertex shader discards them and, when the

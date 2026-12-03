@@ -13,8 +13,7 @@ namespace Acacia.Engine;
 /// <c>MessageTypeId</c> (xxh64 of the canonical type name, e.g. <c>Game.Combat.RequestFire</c>).
 /// </summary>
 /// <remarks>
-/// Stable-tier per <c>the design notes</c>. Param name "Channel"
-/// is Stable. Only struct payloads are valid for generated
+/// Param name "Channel" is Stable. Only struct payloads are valid for generated
 /// <c>Network.Send&lt;T&gt;</c> / <c>Network.OnMessage&lt;T&gt;</c> registration.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]

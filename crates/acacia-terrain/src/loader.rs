@@ -17,7 +17,7 @@ use crate::stored::{StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader
 use crate::{MAX_GRID_AXIS, is_power_of_two_plus_one_resolution};
 
 /// File-name suffix that marks a directory as a terrain composite
-/// asset (spec §9.1).
+/// asset.
 pub const ACACIA_TERRAIN_DIR_SUFFIX: &str = ".acaciadata";
 
 /// Base name of the TOML header file inside a `.acaciadata/`
@@ -36,7 +36,7 @@ pub const ACACIA_TERRAIN_TILE_STEM: &str = "tile";
 pub struct TerrainDirectoryLoader;
 
 impl TerrainDirectoryLoader {
-    /// Load a `.acaciadata/` directory composite (spec §9).
+    /// Load a `.acaciadata/` directory composite.
     ///
     /// `path` must end with [`ACACIA_TERRAIN_DIR_SUFFIX`] and be a
     /// directory containing [`ACACIA_TERRAIN_HEADER_FILE`]. The

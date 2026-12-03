@@ -1,4 +1,4 @@
-//! Phase-gate properties from spec §13: A* optimality, Euclidean heuristic
+//! Properties: A* optimality, Euclidean heuristic
 //! admissibility, and SSFA path containment. Each test exercises one
 //! formally-verifiable property of the pathfinding pipeline.
 

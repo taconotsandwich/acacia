@@ -137,7 +137,7 @@ pub struct NavMeshBakeSettings3D {
     /// is inconsistent.
     ///
     /// Defaults to `false` so that only upward-facing surfaces are walkable,
-    /// matching the spec section 4 phrasing "slopes steeper than `max_slope`
+    /// matching the rule "slopes steeper than `max_slope`
     /// are non-walkable" and preventing ceilings / backward-facing quads from
     /// generating spurious walkable polygons.
     pub two_sided_surfaces: bool,

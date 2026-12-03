@@ -18,7 +18,7 @@ use acacia_core::Resource;
 
 /// Render-delay + extrapolation cap.
 ///
-/// Defaults follow the spec:
+/// Defaults:
 /// - `interpolation_delay = 1` tick at the configured server rate
 ///   (~33ms at 30Hz, ~16ms at 60Hz).
 /// - `extrapolation_cap = 6` ticks at 30Hz, which is ~200ms.
@@ -37,7 +37,7 @@ pub struct InterpolationConfig {
 }
 
 impl InterpolationConfig {
-    /// Spec-aligned defaults: delay=1, cap=6.
+    /// Defaults: delay=1, cap=6.
     pub const fn default_const() -> Self {
         Self {
             interpolation_delay: 1,

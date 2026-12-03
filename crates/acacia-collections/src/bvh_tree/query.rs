@@ -111,7 +111,7 @@ pub(super) fn collect_raycast<'a, T: Clone>(
     direction: Vec3,
     max_distance: f32,
 ) -> Vec<RayHit<'a, T>> {
-    // Zero-length direction: empty result per the failure-mode spec.
+    // Zero-length direction: empty result.
     if tree.is_empty() || direction.length_squared() == 0.0 || max_distance <= 0.0 {
         return Vec::new();
     }

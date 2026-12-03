@@ -52,7 +52,7 @@ fn tile_corner_and_centre_agree_with_tile_size() {
 
 #[test]
 fn blob_lengths_match_spec_table() {
-    // Spec "Data Size Per Tile": 513x513 R16 heightmap = 514.1 KB.
+    // Data size per tile: 513x513 R16 heightmap = 514.1 KB.
     // Our value is the exact byte count: 513 * 513 * 2 = 526 338.
     let data = fixture(HeightmapFormat::R16Unorm);
     assert_eq!(data.heightmap_blob_len(), 513 * 513 * 2);

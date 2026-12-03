@@ -290,7 +290,6 @@ pub fn net_interp_handle_disconnect(world: &mut World) {
 }
 
 // Reference the type so `cargo doc` resolves the link in the
-// disconnect doc above. (`ConnectionId` is used by the broader spec
-// even though this file's reset is conn-agnostic.)
+// disconnect doc above, even though this file's reset is conn-agnostic.
 #[allow(dead_code)]
 fn _conn_id_doc_anchor(_c: ConnectionId) {}

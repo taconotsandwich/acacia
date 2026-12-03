@@ -1,7 +1,7 @@
 //! ECS system that uploads `Active` tile bytes into the per-terrain
 //! [`TerrainGpuStorage`] texture array slots.
 //!
-//! Spec the design notes §5 "Render Passes" — the render feature reads
+//! The render feature reads
 //! `(slot in heightmap array, slot in splatmap array)` for every
 //! visible tile. This system fills those slots:
 //!
@@ -453,9 +453,8 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // non-empty dirty region clears — the physics sync (next
     // EarlyUpdate) rebuilds the heightfield collider so post-edit
     // heights are visible to Rapier, and the persistence system saves
-    // the tile; each consumes its own latch. Spec §7 "Physics
-    // Integration" (line ~717): the collider is "rebuilt from the
-    // modified heightmap on mouse-up".
+    // the tile; each consumes its own latch. The collider is rebuilt
+    // from the modified heightmap on mouse-up.
     for job in plan.uploads.drain(..) {
         if !successful_tile_uploads.contains(&job.tile_entity) {
             continue;

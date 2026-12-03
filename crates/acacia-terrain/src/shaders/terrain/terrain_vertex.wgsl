@@ -1,6 +1,6 @@
 // Terrain vertex stage.
 //
-// Spec the design notes §11.2. Each draw call binds one ring's instance
+// Each draw call binds one ring's instance
 // data via a uniform / push-constant; the vertex stage:
 //
 // 1. Reconstructs the grid-local (x, y) from @builtin(vertex_index).
@@ -11,7 +11,7 @@
 // 3. Samples the heightmap to displace Y.
 // 4. Inside a thin transition band near the ring's outer boundary,
 //    blends the height sample toward the next-coarser ring's
-//    resolution (spec §5 "LOD Transition Blending") so vertices do
+//    resolution so vertices do
 //    not pop discontinuously as the camera moves between LOD levels.
 // 5. Outputs clip position + interpolators for the fragment stage.
 
@@ -25,11 +25,11 @@ struct VertexOutput {
     // and lets the GPU skip the per-fragment barycentric blend.
     // The fragment shader's inline `TERRAIN_DEBUG_LOD` overlay
     // reads this through `apply_lod_overlay` to tint the final
-    // albedo per ring (spec §11 `TERRAIN_DEBUG_LOD`).
+    // albedo per ring (`TERRAIN_DEBUG_LOD`).
     @location(3) @interpolate(flat) lod_level: f32,
     // World-space normal sampled from the precomputed normal map at
     // group 2 binding 9 when `frame.use_precomputed_normals == 1u`.
-    // Flat interpolation per spec §11 — the fragment uses the
+    // Flat interpolation — the fragment uses the
     // provoking vertex's normal for the whole triangle, matching
     // authored per-vertex normals exactly without re-blending across
     // the triangle interior. When the flag is off, the vertex stage
@@ -56,7 +56,7 @@ struct VertexOutput {
 // tile slot, indexed by the same `tile_slot_map` as the heightmap.
 // Sampled only when `frame.use_precomputed_normals == 1u`; the render
 // pass binds the dedicated normal texture populated by tile uploads.
-// Spec §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`.
+// `TERRAIN_PRECOMPUTED_NORMALS`.
 @group(TERRAIN_TEXTURE_GROUP) @binding(9) var terrain_normal_tex: texture_2d_array<f32>;
 
 // `TileLookup` / `lookup_tile` are defined in `terrain_common.wgsl`
@@ -106,8 +106,8 @@ fn sample_height_multitile(world_xz: vec2<f32>) -> f32 {
 // to the enclosing coarser-grid cell, sampling height at all four
 // corners via `sample_height_multitile`, and bilinearly interpolating
 // by the fractional position within the cell. The bilinear pass is
-// the "single bilinear blend" called out in spec §5 "LOD Transition
-// Blending" — without it the coarser sample would stair-step in
+// the "single bilinear blend" of LOD transition blending — without
+// it the coarser sample would stair-step in
 // coarser_spacing increments instead of producing a smooth height
 // the smoothstep blend can lerp into.
 fn sample_height_coarser_blend(world_xz: vec2<f32>, coarser_spacing: f32) -> f32 {
@@ -175,7 +175,7 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
         height = (h_lo + h_hi) * 0.5;
     }
 
-    // LOD transition blend (spec §5 "LOD Transition Blending").
+    // LOD transition blend.
     //
     // Without this pass, vertices near a ring's outer boundary "pop"
     // in Y as the camera moves: the current ring samples at its own
@@ -226,7 +226,7 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     let primary_lookup = lookup_tile(world_xz);
     let uv = primary_lookup.tile_uv;
 
-    // Precomputed-normal sample (spec §11 `TERRAIN_PRECOMPUTED_NORMALS`).
+    // Precomputed-normal sample (`TERRAIN_PRECOMPUTED_NORMALS`).
     //
     // When the runtime flag is set, sample the per-tile normal map at
     // this vertex's tile-UV and decode the RGB texel back into a

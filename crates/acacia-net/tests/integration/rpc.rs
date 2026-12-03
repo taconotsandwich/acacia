@@ -1,6 +1,6 @@
 //! Integration tests for the `rpc/` module.
 //!
-//! Required tests from the W5 task spec:
+//! Required tests:
 //!   1. `ServerRpc` round-trip: client sends `RequestFire { dir }`,
 //!      server receives via `NetInbox<RequestFire>` within 1 tick.
 //!   2. `ClientRpc` round-trip on `RpcTarget::All`: server emits
@@ -32,7 +32,7 @@ use serde::{Deserialize, Serialize};
 use acacia_net::NetworkOwner;
 
 // ---------------------------------------------------------------------------
-// Canonical RPC types (mirror the spec example: RequestFire / PlayMuzzleFlash).
+// Canonical RPC types (RequestFire / PlayMuzzleFlash).
 // ---------------------------------------------------------------------------
 
 #[derive(ServerRpc, Serialize, Deserialize, Debug, Clone, PartialEq)]

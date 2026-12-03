@@ -7,9 +7,6 @@ namespace Acacia.Engine.Timeline;
 /// resolved entity. Tracks are shared authored data: each <see cref="TimelinePlayer"/> creates
 /// its own binder for the track's <see cref="TrackTypeId"/> from the registry.
 /// </summary>
-/// <remarks>
-/// Spec: the design notes section 9.3.
-/// </remarks>
 public sealed class TimelineTrack
 {
     private readonly List<TimelineClip> _clips;

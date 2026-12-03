@@ -42,7 +42,7 @@ fn zero_resolution_returns_min_height() {
     assert_eq!(h, -50.0);
 }
 
-// Phase Gate property (spec §15 line 1817-1819): for any UV in
+// Property: for any UV in
 // [0, 1] and any height_range, the sampled value is clamped to
 // [min_height, max_height].
 proptest! {
@@ -180,7 +180,7 @@ fn sample_returns_finite_when_all_corners_are_non_hole() {
 #[test]
 fn sample_returns_none_when_2_of_4_corners_are_holes() {
     // Pins the "any-corner-is-hole -> no height" rule for the mixed
-    // case the spec is silent on. The bilinear filter would
+    // case. The bilinear filter would
     // otherwise interpolate a finite height between two
     // non-hole corners, which would let gameplay queries walk
     // onto an invalid surface.
@@ -218,5 +218,5 @@ fn sample_returns_none_when_mask_resolution_mismatches() {
 }
 
 // ------------------------------------------------------------------
-// Terrain-level world-XZ sampling (Phase Gate failure mode tests)
+// Terrain-level world-XZ sampling (failure mode tests)
 // ------------------------------------------------------------------

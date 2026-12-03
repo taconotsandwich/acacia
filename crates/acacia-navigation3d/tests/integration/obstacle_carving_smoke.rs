@@ -148,8 +148,8 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     // effect when the obstacle later appears.
     tick(&mut app, 60);
 
-    // Drop a 2x2 obstacle (half-extent 1.0) at (5, 0, 5). Per spec §12
-    // the carve footprint is expanded by agent_radius = 0.5 m, so the
+    // Drop a 2x2 obstacle (half-extent 1.0) at (5, 0, 5). The carve
+    // footprint is expanded by agent_radius = 0.5 m, so the
     // carved hole is roughly (5 +/- 1.5) on each axis.
     let _obstacle = spawn_obstacle(&mut app, Vec3::new(5.0, 0.0, 5.0));
     // Two ticks: the system observes the obstacle and recarves before the

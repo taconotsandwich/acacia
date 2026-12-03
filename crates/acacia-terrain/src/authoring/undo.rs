@@ -1,10 +1,9 @@
 //! Undo/redo for authoring strokes.
 //!
-//! Spec the design notes §8 "Undo/Redo". Each snapshot captures the
-//! before/after bytes for the affected rectangle only — not the
-//! entire tile. This keeps memory usage proportional to edit size
-//! rather than tile size (a 1025×1025 R32Float tile is 4 MiB; a
-//! 16×16 sculpt stroke is a few KiB).
+//! Each snapshot captures the before/after bytes for the affected
+//! rectangle only — not the entire tile. This keeps memory usage
+//! proportional to edit size rather than tile size (a 1025×1025
+//! R32Float tile is 4 MiB; a 16×16 sculpt stroke is a few KiB).
 //!
 //! The stack supports the standard editor flow:
 //!

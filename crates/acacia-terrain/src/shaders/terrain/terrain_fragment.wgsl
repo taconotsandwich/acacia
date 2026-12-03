@@ -2,14 +2,14 @@
 #import "../common/gbuffer_output.wgsl"
 // Terrain fragment stage — writes the GBuffer.
 //
-// Spec the design notes §11.3. Samples up to 4 splatmaps (16 layers
+// Samples up to 4 splatmaps (16 layers
 // total via RGBA channels), blends layer albedos using
 // height-weighted blending, and writes to the GBuffer attachments
 // (albedo, normal, metallic-roughness).
 //
 // What this stage does today:
 //   - Reads up to `frame.num_layers` layers across all four RGBA8
-//     splatmap chunks (per §3 Splatmap Format).
+//     splatmap chunks.
 //   - Blends each layer's albedo with the height-weighted algorithm
 //     (`height_blend` below — mirror of `crate::blend::height_blend`).
 //     The dominant layer (highest `weight + height_scale`) "punches
@@ -17,7 +17,7 @@
 //     squashed to zero. Surviving weights are renormalised to sum to
 //     1.0, so the result is a partition of unity.
 //   - Computes the world-space surface normal via the heightmap
-//     central-difference gradient (spec §5 "Normal Computation").
+//     central-difference gradient.
 //     Mirrors the CPU helper `crate::query::sample_normal_central_difference`
 //     so gameplay and rendering agree on the surface orientation.
 //     Fragments that fall outside the loaded terrain footprint fall
@@ -26,7 +26,7 @@
 //     should drive the per-layer normal accumulation for visual
 //     consistency.
 //
-// Triplanar projection (spec §5 / §11) lands in this slice as a
+// Triplanar projection lands in this slice as a
 // runtime-toggleable variant. When `frame.enable_triplanar == 1u`
 // and `abs(normal.y) < frame.triplanar_threshold` the fragment
 // projects each layer along the world YZ / XZ / XY planes and
@@ -82,11 +82,11 @@ const GBUFFER_MODEL_STANDARD: vec4<u32> = vec4<u32>(0u);
 //   out[i]   = raw[i] / total                            if total > 0
 //   out[i]   = 0                                         otherwise
 //
-// Spec the design notes §3 (height-weighted blending) and §11.3
-// (fragment shader). The Rust mirror runs as a no-GPU regression
-// test under `crate::blend::tests::height_blend_snapshot_with_4_layers`;
+// Height-weighted blending in the fragment shader. The Rust mirror
+// runs as a no-GPU regression test under
+// `crate::blend::tests::height_blend_snapshot_with_4_layers`;
 // any divergence between this WGSL implementation and that snapshot
-// breaks the Phase Gate splatmap-blend test.
+// breaks the splatmap-blend test.
 fn height_blend(
     weights: ptr<function, array<f32, 16>>,
     heights: ptr<function, array<f32, 16>>,
@@ -210,8 +210,8 @@ fn fragment_is_hole(world_xz: vec2<f32>) -> bool {
 }
 
 // World-space surface normal at `world_xz`, computed from the
-// heightmap central-difference gradient. Spec §5 "Normal
-// Computation"; mirrors `crate::query::sample_normal_central_difference`
+// heightmap central-difference gradient. It mirrors
+// `crate::query::sample_normal_central_difference`
 // (same formula, evaluated per-fragment instead of per-vertex).
 //
 // `texel_size` is the per-vertex world-space spacing on the
@@ -264,7 +264,7 @@ fn sample_layer_albedo_triplanar(
 }
 
 // True when the fragment should use triplanar projection instead of
-// the cheap planar XZ sample. Spec §5 / §11: only when the runtime
+// the cheap planar XZ sample: only when the runtime
 // flag is on AND the slope is steep enough (`abs(normal.y) <
 // triplanar_threshold`). Default threshold 0.5 -> only slopes past
 // ~60° from horizontal go triplanar, so flat ground keeps the
@@ -274,7 +274,7 @@ fn use_triplanar(normal: vec3<f32>) -> bool {
         && abs(normal.y) < frame.triplanar_threshold;
 }
 
-// Inline LOD-color overlay tint (spec §11 `TERRAIN_DEBUG_LOD`).
+// Inline LOD-color overlay tint (`TERRAIN_DEBUG_LOD`).
 //
 // Distinct from the dedicated `terrain_debug.wgsl` replacement-mode
 // pipeline, which renders each ring in a flat colour band on a
@@ -283,7 +283,7 @@ fn use_triplanar(normal: vec3<f32>) -> bool {
 // still seeing the ring layout — useful for diagnosing
 // clipmap-snapping bugs against the actual textured terrain.
 //
-// Colour assignment matches the task spec's six-band palette:
+// Colour assignment uses a six-band palette:
 //
 //   LOD 0: blue       (finest)
 //   LOD 1: green
@@ -291,7 +291,7 @@ fn use_triplanar(normal: vec3<f32>) -> bool {
 //   LOD 3: yellow
 //   LOD 4: magenta
 //   LOD 5: cyan       (coarsest of the named bands)
-//   LOD 6+: grey      (extras past the spec default of 6 rings)
+//   LOD 6+: grey      (extras past the default of 6 rings)
 //
 // Note: this palette is intentionally NOT the same as the
 // red-orange-yellow-green-blue-purple gradient in
@@ -311,8 +311,7 @@ fn lod_overlay_color(lod: u32) -> vec3<f32> {
 }
 
 // 30/70 (tint/real) blend so the underlying terrain stays visible
-// underneath the LOD colour. Matches the task spec's "30% tint /
-// 70% real shading" call-out.
+// underneath the LOD colour: 30% tint / 70% real shading.
 const LOD_OVERLAY_TINT_RATIO: f32 = 0.3;
 
 // Apply the inline LOD-color overlay to the already-shaded
@@ -334,7 +333,7 @@ fn apply_lod_overlay(albedo: vec3<f32>, lod_level: f32) -> vec3<f32> {
 
 fn terrain_surface(in: VertexOutput) -> TerrainSurface {
     let world_xz = in.world_position.xz;
-    // Hole discard (spec §3 "Hole Mask" + §11 `TERRAIN_HOLES`). A
+    // Hole discard (`TERRAIN_HOLES`). A
     // fragment lands on a hole when any of its enclosing cell's four
     // vertices is flagged in the per-tile hole mask. Discard exits
     // the fragment before any further sampling so the gpu does not
@@ -345,7 +344,7 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
     // World-space surface normal.
     //
     // Two sources, gated by `frame.use_precomputed_normals`
-    // (spec §5 "Normal Computation" / §11 `TERRAIN_PRECOMPUTED_NORMALS`):
+    // (`TERRAIN_PRECOMPUTED_NORMALS`):
     //
     //   1. Precomputed: the vertex stage sampled the per-tile
     //      normal map and passed the world-space normal through
@@ -400,7 +399,7 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
     }
 
     // Splatmaps are stored as ceil(num_layers / 4) RGBA8 chunks per
-    // tile (see §3 Splatmap Format and `upload.rs` :: SPLATMAP_CHUNKS_PER_TILE).
+    // tile (see `upload.rs` :: SPLATMAP_CHUNKS_PER_TILE).
     // Iterate only the chunks the active layer count actually
     // requires — anything past that is unused storage, so sampling it
     // would waste bandwidth and contribute garbage to the blend.
@@ -417,7 +416,7 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
     // fragment hit slot 0. Out-of-grid / unloaded fragments fall
     // through to the previously-zeroed `weights[]` array, which
     // `height_blend` collapses to an all-zero result (rendered as
-    // opaque black, matching the spec's "no layer painted" branch).
+    // opaque black, the "no layer painted" branch).
     let splat_slot = lookup_tile_slot(world_xz);
 
     // Gather raw splatmap weights and per-layer height biases into
@@ -463,15 +462,14 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
     // weight + height_scale) wins; outliers below the soft band fall
     // to zero; surviving weights are renormalised to sum to 1.0. The
     // optional per-texel height map sample lands in a follow-up
-    // (spec §3 mentions it as an enhancement; the per-layer
+    // (an enhancement; the per-layer
     // `height_scale` is the baseline).
     let blended_weights = height_blend(&weights, &heights, frame.num_layers);
 
     // Triplanar gate is evaluated once per fragment (uniform across
     // the per-layer loop): keeps the cheap planar path single-sample
     // on flat terrain and lets the dominant-wavefront branch reach
-    // the triplanar three-sample path only on steep slopes (spec
-    // §5 / §11 Triplanar).
+    // the triplanar three-sample path only on steep slopes.
     let triplanar_active = use_triplanar(world_normal);
     var blended_albedo: vec3<f32> = vec3<f32>(0.0);
     var blended_roughness = 0.0;
@@ -516,8 +514,8 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
         out.metallic_roughness.y = blended_roughness / total_material_weight;
     }
 
-    // Final per-fragment albedo. The inline LOD-color overlay (spec
-    // §11 `TERRAIN_DEBUG_LOD`) mixes in a per-ring tint when
+    // Final per-fragment albedo. The inline LOD-color overlay
+    // (`TERRAIN_DEBUG_LOD`) mixes in a per-ring tint when
     // `frame.debug_lod_overlay == 1u`; otherwise this returns
     // `blended_albedo` unchanged and the overlay branch is the
     // same `frame == 0` compare every fragment in the wavefront

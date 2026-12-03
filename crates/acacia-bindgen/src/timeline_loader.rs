@@ -1,9 +1,7 @@
 //! TOML schema for the timeline code-generation pipeline.
 //!
-//! Mirrors the shape documented in the spec (the design notes section 7). The loader is a
-//! pure data-binding layer: validation (binding existence, three-way overlap rejection, etc.)
-//! lives in the validator emitter and is exercised at build time, not here.
-//!
+//! The loader is a pure data-binding layer: validation (binding existence, three-way overlap
+//! rejection, etc.) lives in the validator emitter and is exercised at build time, not here.
 
 use serde::Deserialize;
 use std::path::Path;

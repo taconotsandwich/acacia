@@ -18,9 +18,6 @@ namespace Acacia.Engine.Timeline;
 /// <see cref="DateTime"/> / <see cref="DateTimeOffset"/>; the loader only reads numeric and
 /// string fields, so dates are accepted but never interpreted.
 /// </para>
-/// <para>
-/// Spec: the design notes section 10.
-/// </para>
 /// </remarks>
 public static class TimelineTomlText
 {

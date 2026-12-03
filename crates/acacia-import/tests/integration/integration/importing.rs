@@ -1,4 +1,4 @@
-/// Phase gate verification: place files, import, verify outputs and manifest;
+/// Verification: place files, import, verify outputs and manifest;
 /// modify one file, re-import, verify only the changed file's action updated.
 ///
 /// `import_all` returns an outcome for every source it processed. Staleness

@@ -8,7 +8,7 @@ fn config_at(load_distance: f32, hysteresis_margin: f32) -> StreamingConfig {
         load_distance,
         hysteresis_margin,
         memory_budget_mb: 512,
-        // Use the spec default so transition tests that only care
+        // Use the default so transition tests that only care
         // about distance/state are not silently throttled.
         max_concurrent_loads: defaults.max_concurrent_loads,
         mip_streaming: defaults.mip_streaming,
@@ -49,7 +49,7 @@ fn stub_tile_data(coord: UVec2) -> TileData {
 }
 
 // -----------------------------------------------------------------
-// Memory-budget eviction (spec §15 failure-mode)
+// Memory-budget eviction (failure mode)
 // -----------------------------------------------------------------
 
 fn terrain_with_loaded_data(

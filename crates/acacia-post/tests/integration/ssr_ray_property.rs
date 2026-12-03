@@ -12,7 +12,7 @@
 //! ```
 //!
 //! WGSL's `reflect(I, N) = I - 2 * dot(N, I) * N`, matching `glam`'s
-//! `Vec3::reflect`. We port that exact formula here and assert the spec
+//! `Vec3::reflect`. We port that exact formula here and assert the
 //! property end-to-end on the CPU.
 
 use glam::Vec3;
@@ -38,16 +38,16 @@ fn flat_mirror_normal_neg_z_reflects_view_dir_to_pos_z() {
 
     // GBuffer stores the surface normal in view space. A flat surface facing
     // the camera (camera looks down -Z) has its outward normal pointing in
-    // the +Z direction *toward the camera*. The spec phrases this as
+    // the +Z direction *toward the camera*. The property uses
     // "normal = (0, 0, -1)" which is the camera-forward direction itself,
     // i.e. the normal expressed as a vector parallel to the view direction.
     //
-    // We test both conventions; the property must hold for the spec
+    // We test both conventions; the property must hold for that
     // convention (normal = (0, 0, -1)).
     let normal = Vec3::new(0.0, 0.0, -1.0);
     let reflect_dir = reflect(view_dir, normal);
 
-    // The spec asserts: reflected ray equals (0, 0, 1).
+    // Expected: reflected ray equals (0, 0, 1).
     let expected = Vec3::new(0.0, 0.0, 1.0);
     let diff = (reflect_dir - expected).length();
     assert!(
@@ -58,7 +58,7 @@ fn flat_mirror_normal_neg_z_reflects_view_dir_to_pos_z() {
 
 #[test]
 fn negated_view_dir_property_holds() {
-    // The spec also phrases this as "the reflected ray direction equals the
+    // Equivalently, "the reflected ray direction equals the
     // negated view direction" for a perfect mirror. Verify the equivalence.
     let view_pos = Vec3::new(0.0, 0.0, -42.0);
     let view_dir = view_pos.normalize();

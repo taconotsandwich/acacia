@@ -27,10 +27,10 @@ profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler
 profiler-tracy = ["profiler", "acacia-profiler/profiler-tracy", "acacia-app/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-gpu", "profiler-tracy", "acacia-profiler/profiler-tracy-gpu", "acacia-app/profiler-tracy-gpu"]
 shader-authoring = ["acacia-shader/authoring"]
-# W7: workspace-wide `server` feature gate. acacia-render is normally omitted
-# from headless builds by acacia-build's runtime feature planner. When another
-# crate deliberately keeps acacia-render in a server build, forward the cfg to
-# GPU so downstream client-only setup can still be gated consistently.
+# acacia-render is normally omitted from headless builds by acacia-build's
+# runtime feature planner. When another crate deliberately keeps acacia-render
+# in a server build, forward the cfg to GPU so downstream client-only setup can
+# still be gated consistently.
 server = ["acacia-gpu/server", "acacia-gizmos?/server"]
 
 [dependencies]

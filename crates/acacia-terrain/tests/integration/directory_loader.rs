@@ -1,5 +1,5 @@
 //! Integration tests for the `.acaciadata/` directory composite
-//! loader (spec §9.1 "Asset Pipeline").
+//! loader.
 //!
 //! The contract goes through filesystem I/O: a `terrain.toml` inside a
 //! suffixed directory, tile blobs under `tiles/`, and layer textures under

@@ -1,7 +1,6 @@
 //! Render features for terrain.
 //!
-//! Spec the design notes §5 ("Render Passes") and §11 (shader entry
-//! points). Each feature owns one render-graph pass:
+//! Each feature owns one render-graph pass:
 //!
 //! - [`TerrainGBufferFeature`]: writes terrain into the deferred
 //!   GBuffer (albedo / normal / metallic-roughness) and the shared
@@ -26,7 +25,7 @@
 //! Per-tile draws iterate the `(Terrain3D, TerrainGpuTextures)` pairs
 //! the upload system materialises. Tiles without GPU textures (still
 //! `Loading`, or the tile-upload system has not run yet) are skipped
-//! — the empty path is what the spec §15 zero-layer / no-tile
+//! — the empty path is what the zero-layer / no-tile
 //! failure-mode test exercises.
 //!
 //! ## Verification

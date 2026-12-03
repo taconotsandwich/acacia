@@ -1,8 +1,7 @@
 //! Terrain asset and per-tile binary payload types.
 //!
-//! Spec the design notes section 3 ("Terrain Data Model"). [`TerrainData`]
-//! describes the whole terrain (grid size, tile size, layers, height
-//! range, formats). [`TileData`] is the per-tile binary payload
+//! [`TerrainData`] describes the whole terrain (grid size, tile size,
+//! layers, height range, formats). [`TileData`] is the per-tile binary payload
 //! streamed from disk: a raw heightmap blob, up to four splatmaps, a
 //! [`crate::HoleMask`], and the detail-density bytes consumed by the
 //! future foliage system.
@@ -22,7 +21,7 @@ use crate::layer::TerrainLayer;
 
 /// Authoring-time description of a whole terrain.
 ///
-/// Per the spec, a terrain is a rectangular `grid_size` array of tiles,
+/// A terrain is a rectangular `grid_size` array of tiles,
 /// each `tile_world_size` metres on a side. The heightmap resolution is
 /// expressed as vertices per tile edge (typically a power-of-two plus
 /// one, e.g. 129/257/513/1025) so adjacent tiles share their edge
@@ -58,17 +57,17 @@ pub struct TerrainData {
     pub heightmap_format: HeightmapFormat,
     /// Vertices per tile edge for the Rapier heightfield collider.
     /// `0` means "auto" — the physics layer resolves it to
-    /// `heightmap_resolution / 2` per spec §7 ("Physics Integration").
+    /// `heightmap_resolution / 2`.
     pub collision_resolution: u32,
     /// Per-terrain friction coefficient written onto the
     /// [`acacia_physics3d::ColliderProps3D`] component when the
-    /// streaming/physics sync system inserts the collider. Spec §7
-    /// `[physics]` block; default `1.0` (higher than the generic
+    /// streaming/physics sync system inserts the collider. Default
+    /// `1.0` (higher than the generic
     /// physics-material default `0.5` because terrain surfaces grip
     /// more than the typical loose object).
     pub friction: f32,
-    /// Per-terrain restitution (bounciness) coefficient. Spec §7
-    /// `[physics]` block; default `0.0` (terrain is a sink; balls
+    /// Per-terrain restitution (bounciness) coefficient. Default
+    /// `0.0` (terrain is a sink; balls
     /// should not visibly bounce off a flat ground without
     /// explicit author opt-in).
     pub restitution: f32,
@@ -80,11 +79,9 @@ pub struct TerrainData {
     pub collision_groups_filter: u32,
     /// Catalog-key prefix used to resolve a tile's `.terrain-tile` blob.
     ///
-    /// Spec §6 ("Streaming") shows the runtime building each tile's
-    /// asset path from the parent terrain via
-    /// `terrain.tile_asset_path(coord)`. We materialise that as a
-    /// per-`TerrainData` string derived from the `.acaciadata/tiles`
-    /// directory.
+    /// The runtime builds each tile's asset path from the parent
+    /// terrain. We materialise that as a per-`TerrainData` string
+    /// derived from the `.acaciadata/tiles` directory.
     ///
     /// Convention (matches `acacia-terrain-import --split`): for a
     /// prefix `"assets/terrain/world"`, tile `(x, y)` resolves to the
@@ -170,15 +167,14 @@ impl TerrainData {
     }
 
     /// Heightmap blob length in bytes for one tile given the current
-    /// resolution and format. Matches the per-tile sizes in spec
-    /// section "Data Size Per Tile".
+    /// resolution and format.
     pub fn heightmap_blob_len(&self) -> usize {
         let texels = (self.heightmap_resolution as usize).saturating_mul(self.heightmap_resolution as usize);
         texels.saturating_mul(self.heightmap_format.bytes_per_texel())
     }
 
     /// Splatmap blob length in bytes for one splatmap on one tile
-    /// (always RGBA8 per the spec).
+    /// (always RGBA8).
     pub fn splatmap_blob_len(&self) -> usize {
         let texels = (self.splatmap_resolution as usize).saturating_mul(self.splatmap_resolution as usize);
         texels.saturating_mul(4)

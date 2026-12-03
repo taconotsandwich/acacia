@@ -8,12 +8,9 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Timelines are stored inline in node TOML under <c>[node.components.TimelinePlayer.timeline]</c>
-/// (spec section 10). At load time the TOML parser constructs the asset graph; sampling code
-/// then treats it as immutable input.
-/// </para>
-/// <para>
-/// Spec: the design notes section 9.2.
+/// Timelines are stored inline in node TOML under <c>[node.components.TimelinePlayer.timeline]</c>.
+/// At load time the TOML parser constructs the asset graph; sampling code then treats it as
+/// immutable input.
 /// </para>
 /// </remarks>
 public sealed class TimelineDefinition

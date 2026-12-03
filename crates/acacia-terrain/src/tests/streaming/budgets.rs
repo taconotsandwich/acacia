@@ -1,6 +1,6 @@
 use super::*;
 
-/// Phase Gate failure-mode (spec §15 line 1893): `memory_budget_mb
+/// Failure mode: `memory_budget_mb
 /// = 1` and a 4x4 grid of 513x513 tiles must not panic or exceed
 /// the budget. With ~1.5 MB per tile (heightmap + splatmap +
 /// detail), only 0 tiles fit a 1 MB budget — the system should
@@ -134,7 +134,7 @@ fn memory_budget_of_zero_disables_eviction() {
 
 #[test]
 fn estimated_tile_memory_matches_spec_table() {
-    // Spec §3 "Data Size Per Tile":
+    // Data size per tile:
     // 513x513 R16 heightmap = 526,338 bytes
     // 513x513 RGBA8 splatmap = 1,052,676 bytes
     // 513x513 R8 detail = 263,169 bytes
@@ -154,10 +154,10 @@ fn estimated_tile_memory_handles_zero_splatmaps() {
 }
 
 // -----------------------------------------------------------------
-// Load-cancellation handle-leak (spec §15 failure-mode line 1889)
+// Load-cancellation handle-leak (failure mode)
 // -----------------------------------------------------------------
 
-/// Spec §15 Phase Gate "Load cancellation": transition a tile to
+/// Load cancellation: transition a tile to
 /// `Loading`, then move the camera beyond `unload_distance`.
 /// Assert the tile returns to `Unloaded` and the
 /// `Handle<TileData>` is dropped (`tile.tile_data` is
@@ -189,11 +189,10 @@ fn loading_to_unloaded_drops_handle() {
 }
 
 // -----------------------------------------------------------------
-// max_concurrent_loads throttle (spec §6)
+// max_concurrent_loads throttle
 // -----------------------------------------------------------------
 
-/// Spec §6 "Streaming Configuration": setting
-/// `max_concurrent_loads = 2` and dropping the camera near five
+/// Setting `max_concurrent_loads = 2` and dropping the camera near five
 /// tiles that all want to load must produce exactly two `Loading`
 /// tiles on the first tick; the remaining three stay `Unloaded`
 /// and are picked up on subsequent ticks once the in-flight slots
@@ -342,7 +341,7 @@ fn max_concurrent_loads_releases_slot_when_load_completes() {
 }
 
 // -----------------------------------------------------------------
-// Heightmap mip streaming (slice §6)
+// Heightmap mip streaming
 // -----------------------------------------------------------------
 
 /// A distant tile should be tagged with a coarser mip than a

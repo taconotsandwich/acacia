@@ -47,7 +47,7 @@ struct OutboundBatch {
 /// One pass of the server-side replication system. Runs as an exclusive
 /// system in `LateUpdate` inside the `net_sync` set.
 ///
-/// Steps (mirrors spec lines 522-526):
+/// Steps:
 ///   1. Advance the replication clock.
 ///   2. Consume added/changed rows and queued removals into persistent state.
 ///   3. For each connection, build deltas only for its dirty membership keys.

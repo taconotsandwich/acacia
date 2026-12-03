@@ -156,8 +156,8 @@ fn custom_falloff_unsorted_distance_errors() {
 }
 
 // -----------------------------------------------------------------
-// Property: intensity is always in [0, 1] (Phase Gate adjacent —
-// sculpt/paint tools rely on this to keep their effects bounded.)
+// Property: intensity is always in [0, 1] (sculpt/paint tools
+// rely on this to keep their effects bounded.)
 // -----------------------------------------------------------------
 
 mod properties {

@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// Tests the minimal TOML parser for the inline timeline schema. Round-trip tests verify that
-/// parsing the canonical spec section 10 example produces a dict that
+/// parsing the canonical example produces a dict that
 /// <see cref="TimelineTomlLoader.Load"/> turns into the expected <see cref="TimelineDefinition"/>.
 /// </summary>
 public class TimelineTomlTextTests
@@ -193,13 +193,13 @@ public class TimelineTomlTextTests
     }
 
     // ---------------------------------------------------------------------
-    // End-to-end: parse spec section 10 example and build a TimelineDefinition
+    // End-to-end: parse the canonical example and build a TimelineDefinition
     // ---------------------------------------------------------------------
 
     [Fact]
     public void LoadAsset_SpecSection10Example_BuildsExpectedTimeline()
     {
-        // Subset of the spec example, focusing on tracks + markers + groups so it stays
+        // Subset of the canonical example, focusing on tracks + markers + groups so it stays
         // compact. The asset constructor + loader handle the full validation.
         var asset = TimelineTomlText.LoadAsset("""
             [timeline]

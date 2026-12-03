@@ -318,7 +318,7 @@ pub fn load_image(path: &Path, label: &'static str) -> Result<DynamicImage, Impo
 /// `tile_resolution x tile_resolution` each, with shared edges
 /// (adjacent tiles overlap by one row/column). The master must be
 /// exactly `1 + split * (tile_resolution - 1)` pixels on each
-/// side, matching the spec's "shared edge vertices" convention so
+/// side, matching the "shared edge vertices" convention so
 /// adjacent tiles meet seamlessly at runtime.
 ///
 /// Returns the sub-images in row-major order (tile (0, 0) first,

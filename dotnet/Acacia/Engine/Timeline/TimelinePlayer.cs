@@ -17,9 +17,6 @@ namespace Acacia.Engine.Timeline;
 /// player stops, finishes, is disabled or destroyed, or replaces its timeline. A callback that
 /// throws does not stop the others; the player commits its state first and then rethrows.
 /// </para>
-/// <para>
-/// Spec: the design notes sections 8.1, 8.2, 8.3, 8.5, 9.1.
-/// </para>
 /// </remarks>
 [Icon(EditorIcons.Film)]
 public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate, ITimelineTimeControl

@@ -1,6 +1,6 @@
-//! Canonical phase-gate integration suite for `acacia-collections`.
+//! Canonical integration suite for `acacia-collections`.
 //!
-//! The canonical regression snapshots called out by section 13 live in the
+//! The canonical regression snapshots live in the
 //! sibling test files and are intentionally not duplicated here:
 //!   - `kd_tree_snapshot.rs`     — 1000 points x 50 queries
 //!   - `spatial_map_snapshot.rs` — 200 elements x 20 queries
@@ -12,7 +12,7 @@ use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
-/// Deterministic seed used by every phase-gate test that needs an RNG. Re-using
+/// Deterministic seed used by every test that needs an RNG. Re-using
 /// a single constant keeps reruns bit-for-bit identical across machines.
 const SEED: u64 = 0xACAC1A;
 
@@ -120,7 +120,7 @@ fn ray_aabb_entry(aabb: &Aabb3D, origin: Vec3, direction: Vec3, max_distance: f3
 // Section 13 — Integration Tests
 // =============================================================================
 
-/// Spec section 13 Integration Test #1: KdTree nearest against brute-force on
+/// KdTree nearest against brute-force on
 /// 10,000 points and 1,000 queries.
 #[test]
 fn integration_kd_tree_nearest_brute_force_parity() {
@@ -148,7 +148,7 @@ fn integration_kd_tree_nearest_brute_force_parity() {
     }
 }
 
-/// Spec section 13 Integration Test #2: SpatialMap AABB-range parity against
+/// SpatialMap AABB-range parity against
 /// brute force on 500 entities with 100 query AABBs.
 #[test]
 fn integration_spatial_map_aabb_brute_force_parity() {
@@ -167,7 +167,7 @@ fn integration_spatial_map_aabb_brute_force_parity() {
     }
 }
 
-/// Spec section 13 Integration Test #4: BvhTree AABB overlap parity against
+/// BvhTree AABB overlap parity against
 /// brute force on 1,000 entities with 200 queries.
 #[test]
 fn integration_bvh_tree_aabb_brute_force_parity() {
@@ -184,7 +184,7 @@ fn integration_bvh_tree_aabb_brute_force_parity() {
     }
 }
 
-/// Spec section 13 Integration Test #5: KdTree k-nearest (k=10) parity against
+/// KdTree k-nearest (k=10) parity against
 /// a brute-force sort on 5,000 points with 500 queries.
 #[test]
 fn integration_kd_tree_k_nearest_brute_force_parity() {
@@ -245,7 +245,7 @@ fn integration_kd_tree_k_nearest_brute_force_parity() {
     }
 }
 
-/// Spec section 13 Integration Test #6: SpatialMap sphere-query parity against
+/// SpatialMap sphere-query parity against
 /// brute force on 2,000 entities and 50 random spheres.
 #[test]
 fn integration_spatial_map_sphere_brute_force_parity() {
@@ -271,7 +271,7 @@ fn integration_spatial_map_sphere_brute_force_parity() {
     }
 }
 
-/// Spec section 13 Integration Test #7: BvhTree raycast ordering and
+/// BvhTree raycast ordering and
 /// completeness on 500 boxes along +X, with 100 axis-aligned rays.
 #[test]
 fn integration_bvh_tree_raycast_ordering() {
@@ -324,7 +324,7 @@ fn integration_bvh_tree_raycast_ordering() {
 // Section 13 — Failure Mode Tests
 // =============================================================================
 
-/// Spec section 13 Failure Mode: KdTree::nearest on an empty tree returns
+/// Failure mode: KdTree::nearest on an empty tree returns
 /// `None` without panicking.
 #[test]
 fn failure_kd_tree_nearest_on_empty_returns_none() {
@@ -332,7 +332,7 @@ fn failure_kd_tree_nearest_on_empty_returns_none() {
     assert!(tree.nearest(Vec3::new(1.0, 2.0, 3.0)).is_none());
 }
 
-/// Spec section 13 Failure Mode: KdTree::k_nearest with k = 0 returns an empty
+/// Failure mode: KdTree::k_nearest with k = 0 returns an empty
 /// result.
 #[test]
 fn failure_kd_tree_k_nearest_with_zero_returns_empty() {
@@ -340,7 +340,7 @@ fn failure_kd_tree_k_nearest_with_zero_returns_empty() {
     assert!(tree.k_nearest(Vec3::ZERO, 0).is_empty());
 }
 
-/// Spec section 13 Failure Mode: SpatialMap query with a zero-volume AABB
+/// Failure mode: SpatialMap query with a zero-volume AABB
 /// returns the element whose AABB contains the query point.
 #[test]
 fn failure_spatial_map_zero_volume_query_returns_contained() {
@@ -353,7 +353,7 @@ fn failure_spatial_map_zero_volume_query_returns_contained() {
     assert_eq!(hits, vec![5]);
 }
 
-/// Spec section 13 Failure Mode: SpatialMap insert with an AABB outside the
+/// Failure mode: SpatialMap insert with an AABB outside the
 /// configured world bounds still succeeds; a query at that location finds it.
 #[test]
 fn failure_spatial_map_out_of_bounds_insert_succeeds() {
@@ -366,7 +366,7 @@ fn failure_spatial_map_out_of_bounds_insert_succeeds() {
     assert_eq!(hits, vec![13]);
 }
 
-/// Spec section 13 Failure Mode: BvhTree::remove called twice on the same
+/// Failure mode: BvhTree::remove called twice on the same
 /// handle returns `None` on the second call without panicking.
 #[test]
 fn failure_bvh_tree_remove_stale_handle_returns_none() {
@@ -377,7 +377,7 @@ fn failure_bvh_tree_remove_stale_handle_returns_none() {
     assert_eq!(tree.remove(h), None);
 }
 
-/// Spec section 13 Failure Mode: BvhTree::raycast with a zero-length direction
+/// Failure mode: BvhTree::raycast with a zero-length direction
 /// vector returns no hits without panicking.
 #[test]
 fn failure_bvh_tree_raycast_zero_length_direction_returns_empty() {

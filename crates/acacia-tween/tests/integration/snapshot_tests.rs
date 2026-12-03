@@ -1,4 +1,4 @@
-//! Regression snapshot for the tween system (see spec 7f §10.3).
+//! Regression snapshot for the tween system.
 
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;

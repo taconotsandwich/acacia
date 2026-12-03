@@ -1,11 +1,10 @@
 //! [`TerrainBrush`]: shared description used by every sculpt, paint,
 //! and hole tool.
 //!
-//! Spec the design notes §8 "TerrainBrush". A brush is a 2D footprint
-//! centred on the cursor with a per-pixel intensity in `[0, 1]` that
-//! the tool multiplies into its own effect. Three falloff curves
-//! (linear, smoothstep, constant) cover the spec presets; the
-//! [`BrushFalloff::Custom`] variant carries a sorted
+//! A brush is a 2D footprint centred on the cursor with a per-pixel
+//! intensity in `[0, 1]` that the tool multiplies into its own effect.
+//! Three falloff curves (linear, smoothstep, constant) cover the
+//! presets; the [`BrushFalloff::Custom`] variant carries a sorted
 //! `(distance, intensity)` table for user-defined curves.
 //!
 //! `Circle` and `Square` shapes share the same falloff curves — the
@@ -35,8 +34,7 @@ pub const MAX_CUSTOM_FALLOFF_SAMPLES: usize = 128;
 /// brush; the tool decides what to do with the per-texel intensity.
 ///
 /// Constructed in the editor UI from the inspector controls (radius
-/// slider, strength slider, falloff dropdown, shape toggle — see spec
-/// §8 "Editor Inspector").
+/// slider, strength slider, falloff dropdown, shape toggle).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TerrainBrush {
     /// Radius of the brush in world-space metres. Outside this
@@ -46,14 +44,14 @@ pub struct TerrainBrush {
     pub falloff: BrushFalloff,
     /// Per-tick strength multiplier in `[0.0, 1.0]`. Tools typically
     /// multiply this into `intensity * dt` for frame-rate-independent
-    /// strokes (spec §8 "Sculpt Tools" table).
+    /// strokes.
     pub strength: f32,
-    /// Footprint shape. [`BrushShape::Circle`] is the spec default.
+    /// Footprint shape. [`BrushShape::Circle`] is the default.
     pub shape: BrushShape,
 }
 
 impl TerrainBrush {
-    /// Construct a brush with the spec's "Smooth" defaults: 4 m
+    /// Construct a brush with the "Smooth" defaults: 4 m
     /// radius, smoothstep falloff, full strength, circular shape.
     pub fn smooth() -> Self {
         Self {
@@ -80,7 +78,7 @@ impl TerrainBrush {
 pub enum BrushFalloff {
     /// `1.0 - t` where `t = distance / radius`. Sharp edge.
     Linear,
-    /// `smoothstep(1, 0, t)`. Soft edge — the spec's
+    /// `smoothstep(1, 0, t)`. Soft edge — the
     /// "Smooth" preset and the natural default for sculpt strokes.
     Smooth,
     /// Constant `1.0` everywhere inside the radius. Hard cookie
@@ -159,7 +157,7 @@ pub enum CustomFalloffError {
 /// controls which pixels are "inside" the brush.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BrushShape {
-    /// Euclidean disc — the spec default.
+    /// Euclidean disc — the default.
     Circle,
     /// Axis-aligned square (Chebyshev distance).
     Square,

@@ -5,9 +5,8 @@
 //! for each selected dimension:
 //! 1. `LocalTransformValidator2D` / `LocalTransformValidator3D` — distance moved / dt against
 //!    `ctx.max_speed`; violation maps to `ViolationKind::SpeedHack` and
-//!    is **rejected** (baseline restored). The spec example uses
-//!    `self.translation` but the Rust component is named `position`
-//!    (the design notes annotates this on the spec example).
+//!    is **rejected** (baseline restored). The Rust component names the
+//!    translation `position`.
 //! 2. [`VelocityValidator`] — magnitude check against `ctx.max_velocity`;
 //!    violation maps to `ViolationKind::OverSpeed` and is **clamped**.
 //! 3. [`HealthValidator`] — out-of-range check on `current` against

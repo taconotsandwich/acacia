@@ -17,9 +17,9 @@ use glam::{UVec2, Vec3};
 /// the [`RaiseTool`] / [`LowerTool`] pair: the function computes the
 /// per-vertex delta required to drive each affected sample to
 /// `target_height` and dispatches a single full-strength flatten
-/// stroke targeting that height. Matches the C# spec signature
+/// stroke targeting that height. Matches the C# signature
 /// `SetHeight(Vector2 worldPos, float brushRadius, float
-/// targetHeight, float falloff)` documented in the design notes §12.
+/// targetHeight, float falloff)`.
 ///
 /// Returns [`StatusCode::Ok`] on success. Other status codes:
 /// `EntityDead` (entity is dead or has no `Terrain3D`),
@@ -63,7 +63,7 @@ pub extern "C" fn acacia_terrain_editor_set_height(
 /// Add a height delta inside the brush footprint. Positive
 /// `delta_height` raises terrain; negative lowers it. Each call is
 /// a single stroke step — the C# editor accumulates multiple steps
-/// into a logical stroke. Matches the spec signature
+/// into a logical stroke. Matches the C# signature
 /// `AddHeight(Vector2 worldPos, float brushRadius, float
 /// deltaHeight, float falloff)`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -154,7 +154,7 @@ pub extern "C" fn acacia_terrain_editor_smooth(
 /// Flatten terrain to `target_height` inside the brush footprint.
 /// `strength` is the per-step blend in `[0, 1]`. Matches
 /// `Flatten(Vector2 worldPos, float brushRadius, float targetHeight,
-/// float falloff)`. The spec C# API has no separate strength
+/// float falloff)`. The C# API has no separate strength
 /// parameter — `falloff` doubles as the blend curve and the call
 /// runs at full strength.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -296,7 +296,7 @@ pub extern "C" fn acacia_terrain_editor_set_hole(
 /// Construct a [`TerrainBrush`] from the C# `(radius, falloff,
 /// strength)` triple. `falloff` is a scalar selector: `0` ->
 /// constant (sharp), `1` -> linear, anything else -> smooth
-/// (smoothstep, the spec default). Authoring callers that need
+/// (smoothstep, the default). Authoring callers that need
 /// custom falloff curves can extend this mapping when the C# enum
 /// is added — for now the surface mirrors what `TerrainEditor.cs`
 /// passes today.

@@ -1,4 +1,4 @@
-//! Structural validation (spec §7.1 stage 2).
+//! Structural validation.
 //!
 //! Checks that are independent of WGSL emission: exactly one master node, no
 //! duplicate node ids, edges reference existing nodes, no duplicate edges, no

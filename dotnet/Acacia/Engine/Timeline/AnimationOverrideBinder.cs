@@ -10,8 +10,8 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Spec: the design notes section 4.4. Hand-written rather than generated because the
-/// snapshot/restore lifecycle has no per-track variability.
+/// Hand-written rather than generated because the snapshot/restore lifecycle has no
+/// per-track variability.
 /// </para>
 /// <para>
 /// Snapshots live on the binder instance, keyed by clip id. Each <see cref="TimelinePlayer"/>

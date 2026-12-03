@@ -22,7 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="../Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
     <!--
-      W7: reference the source generator project as an Analyzer so the
+      Reference the source generator project as an Analyzer so the
       Roslyn generator (incl. NetworkingGenerator) actually runs against
       the test code, not just against the engine assembly. Mirrors the
       `OutputItemType="Analyzer"` pattern on Acacia.Engine.csproj.

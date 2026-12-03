@@ -8,9 +8,6 @@ namespace Acacia.Engine.Timeline;
 /// <c>timeline.toml</c>; user-defined custom track types implement this interface directly and
 /// register through the timeline registry.
 /// </summary>
-/// <remarks>
-/// Spec: the design notes section 4.6.
-/// </remarks>
 public interface ITrackBinder
 {
     /// <summary>

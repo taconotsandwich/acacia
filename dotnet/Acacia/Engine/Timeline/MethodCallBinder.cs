@@ -7,10 +7,10 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Spec: the design notes section 4.3. The source generator registers, for every script
-/// type, the public and internal parameterless void methods declared on it or on its base
-/// classes below <see cref="AcaciaScript"/>. A clip names the script by its full name, or by
-/// its simple name when no other script shares that name.
+/// The source generator registers, for every script type, the public and internal
+/// parameterless void methods declared on it or on its base classes below
+/// <see cref="AcaciaScript"/>. A clip names the script by its full name, or by its simple name
+/// when no other script shares that name.
 /// </para>
 /// <para>
 /// A name no C# script owns falls back to the Rust script method tables: a Rust full name

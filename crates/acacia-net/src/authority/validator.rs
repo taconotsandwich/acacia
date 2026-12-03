@@ -1,6 +1,6 @@
 //! `NetworkValidator` trait and supporting types.
 //!
-//! Validation is per-component, not per-entity (spec ~line 617). New
+//! Validation is per-component, not per-entity. New
 //! ownable entity types require no new validator code; only new component
 //! types do. The validation pipeline calls `validate(curr, prev, dt, ctx)`
 //! once per (owned entity, registered component) tuple per tick on the

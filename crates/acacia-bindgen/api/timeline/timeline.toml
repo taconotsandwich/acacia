@@ -3,7 +3,6 @@
 # dotnet/Acacia/Engine/Timeline/Generated/.
 #
 # Schema lives in crates/acacia-bindgen/src/timeline_loader.rs.
-# Spec: the design notes section 7.
 #
 # Stored under api/timeline/ rather than api/ so the existing standard-API
 # loader (which flat-scans api/*.toml) does not attempt to deserialize this

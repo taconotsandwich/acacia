@@ -107,7 +107,7 @@ public class NavMeshStressTests
     [Fact]
     public void OffMeshLinkData_Non_Ascii_Tag_Encodes_As_Utf8()
     {
-        // Spec §8: tags are utf-8 strings. The managed struct stores the
+        // Tags are utf-8 strings. The managed struct stores the
         // managed string; native marshalling uses UTF8 encoding on
         // (de)serialization. Round-trip on the managed side preserves the
         // unicode codepoints.

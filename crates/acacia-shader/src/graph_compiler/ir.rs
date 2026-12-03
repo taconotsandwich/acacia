@@ -4,7 +4,7 @@
 //! that terminates in a single `Master` node. The compiler lowers it to WGSL.
 //! This module is pure data — no GPU, no `acacia-material` dependency.
 
-/// Node identifier. Matches the spec's `u32` node ids.
+/// Node identifier.
 pub type NodeId = u32;
 
 /// Which lighting / master model a graph targets.
@@ -14,7 +14,7 @@ pub enum MasterType {
     Unlit,
 }
 
-/// Port/value types that can flow through the graph (spec §4.1/§4.2).
+/// Port/value types that can flow through the graph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PortType {
     Float,
@@ -41,7 +41,7 @@ pub struct NodeIR {
     pub kind: NodeKind,
 }
 
-/// An inline-WGSL custom function node (spec §5.10). The `wgsl` text must define
+/// An inline-WGSL custom function node. The `wgsl` text must define
 /// a function named `fn_name` whose signature matches `inputs -> output`; it is
 /// injected once into the module and called at the node's site.
 #[derive(Clone, Debug, PartialEq)]
@@ -134,7 +134,7 @@ pub enum NodeKind {
     /// Inputs: 0 = uv (Vec2), 1 = scale (Float).
     NoiseVoronoi,
 
-    // -- Procedural: signed-distance shapes (negative inside, spec §5.8) --
+    // -- Procedural: signed-distance shapes (negative inside) --
     /// SDF circle. Inputs: 0 = uv (Vec2), 1 = center (Vec2), 2 = radius (Float).
     ShapeCircle,
     /// SDF box. Inputs: 0 = uv (Vec2), 1 = center (Vec2), 2 = half-size (Vec2).

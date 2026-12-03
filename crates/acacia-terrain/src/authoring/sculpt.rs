@@ -1,10 +1,10 @@
 //! Sculpt tools that modify a tile's heightmap.
 //!
-//! Spec the design notes §8 "Sculpt Tools". Each tool implements
-//! [`TerrainTool`] and uses [`TerrainBrush`] to compute a per-texel
-//! intensity, which it folds into a height delta. The tool mutates
-//! the tile's `heightmap` bytes in-place and returns the affected
-//! [`TexelRect`] so the upload system can do a partial GPU write.
+//! Each tool implements [`TerrainTool`] and uses [`TerrainBrush`] to
+//! compute a per-texel intensity, which it folds into a height delta.
+//! The tool mutates the tile's `heightmap` bytes in-place and returns
+//! the affected [`TexelRect`] so the upload system can do a partial
+//! GPU write.
 //!
 //! Tools landed here:
 //!
@@ -29,8 +29,7 @@ use crate::data::{TerrainData, TileData};
 use crate::heightmap::write_height;
 use crate::query::sample_height_nearest;
 
-/// Common trait for all sculpt/paint/hole tools. Spec §8
-/// "TerrainTool Trait".
+/// Common trait for all sculpt/paint/hole tools.
 ///
 /// `apply` returns the rectangle of texels the tool actually
 /// modified, so the upload system can do a partial `write_texture`.
@@ -301,7 +300,7 @@ fn apply_height_delta(
         return None;
     }
     // Convert the per-tick height delta from "max height range per
-    // second" into world units. Spec §8 "Sculpt Tools" defines
+    // second" into world units. The base update is
     // `height += strength * falloff * dt`. The Rust path scales
     // additionally by `(max - min)` so a terrain configured for
     // (0, 1000 m) does not move 1000x faster than one for (0, 1 m)

@@ -10,8 +10,7 @@
 //!   [`TERRAIN_SHADOW_WGSL`].
 //! - **Debug** (`create_debug_pipeline`): renders each ring in a fixed
 //!   colour band. Uses [`TERRAIN_DEBUG_WGSL`] — this is the pipeline
-//!   the spec §15 "LOD color visualization snapshot" test (slice 5c)
-//!   targets.
+//!   the "LOD color visualization snapshot" test targets.
 //!
 //! All three share the same three bind group layouts:
 //!
@@ -83,25 +82,23 @@ pub struct TerrainFrameUniform {
     /// When enabled the GBuffer fragment shader projects layer
     /// textures along the world XY / XZ / YZ planes and blends by
     /// the surface normal — keeps texture detail consistent on
-    /// steep slopes (spec §5 / §11 Triplanar). Off → fragment falls
+    /// steep slopes. Off → fragment falls
     /// back to the XZ planar sample for performance on flat terrain.
     pub enable_triplanar: u32,
     /// `abs(normal.y)` above which the fragment falls back to the
     /// planar XZ sample even when `enable_triplanar` is set.
-    /// Default 0.5 — matches the spec's "only triplanar when
-    /// normal.y < threshold" guidance.
+    /// Default 0.5.
     pub triplanar_threshold: f32,
     /// `pow(blend, sharpness)` exponent applied to the per-axis
     /// triplanar weights so the dominant plane wins more
-    /// aggressively. Spec range 3-8; default 4.
+    /// aggressively. Range 3-8; default 4.
     pub triplanar_sharpness: f32,
     /// Inline LOD-color overlay enable (0 = off, 1 = on). When
     /// on, the GBuffer fragment shader mixes the final albedo with
     /// a per-LOD-ring tint (blue / green / red / yellow / magenta
     /// / cyan / grey) at 30% tint / 70% real shading so geometry
     /// seams between clipmap rings pop out without losing the
-    /// underlying terrain colour. Spec §11 `TERRAIN_DEBUG_LOD` and
-    /// §15 regression-snapshot complement. Distinct from the
+    /// underlying terrain colour (`TERRAIN_DEBUG_LOD`). Distinct from the
     /// dedicated `terrain_debug.wgsl` pipeline, which replaces the
     /// terrain entirely with the ring colour and is gated by
     /// [`crate::debug::TerrainDebugSettings::lod_overlay`].
@@ -111,10 +108,9 @@ pub struct TerrainFrameUniform {
     /// the height sample between this ring's resolution and the
     /// next-coarser ring's resolution across this band so vertices
     /// near the ring boundary do not pop discontinuously as the
-    /// camera moves between LOD levels. Spec §5 "LOD Transition
-    /// Blending". Default 0.1 (10% of the ring edge). The
-    /// outermost ring (flagged in `RingUniform.is_outermost`) skips
-    /// the blend because there is no coarser ring to mix toward.
+    /// camera moves between LOD levels. Default 0.1 (10% of the ring
+    /// edge). The outermost ring (flagged in `RingUniform.is_outermost`)
+    /// skips the blend because there is no coarser ring to mix toward.
     pub lod_transition_width: f32,
     /// `TERRAIN_PRECOMPUTED_NORMALS` variant flag (0 = off, 1 = on).
     /// When on, the vertex shader samples the per-tile precomputed
@@ -123,8 +119,7 @@ pub struct TerrainFrameUniform {
     /// fragment shader then skips the central-difference gradient
     /// and uses the precomputed normal instead. Off → the
     /// fragment falls back to its existing per-fragment central
-    /// difference. Spec §5 "Normal Computation" / §11
-    /// (`TERRAIN_PRECOMPUTED_NORMALS`).
+    /// difference (`TERRAIN_PRECOMPUTED_NORMALS`).
     pub use_precomputed_normals: u32,
     /// The exposure the drawing camera multiplies scene light by
     /// before it reaches `hdr`

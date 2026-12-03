@@ -1,10 +1,10 @@
 //! Message types, type IDs, and the inbound surface.
 //!
 //! IMPLEMENTATION NOTE: This crate uses approach **(b)** for the "immediate
-//! event lane" described in the design notes lines 318-333:
+//! event lane":
 //!
 //! - `NetIncoming<T>` is **not** an ECS `Event`. Standard ECS events have a
-//!   one-frame visibility latency (the design notes): writes during this frame are
+//!   one-frame visibility latency: writes during this frame are
 //!   not visible to readers until after `world.swap_events()` runs at the
 //!   start of the *next* frame.
 //! - Replication and prediction need same-tick visibility (a packet arriving
@@ -15,12 +15,8 @@
 //!   The `net_drain` system in `EarlyUpdate` fills the inbox; gameplay
 //!   systems in `Update` / `LateUpdate` drain it.
 //!
-//! This deviates from the spec's stated `EventReader<NetIncoming<T>>` API,
-//! but the spec explicitly endorses the deviation in its "Latency note"
-//! pending ratification of the immediate event lane in the design notes:
-//!
-//! > "Until the lane is ratified, `NetPlugin` installs `NetIncoming<T>` as a
-//! > non-event resource internally."
+//! The alternative to an `EventReader<NetIncoming<T>>` API is a shim:
+//! `NetPlugin` installs `NetIncoming<T>` as a non-event resource internally.
 //!
 //! We chose `Res<NetInbox<T>>` over the shim because:
 //! - It's honest about the mechanism. Users see `Res<NetInbox<T>>` and know
@@ -30,7 +26,7 @@
 //! - It compiles today against the actual `acacia-ecs` `Resource` and
 //!   `Event` traits with no changes to upstream code.
 //!
-//! When the immediate event lane lands in the design notes, this module's drain
+//! When the immediate event lane lands in the ECS, this module's drain
 //! semantics can be swapped to an `EventReader`-shaped shim or to a real
 //! immediate-lane event without changing the surrounding plugin API.
 
@@ -45,9 +41,8 @@ use crate::core::net::ConnectionId;
 
 /// Stable, bit-identical-across-builds identifier for a `NetMessage` type.
 ///
-/// Derived from [`type_name_hash`] of `"{module_path}::{type_name}"`. The
-/// `Stable` tier of the spec mandates that this is invariant across builds,
-/// optimization levels, and host platforms (5h §Message Types).
+/// Derived from [`type_name_hash`] of `"{module_path}::{type_name}"`. It
+/// must be invariant across builds, optimization levels, and host platforms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(transparent)]
 pub struct MessageTypeId(pub u64);

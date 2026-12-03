@@ -1,6 +1,5 @@
 //! Per-terrain GPU resource storage and lazy allocation.
 //!
-//! Spec the design notes §5 "Render Passes" and §6 "Streaming".
 //! [`TerrainGpuStorage`] is the component the render feature and
 //! the upload system both consume: it owns the texture-array
 //! [`TerrainGpuTextures`] for one terrain and tracks which tile
@@ -52,8 +51,7 @@ use crate::upload::{TerrainGpuAllocation, TerrainGpuTextures, allocate_terrain_t
 pub const MIN_TILE_CAPACITY: u32 = 4;
 
 /// Default per-layer texture resolution when no inspector override
-/// is present. Matches the spec's "Splatmap Format" mid-range
-/// authoring target.
+/// is present: the mid-range authoring target.
 pub const DEFAULT_LAYER_RESOLUTION: u32 = 1024;
 
 /// Per-terrain GPU resource component. One per [`Terrain3D`] entity.
@@ -106,7 +104,7 @@ pub struct TerrainGpuStorage {
     /// `[slot 0 words..., slot 1 words..., ...]` with
     /// `HoleMask::word_count(heightmap_resolution)` u32 words per
     /// slot. The fragment shader reads this to `discard` over hole
-    /// vertices (spec §3 "Hole Mask" + §11 `TERRAIN_HOLES`).
+    /// vertices (`TERRAIN_HOLES`).
     /// `None` until the storage's heightmap resolution is known
     /// (after `replace_with`).
     hole_mask_buffer: Option<acacia_gpu::api::Buffer>,

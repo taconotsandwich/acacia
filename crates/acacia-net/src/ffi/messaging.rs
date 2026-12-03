@@ -377,9 +377,9 @@ pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'
 ///   broadcast through `target_kind = 1` after applying any managed-side
 ///   filtering, or send one `Single` call per recipient.
 ///
-/// Channel kind is always `ReliableOrdered` for RPCs (consistent with
-/// the W6 spec: RPCs are reliable + ordered relative to other RPCs on
-/// the same wire id). If the caller needs a different kind they should
+/// Channel kind is always `ReliableOrdered` for RPCs (RPCs are
+/// reliable + ordered relative to other RPCs on the same wire id). If the
+/// caller needs a different kind they should
 /// use `acacia_net_send_bytes` directly.
 ///
 /// # Safety
@@ -408,8 +408,7 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
     };
     // RPCs always use ReliableOrdered. The C# generator that calls this
     // assumes RPCs preserve issue order; see `RpcTarget` in
-    // `dotnet/Acacia/Engine/NetworkingAttributes.cs` and the wire
-    // expectations documented in W6.
+    // `dotnet/Acacia/Engine/NetworkingAttributes.cs`.
     let channel = ChannelKind::ReliableOrdered;
     let type_id = MessageTypeId(type_id);
 

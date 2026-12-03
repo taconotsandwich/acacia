@@ -51,7 +51,7 @@ fn count_above_max_is_clamped_to_max_layers() {
     assert!((sum - 1.0).abs() < 1e-5);
 }
 
-/// Spec §15 Phase Gate "Splatmap blend weight snapshot": run
+/// Splatmap blend weight snapshot: run
 /// `height_blend` on a fixed weights/heights pair and snapshot
 /// the result. A drift in the WGSL algorithm or the Rust mirror
 /// requires an explicit snapshot update.

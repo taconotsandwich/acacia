@@ -100,7 +100,7 @@ impl InertializationState {
             };
 
             // Rotation — offset such that offset * curr ≈ prev, stored in
-            // tangent space (angle-axis Vec3) per spec section 7.3.
+            // tangent space (angle-axis Vec3).
             let q = prev.rotation * curr.rotation.conjugate();
             // Ensure shortest-arc representation.
             let q = if q.w < 0.0 { -q } else { q };
@@ -158,7 +158,7 @@ impl InertializationState {
             t.translation += Vec3::new(tx, ty, tz);
 
             // Rotation correction — decay the angle-axis offset and reconstruct
-            // a quaternion correction (tangent-space decay per spec section 7.3).
+            // a quaternion correction (tangent-space decay).
             let rx = decay_value(bone.rotation_offset.x, bone.rotation_velocity.x, decay_rate, elapsed);
             let ry = decay_value(bone.rotation_offset.y, bone.rotation_velocity.y, decay_rate, elapsed);
             let rz = decay_value(bone.rotation_offset.z, bone.rotation_velocity.z, decay_rate, elapsed);

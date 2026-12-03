@@ -86,8 +86,7 @@ fn clear_unmarks_previously_set_vertices() {
     assert!(!tile.hole_mask.is_hole(8, 8).unwrap());
 }
 
-/// Spec §15 Phase Gate "Hole tool 4x4 region" (integration test
-/// line 1858): apply the hole tool to 16 vertices in a 4x4
+/// Hole tool 4x4 region: apply the hole tool to 16 vertices in a 4x4
 /// region, verify all 16 bits are set, then clear 4 corner
 /// vertices and verify the rest are unaffected.
 #[test]
@@ -216,7 +215,7 @@ fn threshold_filters_low_intensity_vertices() {
     assert!(!far_was_set, "high threshold should leave edge vertices untouched",);
 }
 
-/// Spec §3 "Hole Mask" separates the mask from the heightmap:
+/// The hole mask is separate from the heightmap:
 /// punching a hole flags a vertex; the height value at that
 /// vertex stays intact. Tested directly so a future refactor
 /// that conflates the two trips this assertion.

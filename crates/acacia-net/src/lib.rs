@@ -8,8 +8,6 @@
 //!   W6 wired cross-module integration on top of the per-module
 //!   foundations.
 //!
-//! See the design notes for the locked spec.
-//!
 //! # W6 cross-module integration
 //!
 //! Six modules compose together via [`AllPlugins`]. The integration story:
@@ -61,7 +59,7 @@
 //!
 //! In each `LateUpdate`, set ordering makes exclusive systems run in this order:
 //! `net_validate -> net_interest -> net_sync -> net_flush`, which is the
-//! ordering the spec requires. In each `Update`:
+//! required ordering. In each `Update`:
 //! `net_apply_client -> net_interp_ingest -> net_interp_apply`.
 
 #![allow(clippy::result_large_err)]

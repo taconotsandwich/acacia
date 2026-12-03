@@ -1,6 +1,5 @@
-//! Phase Gate integration tests (spec the design notes §15 lines
-//! 1846-1852): drive a terrain through the streaming -> collider
-//! pipeline end-to-end and assert the Phase Gate's collider-related
+//! Integration tests: drive a terrain through the streaming ->
+//! collider pipeline end-to-end and assert the collider-related
 //! invariants.
 //!
 //! Each test pushes a fresh `World` (without going through the
@@ -108,7 +107,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
     }
 }
 
-/// Spec §15 line 1846-1848: load a `TerrainData` asset with a 2x2
+/// Load a `TerrainData` asset with a 2x2
 /// tile grid (513-vertex heightmap, no layers, no holes). Assert
 /// the streaming system spawns 4 `TerrainTile` children, all
 /// transition through Loading -> Loaded -> Active, and 4
@@ -173,7 +172,7 @@ fn two_by_two_grid_reaches_four_active_colliders() {
     }
 }
 
-/// Spec §15 line 1850-1852: with all 4 tiles Active, move the
+/// With all 4 tiles Active, move the
 /// camera past `unload_distance` for tile (1, 1) only. Assert
 /// the far tile transitions back to Unloaded AND its
 /// `TerrainCollider` is removed.
@@ -232,7 +231,7 @@ fn camera_move_past_unload_removes_collider_for_far_tile() {
 }
 
 // ---------------------------------------------------------------------------
-// Stroke-end collider rebuild (spec §7 line ~717)
+// Stroke-end collider rebuild
 // ---------------------------------------------------------------------------
 //
 // An authoring stroke mutates the in-memory `TileData` heightmap

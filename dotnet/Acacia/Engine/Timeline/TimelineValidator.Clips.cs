@@ -48,7 +48,7 @@ public static partial class TimelineValidator
     }
 
     /// <summary>
-    /// Spec section 5.4: zero-duration clips on value tracks produce no visible effect and
+    /// Zero-duration clips on value tracks produce no visible effect and
     /// are a build-time warning. Activation tracks are not considered value tracks here.
     /// </summary>
     private static void ValidateZeroDurationClips(

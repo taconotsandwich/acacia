@@ -151,6 +151,6 @@ fn tile_capacity_for(terrain: &Terrain3D, _data: &crate::data::TerrainData, gpu:
     let max_layers = gpu.limits().max_texture_array_layers;
     let grid_tiles = terrain.grid_size.x.saturating_mul(terrain.grid_size.y);
     // Start with the whole grid (the simplest "every tile resident"
-    // policy) and clamp by the GPU limit + the spec's minimum.
+    // policy) and clamp by the GPU limit + the minimum.
     grid_tiles.max(MIN_TILE_CAPACITY).min(max_layers.max(MIN_TILE_CAPACITY))
 }

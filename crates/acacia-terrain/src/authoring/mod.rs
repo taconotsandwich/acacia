@@ -1,20 +1,18 @@
 //! Authoring tools for editor-time terrain modification.
 //!
-//! Spec the design notes section 8 ("Authoring (Editor Tools)").
 //! The authoring layer lives entirely on the CPU side of the runtime
 //! and is consumed by the editor (Slint shell + C#). It is intentionally
 //! decoupled from the streaming/render systems so authoring code can
 //! be unit-tested without a GPU or asset server.
 //!
-//! Module layout (one tool per file, mirroring the spec's directory
-//! tree at §14):
+//! Module layout (one tool per file):
 //!
 //! - [`brush`]: [`TerrainBrush`] description (radius, falloff,
 //!   strength, shape) plus the distance-to-intensity math the
 //!   sculpt/paint/hole tools share.
 //! - [`brush_gizmo`]: [`BrushGizmo`] editor preview — a projected ring
 //!   of line segments showing the brush footprint draped over the
-//!   terrain surface. Spec §8 "Editor Inspector" gizmo.
+//!   terrain surface.
 //! - [`sculpt`]: the [`TerrainTool`] trait and the four height-modifying
 //!   tools (Raise, Lower, Smooth, Flatten).
 //! - [`paint`]: the splatmap paint tool that targets a single material

@@ -6,8 +6,8 @@ namespace Acacia.Engine.Timeline;
 /// Rotation / Scale, Animation Override, and any user-defined value track.
 /// </summary>
 /// <remarks>
-/// Spec: the design notes sections 4.1 and 5. The base <see cref="TimelineClip"/> owns
-/// timing and blend metadata; this subclass attaches the typed payload.
+/// The base <see cref="TimelineClip"/> owns timing and blend metadata; this subclass attaches
+/// the typed payload.
 /// </remarks>
 public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
 {

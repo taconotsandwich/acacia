@@ -1,4 +1,4 @@
-//! RVO step + transform integration system. Per spec §5 it runs in
+//! RVO step + transform integration system. It runs in
 //! `Phase::FixedUpdate` in set `"NavRvoStep"`, immediately after
 //! `nav_mesh_agent_system_3d` has produced preferred velocities.
 

@@ -1,6 +1,6 @@
 //! Project-level area costs from [`NavigationConfig`] must flow into every
 //! [`NavMeshQuery3D`] managed by [`NavigationWorld3D`] — both at startup and
-//! when a navmesh loads later. Covers spec §9 (per-area cost overrides).
+//! when a navmesh loads later. Covers per-area cost overrides.
 
 use acacia_app::{App, Time};
 use acacia_ecs::FixedTimestep;

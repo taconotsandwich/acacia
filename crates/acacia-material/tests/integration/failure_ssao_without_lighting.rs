@@ -4,7 +4,7 @@
 //! > pass absent and assert that `RenderGraph::compile()` returns an error
 //! > identifying the unresolved `ao_blurred` reader.
 //!
-//! The spec scenario is: SSAO is registered (writes `ao_blurred`) but no
+//! The scenario is: SSAO is registered (writes `ao_blurred`) but no
 //! consumer of `ao_blurred` exists in the graph. [`RenderGraph::compile`]
 //! surfaces the dangling resource by name.
 //!
@@ -35,7 +35,7 @@ fn build_graph_with_ssao_but_no_lighting() -> RenderGraph {
     SsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);
 
     // A separate output chain that does NOT read ao_blurred. This emulates the
-    // misconfiguration the spec describes: SSAO is on, but no lighting pass
+    // misconfiguration: SSAO is on, but no lighting pass
     // is present to consume its result.
     graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
@@ -46,7 +46,7 @@ fn build_graph_with_ssao_but_no_lighting() -> RenderGraph {
     graph
 }
 
-/// Spec failure-mode #4: `compile()` must surface the dangling
+/// Failure mode: `compile()` must surface the dangling
 /// `ao_blurred` writer instead of silently stripping the SSAO chain.
 #[test]
 fn ssao_without_lighting_reports_orphan_ao_blurred() {

@@ -63,7 +63,7 @@ struct Cli {
     #[arg(long)]
     resolution: u32,
 
-    /// Heightmap GPU format. `r16unorm` is the spec default.
+    /// Heightmap GPU format. `r16unorm` is the default.
     #[arg(long, value_enum, default_value_t = CliHeightmapFormat::R16Unorm)]
     format: CliHeightmapFormat,
 

@@ -1,16 +1,15 @@
 //! Terrain physics collider integration.
 //!
-//! Spec the design notes §7 ("Physics Integration"). Per active tile,
-//! the streaming system maintains a heightfield collider in the
-//! physics world. Holes (per the tile's [`HoleMask`]) are encoded as
-//! the [`HOLE_SENTINEL_HEIGHT`] value, which Rapier interprets as
-//! "no collision at this vertex".
+//! Per active tile, the streaming system maintains a heightfield
+//! collider in the physics world. Holes (per the tile's [`HoleMask`])
+//! are encoded as the [`HOLE_SENTINEL_HEIGHT`] value, which Rapier
+//! interprets as "no collision at this vertex".
 //!
 //! Slice 6 lands:
 //!
 //! - [`TerrainCollider`]: marker component placed on a [`TerrainTile`]
-//!   entity once its collider is in the physics world. Replaces the
-//!   spec's `rapier3d::ColliderHandle` field with a typed marker —
+//!   entity once its collider is in the physics world. A typed marker
+//!   rather than a `rapier3d::ColliderHandle` field —
 //!   the actual `Collider3D` is the existing
 //!   [`acacia_physics3d::Collider3D`] component on the same entity, so
 //!   the standard `acacia-physics` insert/remove plumbing handles
@@ -31,12 +30,10 @@
 //!   latches [`TerrainTile::pending_collider_rebuild`]), the system
 //!   re-decodes the heightmap and atomically replaces the existing
 //!   `Collider3D` so the physics surface tracks the visible mesh —
-//!   per spec §7 line ~717 ("rebuilt from the modified heightmap on
-//!   mouse-up").
+//!   rebuilt from the modified heightmap on mouse-up.
 //!
-//! Phase Gate failure-mode "Rapier collider for hole-only tile"
-//! (spec §15 line 1909) is exercised by the
-//! `all_holes_produces_all_sentinel_heights_without_panic` test.
+//! The failure mode "Rapier collider for hole-only tile" is exercised
+//! by the `all_holes_produces_all_sentinel_heights_without_panic` test.
 
 use acacia_core::Entity;
 use acacia_ecs::LocalTransform3D;
@@ -54,10 +51,10 @@ use crate::query::sample_height_nearest;
 use acacia_core::HeightmapFormat;
 
 /// Resolve the per-terrain `collision_resolution` setting against the
-/// tile's source heightmap resolution. Per spec §7 ("Physics
-/// Integration"), the collider runs on a separately-sized grid so it
-/// stays cheap to query and store; the visible mesh resolution is a
-/// separate concern. The "typically `heightmap_resolution / 2`" default
+/// tile's source heightmap resolution. The collider runs on a
+/// separately-sized grid so it stays cheap to query and store; the
+/// visible mesh resolution is a separate concern. The "typically
+/// `heightmap_resolution / 2`" default
 /// lives here.
 ///
 /// Rules (all clamped, never panic):
@@ -81,7 +78,7 @@ pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u
         return 1;
     }
     if requested == 0 {
-        // Spec default: half the heightmap resolution.
+        // Default: half the heightmap resolution.
         return (source_resolution / 2).max(1);
     }
     requested.min(source_resolution)
@@ -89,8 +86,8 @@ pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u
 
 /// Marker placed on a tile entity once its physics collider is live.
 ///
-/// The spec models this as carrying a `rapier3d::ColliderHandle`
-/// directly; we delegate handle storage to the existing
+/// Rather than carrying a `rapier3d::ColliderHandle`
+/// directly, we delegate handle storage to the existing
 /// [`acacia_physics3d::Collider3D`] component on the same entity, so this
 /// type is a zero-sized marker. Presence of the marker means "this
 /// tile's collider has been registered in the physics world"; the
@@ -104,15 +101,14 @@ pub struct TerrainCollider;
 /// and extends `tile_world_size` metres on each side; Y heights are
 /// world units (already remapped from R16Unorm via `height_range`).
 ///
-/// Hole vertices are substituted with [`HOLE_SENTINEL_HEIGHT`] per
-/// spec §7 so they remove themselves from collision tests.
+/// Hole vertices are substituted with [`HOLE_SENTINEL_HEIGHT`] so
+/// they remove themselves from collision tests.
 ///
 /// `collision_resolution` controls the **physics-side** grid
 /// resolution, decoupled from the visible mesh:
 ///
-/// - `0` (the default) -> "auto" -> `source_heightmap_resolution / 2`,
-///   per spec §7 ("typically `heightmap_resolution / 2`"). Keeps the
-///   collider cheap to query without sacrificing visual detail.
+/// - `0` (the default) -> "auto" -> `source_heightmap_resolution / 2`.
+///   Keeps the collider cheap to query without sacrificing visual detail.
 /// - any positive value is clamped to the source heightmap resolution
 ///   so the collider never oversamples.
 ///
@@ -120,8 +116,7 @@ pub struct TerrainCollider;
 /// source_resolution / phys_resolution`, then `heights[(i, j)] =
 /// src[(i * stride, j * stride)]`. Deterministic, preserves sharp
 /// features (cliffs, ridges) that a box-average filter would soften,
-/// and matches the spec's implicit choice when it phrases the default
-/// as "every other vertex".
+/// and matches the "every other vertex" default.
 ///
 /// The tile's resolution is guaranteed `>= 1` because every legal
 /// `TileData` carries a `HoleMask` constructed via
@@ -139,7 +134,7 @@ pub fn create_terrain_collider(
     let heights = decode_height_grid(tile, format, height_range, collision_resolution);
     // Rapier scales the heightfield by `scale.x / (cols - 1)` on X and
     // `scale.z / (rows - 1)` on Z; supplying `tile_world_size` for
-    // both axes gives the spec's "tile_world_size metres per tile
+    // both axes gives the "tile_world_size metres per tile
     // edge" mapping with Y in raw world units (scale.y = 1.0). The
     // scale is INDEPENDENT of `collision_resolution` — a coarser grid
     // still covers the same `tile_world_size x tile_world_size` patch
@@ -297,7 +292,7 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
             // heightmap during the previous frame and the upload
             // system has now flushed the GPU dirty rect; rebuild
             // the heightfield collider so the physics surface
-            // matches the visible mesh. Spec §7 line ~717.
+            // matches the visible mesh.
             if let Some((collider, _origin, _props)) = build_collider_for_tile(world, entity, tile) {
                 work.push(ColliderAction {
                     entity,

@@ -31,8 +31,8 @@ namespace Acacia.Engine.Tests;
 // postcard wire layout matches byte-for-byte.
 //
 // The C# source generator (NetworkingGenerator) emits the per-type registry
-// entries for any [NetMessage] struct in the consuming project. As of
-// W7 the test csproj wires the generator as an Analyzer
+// entries for any [NetMessage] struct in the consuming project. The
+// test csproj wires the generator as an Analyzer
 // (`OutputItemType="Analyzer"`), so the generator does run for tests;
 // `Ping` / `Pong` below remain hand-registered for the existing test fixture,
 // and `Ack` (further down) demonstrates the
@@ -50,7 +50,7 @@ public struct Pong : INetMessage
 }
 
 // ---------------------------------------------------------------------------
-// W7: [NetMessage] type declared inside the test assembly to prove the
+// [NetMessage] type declared inside the test assembly to prove the
 // NetworkingGenerator runs against test code now that the source
 // generator is referenced as an Analyzer (see Acacia.Engine.Tests.csproj
 // rationale comment).

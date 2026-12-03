@@ -1,6 +1,6 @@
 // C# wrapper for the Rust `acacia_terrain::Terrain3D` ECS component.
 //
-// Spec the design notes §12 "C# API". Exposes the terrain root
+// Exposes the terrain root
 // component to scripts: read-only configuration (read through the FFI
 // from the component and its loaded `TerrainData` asset) plus the CPU-side sampling
 // queries (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`,
@@ -107,7 +107,7 @@ public sealed partial class Terrain3D
         float hx = 0.0f, hy = 0.0f, hz = 0.0f;
         float nx = 0.0f, ny = 1.0f, nz = 0.0f;
         float dist = 0.0f;
-        // Default `step_size` to the spec's per-vertex spacing
+        // Default `step_size` to the per-vertex spacing
         // suggestion (`tile_world_size / heightmap_resolution`).
         // For a 256m tile at 1025 verts that's ~0.25m — fine for
         // character physics; AI / long-range queries may want a
@@ -178,7 +178,7 @@ public sealed partial class Terrain3D
 
     // --- Terrain3D tile content API (FFI-backed) --------------------------
     //
-    // Spec §6/§8: terrain STRUCTURE (grid size, tile size, height range,
+    // Terrain STRUCTURE (grid size, tile size, height range,
     // formats) stays authored in the TerrainData asset. These methods let
     // a script supply tile CONTENT into that authored frame at run time.
     // A script-created tile is caller-owned: it becomes resident

@@ -2,7 +2,7 @@
 // Terrain tile content FFI
 // ---------------------------------------------------------------------------
 //
-// Spec the design notes §6/§8: terrain STRUCTURE (grid size, tile size,
+// Terrain STRUCTURE (grid size, tile size,
 // height range, formats) stays authored in the `TerrainData` asset. The
 // modules below let C# scripts supply tile CONTENT into that authored
 // frame at runtime.

@@ -4,7 +4,7 @@ use super::*;
 #[path = "../tests/draw/lists/mod.rs"]
 mod tests;
 
-/// Multi-batch GPU-driven draw parameters (spec task #5).
+/// Multi-batch GPU-driven draw parameters.
 ///
 /// Describes K distinct meshes concatenated into a single unified vertex buffer
 /// and a single unified index buffer, all sharing one unlit material. Paired
@@ -46,7 +46,7 @@ pub struct GpuDrivenDraw {
 
 impl Resource for GpuDrivenDraw {}
 
-/// Opt-in gate for the bindless multi-material GPU-driven draw (spec task #15).
+/// Opt-in gate for the bindless multi-material GPU-driven draw.
 ///
 /// A sibling flag to `GpuDrivenDraw` (kept separate so `GpuDrivenDraw` stays
 /// byte-identical and the #4/#5 paths are untouched). When this resource is

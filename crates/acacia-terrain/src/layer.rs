@@ -1,19 +1,17 @@
 //! Material layer description used by the splatmap blend.
 //!
-//! Spec the design notes section 3 ("Terrain Layer Definition"): each
-//! [`TerrainLayer`] contributes one channel of a splatmap to the final
+//! Each [`TerrainLayer`] contributes one channel of a splatmap to the final
 //! GBuffer output. Up to 16 layers per terrain (4 splatmaps x 4 channels).
 //! Height-weighted blending uses [`TerrainLayer::height_scale`] (and the
 //! optional [`TerrainLayer::height_map`]) so transitions favour the layer
 //! with the higher local height — e.g. rock pokes through dirt at
 //! boundaries instead of fading.
 //!
-//! Spec deviation: the spec writes `normal: Handle<Texture>` as a required
-//! field but goes on to say "layers without a normal map [use] a flat
-//! (0, 0, 1) normal". Since [`acacia_loader::Handle`] has no `Default`
-//! impl, the field is modelled as `Option<Handle<Texture>>` here, matching
-//! the `acacia-render2d` `normal_map` convention. The shader-side fallback
-//! still produces the spec's flat (0, 0, 1) normal.
+//! Layers without a normal map use a flat (0, 0, 1) normal. Since
+//! [`acacia_loader::Handle`] has no `Default` impl, the `normal` field is
+//! modelled as `Option<Handle<Texture>>`, matching the `acacia-render2d`
+//! `normal_map` convention. The shader-side fallback produces the flat
+//! (0, 0, 1) normal.
 
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -65,7 +63,7 @@ pub struct TerrainLayer {
 
 impl TerrainLayer {
     /// Construct a layer with just an albedo and tiling. All other fields
-    /// take their spec defaults: no normal map, `roughness = 0.5`, no
+    /// take their defaults: no normal map, `roughness = 0.5`, no
     /// roughness or height map, `height_scale = 0.5`.
     pub fn new(name: impl Into<String>, albedo: Handle<Texture>, tiling: Vec2) -> Self {
         Self {

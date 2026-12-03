@@ -1,9 +1,9 @@
 //! Channel kinds.
 //!
 //! The three delivery semantics shipped by the core. **Channel kind is bound
-//! to a message type once at declaration time** -- see spec 5h §Channels
-//! ("No `ChannelId(u8)` is exposed to game code"). The kind is a runtime
-//! parameter to the declaration, not a type tag.
+//! to a message type once at declaration time** -- no `ChannelId(u8)` is
+//! exposed to game code. The kind is a runtime parameter to the declaration,
+//! not a type tag.
 
 use serde::{Deserialize, Serialize};
 

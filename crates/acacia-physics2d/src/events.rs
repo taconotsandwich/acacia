@@ -4,9 +4,8 @@
 //! `total_tangent_impulse` (rapier2d's `TangentImpulse<f32>` is
 //! `na::Vector1<f32>`, i.e. a 1-component vector around the contact normal).
 //!
-//! Slice B1 deliberate deviation: Stay events are included for parity with
-//! the 3D crate. Spec 6b lines 436-445 only mandate Enter/Exit; users wanting
-//! per-tick contact tracking would otherwise need to maintain their own
+//! Stay events are included for parity with the 3D crate; without them,
+//! users wanting per-tick contact tracking would need to maintain their own
 //! frame-delta diff.
 
 use acacia_core::{Entity, PhysicsEventPhase};
@@ -23,8 +22,7 @@ pub struct CollisionEvent2D {
     pub kind: PhysicsEventPhase,
     pub contact_points: SmallVec<[ContactPoint2D; 4]>,
     pub total_normal_impulse: f32,
-    /// Scalar in 2D (rapier `TangentImpulse = Vector1<f32>`). Spec line 426
-    /// asks for `Vec2`; see plan deviation §8.
+    /// Scalar in 2D (rapier `TangentImpulse = Vector1<f32>`).
     pub total_tangent_impulse: f32,
 }
 

@@ -1,8 +1,5 @@
 //! Terrain ECS components and streaming inputs.
 //!
-//! Spec the design notes sections 4 ("ECS Integration"), 6
-//! ("Streaming"), and 8 ("Authoring").
-//!
 //! - [`Terrain3D`]: root component carrying a [`Handle<TerrainData>`] and
 //!   cached values pulled out of the asset for hot-path reads.
 //! - [`TerrainTile`]: per-tile child component with [`TileState`],
@@ -93,19 +90,19 @@ pub struct Terrain3D {
         group = crate::node_descriptor::WorldOriginKeys
     )]
     pub world_origin_xz: glam::Vec2,
-    /// Number of clipmap LOD rings (spec default: 6).
+    /// Number of clipmap LOD rings (default: 6).
     #[node_component(rename = "ClipmapLevels", default = 6)]
     pub clipmap_levels: u32,
     /// Vertices per ring edge for the shared clipmap grid mesh
-    /// (spec default: 64).
+    /// (default: 64).
     #[node_component(rename = "ClipmapBaseResolution", default = 64)]
     pub clipmap_base_resolution: u32,
     /// Vertices per tile edge for the Rapier heightfield collider.
     ///
-    /// Spec §7 ("Physics Integration") calls for a separately-sized
-    /// physics heightfield (typically `heightmap_resolution / 2`) so
-    /// the collider stays cheap to query and store without changing
-    /// the visible mesh fidelity. A value of `0` (the default) means
+    /// The physics heightfield is sized separately (typically
+    /// `heightmap_resolution / 2`) so the collider stays cheap to query
+    /// and store without changing the visible mesh fidelity. A value of
+    /// `0` (the default) means
     /// "auto" — [`crate::physics::create_terrain_collider`] resolves
     /// it to `heightmap_resolution / 2` (with `heightmap_resolution`
     /// itself as the floor when halving would underflow). A value
@@ -124,7 +121,7 @@ pub struct Terrain3D {
 /// Inputs to the [`crate::TileState`] machine driven by the streaming
 /// system.
 ///
-/// Per spec section 6: tiles within `load_distance` are loaded; tiles
+/// Tiles within `load_distance` are loaded; tiles
 /// past `load_distance + hysteresis_margin` are unloaded. The asymmetric
 /// band prevents oscillation when the camera sits near a boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -133,7 +130,7 @@ pub struct StreamingConfig {
     /// begins loading.
     pub load_distance: f32,
     /// Extra distance past `load_distance` a tile must travel before
-    /// transitioning back to `Unloaded`. Drives the spec's hysteresis
+    /// transitioning back to `Unloaded`. Drives the hysteresis
     /// guarantee verified by the streaming-slice tests.
     pub hysteresis_margin: f32,
     /// Soft GPU memory budget in megabytes. The streaming system evicts
@@ -143,11 +140,11 @@ pub struct StreamingConfig {
     /// Maximum number of tiles in the `Loading` state at any one time.
     /// Caps the number of concurrent async tile loads issued per tick;
     /// any further candidates wait (still `Unloaded`) until a slot frees
-    /// up. Spec §6 default: 4. Must be at least 1: script writes and node
+    /// up. Default: 4. Must be at least 1: script writes and node
     /// files that set `0` are refused.
     pub max_concurrent_loads: u32,
     /// Toggle the per-tile mip-streaming policy. When `true` (the
-    /// spec default), distant tiles upload a coarser mip first and
+    /// default), distant tiles upload a coarser mip first and
     /// refine to the base mip as the camera approaches — capping
     /// peak GPU memory and letting streaming finish sooner for
     /// far-away grid cells. When `false`, every tile uploads mip 0
@@ -156,8 +153,7 @@ pub struct StreamingConfig {
     pub mip_streaming: bool,
     /// Persist authoring edits to disk on stroke end.
     ///
-    /// Spec the design notes §8 line ~838 ("modified tile data is
-    /// written to disk"). When `true`, the
+    /// When `true`, the
     /// [`crate::authoring::persistence::persist_tile_edits_system`]
     /// re-encodes a tile via
     /// [`crate::tile_loader::encode_tile`] and writes the bytes to
@@ -178,24 +174,24 @@ pub struct StreamingConfig {
     pub auto_save: bool,
 }
 
-/// Default for `StreamingConfig::max_concurrent_loads` (spec §6: 4).
+/// Default for `StreamingConfig::max_concurrent_loads`: 4.
 fn default_max_concurrent_loads() -> u32 {
     4
 }
 
-/// Default for `StreamingConfig::mip_streaming` (spec §6: enabled).
+/// Default for `StreamingConfig::mip_streaming`: enabled.
 fn default_mip_streaming() -> bool {
     true
 }
 
-/// Default for `StreamingConfig::auto_save` (spec §8: opt-in).
+/// Default for `StreamingConfig::auto_save`: opt-in.
 fn default_auto_save() -> bool {
     false
 }
 
 impl Default for StreamingConfig {
     fn default() -> Self {
-        // Spec "Streaming Configuration" defaults: 1 km load radius,
+        // Defaults: 1 km load radius,
         // 128 m hysteresis margin, 512 MB GPU residency budget,
         // 4 concurrent loads, mip streaming enabled, auto-save off.
         Self {
@@ -259,11 +255,9 @@ impl StreamingConfig {
 /// Loading  -> Unloaded (cancel)
 /// ```
 ///
-/// The spec's [§6 state diagram] is enforced by
+/// The state diagram is enforced by
 /// [`TileState::can_transition_to`]; the streaming system invokes it
 /// before every state assignment.
-///
-/// [§6 state diagram]: https://example.invalid/spec
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TileState {
     /// No data in memory. Default state for newly spawned tile entities.
@@ -279,7 +273,7 @@ pub enum TileState {
 }
 
 impl TileState {
-    /// Spec §6 transition gate. Returns true when `to` is reachable
+    /// Transition gate. Returns true when `to` is reachable
     /// from `self` according to the state diagram. The streaming
     /// system invokes this before every assignment so a future
     /// refactor cannot silently introduce an illegal edge.
@@ -332,9 +326,8 @@ pub struct TerrainTile {
     /// [`Self::pending_save`]; consumed by
     /// [`crate::physics::sync_terrain_colliders_system`] which
     /// rebuilds the heightfield collider so the Rapier collider
-    /// reflects post-edit heights. Spec §7 ("Physics Integration")
-    /// — line ~717 calls for the collider to be "rebuilt from the
-    /// modified heightmap on mouse-up". Cleared by the physics sync
+    /// reflects post-edit heights: the collider is rebuilt from the
+    /// modified heightmap on mouse-up. Cleared by the physics sync
     /// once the rebuild is queued.
     ///
     /// Distinct from `dirty_region`: `dirty_region` is the

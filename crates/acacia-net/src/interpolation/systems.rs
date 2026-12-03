@@ -52,7 +52,7 @@ use acacia_ecs::{Phase, ResMut};
 
 use crate::interpolation::config::RenderClock;
 
-/// Spec-named system set for the interpolation pass. Lives in `Update`.
+/// Named system set for the interpolation pass. Lives in `Update`.
 pub const NET_INTERP_SET: &str = "net_interp";
 
 pub use pipeline::{net_interp_apply, net_interp_handle_disconnect, net_interp_ingest};

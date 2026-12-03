@@ -1,17 +1,16 @@
 // C# editor-only API for terrain modification.
 //
-// Spec the design notes §12 "TerrainEditor (Editor-Only)". Each
-// method maps onto one Rust `TerrainTool` (`RaiseTool`, `LowerTool`,
+// Each method maps onto one Rust `TerrainTool` (`RaiseTool`, `LowerTool`,
 // `SmoothTool`, `FlattenTool`, `PaintTool`, `HoleTool`) and is the
 // surface the inspector / scripting playmode call into.
 //
 // ## Edit-mode guard
 //
-// Spec line 1526-1528: "Methods are only available in edit mode.
-// Calling them at runtime throws InvalidOperationException." The
+// Methods are only available in edit mode. Calling them at runtime
+// throws InvalidOperationException. The
 // `EnsureEditMode` helper enforces the contract today by reading
 // `Application.IsPlaying` — when the runtime is in play mode, every
-// public method short-circuits with the spec-mandated exception.
+// public method short-circuits with that exception.
 //
 // ## FFI wiring
 //
@@ -27,15 +26,14 @@ using System.Numerics;
 namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
-/// Static editor-only API for modifying terrain. Spec §12
-/// "TerrainEditor (Editor-Only)".
+/// Static editor-only API for modifying terrain.
 /// </summary>
 public static class TerrainEditor
 {
     /// <summary>
     /// Set the absolute height at a world-space position. The
     /// edit affects every vertex within <paramref name="radius"/>
-    /// (default 1.0 m) with a constant falloff — the spec's
+    /// (default 1.0 m) with a constant falloff — the
     /// implicit shape for an absolute setter.
     /// </summary>
     public static void SetHeight(
@@ -97,7 +95,7 @@ public static class TerrainEditor
         ValidateStrength(strength);
         terrain.EnsureAttached();
         EnsureEditMode();
-        // Smooth uses the spec-default soft falloff (any non-0, non-1
+        // Smooth uses the default soft falloff (any non-0, non-1
         // value selects smoothstep on the Rust side).
         const float Smoothstep = 2.0f;
         var status = NativeMethods.acacia_terrain_editor_smooth(
@@ -127,7 +125,7 @@ public static class TerrainEditor
         // the C# strength scalar by translating it through the brush
         // falloff: strength 1.0 -> constant (sharp full-strength
         // step), lower strengths -> linear so the blend smoothly
-        // attenuates. This matches the spec's "strength scales the
+        // attenuates. This matches "strength scales the
         // blend toward target" semantics without adding a separate
         // FFI parameter.
         float falloff = strength >= 0.999f ? 0.0f : 1.0f;
@@ -185,7 +183,7 @@ public static class TerrainEditor
     /// Set or clear a hole at a position. Holes are per-vertex bits
     /// in the underlying <c>HoleMask</c>; the vertex shader discards
     /// hole vertices and the Rapier heightfield substitutes
-    /// <c>f32::MIN</c> per spec §3 "Hole Mask".
+    /// <c>f32::MIN</c>.
     /// </summary>
     public static void SetHole(
         Terrain3D terrain,
@@ -207,7 +205,7 @@ public static class TerrainEditor
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Spec §12 line 1526-1528: methods must throw
+    /// Methods must throw
     /// <see cref="InvalidOperationException"/> when called outside
     /// edit mode. Tested by `TerrainEditorTests`.
     /// </summary>

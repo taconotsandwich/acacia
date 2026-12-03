@@ -5,8 +5,6 @@ edition = "2024"
 publish = false
 
 [features]
-# W7: workspace-wide `server` feature gate. See
-# the design notes (ServerPlugins exclusion list).
 default = []
 # Depth-consuming passes: depth copy, HiZ, SSAO, SSR, volumetrics. They read
 # Camera3D from `acacia-render3d`, plus the shadow uniform buffer and the IBL

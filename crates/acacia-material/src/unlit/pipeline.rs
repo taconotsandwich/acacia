@@ -30,7 +30,7 @@ pub struct UnlitPipelineRes {
     /// visible_instances) from graph-resolved buffers at execute time.
     pub gpu_driven_instance_bgl: acacia_gpu::api::BindGroupLayout,
     /// GPU-driven pipeline compiled with both `GPU_DRIVEN_INSTANCING` and
-    /// `BINDLESS` (spec task #15). Identical to `gpu_driven_pipeline` except it
+    /// `BINDLESS`. Identical to `gpu_driven_pipeline` except it
     /// adds a group-3 `binding_array<texture_2d<f32>>` + sampler and samples each
     /// instance's albedo by its per-instance `material_id`. Selected by the
     /// `OpaqueUnlitFeature` bindless branch when a `BindlessTextures` registry +

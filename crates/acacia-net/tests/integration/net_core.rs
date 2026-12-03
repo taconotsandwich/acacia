@@ -1,7 +1,6 @@
 //! Integration tests for the `acacia-net::core` module.
 //!
-//! Covers spec verification properties from §Phase Gate /
-//! §Formally Verifiable Properties:
+//! Covers:
 //!
 //! - `MessageTypeId` stability via a snapshot test.
 //! - Codec round-trip via `proptest`.

@@ -1,7 +1,5 @@
 //! Snapshot interpolation for remote entities.
 //!
-//! Spec: the design notes §`interpolation/` (lines 567-579).
-//!
 //! ## What this module does
 //!
 //! On the **client**, replicated components rarely arrive every frame.
@@ -53,7 +51,7 @@
 //!
 //! ## Schedule placement
 //!
-//! Per spec the system set is named `net_interp` and runs in `Update`.
+//! The system set is named `net_interp` and runs in `Update`.
 //! Its work needs `&mut World` (it writes into ECS components), so it lives in
 //! exclusive systems inside the `net_interp` set. The plugin declares
 //! `net_sync -> net_interp` in `Update`, which makes interpolation consume the

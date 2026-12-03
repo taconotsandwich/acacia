@@ -26,7 +26,7 @@ pub use registry::RvoAgentRegistry;
 /// deadlock-escape perturbation engages. At the default 60 Hz fixed step,
 /// 60 ticks = 1 second of being immobilized.
 ///
-/// Spec §13 documents that ORCA global deadlock-freedom is not provable for
+/// ORCA global deadlock-freedom is not provable for
 /// arbitrary crowd configurations. The stuck-tick counter is a heuristic
 /// mitigation only: it observes the symptom (no progress) and applies a
 /// deterministic angular perturbation to the LP input until the agent
@@ -210,7 +210,7 @@ impl RvoSimulation {
     /// (LP input only; stored preferred velocity is untouched) to bias the
     /// LP toward a different feasible direction and break rotational
     /// deadlocks. This is a mitigation, not a proof of global progress --
-    /// see [`STUCK_THRESHOLD`] and spec §13.
+    /// see [`STUCK_THRESHOLD`].
     ///
     /// `step` does not advance positions; the caller integrates positions
     /// using the computed velocities after this call returns.
@@ -372,8 +372,8 @@ impl RvoSimulation {
         // the LP receives the original preferred velocity again.
         //
         // This is a heuristic mitigation, not a proof of global progress.
-        // Pathological configurations may still fail to converge -- spec §13
-        // documents that ORCA global deadlock-freedom is outside the
+        // Pathological configurations may still fail to converge -- ORCA
+        // global deadlock-freedom is outside the
         // verification boundary.
         let lp_preferred = if agent.stuck_ticks > STUCK_THRESHOLD {
             let step_index = agent.stuck_ticks - STUCK_THRESHOLD - 1;
@@ -409,8 +409,8 @@ impl Default for RvoSimulation {
 /// Compute the priority-weighted share of the avoidance displacement borne
 /// by the "self" agent.
 ///
-/// Spec §7: lower numeric `priority` = more important; "an agent with
-/// priority 0 barely adjusts its velocity". In ORCA, the half-plane
+/// Lower numeric `priority` = more important; an agent with
+/// priority 0 barely adjusts its velocity. In ORCA, the half-plane
 /// `n . (v - (v_self + share * u)) >= 0` becomes more permissive (allows
 /// the current preferred velocity) as `share` increases toward 1. A
 /// high-importance self therefore needs a HIGH share, so we take

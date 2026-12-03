@@ -23,8 +23,7 @@ namespace Acacia.Engine.Timeline;
 /// or a head outside the clip.
 /// </para>
 /// <para>
-/// Spec: the design notes section 4.5. Hand-written rather than generated because the
-/// dispatch has no per-track variability.
+/// Hand-written rather than generated because the dispatch has no per-track variability.
 /// </para>
 /// </remarks>
 public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITrackAssetOwner, ITimelineCheckpointBinder

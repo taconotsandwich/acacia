@@ -1,9 +1,9 @@
 //! Splatmap paint tool.
 //!
-//! Spec the design notes §8 "Paint Tools". The tool increases the
-//! selected layer's splatmap weight within the brush footprint and
-//! proportionally reduces the other three layers in the same RGBA
-//! splatmap byte so the per-pixel sum stays approximately at 255.
+//! The tool increases the selected layer's splatmap weight within the
+//! brush footprint and proportionally reduces the other three layers
+//! in the same RGBA splatmap byte so the per-pixel sum stays
+//! approximately at 255.
 //! Exact normalisation still happens in the fragment shader's
 //! `height_blend`; the CPU side just keeps weights non-negative and
 //! plausibly normalised for the editor preview.
@@ -27,9 +27,9 @@
 //! `round()` behaviour, but always applying at least the floor of
 //! the gain rather than dropping sub-byte values entirely).
 //!
-//! ## Phase Gate property
+//! ## Property
 //!
-//! Spec §15 line 1840: all RGBA8 splatmap bytes uploaded to the GPU
+//! All RGBA8 splatmap bytes uploaded to the GPU
 //! are in `[0, 255]`. `PaintTool::apply` never writes a byte outside
 //! `[0, 255]`; an extensive proptest exercises 1000+ frames of
 //! random brushes / layers / dt values and asserts the invariant

@@ -11,9 +11,6 @@ namespace Acacia.Engine.Timeline;
 /// The integer value of zero is reserved as "unbound" -- it denotes a track that has not yet
 /// been linked to a binder by the timeline registry.
 /// </para>
-/// <para>
-/// Spec: the design notes section 7.
-/// </para>
 /// </remarks>
 public readonly record struct TrackTypeId(uint Value)
 {

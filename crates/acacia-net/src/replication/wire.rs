@@ -30,7 +30,7 @@
 //! Both messages travel on a single typed `Sender<T>` (`ReplicationMessage`
 //! server -> client, `ReplicationAck` client -> server), which keeps the
 //! batching benefit (one postcard encode per tick) without needing the
-//! `NetworkSession::send_bytes` escape hatch the spec leaves Tentative.
+//! `NetworkSession::send_bytes` escape hatch.
 
 use serde::{Deserialize, Serialize};
 

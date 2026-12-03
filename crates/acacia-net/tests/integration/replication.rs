@@ -1,6 +1,6 @@
 //! Integration tests for the `replication/` module.
 //!
-//! Covers the W4 phase gates:
+//! Covers:
 //!   1. `Replicated` derive snapshot test (lock the wire format for a
 //!      canonical `Health { current: 100.0, max: 100.0 }`).
 //!   2. Round-trip property test (encode delta, decode, apply, equal).

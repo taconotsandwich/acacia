@@ -1,8 +1,8 @@
-// Phase gate integration test from the architecture doc (4a_node-system.md):
+// Integration test:
 //
-// "Create a node file programmatically: 10 entities, 3-deep hierarchy, mixed engine
-//  and script components. Save to `.acacia`. Load back. Assert every entity,
-//  field, and hierarchy relationship matches the original."
+// Create a node file programmatically: 10 entities, 3-deep hierarchy, mixed engine
+// and script components. Save to `.acacia`. Load back. Assert every entity,
+// field, and hierarchy relationship matches the original.
 //
 // This test is a black-box exercise of the public API. It does NOT peek at
 // internals -- it only uses the crate's public types and functions.
@@ -95,7 +95,7 @@ fn setup_registry() -> NodeComponentRegistry {
     r
 }
 
-// -- The actual phase gate test ------------------------------------------------
+// -- The actual round-trip test ------------------------------------------------
 
 #[test]
 fn phase_gate_10_entity_full_round_trip() {

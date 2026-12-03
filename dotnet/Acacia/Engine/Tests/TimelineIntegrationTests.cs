@@ -5,7 +5,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// End-to-end integration tests covering the spec section 14 scenarios that are expressible
+/// End-to-end integration tests covering the scenarios that are expressible
 /// without a live engine. Scenarios that need FFI (Audio track, multi-player property blending,
 /// AnimationGraph parameter override) are deferred to live-engine integration tests in the
 /// runtime test harness.
@@ -189,7 +189,7 @@ public class TimelineIntegrationTests
     [Fact]
     public void Scenario_OverlappingClips_BlendByWeightedAverage()
     {
-        // Direct sampler-level verification of the crossfade math; spec section 5.2.
+        // Direct sampler-level verification of the crossfade math.
         var clipA = Clip("a", 0f, 4f);
         clipA.BlendOutCurve = Ease.Linear;
         clipA.BlendOutDuration = 2f;  // ramps 1 -> 0 over [2, 4]
@@ -264,7 +264,7 @@ public class TimelineIntegrationTests
     }
 
     // ---------------------------------------------------------------------
-    // Spec section 14 -- failure modes
+    // Failure modes
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -296,7 +296,7 @@ public class TimelineIntegrationTests
         player.OnFinished += () => finished++;
 
         // Play first so the Stopped -> Playing transition does not reset _currentTime to
-        // InitialTime when we Seek afterward. Spec section 14 failure mode: Seek beyond
+        // InitialTime when we Seek afterward. Failure mode: Seek beyond
         // duration clamps without throwing; subsequent Tick fires OnFinished in Once mode.
         player.Play();
         player.Seek(999f);
@@ -325,7 +325,7 @@ public class TimelineIntegrationTests
     [Fact]
     public void Snapshot_LoopingTimeline_3Iterations_MarkerFireLogMatchesExpected()
     {
-        // Spec section 14 regression snapshot: 5 markers across 3 loop iterations. Frame
+        // Regression snapshot: 5 markers across 3 loop iterations. Frame
         // pacing uses dt = 0.125 (exactly representable in float) and interior marker
         // positions so cumulative float drift cannot move a marker across a tick boundary.
         // If the wrap or fire logic regresses, this diverges.

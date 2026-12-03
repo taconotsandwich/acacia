@@ -24,9 +24,6 @@ namespace Acacia.Engine.Timeline;
 /// collectible assembly, so no factory, clip reader or name keeps an unloaded gameplay context
 /// alive; registrations from non-collectible assemblies survive.
 /// </para>
-/// <para>
-/// Spec: the design notes section 4.6 and 12.
-/// </para>
 /// </remarks>
 public static class TimelineRegistry
 {

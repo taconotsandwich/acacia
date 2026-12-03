@@ -1,8 +1,7 @@
 //! End-to-end integration tests for the offline baking pipeline. Each test
 //! builds a small geometry input, drives the full voxelize -> region ->
 //! contour -> mesh -> detail pipeline through [`NavMeshBuilder3D::bake`], and
-//! validates the resulting [`NavMesh3D`] against expectations stated in spec
-//! §4 (NavMesh3D Baking).
+//! validates the resulting [`NavMesh3D`] against expectations.
 
 use std::sync::Arc;
 

@@ -1,9 +1,9 @@
 //! Parallel untyped receive surface (feature = "tap").
 //!
 //! `RawTap` is a separate `Res<RawTap>` resource, *not* a method on `NetworkSession`.
-//! Stable-tier invariant: putting it on `NetworkSession` invites gameplay misuse;
+//! Putting it on `NetworkSession` invites gameplay misuse;
 //! keeping it on its own resource keeps it discoverable for inspector code
-//! and invisible to gameplay (5h §Raw Tap).
+//! and invisible to gameplay.
 //!
 //! Per-frame overhead of cloning every received frame into the tap buffer
 //! is only paid when the feature is on -- which is why this entire module

@@ -118,7 +118,7 @@ struct PluginState {
     same_thread: bool,
 }
 
-/// Spec-aligned plugin builder.
+/// Plugin builder.
 pub struct NetPlugin {
     state: Mutex<Option<PluginState>>,
 }
@@ -314,7 +314,7 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, owner: Arc<runtime::Ru
 fn install_flush(app: &mut App, _handle: NetRuntimeHandle, owner: Arc<runtime::RuntimeOwner>) {
     // The flush system pumps once more so any sends issued during Update /
     // LateUpdate make it onto the wire in this tick. We register it as a
-    // named system set "net_flush" inside LateUpdate per spec.
+    // named system set "net_flush" inside LateUpdate.
     app.add_exclusive_system_to_set(Phase::LateUpdate, "net_flush", move |_world| {
         owner.pump();
     });

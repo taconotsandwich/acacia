@@ -48,7 +48,7 @@ fn at_or_after_across_wraparound() {
 
 #[test]
 fn u16_style_wraparound_sequence() {
-    // The spec calls out the 65534, 65535, 0 case in W4 scope. With u32
+    // The u16 wraparound case is 65534, 65535, 0. With u32
     // semantics the equivalent boundary is at u32::MAX. Verify both ends
     // behave the same way.
     let seqs = [InputSeq(u32::MAX - 1), InputSeq(u32::MAX), InputSeq(0), InputSeq(1)];

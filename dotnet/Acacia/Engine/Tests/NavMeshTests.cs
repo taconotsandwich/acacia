@@ -349,7 +349,7 @@ public class NavMeshTests
     [Fact]
     public void OffMeshLinkData_Tag_Roundtrip_For_Jump()
     {
-        // Spec §8 EnemyAI example pattern: agents check the tag string to
+        // EnemyAI example pattern: agents check the tag string to
         // dispatch to a specific traversal animation.
         var link = new OffMeshLinkData(
             new Vector3(0, 0, 0),

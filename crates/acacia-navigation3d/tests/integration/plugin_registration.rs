@@ -43,7 +43,7 @@ fn plugin_registers_navigation_config_settings() {
 fn plugin_registers_components() {
     let app = make_app();
     // Each of the four component types must be registered with the world's
-    // component registry under the canonical name expected by the spec.
+    // component registry under its canonical name.
     for name in ["NavMeshSurface3D", "NavMeshAgent3D", "NavMeshObstacle3D", "OffMeshLink"] {
         assert!(world_has_component(&app, name), "component {name} should be registered");
     }
