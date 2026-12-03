@@ -96,12 +96,14 @@ Package: none. Zone: tooling.
 ## Testing
 
 - `src/tests/`: registry, envelope helpers, asset, build, callback,
-  event and field path types; `src/tests/startup/` covers the files and
-  lock, snapshot updates and durations, and when the report writes.
-- `tests/integration/`: one binary covering wire shapes, route names,
-  kinds, result types, similar-name hints, the fingerprint, the registry
-  contract, and source scans that keep route literals and wire types in
-  this crate (`registry_architecture`, `wire_ownership`).
+  event, field path and agentic session types; `src/tests/startup/`
+  covers the files and lock, snapshot updates and durations, and when the
+  report writes.
+- `tests/integration/`: one binary covering wire shapes and value
+  accessors, route names, kinds, groups, result types, similar-name
+  hints, the fingerprint, the registry contract, and source scans that
+  keep route literals and wire types in this crate
+  (`registry_architecture`, `wire_ownership`).
 - Steps: `breadth.acacia-editor-protocol`,
   `replay.route-registry-contract`, `replay.route-registry-architecture`.
 

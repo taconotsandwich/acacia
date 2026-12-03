@@ -112,3 +112,9 @@ fn build_profiles_preserve_all_three_aot_choices() {
         assert_eq!(serde_json::to_value(profile).unwrap()["aot"], choice);
     }
 }
+
+#[test]
+fn each_build_configuration_names_its_cargo_profile() {
+    assert_eq!(BuildConfiguration::Debug.profile(), "dev");
+    assert_eq!(BuildConfiguration::Release.profile(), "release");
+}
