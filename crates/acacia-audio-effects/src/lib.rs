@@ -31,6 +31,10 @@ pub fn validate_processor_name(name: &str) -> Result<(), acacia_audio_core::Audi
 }
 
 #[cfg(test)]
+#[path = "tests/processor_name.rs"]
+mod processor_name_tests;
+
+#[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;

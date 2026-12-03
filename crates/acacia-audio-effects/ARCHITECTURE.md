@@ -118,9 +118,10 @@ mixer how long to keep a bus alive and how much to compensate.
 ## Testing
 
 - Unit tests in `src/tests/`: `src/tests/dsp/` per effect, memory and
-  allocation checks through the test global allocator, snapshot round trips,
-  `proptest` for convolution, `band_growth` against pinned `.pcm` and
-  `.snapshot` references, and the `time_pitch*` modules.
+  allocation checks through the test global allocator, snapshot round trips
+  and the snapshot `Reader`, config defaults for every kind, `proptest` for
+  convolution, `band_growth` against pinned `.pcm` and `.snapshot`
+  references, the `time_pitch*` modules, `CurveShape` and processor names.
 - Benches `pitch_shift`, `multiband` and `multiband_transitions` count
   instructions through `acacia-benchmark-support`.
 - Steps: `breadth.acacia-audio-effects.full`, `isolation.audio-default-lint`,

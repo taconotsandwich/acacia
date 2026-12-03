@@ -123,3 +123,39 @@ fn custom_is_a_kind_without_a_config() {
     assert_eq!(DspEffectKind::try_from(24).unwrap(), DspEffectKind::Custom);
     assert!(DspEffectKind::try_from(255).is_err());
 }
+
+#[test]
+fn every_kind_with_a_config_builds_with_its_table_defaults() {
+    for kind in DspEffectKind::ALL {
+        if kind == DspEffectKind::Custom
+            || (cfg!(not(feature = "convolution")) && kind == DspEffectKind::ConvolutionReverb)
+        {
+            continue;
+        }
+        let config = DspEffectConfig::for_kind(kind).unwrap();
+        assert_eq!(config.kind(), kind);
+        let effect = config
+            .build(512, 2, 48_000, &acacia_audio_core::AudioMemory::default())
+            .unwrap();
+        assert_eq!(effect.kind(), kind);
+        for (index, param) in effect.params().iter().enumerate() {
+            assert_eq!(
+                effect.param(index),
+                Some(param.default_value()),
+                "{kind:?}: {}",
+                param.name
+            );
+        }
+    }
+}
+
+#[test]
+fn a_minimal_toml_config_matches_the_kind_defaults() {
+    for kind in DspEffectKind::ALL {
+        if matches!(kind, DspEffectKind::Custom | DspEffectKind::ConvolutionReverb) {
+            continue;
+        }
+        let minimal: DspEffectConfig = toml::from_str(&format!("type = \"{kind:?}\"")).unwrap();
+        assert_eq!(minimal, DspEffectConfig::for_kind(kind).unwrap(), "{kind:?}");
+    }
+}

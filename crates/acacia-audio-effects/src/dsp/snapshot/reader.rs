@@ -130,3 +130,7 @@ impl<T: DeserializeOwned> Sequence<'_, T> {
         assert!(remaining.is_empty(), "validated count matches destination");
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/dsp/snapshot_reader.rs"]
+mod tests;

@@ -97,3 +97,28 @@ fn reset_clears_queued_predelay_input() {
     effect.process(&mut silence, 6_000, 1, SAMPLE_RATE, None);
     assert!(silence.iter().all(|sample| *sample == 0.0));
 }
+
+fn impulse_response(pre_delay_ms: f32, frames: usize) -> Vec<f32> {
+    let mut effect = Reverb::new(1, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
+    set(&mut effect, Reverb::PRE_DELAY_MS, pre_delay_ms);
+    set(&mut effect, Reverb::MIX, 1.0);
+    let mut output = vec![0.0; frames];
+    output[0] = 1.0;
+    for block in output.chunks_mut(256) {
+        let frames = block.len();
+        effect.process(block, frames, 1, SAMPLE_RATE, None);
+    }
+    output
+}
+
+#[test]
+fn pre_delay_shifts_the_whole_wet_response_by_its_frames() {
+    let delay = frames_for_ms(10.0, SAMPLE_RATE);
+    assert!(delay > 0);
+    let plain = impulse_response(0.0, 4_000);
+    let onset = plain.iter().position(|sample| *sample != 0.0).unwrap();
+    assert!(onset > 0);
+    let delayed = impulse_response(10.0, 4_000 + delay);
+    assert!(delayed[..delay + onset].iter().all(|sample| *sample == 0.0));
+    assert_eq!(&delayed[delay..], &plain[..]);
+}
