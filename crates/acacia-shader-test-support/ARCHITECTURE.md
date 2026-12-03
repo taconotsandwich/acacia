@@ -1,0 +1,65 @@
+# acacia-shader-test-support
+
+Shared test helpers for `acacia-shader-aot`, the packages' `-shader-aot`
+crates and `acacia-acceptance`: corpus bake and emission assertions,
+cached shader libraries, a portable GPU and render fixtures.
+
+Package: `acacia-rendering`. Zone: dev.
+
+## Responsibilities
+
+- Gives every `-shader-aot` crate the same corpus checks, so each package
+  proves its shaders validate, bake for wgpu and Ash, and emit MSL and
+  SPIR-V with reflection.
+- Holds GPU fixture code that several test crates include by path.
+- Must stay out of the shipped runtime graph (see Invariants).
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs` | `shared_library`, `portable_gpu`, `shader_backend`, `loaded`, `texture`, `ResolveFeature`, `threadgroup_argument_count`, `set_names`, `variant_count` |
+| `corpus` | `assert_registries_bake!`, `assert_registries_emit!`, `assert_wgpu_library`, `assert_ash_library`, `artifact_directory`, JSON round-trip asserts |
+| `emission` | `find_reflection!` and `binding_at!` over an emission report |
+| `light_layout` | `LIGHT_RECORD_SIZE` and `light_declaring_sets`: every declared `GpuLight3D` matches the uploaded layout |
+| `reachability` | `reached_functions` from a WGSL entry point, and `SHADING_FUNCTIONS` |
+| `src/fixtures/` | Lighting, readback, capture and sky fixtures; not modules of this crate |
+
+## Key types
+
+- `ResolveFeature`: an empty `RenderFeature` that requests jitter, for
+  jittered-camera tests.
+
+## Invariants and decisions
+
+1. `shared_library` bakes once per backend and registry identity (crate
+   name, set slice address and length) per test process, because a
+   bake is the slow part of every shader test.
+2. The corpus macros take the `acacia-shader-aot` path as an argument, so
+   the expansion names the caller's own dependency.
+3. `src/fixtures/*.rs` are included with `#[path]` by the integration
+   tests of `acacia-rendering3d-shader-aot`,
+   `acacia-environment3d-shader-aot`, `acacia-post-shader-aot` and
+   `acacia-acceptance`, which supply the crates the fixtures use.
+4. `absent_from_shipped_runtime_graph` in `acacia-shader-aot` checks that
+   the crate is unreachable from `acacia-runtime` and
+   `acacia-engine-packages` over normal edges.
+
+## Dependencies
+
+- `acacia-shader-aot` and `acacia-shader-groups` to bake;
+  `acacia-shader` (`authoring`), `acacia-gpu` (`editor-backend`),
+  `acacia-gpu-test-support`, `acacia-rhi-wgpu`, `acacia-rhi-ash`,
+  `acacia-render`, `acacia-loader` and `acacia-ecs` for GPU fixtures.
+- Dependents (dev only): `acacia-shader-aot`, every package's
+  `-shader-aot` crate and `acacia-acceptance`.
+
+## Testing
+
+- `src/tests/mod.rs`: a selected fixture group validates and bakes for
+  both backends; its emission round-trips every artifact and reflection.
+- Step: `breadth.acacia-shader-test-support`.
+
+## Entry points
+
+None.

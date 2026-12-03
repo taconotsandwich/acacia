@@ -1,0 +1,150 @@
+# acacia-gpu
+
+The engine's GPU layer over `acacia-rhi`: it opens a device on a backend
+the build links, wraps RHI handles in shared objects with a wgpu-shaped
+API, and provides the ECS resources renderers share.
+
+Package: `acacia-rendering`. Zone: runtime.
+
+## Responsibilities
+
+- Links the native backend of each desktop target (`acacia-rhi-metal` on
+  macOS, `acacia-rhi-ash` on Linux and Windows) and `acacia-rhi-wgpu`
+  everywhere else or by feature; ranks adapters and opens the `GpuDevice`.
+- Owns the object API renderers record with (`Buffer`, `Texture`,
+  `CommandEncoder`, `RenderPass`, ...), which becomes RHI `CommandPacket`s
+  at submission.
+- Owns the shared GPU resources (stores, pools, `PipelineCache`, uploads,
+  surfaces, readback) and, with `compute`, script-facing compute shaders.
+- Compiles no shaders: a `ShaderModuleDescriptor` carries a compiled
+  `ShaderArtifactPackage`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `selection`, `adapter` | `GraphicsConfig`, `LinkedBackend`, `linked_backend`, adapter ranking and `SelectionDiagnostics`; the software-adapter policy read from `ACACIA_GPU_TEST_ADAPTER` |
+| `device` | `GpuDevice`: object creation, `write_buffer`, `submit`, `submit_ordered`, polling, `read_buffer`; completion tracking in `src/device/completion.rs` |
+| `api` | Shared RHI objects, descriptors, `CommandEncoder`, `RenderPass`, `ComputePass`, `ShaderArtifactPackage` |
+| `handle`, `buffer_store`, `texture_store`, `bind_group_store`, `shader_module_store`, `sampler_cache` | `GpuBufferId`, `GpuTextureId` and the other handle aliases; the ECS stores that own the objects behind them in a crate-private `SlotMap` |
+| `buffer_pool`, `texture_pool` | Reuse of released buffers and textures; `evict_stale` drops idle ones |
+| `pipeline_cache` | `PipelineCache`: shared bind group layouts, pipelines keyed by descriptor, the background compiler |
+| `frame_upload_batch`, `upload_snapshot`, `frame_slots`, `streamed_buffer` | CPU writes: one transfer packet per frame, uploads skipped when bytes match, per-frame copies of rewritten buffers |
+| `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |
+| `texture_exchange`, `shared_texture` | `TextureProducer` and `TextureConsumer` slots on one device; texture memory another process imports |
+| `readback`, `timestamp_query` | `ReadbackRegistry` and `read_texture_rgba8`; `TimestampQueryPool` |
+| `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `Tex2DRegistry`, `RenderTextureRegistry` and `GraphicsRuntimeInfo` |
+| `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`, `ComputeDispatchQueue`, `execute_compute_dispatches` |
+| `plugin` | `GpuPlugin` and `GpuComputePlugin` |
+| `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, exit teardown |
+
+## Key types
+
+- `GpuDevice`: a cloneable ECS resource over one `RhiDevice`. Clones share
+  the device, its latest submission, completion progress and device-lost
+  flag; `GpuDeviceId` is the same for every clone.
+- `Buffer`, `Texture` and the other `api` objects: clones share one RHI
+  handle, destroyed by `destroy` or the last drop. Equality is identity.
+- `CommandBuffer`: one `CommandPacket` plus the objects its commands
+  reference, held until `submit` has handed the packet to the backend.
+- `GraphicsConfig`: the backend preference, `AdapterSelection` and
+  `BackendRequirements` a device opens with.
+
+## Flow
+
+1. Opening: `GpuDevice::new_with_config` resolves `GraphicsConfig` to a
+   linked backend. It enumerates adapters and rejects those reporting
+   another `BackendId`, those `software_adapter_admits` refuses and those
+   whose capabilities miss the requirements. It ranks the rest by power
+   preference, device class and fact quality, then opens the first that
+   succeeds. Every attempt lands in `SelectionDiagnostics`; when none
+   opens the result is `GpuError::NoAdapter`.
+2. Submitting: a `CommandEncoder` records; `finish` gives a
+   `CommandBuffer`. `submit` sends one packet, `submit_ordered` several in
+   one `OrderedSubmission`. A frame marked by
+   `schedule_present_with_submission` presents in the first submission
+   that references its texture.
+3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts pooled objects
+   idle for three frames; `flush_frame_uploads_system` submits the
+   `FrameUploadBatch` in `Phase::Render`.
+4. Completion: `poll`, `wait_for` and `poll_wait` record progress; texture
+   exchange sampling starts one lazy `gpu-submission-completions` waiter.
+
+## Invariants and decisions
+
+1. A backend the build does not link is an error, not a fallback:
+   `GpuError::UnlinkedBackend`.
+2. `RhiError::DeviceLost` from any call sets the flag every clone reads
+   through `is_device_lost`; completion queries fail from then on.
+3. Pipelines compile on one process-wide `pipeline-compiler` thread shared
+   by every device, which bounds transient driver memory. A lookup inside
+   `PipelineCache::rendering` returns `GpuError::PipelineNotReady` until
+   the pipeline exists; `warmup` and `with_pipeline_waiting` wait instead.
+   On wasm32 compilation runs inline.
+4. A `PipelineCache` serves the first device it is used with and refuses
+   any other. Bind group layouts are shared by their sorted entries.
+5. A write to a buffer no submission uses lands in place in host-visible
+   memory; any other write is staged behind the frames still reading.
+   `FrameSlots` and `StreamedBuffer` hand each frame a copy the GPU is done
+   with. A backend that does not track buffer use reports every buffer
+   busy, so slots grow to their limit.
+6. `FrameUploadBatch` keeps each destination buffer alive until it
+   submits, and consumes its writes even when validation fails.
+7. Texture exchange: both sides submit to the device's one queue, so a
+   published frame is complete for any later sampling submission. A slot
+   is written again only once the frames sampled from it are done; an
+   exchange holds two or three slots (`MAX_TEXTURE_EXCHANGE_SLOTS`).
+8. `ReadbackRegistry::attach_texture` submits its copy before returning,
+   so the texture can be presented right after; only the wait runs on an
+   `acacia-gpu-readback` thread. Without threads the request fails.
+9. `GraphicsRuntimeInfo` holds no device or command handle: scripts
+   reading it cannot submit work.
+10. A surface in linear color space keeps an sRGB swapchain format; gamma
+    takes the same layout without sRGB.
+
+## Dependencies
+
+- `acacia-rhi` and one or two backends per target; `acacia-core`,
+  `acacia-ecs`, `acacia-app`; `acacia-profiler` with `profiler-tracy`.
+  External: `bytemuck`, `thiserror`, `pollster`; `web-time` and `web-sys`
+  on wasm32.
+- `dependency_contract` keeps `acacia-zone` from depending on it
+  (`zone_core_forbids`).
+- Dependents: about fifty crates, among them `acacia-render`,
+  `acacia-render3d`, `acacia-shader`, `acacia-material`, `acacia-ui`,
+  `acacia-runtime`, `acacia`, the `-shader-aot` and editor crates.
+
+## Features
+
+- `submit-validation` (default): turns on the backends' own
+  `submit-validation`.
+- `compute`: the compute modules and `GpuComputePlugin`; turned on by
+  `acacia-shader`, `acacia-runtime` and `acacia`.
+- `wgpu-alternative`: links `acacia-rhi-wgpu` beside the native backend so
+  `GraphicsConfig::backend` can pick either at run time. Inert where wgpu
+  is the only backend.
+- `wgpu`: also makes wgpu the default backend. Features unify across a
+  build, so `vulkan_video_leaves_acacia_gpu_on_the_native_backend` checks
+  that `acacia-video-vulkan` never turns it on.
+- `editor-backend`: `wgpu-alternative` plus `new_with_backend_factory`,
+  so editor renderers and their Play children select the same backend set.
+- `profiler-tracy`: spans around pipeline compilation and readiness.
+
+## Testing
+
+- `src/tests/`, a module per source module; a test backend in
+  `src/tests/support/`.
+- `tests/integration/main.rs` is the one integration binary, counting
+  allocations with `ThreadCountingAllocator`; `benches/gpu_hot_paths.rs`.
+- Steps: `breadth.acacia-gpu` (needs a GPU adapter); `gpu.texture-readback`,
+  `gpu.transfer-statistics`, `gpu.upload-copies`, `gpu.phase-gate` and
+  `gpu.stress` each run one integration module; `gpu.ordered-backend-recording`
+  runs `linked_backend_preserves_concurrently_recorded_packet_order` by
+  exact name; `gpu.acacia-gpu-library` runs the library tests with
+  `compute`.
+
+## Entry points
+
+- `GpuPlugin` (panics when no device opens; `GpuPlugin::try_build` returns
+  the error) and `GpuPlugin::insert_device` for a device the caller opened.
+- `GpuComputePlugin`, after `GpuPlugin`; `GpuDevice::new_with_config`.

@@ -1,0 +1,142 @@
+# acacia-rhi-ash
+
+The native Vulkan backend of the RHI: an `RhiBackendFactory` and an
+`RhiDevice` written directly on `ash` and `vk-mem`, the default GPU
+backend on Linux and Windows.
+
+Package: none. Zone: runtime.
+
+## Responsibilities
+
+- Implements the `acacia-rhi` contract on Vulkan: adapters, devices,
+  resources, shaders, pipelines, ordered submissions with automatic
+  barriers, readback, timestamps, swapchain presentation, and textures
+  shared with another process (Unix).
+- Owns the Vulkan shader ABI (`AshBackendAbi`): the `ASHA` encoding that
+  `acacia-shader-aot` writes into each SPIR-V artifact and the device
+  checks before it creates a module.
+- Lends its raw handles to Vulkan Video through `VulkanInterop`, and opens
+  an AV1 decode queue when the device has one.
+- Knows nothing of the engine's frame, render graph or ECS; `acacia-gpu`
+  selects it and drives it through the RHI traits only.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `abi` | `AshBackendAbi`, `VulkanTarget`, the per-entry `VulkanEntryPointExtension`; `src/abi/codec.rs` encodes and decodes the `ASHA` bytes, `src/abi/reflection.rs` holds `VulkanShaderReflection` |
+| `vulkan::factory`, `instance`, `adapter`, `features`, `limits`, `formats` | `AshBackendFactory`; the instance and its surface extensions; which physical devices are advertised and the `AdapterInfo` and capabilities projected from them; format probing |
+| `vulkan::device`, `device_setup`, `device_rhi` | `VulkanDevice` and its `DeviceOwner`: queue family, extensions, enabled features, object tables; the thin `RhiDevice` dispatch |
+| `vulkan::allocation`, `memory`, `resources`, `image`, `mappings` | VMA allocations placed by `MemoryIntent`, buffers, textures, views and samplers, RHI-to-Vulkan enum mappings |
+| `vulkan::staging`, `direct_writes`, `readback`, `transfer`, `transfer_layout` | The staging pool, host writes applied in place, buffer readback, copy recording and buffer-image layouts |
+| `vulkan::shaders`, `shader_reflection`, `shader_interfaces` | Module creation and the checks before it; the reflection baked into the ABI (`bake_ash_shader_reflection` with `authoring`) |
+| `vulkan::bindings`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Descriptor sets, pipeline layouts, compute and graphics pipelines and their validation against the reflection |
+| `vulkan::pipeline_cache`, `pipeline_feedback` | The on-disk Vulkan pipeline cache; creation-feedback rows for `ACACIA_PIPELINE_PROFILE` |
+| `vulkan::barriers` | Lowers an `AccessPlan` to barrier batches over tracked buffer ranges and image subresource layouts; presentation and shared-image ownership transfers |
+| `vulkan::recording`, `render`, `render_attachments`, `pass_state`, `queries`, `resolver` | Records one submission's transfer, compute and dynamic-rendering commands; query pools; the `ValidationResolver` over the device tables |
+| `vulkan::submission`, `submission_lifetime` | Submit, poll and wait; fences, command pools and the resources each in-flight submission retains |
+| `vulkan::surface`, `surface_config`, `surface_mappings`, `surface_platform`, `surface_submission`, `surface_types` | Platform surfaces, swapchains, frame acquisition and present semaphores |
+| `vulkan::sharing` | Textures exported and imported as opaque file descriptors |
+| `vulkan::interop`, `video_decode_queue` | `VulkanInterop`; choosing and opening the AV1 decode queue |
+
+## Key types
+
+- `AshBackendFactory`: creates the `VulkanInstance` once, lists adapters
+  and opens a `VulkanDevice` for an `AdapterRequest` after checking its
+  requirements against the adapter's capabilities.
+- `VulkanDevice`: the `RhiDevice`. It keeps one `Table` per object kind,
+  the submission state, the barrier state and the staging pool, and an
+  `Arc<DeviceOwner>` that holds the `ash::Device`, the VMA allocator,
+  the queue and the pipeline cache.
+- `AshBackendAbi`: target versions, per-entry bindings and constants, and
+  the `VulkanShaderReflection` (payload digest, required features,
+  bindings, sampling pairs, interfaces) the device trusts at load.
+- `VulkanInterop`: borrowed instance, device, physical device and queue
+  handles behind a retained `Arc<dyn RhiDevice>`; `with_render_queue`
+  and `with_video_queue` run under the device's submission gate.
+
+## Flow
+
+A submission runs under `api_gate`. With `submit-validation` it is
+validated first; completed submissions are reaped; `collect_access_plan`
+builds the plan and render-pass hazards are rejected; host-visible
+buffers no submission still uses take their writes in place. The
+barrier state is lowered on a copy, `record_submission` records one
+primary command buffer, and `vkQueueSubmit` signals a fresh fence. Only
+then is the barrier state committed and the submission queued with every
+resource it touched. `poll` retires signalled fences in order and
+recycles their staging buffers; `PollMode::WaitFor` waits on the fence
+with no lock held, then saves the pipeline cache.
+
+## Invariants and decisions
+
+1. One queue family with graphics and compute, one queue. Every
+   submission, present, interop queue use and object creation but
+   pipelines (which take the pipeline-cache lock) runs under `api_gate`,
+   so barrier state commits in the order the queue runs submissions. A
+   decode family shared with rendering reuses that queue.
+2. Every native object holds an `Arc<DeviceOwner>`, and every in-flight
+   submission retains the objects it records, so `destroy` only removes
+   a table entry. `VulkanDevice` waits idle on drop; `DeviceOwner` drops
+   VMA before `vkDestroyDevice`.
+3. Advertised adapters offer Vulkan 1.1 or later, dynamic rendering and
+   separate depth/stencil layouts; the instance asks for at most 1.2 and
+   enables no layers. Others are not listed.
+4. A shader is refused unless it is a Vulkan SPIR-V artifact with
+   nonzero digests, an `ASHA` ABI of the expected version and interface
+   digest, a target inside the device's API and SPIR-V range, only
+   capabilities the device enabled, and a payload whose SHA-256 matches
+   the baked reflection. Reflection is baked offline, so the runtime
+   links no `naga`.
+5. What the backend does not implement is `RhiError::Unsupported`, never
+   ignored: render and compute pass timestamp writes and occlusion
+   queries.
+6. The pipeline cache is keyed by vendor, device, driver, cache UUID, OS
+   and architecture through `DiskPipelineCache`, loaded only when its
+   header matches, and saved after 16 creations or two seconds.
+7. Memory types are chosen by `MemoryIntent`, falling to the next type
+   when a heap is full; a normalized out-of-memory that is really a lost
+   device reports `ERROR_DEVICE_LOST`.
+
+## Dependencies
+
+- `acacia-rhi` (the contract), `acacia-core`, `acacia-paths` (pipeline
+  cache files), `acacia-vulkan-host` and
+  `acacia-vulkan-video-capabilities`; `ash`, `vk-mem`, `spirv`, `sha2`,
+  `postcard`, `serde`, `raw-window-handle`; `naga` with `authoring`.
+- Must not depend on another RHI backend: `validate_release_graph` in
+  `acacia-build` rejects a release graph with a second backend crate.
+- Dependents: `acacia-gpu` (Linux and Windows:
+  `crates/acacia-gpu/src/selection.rs`, `GpuDevice::vulkan_interop`),
+  `acacia-video-vulkan` (`VulkanInterop`), `acacia-shader-aot` and
+  `acacia-shader-test-support` (`authoring`).
+
+## Features
+
+- `submit-validation` (default): runs `OrderedSubmission::validate`
+  before lowering. `acacia-gpu` forwards its own `submit-validation`.
+- `authoring`: `encode_ash_backend_abi`, `bake_ash_shader_reflection`
+  and SPIR-V interface reflection over `naga`, for the shader compiler. A
+  tooling feature under `edge-feature-purity`, and refused in release
+  graphs by `validate_release_graph`.
+
+## Testing
+
+- Unit tests under `src/tests/`, one module per backend module. The
+  `live_device` gate skips without a Vulkan loader or device unless
+  `ACACIA_REQUIRE_GPU=1`; `memory_fixtures` hold discrete, integrated,
+  CPU and small-BAR memory layouts; the presentation tests open an Xlib
+  window through `libloading` on Linux; `src/tests/abi/codec` covers the
+  `ASHA` format.
+- Steps: `breadth.acacia-rhi-ash`; `gpu.rhi-ash-library` runs the
+  library tests on a Linux x86-64 GPU host. `SOURCE_HOSTS` in
+  `crates/acacia-dev-catalog/src/gpu_sources.rs` pins the interop tests
+  to that host.
+
+## Entry points
+
+- `AshBackendFactory`, registered as the `ash` backend in
+  `crates/acacia-gpu/src/selection.rs`.
+- `VulkanInterop::from_rhi`, for `acacia-video-vulkan`.
+- `decode_ash_backend_abi`, and with `authoring`
+  `encode_ash_backend_abi` and `bake_ash_shader_reflection`.
