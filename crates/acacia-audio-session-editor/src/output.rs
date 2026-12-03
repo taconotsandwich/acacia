@@ -144,3 +144,7 @@ pub fn load_single_clip(
     let bank = state.banks().create(bank_name).map_err(|error| error.to_string())?;
     load_clip_into_bank(state, bank, asset, file, load_type, max_frames)
 }
+
+#[cfg(test)]
+#[path = "tests/output.rs"]
+mod tests;

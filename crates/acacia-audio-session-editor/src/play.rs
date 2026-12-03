@@ -140,3 +140,7 @@ fn install(app: &mut App, project_root: &Path) {
         Ok(())
     });
 }
+
+#[cfg(test)]
+#[path = "tests/play.rs"]
+mod tests;
