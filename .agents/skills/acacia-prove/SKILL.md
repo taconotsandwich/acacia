@@ -113,9 +113,10 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    update the line and column). It leaves out each entry of its packages
    and prints `==> No test can catch it (<reason>), left out: <mutant>`.
    There is no `#[mutants::skip]`.
-3. **Snapshot.** The source is copied to a disposable snapshot with its
-   own target, and cargo-mutants runs there with `--in-place --config
-   mutants.toml --output <output>`.
+3. **Snapshot.** The tracked source is copied to a disposable snapshot
+   with its own target, and cargo-mutants runs there with `--in-place
+   --config mutants.toml --output <output>`, with the same pinned
+   `local/` tools on PATH as `just check`.
 4. **Host files**, every scope but `render`, which mutates its two fixed
    files. A `cargo check --locked --all-targets` of the scoped
    packages in the snapshot lists every source file this host compiles.

@@ -1,6 +1,6 @@
 # Run kani and miri as verifier steps; mutants accepts diff, package, render and sweep scopes.
 [group("quality")]
-prove +args:
+prove +args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} prove "$0" "$@"; done
@@ -19,6 +19,11 @@ prove +args:
         for tier in {{cross-tiers}}; do set -- "$@" --skip-tier "$tier"; done
         exec just check {{host-tiers}} "$@" --step "$step"
         ;;
-    mutants) exec cargo run --quiet -p acacia-dev-check --locked -- mutants --host-tiers "{{host-tiers}}" --cross-tiers "{{cross-tiers}}" "$@" ;;
+    mutants)
+        # cargo-mutants builds and tests with the tools `just check` has.
+        . {{ quote(justfile_directory() / ".config/just/local-env") }}
+        acacia_local_env {{ quote(justfile_directory()) }}
+        exec cargo run --quiet -p acacia-dev-check --locked -- mutants --host-tiers "{{host-tiers}}" --cross-tiers "{{cross-tiers}}" "$@"
+        ;;
     *) usage ;;
     esac
