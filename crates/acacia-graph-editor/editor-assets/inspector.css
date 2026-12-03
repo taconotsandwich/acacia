@@ -6,8 +6,14 @@
     display: block;
 }
 
+.note {
+    color: var(--text-2, #a8a5b2);
+}
+
 .heading {
     margin-top: 8px;
+    color: var(--text-2, #a8a5b2);
+    font-weight: 700;
 }
 
 .lines {
@@ -20,5 +26,10 @@
     background-color: transparent;
     color: inherit;
     border-width: 0;
+    border-radius: var(--r-xs, 2px);
     padding: 1px 4px;
+}
+
+.line:hover {
+    background-color: var(--bg-hover, #282a35);
 }

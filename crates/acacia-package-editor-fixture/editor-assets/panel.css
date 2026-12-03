@@ -1,3 +1,5 @@
 .fixture-panel {
     padding: 4px;
+    background-color: var(--bg-panel, #1a1b22);
+    color: var(--text, #ececf2);
 }

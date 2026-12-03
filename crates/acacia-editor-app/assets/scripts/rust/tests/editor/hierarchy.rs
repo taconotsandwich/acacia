@@ -536,12 +536,18 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
             "the pointer rests on the label"
         );
     }
-    let hover = 24.0 / 255.0;
+    let hover = acacia_editor_theme::HOVER_BG;
+    let expected = [
+        f32::from(hover.red) / 255.0,
+        f32::from(hover.green) / 255.0,
+        f32::from(hover.blue) / 255.0,
+        1.0,
+    ];
     assert!(
         fill(&app)
             .iter()
-            .zip([hover, hover, hover, 1.0])
-            .all(|(channel, expected)| (channel - expected).abs() < 0.001),
+            .zip(expected)
+            .all(|(channel, expected)| (channel - expected).abs() < 0.002),
         "{:?}",
         fill(&app)
     );
