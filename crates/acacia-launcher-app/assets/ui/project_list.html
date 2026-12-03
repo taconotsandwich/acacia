@@ -1,7 +1,7 @@
 <html><head><link rel="ui-component" href="tooltip.html"></head><body>
 <template name="project-card">
   <div id="project-row" class="project-row" data-item-key="$key">
-    <div id="section-header" class="section-header" data-bind-visible="$item.header"><label data-bind-text="$item.title"></label></div>
+    <div id="section-header" class="section-header" context-menu="none" data-bind-visible="$item.header"><label data-bind-text="$item.title"></label></div>
     <button id="project-card" class="project-card" data-bind-class="$item.class" data-action="project-select" data-bind-visible="$item.project" focusable="false">
       <div id="card-body" class="card-body" data-bind-class="$item.validity">
         <div id="status-dot" class="status-dot" data-bind-class="$item.dot"></div>

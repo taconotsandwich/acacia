@@ -495,3 +495,32 @@ fn a_start_this_launcher_began_can_be_stopped_until_it_opens() {
     controller.refresh();
     assert!(controller.opening(&path).is_none());
 }
+
+#[test]
+fn relocate_replaces_a_missing_project_and_keeps_it_on_invalid_destination() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let (mut controller, old_path) = with_project(root.path(), "moved-game");
+    let new_path = outside.path().join("moved-game");
+    std::fs::rename(&old_path, &new_path).unwrap();
+    controller.refresh();
+    assert!(controller.projects().iter().any(|p| p.path == old_path && p.missing));
+
+    // An invalid destination (non-project directory) leaves the missing entry alone.
+    let bad = outside.path().join("not-a-project");
+    std::fs::create_dir(&bad).unwrap();
+    assert!(controller.relocate(&old_path, bad).is_err());
+    assert!(controller.projects().iter().any(|p| p.path == old_path && p.missing));
+
+    // A valid destination replaces the missing entry and becomes the selection.
+    let located = controller.relocate(&old_path, new_path.clone()).unwrap();
+    assert_eq!(located.path, new_path);
+    assert!(!controller.projects().iter().any(|p| p.path == old_path));
+    assert!(controller.projects().iter().any(|p| p.path == new_path && !p.missing));
+    assert_eq!(controller.selection().unwrap().path, new_path);
+
+    // Relocating onto the same path keeps the project registered.
+    let kept = controller.relocate(&new_path, new_path.clone()).unwrap();
+    assert_eq!(kept.path, new_path);
+    assert!(controller.projects().iter().any(|p| p.path == new_path));
+}

@@ -21,12 +21,13 @@ pub enum Tab {
     Settings,
 }
 
-/// What the folder picker chooses a folder for: the projects folder, or a
-/// project to import into the list.
-#[derive(Clone, Copy)]
+/// What the folder picker chooses a folder for: the projects folder, a project
+/// to import into the list, or a replacement folder for a missing project.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FolderTarget {
     Root,
     Import,
+    Relocate(PathBuf),
 }
 
 /// The project the delete dialog asks about, what it asks, and which
@@ -370,11 +371,22 @@ impl LauncherState {
                 // Slint rescans after an add, failed or not.
                 self.refresh_window();
             }
+            (FolderTarget::Relocate(old), Some(path)) => {
+                self.status = match self.controller.relocate(&old, path.clone()) {
+                    Ok(project) => format!("Located {}", project.name),
+                    Err(error) => {
+                        self.tell(notices::import_failed(&path, &error));
+                        format!("Locate failed: {error}")
+                    }
+                };
+                self.refresh_window();
+            }
             (FolderTarget::Root, None) => {
                 self.refresh_window();
                 self.status = "Project root browse canceled".into();
             }
             (FolderTarget::Import, None) => self.status = "Import canceled".into(),
+            (FolderTarget::Relocate(_), None) => self.status = "Locate canceled".into(),
         }
     }
 }

@@ -4,6 +4,7 @@ use std::{fs, path::PathBuf};
 
 use acacia_launcher::presentation::list::ProjectSort;
 use acacia_launcher_ui::state::FolderTarget;
+use acacia_window::{WindowCommand, WindowMenus};
 
 use super::*;
 use crate::parity::create;
@@ -262,4 +263,120 @@ fn import_lists_and_selects_the_picked_project() {
     assert!(status.starts_with("Imported first"), "{status}");
     assert!(listed(&fixture, moved.to_str().unwrap()));
     assert_eq!(fixture.state().controller.selection().unwrap().path, moved);
+}
+
+#[test]
+fn double_clicking_a_project_card_opens_the_project() {
+    let mut fixture = Fixture::new();
+    let first = create(&mut fixture, "first");
+    let second = create(&mut fixture, "second");
+    // Second is currently selected; double-clicking first selects and opens it.
+    let card = fixture.item("projects", first.to_str().unwrap(), "project-card");
+    fixture.double_click(card);
+    assert_eq!(fixture.state().controller.selection().unwrap().path, first);
+    assert!(fixture.state().controller.opening(&first).is_some());
+    assert!(fixture.state().controller.opening(&second).is_none());
+}
+
+#[test]
+fn right_clicking_a_project_card_opens_the_context_menu_and_ignores_headers() {
+    let mut fixture = Fixture::new();
+    let first = create(&mut fixture, "first");
+    let _second = create(&mut fixture, "second");
+
+    // Secondary-clicking a section header keeps the press and opens no menu.
+    fixture.secondary(fixture.item("projects", "header:Recent", "section-header"));
+    assert!(!fixture.popup_open("project-menu"));
+
+    // Secondary-clicking a project card selects it and opens the context menu.
+    fixture.secondary(fixture.item("projects", first.to_str().unwrap(), "project-card"));
+    assert_eq!(fixture.state().controller.selection().unwrap().path, first);
+    assert!(fixture.popup_open("project-menu"));
+
+    // Copy Path puts the project path on the clipboard and closes the menu.
+    fixture.app.world.resource_mut::<WindowCommands>().queue.clear();
+    fixture.click(fixture.element("copy-path"));
+    assert!(!fixture.popup_open("project-menu"));
+    let copied = fixture
+        .app
+        .world
+        .resource::<WindowCommands>()
+        .queue
+        .iter()
+        .find_map(|command| match command {
+            WindowCommand::WriteClipboardText { text, .. } => Some(text.clone()),
+            _ => None,
+        });
+    assert_eq!(copied.as_deref(), Some(first.to_str().unwrap()));
+}
+
+#[test]
+fn native_context_menu_routes_copy_path_from_window_menus() {
+    let mut fixture = Fixture::new();
+    let first = create(&mut fixture, "first");
+    let _second = create(&mut fixture, "second");
+    fixture.app.world.resource_mut::<WindowMenus>().set_native(true);
+    fixture.settle();
+
+    fixture.secondary(fixture.item("projects", first.to_str().unwrap(), "project-card"));
+    assert!(!fixture.popup_open("project-menu"));
+    let request = fixture
+        .app
+        .world
+        .resource_mut::<WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    assert_eq!(request.menu.id, "project-menu");
+    assert!(request.menu.item("copy-path").unwrap().enabled);
+
+    fixture.app.world.resource_mut::<WindowCommands>().queue.clear();
+    assert!(fixture.app.world.resource_mut::<WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(Some("copy-path".into())),
+    ));
+    fixture.settle();
+    let copied = fixture
+        .app
+        .world
+        .resource::<WindowCommands>()
+        .queue
+        .iter()
+        .find_map(|command| match command {
+            WindowCommand::WriteClipboardText { text, .. } => Some(text.clone()),
+            _ => None,
+        });
+    assert_eq!(copied.as_deref(), Some(first.to_str().unwrap()));
+}
+
+#[test]
+fn locating_a_missing_project_replaces_its_entry_when_picked() {
+    let mut fixture = Fixture::new();
+    let old = create(&mut fixture, "lost");
+    let outside = fixture.directory.path().join("outside");
+    fs::create_dir(&outside).unwrap();
+    let moved = outside.join("lost");
+    fs::rename(&old, &moved).unwrap();
+    fixture.refocus();
+
+    let locate = fixture.element("locate-missing");
+    assert!(fixture.shows(locate));
+    fixture.click(locate);
+    assert_eq!(
+        fixture.state().folder_request,
+        Some(FolderTarget::Relocate(old.clone()))
+    );
+
+    let state = &mut *fixture.app.world.resource_mut::<LauncherState>();
+    state.folder_request = None;
+    state.folder_result(FolderTarget::Relocate(old.clone()), Some(moved.clone()));
+    fixture.settle();
+    let status = fixture.state().status.clone();
+    assert!(status.starts_with("Located lost"), "{status}");
+    assert!(!listed(&fixture, old.to_str().unwrap()));
+    assert!(listed(&fixture, moved.to_str().unwrap()));
+    assert_eq!(fixture.state().controller.selection().unwrap().path, moved);
+    assert!(!fixture.shows(fixture.element("locate-missing")));
+    assert!(fixture.shows(fixture.element("open-editor")));
 }

@@ -7,6 +7,7 @@ label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: elli
 button { padding: 0; border-width: 0; background-color: transparent; color: var(--text); }
 .bar { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; height: 28px; gap: 6px; padding: 0 10px; background-color: var(--bg-header); border-width: 0; }
 .bar.soft { background-color: var(--bg-panel); border-width: 0; }
+#project-actions { padding: 0 8px; gap: 4px; }
 .top-bar { height: 36px; padding: 0 12px; gap: 10px; background-color: var(--bg-header); }
 .brand-lockup { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 7px; }
 .brand-tile { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 5px; background-color: var(--accent); background-image: var(--accent-gradient); box-shadow: var(--shadow-1); }
@@ -106,7 +107,7 @@ button { padding: 0; border-width: 0; background-color: transparent; color: var(
 .settings-note { height: 14px; flex-shrink: 0; margin-left: 136px; font-size: 10px; color: var(--text-3); }
 .settings-note.warn { color: var(--warn); }
 .action-reason { flex-shrink: 0; margin: 4px 10px 0; padding: 5px 8px; border-radius: var(--r-sm); background-color: var(--warn-surface); line-height: 14px; color: var(--warn); white-space: pre-wrap; overflow-wrap: anywhere; border-width: 0; }
-.menu { display: flex; flex-direction: column; width: 160px; padding: 4px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); }
+.menu { display: flex; flex-direction: column; width: 176px; padding: 4px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); }
 .menu-item { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; height: 24px; padding: 0 8px; border-radius: var(--r-sm); font-size: 12px; pointer-events: auto; }
 .menu-item > * { pointer-events: none; }
 .menu-item:hover { background-color: var(--bg-hover); }

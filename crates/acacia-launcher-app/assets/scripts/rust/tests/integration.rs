@@ -36,7 +36,8 @@ use acacia_loader::{
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames, WindowState, Windows,
+    PRIMARY_WINDOW_ID, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames, WindowMenus, WindowState,
+    Windows,
 };
 use {
     acacia_ui::UiPlugin,
@@ -94,11 +95,14 @@ impl Fixture {
         app.add_resource(Windows::from_primary(primary.clone()));
         app.add_resource(primary);
         app.add_resource(WindowCommands::default());
+        app.add_resource(WindowMenus::default());
         app.add_resource(WindowInputFrames::default());
         app.add_resource(acacia_input::InputResource::new());
         app.add_resource(LauncherState::new(controller, template_presets().unwrap(), engine));
         NativeScriptHost::expose_resource::<WindowInputFrames>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();
+        NativeScriptHost::expose_resource::<WindowMenus>(&mut app).unwrap();
+        NativeScriptHost::expose_resource::<Windows>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<LauncherState>(&mut app).unwrap();
         NativeScriptHost::wire(&mut app).unwrap();
         PendingScriptFields::register(&mut app.world);
@@ -252,6 +256,38 @@ impl Fixture {
         }
         self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         self.settle();
+    }
+
+    fn double_click(&mut self, element: acacia_ui_api::UiElementId) {
+        let point = self.center(element);
+        for buttons in [&["LeftButton"][..], &[][..], &["LeftButton"][..], &[][..]] {
+            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            frames.begin_frame();
+            frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
+            self.app.update();
+        }
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    fn secondary(&mut self, element: acacia_ui_api::UiElementId) {
+        let point = self.center(element);
+        for buttons in [&["RightButton"][..], &[][..]] {
+            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            frames.begin_frame();
+            frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
+            self.app.update();
+        }
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    fn popup_open(&self, id: &str) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        document
+            .resolve(self.element(id))
+            .is_ok_and(|node| document.view().is_open_popup(node))
     }
 
     /// Press `key` and let it go with `held` down around it, in one frame, as

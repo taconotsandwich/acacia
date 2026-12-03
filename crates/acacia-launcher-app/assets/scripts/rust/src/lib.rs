@@ -3,18 +3,25 @@
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowMenus, Windows};
 
 mod commands;
 mod keys;
 mod menu;
 pub mod state;
 mod view;
+use menu::PopupRequest;
 use state::LauncherState;
 
 #[script(access(
-    resource_read(UiPresentationSnapshot),
-    resource_write(LauncherState, UiPresentationCommands, WindowInputFrames, WindowCommands),
+    resource_read(UiPresentationSnapshot, Windows),
+    resource_write(
+        LauncherState,
+        UiPresentationCommands,
+        WindowInputFrames,
+        WindowCommands,
+        WindowMenus
+    ),
     event_read(UiActionEvent)
 ))]
 #[derive(Clone, Default)]
@@ -48,12 +55,24 @@ impl Update for LauncherShell {
         }) else {
             return;
         };
-        let (presses, window_focused) = cx
+        let scale = cx
+            .resource::<Windows>()
+            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID).map(|window| window.scale_factor))
+            .unwrap_or(1.0);
+        let (presses, window_focused, pointer) = cx
             .resource::<WindowInputFrames>()
             .and_then(|frames| {
                 let frame = frames.get(PRIMARY_WINDOW_ID)?;
-                Some((frame.key_presses().to_vec(), Some(frame.focused())))
+                let pointer = frame
+                    .cursor_position()
+                    .map(|point| [point[0] as f64 / scale, point[1] as f64 / scale])
+                    .unwrap_or([0.0, 0.0]);
+                Some((frame.key_presses().to_vec(), Some(frame.focused()), pointer))
             })
+            .unwrap_or_else(|| (Vec::new(), None, [0.0, 0.0]));
+        let native_results = cx
+            .resource_mut::<WindowMenus>()
+            .map(|mut menus| menus.take_context_results(PRIMARY_WINDOW_ID))
             .unwrap_or_default();
         let events: Vec<_> = cx
             .events::<UiActionEvent>()
@@ -74,15 +93,27 @@ impl Update for LauncherShell {
         for event in events {
             self.last_action = event.sequence();
             self.keys.follow(&mut state, &event);
-            self.menu.follow(&event);
+            self.menu.follow(&event, &mut state);
             commands::dispatch(&mut state, &event);
         }
+        let popup_request = self.menu.finish_batch(&mut state, native_results);
         self.keys.press(&mut state, &presses, focused);
         let clipboard = state.clipboard.take();
         let view = (self.document != Some(document) || self.revision != state.revision)
             .then(|| view::View::from_state(&state));
         self.revision = state.revision;
         drop(state);
+        match popup_request {
+            PopupRequest::None => {}
+            PopupRequest::CloseAuthored => self.menu.close_authored(),
+            PopupRequest::NativeOrAuthored { target_path, menu } => {
+                if let Some(mut menus) = cx.resource_mut::<WindowMenus>()
+                    && let Some(id) = menus.open_context(PRIMARY_WINDOW_ID, pointer, menu, false)
+                {
+                    self.menu.opened_native(id, target_path);
+                }
+            }
+        }
         if let Some(text) = clipboard {
             copy(cx, text);
         }

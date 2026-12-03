@@ -15,7 +15,8 @@ use crate::launch::progress::{OpeningOutcome, OpeningProgress};
 use crate::launch::watch::{EditorProcess, Followed, follow_start, wait_exit};
 use crate::launch::{Launch, launch_project, log_path};
 use crate::project::{
-    ProjectInfo, register_project, reveal_project, scan_projects_with_editor_manifest, set_project_root,
+    ProjectInfo, expand_user_path, register_project, reveal_project, scan_projects_with_editor_manifest,
+    set_project_root,
 };
 use crate::sessions::{clean_inactive_sessions, delete_project, editor_running, unregister_project};
 use crate::store::{LauncherStore, Trash};
@@ -213,6 +214,23 @@ impl LauncherController {
     /// Add the project at `path` to the list and select it.
     pub fn register(&mut self, path: PathBuf) -> Result<ProjectInfo, LauncherError> {
         let project = register_project(&self.store, &mut self.config, path)?;
+        self.selected = Some(project.path.clone());
+        self.refresh();
+        Ok(project)
+    }
+
+    /// Replace a missing or moved entry at `old_path` with `new_path` and
+    /// select it. Validates `new_path` before dropping `old_path` so an
+    /// invalid pick leaves the existing entry in the list.
+    pub fn relocate(&mut self, old_path: &Path, new_path: PathBuf) -> Result<ProjectInfo, LauncherError> {
+        let old_path = expand_user_path(old_path)?;
+        if editor_running(&self.store, &self.config, &old_path)? {
+            return Err(LauncherError::ProjectInUse(old_path.display().to_string()));
+        }
+        let project = register_project(&self.store, &mut self.config, new_path)?;
+        if project.path != old_path {
+            unregister_project(&self.store, &mut self.config, &old_path)?;
+        }
         self.selected = Some(project.path.clone());
         self.refresh();
         Ok(project)

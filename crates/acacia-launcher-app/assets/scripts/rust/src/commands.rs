@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use acacia_launcher::presentation::notices::{Notice, NoticeAction};
 use acacia_launcher::presentation::{ProjectOpen, movable_to_trash, removable_from_list};
 use acacia_launcher::project::{ProjectInfo, reveal_project};
-use acacia_ui_api::{UiActionId, UiActionPayloadData, UiPropertyId, UiValueData};
+use acacia_ui_api::{
+    UiActionId, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId, UiValueData,
+};
 use acacia_ui_script::{UiActionEvent, arena_str};
 
 use crate::state::{DeleteRequest, FolderTarget, LauncherState, Tab};
@@ -31,6 +33,8 @@ const COMMANDS: &[&str] = &[
     "dismiss-opening",
     "show-log",
     "reveal",
+    "copy-path",
+    "locate-project",
     "remove-project",
     "trash-project",
     "project-select",
@@ -40,6 +44,27 @@ const COMMANDS: &[&str] = &[
 
 /// Apply one UI action, a command or an edited field, to `state`.
 pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
+    if event.authored_id() != "section-header"
+        && event.what() == (UiEventId::Click, UiEventPhase::End)
+        && matches!(
+            event.payload(),
+            Some(UiActionPayloadData::Pointer(pointer))
+                if pointer.button == UiPointerButton::Primary
+                    && pointer.click_count >= 2
+                    && pointer.click_count.is_multiple_of(2)
+        )
+        && let Some(key) = event.item_text_key().filter(|key| !key.starts_with("header:"))
+    {
+        state.select(key);
+        if state
+            .controller
+            .selection()
+            .is_some_and(|project| !project.missing && project.valid && !state.editor_busy(&project.path))
+        {
+            run(state, "open-editor", None);
+        }
+        return;
+    }
     match event.payload() {
         Some(UiActionPayloadData::Command(command)) => {
             if let Some(name) = COMMANDS
@@ -203,6 +228,19 @@ pub(crate) fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
                 Err(error) => format!("Reveal failed: {error}"),
             };
             state.refresh_window();
+        }
+        "copy-path" => {
+            if let Some(project) = state.controller.selection() {
+                state.clipboard = Some(project.path.display().to_string());
+                state.status = "Copied project path".into();
+            }
+        }
+        "locate-project" => {
+            if let Some(project) = state.controller.selection().filter(|project| project.missing) {
+                let old = project.path.clone();
+                state.request_folder(FolderTarget::Relocate(old));
+                state.present_projects();
+            }
         }
         // The open dialog answers for the project it names. Neither removal
         // goes ahead while an editor has the project.
