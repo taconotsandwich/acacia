@@ -11,11 +11,16 @@ hold the detail; the index at the end says when to read each one.
   and their tiers, `ci/` runs the shared local CI.
 - `containers/` holds the container entry points, `containers/fedora/run`
   among them.
+- `ARCHITECTURE.md` at the root and in every crate maps the code. The root
+  file covers what spans crates; each crate's file covers that crate.
 
 ## Working
 
 - Work in your own worktree under `worktree/`, on your own branch. Other
   agents work in parallel in theirs.
+- Read a crate's `ARCHITECTURE.md` before editing the crate. Update it in
+  the same commit when the crate's responsibilities, invariants,
+  dependencies, features or entry points change.
 - Build and check by platform, only through the repo's entry points:
   - **Light runs build bare metal on every platform:** single-crate
     builds, narrow engine-profile or package-scoped builds (never `full`
@@ -38,7 +43,7 @@ hold the detail; the index at the end says when to read each one.
 - No forwarding modules, glob re-exports or `#[allow(unused_imports)]`. A
   move rewrites every caller. Tests move with the code they test.
 - No relaxed asserts, retries or skipped tests.
-- No new CI steps and no docs unless asked.
+- No new CI steps. No docs unless asked, except `ARCHITECTURE.md`.
 - JavaScript tooling uses npm and node.
 
 ## Sharing the CI
@@ -67,7 +72,8 @@ and why; tool skills say how to run a tool and read its result.
 ### Workflow
 
 - Before editing code, planning a refactor or crate split, touching Cargo
-  manifests, or committing: read `.agents/skills/acacia-change/SKILL.md`.
+  manifests, writing or updating an `ARCHITECTURE.md`, or committing: read
+  `.agents/skills/acacia-change/SKILL.md`.
 - Before adding, renaming or reviewing a public Rust, C# or C ABI name, or
   designing a system's API: read `.agents/skills/acacia-api/SKILL.md`.
 - Before committing, after rebasing, or when asked whether a change passes:
