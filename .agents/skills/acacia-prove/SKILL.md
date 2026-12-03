@@ -140,7 +140,11 @@ Every scope ends with:
 
 - The score is caught over caught plus missed plus timeout. Unviable
   mutants (they don't build) don't count. A run with no mutants, or none
-  that built, is an error.
+  that built, is an error, except a `diff` whose changed lines hold no
+  mutant (tests, comments, left-out files): it prints
+  `==> No mutants in the changed lines.` and passes. A run moves the last
+  report aside to `mutants.out.old` first, so it never reads it as its
+  own.
 - **Missed:** no test noticed that change. `missed.txt` lists each with
   its file, line and replacement.
 - **Timeout:** the tests ran over the timeout; it counts against the

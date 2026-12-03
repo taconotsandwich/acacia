@@ -165,6 +165,7 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger
             baseline: None,
             environment: &BTreeMap::new(),
             equivalent: &equivalent,
+            may_find_none: true,
         },
     )
 }
@@ -188,6 +189,7 @@ fn run_sweep(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -
             baseline: None,
             environment: &BTreeMap::new(),
             equivalent: &equivalent,
+            may_find_none: false,
         },
     )
 }
@@ -216,6 +218,7 @@ fn run_package(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry])
             baseline: Some(baseline),
             environment: &environment,
             equivalent: &equivalent,
+            may_find_none: false,
         },
     )
 }
@@ -257,6 +260,9 @@ struct ScopeRun<'a> {
     baseline: Option<Duration>,
     environment: &'a BTreeMap<String, String>,
     equivalent: &'a [&'a ledger::Entry],
+    /// A diff may change only lines that hold no mutant, and then passes. A
+    /// package or sweep that finds none tests nothing, and fails.
+    may_find_none: bool,
 }
 
 fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
@@ -300,6 +306,17 @@ fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
     let completed = status.success() || status.code() == Some(2);
     snapshot.finish(completed)?;
     if completed {
+        // cargo-mutants writes no report when it finds nothing to test.
+        if status.success() && !run.output.join("mutants.out/outcomes.json").is_file() {
+            if run.may_find_none {
+                println!("==> No mutants in the changed lines.");
+                return Ok(());
+            }
+            return Err(format!(
+                "cargo mutants found no mutants to test in {}; an empty scope means the gate is inert",
+                run.package_names.join(", ")
+            ));
+        }
         gate::print_summary(run.output)?;
     }
     if status.success() {
@@ -352,6 +369,7 @@ fn configure_mutants(
     command
         .args(["--in-place", "--config", "mutants.toml", "--output"])
         .arg(output);
+    retire_report(output)?;
     Ok(snapshot)
 }
 
@@ -376,6 +394,21 @@ fn enforce_mutation_score(output: &Path) -> Result<(), String> {
         outcomes.caught, outcomes.missed, outcomes.unviable, outcomes.total_mutants
     );
     Ok(())
+}
+
+/// Move the last run's report aside, as cargo-mutants does when it writes a
+/// new one: a run that finds nothing to test writes none, and must not be
+/// read as the last run's.
+fn retire_report(output: &Path) -> Result<(), String> {
+    let report = output.join("mutants.out");
+    if !report.exists() {
+        return Ok(());
+    }
+    let old = output.join("mutants.out.old");
+    if old.exists() {
+        std::fs::remove_dir_all(&old).map_err(|err| format!("remove {}: {err}", old.display()))?;
+    }
+    std::fs::rename(&report, &old).map_err(|err| format!("move {} aside: {err}", report.display()))
 }
 
 fn package_usage() -> String {

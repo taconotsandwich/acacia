@@ -109,13 +109,26 @@ for arg in "$@"; do
 done
 printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
 pwd -P > "$MUTATION_CALLER/source-path"
+output=
 while [ "$#" -gt 0 ]; do
     if [ "$1" = --in-diff ]; then
         printf '%s' "$2" > "$MUTATION_CALLER/diff-path"
         /bin/cat "$2" > "$MUTATION_CALLER/received.diff"
     fi
+    if [ "$1" = --output ]; then
+        output=$2
+    fi
     shift
 done
+if [ -f "$MUTATION_CALLER/no-mutants" ]; then
+    exit 0
+fi
+if [ -f "$MUTATION_CALLER/outcomes.json" ]; then
+    /bin/mkdir -p "$output/mutants.out"
+    /bin/cp "$MUTATION_CALLER/outcomes.json" "$output/mutants.out/outcomes.json"
+    printf '%s\n' "$MUTATION_MISSED" > "$output/mutants.out/missed.txt"
+    exit 2
+fi
 exit 7
 "#,
     )
@@ -153,6 +166,7 @@ esac
         .env("MUTATION_CALLER", root.canonicalize().unwrap())
         .env("MUTATION_PLAN", plan)
         .env("MUTATION_CHECK_STATUS", baseline_status.to_string())
+        .env("MUTATION_MISSED", ORIGINAL)
         .args(["mutants", "--host-tiers", "host", "--cross-tiers", "web"])
         .args(args)
         .output()
@@ -406,6 +420,49 @@ fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
     fs::write(root.path().join(LEDGER), format!("mutation-diff-fixture\t{ORIGINAL}\n")).unwrap();
     let output = run(root.path(), &[]);
     assert_failed_with("malformed ledger", &output, ".config/mutants-equivalent.tsv: line 1:");
+}
+
+#[test]
+fn a_diff_whose_lines_hold_no_mutant_passes_and_never_reads_an_earlier_report() {
+    let root = repository();
+    fs::write(root.path().join("source file.rs"), "// no mutant\nfn original() {}\n").unwrap();
+    fs::write(root.path().join("no-mutants"), "").unwrap();
+    let earlier = root.path().join("target/mutants/mutants.out");
+    fs::create_dir_all(&earlier).unwrap();
+    fs::write(
+        earlier.join("outcomes.json"),
+        r#"{"total_mutants":1,"missed":1,"caught":0,"timeout":0,"unviable":0}"#,
+    )
+    .unwrap();
+    let output = fake_cargo_run(root.path(), &["--base", "HEAD"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("==> No mutants in the changed lines."), "{stdout}");
+    assert!(!stdout.contains("Mutation outcomes"), "{stdout}");
+    assert!(!earlier.exists());
+    assert!(
+        root.path()
+            .join("target/mutants/mutants.out.old/outcomes.json")
+            .is_file()
+    );
+}
+
+#[test]
+fn a_package_or_sweep_that_finds_no_mutant_fails_as_inert() {
+    for scope in [&["package", "mutation-diff-fixture"][..], &["sweep"]] {
+        let root = repository();
+        fs::write(root.path().join("no-mutants"), "").unwrap();
+        let output = fake_cargo_run(root.path(), scope);
+        assert_failed_with(
+            scope[0],
+            &output,
+            "cargo mutants found no mutants to test in mutation-diff-fixture; an empty scope means the gate is inert",
+        );
+    }
 }
 
 #[test]

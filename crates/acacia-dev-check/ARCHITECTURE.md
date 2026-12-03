@@ -90,6 +90,11 @@ Package: none. Zone: dev.
    entry for no workspace package, and an entry of a package they mutate
    that names none of its mutants, before the baseline. There is no
    `#[mutants::skip]`.
+10. Results are the run's own: each run moves the last `mutants.out`
+    aside before cargo-mutants starts, since cargo-mutants writes no
+    report when it finds nothing to test. A `diff` whose changed lines
+    hold no mutant passes; a `package` or `sweep` with none fails as
+    inert.
 
 ## Dependencies
 
