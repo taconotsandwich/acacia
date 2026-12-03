@@ -174,9 +174,15 @@ fn toolchain(
     })
 }
 
+/// A Git checkout keeps one directory across commits: checkouts and edits
+/// stamp the files they write, so Cargo's fingerprints see every change, and
+/// the identity reaches the build through its environment. Exported sources
+/// are copied with their original modification times, which Cargo cannot
+/// tell apart, so their identity stays in the key.
 fn key(engine: &EngineSource, toolchain: &Toolchain, target: Option<&str>) -> Result<String, PlayImageBuildError> {
     let source = engine.root.canonicalize().map_err(|error| error.to_string())?;
-    let encoded = serde_json::to_vec(&(&engine.identity, source, toolchain, target.unwrap_or(&toolchain.host)))
+    let stamp = (!source.join(".git").exists()).then_some(&engine.identity);
+    let encoded = serde_json::to_vec(&(stamp, &source, toolchain, target.unwrap_or(&toolchain.host)))
         .map_err(|error| error.to_string())?;
     Ok(acacia_asset::hash_bytes(&encoded).to_string())
 }

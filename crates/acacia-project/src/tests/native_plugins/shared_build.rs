@@ -152,3 +152,30 @@ fn native_build_keys_separate_engine_toolchain_host_and_target() {
         key(&engine, &toolchain, Some("aarch64-unknown-linux-gnu")).unwrap()
     );
 }
+
+#[test]
+fn checkout_build_keys_survive_commits_and_edits() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join(".git")).unwrap();
+    let engine = EngineSource {
+        root: root.path().to_path_buf(),
+        identity: EngineBuildIdentity::new("0.1.0".into(), "a".repeat(40), false).unwrap(),
+    };
+    let toolchain = Toolchain {
+        selection: None,
+        rustc: "compiler build one".into(),
+        cargo: "cargo build one".into(),
+        host: "x86_64-unknown-linux-gnu".into(),
+    };
+    let original = key(&engine, &toolchain, None).unwrap();
+    let mut changed = engine.clone();
+    changed.identity = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(40), false).unwrap();
+    assert_eq!(original, key(&changed, &toolchain, None).unwrap());
+    changed.identity = EngineBuildIdentity::new("0.1.0".into(), "a".repeat(40), true).unwrap();
+    assert_eq!(original, key(&changed, &toolchain, None).unwrap());
+    let other = tempfile::tempdir().unwrap();
+    std::fs::create_dir(other.path().join(".git")).unwrap();
+    changed = engine.clone();
+    changed.root = other.path().to_path_buf();
+    assert_ne!(original, key(&changed, &toolchain, None).unwrap());
+}
