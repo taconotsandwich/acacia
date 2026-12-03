@@ -267,3 +267,46 @@ div {
         .count();
     assert_eq!(batches, 2, "one source, two policies, two batches");
 }
+
+/// A gradient cut to the content box is the only thing cut there: the border
+/// drawn after it is drawn under the clip the fill before it was.
+#[test]
+fn a_clipped_gradient_leaves_its_clip_behind_it() {
+    let doc = clipped_doc(
+        "content-box",
+        &format!("border-radius: 0; background-image: {TO_RIGHT};"),
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    let gradient = list
+        .batches
+        .iter()
+        .find(|batch| batch.kind == BatchKind::Gradient)
+        .expect("the gradient draws");
+    assert_eq!(
+        list.clips.rect(gradient.clip),
+        Some([15.0, 15.0, 70.0, 30.0]),
+        "the gradient is cut to the content box"
+    );
+    let clip_of_rects = |ring: bool| {
+        list.batches
+            .iter()
+            .find(|batch| {
+                let start = batch.instance_start as usize;
+                let end = start + batch.instance_count as usize;
+                batch.kind == BatchKind::Rect
+                    && list.rect_instances[start..end]
+                        .iter()
+                        .any(|rect| (rect.border_widths != [0.0; 4]) == ring)
+            })
+            .map(|batch| batch.clip)
+            .expect("the fill and the border both draw")
+    };
+    assert_eq!(
+        clip_of_rects(true),
+        clip_of_rects(false),
+        "the border is drawn under the clip the fill was"
+    );
+}

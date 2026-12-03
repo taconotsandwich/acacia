@@ -82,3 +82,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 pub(crate) fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
     crate::test_support::an_attached_surface_is_replaced_content_and_outranks_an_authored_src();
 }
+
+/// An `<img>` whose content box has no width has nowhere to draw, so it asks
+/// for no image quad however tall it is.
+#[test]
+fn an_img_with_no_content_width_paints_nothing() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#photo { display: flex; flex-shrink: 0; width: 0; height: 60px; }
+</style></head><body><img id="photo" src="photos/hero.png"></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    assert!(painted_images(&world).is_empty(), "{:?}", painted_images(&world));
+}

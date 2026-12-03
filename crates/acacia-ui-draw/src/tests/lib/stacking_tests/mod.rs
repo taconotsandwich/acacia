@@ -233,3 +233,60 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         list.layers.len()
     );
 }
+
+/// A translucent box whose shadow and border overlap is faded as one group,
+/// through a layer of its own: fading each on its own would let the shadow
+/// show through the border where they overlap. A box with no background
+/// counts its shadow among what overlaps.
+#[test]
+fn a_translucent_box_with_a_shadow_and_a_border_fades_as_one_group() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#box { width: 40px; height: 40px; opacity: 0.5;
+  border: 2px solid #ff0000; box-shadow: 4px 4px 0 #000000; }
+</style></head><body><div id="box"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 120, 120);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    assert!(
+        list.layers
+            .chains()
+            .any(|(_, chain)| chain.contains(&UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)))),
+        "the box is faded through a group layer"
+    );
+}
+
+/// A field draws its value itself, with no child to isolate. Struck through,
+/// that value is two primitives, the glyphs and the rule drawn over them, so
+/// a translucent field fades the two as one group; plain, it is one primitive
+/// and fades on its own with no layer.
+#[test]
+fn a_translucent_struck_through_field_fades_as_one_group() {
+    let doc = |decoration: &str| {
+        format!(
+            r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
+#f {{ opacity: 0.5; width: 100px; height: 30px; padding: 0; border: none;
+  background-color: transparent; color: #ff0000; font-size: 24px; text-decoration: {decoration}; }}
+</style></head><body><input id="f" type="text" value="Ag"></input></body></html>"#
+        )
+    };
+    let (mut world, _entity) = input_canvas(&doc("line-through"), 120, 120);
+    ui_paint_system(&mut world);
+    assert!(
+        world
+            .resource::<UiDrawList>()
+            .layers
+            .chains()
+            .any(|(_, chain)| chain.contains(&UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)))),
+        "the glyphs and their rule are faded through a group layer"
+    );
+
+    let (mut world, _entity) = input_canvas(&doc("none"), 120, 120);
+    ui_paint_system(&mut world);
+    assert!(
+        world.resource::<UiDrawList>().layers.is_empty(),
+        "plain text pays for no surface"
+    );
+}

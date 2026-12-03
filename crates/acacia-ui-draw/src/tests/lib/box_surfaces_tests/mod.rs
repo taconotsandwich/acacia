@@ -258,3 +258,46 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         .expect("gradient batch");
     assert_eq!(list.clips.rect(grad_batch.clip), Some([15.0, 15.0, 70.0, 30.0]));
 }
+
+/// A shadow whose negative spread shuts one axis of the box has no shape and
+/// casts nothing, and the shadow beside it keeps its own shape: the border
+/// box moved by its own offset, cut out of the border box itself.
+#[test]
+fn a_shadow_spread_shut_on_one_axis_casts_nothing() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#box { position: absolute; left: 20px; top: 10px; width: 10px; height: 40px;
+  box-shadow: 4px 0 0 0 #0000ff, 0 0 0 -8px #ff0000; }
+</style></head><body><div id="box"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 120, 120);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    assert_eq!(
+        list.shadow_instances.len(),
+        1,
+        "only the blue shadow has a shape: {:?}",
+        list.shadow_instances
+    );
+    assert_eq!(list.shadow_instances[0].color, [0.0, 0.0, 1.0, 1.0]);
+    let extra = list.shadow_extras.get(&0).expect("the shadow states its shape");
+    assert_eq!(extra.shape_rect, [24.0, 10.0, 10.0, 40.0], "the border box, 4px right");
+    assert_eq!(extra.clip_rect, [20.0, 10.0, 10.0, 40.0], "cut out of the border box");
+}
+
+/// An inset shadow is drawn once, inside the padding box after the
+/// background, and not again among the outset shadows behind it.
+#[test]
+fn an_inset_shadow_is_drawn_once_after_the_background() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#box { width: 80px; height: 60px; background-color: #ff0000; box-shadow: inset 0 0 6px #00ff00; }
+</style></head><body><div id="box"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 120, 120);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    let kinds: Vec<BatchKind> = list.batches.iter().map(|batch| batch.kind).collect();
+    assert_eq!(kinds, vec![BatchKind::Rect, BatchKind::Shadow]);
+    assert_eq!(list.shadow_instances.len(), 1, "{:?}", list.shadow_instances);
+}

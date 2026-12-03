@@ -80,3 +80,28 @@ fn a_zero_blur_is_a_hard_shadow_with_no_layer() {
 fn a_transparent_blurred_shadow_casts_through_a_shadow_only_layer() {
     crate::test_support::text_shadow::a_transparent_blurred_shadow_casts_through_a_shadow_only_layer();
 }
+
+/// A hard shadow's glyphs stand on their text's baseline moved by the
+/// shadow's offset, so whatever aligns glyphs by their baseline keeps the
+/// shadow under the text that cast it.
+#[test]
+fn a_hard_shadow_stands_on_its_text_s_baseline_moved_by_the_offset() {
+    let world = shadowed_canvas("Ag", "margin-top: 10px; text-shadow: 2px 3px #00ff00;");
+    let draw_list = world.resource::<UiDrawList>();
+    assert_eq!(draw_list.text_instances.len(), 4, "a shadow and a fill per glyph");
+    let baseline = |index: usize| {
+        draw_list
+            .text_baselines
+            .get(&index)
+            .copied()
+            .expect("every glyph states its baseline")
+    };
+    for glyph in 0..2 {
+        let (shadow, fill) = (baseline(glyph), baseline(glyph + 2));
+        assert!(
+            (shadow - (fill + 3.0)).abs() < 1e-3,
+            "the shadow's baseline {shadow} is 3px below the text's {fill}"
+        );
+    }
+    assert!(baseline(2) > 10.0, "the text stands below its box's top edge");
+}
