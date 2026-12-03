@@ -89,7 +89,7 @@ fn prepare_view(world: &mut World, state: &mut CloudRender) -> Result<Option<Pre
     let query = CloudQuery::View(
         world
             .get_resource::<acacia_render::CurrentRenderZones>()
-            .map(|zones| *zones),
+            .map(|zones| zones.clone()),
     );
     let Some(field) = prepare_field(world, state, query, pre_exposure)? else {
         return Ok(None);

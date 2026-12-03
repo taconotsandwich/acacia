@@ -251,7 +251,7 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
         },
         RenderOutputDescriptor::default(),
     ] {
-        frame.render_output(&mut world, output);
+        frame.render_output(&mut world, output.clone());
         assert_eq!(
             frame.graph.pass(0).map(|pass| pass.name.as_str()),
             Some("prepared"),
@@ -374,7 +374,7 @@ fn draws_once(world: &mut World, outputs: &[RenderOutputDescriptor], planned: bo
     outputs
         .iter()
         .map(|output| {
-            frame.render_output(world, *output);
+            frame.render_output(world, output.clone());
             has_pass(frame.graph, "once")
         })
         .collect()

@@ -18,29 +18,25 @@ fn round_trip<T: Component + Clone>(name: &'static str, register: fn(&mut NodeCo
     world.get_component::<T>(loaded).unwrap().clone()
 }
 
-fn decode(table: Table) -> Result<AudioRoom, NodeError> {
+fn decode<T: Component + Clone>(
+    name: &'static str,
+    register: fn(&mut NodeComponentRegistry),
+    table: Table,
+) -> Result<T, NodeError> {
     let mut world = World::new();
-    world.register_component::<AudioRoom>("AudioRoom");
+    world.register_component::<T>(name);
     let mut registry = NodeComponentRegistry::new();
-    register_audio_room_descriptor(&mut registry);
+    register(&mut registry);
     let entity = world.spawn();
-    let descriptor = registry.get_by_name("AudioRoom").unwrap();
+    let descriptor = registry.get_by_name(name).unwrap();
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table))?;
-    let room = world.get_component::<AudioRoom>(entity).unwrap().clone();
-    Ok(room)
+    Ok(world.get_component::<T>(entity).unwrap().clone())
 }
 
 #[test]
-fn a_room_round_trips_with_a_sphere_and_its_references() {
+fn a_room_round_trips_with_its_references() {
     let room = AudioRoom {
         name: "Hall".into(),
-        bounds: ReverbZoneBounds::Sphere {
-            center: Vec3::new(1.0, 2.0, 3.0),
-            radius: 4.5,
-        },
-        priority: -3,
-        reverb_bus: Some("Reverb".into()),
-        reverb_level: 0.5,
         room_tone: Some("audio/hall_tone".into()),
         room_tone_volume: 0.25,
         wall_material: Some("materials/brick".into()),
@@ -50,14 +46,9 @@ fn a_room_round_trips_with_a_sphere_and_its_references() {
 }
 
 #[test]
-fn a_portal_round_trips_with_a_box_and_one_side_absent() {
+fn a_portal_round_trips_with_one_side_absent() {
     let portal = AudioPortal {
         name: "Door".into(),
-        bounds: ReverbZoneBounds::Box {
-            center: Vec3::new(1.0, 0.0, -1.0),
-            half_extents: Vec3::new(0.5, 1.0, 0.125),
-            rotation: Quat::from_xyzw(0.0, 0.6, 0.0, 0.8),
-        },
         front_room: Some("Hall".into()),
         back_room: None,
         openness: 0.75,
@@ -68,52 +59,33 @@ fn a_portal_round_trips_with_a_box_and_one_side_absent() {
 
 #[test]
 fn an_empty_table_decodes_the_authoring_defaults() {
-    let room = decode(Table::new()).unwrap();
+    let room: AudioRoom = decode("AudioRoom", register_audio_room_descriptor, Table::new()).unwrap();
     assert_eq!(room.name, "Room");
-    assert_eq!(
-        room.bounds,
-        ReverbZoneBounds::Sphere {
-            center: Vec3::ZERO,
-            radius: 10.0
-        }
-    );
-    assert_eq!((room.reverb_level, room.room_tone_volume), (1.0, 1.0));
-    assert_eq!(room.reverb_bus, None);
+    assert_eq!(room.room_tone_volume, 1.0);
     assert_eq!(room.room_tone, None);
     assert_eq!(room.wall_material, None);
     room.validate().unwrap();
+
+    let mut portal: AudioPortal = decode("AudioPortal", register_audio_portal_descriptor, Table::new()).unwrap();
+    assert_eq!(portal, AudioPortal::default());
+    assert!(portal.validate().is_err());
+    portal.front_room = Some("Hall".into());
+    portal.validate().unwrap();
 }
 
 #[test]
 fn an_empty_reference_reads_as_absent() {
     let mut table = Table::new();
-    table.insert("ReverbBus".to_string(), Value::String(String::new()));
-    assert_eq!(decode(table).unwrap().reverb_bus, None);
-}
+    table.insert("RoomTone".to_string(), Value::String(String::new()));
+    table.insert("WallMaterial".to_string(), Value::String(String::new()));
+    let room: AudioRoom = decode("AudioRoom", register_audio_room_descriptor, table).unwrap();
+    assert_eq!(room.room_tone, None);
+    assert_eq!(room.wall_material, None);
 
-#[test]
-fn a_box_decodes_defaults_for_the_keys_it_omits() {
-    let mut table = Table::new();
-    table.insert("BoundsShape".to_string(), Value::String("Box".to_string()));
-    assert_eq!(
-        decode(table).unwrap().bounds,
-        ReverbZoneBounds::Box {
-            center: Vec3::ZERO,
-            half_extents: Vec3::splat(5.0),
-            rotation: Quat::IDENTITY,
-        }
-    );
-}
-
-#[test]
-fn a_bad_shape_or_vector_is_rejected() {
-    let mut shape = Table::new();
-    shape.insert("BoundsShape".to_string(), Value::String("Torus".to_string()));
-    assert!(decode(shape).is_err());
-
-    let mut center = Table::new();
-    center.insert("BoundsCenter".to_string(), floats([1.0_f32, 2.0]));
-    assert!(decode(center).is_err());
+    let mut portal_table = Table::new();
+    portal_table.insert("FrontRoom".to_string(), Value::String(String::new()));
+    let portal: AudioPortal = decode("AudioPortal", register_audio_portal_descriptor, portal_table).unwrap();
+    assert_eq!(portal.front_room, None);
 }
 
 #[test]

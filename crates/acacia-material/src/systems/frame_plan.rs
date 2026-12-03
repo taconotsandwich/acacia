@@ -13,10 +13,13 @@ pub(super) struct FramePlan {
 }
 
 fn zones(output: &RenderOutputDescriptor) -> Option<acacia_render::CurrentRenderZones> {
-    output.zone_point.map(|point| acacia_render::CurrentRenderZones {
-        point,
-        layers: output.zone_layers,
-    })
+    output
+        .zone_query
+        .clone()
+        .map(|query| acacia_render::CurrentRenderZones {
+            query,
+            anchor: output.zone_anchor,
+        })
 }
 
 fn retained_receiver(uniforms: &CameraUniforms, output: &RenderOutputDescriptor) -> PlannedRenderView {
@@ -31,6 +34,7 @@ fn retained_receiver(uniforms: &CameraUniforms, output: &RenderOutputDescriptor)
 }
 
 pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, String> {
+    acacia_zone::Zones::prepare(world);
     let interleaved = world.get_resource::<InterleavedCameraJobs>().map(|jobs| *jobs);
     let cameras = camera_render_jobs(world);
     let default_output = cameras

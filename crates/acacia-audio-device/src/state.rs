@@ -90,7 +90,7 @@ pub struct TrackedVoice {
 pub struct AudioState {
     processors: std::sync::OnceLock<crate::processor::AudioProcessors>,
     banks: crate::AudioBanks,
-    reverb_zones: reverb_zones::ReverbZoneRegistry,
+    reverb_sends: reverb_sends::AudioReverbSendState,
     #[cfg(feature = "test-support")]
     pub concurrency: crate::event::concurrency::SharedConcurrency,
     #[cfg(not(feature = "test-support"))]
@@ -201,7 +201,7 @@ impl AudioState {
             command_capture,
             deadline_sink,
             banks: crate::AudioBanks::new(memory),
-            reverb_zones: Default::default(),
+            reverb_sends: Default::default(),
             concurrency,
             tracked_voices: Default::default(),
             #[cfg(feature = "convolution")]
@@ -437,10 +437,10 @@ mod preset;
 pub mod reflect;
 
 #[cfg(feature = "test-support")]
-pub mod reverb_zones;
+pub mod reverb_sends;
 
 #[cfg(not(feature = "test-support"))]
-mod reverb_zones;
+mod reverb_sends;
 
 #[cfg(feature = "test-support")]
 pub mod routing;
@@ -549,7 +549,8 @@ impl AudioState {
             runtime_control.memory.clone(),
         );
         self.tracked_audio_sources.clear();
-        self.reverb_zones.clear();
+        self.reverb_sends.clear();
+        self.lanes.spatial.clear_runtime();
         self.source_poses.clear();
         self.master_volume = 1.0;
         self.speed_of_sound = config.speed_of_sound;

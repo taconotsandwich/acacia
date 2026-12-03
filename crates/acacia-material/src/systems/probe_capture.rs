@@ -58,6 +58,7 @@ pub(crate) struct ProbeFace {
     pub face: u32,
     job: CameraRenderJob,
     view: CurrentRenderView,
+    zone_query: Option<acacia_zone::ZoneQuery>,
 }
 
 impl ProbeFace {
@@ -66,10 +67,10 @@ impl ProbeFace {
             camera_entity: Some(self.job.entity),
             inverse_view_projection: self.view.view_projection.inverse(),
             clip_margin: Vec2::ZERO,
-            zones: Some(CurrentRenderZones {
-                point: acacia_render::ZonePoint::Point3D(self.job.transform.position),
-                layers: u32::MAX,
-            }),
+            zones: self
+                .zone_query
+                .clone()
+                .map(|query| CurrentRenderZones { query, anchor: None }),
             environment_effects: self.job.settings.environment_effects,
             capture: true,
         }
@@ -77,7 +78,13 @@ impl ProbeFace {
 }
 
 /// Construct each retained face once for both receiver planning and rendering.
-pub(crate) fn plan_probe_face(entity: Entity, position: Vec3, culling_mask: u32, face: u32) -> ProbeFace {
+pub(crate) fn plan_probe_face(
+    world: &World,
+    entity: Entity,
+    position: Vec3,
+    culling_mask: u32,
+    face: u32,
+) -> ProbeFace {
     let (direction, up) = face_axes(face);
     let transform = GlobalTransform3D {
         position,
@@ -107,15 +114,25 @@ pub(crate) fn plan_probe_face(entity: Entity, position: Vec3, culling_mask: u32,
         renderer: None,
         culling_mask,
     };
+    let zone_query = acacia_zone::Zones::query_3d(world, position, acacia_zone::ZoneLayerMask::ALL)
+        .ok()
+        .map(acacia_zone::ZoneQuery::Query3D);
     let job = CameraRenderJob {
         entity,
         camera,
         transform,
         settings,
+        zone_query: zone_query.clone(),
+        zone_anchor: None,
         is_main: false,
     };
     let view = acacia_render3d::current_render_view_from_camera3d(entity, &job.camera, &job.transform);
-    ProbeFace { face, job, view }
+    ProbeFace {
+        face,
+        job,
+        view,
+        zone_query,
+    }
 }
 
 pub(crate) fn render_probe_face(
@@ -131,8 +148,8 @@ pub(crate) fn render_probe_face(
     view.target_texture = Some(target);
     let mut output = job.render_output(Some(view));
     output.capture = true;
-    output.zone_point = Some(acacia_render::ZonePoint::Point3D(job.transform.position));
-    output.zone_layers = u32::MAX;
+    output.zone_query = face.zone_query.clone();
+    output.zone_anchor = None;
     world.insert_resource(CaptureCamera3D {
         entity: job.entity,
         camera: job.camera.clone(),

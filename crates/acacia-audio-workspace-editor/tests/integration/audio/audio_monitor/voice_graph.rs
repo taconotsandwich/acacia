@@ -45,6 +45,8 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
             .shown(VOICES)
             .ends_with("  Through Master: window at -12.0 dB, 4.0:1, lowering 9.0 dB")
     );
+    assert!(editor.shown("voice-graph-listeners").contains("Listener 0"));
+    assert!(!editor.shown("voice-graph-reverb-sends").is_empty());
 
     editor.type_into("voice-graph-voice", "4096");
     editor.settle("the box narrows to no voice", |editor| {
@@ -58,5 +60,7 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
         editor.shown(STATUS).contains("Not playing")
     });
     assert_eq!(editor.shown(VOICES), "");
+    assert_eq!(editor.shown("voice-graph-listeners"), "");
+    assert_eq!(editor.shown("voice-graph-reverb-sends"), "");
     editor.stop();
 }

@@ -94,7 +94,7 @@ pub use tonemap::{TonemapConfig, TonemapFeature};
 pub use volumetric::VolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
-pub use zone::{BloomOverride, ColorGradingOverride, TonemapOverride, register_zone_overrides};
+pub use zone::{BloomOverride, ColorGradingOverride, TonemapOverride, ZoneOverrides};
 #[cfg(feature = "post3d")]
 pub use zone::{DepthOfFieldOverride, MotionBlurOverride};
 

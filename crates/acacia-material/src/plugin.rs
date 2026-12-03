@@ -50,7 +50,7 @@ pub struct UnlitPlugin;
 
 impl Plugin for UnlitPlugin {
     fn build(&self, app: &mut App) {
-        acacia_zone::register_zone_override::<crate::ContactShadowOverride>(&mut app.world);
+        crate::ZoneOverrides::register(&mut app.world);
         acacia_node::ScenePreparers::register(&mut app.world, crate::warm_scene);
         // Register shared resources (infrastructure from 6g)
         app.add_resource(MaterialStore::new());
@@ -200,6 +200,8 @@ impl Plugin for UnlitPlugin {
         // the EV100 automatic exposure adapted to and the frame clock.
         app.schedule
             .add_exclusive_system_to_set(Phase::PreRender, "PrepareCameraUniforms", prepare_camera_uniforms);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareZones", "PrepareCameraUniforms");
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "InvalidateMeshGpuCache",

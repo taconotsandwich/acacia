@@ -170,7 +170,7 @@ impl MixerEngine {
         self.apply_transitions_at(dispatch_sample);
         self.prepare_groups(dispatch_sample, render_frame);
         self.select_physical_voices(dispatch_sample);
-        self.prepare_reverb_zones(sample_rate);
+        self.prepare_reverb_zones(sample_rate, frames as u32);
         self.graph.solo = crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
         self.graph.profile.begin(&self.graph.layout, &self.graph.buses);
         let sample_count = frames * channels;
@@ -185,6 +185,7 @@ impl MixerEngine {
         self.prepare_hdr(frames, sample_rate, dispatch_sample);
         self.sync_reflections();
         self.render_voice_pass(frames, channels, sample_rate, dispatch_sample);
+        self.publish_reverb_telemetry();
         self.render_bus_pass(frames, channels, sample_rate, dispatch_sample);
         self.render_output_pass(output, sample_count);
     }

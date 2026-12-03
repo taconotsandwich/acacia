@@ -4,9 +4,12 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
-    AudioReflectSettings, BusHdrInspection, BusId, HdrConfig, HdrReleaseMode, MixInspection, ReflectInspection,
+    AudioReflectSettings, BusHdrInspection, BusId, GeometryDimension, HdrConfig, HdrReleaseMode,
+    ListenerReverbBusTarget, ListenerReverbZoneContribution, ListenerSpatialInspection, MixInspection,
+    ReflectInspection, ReverbBusSlotInspection, RoomPortalInspection, RoomPortalRouteInspection, SpatialInspection,
     VoiceContributionInspection, VoiceId, VoicePathInspection,
 };
+use acacia_zone_editor::debugger::report::{ZoneDebugDimension, ZoneDebugQueryRequest};
 use serde_json::json;
 
 use super::*;
@@ -188,4 +191,162 @@ fn no_game_reads_as_nothing_and_a_quiet_one_says_so() {
     link.status = None;
     view.update(&link);
     assert_eq!(view.text().voices, "");
+}
+
+#[test]
+fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_and_debugger_query() {
+    let mut snapshot = inspection();
+    snapshot.spatial = Some(SpatialInspection {
+        listeners: vec![ListenerSpatialInspection {
+            index: 0,
+            enabled: true,
+            position: [3.0, 4.0, 5.0],
+            dimension: GeometryDimension::ThreeD,
+            zone_layers: 0b101,
+            winning_room: Some("Cathedral".to_owned()),
+            room_priority: Some(12),
+            contributions: vec![ListenerReverbZoneContribution {
+                dimension: GeometryDimension::ThreeD,
+                bus: BusId(9),
+                bus_name: "ReverbHall".to_owned(),
+                bus_slot: 0,
+                priority: 12,
+                raw_weight: 0.8,
+                normalized_weight: 0.8,
+                level: 0.5,
+                contribution: 0.4,
+                blend_distance: 2.0,
+                fade_seconds: 0.25,
+                layers: 0b101,
+                from_room: true,
+            }],
+            bus_targets: vec![ListenerReverbBusTarget {
+                slot: 0,
+                bus: BusId(9),
+                bus_name: "ReverbHall".to_owned(),
+                target_level: 0.4,
+            }],
+        }],
+        reverb_slots: vec![
+            ReverbBusSlotInspection {
+                slot: 0,
+                bus: Some(BusId(9)),
+                bus_name: Some("ReverbHall".to_owned()),
+                active: true,
+                retiring: false,
+                target_level: 0.4,
+                current_level: 0.2,
+                fade_active: true,
+                fade_seconds: 0.25,
+                fade_elapsed_samples: 1200,
+                fade_duration_samples: 12000,
+                drain_frames: 0,
+                active_voices: 2,
+                retiring_voices: 0,
+            },
+            ReverbBusSlotInspection {
+                slot: 1,
+                bus: Some(BusId(10)),
+                bus_name: Some("Chamber".to_owned()),
+                active: false,
+                retiring: true,
+                target_level: 0.0,
+                current_level: 0.0,
+                fade_active: false,
+                fade_seconds: 0.1,
+                fade_elapsed_samples: 0,
+                fade_duration_samples: 0,
+                drain_frames: 64,
+                active_voices: 0,
+                retiring_voices: 1,
+            },
+        ],
+        portals: vec![RoomPortalInspection {
+            dimension: GeometryDimension::ThreeD,
+            name: "Archway".to_owned(),
+            front_room: Some("Cathedral".to_owned()),
+            back_room: None,
+            openness: 0.8,
+            active: true,
+        }],
+        portal_routes: vec![RoomPortalRouteInspection {
+            voice: VoiceId(7),
+            listener: 0,
+            dimension: GeometryDimension::ThreeD,
+            source_room: None,
+            listener_room: Some("Cathedral".to_owned()),
+            portals: vec!["Archway".to_owned()],
+            openness: 0.8,
+            angle_degrees: 15.0,
+            transmission_gain: 0.8,
+        }],
+        issues: vec!["reverb sends: at most eight reverb buses can be active".to_owned()],
+    });
+
+    let mut link = Scripted {
+        status: Some(LiveStatus::Connected { runtime: 1 }),
+        observation: Some(observation(1, 1, snapshot.clone())),
+        ..Default::default()
+    };
+    let mut vg = VoiceGraphView::default();
+    vg.update(&link);
+    let vg_text = vg.text();
+    assert!(
+        vg_text
+            .listeners
+            .contains("Listener 0: 3D at [3.00, 4.00, 5.00], layers 0x5, room 'Cathedral' (priority 12)")
+    );
+    assert!(
+        vg_text
+            .listeners
+            .contains("Room send -> ReverbHall (slot 0): target 0.40")
+    );
+    assert!(
+        vg_text
+            .reverb_sends
+            .contains("Slot 0 -> ReverbHall: active, fading (1200/12000 samples, 0.25s)")
+    );
+    assert!(
+        vg_text
+            .reverb_sends
+            .contains("Slot 1 -> Chamber: retiring (voices 1, drain 64 frames)")
+    );
+    assert!(
+        vg_text
+            .reverb_sends
+            .contains("Portal 'Archway' [3D]: Cathedral <-> outdoors, open 0.80 (active)")
+    );
+    assert!(
+        vg_text
+            .reverb_sends
+            .contains("Portal route Voice 7 -> Listener 0 [3D]: outdoors -> Cathedral via [Archway]")
+    );
+    assert!(
+        vg_text
+            .reverb_sends
+            .contains("Issue: reverb sends: at most eight reverb buses can be active")
+    );
+
+    assert_eq!(
+        vg.selected_listener_query().unwrap(),
+        ZoneDebugQueryRequest {
+            dimension: Some(ZoneDebugDimension::ThreeD),
+            point: Some([3.0, 4.0, 5.0]),
+            layers: Some(0b101),
+            ..Default::default()
+        }
+    );
+    vg.listener_field = "9".to_owned();
+    assert!(vg.selected_listener_query().is_err());
+
+    let mut prof = crate::live::views::profiler::ProfilerView::default();
+    prof.update(&link);
+    let prof_text = prof.text(std::time::Instant::now());
+    assert!(prof_text.spatial.contains("Cathedral"));
+    assert!(prof_text.spatial.contains("ReverbHall"));
+    assert!(prof_text.spatial.contains("Archway"));
+
+    link.status = None;
+    vg.update(&link);
+    assert!(vg.selected_listener_query().is_err());
 }

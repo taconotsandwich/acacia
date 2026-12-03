@@ -1,44 +1,37 @@
+use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ZonePoint {
-    #[cfg(feature = "dimension-2d")]
-    Point2D(glam::Vec2),
-    #[cfg(feature = "dimension-3d")]
-    Point3D(glam::Vec3),
-}
+use acacia_zone::{ZoneError, ZoneQuery, ZoneType};
 
 /// The camera's zone query, installed before output preparers and features.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CurrentRenderZones {
-    pub point: ZonePoint,
-    pub layers: u32,
+    pub query: ZoneQuery,
+    pub anchor: Option<Entity>,
 }
 
 impl Resource for CurrentRenderZones {}
 
 impl CurrentRenderZones {
-    /// `base` with every zone on this query's layers that reaches its point
-    /// blended in. A build with neither dimension has no point to evaluate
-    /// at, so no query exists there and the features that call this need
-    /// no dimension of their own.
-    #[cfg_attr(
-        not(any(feature = "dimension-2d", feature = "dimension-3d")),
-        allow(unused_variables)
-    )]
-    pub fn evaluate<T: acacia_zone::ZoneOverride>(&self, world: &World, base: T) -> T {
-        match self.point {
-            #[cfg(feature = "dimension-2d")]
-            ZonePoint::Point2D(point) => acacia_zone::Zones::evaluate_2d(world, point, self.layers, base),
-            #[cfg(feature = "dimension-3d")]
-            ZonePoint::Point3D(point) => acacia_zone::Zones::evaluate(world, point, self.layers, base),
-        }
+    /// Returns the active output's prepared zone query context, if installed.
+    pub fn current(world: &World) -> Option<acacia_ecs::Borrow<'_, Self>> {
+        world.get_resource::<Self>()
+    }
+
+    /// Resolves `binding` over `base` using this view's shared snapshot query
+    /// and optional contribution eligibility predicate.
+    pub fn evaluate<T>(
+        &self,
+        binding: &ZoneType<T>,
+        base: T,
+        eligibility: Option<&dyn Fn(&T) -> bool>,
+    ) -> Result<T, ZoneError> {
+        self.query.resolve(binding, base, eligibility)
     }
 }
 
-pub(crate) fn set_output_zones(world: &mut World, point: Option<ZonePoint>, layers: u32) {
-    match point {
-        Some(point) => world.insert_resource(CurrentRenderZones { point, layers }),
+pub(crate) fn set_output_zones(world: &mut World, query: Option<ZoneQuery>, anchor: Option<Entity>) {
+    match query {
+        Some(query) => world.insert_resource(CurrentRenderZones { query, anchor }),
         None => {
             world.remove_resource::<CurrentRenderZones>();
         }

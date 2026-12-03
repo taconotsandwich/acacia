@@ -4,6 +4,9 @@
 
 #![forbid(unsafe_code)]
 
+mod zone_overrides;
+pub use zone_overrides::ZoneOverrides;
+
 pub mod camera3d;
 pub mod camera_effects;
 pub mod camera_lens;
@@ -53,7 +56,7 @@ pub use environment_passes::{
 };
 pub use exposure::{
     AutomaticExposure, CameraExposure, ExposureMetering, ExposureOverride, ExposureSettings, adapt_automatic_exposure,
-    camera3d_exposure, camera3d_exposure_mode, camera3d_exposure_settings, project_exposure_mode,
+    camera3d_exposure, camera3d_exposure_for_query, camera3d_exposure_mode, camera3d_zone_query, project_exposure_mode,
 };
 pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
 pub use gpu_mesh::{GpuMesh, MeshGpuStore, MeshVertexOverrideStore, invalidate_mesh_gpu_cache_system};

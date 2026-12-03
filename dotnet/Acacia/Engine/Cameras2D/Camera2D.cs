@@ -176,6 +176,32 @@ public sealed partial class Camera2D : Component2D
     }
 
     /// <summary>
+    /// Optional entity whose world transform samples zones for this camera instead of the camera's own transform.
+    /// </summary>
+    public EntityRef? ZoneAnchor
+    {
+        get
+        {
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                return data.ZoneAnchor.Bits == 0 ? null : new EntityRef(data.ZoneAnchor);
+            }
+        }
+        set
+        {
+            if (value is { } anchor && anchor.Inner.Bits == 0)
+                throw new InvalidEntityException(0);
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.ZoneAnchor = value?.Inner ?? default;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>
     /// Orthographic zoom factor. Larger values shrink the visible world
     /// region (i.e. zoom in); smaller values expand it.
     /// </summary>

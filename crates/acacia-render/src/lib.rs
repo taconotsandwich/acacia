@@ -113,7 +113,7 @@ use acacia_gpu as gpu;
 mod timestamp_test_support;
 
 mod zones;
-pub use zones::{CurrentRenderZones, ZonePoint};
+pub use zones::CurrentRenderZones;
 
 mod capture;
 pub use capture::SCENE_COLOR_GRAPH_TEXTURE;

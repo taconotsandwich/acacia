@@ -141,10 +141,21 @@ fn inspector_component_state_value(
             ])
         })
         .collect();
-    object([
+    let mut component_state = vec![
         ("schema", component_schema_value(descriptor)),
         ("properties", EditorHostValue::List(properties)),
-    ])
+    ];
+    if descriptor.enableable {
+        let enabled = targets
+            .first()
+            .and_then(|target| snapshot.nodes.iter().find(|node| node.id == *target))
+            .and_then(|node| node.components.get(&descriptor.name))
+            .and_then(acacia_binary::Value::as_table)
+            .map(acacia_node::component_table_enabled)
+            .unwrap_or(true);
+        component_state.push(("enabled", enabled.into()));
+    }
+    object(component_state)
 }
 
 pub(super) fn component_schema_value(descriptor: &ComponentDescriptor) -> EditorHostValue {

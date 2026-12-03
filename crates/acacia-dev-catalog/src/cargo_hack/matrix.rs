@@ -180,6 +180,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-navigation-core-editor",
     "acacia-input-editor",
     "acacia-window-editor",
+    "acacia-zone-editor",
 ];
 
 fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {

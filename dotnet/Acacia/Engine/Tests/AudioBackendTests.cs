@@ -20,7 +20,7 @@ public class AudioBackendTests
         IReadOnlyList<AudioBackendInfo> entries = AudioBackends.List();
         Assert.Equal(Enum.GetValues<AudioBackend>().Length, entries.Count);
         Assert.Single(entries.Where(entry => entry.IsDefault));
-        if (Environment.GetEnvironmentVariable("ACACIA_REQUIRE_JACK_BACKEND") == "1")
+        if (System.Environment.GetEnvironmentVariable("ACACIA_REQUIRE_JACK_BACKEND") == "1")
             Assert.True(entries.Single(entry => entry.Backend == AudioBackend.Jack).Compiled);
         foreach (AudioBackendInfo entry in entries)
         {

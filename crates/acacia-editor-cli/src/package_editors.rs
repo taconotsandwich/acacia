@@ -31,4 +31,6 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     acacia_ui_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-video")]
     acacia_video_editor::register(_registry);
+    #[cfg(feature = "editor-package-acacia-editor")]
+    acacia_zone_editor::register(_registry);
 }

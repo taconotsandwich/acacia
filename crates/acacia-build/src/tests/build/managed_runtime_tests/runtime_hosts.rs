@@ -254,6 +254,7 @@ fn metadata_extraction_failure_preserves_the_last_complete_artifact_set() {
         binary_output.join("data_manifest.json"),
         binary_output.join("descriptor_manifest.json"),
         binary_output.join("behavior_task_manifest.json"),
+        binary_output.join("zone_schema_manifest.json"),
     ];
     for (index, artifact) in artifacts.iter().enumerate() {
         std::fs::write(artifact, format!("old-{index}")).unwrap();

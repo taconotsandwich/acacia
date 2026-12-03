@@ -40,6 +40,7 @@ fn setup() -> (World, FfiEntity) {
             priority: 2,
             clear_mode: 1,
             renderer: Renderer2DId(asset(LIVE_RENDERER)),
+            zone_anchor: None,
         },
     );
     (world, FfiEntity::from(entity))
@@ -57,6 +58,7 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
         viewport_width: 1.0,
         viewport_height: 1.0,
         target_texture: 0,
+        zone_anchor: FfiEntity(0),
         culling_mask: u32::MAX,
         zone_layers: u32::MAX,
         priority,
@@ -77,6 +79,7 @@ fn get_cam(entity: FfiEntity) -> FfiCamera2D {
         viewport_width: 0.0,
         viewport_height: 0.0,
         target_texture: 0,
+        zone_anchor: FfiEntity(0),
         culling_mask: 0,
         zone_layers: 0,
         priority: 0,
@@ -311,6 +314,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         viewport_width: 0.5,
         viewport_height: 0.625,
         target_texture: 0xfeed,
+        zone_anchor: FfiEntity::from(acacia_core::Entity::new(42, 7)),
         culling_mask: 0b1100,
         zone_layers: 0b0011,
         priority: -3,
@@ -334,6 +338,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
             priority: -3,
             clear_mode: 2,
             renderer: Renderer2DId(asset(SCRIPT_RENDERER)),
+            zone_anchor: Some(acacia_core::Entity::new(42, 7)),
         }
     );
 }

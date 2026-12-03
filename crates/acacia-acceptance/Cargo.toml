@@ -256,6 +256,9 @@ acacia-editor = [
     "acacia-rendering2d-editor?/runtime",
     "acacia-rendering3d-editor?/runtime",
     "acacia-rendering-editor?/runtime",
+    "dep:acacia-zone-editor",
+    "acacia-zone-editor/host",
+    "acacia-zone-editor/runtime",
 ]
 acacia-input = [
     "acacia-core",
@@ -840,6 +843,7 @@ acacia-video-import = { path = "../acacia-video-import", optional = true }
 acacia-water = { path = "../acacia-water", optional = true }
 acacia-window = { path = "../acacia-window", default-features = false, optional = true }
 acacia-window-editor = { path = "../acacia-window-editor", optional = true }
+acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, optional = true }
 base64.workspace = true
 cucumber = { workspace = true }
 flate2 = "=1.1.10"

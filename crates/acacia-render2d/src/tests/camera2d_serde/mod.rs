@@ -50,6 +50,8 @@ field 13 ClearMode
   id afb05c83-d9a5-5a4f-9dbf-919479c76027
 field 14 Renderer
   id cb1e6be3-c3fe-5022-ba0e-fe25b940caf8
+field 15 ZoneAnchor
+  id 1960c512-c89f-55d1-ba47-bfc4b52cd05f
 ";
 
 /// The authored table a freshly added `Camera2D` starts from.
@@ -68,6 +70,7 @@ table
   ViewportWidth = float 1.0
   ViewportX = float 0.0
   ViewportY = float 0.0
+  ZoneAnchor = string \"\"
   ZoneLayers = int 4294967295
   Zoom = float 1.0
 ";
@@ -127,6 +130,7 @@ fn descriptor_round_trips() {
             priority: 7,
             clear_mode: 3,
             renderer: Renderer2DId(renderer_asset()),
+            zone_anchor: None,
         },
     );
 

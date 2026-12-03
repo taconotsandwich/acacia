@@ -95,12 +95,16 @@ impl DescriptorFieldGroup for ClearModeKey {
 /// `#[derive(NodeComponent)]` on the component builds the registration from its
 /// field list; this only hands it to the registry.
 pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_custom(
-        acacia_render::render_texture_asset::with_render_texture_asset::<Camera2D>(
-            Camera2D::node_component_registration(),
-            "TargetTexture",
-        ),
+    let registration = acacia_render::render_texture_asset::with_render_texture_asset::<Camera2D>(
+        Camera2D::node_component_registration(),
+        "TargetTexture",
     );
+    registry.register_custom(acacia_node::node_component::with_optional_entity_ref::<Camera2D>(
+        registration,
+        "ZoneAnchor",
+        |camera| camera.zone_anchor,
+        |camera, anchor| camera.zone_anchor = anchor,
+    ));
 }
 
 #[cfg(test)]

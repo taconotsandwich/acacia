@@ -272,7 +272,7 @@ impl RenderPipelineFrame<'_> {
             output.capture,
         );
 
-        crate::zones::set_output_zones(world, output.zone_point, output.zone_layers);
+        crate::zones::set_output_zones(world, output.zone_query.clone(), output.zone_anchor);
         // Whether a feature samples motion can depend on the output's zones.
         let motion_vectors = !output.capture
             && with_output_pipeline(world, output.renderer, output.kind, |pipeline| {

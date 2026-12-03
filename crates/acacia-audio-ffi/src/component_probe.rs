@@ -36,6 +36,8 @@ pub(crate) fn exists(
             entity,
             acacia_audio_spatial::AudioListener2D,
         ),
+        84 => acacia_scripting_ffi::component_exists!(84, world, entity, acacia_audio_spatial::AudioRoom),
+        85 => acacia_scripting_ffi::component_exists!(85, world, entity, acacia_audio_spatial::AudioPortal),
         _ => None,
     }
 }

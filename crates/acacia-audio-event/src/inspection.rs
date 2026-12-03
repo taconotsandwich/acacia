@@ -41,6 +41,11 @@ pub use provider::{
 };
 mod reflect;
 pub use reflect::ReflectInspection;
+mod spatial;
+pub use spatial::{
+    ListenerReverbBusTarget, ListenerReverbZoneContribution, ListenerSpatialInspection, ReverbBusSlotInspection,
+    RoomPortalInspection, RoomPortalRouteInspection, SpatialInspection,
+};
 mod sync;
 pub use sync::SyncInspection;
 
@@ -78,6 +83,8 @@ pub struct AudioInspection {
     pub delivery: Option<DeliveryInspection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<OutputInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spatial: Option<SpatialInspection>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -214,6 +221,7 @@ impl AudioInspection {
             reflect: reflect::capture(audio, mixer, events, beat),
             delivery: delivery::capture(audio, mixer, events, beat),
             output: output::capture(audio, mixer, events, beat),
+            spatial: spatial::capture(audio, mixer, events, beat),
         }
     }
 

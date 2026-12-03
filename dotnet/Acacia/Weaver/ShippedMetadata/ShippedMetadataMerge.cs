@@ -55,6 +55,8 @@ public static partial class ShippedMetadataCompiler
             MergeJsonManifests(orderedAssemblies);
         string behaviorTaskManifest = MergeBehaviorTaskManifests(orderedAssemblies.Select(
             assembly => (assembly.AssemblyIdentity, assembly.BehaviorTaskManifestJson)));
+        string zoneSchemaManifest = MergeZoneSchemaManifests(orderedAssemblies.Select(
+            assembly => (assembly.AssemblyIdentity, assembly.ZoneSchemaManifestJson)));
         ShippedMetadataTypeFingerprint[] fingerprints = scriptTypes
             .Select(type => new ShippedMetadataTypeFingerprint(
                 type.FullName,
@@ -77,6 +79,7 @@ public static partial class ShippedMetadataCompiler
             dataManifest,
             descriptorManifest,
             behaviorTaskManifest,
+            zoneSchemaManifest,
             fingerprints);
     }
 

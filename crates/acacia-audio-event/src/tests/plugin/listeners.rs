@@ -27,6 +27,7 @@ fn candidate(entity: u32, x: f32) -> Candidate {
             },
             ..Default::default()
         },
+        zone_filter: ListenerZoneFilter::default(),
     }
 }
 
@@ -150,6 +151,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
                 index: 7,
                 volume: 0.5,
                 weight: 2.0,
+                ..Default::default()
             },
         );
         app.world.add_component(

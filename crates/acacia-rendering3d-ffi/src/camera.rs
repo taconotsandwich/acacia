@@ -53,6 +53,7 @@ pub struct FfiCamera3D {
     pub iso: f32,
     pub priority: i32,
     pub target_texture: u64,
+    pub zone_anchor: acacia_scripting_core::types::FfiEntity,
     pub culling_mask: u32,
     pub lens_blade_count: u32,
     pub zone_layers: u32,
@@ -262,6 +263,10 @@ fn ffi_camera_from_parts(
         iso: cam.iso,
         priority: cam.priority,
         target_texture: cam.target_texture,
+        zone_anchor: cam.zone_anchor.map_or(
+            acacia_scripting_core::types::FfiEntity(0),
+            acacia_scripting_core::types::FfiEntity::from,
+        ),
         culling_mask: cam.culling_mask,
         lens_blade_count: cam.lens.blade_count,
         zone_layers: cam.zone_layers,
@@ -427,6 +432,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         zone_layers: ffi.zone_layers,
         target_texture: ffi.target_texture,
         renderer: acacia_render::Renderer3DId(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id))),
+        zone_anchor: (ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)),
     })
 }
 

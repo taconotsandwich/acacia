@@ -4,6 +4,7 @@
 mod bus_bindings;
 mod bus_bindings_panel;
 mod bus_bindings_view;
+pub mod bus_scope;
 mod concurrency;
 mod concurrency_panel;
 mod console;
@@ -73,6 +74,7 @@ pub use voice_rack::{
 };
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(bus_scope::AUDIO_BUS_NAME_SCOPE);
     bus_bindings_panel::register_audio_panel(registry);
     concurrency_panel::register_audio_panel(registry);
     console_panel::register_audio_panel(registry);

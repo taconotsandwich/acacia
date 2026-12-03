@@ -65,7 +65,9 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
 pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'static str> {
     match component.name.as_str() {
         "Animator3D" => Some("acacia-animation3d"),
-        "AudioSource3D" | "AudioListener3D" | "AudioSource2D" | "AudioListener2D" => Some("acacia-audio"),
+        "AudioSource3D" | "AudioListener3D" | "AudioSource2D" | "AudioListener2D" | "AudioRoom" | "AudioPortal" => {
+            Some("acacia-audio")
+        }
         "BoxCollider3D"
         | "SphereCollider3D"
         | "CapsuleCollider3D"

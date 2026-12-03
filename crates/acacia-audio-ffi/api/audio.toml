@@ -139,62 +139,6 @@ params = [{ name = "handle", type = "u64" }, { name = "out", type = "*mut u64" }
 
 # --- Static Audio functions ---
 
-[[types]]
-name = "AudioReverbZone"
-kind = "struct"
-generate_ffi = true
-rust_module = "audio"
-csharp_name = "FfiAudioReverbZone"
-fields = [
-    { name = "center_x", type = "f32" },
-    { name = "center_y", type = "f32" },
-    { name = "center_z", type = "f32" },
-    { name = "size_x", type = "f32" },
-    { name = "size_y", type = "f32" },
-    { name = "size_z", type = "f32" },
-    { name = "rotation_x", type = "f32" },
-    { name = "rotation_y", type = "f32" },
-    { name = "rotation_z", type = "f32" },
-    { name = "rotation_w", type = "f32" },
-    { name = "level", type = "f32" },
-    { name = "blend_distance", type = "f32" },
-    { name = "fade_seconds", type = "f32" },
-    { name = "bus", type = "u32" },
-    { name = "priority", type = "i32" },
-    { name = "shape", type = "u8" },
-    { name = "listener_mask", type = "u8" },
-    { name = "enabled", type = "u8" },
-]
-
-[[functions]]
-name = "acacia_audio_reverb_zone_create"
-returns = "StatusCode"
-params = [{ name = "zone", type = "*const AudioReverbZone" }, { name = "id", type = "*mut u64" }]
-
-[[functions]]
-name = "acacia_audio_reverb_zone_get"
-returns = "StatusCode"
-params = [{ name = "id", type = "u64" }, { name = "zone", type = "*mut AudioReverbZone" }]
-
-[[functions]]
-name = "acacia_audio_reverb_zone_set"
-returns = "StatusCode"
-params = [{ name = "id", type = "u64" }, { name = "zone", type = "*const AudioReverbZone" }]
-
-[[functions]]
-name = "acacia_audio_reverb_zone_remove"
-returns = "StatusCode"
-params = [{ name = "id", type = "u64" }]
-
-[[functions]]
-name = "acacia_audio_reverb_zone_list"
-returns = "StatusCode"
-params = [
-    { name = "ids", type = "*mut u64", web_length = "capacity" },
-    { name = "capacity", type = "u32" },
-    { name = "count", type = "*mut u32" },
-]
-
 [[functions]]
 name = "acacia_audio_voice_set_reverb_level"
 returns = "StatusCode"
@@ -1742,6 +1686,26 @@ params = [
 doc = "Set the AudioListener3D blend weight for an entity."
 
 [[functions]]
+name = "acacia_audio_listener3d_get_zone_layers"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_layers", type = "*mut u32" },
+]
+doc = "Get the AudioListener3D zone layer mask for an entity."
+
+[[functions]]
+name = "acacia_audio_listener3d_set_zone_layers"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "layers", type = "u32" },
+]
+doc = "Set the AudioListener3D zone layer mask for an entity."
+
+[[functions]]
 name = "acacia_audio_listener2d_get_volume"
 package = "acacia-audio"
 returns = "f32"
@@ -1791,6 +1755,228 @@ params = [
     { name = "weight", type = "f32" },
 ]
 doc = "Set the AudioListener2D blend weight for an entity."
+
+[[functions]]
+name = "acacia_audio_listener2d_get_zone_layers"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_layers", type = "*mut u32" },
+]
+doc = "Get the AudioListener2D zone layer mask for an entity."
+
+[[functions]]
+name = "acacia_audio_listener2d_set_zone_layers"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "layers", type = "u32" },
+]
+doc = "Set the AudioListener2D zone layer mask for an entity."
+
+# --- AudioRoom / AudioPortal component functions ---
+
+[[functions]]
+name = "acacia_audio_room_get_name"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get the AudioRoom name for an entity."
+
+[[functions]]
+name = "acacia_audio_room_set_name"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Set the AudioRoom name for an entity."
+
+[[functions]]
+name = "acacia_audio_room_get_room_tone"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_has", type = "*mut u8", web_single_value = true },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get the optional AudioRoom room tone reference for an entity."
+
+[[functions]]
+name = "acacia_audio_room_set_room_tone"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has", type = "u8" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Set the optional AudioRoom room tone reference for an entity."
+
+[[functions]]
+name = "acacia_audio_room_get_room_tone_volume"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_volume", type = "*mut f32" },
+]
+doc = "Get the AudioRoom room tone volume for an entity."
+
+[[functions]]
+name = "acacia_audio_room_set_room_tone_volume"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "volume", type = "f32" },
+]
+doc = "Set the AudioRoom room tone volume for an entity."
+
+[[functions]]
+name = "acacia_audio_room_get_wall_material"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_has", type = "*mut u8", web_single_value = true },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get the optional AudioRoom wall material reference for an entity."
+
+[[functions]]
+name = "acacia_audio_room_set_wall_material"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has", type = "u8" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Set the optional AudioRoom wall material reference for an entity."
+
+[[functions]]
+name = "acacia_audio_room_validate"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Validate an entity's AudioRoom component."
+
+[[functions]]
+name = "acacia_audio_portal_get_name"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get the AudioPortal name for an entity."
+
+[[functions]]
+name = "acacia_audio_portal_set_name"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Set the AudioPortal name for an entity."
+
+[[functions]]
+name = "acacia_audio_portal_get_front_room"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_has", type = "*mut u8", web_single_value = true },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get the optional AudioPortal front room name for an entity."
+
+[[functions]]
+name = "acacia_audio_portal_set_front_room"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has", type = "u8" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Set the optional AudioPortal front room name for an entity."
+
+[[functions]]
+name = "acacia_audio_portal_get_back_room"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_has", type = "*mut u8", web_single_value = true },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Get the optional AudioPortal back room name for an entity."
+
+[[functions]]
+name = "acacia_audio_portal_set_back_room"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "has", type = "u8" },
+    { name = "ptr", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Set the optional AudioPortal back room name for an entity."
+
+[[functions]]
+name = "acacia_audio_portal_get_openness"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_openness", type = "*mut f32" },
+]
+doc = "Get the AudioPortal openness for an entity."
+
+[[functions]]
+name = "acacia_audio_portal_set_openness"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "openness", type = "f32" },
+]
+doc = "Set the AudioPortal openness for an entity."
+
+[[functions]]
+name = "acacia_audio_portal_validate"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Validate an entity's AudioPortal component."
 
 # --- AudioSource get/set (struct-based) ---
 

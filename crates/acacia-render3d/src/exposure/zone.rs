@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_zone::{ZoneOverride, ZoneParameters, ZoneValue, Zones};
+use acacia_zone::{ZoneValue, Zones};
 
 use super::ExposureSettings;
 use crate::camera3d::Camera3D;
@@ -11,21 +11,34 @@ use crate::camera3d::Camera3D;
 /// layers. Each parameter it overrides blends toward the zone's value by the
 /// zone's blend factor, as every zone override does; the rest keep the
 /// camera's own.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.render3d.Exposure", resolve_mode = Ordered)]
 pub struct ExposureOverride {
     /// The EV100 a Fixed camera exposes at, and an Automatic one starts from.
+    #[zone_field(blend = Lerp, units = "EV100")]
     pub ev100: ZoneValue<f32>,
     /// Stops added to the exposure in every mode.
+    #[zone_field(blend = Lerp, units = "stops")]
     pub compensation: ZoneValue<f32>,
     /// The darkest EV100 automatic exposure goes to.
+    #[zone_field(blend = Lerp, units = "EV100")]
     pub min_ev100: ZoneValue<f32>,
     /// The brightest EV100 automatic exposure goes to.
+    #[zone_field(blend = Lerp, units = "EV100")]
     pub max_ev100: ZoneValue<f32>,
 }
 
 impl ExposureOverride {
+    pub fn inherit(ev100: f32, compensation: f32, min_ev100: f32, max_ev100: f32) -> Self {
+        Self {
+            ev100: ZoneValue::inherit(ev100),
+            compensation: ZoneValue::inherit(compensation),
+            min_ev100: ZoneValue::inherit(min_ev100),
+            max_ev100: ZoneValue::inherit(max_ev100),
+        }
+    }
     /// The override that sets nothing and holds `settings`' values.
-    pub fn inherit(settings: &ExposureSettings) -> Self {
+    pub(crate) fn from_base(settings: &ExposureSettings) -> Self {
         Self {
             ev100: ZoneValue::inherit(settings.ev100),
             compensation: ZoneValue::inherit(settings.compensation),
@@ -48,39 +61,87 @@ impl ExposureOverride {
 
 impl Default for ExposureOverride {
     fn default() -> Self {
-        Self::inherit(&ExposureSettings::default())
+        Self::from_base(&ExposureSettings::default())
     }
 }
 
-impl ZoneOverride for ExposureOverride {
-    const TYPE_NAME: &'static str = "acacia.render3d.Exposure";
-
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters
-            .lerp("ev100", |zone| &zone.ev100, |zone| &mut zone.ev100)
-            .lerp("compensation", |zone| &zone.compensation, |zone| &mut zone.compensation)
-            .lerp("min_ev100", |zone| &zone.min_ev100, |zone| &mut zone.min_ev100)
-            .lerp("max_ev100", |zone| &zone.max_ev100, |zone| &mut zone.max_ev100);
+/// Resolves a camera's 3D zone query from its [`Camera3D::zone_anchor`] when
+/// active with a finite `GlobalTransform3D`, falling back with a diagnostic to
+/// the camera's own transform position.
+pub fn camera3d_zone_query(
+    world: &World,
+    entity: Entity,
+    camera: &Camera3D,
+    camera_position: Option<glam::Vec3>,
+) -> (Option<acacia_zone::ZoneQuery>, Option<Entity>) {
+    let layers = acacia_zone::ZoneLayerMask::new(camera.zone_layers);
+    if let Some(anchor) = camera.zone_anchor {
+        if let Some(anchor_tx) = world.query_one::<&GlobalTransform3D, acacia_ecs::Active, ()>(anchor) {
+            let pos = anchor_tx.get().position;
+            match Zones::query_3d(world, pos, layers) {
+                Ok(query) => return (Some(acacia_zone::ZoneQuery::Query3D(query)), Some(anchor)),
+                Err(err) => {
+                    tracing::warn!(
+                        target: "acacia_render3d",
+                        camera = ?entity,
+                        anchor = ?anchor,
+                        %err,
+                        "camera3d zone anchor has invalid transform position; falling back to camera transform"
+                    );
+                }
+            }
+        } else {
+            tracing::warn!(
+                target: "acacia_render3d",
+                camera = ?entity,
+                anchor = ?anchor,
+                "camera3d zone anchor missing/inactive or without GlobalTransform3D; \
+                 falling back to camera transform"
+            );
+        }
     }
-}
-
-/// `settings` of the camera `entity`, with every zone on one of `layers`
-/// that reaches the camera blended in. The zones are evaluated at the
-/// camera's global position, where its render jobs evaluate theirs. A camera
-/// without a global transform keeps `settings`.
-pub(super) fn zoned(world: &World, entity: Entity, settings: ExposureSettings, layers: u32) -> ExposureSettings {
-    let Some(position) = world
-        .get_component::<GlobalTransform3D>(entity)
-        .map(|transform| transform.position)
-    else {
-        return settings;
+    let camera_pos = camera_position.or_else(|| {
+        world
+            .query_one::<&GlobalTransform3D, acacia_ecs::Active, ()>(entity)
+            .map(|tx| tx.get().position)
+    });
+    let Some(pos) = camera_pos else {
+        return (None, None);
     };
-    Zones::evaluate(world, position, layers, ExposureOverride::inherit(&settings)).applied_to(settings)
+    match Zones::query_3d(world, pos, layers) {
+        Ok(query) => (Some(acacia_zone::ZoneQuery::Query3D(query)), None),
+        Err(err) => {
+            tracing::warn!(
+                target: "acacia_render3d",
+                camera = ?entity,
+                %err,
+                "camera3d transform position is invalid for zone query"
+            );
+            (None, None)
+        }
+    }
 }
 
-/// The exposure settings in effect for `camera`, the camera `entity`, this
-/// frame: its own, with the exposure overrides of the zones it is in on its
-/// zone layers blended in.
-pub fn camera3d_exposure_settings(world: &World, entity: Entity, camera: &Camera3D) -> ExposureSettings {
-    zoned(world, entity, camera.exposure, camera.zone_layers)
+impl Camera3D {
+    /// Returns this camera's exposure settings with overrides from `query`
+    /// blended in, or its authored exposure settings when `query` is absent.
+    pub fn exposure_settings(&self, query: Option<&acacia_zone::ZoneQuery>) -> ExposureSettings {
+        let Some(query) = query else {
+            return self.exposure;
+        };
+        let base = ExposureOverride::from_base(&self.exposure);
+        match query.resolve_override(base) {
+            Ok(resolved) => resolved.applied_to(self.exposure),
+            Err(err) => {
+                if err.code != acacia_zone::ZoneErrorCode::UnknownType {
+                    tracing::warn!(
+                        target: "acacia_render3d",
+                        %err,
+                        "camera3d exposure zone evaluation failed; using camera exposure settings"
+                    );
+                }
+                self.exposure
+            }
+        }
+    }
 }

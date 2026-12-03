@@ -56,14 +56,18 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
     let output = plan.jobs[0].1.as_ref().unwrap();
     let receivers = world.resource::<FrameRenderViews>();
     assert_eq!(receivers.0.len(), 1);
-    let receiver = receivers.0[0];
+    let receiver = receivers.0[0].clone();
     assert_eq!(receiver.camera_entity, output.camera_entity);
+    let zones = receiver.zones.as_ref().expect("receiver retains zone query");
+    assert!(matches!(
+        &zones.query,
+        acacia_zone::ZoneQuery::Query3D(query) if query.point() == Vec3::new(7.0, 12.0, -4.0)
+    ));
+    assert_eq!(zones.query.layers(), acacia_zone::ZoneLayerMask::new(3));
+    assert_eq!(zones.anchor, None);
     assert_eq!(
-        receiver.zones,
-        Some(acacia_render::CurrentRenderZones {
-            point: acacia_render::ZonePoint::Point3D(Vec3::new(7.0, 12.0, -4.0)),
-            layers: 3,
-        })
+        output.zone_query.as_ref().map(|q| q.snapshot_revision()),
+        Some(zones.query.snapshot_revision())
     );
     assert_eq!(receiver.clip_margin, Vec2::new(1.0 / 480.0, 1.0 / 540.0));
     assert_eq!(

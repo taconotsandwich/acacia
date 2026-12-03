@@ -3,11 +3,12 @@ use std::path::{Path, PathBuf};
 use super::CliError;
 
 pub(super) const RUNTIME_METADATA_ARTIFACTS: [&str; 2] = ["field_map.bin", "behavior_manifest.json"];
-pub(super) const BUILD_METADATA_ARTIFACTS: [&str; 4] = [
+pub(super) const BUILD_METADATA_ARTIFACTS: [&str; 5] = [
     "script_fields.rs",
     "data_manifest.json",
     "descriptor_manifest.json",
     "behavior_task_manifest.json",
+    "zone_schema_manifest.json",
 ];
 
 pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), CliError> {
@@ -68,6 +69,7 @@ pub(super) fn emit_script_metadata(
         "data_manifest.json",
         "descriptor_manifest.json",
         "behavior_task_manifest.json",
+        "zone_schema_manifest.json",
     ] {
         require_metadata_output(&binary_output_dir.join(artifact))?;
     }

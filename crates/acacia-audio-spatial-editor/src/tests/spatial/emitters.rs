@@ -33,10 +33,7 @@ fn each_position_draws_from_the_node_and_offers_a_handle() {
 
 #[test]
 fn positions_turn_with_the_node_and_a_drag_gives_them_back_in_its_space() {
-    let pose = Pose {
-        position: Vec3::X,
-        rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-    };
+    let pose = Pose::from_tr(Vec3::X, Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
     let gizmo = gizmo::of(EMITTER, &positions(&[[0.0, 0.0, 2.0]]), pose).unwrap();
     let handle = handle(&gizmo, "Positions[0]");
     assert!(handle.at.distance(Vec3::new(3.0, 0.0, 0.0)) < 1e-5);

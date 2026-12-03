@@ -12,18 +12,21 @@ authoring = [
     "acacia-api-desc?/authoring",
     "acacia-binary/authoring",
     "acacia-node?/authoring",
+    "acacia-zone/authoring",
 ]
 dimension-2d = [
     "dep:acacia-api-desc",
     "dep:acacia-node",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
+    "acacia-zone/dimension-2d",
 ]
 dimension-3d = [
     "dep:acacia-api-desc",
     "dep:acacia-node",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
+    "acacia-zone/dimension-3d",
 ]
 hrtf = ["acacia-audio-core/hrtf"]
 
@@ -34,14 +37,18 @@ acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve", default-features = false }
+acacia-derive = { path = "../acacia-derive" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-zone = { path = "../acacia-zone", default-features = false }
 glam.workspace = true
 serde.workspace = true
 postcard.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 proptest.workspace = true
 serde_json.workspace = true
 

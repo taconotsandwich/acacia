@@ -2,7 +2,10 @@
 //! ray becomes that field's value.
 
 use acacia_editor_rs::PropertyValue;
-use glam::Vec3;
+use acacia_zone_editor::gizmos::handles::{
+    EditedZoneProperty, Ray3D, ZoneHandle2D, ZoneHandle3D, drag_handle_2d, drag_handle_3d,
+};
+use glam::{Vec2, Vec3};
 
 use super::geometry::{Pose, Ray};
 
@@ -14,6 +17,7 @@ const PICK_TOLERANCE: f32 = 0.02;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum FieldValue {
     Scalar(f32),
+    Vec2(Vec2),
     Vector(Vec3),
 }
 
@@ -21,6 +25,7 @@ impl From<FieldValue> for PropertyValue {
     fn from(value: FieldValue) -> Self {
         match value {
             FieldValue::Scalar(value) => PropertyValue::float(decimal(value)),
+            FieldValue::Vec2(value) => PropertyValue::vec2(value),
             FieldValue::Vector(value) => PropertyValue::vec3(value),
         }
     }
@@ -40,7 +45,7 @@ fn bounded(value: f32, min: f32, max: f32) -> f32 {
 
 /// What dragging a handle does. Each keeps its field inside `min..=max`, so a
 /// gesture writes one field and leaves the fields it is bounded by alone.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Drag {
     /// The distance from `origin` along the unit `axis`.
     Distance {
@@ -58,18 +63,13 @@ pub(crate) enum Drag {
         min: f32,
         max: f32,
     },
-    /// The half extents of a box, with the one at `index` the distance from
-    /// `origin` along the unit `axis`.
-    Extent {
-        origin: Vec3,
-        axis: Vec3,
-        index: usize,
-        half_extents: Vec3,
-        min: f32,
-    },
     /// A position in `pose`'s space, moved across the plane through `at` that
     /// faces the pointer.
     Point { at: Vec3, pose: Pose },
+    /// Shared 2D zone handle delegated to `acacia-zone-editor`.
+    Zone2D(Box<ZoneHandle2D>),
+    /// Shared 3D zone handle delegated to `acacia-zone-editor`.
+    Zone3D(Box<ZoneHandle3D>),
 }
 
 /// One draggable point of a gizmo.
@@ -85,12 +85,12 @@ impl Handle {
     /// The field's value with the pointer on `ray`. `None` when the ray gives
     /// no answer, as one running along the handle's axis does.
     pub(crate) fn value(&self, ray: Ray) -> Option<FieldValue> {
-        match self.drag {
-            Drag::Distance { origin, axis, min, max } => {
+        match &self.drag {
+            &Drag::Distance { origin, axis, min, max } => {
                 let distance = ray.nearest_on_line(origin, axis)?;
                 Some(FieldValue::Scalar(bounded(distance, min, max)))
             }
-            Drag::Angle {
+            &Drag::Angle {
                 origin,
                 forward,
                 side,
@@ -101,21 +101,33 @@ impl Handle {
                 let half = point.dot(side).atan2(point.dot(forward)).abs();
                 Some(FieldValue::Scalar(bounded(half.to_degrees() * 2.0, min, max)))
             }
-            Drag::Extent {
-                origin,
-                axis,
-                index,
-                mut half_extents,
-                min,
-            } => {
-                half_extents[index] = ray.nearest_on_line(origin, axis)?.max(min);
-                Some(FieldValue::Vector(half_extents))
-            }
-            Drag::Point { at, pose } => {
+            &Drag::Point { at, pose } => {
                 let point = ray.on_plane(at, ray.direction())?;
                 Some(FieldValue::Vector(pose.local(point)))
             }
+            Drag::Zone2D(handle) => {
+                let point = ray
+                    .on_plane(Vec3::ZERO, Vec3::Z)
+                    .or_else(|| ray.on_plane(Vec3::ZERO, Vec3::NEG_Z))
+                    .map(Vec3::truncate)
+                    .unwrap_or_else(|| ray.origin().truncate());
+                let result = drag_handle_2d(handle, point)?;
+                Some(edited_zone_to_field(result.value))
+            }
+            Drag::Zone3D(handle) => {
+                let ray_3d = Ray3D::new(ray.origin().to_array(), ray.direction().to_array())?;
+                let result = drag_handle_3d(handle, &ray_3d)?;
+                Some(edited_zone_to_field(result.value))
+            }
         }
+    }
+}
+
+fn edited_zone_to_field(value: EditedZoneProperty) -> FieldValue {
+    match value {
+        EditedZoneProperty::Float(scalar) => FieldValue::Scalar(scalar),
+        EditedZoneProperty::Vec2(v) => FieldValue::Vec2(Vec2::from_array(v)),
+        EditedZoneProperty::Vec3(v) => FieldValue::Vector(Vec3::from_array(v)),
     }
 }
 

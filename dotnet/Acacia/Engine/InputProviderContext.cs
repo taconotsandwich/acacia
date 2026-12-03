@@ -17,7 +17,7 @@ public sealed partial class InputProviderContext
     }
     private readonly record struct WriteEvent(InputDevice Device, InputControlPath Path, InputValue Value);
     private readonly object _gate = new();
-    private readonly int _thread = Environment.CurrentManagedThreadId;
+    private readonly int _thread = System.Environment.CurrentManagedThreadId;
     private readonly Dictionary<uint, DeviceState> _devices = new();
     private DeviceState[] _snapshot = Array.Empty<DeviceState>();
     private List<WriteEvent> _pending = new(), _ready = new();
@@ -126,7 +126,7 @@ public sealed partial class InputProviderContext
 
     private void RequireMain()
     {
-        if (Environment.CurrentManagedThreadId != _thread) throw new InvalidOperationException("Device administration runs on the provider thread.");
+        if (System.Environment.CurrentManagedThreadId != _thread) throw new InvalidOperationException("Device administration runs on the provider thread.");
         ObjectDisposedException.ThrowIf(IsClosed, this);
     }
     private DeviceState RequireDevice(InputDevice device) =>

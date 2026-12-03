@@ -1,20 +1,30 @@
-//! Early reflections by the image-source method. A source mirrored in a wall
-//! sits where a reflection off that wall seems to come from, so a box room's
-//! reflections up to some order are a lattice of mirrored sources.
+//! Early reflections by the image-source method.
+//!
+//! 3D supports multi-order reflections off finite `Box` zones.
+//! 2D supports `Rect` mirror lattice reflections and first-order `Polygon` edge reflections.
+//! Round shapes (`Circle`, `Sphere`, `Capsule`, `Cylinder`) and 3D `ConvexHull` produce none.
 
+#[cfg(feature = "dimension-2d")]
+use glam::{Mat2, Vec2};
+#[cfg(feature = "dimension-3d")]
 use glam::{Quat, Vec3};
 
-use super::RoomGraph;
+use super::{RoomGraph, RoomSpace};
+use crate::AudioReflectSettings;
 use crate::spatial::paths::{VoicePath, VoiceTap};
-use crate::{AudioReflectSettings, ReverbZoneBounds};
 
 /// A room as its walls reflect sound.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ReflectiveRoom {
-    pub bounds: ReverbZoneBounds,
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReflectiveRoom<S: RoomSpace> {
+    pub geometry: S::Geometry,
     /// Energy each bounce takes, from 0 for a perfect mirror to 1.
     pub absorption: f32,
 }
+
+#[cfg(feature = "dimension-2d")]
+pub type ReflectiveRoom2D = ReflectiveRoom<super::Space2D>;
+#[cfg(feature = "dimension-3d")]
+pub type ReflectiveRoom3D = ReflectiveRoom<super::Space3D>;
 
 /// One candidate reflection, longest paths lose to shorter ones.
 pub struct Reflection {
@@ -22,19 +32,62 @@ pub struct Reflection {
     tap: VoiceTap,
 }
 
-/// Where a room update finds reflections.
-pub struct ReflectionScene<'a> {
-    pub(crate) graph: &'a RoomGraph,
-    pub(crate) rooms: &'a [ReflectiveRoom],
-    pub(crate) settings: AudioReflectSettings,
-    pub(crate) speed_of_sound: f32,
-    pub(crate) sample_rate: u32,
+/// Dimension-specific reflection wall generation over a room's prepared geometry.
+pub trait ReflectionSpace: RoomSpace {
+    fn collect_images(
+        geometry: &Self::Geometry,
+        source: Self::Point,
+        listener: Self::Point,
+        max_order: u8,
+        visit: impl FnMut(u32, Self::Point, u32),
+    );
 }
 
-impl<'a> ReflectionScene<'a> {
+#[cfg(feature = "dimension-2d")]
+impl ReflectionSpace for super::Space2D {
+    fn collect_images(
+        geometry: &Self::Geometry,
+        source: Vec2,
+        listener: Vec2,
+        max_order: u8,
+        mut visit: impl FnMut(u32, Vec2, u32),
+    ) {
+        if let Some((center, half_extents, angle)) = geometry.rect_placement() {
+            images_2d((center, half_extents, angle), source, max_order, visit);
+        } else {
+            polygon_first_order(geometry, source, listener, &mut visit);
+        }
+    }
+}
+
+#[cfg(feature = "dimension-3d")]
+impl ReflectionSpace for super::Space3D {
+    fn collect_images(
+        geometry: &Self::Geometry,
+        source: Vec3,
+        _listener: Vec3,
+        max_order: u8,
+        visit: impl FnMut(u32, Vec3, u32),
+    ) {
+        if let Some((center, half_extents, rotation)) = geometry.box_placement() {
+            images_3d((center, half_extents, rotation), source, max_order, visit);
+        }
+    }
+}
+
+/// Where a room update finds reflections in one spatial dimension.
+pub struct ReflectionScene<'a, S: RoomSpace> {
+    pub graph: &'a RoomGraph<S>,
+    pub rooms: &'a [ReflectiveRoom<S>],
+    pub settings: AudioReflectSettings,
+    pub speed_of_sound: f32,
+    pub sample_rate: u32,
+}
+
+impl<'a, S: RoomSpace> ReflectionScene<'a, S> {
     pub fn new(
-        graph: &'a RoomGraph,
-        rooms: &'a [ReflectiveRoom],
+        graph: &'a RoomGraph<S>,
+        rooms: &'a [ReflectiveRoom<S>],
         settings: AudioReflectSettings,
         speed_of_sound: f32,
         sample_rate: u32,
@@ -49,16 +102,14 @@ impl<'a> ReflectionScene<'a> {
     }
 }
 
-impl ReflectionScene<'_> {
-    /// Add what `listener_slot` hears of sound leaving `source`, for a voice at
-    /// `voice`. Walls are declared only by the room holding both ends, so a
-    /// sphere, or a source in another room, reflects nothing.
+impl<S: ReflectionSpace> ReflectionScene<'_, S> {
+    /// Add what `listener_slot` hears of sound leaving `source`, for a voice at `voice`.
     pub fn collect(
         &self,
-        voice: Vec3,
-        source: Vec3,
+        voice: S::Point,
+        source: S::Point,
         listener_slot: usize,
-        listener: Vec3,
+        listener: S::Point,
         reflections: &mut Vec<Reflection>,
     ) {
         let Some(index) = self.graph.room_index_at(source) else {
@@ -70,24 +121,17 @@ impl ReflectionScene<'_> {
         let Some(room) = self.rooms.get(index) else {
             return;
         };
-        let ReverbZoneBounds::Box {
-            center,
-            half_extents,
-            rotation,
-        } = room.bounds
-        else {
-            return;
-        };
         let level = 10f32.powf(self.settings.level_db / 20.0);
-        let direct = source.distance(listener);
+        let direct = S::distance(source, listener);
         let frames_per_meter = self.sample_rate as f32 / self.speed_of_sound;
         let retained = (1.0 - room.absorption).clamp(0.0, 1.0);
-        images(
-            (center, half_extents, rotation),
+        S::collect_images(
+            &room.geometry,
             source,
+            listener,
             self.settings.max_order,
             |id, image, bounces| {
-                let length = image.distance(listener);
+                let length = S::distance(image, listener);
                 let gain = level * retained.powf(bounces as f32 * 0.5);
                 if length > self.settings.max_distance || gain <= 0.0 {
                     return;
@@ -99,11 +143,9 @@ impl ReflectionScene<'_> {
                         listener: listener_slot as u8,
                         path: VoicePath {
                             gain,
-                            offset: image - voice,
+                            offset: S::lift_offset(S::sub(image, voice)),
                             ..Default::default()
                         },
-                        // The direct path has no propagation delay, so a
-                        // reflection arrives by how much longer its path is.
                         delay_frames: ((length - direct).max(0.0) * frames_per_meter).round() as u32,
                     },
                 });
@@ -123,10 +165,88 @@ const fn listener_id(slot: usize) -> u32 {
     (slot as u32) << 12
 }
 
-/// Visit every mirror image of `source` in a box, by how many walls it crossed
-/// along each axis. An image crossing `n` walls along an axis sits `n` room
-/// sizes away, flipped when `n` is odd. An axis with no size has no walls.
-fn images(
+#[cfg(feature = "dimension-2d")]
+fn images_2d(
+    (center, half_extents, angle): (Vec2, Vec2, f32),
+    source: Vec2,
+    max_order: u8,
+    mut visit: impl FnMut(u32, Vec2, u32),
+) {
+    let rot = Mat2::from_angle(angle);
+    let local = rot.transpose() * (source - center);
+    let order = i32::from(max_order);
+    let axis = |walls: i32, position: f32, half: f32| {
+        walls as f32 * half * 2.0 + if walls & 1 == 0 { position } else { -position }
+    };
+    let span = |half: f32| if half > 0.0 { order } else { 0 };
+    for x in -span(half_extents.x)..=span(half_extents.x) {
+        for y in -span(half_extents.y)..=span(half_extents.y) {
+            let bounces = x.abs() + y.abs();
+            if bounces == 0 || bounces > order {
+                continue;
+            }
+            let image = Vec2::new(axis(x, local.x, half_extents.x), axis(y, local.y, half_extents.y));
+            let id = ((x + order) as u32) << 8 | ((y + order) as u32) << 4;
+            visit(id, center + rot * image, bounces as u32);
+        }
+    }
+}
+
+#[cfg(feature = "dimension-2d")]
+fn polygon_first_order(
+    geometry: &acacia_zone::ZoneGeometry2D,
+    source: Vec2,
+    listener: Vec2,
+    visit: &mut impl FnMut(u32, Vec2, u32),
+) {
+    let mut edge_index = 0u32;
+    geometry.for_each_polygon_edge(|a, b| {
+        let idx = edge_index;
+        edge_index = edge_index.saturating_add(1);
+        let edge = b - a;
+        let len_sq = edge.length_squared();
+        if !len_sq.is_finite() || len_sq <= 1e-10 {
+            return;
+        }
+        let n = Vec2::new(-edge.y, edge.x) / len_sq.sqrt();
+        let d_src = (source - a).dot(n);
+        let d_lst = (listener - a).dot(n);
+        if d_src * d_lst <= 0.0 {
+            return;
+        }
+        let image = source - 2.0 * d_src * n;
+        let d_img = -d_src;
+        let denom = d_img.abs() + d_lst.abs();
+        if denom <= 1e-10 {
+            return;
+        }
+        let hit = image.lerp(listener, d_img.abs() / denom);
+        let seg_t = (hit - a).dot(edge) / len_sq;
+        if !(0.0..=1.0).contains(&seg_t) {
+            return;
+        }
+        let leg1 = hit - source;
+        let d1 = leg1.length();
+        if d1 > 1e-4 {
+            let max_toi = d1 * (1.0 - 1e-3);
+            if geometry.ray_toi(source, leg1 / d1, max_toi, false).is_some() {
+                return;
+            }
+        }
+        let leg2 = hit - listener;
+        let d2 = leg2.length();
+        if d2 > 1e-4 {
+            let max_toi = d2 * (1.0 - 1e-3);
+            if geometry.ray_toi(listener, leg2 / d2, max_toi, false).is_some() {
+                return;
+            }
+        }
+        visit(0x0800 | (idx & 0x07FF), image, 1);
+    });
+}
+
+#[cfg(feature = "dimension-3d")]
+fn images_3d(
     (center, half_extents, rotation): (Vec3, Vec3, Quat),
     source: Vec3,
     max_order: u8,
@@ -157,6 +277,6 @@ fn images(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "dimension-3d"))]
 #[path = "../../tests/spatial/room_reflections.rs"]
 pub(crate) mod tests;

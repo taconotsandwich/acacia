@@ -2,8 +2,8 @@ use super::*;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_loader::Handle;
-use acacia_render::{CurrentRenderZones, ZonePoint};
-use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+use acacia_render::CurrentRenderZones;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
 use glam::Vec3;
 
 use crate::VolumetricClouds;
@@ -11,9 +11,9 @@ use crate::cloud_zone::CloudCoverageOverride;
 
 fn world(coverage: f32) -> (World, Entity) {
     let mut world = World::new();
-    acacia_zone::install(&mut world);
+    acacia_zone::Zones::install(&mut world);
     world.register_component::<VolumetricClouds>("VolumetricClouds");
-    acacia_zone::register_zone_override::<CloudCoverageOverride>(&mut world);
+    crate::ZoneOverrides::register(&mut world);
     let cloud = world.spawn();
     world.insert(
         cloud,
@@ -28,7 +28,19 @@ fn world(coverage: f32) -> (World, Entity) {
 fn zone(world: &mut World, value: CloudCoverageOverride, mut zone: Zone3D, center: Vec3) {
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(profile.set_loaded(ZoneProfile::new().with(value)));
+    assert!(
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    value
+                )
+                .unwrap()
+        )
+    );
     zone.profile = profile;
     let entity = world.spawn();
     world.insert(entity, zone);
@@ -48,14 +60,13 @@ fn coverage(value: f32) -> CloudCoverageOverride {
 }
 
 fn query(world: &mut World, point: Vec3, layers: u32) {
-    world.insert_resource(CurrentRenderZones {
-        point: ZonePoint::Point3D(point),
-        layers,
-    });
+    Zones::prepare(world);
+    let query = ZoneQuery::Query3D(Zones::query_3d(world, point, ZoneLayerMask::new(layers)).unwrap());
+    world.insert_resource(CurrentRenderZones { query, anchor: None });
 }
 
 fn view_query(world: &World) -> CloudQuery {
-    CloudQuery::View(world.get_resource::<CurrentRenderZones>().map(|zones| *zones))
+    CloudQuery::View(world.get_resource::<CurrentRenderZones>().map(|zones| zones.clone()))
 }
 
 #[test]
@@ -78,8 +89,7 @@ fn view_coverage_uses_each_output_query_and_capture_uses_the_stable_origin() {
         &mut world,
         coverage(0.8),
         Zone3D {
-            shape: ZoneShape3D::Sphere,
-            sphere_radius: 2.0,
+            shape: ZoneShape3D::Sphere { radius: 2.0 },
             layers: 2,
             ..Default::default()
         },
@@ -135,8 +145,7 @@ fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
         &mut world,
         coverage(0.8),
         Zone3D {
-            shape: ZoneShape3D::Sphere,
-            sphere_radius: 2.0,
+            shape: ZoneShape3D::Sphere { radius: 2.0 },
             blend_distance: 2.0,
             weight: 0.5,
             priority: 10,
@@ -160,9 +169,15 @@ fn invalid_resolved_coverage_preserves_every_authored_medium_field() {
     for invalid in [-0.1, 1.1, f32::NAN, f32::INFINITY] {
         let (mut world, entity) = world(0.3);
         let base = world.get_component::<VolumetricClouds>(entity).unwrap().clone();
-        zone(&mut world, coverage(invalid), Zone3D::default(), Vec3::ZERO);
+        let binding = world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register::<CloudCoverageOverride>()
+            .unwrap();
+        let err = ZoneProfile::new().with(&binding, coverage(invalid)).unwrap_err();
+        assert_eq!(err.code, acacia_zone::ZoneErrorCode::InvalidValue);
+        assert_eq!(coverage(invalid).apply(&base), base);
         query(&mut world, Vec3::ZERO, 1);
-        let zones = world.get_resource::<CurrentRenderZones>().map(|zones| *zones);
+        let zones = world.get_resource::<CurrentRenderZones>().map(|zones| zones.clone());
         assert_eq!(crate::cloud_zone::for_query(&world, &base, zones.as_ref()), base);
         assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1), base);
     }
@@ -190,21 +205,29 @@ fn a_zero_zone_does_not_switch_to_a_different_authored_cloud() {
 #[cfg(feature = "authoring")]
 #[test]
 fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
-    use acacia_loader::{AssetLoader, LoadContext};
     let mut app = acacia_app::App::new();
     app.add_plugin(crate::EnvironmentPlugin);
     let value = coverage(0.8);
-    let document = ZoneProfile::new().with(value.clone()).to_value().unwrap();
-    let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>();
-    let loaded = registry
-        .loader()
-        .load(
-            &acacia_binary::binary_value::encode(&document).unwrap(),
-            &mut LoadContext::new(AssetId::new()),
+    let document = ZoneProfile::new()
+        .with(
+            &app.world
+                .resource::<acacia_zone::ZoneOverrideRegistry>()
+                .register()
+                .unwrap(),
+            value.clone(),
         )
+        .unwrap()
+        .encode()
         .unwrap();
-    assert_eq!(loaded.get::<CloudCoverageOverride>(), Some(&value));
-    assert_eq!(loaded.to_value().unwrap(), document);
+    let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>();
+    let loaded = ZoneProfile::decode(&document, &registry).unwrap();
+    assert_eq!(
+        loaded
+            .get(&registry.register::<CloudCoverageOverride>().unwrap())
+            .unwrap(),
+        Some(value.clone())
+    );
+    assert_eq!(loaded.encode().unwrap(), document);
     let (mut world, entity) = world(0.2);
     let base = world.get_component::<VolumetricClouds>(entity).unwrap().clone();
     zone(
@@ -216,5 +239,6 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
         },
         Vec3::ZERO,
     );
+    Zones::prepare(&mut world);
     assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1).coverage, 0.5);
 }

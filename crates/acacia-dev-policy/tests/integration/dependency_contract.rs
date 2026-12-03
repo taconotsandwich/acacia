@@ -154,6 +154,66 @@ fn zone_core_excludes_render_audio_and_physics() {
     );
 }
 
+#[test]
+fn zone_editor_excludes_render_gizmos_and_audio() {
+    const FORBIDDEN_PREFIXES: [&str; 6] = [
+        "acacia-audio",
+        "acacia-environment",
+        "acacia-gizmos",
+        "acacia-material",
+        "acacia-post",
+        "acacia-render",
+    ];
+    let metadata = metadata();
+    let root = workspace_member(metadata, "acacia-zone-editor");
+    let package = metadata
+        .packages
+        .iter()
+        .find(|package| package.id == root)
+        .expect("acacia-zone-editor should appear in cargo metadata");
+    let offenders: Vec<&str> = package
+        .dependencies
+        .iter()
+        .map(|dependency| dependency.name.as_str())
+        .filter(|name| FORBIDDEN_PREFIXES.iter().any(|prefix| name.starts_with(prefix)))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "acacia-zone-editor must not declare render, gizmos, post, material, environment or audio \
+         dependencies, found: {offenders:?}"
+    );
+}
+
+#[test]
+fn zone_geometry_dependencies_use_minimal_pinned_point_queries() {
+    let metadata = metadata();
+    let root = workspace_member(metadata, "acacia-zone");
+    let zone = metadata
+        .packages
+        .iter()
+        .find(|package| package.id == root)
+        .expect("acacia-zone should appear in cargo metadata");
+    for name in ["parry2d", "parry3d"] {
+        let dependency = zone
+            .dependencies
+            .iter()
+            .find(|dependency| dependency.name == name && dependency.kind == DependencyKind::Normal)
+            .unwrap_or_else(|| panic!("acacia-zone must declare {name} for point queries"));
+        assert!(dependency.optional, "{name} must be dimension-selected");
+        assert!(
+            !dependency.uses_default_features,
+            "{name} must not enable its default geometry features"
+        );
+        assert_eq!(dependency.req.to_string(), "=0.31.1", "{name} pin");
+        let features = dependency.features.iter().map(String::as_str).collect::<BTreeSet<_>>();
+        assert_eq!(
+            features,
+            BTreeSet::from(["alloc", "required-features"]),
+            "{name} must keep point queries free of std, spade, serde and parallel features"
+        );
+    }
+}
+
 fn zone_core_forbids(name: &str) -> bool {
     // The shared callback ABI carries no audio backend or implementation.
     if name == "acacia-audio-plugin-api" {
@@ -171,7 +231,7 @@ fn zone_core_forbids(name: &str) -> bool {
         "acacia-shader",
         "acacia-vfx",
     ];
-    const THIRD_PARTY: [&str; 7] = ["ash", "cpal", "metal", "naga", "parry2d", "parry3d", "wgpu"];
+    const THIRD_PARTY: [&str; 5] = ["ash", "cpal", "metal", "naga", "wgpu"];
     FIRST_PARTY.iter().any(|prefix| name.starts_with(prefix)) || THIRD_PARTY.contains(&name) || is_rapier(name)
 }
 

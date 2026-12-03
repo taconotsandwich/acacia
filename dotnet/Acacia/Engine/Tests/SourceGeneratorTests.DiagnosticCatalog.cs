@@ -18,7 +18,8 @@ public partial class SourceGeneratorTests
 
         Assert.True(
             errors.Length == 0,
-            $"source-generator diagnostic catalog drift:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
+            $"source-generator diagnostic catalog drift:{System.Environment.NewLine}"
+            + string.Join(System.Environment.NewLine, errors));
     }
 
     [Fact]

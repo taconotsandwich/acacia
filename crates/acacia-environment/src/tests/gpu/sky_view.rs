@@ -275,11 +275,11 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     use crate::atmosphere_zone::AtmosphereOverride;
     use acacia_core::AssetId;
     use acacia_loader::Handle;
-    use acacia_render::{CurrentRenderZones, ZonePoint};
-    use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+    use acacia_render::CurrentRenderZones;
+    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
     let make = |haze| {
         let mut app = super::app(gpu);
-        acacia_zone::install(&mut app.world);
+        acacia_zone::Zones::install(&mut app.world);
         super::sky::add_view(&mut app, gpu);
         let camera = app.world.spawn();
         app.world.insert(
@@ -311,16 +311,29 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     let clear = render_view(&mut app, gpu).unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
-        haze: ZoneValue::set(4.0),
-        ..Default::default()
-    })));
+    assert!(
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &app.world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    AtmosphereOverride {
+                        haze: ZoneValue::set(4.0),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        )
+    );
     let zone = app.world.spawn();
     app.world.insert(
         zone,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(10.0),
+            shape: ZoneShape3D::Box {
+                size: Vec3::splat(10.0),
+            },
             layers: 1,
             profile,
             ..Default::default()
@@ -337,11 +350,12 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
         .world
         .resource::<crate::environment_capture::EnvironmentCapture>()
         .count();
+    Zones::prepare(&mut app.world);
     for layers in [1, 2, 1, 2] {
-        app.world.insert_resource(CurrentRenderZones {
-            point: ZonePoint::Point3D(Vec3::new(1000.0, 100.0, 0.0)),
-            layers,
-        });
+        let query = ZoneQuery::Query3D(
+            Zones::query_3d(&app.world, Vec3::new(1000.0, 100.0, 0.0), ZoneLayerMask::new(layers)).unwrap(),
+        );
+        app.world.insert_resource(CurrentRenderZones { query, anchor: None });
         let actual = render_view(&mut app, gpu).unwrap();
         let wanted = if layers == 1 { &expected } else { &clear };
         let worst = actual

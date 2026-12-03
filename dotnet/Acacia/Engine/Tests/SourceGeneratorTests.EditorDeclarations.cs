@@ -535,7 +535,7 @@ public partial class SourceGeneratorTests
     {
         using var stream = new MemoryStream();
         Microsoft.CodeAnalysis.Emit.EmitResult emit = compilation.Emit(stream);
-        Assert.True(emit.Success, string.Join(Environment.NewLine, emit.Diagnostics));
+        Assert.True(emit.Success, string.Join(System.Environment.NewLine, emit.Diagnostics));
         return stream.ToArray();
     }
 

@@ -346,14 +346,24 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         spawn_blue_plane(&mut app);
         add_depth_of_field(&mut app, 0.1);
         set_lens(&mut app, camera, CameraEffects::NONE, 0.1);
-        acacia_zone::install(&mut app.world);
-        acacia_post::register_zone_overrides(&mut app.world);
+        acacia_zone::Zones::install(&mut app.world);
+        acacia_post::ZoneOverrides::register(&mut app.world);
+        let binding = app
+            .world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register::<DepthOfFieldOverride>()
+            .unwrap();
         let zone = app.world.spawn();
         let profile = |radius| {
-            ZoneProfile::new().with(DepthOfFieldOverride {
-                enabled: ZoneValue::set(true),
-                max_blur_radius: ZoneValue::set(radius),
-            })
+            ZoneProfile::new()
+                .with(
+                    &binding,
+                    DepthOfFieldOverride {
+                        enabled: ZoneValue::set(true),
+                        max_blur_radius: ZoneValue::set(radius),
+                    },
+                )
+                .unwrap()
         };
         app.world.add_component(
             zone,

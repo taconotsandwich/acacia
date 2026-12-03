@@ -8,9 +8,8 @@ use acacia_audio_core::{AudioError, BusId, RenderLimits, SpeakerLayout};
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::{ActiveVoice, RecordedReflections, ReflectionStorage};
 use acacia_audio_mixer::spatial::voice::SpatialVoiceState;
-use acacia_audio_spatial::ListenerSet;
-use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
 use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::{ListenerSet, RecordedAudioReverbZones};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -29,7 +28,7 @@ pub struct RecordedMixerState<
     G = RecordedBusGraph,
     V = Vec<Option<RecordedMixerVoice>>,
     S = Vec<Option<RecordedSpatialVoice>>,
-    R = RecordedReverbZones,
+    R = RecordedAudioReverbZones,
     L = SpeakerLayout,
     C = Vec<u8>,
     Q = Vec<crate::RecordedGroupCheckpoint>,
@@ -174,9 +173,9 @@ pub(crate) fn restore_checkpoint(
     if !graph.buses.iter().any(|bus| bus.id == state.master_id) {
         return Err(invalid());
     }
-    let zones = crate::RecordedMixerCommand::SetReverbZones { zones: state.reverb }
+    let sends = crate::RecordedMixerCommand::SetReverbSends { sends: state.reverb }
         .prepare(&mut context.analyzers, &mut context.schedule)?;
-    let acacia_audio_mixer::AudioCommand::SetReverbZones(reverb) = zones else {
+    let acacia_audio_mixer::AudioCommand::SetReverbSends(reverb_sends) = sends else {
         unreachable!("reverb preparation");
     };
     let mut restore = |saved: Option<RecordedMixerVoice>| -> Result<Option<ActiveVoice>, AudioError> {
@@ -246,7 +245,7 @@ pub(crate) fn restore_checkpoint(
         .transpose()?;
     mixer.graph = graph;
     mixer.compensation = compensation;
-    mixer.reverb_zones = reverb;
+    mixer.reverb_sends = reverb_sends;
     mixer.active_voices.restore_slots(active, active_storage);
     mixer.scheduled_voices.restore_slots(scheduled, scheduled_storage);
     mixer.spatial_voices = spatial;

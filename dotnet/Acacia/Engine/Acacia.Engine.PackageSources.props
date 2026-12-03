@@ -256,6 +256,18 @@
     <Compile Include="ZoneInterop.cs" />
     <Compile Include="ZoneLayerMask.cs" />
     <Compile Include="ZoneProfile.cs" />
+    <Compile Include="ZoneShapes.cs" />
+    <Compile Include="Zones/ZoneValue.cs" />
+    <Compile Include="Zones/ZoneFieldValue.cs" />
+    <Compile Include="Zones/ZoneSchema.cs" />
+    <Compile Include="Zones/ZoneFieldBlock.cs" />
+    <Compile Include="Zones/ZoneWire.cs" />
+    <Compile Include="Zones/ZoneOverrideRegistry.cs" />
+    <Compile Include="Zones/ZoneDeclarations.cs" />
+    <Compile Include="Zones/ZoneShapeValidation.cs" />
+    <Compile Include="Zones/ZoneGeometry.cs" />
+    <Compile Include="Zones/ZoneQueries.cs" />
+    <Compile Include="Zones/Zones.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
     <Compile Include="Animation2D/Animator2D.Playback.cs" />
@@ -348,7 +360,6 @@
     <Compile Include="AudioConcurrency.cs" />
     <Compile Include="AudioGuards.cs" />
     <Compile Include="AudioGeometryOcclusion.cs" />
-    <Compile Include="AudioReverbZoneOptions.cs" />
     <Compile Include="AudioBanks.cs" />
     <Compile Include="AudioMemory.cs" />
     <Compile Include="AudioBankLease.cs" />
@@ -356,7 +367,6 @@
     <Compile Include="AudioInspectionReader.cs" />
     <Compile Include="AudioLiveEdit.cs" />
     <Compile Include="AudioLiveCodec.cs" />
-    <Compile Include="AudioReverbZones.cs" />
     <Compile Include="AudioInput.cs" />
     <Compile Include="AudioInputTypes.cs" />
     <Compile Include="AudioPcm.cs" />
@@ -407,9 +417,15 @@
     <Compile Include="AudioNativeMethods.cs" />
     <Compile Include="AudioOcclusion.cs" />
     <Compile Include="AudioOutput.cs" />
+    <Compile Include="AudioPortal.cs" />
+    <Compile Include="Enablement/AudioPortal.g.cs" />
     <Compile Include="AudioStreamBuffering.cs" />
     <Compile Include="AudioRendering.cs" />
+    <Compile Include="AudioReverbSend.cs" />
+    <Compile Include="AudioRoom.cs" />
+    <Compile Include="Enablement/AudioRoom.g.cs" />
     <Compile Include="AudioSidechain.cs" />
+    <Compile Include="ZoneOverrides.cs" />
     <Compile Include="AudioSnapshotAsset.cs" />
     <Compile Include="AudioSnapshots.cs" />
     <Compile Include="AudioSource2D.cs" />
@@ -510,6 +526,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
     <Compile Include="Environments/Atmosphere.cs" />
+    <Compile Include="Environment/AtmosphereOverride.cs" />
+    <Compile Include="Environment/CloudCoverageOverride.cs" />
+    <Compile Include="Environment/ZoneOverrides.cs" />
     <Compile Include="Environments/AtmosphereMedium.cs" />
     <Compile Include="Enablement/Atmosphere.g.cs" />
     <Compile Include="Environments/SkyCubemap.cs" />
@@ -742,6 +761,16 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering/AcaciaRenderPipeline.BuiltInFeatures.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))))">
+    <Compile Include="Post/BloomOverride.cs" />
+    <Compile Include="Post/ColorGradingOverride.cs" />
+    <Compile Include="Post/TonemapOverride.cs" />
+    <Compile Include="Post/ZoneOverrides.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="Post/DepthOfFieldOverride.cs" />
+    <Compile Include="Post/MotionBlurOverride.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="Gizmos/GizmoAsset2D.cs" />
     <Compile Include="Gizmos/GizmoAsset3D.cs" />
@@ -753,6 +782,7 @@
     <Compile Include="Rendering/GraphicsCapabilitiesInfo.cs" />
     <Compile Include="Rendering/GraphicsRuntimeInfo.cs" />
     <Compile Include="Rendering/GraphicsRuntimeInfoJson.cs" />
+    <Compile Include="Rendering/CurrentRenderZones.cs" />
     <Compile Include="Rendering/RenderTexture.cs" />
     <Compile Include="Rendering/Renderer.cs" />
     <Compile Include="Enablement/Renderer.g.cs" />
@@ -779,6 +809,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Cameras3D/Camera3D.cs" />
     <Compile Include="Cameras3D/Camera3D.Exposure.cs" />
+    <Compile Include="Cameras3D/ExposureSettings.cs" />
     <Compile Include="Cameras3D/Camera3D.Rendering.cs" />
     <Compile Include="Cameras3D/CameraEffects.cs" />
     <Compile Include="Cameras3D/CameraLens.cs" />
@@ -817,8 +848,8 @@
     <Compile Include="Rendering3D/AcaciaMotionBlurFeature.cs" />
     <Compile Include="Rendering3D/AcaciaContactShadowFeature.cs" />
     <Compile Include="Rendering3D/ContactShadowOverride.cs" />
-    <Compile Include="Rendering3D/CameraEffectOverrides.cs" />
-    <Compile Include="Rendering3D/ZoneProfileEncoding.cs" />
+    <Compile Include="Rendering3D/ExposureOverride.cs" />
+    <Compile Include="Rendering3D/ZoneOverrides.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
     <Compile Include="Rendering3D/AcaciaWorldSpritesFeature.cs" />
     <Compile Include="Rendering3D/AcaciaVolumetricFeature.cs" />

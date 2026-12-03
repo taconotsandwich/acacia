@@ -44,6 +44,7 @@ dimension-3d = ["acacia-script-fields/dimension-3d", "acacia-ecs/dimension-3d"]
 
 [dependencies]
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false }
+linkme.workspace = true
 acacia-app = { path = "../acacia-app", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }

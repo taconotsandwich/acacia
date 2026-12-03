@@ -104,6 +104,8 @@ pub struct RecordedReverbSends {
     pub level: f32,
     pub sends: [Option<VoiceSend>; MAX_REVERB_BUSES],
     pub fades: [RecordedFade; MAX_REVERB_BUSES],
+    pub fade_seconds: [f32; MAX_REVERB_BUSES],
+    pub drain_frames: [Option<u32>; MAX_REVERB_BUSES],
 }
 
 impl RecordedReverbSends {
@@ -116,6 +118,8 @@ impl RecordedReverbSends {
             level: reverb.level,
             sends: reverb.sends,
             fades: fades.map(|fade| fade.expect("captured fade")),
+            fade_seconds: reverb.fade_seconds,
+            drain_frames: reverb.drain_frames,
         })
     }
     pub(super) fn validate(&self) -> Result<(), AudioError> {
@@ -126,6 +130,15 @@ impl RecordedReverbSends {
                 .iter()
                 .flatten()
                 .any(|send| !send.level.is_finite() || send.level < 0.0 || send.tap != SendTap::PostFader)
+            || self
+                .fade_seconds
+                .iter()
+                .any(|seconds| !seconds.is_finite() || !(0.0..=60.0).contains(seconds))
+            || self
+                .drain_frames
+                .iter()
+                .enumerate()
+                .any(|(index, frames)| frames.is_some() && self.sends[index].is_none())
         {
             return Err(crate::replay::invalid("invalid recorded reverb sends"));
         }
@@ -143,6 +156,8 @@ impl RecordedReverbSends {
             level: self.level,
             sends: self.sends,
             fades: self.fades.map(RecordedFade::prepare),
+            fade_seconds: self.fade_seconds,
+            drain_frames: self.drain_frames,
         }
     }
 }

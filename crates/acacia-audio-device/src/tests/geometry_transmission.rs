@@ -1,12 +1,19 @@
 use crate::*;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
 use acacia_audio_spatial::{
     geometry::GeometryDimension, geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
-    geometry::GeometryOcclusionStatus, reverb_zone::ReverbZoneBounds, schema::AudioRoom, spatial::ListenerState,
-    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
-    spatial::occlusion::OcclusionParams,
+    geometry::GeometryOcclusionStatus, schema::AudioRoom, spatial::ListenerState, spatial::listeners::AudioListener,
+    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
 };
+#[cfg(feature = "dimension-3d")]
+use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
+#[cfg(feature = "dimension-3d")]
+use glam::Quat;
 use glam::Vec3;
 
 const THIN: OcclusionParams = OcclusionParams {
@@ -177,25 +184,30 @@ fn a_clear_ray_clears_the_path_and_an_unavailable_world_is_reported() {
     assert_eq!(h.occlusion(0), None);
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn a_listener_with_a_room_route_casts_no_ray() {
     let mut h = Harness::new(dc());
     // A room holding listener 0 alone: the voice and listener 7 are outdoors.
     let room = AudioRoom {
         name: "Hall".into(),
-        bounds: ReverbZoneBounds::Sphere {
-            center: -Vec3::X,
-            radius: 0.5,
-        },
-        priority: 0,
-        reverb_bus: None,
-        reverb_level: 1.0,
         room_tone: None,
         room_tone_volume: 1.0,
         wall_material: None,
     };
-    let graph = acacia_audio_spatial::spatial::rooms::RoomGraph::new(&[(&room, room.bounds)], &[]);
-    h.audio.update_room_paths(&graph);
+    let geometry = ZoneGeometry3D::prepare(
+        &ZoneShape3D::Sphere { radius: 0.5 },
+        -Vec3::X,
+        Quat::IDENTITY,
+        Vec3::ONE,
+    )
+    .unwrap();
+    let graph = RoomGraph3D::new(&[(&room, 0, &geometry)], &[]);
+    h.audio.update_room_paths(
+        #[cfg(feature = "dimension-2d")]
+        &RoomGraph2D::default(),
+        &graph,
+    );
     assert!(h.audio.voice_paths(h.voice).0[0].is_some());
     assert!(h.audio.voice_paths(h.voice).0[7].is_none());
     let mut asked = Vec::new();

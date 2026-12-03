@@ -17,8 +17,7 @@ use acacia_audio_mixer::{
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom, spatial::ListenerState,
-    spatial::listeners::AudioListener,
+    schema::AudioPortal, schema::AudioRoom, spatial::ListenerState, spatial::listeners::AudioListener,
 };
 use std::sync::Arc;
 
@@ -177,31 +176,39 @@ fn a_voice_with_no_route_and_a_mix_with_no_window_say_nothing_of_them() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn a_voice_heard_through_a_door_reads_its_route() {
-    use glam::Vec3;
+    #[cfg(feature = "dimension-2d")]
+    use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
+    use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
+    use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
+    use glam::{Quat, Vec3};
 
     let kitchen_at = Vec3::new(10.0, 0.0, 0.0);
-    let ball = |center, radius| ReverbZoneBounds::Sphere { center, radius };
-    let room = |name: &str, center| AudioRoom {
-        name: name.into(),
-        bounds: ball(center, 4.0),
-        priority: 0,
-        reverb_bus: None,
-        reverb_level: 1.0,
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: None,
+    let ball = |center, radius| {
+        ZoneGeometry3D::prepare(&ZoneShape3D::Sphere { radius }, center, Quat::IDENTITY, Vec3::ONE).unwrap()
+    };
+    let room = |name: &str, center| {
+        (
+            AudioRoom {
+                name: name.into(),
+                room_tone: None,
+                room_tone_volume: 1.0,
+                wall_material: None,
+            },
+            0,
+            ball(center, 4.0),
+        )
     };
     let (hall, kitchen) = (room("Hall", Vec3::ZERO), room("Kitchen", kitchen_at));
     let door = AudioPortal {
         name: "Door".into(),
-        bounds: ball(Vec3::new(5.0, 0.0, 0.0), 1.0),
         front_room: Some("Hall".into()),
         back_room: Some("Kitchen".into()),
         openness: 0.5,
     };
-    let graph = acacia_audio_spatial::spatial::rooms::RoomGraph::new(
-        &[(&hall, hall.bounds), (&kitchen, kitchen.bounds)],
-        &[(&door, door.bounds)],
+    let door_geom = ball(Vec3::new(5.0, 0.0, 0.0), 1.0);
+    let graph = RoomGraph3D::new(
+        &[(&hall.0, hall.1, &hall.2), (&kitchen.0, kitchen.1, &kitchen.2)],
+        &[(&door, &door_geom)],
     );
 
     let mut mix = Mix::new();
@@ -221,7 +228,11 @@ fn a_voice_heard_through_a_door_reads_its_route() {
             }),
         )
         .unwrap();
-    mix.audio.update_room_paths(&graph);
+    mix.audio.update_room_paths(
+        #[cfg(feature = "dimension-2d")]
+        &RoomGraph2D::default(),
+        &graph,
+    );
     mix.render();
     let section = mix.section().unwrap();
     let reading = section.voices.iter().find(|read| read.voice == voice);

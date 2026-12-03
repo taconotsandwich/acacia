@@ -67,6 +67,8 @@ pub(crate) fn warm_outputs(world: &acacia_ecs::World) -> Vec<acacia_render::Rend
             camera: camera.clone(),
             transform,
             settings: camera_settings(world, entity, camera),
+            zone_query: None,
+            zone_anchor: None,
             is_main: true,
         };
         outputs.push(job.render_output(Some(view)));

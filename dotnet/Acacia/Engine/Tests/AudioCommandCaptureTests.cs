@@ -20,7 +20,7 @@ public sealed class AudioCommandCaptureTests
     public async Task SavedRustCaptureReplaysOnWorkerWithIndependentStorageAndCallerChunkSizes()
     {
         using var memory = AudioMemory.Create();
-        if (Environment.GetEnvironmentVariable("ACACIA_COMMAND_REPLAY_REQUIRE_NO_REFLECTION") == "1")
+        if (System.Environment.GetEnvironmentVariable("ACACIA_COMMAND_REPLAY_REQUIRE_NO_REFLECTION") == "1")
             Assert.False(JsonSerializer.IsReflectionEnabledByDefault);
         var (log, expected) = Fixture();
         Assert.Equal(ulong.MaxValue - 1024, log.StartDspSample);

@@ -1,7 +1,8 @@
 use super::*;
 use crate::AudioRoom;
-
+use crate::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_benchmark_support::reflection_fixture::mirrored;
+use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 
 const CENTER: Vec3 = Vec3::new(1.0, 2.0, 3.0);
 const HALF: Vec3 = Vec3::new(5.0, 3.0, 4.0);
@@ -10,31 +11,24 @@ const LISTENER: Vec3 = Vec3::new(-0.1, 1.5, 3.9);
 
 fn lattice(rotation: Quat, max_order: u8) -> Vec<(Vec3, u32)> {
     let mut found = Vec::new();
-    images((CENTER, HALF, rotation), SOURCE, max_order, |_, image, bounces| {
+    images_3d((CENTER, HALF, rotation), SOURCE, max_order, |_, image, bounces| {
         found.push((image, bounces));
     });
     found
 }
 
-fn room(rotation: Quat, absorption: f32) -> (RoomGraph, Vec<ReflectiveRoom>) {
-    let bounds = ReverbZoneBounds::Box {
-        center: CENTER,
-        half_extents: HALF,
-        rotation,
-    };
+fn room(rotation: Quat, absorption: f32) -> (RoomGraph3D, Vec<ReflectiveRoom3D>) {
+    let geometry =
+        ZoneGeometry3D::prepare(&ZoneShape3D::Box { size: HALF * 2.0 }, CENTER, rotation, Vec3::ONE).unwrap();
     let room = AudioRoom {
         name: "Hall".into(),
-        bounds,
-        priority: 0,
-        reverb_bus: None,
-        reverb_level: 1.0,
         room_tone: None,
         room_tone_volume: 1.0,
         wall_material: None,
     };
     (
-        RoomGraph::new(&[(&room, bounds)], &[]),
-        vec![ReflectiveRoom { bounds, absorption }],
+        RoomGraph3D::new(&[(&room, 0, &geometry)], &[]),
+        vec![ReflectiveRoom3D { geometry, absorption }],
     )
 }
 
@@ -48,8 +42,8 @@ fn settings(max_order: u8) -> AudioReflectSettings {
     }
 }
 
-fn taps(graph: &RoomGraph, rooms: &[ReflectiveRoom], settings: AudioReflectSettings) -> Vec<VoiceTap> {
-    let scene = ReflectionScene {
+fn taps(graph: &RoomGraph3D, rooms: &[ReflectiveRoom3D], settings: AudioReflectSettings) -> Vec<VoiceTap> {
+    let scene = ReflectionScene::<Space3D> {
         graph,
         rooms,
         settings,
@@ -85,7 +79,7 @@ fn the_lattice_holds_the_sources_the_walls_mirror() {
 #[test]
 fn a_flat_room_has_no_walls_along_its_flat_axis() {
     let mut found = Vec::new();
-    images(
+    images_3d(
         (Vec3::ZERO, Vec3::new(5.0, 3.0, 0.0), Quat::IDENTITY),
         Vec3::new(1.0, 1.0, 0.0),
         1,
@@ -98,7 +92,7 @@ fn a_flat_room_has_no_walls_along_its_flat_axis() {
 #[test]
 fn image_ids_are_unique_across_orders_and_listeners() {
     let (graph, rooms) = room(Quat::IDENTITY, 0.0);
-    let scene = ReflectionScene {
+    let scene = ReflectionScene::<Space3D> {
         graph: &graph,
         rooms: &rooms,
         settings: settings(4),
@@ -188,9 +182,9 @@ fn level_scales_every_tap_and_a_dead_room_reflects_nothing() {
 }
 
 #[test]
-fn only_a_box_holding_both_ends_reflects() {
+fn only_a_box_reflects_in_3d_round_shapes_and_convex_hulls_emit_none() {
     let (graph, rooms) = room(Quat::IDENTITY, 0.0);
-    let scene = ReflectionScene {
+    let scene = ReflectionScene::<Space3D> {
         graph: &graph,
         rooms: &rooms,
         settings: settings(1),
@@ -202,24 +196,100 @@ fn only_a_box_holding_both_ends_reflects() {
     scene.collect(Vec3::splat(100.0), Vec3::splat(100.0), 0, LISTENER, &mut reflections);
     assert!(reflections.is_empty());
 
-    let sphere = ReverbZoneBounds::Sphere {
-        center: CENTER,
-        radius: 8.0,
+    let non_box_shapes = [
+        ZoneShape3D::Sphere { radius: 8.0 },
+        ZoneShape3D::Capsule {
+            radius: 6.0,
+            half_height: 4.0,
+        },
+        ZoneShape3D::Cylinder {
+            radius: 6.0,
+            half_height: 4.0,
+        },
+        ZoneShape3D::ConvexHull {
+            points: vec![
+                Vec3::new(-8.0, -8.0, -8.0),
+                Vec3::new(8.0, -8.0, -8.0),
+                Vec3::new(0.0, 8.0, -8.0),
+                Vec3::new(0.0, 0.0, 8.0),
+            ],
+        },
+    ];
+    for shape in non_box_shapes {
+        let geometry = ZoneGeometry3D::prepare(&shape, CENTER, Quat::IDENTITY, Vec3::ONE).unwrap();
+        let room = AudioRoom {
+            name: "NonBox".into(),
+            ..Default::default()
+        };
+        let graph = RoomGraph3D::new(&[(&room, 0, &geometry)], &[]);
+        let rooms = [ReflectiveRoom3D {
+            geometry,
+            absorption: 0.0,
+        }];
+        assert!(taps(&graph, &rooms, settings(1)).is_empty());
+    }
+}
+
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn rect_and_polygon_emit_reflections_in_2d_while_round_shapes_emit_none() {
+    use crate::spatial::rooms::{RoomGraph2D, Space2D};
+    use acacia_zone::{ZoneGeometry2D, ZoneShape2D};
+    use glam::Vec2;
+
+    let collect_2d = |shape: ZoneShape2D| -> Vec<VoiceTap> {
+        let geometry = ZoneGeometry2D::prepare(&shape, Vec2::ZERO, 0.0, Vec2::ONE).unwrap();
+        let room = AudioRoom {
+            name: "Room2D".into(),
+            ..Default::default()
+        };
+        let graph = RoomGraph2D::new(&[(&room, 0, &geometry)], &[]);
+        let rooms = [ReflectiveRoom2D {
+            geometry,
+            absorption: 0.0,
+        }];
+        let scene = ReflectionScene::<Space2D> {
+            graph: &graph,
+            rooms: &rooms,
+            settings: settings(1),
+            speed_of_sound: 343.0,
+            sample_rate: 48_000,
+        };
+        let mut reflections = Vec::new();
+        scene.collect(
+            Vec2::new(-1.0, 0.0),
+            Vec2::new(-1.0, 0.0),
+            0,
+            Vec2::new(1.0, 0.0),
+            &mut reflections,
+        );
+        scene.taps(reflections)
     };
-    let room = AudioRoom {
-        name: "Round".into(),
-        bounds: sphere,
-        priority: 0,
-        reverb_bus: None,
-        reverb_level: 1.0,
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: None,
-    };
-    let graph = RoomGraph::new(&[(&room, sphere)], &[]);
-    let rooms = [ReflectiveRoom {
-        bounds: sphere,
-        absorption: 0.0,
-    }];
-    assert!(taps(&graph, &rooms, settings(1)).is_empty());
+
+    let rect_taps = collect_2d(ZoneShape2D::Rect {
+        size: Vec2::new(10.0, 6.0),
+    });
+    assert_eq!(rect_taps.len(), 4);
+    assert!(rect_taps.iter().all(|tap| tap.path.offset.z == 0.0));
+
+    let poly_taps = collect_2d(ZoneShape2D::Polygon {
+        points: vec![
+            Vec2::new(-5.0, -5.0),
+            Vec2::new(5.0, -5.0),
+            Vec2::new(5.0, 5.0),
+            Vec2::new(-5.0, 5.0),
+        ],
+    });
+    assert!(!poly_taps.is_empty());
+    assert!(poly_taps.iter().all(|tap| tap.path.offset.z == 0.0));
+
+    for round in [
+        ZoneShape2D::Circle { radius: 8.0 },
+        ZoneShape2D::Capsule {
+            radius: 5.0,
+            half_height: 3.0,
+        },
+    ] {
+        assert!(collect_2d(round).is_empty());
+    }
 }

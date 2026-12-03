@@ -68,7 +68,7 @@ const RECLAIM_QUEUE_SPARE: usize = 64;
 pub enum Reclaim {
     Midi(Box<acacia_audio_midi::sampler::Sampler>),
     CommandTimeline(Arc<acacia_audio_capture_api::Timeline>),
-    ReverbZones(Box<acacia_audio_spatial::PreparedReverbZones>),
+    ReverbSends(Box<acacia_audio_spatial::PreparedAudioReverbZones>),
     MixMatrix(acacia_audio_core::PreparedMixMatrix),
     TimeStretch(Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>),
     TimeStretchRoutes([Option<acacia_audio_voice::voice::stream::StreamPlaybackRoute>; 2]),
@@ -227,7 +227,7 @@ pub fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
         match reclaim {
             Reclaim::Midi(sampler) => drop(sampler),
             Reclaim::CommandTimeline(timeline) => drop(timeline),
-            Reclaim::ReverbZones(zones) => drop(zones),
+            Reclaim::ReverbSends(zones) => drop(zones),
             Reclaim::MixMatrix(matrix) => drop(matrix),
             Reclaim::TimeStretch(processor) => drop(processor),
             Reclaim::TimeStretchRoutes(routes) => drop(routes),

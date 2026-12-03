@@ -74,6 +74,9 @@ public static partial class Audio
 {
     public const int MaxListeners = 8;
 
+    /// <summary>Maximum number of distinct reverb return buses mixed concurrently.</summary>
+    public const int MaxReverbBuses = 8;
+
     public static unsafe AudioListener? GetListener(int index)
     {
         RequireListenerIndex(index);

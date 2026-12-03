@@ -23,6 +23,7 @@ fn document(kind: &str) -> ScriptManifestJson {
                 variants: Vec::new(),
             }],
         }],
+        zone_schemas: Vec::new(),
     }
 }
 

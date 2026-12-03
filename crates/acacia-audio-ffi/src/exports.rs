@@ -358,11 +358,6 @@ sync::with_sync_exports! {
     acacia_audio_voice_set_occlusion,
     acacia_audio_voice_set_geometry_occlusion,
     acacia_audio_voice_get_geometry_occlusion,
-    acacia_audio_reverb_zone_create,
-    acacia_audio_reverb_zone_get,
-    acacia_audio_reverb_zone_set,
-    acacia_audio_reverb_zone_remove,
-    acacia_audio_reverb_zone_list,
     acacia_audio_inspection_capture,
     acacia_audio_inspection_command,
     acacia_audio_inspection_read,
@@ -474,6 +469,10 @@ sync::with_sync_exports! {
     acacia_audio_listener2d_get_weight,
     #[cfg(feature = "dimension-2d")]
     acacia_audio_listener2d_set_weight,
+    #[cfg(feature = "dimension-2d")]
+    acacia_audio_listener2d_get_zone_layers,
+    #[cfg(feature = "dimension-2d")]
+    acacia_audio_listener2d_set_zone_layers,
     #[cfg(feature = "dimension-3d")]
     acacia_audio_listener3d_get_volume,
     #[cfg(feature = "dimension-3d")]
@@ -486,6 +485,28 @@ sync::with_sync_exports! {
     acacia_audio_listener3d_get_weight,
     #[cfg(feature = "dimension-3d")]
     acacia_audio_listener3d_set_weight,
+    #[cfg(feature = "dimension-3d")]
+    acacia_audio_listener3d_get_zone_layers,
+    #[cfg(feature = "dimension-3d")]
+    acacia_audio_listener3d_set_zone_layers,
+    acacia_audio_room_get_name,
+    acacia_audio_room_set_name,
+    acacia_audio_room_get_room_tone,
+    acacia_audio_room_set_room_tone,
+    acacia_audio_room_get_room_tone_volume,
+    acacia_audio_room_set_room_tone_volume,
+    acacia_audio_room_get_wall_material,
+    acacia_audio_room_set_wall_material,
+    acacia_audio_room_validate,
+    acacia_audio_portal_get_name,
+    acacia_audio_portal_set_name,
+    acacia_audio_portal_get_front_room,
+    acacia_audio_portal_set_front_room,
+    acacia_audio_portal_get_back_room,
+    acacia_audio_portal_set_back_room,
+    acacia_audio_portal_get_openness,
+    acacia_audio_portal_set_openness,
+    acacia_audio_portal_validate,
     acacia_audio_mixer_get_bus_muted,
     acacia_audio_mixer_get_bus_paused,
     acacia_audio_mixer_get_bus_volume,

@@ -52,7 +52,7 @@ fn render_history_frame(
         once_per_frame: OncePerFrame::Every,
     };
     for output in outputs {
-        frame.render_output(world, *output);
+        frame.render_output(world, output.clone());
     }
     crate::view_history::end_view_history_frame(world);
     std::mem::take(&mut world.resource_mut::<PreparedHistories>().0)
@@ -130,7 +130,7 @@ fn changing_the_project_renderer_restarts_a_views_history() {
     world.insert_resource(renderers);
     let output = camera_view_output(1, CameraViewport::FULL, glam::Mat4::IDENTITY);
     let index = |world: &mut World| {
-        render_history_frame(world, 64, &[output])
+        render_history_frame(world, 64, std::slice::from_ref(&output))
             .pop()
             .flatten()
             .expect("the output has a view history")

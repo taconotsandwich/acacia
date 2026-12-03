@@ -9,7 +9,9 @@ public sealed partial class AudioListener2D : Component2D
         NativeMethods.acacia_audio_listener2d_get_weight,
         NativeMethods.acacia_audio_listener2d_set_weight,
         NativeMethods.acacia_audio_listener2d_get_volume,
-        NativeMethods.acacia_audio_listener2d_set_volume);
+        NativeMethods.acacia_audio_listener2d_set_volume,
+        NativeMethods.acacia_audio_listener2d_get_zone_layers,
+        NativeMethods.acacia_audio_listener2d_set_zone_layers);
 
     private AudioListenerCore? _core;
 
@@ -40,5 +42,12 @@ public sealed partial class AudioListener2D : Component2D
     {
         get => Core.Volume;
         set => Core.Volume = value;
+    }
+
+    /// <summary>Zone layers evaluated by this listener.</summary>
+    public ZoneLayerMask ZoneLayers
+    {
+        get => Core.ZoneLayers;
+        set => Core.ZoneLayers = value;
     }
 }

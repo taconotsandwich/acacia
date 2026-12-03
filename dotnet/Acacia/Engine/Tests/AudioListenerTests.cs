@@ -158,11 +158,38 @@ public sealed class AudioListenerTests
     [Fact]
     public void ListenerOperationsRequireAnAudioWorldAndValidVoice()
     {
+        Assert.Equal(8, Audio.MaxReverbBuses);
+        Assert.Equal(8, Audio.MaxListeners);
         Assert.Throws<InvalidOperationException>(() => Audio.GetListener(0));
         Assert.Throws<InvalidOperationException>(() => Audio.Listeners);
         Assert.Throws<InvalidOperationException>(() => Audio.SetListener(7, new AudioListener()));
         Assert.Throws<InvalidOperationException>(() => Audio.SetListener(7, null));
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).Listeners);
         Assert.Throws<InvalidOperationException>(() => { var voice = new AudioVoice(12); voice.Listeners = new(); });
+    }
+
+    [Fact]
+    public void ListenerZoneLayersAndRoomPortalComponentsValidateBeforeNativeAccess()
+    {
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var listener3D = new AudioListener3D(entity);
+        var listener2D = new AudioListener2D(entity);
+        Assert.Throws<InvalidOperationException>(() => listener3D.ZoneLayers);
+        Assert.Throws<InvalidOperationException>(() => listener3D.ZoneLayers = new ZoneLayerMask(0b10));
+        Assert.Throws<InvalidOperationException>(() => listener2D.ZoneLayers);
+        Assert.Throws<InvalidOperationException>(() => listener2D.ZoneLayers = new ZoneLayerMask(0b01));
+
+        var room = new AudioRoom(entity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => room.RoomToneVolume = -0.1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => room.RoomToneVolume = float.NaN);
+        Assert.Throws<InvalidOperationException>(() => room.Name);
+        Assert.Throws<InvalidOperationException>(() => room.Validate());
+
+        var portal = new AudioPortal(entity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => portal.Openness = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => portal.Openness = 1.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => portal.Openness = float.NaN);
+        Assert.Throws<InvalidOperationException>(() => portal.Name);
+        Assert.Throws<InvalidOperationException>(() => portal.Validate());
     }
 }

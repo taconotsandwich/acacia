@@ -168,6 +168,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     app.world.register_component::<AudioListener2D>("AudioListener2D");
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     register_audio_node_components(app);
+    acacia_audio_spatial::ZoneOverrides::register(&mut app.world);
 
     if app.world.get_resource::<AudioConfig>().is_none() {
         app.register_settings::<AudioConfig>();
@@ -348,6 +349,8 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         );
         app.add_system(acacia_ecs::Phase::LateUpdate, drain_no_output_audio_commands);
         app.add_system(acacia_ecs::Phase::LateUpdate, drain_audio_reclaims);
+        app.add_system(acacia_ecs::Phase::PostRender, drain_no_output_audio_commands);
+        app.add_system(acacia_ecs::Phase::PostRender, drain_audio_reclaims);
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
             acacia_audio_device::mixer::audio_pcm_update,

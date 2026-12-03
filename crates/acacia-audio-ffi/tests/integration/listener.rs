@@ -2,12 +2,14 @@
 
 use acacia_audio::{AudioListener2D, AudioListener3D};
 use acacia_audio_ffi::{
-    acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_weight, acacia_audio_listener2d_set_index,
-    acacia_audio_listener2d_set_weight, acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume,
-    acacia_audio_listener3d_get_weight, acacia_audio_listener3d_set_index, acacia_audio_listener3d_set_volume,
-    acacia_audio_listener3d_set_weight,
+    acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_weight, acacia_audio_listener2d_get_zone_layers,
+    acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_weight, acacia_audio_listener2d_set_zone_layers,
+    acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume, acacia_audio_listener3d_get_weight,
+    acacia_audio_listener3d_get_zone_layers, acacia_audio_listener3d_set_index, acacia_audio_listener3d_set_volume,
+    acacia_audio_listener3d_set_weight, acacia_audio_listener3d_set_zone_layers,
 };
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -188,6 +190,90 @@ fn listener_set_volume_no_component_returns_not_found() {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let status = acacia_audio_listener3d_set_volume(entity, 0.5);
         assert_eq!(status, StatusCode::ComponentNotFound);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn listener2d_and_listener3d_zone_layers_round_trip_and_respect_deferred_overlay() {
+    reset_dispatch_state();
+    let (mut world, _rx) = audio_world();
+    world.register_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener2D>("AudioListener2D");
+    let entity = world.spawn();
+    world.add_component(entity, AudioListener3D::default());
+    world.add_component(entity, AudioListener2D::default());
+    let ffi = entity.into();
+
+    enter_world(&mut world, |scope| {
+        let mut mask_3d = 0u32;
+        let mut mask_2d = 0u32;
+        assert_eq!(
+            acacia_audio_listener3d_get_zone_layers(ffi, Out::from(&mut mask_3d)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_listener2d_get_zone_layers(ffi, Out::from(&mut mask_2d)),
+            StatusCode::Ok
+        );
+        assert_eq!(mask_3d, u32::MAX);
+        assert_eq!(mask_2d, u32::MAX);
+
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(acacia_audio_listener3d_set_zone_layers(ffi, 0b1010), StatusCode::Ok);
+        assert_eq!(acacia_audio_listener2d_set_zone_layers(ffi, 0b0101), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_listener3d_get_zone_layers(ffi, Out::from(&mut mask_3d)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_listener2d_get_zone_layers(ffi, Out::from(&mut mask_2d)),
+            StatusCode::Ok
+        );
+        assert_eq!(mask_3d, 0b1010);
+        assert_eq!(mask_2d, 0b0101);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .get_component::<AudioListener3D>(entity)
+                    .unwrap()
+                    .zone_layers
+                    .value(),
+                u32::MAX
+            );
+            assert_eq!(
+                world
+                    .get_component::<AudioListener2D>(entity)
+                    .unwrap()
+                    .zone_layers
+                    .value(),
+                u32::MAX
+            );
+        });
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(flush_core_commands);
+
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .get_component::<AudioListener3D>(entity)
+                    .unwrap()
+                    .zone_layers
+                    .value(),
+                0b1010
+            );
+            assert_eq!(
+                world
+                    .get_component::<AudioListener2D>(entity)
+                    .unwrap()
+                    .zone_layers
+                    .value(),
+                0b0101
+            );
+        });
+        reset_dispatch_state();
     })
     .expect("no world is bound");
 }

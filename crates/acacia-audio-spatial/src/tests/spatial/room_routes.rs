@@ -1,51 +1,81 @@
 use super::*;
-use crate::spatial::paths::VoicePathsInternal;
-use crate::{AudioListener, ListenerState};
+use crate::spatial::paths::{VoicePath, VoicePaths, VoicePathsInternal};
+use crate::spatial::rooms::{AudioDiffractionSettings, RoomGraph3D};
+use crate::{AudioListener, AudioPortal, AudioRoom, ListenerSelection, ListenerSet, ListenerState, OcclusionParams};
 use acacia_audio_effects::CurveShape;
+use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
+use glam::{Quat, Vec3};
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
 const CELLAR: Vec3 = Vec3::new(0.0, 10.0, 0.0);
 
-fn sphere(center: Vec3, radius: f32) -> ReverbZoneBounds {
-    ReverbZoneBounds::Sphere { center, radius }
+fn sphere(center: Vec3, radius: f32) -> ZoneGeometry3D {
+    ZoneGeometry3D::prepare(&ZoneShape3D::Sphere { radius }, center, Quat::IDENTITY, Vec3::ONE).unwrap()
 }
 
-fn room(name: &str, center: Vec3) -> AudioRoom {
-    AudioRoom {
-        name: name.into(),
-        bounds: sphere(center, 4.0),
-        priority: 0,
-        reverb_bus: None,
-        reverb_level: 1.0,
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: None,
-    }
+fn box_geom(center: Vec3, half_extents: Vec3) -> ZoneGeometry3D {
+    ZoneGeometry3D::prepare(
+        &ZoneShape3D::Box {
+            size: half_extents * 2.0,
+        },
+        center,
+        Quat::IDENTITY,
+        Vec3::ONE,
+    )
+    .unwrap()
+}
+
+fn room(name: &str, center: Vec3) -> (AudioRoom, i32, ZoneGeometry3D) {
+    (
+        AudioRoom {
+            name: name.into(),
+            room_tone: None,
+            room_tone_volume: 1.0,
+            wall_material: None,
+        },
+        0,
+        sphere(center, 4.0),
+    )
 }
 
 /// A door so small the route has one way through it.
-fn door(name: &str, front: &str, back: &str, at: Vec3) -> AudioPortal {
-    AudioPortal {
-        name: name.into(),
-        bounds: sphere(at, 0.0001),
-        front_room: Some(front.into()),
-        back_room: Some(back.into()),
-        openness: 1.0,
-    }
+fn door(name: &str, front: &str, back: &str, at: Vec3) -> (AudioPortal, ZoneGeometry3D) {
+    door_with(name, front, back, 1.0, sphere(at, 0.0001))
 }
 
-fn graph(rooms: &[AudioRoom], portals: &[AudioPortal]) -> RoomGraph {
-    let rooms: Vec<_> = rooms.iter().map(|room| (room, room.bounds)).collect();
-    let portals: Vec<_> = portals.iter().map(|portal| (portal, portal.bounds)).collect();
-    RoomGraph::new(&rooms, &portals)
+fn door_with(
+    name: &str,
+    front: &str,
+    back: &str,
+    openness: f32,
+    geom: ZoneGeometry3D,
+) -> (AudioPortal, ZoneGeometry3D) {
+    (
+        AudioPortal {
+            name: name.into(),
+            front_room: Some(front.into()),
+            back_room: Some(back.into()),
+            openness,
+        },
+        geom,
+    )
 }
 
-fn two_rooms() -> [AudioRoom; 2] {
+fn graph(rooms: &[(AudioRoom, i32, ZoneGeometry3D)], portals: &[(AudioPortal, ZoneGeometry3D)]) -> RoomGraph3D {
+    let room_refs: Vec<_> = rooms
+        .iter()
+        .map(|(room, priority, geom)| (room, *priority, geom))
+        .collect();
+    let portal_refs: Vec<_> = portals.iter().map(|(portal, geom)| (portal, geom)).collect();
+    RoomGraph3D::new(&room_refs, &portal_refs)
+}
+
+fn two_rooms() -> [(AudioRoom, i32, ZoneGeometry3D); 2] {
     [room("Hall", HALL), room("Kitchen", KITCHEN)]
 }
 
-fn route(graph: &RoomGraph, source: Vec3, listener: Vec3) -> RoomRoute {
+fn route(graph: &RoomGraph3D, source: Vec3, listener: Vec3) -> RoomRoute3D {
     graph
         .route(source, listener, &AudioDiffractionSettings::default())
         .expect("a route")
@@ -103,10 +133,7 @@ fn a_right_angle_gives_ninety_degrees_and_half_obstruction() {
 
 #[test]
 fn a_wide_opening_on_the_line_of_sight_does_not_bend_the_route() {
-    let opening = AudioPortal {
-        bounds: sphere(Vec3::new(5.0, 0.0, 0.0), 2.0),
-        ..door("Door", "Hall", "Kitchen", Vec3::ZERO)
-    };
+    let opening = door_with("Door", "Hall", "Kitchen", 1.0, sphere(Vec3::new(5.0, 0.0, 0.0), 2.0));
     let graph = graph(&two_rooms(), &[opening]);
     let (source, listener) = (Vec3::new(0.0, 1.0, 0.0), Vec3::new(10.0, -1.0, 0.0));
     let route = route(&graph, source, listener);
@@ -120,24 +147,20 @@ fn an_opening_off_the_line_is_crossed_at_its_near_edge() {
     let expected_length = 2.0 * Vec3::new(5.0, 2.0, 0.0).length();
     let expected_turn = 2.0 * 2.0_f32.atan2(5.0).to_degrees();
 
-    let sphere_door = AudioPortal {
-        bounds: sphere(Vec3::new(5.0, 3.0, 0.0), 1.0),
-        ..door("Door", "Hall", "Kitchen", Vec3::ZERO)
-    };
+    let sphere_door = door_with("Door", "Hall", "Kitchen", 1.0, sphere(Vec3::new(5.0, 3.0, 0.0), 1.0));
     let graph_sphere = graph(&two_rooms(), &[sphere_door]);
     let route_sphere = route(&graph_sphere, HALL, KITCHEN);
     near_point(route_sphere.crossings[0], Vec3::new(5.0, 2.0, 0.0));
     near(route_sphere.length, expected_length);
     near(route_sphere.angle_degrees, expected_turn);
 
-    let box_door = AudioPortal {
-        bounds: ReverbZoneBounds::Box {
-            center: Vec3::new(5.0, 3.0, 0.0),
-            half_extents: Vec3::new(0.25, 1.0, 1.0),
-            rotation: Quat::IDENTITY,
-        },
-        ..door("Door", "Hall", "Kitchen", Vec3::ZERO)
-    };
+    let box_door = door_with(
+        "Door",
+        "Hall",
+        "Kitchen",
+        1.0,
+        box_geom(Vec3::new(5.0, 3.0, 0.0), Vec3::new(0.25, 1.0, 1.0)),
+    );
     let graph_box = graph(&two_rooms(), &[box_door]);
     let route_box = route(&graph_box, HALL, KITCHEN);
     near_point(route_box.crossings[0], Vec3::new(5.0, 2.0, 0.0));
@@ -146,10 +169,7 @@ fn an_opening_off_the_line_is_crossed_at_its_near_edge() {
 
 #[test]
 fn the_shorter_of_two_doors_decides_the_route_and_the_gain() {
-    let near_door = AudioPortal {
-        openness: 0.5,
-        ..door("A", "Hall", "Kitchen", Vec3::new(5.0, 1.0, 0.0))
-    };
+    let near_door = door_with("A", "Hall", "Kitchen", 0.5, sphere(Vec3::new(5.0, 1.0, 0.0), 0.0001));
     let far_door = door("B", "Hall", "Kitchen", Vec3::new(5.0, 4.0, 0.0));
     let graph = graph(&two_rooms(), &[far_door, near_door]);
     let route = route(&graph, HALL, KITCHEN);
@@ -176,14 +196,20 @@ fn the_leg_to_the_listener_counts_in_choosing_a_door() {
 /// Two doors of a house in a U: the turns add up and the gains multiply.
 #[test]
 fn a_chain_of_portals_adds_its_lengths_and_turns() {
-    let first = AudioPortal {
-        openness: 0.5,
-        ..door("First", "Hall", "Kitchen", Vec3::new(5.0, 0.0, 0.0))
-    };
-    let second = AudioPortal {
-        openness: 0.5,
-        ..door("Second", "Kitchen", "Cellar", Vec3::new(5.0, 5.0, 0.0))
-    };
+    let first = door_with(
+        "First",
+        "Hall",
+        "Kitchen",
+        0.5,
+        sphere(Vec3::new(5.0, 0.0, 0.0), 0.0001),
+    );
+    let second = door_with(
+        "Second",
+        "Kitchen",
+        "Cellar",
+        0.5,
+        sphere(Vec3::new(5.0, 5.0, 0.0), 0.0001),
+    );
     let graph = graph(
         &[room("Hall", HALL), room("Kitchen", KITCHEN), room("Cellar", CELLAR)],
         &[first, second],
@@ -213,7 +239,7 @@ fn turns_beyond_half_a_circle_hold_at_180_degrees() {
     assert_eq!(path.occlusion.obstruction, 1.0);
 }
 
-fn chain() -> RoomGraph {
+fn chain() -> RoomGraph3D {
     graph(
         &[room("Hall", HALL), room("Kitchen", KITCHEN), room("Cellar", CELLAR)],
         &[

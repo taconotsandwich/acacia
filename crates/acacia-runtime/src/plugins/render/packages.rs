@@ -60,7 +60,7 @@ pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
             acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
         );
         acacia_post::install_fullscreen_pipelines(&mut app.world);
-        acacia_post::register_zone_overrides(&mut app.world);
+        acacia_post::ZoneOverrides::register(&mut app.world);
         #[cfg(feature = "acacia-rendering2d")]
         add_2d_post_chain(app, config);
     }

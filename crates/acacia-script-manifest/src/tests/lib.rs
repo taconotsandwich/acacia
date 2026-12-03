@@ -4,6 +4,7 @@
 
 use super::{
     DataJson, FieldContainer, FieldJson, FieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
+    ZoneSchemaJson,
 };
 
 /// The canonical text is what two builds compare, so its object keys are sorted
@@ -24,10 +25,14 @@ fn canonical_text_sorts_object_keys() {
             align: 4,
             fields: Vec::new(),
         }],
+        zone_schemas: vec![ZoneSchemaJson {
+            owner: "fixture".to_string(),
+            schema: vec![1, 2, 3],
+        }],
     };
 
     let text = document.to_canonical_json().expect("canonical text renders");
-    let keys = ["abi_revision", "data", "schema", "scripts"];
+    let keys = ["abi_revision", "data", "schema", "scripts", "zone_schemas"];
     let positions = keys.map(|key| {
         text.find(&format!("\"{key}\""))
             .unwrap_or_else(|| panic!("{key} missing from {text}"))
@@ -55,6 +60,7 @@ fn canonical_text_parses_back_to_the_same_document() {
             script_json("fixture::Zulu", &[("label", "string")]),
         ],
         data: Vec::new(),
+        zone_schemas: Vec::new(),
     };
 
     let text = document.to_canonical_json().expect("canonical text renders");

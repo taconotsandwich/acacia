@@ -32,6 +32,84 @@ internal static unsafe class AudioInterop
         }
         return RuntimeReferenceGuards.GetUtf8String(bytes);
     }
+
+    internal static string ReadEntityString(
+        Entity entity,
+        Func<Entity, IntPtr, int, IntPtr, StatusCode> reader,
+        string operation)
+    {
+        int length;
+        Check(reader(entity, IntPtr.Zero, 0, (IntPtr)(&length)), operation);
+        if (length == 0)
+            return string.Empty;
+        byte[] bytes = new byte[length];
+        fixed (byte* buffer = bytes)
+            Check(reader(entity, (IntPtr)buffer, bytes.Length, (IntPtr)(&length)), operation);
+        return RuntimeReferenceGuards.GetUtf8String(bytes);
+    }
+
+    internal static void WriteEntityString(
+        Entity entity,
+        string value,
+        Func<Entity, IntPtr, int, StatusCode> writer,
+        string operation)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value);
+        fixed (byte* buffer = bytes)
+            Check(writer(entity, (IntPtr)buffer, bytes.Length), operation);
+    }
+
+    internal static string? ReadOptionalEntityString(
+        Entity entity,
+        Func<Entity, IntPtr, IntPtr, int, IntPtr, StatusCode> reader,
+        string operation)
+    {
+        byte has;
+        int length;
+        Check(reader(entity, (IntPtr)(&has), IntPtr.Zero, 0, (IntPtr)(&length)), operation);
+        if (has == 0)
+            return null;
+        if (length == 0)
+            return string.Empty;
+        byte[] bytes = new byte[length];
+        fixed (byte* buffer = bytes)
+            Check(reader(entity, (IntPtr)(&has), (IntPtr)buffer, bytes.Length, (IntPtr)(&length)), operation);
+        return RuntimeReferenceGuards.GetUtf8String(bytes);
+    }
+
+    internal static void WriteOptionalEntityString(
+        Entity entity,
+        string? value,
+        Func<Entity, byte, IntPtr, int, StatusCode> writer,
+        string operation)
+    {
+        if (value is null)
+        {
+            Check(writer(entity, 0, IntPtr.Zero, 0), operation);
+            return;
+        }
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value);
+        fixed (byte* buffer = bytes)
+            Check(writer(entity, 1, (IntPtr)buffer, bytes.Length), operation);
+    }
+
+    internal static float ReadEntityFloat(
+        Entity entity,
+        Func<Entity, IntPtr, StatusCode> reader,
+        string operation)
+    {
+        float value;
+        Check(reader(entity, (IntPtr)(&value)), operation);
+        return value;
+    }
+
+    internal static void WriteEntityFloat(
+        Entity entity,
+        float value,
+        Func<Entity, float, StatusCode> writer,
+        string operation)
+        => Check(writer(entity, value), operation);
 }
 
 internal sealed class AudioListenerVtable
@@ -42,6 +120,8 @@ internal sealed class AudioListenerVtable
     internal readonly Func<Entity, float, StatusCode> SetWeight;
     internal readonly Func<Entity, float> GetVolume;
     internal readonly Func<Entity, float, StatusCode> SetVolume;
+    internal readonly Func<Entity, IntPtr, StatusCode> GetZoneLayers;
+    internal readonly Func<Entity, uint, StatusCode> SetZoneLayers;
 
     internal AudioListenerVtable(
         Func<Entity, int> getIndex,
@@ -49,7 +129,9 @@ internal sealed class AudioListenerVtable
         Func<Entity, float> getWeight,
         Func<Entity, float, StatusCode> setWeight,
         Func<Entity, float> getVolume,
-        Func<Entity, float, StatusCode> setVolume)
+        Func<Entity, float, StatusCode> setVolume,
+        Func<Entity, IntPtr, StatusCode> getZoneLayers,
+        Func<Entity, uint, StatusCode> setZoneLayers)
     {
         GetIndex = getIndex;
         SetIndex = setIndex;
@@ -57,6 +139,8 @@ internal sealed class AudioListenerVtable
         SetWeight = setWeight;
         GetVolume = getVolume;
         SetVolume = setVolume;
+        GetZoneLayers = getZoneLayers;
+        SetZoneLayers = setZoneLayers;
     }
 }
 
@@ -107,6 +191,21 @@ internal sealed class AudioListenerCore(Entity entity, AudioListenerVtable vtabl
             AudioGuards.RequireNonNegative(value, nameof(value));
             AudioInterop.Check(vtable.SetVolume(entity, value), "Audio listener volume change failed");
         }
+    }
+
+    internal unsafe ZoneLayerMask ZoneLayers
+    {
+        get
+        {
+            uint layers;
+            AudioInterop.Check(
+                vtable.GetZoneLayers(entity, (IntPtr)(&layers)),
+                "Audio listener zone layers read failed");
+            return new ZoneLayerMask(layers);
+        }
+        set => AudioInterop.Check(
+            vtable.SetZoneLayers(entity, value.Value),
+            "Audio listener zone layers change failed");
     }
 }
 

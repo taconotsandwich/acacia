@@ -253,3 +253,9 @@ pub fn banks_text(snapshot: &AudioInspection) -> String {
         }),
     )
 }
+
+pub fn spatial_text(snapshot: &AudioInspection) -> String {
+    let listeners = super::super::voice_graph::show::listeners_text(snapshot);
+    let sends = super::super::voice_graph::show::reverb_sends_text(snapshot);
+    format!("{listeners}\n{sends}")
+}

@@ -96,6 +96,8 @@ field 42 EnvironmentEffectsClouds
   id f5230dff-c69c-5553-a296-9a913cedfb3e
 field 43 EnvironmentEffectsWater
   id 7ad2f557-fe41-5180-9f82-60618f449ad6
+field 44 ZoneAnchor
+  id 20bef22c-1f86-5c74-ac23-cff15af18c64
 ";
 
 /// The authored table a freshly added `Camera3D` starts from. It is not
@@ -145,5 +147,6 @@ table
   ViewportWidth = float 1.0
   ViewportX = float 0.0
   ViewportY = float 0.0
+  ZoneAnchor = string \"\"
   ZoneLayers = int 4294967295
 ";

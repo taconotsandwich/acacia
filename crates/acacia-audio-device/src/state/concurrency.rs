@@ -18,6 +18,7 @@ pub(super) enum ConcurrencyControl {
     ),
     Selection(VoiceId, acacia_audio_spatial::spatial::listeners::ListenerSelection),
     Listener(usize, Option<acacia_audio_spatial::spatial::listeners::AudioListener>),
+    ListenerZoneFilter(usize, acacia_audio_spatial::spatial::listeners::ListenerZoneFilter),
 }
 
 impl ConcurrencyControl {
@@ -41,6 +42,7 @@ impl ConcurrencyControl {
             )),
             AudioCommand::SetVoiceListeners { voice_id, selection } => Some(Self::Selection(*voice_id, *selection)),
             AudioCommand::SetListener { index, listener } => Some(Self::Listener(*index, *listener)),
+            AudioCommand::SetListenerZoneFilter { index, filter } => Some(Self::ListenerZoneFilter(*index, *filter)),
             _ => None,
         }
     }
@@ -93,6 +95,9 @@ impl ConcurrencyControl {
             }
             Self::Listener(index, listener) => {
                 let _ = concurrency.set_listener(index, listener);
+            }
+            Self::ListenerZoneFilter(index, filter) => {
+                let _ = concurrency.listeners.set_zone_filter(index, filter);
             }
         }
     }

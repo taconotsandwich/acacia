@@ -1,9 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{invalid, non_empty, unit_range};
-use crate::{ReverbZone, ReverbZoneBounds};
 use acacia_audio_core::AudioError;
-use acacia_audio_core::validation::nested_field;
 use acacia_audio_effects::CurveShape;
 
 const MAX_DIFFRACTION_POINTS: usize = 64;
@@ -12,20 +10,13 @@ fn unity() -> f32 {
     1.0
 }
 
-fn validate_bounds(bounds: ReverbZoneBounds) -> Result<(), AudioError> {
-    let zone = ReverbZone {
-        bounds,
-        ..Default::default()
-    };
-    nested_field("bounds", zone.validate())
-}
-
 fn non_empty_reference(field: &str, value: Option<&String>) -> Result<(), AudioError> {
     value.map_or(Ok(()), |value| non_empty(field, value))
 }
 
-/// A volume of space with its own reverb and tone. The highest priority room
-/// holding a point owns it.
+/// A volume of space with its own tone and wall material. Geometry and priority
+/// come from the co-located enabled `Zone2D` or `Zone3D` on the same node, and
+/// reverb sends optionally come from that zone's `ZoneProfile` (`AudioReverbSend`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 #[cfg_attr(
     any(feature = "dimension-2d", feature = "dimension-3d"),
@@ -43,30 +34,6 @@ pub struct AudioRoom {
         node_component(rename = "Name", default = String::from("Room"))
     )]
     pub name: String,
-    #[cfg_attr(
-        any(feature = "dimension-2d", feature = "dimension-3d"),
-        node_component(rename = "Bounds", group = crate::spatial::rooms::descriptors::BoundsFields)
-    )]
-    pub bounds: ReverbZoneBounds,
-    #[serde(default)]
-    #[cfg_attr(
-        any(feature = "dimension-2d", feature = "dimension-3d"),
-        node_component(rename = "Priority")
-    )]
-    pub priority: i32,
-    /// The bus receiving this room's reverb sends.
-    #[serde(default)]
-    #[cfg_attr(
-        any(feature = "dimension-2d", feature = "dimension-3d"),
-        node_component(rename = "ReverbBus", group = crate::spatial::rooms::descriptors::OptionalName)
-    )]
-    pub reverb_bus: Option<String>,
-    #[serde(default = "unity")]
-    #[cfg_attr(
-        any(feature = "dimension-2d", feature = "dimension-3d"),
-        node_component(rename = "ReverbLevel", default = 1.0)
-    )]
-    pub reverb_level: f32,
     /// An event looped while the listener is in the room.
     #[serde(default)]
     #[cfg_attr(
@@ -89,6 +56,17 @@ pub struct AudioRoom {
     pub wall_material: Option<String>,
 }
 
+impl Default for AudioRoom {
+    fn default() -> Self {
+        Self {
+            name: String::from("Room"),
+            room_tone: None,
+            room_tone_volume: 1.0,
+            wall_material: None,
+        }
+    }
+}
+
 impl AudioRoom {
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
         self.room_tone
@@ -107,13 +85,8 @@ impl AudioRoom {
 
     pub fn validate(&self) -> Result<(), AudioError> {
         non_empty("name", &self.name)?;
-        validate_bounds(self.bounds)?;
-        non_empty_reference("reverb_bus", self.reverb_bus.as_ref())?;
         non_empty_reference("room_tone", self.room_tone.as_ref())?;
         non_empty_reference("wall_material", self.wall_material.as_ref())?;
-        if !(self.reverb_level.is_finite() && self.reverb_level >= 0.0) {
-            return Err(invalid("reverb_level: must be finite and non-negative"));
-        }
         if !(self.room_tone_volume.is_finite() && self.room_tone_volume >= 0.0) {
             return Err(invalid("room_tone_volume: must be finite and non-negative"));
         }
@@ -122,7 +95,8 @@ impl AudioRoom {
 }
 
 /// An opening between two rooms, or between a room and outdoors when a side is
-/// absent. Rooms are named as in [`AudioRoom::name`].
+/// absent. Rooms are named as in [`AudioRoom::name`]. Opening bounds come from
+/// the co-located enabled `Zone2D` (`Rect`/`Circle`) or `Zone3D` (`Box`/`Sphere`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 #[cfg_attr(
     any(feature = "dimension-2d", feature = "dimension-3d"),
@@ -140,11 +114,6 @@ pub struct AudioPortal {
         node_component(rename = "Name", default = String::from("Portal"))
     )]
     pub name: String,
-    #[cfg_attr(
-        any(feature = "dimension-2d", feature = "dimension-3d"),
-        node_component(rename = "Bounds", group = crate::spatial::rooms::descriptors::BoundsFields)
-    )]
-    pub bounds: ReverbZoneBounds,
     #[serde(default)]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
@@ -166,10 +135,20 @@ pub struct AudioPortal {
     pub openness: f32,
 }
 
+impl Default for AudioPortal {
+    fn default() -> Self {
+        Self {
+            name: String::from("Portal"),
+            front_room: None,
+            back_room: None,
+            openness: 1.0,
+        }
+    }
+}
+
 impl AudioPortal {
     pub fn validate(&self) -> Result<(), AudioError> {
         non_empty("name", &self.name)?;
-        validate_bounds(self.bounds)?;
         non_empty_reference("front_room", self.front_room.as_ref())?;
         non_empty_reference("back_room", self.back_room.as_ref())?;
         if self.front_room.is_none() && self.back_room.is_none() {

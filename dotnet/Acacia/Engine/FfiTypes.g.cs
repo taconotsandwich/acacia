@@ -107,29 +107,6 @@ internal struct FfiAudioMemoryUsage
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioReverbZone
-{
-    public float CenterX;
-    public float CenterY;
-    public float CenterZ;
-    public float SizeX;
-    public float SizeY;
-    public float SizeZ;
-    public float RotationX;
-    public float RotationY;
-    public float RotationZ;
-    public float RotationW;
-    public float Level;
-    public float BlendDistance;
-    public float FadeSeconds;
-    public uint Bus;
-    public int Priority;
-    public byte Shape;
-    public byte ListenerMask;
-    public byte Enabled;
-}
-
-[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioGeometryOcclusionOptions
 {
     public float Occlusion;
@@ -1431,6 +1408,7 @@ internal unsafe struct FfiCamera3D
     public float Iso;
     public int Priority;
     public ulong TargetTexture;
+    public Entity ZoneAnchor;
     public uint CullingMask;
     public uint LensBladeCount;
     public uint ZoneLayers;
@@ -2671,6 +2649,7 @@ internal unsafe struct FfiCamera2D
     public float ViewportWidth;
     public float ViewportHeight;
     public ulong TargetTexture;
+    public Entity ZoneAnchor;
     public uint CullingMask;
     public uint ZoneLayers;
     public int Priority;
@@ -3002,43 +2981,139 @@ internal struct FfiWindowDescriptor
 }
 
 #endif
-public enum ZoneShape2D : byte
+internal enum FfiZoneShape2D : byte
 {
     Global = 0,
     Rect = 1,
     Circle = 2,
+    Capsule = 3,
+    Polygon = 4,
 }
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiZone2D
 {
     public FfiAssetRef Profile;
-    public Vec2 RectSize;
-    public float CircleRadius;
+    public ulong Revision;
+    public Vec2 Size;
+    public float Radius;
+    public float HalfHeight;
+    public uint PointCount;
     public int Priority;
     public float BlendDistance;
     public float Weight;
     public uint Layers;
-    public ZoneShape2D Shape;
+    public FfiZoneShape2D Shape;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
 }
 
-public enum ZoneShape3D : byte
+internal enum FfiZoneShape3D : byte
 {
     Global = 0,
     Box = 1,
     Sphere = 2,
+    Capsule = 3,
+    Cylinder = 4,
+    ConvexHull = 5,
 }
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiZone3D
 {
     public FfiAssetRef Profile;
-    public Vec3 BoxSize;
-    public float SphereRadius;
+    public ulong Revision;
+    public Vec3 Size;
+    public float Radius;
+    public float HalfHeight;
+    public uint PointCount;
     public int Priority;
     public float BlendDistance;
     public float Weight;
     public uint Layers;
-    public ZoneShape3D Shape;
+    public FfiZoneShape3D Shape;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public uint PadTail;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneProjection2D
+{
+    public Vec2 Point;
+    public float Distance;
+    public byte Inside;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneBounds2D
+{
+    public Vec2 Min;
+    public Vec2 Max;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneProjection3D
+{
+    public Vec3 Point;
+    public float Distance;
+    public byte Inside;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneBounds3D
+{
+    public Vec3 Min;
+    public Vec3 Max;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneSnapshotInfo
+{
+    public ulong Revision;
+    public uint ZoneCount;
+    public uint Pad0;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneQuery2DInfo
+{
+    public ulong SnapshotRevision;
+    public Vec2 Point;
+    public uint Layers;
+    public uint Pad0;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneQuery3DInfo
+{
+    public ulong SnapshotRevision;
+    public Vec3 Point;
+    public uint Layers;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneContributionHeader
+{
+    public Entity Source;
+    public FfiAssetRef ProfileId;
+    public double ResolvedWeight;
+    public float Factor;
+    public int Priority;
+    public uint BlockOffset;
+    public uint BlockLen;
+    public byte IsGlobal;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public uint Pad3;
 }
 

@@ -6,6 +6,16 @@ publish = false
 
 [features]
 default = []
+dimension-2d = [
+    "acacia-render/dimension-2d",
+    "acacia-scripting-ffi/dimension-2d",
+    "acacia-zone/dimension-2d",
+]
+dimension-3d = [
+    "acacia-render/dimension-3d",
+    "acacia-scripting-ffi/dimension-3d",
+    "acacia-zone/dimension-3d",
+]
 particle-test-support = ["dep:acacia-app", "dep:acacia-loader"]
 
 [dependencies]
@@ -19,6 +29,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-render = { path = "../acacia-render", default-features = false }
+acacia-zone = { path = "../acacia-zone", default-features = false }
 acacia-binary = { path = "../acacia-binary" }
 acacia-value = { path = "../acacia-value", default-features = false }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = [] }

@@ -12,6 +12,7 @@ const SURFACE: &str = "acacia.audio.AudioSurface";
 fn holding(component: &str, path: &str, reference: &str) -> Attached {
     Attached {
         component: component.to_owned(),
+        enabled: true,
         fields: fields([(path, PropertyValue::string(reference))]),
     }
 }

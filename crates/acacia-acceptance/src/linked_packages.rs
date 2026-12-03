@@ -62,6 +62,9 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(unix)]
     #[cfg(feature = "acacia-window")]
     acacia_window_editor::register(_registry);
+    #[cfg(unix)]
+    #[cfg(feature = "acacia-editor")]
+    acacia_zone_editor::register(_registry);
 }
 
 /// The engine packages this build links, which the play backend it builds

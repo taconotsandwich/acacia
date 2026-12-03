@@ -519,3 +519,15 @@ id = 83
 name = "VolumetricFog"
 enableable = true
 csharp_type = "global::Acacia.Engine.Environments.VolumetricFog"
+
+[[managed_components]]
+id = 84
+name = "AudioRoom"
+enableable = true
+csharp_type = "AudioRoom"
+
+[[managed_components]]
+id = 85
+name = "AudioPortal"
+enableable = true
+csharp_type = "AudioPortal"

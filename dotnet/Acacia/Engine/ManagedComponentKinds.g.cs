@@ -92,6 +92,8 @@ internal enum ManagedComponentKind : uint
     ProbeVolume = 81,
     Tilemap3D = 82,
     VolumetricFog = 83,
+    AudioRoom = 84,
+    AudioPortal = 85,
 }
 
 internal enum NativeComponentCategory : uint
@@ -375,6 +377,12 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
         RegisterNativeKind<global::Acacia.Engine.Environments.VolumetricFog>(ManagedComponentKind.VolumetricFog);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+        RegisterNativeKind<AudioRoom>(ManagedComponentKind.AudioRoom);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+        RegisterNativeKind<AudioPortal>(ManagedComponentKind.AudioPortal);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -673,6 +681,12 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
             ManagedComponentKind.VolumetricFog => new global::Acacia.Engine.Environments.VolumetricFog(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+            ManagedComponentKind.AudioRoom => new AudioRoom(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+            ManagedComponentKind.AudioPortal => new AudioPortal(entityRef),
 #endif
             _ => null,
         };

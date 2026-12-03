@@ -9,6 +9,8 @@ use acacia_audio_session_editor::document::FieldEdit;
 
 #[path = "mixer/bus_bindings.rs"]
 mod bus_bindings;
+#[path = "mixer/bus_scope.rs"]
+mod bus_scope;
 #[path = "mixer/concurrency.rs"]
 mod concurrency;
 #[path = "mixer/console.rs"]

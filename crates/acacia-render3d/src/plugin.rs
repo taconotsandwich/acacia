@@ -89,6 +89,8 @@ impl Plugin for RenderPlugin3D {
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "FrustumCull");
         app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareZones", "FrustumCull");
+        app.schedule
             .configure_set_order(Phase::PreRender, "SyncMeshAssets", "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "UpdateCameraAspect", "FrustumCull");
@@ -147,7 +149,7 @@ fn install_render3d_domain(app: &mut App) {
     app.world.register_component::<LodCrossfade>("LodCrossfade");
 
     // Zones that reach a 3D camera blend their exposure into its own.
-    acacia_zone::register_zone_override::<crate::ExposureOverride>(&mut app.world);
+    crate::ZoneOverrides::register(&mut app.world);
 
     let viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
     viewport_providers.register_viewport_provider(camera3d_viewports_into);

@@ -401,6 +401,7 @@ _lint-editor *args:
         -p acacia-tweening-editor \
         -p acacia-video-editor \
         -p acacia-window-editor \
+        -p acacia-zone-editor \
         -p acacia-environment3d-editor \
         --all-targets --locked \
         --features acacia-acceptance/harness \
@@ -442,6 +443,9 @@ _lint-editor *args:
         --features acacia-tilemap-editor/world-view \
         --features acacia-timeline-editor/shell \
         --features acacia-tweening-editor/host \
+        --features acacia-zone-editor/host \
+        --features acacia-zone-editor/shell \
+        --features acacia-zone-editor/runtime \
         --features acacia-editor-app/editor-package-acacia-editor \
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \

@@ -4,22 +4,15 @@ use super::*;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_loader::Handle;
 use acacia_zone::{
-    Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue,
-    register_zone_override,
+    Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType, ZoneValue,
 };
 use glam::{Vec2, Vec3};
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "render.tests.Look", resolve_mode = Ordered)]
 struct Look {
+    #[zone_field(blend = Lerp)]
     amount: ZoneValue<f32>,
-}
-
-impl ZoneOverride for Look {
-    const TYPE_NAME: &'static str = "render.tests.Look";
-
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters.lerp("amount", |look| &look.amount, |look| &mut look.amount);
-    }
 }
 
 #[derive(Default)]
@@ -33,9 +26,8 @@ impl Resource for Observed {}
 
 fn amount(world: &World) -> f32 {
     let base = Look::default();
-    world
-        .get_resource::<crate::CurrentRenderZones>()
-        .map(|zones| zones.evaluate(world, base.clone()))
+    crate::CurrentRenderZones::current(world)
+        .map(|zones| zones.evaluate(&binding(world), base.clone(), None).unwrap())
         .unwrap_or(base)
         .amount
         .value
@@ -71,28 +63,41 @@ impl crate::RenderFeature for ZoneFeature {
     }
 }
 
-fn profile(amount: f32) -> Handle<ZoneProfile> {
+fn profile(world: &World, amount: f32) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(handle.set_loaded(ZoneProfile::new().with(Look {
-        amount: ZoneValue::set(amount),
-    })));
+    assert!(
+        handle.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &binding(world),
+                    Look {
+                        amount: ZoneValue::set(amount),
+                    }
+                )
+                .unwrap()
+        )
+    );
     handle
 }
 
 #[test]
 fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut world = World::new();
-    acacia_zone::install(&mut world);
-    register_zone_override::<Look>(&mut world);
+    acacia_zone::Zones::install(&mut world);
+    let batch = world
+        .resource::<ZoneOverrideRegistry>()
+        .begin_registration("render-tests")
+        .unwrap();
+    batch.register::<Look>().unwrap();
+    batch.commit().unwrap();
     let local = world.spawn();
     world.add_component(
         local,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(2.0),
+            shape: ZoneShape3D::Box { size: Vec3::splat(2.0) },
             layers: 1,
-            profile: profile(10.0),
+            profile: profile(&world, 10.0),
             ..Default::default()
         },
     );
@@ -101,10 +106,9 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     world.add_component(
         local,
         Zone2D {
-            shape: ZoneShape2D::Circle,
-            circle_radius: 1.0,
+            shape: ZoneShape2D::Circle { radius: 1.0 },
             layers: 2,
-            profile: profile(20.0),
+            profile: profile(&world, 20.0),
             ..Default::default()
         },
     );
@@ -114,11 +118,12 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         global,
         Zone3D {
             layers: 4,
-            profile: profile(30.0),
+            profile: profile(&world, 30.0),
             ..Default::default()
         },
     );
 
+    acacia_zone::Zones::prepare(&mut world);
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(ZoneFeature));
     world.insert_resource(pipeline);
@@ -130,22 +135,32 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
-    use crate::ZonePoint::{Point2D, Point3D};
     let outputs = [
-        (Some(Point3D(Vec3::ZERO)), 1),
-        (Some(Point3D(Vec3::splat(10.0))), 1),
-        (Some(Point2D(Vec2::ZERO)), 2),
-        (Some(Point3D(Vec3::ZERO)), 2),
-        (Some(Point2D(Vec2::ZERO)), 1),
-        (None, u32::MAX),
-        (Some(Point3D(Vec3::ZERO)), 4),
+        Some(acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+        )),
+        Some(acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&world, Vec3::splat(10.0), acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+        )),
+        Some(acacia_zone::ZoneQuery::Query2D(
+            acacia_zone::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
+        )),
+        Some(acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
+        )),
+        Some(acacia_zone::ZoneQuery::Query2D(
+            acacia_zone::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+        )),
+        None,
+        Some(acacia_zone::ZoneQuery::Query3D(
+            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(4)).unwrap(),
+        )),
     ];
-    for (zone_point, zone_layers) in outputs {
+    for zone_query in outputs {
         frame.render_output(
             &mut world,
             RenderOutputDescriptor {
-                zone_point,
-                zone_layers,
+                zone_query,
                 ..Default::default()
             },
         );
@@ -165,4 +180,13 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         "frame work does not inherit the last camera's zones"
     );
     assert!(world.get_resource::<crate::CurrentRenderZones>().is_none());
+}
+
+fn binding(world: &World) -> ZoneType<Look> {
+    world
+        .resource::<ZoneOverrideRegistry>()
+        .bind(&Look::schema().type_name)
+        .unwrap()
+        .try_into()
+        .unwrap()
 }

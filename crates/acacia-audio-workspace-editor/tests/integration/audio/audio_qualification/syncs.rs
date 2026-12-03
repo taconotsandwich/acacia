@@ -6,12 +6,13 @@ use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
     AttenuationModel, AudioBankAsset, AudioListener3D, AudioRoom, AudioSource3D, AudioSourceSettings,
-    AudioSurfaceMaterial, ReverbZoneBounds,
+    AudioSurfaceMaterial,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
+use acacia_zone::{Zone3D, ZoneShape3D};
 
 use super::*;
 use crate::audio_authoring::audio_music::stage::Stage as MusicStage;
@@ -163,27 +164,26 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
     world.add_component(voice, AudioSource3D { settings });
     world.add_component(ear, AudioListener3D::default());
     if wall_material.is_some() {
-        let room = |name: &str, bounds, wall_material| AudioRoom {
+        let room = |name: &str, wall_material| AudioRoom {
             name: name.to_owned(),
-            bounds,
-            priority: 0,
-            reverb_bus: None,
-            reverb_level: 1.0,
             room_tone: None,
             room_tone_volume: 1.0,
             wall_material,
         };
-        let walls = ReverbZoneBounds::Box {
-            center: Default::default(),
-            half_extents: [5.0, 3.0, 4.0].into(),
-            rotation: Default::default(),
+        let walls = Zone3D {
+            shape: ZoneShape3D::Box {
+                size: [10.0, 6.0, 8.0].into(),
+            },
+            ..Default::default()
         };
-        let open = ReverbZoneBounds::Sphere {
-            center: Default::default(),
-            radius: 10.0,
+        let open = Zone3D {
+            shape: ZoneShape3D::Sphere { radius: 10.0 },
+            ..Default::default()
         };
-        world.add_component(hall, room("Hall", walls, wall_material));
-        world.add_component(yard, room("Yard", open, None));
+        world.add_component(hall, room("Hall", wall_material));
+        world.add_component(hall, walls);
+        world.add_component(yard, room("Yard", None));
+        world.add_component(yard, open);
     }
 
     stage.app.update();

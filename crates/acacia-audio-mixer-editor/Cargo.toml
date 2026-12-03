@@ -22,6 +22,7 @@ shell = [
     "dep:acacia-editor-rs",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
+    "dep:acacia-zone-editor",
     "dep:serde",
     "dep:serde_json",
     "dep:toml",
@@ -39,12 +40,14 @@ acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optiona
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, features = ["host"], optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 
 [dev-dependencies]
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
+tempfile.workspace = true
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build", optional = true }

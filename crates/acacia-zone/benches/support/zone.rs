@@ -1,96 +1,219 @@
 use std::{hint::black_box, time::Duration};
 
-use acacia_benchmark_support::{Instructions, criterion_case};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
 use acacia_loader::Handle;
-use criterion::Criterion;
 use glam::{Quat, Vec2, Vec3};
 
 use super::zone_api::{
-    Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue, Zones, install,
-    register_zone_override,
+    self, Zone2D, Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery2D, ZoneQuery3D, ZoneQueryBuffer, ZoneShape2D,
+    ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D, ZoneValue, Zones,
+};
+
+#[path = "types.rs"]
+mod types;
+pub use types::{
+    AudioSend, BenchBindings, Fog, RenderAtmosphere, RenderBloom, RenderCloudCoverage, RenderColorGrading,
+    RenderContactShadow, RenderDepthOfField, RenderExposure, RenderMotionBlur, RenderTonemap, audio_base, base,
+    binding, fog, install_basic_world, install_full_world,
 };
 
 pub const ZONES: usize = 256;
+pub const SPARSE_ZONES: usize = 4096;
 pub const REALTIME_BUDGET: Duration = Duration::from_micros(50);
 
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Fog {
-    pub density: ZoneValue<f32>,
-    pub color: ZoneValue<Vec3>,
-    pub enabled: ZoneValue<bool>,
-}
+pub const POINTS_3D: [Vec3; 8] = [
+    Vec3::new(0.00, 0.5, 0.0),
+    Vec3::new(0.25, 0.5, 0.0),
+    Vec3::new(0.50, 0.5, 0.0),
+    Vec3::new(0.75, 0.5, 0.0),
+    Vec3::new(1.00, 0.5, 0.0),
+    Vec3::new(1.25, 0.5, 0.0),
+    Vec3::new(1.50, 0.5, 0.0),
+    Vec3::new(1.75, 0.5, 0.0),
+];
 
-impl ZoneOverride for Fog {
-    const TYPE_NAME: &'static str = "acacia.zone.tests.Fog";
+pub const POINTS_2D: [Vec2; 8] = [
+    Vec2::new(0.00, 0.5),
+    Vec2::new(0.25, 0.5),
+    Vec2::new(0.50, 0.5),
+    Vec2::new(0.75, 0.5),
+    Vec2::new(1.00, 0.5),
+    Vec2::new(1.25, 0.5),
+    Vec2::new(1.50, 0.5),
+    Vec2::new(1.75, 0.5),
+];
 
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters
-            .lerp("density", |fog| &fog.density, |fog| &mut fog.density)
-            .lerp("color", |fog| &fog.color, |fog| &mut fog.color)
-            .step("enabled", |fog| &fog.enabled, |fog| &mut fog.enabled);
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Default)]
-struct Wind {
-    speed: ZoneValue<f32>,
-}
-
-impl ZoneOverride for Wind {
-    const TYPE_NAME: &'static str = "acacia.zone.tests.Wind";
-
-    fn parameters(parameters: &mut ZoneParameters<Self>) {
-        parameters.lerp("speed", |wind| &wind.speed, |wind| &mut wind.speed);
-    }
-}
-
-pub fn base() -> Fog {
-    Fog {
-        density: ZoneValue::inherit(0.0),
-        color: ZoneValue::inherit(Vec3::ZERO),
-        enabled: ZoneValue::inherit(false),
-    }
-}
-
-fn fog(density: f32) -> Fog {
-    Fog {
-        density: ZoneValue::set(density),
-        color: ZoneValue::set(Vec3::splat(density)),
-        enabled: ZoneValue::set(true),
-    }
-}
-
-fn world() -> World {
-    let mut world = World::new();
-    install(&mut world);
-    register_zone_override::<Fog>(&mut world);
-    register_zone_override::<Wind>(&mut world);
-    world
-}
-
-fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
+pub fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(profile));
     handle
 }
 
+pub fn notched_comb_polygon(scale: f32) -> Vec<Vec2> {
+    [
+        Vec2::new(-1.2, -0.8),
+        Vec2::new(1.2, -0.8),
+        Vec2::new(1.2, 0.8),
+        Vec2::new(0.7, 0.8),
+        Vec2::new(0.7, -0.1),
+        Vec2::new(0.2, -0.1),
+        Vec2::new(0.2, 0.8),
+        Vec2::new(-0.2, 0.8),
+        Vec2::new(-0.2, -0.1),
+        Vec2::new(-0.7, -0.1),
+        Vec2::new(-0.7, 0.8),
+        Vec2::new(-1.2, 0.8),
+    ]
+    .into_iter()
+    .map(|p| p * scale)
+    .collect()
+}
+
+pub fn chamfered_prism_hull(scale: f32) -> Vec<Vec3> {
+    let mut points = Vec::with_capacity(16);
+    for (ring, (y, r, phase)) in [(-0.8, 0.85, 0.0_f32), (0.8, 0.65, std::f32::consts::FRAC_PI_8)]
+        .into_iter()
+        .enumerate()
+    {
+        let _ = ring;
+        for step in 0..8 {
+            let angle = phase + (step as f32) * std::f32::consts::FRAC_PI_4;
+            let (s, c) = angle.sin_cos();
+            points.push(Vec3::new(c * r, y, s * r) * scale);
+        }
+    }
+    points
+}
+
+fn full_profile(world: &World, b: &BenchBindings, offset: f32, idx: usize) -> ZoneProfile {
+    let _ = world;
+    let bus = match idx % 4 {
+        0 => "reverb_hall",
+        1 => "reverb_cave",
+        2 => "reverb_room",
+        _ => "reverb_outdoor",
+    };
+    let listener_mask = 1_u32 << (idx % 4);
+    ZoneProfile::new()
+        .with(&b.fog, fog(offset))
+        .unwrap()
+        .with(
+            &b.bloom,
+            RenderBloom {
+                enabled: ZoneValue::set(idx.is_multiple_of(2)),
+                threshold: ZoneValue::set(0.8 + offset),
+                intensity: ZoneValue::set(0.4 + offset * 0.5),
+                scatter: ZoneValue::set(0.5),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.color_grading,
+            RenderColorGrading {
+                enabled: ZoneValue::set(true),
+                post_exposure: ZoneValue::set(offset - 0.5),
+                contrast: ZoneValue::set(1.0 + offset * 0.2),
+                saturation: ZoneValue::set(1.0),
+                temperature: ZoneValue::set(0.1),
+                tint: ZoneValue::set(-0.05),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.tonemap,
+            RenderTonemap {
+                contrast: ZoneValue::set(1.0 + offset * 0.1),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.dof,
+            RenderDepthOfField {
+                enabled: ZoneValue::set(idx.is_multiple_of(3)),
+                max_blur_radius: ZoneValue::set(4.0 + offset * 2.0),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.motion_blur,
+            RenderMotionBlur {
+                enabled: ZoneValue::set(false),
+                amount: ZoneValue::set(0.25),
+                max_blur_radius: ZoneValue::set(8.0),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.contact_shadow,
+            RenderContactShadow {
+                length: ZoneValue::set(0.5 + offset * 0.5),
+                max_distance: ZoneValue::set(12.0),
+                thickness: ZoneValue::set(0.15),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.exposure,
+            RenderExposure {
+                ev100: ZoneValue::set(10.0 + offset * 2.0),
+                compensation: ZoneValue::set(0.25),
+                min_ev100: ZoneValue::set(-2.0),
+                max_ev100: ZoneValue::set(16.0),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.atmosphere,
+            RenderAtmosphere {
+                enabled: ZoneValue::set(true),
+                sea_level: ZoneValue::set(0.0),
+                planet_radius: ZoneValue::set(6371.0),
+                thickness: ZoneValue::set(60.0),
+                haze: ZoneValue::set(1.5 + offset),
+                rayleigh: ZoneValue::set(Vec3::new(0.1, 0.2, 0.4)),
+                mie: ZoneValue::set(Vec3::splat(0.05)),
+                ozone: ZoneValue::set(Vec3::new(0.02, 0.04, 0.01)),
+                ground_albedo: ZoneValue::set(Vec3::splat(0.3)),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.clouds,
+            RenderCloudCoverage {
+                coverage: ZoneValue::set(offset.clamp(0.0, 1.0)),
+            },
+        )
+        .unwrap()
+        .with(
+            &b.audio,
+            AudioSend {
+                bus: ZoneValue::set(bus.to_owned()),
+                level: ZoneValue::set(0.3 + offset * 0.6),
+                listener_mask: ZoneValue::set(listener_mask),
+                fade_seconds: ZoneValue::set(0.25),
+            },
+        )
+        .unwrap()
+}
+
 /// Every zone reaches all eight evaluation points and blends every parameter.
 pub fn crowded_world() -> World {
-    let mut world = world();
+    let mut world = install_basic_world();
     for index in 0..ZONES {
-        let shape = [ZoneShape3D::Global, ZoneShape3D::Box, ZoneShape3D::Sphere][index % 3];
+        let shape = match index % 3 {
+            0 => ZoneShape3D::Global,
+            1 => ZoneShape3D::Box { size: Vec3::splat(8.0) },
+            _ => ZoneShape3D::Sphere { radius: 2.0 },
+        };
         let offset = index as f32 / ZONES as f32;
         let zone = Zone3D {
             shape,
-            box_size: Vec3::splat(8.0),
-            sphere_radius: 2.0,
             priority: (index * 7 % 13) as i32 - 6,
             blend_distance: 4.0,
             weight: 0.5 + offset * 0.5,
-            profile: loaded(ZoneProfile::new().with(fog(offset))),
+            profile: loaded(ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap()),
             ..Zone3D::default()
         };
         let entity = world.spawn();
@@ -109,18 +232,20 @@ pub fn crowded_world() -> World {
 
 /// The same shape mix, priorities and fully overridden profiles in 2D.
 pub fn crowded_world_2d() -> World {
-    let mut world = world();
+    let mut world = install_basic_world();
     for index in 0..ZONES {
-        let shape = [ZoneShape2D::Global, ZoneShape2D::Rect, ZoneShape2D::Circle][index % 3];
+        let shape = match index % 3 {
+            0 => ZoneShape2D::Global,
+            1 => ZoneShape2D::Rect { size: Vec2::splat(8.0) },
+            _ => ZoneShape2D::Circle { radius: 2.0 },
+        };
         let offset = index as f32 / ZONES as f32;
         let zone = Zone2D {
             shape,
-            rect_size: Vec2::splat(8.0),
-            circle_radius: 2.0,
             priority: (index * 7 % 13) as i32 - 6,
             blend_distance: 4.0,
             weight: 0.5 + offset * 0.5,
-            profile: loaded(ZoneProfile::new().with(fog(offset))),
+            profile: loaded(ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap()),
             ..Zone2D::default()
         };
         let entity = world.spawn();
@@ -136,25 +261,569 @@ pub fn crowded_world_2d() -> World {
     world
 }
 
-pub fn run(criterion: &mut Criterion<Instructions>) {
-    eprintln!("zone evaluation realtime budget: {REALTIME_BUDGET:?} per evaluation");
-    let mut group = criterion.benchmark_group("zone");
-    let world = crowded_world();
-    criterion_case!(group, "zone.evaluate-256.3d", |bencher| {
-        bencher.iter(|| {
-            for step in 0..8 {
-                let point = Vec3::new(step as f32 * 0.25, 0.5, 0.0);
-                black_box(Zones::evaluate(&world, black_box(point), u32::MAX, base()));
+pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
+    let (mut world, b) = install_full_world();
+    let handles: Vec<_> = (0..16)
+        .map(|i| loaded(full_profile(&world, &b, i as f32 / 16.0, i)))
+        .collect();
+    for index in 0..ZONES {
+        let shape = match index % 3 {
+            0 => ZoneShape3D::Global,
+            1 => ZoneShape3D::Box { size: Vec3::splat(8.0) },
+            _ => ZoneShape3D::Sphere { radius: 2.0 },
+        };
+        let offset = index as f32 / ZONES as f32;
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Zone3D {
+                shape,
+                priority: (index * 7 % 13) as i32 - 6,
+                blend_distance: 4.0,
+                weight: 0.5 + offset * 0.5,
+                profile: handles[index % handles.len()].clone(),
+                ..Zone3D::default()
+            },
+        );
+        world.add_component(
+            entity,
+            GlobalTransform3D {
+                position: Vec3::new(offset * 3.0, -offset, offset * 2.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+    }
+    Zones::prepare(&mut world);
+    (world, b)
+}
+
+pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
+    let (mut world, b) = install_full_world();
+    let handles: Vec<_> = (0..16)
+        .map(|i| loaded(full_profile(&world, &b, i as f32 / 16.0, i)))
+        .collect();
+    for index in 0..ZONES {
+        let shape = match index % 3 {
+            0 => ZoneShape2D::Global,
+            1 => ZoneShape2D::Rect { size: Vec2::splat(8.0) },
+            _ => ZoneShape2D::Circle { radius: 2.0 },
+        };
+        let offset = index as f32 / ZONES as f32;
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Zone2D {
+                shape,
+                priority: (index * 7 % 13) as i32 - 6,
+                blend_distance: 4.0,
+                weight: 0.5 + offset * 0.5,
+                profile: handles[index % handles.len()].clone(),
+                ..Zone2D::default()
+            },
+        );
+        world.add_component(
+            entity,
+            GlobalTransform2D {
+                position: Vec2::new(offset * 3.0, -offset),
+                ..GlobalTransform2D::identity()
+            },
+        );
+    }
+    Zones::prepare(&mut world);
+    (world, b)
+}
+
+pub fn sparse_world_3d() -> (World, BenchBindings) {
+    let (mut world, b) = install_full_world();
+    let handles: Vec<_> = (0..16)
+        .map(|i| loaded(full_profile(&world, &b, (i + 1) as f32 / 16.0, i)))
+        .collect();
+    let hull_points = chamfered_prism_hull(0.5);
+
+    // 1 global + 4 focal zones hitting varying subsets of POINTS_3D[0..8].
+    let focal: [(ZoneShape3D, Vec3, f32, i32); 5] = [
+        (ZoneShape3D::Global, Vec3::ZERO, 0.0, -10),
+        (
+            ZoneShape3D::Box {
+                size: Vec3::new(1.1, 1.5, 1.5),
+            },
+            Vec3::new(0.15, 0.5, 0.0),
+            0.35,
+            1,
+        ),
+        (
+            ZoneShape3D::Capsule {
+                radius: 0.35,
+                half_height: 0.35,
+            },
+            Vec3::new(0.75, 0.5, 0.0),
+            0.25,
+            2,
+        ),
+        (
+            ZoneShape3D::Cylinder {
+                radius: 0.4,
+                half_height: 0.4,
+            },
+            Vec3::new(0.90, 0.5, 0.0),
+            0.30,
+            3,
+        ),
+        (
+            ZoneShape3D::ConvexHull {
+                points: hull_points.clone(),
+            },
+            Vec3::new(1.35, 0.5, 0.0),
+            0.30,
+            4,
+        ),
+    ];
+    for (idx, (shape, position, blend_distance, priority)) in focal.into_iter().enumerate() {
+        let e = world.spawn();
+        world.add_component(
+            e,
+            Zone3D {
+                shape,
+                priority,
+                blend_distance,
+                weight: 0.8,
+                layers: 1,
+                profile: handles[idx].clone(),
+            },
+        );
+        world.add_component(
+            e,
+            GlobalTransform3D {
+                position,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+    }
+
+    for i in 0..(SPARSE_ZONES - 5) {
+        let shape = match i % 5 {
+            0 => ZoneShape3D::Box { size: Vec3::splat(3.0) },
+            1 => ZoneShape3D::Sphere { radius: 1.5 },
+            2 => ZoneShape3D::Capsule {
+                radius: 0.8,
+                half_height: 1.0,
+            },
+            3 => ZoneShape3D::Cylinder {
+                radius: 1.0,
+                half_height: 1.2,
+            },
+            _ => ZoneShape3D::ConvexHull {
+                points: hull_points.clone(),
+            },
+        };
+        let gx = (i % 16) as f32;
+        let gy = ((i / 16) % 16) as f32;
+        let gz = (i / 256) as f32;
+        let position = Vec3::new(100.0 + gx * 30.0, 100.0 + gy * 30.0, 100.0 + gz * 30.0);
+        let layers = if i.is_multiple_of(16) {
+            1
+        } else {
+            1_u32 << ((i % 15) + 1)
+        };
+        let e = world.spawn();
+        world.add_component(
+            e,
+            Zone3D {
+                shape,
+                priority: (i % 11) as i32 - 5,
+                blend_distance: 2.0,
+                weight: 0.75,
+                layers,
+                profile: handles[i % handles.len()].clone(),
+            },
+        );
+        world.add_component(
+            e,
+            GlobalTransform3D {
+                position,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+    }
+    Zones::prepare(&mut world);
+    (world, b)
+}
+
+pub fn sparse_world_2d() -> (World, BenchBindings) {
+    let (mut world, b) = install_full_world();
+    let handles: Vec<_> = (0..16)
+        .map(|i| loaded(full_profile(&world, &b, (i + 1) as f32 / 16.0, i)))
+        .collect();
+    let poly_points = notched_comb_polygon(0.5);
+
+    let focal: [(ZoneShape2D, Vec2, f32, i32); 5] = [
+        (ZoneShape2D::Global, Vec2::ZERO, 0.0, -10),
+        (
+            ZoneShape2D::Rect {
+                size: Vec2::new(1.1, 1.5),
+            },
+            Vec2::new(0.15, 0.5),
+            0.35,
+            1,
+        ),
+        (
+            ZoneShape2D::Capsule {
+                radius: 0.35,
+                half_height: 0.35,
+            },
+            Vec2::new(0.75, 0.5),
+            0.25,
+            2,
+        ),
+        (
+            ZoneShape2D::Polygon {
+                points: poly_points.clone(),
+            },
+            Vec2::new(0.90, 0.5),
+            0.30,
+            3,
+        ),
+        (ZoneShape2D::Circle { radius: 0.55 }, Vec2::new(1.35, 0.5), 0.30, 4),
+    ];
+    for (idx, (shape, position, blend_distance, priority)) in focal.into_iter().enumerate() {
+        let e = world.spawn();
+        world.add_component(
+            e,
+            Zone2D {
+                shape,
+                priority,
+                blend_distance,
+                weight: 0.8,
+                layers: 1,
+                profile: handles[idx].clone(),
+            },
+        );
+        world.add_component(
+            e,
+            GlobalTransform2D {
+                position,
+                ..GlobalTransform2D::identity()
+            },
+        );
+    }
+
+    for i in 0..(SPARSE_ZONES - 5) {
+        let shape = match i % 4 {
+            0 => ZoneShape2D::Rect { size: Vec2::splat(3.0) },
+            1 => ZoneShape2D::Circle { radius: 1.5 },
+            2 => ZoneShape2D::Capsule {
+                radius: 0.8,
+                half_height: 1.0,
+            },
+            _ => ZoneShape2D::Polygon {
+                points: poly_points.clone(),
+            },
+        };
+        let gx = (i % 64) as f32;
+        let gy = (i / 64) as f32;
+        let position = Vec2::new(100.0 + gx * 30.0, 100.0 + gy * 30.0);
+        let layers = if i.is_multiple_of(16) {
+            1
+        } else {
+            1_u32 << ((i % 15) + 1)
+        };
+        let e = world.spawn();
+        world.add_component(
+            e,
+            Zone2D {
+                shape,
+                priority: (i % 11) as i32 - 5,
+                blend_distance: 2.0,
+                weight: 0.75,
+                layers,
+                profile: handles[i % handles.len()].clone(),
+            },
+        );
+        world.add_component(
+            e,
+            GlobalTransform2D {
+                position,
+                ..GlobalTransform2D::identity()
+            },
+        );
+    }
+    Zones::prepare(&mut world);
+    (world, b)
+}
+
+pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
+    let (mut world, b) = install_full_world();
+    let handles: Vec<_> = (0..16)
+        .map(|i| loaded(full_profile(&world, &b, (i + 1) as f32 / 16.0, i)))
+        .collect();
+    let hull_points = chamfered_prism_hull(1.0);
+    for index in 0..ZONES {
+        let shape = match index % 3 {
+            0 => ZoneShape3D::Capsule {
+                radius: 0.75,
+                half_height: 0.8,
+            },
+            1 => ZoneShape3D::Cylinder {
+                radius: 0.8,
+                half_height: 0.8,
+            },
+            _ => ZoneShape3D::ConvexHull {
+                points: hull_points.clone(),
+            },
+        };
+        let offset = index as f32 / ZONES as f32;
+        let e = world.spawn();
+        world.add_component(
+            e,
+            Zone3D {
+                shape,
+                priority: (index * 7 % 13) as i32 - 6,
+                blend_distance: 4.0,
+                weight: 0.5 + offset * 0.5,
+                layers: 1,
+                profile: handles[index % handles.len()].clone(),
+            },
+        );
+        world.add_component(
+            e,
+            GlobalTransform3D {
+                position: Vec3::new(0.875 + (offset - 0.5) * 3.0, 0.5 + (offset - 0.5) * 1.5, 0.0),
+                rotation: Quat::from_rotation_y(offset * 0.5),
+                scale: Vec3::ONE,
+            },
+        );
+    }
+    Zones::prepare(&mut world);
+    (world, b)
+}
+
+pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
+    let (mut world, b) = install_full_world();
+    let handles: Vec<_> = (0..16)
+        .map(|i| loaded(full_profile(&world, &b, (i + 1) as f32 / 16.0, i)))
+        .collect();
+    let poly_points = notched_comb_polygon(1.0);
+    for index in 0..ZONES {
+        let shape = match index % 2 {
+            0 => ZoneShape2D::Capsule {
+                radius: 0.75,
+                half_height: 0.8,
+            },
+            _ => ZoneShape2D::Polygon {
+                points: poly_points.clone(),
+            },
+        };
+        let offset = index as f32 / ZONES as f32;
+        let e = world.spawn();
+        world.add_component(
+            e,
+            Zone2D {
+                shape,
+                priority: (index * 7 % 13) as i32 - 6,
+                blend_distance: 4.0,
+                weight: 0.5 + offset * 0.5,
+                layers: 1,
+                profile: handles[index % handles.len()].clone(),
+            },
+        );
+        world.add_component(
+            e,
+            GlobalTransform2D {
+                position: Vec2::new(0.875 + (offset - 0.5) * 3.0, 0.5 + (offset - 0.5) * 1.5),
+                rotation: offset * 0.25,
+                scale: Vec2::ONE,
+            },
+        );
+    }
+    Zones::prepare(&mut world);
+    (world, b)
+}
+
+pub fn resolve_all_render_3d(q: &ZoneQuery3D<'_>, b: &BenchBindings) {
+    black_box(q.resolve(&b.bloom, RenderBloom::default(), None).unwrap());
+    black_box(
+        q.resolve(&b.color_grading, RenderColorGrading::default(), None)
+            .unwrap(),
+    );
+    black_box(q.resolve(&b.tonemap, RenderTonemap::default(), None).unwrap());
+    black_box(q.resolve(&b.dof, RenderDepthOfField::default(), None).unwrap());
+    black_box(q.resolve(&b.motion_blur, RenderMotionBlur::default(), None).unwrap());
+    black_box(
+        q.resolve(&b.contact_shadow, RenderContactShadow::default(), None)
+            .unwrap(),
+    );
+    black_box(q.resolve(&b.exposure, RenderExposure::default(), None).unwrap());
+    black_box(q.resolve(&b.atmosphere, RenderAtmosphere::default(), None).unwrap());
+    black_box(q.resolve(&b.clouds, RenderCloudCoverage::default(), None).unwrap());
+}
+
+pub fn resolve_all_render_2d(q: &ZoneQuery2D<'_>, b: &BenchBindings) {
+    black_box(q.resolve(&b.bloom, RenderBloom::default(), None).unwrap());
+    black_box(
+        q.resolve(&b.color_grading, RenderColorGrading::default(), None)
+            .unwrap(),
+    );
+    black_box(q.resolve(&b.tonemap, RenderTonemap::default(), None).unwrap());
+    black_box(q.resolve(&b.dof, RenderDepthOfField::default(), None).unwrap());
+    black_box(q.resolve(&b.motion_blur, RenderMotionBlur::default(), None).unwrap());
+    black_box(
+        q.resolve(&b.contact_shadow, RenderContactShadow::default(), None)
+            .unwrap(),
+    );
+    black_box(q.resolve(&b.exposure, RenderExposure::default(), None).unwrap());
+    black_box(q.resolve(&b.atmosphere, RenderAtmosphere::default(), None).unwrap());
+    black_box(q.resolve(&b.clouds, RenderCloudCoverage::default(), None).unwrap());
+}
+
+pub fn eval_multi_output_3d(snap: &ZoneSnapshot3D, b: &BenchBindings, buf: &mut ZoneQueryBuffer) {
+    for point in [POINTS_3D[0], POINTS_3D[7]] {
+        let q = snap.query_into(black_box(point), ZoneLayerMask::ALL, buf).unwrap();
+        resolve_all_render_3d(&q, b);
+    }
+}
+
+pub fn eval_multi_output_2d(snap: &ZoneSnapshot2D, b: &BenchBindings, buf: &mut ZoneQueryBuffer) {
+    for point in [POINTS_2D[0], POINTS_2D[7]] {
+        let q = snap.query_into(black_box(point), ZoneLayerMask::ALL, buf).unwrap();
+        resolve_all_render_2d(&q, b);
+    }
+}
+
+pub fn eval_audio_listener_block_3d(snap: &ZoneSnapshot3D, b: &BenchBindings, buf: &mut ZoneQueryBuffer) {
+    for (slot, point) in POINTS_3D[..4].iter().enumerate() {
+        let listener_bit = 1_u32 << slot;
+        let q = snap.query_into(black_box(*point), ZoneLayerMask::ALL, buf).unwrap();
+        let pred = |send: &AudioSend| (send.listener_mask.value & listener_bit) != 0;
+        black_box(q.contributions(&b.audio, Some(&pred)).unwrap());
+    }
+}
+
+pub fn eval_audio_listener_block_2d(snap: &ZoneSnapshot2D, b: &BenchBindings, buf: &mut ZoneQueryBuffer) {
+    for (slot, point) in POINTS_2D[..4].iter().enumerate() {
+        let listener_bit = 1_u32 << slot;
+        let q = snap.query_into(black_box(*point), ZoneLayerMask::ALL, buf).unwrap();
+        let pred = |send: &AudioSend| (send.listener_mask.value & listener_bit) != 0;
+        black_box(q.contributions(&b.audio, Some(&pred)).unwrap());
+    }
+}
+
+pub struct DirtyZoneRig3D {
+    pub world: World,
+    entities: Vec<Entity>,
+    cursor: usize,
+    sign: f32,
+}
+
+impl DirtyZoneRig3D {
+    pub fn new(sparse: bool) -> Self {
+        let mut world = if sparse { sparse_world_3d().0 } else { crowded_world() };
+        Zones::prepare(&mut world);
+        let mut entities = Vec::new();
+        world.query_each::<(Entity, &Zone3D), acacia_ecs::Active, ()>(|(e, zone)| {
+            if !matches!(zone.shape, ZoneShape3D::Global) {
+                entities.push(e);
             }
         });
-    });
-    let world = crowded_world_2d();
-    criterion_case!(group, "zone.evaluate-256.2d", |bencher| {
-        bencher.iter(|| {
-            for step in 0..8 {
-                let point = Vec2::new(step as f32 * 0.25, 0.5);
-                black_box(Zones::evaluate_2d(&world, black_box(point), u32::MAX, base()));
+        Self {
+            world,
+            entities,
+            cursor: 0,
+            sign: 1.0,
+        }
+    }
+
+    pub fn dirty_next(&mut self) {
+        let e = self.entities[self.cursor];
+        self.cursor = (self.cursor + 1) % self.entities.len();
+        self.sign = -self.sign;
+        self.world.get_component_mut::<GlobalTransform3D>(e).unwrap().position.x += 0.05 * self.sign;
+    }
+}
+
+pub struct DirtyZoneRig2D {
+    pub world: World,
+    entities: Vec<Entity>,
+    cursor: usize,
+    sign: f32,
+}
+
+impl DirtyZoneRig2D {
+    pub fn new(sparse: bool) -> Self {
+        let mut world = if sparse {
+            sparse_world_2d().0
+        } else {
+            crowded_world_2d()
+        };
+        Zones::prepare(&mut world);
+        let mut entities = Vec::new();
+        world.query_each::<(Entity, &Zone2D), acacia_ecs::Active, ()>(|(e, zone)| {
+            if !matches!(zone.shape, ZoneShape2D::Global) {
+                entities.push(e);
             }
         });
-    });
+        Self {
+            world,
+            entities,
+            cursor: 0,
+            sign: 1.0,
+        }
+    }
+
+    pub fn dirty_next(&mut self) {
+        let e = self.entities[self.cursor];
+        self.cursor = (self.cursor + 1) % self.entities.len();
+        self.sign = -self.sign;
+        self.world.get_component_mut::<GlobalTransform2D>(e).unwrap().position.x += 0.05 * self.sign;
+    }
+}
+
+pub struct DirtyProfileRig {
+    pub world: World,
+    handle: Handle<ZoneProfile>,
+    variants: [ZoneProfile; 2],
+    toggle: usize,
+}
+
+impl DirtyProfileRig {
+    pub fn new_3d() -> Self {
+        let (world, b) = crowded_multi_type_world_3d();
+        let mut handle = None;
+        world.query_each::<&Zone3D, acacia_ecs::Active, ()>(|zone| {
+            if handle.is_none() {
+                handle = Some(zone.profile.clone());
+            }
+        });
+        let variants = [full_profile(&world, &b, 0.25, 0), full_profile(&world, &b, 0.75, 1)];
+        Self {
+            world,
+            handle: handle.unwrap(),
+            variants,
+            toggle: 0,
+        }
+    }
+
+    pub fn new_2d() -> Self {
+        let (world, b) = crowded_multi_type_world_2d();
+        let mut handle = None;
+        world.query_each::<&Zone2D, acacia_ecs::Active, ()>(|zone| {
+            if handle.is_none() {
+                handle = Some(zone.profile.clone());
+            }
+        });
+        let variants = [full_profile(&world, &b, 0.25, 0), full_profile(&world, &b, 0.75, 1)];
+        Self {
+            world,
+            handle: handle.unwrap(),
+            variants,
+            toggle: 0,
+        }
+    }
+
+    pub fn dirty_next(&mut self) {
+        self.toggle ^= 1;
+        assert!(self.handle.reload_with(self.variants[self.toggle].clone()));
+    }
 }

@@ -151,6 +151,14 @@ impl LatencyCompensation {
         self.meter.report(LatencyCompensationState::Disabled, 0);
         self.reset();
     }
+    pub(crate) fn active_budget_frames(&self) -> u32 {
+        if self.enabled && self.active {
+            self.meter.budget
+        } else {
+            0
+        }
+    }
+
     pub(crate) fn reset(&mut self) {
         for history in &mut self.key_history {
             history.range = 0..0;

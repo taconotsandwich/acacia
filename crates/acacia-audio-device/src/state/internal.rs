@@ -16,16 +16,16 @@ use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_audio_mixer_control::inspection::AudioVoiceInspection;
 use acacia_audio_source_graph::GraphValue;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_audio_spatial::spatial::paths::VoiceTap;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
+use acacia_audio_spatial::spatial::rooms::reflections::ReflectiveRoom;
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::voice::modulation::{Modulator, ModulatorAction, ModulatorHandle};
 use acacia_audio_voice::voice::monitor::VoiceContribution;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_core::Entity;
 use std::sync::Arc;
 
 pub trait AudioStateInternal: Sized {
@@ -180,27 +180,37 @@ pub trait AudioStateInternal: Sized {
     /// Apply device losses the stream threads reported. Runs each frame.
     fn service_secondary_outputs(&mut self);
 
+    fn spatial_snapshot(&self) -> &super::spatial::SpatialRoomSnapshot;
+
+    fn room_issues(&self) -> &[String];
+
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     fn set_room_issues(&mut self, issues: Vec<String>);
-
-    /// Make the reverb zones owned by rooms match `desired`, one per room
-    /// entity. A rejected zone is reported and tried again next update.
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn sync_room_zones(&mut self, desired: &[(Entity, ReverbZone)], issues: &mut Vec<String>);
 
     /// Publish each live voice's routes when they change. With no rooms, no
     /// emitters, and nothing published this returns at once, so a scene with
     /// none of them sends no commands. A full queue leaves the old value and
     /// retries next update.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn update_room_paths(&mut self, graph: &RoomGraph);
+    fn update_room_paths(
+        &mut self,
+        #[cfg(feature = "dimension-2d")] graph_2d: &RoomGraph2D,
+        #[cfg(feature = "dimension-3d")] graph_3d: &RoomGraph3D,
+    );
 
     /// Hand the mixer what each voice adds beside its direct path: the walls of
     /// the room it shares with its listeners, and the other positions of its
     /// emitter. With reflections off, no emitters, and nothing published no
     /// command leaves here, so this costs a scene nothing.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn update_room_reflections(&mut self, graph: &RoomGraph, rooms: &[ReflectiveRoom], issues: &mut Vec<String>);
+    fn update_room_reflections(
+        &mut self,
+        #[cfg(feature = "dimension-2d")] graph_2d: &RoomGraph2D,
+        #[cfg(feature = "dimension-2d")] rooms_2d: &[ReflectiveRoom<Space2D>],
+        #[cfg(feature = "dimension-3d")] graph_3d: &RoomGraph3D,
+        #[cfg(feature = "dimension-3d")] rooms_3d: &[ReflectiveRoom<Space3D>],
+        issues: &mut Vec<String>,
+    );
 
     /// The order `AudioConfig::ambisonic_order` holds soundfields to. A process
     /// runtime keeps the config it first opened with, and the cap only shapes the
@@ -480,24 +490,55 @@ impl AudioStateInternal for AudioState {
         AudioState::service_secondary_outputs(self)
     }
 
+    fn spatial_snapshot(&self) -> &super::spatial::SpatialRoomSnapshot {
+        self.lanes.spatial.snapshot()
+    }
+
+    fn room_issues(&self) -> &[String] {
+        AudioState::room_issues(self)
+    }
+
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     fn set_room_issues(&mut self, issues: Vec<String>) {
         AudioState::set_room_issues(self, issues)
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn sync_room_zones(&mut self, desired: &[(Entity, ReverbZone)], issues: &mut Vec<String>) {
-        AudioState::sync_room_zones(self, desired, issues)
+    fn update_room_paths(
+        &mut self,
+        #[cfg(feature = "dimension-2d")] graph_2d: &RoomGraph2D,
+        #[cfg(feature = "dimension-3d")] graph_3d: &RoomGraph3D,
+    ) {
+        AudioState::update_room_paths(
+            self,
+            #[cfg(feature = "dimension-2d")]
+            graph_2d,
+            #[cfg(feature = "dimension-3d")]
+            graph_3d,
+        )
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn update_room_paths(&mut self, graph: &RoomGraph) {
-        AudioState::update_room_paths(self, graph)
-    }
-
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn update_room_reflections(&mut self, graph: &RoomGraph, rooms: &[ReflectiveRoom], issues: &mut Vec<String>) {
-        AudioState::update_room_reflections(self, graph, rooms, issues)
+    fn update_room_reflections(
+        &mut self,
+        #[cfg(feature = "dimension-2d")] graph_2d: &RoomGraph2D,
+        #[cfg(feature = "dimension-2d")] rooms_2d: &[ReflectiveRoom<Space2D>],
+        #[cfg(feature = "dimension-3d")] graph_3d: &RoomGraph3D,
+        #[cfg(feature = "dimension-3d")] rooms_3d: &[ReflectiveRoom<Space3D>],
+        issues: &mut Vec<String>,
+    ) {
+        AudioState::update_room_reflections(
+            self,
+            #[cfg(feature = "dimension-2d")]
+            graph_2d,
+            #[cfg(feature = "dimension-2d")]
+            rooms_2d,
+            #[cfg(feature = "dimension-3d")]
+            graph_3d,
+            #[cfg(feature = "dimension-3d")]
+            rooms_3d,
+            issues,
+        )
     }
 
     fn set_soundfield_order_cap(&mut self, cap: AmbisonicOrder) {

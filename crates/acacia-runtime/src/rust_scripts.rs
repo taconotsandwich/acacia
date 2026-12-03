@@ -102,11 +102,54 @@ mod wiring {
         // `Ok`, and only the count tells them apart.
         report_wired_native_types(&registry, &data_registry);
 
+        register_linked_zone_schemas(app)?;
+
         if registry.is_empty() && data_registry.is_empty() {
             return Ok(()); // this graph declares no Rust scripts or data types
         }
 
         install_registries(app, registry, data_registry)
+    }
+
+    /// Engine crates whose own plugins register their `#[derive(ZoneOverride)]`
+    /// schemas only when that engine package is active in `RuntimeConfig`.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    const ENGINE_ZONE_SCHEMA_OWNERS: &[&str] = &[
+        "acacia-post",
+        "acacia-material",
+        "acacia-render3d",
+        "acacia-environment",
+        "acacia-audio-spatial",
+    ];
+
+    fn register_linked_zone_schemas(app: &mut App) -> Result<(), String> {
+        let schemas = acacia_scripting_core::zone_schema_records::collect_zone_schemas()
+            .map_err(|err| format!("invalid native Rust zone override schema: {err}"))?;
+        register_zone_declarations(app, schemas)
+    }
+
+    pub(super) fn register_zone_declarations(
+        app: &mut App,
+        schemas: Vec<acacia_scripting_core::zone_schema_records::ZoneSchemaDeclaration>,
+    ) -> Result<(), String> {
+        #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+        let _ = (&*app, schemas);
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+        {
+            let user_schemas: Vec<_> = schemas
+                .into_iter()
+                .filter(|record| !ENGINE_ZONE_SCHEMA_OWNERS.contains(&record.owner.as_str()))
+                .collect();
+            if user_schemas.is_empty() {
+                return Ok(());
+            }
+            acacia_zone::Zones::install(&mut app.world);
+            let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>().clone();
+            registry
+                .register_schema_records("native:rust", &user_schemas)
+                .map_err(|err| format!("invalid native Rust zone override registration: {err}"))?;
+        }
+        Ok(())
     }
 
     /// Log what the linked-in record slices registered: one line per kind,

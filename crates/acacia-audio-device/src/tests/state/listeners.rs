@@ -6,7 +6,7 @@ use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::{
     spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
+    spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet, spatial::listeners::ListenerZoneFilter,
 };
 
 use acacia_audio_clock::ScheduledTime;
@@ -112,6 +112,36 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
     engine.apply_command(rx.recv().unwrap()).unwrap();
     assert!(state.voice_listeners(voice).is_err());
     assert!(state.set_voice_listeners(voice, selection).is_err());
+}
+
+#[test]
+fn listener_zone_filter_validates_index_preserves_state_on_queue_failure_and_commits() {
+    let (tx, rx) = crossbeam_channel::bounded(1);
+    let state = AudioState::new(tx, &AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+
+    let default = ListenerZoneFilter::default();
+    assert_eq!(state.listener_zone_filter(0).unwrap(), default);
+    assert!(state.listener_zone_filter(8).is_err());
+    assert!(state.set_listener_zone_filter(8, default).is_err());
+    state.set_listener_zone_filter(0, default).unwrap();
+    assert!(rx.is_empty());
+
+    let custom = ListenerZoneFilter {
+        dimension: acacia_audio_spatial::GeometryDimension::TwoD,
+        layers: 0x05,
+    };
+    state.set_listener_zone_filter(2, custom).unwrap();
+    assert_eq!(state.listener_zone_filter(2).unwrap(), custom);
+    assert!(matches!(
+        state.set_listener_zone_filter(3, custom),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(state.listener_zone_filter(3).unwrap(), default);
+
+    engine.apply_command(rx.recv().unwrap()).unwrap();
+    assert_eq!(engine.listeners.zone_filter(2), custom);
+    assert_eq!(engine.listeners.zone_filter(3), default);
 }
 
 #[cfg(feature = "dimension-3d")]

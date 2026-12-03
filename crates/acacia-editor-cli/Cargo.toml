@@ -28,6 +28,7 @@ acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = 
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 acacia-video-editor = { path = "../acacia-video-editor", default-features = false, optional = true }
+acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, optional = true }
 acacia-editor-client = { path = "../acacia-editor-client" }
 tokio = { workspace = true, features = ["rt", "time", "signal", "macros"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
@@ -101,6 +102,8 @@ default = [
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
     "acacia-editor-manifest/editor-package-acacia-editor",
+    "dep:acacia-zone-editor",
+    "acacia-zone-editor/host",
 ]
 editor-package-acacia-input = [
     "acacia-editor-manifest/editor-package-acacia-input",

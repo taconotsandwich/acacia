@@ -38,7 +38,7 @@ fn a_cut_resolves_the_next_output_at_its_final_pose_without_jitter_or_previous_s
         (cut_view.jitter, cut_view.previous_jitter),
         (glam::Vec2::ZERO, glam::Vec2::ZERO)
     );
-    let next = prepared_view(&mut world, outputs(43.0)[0]);
+    let next = prepared_view(&mut world, outputs(43.0)[0].clone());
     assert_eq!(next.previous_view_projection, moved(42.0));
     assert_ne!(next.jitter, glam::Vec2::ZERO);
 }

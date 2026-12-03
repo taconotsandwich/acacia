@@ -83,11 +83,11 @@ public sealed class ScriptRuntimeFieldMapTests
         ScriptRuntime.AddFieldMapCandidatePath(path);
         var fullPath = Path.GetFullPath(path);
 
-        Assert.Equal(fullPath, Environment.GetEnvironmentVariable("ACACIA_MANAGED_FIELD_MAP_PATH"));
+        Assert.Equal(fullPath, System.Environment.GetEnvironmentVariable("ACACIA_MANAGED_FIELD_MAP_PATH"));
         Assert.Equal(fullPath, GetFieldMapCandidatePaths()[0]);
 
         ScriptRuntime.ClearFieldMapCandidatePaths();
-        Assert.Null(Environment.GetEnvironmentVariable("ACACIA_MANAGED_FIELD_MAP_PATH"));
+        Assert.Null(System.Environment.GetEnvironmentVariable("ACACIA_MANAGED_FIELD_MAP_PATH"));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class ScriptRuntimeFieldMapTests
         var hostPath = TemporaryFieldMapPath();
 
         ScriptRuntime.ClearFieldMapCandidatePaths();
-        Environment.SetEnvironmentVariable("ACACIA_MANAGED_FIELD_MAP_PATH", userPath);
+        System.Environment.SetEnvironmentVariable("ACACIA_MANAGED_FIELD_MAP_PATH", userPath);
         SetHostFieldMapPath(hostPath);
         try
         {

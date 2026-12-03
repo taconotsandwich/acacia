@@ -156,12 +156,17 @@ impl LinkedEditors for AimedEditors {
     }
 }
 
-/// A new 3D node at the root holding `component` with `fields`, in the text
-/// the Inspector takes.
-fn place(session: &mut EditorSession, name: &str, component: &str, position: Vec3, fields: &[(&str, &str)]) -> String {
-    // A new node goes under the selected one.
+/// A new 3D node at the root holding `components` with their initial field
+/// values, in the text the Inspector takes.
+fn place_with(
+    session: &mut EditorSession,
+    name: &str,
+    position: Vec3,
+    components: &[(&str, &[(&str, &str)])],
+) -> String {
     assert!(session.clear_selection().is_success());
-    let (created, node) = session.create_node_with_preset(name, &[component], NodeDimension::D3);
+    let keys: Vec<&str> = components.iter().map(|(component, _)| *component).collect();
+    let (created, node) = session.create_node_with_preset(name, &keys, NodeDimension::D3);
     assert!(created.is_success(), "{created:?}");
     let node = node.unwrap();
     assert!(
@@ -169,11 +174,19 @@ fn place(session: &mut EditorSession, name: &str, component: &str, position: Vec
             .set_node_transform_3d(&node, position, [0.0, 0.0, 0.0, 1.0], [1.0; 3])
             .is_success()
     );
-    for (field, value) in fields {
-        let set = session.set_node_component_field(&node, component, field, value);
-        assert!(set.is_success(), "{field}: {set:?}");
+    for (component, fields) in components {
+        for (field, value) in *fields {
+            let set = session.set_node_component_field(&node, component, field, value);
+            assert!(set.is_success(), "{component}.{field}: {set:?}");
+        }
     }
     node
+}
+
+/// A new 3D node at the root holding `component` with `fields`, in the text
+/// the Inspector takes.
+fn place(session: &mut EditorSession, name: &str, component: &str, position: Vec3, fields: &[(&str, &str)]) -> String {
+    place_with(session, name, position, &[(component, fields)])
 }
 
 /// The spatial components, as an editor that links the audio package has them.
@@ -183,7 +196,10 @@ fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
         register_multi_position_emitter_descriptor,
     };
     use acacia_audio::{register_audio_listener3d_descriptor, register_audio_source3d_descriptor};
+    let mut world = acacia_ecs::World::new();
+    acacia_zone::Zones::install(&mut world);
     let mut registry = acacia_node::NodeComponentRegistry::new();
+    acacia_zone::Zones::register_zone3d_descriptor(&mut registry);
     register_audio_source3d_descriptor(&mut registry);
     register_audio_listener3d_descriptor(&mut registry);
     register_audio_room_descriptor(&mut registry);
@@ -197,6 +213,7 @@ fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
             // What the product's manifest builder harvests: a node made in the
             // editor is stored with what the registered defaults hold.
             let mut component = descriptor.component_descriptor.clone();
+            component.enableable = world.component_is_enableable(descriptor.type_id);
             let defaults = descriptor.default_fn.as_ref().expect("a default factory");
             let defaults = serde_json::to_value(defaults().unwrap()).unwrap();
             for field in &mut component.fields {

@@ -1,4 +1,6 @@
 use super::*;
+use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
+use glam::Quat;
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(20.0, 0.0, 0.0);
@@ -12,30 +14,33 @@ const BRICK: OcclusionParams = OcclusionParams {
     obstruction: 0.5,
 };
 
-fn room(name: &str, center: Vec3, wall: Option<&str>) -> AudioRoom {
-    AudioRoom {
-        name: name.into(),
-        bounds: ReverbZoneBounds::Sphere { center, radius: 5.0 },
-        priority: 0,
-        reverb_bus: None,
-        reverb_level: 1.0,
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: wall.map(str::to_string),
-    }
+fn sphere(center: Vec3, radius: f32) -> ZoneGeometry3D {
+    ZoneGeometry3D::prepare(&ZoneShape3D::Sphere { radius }, center, Quat::IDENTITY, Vec3::ONE).unwrap()
 }
 
-fn door(openness: f32) -> AudioPortal {
-    AudioPortal {
-        name: "Door".into(),
-        bounds: ReverbZoneBounds::Sphere {
-            center: Vec3::new(10.0, 0.0, 0.0),
-            radius: 1.0,
+fn room(name: &str, priority: i32, center: Vec3, wall: Option<&str>) -> (AudioRoom, i32, ZoneGeometry3D) {
+    (
+        AudioRoom {
+            name: name.into(),
+            room_tone: None,
+            room_tone_volume: 1.0,
+            wall_material: wall.map(str::to_string),
         },
-        front_room: Some("Hall".into()),
-        back_room: Some("Kitchen".into()),
-        openness,
-    }
+        priority,
+        sphere(center, 5.0),
+    )
+}
+
+fn door(openness: f32) -> (AudioPortal, ZoneGeometry3D) {
+    (
+        AudioPortal {
+            name: "Door".into(),
+            front_room: Some("Hall".into()),
+            back_room: Some("Kitchen".into()),
+            openness,
+        },
+        sphere(Vec3::new(10.0, 0.0, 0.0), 1.0),
+    )
 }
 
 fn transmission(reference: &str) -> Option<OcclusionParams> {
@@ -46,22 +51,25 @@ fn transmission(reference: &str) -> Option<OcclusionParams> {
     }
 }
 
-fn graph(rooms: &[AudioRoom], portals: &[AudioPortal]) -> RoomGraph {
-    let rooms: Vec<_> = rooms.iter().map(|room| (room, room.bounds)).collect();
-    let portals: Vec<_> = portals.iter().map(|portal| (portal, portal.bounds)).collect();
-    let mut graph = RoomGraph::new(&rooms, &portals);
-    graph.resolve_walls(&rooms, transmission);
+fn graph(rooms: &[(AudioRoom, i32, ZoneGeometry3D)], portals: &[(AudioPortal, ZoneGeometry3D)]) -> RoomGraph3D {
+    let room_refs: Vec<_> = rooms
+        .iter()
+        .map(|(room, priority, geom)| (room, *priority, geom))
+        .collect();
+    let portal_refs: Vec<_> = portals.iter().map(|(portal, geom)| (portal, geom)).collect();
+    let mut graph = RoomGraph3D::new(&room_refs, &portal_refs);
+    graph.resolve_walls(&room_refs, transmission);
     graph
 }
 
-fn path(graph: &RoomGraph, source: Vec3, listener: Vec3) -> VoicePath {
+fn path(graph: &RoomGraph3D, source: Vec3, listener: Vec3) -> VoicePath {
     graph
         .path(source, listener, &AudioDiffractionSettings::default())
         .expect("different spaces")
 }
 
-fn walled(hall: Option<&str>, kitchen: Option<&str>) -> Vec<AudioRoom> {
-    vec![room("Hall", HALL, hall), room("Kitchen", KITCHEN, kitchen)]
+fn walled(hall: Option<&str>, kitchen: Option<&str>) -> Vec<(AudioRoom, i32, ZoneGeometry3D)> {
+    vec![room("Hall", 0, HALL, hall), room("Kitchen", 0, KITCHEN, kitchen)]
 }
 
 #[test]
@@ -157,10 +165,9 @@ fn walls_stay_out_of_the_route() {
 
 #[test]
 fn a_higher_priority_volume_of_a_room_decides_its_wall() {
-    let mut low = room("Hall", HALL, Some("plaster"));
-    low.priority = -1;
-    let high = room("Hall", HALL + Vec3::Y, Some("brick"));
-    let kitchen = room("Kitchen", KITCHEN, None);
+    let low = room("Hall", -1, HALL, Some("plaster"));
+    let high = room("Hall", 0, HALL + Vec3::Y, Some("brick"));
+    let kitchen = room("Kitchen", 0, KITCHEN, None);
     let graph = graph(&[low, high, kitchen], &[]);
     assert_eq!(path(&graph, HALL, KITCHEN).occlusion, BRICK);
 }

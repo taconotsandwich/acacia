@@ -6,6 +6,7 @@ use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 use acacia_audio_session_editor::document::{DocumentDeck, create_asset, host};
 
 use super::{
+    diagnostics::{diagnose_open_world, format_diagnostics},
     material::material_template,
     reflect::{REFLECT_NAME, REFLECT_PATH, reflect_template},
 };
@@ -16,6 +17,8 @@ const HOME: &str = "package://acacia-audio/spatial/spatial.html";
 const NEW_NAME: &str = "spatial-new-name";
 const NEW_MATERIAL: &str = "spatial-new-material";
 const OPEN_REFLECTIONS: &str = "spatial-reflections";
+const CHECK_WORLD: &str = "spatial-check";
+const DIAGNOSTICS: &str = "spatial-diagnostics";
 const STATUS: &str = "spatial-status";
 
 #[derive(Default)]
@@ -50,6 +53,14 @@ impl EditorWindow for SpatialWindow {
                 None => create_asset(REFLECT_NAME, &reflect_template(), "New Reflection Settings")?,
             };
             window.deck.open_asset(gui, &id, &path)
+        })?;
+        DocumentDeck::on_hub_button(gui, CHECK_WORLD, DIAGNOSTICS, |_window, gui| {
+            let report = format_diagnostics(&diagnose_open_world()?);
+            let presentation = gui.presentation()?;
+            if let Some(element) = presentation.find_element(DIAGNOSTICS)? {
+                presentation.set_text(element, &report)?;
+            }
+            Ok(())
         })
     }
 

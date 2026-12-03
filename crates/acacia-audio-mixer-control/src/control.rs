@@ -142,6 +142,7 @@ impl<H: ControlHost> AudioMixer<H> {
                         (0..layout.routes().len()).map(|_| BusMeter::new(&memory)),
                         &memory,
                     )?,
+                    reverb_telemetry: acacia_audio_mixer::ReverbSendTelemetry::new(&memory)?,
                     limits: RenderLimits::new(config.buffer_size as usize, mix_layout.channels()),
                     mix_layout,
                     sample_rate: config.sample_rate,

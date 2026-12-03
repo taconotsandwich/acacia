@@ -21,6 +21,8 @@ field 1 Weight
   id e79d3051-ba1b-59e2-9350-2d75cf305ab6
 field 2 Volume
   id 3114e0b0-46ae-5425-92bf-c208cc44f9f6
+field 3 ZoneLayers
+  id a6e1a0bf-5743-570a-a7da-8a4d9ea39f23
 ";
 
 /// The `DescriptorId` and the `FieldId`s of `AudioListener2D`.
@@ -33,6 +35,8 @@ field 1 Weight
   id 51b4b26f-fc72-5888-aa07-0e7dab856dff
 field 2 Volume
   id 1eac9938-06ec-5d0f-8ae5-6859a20b3a57
+field 3 ZoneLayers
+  id c457777a-8488-550d-9502-bb9fc7dec9b8
 ";
 
 /// The authored table a freshly added listener starts from. Both listeners
@@ -42,6 +46,7 @@ table
   Index = int 0
   Volume = float 1.0
   Weight = float 1.0
+  ZoneLayers = int 4294967295
 ";
 
 #[test]
@@ -114,6 +119,7 @@ fn listener3d_descriptor_round_trips() {
             index: 7,
             weight: 2.5,
             volume: 0.375,
+            ..Default::default()
         },
     );
 
@@ -142,6 +148,7 @@ fn listener2d_descriptor_round_trips() {
             index: 3,
             weight: 0.0,
             volume: 2.5,
+            ..Default::default()
         },
     );
 

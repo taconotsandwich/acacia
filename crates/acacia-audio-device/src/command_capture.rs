@@ -5,7 +5,7 @@ use acacia_audio_capture::{
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_core::SpeakerLayout;
 use acacia_audio_core::VoiceId;
-use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
+use acacia_audio_spatial::RecordedAudioReverbZones;
 
 use acacia_audio_mixer::mixer::state::RecordedReflections;
 use std::collections::BTreeMap;
@@ -55,7 +55,7 @@ pub type RecordedMixerState<
     G = RecordedBusGraph,
     V = Vec<Option<RecordedMixerVoice>>,
     S = Vec<Option<RecordedSpatialVoice>>,
-    R = RecordedReverbZones,
+    R = RecordedAudioReverbZones,
     L = SpeakerLayout,
     C = Vec<u8>,
     Q = Vec<acacia_audio_capture::RecordedGroupCheckpoint>,

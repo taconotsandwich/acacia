@@ -66,6 +66,14 @@ pub(super) fn data_inspector_fields(
     if is_material_type(&type_header) || is_timeline_type(&type_header) || is_animation_clip_data_type(&type_header) {
         return Vec::new();
     }
+    if crate::package::asset_kinds().iter().any(|kind| {
+        matches!(
+            kind.claim,
+            crate::package::AssetKindClaim::TypeHeader(claims, _) if claims(&type_header)
+        )
+    }) {
+        return Vec::new();
+    }
 
     match manifest
         .lookup(&type_header)

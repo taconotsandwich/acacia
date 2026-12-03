@@ -6,6 +6,7 @@ pub mod particle_system;
 pub mod particle_system_testkit;
 mod registration;
 pub mod render_pipeline;
+pub mod render_zones;
 pub mod screen_capture;
 pub mod texture;
 
@@ -16,6 +17,7 @@ use render_pipeline::{
     acacia_render_pipeline_get_feature_enabled, acacia_render_pipeline_get_feature_id,
     acacia_render_pipeline_get_feature_name, acacia_render_pipeline_set_feature_enabled,
 };
+use render_zones::acacia_render_zones_get;
 use screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
     acacia_screen_capture_request, acacia_screen_capture_size,
@@ -61,6 +63,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render_pipeline_get_feature_enabled,
         acacia_render_pipeline_set_feature_enabled,
         acacia_render_pipeline_apply_config,
+        acacia_render_zones_get,
     ],
 }
 

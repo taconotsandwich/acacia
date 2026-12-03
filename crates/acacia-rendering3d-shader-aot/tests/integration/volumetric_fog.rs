@@ -217,13 +217,13 @@ impl RenderFeature for ProbeFeature {
 }
 
 /// The camera output the frame renders.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct FogView(RenderOutputDescriptor);
 
 impl Resource for FogView {}
 
 fn render_fog_view(world: &mut World) {
-    let view = world.resource::<FogView>().0;
+    let view = world.resource::<FogView>().0.clone();
     drive_render_pipeline(
         world,
         |_| Ok(()),

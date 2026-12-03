@@ -10,7 +10,6 @@ mod granular;
 mod listeners;
 mod memory;
 pub(crate) mod modulator;
-mod reverb_zones;
 
 pub trait FromFfi<T>: Sized {
     fn from_ffi(value: T) -> Result<Self, AudioError>;

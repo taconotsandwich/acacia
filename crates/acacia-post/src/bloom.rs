@@ -111,7 +111,7 @@ impl BloomFeature {
     /// The settings of the view being built: this feature's, with the bloom
     /// of the view's zones blended in.
     pub(crate) fn view_config(&self, world: &World) -> BloomConfig {
-        in_view(world, BloomOverride::inherit(&self.config)).applied_to(self.config)
+        in_view(world, BloomOverride::from_base(&self.config)).applied_to(self.config)
     }
 }
 

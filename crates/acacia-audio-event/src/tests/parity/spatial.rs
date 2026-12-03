@@ -4,7 +4,9 @@
 
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
+use acacia_ecs::GlobalTransform3D;
 use acacia_loader::{AssetLoaderPlugin, Handle};
+use acacia_zone::{Zone3D, ZoneShape3D};
 use glam::Vec3;
 
 use crate::AudioPlugin;
@@ -14,8 +16,8 @@ use acacia_audio_mixer::{config::AudioConfig, state::options::Placement, state::
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::paths::VoicePath;
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom, schema::AudioSurfaceMaterial,
-    spatial::ListenerState, spatial::listeners::AudioListener, spatial::occlusion::OcclusionParams,
+    schema::AudioPortal, schema::AudioRoom, schema::AudioSurfaceMaterial, spatial::ListenerState,
+    spatial::listeners::AudioListener, spatial::occlusion::OcclusionParams,
 };
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
@@ -38,23 +40,31 @@ fn house() -> App {
     app
 }
 
-fn spawn<T: acacia_ecs::Component>(app: &mut App, component: T) -> Entity {
+fn spawn_with_sphere<T: acacia_ecs::Component>(app: &mut App, component: T, center: Vec3, radius: f32) -> Entity {
+    app.world.register_component::<Zone3D>("Zone3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let entity = app.world.spawn();
     app.world.add_component(entity, component);
+    app.world.add_component(
+        entity,
+        GlobalTransform3D {
+            position: center,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        entity,
+        Zone3D {
+            shape: ZoneShape3D::Sphere { radius },
+            ..Default::default()
+        },
+    );
     entity
 }
 
-fn sphere(center: Vec3, radius: f32) -> ReverbZoneBounds {
-    ReverbZoneBounds::Sphere { center, radius }
-}
-
-fn room(name: &str, center: Vec3, wall: Option<String>) -> AudioRoom {
+fn room(name: &str, wall: Option<String>) -> AudioRoom {
     AudioRoom {
         name: name.into(),
-        bounds: sphere(center, 4.0),
-        priority: 0,
-        reverb_bus: None,
-        reverb_level: 1.0,
         room_tone: None,
         room_tone_volume: 1.0,
         wall_material: wall,
@@ -65,7 +75,6 @@ fn room(name: &str, center: Vec3, wall: Option<String>) -> AudioRoom {
 fn door() -> AudioPortal {
     AudioPortal {
         name: "Door".into(),
-        bounds: sphere(Vec3::new(5.0, 0.0, 0.0), 1.0),
         front_room: Some("Hall".into()),
         back_room: Some("Kitchen".into()),
         openness: 1.0,
@@ -162,9 +171,9 @@ fn a_shut_door_leaves_the_radio_heard_through_the_brick_wall_and_opening_it_rest
     // The hall's walls are brick from a bank, and the open door is on the
     // straight line, so the radio sounds as if there were no rooms at all.
     let brick = brick_in_a_bank(&app);
-    spawn(&mut app, room("Hall", HALL, Some(brick)));
-    spawn(&mut app, room("Kitchen", KITCHEN, None));
-    let portal = spawn(&mut app, door());
+    spawn_with_sphere(&mut app, room("Hall", Some(brick)), HALL, 4.0);
+    spawn_with_sphere(&mut app, room("Kitchen", None), KITCHEN, 4.0);
+    let portal = spawn_with_sphere(&mut app, door(), Vec3::new(5.0, 0.0, 0.0), 1.0);
     close(heard(&mut app), direct);
     let open = route(&app, radio);
     assert_eq!((open.gain, open.occlusion), (1.0, OcclusionParams::default()));

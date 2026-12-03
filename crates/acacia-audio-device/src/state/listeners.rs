@@ -4,6 +4,7 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::{
     spatial::listeners::AudioListener, spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
+    spatial::listeners::ListenerZoneFilter,
 };
 
 impl AudioState {
@@ -25,6 +26,21 @@ impl AudioState {
             listener.validate()?;
         }
         self.try_send(AudioCommand::SetListener { index, listener })
+            .map_err(|_| AudioError::CommandQueueFull)
+    }
+
+    pub fn listener_zone_filter(&self, index: usize) -> Result<ListenerZoneFilter, AudioError> {
+        validate_index(index)?;
+        Ok(self.listeners().zone_filter(index))
+    }
+
+    /// Update a listener slot's zone dimension and layer filter atomically via the command queue.
+    pub fn set_listener_zone_filter(&self, index: usize, filter: ListenerZoneFilter) -> Result<(), AudioError> {
+        validate_index(index)?;
+        if self.listeners().zone_filter(index) == filter {
+            return Ok(());
+        }
+        self.try_send(AudioCommand::SetListenerZoneFilter { index, filter })
             .map_err(|_| AudioError::CommandQueueFull)
     }
 

@@ -285,6 +285,7 @@ impl<B: PlayModeBackend> PlayModeBackend for InspectingBackend<B> {
             ConnectionStatus::Connected => {}
         }
 
+        let domain = request.domain.clone();
         if self.pending_capture.is_none() {
             self.pending_capture = Some(client.try_capture(request)?);
         }
@@ -304,7 +305,8 @@ impl<B: PlayModeBackend> PlayModeBackend for InspectingBackend<B> {
                 }
             }
             if std::time::Instant::now() >= deadline {
-                return Err(InspectionUnavailable::SessionEnded {
+                return Err(InspectionUnavailable::ProviderFailed {
+                    domain,
                     detail: "Connecting to the game's audio.".to_owned(),
                 });
             }

@@ -20,6 +20,7 @@ shader-authoring = ["acacia-shader/authoring"]
 server = ["acacia-render/server", "acacia-light3d/server", "acacia-gpu/server"]
 
 [dependencies]
+acacia-derive = { path = "../acacia-derive" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
@@ -37,6 +38,7 @@ acacia-zone = { path = "../acacia-zone", default-features = false, features = ["
 glam.workspace = true
 bytemuck.workspace = true
 serde.workspace = true
+tracing.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

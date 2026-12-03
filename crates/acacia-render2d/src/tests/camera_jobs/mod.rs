@@ -22,6 +22,7 @@ fn world() -> World {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    acacia_zone::Zones::install(&mut world);
     world.insert_resource(ScreenSize { width: 64, height: 64 });
     world.insert_resource(PixelsPerUnit(1.0));
     world
@@ -58,9 +59,10 @@ fn render_camera(entity: Entity, camera: Camera2D) -> RenderCamera2D {
     }
 }
 
-fn output(camera: &RenderCamera2D, is_main: bool, first: bool) -> RenderOutputDescriptor {
+fn output(world: &mut World, camera: &RenderCamera2D, is_main: bool, first: bool) -> RenderOutputDescriptor {
+    acacia_zone::Zones::prepare(world);
     let view = sprite_view_data(camera, &ScreenSize { width: 64, height: 64 }, &PixelsPerUnit(1.0)).0;
-    camera2d_render_output(camera, is_main, first, view)
+    camera2d_render_output(world, camera, is_main, first, view)
 }
 
 fn background() -> Color {
@@ -112,9 +114,13 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
     let view = sprite_view_data(&job, &ScreenSize { width: 64, height: 64 }, &PixelsPerUnit(1.0)).0;
+    acacia_zone::Zones::prepare(&mut world);
+    let expected_query = acacia_zone::ZoneQuery::Query2D(
+        acacia_zone::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::ALL).unwrap(),
+    );
 
     assert_eq!(
-        camera2d_render_output(&job, true, true, view),
+        camera2d_render_output(&world, &job, true, true, view),
         RenderOutputDescriptor {
             camera_entity: Some(entity),
             is_main_camera: true,
@@ -130,8 +136,8 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
             renderer: Some(renderer),
             kind: Some(CameraSourceKind::Camera2D),
             culling_mask: u32::MAX,
-            zone_point: Some(acacia_render::ZonePoint::Point2D(Vec2::ZERO)),
-            zone_layers: u32::MAX,
+            zone_query: Some(expected_query),
+            zone_anchor: None,
             capture: false,
         }
     );
@@ -147,7 +153,7 @@ fn later_or_non_clearing_camera2ds_render_in_their_own_viewport() {
     ] {
         let authored = camera(0, mode);
         let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
-        let output = output(&render_camera(entity, authored), false, first);
+        let output = output(&mut world, &render_camera(entity, authored), false, first);
 
         assert_eq!(output.viewport, authored.viewport().sanitized(), "{mode:?}");
         assert_eq!(output.clear_mode, mode, "{mode:?}");
@@ -164,7 +170,7 @@ fn a_skybox_camera2d_clears_with_its_background() {
     let authored = camera(0, CameraClearMode::Sky);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
 
-    let output = output(&render_camera(entity, authored), true, true);
+    let output = output(&mut world, &render_camera(entity, authored), true, true);
 
     assert_eq!(output.clear_mode, CameraClearMode::SolidColor);
     assert_eq!(output.color_clear, Some(background()));
@@ -283,14 +289,14 @@ fn a_camera2d_with_a_target_texture_renders_into_it() {
     };
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
 
-    let output = output(&render_camera(entity, authored), true, true);
+    let output = output(&mut world, &render_camera(entity, authored), true, true);
 
     assert_eq!(output.target_texture, Some(7));
     assert_eq!(output.view.map(|view| view.target_texture), Some(Some(7)));
 }
 
 #[test]
-fn each_camera2d_output_carries_its_zone_position_and_layers() {
+fn each_camera2d_output_carries_its_zone_query_and_layers() {
     let mut world = world();
     let position = Vec2::new(3.0, -4.0);
     let entity = spawn_camera(
@@ -304,9 +310,51 @@ fn each_camera2d_output_carries_its_zone_position_and_layers() {
     let jobs = camera2d_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].entity, entity);
-    let output = output(&jobs[0], true, true);
-    assert_eq!(output.zone_point, Some(acacia_render::ZonePoint::Point2D(position)));
-    assert_eq!(output.zone_layers, 0b1010);
+    let output = output(&mut world, &jobs[0], true, true);
+    let expected = acacia_zone::ZoneQuery::Query2D(
+        acacia_zone::Zones::query_2d(&world, position, acacia_zone::ZoneLayerMask::new(0b1010)).unwrap(),
+    );
+    assert_eq!(output.zone_query, Some(expected));
+    assert_eq!(output.zone_anchor, None);
+}
+
+#[test]
+fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
+    let mut world = world();
+    let anchor = world.spawn();
+    world.add_component(
+        anchor,
+        GlobalTransform2D {
+            position: Vec2::new(25.0, -8.0),
+            ..Default::default()
+        },
+    );
+    let _entity = spawn_camera(
+        &mut world,
+        Camera2D {
+            zone_layers: 0b0101,
+            zone_anchor: Some(anchor),
+            ..Default::default()
+        },
+        Vec2::new(1.0, 2.0),
+    );
+    let job = camera2d_render_jobs(&world)[0];
+    let out_anchored = output(&mut world, &job, true, true);
+    let expected_anchored = acacia_zone::ZoneQuery::Query2D(
+        acacia_zone::Zones::query_2d(&world, Vec2::new(25.0, -8.0), acacia_zone::ZoneLayerMask::new(0b0101)).unwrap(),
+    );
+    assert_eq!(out_anchored.zone_query, Some(expected_anchored));
+    assert_eq!(out_anchored.zone_anchor, Some(anchor));
+
+    // Inactive anchor falls back to camera transform and leaves zone_anchor None.
+    world.set_active(anchor, false);
+    let job = camera2d_render_jobs(&world)[0];
+    let out_fallback = output(&mut world, &job, true, true);
+    let expected_fallback = acacia_zone::ZoneQuery::Query2D(
+        acacia_zone::Zones::query_2d(&world, Vec2::new(1.0, 2.0), acacia_zone::ZoneLayerMask::new(0b0101)).unwrap(),
+    );
+    assert_eq!(out_fallback.zone_query, Some(expected_fallback));
+    assert_eq!(out_fallback.zone_anchor, None);
 }
 
 #[test]

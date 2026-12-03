@@ -498,4 +498,14 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_class: "benchmark",
         rationale: "acacia-zone benchmark `zone_budget` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
+    ExclusionRow {
+        package: "acacia-zone",
+        target: "zone_budget_wall",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-zone benchmark `zone_budget_wall` is excluded from correctness ",
+            "evidence because it measures wall-clock performance without a qualifying correctness oracle.",
+        ),
+    },
 ];

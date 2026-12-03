@@ -476,6 +476,32 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
+    /// <summary>
+    /// Optional entity whose world transform samples zones for this camera instead of the camera's own transform.
+    /// </summary>
+    public EntityRef? ZoneAnchor
+    {
+        get
+        {
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                return data.ZoneAnchor.Bits == 0 ? null : new EntityRef(data.ZoneAnchor);
+            }
+        }
+        set
+        {
+            if (value is { } anchor && anchor.Inner.Bits == 0)
+                throw new InvalidEntityException(0);
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ZoneAnchor = value?.Inner ?? default;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
     /// <summary>The 3D renderer this camera draws with, or Empty for the project default.</summary>
     public AssetRef<AcaciaRendererAsset3D> Renderer
     {

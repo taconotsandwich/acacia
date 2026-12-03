@@ -18,12 +18,17 @@ use acacia_audio_mixer::{
     mixer::compensation::LatencyCompensationStatus, state::options::PlayOptions,
 };
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
-use acacia_audio_spatial::reverb_zone::ReverbZone;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
     voice::monitor::VoiceStatus, voice::source::VoiceState,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
+#[cfg(feature = "dimension-3d")]
+use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
 #[test]
 fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
@@ -165,6 +170,7 @@ impl Harness {
     }
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
     let mut h = Harness::new();
@@ -177,16 +183,34 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
             source_rotation: None,
         })
         .unwrap();
-    let zone = h
-        .audio
-        .add_reverb_zone(ReverbZone {
-            bus: BusId(29),
-            fade_seconds: 0.0,
-            ..Default::default()
-        })
-        .unwrap();
+    let mut buses = [None; MAX_REVERB_BUSES];
+    buses[0] = Some(BusId(29));
+    let prepared = PreparedAudioReverbZones::from_recorded(RecordedAudioReverbZones {
+        buses,
+        rooms_3d: vec![RecordedAudioRoomSend3D {
+            priority: 0,
+            geometry: PlacedZone3D::Sphere {
+                translation: [0.0, 0.0, 0.0],
+                radius: 10.0,
+            },
+            send: Some(RecordedAudioSendPayload {
+                bus: BusId(29),
+                layers: ZoneLayerMask::ALL.value(),
+                listener_mask: 0xFF,
+                weight: 1.0,
+                blend_distance: 0.0,
+                level: 1.0,
+                fade_seconds: 0.0,
+            }),
+        }],
+        ..Default::default()
+    })
+    .unwrap();
+    h.audio.publish_reverb_sends(prepared, 1).unwrap();
     assert_eq!(h.render::<2>(), [0.0; 2]);
-    h.audio.remove_reverb_zone(zone).unwrap();
+    h.audio
+        .publish_reverb_sends(PreparedAudioReverbZones::default(), 2)
+        .unwrap();
     let output = h.render::<14>();
     assert_eq!(output[..6], [0.0; 6]);
     assert!((output[6] - 0.5).abs() < 1e-5, "{output:?}");

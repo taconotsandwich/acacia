@@ -24,7 +24,6 @@ typedef struct acacia_playback_status acacia_playback_status;
 typedef struct acacia_audio_sample_memory acacia_audio_sample_memory_t;
 typedef struct acacia_audio_bank_info acacia_audio_bank_info;
 typedef struct acacia_audio_memory_usage acacia_audio_memory_usage_t;
-typedef struct acacia_audio_reverb_zone acacia_audio_reverb_zone;
 typedef struct acacia_audio_geometry_occlusion_options acacia_audio_geometry_occlusion_options;
 typedef struct acacia_audio_cue acacia_audio_cue;
 typedef struct acacia_audio_sample_loop acacia_audio_sample_loop;
@@ -244,6 +243,14 @@ typedef struct acacia_ffi_buoyancy acacia_ffi_buoyancy;
 typedef struct acacia_window_descriptor acacia_window_descriptor;
 typedef struct acacia_zone2_d acacia_zone2_d;
 typedef struct acacia_zone3_d acacia_zone3_d;
+typedef struct acacia_zone_projection2_d acacia_zone_projection2_d;
+typedef struct acacia_zone_bounds2_d acacia_zone_bounds2_d;
+typedef struct acacia_zone_projection3_d acacia_zone_projection3_d;
+typedef struct acacia_zone_bounds3_d acacia_zone_bounds3_d;
+typedef struct acacia_zone_snapshot_info acacia_zone_snapshot_info;
+typedef struct acacia_zone_query2_d_info acacia_zone_query2_d_info;
+typedef struct acacia_zone_query3_d_info acacia_zone_query3_d_info;
+typedef struct acacia_zone_contribution_header acacia_zone_contribution_header;
 
 #if defined(_WIN32)
 #define ACACIA_CALL __cdecl
@@ -1916,27 +1923,6 @@ struct acacia_tween_advance_diagnostic_ffi {
     double discarded_time;
 };
 
-struct acacia_audio_reverb_zone {
-    float center_x;
-    float center_y;
-    float center_z;
-    float size_x;
-    float size_y;
-    float size_z;
-    float rotation_x;
-    float rotation_y;
-    float rotation_z;
-    float rotation_w;
-    float level;
-    float blend_distance;
-    float fade_seconds;
-    uint32_t bus;
-    int32_t priority;
-    uint8_t shape;
-    uint8_t listener_mask;
-    uint8_t enabled;
-};
-
 struct acacia_audio_dsp_param {
     uint32_t kind;
     float float_min;
@@ -2008,50 +1994,6 @@ struct acacia_behavior_state {
     uint8_t reserved0;
     uint8_t reserved1;
     uint8_t reserved2;
-};
-
-struct acacia_camera3_d {
-    float fov;
-    float aspect;
-    float orthographic_size;
-    float near;
-    float far;
-    float clear_color_r;
-    float clear_color_g;
-    float clear_color_b;
-    float clear_color_a;
-    float viewport_x;
-    float viewport_y;
-    float viewport_width;
-    float viewport_height;
-    float exposure_ev100;
-    float exposure_compensation;
-    float exposure_min_ev100;
-    float exposure_max_ev100;
-    float exposure_dark_to_light_speed;
-    float exposure_light_to_dark_speed;
-    float exposure_low_percent;
-    float exposure_high_percent;
-    float lens_sensor_height;
-    float lens_aperture;
-    float lens_focus_distance;
-    float lens_blade_rotation;
-    float shutter_time;
-    float iso;
-    int32_t priority;
-    uint64_t target_texture;
-    uint32_t culling_mask;
-    uint32_t lens_blade_count;
-    uint32_t zone_layers;
-    acacia_projection_type projection_type;
-    acacia_camera_clear_mode clear_mode;
-    acacia_camera_render_type render_type;
-    acacia_exposure_mode exposure_mode;
-    uint8_t environment_effects;
-    uint8_t has_exposure_mode;
-    acacia_exposure_metering exposure_metering;
-    uint8_t effects;
-    uint8_t renderer_id[16];
 };
 
 struct acacia_action_event {
@@ -2246,6 +2188,51 @@ struct acacia_entity {
     uint64_t bits;
 };
 
+struct acacia_camera3_d {
+    float fov;
+    float aspect;
+    float orthographic_size;
+    float near;
+    float far;
+    float clear_color_r;
+    float clear_color_g;
+    float clear_color_b;
+    float clear_color_a;
+    float viewport_x;
+    float viewport_y;
+    float viewport_width;
+    float viewport_height;
+    float exposure_ev100;
+    float exposure_compensation;
+    float exposure_min_ev100;
+    float exposure_max_ev100;
+    float exposure_dark_to_light_speed;
+    float exposure_light_to_dark_speed;
+    float exposure_low_percent;
+    float exposure_high_percent;
+    float lens_sensor_height;
+    float lens_aperture;
+    float lens_focus_distance;
+    float lens_blade_rotation;
+    float shutter_time;
+    float iso;
+    int32_t priority;
+    uint64_t target_texture;
+    acacia_entity zone_anchor;
+    uint32_t culling_mask;
+    uint32_t lens_blade_count;
+    uint32_t zone_layers;
+    acacia_projection_type projection_type;
+    acacia_camera_clear_mode clear_mode;
+    acacia_camera_render_type render_type;
+    acacia_exposure_mode exposure_mode;
+    uint8_t environment_effects;
+    uint8_t has_exposure_mode;
+    acacia_exposure_metering exposure_metering;
+    uint8_t effects;
+    uint8_t renderer_id[16];
+};
+
 struct acacia_vec2 {
     float x;
     float y;
@@ -2437,6 +2424,7 @@ struct acacia_camera2_d {
     float viewport_width;
     float viewport_height;
     uint64_t target_texture;
+    acacia_entity zone_anchor;
     uint32_t culling_mask;
     uint32_t zone_layers;
     int32_t priority;
@@ -2749,32 +2737,112 @@ typedef uint8_t acacia_zone_shape2_d;
 #define ACACIA_ZONE_SHAPE2_D_GLOBAL 0
 #define ACACIA_ZONE_SHAPE2_D_RECT 1
 #define ACACIA_ZONE_SHAPE2_D_CIRCLE 2
+#define ACACIA_ZONE_SHAPE2_D_CAPSULE 3
+#define ACACIA_ZONE_SHAPE2_D_POLYGON 4
 
 struct acacia_zone2_d {
     acacia_asset_ref_t profile;
-    acacia_vec2 rect_size;
-    float circle_radius;
+    uint64_t revision;
+    acacia_vec2 size;
+    float radius;
+    float half_height;
+    uint32_t point_count;
     int32_t priority;
     float blend_distance;
     float weight;
     uint32_t layers;
     acacia_zone_shape2_d shape;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
 };
 
 typedef uint8_t acacia_zone_shape3_d;
 #define ACACIA_ZONE_SHAPE3_D_GLOBAL 0
 #define ACACIA_ZONE_SHAPE3_D_BOX 1
 #define ACACIA_ZONE_SHAPE3_D_SPHERE 2
+#define ACACIA_ZONE_SHAPE3_D_CAPSULE 3
+#define ACACIA_ZONE_SHAPE3_D_CYLINDER 4
+#define ACACIA_ZONE_SHAPE3_D_CONVEX_HULL 5
 
 struct acacia_zone3_d {
     acacia_asset_ref_t profile;
-    acacia_vec3 box_size;
-    float sphere_radius;
+    uint64_t revision;
+    acacia_vec3 size;
+    float radius;
+    float half_height;
+    uint32_t point_count;
     int32_t priority;
     float blend_distance;
     float weight;
     uint32_t layers;
     acacia_zone_shape3_d shape;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+    uint32_t _pad_tail;
+};
+
+struct acacia_zone_projection2_d {
+    acacia_vec2 point;
+    float distance;
+    uint8_t inside;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+};
+
+struct acacia_zone_bounds2_d {
+    acacia_vec2 min;
+    acacia_vec2 max;
+};
+
+struct acacia_zone_projection3_d {
+    acacia_vec3 point;
+    float distance;
+    uint8_t inside;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+};
+
+struct acacia_zone_bounds3_d {
+    acacia_vec3 min;
+    acacia_vec3 max;
+};
+
+struct acacia_zone_snapshot_info {
+    uint64_t revision;
+    uint32_t zone_count;
+    uint32_t _pad0;
+};
+
+struct acacia_zone_query2_d_info {
+    uint64_t snapshot_revision;
+    acacia_vec2 point;
+    uint32_t layers;
+    uint32_t _pad0;
+};
+
+struct acacia_zone_query3_d_info {
+    uint64_t snapshot_revision;
+    acacia_vec3 point;
+    uint32_t layers;
+};
+
+struct acacia_zone_contribution_header {
+    acacia_entity source;
+    acacia_asset_ref_t profile_id;
+    double resolved_weight;
+    float factor;
+    int32_t priority;
+    uint32_t block_offset;
+    uint32_t block_len;
+    uint8_t is_global;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+    uint32_t _pad3;
 };
 
 uint8_t acacia_entity_get_active(acacia_entity entity);
@@ -2944,11 +3012,6 @@ acacia_status_code acacia_audio_memory_usage(uint64_t handle, int32_t raw_catego
 acacia_status_code acacia_audio_set_memory_limit(uint64_t handle, int32_t raw_category, uint64_t bytes);
 acacia_status_code acacia_audio_bank_trim(uint64_t target_bytes, acacia_audio_sample_memory_t* out);
 acacia_status_code acacia_audio_clip_sample_bytes(uint64_t handle, uint64_t* out);
-acacia_status_code acacia_audio_reverb_zone_create(const acacia_audio_reverb_zone* zone, uint64_t* id);
-acacia_status_code acacia_audio_reverb_zone_get(uint64_t id, acacia_audio_reverb_zone* zone);
-acacia_status_code acacia_audio_reverb_zone_set(uint64_t id, const acacia_audio_reverb_zone* zone);
-acacia_status_code acacia_audio_reverb_zone_remove(uint64_t id);
-acacia_status_code acacia_audio_reverb_zone_list(uint64_t* ids, uint32_t capacity, uint32_t* count);
 acacia_status_code acacia_audio_voice_set_reverb_level(uint32_t voice, float level);
 acacia_status_code acacia_audio_voice_get_reverb_level(uint32_t voice, float* level);
 acacia_status_code acacia_audio_voice_set_geometry_occlusion(uint32_t voice, const acacia_audio_geometry_occlusion_options* options);
@@ -3056,12 +3119,34 @@ int32_t acacia_audio_listener3d_get_index(acacia_entity entity);
 acacia_status_code acacia_audio_listener3d_set_index(acacia_entity entity, uint8_t index);
 float acacia_audio_listener3d_get_weight(acacia_entity entity);
 acacia_status_code acacia_audio_listener3d_set_weight(acacia_entity entity, float weight);
+acacia_status_code acacia_audio_listener3d_get_zone_layers(acacia_entity entity, uint32_t* out_layers);
+acacia_status_code acacia_audio_listener3d_set_zone_layers(acacia_entity entity, uint32_t layers);
 float acacia_audio_listener2d_get_volume(acacia_entity entity);
 acacia_status_code acacia_audio_listener2d_set_volume(acacia_entity entity, float volume);
 int32_t acacia_audio_listener2d_get_index(acacia_entity entity);
 acacia_status_code acacia_audio_listener2d_set_index(acacia_entity entity, uint8_t index);
 float acacia_audio_listener2d_get_weight(acacia_entity entity);
 acacia_status_code acacia_audio_listener2d_set_weight(acacia_entity entity, float weight);
+acacia_status_code acacia_audio_listener2d_get_zone_layers(acacia_entity entity, uint32_t* out_layers);
+acacia_status_code acacia_audio_listener2d_set_zone_layers(acacia_entity entity, uint32_t layers);
+acacia_status_code acacia_audio_room_get_name(acacia_entity entity, uint8_t* out_buf, int32_t capacity, int32_t* out_len);
+acacia_status_code acacia_audio_room_set_name(acacia_entity entity, const uint8_t* ptr, int32_t len);
+acacia_status_code acacia_audio_room_get_room_tone(acacia_entity entity, uint8_t* out_has, uint8_t* out_buf, int32_t capacity, int32_t* out_len);
+acacia_status_code acacia_audio_room_set_room_tone(acacia_entity entity, uint8_t has, const uint8_t* ptr, int32_t len);
+acacia_status_code acacia_audio_room_get_room_tone_volume(acacia_entity entity, float* out_volume);
+acacia_status_code acacia_audio_room_set_room_tone_volume(acacia_entity entity, float volume);
+acacia_status_code acacia_audio_room_get_wall_material(acacia_entity entity, uint8_t* out_has, uint8_t* out_buf, int32_t capacity, int32_t* out_len);
+acacia_status_code acacia_audio_room_set_wall_material(acacia_entity entity, uint8_t has, const uint8_t* ptr, int32_t len);
+acacia_status_code acacia_audio_room_validate(acacia_entity entity);
+acacia_status_code acacia_audio_portal_get_name(acacia_entity entity, uint8_t* out_buf, int32_t capacity, int32_t* out_len);
+acacia_status_code acacia_audio_portal_set_name(acacia_entity entity, const uint8_t* ptr, int32_t len);
+acacia_status_code acacia_audio_portal_get_front_room(acacia_entity entity, uint8_t* out_has, uint8_t* out_buf, int32_t capacity, int32_t* out_len);
+acacia_status_code acacia_audio_portal_set_front_room(acacia_entity entity, uint8_t has, const uint8_t* ptr, int32_t len);
+acacia_status_code acacia_audio_portal_get_back_room(acacia_entity entity, uint8_t* out_has, uint8_t* out_buf, int32_t capacity, int32_t* out_len);
+acacia_status_code acacia_audio_portal_set_back_room(acacia_entity entity, uint8_t has, const uint8_t* ptr, int32_t len);
+acacia_status_code acacia_audio_portal_get_openness(acacia_entity entity, float* out_openness);
+acacia_status_code acacia_audio_portal_set_openness(acacia_entity entity, float openness);
+acacia_status_code acacia_audio_portal_validate(acacia_entity entity);
 acacia_status_code acacia_audio_source3d_get(acacia_entity entity, acacia_audio_source* out);
 acacia_status_code acacia_audio_source3d_set(acacia_entity entity, const acacia_audio_source* data);
 acacia_status_code acacia_audio_source2d_get(acacia_entity entity, acacia_audio_source* out);
@@ -4252,6 +4337,7 @@ int32_t acacia_render_pipeline_get_feature_name(int32_t index, uint8_t* out_buf,
 uint8_t acacia_render_pipeline_get_feature_enabled(int32_t index);
 acacia_status_code acacia_render_pipeline_set_feature_enabled(const uint8_t* id_ptr, int32_t id_len, uint8_t enabled);
 acacia_status_code acacia_render_pipeline_apply_config(const uint8_t* config_ptr, int32_t config_len);
+acacia_status_code acacia_render_zones_get(uint8_t* out_has_zones, uint8_t* out_dimension, uint8_t* out_has_anchor, acacia_entity* out_anchor, uint64_t* out_query);
 acacia_status_code acacia_rigidbody3d_get(acacia_entity entity, acacia_rigidbody3_d* out);
 acacia_status_code acacia_rigidbody3d_set(acacia_entity entity, const acacia_rigidbody3_d* data);
 acacia_status_code acacia_rigidbody3d_add_force(acacia_entity entity, const acacia_vec3* force);
@@ -4651,9 +4737,64 @@ acacia_status_code acacia_window_set_cursor_lock_mode_by_id(uint64_t window_id, 
 uint8_t acacia_window_is_text_input_enabled_by_id(uint64_t window_id);
 acacia_status_code acacia_window_request_close_by_id(uint64_t window_id);
 acacia_status_code acacia_zone2d_get(acacia_entity entity, acacia_zone2_d* out);
-acacia_status_code acacia_zone2d_set(acacia_entity entity, const acacia_zone2_d* data);
+acacia_status_code acacia_zone2d_get_points(acacia_entity entity, uint64_t expected_revision, acacia_vec2* out_points, uint32_t capacity, uint32_t* out_required);
+acacia_status_code acacia_zone2d_set(acacia_entity entity, const acacia_zone2_d* data, const acacia_vec2* points, uint32_t point_count);
 acacia_status_code acacia_zone3d_get(acacia_entity entity, acacia_zone3_d* out);
-acacia_status_code acacia_zone3d_set(acacia_entity entity, const acacia_zone3_d* data);
+acacia_status_code acacia_zone3d_get_points(acacia_entity entity, uint64_t expected_revision, acacia_vec3* out_points, uint32_t capacity, uint32_t* out_required);
+acacia_status_code acacia_zone3d_set(acacia_entity entity, const acacia_zone3_d* data, const acacia_vec3* points, uint32_t point_count);
+acacia_status_code acacia_zone_geometry2d_prepare(acacia_zone_shape2_d shape, acacia_vec2 size, float radius, float half_height, const acacia_vec2* points, uint32_t point_count, acacia_vec2 translation, float rotation, acacia_vec2 scale, uint64_t* out);
+acacia_status_code acacia_zone_geometry2d_project(uint64_t geometry, acacia_vec2 point, acacia_zone_projection2_d* out);
+acacia_status_code acacia_zone_geometry2d_bounds(uint64_t geometry, uint8_t* out_has_bounds, acacia_zone_bounds2_d* out_bounds);
+acacia_status_code acacia_zone_geometry2d_release(uint64_t geometry);
+acacia_status_code acacia_zone_geometry3d_prepare(acacia_zone_shape3_d shape, acacia_vec3 size, float radius, float half_height, const acacia_vec3* points, uint32_t point_count, acacia_vec3 translation, acacia_quat rotation, acacia_vec3 scale, uint64_t* out);
+acacia_status_code acacia_zone_geometry3d_project(uint64_t geometry, acacia_vec3 point, acacia_zone_projection3_d* out);
+acacia_status_code acacia_zone_geometry3d_bounds(uint64_t geometry, uint8_t* out_has_bounds, acacia_zone_bounds3_d* out_bounds);
+acacia_status_code acacia_zone_geometry3d_release(uint64_t geometry);
+acacia_status_code acacia_zone_prepare(void);
+acacia_status_code acacia_zone_query_buffer_create(uint32_t capacity, uint64_t* out);
+acacia_status_code acacia_zone_query_buffer_reserve(uint64_t buffer, uint32_t capacity);
+acacia_status_code acacia_zone_query_buffer_info(uint64_t buffer, uint32_t* out_capacity);
+acacia_status_code acacia_zone_query_buffer_release(uint64_t buffer);
+acacia_status_code acacia_zone_snapshot2d_acquire(uint64_t* out);
+acacia_status_code acacia_zone_snapshot2d_info(uint64_t snapshot, acacia_zone_snapshot_info* out);
+acacia_status_code acacia_zone_snapshot2d_release(uint64_t snapshot);
+acacia_status_code acacia_zone_snapshot2d_query(uint64_t snapshot, acacia_vec2 point, uint32_t layers, uint64_t* out);
+acacia_status_code acacia_zone_snapshot2d_query_into(uint64_t snapshot, acacia_vec2 point, uint32_t layers, uint64_t buffer, uint64_t* out);
+acacia_status_code acacia_zone_query2d_info(uint64_t query, acacia_zone_query2_d_info* out);
+acacia_status_code acacia_zone_query2d_contributions(uint64_t query, uint64_t binding, const uint8_t* eligibility_ptr, uint32_t eligibility_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_query2d_resolve(uint64_t query, uint64_t binding, const uint8_t* base_ptr, uint32_t base_len, const uint8_t* eligibility_ptr, uint32_t eligibility_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_query2d_release(uint64_t query);
+acacia_status_code acacia_zone_snapshot3d_acquire(uint64_t* out);
+acacia_status_code acacia_zone_snapshot3d_info(uint64_t snapshot, acacia_zone_snapshot_info* out);
+acacia_status_code acacia_zone_snapshot3d_release(uint64_t snapshot);
+acacia_status_code acacia_zone_snapshot3d_query(uint64_t snapshot, acacia_vec3 point, uint32_t layers, uint64_t* out);
+acacia_status_code acacia_zone_snapshot3d_query_into(uint64_t snapshot, acacia_vec3 point, uint32_t layers, uint64_t buffer, uint64_t* out);
+acacia_status_code acacia_zone_query3d_info(uint64_t query, acacia_zone_query3_d_info* out);
+acacia_status_code acacia_zone_query3d_contributions(uint64_t query, uint64_t binding, const uint8_t* eligibility_ptr, uint32_t eligibility_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_query3d_resolve(uint64_t query, uint64_t binding, const uint8_t* base_ptr, uint32_t base_len, const uint8_t* eligibility_ptr, uint32_t eligibility_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_query3d_release(uint64_t query);
+acacia_status_code acacia_zone_install(void);
+acacia_status_code acacia_zone_registry_begin_registration(const uint8_t* owner_ptr, uint32_t owner_len, uint64_t* out);
+acacia_status_code acacia_zone_registry_register(uint64_t batch, const uint8_t* schema_ptr, uint32_t schema_len, uint64_t* out);
+acacia_status_code acacia_zone_registry_commit_registration(uint64_t batch);
+acacia_status_code acacia_zone_registry_abort_registration(uint64_t batch);
+acacia_status_code acacia_zone_registry_unregister(const uint8_t* owner_ptr, uint32_t owner_len);
+acacia_status_code acacia_zone_registry_bind(const uint8_t* name_ptr, uint32_t name_len, uint64_t* out);
+acacia_status_code acacia_zone_registry_schemas(uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_type_schema(uint64_t binding, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_type_release(uint64_t binding);
+acacia_status_code acacia_zone_profile_create(uint64_t* out);
+acacia_status_code acacia_zone_profile_clone(uint64_t profile, uint64_t* out);
+acacia_status_code acacia_zone_profile_release(uint64_t profile);
+acacia_status_code acacia_zone_profile_insert(uint64_t profile, uint64_t binding, const uint8_t* data_ptr, uint32_t data_len);
+acacia_status_code acacia_zone_profile_get(uint64_t profile, uint64_t binding, uint8_t* out_ptr, uint32_t capacity, uint32_t* required, uint8_t* present);
+acacia_status_code acacia_zone_profile_remove(uint64_t profile, uint64_t binding, uint8_t* removed);
+acacia_status_code acacia_zone_profile_type_names(uint64_t profile, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_profile_validate(uint64_t profile);
+acacia_status_code acacia_zone_profile_encode(uint64_t profile, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_profile_decode(const uint8_t* data_ptr, uint32_t data_len, uint64_t* out);
+acacia_status_code acacia_zone_profile_load(const uint8_t* asset_id, uint8_t* out);
+acacia_status_code acacia_zone_profile_publish(uint64_t profile, const uint8_t* asset_id, uint8_t* out);
 
 #ifdef __cplusplus
 }

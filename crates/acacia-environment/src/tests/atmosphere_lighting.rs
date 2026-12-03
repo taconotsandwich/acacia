@@ -76,24 +76,37 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     use crate::atmosphere_zone::AtmosphereOverride;
     use acacia_core::AssetId;
     use acacia_loader::Handle;
-    use acacia_render::{CurrentRenderZones, ZonePoint};
-    use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+    use acacia_render::CurrentRenderZones;
+    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
     let (mut world, _, _) = scene();
-    acacia_zone::install(&mut world);
-    acacia_zone::register_zone_override::<AtmosphereOverride>(&mut world);
+    acacia_zone::Zones::install(&mut world);
+    crate::ZoneOverrides::register(&mut world);
     let clear = primary(&mut world);
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
-        haze: ZoneValue::set(7.0),
-        ..Default::default()
-    })));
+    assert!(
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    AtmosphereOverride {
+                        haze: ZoneValue::set(7.0),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        )
+    );
     let zone = world.spawn();
     world.insert(
         zone,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(10.0),
+            shape: ZoneShape3D::Box {
+                size: Vec3::splat(10.0),
+            },
             weight: 0.5,
             layers: 1,
             profile,
@@ -101,10 +114,12 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
         },
     );
     world.insert(zone, GlobalTransform3D::default());
-    world.insert_resource(CurrentRenderZones {
-        point: ZonePoint::Point3D(Vec3::ZERO),
-        layers: 1,
-    });
+    let set_zones = |world: &mut World, layers: u32| {
+        Zones::prepare(world);
+        let query = ZoneQuery::Query3D(Zones::query_3d(world, Vec3::ZERO, ZoneLayerMask::new(layers)).unwrap());
+        world.insert_resource(CurrentRenderZones { query, anchor: None });
+    };
+    set_zones(&mut world, 1);
     let actual = primary(&mut world);
     let scene = Atmosphere {
         haze: 4.0,
@@ -120,11 +135,12 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     );
     assert!(actual.cmplt(clear).all());
     assert_eq!(world.resource::<AtmosphereLuts>().scene.as_ref().unwrap().haze, 1.0);
-    world.resource_mut::<CurrentRenderZones>().layers = 2;
+    set_zones(&mut world, 2);
     assert_eq!(primary(&mut world), clear);
-    world.resource_mut::<CurrentRenderZones>().layers = 1;
+    set_zones(&mut world, 1);
     assert_eq!(primary(&mut world), actual);
     world.set_component_enabled::<Zone3D>(zone, false);
+    set_zones(&mut world, 1);
     assert_eq!(primary(&mut world), clear);
     world.remove_resource::<CurrentRenderZones>();
     assert_eq!(primary(&mut world), clear);

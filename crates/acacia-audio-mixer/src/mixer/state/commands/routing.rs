@@ -5,9 +5,10 @@ use acacia_audio_clock::ClockAutomationTarget;
 impl MixerEngine {
     pub(super) fn apply_routing_command(&mut self, command: AudioCommand) {
         match command {
-            AudioCommand::SetReverbZones(zones) => {
-                let retired = std::mem::replace(&mut self.reverb_zones, zones);
-                self.reclaimer.defer(Reclaim::ReverbZones(retired));
+            AudioCommand::SetReverbSends(zones) => {
+                let retired = std::mem::replace(&mut self.reverb_sends, zones);
+                self.reclaimer.defer(Reclaim::ReverbSends(retired));
+                self.publish_reverb_telemetry();
             }
             AudioCommand::SetVoiceReverbLevel { voice_id, level } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {

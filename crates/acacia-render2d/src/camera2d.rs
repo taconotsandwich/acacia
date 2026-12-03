@@ -3,7 +3,7 @@
 //! `Camera2D` is a camera of its own; it does not require or mirror a
 //! `Camera3D` component.
 
-use acacia_core::Aabb2D;
+use acacia_core::{Aabb2D, Entity};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RenderTexture, RenderTextureRegistry};
@@ -58,6 +58,9 @@ pub struct Camera2D {
     pub clear_mode: u8,
     #[node_component(rename = "Renderer")]
     pub renderer: Renderer2DId,
+    #[serde(default)]
+    #[node_component(rename = "ZoneAnchor", group = acacia_node::node_component::OptionalEntityRefField)]
+    pub zone_anchor: Option<Entity>,
 }
 
 impl Default for Camera2D {
@@ -72,6 +75,7 @@ impl Default for Camera2D {
             priority: 0,
             clear_mode: clear_mode_to_raw(CameraClearMode::SolidColor),
             renderer: Renderer2DId::default(),
+            zone_anchor: None,
         }
     }
 }

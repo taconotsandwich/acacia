@@ -320,6 +320,7 @@ fn atmosphere_sky(world: &World) -> Option<(Arc<LutGpu>, Arc<SkyGpu>, RenderTarg
 
 /// Prepare the capture at its stable world origin, independent of view order.
 pub(crate) fn prepare_atmosphere_luts(world: &mut World) {
+    acacia_zone::Zones::prepare(world);
     let mut selected: Option<(Entity, Atmosphere)> = None;
     world.query_each::<(Entity, &Atmosphere), Active, ()>(|(entity, atmosphere)| {
         if atmosphere.validate().is_ok() && selected.as_ref().is_none_or(|(lowest, _)| entity < *lowest) {

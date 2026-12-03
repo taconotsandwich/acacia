@@ -186,7 +186,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-rendering2d", "acacia-physics2d", "acacia-navigation2d"],
         |registry| {
-            acacia_zone::register_zone2d_descriptor(registry);
+            acacia_zone::Zones::register_zone2d_descriptor(registry);
         },
     );
 
@@ -195,7 +195,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-rendering3d", "acacia-physics3d", "acacia-navigation3d"],
         |registry| {
-            acacia_zone::register_zone3d_descriptor(registry);
+            acacia_zone::Zones::register_zone3d_descriptor(registry);
         },
     );
 

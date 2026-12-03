@@ -167,7 +167,7 @@ public sealed partial class NetSession : IDisposable
     private int _standaloneOwnerThreadId;
 
     internal bool CanPumpOnCurrentThread => _standaloneOwnerThreadId == 0
-        || _standaloneOwnerThreadId == Environment.CurrentManagedThreadId;
+        || _standaloneOwnerThreadId == System.Environment.CurrentManagedThreadId;
 
     private readonly HashSet<ClientId> _connections = new();
     private IReadOnlyCollection<ClientId>? _connectionsView;
@@ -373,7 +373,7 @@ public sealed partial class NetSession : IDisposable
             NetStatus.ThrowIfError(status, "acacia_net_standalone_create");
         }
         session._standaloneHandle = handle;
-        session._standaloneOwnerThreadId = Environment.CurrentManagedThreadId;
+        session._standaloneOwnerThreadId = System.Environment.CurrentManagedThreadId;
         NetPump.Register(session);
         return session;
 #endif

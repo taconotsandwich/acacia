@@ -77,8 +77,13 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // RenderLayers / transforms). The render, physics, and audio plugins only add
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
+    #[cfg(feature = "editor-package-acacia-post")]
+    acacia_post::ZoneOverrides::register(&mut app.world);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(RenderPlugin3D);
+    {
+        app.add_plugin(RenderPlugin3D);
+        acacia_material::ZoneOverrides::register(&mut app.world);
+    }
     #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-cloth")]
@@ -264,12 +269,12 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "UICanvas" | "TextRenderer" => "acacia-ui",
         "GraphViewer" => "acacia-graph",
-        // `RenderLayers` (`acacia.core.RenderLayers`) and `Disabled` (`acacia.core.Disabled`)
-        // are the authoring components owned by the always-enabled core package
-        // (`NodePlugin` registers them). Naming them explicitly keeps them out of
-        // the silent `_` fallback so the drift guard can treat core as a
+        // `RenderLayers`, `Tags`, `Disabled`, `Zone2D`, and `Zone3D` are the
+        // authoring components owned by the always-enabled core package
+        // (`NodePlugin` / `acacia-zone`). Naming them explicitly keeps them out
+        // of the silent `_` fallback so the drift guard can treat core as a
         // deliberate attribution here and a bug everywhere else.
-        "RenderLayers" | "Tags" | "Disabled" => REQUIRED_ENGINE_PACKAGE,
+        "RenderLayers" | "Tags" | "Disabled" | "Zone2D" | "Zone3D" => REQUIRED_ENGINE_PACKAGE,
 
         _ => REQUIRED_ENGINE_PACKAGE,
     }

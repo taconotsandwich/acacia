@@ -216,6 +216,7 @@ value_commands! {
     SetBusSolo { bus_id: BusId, soloed: bool },
     SetBusPause { bus_id: BusId, paused: bool },
     SetListener { index: usize, listener: Option<acacia_audio_spatial::AudioListener> },
+    SetListenerZoneFilter { index: usize, filter: acacia_audio_spatial::ListenerZoneFilter },
     SetVoiceListeners { voice_id: VoiceId, selection: acacia_audio_spatial::ListenerSelection },
     SetMasterVolume { volume: f32 },
     SetSpeedOfSound { speed: f32 },
@@ -249,7 +250,7 @@ fn unavailable_kind(command: &AudioCommand) -> &'static str {
         AudioCommand::SetBusSnapshot { .. } => "set_bus_snapshot",
         AudioCommand::SetVoicePreset { .. } => "set_voice_preset",
         AudioCommand::SetBusPreset { .. } => "set_bus_preset",
-        AudioCommand::SetReverbZones(_) => "set_reverb_zones",
+        AudioCommand::SetReverbSends(_) => "set_reverb_sends",
         AudioCommand::SetVoiceEffect { .. } => "set_voice_effect",
         AudioCommand::SetVoiceAnalyzer { .. } => "set_voice_analyzer",
         AudioCommand::SetBusEffect { .. } => "set_bus_effect",
@@ -298,6 +299,7 @@ fn unavailable_kind(command: &AudioCommand) -> &'static str {
         | AudioCommand::SetBusSolo { .. }
         | AudioCommand::SetBusPause { .. }
         | AudioCommand::SetListener { .. }
+        | AudioCommand::SetListenerZoneFilter { .. }
         | AudioCommand::SetVoiceListeners { .. }
         | AudioCommand::SetMasterVolume { .. }
         | AudioCommand::SetSpeedOfSound { .. }

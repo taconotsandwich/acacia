@@ -111,6 +111,8 @@ mod web_bridge;
 mod web_bundle;
 #[path = "build/web_managed.rs"]
 mod web_managed;
+#[path = "build/zone_validation.rs"]
+mod zone_validation;
 pub use acacia_asset::ImportRole;
 #[cfg(test)]
 use acacia_fs::{WalkOptions, copy_dir_recursive, walk_files};

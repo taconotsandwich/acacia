@@ -1,5 +1,6 @@
 #nullable enable
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Zones;
 
 namespace Acacia.Engine.Cameras3D;
 
@@ -158,6 +159,59 @@ public sealed partial class Camera3D
                     "failed to read the Camera3D exposure");
                 return ev100;
             }
+        }
+    }
+
+    /// <summary>
+    /// Returns this camera's exposure settings with overrides from <paramref name="query"/>
+    /// blended in, or its authored exposure settings when <paramref name="query"/> is null.
+    /// </summary>
+    public ExposureSettings ExposureSettings(ZoneQuery? query = null)
+    {
+        if (query is not null)
+            query.EnsureLive();
+
+        ExposureSettings settings;
+        unsafe
+        {
+            var data = ReadNativeCamera();
+            settings = new ExposureSettings
+            {
+                Mode = data.HasExposureMode != 0 ? data.ExposureMode : null,
+                Ev100 = data.ExposureEv100,
+                Compensation = data.ExposureCompensation,
+                MinEv100 = data.ExposureMinEv100,
+                MaxEv100 = data.ExposureMaxEv100,
+                DarkToLightSpeed = data.ExposureDarkToLightSpeed,
+                LightToDarkSpeed = data.ExposureLightToDarkSpeed,
+                Metering = data.ExposureMetering,
+                LowPercent = data.ExposureLowPercent,
+                HighPercent = data.ExposureHighPercent,
+            };
+        }
+        if (query is null)
+            return settings;
+
+        try
+        {
+            using var binding = ZoneOverrideRegistry.BindTyped<Rendering3D.ExposureOverride>();
+            var @base = Rendering3D.ExposureOverride.Inherit(
+                settings.Ev100,
+                settings.Compensation,
+                settings.MinEv100,
+                settings.MaxEv100);
+            var resolved = query.Resolve(binding, @base);
+            return settings with
+            {
+                Ev100 = resolved.Ev100.Value,
+                Compensation = resolved.Compensation.Value,
+                MinEv100 = resolved.MinEv100.Value,
+                MaxEv100 = resolved.MaxEv100.Value,
+            };
+        }
+        catch (ZoneError err) when (err.Code == ZoneErrorCode.UnknownType)
+        {
+            return settings;
         }
     }
 

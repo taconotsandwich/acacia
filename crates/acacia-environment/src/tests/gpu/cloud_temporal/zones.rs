@@ -7,16 +7,28 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
     assert!(
-        profile.set_loaded(ZoneProfile::new().with(crate::cloud_zone::CloudCoverageOverride {
-            coverage: ZoneValue::set(coverage)
-        }))
+        profile.set_loaded(
+            ZoneProfile::new()
+                .with(
+                    &fixture
+                        .scene
+                        .app
+                        .world
+                        .resource::<acacia_zone::ZoneOverrideRegistry>()
+                        .register()
+                        .unwrap(),
+                    crate::cloud_zone::CloudCoverageOverride {
+                        coverage: ZoneValue::set(coverage),
+                    },
+                )
+                .unwrap()
+        )
     );
     let entity = fixture.scene.app.world.spawn();
     fixture.scene.app.world.insert(
         entity,
         Zone3D {
-            shape: ZoneShape3D::Sphere,
-            sphere_radius: radius,
+            shape: ZoneShape3D::Sphere { radius },
             weight,
             layers: 2,
             profile,
@@ -147,6 +159,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<GlobalTransform3D>(zone)
         .unwrap()
         .position = Vec3::ZERO;
+    acacia_zone::Zones::prepare(&mut zoned.scene.app.world);
     let origin = cloud_render::capture_field(&mut zoned.scene.app.world).unwrap();
     assert_eq!(origin.key.params.layer[2], 0.5);
     assert_eq!(origin.key.params.offset[3], 1.0);
@@ -157,6 +170,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<GlobalTransform3D>(zone)
         .unwrap()
         .position = a.position;
+    acacia_zone::Zones::prepare(&mut zoned.scene.app.world);
     assert!(cloud_render::capture_field(&mut zoned.scene.app.world).is_none());
     let after_capture = zoned.render(gpu, a, options);
     let expected_after_capture = authored.render(gpu, authored_view, options);

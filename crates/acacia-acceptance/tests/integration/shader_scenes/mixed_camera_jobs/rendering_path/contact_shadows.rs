@@ -93,16 +93,27 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         shadow_occluder(&mut app, FACE - Vec3::Z * 4.1, 8.0);
     }
     if let Some(length) = scene.zone_length {
-        acacia_zone::install(&mut app.world);
+        acacia_zone::Zones::install(&mut app.world);
+        acacia_material::ZoneOverrides::register(&mut app.world);
+        let binding = app
+            .world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register::<acacia_material::ContactShadowOverride>()
+            .unwrap();
         let zone = app.world.spawn();
         app.world.add_component(
             zone,
             acacia_zone::Zone3D {
                 profile: loaded(
-                    acacia_zone::ZoneProfile::new().with(acacia_material::ContactShadowOverride {
-                        length: acacia_zone::ZoneValue::set(length),
-                        ..Default::default()
-                    }),
+                    acacia_zone::ZoneProfile::new()
+                        .with(
+                            &binding,
+                            acacia_material::ContactShadowOverride {
+                                length: acacia_zone::ZoneValue::set(length),
+                                ..Default::default()
+                            },
+                        )
+                        .unwrap(),
                 ),
                 ..Default::default()
             },

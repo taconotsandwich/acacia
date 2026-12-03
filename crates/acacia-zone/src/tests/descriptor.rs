@@ -11,14 +11,14 @@ const DESCRIPTOR_PIN: &str = r#"key acacia.zone.Zone3D
 id b6f18baa-e65e-5f07-9767-af85b9f7b504
 field 0 Shape
   id 22a91ac1-bafb-51fd-bb22-2755964bf763
-field 1 BoxSizeX
-  id 345457e5-9349-59a8-8a2c-0454640502ac
-field 2 BoxSizeY
-  id 0e228bc4-9235-510b-8e8a-f3052dc4ce18
-field 3 BoxSizeZ
-  id 8b4f0586-949b-56c3-9299-e653730e91f9
-field 4 SphereRadius
-  id dc97ee56-32e1-542e-8848-2c5a17864970
+field 1 Size
+  id ef3a7eaa-94c1-5afa-afe9-98412a1e3c89
+field 2 Radius
+  id 8a816baf-f9bb-5f2b-a05b-bc90240f1e6e
+field 3 HalfHeight
+  id 06893d23-19ef-5fcb-95c8-4499d4deba95
+field 4 Points
+  id 9ab025ed-86b0-50c4-91e8-f757b7d1dee9
 field 5 Priority
   id 207e90bf-29a8-510f-a68b-5c02b63797b0
 field 6 BlendDistance
@@ -33,21 +33,15 @@ field 9 Profile
 
 const DEFAULT_VALUE_PIN: &str = r#"table
   BlendDistance = float 0.0
-  BoxSizeX = float 1.0
-  BoxSizeY = float 1.0
-  BoxSizeZ = float 1.0
   Layers = int 1
   Priority = int 0
   Profile = string "00000000-0000-0000-0000-000000000000"
   Shape = string "Global"
-  SphereRadius = float 0.5
   Weight = float 1.0
 "#;
 
 fn assert_same(actual: &Zone3D, expected: &Zone3D) {
     assert_eq!(actual.shape, expected.shape);
-    assert_eq!(actual.box_size, expected.box_size);
-    assert_eq!(actual.sphere_radius, expected.sphere_radius);
     assert_eq!(actual.priority, expected.priority);
     assert_eq!(actual.blend_distance, expected.blend_distance);
     assert_eq!(actual.weight, expected.weight);
@@ -71,20 +65,43 @@ fn the_authored_default_decodes_to_the_rust_default() {
 }
 
 #[test]
-fn zone3d_round_trips_through_its_node_encoding() {
-    let zone = Zone3D {
-        shape: ZoneShape3D::Sphere,
-        box_size: Vec3::new(1.5, 2.0, 3.25),
-        sphere_radius: 4.5,
-        priority: -3,
-        blend_distance: 2.5,
-        weight: 0.75,
-        layers: 0b101,
-        profile: Handle::new(AssetId::new()),
-    };
+fn zone3d_round_trips_all_shapes_through_node_encoding() {
+    let shapes = [
+        ZoneShape3D::Global,
+        ZoneShape3D::Box {
+            size: Vec3::new(1.5, 2.0, 3.25),
+        },
+        ZoneShape3D::Sphere { radius: 4.5 },
+        ZoneShape3D::Capsule {
+            radius: 1.25,
+            half_height: 2.5,
+        },
+        ZoneShape3D::Cylinder {
+            radius: 2.0,
+            half_height: 1.75,
+        },
+        ZoneShape3D::ConvexHull {
+            points: vec![
+                Vec3::new(0.0, 0.0, 0.0),
+                Vec3::new(1.0, 0.0, 0.0),
+                Vec3::new(0.0, 1.0, 0.0),
+                Vec3::new(0.0, 0.0, 1.0),
+            ],
+        },
+    ];
+    for shape in shapes {
+        let zone = Zone3D {
+            shape,
+            priority: -3,
+            blend_distance: 2.5,
+            weight: 0.75,
+            layers: 0b101,
+            profile: Handle::new(AssetId::new()),
+        };
 
-    let decoded = Zone3D::decode_component(&zone.encode_component()).unwrap();
-    assert_same(&decoded, &zone);
+        let decoded = Zone3D::decode_component(&zone.encode_component()).unwrap();
+        assert_same(&decoded, &zone);
+    }
 }
 
 #[test]
@@ -103,7 +120,7 @@ fn an_unknown_shape_is_rejected() {
 fn install_registers_the_descriptor_and_the_override_registry() {
     let mut world = World::new();
     world.insert_resource(NodeComponentRegistry::new());
-    install(&mut world);
+    Zones::install(&mut world);
 
     let registry = world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(registry.get_by_name(Zone3D::COMPONENT_NAME).is_some());

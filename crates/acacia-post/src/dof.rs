@@ -161,7 +161,7 @@ pub(crate) fn current_lens_params(world: &World, max_blur_radius: f32) -> Option
     let base = DepthOfFieldConfig { max_blur_radius };
     let settings = crate::zone::in_view(
         world,
-        crate::DepthOfFieldOverride::inherit(camera.effects.contains(CameraEffects::DEPTH_OF_FIELD), base),
+        crate::DepthOfFieldOverride::from_base(camera.effects.contains(CameraEffects::DEPTH_OF_FIELD), base),
     )
     .applied_to(base)?;
     camera.effects.set(CameraEffects::DEPTH_OF_FIELD, true);

@@ -252,12 +252,21 @@ fn invalid_updates_leave_the_previous_listener_intact() {
 fn serialized_listener_sets_validate_orientation_and_round_trip_empty_slots() {
     let mut listeners = ListenerSet::default();
     listeners.set(7, Some(at(7.0, 2.0))).unwrap();
+    listeners
+        .set_zone_filter(
+            7,
+            ListenerZoneFilter {
+                dimension: crate::GeometryDimension::TwoD,
+                layers: 0x05,
+            },
+        )
+        .unwrap();
     let mut encoded = serde_json::to_value(listeners).unwrap();
     assert_eq!(
         serde_json::from_value::<ListenerSet>(encoded.clone()).unwrap(),
         listeners
     );
-    encoded[7]["state"]["up"] = serde_json::json!([0.0, 0.0, 1.0]);
+    encoded["slots"][7]["state"]["up"] = serde_json::json!([0.0, 0.0, 1.0]);
     assert!(serde_json::from_value::<ListenerSet>(encoded).is_err());
 }
 

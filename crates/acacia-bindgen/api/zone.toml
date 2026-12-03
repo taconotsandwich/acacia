@@ -8,25 +8,31 @@ name = "ZoneShape2D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
-public = true
-doc = "The region a 2D zone covers."
-variants = ["Global", "Rect", "Circle"]
+csharp_name = "FfiZoneShape2D"
+doc = "Wire tag for ZoneShape2D active variants."
+variants = ["Global", "Rect", "Circle", "Capsule", "Polygon"]
 
 [[types]]
 name = "Zone2D"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiZone2D"
-doc = "A 2D zone's authored fields."
+doc = "A 2D zone's authored header and active scalar shape slots."
 fields = [
     { name = "profile", type = "AssetRef<ZoneProfile>" },
-    { name = "rect_size", type = "Vec2" },
-    { name = "circle_radius", type = "f32" },
+    { name = "revision", type = "u64" },
+    { name = "size", type = "Vec2" },
+    { name = "radius", type = "f32" },
+    { name = "half_height", type = "f32" },
+    { name = "point_count", type = "u32" },
     { name = "priority", type = "i32" },
     { name = "blend_distance", type = "f32" },
     { name = "weight", type = "f32" },
     { name = "layers", type = "u32" },
     { name = "shape", type = "ZoneShape2D" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
 ]
 
 [[functions]]
@@ -38,7 +44,21 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Zone2D" },
 ]
-doc = "Read a 2D zone's authored fields."
+doc = "Read a 2D zone's authored header and active scalar slots."
+
+[[functions]]
+name = "acacia_zone2d_get_points"
+package = "dimension-2d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "expected_revision", type = "u64" },
+    { name = "out_points", type = "*mut Vec2" },
+    { name = "capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32", web_single_value = true },
+]
+doc = "Copy a 2D zone polygon's points if the component revision still matches."
 
 [[functions]]
 name = "acacia_zone2d_set"
@@ -47,34 +67,43 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const Zone2D" },
+    { name = "data", type = "*const Zone2D", web_single_value = true },
+    { name = "points", type = "*const Vec2" },
+    { name = "point_count", type = "u32" },
 ]
-doc = "Update a 2D zone's authored fields in place; never inserts the component."
+doc = "Validate and update a 2D zone's authored fields in place; never inserts the component."
 
 [[types]]
 name = "ZoneShape3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
-public = true
-doc = "The region a 3D zone covers."
-variants = ["Global", "Box", "Sphere"]
+csharp_name = "FfiZoneShape3D"
+doc = "Wire tag for ZoneShape3D active variants."
+variants = ["Global", "Box", "Sphere", "Capsule", "Cylinder", "ConvexHull"]
 
 [[types]]
 name = "Zone3D"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiZone3D"
-doc = "A 3D zone's authored fields."
+doc = "A 3D zone's authored header and active scalar shape slots."
 fields = [
     { name = "profile", type = "AssetRef<ZoneProfile>" },
-    { name = "box_size", type = "Vec3" },
-    { name = "sphere_radius", type = "f32" },
+    { name = "revision", type = "u64" },
+    { name = "size", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "half_height", type = "f32" },
+    { name = "point_count", type = "u32" },
     { name = "priority", type = "i32" },
     { name = "blend_distance", type = "f32" },
     { name = "weight", type = "f32" },
     { name = "layers", type = "u32" },
     { name = "shape", type = "ZoneShape3D" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+    { name = "_pad_tail", type = "u32" },
 ]
 
 [[functions]]
@@ -86,7 +115,21 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Zone3D" },
 ]
-doc = "Read a 3D zone's authored fields."
+doc = "Read a 3D zone's authored header and active scalar slots."
+
+[[functions]]
+name = "acacia_zone3d_get_points"
+package = "dimension-3d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "expected_revision", type = "u64" },
+    { name = "out_points", type = "*mut Vec3" },
+    { name = "capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32", web_single_value = true },
+]
+doc = "Copy a 3D zone convex hull's points if the component revision still matches."
 
 [[functions]]
 name = "acacia_zone3d_set"
@@ -95,6 +138,8 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const Zone3D" },
+    { name = "data", type = "*const Zone3D", web_single_value = true },
+    { name = "points", type = "*const Vec3" },
+    { name = "point_count", type = "u32" },
 ]
-doc = "Update a 3D zone's authored fields in place; never inserts the component."
+doc = "Validate and update a 3D zone's authored fields in place; never inserts the component."

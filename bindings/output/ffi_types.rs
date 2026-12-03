@@ -248,19 +248,27 @@ impl FfiZoneShape2D {
     pub const GLOBAL: Self = Self(0);
     pub const RECT: Self = Self(1);
     pub const CIRCLE: Self = Self(2);
+    pub const CAPSULE: Self = Self(3);
+    pub const POLYGON: Self = Self(4);
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZone2D {
     pub profile: [u8; 16],
-    pub rect_size: Vec2,
-    pub circle_radius: f32,
+    pub revision: u64,
+    pub size: Vec2,
+    pub radius: f32,
+    pub half_height: f32,
+    pub point_count: u32,
     pub priority: i32,
     pub blend_distance: f32,
     pub weight: f32,
     pub layers: u32,
     pub shape: FfiZoneShape2D,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
 }
 
 #[repr(C)]
@@ -271,17 +279,105 @@ impl FfiZoneShape3D {
     pub const GLOBAL: Self = Self(0);
     pub const BOX: Self = Self(1);
     pub const SPHERE: Self = Self(2);
+    pub const CAPSULE: Self = Self(3);
+    pub const CYLINDER: Self = Self(4);
+    pub const CONVEX_HULL: Self = Self(5);
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZone3D {
     pub profile: [u8; 16],
-    pub box_size: Vec3,
-    pub sphere_radius: f32,
+    pub revision: u64,
+    pub size: Vec3,
+    pub radius: f32,
+    pub half_height: f32,
+    pub point_count: u32,
     pub priority: i32,
     pub blend_distance: f32,
     pub weight: f32,
     pub layers: u32,
     pub shape: FfiZoneShape3D,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+    pub _pad_tail: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneProjection2D {
+    pub point: Vec2,
+    pub distance: f32,
+    pub inside: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneBounds2D {
+    pub min: Vec2,
+    pub max: Vec2,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneProjection3D {
+    pub point: Vec3,
+    pub distance: f32,
+    pub inside: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneBounds3D {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneSnapshotInfo {
+    pub revision: u64,
+    pub zone_count: u32,
+    pub _pad0: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneQuery2DInfo {
+    pub snapshot_revision: u64,
+    pub point: Vec2,
+    pub layers: u32,
+    pub _pad0: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneQuery3DInfo {
+    pub snapshot_revision: u64,
+    pub point: Vec3,
+    pub layers: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneContributionHeader {
+    pub source: FfiEntity,
+    pub profile_id: [u8; 16],
+    pub resolved_weight: f64,
+    pub factor: f32,
+    pub priority: i32,
+    pub block_offset: u32,
+    pub block_len: u32,
+    pub is_global: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+    pub _pad3: u32,
 }

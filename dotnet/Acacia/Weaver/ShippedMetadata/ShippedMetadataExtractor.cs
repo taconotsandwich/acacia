@@ -12,6 +12,8 @@ public static partial class ShippedMetadataCompiler
     private const string BehaviorManifestTypeFullName = "Acacia.Generated.BehaviorManifest";
     private const string DataManifestTypeFullName = "Acacia.Generated.DataAssetManifest";
     private const string BehaviorTaskManifestTypeFullName = "Acacia.Generated.BehaviorTaskManifest";
+    private const string ZoneSchemaManifestTypeFullName = "Acacia.Generated.ZoneSchemaManifest";
+    private const string EmptyZoneSchemaManifest = "{\"schemaVersion\":1,\"schemas\":[]}";
     private const string EngineAssemblyName = "Acacia.Engine";
     private const string DescriptorManifestTypeFullName =
         ManagedTypeNames.GeneratedDescriptorManifest;
@@ -49,7 +51,8 @@ public static partial class ShippedMetadataCompiler
                     $"{{\"schemaVersion\":{ManifestSchemaV1},\"behaviors\":[]}}",
                     $"{{\"schemaVersion\":{ManifestSchemaV1},\"types\":[]}}",
                     $"{{\"schemaVersion\":{ManifestSchemaV1},\"components\":[]}}",
-                    ReadBehaviorTaskManifest(assembly));
+                    ReadBehaviorTaskManifest(assembly),
+                    EmptyZoneSchemaManifest);
             }
             throw new WeaverException(
                 $"shipped assembly '{assembly.Name.FullName}' is not woven; canonical metadata " +
@@ -92,7 +95,8 @@ public static partial class ShippedMetadataCompiler
                 assembly.Name.FullName,
                 DescriptorManifestTypeFullName,
                 DescriptorManifestFieldName),
-            ReadBehaviorTaskManifest(assembly));
+            ReadBehaviorTaskManifest(assembly),
+            ReadZoneSchemaManifest(assembly));
     }
 
     private static string ReadBehaviorTaskManifest(AssemblyDefinition assembly) =>
@@ -101,6 +105,15 @@ public static partial class ShippedMetadataCompiler
             assembly.Name.FullName,
             BehaviorTaskManifestTypeFullName,
             ManifestFieldName);
+
+    private static string ReadZoneSchemaManifest(AssemblyDefinition assembly) =>
+        assembly.MainModule.GetType(ZoneSchemaManifestTypeFullName) is null
+            ? EmptyZoneSchemaManifest
+            : ReadLiteral(
+                assembly.MainModule,
+                assembly.Name.FullName,
+                ZoneSchemaManifestTypeFullName,
+                ManifestFieldName);
 
     private static string ReadLiteral(
         ModuleDefinition module,

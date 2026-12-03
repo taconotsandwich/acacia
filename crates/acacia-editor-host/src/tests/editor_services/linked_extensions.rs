@@ -155,18 +155,22 @@ fn a_project_runs_the_package_editors_this_editor_links() {
 }
 
 #[test]
-fn a_project_whose_packages_have_no_editor_crates_runs_no_package_editors() {
+fn a_project_with_only_required_packages_runs_only_linked_core_editor_crates() {
     let project = tempfile::tempdir().unwrap();
     let services = services(project.path());
     let linked = services.linked_declarations().unwrap();
     assert!(linked.plugins.is_empty());
     assert_eq!(linked.document, Default::default());
     let snapshot = services.session().borrow().snapshot();
+    // `acacia-core` (always required) owns `acacia-zone-editor`, which is not
+    // linked into `acacia-editor-host`'s own test binary; no optional package
+    // editor runs or reports missing.
     assert!(
         snapshot
             .console_entries
             .iter()
-            .all(|entry| !entry.message.contains("package editor")),
+            .filter(|entry| entry.message.contains("package editor"))
+            .all(|entry| entry.message.contains("acacia_zone_editor")),
         "{:?}",
         snapshot.console_entries
     );

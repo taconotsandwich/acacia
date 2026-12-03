@@ -3,17 +3,27 @@
 
 pub mod ambisonic;
 pub mod geometry;
-pub mod reverb_zone;
+pub mod reverb_inspect;
+pub mod reverb_send;
+pub mod reverb_snapshot;
 pub mod schema;
 pub mod spatial;
 
 mod spatial_params;
 
+pub use acacia_zone::ZoneLayerMask;
 pub use ambisonic::{AmbisonicOptions, AmbisonicSpace};
 pub use geometry::{GeometryDimension, GeometryOcclusionOptions, GeometryOcclusionState, GeometryOcclusionStatus};
-pub use reverb_zone::{
-    MAX_REVERB_BUSES, MAX_REVERB_ZONES, PreparedReverbZones, ReverbZone, ReverbZoneBounds, ReverbZoneId,
+pub use reverb_inspect::{ListenerReverbInspection, ReverbZoneContribution};
+pub use reverb_send::{AudioReverbSend, AudioZoneBindings, MAX_LISTENER_MASK, MAX_REVERB_BUSES, ZoneOverrides};
+pub use reverb_snapshot::{
+    MAX_PARRY_STACK_DEPTH, PreparedAudioReverbZones, PreparedAudioReverbZonesInternal, RecordedAudioReverbZones,
+    RecordedAudioReverbZonesInternal, RecordedAudioSendPayload, ZoneMix, compile_audio_reverb_zones,
 };
+#[cfg(feature = "dimension-2d")]
+pub use reverb_snapshot::{RecordedAudioRoomSend2D, RecordedAudioSoftSend2D};
+#[cfg(feature = "dimension-3d")]
+pub use reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSoftSend3D};
 pub use schema::{
     AudioDiffractionSettings, AudioListener2D, AudioListener3D, AudioPortal, AudioReflectSettings, AudioRoom,
     AudioSurface, AudioSurfaceMaterial, MultiPositionEmitter, MultiPositionMode,
@@ -22,7 +32,9 @@ pub use spatial::PreparedAttenuation;
 #[cfg(feature = "hrtf")]
 pub use spatial::hrtf::{HrtfDataset, HrtfMeasurement, MeasuredHrtf};
 pub use spatial::hrtf::{HrtfSpatializer, PanningSpatializer, Spatializer};
-pub use spatial::listeners::{AudioListener, ListenerBlend, ListenerSelection, ListenerSet, MAX_LISTENERS};
+pub use spatial::listeners::{
+    AudioListener, ListenerBlend, ListenerSelection, ListenerSet, ListenerZoneFilter, MAX_LISTENERS,
+};
 pub use spatial::renderers::PreparedSpatializers;
 pub use spatial::{
     ListenerState,
@@ -40,7 +52,6 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
 pub use geometry::GeometryOcclusionOptionsInternal;
-pub use reverb_zone::runtime::PreparedReverbZonesInternal;
 pub use spatial::attenuation::AttenuationModelInternal;
 pub use spatial::listeners::ListenerSelectionInternal;
 pub use spatial::occlusion::RecordedOcclusionFilterInternal;
@@ -48,4 +59,10 @@ pub use spatial::paths::{VoicePathInternal, VoicePathsInternal};
 pub use spatial::renderers::PreparedSpatializersInternal;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub use spatial::rooms::RoomPortalInfo;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub use spatial::rooms::emitters::RoomGraphInternal;
+
+#[cfg(test)]
+#[path = "tests/reverb_sends.rs"]
+mod reverb_send_tests;

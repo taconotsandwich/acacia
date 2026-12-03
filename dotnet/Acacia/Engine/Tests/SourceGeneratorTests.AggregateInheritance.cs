@@ -523,7 +523,7 @@ public partial class SourceGeneratorTests
         Microsoft.CodeAnalysis.Emit.EmitResult emit = compilation.Emit(stream);
         Assert.True(
             emit.Success,
-            string.Join(Environment.NewLine, emit.Diagnostics.Select(d => d.ToString())));
+            string.Join(System.Environment.NewLine, emit.Diagnostics.Select(d => d.ToString())));
         stream.Seek(0, SeekOrigin.Begin);
         return MetadataReference.CreateFromStream(stream);
     }

@@ -3,6 +3,7 @@
 //! components of the selected node and writes a drag through the same route
 //! the Inspector's rows use, so both give one value and one undo step.
 
+pub mod diagnostics;
 mod emitter;
 mod fields;
 mod geometry;
@@ -17,6 +18,9 @@ mod source;
 mod tool;
 mod window;
 
+pub use diagnostics::{
+    SpatialDiagnostic, SpatialDiagnosticKind, SpatialDiagnosticSeverity, SpatialRoomDimension, diagnose_open_world,
+};
 pub use window::SpatialWindow;
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {

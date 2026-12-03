@@ -13,12 +13,15 @@ internal static class AudioGuards
     internal static void RequirePositive(float value, string name) =>
         RuntimeReferenceGuards.RequirePositive(value, name);
 
-    internal static void RequireMasterVolume(float value, string name)
+    internal static void RequireUnitRange(float value, string name)
     {
         RuntimeReferenceGuards.RequireFinite(value, name);
         if (value is < 0f or > 1f)
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be between 0.0 and 1.0.");
     }
+
+    internal static void RequireMasterVolume(float value, string name) =>
+        RequireUnitRange(value, name);
 
     internal static void RequirePan(float value, string name)
     {

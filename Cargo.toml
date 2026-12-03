@@ -178,6 +178,7 @@ members = [
     "crates/acacia-video-editor",
     "crates/acacia-input-editor",
     "crates/acacia-window-editor",
+    "crates/acacia-zone-editor",
     "crates/acacia-environment3d-editor",
     "crates/acacia-rendering2d-editor",
     "crates/acacia-rendering3d-editor",

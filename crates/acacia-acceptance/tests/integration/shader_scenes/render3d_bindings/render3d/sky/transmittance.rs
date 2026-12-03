@@ -40,13 +40,13 @@ pub fn qualify(gpu: &GpuDevice) {
 }
 
 pub fn qualify_zones(gpu: &GpuDevice) {
-    use acacia_binary::Value;
-    use acacia_core::AssetId;
+    use acacia_binary::{Table, Value};
+    use acacia_core::{Asset, AssetId};
     use acacia_environment::Atmosphere;
-    use acacia_loader::{AssetLoader, Handle, LoadContext};
+    use acacia_loader::Handle;
     use acacia_render::{CameraClearMode, RenderPipeline, RenderingPath};
     use acacia_render3d::Camera3D;
-    use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneShape3D};
+    use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D};
     use glam::Vec3;
     let shaders = super::physical::library(gpu);
     // Compare zoned and authored atmospheres in independent first-frame worlds.
@@ -73,41 +73,29 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                     camera.clear_mode = CameraClearMode::Sky;
                                 });
                             if zoned {
-                                let parameter = Value::Table(
-                                    [
-                                        ("overrides".into(), Value::Boolean(true)),
-                                        ("value".into(), Value::Float(4.0)),
-                                    ]
-                                    .into_iter()
-                                    .collect(),
-                                );
-                                let document = Value::Table(
-                                    [
-                                        ("type".into(), Value::String("acacia.zone.zoneprofile".into())),
-                                        (
-                                            "overrides".into(),
-                                            Value::Table(
-                                                [(
-                                                    "acacia.environment.Atmosphere".into(),
-                                                    Value::Table([("haze".into(), parameter)].into_iter().collect()),
-                                                )]
-                                                .into_iter()
-                                                .collect(),
-                                            ),
-                                        ),
-                                    ]
-                                    .into_iter()
-                                    .collect(),
-                                );
-                                let loaded = app
-                                    .world
-                                    .resource::<ZoneOverrideRegistry>()
-                                    .loader()
-                                    .load(
-                                        &acacia_binary::binary_value::encode(&document).unwrap(),
-                                        &mut LoadContext::new(AssetId::new()),
-                                    )
-                                    .unwrap();
+                                let field = Table::from([
+                                    ("name".into(), Value::String("haze".into())),
+                                    ("overrides".into(), Value::Boolean(true)),
+                                    ("value".into(), Value::Float(4.0)),
+                                ]);
+                                let entry = Table::from([
+                                    (
+                                        "type_name".into(),
+                                        Value::String("acacia.environment.Atmosphere".into()),
+                                    ),
+                                    ("fields".into(), Value::Array(vec![Value::Table(field)])),
+                                ]);
+                                let document = Value::Table(Table::from([
+                                    ("type".into(), Value::String(ZoneProfile::TYPE_NAME.into())),
+                                    ("overrides".into(), Value::Array(vec![Value::Table(entry)])),
+                                ]));
+                                let registry = app.world.resource::<ZoneOverrideRegistry>();
+                                let loaded = ZoneProfile::decode(
+                                    &acacia_binary::binary_value::encode(&document).unwrap(),
+                                    &registry,
+                                )
+                                .unwrap();
+                                drop(registry);
                                 let profile = Handle::new(AssetId::new());
                                 assert!(profile.set_loading());
                                 assert!(profile.set_loaded(loaded));
@@ -115,8 +103,9 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 app.world.insert(
                                     zone,
                                     Zone3D {
-                                        shape: ZoneShape3D::Box,
-                                        box_size: Vec3::splat(20.0),
+                                        shape: ZoneShape3D::Box {
+                                            size: Vec3::splat(20.0),
+                                        },
                                         layers: 1,
                                         profile,
                                         ..Default::default()

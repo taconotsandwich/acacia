@@ -61,22 +61,37 @@ fn effect_passes(world: &World) -> (bool, bool) {
     (names.contains(&"dof_setup"), names.contains(&"motion_blur_color"))
 }
 
-fn profile(enabled: bool) -> ZoneProfile {
+fn profile(world: &World, enabled: bool) -> ZoneProfile {
     ZoneProfile::new()
-        .with(DepthOfFieldOverride {
-            enabled: ZoneValue::set(enabled),
-            ..Default::default()
-        })
-        .with(MotionBlurOverride {
-            enabled: ZoneValue::set(enabled),
-            ..Default::default()
-        })
+        .with(
+            &world
+                .resource::<acacia_zone::ZoneOverrideRegistry>()
+                .register()
+                .unwrap(),
+            DepthOfFieldOverride {
+                enabled: ZoneValue::set(enabled),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .with(
+            &world
+                .resource::<acacia_zone::ZoneOverrideRegistry>()
+                .register()
+                .unwrap(),
+            MotionBlurOverride {
+                enabled: ZoneValue::set(enabled),
+                ..Default::default()
+            },
+        )
+        .unwrap()
 }
 
 #[test]
 fn zones_enable_camera_effects_only_for_views_in_their_layers() {
     let mut world = camera_world(CameraEffects::NONE);
-    spawn_zone(&mut world, profile(true), 1.0);
+    let p = profile(&world, true);
+    spawn_zone(&mut world, p, 1.0);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
     assert_eq!(effect_passes(&world), (true, true));
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 2);
@@ -88,7 +103,8 @@ fn zones_enable_camera_effects_only_for_views_in_their_layers() {
 #[test]
 fn zones_disable_camera_effects_at_half_weight_without_changing_the_camera() {
     let mut world = camera_world(CameraEffects::ALL);
-    spawn_zone(&mut world, profile(false), 0.5);
+    let p = profile(&world, false);
+    spawn_zone(&mut world, p, 0.5);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
     assert_eq!(effect_passes(&world), (false, false));
     world.remove_resource::<CurrentRenderZones>();
@@ -98,20 +114,30 @@ fn zones_disable_camera_effects_at_half_weight_without_changing_the_camera() {
 #[test]
 fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
     let mut world = camera_world(CameraEffects::ALL);
-    spawn_zone(
-        &mut world,
+    let p = {
+        let registry = world.resource::<acacia_zone::ZoneOverrideRegistry>();
+        let dof = registry.register::<DepthOfFieldOverride>().unwrap();
+        let blur = registry.register::<MotionBlurOverride>().unwrap();
         ZoneProfile::new()
-            .with(DepthOfFieldOverride {
-                max_blur_radius: ZoneValue::set(0.005),
-                ..Default::default()
-            })
-            .with(MotionBlurOverride {
-                amount: ZoneValue::set(0.1),
-                max_blur_radius: ZoneValue::set(0.01),
-                ..Default::default()
-            }),
-        0.5,
-    );
+            .with(
+                &dof,
+                DepthOfFieldOverride {
+                    max_blur_radius: ZoneValue::set(0.005),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .with(
+                &blur,
+                MotionBlurOverride {
+                    amount: ZoneValue::set(0.1),
+                    max_blur_radius: ZoneValue::set(0.01),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+    };
+    spawn_zone(&mut world, p, 0.5);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
     let dof = crate::dof::current_lens_params(&world, 0.015).unwrap();
     assert!((dof.max_radius - 0.01).abs() < 1e-6);
@@ -148,7 +174,8 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
 #[test]
 fn camera_effect_zones_keep_camera_defaults_below_half_weight() {
     let mut world = camera_world(CameraEffects::ALL);
-    spawn_zone(&mut world, profile(false), 0.49);
+    let p = profile(&world, false);
+    spawn_zone(&mut world, p, 0.49);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
     assert_eq!(effect_passes(&world), (true, true));
 }
@@ -194,7 +221,8 @@ fn camera_motion_blur_requests_one_settling_frame_after_a_scene_edit() {
 #[test]
 fn view_camera_effects_stay_suppressed_when_zones_enable_them() {
     let mut world = camera_world(CameraEffects::NONE);
-    spawn_zone(&mut world, profile(true), 1.0);
+    let p = profile(&world, true);
+    spawn_zone(&mut world, p, 1.0);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
     let editor = world.resource::<CurrentRenderCamera>().entity.unwrap();
     world.insert_resource(crate::CameraEffectAvailability {

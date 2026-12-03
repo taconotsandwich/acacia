@@ -186,5 +186,7 @@ mod catalog_tests;
 mod overlay_tests;
 
 pub mod ffi_types {
+    use acacia_scripting_core::FfiEntity;
+
     include!("ffi_types_rendering3d.rs");
 }

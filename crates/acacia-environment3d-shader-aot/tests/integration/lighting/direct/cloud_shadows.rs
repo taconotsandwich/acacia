@@ -145,7 +145,7 @@ fn qualify(gpu: &GpuDevice) {
             let receiver = {
                 let receivers = scene.world_mut().resource::<FrameRenderViews>();
                 assert_eq!(receivers.0.len(), 1);
-                receivers.0[0]
+                receivers.0[0].clone()
             };
             assert!(receiver.camera_entity.is_none());
             assert!(receiver.zones.is_none());

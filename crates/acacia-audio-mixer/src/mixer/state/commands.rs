@@ -181,7 +181,7 @@ impl MixerEngine {
             | AudioCommand::ControlBusModulator { .. }) => self.apply_modulation_command(command),
             command @ (AudioCommand::SetAutomation { .. }
             | AudioCommand::SetVoiceSend { .. }
-            | AudioCommand::SetReverbZones(_)
+            | AudioCommand::SetReverbSends(_)
             | AudioCommand::SetVoiceReverbLevel { .. }
             | AudioCommand::SetBusSend { .. }) => self.apply_routing_command(command),
             AudioCommand::SetVoicePan { voice_id, pan } => {
@@ -285,9 +285,9 @@ impl MixerEngine {
             command @ (AudioCommand::SetBusMute { .. }
             | AudioCommand::SetBusSolo { .. }
             | AudioCommand::SetBusPause { .. }) => self.apply_bus_flag_command(command),
-            command @ (AudioCommand::SetListener { .. } | AudioCommand::SetVoiceListeners { .. }) => {
-                self.apply_listener_command(command)
-            }
+            command @ (AudioCommand::SetListener { .. }
+            | AudioCommand::SetListenerZoneFilter { .. }
+            | AudioCommand::SetVoiceListeners { .. }) => self.apply_listener_command(command),
             AudioCommand::SetMasterVolume { volume } => {
                 self.master_volume = sanitize_volume(volume);
             }

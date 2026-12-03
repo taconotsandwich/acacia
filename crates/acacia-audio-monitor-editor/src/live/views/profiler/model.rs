@@ -8,7 +8,7 @@ use acacia_audio::{AudioInspection, VoiceId};
 
 use super::show::{
     banks_text, block_budget_micros, bus_row, buses_text, effects_text, events_text, memory_text, render_text,
-    summary_text, voice_row, voices_text,
+    spatial_text, summary_text, voice_row, voices_text,
 };
 use crate::live::views::{LiveSource, status_line};
 use acacia_audio_session_editor::live::{LiveObservation, LiveStatus};
@@ -97,6 +97,7 @@ pub struct ProfilerText {
     pub buses: String,
     pub effects: String,
     pub banks: String,
+    pub spatial: String,
 }
 
 /// The state of the profiler window.
@@ -194,6 +195,7 @@ impl ProfilerView {
         text.buses = buses_text(snapshot, budget);
         text.effects = effects_text(snapshot, budget);
         text.banks = banks_text(snapshot);
+        text.spatial = spatial_text(snapshot);
         text
     }
 

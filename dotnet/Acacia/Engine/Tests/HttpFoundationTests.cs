@@ -318,7 +318,7 @@ public sealed partial class HttpFoundationTests
         {
             _ = context;
             _ = cancellationToken;
-            handlerThreadId = Environment.CurrentManagedThreadId;
+            handlerThreadId = System.Environment.CurrentManagedThreadId;
             handlerWasThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
             return ValueTask.FromResult(HttpResults.Ok());
         });
@@ -331,7 +331,7 @@ public sealed partial class HttpFoundationTests
         {
             try
             {
-                int dispatchThreadId = Environment.CurrentManagedThreadId;
+                int dispatchThreadId = System.Environment.CurrentManagedThreadId;
                 HttpBackendResponse response = backend.SendAsync("GET", "/work")
                     .AsTask()
                     .GetAwaiter()

@@ -28,7 +28,7 @@ fn off() -> AudioReflectSettings {
 }
 
 fn refresh(scene: &mut Scene) {
-    scene.run.audio.update_room_paths(&scene.graph);
+    scene.update_paths();
     scene.update();
 }
 

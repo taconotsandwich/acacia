@@ -20,7 +20,11 @@ use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_spatial::reverb_zone::ReverbZone;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::reverb_snapshot::{RecordedAudioSendPayload, RecordedAudioSoftSend3D};
+use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones};
+#[cfg(feature = "dimension-3d")]
+use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
 fn config() -> AudioConfig {
     AudioConfig {
@@ -191,6 +195,40 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
     finish(run, capture);
 }
 
+#[cfg_attr(not(feature = "dimension-3d"), allow(unused_variables))]
+fn single_reverb_snapshot(bus: BusId, fade_seconds: f32, level: f32) -> PreparedAudioReverbZones {
+    let mut buses = [None; MAX_REVERB_BUSES];
+    buses[0] = Some(bus);
+    RecordedAudioReverbZones {
+        buses,
+        #[cfg(feature = "dimension-2d")]
+        soft_2d: Vec::new(),
+        #[cfg(feature = "dimension-2d")]
+        rooms_2d: Vec::new(),
+        #[cfg(feature = "dimension-3d")]
+        soft_3d: vec![RecordedAudioSoftSend3D {
+            priority: 0,
+            geometry: PlacedZone3D::Sphere {
+                translation: [0.0, 0.0, 0.0],
+                radius: 10.0,
+            },
+            send: RecordedAudioSendPayload {
+                bus,
+                layers: ZoneLayerMask::ALL.value(),
+                listener_mask: 0xFF,
+                weight: 1.0,
+                blend_distance: 0.0,
+                level,
+                fade_seconds,
+            },
+        }],
+        #[cfg(feature = "dimension-3d")]
+        rooms_3d: Vec::new(),
+    }
+    .into_prepared()
+    .unwrap()
+}
+
 #[test]
 fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
     let mut config = config();
@@ -213,57 +251,92 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
         })
         .unwrap();
     run.audio.set_send(voice, BusId(9), 0.1, SendTap::PostFader).unwrap();
-    let mut zones = Vec::new();
-    for index in 0..8 {
-        zones.push(
-            run.audio
-                .add_reverb_zone(ReverbZone {
-                    bus: BusId(100 + index),
-                    fade_seconds: (index + 1) as f32 / 48000.0,
+    let mut revision = 1u64;
+    let mut active_mask = 0xFFu8;
+    let publish_mask = |run: &mut Run, rev: &mut u64, mask: u8| {
+        let mut buses = [None; MAX_REVERB_BUSES];
+        #[cfg(feature = "dimension-3d")]
+        let mut soft_3d = Vec::new();
+        for (index, slot) in buses.iter_mut().enumerate() {
+            if mask & (1 << index) != 0 {
+                let bus = BusId(100 + index as u32);
+                *slot = Some(bus);
+                #[cfg(feature = "dimension-3d")]
+                soft_3d.push(RecordedAudioSoftSend3D {
                     priority: index as i32 % 3,
-                    level: 0.2,
-                    ..Default::default()
-                })
-                .unwrap(),
-        );
-    }
+                    geometry: PlacedZone3D::Sphere {
+                        translation: [0.0, 0.0, 0.0],
+                        radius: 10.0,
+                    },
+                    send: RecordedAudioSendPayload {
+                        bus,
+                        layers: ZoneLayerMask::ALL.value(),
+                        listener_mask: 0xFF,
+                        weight: 1.0,
+                        blend_distance: 0.0,
+                        level: 0.2,
+                        fade_seconds: (index + 1) as f32 / 48000.0,
+                    },
+                });
+            }
+        }
+        let prepared = RecordedAudioReverbZones {
+            buses,
+            #[cfg(feature = "dimension-2d")]
+            soft_2d: Vec::new(),
+            #[cfg(feature = "dimension-2d")]
+            rooms_2d: Vec::new(),
+            #[cfg(feature = "dimension-3d")]
+            soft_3d,
+            #[cfg(feature = "dimension-3d")]
+            rooms_3d: Vec::new(),
+        }
+        .into_prepared()
+        .unwrap();
+        run.audio.publish_reverb_sends(prepared, *rev).unwrap();
+        *rev += 1;
+    };
+    publish_mask(&mut run, &mut revision, active_mask);
     run.render(21);
-    for zone in zones {
-        run.audio.remove_reverb_zone(zone).unwrap();
+    for index in 0..8usize {
+        active_mask &= !(1 << index);
+        publish_mask(&mut run, &mut revision, active_mask);
         run.render(3);
     }
-    let zone = run
-        .audio
-        .add_reverb_zone(ReverbZone {
-            bus: BusId(9),
-            fade_seconds: 0.002,
-            level: 0.7,
-            ..Default::default()
-        })
-        .unwrap();
+    let bus9 = single_reverb_snapshot(BusId(9), 0.002, 0.7);
+    run.audio.publish_reverb_sends(bus9, revision).unwrap();
+    revision += 1;
     run.render(5);
     run.audio.pause(voice).unwrap();
     run.render(19);
     run.audio.resume(voice).unwrap();
     run.render(17);
-    run.audio.remove_reverb_zone(zone).unwrap();
+    run.audio
+        .publish_reverb_sends(PreparedAudioReverbZones::default(), revision)
+        .unwrap();
     run.render(111);
     let log = finish(run, capture);
-    let final_zones = log
+    let sends_history: Vec<_> = log
         .commands
         .iter()
-        .rev()
-        .find_map(|record| match &record.command {
+        .filter_map(|record| match &record.command {
             RecordedAudioCommand::Mixer { command } => match command.as_ref() {
-                RecordedMixerCommand::SetReverbZones { zones } => Some(zones),
+                RecordedMixerCommand::SetReverbSends { sends } => Some(sends),
                 _ => None,
             },
             _ => None,
         })
+        .collect();
+    let final_sends = *sends_history.last().unwrap();
+    assert!(final_sends.buses.iter().all(Option::is_none));
+    let bus9_sends = sends_history
+        .iter()
+        .rev()
+        .find(|sends| sends.buses[0] == Some(BusId(9)))
         .unwrap();
-    assert!(final_zones.zones.is_empty());
-    assert_eq!(final_zones.buses[0], Some(BusId(9)));
-    assert_eq!(final_zones.fades[0], 0.002);
+    #[cfg(feature = "dimension-3d")]
+    assert_eq!(bus9_sends.soft_3d[0].send.fade_seconds, 0.002);
+    let _ = bus9_sends;
 }
 
 #[test]
@@ -281,15 +354,13 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer.set_latency_compensation(32).unwrap();
     run.audio
-        .add_reverb_zone(ReverbZone {
-            bus: BusId(9),
-            ..Default::default()
-        })
+        .publish_reverb_sends(single_reverb_snapshot(BusId(9), 0.05, 1.0), 1)
         .unwrap();
     play(&mut run);
     run.render(67);
     let log = finish(run, capture);
-    for fault in 0..9 {
+    let fault_count = if cfg!(feature = "dimension-3d") { 9 } else { 7 };
+    for fault in 0..fault_count {
         let mut malformed = log.clone();
         let RecordedAudioCommand::Mixer { command: graph } = &mut malformed.commands[0].command else {
             panic!()
@@ -323,13 +394,15 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
         let RecordedAudioCommand::Mixer { command } = &mut malformed.commands[2].command else {
             panic!()
         };
-        let RecordedMixerCommand::SetReverbZones { zones } = command.as_mut() else {
+        let RecordedMixerCommand::SetReverbSends { sends } = command.as_mut() else {
             panic!()
         };
         match fault {
-            6 => zones.buses.fill(None),
-            7 => zones.buses[1] = zones.buses[0],
-            8 => zones.fades[0] = f32::NAN,
+            6 => sends.buses[1] = sends.buses[0],
+            #[cfg(feature = "dimension-3d")]
+            7 => sends.buses.fill(None),
+            #[cfg(feature = "dimension-3d")]
+            8 => sends.soft_3d[0].send.fade_seconds = f32::NAN,
             _ => {}
         }
         assert!(

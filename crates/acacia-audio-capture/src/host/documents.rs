@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
+use acacia_audio_spatial::RecordedAudioReverbZones;
 
 impl<H: ControlHost> Rehost for AudioCommandCaptureLog<super::super::MixerCaptureDocument<H>> {
     type Projected<T: ControlHost> = AudioCommandCaptureLog<super::super::MixerCaptureDocument<T>>;
@@ -187,7 +187,7 @@ impl<H: ControlHost> Rehost
             >,
         >,
         Vec<Option<RecordedSpatialVoice>>,
-        RecordedReverbZones,
+        RecordedAudioReverbZones,
         SpeakerLayout,
         Vec<u8>,
         Vec<crate::RecordedGroupCheckpoint>,
@@ -211,7 +211,7 @@ impl<H: ControlHost> Rehost
             >,
         >,
         Vec<Option<RecordedSpatialVoice>>,
-        RecordedReverbZones,
+        RecordedAudioReverbZones,
         SpeakerLayout,
         Vec<u8>,
         Vec<crate::RecordedGroupCheckpoint>,
@@ -257,7 +257,7 @@ impl<H: ControlHost> Rehost
                 >,
             >,
             Vec<Option<RecordedSpatialVoice>>,
-            RecordedReverbZones,
+            RecordedAudioReverbZones,
             SpeakerLayout,
             Vec<u8>,
             Vec<crate::RecordedGroupCheckpoint>,

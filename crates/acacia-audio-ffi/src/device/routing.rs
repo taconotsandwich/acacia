@@ -111,3 +111,27 @@ pub extern "C" fn acacia_audio_bus_set_sidechain(
 pub extern "C" fn acacia_audio_bus_clear_sidechain(bus: u32) -> StatusCode {
     mixer::mutate(|mixer| mixer.clear_sidechain(BusId(bus)))
 }
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_set_reverb_level(voice: u32, level: f32) -> StatusCode {
+    super::voice::with_audio_state_mut(|audio| audio.set_reverb_level(acacia_audio_core::VoiceId(voice), level))
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_reverb_level(
+    voice: u32,
+    level: acacia_scripting_core::abi::Out<'_, f32>,
+) -> StatusCode {
+    if level.is_null() {
+        return report("level", acacia_scripting_core::abi::ArgError::Null { len: None });
+    }
+    crate::value::write(
+        level,
+        acacia_scripting_core::ffi::access::read_resource::<acacia_audio_device::AudioState, _>(|audio| {
+            audio.voice_reverb_level(acacia_audio_core::VoiceId(voice))
+        })
+        .and_then(|result| result.map_err(super::status_from_audio_error)),
+    )
+}

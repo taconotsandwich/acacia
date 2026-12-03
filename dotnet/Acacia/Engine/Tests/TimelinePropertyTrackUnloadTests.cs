@@ -97,7 +97,7 @@ public sealed class TimelinePropertyTrackUnloadTests : IDisposable
         Assert.Empty(result.Diagnostics);
         using var image = new MemoryStream();
         var emitted = compiled.Emit(image);
-        Assert.True(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+        Assert.True(emitted.Success, string.Join(System.Environment.NewLine, emitted.Diagnostics));
         return image.ToArray();
     }
 }

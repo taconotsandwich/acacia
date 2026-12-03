@@ -25,6 +25,7 @@ mod saved;
 
 const ROOM: &str = "AudioRoom";
 const PORTAL: &str = "AudioPortal";
+const ZONE: &str = "Zone3D";
 const SOURCE: &str = "AudioSource3D";
 const LISTENER: &str = "AudioListener3D";
 const EMITTER: &str = "MultiPositionEmitter";
@@ -126,6 +127,9 @@ impl Played {
         for node in &snapshot.nodes {
             let entity = played.entity(node.position);
             let world = &mut played.stage.engine.app.world;
+            if let Some(stored) = node.components.get(ZONE) {
+                world.add_component(entity, acacia_zone::Zone3D::decode_component(stored).unwrap());
+            }
             if let Some(stored) = node.components.get(ROOM) {
                 let mut room = AudioRoom::decode_component(stored).unwrap();
                 room.wall_material = room.wall_material.map(|reference| in_bank(&reference, bank));
@@ -304,9 +308,9 @@ impl Spatial {
 
 /// Nodes holding the components and nothing else: the rows hold every value.
 fn bare_scene(session: &mut EditorSession) {
-    place(session, "Hall", ROOM, HALL, &[]);
-    place(session, "Yard", ROOM, YARD, &[]);
-    place(session, "door", PORTAL, DOOR, &[]);
+    place_with(session, "Hall", HALL, &[(ROOM, &[]), (ZONE, &[])]);
+    place_with(session, "Yard", YARD, &[(ROOM, &[]), (ZONE, &[])]);
+    place_with(session, "door", DOOR, &[(PORTAL, &[]), (ZONE, &[])]);
     place(session, "voice", SOURCE, HALL, &[]);
     place(session, "ear", LISTENER, YARD, &[]);
 }
@@ -314,19 +318,21 @@ fn bare_scene(session: &mut EditorSession) {
 /// A hall and a yard joined by an open door, every value typed in its row.
 fn typed_scene() -> Spatial {
     let spatial = Spatial::on_project(|root| std::fs::write(root.join(WALL_PATH), WALL).unwrap(), bare_scene);
-    spatial.type_rows("Hall", ROOM, &[("Name", "Hall"), ("BoundsRadius", "10")]);
-    spatial.type_rows("Yard", ROOM, &[("Name", "Yard"), ("BoundsRadius", "10")]);
+    spatial.type_rows("Hall", ROOM, &[("Name", "Hall")]);
+    spatial.type_rows("Hall", ZONE, &[("Shape", "Sphere"), ("Radius", "10")]);
+    spatial.type_rows("Yard", ROOM, &[("Name", "Yard")]);
+    spatial.type_rows("Yard", ZONE, &[("Shape", "Sphere"), ("Radius", "10")]);
     spatial.type_rows(
         "door",
         PORTAL,
         &[
             ("Name", "door"),
-            ("BoundsRadius", "1"),
             ("FrontRoom", "Hall"),
             ("BackRoom", "Yard"),
             ("Openness", "1"),
         ],
     );
+    spatial.type_rows("door", ZONE, &[("Shape", "Sphere"), ("Radius", "1")]);
     spatial.type_rows(
         "voice",
         SOURCE,
@@ -411,34 +417,22 @@ fn rooms_typed_here_sound_the_way_the_tool_draws_them() {
     spatial.type_rows("door", PORTAL, &[("Openness", "1")]);
 
     // The yard's typed bounds and priority say which room the hall's middle is in.
-    spatial.type_rows("Yard", ROOM, &[("BoundsRadius", "45"), ("Priority", "5")]);
+    spatial.type_rows("Yard", ZONE, &[("Radius", "45"), ("Priority", "5")]);
     heard_direct(&spatial, HALL);
-    spatial.type_rows("Yard", ROOM, &[("Priority", "-5")]);
+    spatial.type_rows("Yard", ZONE, &[("Priority", "-5")]);
     close(heard_around(&spatial, 1.0), open, "the hall outranks the yard");
 
-    spatial.type_rows(
-        "Yard",
-        ROOM,
-        &[
-            ("Priority", "5"),
-            ("BoundsShape", "Box"),
-            ("BoundsHalfExtents", "45 1 1"),
-        ],
-    );
+    spatial.type_rows("Yard", ZONE, &[("Priority", "5"), ("Shape", "Box"), ("Size", "90 2 2")]);
     heard_direct(&spatial, HALL);
     // Moved off them, the box holds neither: the listener has gone outdoors.
-    spatial.type_rows("Yard", ROOM, &[("BoundsCenter", "0 5 0")]);
+    spatial.put("Yard", [YARD[0], 5.0, YARD[2]]);
     let issues = heard_nothing(&spatial, &[]);
     assert_eq!(issues, Vec::<String>::new(), "outdoors is no fault");
+    spatial.put("Yard", YARD);
     spatial.type_rows(
         "Yard",
-        ROOM,
-        &[
-            ("BoundsCenter", "0 0 0"),
-            ("BoundsShape", "Sphere"),
-            ("BoundsRadius", "10"),
-            ("Priority", "0"),
-        ],
+        ZONE,
+        &[("Shape", "Sphere"), ("Radius", "10"), ("Priority", "0")],
     );
     close(heard_around(&spatial, 1.0), open, "the rooms as they were");
 

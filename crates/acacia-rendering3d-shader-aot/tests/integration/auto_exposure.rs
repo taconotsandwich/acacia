@@ -335,11 +335,11 @@ fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
         let a = meter.camera(LEFT, 1.0, automatic(ExposureMetering::Average));
         let b = meter.camera(RIGHT, 0.5, automatic(ExposureMetering::Average));
 
-        meter.render(&[a, b]);
-        meter.render_after_the_gpu(&[a, b]);
+        meter.render(&[a.clone(), b.clone()]);
+        meter.render_after_the_gpu(&[a.clone(), b.clone()]);
         let (width, height) = (FRAME_SIZE.0 / 2, FRAME_SIZE.1);
-        for (output, pre_exposure) in [(a, 1.0), (b, 0.5)] {
-            let histogram = meter.luminance(&output).expect(&config);
+        for (output, pre_exposure) in [(&a, 1.0), (&b, 0.5)] {
+            let histogram = meter.luminance(output).expect(&config);
             assert_eq!(histogram.pre_exposure, pre_exposure, "{config}");
             assert_eq!(counted(&histogram), seen(width, height, pre_exposure), "{config}");
             // With the pre-exposure taken back out, both cameras see the
@@ -352,21 +352,21 @@ fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
             assert!((bright - BRIGHT.log2()).abs() < 0.07, "{config}: {bright}");
             // With no clock the camera exposes for what it saw at once: the
             // two halves average to 1 cd/m2, which meters at EV100 3.
-            let ev100 = meter.adapted(&output).expect(&config);
+            let ev100 = meter.adapted(output).expect(&config);
             assert!((ev100 - 3.0).abs() < 0.07, "{config}: {ev100}");
         }
 
         // A view keeps its meter through a change of shape and measures at
         // its new size.
         meter.resize(RESIZED);
-        meter.render(&[a, b]);
-        meter.render_after_the_gpu(&[a, b]);
+        meter.render(&[a.clone(), b.clone()]);
+        meter.render_after_the_gpu(&[a.clone(), b.clone()]);
         let (width, height) = (RESIZED.0 / 2, RESIZED.1);
         let histogram = meter.luminance(&a).expect(&config);
         assert_eq!(counted(&histogram), seen(width, height, 1.0), "{config}");
 
         // A view that stops rendering forgets what it measured.
-        meter.render(&[a]);
+        meter.render(std::slice::from_ref(&a));
         assert!(meter.luminance(&a).is_some(), "{config}");
         assert_eq!(meter.luminance(&b), None, "{config}");
 
@@ -378,8 +378,8 @@ fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
         };
         let fixed = meter.camera(LEFT, 1.0, fixed);
         let spot = meter.camera(RIGHT, 1.0, automatic(ExposureMetering::Spot));
-        meter.render(&[fixed, spot]);
-        meter.render_after_the_gpu(&[fixed, spot]);
+        meter.render(&[fixed.clone(), spot.clone()]);
+        meter.render_after_the_gpu(&[fixed.clone(), spot.clone()]);
         assert_eq!(meter.luminance(&fixed), None, "{config}");
         assert_eq!(meter.adapted(&fixed), None, "{config}");
         let histogram = meter.luminance(&spot).expect(&config);

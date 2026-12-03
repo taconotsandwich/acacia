@@ -40,12 +40,12 @@ public class AudioEventDispatcherTests : IDisposable
         var instance = new AudioEventInstance(7, "audio/dialogue.acaciadata");
         AudioEventDispatcher.Register(instance);
         var seen = new List<string>();
-        int thread = Environment.CurrentManagedThreadId;
+        int thread = System.Environment.CurrentManagedThreadId;
         using var marker = instance.OnMarker(value => { Assert.Equal("開頭", value.Name); Assert.Equal(0.5, value.Position); seen.Add("marker"); });
         using var beat = AudioClock.OnBeat(value =>
         {
             Assert.Equal(new AudioBeatEvent(4, 2, 1, 2), value);
-            Assert.Equal(thread, Environment.CurrentManagedThreadId);
+            Assert.Equal(thread, System.Environment.CurrentManagedThreadId);
             seen.Add("beat");
         });
         using var bar = AudioClock.OnBar(value => { Assert.Equal(new AudioBarEvent(2, 2), value); seen.Add("bar"); });

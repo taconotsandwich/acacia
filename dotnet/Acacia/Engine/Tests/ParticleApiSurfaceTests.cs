@@ -32,7 +32,7 @@ public class ParticleApiSurfaceTests
     {
         string actual = Render();
         string path = Path.Combine(LocateTestsDirectory(), "ApiSnapshots", "Particles.api.txt");
-        if (Environment.GetEnvironmentVariable("ACACIA_UPDATE_API_SNAPSHOTS") == "1")
+        if (System.Environment.GetEnvironmentVariable("ACACIA_UPDATE_API_SNAPSHOTS") == "1")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, actual);

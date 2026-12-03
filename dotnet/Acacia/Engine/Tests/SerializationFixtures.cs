@@ -32,7 +32,7 @@ internal static class SerializationFixtures
     internal static byte[] AssertBytes(string relativePath, byte[] actual)
     {
         string path = BytesPath(relativePath);
-        if (Environment.GetEnvironmentVariable(UpdateBytesVariable) == "1")
+        if (System.Environment.GetEnvironmentVariable(UpdateBytesVariable) == "1")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, actual);
@@ -57,7 +57,7 @@ internal static class SerializationFixtures
     {
         actual = actual.ReplaceLineEndings("\n");
         string path = Path.Combine(TestsDirectory(), "GeneratorSnapshots", relativePath);
-        if (Environment.GetEnvironmentVariable(UpdateSnapshotsVariable) == "1")
+        if (System.Environment.GetEnvironmentVariable(UpdateSnapshotsVariable) == "1")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, actual);

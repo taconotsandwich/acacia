@@ -203,7 +203,7 @@ public static partial class ReloadBridge
         if (!System.Reflection.Metadata.MetadataUpdater.IsSupported)
             return 1;
 
-        var envVar = Environment.GetEnvironmentVariable("DOTNET_MODIFIABLE_ASSEMBLIES");
+        var envVar = System.Environment.GetEnvironmentVariable("DOTNET_MODIFIABLE_ASSEMBLIES");
         if (!string.Equals(envVar, "debug", StringComparison.OrdinalIgnoreCase))
             return 1;
 

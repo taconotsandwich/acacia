@@ -13,6 +13,7 @@ pub mod profile;
 #[cfg(not(feature = "test-support"))]
 mod profile;
 pub mod reclaim;
+pub mod reverb_telemetry;
 pub mod runtime_update;
 pub mod sidechain;
 pub mod snapshot_ramp;

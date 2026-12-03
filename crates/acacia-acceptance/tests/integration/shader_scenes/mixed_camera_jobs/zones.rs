@@ -16,16 +16,27 @@ use super::{Pixel, bare_mixed_app, loaded, pixel, render};
 /// Spawn a 10 m box zone at the origin on zone layer 1 whose grading takes
 /// all colour out of the image.
 fn spawn_grey_zone(app: &mut App) {
-    let profile = ZoneProfile::new().with(ColorGradingOverride {
-        saturation: ZoneValue::set(0.0),
-        ..ColorGradingOverride::default()
-    });
+    let binding = app
+        .world
+        .resource::<acacia_zone::ZoneOverrideRegistry>()
+        .register::<ColorGradingOverride>()
+        .unwrap();
+    let profile = ZoneProfile::new()
+        .with(
+            &binding,
+            ColorGradingOverride {
+                saturation: ZoneValue::set(0.0),
+                ..ColorGradingOverride::default()
+            },
+        )
+        .unwrap();
     let zone = app.world.spawn();
     app.world.add_component(
         zone,
         Zone3D {
-            shape: ZoneShape3D::Box,
-            box_size: Vec3::splat(10.0),
+            shape: ZoneShape3D::Box {
+                size: Vec3::splat(10.0),
+            },
             layers: 1,
             profile: loaded(profile),
             ..Zone3D::default()
@@ -62,8 +73,8 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
         app.world.resource_mut::<RenderPipeline>(),
         Box::new(ColorGradingFeature::new()),
     );
-    acacia_zone::install(&mut app.world);
-    acacia_post::register_zone_overrides(&mut app.world);
+    acacia_zone::Zones::install(&mut app.world);
+    acacia_post::ZoneOverrides::register(&mut app.world);
     spawn_grey_zone(&mut app);
 
     let inside = middle(&mut app, &target, &gpu);

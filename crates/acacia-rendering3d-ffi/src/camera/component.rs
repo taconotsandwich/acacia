@@ -40,6 +40,7 @@ fn pending_camera_from_ffi(ffi: FfiCamera3D) -> crate::overlays::PendingCamera3D
         iso: ffi.iso,
         priority: ffi.priority,
         target_texture: ffi.target_texture,
+        zone_anchor: (ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)),
         culling_mask: ffi.culling_mask,
         lens_blade_count: ffi.lens_blade_count,
         zone_layers: ffi.zone_layers,
@@ -87,6 +88,10 @@ fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D) -> FfiCame
         iso: pending.iso,
         priority: pending.priority,
         target_texture: pending.target_texture,
+        zone_anchor: pending.zone_anchor.map_or(
+            acacia_scripting_core::types::FfiEntity(0),
+            acacia_scripting_core::types::FfiEntity::from,
+        ),
         culling_mask: pending.culling_mask,
         lens_blade_count: pending.lens_blade_count,
         zone_layers: pending.zone_layers,

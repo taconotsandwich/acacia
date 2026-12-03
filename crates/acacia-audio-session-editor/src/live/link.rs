@@ -239,23 +239,22 @@ impl LiveLink {
     /// Send an edit against the runtime of the latest observation.
     pub fn send(&self, edit: AudioLiveEdit) -> Result<LiveCommandId, String> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
-        let (session, runtime) = {
+        let runtime = {
             let inner = self.state.inner.borrow();
             if !inner.playing {
                 return Err("No game is playing.".to_owned());
             }
-            let runtime = inner
+            inner
                 .observation
                 .as_ref()
                 .ok_or_else(|| "The game's audio has not been inspected yet.".to_owned())?
-                .runtime;
-            let session = inner
-                .session
-                .ok_or_else(|| "The Play inspection session is unavailable.".to_owned())?;
-            (session, runtime)
+                .runtime
         };
-        let encoded = encode_scoped_audio_edit(runtime, &edit)?;
         let context = EditorContext::current()?;
+        let session = self
+            .ensure_session(&context)?
+            .ok_or_else(|| "The Play inspection session is unavailable.".to_owned())?;
+        let encoded = encode_scoped_audio_edit(runtime, &edit)?;
         let id = LiveCommandId(NEXT.fetch_add(1, Ordering::Relaxed));
         let response = context.invoke(
             api::EDITOR_APPLICATION_PLAY_INSPECTION_COMMAND,

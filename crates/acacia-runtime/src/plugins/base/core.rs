@@ -9,7 +9,7 @@ pub(super) fn add_core_plugins(app: &mut App) {
     acacia_node::plugin::SceneAssetReferences::register(&mut app.world, crate::scene_assets::collect);
     // Zones belong to every 2D and 3D game, whichever packages consume them.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    acacia_zone::install(&mut app.world);
+    acacia_zone::Zones::install(&mut app.world);
     #[cfg(feature = "profiler")]
     if app.world.get_resource::<acacia_app::ProfilerConfigRes>().is_none() {
         app.add_plugin(acacia_app::ProfilerPlugin);

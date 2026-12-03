@@ -127,7 +127,7 @@ internal static class NativeFfiRequirement
         string capability,
         Func<NativeFfiProbeResult> probe) =>
         Evaluate(
-            Environment.GetEnvironmentVariable(EnvironmentVariable),
+            System.Environment.GetEnvironmentVariable(EnvironmentVariable),
             capability,
             probe);
 
