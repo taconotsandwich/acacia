@@ -250,11 +250,22 @@ impl Update for EditorShell {
         let now = cx.elapsed();
         let events: Vec<_> = cx.events::<UiActionEvent>().iter().cloned().collect();
         self.dock.begin_frame();
+        let prev_action = self.last_action;
+        self.menus.begin_events(canvas, prev_action, &events, &self.elements);
         for event in &events {
             if event.canvas != canvas || event.sequence() <= self.last_action {
                 continue;
             }
             self.last_action = event.sequence();
+            if self.menus.dismissed_click_away() && !menus::Menus::is_bar_trigger(event) {
+                if event.what().0 == acacia_ui_api::UiEventId::Popup {
+                    changed |= cx
+                        .resource_mut::<UiPresentationCommands>()
+                        .is_some_and(|mut commands| self.menus.observe(event, &self.elements, &mut commands, now));
+                }
+                changed = true;
+                continue;
+            }
             let committed = self.inspector.commit_before_press(event, &session);
             changed |= committed.is_some();
             self.notifications.report(now, committed.unwrap_or(Ok(())));
@@ -455,6 +466,7 @@ impl Update for EditorShell {
                 continue;
             }
         }
+        self.menus.finish_events(canvas, prev_action, &events);
         let modal_open = cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)

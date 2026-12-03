@@ -14,6 +14,7 @@ pub enum PlatformRequest {
     BrowseProjectLocation,
     CreateProject(acacia_editor_host::new_project::NewProjectDraft),
     OpenRecentProject(std::path::PathBuf),
+    ReturnToLauncher,
     Document(acacia_editor_host::document_workflow::DocumentIntent),
     RebuildBeforePlay(acacia_editor_host::play_builds::PlayBuildPrompt),
     WindowClose(acacia_editor_host::managed_editor::WindowClosePrompt),
@@ -53,6 +54,12 @@ impl EditorPlatform {
         if action == acacia_ui_api::UiActionId::from_name("save-as") {
             if !self.dialog_open {
                 self.requests.push(PlatformRequest::SaveWorldAs);
+            }
+            return true;
+        }
+        if action == acacia_ui_api::UiActionId::from_name("return-to-launcher") {
+            if !self.dialog_open {
+                self.requests.push(PlatformRequest::ReturnToLauncher);
             }
             return true;
         }

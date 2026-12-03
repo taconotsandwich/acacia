@@ -107,6 +107,7 @@ pub fn build(
             item("open-project", "Open Project…", true, Some(("KeyO", true)), true),
             recent(snapshot),
             Entry::Separator,
+            item("return-to-launcher", "Return to Launcher", true, None, true),
             item("quit", "Exit", true, None, true),
         ],
     );
@@ -369,4 +370,25 @@ fn recent(snapshot: &EditorPanelSnapshot) -> Entry {
         true,
     ));
     Entry::Menu(WindowMenu::new("menu-recent", "Open Recent", entries))
+}
+
+pub fn switcher(snapshot: &EditorPanelSnapshot) -> WindowMenu {
+    let mut entries: Vec<_> = snapshot
+        .recent_projects
+        .iter()
+        .map(|project| {
+            let current = project.path == snapshot.project_path;
+            let mut row = WindowMenuItem::new(format!("recent:{}", project.path), &project.name, !current);
+            row.checked = current.then_some(true);
+            Entry::Item(row)
+        })
+        .collect();
+    if !entries.is_empty() {
+        entries.push(Entry::Separator);
+    }
+    entries.push(item("new-project", "New Project…", true, None, true));
+    entries.push(item("open-project", "Open Project…", true, Some(("KeyO", true)), true));
+    entries.push(Entry::Separator);
+    entries.push(item("return-to-launcher", "Return to Launcher", true, None, true));
+    WindowMenu::new("project-switcher-menu", "Project", entries)
 }

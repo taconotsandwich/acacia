@@ -93,9 +93,65 @@ pub struct Menus {
     hovered: Option<(&'static str, usize)>,
     /// A context menu opened whose submenu rows are not asked for yet.
     anchors_due: bool,
+    /// A menu closed via ClickAway during the active pointer gesture.
+    dismissed_click_away: bool,
 }
 
 impl Menus {
+    pub fn is_bar_trigger(event: &UiActionEvent) -> bool {
+        model::popups().any(|group| event.authored_id().strip_suffix("-open") == Some(group))
+            || event.authored_id() == "project-switcher"
+    }
+
+    pub fn dismissed_click_away(&self) -> bool {
+        self.dismissed_click_away
+    }
+
+    pub fn begin_events(
+        &mut self,
+        canvas: acacia_core::Entity,
+        after_sequence: u64,
+        events: &[UiActionEvent],
+        elements: &Elements,
+    ) {
+        let mut open = self.is_open();
+        for event in events {
+            if event.canvas != canvas || event.sequence() <= after_sequence {
+                continue;
+            }
+            if !open && event.what() == (UiEventId::Press, UiEventPhase::Start) {
+                self.dismissed_click_away = false;
+            }
+            if open
+                && event.what() == (UiEventId::Popup, UiEventPhase::End)
+                && matches!(
+                    event.payload(),
+                    Some(UiActionPayloadData::Popup(closed))
+                        if closed.reason == UiPopupReason::ClickAway
+                            && self.levels.iter().any(|item| elements.get(item.group) == Some(closed.popup))
+                )
+            {
+                self.dismissed_click_away = true;
+                open = false;
+            }
+        }
+    }
+
+    pub fn finish_events(&mut self, canvas: acacia_core::Entity, after_sequence: u64, events: &[UiActionEvent]) {
+        if !self.is_open()
+            && events.iter().any(|event| {
+                event.canvas == canvas
+                    && event.sequence() > after_sequence
+                    && matches!(
+                        event.what(),
+                        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel)
+                            | (UiEventId::Click, UiEventPhase::End)
+                    )
+            })
+        {
+            self.dismissed_click_away = false;
+        }
+    }
     /// Follows the popups the engine opens and closes and the releases over
     /// menu items. A menu closed by Escape or a press away gives focus back,
     /// and any popup that is up keeps the editor's shortcut scope out, as
@@ -160,7 +216,9 @@ impl Menus {
         if kind == (UiEventId::Press, UiEventPhase::Start) {
             self.pressed = None;
         }
-        if let Some(group) = model::popups().find(|group| event.authored_id().strip_suffix("-open") == Some(*group)) {
+        let bar_group = model::popups().find(|group| event.authored_id().strip_suffix("-open") == Some(*group));
+        let switcher = (event.authored_id() == "project-switcher").then_some("project-switcher-menu");
+        if let Some(group) = bar_group.or(switcher) {
             let show = match kind {
                 // Slint's `MenuBarItem` shows its menu as the press lands.
                 (UiEventId::Press, UiEventPhase::Start) => {
@@ -169,10 +227,13 @@ impl Menus {
                 }
                 // Moving along the bar while a bar menu is up shows the menu
                 // under the pointer instead.
-                (UiEventId::Hover, UiEventPhase::Start) => self
-                    .levels
-                    .first()
-                    .is_some_and(|open| open.group != group && context::root(open.group).is_none()),
+                (UiEventId::Hover, UiEventPhase::Start) if bar_group.is_some() => {
+                    self.levels.first().is_some_and(|open| {
+                        open.group != group
+                            && open.group != "project-switcher-menu"
+                            && context::root(open.group).is_none()
+                    })
+                }
                 (UiEventId::Command, UiEventPhase::End) => self.pressed.take() != Some(group),
                 _ => false,
             };
@@ -293,6 +354,7 @@ impl Menus {
             commands.clear_focus(window);
         }
         self.quiet = false;
+        self.dismissed_click_away = false;
         if self.levels.first().is_some_and(|open| open.group == group) {
             // Shown again, the open menu starts afresh.
             self.close_from(1, elements, commands);
@@ -501,16 +563,19 @@ impl Menus {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         menus: &[WindowMenu],
+        switcher: &WindowMenu,
         menu_bar: bool,
         text_focused: bool,
         rows: &mut UiCollectionRows,
     ) {
         self.model = menus.to_vec();
+        self.model.push(switcher.clone());
         presentation::flag(commands, document, "authored-menu-bar", menu_bar);
         presentation::text(
             commands,
@@ -530,6 +595,8 @@ impl Menus {
             let records = rows::records(find(menus, group), self.current(group), text_focused);
             rows.publish(commands, document, group, records);
         }
+        let switcher_rows = rows::records(Some(switcher), self.current("project-switcher-menu"), text_focused);
+        rows.publish(commands, document, "project-switcher-menu", switcher_rows);
         // A declared menu's slot takes its title, and a bar slot shows its
         // title only while a menu holds it.
         for slot in model::BAR_SLOTS.into_iter().chain(model::SUBMENU_SLOTS) {

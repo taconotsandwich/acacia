@@ -61,6 +61,10 @@ impl Menus {
         if matches!(opened.reason, UiPopupReason::Hover | UiPopupReason::Focus) {
             return false;
         }
+        if self.dismissed_click_away {
+            commands.close_popup(opened.popup);
+            return true;
+        }
         let Some(root) = CHAINS
             .iter()
             .map(|chain| chain[0])

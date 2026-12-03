@@ -159,6 +159,7 @@ impl Elements {
             "dock-splitters",
             "dock-drop",
             "dock-avatar",
+            "project-switcher-menu",
             "menu-file",
             "menu-world",
             "menu-recent",

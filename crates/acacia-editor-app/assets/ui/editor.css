@@ -37,6 +37,7 @@ html {
     --drop-highlight: #8ab8ec;
     --ok: #4cc38a;
     --warn: #ff8f40;
+    --warn-surface: rgba(255, 143, 64, 0.20);
     --danger: #ff6369;
     --info: #5eb1ff;
     --axis-x: #ff6b6b;
@@ -534,7 +535,10 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 .component-picker-message { max-width: 100%; color: var(--text-2); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .component-picker-message.error { color: var(--danger); padding: 0; }
 #component-build { height: 22px; }
-.status { display: flex; flex-direction: row; align-items: flex-start; height: 20px; flex-shrink: 0; background-color: var(--bg-status); color: var(--text-2); padding: 2px 10px 0; gap: 12px; border-width: 0; font-size: 11px; }
+.status { display: flex; flex-direction: row; align-items: center; height: 22px; flex-shrink: 0; background-color: var(--bg-status); color: var(--text-2); padding: 0 8px; gap: 10px; border-width: 0; font-size: 11px; }
+.status-mode { height: 15px; padding: 0 6px; align-content: center; border-radius: var(--r-sm); background-color: var(--bg-raised); color: var(--accent-cyan); font-size: 10px; font-weight: 700; letter-spacing: 0.4px; }
+.status-mode.playing { background-color: var(--accent-gold-subtle); color: var(--accent-gold); }
+.status-mode.paused { background-color: var(--warn-surface); color: var(--warn); }
 .timeline-toolbar { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: var(--bg-header); }
 .panel-scope.scope-header { height: 20px; justify-content: flex-start; gap: 6px; background-color: var(--bg-panel); }
 .scope-header label:first-child { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
@@ -588,7 +592,29 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 #status-play { color: var(--accent-gold); font-weight: 600; }
 #status-context { flex-grow: 1; text-align: right; }
 .error { color: var(--danger); padding: 4px 8px; font-size: 11px; }
+.top-bar { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: space-between; height: 36px; flex-shrink: 0; padding: 0 8px; gap: 8px; background-color: var(--bg-header); }
+.top-bar-left { display: flex; flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; min-width: 0; height: 100%; gap: 6px; }
+.top-bar-center { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; }
+.top-bar-right { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; flex-grow: 1; flex-basis: 0; min-width: 0; gap: 6px; }
+.brand-tile { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 5px; background-color: var(--accent); background-image: var(--accent-gradient); box-shadow: var(--shadow-1); }
+.brand-tile label { color: var(--text-on-accent); font-size: 12px; font-weight: 700; }
+.project-switcher { display: flex; flex-direction: row; align-items: center; flex-shrink: 1; min-width: 48px; max-width: 150px; height: 24px; padding: 0 8px; gap: 5px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); color: var(--text); font-size: 11px; font-weight: 600; pointer-events: auto; }
+.project-switcher > * { pointer-events: none; }
+.project-switcher:hover { background-color: var(--bg-raised-hover); }
+.project-switcher label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.project-switcher .switcher-chevron { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.72; }
+.command-trigger { display: flex; flex-direction: row; align-items: center; width: 176px; height: 24px; flex-shrink: 0; padding: 0 8px; gap: 6px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-inset); color: var(--text-2); font-size: 11px; pointer-events: auto; }
+.command-trigger > * { pointer-events: none; }
+.command-trigger:hover { background-color: var(--bg-hover); color: var(--text); }
+.command-trigger img { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.65; }
+.command-trigger-label { flex-grow: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.command-trigger .kbd-hint { padding: 1px 4px; border-radius: var(--r-xs); background-color: var(--bg-raised); color: var(--text-3); font-size: 9px; font-weight: 700; flex-shrink: 0; }
+.top-bar .icon-button { width: 24px; height: 24px; padding: 0; flex-shrink: 0; }
+.top-bar .icon-button img { width: 14px; height: 14px; }
+#top-bar .transport { position: relative; top: auto; right: auto; background-color: var(--bg-inset); box-shadow: none; pointer-events: auto; }
+.viewport-play-halo { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; box-shadow: inset 0 0 0 1px var(--accent-gold); }
 #editor-body { position: relative; display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
+#dock-shell { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 4px; background-color: var(--bg-window); }
 .modal-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background-color: rgba(6, 7, 10, 0.70); }
 .dialog { width: 440px; display: flex; flex-direction: column; padding: 15px; gap: 12px; background-color: var(--bg-panel); border-width: 0; border-radius: var(--r-xl); box-shadow: var(--shadow-3); }
 .dialog .panel-title { height: auto; padding: 0; background-color: transparent; font-size: 15px; line-height: 1.32; color: var(--text); }
@@ -604,14 +630,16 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 .dock-extension { position: absolute; display: flex; flex-direction: column; padding: 16px; gap: 8px; background-color: var(--bg-panel); border-radius: var(--r-lg); overflow: auto; font-size: 11px; pointer-events: auto; }
 .dock-extension-error { color: var(--danger); white-space: normal; }
 .dock-leaf { position: absolute; background-color: var(--bg-panel); border-width: 0; border-radius: var(--r-lg); overflow: hidden; pointer-events: none; }
-.dock-leaf-empty { position: absolute; left: 0; top: 26px; width: 100%; bottom: 0; align-content: center; text-align: center; overflow: hidden; white-space: nowrap; color: var(--text-3); font-size: 12px; }
+.dock-leaf-header { position: absolute; left: 0; top: 0; width: 100%; height: 28px; background-color: var(--bg-header); }
+.dock-leaf-empty { position: absolute; left: 0; top: 28px; width: 100%; bottom: 0; align-content: center; text-align: center; overflow: hidden; white-space: nowrap; color: var(--text-3); font-size: 12px; }
 .dock-tab { position: absolute; display: flex; flex-direction: row; align-items: center; background-color: var(--bg-header); color: var(--text-2); font-weight: 600; border-width: 0; border-radius: 6px 6px 0 0; pointer-events: auto; overflow: hidden; font-size: 11px; }
 .dock-tab > * { pointer-events: none; }
 .dock-tab:hover { background-color: var(--bg-hover); color: var(--text); }
 #dock-tabs.dragging .dock-tab:not(.active):not(.floating):hover, #dock-tabs.dragging-in .dock-tab:not(.active):not(.floating):hover { background-color: var(--bg-header); color: var(--text-2); }
 #dock-tabs.dragging-in .dock-tab:not(.active):not(.floating):active { background-color: var(--bg-hover); color: var(--text); }
 .dock-tab.active, .dock-tab.floating { background-color: var(--bg-panel); color: var(--text); }
-.dock-tab.active::before, .dock-tab.floating::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 2px; background-color: var(--accent); background-image: var(--accent-gradient-h); }
+.dock-tab-accent { position: absolute; left: 0; top: 0; width: 100%; height: 2px; background-color: var(--accent); background-image: var(--accent-gradient-h); }
+.dock-tab-accent.playing { background-color: var(--accent-gold); background-image: none; }
 .dock-tab > label { flex-grow: 1; min-width: 0; padding-left: 10px; padding-right: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dock-tab > label.compact { font-size: 10px; }
 .dock-tab.floating:hover { background-color: var(--bg-hover); }
@@ -654,8 +682,8 @@ input[type="checkbox"].flat-toggle:hover { background-color: var(--bg-raised-hov
 input[type="checkbox"].flat-toggle:active, input[type="checkbox"].flat-toggle:checked { background-color: var(--bg-selected); }
 input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cursor: default; }
 
-.menu-bar { display: flex; flex-direction: row; align-items: stretch; height: 40px; flex-shrink: 0; gap: 10px; background-color: var(--bg-header); }
-.menu-bar button { padding: 4px 11px 6px; border-radius: var(--r-sm); background-color: transparent; color: var(--text); font-size: 12px; }
+.menu-bar { display: flex; flex-direction: row; align-items: center; height: 36px; flex-shrink: 0; gap: 2px; background-color: var(--bg-header); }
+.menu-bar button { height: 24px; padding: 0 6px; border-radius: var(--r-sm); background-color: transparent; color: var(--text); font-size: 12px; }
 .menu-bar button:hover { background-color: var(--bg-hover); }
 .menu-bar.open button:hover, .menu-bar.quiet button:hover { background-color: transparent; }
 .editor-menu { min-width: 280px; padding: 4px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); font-size: 12px; }
@@ -668,7 +696,7 @@ input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cur
 .editor-menu .menu-command.current { background-color: var(--bg-selected); }
 .editor-menu .menu-command.current .menu-label { opacity: 1; }
 .menu-check { position: relative; width: 12px; height: 12px; flex-shrink: 0; }
-.menu-check-mark { position: absolute; top: 0; right: 0; width: 16px; height: 12px; }
+.menu-check-mark { position: absolute; left: 0; top: 0; width: 12px; height: 12px; align-content: center; text-align: center; font-size: 11px; line-height: 12px; color: var(--accent-cyan); font-weight: 700; }
 .menu-arrow { width: 12px; height: 12px; flex-shrink: 0; }
 .menu-label { flex-grow: 1; min-width: 0; white-space: nowrap; }
 .menu-shortcut { min-width: 5px; color: var(--text-2); white-space: nowrap; }

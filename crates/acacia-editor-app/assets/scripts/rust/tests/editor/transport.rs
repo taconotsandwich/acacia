@@ -92,12 +92,18 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
             acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
                 .unwrap()
         };
-        let view = rect("world-input");
+        let top_bar = rect("top-bar");
         let pill = rect("world-transport");
         assert_eq!((pill.width.get(), pill.height.get()), (66.0, 24.0));
-        assert_eq!(pill.x + 66.0, view.x + view.width.get() - 8.0);
-        assert_eq!(pill.y, view.y + 8.0);
+        let pill_cx = pill.x + pill.width.get() / 2.0;
+        let bar_cx = top_bar.x + top_bar.width.get() / 2.0;
+        assert!((pill_cx - bar_cx).abs() <= 1.0, "pill {pill_cx} vs top-bar {bar_cx}");
+        assert!(pill.y >= top_bar.y && pill.y + pill.height.get() <= top_bar.y + top_bar.height.get());
         assert!(document.element_handle("game-transport-play").is_some());
+        let halo = document.element_handle("viewport-play-halo").unwrap();
+        assert!(!acacia_ui_mount::presentation_visible(document, halo).unwrap());
+        let mode = document.element_handle("status-mode").unwrap();
+        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "EDIT");
     }
     assert_eq!(state(&app, entity, "world-transport-play"), (true, true, false));
     assert!(!state(&app, entity, "world-transport-stop").0);
@@ -116,11 +122,25 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     assert_eq!(state(&app, entity, "world-transport-stop"), (true, true, true));
     assert_eq!(state(&app, entity, "world-transport-pause"), (true, true, false));
     assert_eq!(state(&app, entity, "world-transport-step"), (true, false, false));
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let halo = document.element_handle("viewport-play-halo").unwrap();
+        assert!(acacia_ui_mount::presentation_visible(document, halo).unwrap());
+        let mode = document.element_handle("status-mode").unwrap();
+        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "PLAY");
+    }
 
     press(&mut app, entity, "world-transport-pause");
     assert_eq!(play_state(&thread), PlaySessionState::Paused);
     assert_eq!(state(&app, entity, "world-transport-pause"), (true, true, true));
     assert_eq!(state(&app, entity, "world-transport-step"), (true, true, false));
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let mode = document.element_handle("status-mode").unwrap();
+        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "PAUSED");
+    }
 
     let before = steps.load(Ordering::SeqCst);
     press(&mut app, entity, "world-transport-step");
@@ -131,6 +151,14 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     assert_eq!(play_state(&thread), PlaySessionState::Stopped);
     assert_eq!(state(&app, entity, "world-transport-play"), (true, true, false));
     assert!(!state(&app, entity, "world-transport-stop").0);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let halo = document.element_handle("viewport-play-halo").unwrap();
+        assert!(!acacia_ui_mount::presentation_visible(document, halo).unwrap());
+        let mode = document.element_handle("status-mode").unwrap();
+        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "EDIT");
+    }
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

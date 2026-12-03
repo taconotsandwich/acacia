@@ -182,7 +182,7 @@
   <div id="menu-row" class="menu-row" data-item-key="$key">
     <div class="menu-separator" data-bind-visible="$item.separator"></div>
     <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
-      <div class="menu-check"><img class="menu-check-mark" src="project://assets/ui/icons/menu-check.png" data-bind-visible="$item.checked"></div>
+      <div class="menu-check"><label class="menu-check-mark" data-bind-visible="$item.checked">✓</label></div>
       <label class="menu-label" data-bind-text="$item.label"></label>
       <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
     </button>

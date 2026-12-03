@@ -21,18 +21,67 @@ fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
                 .unwrap()
         };
         assert!(document.element_handle("project-name").is_none());
+        let top_bar = rect("top-bar");
+        assert_eq!(
+            (top_bar.x, top_bar.y, top_bar.width.get(), top_bar.height.get()),
+            (0.0, 0.0, 1280.0, 36.0)
+        );
         let file = rect("menu-file-open");
-        assert_eq!((file.x, file.y, file.height.get()), (0.0, 0.0, 40.0));
+        assert_eq!((file.y, file.height.get()), (6.0, 24.0));
         let edit = rect("menu-edit-open");
         assert_eq!(
             (edit.x, edit.y, edit.height.get()),
-            (file.x + file.width.get() + 10.0, 0.0, 40.0)
+            (file.x + file.width.get() + 2.0, 6.0, 24.0)
         );
         let dock = rect("dock-area");
-        assert_eq!((dock.y, dock.y + dock.height.get()), (40.0, 700.0));
+        assert_eq!(
+            (dock.x, dock.y, dock.width.get(), dock.y + dock.height.get()),
+            (4.0, 40.0, 1272.0, 694.0)
+        );
         let status = rect("status");
-        assert_eq!((status.y, status.height.get()), (700.0, 20.0));
+        assert_eq!((status.y, status.height.get()), (698.0, 22.0));
+        let mode = document.element_handle("status-mode").unwrap();
+        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "EDIT");
     }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn project_switcher_opens_menu_and_routes_return_to_launcher() {
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    let trigger = menus::point(&app, entity, "project-switcher", None);
+    click_at(&mut app, trigger);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let switcher = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("project-switcher").unwrap(),
+        )
+        .unwrap();
+        let menu = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("project-switcher-menu").unwrap(),
+        )
+        .unwrap();
+        let popup = document
+            .resolve(document.element_handle("project-switcher-menu").unwrap())
+            .unwrap();
+        assert!(document.view().is_open_popup(popup));
+        assert_eq!((menu.x, menu.y), (switcher.x, switcher.y + switcher.height.get()));
+    }
+    let back = menus::point(&app, entity, "project-switcher-menu", Some("return-to-launcher"));
+    click_at(&mut app, back);
+    let platform = app.world.resource::<acacia_editor_ui::platform::EditorPlatform>();
+    assert!(matches!(
+        platform.requests.as_slice(),
+        [acacia_editor_ui::platform::PlatformRequest::ReturnToLauncher]
+    ));
+    drop(platform);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

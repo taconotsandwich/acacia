@@ -152,6 +152,16 @@ fn update(world: &mut World) {
             PlatformRequest::BrowseProjectLocation => Some(projects::browse(world)),
             PlatformRequest::CreateProject(draft) => projects::create(world, &session, draft),
             PlatformRequest::OpenRecentProject(path) => projects::recent(world, &session, path),
+            PlatformRequest::ReturnToLauncher => {
+                spawn_launcher();
+                let update = transition(&session, |services| {
+                    services
+                        .documents()
+                        .borrow_mut()
+                        .begin(&mut services.session().borrow_mut(), DocumentIntent::Quit)
+                });
+                present_document_update(world, &session, update)
+            }
             PlatformRequest::MoveAsset(selection) => {
                 let dialog = rfd::AsyncFileDialog::new()
                     .set_directory(&selection.directory)
@@ -261,6 +271,26 @@ fn asset_source_entry(
 /// The console line written when the browser does not open a page.
 fn open_url_error(url: &str, error: impl std::fmt::Display) -> acacia_editor::state::ConsoleEntry {
     acacia_editor::state::ConsoleEntry::error(format!("Failed to open {url}: {error}"), "editor")
+}
+
+fn spawn_launcher() {
+    let Ok(exe) = std::env::current_exe() else {
+        tracing::warn!("could not resolve editor executable to launch the launcher");
+        return;
+    };
+    let Some(layout) = acacia_paths::install::InstallLayout::of_executable(&exe) else {
+        tracing::warn!("no install layout around {} to launch the launcher", exe.display());
+        return;
+    };
+    let launcher = layout.tool(acacia_paths::install::Tool::Launcher);
+    let mut command = std::process::Command::new(&launcher);
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    if let Err(error) = command.spawn() {
+        tracing::warn!(%error, path = %launcher.display(), "failed to launch launcher");
+    }
 }
 
 fn transition(

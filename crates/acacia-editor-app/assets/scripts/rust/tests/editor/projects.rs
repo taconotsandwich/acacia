@@ -36,7 +36,7 @@ fn the_scrim_cancels_the_panel_keeps_and_enter_creates() {
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert!(open(&app), "Escape keeps it");
     let scrim = asset_browser::rect(&app, entity, "new-project-backdrop", None);
-    assert_eq!(scrim.y, 40.0, "the scrim leaves the menu bar");
+    assert_eq!(scrim.y, 36.0, "the scrim leaves the top bar");
     click_at(&mut app, [scrim.x + 8.0, scrim.y + 8.0]);
     assert!(!open(&app), "a click on the scrim cancels");
     assert!(app.world.resource::<EditorPlatform>().requests.is_empty());

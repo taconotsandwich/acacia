@@ -269,8 +269,8 @@ impl GameView {
             let geometry = scale::geometry(&snapshot.presentation.game_view, snapshot.player_window_size, stage);
             let size = geometry.size.map(|value| value.round() / stage[2]);
             [
-                (stage[0] - size[0]) / 2.0 + geometry.pan[0] / stage[2],
-                (stage[1] - size[1]) / 2.0 + geometry.pan[1] / stage[2],
+                ((stage[0] - size[0]) / 2.0 + geometry.pan[0] / stage[2]).round(),
+                ((stage[1] - size[1]) / 2.0 + geometry.pan[1] / stage[2]).round(),
                 size[0],
                 size[1],
             ]

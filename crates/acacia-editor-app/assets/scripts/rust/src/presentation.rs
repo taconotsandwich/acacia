@@ -26,8 +26,25 @@ pub fn publish(commands: &mut UiPresentationCommands, document: UiDocumentInstan
     } else {
         format!("{label} | {detail}")
     };
+    let project_label = if snapshot.project_name.is_empty() {
+        "No Project"
+    } else {
+        snapshot.project_name.as_str()
+    };
+    let (mode_label, mode_class) = if play.paused {
+        ("PAUSED", "paused")
+    } else if play.playing {
+        ("PLAY", "playing")
+    } else {
+        ("EDIT", "edit")
+    };
+    let shortcut = if cfg!(target_os = "macos") { "⌘K" } else { "Ctrl+K" };
     for (name, value) in [
         ("selected-node", snapshot.selected_node_name.as_str()),
+        ("top-project-name", project_label),
+        ("command-palette-shortcut", shortcut),
+        ("status-mode", mode_label),
+        ("status-mode-class", mode_class),
         ("status-context", context.as_str()),
         ("status-play", if play.playing { play.label } else { "" }),
     ] {

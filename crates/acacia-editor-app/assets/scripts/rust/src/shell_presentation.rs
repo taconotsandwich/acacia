@@ -67,6 +67,8 @@ impl EditorShell {
             &self.elements,
             game_display_scale,
         );
+        let focused_panel = dock_frame.as_ref().and_then(|frame| self.panel_focus.panel(frame));
+        let playing = session.read().snapshot.play_session_state.is_active();
         if self.document == Some((document, generation))
             && self.revision == revision
             && self.ui_designer_generation == ui_designer_generation
@@ -77,7 +79,7 @@ impl EditorShell {
             && !changed
             && found.is_empty()
             && self.workflow == workflow
-            && self.dock.matches(dock_frame.as_ref())
+            && self.dock.matches(dock_frame.as_ref(), focused_panel, playing)
             && (self.presented || !settled)
         {
             // Profiler updates stream in on every tick while it records, and
@@ -238,10 +240,12 @@ impl EditorShell {
         let floating = dock_frame
             .as_ref()
             .is_some_and(|frame| matches!(frame.owner, acacia_editor::dock::controller::DockWindow::Floating(_)));
+        let switcher_menu = menus::model::switcher(&snapshot.snapshot);
         self.menus.publish(
             &mut commands,
             document,
             &menu_model,
+            &switcher_menu,
             !native_menus && !floating,
             text_focused,
             &mut self.collections,
@@ -370,6 +374,8 @@ impl EditorShell {
                 document,
                 generation,
                 frame,
+                focused,
+                snapshot.snapshot.play_session_state.is_active(),
                 &self.authoring.declarations.windows,
                 &self.elements,
                 &mut self.collections,

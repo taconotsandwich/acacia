@@ -61,20 +61,20 @@ pub const DROP_HIGHLIGHT: Rgba8 = Rgba8::new(0x8a, 0xb8, 0xec, 0xff);
 pub const PANEL_RADIUS: f32 = 8.0;
 pub const CONTROL_RADIUS: f32 = 4.0;
 
-pub const MENU_HEIGHT: f32 = 30.0;
+pub const MENU_HEIGHT: f32 = 36.0;
 /// Item-row heights inside dropdown menus and combo-box lists.
 pub const MENU_ROW_HEIGHT: f32 = 24.0;
 pub const COMBO_ROW_HEIGHT: f32 = 24.0;
 /// Shared height for the panel header strips (Assets / Game View / Log /
 /// Debugger / Tasks / Hierarchy / Profiler), so they line up across the dock.
 pub const TOOLBAR_HEIGHT: f32 = 26.0;
-pub const STATUS_HEIGHT: f32 = 20.0;
+pub const STATUS_HEIGHT: f32 = 22.0;
 pub const ROW_HEIGHT: f32 = 20.0;
 pub const FIELD_HEIGHT: f32 = 22.0;
 /// Inner horizontal text inset of flat text fields.
 pub const FIELD_PAD_H: f32 = 3.0;
 pub const ICON_BUTTON_SIZE: f32 = 24.0;
-pub const TAB_HEIGHT: f32 = 26.0;
+pub const TAB_HEIGHT: f32 = 28.0;
 pub const TAB_WIDTH: f32 = 120.0;
 pub const ICON_SIZE: f32 = 16.0;
 /// Compact glyph size for dense secondary icons: dropdown/disclosure chevrons,

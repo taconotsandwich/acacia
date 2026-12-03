@@ -13,6 +13,8 @@ use crate::{collection_elements::SetStyle, elements::Elements};
 pub struct DockView {
     document: Option<(UiDocumentInstanceId, u32)>,
     frame: Option<DockFrame>,
+    focused_panel: Option<String>,
+    playing: bool,
     items: crate::collection_elements::CollectionElements,
     gesture: PointerGesture,
     capture: Option<(UiElementId, u64)>,
@@ -81,8 +83,11 @@ impl DockView {
                 })
     }
 
-    pub fn matches(&self, frame: Option<&DockFrame>) -> bool {
-        self.frame.as_ref() == frame && self.dragging == self.panel_drag()
+    pub fn matches(&self, frame: Option<&DockFrame>, focused_panel: Option<&str>, playing: bool) -> bool {
+        self.frame.as_ref() == frame
+            && self.focused_panel.as_deref() == focused_panel
+            && self.playing == playing
+            && self.dragging == self.panel_drag()
     }
 
     fn panel_drag(&self) -> bool {
@@ -157,7 +162,7 @@ impl DockView {
             ("dock-close", Some(UiActionPayloadData::Command(_))) => {
                 event.item_text_key().map(|panel| DockAction::Toggle(panel.to_owned()))
             }
-            ("dock-reset", Some(UiActionPayloadData::Command(_))) => Some(DockAction::Reset),
+            ("dock-reset" | "top-layout-reset", Some(UiActionPayloadData::Command(_))) => Some(DockAction::Reset),
             ("dock-redock", Some(UiActionPayloadData::Command(_))) => {
                 self.frame.as_ref().and_then(|frame| match &frame.owner {
                     DockWindow::Floating(panel) => Some(DockAction::Redock(panel.clone())),
@@ -224,6 +229,8 @@ impl DockView {
         document: UiDocumentInstanceId,
         generation: u32,
         frame: &DockFrame,
+        focused_panel: Option<&str>,
+        playing: bool,
         windows: &[acacia_editor_host::managed_editor::presentation::RegisteredWindowView],
         elements: &Elements,
         collections: &mut UiCollectionRows,
@@ -274,41 +281,85 @@ impl DockView {
                     .request(commands, view, key, &index.to_string(), "dock-leaf", changed);
             }
         }
+        let active_focus = focused_panel.or_else(|| {
+            frame
+                .leaves
+                .iter()
+                .find(|leaf| leaf.selected_panel == "viewport")
+                .map(|leaf| leaf.selected_panel.as_str())
+        });
+        let accent_class = if playing { "playing" } else { "edit" };
         let mut tabs = Vec::new();
         for leaf in &frame.leaves {
-            // A floating window's one tab keeps Slint's fixed header width.
-            let width = if floating {
-                FLOATING_TAB_WIDTH
+            if floating {
+                for (index, tab) in leaf.tabs.iter().enumerate() {
+                    tabs.push(
+                        UiCollectionRow::new(&tab.panel_id)
+                            .text("title", &tab.title)
+                            .text("tooltip", tab_tooltip(&frame.owner, tab))
+                            .text("class", "floating")
+                            .text("size", "")
+                            .text("tab-accent", accent_class)
+                            .flag("focused", tab.active),
+                    );
+                    positions.insert(
+                        format!("tab:{}", tab.panel_id),
+                        [
+                            leaf.x + index as f32 * FLOATING_TAB_WIDTH,
+                            leaf.y,
+                            FLOATING_TAB_WIDTH,
+                            acacia_editor_theme::TAB_HEIGHT,
+                        ],
+                    );
+                }
+                continue;
+            }
+            const TAB_STRIP_INSET: f32 = 4.0;
+            const TAB_GAP: f32 = 2.0;
+            const TAB_TOP_GAP: f32 = 3.0;
+            let count = leaf.tabs.len().max(1);
+            let compact = (leaf.w / count as f32) < 88.0;
+            let char_w = if compact { 6.2 } else { 6.8 };
+            let ideals: Vec<f32> = leaf
+                .tabs
+                .iter()
+                .map(|tab| {
+                    let label = if compact { &tab.short_title } else { &tab.title };
+                    (label.chars().count() as f32 * char_w + 22.0).clamp(56.0, 160.0)
+                })
+                .collect();
+            let available = (leaf.w - TAB_STRIP_INSET * 2.0).max(0.0);
+            let gaps = TAB_GAP * leaf.tabs.len().saturating_sub(1) as f32;
+            let sum: f32 = ideals.iter().sum();
+            let scale = if available > gaps && sum > available - gaps && sum > 0.0 {
+                (available - gaps) / sum
             } else {
-                acacia_editor_theme::TAB_WIDTH.min((leaf.w / leaf.tabs.len().max(1) as f32).max(56.0))
+                1.0
             };
-            let compact = width < 88.0;
-            for (index, tab) in leaf.tabs.iter().enumerate() {
-                // A class binding wears one class: a floating window's one
-                // tab is always its active tab.
-                let class = if floating {
-                    "floating"
-                } else if tab.active {
-                    "active"
-                } else {
-                    ""
-                };
+            let mut cursor_x = leaf.x + TAB_STRIP_INSET;
+            let leaf_focused = active_focus == Some(leaf.selected_panel.as_str());
+            for (tab, ideal) in leaf.tabs.iter().zip(ideals) {
+                let width = if scale < 1.0 { (ideal * scale).max(24.0) } else { ideal };
+                let class = if tab.active { "active" } else { "" };
                 tabs.push(
                     UiCollectionRow::new(&tab.panel_id)
                         .text("title", if compact { &tab.short_title } else { &tab.title })
                         .text("tooltip", tab_tooltip(&frame.owner, tab))
                         .text("class", class)
-                        .text("size", if compact { "compact" } else { "" }),
+                        .text("size", if compact { "compact" } else { "" })
+                        .text("tab-accent", accent_class)
+                        .flag("focused", tab.active && leaf_focused),
                 );
                 positions.insert(
                     format!("tab:{}", tab.panel_id),
                     [
-                        leaf.x + index as f32 * width,
-                        leaf.y,
+                        cursor_x,
+                        leaf.y + TAB_TOP_GAP,
                         width,
-                        acacia_editor_theme::TAB_HEIGHT,
+                        (acacia_editor_theme::TAB_HEIGHT - TAB_TOP_GAP).max(1.0),
                     ],
                 );
+                cursor_x += width + TAB_GAP;
             }
         }
         let changed = collections.publish(commands, document, "dock-tabs", tabs);
@@ -427,6 +478,8 @@ impl DockView {
                 crate::presentation::text(commands, document, "dock-avatar-title", &avatar.title);
             }
         }
+        self.focused_panel = focused_panel.map(str::to_owned);
+        self.playing = playing;
         self.frame = Some(frame.clone());
     }
 }
