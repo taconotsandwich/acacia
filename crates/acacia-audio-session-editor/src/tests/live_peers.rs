@@ -47,6 +47,35 @@ fn a_peer_silent_for_too_long_is_left_and_tried_again() {
     assert!(gave_up, "Leaving the peer was reported");
 }
 
+/// A peer that never finishes the handshake stalls at `stall_after`, well
+/// before it is given up on.
+#[test]
+fn a_peer_silent_through_the_handshake_stalls_before_it_is_left() {
+    let mut peer = SilentPeer::new();
+    let mut client = LiveClient::connect(
+        endpoint(peer.address()),
+        token(),
+        LiveOptions {
+            give_up_after: Duration::from_secs(1),
+            ..quick()
+        },
+    )
+    .unwrap();
+
+    let mut stalled = false;
+    acacia_benchmark_support::wait_until("The peer was never left", Some(PATIENCE), || {
+        peer.accept();
+        client.update();
+        match client.status() {
+            LiveStatus::Stalled { .. } => stalled = true,
+            LiveStatus::Waiting { reason: Some(_) } => return Some(()),
+            _ => {}
+        }
+        None
+    });
+    assert!(stalled, "The silence was not reported as a stall");
+}
+
 enum HandshakePeer {
     Raw(Vec<u8>),
     AfterHello(Vec<u8>),

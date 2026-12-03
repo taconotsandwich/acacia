@@ -121,7 +121,8 @@ Package: `acacia-audio`. Zone: tooling.
   `src/tests/catalog.rs`, `src/tests/output.rs`, `src/tests/play.rs`
   (`runtime`; the capture host), `src/tests/live.rs` and
   `src/tests/live_peers.rs` (`LiveClient` against a `RemoteInspectionServer`
-  and misbehaving peers).
+  and misbehaving peers), `src/tests/live_transport.rs` (`LiveClient` over an
+  `InspectionTransport`) and `src/tests/live_link.rs` (`LiveLink`).
 - `src/tests/editor.rs` is the crate-level `tests` module: `Editor`, a
   `LinkedEditorSession` of the tests' declarations on a temporary project,
   over a host that answers the routes a test hands it and plays back its

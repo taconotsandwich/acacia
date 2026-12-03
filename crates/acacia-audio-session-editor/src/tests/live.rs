@@ -16,8 +16,12 @@ use acacia_inspection::{
 
 use super::*;
 
+#[path = "live_link.rs"]
+mod link;
 #[path = "live_peers.rs"]
 mod peers;
+#[path = "live_transport.rs"]
+mod transport;
 
 const TOKEN_HEX: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const OTHER_TOKEN_HEX: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
@@ -69,6 +73,20 @@ impl Audio {
 
     fn master_volume(&self) -> f32 {
         self.app.world.resource::<AudioState>().master_volume()
+    }
+
+    /// What `"acacia.audio"` captures of this audio now.
+    fn record(&self) -> acacia_inspection::InspectionRecord {
+        let (runtime, snapshot) = acacia_audio::capture_audio_inspection(&self.app.world).unwrap();
+        acacia_inspection::InspectionRecord {
+            identity: acacia_inspection::InspectionIdentity {
+                entity: uuid::Uuid::nil(),
+                graph_revision: None,
+                execution: Some(runtime),
+                source_node: None,
+            },
+            payload: snapshot.to_json().unwrap(),
+        }
     }
 
     fn poll(&mut self, server: &RemoteInspectionServer) -> usize {
