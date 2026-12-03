@@ -80,9 +80,11 @@ returns the first value below `t` 0.5 and the second from there.
 
 ## Testing
 
-- `src/tests/mod.rs`: shapes and defaults, promotions and bounds,
-  validity, exact endpoints, linear-light color, shortest-arc slerp,
-  stepping on mismatch and JSON round trips of every shape.
+- `src/tests/mod.rs`: shapes and defaults, shape and unit names,
+  promotions and bounds, the `as_*` accessors of every shape, validity
+  through lists and at the quaternion length threshold, exact endpoints,
+  linear-light color, shortest-arc slerp, stepping on mismatch and JSON
+  round trips of every shape.
 - `breadth.acacia-value`.
 
 ## Entry points
