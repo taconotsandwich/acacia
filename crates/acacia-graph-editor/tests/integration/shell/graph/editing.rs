@@ -146,7 +146,7 @@ fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
             .clone()
     };
     assert!(selection(&thread).is_empty());
-    assert_eq!(border(&app), ("Px(1.0)".into(), [0x34; 3]));
+    assert_eq!(border(&app), ("Px(1.0)".into(), [0; 3]));
     let original = rect(&app, entity, node);
     let start = [original[0] + 40.0, original[1] + 12.0];
     let end = [start[0] + 38.0, start[1] + 53.0];
@@ -155,11 +155,11 @@ fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     run_until_idle(&mut app);
     assert!(selection(&thread).is_empty(), "a drag selects on release");
-    assert_eq!(border(&app), ("Px(2.0)".into(), [0xff; 3]));
+    assert_eq!(border(&app), ("Px(2.0)".into(), [0x8a, 0xb8, 0xec]));
     pointer_frame(&mut app, end, false);
     run_until_idle(&mut app);
     assert!(!selection(&thread).is_empty());
-    assert_eq!(border(&app), ("Px(2.0)".into(), [0xff; 3]));
+    assert_eq!(border(&app), ("Px(2.0)".into(), [0x6e, 0x94, 0xcc]));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
