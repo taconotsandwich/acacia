@@ -52,3 +52,5 @@ fn queued_write_retains_a_released_store_buffer_until_submission() {
     assert!(batch.submit(&gpu).unwrap());
     gpu.poll_wait().unwrap();
 }
+
+mod pending;
