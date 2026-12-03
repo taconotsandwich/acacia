@@ -406,10 +406,11 @@ fn a_panel_window_heads_its_panel_with_one_wide_tab_and_the_dock_back_button() {
     let tab = rect(document.collection_item_handle(tabs, &key, "dock-tab").unwrap());
     let redock = rect(document.element_handle("dock-redock").unwrap());
     assert_eq!(tab[2], 180.0);
-    // The one tab is the window's active tab, in Slint's header fill.
+    // The one tab is the window's active tab, in the panel surface fill.
     let held = document.collection_item_handle(tabs, &key, "dock-tab").unwrap();
     let fill = document.style(document.resolve(held).unwrap()).background_color;
-    assert!((fill.r - 17.0 / 255.0).abs() < 0.002, "{}", fill.r * 255.0);
+    let panel_r = f32::from(acacia_editor_theme::PANEL_BG.red) / 255.0;
+    assert!((fill.r - panel_r).abs() < 0.002, "{}", fill.r * 255.0);
     assert_eq!(
         [redock[0] - tab[0], redock[1] - tab[1], redock[2], redock[3]],
         [148.0, 0.0, 28.0, 24.0]
