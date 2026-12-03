@@ -214,3 +214,7 @@ impl From<ComputePipeline> for acacia_rhi::ComputePipelineHandle {
         value.raw()
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/api/pipeline.rs"]
+mod tests;
