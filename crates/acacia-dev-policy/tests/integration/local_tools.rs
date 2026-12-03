@@ -49,6 +49,10 @@ impl Fixture {
                 "valgrind-1.0.0/configure",
             ],
         );
+        fixture.archive(
+            "mold-1.0.0-x86_64-linux.tar.gz",
+            &["mold-1.0.0-x86_64-linux/bin/ld.mold"],
+        );
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
@@ -60,6 +64,8 @@ impl Fixture {
              jq = \"1.0.0\"\n\
              jq-linux-amd64-sha256 = \"{}\"\n\
              jq-windows-amd64-sha256 = \"{}\"\n\
+             mold = \"1.0.0\"\n\
+             mold-linux-x64-sha256 = \"{}\"\n\
              node = \"1.0.0\"\n\
              node-linux-x64-sha256 = \"{}\"\n\
              node-win-x64-sha256 = \"{}\"\n\
@@ -71,6 +77,7 @@ impl Fixture {
             sha256("chrome-win64.zip"),
             sha256("jq-linux-amd64"),
             sha256("jq-windows-amd64.exe"),
+            sha256("mold-1.0.0-x86_64-linux.tar.gz"),
             sha256("node-v1.0.0-linux-x64.tar.gz"),
             sha256("node-v1.0.0-win-x64.zip"),
             sha256("jq-linux-amd64"),
@@ -173,22 +180,23 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
     for (host, files, receipt) in [
         (
             "linux-x64",
-            [
+            &[
                 "dotnet/1.0.0/dotnet",
                 "chrome-for-testing/1.0.0/chrome",
                 "node/1.0.0/bin/node",
+                "mold/1.0.0/bin/ld.mold",
                 "jq/1.0.0/jq",
-            ],
+            ] as &[&str],
             "jq 1.0.0\nlinux-amd64\nSHA256=",
         ),
         (
             "win-x64",
-            [
+            &[
                 "dotnet/1.0.0/dotnet.exe",
                 "chrome-for-testing/1.0.0/chrome.exe",
                 "node/1.0.0/node.exe",
                 "jq/1.0.0/jq.exe",
-            ],
+            ] as &[&str],
             "jq 1.0.0\nwindows-amd64\nSHA256=",
         ),
     ] {

@@ -67,7 +67,7 @@ default:
 
 # Check tiers, actions, complexity, toolchain, bindgen or external-texture; defaults to fast checks.
 [group("quality")]
-check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "pkgconf" "ffmpeg" "valgrind")
+check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind")
     #!/usr/bin/env bash
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} check "$0" "$@"; done
@@ -97,7 +97,7 @@ check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq"
 
 # Preview fast checks; optionally select tiers (any any-dev-only-host dev-only-host host macos linux web no-std).
 [group("quality")]
-plan *args: (local-ready "jq")
+plan *args: (local-ready "jq" "mold")
     #!/usr/bin/env bash
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} plan "$0" "$@"; done
