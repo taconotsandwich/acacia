@@ -328,3 +328,7 @@ fn run(output: PreviewOutput, inbox: &mpsc::Receiver<Command>, status: &Mutex<St
         publish(status, engine.status());
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/preview/graph.rs"]
+mod tests;

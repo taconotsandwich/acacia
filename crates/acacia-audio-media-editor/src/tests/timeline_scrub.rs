@@ -55,3 +55,18 @@ fn a_failed_scrub_post_leaves_no_pending_work() {
     assert_eq!(status.grains, 0);
     assert!(status.is_idle(), "{status:?}");
 }
+
+#[test]
+fn a_grain_that_has_not_sounded_yet_waits_for_its_stream() {
+    let project = tempfile::tempdir().unwrap();
+    let file = super::super::grain_workload::prepare(project.path());
+    let mut sound = OpenSound::open(&file, PreviewOutput::Manual).unwrap();
+    sound.play(4.5).unwrap();
+
+    // Looked after before the stream has supplied a sample: it holds on.
+    assert!(sound.advance());
+    for _ in 0..10 {
+        sound.render(480);
+    }
+    assert!(!sound.voice_ended(), "the grain let go before it sounded");
+}

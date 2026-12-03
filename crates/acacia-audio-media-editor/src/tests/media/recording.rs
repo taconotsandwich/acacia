@@ -12,7 +12,7 @@ use tempfile::TempDir;
 
 use super::rig::{RecordingCommand, RecordingRig, RunningTake, TakePlan, spawn_recording};
 use super::take::{FinishedTake, take_name};
-use super::{RecordingForm, RecordingStatus, lines};
+use super::{RecordingForm, RecordingStatus, RecordingWindow, lines};
 use crate::media::worker::Rig;
 
 use acacia_audio_session_editor::output::PreviewOutput;
@@ -605,6 +605,30 @@ fn the_rigs_own_thread_runs_an_export_through() {
     assert_eq!(status.buses, [MASTER_BUS, "Music", "Quiet"]);
     assert_eq!(status.finished.unwrap().frames, 240_000);
     assert_eq!(Wave::read(&plan.file).rate, RATE);
+}
+
+#[test]
+fn a_window_command_takes_the_last_note_away_and_reaches_the_rig() {
+    let mut window = RecordingWindow {
+        worker: Some(spawn_recording(Arc::new(AtomicBool::new(false))).unwrap()),
+        note: "Choose a clip first.".to_owned(),
+        ..RecordingWindow::default()
+    };
+    window.send(RecordingCommand::Refresh { mixer: mixer(RATE) });
+    assert_eq!(window.note, "");
+    let buses = acacia_benchmark_support::wait_until("the rig never read the mixer", None, || {
+        let buses = window.status().buses;
+        buses.iter().any(|bus| bus == "Music").then_some(buses)
+    });
+    assert_eq!(buses, [MASTER_BUS, "Music", "Quiet"]);
+
+    // A window whose rig is gone still takes the note away.
+    let mut closed = RecordingWindow {
+        note: "Choose a clip first.".to_owned(),
+        ..RecordingWindow::default()
+    };
+    closed.send(RecordingCommand::Stop);
+    assert_eq!(closed.note, "");
 }
 
 const RECORDING_FINALIZATION_PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);

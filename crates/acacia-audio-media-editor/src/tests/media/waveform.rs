@@ -128,6 +128,26 @@ fn a_long_clip_keeps_its_peaks_as_its_buckets_grow() {
 }
 
 #[test]
+fn growing_buckets_keep_each_channels_own_peaks() {
+    // Only the right channel sounds, and only in the second bucket, which the
+    // first merge folds into the first.
+    let frames = MAX_BUCKETS * 64 + 1;
+    let mut peaks = Peaks::new(48_000, 2);
+    let mut frame = 0;
+    while frame < frames {
+        let piece: Vec<f32> = (frame..(frame + 64).min(frames))
+            .flat_map(|at| [0.0, if (64..128).contains(&at) { 0.75 } else { 0.0 }])
+            .collect();
+        peaks.add(&piece);
+        frame += 64;
+    }
+    assert_eq!(peaks.bucket_frames, 128);
+    assert_eq!(peaks.view(0, 0..128, 1), [[0.0, 0.0]]);
+    assert_eq!(peaks.view(1, 0..128, 1), [[0.0, 0.75]]);
+    assert_eq!(peaks.view(1, 128..256, 1), [[0.0, 0.0]]);
+}
+
+#[test]
 fn a_view_past_the_end_reads_as_silence() {
     let peaks = decoded(1, &pcm(64));
     let columns = peaks.view(0, 0..128, 2);
@@ -347,6 +367,35 @@ fn zooming_and_scrolling_stay_inside_the_clip() {
     let (_, mut tiny) = stereo_view(10);
     tiny.zoom_in();
     assert_eq!(tiny.shown(), 0..10, "A clip shorter than that shows whole");
+}
+
+#[test]
+fn new_peaks_of_the_same_shape_keep_the_view_and_another_shape_shows_whole() {
+    let (peaks, mut view) = stereo_view(64_000);
+    view.zoom_in();
+    view.next_channel();
+    let kept = view.clone();
+
+    // Reimported with the same length and channels: where the author looked stays.
+    let (same, _) = stereo_view(64_000);
+    view.follow(&same);
+    assert_eq!(view, kept);
+    view.follow(&peaks);
+    assert_eq!(view, kept);
+
+    // Fewer channels, same length.
+    let mut mono = Peaks::new(48_000, 1);
+    mono.add(&vec![0.0; 64_000]);
+    view.follow(&mono);
+    assert_eq!(view, WaveformView::of(&mono));
+    assert_eq!(view.channels_shown(), 0..1);
+
+    // Another length, same channels.
+    view = kept.clone();
+    let (longer, _) = stereo_view(96_000);
+    view.follow(&longer);
+    assert_eq!(view.shown(), 0..96_000);
+    assert_eq!(view.channels_shown(), 0..2);
 }
 
 #[test]

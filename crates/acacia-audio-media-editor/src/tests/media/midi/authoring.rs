@@ -4,6 +4,7 @@ use acacia_audio::MidiSampleLoop;
 use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 
 use super::super::Keyboard;
+use super::super::document::MIDI_SAMPLER_DATA_TYPE;
 use super::super::panel::parse_edit;
 use super::{
     super::document::channels_text, super::document::definition_diagnostics, super::document::loop_text,
@@ -12,7 +13,8 @@ use super::{
     super::document::range_text, super::document::sampler_template,
 };
 use super::{CONTROL, NOTE_OFF, NOTE_ON, PEDAL, PROGRAM};
-use acacia_audio_session_editor::document::parse_document;
+use acacia_audio_session_editor::document::{DocumentCheck, PanelRegistration, parse_document};
+use acacia_editor_protocol::EditorRegistry;
 
 #[test]
 fn the_check_holds_a_document_to_the_runtimes_rules() {
@@ -175,4 +177,24 @@ fn the_keyboard_builds_what_its_fields_say() {
     assert!(keyboard.note_on().unwrap_err().contains("'128'"));
     keyboard.seconds = "-1".to_owned();
     assert!(keyboard.seconds().unwrap_err().contains("'-1'"));
+}
+
+#[test]
+fn the_crate_registers_the_sampler_panel_and_its_check() {
+    let mut registry = EditorRegistry::default();
+    crate::register(&mut registry);
+
+    let panels: Vec<_> = registry
+        .entries::<PanelRegistration>()
+        .iter()
+        .map(|panel| (panel.id, panel.data_type))
+        .collect();
+    assert_eq!(panels, [("acacia-audio.media.midi-sampler", MIDI_SAMPLER_DATA_TYPE)]);
+
+    let checks = registry.entries::<DocumentCheck>();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0].data_type, MIDI_SAMPLER_DATA_TYPE);
+    // The check registered is the sampler's: it refuses what is no sampler.
+    let findings = (checks[0].check)("type = \"acacia.audio.midisampler\"\nname = 3\n");
+    assert!(findings.iter().any(|finding| finding.is_error()), "{findings:?}");
 }
