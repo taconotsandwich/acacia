@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 
 use acacia_editor_protocol::{
     EditorHostValue,
-    routes::{LiveArguments, RouteKind, api, job_finished_value, job_start_value, route_spec, validate_live_arguments},
+    routes::{
+        LiveArguments, RouteKind, TimelineScrubAction, api, job_finished_value, job_start_value, route_spec,
+        validate_live_arguments,
+    },
 };
 
 #[test]
@@ -49,6 +52,50 @@ fn live_render_dimensions_are_an_all_or_none_pair() {
                 height: Some(360)
             }
         ));
+    }
+}
+
+#[test]
+fn a_live_render_without_dimensions_keeps_the_panel_size() {
+    crate::initialize_editor_registry();
+    let none = BTreeMap::new();
+    assert_eq!(
+        validate_live_arguments(route_spec(api::VIEWPORT_RENDER_FRAME).unwrap(), &none).unwrap(),
+        LiveArguments::ViewportRenderFrame {
+            width: None,
+            height: None
+        }
+    );
+    assert_eq!(
+        validate_live_arguments(route_spec(api::GAME_VIEW_RENDER_FRAME).unwrap(), &none).unwrap(),
+        LiveArguments::GameViewRenderFrame {
+            width: None,
+            height: None
+        }
+    );
+}
+
+#[test]
+fn a_timeline_scrub_time_is_finite_and_non_negative() {
+    crate::initialize_editor_registry();
+    let spec = route_spec(api::LIVE_TIMELINE_SCRUB).unwrap();
+    let scrub = |time: f64| {
+        let arguments = BTreeMap::from([
+            ("action".to_string(), EditorHostValue::from("begin")),
+            ("time".to_string(), EditorHostValue::F64(time)),
+        ]);
+        validate_live_arguments(spec, &arguments)
+    };
+    assert_eq!(
+        scrub(2.5).unwrap(),
+        LiveArguments::TimelineScrub(TimelineScrubAction::Begin { time: 2.5 })
+    );
+    assert_eq!(
+        scrub(0.0).unwrap(),
+        LiveArguments::TimelineScrub(TimelineScrubAction::Begin { time: 0.0 })
+    );
+    for time in [-1.0, f64::from(f32::MAX) * 2.0, f64::INFINITY, f64::NAN] {
+        assert!(scrub(time).unwrap_err().contains("finite non-negative"), "{time}");
     }
 }
 

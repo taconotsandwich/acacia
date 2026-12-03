@@ -96,3 +96,19 @@ fn non_finite_numbers_are_not_serialized_as_json_null() {
         assert!(encode_response(&response).is_err());
     }
 }
+
+#[test]
+fn each_accessor_reads_only_the_values_it_can_represent() {
+    assert_eq!(EditorHostValue::Bool(false).as_bool(), Some(false));
+    assert_eq!(EditorHostValue::U64(1).as_bool(), None);
+    assert_eq!(EditorHostValue::from("true").as_bool(), None);
+    assert_eq!(EditorHostValue::I64(-5).as_i64(), Some(-5));
+    assert_eq!(EditorHostValue::U64(7).as_i64(), Some(7));
+    assert_eq!(EditorHostValue::U64(u64::MAX).as_i64(), None, "past i64::MAX");
+    assert_eq!(EditorHostValue::F64(2.0).as_i64(), None);
+    assert_eq!(EditorHostValue::I64(5).as_u64(), Some(5));
+    assert_eq!(EditorHostValue::I64(-5).as_u64(), None);
+    assert_eq!(EditorHostValue::U64(7).as_f64(), Some(7.0));
+    assert_eq!(EditorHostValue::from("text").as_str(), Some("text"));
+    assert_eq!(EditorHostValue::Null.as_str(), None);
+}
