@@ -1,0 +1,85 @@
+# acacia-rendering2d-editor
+
+The 2D rendering package's editor side: what `acacia-rendering2d` adds to
+the editor, its World View and a Play session, registered as providers so
+the editor crates never name 2D rendering.
+
+Package: `acacia-rendering2d`. Zone: tooling.
+
+## Responsibilities
+
+- Composes a 2D node's world transform with the runtime's own transform
+  math, so the editor reports what the game computes (`host`).
+- Describes the active `Camera2D` on the Game View's status line during
+  Play (`runtime`).
+- Adds to the World View (`world-view`): the sprite plugins and feature
+  constructors, the world-sprite and `Camera2D` layer features, the
+  editor's 2D camera, sprite and world-space canvas picking, sprite
+  loading and counters, and the composition the project's player draws
+  with.
+- Binds a 2D camera's projection for the tween preview (`tweening`).
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs` | `register`, which adds each enabled provider |
+| `world_transform`, `camera_status`, `tween_preview` | The transform, status line and tween providers |
+| `src/world_view/stages.rs` | App stages, pipeline features and the renderer stage |
+| `src/world_view/composition.rs` | Where the 2D layer draws, as the project's player draws it |
+| `src/world_view/view.rs` | The editor's 2D camera |
+| `src/world_view/picking.rs`, `src/world_view/geometry.rs` | Sprite and canvas picking; quad hit tests |
+| `src/world_view/assets.rs`, `src/world_view/stats.rs` | Sprite loading status; sprite counters |
+
+## Key types
+
+- None public: every item is a provider constant added through
+  `register`, such as `WorldTransform2DProvider`, `CameraDescriber`,
+  `WorldView2dProvider`, `WorldViewAppStage` and
+  `WorldViewExtensionProvider` values.
+
+## Invariants and decisions
+
+1. The World View composes the 2D layer as the project's player does,
+   read from its manifest: a 2D-only project without `acacia-post` draws
+   its 2D cameras directly; with it and without 2D lighting the layer
+   draws into `hdr` before the tone map; any other project, or one with
+   an unreadable manifest, draws it over the tone-mapped image.
+2. Picking orders sprites by `sprite_sort_key`, the key the 2D pass
+   draws by, and skips sprites that are hidden or not loaded, so what
+   is invisible never picks. With `animation2d` an `Animator2D` frame
+   overrides the authored sprite, as in rendering.
+3. The editor's 2D camera starts from the `Camera2D` a player would
+   draw through, ignoring its own, and falls back to zoom 1 without
+   one.
+4. Applying an authored renderer applies its sort settings
+   (`apply_sort_settings`); when a 2D-only project's cameras draw
+   directly, they also draw with the pipeline merged from it.
+
+## Dependencies
+
+- `acacia-editor-protocol` and `acacia-ecs`; with `host`
+  `acacia-editor` and `acacia-node`; with `world-view` also
+  `acacia-editor-host`, `acacia-render2d`, `acacia-render`
+  (`immediate`), `acacia-app`, `acacia-gpu`, `acacia-loader`,
+  `acacia-project`, `acacia-core`; with `runtime`
+  `acacia-editor-runtime`; with `tweening` `acacia-tween` and
+  `acacia-tweening-editor`; with `animation2d` `acacia-animation2d`.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
+  `acacia-play-child`, `acacia-acceptance`.
+
+## Features
+
+- `host`, `world-view`, `runtime`, `tweening`, `animation2d`, as above.
+
+## Testing
+
+- `src/tests/`: world transforms, inspector sections, World View stages
+  and quad geometry. `tests/integration/` (`runtime`): `camera_status`.
+- Steps: `breadth.acacia-rendering2d-editor`, with `runtime`, `host`,
+  `world-view` and `tweening`.
+
+## Entry points
+
+- `register`, called by the editor app, the editor CLI and the play
+  child through their `package_editors.rs`, and by `acacia-acceptance`.

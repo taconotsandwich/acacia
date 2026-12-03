@@ -1,0 +1,116 @@
+# acacia-gizmos
+
+Immediate, timed and retained 2D and 3D gizmos tessellated on the CPU
+into GPU-ready primitive records, the binary command stream scripts
+submit, and the editor's transform manipulator and handles.
+
+Package: `acacia-rendering`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the drawing API (`Gizmos2D`, `Gizmos3D`), per-group configuration
+  (`GizmoConfigStore`), retained geometry and its components
+  (`GizmoAsset2D`, `GizmoAsset3D`, `GizmoRenderer2D`, `GizmoRenderer3D`),
+  and the per-frame collection (`GizmoRenderFrame`).
+- Owns the `AGZM` command stream codec that the C# API encodes and
+  `acacia-gizmos-ffi` submits.
+- Owns the editor manipulation math: the transform gizmo, immediate-mode
+  handles, hit tests and mouse projection.
+- Draws nothing on the GPU: the `immediate` feature of `acacia-render`
+  reads `GizmoRenderFrame` and draws it.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `gizmos2d`, `gizmos3d` | The `Gizmos2D` and `Gizmos3D` resources, their drawing methods and the RAII `GizmoScope2D` and `GizmoScope3D` |
+| `recorder` | `GizmoRecorder`, shared by both: style and matrix stacks, immediate batches by group, timed buckets |
+| `tessellate` | Lines, arcs, shapes, volumes and meshes turned into segments, triangles and markers |
+| `stream` | The GPU records `GizmoSegment`, `GizmoTriangle`, `GizmoMarker`, deferred `GizmoIconDraw` and `GizmoTextLabel`, `GizmoPrimitiveBatch`, `GizmoRenderFrame`, and the packed style flag word (`pack_style_flags` and the `unpack_*` functions) |
+| `style`, `config` | `GizmoStyle`, `GizmoDepthMode`, line style, cap, join, marker shape, `GizmoGroup`; `GizmoConfigStore` and `GizmoGroupConfig` |
+| `asset` | Retained pre-tessellated `GizmoAsset2D` and `GizmoAsset3D` and the components that place them on an entity |
+| `codec` | `GizmoCommandEncoder`, `GizmoOpcode`, `GizmoCodecError`; `src/codec/decoder.rs` holds `GizmoCommandDecoder` |
+| `transform_gizmo`, `handles`, `math` | `TransformGizmoState`, its draw and hit-test functions and `GizmoCameraView`; `Handles2D`, `Handles3D`, `HandleState`; axis hit tests and mouse-to-axis or plane projection |
+| `plugin` | `GizmosPlugin` and the `COLLECT_GIZMOS_SET` and `ADVANCE_GIZMOS_SET` system sets |
+
+## Key types
+
+- `Gizmos3D` and `Gizmos2D`: world resources a system draws into. A call
+  takes the current style and matrix of the recorder; a style with a
+  duration goes into a timed bucket, otherwise into the immediate batch
+  of its `GizmoGroup`.
+- `GizmoPrimitiveBatch`: tessellated records. `extend_filtered` applies a
+  `GizmoBatchTransform` (matrix, tint, width scale, group opacity and
+  depth override, layer mask) while copying, so retained assets and
+  configuration are applied at collection, not at draw time.
+- `GizmoRenderFrame`: one 2D and one 3D batch, rebuilt every frame.
+- `GizmoCommandDecoder`: replays a stream onto `Gizmos2D` or `Gizmos3D`
+  through the same drawing methods Rust callers use.
+
+## Flow
+
+1. Systems, scripts (through `acacia-gizmos-ffi`) and editor tools draw
+   into `Gizmos2D` and `Gizmos3D` during the frame.
+2. `PreRender`, after `PropagateTransforms`: `collect_gizmos_system`
+   (`COLLECT_GIZMOS_SET`) clears `GizmoRenderFrame`, then, if gizmos are
+   enabled, collects both resources and every active `GizmoRenderer2D`
+   and `GizmoRenderer3D` at its global transform, filtered by
+   `GizmoConfigStore`.
+3. Render: `acacia-render` draws the frame's segments, triangles and
+   markers per camera, by layer mask and depth mode.
+4. `PostRender`: `advance_gizmos_system` (`ADVANCE_GIZMOS_SET`) clears
+   immediate batches, counts timed buckets down by `Time::delta_secs`
+   and drops expired ones, and clears the frame.
+
+## Invariants and decisions
+
+1. `GizmoSegment` (64 bytes), `GizmoTriangle` (80) and `GizmoMarker`
+   (48) are `Pod` records laid out like the instance inputs of
+   `shaders/debug/gizmo_line.wgsl`, `gizmo_solid.wgsl` and
+   `gizmo_marker.wgsl`; `pod_gpu_record_sizes_match_shader_layout` pins
+   the sizes. Style travels in one `u32`: depth tag, line style, cap,
+   join, the 2D bit and the occluded alpha.
+2. The stream is versioned (`GIZMO_STREAM_MAGIC`,
+   `GIZMO_STREAM_VERSION`) and mirrored by
+   `dotnet/Acacia/Engine/Gizmos/GizmoCommandWriter.cs`. The decoder
+   rejects a wrong dimension, non-finite floats, unknown tags, more than
+   `MAX_COMMAND_ELEMENTS` elements and stacks deeper than
+   `MAX_STACK_DEPTH`; a stream that ends with open scopes pops them and
+   fails with `UnbalancedStack`.
+3. The base style and identity matrix are never popped, so scopes can
+   only restore what they pushed.
+4. `GizmosPlugin` is idempotent and, with `server`, installs nothing.
+5. The crate forbids `unsafe` code.
+
+## Dependencies
+
+- `acacia-core` (colors, bounds, poses, `GizmoTool`, `TransformSpace`),
+  `acacia-ecs`, `acacia-app`; `bytemuck`, `glam`, `serde`.
+- Dependents: `acacia-render` (`immediate`), `acacia-gizmos-ffi`,
+  `acacia-runtime`, `acacia` (re-exports it as `gizmos`),
+  `acacia-rendering-editor`, `acacia-editor-host`,
+  `acacia-navigation-core-editor`, `acacia-terrain`,
+  `acacia-rendering3d-shader-aot`, `acacia-acceptance`.
+
+## Features
+
+- `dimension-2d` and `dimension-3d`: collect `GizmoRenderer2D` and
+  `GizmoRenderer3D` components; `acacia-runtime` and `acacia` forward
+  their dimension features.
+- `server`: `GizmosPlugin` does nothing; forwarded by `acacia-render`
+  and `acacia-runtime`.
+
+## Testing
+
+- `src/tests/` mirrors the modules: codec round trips and rejection,
+  record sizes and flag packing, scopes, timed expiry, group filtering,
+  retained assets, the plugin, projection and hit tests, the transform
+  gizmo and handles.
+- Steps: `breadth.acacia-gizmos`.
+
+## Entry points
+
+- `GizmosPlugin`, added by `acacia-render` (`immediate`), by
+  `acacia-runtime` for the `acacia-rendering` package, and by the editor
+  viewport world in `acacia-rendering-editor`.
+- `COLLECT_GIZMOS_SET`: overlay systems order themselves before it.

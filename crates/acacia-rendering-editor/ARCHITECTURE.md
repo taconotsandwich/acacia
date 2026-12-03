@@ -1,0 +1,103 @@
+# acacia-rendering-editor
+
+The rendering package's editor side: the World View that draws the scene
+view, asset previews, the Game View and thumbnails inside the editor, and
+the Play presenter that draws a play session the way the built player
+does and hands its frames to the editor.
+
+Package: `acacia-rendering`. Zone: tooling.
+
+## Responsibilities
+
+- Implements `WorldView` with `ViewportRenderer`: a windowless app on the
+  editor UI's device that loads the edited node file and renders it into
+  an offscreen `FrameTarget` from an editor camera, with grid, guides,
+  selection, picking, tool overlays and transform gizmos.
+- Publishes frames as textures the editor UI samples (`PublishedFrames`)
+  and answers explicit captures through a GPU-to-CPU readback.
+- Compiles the project's authored renderer for the scene view and Game
+  View with `compile_authored_renderer`, as player bakes do.
+- Provides `WORLD_VIEW_FACTORY`, the headless and offscreen World Views
+  and the app they run, which `acacia-rendering3d-editor` extends.
+- Registers the Play presenter (`PlayPresenter`): opens the player's
+  device and plugin assembly, renders offscreen at the Game View's size
+  and publishes each frame into the shared frame ring, by readback or by
+  GPU copy into a slot texture.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/lib.rs` | `register`; feature gates |
+| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration, drawing and guides, gizmos, picking, selection, readback, presentation, surfaces, profiler |
+| `src/viewport/world_view.rs` | The `WorldView` implementation |
+| `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` |
+| `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |
+| `present`, `src/present/slots.rs` | The Play presenter and the GPU slot ring |
+| `offscreen_render`, `graphics`, `gpu`, `frame_slots` | Settled offscreen captures, the project's graphics config, offscreen devices, slot texture layout |
+| `play_tick_workload`, `startup_workload` | Workloads for benchmarks and tests |
+
+## Key types
+
+- `ViewportRenderer`: one World View: its app, editor camera
+  (`EditorCamera`), spawned entities and their authoring ids, gizmo
+  state, and the last completed capture.
+- `PublishedFrames`: the exchange holding the frame the UI samples; it
+  follows a play session's own textures while one is shown.
+- `EditorViewportPipeline`: how packages add and remove viewport
+  features in the World View's pipeline.
+- `WORLD_VIEW_FACTORY`: the `WorldViewFactory` for `acacia-rendering`.
+
+## Invariants and decisions
+
+1. Geometry comes only from node data and the project's import store;
+   a missing mesh stays missing and is reported, never drawn as a
+   stand-in that could pass for authored content.
+2. At most one readback is in flight. A capture waits for its assets,
+   renders and reads back under one timeout, and never returns cached
+   pixels; a lost device freezes the last completed frame.
+3. A tick that panics freezes the viewport instead of ticking a world
+   left mid-unwind.
+4. The editor renderer applies the project's renderer through the same
+   compiler as player bakes, so the Game View draws what the player
+   draws.
+5. Play draws at the Game View's size only. With every ring slot taken a
+   frame is dropped, so the game keeps its own pace and the editor shows
+   the newest frame it has.
+
+## Dependencies
+
+- `acacia-render` (`authoring`, `profiler-gpu`), `acacia-runtime`,
+  `acacia-gpu` (`editor-backend`), `acacia-app`, `acacia-asset`,
+  `acacia-project`, `acacia-editor-protocol`; with `host` the editor
+  crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-shaders`),
+  `acacia-gizmos`, `acacia-window`; with `runtime` `acacia-editor-runtime`
+  and `acacia-editor-play`.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
+  `acacia-play-child`, `acacia-rendering3d-editor`,
+  `acacia-environment3d-editor`, `acacia-acceptance`.
+
+## Features
+
+- `host`: the World View for the editor process.
+- `runtime`: the Play presenter for the play child.
+- `test-support`, `test-control`: test devices and probe hooks;
+  `rendering2d-test-support`, `rendering3d-test-support`,
+  `ui-test-support` and the other package test-support features link
+  the packages the viewport tests draw.
+- `import-worker-fixtures`, `benchmarks`.
+
+## Testing
+
+- `src/tests/`: viewport drawing, picking, capture, world loading and
+  runtime UI; Play presentation and render errors. `tests/integration/`
+  covers presentation (`runtime`).
+- Steps: `breadth.acacia-rendering-editor` (import-worker and play-child
+  fixtures, GPU adapter), `gpu.project-tests-viewport-capture`,
+  `gpu.host-play-cpu`, `gpu.render-frame-outcomes`.
+
+## Entry points
+
+- `register`, called by the editor app, the editor CLI and the play
+  child through their `package_editors.rs`.
+- `WORLD_VIEW_FACTORY` and `build_editor_viewport_app_with_gpu`.
