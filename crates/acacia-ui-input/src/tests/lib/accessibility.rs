@@ -146,6 +146,43 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
 }
 
 #[test]
+fn a_value_the_platform_sets_reaches_a_number_field_and_no_control_without_one() {
+    let (mut world, entity) = accessible_canvas(
+        "<html><body><input id='count' type='number' aria-label='count' min='0' max='10' value='4'>\
+         <input id='mute' type='checkbox' aria-label='mute'></body></html>",
+        200,
+        100,
+        1.0,
+    );
+    publish(&mut world).expect("the first frame states everything");
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let count = node_index(&world, entity, "#count");
+
+    let mute = platform_id(&world, entity, "mute");
+    ask(&mut world, mute, WindowAccessibilityRequest::SetValue(1.0));
+    let count_id = platform_id(&world, entity, "count");
+    ask(&mut world, count_id, WindowAccessibilityRequest::SetValue(7.0));
+
+    assert_eq!(
+        canvas(&world, entity).direct_text_content(count).as_deref(),
+        Some("7"),
+        "a number field shows the number it was set to"
+    );
+    let published: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
+        .iter()
+        .filter(|record| record.event.sequence >= cursor)
+        .map(|record| (record.node, record.event.what(), record.event.changed()))
+        .collect();
+    assert_eq!(
+        published,
+        vec![(count, (UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE))],
+        "the number field publishes its change, and a toggle holds no number to set"
+    );
+}
+
+#[test]
 fn a_client_may_only_act_on_what_it_was_told() {
     let (mut world, entity) = accessible_canvas(PLATFORM_DOC, 300, 200, 1.0);
     publish(&mut world).expect("the first frame states everything");

@@ -159,7 +159,8 @@ fn a_window_that_loses_focus_keeps_what_its_pointer_holds_until_it_lets_go() {
 
 #[test]
 fn unmounting_a_canvas_takes_the_pointers_it_held_with_it() {
-    let (mut world, on_top, _underneath) = stacked_canvases(&routing_doc("crosshair"));
+    let (mut world, on_top, underneath) = stacked_canvases(&routing_doc("crosshair"));
+    let field = node_index(&world, underneath, "#f");
 
     report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
     assert_eq!(held_on(&world, PRIMARY_WINDOW_ID).len(), 1);
@@ -170,6 +171,12 @@ fn unmounting_a_canvas_takes_the_pointers_it_held_with_it() {
     assert!(
         held_on(&world, PRIMARY_WINDOW_ID).is_empty(),
         "a canvas that went away cannot still be holding a pointer"
+    );
+    assert_eq!(
+        canvas(&world, underneath).hovered_node,
+        Some(field),
+        "the hold is let go before the frame is routed, so the canvas left \
+         under the pointer is offered it in that same frame"
     );
 }
 

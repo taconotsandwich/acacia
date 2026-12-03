@@ -22,7 +22,15 @@ fn keyed_navigation_reaches_unmounted_rows_and_home_end_select_logical_keys() {
         "",
     );
     layout(&mut world);
-    for (input, expected) in [("ArrowDown", 6), ("End", 999), ("Home", 0)] {
+    // The list shows five 20-pixel rows, so a page is five rows.
+    for (input, expected) in [
+        ("ArrowDown", 6),
+        ("PageDown", 11),
+        ("PageUp", 6),
+        ("End", 999),
+        ("PageUp", 994),
+        ("Home", 0),
+    ] {
         super::tap_key(&mut world, &[], input);
         layout(&mut world);
         let store = world.resource::<UiDocumentStore>();
