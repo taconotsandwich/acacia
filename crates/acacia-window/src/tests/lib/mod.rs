@@ -262,3 +262,54 @@ fn a_cursor_shape_is_asked_of_one_window() {
         ]
     );
 }
+
+#[test]
+fn only_window_zero_is_primary() {
+    assert!(PRIMARY_WINDOW_ID.is_primary());
+    assert!(!WindowId(7).is_primary());
+}
+
+/// The primary state is copied in under the primary id, whatever id the copy
+/// carried, so it never adds a window.
+#[test]
+fn syncing_the_primary_state_replaces_the_primary_window() {
+    let mut windows = Windows::default();
+    let state = WindowState {
+        id: WindowId(9),
+        title: "Synced".to_string(),
+        width: 640,
+        ..WindowState::default()
+    };
+
+    windows.sync_primary_state(&state);
+
+    let primary = windows.primary().expect("primary window");
+    assert_eq!(primary.id, PRIMARY_WINDOW_ID);
+    assert_eq!(primary.title, "Synced");
+    assert_eq!(primary.width, 640);
+    assert_eq!(windows.len(), 1);
+    assert!(!windows.contains(WindowId(9)));
+}
+
+#[test]
+fn a_cursor_grab_is_asked_of_one_window() {
+    let id = WindowId(3);
+    let mut cmds = WindowCommands::default();
+
+    cmds.set_cursor_grab(CursorLockMode::Locked);
+    cmds.set_cursor_grab_for(id, CursorLockMode::Confined);
+
+    assert_eq!(
+        cmds.queue,
+        vec![
+            WindowCommand::SetCursorGrab {
+                id: PRIMARY_WINDOW_ID,
+                mode: CursorLockMode::Locked,
+            },
+            WindowCommand::SetCursorGrab {
+                id,
+                mode: CursorLockMode::Confined,
+            },
+        ]
+    );
+}

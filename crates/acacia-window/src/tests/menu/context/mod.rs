@@ -70,3 +70,24 @@ fn context_selection_rejects_disabled_commands_and_closed_windows() {
     assert!(menus.take_context_requests().is_empty());
     assert!(menus.take_context_results(WindowId(2)).is_empty());
 }
+
+#[test]
+fn a_disabled_menu_or_an_unplaceable_position_opens_nothing() {
+    let mut menus = WindowMenus::default();
+    menus.set_native(true);
+    let mut disabled = menu();
+    disabled.enabled = false;
+
+    assert!(menus.open_context(WindowId(2), [5.0, 9.0], disabled, false).is_none());
+    assert!(
+        menus
+            .open_context(WindowId(2), [f64::NAN, 9.0], menu(), false)
+            .is_none()
+    );
+    assert!(
+        menus
+            .open_context(WindowId(2), [5.0, f64::INFINITY], menu(), false)
+            .is_none()
+    );
+    assert!(menus.take_context_requests().is_empty());
+}

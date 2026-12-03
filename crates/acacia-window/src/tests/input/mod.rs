@@ -1,6 +1,7 @@
 use super::*;
 use crate::{PRIMARY_WINDOW_ID, PointerButton, WindowClipboardOutcome, WindowEvent, WindowEventKind, WindowId};
 
+mod feed;
 mod leave_and_wheel;
 mod text_and_clipboard;
 
@@ -529,4 +530,21 @@ fn a_contact_keeps_its_pressure_through_focus_loss_until_it_lifts() {
     frames.ingest(&touch_button(PRIMARY_WINDOW_ID, TOUCH, false));
     assert_eq!(touch(&frames).pressure(), 0.0);
     assert!(touch(&frames).buttons().is_empty());
+}
+
+#[test]
+fn every_named_button_is_found_again_by_its_control_name() {
+    let buttons = [
+        PointerButton::Left,
+        PointerButton::Right,
+        PointerButton::Middle,
+        PointerButton::Back,
+        PointerButton::Forward,
+    ];
+    for button in buttons {
+        let name = button.control_name().expect("a named button");
+        assert_eq!(PointerButton::from_control_name(name), Some(button), "{name}");
+    }
+    assert_eq!(PointerButton::Other.control_name(), None);
+    assert_eq!(PointerButton::from_control_name("Button6"), None);
 }
