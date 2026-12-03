@@ -1,0 +1,113 @@
+# acacia-particles3d
+
+The 3D particle components, `CpuParticleSystem3D` and
+`GpuParticleSystem3D`, and the 3D glue that runs them on the shared
+particle engine in `acacia-vfx`: camera, transform, mesh and physics
+access.
+
+Package: `acacia-particles3d`. Zone: runtime.
+
+## Responsibilities
+
+- Declares the two 3D components with `define_particle_system!` and their
+  death, collision and finished events with `define_particle_events!`.
+- Supplies what `acacia-vfx` leaves to a dimension: the emitter transform,
+  the camera for LOD, culling and drawing, mesh geometry and surface
+  samples, and a `CollisionProvider` over `PhysicsWorld3D`.
+- Holds no simulation, GPU or render logic; the effect document, both
+  backends and the draw pass are described in
+  `crates/acacia-vfx/ARCHITECTURE.md`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `components` | The two components, `Particle3D`, `EmitParams3D`, the GPU executor registration and the node descriptors (`register_particle_system_3d_descriptors`) |
+| `events` | `ParticleDeathEvent3D`, `ParticleCollisionEvent3D`, `ParticleSystemFinishedEvent3D` and the `ParticleEvents3D` bundle |
+| `simulate` | `particle_simulate_3d`, the `Update` system run once per component type |
+| `culling` | `CameraView3D` and `emitter_lod_inputs_3d`: distance and frustum test against one camera |
+| `view` | The `VfxViewDescriptor` for the draw pass: camera position, facing, culling mask, depth view-projection and view uniform |
+| `mesh` | `SOURCE`, the `VfxMeshSource` that turns a `Mesh` into instanced geometry (`build_mesh_geometry`) and surface samples |
+| `shape` | `MeshSampleData`: area-weighted triangle picking for `MeshSurface` emitter shapes, on the CPU and as `MeshTriangleGpu` records |
+| `loader` | `ParticleEffectLoader3D`: the base loader plus the render and shape meshes as load dependencies |
+| `providers` | `PhysicsCollisionProvider3D`, a ray query per particle step; built with `physics-3d` |
+| `plugin` | `ParticlePlugin3D` and `ParticleRenderPlugin3D` |
+
+## Key types
+
+- `CpuParticleSystem3D`, `GpuParticleSystem3D`: the same authored fields
+  and controls over a `Vec3` particle and a `Quat` rotation; the type is
+  the backend. The CPU one exposes its particles to game code, the GPU
+  one keeps them on the device.
+- `ParticlePlugin3D`: the simulation half; `ParticleRenderPlugin3D`: the
+  draw half. They are separate so a `server` build of `acacia-runtime`
+  and the editor manifest add only the first.
+
+## Flow
+
+1. `ParticlePlugin3D` calls `build_particle_plugin`, which registers both
+   components, their events, the budget systems and `VfxPlugin`;
+   `setup_world` registers the GPU executor, the view and `SOURCE`.
+2. Each frame `particle_simulate_3d` runs for each component type in
+   `PARTICLE_SIMULATE_SET`. It picks the highest-priority `Camera3D`
+   admitted by `ExclusiveCamera3D`, reads the emitter's
+   `GlobalTransform3D`, resolves mesh-surface samples through
+   `MeshSampleDataCache`, and calls `simulate_particle_system`.
+3. `ParticleRenderPlugin3D` registers the view and `VfxRenderPlugin`;
+   the draw pass asks the view for the camera through `main_camera3d`.
+
+## Invariants and decisions
+
+1. The culling camera is chosen by the same rule as
+   `acacia_render3d::frustum_cull_system`, so an emitter is culled
+   against the camera that culls meshes. With no camera every emitter
+   simulates at full LOD and is never culled.
+2. Both backends pick the surface triangle and point from the same hashed
+   draws, so a particle lands on the same spot on either. A mesh still
+   loading yields no samples and the emitter spawns at its point.
+3. `build_mesh_geometry` never trusts an index past the vertex count: such
+   a mesh draws as a sequential list, cut to whole triangles.
+4. The view masks every particle while a `Camera2D` is rendering, so 3D
+   emitters stay out of 2D camera jobs.
+5. Without `physics-3d` particles simulate with collision off.
+
+## Dependencies
+
+- `acacia-vfx` (no default features) for the engine and
+  `unstable::component_kit`; `acacia-render3d` and `acacia-render` for
+  cameras; `acacia-mesh`, `acacia-loader`, `acacia-node`,
+  `acacia-api-desc`, `acacia-ecs`, `acacia-app`, `acacia-core`.
+  `serde` serves the derives inside `define_particle_system!`.
+- `physics-3d` adds `acacia-physics3d`.
+- Dependents: `acacia-particles3d-ffi`, `acacia` (re-exports the root),
+  `acacia-runtime`, `acacia-build` (`particle_validation`, descriptors),
+  `acacia-editor-manifest`, `acacia-vfx-shader-aot`, `acacia-acceptance`.
+
+## Features
+
+- `physics-3d`: particle collision against `PhysicsWorld3D`; turned on
+  by the `acacia-physics3d` feature of `acacia` and `acacia-runtime`
+  and `editor-package-acacia-physics3d` of `acacia-editor-manifest`.
+- `authoring`: forwards to `acacia-vfx` and `acacia-node`; turned on by
+  `acacia-editor-manifest`.
+
+## Testing
+
+- `src/tests/` per module: plugin registration, node descriptors and
+  their round trip, the loader's dependencies, mesh geometry and surface
+  sampling, and `simulate` (`culling`, `finished`, `mesh`, `sync`).
+- `tests/integration/api_surface.rs` pins every root item and the emitter
+  control signatures at compile time.
+- Steps: `breadth.acacia-particles3d`. GPU parity runs in
+  `acacia-vfx-shader-aot` (`gpu.particle-parity`,
+  `gpu.vfx-depth-collision`), the storage-buffer limit in
+  `acacia-acceptance` (`gpu.downlevel-storage-buffer-contract`,
+  `gpu-software.downlevel-storage-buffer-contract`).
+
+## Entry points
+
+- `ParticlePlugin3D`, added by `acacia-runtime` (`add_media_plugins`) and
+  `acacia-editor-manifest`; `ParticleRenderPlugin3D`, added by the
+  runtime's render plugins.
+- `unstable::register_particle_system_3d_descriptors`, called by
+  `acacia-build`; `unstable::read_gpu_particles` for the GPU tests.
