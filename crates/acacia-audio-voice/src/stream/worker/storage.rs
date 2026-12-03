@@ -38,3 +38,7 @@ impl WorkerStorage {
             + Self::shared_bytes()
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/stream/worker_storage.rs"]
+mod tests;

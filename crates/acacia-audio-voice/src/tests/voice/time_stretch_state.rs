@@ -223,3 +223,22 @@ fn restore(source: &mut PreparedTimeStretch, bytes: &[u8]) -> Result<(), DspSnap
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     result
 }
+
+#[test]
+fn a_source_that_ends_before_its_first_frame_still_needs_a_snapshot() {
+    let mut source = PreparedTimeStretch::new(
+        TimeStretchOptions::default(),
+        1,
+        48_000,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
+    assert!(!source.needs_snapshot());
+    source.fill(16, None, |_, _| InputFrame::End);
+    assert!(source.ended());
+    assert_eq!(
+        (source.input_frames, source.read_frame, source.emitted_position),
+        (0, 0, 0.0)
+    );
+    assert!(source.needs_snapshot());
+}

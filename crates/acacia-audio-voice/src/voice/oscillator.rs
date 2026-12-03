@@ -164,3 +164,7 @@ impl OscillatorInternal for Oscillator {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/voice/oscillator.rs"]
+mod tests;

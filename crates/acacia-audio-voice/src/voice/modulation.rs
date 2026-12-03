@@ -511,3 +511,7 @@ impl ModulatorInternal for Modulator {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/voice/modulation.rs"]
+mod tests;

@@ -111,11 +111,15 @@ and sends, and meters the result into the `VoiceMonitor`.
 
 ## Testing
 
-- Unit tests in `src/tests/`: streams (diagnostics, resize, restart and
-  set memory, bursts, codec profiles, reconfiguration), and voices
-  (pool, scoring, groups, granular, modulation, monitors, time stretch,
-  loop markers), under `ThreadCountingAllocator`; `hound` and
-  `tempfile` build WAV fixtures.
+- Unit tests in `src/tests/`, attached with `#[path]`: drift meters and
+  options; streams (diagnostics, resize, restart and set memory, bursts,
+  codec profiles, reconfiguration, the worker storage split, manual-clock
+  refill on the reading thread, replay snapshots), and voices (pool,
+  scoring, groups, granular density, pan and memory, modulation sources,
+  validation and blocks, oscillator phase and band-limited tables,
+  monitors, timeline slices and dropped markers, delivery batches, time
+  stretch lookahead and state, loop markers), under
+  `ThreadCountingAllocator`; `hound` and `tempfile` build WAV fixtures.
 - Steps: `breadth.acacia-audio-voice.full`,
   and the `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

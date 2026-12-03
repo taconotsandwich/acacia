@@ -90,3 +90,7 @@ impl ModulationBlock {
             })
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/voice/modulation_block.rs"]
+mod tests;

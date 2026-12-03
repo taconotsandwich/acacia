@@ -154,3 +154,7 @@ impl StreamingVoiceSource {
         result
     }
 }
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "../../tests/stream/manual.rs"]
+mod tests;

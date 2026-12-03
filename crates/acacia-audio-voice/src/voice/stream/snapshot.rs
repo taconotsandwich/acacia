@@ -68,3 +68,7 @@ impl StreamingVoiceSource {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/stream/snapshot.rs"]
+mod tests;

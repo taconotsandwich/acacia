@@ -73,6 +73,7 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
                 assert_eq!(converted.len(), 1);
                 let native = source.input_position(next);
                 position = source.mapping.position(native);
+                assert!(source.read_frame as f64 - position <= f64::from(quality.max_lookahead_frames()));
                 let consumed = (next.floor() as usize).min(source.available_frames());
                 history.advance(source.samples(), consumed, 1);
                 source.discard(consumed);

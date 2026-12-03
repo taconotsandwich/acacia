@@ -127,3 +127,7 @@ impl Drop for PlaybackBatch {
         self.finish();
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/voice/delivery/batch.rs"]
+mod tests;
