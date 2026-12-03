@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 
 [dev-dependencies]

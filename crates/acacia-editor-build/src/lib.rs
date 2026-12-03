@@ -48,6 +48,7 @@ pub fn prepare_assets(package: &str, root: &Path, out: &Path) -> Result<Vec<Stri
             let uri = format!("package://{package}/{path}");
             let markup = read(&root.join(path))?;
             let markup = inline_stylesheets(root, path, &markup)?;
+            let markup = with_package_base_styles(&markup);
             acacia_ui_compiler::compile_ui_document(&uri, &markup, &manifest)
                 .map_err(|errors| format!("{uri}:\n{errors}"))?
                 .to_bytes()
@@ -106,6 +107,44 @@ fn inline_stylesheets(root: &Path, document: &str, markup: &str) -> Result<Strin
         inlined = inlined.replacen(&tag, &format!("<style>{stylesheet}</style>"), 1);
     }
     Ok(inlined)
+}
+
+/// Prepend the shared borderless package theme stylesheet before any document
+/// rules so package panels inherit tokens and control defaults while keeping
+/// local rules higher in cascade order.
+fn with_package_base_styles(markup: &str) -> String {
+    let base = format!("<style>{}</style>", acacia_editor_theme::PACKAGE_BASE_CSS);
+    if let Some(after_head) = tag_end(markup, "head") {
+        return insert_at(markup, after_head, &base);
+    }
+    let wrapped = format!("<head>{base}</head>");
+    if let Some(after_html) = tag_end(markup, "html") {
+        return insert_at(markup, after_html, &wrapped);
+    }
+    format!("{wrapped}{markup}")
+}
+
+fn tag_end(markup: &str, tag: &str) -> Option<usize> {
+    let lower = markup.to_ascii_lowercase();
+    let needle = format!("<{tag}");
+    let mut offset = 0;
+    while let Some(rel) = lower[offset..].find(&needle) {
+        let start = offset + rel;
+        let next = lower.as_bytes().get(start + needle.len()).copied();
+        if matches!(next, Some(b'>' | b' ' | b'\t' | b'\r' | b'\n')) {
+            return markup[start..].find('>').map(|end| start + end + 1);
+        }
+        offset = start + needle.len();
+    }
+    None
+}
+
+fn insert_at(markup: &str, index: usize, snippet: &str) -> String {
+    let mut out = String::with_capacity(markup.len() + snippet.len());
+    out.push_str(&markup[..index]);
+    out.push_str(snippet);
+    out.push_str(&markup[index..]);
+    out
 }
 
 /// The text of the `<link>` tag in `markup` whose `href` is `href`.

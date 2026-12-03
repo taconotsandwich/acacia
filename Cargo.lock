@@ -2201,6 +2201,7 @@ dependencies = [
 name = "acacia-editor-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-editor-theme",
  "acacia-ui-compiler",
  "tempfile",
 ]
