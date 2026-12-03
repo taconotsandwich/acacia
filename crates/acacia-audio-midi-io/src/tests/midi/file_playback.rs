@@ -237,6 +237,21 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
 }
 
 #[test]
+fn resuming_near_the_end_of_the_clock_needs_room_only_for_the_unplayed_frames() {
+    let (audio, _rx) = audio();
+    let clock = audio.clock_handle();
+    let mut player = MidiFilePlayback::new(&audio, timeline(), 0).unwrap();
+    player.seek(10).unwrap();
+    player.set_paused(true).unwrap();
+    clock.advance(u64::MAX - 15);
+    player.set_paused(false).unwrap();
+    assert!(!player.status().unwrap().paused);
+    assert_eq!(take(&mut player), (u64::MAX - 15, u64::MAX - 15, 0, 10));
+    clock.advance(10);
+    assert_eq!(take(&mut player), (u64::MAX - 5, u64::MAX - 5, 0, 20));
+}
+
+#[test]
 fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
     let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
     let state = TestHost::on_runtime(&control);

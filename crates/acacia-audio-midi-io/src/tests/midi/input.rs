@@ -132,3 +132,31 @@ fn input_memory_limits_are_checked_before_allocating() {
         assert!(options.validate().is_err());
     }
 }
+
+#[test]
+fn an_input_reads_its_queue_through_its_own_handle() {
+    let (audio, mut producer, reader) = setup(2);
+    let mut input = MidiInput {
+        port: MidiPortInfo {
+            id: "test-port".into(),
+            name: "Test port".into(),
+            direction: crate::MidiDirection::Input,
+        },
+        connection: None,
+        reader,
+        last_error: None,
+        port_storage: audio
+            .memory()
+            .reserve(acacia_audio_core::AudioMemoryCategory::Dsp, 0)
+            .unwrap(),
+    };
+    producer.push(5, &[0x90, 60, 100]);
+    assert_eq!(input.next_message_bytes(), 3);
+    let mut bytes = [0; 3];
+    let info = input.read(&mut bytes).unwrap().unwrap();
+    assert_eq!((info.timestamp_micros, info.byte_count), (5, 3));
+    assert_eq!(bytes, [0x90, 60, 100]);
+    assert_eq!(input.next_message_bytes(), 0);
+    assert!(input.read(&mut bytes).unwrap().is_none());
+    assert!(!input.status().connected);
+}
