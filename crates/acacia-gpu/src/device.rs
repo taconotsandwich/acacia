@@ -469,3 +469,7 @@ impl GpuDevice {
         result.map_err(GpuError::from)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/device/mod.rs"]
+mod tests;

@@ -132,16 +132,16 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`, a module per source module; a test backend in
-  `src/tests/support/`.
+- `src/tests/`, a module per source module; `src/tests/support/backend.rs`
+  opens a `GpuDevice` on a mock backend (`Fixture`, `Fixture::with_resources`).
 - `tests/integration/main.rs` is the one integration binary, counting
   allocations with `ThreadCountingAllocator`; `benches/gpu_hot_paths.rs`.
-- Steps: `breadth.acacia-gpu` (needs a GPU adapter); `gpu.texture-readback`,
-  `gpu.transfer-statistics`, `gpu.upload-copies`, `gpu.phase-gate` and
-  `gpu.stress` each run one integration module; `gpu.ordered-backend-recording`
-  runs `linked_backend_preserves_concurrently_recorded_packet_order` by
-  exact name; `gpu.acacia-gpu-library` runs the library tests with
-  `compute`.
+- Steps: `breadth.acacia-gpu` (needs a GPU adapter) skips the tests of each
+  file that calls `try_init_gpu`; `gpu.acacia-gpu-library` runs all library
+  tests with `compute`; `gpu.texture-readback`, `gpu.transfer-statistics`,
+  `gpu.upload-copies`, `gpu.phase-gate` and `gpu.stress` run one integration
+  module each; `gpu.ordered-backend-recording` runs
+  `linked_backend_preserves_concurrently_recorded_packet_order` by exact name.
 
 ## Entry points
 
