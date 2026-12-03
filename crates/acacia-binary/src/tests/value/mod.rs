@@ -84,3 +84,65 @@ fn direct_serializer_rejects_values_the_binary_tree_cannot_represent() {
         "non-finite float cannot be deserialized"
     );
 }
+
+#[test]
+fn each_value_answers_only_its_own_kind() {
+    let mut table = Table::new();
+    table.insert("key".to_owned(), Value::Boolean(true));
+    let values = [
+        Value::String("text".to_owned()),
+        Value::Integer(7),
+        Value::Float(2.5),
+        Value::Boolean(true),
+        Value::Datetime("1979-05-27".to_owned()),
+        Value::Array(vec![Value::Integer(1)]),
+        Value::Table(table.clone()),
+    ];
+    for (kind, value) in values.iter().enumerate() {
+        let expected: [bool; 7] = core::array::from_fn(|other| other == kind);
+        let is = [
+            value.is_str(),
+            value.is_integer(),
+            value.is_float(),
+            value.is_bool(),
+            value.is_datetime(),
+            value.is_array(),
+            value.is_table(),
+        ];
+        let answers = [
+            value.as_str().is_some(),
+            value.as_integer().is_some(),
+            value.as_float().is_some(),
+            value.as_bool().is_some(),
+            value.as_datetime().is_some(),
+            value.as_array().is_some(),
+            value.as_table().is_some(),
+        ];
+        assert_eq!(is, expected, "{value}");
+        assert_eq!(answers, expected, "{value}");
+    }
+    assert_eq!(values[0].as_str(), Some("text"));
+    assert_eq!(values[1].as_integer(), Some(7));
+    assert_eq!(values[2].as_float(), Some(2.5));
+    assert_eq!(values[3].as_bool(), Some(true));
+    assert_eq!(values[4].as_datetime(), Some("1979-05-27"));
+    assert_eq!(values[5].as_array(), Some(&vec![Value::Integer(1)]));
+    assert_eq!(values[6].as_table(), Some(&table));
+}
+
+#[test]
+fn integer_and_boolean_map_keys_become_string_keys() {
+    let integers = BTreeMap::from([(1_i32, "one"), (-2, "minus two")]);
+    let value = to_value(&integers).unwrap();
+    assert_eq!(value["1"].as_str(), Some("one"));
+    assert_eq!(value["-2"].as_str(), Some("minus two"));
+
+    let booleans = BTreeMap::from([(true, 1_i32)]);
+    assert_eq!(to_value(&booleans).unwrap()["true"].as_integer(), Some(1));
+
+    let arrays = BTreeMap::from([(vec![1_i32], 1_i32)]);
+    assert_eq!(
+        to_value(&arrays).unwrap_err().to_string(),
+        "Acacia table keys must be strings"
+    );
+}

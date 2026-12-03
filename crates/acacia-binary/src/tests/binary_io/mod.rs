@@ -2,6 +2,7 @@ use super::*;
 use alloc::vec;
 
 mod contracts;
+mod cursors;
 
 #[test]
 fn primitive_round_trip() {
