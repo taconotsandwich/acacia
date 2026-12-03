@@ -652,6 +652,7 @@ fn parses_css_color_4_spaces_and_syntaxes() {
         ("hsl(none 100% 50%)", [1.0, 0.0, 0.0, 1.0]),
         ("hwb(0deg 0% 0%)", [1.0, 0.0, 0.0, 1.0]),
         ("hwb(120deg 20% 20% / 50%)", [0.2, 0.8, 0.2, 0.5]),
+        ("hwb(240deg 20% 20%)", [0.2, 0.2, 0.8, 1.0]),
         ("oklab(1 0 0)", [1.0, 1.0, 1.0, 1.0]),
         ("oklab(0 0 0 / 0.4)", [0.0, 0.0, 0.0, 0.4]),
         ("oklch(0.62796 0.25768 29.23deg)", [1.0, 0.0, 0.0, 1.0]),
@@ -659,6 +660,9 @@ fn parses_css_color_4_spaces_and_syntaxes() {
         ("color(srgb 1 0.5 0 / 80%)", [1.0, 0.5, 0.0, 0.8]),
         ("color(srgb-linear 1 0 0)", [1.0, 0.0, 0.0, 1.0]),
         ("color(srgb-linear 0.21404 0.21404 0.21404)", [0.5, 0.5, 0.5, 1.0]),
+        // sRGB red and the D65 white point, as CIE XYZ.
+        ("color(xyz-d65 0.41239 0.21264 0.01933)", [1.0, 0.0, 0.0, 1.0]),
+        ("color(xyz 0.95047 1 1.08883)", [1.0, 1.0, 1.0, 1.0]),
     ] {
         match inline_longhand("color", css) {
             CssProperty::Color(c) => assert!(close(c, expected), "`{css}` parsed to {c:?}"),
@@ -691,6 +695,7 @@ fn parses_color_mix_spaces_and_hue_interpolation() {
     for (css, expected) in [
         ("color-mix(in srgb, red, blue)", [0.5, 0.0, 0.5, 1.0]),
         ("color-mix(in srgb, 25% red, blue)", [0.25, 0.0, 0.75, 1.0]),
+        ("color-mix(in srgb, red, blue 25%)", [0.75, 0.0, 0.25, 1.0]),
         ("color-mix(in srgb, red 20%, blue 20%)", [0.5, 0.0, 0.5, 0.4]),
         ("color-mix(in srgb-linear, red, black)", [0.735, 0.0, 0.0, 1.0]),
         (

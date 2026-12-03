@@ -382,6 +382,50 @@ fn transforms_and_component_properties_interpolate_via_ops_and_matrices() {
 }
 
 #[test]
+fn a_perspective_blends_its_distance_only_when_both_ends_have_one() {
+    let mut style = ComputedStyle::default();
+    let perspective = |distance| {
+        TransformList::new(vec![TransformOp::Perspective(distance)])
+            .to_animatable()
+            .unwrap()
+    };
+
+    // Two distances blend through their reciprocals: 1/200 and 1/100 meet
+    // half way at 3/400.
+    sample(
+        &mut style,
+        &segment("transform", perspective(200.0), perspective(100.0)),
+        0.5,
+    );
+    let [TransformOp::Perspective(distance)] = style.transform.ops() else {
+        panic!("expected a blended perspective, got {:?}", style.transform.ops());
+    };
+    assert!((distance - 400.0 / 3.0).abs() < 1e-3, "distance = {distance}");
+
+    // `perspective(0)` has no reciprocal and draws as `perspective(1px)`, so
+    // at either end it makes the two ends blend as matrices instead.
+    let expected = -(1.0 + 1.0 / 100.0) / 2.0;
+    for (from, to) in [(0.0, 100.0), (100.0, 0.0)] {
+        sample(
+            &mut style,
+            &segment("transform", perspective(from), perspective(to)),
+            0.5,
+        );
+        let [TransformOp::Matrix3d(matrix)] = style.transform.ops() else {
+            panic!(
+                "{from} to {to}: expected a decomposed Matrix3d, got {:?}",
+                style.transform.ops()
+            );
+        };
+        let depth = matrix[11] / matrix[15];
+        assert!(
+            (depth - expected).abs() < 1e-4,
+            "{from} to {to}: perspective entry = {depth}"
+        );
+    }
+}
+
+#[test]
 fn filters_shadows_positions_and_clip_path_interpolate() {
     let mut style = ComputedStyle::default();
 

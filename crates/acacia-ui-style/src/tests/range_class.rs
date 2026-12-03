@@ -90,6 +90,27 @@ fn a_class_that_sets_anything_else_is_refused() {
 }
 
 #[test]
+fn each_refusal_names_the_class_and_the_property_it_stopped_at() {
+    let unknown = RangeClassError::Unknown("kw".to_owned()).to_string();
+    assert!(unknown.contains("`.kw`"), "{unknown}");
+
+    let refused = RangeClassError::Refused {
+        class: "kw".to_owned(),
+        property: "padding".to_owned(),
+    }
+    .to_string();
+    assert!(refused.contains("`.kw`") && refused.contains("`padding`"), "{refused}");
+
+    let deferred = RangeClassError::Deferred {
+        class: "kw".to_owned(),
+        property: "color".to_owned(),
+    }
+    .to_string();
+    assert!(deferred.contains("`.kw`") && deferred.contains("`color`"), "{deferred}");
+    assert_ne!(refused, deferred, "a refused property and a deferred value read apart");
+}
+
+#[test]
 fn a_value_only_an_element_resolves_is_refused() {
     assert_eq!(
         resolve(".kw { color: var(--accent); }", "kw"),
