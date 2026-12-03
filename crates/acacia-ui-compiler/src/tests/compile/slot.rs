@@ -326,3 +326,52 @@ fn a_slot_name_that_is_no_identity_is_reported_once() {
         "a definition is read once, however often it is used"
     );
 }
+
+#[test]
+fn a_slot_problem_names_the_slot_and_answers_it_as_the_rejected_value() {
+    let filled_twice = compile(&document(
+        PANEL,
+        "<ui-use component=\"panel\">\
+         <ui-fill slot=\"head\"><h1>one</h1></ui-fill>\
+         <ui-fill slot=\"head\"><h1>two</h1></ui-fill>\
+         </ui-use>",
+    ))
+    .expect_err("the head slot holds one thing");
+    let [error] = filled_twice.errors() else {
+        panic!("one slot is filled twice, got {filled_twice}");
+    };
+    assert_eq!(error.kind.to_string(), "the slot 'head' is filled twice");
+    assert_eq!(
+        error.kind.rejected_value(),
+        Some("head"),
+        "a reader offering a rename is handed the slot name itself"
+    );
+
+    let unknown = compile(&document(
+        CARD,
+        "<ui-use component=\"card\"><ui-fill slot=\"foot\"><div></div></ui-fill></ui-use>",
+    ))
+    .expect_err("card declares no foot slot");
+    let [error] = unknown.errors() else {
+        panic!("one fill names an undeclared slot, got {unknown}");
+    };
+    assert_eq!(error.kind.rejected_value(), Some("foot"));
+
+    let definition = "<ui-component name=\"card\">\
+         <div><slot></slot><slot></slot></div>\
+         </ui-component>";
+    let declared_twice =
+        compile(&document(definition, "<div></div>")).expect_err("one component holds one default slot");
+    let [error] = declared_twice.errors() else {
+        panic!("one default slot is declared twice, got {declared_twice}");
+    };
+    assert_eq!(
+        error.kind.to_string(),
+        "the default slot is declared twice by the component 'card'"
+    );
+    assert_eq!(
+        error.kind.rejected_value(),
+        None,
+        "the default slot has no name an author wrote"
+    );
+}
