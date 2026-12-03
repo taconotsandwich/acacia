@@ -117,8 +117,15 @@ Package: `acacia-audio`. Zone: runtime.
   `analyzer_validation`) run under `ThreadCountingAllocator` from
   `acacia-benchmark-support`: replay preparation under a refused budget
   allocates nothing, and what it keeps is charged to `AudioMemory`.
-  End-to-end capture and
-  replay tests live in
+- `src/tests/capture_replay.rs` drives a `MixerEngine` on the test
+  thread behind a `CaptureSlot`, with no device: a stopped capture
+  replays to the samples the mixer rendered, voices, analyzers, streams
+  and graph replacements running at the checkpoint come back, and a
+  tampered log is refused before anything renders.
+  `src/tests/recorded_recipes.rs` and the files attached to
+  `transition_voice`, `stream::replay`, `commands::finite` and
+  `source::pcm` check recipes built by hand.
+- The device's end-to-end capture and replay tests live in
   `crates/acacia-audio-device/src/tests/command_capture`.
 - Steps: `breadth.acacia-audio-capture.full`;
   lint in `isolation.audio-default-lint`, `isolation.audio-2d-lint`,

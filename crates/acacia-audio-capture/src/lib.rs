@@ -484,3 +484,10 @@ impl acacia_audio_capture_api::AudioCommandCaptureInternal for AudioCommandCaptu
 }
 
 pub mod host;
+
+#[cfg(test)]
+#[path = "tests/capture_replay.rs"]
+mod capture_replay_tests;
+#[cfg(test)]
+#[path = "tests/recorded_recipes.rs"]
+mod recorded_recipe_tests;

@@ -123,3 +123,31 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
     });
     assert_eq!((measured.allocations, measured.deallocations), (0, 0));
 }
+
+#[cfg(feature = "wav")]
+#[test]
+fn a_file_write_accepts_frames_only_while_its_file_is_open() {
+    use acacia_audio_capture_api::{RecordedAnalyzerEvent, RecordedFileWrite};
+    let definition = RecordedAnalyzerDefinition::FileCapture {
+        layout: acacia_audio_core::SpeakerLayout::for_channels(2).unwrap(),
+        sample_rate: 48_000,
+        options: Default::default(),
+    };
+    let write = |accepted, paused, stopped, finished| {
+        crate::analyzers::event::validate_event(
+            RecordedAnalyzerEvent::FileWrite(RecordedFileWrite {
+                frames: 64,
+                accepted,
+                paused,
+                stopped,
+                finished,
+            }),
+            &definition,
+        )
+    };
+    assert!(write(64, false, false, false).is_ok());
+    for (paused, stopped, finished) in [(true, false, false), (false, true, false), (false, false, true)] {
+        assert!(write(0, paused, stopped, finished).is_ok());
+        assert!(write(64, paused, stopped, finished).is_err());
+    }
+}
