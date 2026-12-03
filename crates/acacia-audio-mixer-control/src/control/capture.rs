@@ -82,3 +82,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .map(CaptureHandle::status)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/capture.rs"]
+mod tests;

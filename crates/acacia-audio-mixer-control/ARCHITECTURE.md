@@ -114,8 +114,8 @@ runtime calls `update_snapshots` and drives snapshot events through
 - Unit tests in `src/tests/control/`: control and effect memory, bus
   state, routing, modulators, automation, latency compensation, presets,
   snapshot events, PCM reaping, custom effects, effect handles, impulse
-  responses, loudness, onset memory and spectrum, under
-  `ThreadCountingAllocator`. They build the mixer over `MixerFixture` and
+  responses, loudness, the envelope, constant-Q and onset taps, onset
+  memory, spectrum and bus captures, under `ThreadCountingAllocator`. They build the mixer over `MixerFixture` and
   read the `AudioCommand`s it sends from the fixture's queue.
 - Steps: `breadth.acacia-audio-mixer-control.full`,
   `formal.reachability.benchmark-workloads`, and the
