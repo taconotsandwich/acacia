@@ -1,0 +1,133 @@
+# acacia-ui-text
+
+Text for the UI: the font database and the `Font` asset, the preparation
+and shaping of styled text into lines of glyphs, the glyph atlas they
+paint from, and the caret, selection and editing model of text fields.
+
+Package: `acacia-ui`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `FontSystem` (a `cosmic-text` font database plus `@font-face`
+  registration, family fallback and slant selection) and the `Font`
+  asset with its `FontLoader`.
+- Owns text preparation (`white-space` collapsing, `text-transform`)
+  with a byte mapping back to the authored source, and shaping through
+  `cosmic-text`: line breaking, bidi, spacing, alignment, indent,
+  ellipsis, decorations and range classes.
+- Owns `GlyphAtlas`: one single-channel texture of rasterized glyph
+  masks, filled with `swash`, packed with `ShelfPacker`.
+- Owns edit geometry (hit tests, carets, selection rectangles) and the
+  text field reducer with undo history, IME composition and clipboard.
+- Holds no GPU code and no UI tree. `acacia-ui-paint` uploads the atlas;
+  `acacia-ui-mount` and `acacia-ui-draw` place shaped text in boxes.
+- The crate forbids `unsafe` code.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `font_system`, `font_asset` | `FontSystem`; `Font`, the `acacia.uitext.font` asset, and `FontLoader` |
+| `preparation`, `prepared_text`, `transform` | `prepare_inline_fragments` over `InlineFragment`s; `PreparedText` and its `PreparedRun` source mapping; `text-transform` casing |
+| `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan`; family runs and indent; buffer offsets back to each prepared text |
+| `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks; `LineOverflow`; `fitted_size` |
+| `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from font metrics; `ClassedRange`; synthetic bold strength |
+| `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, and the raster keys a glyph paints under |
+| `atlas`, `shelf_packer` | `GlyphAtlas`, `GlyphKey`, `AtlasRegion`, `GlyphFallback`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
+| `edit` | `TextHit`, `CaretRect`, `TextAffinity`; `hit_test`, `caret_rect`, `selection_rects` on `ShapedText` |
+| `editing` | `apply_text_edit`, `TextFieldState`, `TextEditHistory`, `TextSelection`, `TextComposition`, clipboard, input filters, masking and word steps |
+| `error` | `TextError` |
+
+## Key types
+
+- `PreparedText`: the shaped string and the authored string it came
+  from, joined by `PreparedRun`s. Everything that reports a position to
+  authoring (caret, selection, inline fragment bounds, missing-glyph
+  diagnostics) maps through it.
+- `ShapedText`: lines of glyphs in logical pixels. Each `ShapedGlyph`
+  carries its source byte range, bidi level, layout position and, once
+  placed, its fill and stroke `GlyphQuad`s in the atlas.
+- `GlyphKey`: the identity of one atlas bitmap: glyph, face, physical
+  raster size, weight, rasterizer flags, stroke width and SDF mode.
+- `TextFieldState`: one field's selection, composition and history. It
+  never holds the value; `apply` takes the current value and reports the
+  next one, so a mounted DOM node, an inspector row and a test share it.
+
+## Flow
+
+1. An inline formatting context calls `prepare_inline_fragments`, which
+   collapses white space across fragments and applies `text-transform`.
+2. `TextShaper` resolves the family chain and slant through
+   `FontSystem`, applies break, bidi and spacing rules, and lays the text
+   out in a `cosmic-text` buffer at a maximum width. The result is a
+   `ShapedText` with decorations placed for every run, cut with an
+   ellipsis when `LineOverflow` asks for one.
+3. To paint, each glyph yields `raster_keys` at the window's scale;
+   `GlyphAtlas::get_or_insert` rasterizes and packs the bitmap once per
+   key. `acacia-ui-paint` uploads the atlas when `is_dirty` reports it.
+4. A text field hit-tests the `ShapedText` for a caret, and feeds keys,
+   committed text, composition and clipboard operations to
+   `TextFieldState::apply`.
+
+## Invariants and decisions
+
+1. Shaping works in logical pixels; only rasterization multiplies by the
+   target scale. `GlyphKey` holds the physical size, so a 2x window
+   rasterizes its own bitmaps instead of upscaling 1x ones.
+2. Weight, slant flags and stroke width are in `GlyphKey` because each
+   changes the bitmap one face draws; without them upright and synthesized
+   slanted or bold text would share an entry.
+3. A family with no face in the requested slant is set in the substitute
+   `select_style` picks, never in whichever face the database lists
+   first, so a document sets in the same faces on every machine. A
+   slanted request no face answers is synthesized from the upright face.
+4. Letter and word spacing go into shaped advances before lines break,
+   so they move the breaks and the reported width, and zero spacing
+   shapes exactly as unspaced text.
+5. Decorations are placed from the face's own underline, strikeout and
+   ascender metrics on every line, so drawing a rule never reshapes text.
+6. Undo grouping depends only on the edits, never on a clock: the same
+   keystrokes give the same history, at most `TEXT_UNDO_DEPTH`
+   transactions. IME preedit never reaches the value or the history.
+7. The atlas starts at 1024 square texels and doubles up to 4096,
+   repacking every glyph and bumping `placement_revision`. Each glyph
+   keeps a transparent border so linear sampling stays exact across
+   growth. A glyph that fails to rasterize draws the font's missing
+   glyph (`GlyphFallback`), and a failed key is remembered.
+8. Missing glyphs and styles are warned about once per key, with a cap,
+   and not while fonts are still loading (`set_pending_fonts`).
+
+## Dependencies
+
+- `acacia-ui-style` (font, white-space, break and direction values,
+  `RangeClass`), `acacia-core`, `acacia-ecs` (`Resource`),
+  `acacia-loader` (`FontLoader`); external `cosmic-text`, `swash`,
+  `unicode-segmentation`, `unicode-linebreak`, `hashbrown`.
+- Dependents: `acacia-ui`, which adds `FontSystem` and `GlyphAtlas` as
+  resources and registers `FontLoader`; `acacia-ui-paint`,
+  `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input`,
+  `acacia-ui-import` (validates fonts with `Font::from_bytes`),
+  `acacia-acceptance`; tests of `acacia-ui-shader-aot`.
+
+## Features
+
+- `embedded-font` (default): embeds `fonts/JetBrainsMono-Regular.ttf`
+  and makes it every generic family. Without it `FontSystem::new` starts
+  empty and nothing renders until a font is registered.
+  `acacia-ui-import` turns it off.
+
+## Testing
+
+- Unit tests in `src/tests/`, one directory per module. Most shaping,
+  atlas and font tests need `embedded-font`; `src/tests/fixtures/font-face`
+  holds the Noto Serif faces for `@font-face` and slant tests.
+- `examples/glyph_digest.rs`, run by `just inspect glyph-digest`, prints
+  a digest of every atlas mask to compare font crate versions. No step
+  runs it; `crates/acacia-dev-catalog/src/step_catalog/deferred_targets.tsv`
+  records why.
+- Step: `breadth.acacia-ui-text`. Text pixels are checked in
+  `acacia-ui-shader-aot` by `gpu.ui-pixels`.
+
+## Entry points
+
+- `FontLoader`, registered with the asset server by `acacia-ui`.

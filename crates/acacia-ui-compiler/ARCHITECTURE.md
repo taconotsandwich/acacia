@@ -1,0 +1,115 @@
+# acacia-ui-compiler
+
+The UI document compiler: parses authored markup, checks it against
+the assembled authoring manifest and produces the `CompiledUiDocument`
+a runtime mounts.
+
+Package: `acacia-ui`. Zone: runtime.
+
+## Responsibilities
+
+- Holds the engine's only HTML parse (`parse_ui_source`, on
+  `html5ever`), producing an authored source tree with line ranges and
+  no runtime state.
+- Resolves `<link rel="ui-component">` imports into one source
+  document (`load_ui_source`, `resolve_ui_source`).
+- Compiles elements, identities, bindings, components, slots, item
+  templates, tables, select popups and inline CSS into compiled parts,
+  and reports every problem as `UiCompileErrors`.
+- Describes a document for the editor (`describe_ui_document`): its
+  elements, attributes, bindings, components and packages.
+- Assembles the authoring manifest from the engine's fragments and the
+  selected packages' fragments.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/source.rs`, `src/source/` | source tree, html5ever sink, component imports, resource links |
+| `src/compile.rs` | `compile_ui_document`, `compile_ui_source`, the document builder |
+| `src/compile/elements.rs`, `src/compile/binding.rs` | element identity, attributes, binding slots |
+| `src/compile/component.rs`, `src/compile/expand.rs`, `src/compile/slot.rs` | component definitions, expansion, slot projection |
+| `src/compile/template.rs`, `src/compile/table.rs` | item templates and tables |
+| `src/compile/select.rs`, `src/compile/panels.rs` | select option popups, `tabs` and `split-view` checks |
+| `src/compile/styles.rs` | inline `<style>`, `style` attributes, stylesheet links |
+| `src/descriptor.rs` | `UiDocumentDescription` and its parts |
+| `src/diagnostic.rs` | `UiCompileError`, `UiCompileErrorKind`, `UiCompileErrors` |
+| `src/manifest.rs` | `assemble_authoring_manifest`, `AUTHORING_MANIFEST_PATH` |
+| `authoring/manifest.txt` | the committed engine authoring surface |
+
+## Key types
+
+- `UiSourceDocument` / `UiSourceElement`: what the markup says.
+- `UiCompileErrors`: every rejection, each with its source location.
+- `UiDocumentDescription`: the compiler's answer to what a document
+  offers an author.
+- `CompiledUiDocument`, re-exported from `acacia-ui-core` so a caller
+  of the compiler alone can name its result.
+
+## Flow
+
+1. `parse_ui_source` (or `load_ui_source` with imports) builds the
+   source tree.
+2. `compile_ui_source` collects component definitions and item
+   templates, compiles the mounted body against the manifest and
+   validates the parts through `acacia-ui-core`.
+3. `describe_ui_source` reads the same tree for the editor.
+
+## Invariants and decisions
+
+1. Parsing is separate from compiling, so a caller that describes and
+   compiles one document reads one tree.
+2. The editor preview and the import run the same compile and write
+   the same bytes; preview diagnostics are the import errors.
+3. Component definitions, parameters, slots, fills and templates never
+   reach the compiled document: a `<ui-use>` becomes a copy of the
+   body, and a template compiles once as a subgraph the root never
+   walks to.
+4. `assemble_authoring_manifest` is the only assembly: it always adds
+   the core and style fragments, and a package fragment only when the
+   build selected the package. A document using a package element
+   fails to compile without it, and a package cannot shadow a core
+   element.
+5. Compiling and describing write compiled documents, so they sit
+   behind `authoring`; parsing and manifest assembly do not, and a
+   game-linked crate may use them.
+
+## Dependencies
+
+- `acacia-ui-core` (compiled parts, validation), `acacia-ui-style`
+  (CSS), `acacia-ui-api` (manifest types), `acacia-api-desc`,
+  `acacia-core`, `html5ever`, `markup5ever`, `thiserror`.
+- Dependents: `acacia-ui-authoring`, `acacia-ui-import`,
+  `acacia-ui-editor`, `acacia-ui-ffi` and `acacia-ui-mount` (optional),
+  `acacia-editor-build`, `acacia-build`, `acacia-editor-app`,
+  `acacia-runtime` (with its `acacia-ui` feature), `acacia-tween`,
+  `acacia-video`, `acacia-acceptance`; `acacia-ui-input` and
+  `acacia-graph-view-ui` at build time.
+
+## Features
+
+- `authoring`: exposes `compile` and `descriptor` and turns on
+  `acacia-ui-core/authoring`. Turned on by the tooling hosts that
+  compile documents (`acacia-ui-import`, `acacia-ui-editor`,
+  `acacia-editor-build`, `acacia-build`, `acacia-editor-app`), by
+  `acacia-runtime` only under `test-support`, and by build scripts and
+  tests. It is a tooling feature under `edge-feature-purity`.
+
+## Testing
+
+- `src/tests/compile/`: attributes, identity, bindings, components,
+  slots, collections, tables, panels and selects.
+- `src/tests/parity/`: preview and import name the same elements,
+  agree on packages and bindings, write the same bytes, and refuse
+  stale bytes.
+- `src/tests/manifest/`: the engine surface is always present, package
+  conflicts are refused, and `authoring/manifest.txt` matches.
+- `src/tests/source/`, `src/tests/descriptor/`.
+- Step: `breadth.acacia-ui-compiler`.
+
+## Entry points
+
+- `compile_ui_document` and `compile_ui_source`, called from
+  `acacia-ui-import` and `acacia-ui-editor`.
+- `assemble_authoring_manifest`, called from `acacia-ui-authoring`,
+  `acacia-ui-editor`, `acacia-editor-build` and build scripts.

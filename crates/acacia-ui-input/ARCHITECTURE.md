@@ -1,0 +1,120 @@
+# acacia-ui-input
+
+Routes each window's input frame through the UI canvases mounted on it:
+hover, pointer capture, focus, keys, text editing, scrolling, popups,
+drags and shortcuts, ending in semantic actions and mounted state.
+
+Package: `acacia-ui`. Zone: runtime.
+
+## Responsibilities
+
+- Reads `UiInputWindowFrame`s from `UiInputPort` and routes their
+  ordered pointer and key steps across a window's canvases, mounted
+  canvases included.
+- Binds each pressed pointer to the element it pressed, and decides
+  what a press, release, drag, wheel or pan means there.
+- Drives native controls, text fields (keys, selection, IME claims,
+  clipboard), selects, trees, tables, tabs and split views.
+- Publishes semantic actions and reports focus, text input, modal state
+  and cursor requests back onto the port as `UiWindowReport`s.
+- Carries out platform accessibility requests through the same
+  reducers a pointer and keyboard use.
+- Opens the in-engine on-screen keyboard for controller text entry.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `src/system.rs` | `ui_input_system`, `publish_ui_context_claims` |
+| `src/routing.rs`, `src/dispatch.rs` | one window's ordered steps across its canvases |
+| `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
+| `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to |
+| `src/reduce.rs`, `src/publish.rs` | the shared state changes and published actions |
+| `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `data-shortcut` chords |
+| `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
+| `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
+| `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
+| `src/popup.rs` | which popup owns the pointer and what closes one |
+| `src/window.rs`, `src/cancel.rs` | cursor requests; what a window losing focus lets go of |
+| `src/platform.rs` | `ui_accessibility_action_system` |
+| `src/osk.rs`, `build.rs` | `UiOnScreenKeyboard` and its compiled layouts |
+
+## Key types
+
+- `ui_input_system`: the one routing pass per frame.
+- `UiPointerCapture`: pointer to element bindings while pressed.
+- `UiOnScreenKeyboard`: the open on-screen keyboard per window.
+
+## Flow
+
+1. `ui_accessibility_action_system` applies what a platform client
+   asked while the previous frame was shown.
+2. `ui_input_system` releases stale captures, settles focus, takes the
+   port's frames and routes each window in the order
+   `acacia-ui-mount` gives, then writes the window reports back.
+3. `publish_ui_context_claims` refreshes context claims in
+   `LateUpdate`, after scripts, popups and layout changed focus.
+
+## Invariants and decisions
+
+1. Input arrives only through `UiInputPort`; the crate reads no device
+   and links `acacia-input` only under `test-support`.
+2. The UI never writes window cursor commands. It claims cursor
+   ownership in its report, and `cursor: auto` over anything but a
+   splitter leaves the cursor to lower-priority contexts.
+3. Capture is per pointer, not per canvas: what a pressed pointer
+   reports goes to the element it pressed until it lifts.
+4. A pointer, a key and an accessibility client end in the same
+   reducers, so a client cannot change what an ordinary interaction
+   cannot. A request naming a node from an older published tree does
+   nothing.
+5. The modal rule is read in one place: a menu takes the press that
+   closes it and never takes hover; a modal dialog takes everything on
+   every canvas of its window.
+6. A shortcut publishes the same command as activating its element. A
+   chord naming a modifier or key no device reports matches nothing.
+7. A drop target accepts only the kinds its `data-drop` lists.
+8. A clipboard read is a request answered on a later frame; a window
+   losing focus stops composing and drops a pending paste, and its
+   pointers stay held until release.
+9. Scroll offsets are asked of `acacia-ui-mount`'s scroll module; this
+   crate has no scroll policy of its own.
+10. The on-screen keyboard opens only when a controller activates an
+    editable field and no native touch keyboard is active. Its layouts
+    are compiled at build time by `build.rs` through
+    `acacia-ui-compiler`.
+
+## Dependencies
+
+- `acacia-ui-mount` (mounted state, focus, scroll, hit test),
+  `acacia-ui-api` (the input port), `acacia-ui-core`, `acacia-ui-style`,
+  `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-controls`,
+  `acacia-ui-paint`; `acacia-app`, `acacia-ecs`, `acacia-events`,
+  `acacia-window`, `acacia-image`, `acacia-loader`, `acacia-core`;
+  `acacia-ui-compiler` at build time.
+- Must not depend on `acacia-editor`, `acacia-editor-host` or
+  `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in
+  `dependency_contract`).
+- Dependents: `acacia-ui`; `acacia-tween` (`test-fixtures`) and
+  `acacia-acceptance` optionally; `acacia-input-editor` and
+  `acacia-test-host` in tests.
+
+## Features
+
+- `test-support`: exposes `test_support` (fixtures per interaction)
+  with `acacia-input` action maps and `acacia-ui-mount/test-support`;
+  turned on by the `acacia-ui` dev-dependency and `acacia-tween`'s
+  `test-fixtures`.
+
+## Testing
+
+- `src/tests/lib/`: one file per interaction (pointer capture, hover,
+  focus scopes, key order and repeat, text input, IME, clipboard,
+  scrolling, popups, drag, shortcuts, on-screen keyboard and more).
+- Step: `breadth.acacia-ui-input`.
+
+## Entry points
+
+- `ui_input_system` and `ui_accessibility_action_system` in the
+  `EarlyUpdate` UI input set, and `publish_ui_context_claims` in
+  `LateUpdate`, scheduled by `crates/acacia-ui/src/plugin.rs`.
