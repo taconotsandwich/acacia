@@ -57,3 +57,40 @@ fn negative_marker_position_names_the_field() {
     let text = invalid_event_text(timeline.validate().unwrap_err());
     assert!(text.contains("markers[0].position_seconds"), "{text}");
 }
+
+fn actions(positions: impl IntoIterator<Item = f32>) -> Vec<TimelineAction> {
+    positions
+        .into_iter()
+        .map(|position_seconds| TimelineAction {
+            position_seconds,
+            command: crate::EventCommand::SetGlobalParameter {
+                parameter: "gain".into(),
+                value: 0.5,
+            },
+        })
+        .collect()
+}
+
+#[test]
+fn a_timeline_holds_at_most_256_actions() {
+    let timeline = |count: usize| Timeline {
+        actions: actions((0..count).map(|index| index as f32)),
+        ..Timeline::default()
+    };
+    timeline(256).validate().expect("the most actions a timeline holds");
+    let text = invalid_event_text(timeline(257).validate().unwrap_err());
+    assert!(text.contains("at most 256 actions"), "{text}");
+}
+
+#[test]
+fn actions_run_in_position_order() {
+    let timeline = |positions: Vec<f32>| Timeline {
+        actions: actions(positions),
+        ..Timeline::default()
+    };
+    timeline(vec![0.0, 0.5, 0.5, 2.0])
+        .validate()
+        .expect("ordered, with a shared position");
+    let text = invalid_event_text(timeline(vec![0.0, 2.0, 0.5]).validate().unwrap_err());
+    assert!(text.contains("actions must be ordered by position"), "{text}");
+}
