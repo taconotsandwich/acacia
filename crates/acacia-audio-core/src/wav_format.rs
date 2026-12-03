@@ -135,3 +135,7 @@ fn u16_at(bytes: &[u8], offset: usize) -> u16 {
 fn u32_at(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
+
+#[cfg(test)]
+#[path = "tests/wav_format.rs"]
+mod tests;

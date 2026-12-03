@@ -36,3 +36,7 @@ impl SnapshotCover {
         1.0 - self.remaining
     }
 }
+
+#[cfg(test)]
+#[path = "tests/snapshot_cover.rs"]
+mod tests;

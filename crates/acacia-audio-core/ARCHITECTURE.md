@@ -85,8 +85,11 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` covers ids, memory, channels, ambisonics, clips, WAV
-  metadata, the HRTF cache and resampling quality and memory.
+- `src/tests/` covers ids, memory and its error text, sample export,
+  channels and raw gain mixing, ambisonics, clips, clip and render-format
+  validation, render limits, snapshot covers, WAV format and metadata
+  parsing, the HRTF cache, recorded resampling history and resampling
+  quality and memory.
   `benches/resampling.rs` is a `criterion` benchmark.
 - Steps: `breadth.acacia-audio-core.hrtf`
   (`hrtf` and `wav`), and the `isolation.audio-default-lint`,

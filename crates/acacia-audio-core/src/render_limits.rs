@@ -48,3 +48,7 @@ fn finite_positive_or(value: f32, fallback: f32) -> f32 {
         fallback
     }
 }
+
+#[cfg(test)]
+#[path = "tests/render_limits.rs"]
+mod tests;

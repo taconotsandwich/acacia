@@ -62,3 +62,7 @@ pub fn nested_field(prefix: &str, result: Result<(), AudioError>) -> Result<(), 
         other => other,
     })
 }
+
+#[cfg(test)]
+#[path = "tests/validation.rs"]
+mod tests;
