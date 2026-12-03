@@ -4,12 +4,14 @@
 use crate::abi::AbiError;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::{
-    UiCommandFindAll, UiCommandTargetMaterialProperty, UiCommandTargetMaterialValue, UiCommandTargetValue,
-    UiPresentationCommand, UiPresentationCommandData, UiPresentationCommands,
+    UiCommandFindAll, UiCommandStateName, UiCommandTargetMaterialProperty, UiCommandTargetMaterialValue,
+    UiCommandTargetValue, UiPresentationCommand, UiPresentationCommandData, UiPresentationCommands,
 };
 use crate::ids::{UiCommandId, UiDocumentInstanceId, UiElementId, UiPropertyId};
-use crate::message::{UiMessage, UiMessageRootKind, UiMessageWriter};
-use crate::style::{UiPropertyValue, UiPropertyValueData, UiRange};
+use crate::message::{UI_ABI_MAX_COMMAND_COUNT, UiMessage, UiMessageRootKind, UiMessageWriter};
+use crate::style::{
+    UiClipPath, UiClipPathData, UiClipPolygon, UiFillRule, UiPosition2, UiPropertyValue, UiPropertyValueData, UiRange,
+};
 use crate::value::{UiCollectionKey, UiValue};
 
 /// A reference no arena these tests write reaches.
@@ -176,4 +178,76 @@ fn a_material_property_command_whose_name_or_value_leaves_the_message_is_refused
         })
     });
     assert!(validated(&bad_value).is_err());
+}
+
+#[test]
+fn a_resolve_state_whose_name_leaves_the_message_is_refused() {
+    let inside = batch(|writer| {
+        UiPresentationCommandData::ResolveState(UiCommandStateName {
+            command: UiCommandId::new(1),
+            name: writer.push_str("hover").unwrap(),
+        })
+    });
+    assert_eq!(validated(&inside), Ok(1));
+
+    let outside = batch(|_| {
+        UiPresentationCommandData::ResolveState(UiCommandStateName {
+            command: UiCommandId::new(1),
+            name: OUTSIDE,
+        })
+    });
+    assert!(validated(&outside).is_err());
+}
+
+#[test]
+fn a_set_whose_clip_polygon_leaves_the_message_is_refused() {
+    let polygon = |points| {
+        UiPropertyValueData::ClipPath(UiClipPath::new(UiClipPathData::Polygon(UiClipPolygon {
+            points,
+            fill_rule: UiFillRule::EvenOdd,
+        })))
+    };
+    let inside = set(|writer| {
+        let points = [UiPosition2::ZERO, UiPosition2::ZERO, UiPosition2::ZERO];
+        polygon(writer.push_list(&points).unwrap())
+    });
+    assert_eq!(validated(&inside), Ok(1));
+
+    let outside = set(|_| polygon(UiSliceRef::new(1 << 20, 3)));
+    assert!(validated(&outside).is_err());
+}
+
+/// One batch of `count` commands, each with an identity of its own.
+fn many(count: u64) -> Vec<u8> {
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let each: Vec<UiPresentationCommand> = (1..=count)
+        .map(|id| {
+            UiPresentationCommand::new(UiPresentationCommandData::FindAll(UiCommandFindAll {
+                command: UiCommandId::new(id),
+                document_instance: UiDocumentInstanceId::new(1),
+                selector: UiStringRef::EMPTY,
+            }))
+        })
+        .collect();
+    let commands = writer.push_list(&each).unwrap();
+    writer
+        .finish(&UiPresentationCommands {
+            producing_frame: 0,
+            commands,
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_batch_holds_up_to_the_command_limit_and_not_one_more() {
+    let limit = u64::from(UI_ABI_MAX_COMMAND_COUNT);
+    assert_eq!(validated(&many(limit)), Ok(UI_ABI_MAX_COMMAND_COUNT as usize));
+    assert_eq!(
+        validated(&many(limit + 1)),
+        Err(AbiError::LimitExceeded {
+            what: "commands",
+            count: limit + 1,
+            limit: UI_ABI_MAX_COMMAND_COUNT,
+        })
+    );
 }

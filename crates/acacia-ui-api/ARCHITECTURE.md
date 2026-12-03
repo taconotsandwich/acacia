@@ -95,8 +95,9 @@ Package: none. Zone: runtime.
 ## Testing
 
 - `src/tests/<module>/`: codec round trips and refusals per record
-  family, the event table, authoring merge, and `src/tests/manifest/`
-  for the committed manifest.
+  family, message and command-batch limits, the event table, authoring
+  merge, input port prompts and pointer steps, motion values, property
+  access, and `src/tests/manifest/` for the committed manifest.
 - Steps: `breadth.acacia-ui-api`, `quality.dependency-contract`, and
   `fast.bindgen-consistency` for the generated bindings.
 

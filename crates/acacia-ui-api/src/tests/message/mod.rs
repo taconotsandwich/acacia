@@ -5,7 +5,9 @@ use crate::action::UiActionBatch;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::UiDirectResult;
 use crate::ids::UiActionCursor;
-use crate::message::{UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter};
+use crate::message::{
+    UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter,
+};
 use crate::option::UiOptionActionReadError;
 use crate::value::{UiCollectionKey, UiCollectionKeyKind};
 
@@ -48,6 +50,20 @@ fn a_length_mismatch_is_rejected() {
         header.validate(header.total_byte_len as usize + 1),
         Err(AbiError::MalformedHeader { .. })
     ));
+}
+
+#[test]
+fn a_message_longer_than_the_limit_is_refused_for_its_length() {
+    let header = UiAbiMessageHeader::new(UiMessageRootKind::DirectResult, 0);
+    let too_long = UI_ABI_MAX_MESSAGE_BYTES as usize + 1;
+    assert_eq!(
+        header.validate(too_long),
+        Err(AbiError::LimitExceeded {
+            what: "message byte length",
+            count: too_long as u64,
+            limit: UI_ABI_MAX_MESSAGE_BYTES,
+        })
+    );
 }
 
 #[test]

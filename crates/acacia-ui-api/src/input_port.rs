@@ -613,3 +613,7 @@ impl UiInputPort {
         &self.prompts
     }
 }
+
+#[cfg(test)]
+#[path = "tests/input_port/mod.rs"]
+mod tests;

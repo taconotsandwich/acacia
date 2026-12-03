@@ -241,6 +241,18 @@ fn a_movement_names_the_property_or_the_keyframes_it_moves_by() {
 }
 
 #[test]
+fn only_a_change_names_the_property_it_changed() {
+    let checked = UiPropertyId::new(1004);
+    let value = UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(true)));
+    let change = event(UiEventKey::change(checked), value).expect("a change carries a value");
+    assert_eq!(change.changed(), Some(checked));
+
+    let pointer = UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0)));
+    let click = event(UiEventId::Click.at(UiEventPhase::End), pointer).expect("a click carries a pointer");
+    assert_eq!(click.changed(), None);
+}
+
+#[test]
 fn a_failed_read_carries_no_events() {
     let error = UiActionReadError::new(UiActionReadErrorData::CursorOverrun(UiActionCursorOverrun {
         oldest_available: UiActionCursor::new(40),
