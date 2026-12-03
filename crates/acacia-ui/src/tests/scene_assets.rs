@@ -1,0 +1,111 @@
+use acacia_app::{App, Plugin};
+use acacia_core::AssetId;
+use acacia_ecs::World;
+use acacia_loader::AssetServer;
+use acacia_node::{NodeComponentRegistry, NodeFile};
+use acacia_ui_api::audio_cue::{UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
+use acacia_ui_core::CompiledUiDocument;
+
+use super::collect;
+
+struct SilentPort;
+
+impl UiAudioCuePort for SilentPort {
+    fn play(&mut self, _world: &World, _request: UiAudioCueRequest<'_>) {}
+}
+
+fn ui_app() -> App {
+    let mut app = App::new();
+    crate::UiPlugin.build(&mut app);
+    app
+}
+
+fn empty_scene() -> NodeFile {
+    NodeFile {
+        header: acacia_node::file::NodeHeader {
+            id: Default::default(),
+            name: "ui".into(),
+            format_version: acacia_node::file::NODE_FILE_FORMAT,
+            settings: acacia_node::file::NodeSettings::default(),
+        },
+        nodes: Vec::new(),
+    }
+}
+
+/// What a scene showing `markup` refers to, sorted.
+fn references(app: &App, markup: &str) -> Vec<String> {
+    let id = AssetId::new();
+    let document = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<CompiledUiDocument>(id, &acacia_ui_mount::test_support::compiled_bytes(markup));
+    assert!(document.get().is_some());
+    let mut references = collect(&app.world, &empty_scene(), &NodeComponentRegistry::new(), &[id]);
+    references.sort();
+    references
+}
+
+#[test]
+fn material_and_media_attributes_name_assets_and_no_other_attribute_does() {
+    let app = ui_app();
+    let markup = r##"<html><body>
+        <div id="panel" class="card" data-hint="materials/hint.mat" material="materials/glass.mat"></div>
+        <div material="$bound"></div>
+        <div material=" none "></div>
+        <div material="   "></div>
+        <img src="images/a.png">
+        <img src="$image">
+        <img src="#local">
+    </body></html>"##;
+    assert_eq!(
+        references(&app, markup),
+        ["images/a.png", "materials/glass.mat"].map(String::from)
+    );
+}
+
+#[test]
+fn audio_cue_attributes_name_assets_only_while_an_audio_port_is_attached() {
+    let mut app = ui_app();
+    let cue = AssetId::new();
+    let markup = format!(
+        r#"<html><body>
+        <button id="go" data-hint="sfx/hint.wav" audio-cue-click="sfx/click.wav 0.5"
+            audio-cue-hover='asset("{cue}")' audio-cue-press="none">Go</button>
+    </body></html>"#
+    );
+    assert_eq!(references(&app, &markup), Vec::<String>::new());
+
+    app.world.resource_mut::<UiAudioCuePlayer>().set_port(SilentPort);
+    let mut expected = vec!["sfx/click.wav".to_string(), cue.to_string()];
+    expected.sort();
+    assert_eq!(references(&app, &markup), expected);
+}
+
+#[test]
+fn style_declarations_name_their_urls_and_material() {
+    let mut app = ui_app();
+    let markup = r#"<html><head><style>
+        .a { material: "materials/rule.mat"; }
+        .b { material: none; }
+        .c { background-image: url("images/bg.png"); }
+        .d { --icon: wrap(url("images/nested.png")); }
+        .e { font-family: "Display Face"; }
+        .f { audio-cue-click: url("sfx/rule.wav"); }
+    </style></head><body>
+        <div class="a b c d e f" style="border-image-source: url(images/border.png)"></div>
+    </body></html>"#;
+    let silent = [
+        "images/bg.png",
+        "images/border.png",
+        "images/nested.png",
+        "materials/rule.mat",
+    ]
+    .map(String::from);
+    assert_eq!(references(&app, markup), silent);
+
+    app.world.resource_mut::<UiAudioCuePlayer>().set_port(SilentPort);
+    let mut heard = silent.to_vec();
+    heard.push("sfx/rule.wav".to_string());
+    heard.sort();
+    assert_eq!(references(&app, markup), heard);
+}

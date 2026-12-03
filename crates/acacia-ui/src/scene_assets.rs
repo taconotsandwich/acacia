@@ -179,3 +179,7 @@ fn urls(parser: &mut Parser<'_>, references: &mut Vec<String>) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/scene_assets.rs"]
+mod tests;
