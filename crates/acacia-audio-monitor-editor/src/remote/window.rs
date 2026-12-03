@@ -201,3 +201,7 @@ impl EditorWindow for AudioRemoteWindow {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/remote/window.rs"]
+mod tests;

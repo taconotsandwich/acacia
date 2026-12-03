@@ -221,6 +221,15 @@ fn a_budget_needs_the_render_to_have_measured_itself() {
 }
 
 #[test]
+fn a_size_takes_the_next_unit_once_it_fills_one() {
+    const KIB: u64 = 1024;
+    assert_eq!(bytes(KIB - 1), "1023 B");
+    assert_eq!(bytes(KIB), "1.0 KiB");
+    assert_eq!(bytes(KIB * KIB), "1.0 MiB");
+    assert_eq!(bytes(KIB * KIB * KIB), "1.00 GiB");
+}
+
+#[test]
 fn trouble_counts_what_happened_while_watching() {
     let mut snapshot = inspection();
     snapshot.diagnostics.output_starvations = 10;

@@ -22,7 +22,7 @@ use acacia_audio_session_editor::live::LiveOptions;
 #[path = "remote/places.rs"]
 mod places;
 
-const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+pub(super) const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const OTHER_TOKEN: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -71,7 +71,7 @@ fn quick() -> LiveOptions {
 }
 
 /// The audio of one run of a game.
-struct Audio {
+pub(super) struct Audio {
     state: AudioState,
     mixer: AudioMixer,
     events: AudioEvents,
@@ -80,7 +80,7 @@ struct Audio {
 }
 
 impl Audio {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(load_mixer(MIXER).unwrap());
@@ -141,7 +141,7 @@ fn service_on(addr: Option<SocketAddr>, tok: &str) -> RemoteInspectionServer {
     .unwrap()
 }
 
-fn service(tok: &str) -> RemoteInspectionServer {
+pub(super) fn service(tok: &str) -> RemoteInspectionServer {
     service_on(None, tok)
 }
 
@@ -156,7 +156,7 @@ fn no_asset(_: &AudioEventInspection) -> Result<String, String> {
     Err("No such asset here.".to_owned())
 }
 
-fn run_until(
+pub(super) fn run_until(
     session: &mut RemoteSession,
     audio: &mut Audio,
     game: &RemoteInspectionServer,
@@ -378,4 +378,25 @@ fn an_edit_the_restarted_game_refuses_keeps_nothing_until_played_again() {
     });
     assert_eq!(session.changes()[0].runtime, runtime_of(&session));
     assert!((restarted.volume("Music") - db_to_linear(-6.5)).abs() < 1e-3);
+}
+
+#[test]
+fn discarding_a_row_lets_go_of_that_row_alone() {
+    let mut audio = Audio::new();
+    let game = service(TOKEN);
+    let mut session = connected(&mut audio, &game);
+    play(&mut session, "bus Music", "-6.5");
+    play(&mut session, "bus Return", "-1");
+    run_until(&mut session, &mut audio, &game, "both are kept", |session| {
+        session.changes().len() == 2
+    });
+    let second = session.changes()[1].clone();
+
+    session.discard(&[0]);
+    assert_eq!(session.changes(), std::slice::from_ref(&second));
+    // A row past the end names nothing.
+    session.discard(&[1]);
+    assert_eq!(session.changes(), std::slice::from_ref(&second));
+    session.discard(&[0]);
+    assert!(session.changes().is_empty());
 }
