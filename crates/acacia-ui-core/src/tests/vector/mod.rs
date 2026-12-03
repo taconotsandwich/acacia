@@ -75,3 +75,8 @@ fn bytes_of_another_schema_or_type_are_not_a_drawing() {
         Err(UiVectorImageError::Decode(_))
     ));
 }
+
+#[test]
+fn the_loader_reads_what_an_svg_import_wrote() {
+    assert_eq!(UiVectorImageLoader.extensions(), ["svg"]);
+}

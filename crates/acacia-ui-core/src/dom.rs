@@ -223,3 +223,7 @@ fn node_content_matches(left: &DomNode, right: &DomNode) -> bool {
         && left.parent == right.parent
         && left.children == right.children
 }
+
+#[cfg(test)]
+#[path = "tests/dom/mod.rs"]
+mod tests;

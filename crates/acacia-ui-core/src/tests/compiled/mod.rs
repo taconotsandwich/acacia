@@ -15,6 +15,7 @@ mod binding_targets;
 mod conditions;
 mod declaration_shapes;
 mod selectors;
+mod tables;
 
 const BODY: CompiledNodeId = CompiledNodeId::new(0);
 const LABEL: CompiledNodeId = CompiledNodeId::new(1);
@@ -125,6 +126,21 @@ fn a_checked_document_answers_by_identity_and_round_trips() {
 }
 
 #[test]
+fn a_document_lists_its_nodes_its_elements_and_its_linked_stylesheets() {
+    let (mut parts, named) = document_parts(&["ui/theme.css"]);
+    parts.stylesheet_links.push(named[0]);
+    let document = CompiledUiDocument::new(parts).expect("the parts describe a document");
+
+    assert_eq!(document.nodes().len(), 3);
+    assert_eq!(document.nodes()[TEXT.index() as usize].parent, Some(LABEL));
+    let label = document.element(LABEL).expect("the label is an element");
+    assert_eq!(document.string(label.tag), "label");
+    assert_eq!(label.children, [TEXT]);
+    assert!(document.element(TEXT).is_none(), "a text node is not an element");
+    assert_eq!(document.stylesheet_links().collect::<Vec<_>>(), ["ui/theme.css"]);
+}
+
+#[test]
 fn a_document_with_no_nodes_is_not_a_document() {
     let mut parts = parts();
     parts.nodes.clear();
@@ -222,6 +238,11 @@ fn a_binding_is_reached_by_the_identity_its_name_derives() {
     assert_eq!(slot.kind, CompiledBindingKind::Text);
     let bound: Vec<CompiledNodeId> = document.bindings_of(score).map(|binding| binding.element).collect();
     assert_eq!(bound, [LABEL], "one write drives what the name was bound to");
+    assert_eq!(
+        document.binding_slot_of(&document.bindings()[0]).map(|slot| slot.id),
+        Some(score),
+        "a binding reaches the slot it draws from"
+    );
     assert!(
         document.binding_slot(UiBindingId::from_name("lives")).is_none(),
         "a name the document never bound reaches nothing"
