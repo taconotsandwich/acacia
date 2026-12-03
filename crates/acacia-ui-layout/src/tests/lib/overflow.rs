@@ -181,3 +181,105 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
     assert_eq!(tree.layout(c_both).x, THIN_SCROLLBAR_WIDTH);
     assert_eq!(tree.layout(c_both).width, 100.0 - 2.0 * THIN_SCROLLBAR_WIDTH);
 }
+
+/// `stable both-edges` mirrors the gutter onto the inline-start padding: the
+/// left one in `ltr`, the right one in `rtl`.
+#[test]
+fn a_both_edges_gutter_mirrors_onto_the_inline_start_padding() {
+    let padding = |direction| {
+        computed_to_taffy(&ComputedStyle {
+            direction,
+            overflow_y: Overflow::Scroll,
+            scrollbar_gutter: acacia_ui_style::ScrollbarGutter::StableBothEdges,
+            padding: Sides::all(LengthPercentage::Px(5.0)),
+            ..Default::default()
+        })
+        .padding
+    };
+    let widened = taffy::LengthPercentage::length(5.0 + DEFAULT_SCROLLBAR_WIDTH);
+    let authored = taffy::LengthPercentage::length(5.0);
+
+    let ltr = padding(acacia_ui_style::Direction::Ltr);
+    assert_eq!((ltr.left, ltr.right), (widened, authored));
+    let rtl = padding(acacia_ui_style::Direction::Rtl);
+    assert_eq!((rtl.left, rtl.right), (authored, widened));
+}
+
+/// A `calc()` inline-start padding resolves at layout, and the mirrored
+/// gutter is added to what it resolves to.
+#[test]
+fn a_both_edges_gutter_adds_to_a_calc_inline_start_padding() {
+    let content_box = |direction, css: &str| {
+        let mut tree = LayoutTree::new();
+        let root = tree.add_node(
+            computed_to_taffy(&ComputedStyle {
+                display: Display::Block,
+                width: LengthPercentageAuto::Px(400.0),
+                height: LengthPercentageAuto::Px(300.0),
+                ..Default::default()
+            }),
+            0,
+        );
+        let mut scroller_style = ComputedStyle {
+            display: Display::Block,
+            box_sizing: BoxSizing::BorderBox,
+            direction,
+            width: LengthPercentageAuto::Px(200.0),
+            height: LengthPercentageAuto::Px(100.0),
+            overflow_y: Overflow::Scroll,
+            scrollbar_gutter: acacia_ui_style::ScrollbarGutter::StableBothEdges,
+            ..Default::default()
+        };
+        apply_inline_css(&mut scroller_style, css);
+        let scroller = tree.add_node(computed_to_taffy(&scroller_style), 1);
+        let content = tree.add_node(
+            computed_to_taffy(&ComputedStyle {
+                display: Display::Block,
+                height: LengthPercentageAuto::Px(10.0),
+                ..Default::default()
+            }),
+            2,
+        );
+        tree.add_child(root, scroller);
+        tree.add_child(scroller, content);
+        tree.compute(400.0, 300.0);
+        tree.layout(content)
+    };
+
+    // 10% of the 400px containing block plus 4px is 44px; the gutter adds 12px.
+    let ltr = content_box(acacia_ui_style::Direction::Ltr, "padding-left: calc(10% + 4px);");
+    assert_eq!(ltr.x, 56.0);
+    assert_eq!(ltr.width, 200.0 - 56.0 - DEFAULT_SCROLLBAR_WIDTH);
+    let rtl = content_box(acacia_ui_style::Direction::Rtl, "padding-right: calc(10% + 4px);");
+    assert_eq!(rtl.width, 200.0 - 56.0 - DEFAULT_SCROLLBAR_WIDTH);
+}
+
+/// A `calc()` row gap resolves against the height inside the box, and the
+/// gutter of a horizontal scrollbar takes its share of that height.
+#[test]
+fn a_calc_row_gap_resolves_inside_the_horizontal_scrollbar_gutter() {
+    let mut grid_style = ComputedStyle {
+        display: Display::Grid,
+        align_content: AlignContent::Start,
+        box_sizing: BoxSizing::BorderBox,
+        width: LengthPercentageAuto::Px(200.0),
+        height: LengthPercentageAuto::Px(200.0),
+        overflow_x: Overflow::Scroll,
+        scrollbar_gutter: acacia_ui_style::ScrollbarGutter::Stable,
+        ..Default::default()
+    };
+    apply_inline_css(&mut grid_style, "row-gap: calc(50% - 4px);");
+    let mut tree = LayoutTree::new();
+    let grid = tree.add_node(computed_to_taffy(&grid_style), 0);
+    let row_style = ComputedStyle {
+        height: LengthPercentageAuto::Px(20.0),
+        ..Default::default()
+    };
+    let first = tree.add_node(computed_to_taffy(&row_style), 1);
+    let second = tree.add_node(computed_to_taffy(&row_style), 2);
+    tree.set_children(grid, &[first, second]);
+    tree.compute(400.0, 400.0);
+
+    // 200px less the 12px gutter leaves 188px: half of it less 4px is 90px.
+    assert_eq!(tree.layout(second).y, 20.0 + 90.0);
+}

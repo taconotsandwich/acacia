@@ -102,8 +102,10 @@ Package: `acacia-ui`. Zone: runtime.
 ## Testing
 
 - Unit tests in `src/tests/`: `src/tests/lib/` covers flex, grid, block
-  flow, box sizing, gaps, implicit and named tracks, overflow,
-  containing blocks, rounding and `calc()`; `src/tests/order/` covers
+  flow, box sizing, gaps, implicit and named tracks, overflow and
+  scrollbar gutters, containing blocks, rounding, `calc()`, and the
+  edges, parent and baseline revisions a laid-out box reports
+  (`src/tests/lib/edges.rs`); `src/tests/order/` covers
   `VisualOrder`; `src/tests/convert.rs` covers the style conversion.
 - Step: `breadth.acacia-ui-layout`.
 
