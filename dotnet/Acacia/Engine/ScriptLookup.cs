@@ -121,22 +121,20 @@ internal static class ScriptLookup
     /// GC handles. Returns an empty array on any non-Ok status (dead entity, or
     /// no world bound on the current thread).
     /// </summary>
-    private static ulong[] CollectHandles(Entity entity)
+    private static unsafe ulong[] CollectHandles(Entity entity)
     {
+        int count = 0;
         var status = NativeMethods.acacia_script_collect_handles(
-            entity, IntPtr.Zero, 0, out int count);
+            entity, IntPtr.Zero, 0, (IntPtr)(&count));
         if (status != StatusCode.Ok || count <= 0)
             return Array.Empty<ulong>();
 
         var handles = new ulong[count];
-        int filled;
-        unsafe
+        int filled = 0;
+        fixed (ulong* ptr = handles)
         {
-            fixed (ulong* ptr = handles)
-            {
-                status = NativeMethods.acacia_script_collect_handles(
-                    entity, (IntPtr)ptr, handles.Length, out filled);
-            }
+            status = NativeMethods.acacia_script_collect_handles(
+                entity, (IntPtr)ptr, handles.Length, (IntPtr)(&filled));
         }
 
         if (status != StatusCode.Ok)

@@ -13,9 +13,13 @@ internal static partial class NativeMethods
 {
 #if ACACIA_BROWSER
     private const string BindgenLibName = "acacia_web_bridge";
+    private const string WorldNetLibName = "acacia_web_bridge";
 #else
     private const string BindgenLibName = "acacia_ffi";
+    private const string WorldNetLibName = NetLibName;
 #endif
+    private const string NetLibName = "acacia_net";
+    private const string HttpServerLibName = "acacia_http_server";
 
     /// <summary>Create entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_create")]

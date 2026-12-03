@@ -15,6 +15,14 @@ export async function installAcaciaManagedBridge(dotnetApi, exportsRoot, rust) {
   if (functionSpecs.acacia_audio_processor_register_dsp?.audioProcessor) {
     installAcaciaAudioProcessorHost(rust.memory, module);
   }
+  if (
+    functionSpecs.acacia_script_fixed_arena_slot_lookup
+    && rust?.memory instanceof WebAssembly.Memory
+    && module.wasmMemory instanceof WebAssembly.Memory
+    && rust.memory !== module.wasmMemory
+  ) {
+    installAcaciaFixedArenaHost(rust, module);
+  }
   const bridge = new AcaciaManagedBridge(module, exports, rust);
   bridge.install();
   return bridge;

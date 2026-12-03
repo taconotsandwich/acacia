@@ -94,7 +94,7 @@ fn resolves_plugins_in_manifest_key_order() {
 #[test]
 fn reserved_engine_import_keys_fail_before_plugin_path_access() {
     let project = tempfile::tempdir().unwrap();
-    for key in ["acacia_ffi", "acacia_net", "acacia_http"] {
+    for key in ["acacia_ffi", "acacia_net", "acacia_http_server"] {
         let manifest = importer_manifest(&format!(
             "{key} = {{ path = \"plugins/not-present\", importers = false }}"
         ));

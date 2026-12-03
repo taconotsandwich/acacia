@@ -6,6 +6,7 @@ publish = false
 
 [features]
 default = []
+test-support = []
 
 [dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }

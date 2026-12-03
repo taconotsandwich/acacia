@@ -165,7 +165,13 @@ internal sealed class ScriptPacketTransport
     }
 
     private static readonly ScriptPacketTransport NativeShared =
-        new(NativeScriptPacketExchange.Instance, NativeScriptFixedBlobHost.Instance);
+        new(
+            NativeScriptPacketExchange.Instance,
+#if ACACIA_BROWSER
+            BrowserScriptFixedBlobHost.Instance);
+#else
+            NativeScriptFixedBlobHost.Instance);
+#endif
 
     internal static ScriptPacketTransport Shared => TestOverride.Value ?? NativeShared;
 

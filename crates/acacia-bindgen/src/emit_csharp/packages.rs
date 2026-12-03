@@ -50,6 +50,7 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-persistence" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE"),
         "acacia-collections" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS"),
         "acacia-window" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"),
+        "acacia-http-server" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"),
         "internal-physics" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
         ),
@@ -144,7 +145,10 @@ pub(super) fn native_component_category_package(category: &str) -> Option<&'stat
     }
 }
 
-pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
+pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
+    if !ty.package.trim().is_empty() {
+        return Some(ty.package.trim());
+    }
     let name = if ty.csharp_name.is_empty() {
         ty.name.as_str()
     } else {

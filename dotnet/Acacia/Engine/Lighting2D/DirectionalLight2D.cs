@@ -17,13 +17,13 @@ public sealed partial class DirectionalLight2D : Component2D
     private unsafe FfiLight2D ReadData()
     {
         FfiLight2D data;
-        ThrowIfFailed(NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_light2d_get(Entity.Inner, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiLight2D data)
     {
-        ThrowIfFailed(NativeMethodsLight2D.acacia_light2d_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_light2d_set(Entity.Inner, (nint)(&data)));
     }
 
 

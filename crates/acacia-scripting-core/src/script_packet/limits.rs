@@ -2,6 +2,10 @@ use std::fmt;
 
 pub const MAX_PACKET_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_FIXED_BLOB_BYTES: usize = 65_552;
+pub const FIXED_ARENA_PAGE_BYTES: usize = 131_072;
+pub const FIXED_ARENA_MAX_PAGES: usize = 4_096;
+pub const FIXED_ARENA_WORD_BYTES: usize = 8;
+pub const FIXED_ARENA_SLOT_HEADER_BYTES: usize = 8;
 pub const MAX_DYNAMIC_FIELD_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_OWNER_PAYLOAD_BYTES: usize = 12 * 1024 * 1024;
 pub const MAX_TEXT_BYTES: usize = 4 * 1024;

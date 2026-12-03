@@ -33,7 +33,10 @@ pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("core", "crates/acacia-bindgen/api"),
     ("environment", "crates/acacia-environment3d-ffi/api"),
     ("gizmos", "crates/acacia-gizmos-ffi/api"),
+    ("http_server", "crates/acacia-http-server-ffi/api"),
+    ("lighting2d", "crates/acacia-lighting2d-ffi/api"),
     ("line", "crates/acacia-rendering3d-ffi/api"),
+    ("net", "crates/acacia-net/api"),
     ("particles2d", "crates/acacia-particles2d-ffi/api"),
     ("particles3d", "crates/acacia-particles3d-ffi/api"),
     ("physics2d", "crates/acacia-physics2d-ffi/api"),
@@ -44,6 +47,7 @@ pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("tilemap", "crates/acacia-tilemap-ffi/api"),
     ("tilemap3d", "crates/acacia-tilemap3d-ffi/api"),
     ("tween", "crates/acacia-tween-ffi/api"),
+    ("video", "crates/acacia-video-ffi/api"),
     ("water", "crates/acacia-water-ffi/api"),
 ];
 

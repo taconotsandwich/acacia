@@ -8,7 +8,7 @@ version = "0.1.0"
 [engine.packages]
 enabled = [
     "acacia-networking",
-    "acacia-http",
+    "acacia-http-server",
     "acacia-ui",
     "acacia-script-cs",
     "acacia-platform-build",

@@ -113,6 +113,9 @@ fn round_trip_serialize() {
     let file = ApiFile {
         namespace: None,
         ffi_group: String::new(),
+        package: String::new(),
+        targets: None,
+        library: String::new(),
         types: vec![TypeDef {
             name: "Vec3".to_owned(),
             kind: TypeKind::Struct,
@@ -130,6 +133,7 @@ fn round_trip_serialize() {
             public: false,
             doc: String::new(),
             namespace: String::new(),
+            package: String::new(),
             csharp_name: String::new(),
             skip_csharp: false,
             web_borrows: vec![],

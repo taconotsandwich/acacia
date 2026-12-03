@@ -43,6 +43,15 @@ public sealed class ScriptPacketWireTests
                 new ScriptDispatchAttachmentEntry(1, 2, 3, 4, 2)));
 
         ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, entry);
+        bytes[33] = 1;
+        Assert.Throws<InvalidDataException>(() =>
+            ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
+
+        var withBlob = new ScriptDispatchAttachmentEntry(
+            1, 2, 3, 4, 1, new ScriptFixedBlob(2, 3, 16, 5));
+        ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, withBlob);
+        Assert.Equal(withBlob, ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
+
         bytes[39] = 1;
         Assert.Throws<InvalidDataException>(() =>
             ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));

@@ -85,9 +85,16 @@ pub fn emit_c_header(model: &ApiModel) -> String {
         }
     }
 
+    let mut seen_symbols = std::collections::HashSet::new();
     for func in &model.functions {
+        if !func.targets.includes_native() || !func.entry_point.is_empty() {
+            continue;
+        }
+        if !seen_symbols.insert(func.symbol()) {
+            continue;
+        }
         let c_return = rust_type_to_c(&func.returns, model);
-        out.push_str(&format!("{} {}(", c_return, func.name));
+        out.push_str(&format!("{} {}(", c_return, func.symbol()));
         if func.params.is_empty() {
             out.push_str("void");
         } else {

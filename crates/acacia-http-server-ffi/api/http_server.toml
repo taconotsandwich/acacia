@@ -1,0 +1,239 @@
+package = "acacia-http-server"
+targets = "native"
+library = "acacia_http_server"
+
+[[types]]
+name = "FfiHttpLimits"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "max_request_target_bytes", type = "u64" },
+    { name = "max_request_headers", type = "u64" },
+    { name = "max_request_header_bytes", type = "u64" },
+    { name = "max_request_body_bytes", type = "u64" },
+    { name = "max_response_headers", type = "u64" },
+    { name = "max_response_header_bytes", type = "u64" },
+    { name = "max_response_body_bytes", type = "u64" },
+    { name = "max_pending_requests", type = "u64" },
+    { name = "max_pending_bytes", type = "u64" },
+    { name = "max_connections", type = "u64" },
+    { name = "max_concurrent_requests", type = "u64" },
+    { name = "request_timeout_ms", type = "u64" },
+]
+
+[[types]]
+name = "FfiHttpServerConfig"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "limits", type = "FfiHttpLimits" },
+    { name = "shutdown_grace_ms", type = "u64" },
+]
+
+[[types]]
+name = "FfiHttpStartInfo"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "generation", type = "u64" },
+]
+
+[[types]]
+name = "FfiHttpServerStatus"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "state", type = "u8" },
+    { name = "ready", type = "u8" },
+    { name = "has_bound_addr", type = "u8" },
+    { name = "reserved", type = "[u8; 5]" },
+    { name = "generation", type = "u64" },
+]
+
+[[types]]
+name = "FfiHttpRequestProbe"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "generation", type = "u64" },
+    { name = "request_id", type = "u64" },
+    { name = "required_bytes", type = "u64" },
+]
+
+[[types]]
+name = "FfiHttpRequestAborted"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "generation", type = "u64" },
+    { name = "request_id", type = "u64" },
+]
+
+[[types]]
+name = "FfiHttpStats"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "generation", type = "u64" },
+    { name = "accepted_connections", type = "u64" },
+    { name = "active_connections", type = "u64" },
+    { name = "rejected_connections", type = "u64" },
+    { name = "received_requests", type = "u64" },
+    { name = "accepted_requests", type = "u64" },
+    { name = "completed_requests", type = "u64" },
+    { name = "rejected_requests", type = "u64" },
+    { name = "timed_out_requests", type = "u64" },
+    { name = "aborted_requests", type = "u64" },
+    { name = "request_bytes", type = "u64" },
+    { name = "response_bytes", type = "u64" },
+    { name = "active_requests", type = "u64" },
+    { name = "pending_requests", type = "u64" },
+    { name = "pending_bytes", type = "u64" },
+    { name = "queued_requests", type = "u64" },
+    { name = "peak_pending_requests", type = "u64" },
+    { name = "peak_pending_bytes", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_http_server_abi_v1"
+returns = "u32"
+skip_csharp = true
+params = []
+
+[[functions]]
+name = "acacia_http_server_register_pump_callback"
+returns = "u32"
+params = [
+    { name = "callback", type = "*const void" },
+]
+
+[[functions]]
+name = "acacia_http_server_register_route"
+returns = "u32"
+params = [
+    { name = "method_ptr", type = "*const u8" },
+    { name = "method_len", type = "i32" },
+    { name = "template_ptr", type = "*const u8" },
+    { name = "template_len", type = "i32" },
+    { name = "execution", type = "u8" },
+    { name = "out_route_id", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_http_server_clear_routes"
+returns = "u32"
+params = []
+
+[[functions]]
+name = "acacia_http_server_start"
+returns = "u32"
+params = [
+    { name = "bind_addr_ptr", type = "*const u8" },
+    { name = "bind_addr_len", type = "i32" },
+    { name = "config", type = "*const FfiHttpServerConfig" },
+    { name = "out_info", type = "*mut FfiHttpStartInfo" },
+]
+
+[[functions]]
+name = "acacia_http_server_stop"
+returns = "u32"
+params = []
+
+[[functions]]
+name = "acacia_http_server_begin_stop"
+returns = "u32"
+params = []
+
+[[functions]]
+name = "acacia_http_server_report_fatal_error"
+returns = "u32"
+params = [
+    { name = "message_ptr", type = "*const u8" },
+    { name = "message_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_http_server_set_ready"
+returns = "u32"
+params = [
+    { name = "ready", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_http_server_status"
+returns = "u32"
+skip_csharp = true
+params = [
+    { name = "out_status", type = "*mut FfiHttpServerStatus" },
+]
+
+[[functions]]
+name = "acacia_http_server_bound_address"
+returns = "u32"
+params = [
+    { name = "output_ptr", type = "*mut u8" },
+    { name = "output_capacity", type = "u64" },
+    { name = "out_required", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_http_server_stats"
+returns = "u32"
+params = [
+    { name = "out_stats", type = "*mut FfiHttpStats" },
+]
+
+[[functions]]
+name = "acacia_http_server_request_probe"
+returns = "u32"
+params = [
+    { name = "out_probe", type = "*mut FfiHttpRequestProbe" },
+]
+
+[[functions]]
+name = "acacia_http_server_request_copy"
+returns = "u32"
+params = [
+    { name = "generation", type = "u64" },
+    { name = "request_id", type = "u64" },
+    { name = "output_ptr", type = "*mut u8" },
+    { name = "output_capacity", type = "u64" },
+    { name = "out_written", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_http_server_aborted_drain"
+returns = "u32"
+params = [
+    { name = "output_ptr", type = "*mut FfiHttpRequestAborted" },
+    { name = "output_capacity", type = "u64" },
+    { name = "out_written", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_http_server_complete"
+returns = "u32"
+params = [
+    { name = "generation", type = "u64" },
+    { name = "request_id", type = "u64" },
+    { name = "status", type = "u16" },
+    { name = "header_frame_ptr", type = "*const u8" },
+    { name = "header_frame_len", type = "u64" },
+    { name = "body_ptr", type = "*const u8" },
+    { name = "body_len", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_http_get_last_error"
+returns = "i32"
+entry_point = "acacia_get_last_error"
+params = [
+    { name = "output", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_http_clear_error"
+returns = "void"
+entry_point = "acacia_clear_error"
+params = []

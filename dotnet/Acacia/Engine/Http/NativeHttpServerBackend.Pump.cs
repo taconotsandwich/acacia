@@ -1,4 +1,4 @@
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using System.Buffers;
 using System.Net;
 using System.Net.Sockets;
@@ -20,7 +20,11 @@ internal sealed partial class NativeHttpServerBackend
         for (int index = 0; index < maxRequests; index++)
         {
             var probe = new FfiHttpRequestProbe();
-            uint status = HttpNativeMethods.acacia_http_server_request_probe(ref probe);
+            uint status;
+            unsafe
+            {
+                status = NativeMethods.acacia_http_server_request_probe((IntPtr)(&probe));
+            }
             if (status == NoRequest)
             {
                 HttpNativeStatus.ConsumeLastError();
@@ -42,12 +46,12 @@ internal sealed partial class NativeHttpServerBackend
                 {
                     fixed (byte* output = buffer)
                     {
-                        status = HttpNativeMethods.acacia_http_server_request_copy(
+                        status = NativeMethods.acacia_http_server_request_copy(
                             probe.Generation,
                             probe.RequestId,
-                            output,
+                            (IntPtr)output,
                             (ulong)buffer.Length,
-                            out written);
+                            (IntPtr)(&written));
                     }
                 }
 
@@ -206,10 +210,10 @@ internal sealed partial class NativeHttpServerBackend
             uint status;
             fixed (FfiHttpRequestAborted* output = batch)
             {
-                status = HttpNativeMethods.acacia_http_server_aborted_drain(
-                    output,
+                status = NativeMethods.acacia_http_server_aborted_drain(
+                    (IntPtr)output,
                     checked((ulong)capacity),
-                    out written);
+                    (IntPtr)(&written));
             }
             HttpNativeStatus.ThrowIfError(status, "acacia_http_server_aborted_drain");
             if (written > (ulong)capacity)
@@ -404,13 +408,13 @@ internal sealed partial class NativeHttpServerBackend
         fixed (byte* headers = headerFrame)
         fixed (byte* body = completion.Body)
         {
-            return HttpNativeMethods.acacia_http_server_complete(
+            return NativeMethods.acacia_http_server_complete(
                 completion.Generation,
                 completion.RequestId,
                 completion.StatusCode,
-                headers,
+                (IntPtr)headers,
                 (ulong)headerFrame.Length,
-                body,
+                (IntPtr)body,
                 (ulong)completion.Body.Length);
         }
     }
@@ -418,9 +422,12 @@ internal sealed partial class NativeHttpServerBackend
     private void RefreshStats()
     {
         var native = new FfiHttpStats();
-        HttpNativeStatus.ThrowIfError(
-            HttpNativeMethods.acacia_http_server_stats(ref native),
-            "acacia_http_server_stats");
+        uint status;
+        unsafe
+        {
+            status = NativeMethods.acacia_http_server_stats((IntPtr)(&native));
+        }
+        HttpNativeStatus.ThrowIfError(status, "acacia_http_server_stats");
         Volatile.Write(ref _stats, native.ToManaged());
     }
 
@@ -432,17 +439,18 @@ internal sealed partial class NativeHttpServerBackend
             byte[] pattern = RuntimeReferenceGuards.StrictUtf8.GetBytes(route.Pattern);
             unsafe
             {
+                ulong routeId = 0;
                 fixed (byte* methodPtr = method)
                 fixed (byte* patternPtr = pattern)
                 {
                     HttpNativeStatus.ThrowIfError(
-                        HttpNativeMethods.acacia_http_server_register_route(
-                            methodPtr,
+                        NativeMethods.acacia_http_server_register_route(
+                            (IntPtr)methodPtr,
                             method.Length,
-                            patternPtr,
+                            (IntPtr)patternPtr,
                             pattern.Length,
                             (byte)route.Execution,
-                            out _),
+                            (IntPtr)(&routeId)),
                         "acacia_http_server_register_route");
                 }
             }
@@ -465,11 +473,11 @@ internal sealed partial class NativeHttpServerBackend
                 fixed (byte* bindPtr = bindBytes)
                 {
                     HttpNativeStatus.ThrowIfError(
-                        HttpNativeMethods.acacia_http_server_start(
-                            bindPtr,
+                        NativeMethods.acacia_http_server_start(
+                            (IntPtr)bindPtr,
                             bindBytes.Length,
-                            ref config,
-                            ref info),
+                            (IntPtr)(&config),
+                            (IntPtr)(&info)),
                         "acacia_http_server_start");
                 }
             }
@@ -487,7 +495,7 @@ internal sealed partial class NativeHttpServerBackend
         {
             if (started)
             {
-                uint stopStatus = HttpNativeMethods.acacia_http_server_stop();
+                uint stopStatus = NativeMethods.acacia_http_server_stop();
                 if (stopStatus != Ok)
                     HttpNativeStatus.ConsumeLastError();
             }
@@ -512,9 +520,9 @@ internal sealed partial class NativeHttpServerBackend
 
     private static unsafe string ReadBoundAddress()
     {
-        ulong required;
+        ulong required = 0;
         HttpNativeStatus.ThrowIfError(
-            HttpNativeMethods.acacia_http_server_bound_address(null, 0, out required),
+            NativeMethods.acacia_http_server_bound_address(IntPtr.Zero, 0, (IntPtr)(&required)),
             "acacia_http_server_bound_address");
         if (required is 0 or > 128)
             throw new InvalidDataException("Native HTTP server returned an invalid bound-address length.");
@@ -522,11 +530,12 @@ internal sealed partial class NativeHttpServerBackend
         byte[] bytes = new byte[checked((int)required)];
         fixed (byte* output = bytes)
         {
+            ulong confirmed = 0;
             HttpNativeStatus.ThrowIfError(
-                HttpNativeMethods.acacia_http_server_bound_address(
-                    output,
+                NativeMethods.acacia_http_server_bound_address(
+                    (IntPtr)output,
                     (ulong)bytes.Length,
-                    out ulong confirmed),
+                    (IntPtr)(&confirmed)),
                 "acacia_http_server_bound_address");
             if (confirmed != required)
                 throw new InvalidDataException("Native HTTP bound address changed during retrieval.");

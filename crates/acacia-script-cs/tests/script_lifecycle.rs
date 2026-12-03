@@ -47,7 +47,7 @@ include!("script_lifecycle/pending_nodes.rs");
 include!("script_lifecycle/node_activity.rs");
 include!("script_lifecycle/node_reparent.rs");
 
-#[cfg(feature = "acacia-behavior")]
+#[cfg(all(feature = "acacia-behavior", feature = "test-support"))]
 #[path = "script_lifecycle/behavior_lifecycle.rs"]
 mod behavior_lifecycle;
 
@@ -59,7 +59,7 @@ mod ui_presentation;
 #[path = "script_lifecycle/network.rs"]
 mod network;
 
-#[cfg(feature = "acacia-terrain3d")]
+#[cfg(all(feature = "acacia-terrain3d", feature = "test-support"))]
 #[path = "script_lifecycle/terrain.rs"]
 mod terrain;
 

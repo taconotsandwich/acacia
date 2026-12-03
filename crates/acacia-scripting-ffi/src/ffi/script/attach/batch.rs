@@ -170,6 +170,7 @@ fn dispatch_attached_batch(world: &mut acacia_ecs::World, staged: &[AttachDispat
             script_type_id: dispatch.script_type_id,
             attachment_identity: dispatch.attachment_identity,
             enabled: u8::from(dispatch.enabled),
+            fixed_blob: dispatch.fixed_blob,
         })
         .collect();
     let mut leading_controls = vec![DispatchControlBatch::Attachments { entries: attachments }];

@@ -392,6 +392,17 @@ pub use events::source::{
     acacia_audio_source3d_play, acacia_audio_source3d_resume_all, acacia_audio_source3d_set,
     acacia_audio_source3d_set_attenuation, acacia_audio_source3d_set_sound, acacia_audio_source3d_stop_all,
 };
+#[cfg(feature = "test-fixtures")]
+pub mod tween_test_fixtures;
+#[cfg(feature = "test-fixtures")]
+pub use tween_test_fixtures::acacia_test_tween_audio_voice;
+
+#[cfg(feature = "test-support")]
+pub mod test_support {
+    pub use acacia_audio;
+    pub use acacia_audio_mixer;
+}
+
 mod exports;
 pub use exports::{DOMAIN_FFI_EXPORTS, retain_domain_ffi_exports};
 
@@ -399,6 +410,7 @@ pub fn register() {
     struct Package;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
     loaded_asset::register();
+    retain_domain_ffi_exports();
 }
 
 #[cfg(test)]

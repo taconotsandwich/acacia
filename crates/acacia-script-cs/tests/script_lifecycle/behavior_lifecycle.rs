@@ -1,6 +1,6 @@
 use super::*;
-use acacia_behavior::BehaviorRuntimeSet;
 use acacia_behavior_ffi as behavior;
+use acacia_behavior_ffi::test_support::BehaviorRuntimeSet;
 use acacia_script_cs::ffi::time;
 use acacia_script_cs::types::{FfiEntity, FfiScriptTypeId};
 use acacia_script_time::time::TimeResource;

@@ -85,6 +85,7 @@ fn bind_script_attachments(
                     script_type_id: script_type_id.0,
                     attachment_identity: entry.attachment_identity(),
                     enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id)),
+                    fixed_blob: entry.fixed_fields_slot().into(),
                 }
             })
             .collect::<Vec<_>>()

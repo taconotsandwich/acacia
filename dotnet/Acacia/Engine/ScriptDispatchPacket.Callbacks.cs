@@ -146,7 +146,8 @@ internal static partial class ScriptDispatchPacket
                     entry.EntityBits,
                     entry.TypeId,
                     entry.AttachmentIdentity,
-                    entry.Enabled),
+                    entry.Enabled,
+                    entry.FixedBlob),
                 BindAttachmentCallback);
             if (fatal is not null)
                 return fatal;
@@ -294,7 +295,8 @@ internal static partial class ScriptDispatchPacket
         ulong EntityBits,
         ulong TypeId,
         ulong AttachmentIdentity,
-        byte Enabled);
+        byte Enabled,
+        ScriptFixedBlob FixedBlob);
 
     private readonly record struct PhaseInvocation(
         ulong GcHandle,

@@ -14,16 +14,21 @@ fn tilemap_managed_server_features_are_data_only() {
     );
     assert_eq!(
         cargo_feature_entries(ACACIA_SCRIPTING_CARGO_TOML, "acacia-tilemap"),
-        [
-            "dimension-2d",
-            "dep:acacia-tilemap-ffi",
-            "dep:acacia-tilemap",
-            "acacia-tilemap/tilemap2d",
-        ]
+        ["dimension-2d", "dep:acacia-tilemap-ffi"]
+    );
+
+    let scripting_manifest = toml::from_str::<toml::Value>(ACACIA_SCRIPTING_CARGO_TOML).unwrap();
+    assert!(
+        scripting_manifest
+            .get("dependencies")
+            .and_then(toml::Value::as_table)
+            .and_then(|dependencies| dependencies.get("acacia-tilemap"))
+            .is_none(),
+        "acacia-script-cs must reach tilemap only via acacia-tilemap-ffi"
     );
 
     for manifest in [
-        ACACIA_SCRIPTING_CARGO_TOML,
+        ACACIA_RUNTIME_CARGO_TOML,
         ACACIA_TILEMAP_FFI_CARGO_TOML,
         ACACIA_TILEMAP3D_FFI_CARGO_TOML,
     ] {
@@ -69,11 +74,7 @@ fn tilemap3d_package_requires_rendering3d_and_weakly_enables_physics3d() {
     let physics = generated_cargo_feature_entries_for_package(Runtime, "acacia-physics3d");
     assert!(physics.iter().any(|i| i == "acacia-tilemap?/physics-3d"));
     let navigation = generated_cargo_feature_entries_for_package(Runtime, "acacia-navigation3d");
-    assert!(
-        navigation
-            .iter()
-            .any(|i| i == "acacia-tilemap?/navigation-3d")
-    );
+    assert!(navigation.iter().any(|i| i == "acacia-tilemap?/navigation-3d"));
     let manifest = generated_cargo_feature_entries_for_package(EditorManifest, "acacia-physics3d");
     assert!(manifest.iter().any(|i| i == "acacia-tilemap?/physics-3d"));
 }

@@ -149,6 +149,7 @@ pub fn engine_package_sync_reports(root: &Path, write: bool) -> Result<Vec<Engin
         .collect::<Result<Vec<_>, _>>()?;
     reports.extend(crate::managed_sources::sync_reports(root, write)?);
     reports.extend(crate::editor_crate_links::sync_reports(root, write)?);
+    reports.extend(crate::package_ffi_links::sync_reports(root, write)?);
     Ok(reports)
 }
 

@@ -168,7 +168,9 @@ public sealed class NetworkAbiTests
             .Select(method => (Method: method, Import: method.GetCustomAttribute<LibraryImportAttribute>()))
             .Where(entry => entry.Import is not null)
             .ToDictionary(
-                entry => entry.Method.Name,
+                entry => entry.Method.Name.EndsWith("_native", StringComparison.Ordinal)
+                    ? entry.Method.Name[..^"_native".Length]
+                    : entry.Method.Name,
                 entry => entry.Import!,
                 StringComparer.Ordinal);
 
@@ -246,10 +248,10 @@ public sealed class NetworkAbiTests
     private static string HttpLibraryFileName()
     {
         if (OperatingSystem.IsWindows())
-            return "acacia_http.dll";
+            return "acacia_http_server.dll";
         if (OperatingSystem.IsMacOS())
-            return "libacacia_http.dylib";
-        return "libacacia_http.so";
+            return "libacacia_http_server.dylib";
+        return "libacacia_http_server.so";
     }
 
     private static string SystemLibraryName()

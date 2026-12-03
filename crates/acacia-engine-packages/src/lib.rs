@@ -11,6 +11,7 @@ pub mod editor_crate_links;
 mod features;
 mod managed;
 mod manifest;
+pub mod package_ffi_links;
 mod platform;
 mod profiles;
 mod resolution;

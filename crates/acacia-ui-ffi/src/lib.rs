@@ -110,6 +110,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_text_renderer_set,
         acacia_ui_text_renderer_text_read,
         acacia_ui_text_renderer_text_set,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_ui_install,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_ui_element,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_ui_value,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_tween_ui_change,
     ],
 }
 
@@ -119,6 +127,10 @@ mod tests;
 
 #[cfg(feature = "test-fixtures")]
 pub mod tween_test_fixtures;
+#[cfg(feature = "test-fixtures")]
+pub use tween_test_fixtures::{
+    acacia_test_tween_ui_change, acacia_test_tween_ui_element, acacia_test_tween_ui_install, acacia_test_tween_ui_value,
+};
 
 #[cfg(feature = "test-support")]
 pub mod test_support {

@@ -34,13 +34,12 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
         server_runtime_cargo_features_for_package("acacia-cloth"),
         &["internal-server-cloth"]
     );
+    assert!(runtime_cargo_features_for_package("acacia-http").is_empty());
+    assert!(server_runtime_cargo_features_for_package("acacia-http").is_empty());
+    assert!(runtime_cargo_features_for_package("acacia-http-server").is_empty());
     assert_eq!(
-        runtime_cargo_features_for_package("acacia-http"),
-        &["acacia-http"]
-    );
-    assert_eq!(
-        server_runtime_cargo_features_for_package("acacia-http"),
-        &["internal-server-http"]
+        server_runtime_cargo_features_for_package("acacia-http-server"),
+        &["acacia-http-server"]
     );
     for presentation in [
         "acacia-input",

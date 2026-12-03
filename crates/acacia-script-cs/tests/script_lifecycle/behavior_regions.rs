@@ -1,5 +1,5 @@
 use super::*;
-use acacia_behavior::{
+use acacia_behavior_ffi::test_support::{
     BehaviorClock, BehaviorOutcome, BehaviorVm, ExecutionPhase, ExitCause, LayerStatus, LeafKind, LeafResult,
     PausePolicy, VmYield,
 };

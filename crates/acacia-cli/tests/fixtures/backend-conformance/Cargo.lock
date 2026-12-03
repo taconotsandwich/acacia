@@ -146,7 +146,7 @@ name = "acacia-file-lock"
 version = "0.1.0"
 
 [[package]]
-name = "acacia-http"
+name = "acacia-http-server"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
@@ -572,7 +572,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-ecs",
- "acacia-http",
+ "acacia-http-server",
  "acacia-net",
  "acacia-script-rs",
  "base64",

@@ -227,10 +227,10 @@ fn advance_tick(app: &mut App, timing: ServerLoopTiming) -> Result<(), ServerLoo
     }
     app.world.resource_mut::<FixedTimestep>().delta_secs = timing.fixed_delta_secs;
     app.update_guarded().map_err(ServerLoopError::Tick)?;
-    #[cfg(feature = "internal-server-http")]
+    #[cfg(feature = "acacia-http-server")]
     if let Some(error) = app
         .world
-        .get_resource::<acacia_http::HttpServer>()
+        .get_resource::<acacia_http_server::HttpServer>()
         .and_then(|server| server.fatal_error())
     {
         return Err(ServerLoopError::Startup(error));

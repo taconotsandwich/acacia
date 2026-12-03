@@ -47,20 +47,35 @@ fn server_runtime_features_replace_presentation_with_simulation_data() {
 
 #[test]
 fn http_package_keeps_native_server_code_out_of_client_builds() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-http"]).unwrap();
+    let client_packages = acacia_engine_packages::resolve_engine_packages(["acacia-http"]).unwrap();
+    let client = runtime_cargo_features_for_build(&client_packages, false, TargetPlatform::Linux);
+    let client_on_server = runtime_cargo_features_for_build(&client_packages, true, TargetPlatform::Linux);
+    assert!(!client.iter().any(|i| i == "acacia-http" || i == "acacia-http-server"));
+    assert!(!client_on_server.iter().any(|i| i == "acacia-http" || i == "acacia-http-server"));
 
-    let client = runtime_cargo_features_for_build(&packages, false, TargetPlatform::Linux);
-    let server = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+    let server_packages = acacia_engine_packages::resolve_engine_packages(["acacia-http-server"]).unwrap();
+    let server_on_client = runtime_cargo_features_for_build(&server_packages, false, TargetPlatform::Linux);
+    let server = runtime_cargo_features_for_build(&server_packages, true, TargetPlatform::Linux);
+    assert!(!server_on_client.iter().any(|i| i == "acacia-http-server"));
+    assert!(server.iter().any(|i| i == "acacia-http-server"));
 
-    assert!(client.iter().any(|i| i == "acacia-http"));
-    assert!(!client.iter().any(|i| i == "internal-server-http"));
-    assert!(server.iter().any(|i| i == "internal-server-http"));
+    let client_defines = managed_engine_package_defines_for_build(&client_packages, false);
+    assert!(client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+    assert!(!client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
+
+    let split_client_defines = managed_engine_package_defines_for_build(&server_packages, false);
+    assert!(split_client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+    assert!(!split_client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
+
+    let split_server_defines = managed_engine_package_defines_for_build(&server_packages, true);
+    assert!(split_server_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+    assert!(split_server_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
 }
 
 #[test]
 fn dedicated_server_keeps_selected_scripting_hosts() {
     for (rust, managed) in [(true, false), (false, true), (true, true)] {
-        let mut selected = vec!["acacia-networking", "acacia-http"];
+        let mut selected = vec!["acacia-networking", "acacia-http-server"];
         if rust {
             selected.push("acacia-script-rs");
         }
@@ -73,7 +88,7 @@ fn dedicated_server_keeps_selected_scripting_hosts() {
         assert_eq!(features.iter().any(|i| i == "scripting-rs"), rust);
         assert_eq!(features.iter().any(|i| i == "scripting"), managed);
         assert!(features.iter().any(|i| i == "acacia-networking"));
-        assert!(features.iter().any(|i| i == "internal-server-http"));
+        assert!(features.iter().any(|i| i == "acacia-http-server"));
     }
 }
 
@@ -135,11 +150,12 @@ fn assert_managed_defines_match_native_runtime_packages(
     assert!(managed_defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED"));
     for package in packages.enabled() {
         let client_features = acacia_engine_packages::runtime_cargo_features_for_package(package);
-        if client_features.is_empty() {
+        let server_features = acacia_engine_packages::server_runtime_cargo_features_for_package(package);
+        if client_features.is_empty() && server_features.is_empty() {
             continue;
         }
         let package_features = if headless {
-            acacia_engine_packages::server_runtime_cargo_features_for_package(package)
+            server_features
         } else {
             client_features
         };
@@ -165,7 +181,7 @@ fn headless_managed_defines_match_native_runtime_package_filter() {
         "acacia-tilemap",
         "acacia-physics2d",
         "acacia-networking",
-        "acacia-http",
+        "acacia-http-server",
     ])
     .unwrap();
 
@@ -176,6 +192,7 @@ fn headless_managed_defines_match_native_runtime_package_filter() {
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));

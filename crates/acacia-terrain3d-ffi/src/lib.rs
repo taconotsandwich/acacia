@@ -130,6 +130,13 @@ acacia_scripting_core::domain_ffi_exports! {
 #[path = "tests/component_probe.rs"]
 mod component_probe_tests;
 
+#[cfg(feature = "test-support")]
+pub mod test_support {
+    pub use acacia_terrain::{
+        HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainStreamingSource, TerrainTile, TileData, TileState,
+    };
+}
+
 pub mod ffi_types {
     include!("ffi_types_terrain3d.rs");
 }

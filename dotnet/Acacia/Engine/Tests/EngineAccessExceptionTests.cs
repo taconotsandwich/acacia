@@ -176,27 +176,63 @@ public class EngineAccessExceptionTests
                 0x1112_1314_1516_1718,
                 0x2122_2324_2526_2728,
                 ScriptDispatchEntryFlags.Start | ScriptDispatchEntryFlags.Invoke,
-                new ScriptFixedBlob(0x3132_3334_3536_3738, 0x4142_4344, 0x5152_5354_5556_5758)));
+                new ScriptFixedBlob(2, 3, 0x38, 0x39)));
 
-        Assert.Equal(48, bytes.Length);
+        Assert.Equal(40, bytes.Length);
         Assert.Equal(0x0102_0304_0506_0708UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes));
         Assert.Equal(0x1112_1314_1516_1718UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(8)));
         Assert.Equal(0x2122_2324_2526_2728UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(16)));
         Assert.Equal(3U, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(24)));
-        Assert.Equal(0x4142_4344U, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(28)));
-        Assert.Equal(0x3132_3334_3536_3738UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(32)));
-        Assert.Equal(0x5152_5354_5556_5758UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(40)));
+        Assert.Equal(0x38U, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(28)));
+        Assert.Equal(2, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(32)));
+        Assert.Equal(3, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(34)));
+        Assert.Equal(0x39U, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(36)));
     }
 
     [Fact]
-    public void DispatchPhaseEntry_RejectsAFixedBlobWithoutGenerationOrAddress()
+    public void DispatchAttachmentEntry_WireLayoutMatchesNativeContract()
+    {
+        var bytes = new byte[ScriptPacketWire.DispatchAttachmentEntrySize];
+        var entry = new ScriptDispatchAttachmentEntry(
+            0x0102_0304_0506_0708,
+            0x1112_1314_1516_1718,
+            0x2122_2324_2526_2728,
+            0x3132_3334_3536_3738,
+            1,
+            new ScriptFixedBlob(2, 3, 0x3C, 0x3D));
+        ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, entry);
+
+        Assert.Equal(48, bytes.Length);
+        Assert.Equal(entry, ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
+        Assert.Equal(1, bytes[32]);
+        Assert.Equal(0, bytes[33]);
+        Assert.Equal(0, bytes[34]);
+        Assert.Equal(0, bytes[35]);
+        Assert.Equal(0x3CU, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(36)));
+        Assert.Equal(2, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(40)));
+        Assert.Equal(3, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(42)));
+        Assert.Equal(0x3DU, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(44)));
+    }
+
+    [Fact]
+    public void DispatchPhaseEntry_RejectsNonCanonicalOrOutOfBoundsFixedBlob()
     {
         var bytes = new byte[ScriptPacketWire.DispatchPhaseEntrySize];
         Assert.Throws<InvalidDataException>(() => ScriptPacketWire.WriteDispatchPhaseEntry(
             bytes,
-            new ScriptDispatchPhaseEntry(1, 2, 3, ScriptDispatchEntryFlags.Invoke, new ScriptFixedBlob(0x1000, 8, 0))));
+            new ScriptDispatchPhaseEntry(
+                1, 2, 3, ScriptDispatchEntryFlags.Invoke, new ScriptFixedBlob(0, 1, 0, 0))));
         Assert.Throws<InvalidDataException>(() => ScriptPacketWire.WriteDispatchPhaseEntry(
             bytes,
-            new ScriptDispatchPhaseEntry(1, 2, 3, ScriptDispatchEntryFlags.Invoke, new ScriptFixedBlob(0, 8, 4))));
+            new ScriptDispatchPhaseEntry(
+                1,
+                2,
+                3,
+                ScriptDispatchEntryFlags.Invoke,
+                new ScriptFixedBlob(ScriptPacketWire.FixedArenaMaxPages, 0, 8, 1))));
+        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.WriteDispatchPhaseEntry(
+            bytes,
+            new ScriptDispatchPhaseEntry(
+                1, 2, 3, ScriptDispatchEntryFlags.Invoke, new ScriptFixedBlob(0, 16_384, 8, 1))));
     }
 }

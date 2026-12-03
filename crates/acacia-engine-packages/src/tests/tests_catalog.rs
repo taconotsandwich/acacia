@@ -170,19 +170,27 @@ fn managed_defines_cover_transitive_enabled_packages() {
 
 #[test]
 fn http_package_has_one_managed_surface_and_a_server_only_native_slice() {
-    let resolved = resolve_engine_packages(["acacia-http"]).unwrap();
-    let defines = managed_engine_package_defines(&resolved);
+    let client = resolve_engine_packages(["acacia-http"]).unwrap();
+    let client_defines = managed_engine_package_defines(&client);
 
-    assert!(resolved.contains("acacia-core"));
-    assert!(resolved.contains("acacia-http"));
-    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+    assert!(client.contains("acacia-core"));
+    assert!(client.contains("acacia-http"));
+    assert!(!client.contains("acacia-http-server"));
+    assert!(client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+    assert!(!client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
+    assert!(runtime_cargo_features_for_package("acacia-http").is_empty());
+    assert!(server_runtime_cargo_features_for_package("acacia-http").is_empty());
+
+    let server = resolve_engine_packages(["acacia-http-server"]).unwrap();
+    let server_defines = managed_engine_package_defines(&server);
+    assert!(server.contains("acacia-http"));
+    assert!(server.contains("acacia-http-server"));
+    assert!(server_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+    assert!(server_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
+    assert!(runtime_cargo_features_for_package("acacia-http-server").is_empty());
     assert_eq!(
-        runtime_cargo_features_for_package("acacia-http"),
-        &["acacia-http"]
-    );
-    assert_eq!(
-        server_runtime_cargo_features_for_package("acacia-http"),
-        &["internal-server-http"]
+        server_runtime_cargo_features_for_package("acacia-http-server"),
+        &["acacia-http-server"]
     );
 }
 

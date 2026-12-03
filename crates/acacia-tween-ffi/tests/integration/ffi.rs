@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{
-    FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports_excluding, ffi::world_ptr::enter_world,
+    FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports, ffi::world_ptr::enter_world,
 };
 use acacia_tween::{TweenPlugin, runtime::TweenRuntime};
 use acacia_tween_ffi::{DOMAIN_FFI_EXPORTS, TweenIdFfi};
@@ -148,13 +148,27 @@ fn drain() -> Vec<TweenCompletedRecord> {
 #[test]
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let fixture_sources = source_root.join("output_fixture.rs");
-    let unregistered =
-        unregistered_domain_ffi_exports_excluding(&source_root, &[fixture_sources.as_path()], &DOMAIN_FFI_EXPORTS)
-            .expect("the tween sources are readable");
-    assert!(
-        unregistered.is_empty(),
-        "unregistered tween FFI exports: {unregistered:?}"
-    );
+    let mut unregistered =
+        unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS).expect("the tween sources are readable");
+    unregistered.sort();
+    let expected: Vec<&str> = match (
+        cfg!(feature = "test-fixtures"),
+        cfg!(all(feature = "camera-2d", feature = "camera-3d")),
+    ) {
+        (true, true) => Vec::new(),
+        (true, false) => vec![
+            "acacia_test_tween_camera_create",
+            "acacia_test_tween_camera_resize",
+            "acacia_test_tween_camera_zoom",
+        ],
+        (false, _) => vec![
+            "acacia_test_tween_camera_create",
+            "acacia_test_tween_camera_resize",
+            "acacia_test_tween_camera_zoom",
+            "acacia_test_tween_host_dispatch",
+            "acacia_test_tween_native_output_failure",
+        ],
+    };
+    assert_eq!(unregistered, expected, "unregistered tween FFI exports");
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "tween");
 }

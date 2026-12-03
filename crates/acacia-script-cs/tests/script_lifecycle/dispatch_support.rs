@@ -2,11 +2,11 @@ fn retain_managed_pinvoke_exports() {
     #[cfg(feature = "acacia-audio")]
     acacia_audio_ffi::retain_domain_ffi_exports();
 
-    #[cfg(feature = "acacia-behavior")]
+    #[cfg(all(feature = "acacia-behavior", feature = "test-support"))]
     behavior_lifecycle::retain_exports();
     #[cfg(all(feature = "acacia-ui", feature = "test-support"))]
     ui_presentation::retain_exports();
-    #[cfg(feature = "acacia-terrain3d")]
+    #[cfg(all(feature = "acacia-terrain3d", feature = "test-support"))]
     terrain::retain_exports();
 
     type FfiEntity = acacia_script_cs::types::FfiEntity;
@@ -175,18 +175,19 @@ fn retain_managed_pinvoke_exports() {
             as unsafe extern "C" fn(*mut u8, u32) -> u32,
     );
     std::hint::black_box(
-        acacia_scripting_ffi::ffi::script::acacia_script_fixed_blob_generation_address
-            as unsafe extern "C" fn(*mut u64) -> StatusCode,
+        acacia_scripting_ffi::ffi::script::acacia_script_fixed_arena_page_address
+            as unsafe extern "C" fn(u16, *mut u64) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting_ffi::ffi::script::acacia_script_fixed_blob_lookup
+        acacia_scripting_ffi::ffi::script::acacia_script_fixed_arena_slot_lookup
             as unsafe extern "C" fn(
                 FfiEntity,
                 FfiScriptTypeId,
                 u64,
-                *mut u64,
+                *mut u16,
+                *mut u16,
                 *mut u32,
-                *mut u64,
+                *mut u32,
             ) -> StatusCode,
     );
     std::hint::black_box(

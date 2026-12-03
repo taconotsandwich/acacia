@@ -11,7 +11,7 @@ use acacia::{
     environment::Atmosphere,
     gpu::{ComputeShaderMetadata, ComputeShaderRegistry},
     graph::GraphViewUi,
-    http::HttpPlugin,
+    http_server::HttpPlugin,
     image::Texture,
     input::InputResource,
     lighting2d::PointLight2D,

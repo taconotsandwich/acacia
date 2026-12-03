@@ -142,9 +142,15 @@ pub(super) fn runtime_engine_package_ids_for_build(packages: &ResolvedEnginePack
         .iter()
         .map(String::as_str)
         .filter(|package| {
-            !headless
-                || runtime_cargo_features_for_package(package).is_empty()
-                || !server_runtime_cargo_features_for_package(package).is_empty()
+            let client_features = runtime_cargo_features_for_package(package);
+            let server_features = server_runtime_cargo_features_for_package(package);
+            if client_features.is_empty() && server_features.is_empty() {
+                true
+            } else if headless {
+                !server_features.is_empty()
+            } else {
+                !client_features.is_empty()
+            }
         })
         .collect()
 }

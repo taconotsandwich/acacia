@@ -152,6 +152,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_application_get_frame_render_mode();
         fn acacia_application_get_frame_update_mode();
         fn acacia_application_is_exited();
+        #[cfg(not(target_arch = "wasm32"))]
+        fn acacia_application_native_library_directory();
+        #[cfg(not(target_arch = "wasm32"))]
+        fn acacia_application_native_resource_directory();
         fn acacia_application_quit();
         fn acacia_application_request_frame();
         fn acacia_application_request_render();
@@ -1976,6 +1980,38 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_handle_state();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_heightfield_collider_set();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_abi_v1();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_aborted_drain();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_begin_stop();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_bound_address();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_clear_routes();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_complete();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_register_pump_callback();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_register_route();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_report_fatal_error();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_request_copy();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_request_probe();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_set_ready();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_start();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_stats();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_status();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_stop();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_action_value_kind();
         #[cfg(feature = "acacia-input")]
@@ -2526,6 +2562,16 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav_world_unregister_tiled();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_acknowledge_input();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_authenticated_abi_v1();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_authenticated_identity_v1();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_broadcast_bytes();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_connections();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_disconnect();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_disconnect_complete();
         #[cfg(feature = "acacia-networking")]
@@ -2552,6 +2598,12 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_net_entity_identity();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_entity_set_owner();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_inbox_drain();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_inbox_len();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_inbox_next_payload_len();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_input_ack();
         #[cfg(feature = "acacia-networking")]
@@ -2562,16 +2614,50 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_net_interest_untrack();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_interest_view();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_local_client_id();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_managed_validator_revoke_v1();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_message_type_id_from_path();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_peer_disconnect();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_peer_ready();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_quic_connect_custom_roots_authenticated_v1();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_quic_connect_pinned_certificate_authenticated_v1();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_quic_connect_webpki_authenticated_v1();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_quic_generate_local_development_identity();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_register_recv();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_register_send();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_rpc_send();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_script_rpc_send();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_send_bytes();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_server_start();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_stats();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_status();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_standalone_create();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_standalone_create_quic_server_authenticated_v1();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_standalone_destroy();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_standalone_tick();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_stop();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_time();
         fn acacia_node_asset_instantiate();
@@ -2934,12 +3020,16 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_collect_handles();
         fn acacia_script_detach();
         fn acacia_script_exchange();
-        fn acacia_script_fixed_blob_generation_address();
-        fn acacia_script_fixed_blob_lookup();
+        fn acacia_script_fixed_arena_page_address();
+        fn acacia_script_fixed_arena_slot_lookup();
         fn acacia_script_fixed_fields_publish();
         fn acacia_script_get_enabled();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
+        #[cfg(not(target_arch = "wasm32"))]
+        fn acacia_script_quarantine_count();
+        #[cfg(not(target_arch = "wasm32"))]
+        fn acacia_script_quarantine_get_name();
         fn acacia_script_register_network_contract();
         fn acacia_script_register_rpc();
         fn acacia_script_register_type();
@@ -3864,6 +3954,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_application_get_frame_render_mode as *const () as usize);
     black_box(acacia_application_get_frame_update_mode as *const () as usize);
     black_box(acacia_application_is_exited as *const () as usize);
+    #[cfg(not(target_arch = "wasm32"))]
+    black_box(acacia_application_native_library_directory as *const () as usize);
+    #[cfg(not(target_arch = "wasm32"))]
+    black_box(acacia_application_native_resource_directory as *const () as usize);
     black_box(acacia_application_quit as *const () as usize);
     black_box(acacia_application_request_frame as *const () as usize);
     black_box(acacia_application_request_render as *const () as usize);
@@ -5688,6 +5782,38 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_handle_state as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_heightfield_collider_set as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_abi_v1 as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_aborted_drain as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_begin_stop as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_bound_address as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_clear_routes as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_complete as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_register_pump_callback as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_register_route as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_report_fatal_error as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_request_copy as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_request_probe as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_set_ready as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_start as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_stats as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_status as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_stop as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_action_value_kind as *const () as usize);
     #[cfg(feature = "acacia-input")]
@@ -6238,6 +6364,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_world_unregister_tiled as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_acknowledge_input as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_authenticated_abi_v1 as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_authenticated_identity_v1 as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_broadcast_bytes as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_connections as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_disconnect as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_disconnect_complete as *const () as usize);
     #[cfg(feature = "acacia-networking")]
@@ -6264,6 +6400,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_entity_identity as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_entity_set_owner as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_inbox_drain as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_inbox_len as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_inbox_next_payload_len as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_input_ack as *const () as usize);
     #[cfg(feature = "acacia-networking")]
@@ -6274,16 +6416,50 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_interest_untrack as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_interest_view as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_local_client_id as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_managed_validator_revoke_v1 as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_message_type_id_from_path as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_peer_disconnect as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_peer_ready as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_quic_connect_custom_roots_authenticated_v1 as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_quic_connect_pinned_certificate_authenticated_v1 as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_quic_connect_webpki_authenticated_v1 as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_quic_generate_local_development_identity as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_register_recv as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_register_send as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_rpc_send as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_script_rpc_send as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_send_bytes as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_server_start as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_stats as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_status as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_standalone_create as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_standalone_create_quic_server_authenticated_v1 as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_standalone_destroy as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_standalone_tick as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_stop as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_time as *const () as usize);
     black_box(acacia_node_asset_instantiate as *const () as usize);
@@ -6646,12 +6822,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_collect_handles as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);
     black_box(acacia_script_exchange as *const () as usize);
-    black_box(acacia_script_fixed_blob_generation_address as *const () as usize);
-    black_box(acacia_script_fixed_blob_lookup as *const () as usize);
+    black_box(acacia_script_fixed_arena_page_address as *const () as usize);
+    black_box(acacia_script_fixed_arena_slot_lookup as *const () as usize);
     black_box(acacia_script_fixed_fields_publish as *const () as usize);
     black_box(acacia_script_get_enabled as *const () as usize);
     black_box(acacia_script_overlay_begin as *const () as usize);
     black_box(acacia_script_overlay_end as *const () as usize);
+    #[cfg(not(target_arch = "wasm32"))]
+    black_box(acacia_script_quarantine_count as *const () as usize);
+    #[cfg(not(target_arch = "wasm32"))]
+    black_box(acacia_script_quarantine_get_name as *const () as usize);
     black_box(acacia_script_register_network_contract as *const () as usize);
     black_box(acacia_script_register_rpc as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);

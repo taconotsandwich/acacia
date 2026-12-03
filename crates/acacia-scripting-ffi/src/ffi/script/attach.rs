@@ -2,6 +2,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::with_active_world;
 use acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial;
 use acacia_scripting_core::script_commands::CommandStatusScope;
+use acacia_scripting_core::script_packet::DispatchFixedBlob;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_teardown::is_script_entity_retiring;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
@@ -44,6 +45,7 @@ struct AttachDispatch {
     script_type_id: u64,
     attachment_identity: u64,
     enabled: bool,
+    fixed_blob: DispatchFixedBlob,
     call_awake: bool,
     call_enable: bool,
     graph_enable: bool,
@@ -242,11 +244,14 @@ fn attach_script_storage(
         .set_lifecycle_active(e, tid, lifecycle_active)
         .expect("attached script storage is present");
     crate::systems::index_attached_script(world, e, tid, revisions_before);
-    let attachment_identity = world
-        .resource::<ManagedScriptStore>()
-        .get(e, tid)
-        .expect("attached script storage is present")
-        .attachment_identity();
+    let (attachment_identity, fixed_blob) = {
+        let store = world.resource::<ManagedScriptStore>();
+        let entry = store.get(e, tid).expect("attached script storage is present");
+        (
+            entry.attachment_identity(),
+            DispatchFixedBlob::from(entry.fixed_fields_slot()),
+        )
+    };
     assert_ne!(attachment_identity, 0);
 
     Ok(AttachDispatch {
@@ -257,6 +262,7 @@ fn attach_script_storage(
         script_type_id: tid.0,
         attachment_identity,
         enabled,
+        fixed_blob,
         call_awake: mask.has(CallbackMask::CB_AWAKE),
         call_enable: lifecycle_active,
         graph_enable: lifecycle_active && (mask.has(CallbackMask::CB_AWAKE) || mask.has(CallbackMask::CB_ON_ENABLE)),

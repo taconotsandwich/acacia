@@ -26,13 +26,7 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
         return true;
     }
     let state_changed = !index.observes_store(world);
-    let fixed_blobs_stale = index.fixed_blob_generation != current_fixed_field_blob_generation();
-    if index.observed_type_revision == revision
-        && !state_changed
-        && !fixed_blobs_stale
-        && !index.order_dirty
-        && !index.phase_indexes_dirty
-    {
+    if index.observed_type_revision == revision && !state_changed && !index.order_dirty && !index.phase_indexes_dirty {
         return true;
     }
     drop(index);
@@ -42,9 +36,6 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     }
     if index.observed_type_revision != revision {
         index.synchronize_metadata(world);
-    }
-    if fixed_blobs_stale {
-        index.refresh_fixed_blobs(world);
     }
     index.prepare_dispatch();
     world.insert_resource(index);

@@ -9,6 +9,13 @@ default = []
 rendering3d = ["dep:acacia-render3d"]
 physics3d = ["dep:acacia-physics3d"]
 benchmarks = []
+test-fixtures = [
+    "dep:acacia-animation2d",
+    "dep:acacia-animation2d-ffi",
+    "dep:acacia-render2d",
+    "acacia-binary/authoring",
+    "acacia-loader/authoring",
+]
 
 [dependencies]
 acacia-curve = { path = "../acacia-curve", default-features = false }
@@ -21,6 +28,9 @@ glam.workspace = true
 uuid.workspace = true
 tracing.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
+acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }

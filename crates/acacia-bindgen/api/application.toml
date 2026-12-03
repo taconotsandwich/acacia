@@ -54,3 +54,23 @@ name = "acacia_application_request_frame"
 returns = "StatusCode"
 params = []
 doc = "Request one gameplay update and one rendered frame."
+
+[[functions]]
+name = "acacia_application_native_library_directory"
+targets = "native"
+returns = "i32"
+params = [
+    { name = "out_buf", type = "*mut u8" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy the host native library directory path into out_buf as UTF-8, or return required length."
+
+[[functions]]
+name = "acacia_application_native_resource_directory"
+targets = "native"
+returns = "i32"
+params = [
+    { name = "out_buf", type = "*mut u8" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy the host native resource directory path into out_buf as UTF-8, or return required length."

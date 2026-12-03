@@ -43,7 +43,7 @@ internal partial class GameJsonContext : JsonSerializerContext
         string source = generated.SourceText.ToString();
 
         Assert.Contains(
-            "#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP)",
+            "#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER)",
             source);
         Assert.Contains(
             "global::Acacia.Engine.Http.ServerHttpRuntimeBootstrap.Initialize();",

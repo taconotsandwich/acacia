@@ -26,7 +26,7 @@ pub(super) const REVIEWED_FACADE_FEATURES: &[&str] = &[
     "acacia-core",
     "acacia-environment3d",
     "acacia-graph",
-    "acacia-http",
+    "acacia-http-server",
     "acacia-input",
     "acacia-lighting2d",
     "acacia-navigation2d",

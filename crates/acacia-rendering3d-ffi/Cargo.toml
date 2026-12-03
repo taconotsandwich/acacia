@@ -6,6 +6,7 @@ publish = false
 
 [features]
 default = []
+test-fixtures = ["dep:serde_json"]
 
 [dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-3d"] }
@@ -27,6 +28,7 @@ acacia-render = { path = "../acacia-render", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-shader = { path = "../acacia-shader", default-features = false }
 glam.workspace = true
+serde_json = { workspace = true, optional = true }
 uuid.workspace = true
 
 [dev-dependencies]

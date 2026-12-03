@@ -440,8 +440,8 @@ mod wiring {
             resources.register::<acacia_net::rpc::ScriptRpcContext>();
             resources.register::<acacia_script_rs::lifecycle::NativeScriptStates>();
         }
-        #[cfg(feature = "internal-server-http")]
-        resources.register::<acacia_http::HttpServer>();
+        #[cfg(feature = "acacia-http-server")]
+        resources.register::<acacia_http_server::HttpServer>();
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
         // Framebuffer size in physical pixels, so a script can size content to the

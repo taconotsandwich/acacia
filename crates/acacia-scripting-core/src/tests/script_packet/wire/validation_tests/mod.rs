@@ -2,16 +2,23 @@ use super::test_support::*;
 use super::*;
 
 #[test]
-fn attachment_entry_rejects_noncanonical_enabled_and_reserved_padding() {
+fn attachment_entry_rejects_noncanonical_enabled_reserved_padding_and_blob_bounds() {
     let entry = DispatchAttachmentEntry {
         gc_handle: 1,
         entity_bits: 2,
         script_type_id: 3,
         attachment_identity: 4,
         enabled: 1,
+        fixed_blob: DispatchFixedBlob {
+            page: 1,
+            word_offset: 2,
+            len: 8,
+            generation: 5,
+        },
     };
     let mut bytes = [0; DispatchAttachmentEntry::SIZE];
     entry.encode(&mut bytes).unwrap();
+    assert_eq!(DispatchAttachmentEntry::decode(&bytes).unwrap(), entry);
 
     bytes[32] = 2;
     assert_eq!(
@@ -20,12 +27,21 @@ fn attachment_entry_rejects_noncanonical_enabled_and_reserved_padding() {
     );
 
     bytes[32] = 1;
-    bytes[39] = 1;
+    bytes[35] = 1;
     assert_eq!(
         DispatchAttachmentEntry::decode(&bytes),
         Err(WireError::NonZeroReserved {
             field: "DispatchAttachmentEntry.reserved"
         })
+    );
+
+    bytes[35] = 0;
+    bytes[44..48].fill(0);
+    assert_eq!(
+        DispatchAttachmentEntry::decode(&bytes),
+        Err(WireError::InvalidSemantics(
+            "dispatch attachment entry carries a fixed blob without a generation"
+        ))
     );
 }
 
@@ -374,14 +390,15 @@ fn request_epoch_required_bytes_and_transaction_semantics_are_strict() {
 }
 
 #[test]
-fn dispatch_phase_entry_blob_needs_a_generation_and_an_address() {
+fn dispatch_phase_entry_blob_validates_generation_and_arena_bounds() {
     let entry = DispatchPhaseEntry {
         gc_handle: 1,
         entity_bits: 2,
         script_type_id: 3,
         flags: PHASE_ENTRY_FLAG_INVOKE,
         fixed_blob: DispatchFixedBlob {
-            address: 0x1000,
+            page: 1,
+            word_offset: 2,
             len: 8,
             generation: 4,
         },
@@ -399,17 +416,26 @@ fn dispatch_phase_entry_blob_needs_a_generation_and_an_address() {
     };
     assert!(without_generation.encode(&mut bytes).is_err());
 
-    let without_address = DispatchPhaseEntry {
+    let out_of_range_page = DispatchPhaseEntry {
         fixed_blob: DispatchFixedBlob {
-            address: 0,
+            page: FIXED_ARENA_MAX_PAGES as u16,
             ..entry.fixed_blob
         },
         ..entry
     };
-    assert!(without_address.encode(&mut bytes).is_err());
+    assert!(out_of_range_page.encode(&mut bytes).is_err());
+
+    let overflow_slot = DispatchPhaseEntry {
+        fixed_blob: DispatchFixedBlob {
+            word_offset: (FIXED_ARENA_PAGE_BYTES / FIXED_ARENA_WORD_BYTES) as u16,
+            ..entry.fixed_blob
+        },
+        ..entry
+    };
+    assert!(overflow_slot.encode(&mut bytes).is_err());
 
     entry.encode(&mut bytes).unwrap();
-    bytes[40..48].fill(0);
+    bytes[36..40].fill(0);
     assert!(DispatchPhaseEntry::decode(&bytes).is_err());
 }
 

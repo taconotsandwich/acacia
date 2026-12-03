@@ -11,11 +11,9 @@
 //! recording the pending value in the sprite-renderer overlay so a script reads
 //! back its own writes before they land.
 //!
-//! The handle, color, fill and lifecycle descriptors live in this crate's
+//! All descriptors for `SpriteRenderer` live in this crate's
 //! `api/sprite_renderer.toml`, registered with acacia-bindgen through
-//! `API_SOURCE_DIRS`; the eight flag entry points are declared in the central
-//! `manual_web.toml`, the cross-domain catalog of `skip_csharp` declarations,
-//! and stay there. The crate's domain FFI table names every export here.
+//! `API_SOURCE_DIRS`. The crate's domain FFI table names every export here.
 
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;

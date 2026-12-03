@@ -6,7 +6,7 @@ pub use rpc::{acacia_script_register_network_contract, acacia_script_register_rp
 mod attach;
 mod fatal;
 mod fields;
-mod fixed_blob;
+mod fixed_arena;
 mod handles;
 mod lookup;
 mod overlay;
@@ -24,8 +24,8 @@ pub use fatal::acacia_script_report_engine_access_fatal;
 pub use fields::acacia_field_map_load;
 #[cfg(test)]
 use fields::{align_up, pending_script_blob, register_field_blob_layout};
-pub use fixed_blob::{
-    FIXED_FIELD_PUBLISH_RECORD_WORDS, acacia_script_fixed_blob_generation_address, acacia_script_fixed_blob_lookup,
+pub use fixed_arena::{
+    FIXED_FIELD_PUBLISH_RECORD_WORDS, acacia_script_fixed_arena_page_address, acacia_script_fixed_arena_slot_lookup,
     acacia_script_fixed_fields_publish,
 };
 pub use lookup::acacia_script_collect_handles;

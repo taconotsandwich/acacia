@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using Acacia.Engine.Http;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
@@ -63,8 +63,10 @@ public static partial class PlayModeRuntime
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         canBegin &= SessionManager.CanBeginPlayGeneration;
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
         canBegin &= HttpServer.CanBeginPlayGeneration;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
         canBegin &= AcaciaHttp.CanBeginPlayGeneration;
 #endif
         return canBegin;
@@ -95,6 +97,8 @@ public static partial class PlayModeRuntime
             quiesced &= TryQuiesceManagedPlaySubsystem(
                 "outbound HTTP",
                 AcaciaHttp.QuiesceForPlayExit);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
             quiesced &= TryQuiesceManagedPlaySubsystem(
                 "HTTP servers",
                 HttpServer.QuiesceAllForPlayExit);
@@ -164,6 +168,8 @@ public static partial class PlayModeRuntime
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
         succeeded &= RunAdministrativeReset(AcaciaHttp.ResetForPlayExit);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
         succeeded &= RunAdministrativeReset(ServerHttp.ResetForPlayExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
@@ -215,6 +221,8 @@ public static partial class PlayModeRuntime
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
         succeeded &= RunAdministrativeReset(AcaciaHttp.ResetForPlayExit);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
         succeeded &= RunAdministrativeReset(ServerHttp.ResetForPlayExit);
 #endif
         if (!succeeded)

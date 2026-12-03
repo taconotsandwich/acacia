@@ -5,7 +5,7 @@
 use super::super::{build_and_get_paths, setup_world_with_fixture_dispatcher, shared_host};
 use super::{ProbeExports, spawn_terrain_root, terrain_data};
 use acacia_ecs::world::World;
-use acacia_terrain::{StreamingConfig, Terrain3D, TerrainData};
+use acacia_terrain3d_ffi::test_support::{StreamingConfig, Terrain3D, TerrainData};
 use glam::{UVec2, Vec2};
 
 const READ: i32 = 1;

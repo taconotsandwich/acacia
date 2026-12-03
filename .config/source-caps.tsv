@@ -1033,7 +1033,7 @@ dotnet/Acacia/Engine/Animation3D/Animator3D.cs	-	3
 dotnet/Acacia/Engine/Animation3D/AnimatorDiagnosticsSnapshot.cs	-	1
 dotnet/Acacia/Engine/Animation3D/Tasks/PoseParameterTasks.cs	-	3
 dotnet/Acacia/Engine/Animation3D/Tasks/PosePlaybackTasks.cs	-	15
-dotnet/Acacia/Engine/Application.cs	-	4
+dotnet/Acacia/Engine/Application.cs	-	2
 dotnet/Acacia/Engine/Assets.Catalog.cs	-	1
 dotnet/Acacia/Engine/Assets.cs	-	20
 dotnet/Acacia/Engine/Audio.cs	-	6
@@ -1084,7 +1084,6 @@ dotnet/Acacia/Engine/AudioMixerSettings.cs	-	8
 dotnet/Acacia/Engine/AudioModulation.cs	-	7
 dotnet/Acacia/Engine/AudioModulator.cs	-	18
 dotnet/Acacia/Engine/AudioMusic.cs	-	8
-dotnet/Acacia/Engine/AudioNativeMethods.cs	-	5
 dotnet/Acacia/Engine/AudioOscillator.cs	-	9
 dotnet/Acacia/Engine/AudioOutput.cs	-	40
 dotnet/Acacia/Engine/AudioPcm.cs	-	7
@@ -1235,8 +1234,6 @@ dotnet/Acacia/Engine/MidiOutput.cs	-	4
 dotnet/Acacia/Engine/MidiSampleBank.cs	-	13
 dotnet/Acacia/Engine/MidiScheduler.cs	-	7
 dotnet/Acacia/Engine/NativeLibraryResolver.cs	-	1
-dotnet/Acacia/Engine/NativeMethodsNet.cs	-	1
-dotnet/Acacia/Engine/NativeMethodsNetInterest.cs	-	1
 dotnet/Acacia/Engine/Navigation/NavMeshBuilder3D.cs	-	2
 dotnet/Acacia/Engine/Navigation/NavigationGuards.cs	-	2
 dotnet/Acacia/Engine/Navigation2D/NavMeshAgent2D.cs	-	1

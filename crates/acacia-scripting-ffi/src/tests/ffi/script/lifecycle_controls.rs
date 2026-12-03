@@ -1,3 +1,5 @@
+use acacia_scripting_core::script_packet::DispatchFixedBlob;
+
 use super::support::*;
 
 #[test]
@@ -73,6 +75,7 @@ fn phase_callback_defers_script_originated_lifecycle_controls() {
                     script_type_id: TYPE_ID.0,
                     attachment_identity: entry.attachment_identity(),
                     enabled: 0,
+                    fixed_blob: DispatchFixedBlob::from(entry.fixed_fields_slot()),
                 })
             );
         });

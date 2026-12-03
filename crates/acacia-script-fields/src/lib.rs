@@ -23,7 +23,7 @@ pub mod authored_fields;
 pub mod dynamic_script_fields;
 pub mod field_map;
 #[cfg(feature = "managed")]
-pub mod fixed_field_blob;
+pub mod fixed_field_arena;
 #[cfg(feature = "managed")]
 pub mod managed_script_fields;
 #[doc(hidden)]

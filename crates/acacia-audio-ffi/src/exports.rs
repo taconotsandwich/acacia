@@ -614,4 +614,6 @@ sync::with_sync_exports! {
     acacia_audio_voice_set_looping,
     acacia_audio_voice_get_looping,
     acacia_audio_voice_stop_at,
+    #[cfg(feature = "test-fixtures")]
+    acacia_test_tween_audio_voice,
 }

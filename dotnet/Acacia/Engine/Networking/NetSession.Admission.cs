@@ -93,8 +93,13 @@ public sealed partial class NetSession {
         {
             DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
             try { DrainPendingForDispose(); } catch { /* best-effort */ }
-            standaloneDestroyStatus = NativeMethods.acacia_net_standalone_destroy(
-                ref _standaloneHandle);
+            unsafe
+            {
+                fixed (ulong* handlePtr = &_standaloneHandle)
+                {
+                    standaloneDestroyStatus = NativeMethods.acacia_net_standalone_destroy((IntPtr)handlePtr);
+                }
+            }
             if (_standaloneHandle != 0)
             {
                 NetStatus.ThrowIfError(

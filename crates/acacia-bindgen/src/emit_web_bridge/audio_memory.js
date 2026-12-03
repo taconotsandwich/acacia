@@ -70,6 +70,11 @@ export function createAcaciaAudioMemoryBridge(rust, managed) {
     return {
         toManaged: /** @type {AudioMemoryCopy} */ (toManaged.exports.copy),
         toRust: /** @type {AudioMemoryCopy} */ (toRust.exports.copy),
+        /** @param {number} address @returns {bigint} */
+        rustLoad64: address => {
+            rustAccess.exports.check(address, 8);
+            return rustAccess.exports.load64(address);
+        },
     };
 }
 

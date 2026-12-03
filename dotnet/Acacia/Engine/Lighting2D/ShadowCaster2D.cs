@@ -27,7 +27,7 @@ public sealed partial class ShadowCaster2D : Component2D
     {
         get
         {
-            nuint count = NativeMethodsLight2D.acacia_shadow_caster2d_get(
+            nuint count = NativeMethods.acacia_shadow_caster2d_get(
                 Entity.Inner, IntPtr.Zero, 0);
             ThrowIfNativeError(count, "Native ShadowCaster2D vertex count read failed");
             return (int)count;
@@ -45,7 +45,7 @@ public sealed partial class ShadowCaster2D : Component2D
     {
         if (destination.IsEmpty)
         {
-            nuint count = NativeMethodsLight2D.acacia_shadow_caster2d_get(
+            nuint count = NativeMethods.acacia_shadow_caster2d_get(
                 Entity.Inner, IntPtr.Zero, 0);
             ThrowIfNativeError(count, "Native ShadowCaster2D vertex read failed");
             return 0;
@@ -55,7 +55,7 @@ public sealed partial class ShadowCaster2D : Component2D
         {
             fixed (Vector2* ptr = destination)
             {
-                nuint written = NativeMethodsLight2D.acacia_shadow_caster2d_get(
+                nuint written = NativeMethods.acacia_shadow_caster2d_get(
                     Entity.Inner,
                     (nint)ptr,
                     (nuint)destination.Length);
@@ -75,7 +75,7 @@ public sealed partial class ShadowCaster2D : Component2D
         {
             fixed (Vector2* ptr = vertices)
             {
-                ThrowIfFailed(NativeMethodsLight2D.acacia_shadow_caster2d_set(
+                ThrowIfFailed(NativeMethods.acacia_shadow_caster2d_set(
                     Entity.Inner,
                     vertices.IsEmpty ? IntPtr.Zero : (nint)ptr,
                     (nuint)vertices.Length));
@@ -86,7 +86,7 @@ public sealed partial class ShadowCaster2D : Component2D
     /// <summary>Empty the polygon. Shadow casting is disabled until new vertices are set.</summary>
     public void Clear()
     {
-        ThrowIfFailed(NativeMethodsLight2D.acacia_shadow_caster2d_clear(Entity.Inner));
+        ThrowIfFailed(NativeMethods.acacia_shadow_caster2d_clear(Entity.Inner));
     }
 
     private static void ThrowIfFailed(StatusCode status)

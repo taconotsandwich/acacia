@@ -27,6 +27,7 @@ include!("../../../acacia-script-cs/tests/fixtures/managed_fields.rs");
 
 #[path = "../../../acacia-script-cs/tests/fixtures/behavior.rs"]
 pub mod fixture;
+use acacia_behavior::BehaviorRuntimeSet;
 use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
     BehaviorTaskCatalog, BehaviorTaskManifestStatus, behavior_graph_domain,

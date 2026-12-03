@@ -23,11 +23,19 @@ mod trail_renderer;
 #[test]
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+    let mut unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
         .expect("the acacia-rendering3d-ffi sources are readable");
-    assert!(
-        unregistered.is_empty(),
-        "unregistered rendering3d FFI exports: {unregistered:?}"
-    );
+    unregistered.sort();
+    let expected: &[&str] = if cfg!(feature = "test-fixtures") {
+        &[]
+    } else {
+        &[
+            "acacia_test_tween_material_change",
+            "acacia_test_tween_material_install",
+            "acacia_test_tween_material_override_present",
+            "acacia_test_tween_material_property_key",
+        ]
+    };
+    assert_eq!(unregistered, expected, "unregistered rendering3d FFI exports");
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "rendering3d");
 }

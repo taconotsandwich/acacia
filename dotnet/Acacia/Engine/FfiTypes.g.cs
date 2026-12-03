@@ -2661,7 +2661,7 @@ internal unsafe struct FfiCamera2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct ComponentTypeId
 {
-    public UIntPtr Id;
+    public nuint Id;
 }
 
 [StructLayout(LayoutKind.Sequential)]

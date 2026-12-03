@@ -66,3 +66,55 @@ name = "acacia_render2d_sprite_renderer_remove"
 returns = "StatusCode"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Remove a SpriteRenderer at runtime. Missing components return ComponentNotFound."
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_set_flip_x"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "flip", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_get_flip_x"
+returns = "u8"
+params = [{ name = "entity", type = "Entity" }]
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_set_flip_y"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "flip", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_get_flip_y"
+returns = "u8"
+params = [{ name = "entity", type = "Entity" }]
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_set_visible"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "visible", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_get_visible"
+returns = "u8"
+params = [{ name = "entity", type = "Entity" }]
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_set_sorting_order"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "order", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_get_sorting_order"
+returns = "i32"
+params = [{ name = "entity", type = "Entity" }]

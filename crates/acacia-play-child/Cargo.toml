@@ -70,6 +70,7 @@ default = [
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-networking",
     "editor-package-acacia-http",
+    "editor-package-acacia-http-server",
     "editor-package-acacia-persistence",
     "editor-package-acacia-behavior",
     "editor-package-acacia-collections",
@@ -294,10 +295,10 @@ editor-package-acacia-networking = [
     "acacia-editor-manifest?/editor-package-acacia-networking",
     "acacia-editor-shaders?/acacia-networking",
 ]
-editor-package-acacia-http = [
-    "acacia-runtime?/acacia-http",
-    "acacia-editor-manifest?/editor-package-acacia-http",
-    "acacia-editor-shaders?/acacia-http",
+editor-package-acacia-http = ["acacia-editor-manifest?/editor-package-acacia-http"]
+editor-package-acacia-http-server = [
+    "editor-package-acacia-http",
+    "acacia-editor-manifest?/editor-package-acacia-http-server",
 ]
 editor-package-acacia-persistence = [
     "acacia-runtime?/acacia-persistence",

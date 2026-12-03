@@ -303,7 +303,7 @@ isolation-runtime-render3d-build:
 [private, group("feature-isolation")]
 [metadata("id=isolation.runtime-server-product-check", "timeout=600", "host=per-host", "packages=every")]
 isolation-runtime-server-product-check:
-    cargo check -p acacia-runtime --no-default-features --features acacia-core,internal-server-tilemap,internal-server-terrain3d,acacia-physics3d,internal-server-cloth,acacia-networking,internal-server-http,server --locked
+    cargo check -p acacia-runtime --no-default-features --features acacia-core,internal-server-tilemap,internal-server-terrain3d,acacia-physics3d,internal-server-cloth,acacia-networking,acacia-http-server,server --locked
 
 # video no-default-features lint
 [private, group("feature-isolation")]

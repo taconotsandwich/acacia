@@ -175,11 +175,15 @@ internal readonly record struct ScriptDispatchPhaseEntry(
     ScriptFixedBlob FixedBlob = default);
 
 /// <summary>
-/// Where one script's fixed-size fields live in native memory, valid while the
-/// process-wide blob generation still equals <see cref="Generation"/>. A zero
-/// generation carries no blob.
+/// Slot coordinates of one script's fixed-size fields inside the native arena.
+/// Valid while the slot header generation still matches <see cref="Generation"/>.
+/// A zero generation carries no blob.
 /// </summary>
-internal readonly record struct ScriptFixedBlob(ulong Address, uint Length, ulong Generation);
+internal readonly record struct ScriptFixedBlob(
+    ushort Page,
+    ushort WordOffset,
+    uint Length,
+    uint Generation);
 
 internal readonly record struct ScriptDispatchControlRecord(
     ScriptDispatchControlKind Kind,
@@ -198,7 +202,8 @@ internal readonly record struct ScriptDispatchAttachmentEntry(
     ulong EntityBits,
     ulong TypeId,
     ulong AttachmentIdentity,
-    byte Enabled);
+    byte Enabled,
+    ScriptFixedBlob FixedBlob = default);
 
 internal readonly record struct ScriptOwnerKey(
     ScriptOwnerKind Kind,

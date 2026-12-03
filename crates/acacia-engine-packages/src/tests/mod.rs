@@ -71,3 +71,4 @@ include!("tests_requested_roots.rs");
 include!("tests_catalog.rs");
 include!("tests_terrain.rs");
 include!("tests_tilemap.rs");
+include!("tests_package_ffi.rs");

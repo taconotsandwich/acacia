@@ -111,6 +111,13 @@ pub enum LoadError {
         pointer: String,
         length: Option<String>,
     },
+    #[error("function {function} specifies unknown native library `{library}`")]
+    InvalidLibrary { function: String, library: String },
+    #[error(
+        "{function}.{parameter} returns a host address and cannot cross browser targets; \
+         set targets = \"native\" or \"server\""
+    )]
+    HostAddressOnBrowserTarget { function: String, parameter: String },
 }
 
 /// The merged result of every API descriptor, from every registered source.
@@ -183,9 +190,15 @@ impl ApiModel {
     fn merge(&mut self, file: ApiFile) {
         let ns = file.namespace.unwrap_or_default();
         let ffi_group = file.ffi_group;
+        let default_package = file.package;
+        let default_targets = file.targets;
+        let default_library = file.library;
         self.types.extend(file.types.into_iter().map(|mut t| {
             if t.namespace.is_empty() {
                 t.namespace = ns.clone();
+            }
+            if t.package.is_empty() {
+                t.package = default_package.clone();
             }
             t
         }));
@@ -195,6 +208,17 @@ impl ApiModel {
             }
             if f.ffi_group.is_empty() {
                 f.ffi_group = ffi_group.clone();
+            }
+            if f.package.is_empty() {
+                f.package = default_package.clone();
+            }
+            if f.targets == FfiTargets::All
+                && let Some(targets) = default_targets
+            {
+                f.targets = targets;
+            }
+            if f.library.is_empty() {
+                f.library = default_library.clone();
             }
             f
         }));
@@ -238,11 +262,34 @@ impl ApiModel {
 
         // Validate type references in functions.
         for func in &self.functions {
+            if !matches!(
+                func.library.as_str(),
+                "" | "bindgen"
+                    | "acacia_ffi"
+                    | "acacia_net"
+                    | "acacia_net_world"
+                    | "acacia_http_server"
+                    | "acacia_web_bridge"
+            ) {
+                return Err(LoadError::InvalidLibrary {
+                    function: func.name.clone(),
+                    library: func.library.clone(),
+                });
+            }
             let ret = strip_pointer(&func.returns);
             if !known_types.contains(ret) {
                 return Err(LoadError::UndefinedType(func.returns.clone()));
             }
             for (index, param) in func.params.iter().enumerate() {
+                if func.targets.includes_browser()
+                    && (param.name == "out_address" || param.name.ends_with("_address"))
+                    && matches!(param.ty.as_str(), "*mut u64" | "*mut usize")
+                {
+                    return Err(LoadError::HostAddressOnBrowserTarget {
+                        function: func.name.clone(),
+                        parameter: param.name.clone(),
+                    });
+                }
                 if let Some(callback) = parse_fn_pointer(&param.ty) {
                     let primitive = |ty: &str| {
                         self.types
@@ -291,7 +338,9 @@ impl ApiModel {
                         });
                     }
                 }
-                if let Some(length) = crate::emit_web_bridge::undeclared_web_length(func, index) {
+                if func.targets.includes_browser()
+                    && let Some(length) = crate::emit_web_bridge::undeclared_web_length(func, index)
+                {
                     return Err(LoadError::UndeclaredWebPointerLength {
                         function: func.name.clone(),
                         parameter: param.name.clone(),

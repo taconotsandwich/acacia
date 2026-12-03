@@ -71,26 +71,6 @@
     <Compile Include="HelpURLAttribute.cs" />
     <Compile Include="HideInAddComponentMenuAttribute.cs" />
     <Compile Include="HideInInspectorAttribute.cs" />
-    <Compile Include="Http/AcaciaHttp.Operations.cs" />
-    <Compile Include="Http/AcaciaHttp.OutboundRequests.cs" />
-    <Compile Include="Http/AcaciaHttp.Verbs.cs" />
-    <Compile Include="Http/AcaciaHttp.cs" />
-    <Compile Include="Http/HttpContext.cs" />
-    <Compile Include="Http/HttpJson.cs" />
-    <Compile Include="Http/HttpNativeBackend.cs" />
-    <Compile Include="Http/HttpNativeInterop.cs" />
-    <Compile Include="Http/HttpNativeRuntime.cs" />
-    <Compile Include="Http/HttpNativeWire.cs" />
-    <Compile Include="Http/HttpResults.cs" />
-    <Compile Include="Http/HttpRouting.Router.cs" />
-    <Compile Include="Http/HttpRouting.cs" />
-    <Compile Include="Http/HttpServer.Backend.cs" />
-    <Compile Include="Http/HttpServer.Lifecycle.cs" />
-    <Compile Include="Http/HttpServer.Run.cs" />
-    <Compile Include="Http/HttpServer.cs" />
-    <Compile Include="Http/NativeHttpRequestCancellations.cs" />
-    <Compile Include="Http/NativeHttpServerBackend.Pump.cs" />
-    <Compile Include="Http/ServerHttp.cs" />
     <Compile Include="IEnableableComponent.cs" />
     <Compile Include="IHandle.cs" />
     <Compile Include="IGeneratedScriptMethods.cs" />
@@ -160,7 +140,6 @@
     <Compile Include="RuntimeReferenceGuards.cs" />
     <Compile Include="../Shared/AcaciaNaming.cs" Link="Shared/AcaciaNaming.cs" />
     <Compile Include="../Shared/ScriptFieldTagContract.cs" Link="Shared/ScriptFieldTagContract.cs" />
-    <Compile Include="ScriptBlobNativeMethods.cs" />
     <Compile Include="ScriptBridge.Lifecycle.cs" />
     <Compile Include="ScriptBridge.Methods.cs" />
     <Compile Include="ScriptBridge.Runtime.cs" />
@@ -187,7 +166,6 @@
     <Compile Include="ScriptPacketWire.Validation.cs" />
     <Compile Include="ScriptPacketWire.cs" />
     <Compile Include="ScriptQuarantine.cs" />
-    <Compile Include="ScriptQuarantineNativeMethods.cs" />
     <Compile Include="ScriptReferenceCollectionStorageBackend.Decoding.cs" />
     <Compile Include="ScriptReferenceCollectionStorageBackend.Mutations.cs" />
     <Compile Include="ScriptReferenceCollectionStorageBackend.Operations.cs" />
@@ -414,7 +392,6 @@
     <Compile Include="AudioMixer.Capture.cs" />
     <Compile Include="AudioMixer.cs" />
     <Compile Include="AudioMixerSettings.cs" />
-    <Compile Include="AudioNativeMethods.cs" />
     <Compile Include="AudioOcclusion.cs" />
     <Compile Include="AudioOutput.cs" />
     <Compile Include="AudioPortal.cs" />
@@ -538,6 +515,32 @@
     <Compile Include="Enablement/VolumetricFog.g.cs" />
     <Compile Include="Enablement/VolumetricClouds.g.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;'))))">
+    <Compile Include="Http/AcaciaHttp.Operations.cs" />
+    <Compile Include="Http/AcaciaHttp.OutboundRequests.cs" />
+    <Compile Include="Http/AcaciaHttp.Verbs.cs" />
+    <Compile Include="Http/AcaciaHttp.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;'))))">
+    <Compile Include="Http/HttpJson.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;'))))">
+    <Compile Include="Http/HttpContext.cs" />
+    <Compile Include="Http/HttpNativeBackend.cs" />
+    <Compile Include="Http/HttpNativeInterop.cs" />
+    <Compile Include="Http/HttpNativeRuntime.cs" />
+    <Compile Include="Http/HttpNativeWire.cs" />
+    <Compile Include="Http/HttpResults.cs" />
+    <Compile Include="Http/HttpRouting.Router.cs" />
+    <Compile Include="Http/HttpRouting.cs" />
+    <Compile Include="Http/HttpServer.Backend.cs" />
+    <Compile Include="Http/HttpServer.Lifecycle.cs" />
+    <Compile Include="Http/HttpServer.Run.cs" />
+    <Compile Include="Http/HttpServer.cs" />
+    <Compile Include="Http/NativeHttpRequestCancellations.cs" />
+    <Compile Include="Http/NativeHttpServerBackend.Pump.cs" />
+    <Compile Include="Http/ServerHttp.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
     <Compile Include="ControlScheme.cs" />
     <Compile Include="Gamepad.cs" />
@@ -597,7 +600,6 @@
     <Compile Include="Lighting2D/DirectionalLight2D.cs" />
     <Compile Include="Enablement/DirectionalLight2D.g.cs" />
     <Compile Include="Lighting2D/FfiLight2D.cs" />
-    <Compile Include="Lighting2D/NativeMethodsLight2D.cs" />
     <Compile Include="Lighting2D/PointLight2D.cs" />
     <Compile Include="Enablement/PointLight2D.g.cs" />
     <Compile Include="Lighting2D/ShadowCaster2D.cs" />
@@ -636,9 +638,7 @@
     <Compile Include="OffMeshLinkData.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
-    <Compile Include="NativeMethodsNet.cs" />
-    <Compile Include="NativeMethodsNetInterest.cs" />
-    <Compile Include="NativeMethodsServer.cs" />
+    <Compile Include="Networking/NetworkFfiTypes.cs" />
     <Compile Include="Networking/AcaciaNet.SessionAndIdentity.cs" />
     <Compile Include="Networking/NetworkIdentity.cs" />
     <Compile Include="Networking/NetworkTime.cs" />
@@ -797,7 +797,6 @@
     <Compile Include="Rendering/TextureAtlas.cs" />
     <Compile Include="Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs" />
     <Compile Include="Rendering2D/SpriteRenderer.cs" />
-    <Compile Include="SpriteRendererNativeMethods.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering/AcaciaRenderPipeline.NativeConfig.cs" />
@@ -1042,7 +1041,6 @@
     <Compile Include="Video/VideoAbi.cs" />
     <Compile Include="Video/VideoEvents.cs" />
     <Compile Include="Video/VideoPlayback.cs" />
-    <Compile Include="VideoControlNativeMethods.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WATER;'))))">
     <Compile Include="Water/Water.cs" />

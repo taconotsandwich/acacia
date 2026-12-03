@@ -37,7 +37,7 @@ dependencies = [
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-graph-view-ui",
- "acacia-http",
+ "acacia-http-server",
  "acacia-image",
  "acacia-input",
  "acacia-light2d",
@@ -439,6 +439,8 @@ dependencies = [
 name = "acacia-animation3d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
+ "acacia-animation2d-ffi",
  "acacia-animation3d",
  "acacia-app",
  "acacia-benchmark-support",
@@ -450,6 +452,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-physics3d",
+ "acacia-render2d",
  "acacia-render3d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -3020,7 +3023,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-http"
+name = "acacia-http-server"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
@@ -3036,20 +3039,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-http-cdylib"
+name = "acacia-http-server-cdylib"
 version = "0.1.0"
 dependencies = [
- "acacia-http-ffi",
+ "acacia-http-server-ffi",
 ]
 
 [[package]]
-name = "acacia-http-ffi"
+name = "acacia-http-server-ffi"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-ecs",
  "acacia-ffi-abi",
- "acacia-http",
+ "acacia-http-server",
  "acacia-node",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -4730,6 +4733,7 @@ dependencies = [
  "acacia-shader",
  "acacia-value",
  "glam 0.34.2",
+ "serde_json",
  "toml",
  "uuid",
 ]
@@ -4903,8 +4907,7 @@ dependencies = [
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-graph-view-ui",
- "acacia-http",
- "acacia-http-ffi",
+ "acacia-http-server",
  "acacia-image",
  "acacia-input",
  "acacia-inspection",
@@ -4915,7 +4918,6 @@ dependencies = [
  "acacia-mesh",
  "acacia-navigation2d",
  "acacia-navigation3d",
- "acacia-navigation3d-ffi",
  "acacia-net",
  "acacia-node",
  "acacia-particles2d",
@@ -4983,54 +4985,39 @@ dependencies = [
 name = "acacia-script-cs"
 version = "0.1.0"
 dependencies = [
- "acacia-animation2d",
  "acacia-animation2d-ffi",
- "acacia-animation3d",
  "acacia-animation3d-ffi",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
- "acacia-audio",
  "acacia-audio-ffi",
- "acacia-audio-mixer",
- "acacia-behavior",
  "acacia-behavior-ffi",
  "acacia-benchmark-support",
  "acacia-binary",
- "acacia-cloth",
  "acacia-cloth-ffi",
  "acacia-collections-ffi",
  "acacia-compute-ffi",
  "acacia-core",
- "acacia-curve",
  "acacia-dylib",
  "acacia-ecs",
  "acacia-environment3d-ffi",
  "acacia-events",
  "acacia-gizmos-ffi",
- "acacia-http-ffi",
- "acacia-input",
+ "acacia-http-server-ffi",
  "acacia-input-ffi",
  "acacia-inspection",
  "acacia-lighting2d-ffi",
  "acacia-loader",
- "acacia-material",
  "acacia-navigation-ffi",
  "acacia-navigation2d-ffi",
  "acacia-navigation3d-ffi",
  "acacia-net",
  "acacia-node",
- "acacia-particles2d",
  "acacia-particles2d-ffi",
- "acacia-particles3d",
  "acacia-particles3d-ffi",
  "acacia-persistence-ffi",
  "acacia-physics2d-ffi",
- "acacia-physics3d",
  "acacia-physics3d-ffi",
- "acacia-render",
- "acacia-render2d",
- "acacia-render3d",
  "acacia-rendering-ffi",
  "acacia-rendering2d-ffi",
  "acacia-rendering3d-ffi",
@@ -5040,21 +5027,15 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "acacia-shader",
- "acacia-terrain",
  "acacia-terrain2d-ffi",
  "acacia-terrain3d-ffi",
- "acacia-tilemap",
  "acacia-tilemap-ffi",
  "acacia-tilemap3d-ffi",
- "acacia-tween",
  "acacia-tween-ffi",
  "acacia-ui-ffi",
  "acacia-value",
- "acacia-vfx",
  "acacia-video-ffi",
  "acacia-water-ffi",
- "acacia-window",
  "acacia-window-ffi",
  "criterion",
  "crossbeam-channel",
@@ -5906,6 +5887,8 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-ffi-abi",
+ "acacia-render2d",
+ "acacia-render3d",
  "acacia-scripting-core",
  "acacia-tween",
  "acacia-value",

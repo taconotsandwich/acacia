@@ -135,10 +135,7 @@ fn networking_sources_are_selected_only_with_the_networking_package() {
     let networking = engine
         .all_files()
         .into_iter()
-        .filter(|file| {
-            file.starts_with("Networking/")
-                || matches!(file.as_str(), "NativeMethodsNet.cs" | "NetworkingAttributes.cs")
-        })
+        .filter(|file| file.starts_with("Networking/") || file.as_str() == "NetworkingAttributes.cs")
         .collect::<BTreeSet<_>>();
     assert!(!networking.is_empty());
 

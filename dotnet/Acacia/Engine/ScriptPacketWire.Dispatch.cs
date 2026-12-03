@@ -57,9 +57,7 @@ internal static partial class ScriptPacketWire
         BinaryPrimitives.WriteUInt64LittleEndian(destination[8..], entry.EntityBits);
         BinaryPrimitives.WriteUInt64LittleEndian(destination[16..], entry.TypeId);
         BinaryPrimitives.WriteUInt32LittleEndian(destination[24..], (uint)entry.Flags);
-        BinaryPrimitives.WriteUInt32LittleEndian(destination[28..], entry.FixedBlob.Length);
-        BinaryPrimitives.WriteUInt64LittleEndian(destination[32..], entry.FixedBlob.Address);
-        BinaryPrimitives.WriteUInt64LittleEndian(destination[40..], entry.FixedBlob.Generation);
+        WriteFixedBlob(destination[28..], entry.FixedBlob);
     }
 
     internal static ScriptDispatchPhaseEntry ReadDispatchPhaseEntry(ReadOnlySpan<byte> source)
@@ -70,11 +68,22 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
             (ScriptDispatchEntryFlags)BinaryPrimitives.ReadUInt32LittleEndian(source[24..]),
-            new ScriptFixedBlob(
-                BinaryPrimitives.ReadUInt64LittleEndian(source[32..]),
-                BinaryPrimitives.ReadUInt32LittleEndian(source[28..]),
-                BinaryPrimitives.ReadUInt64LittleEndian(source[40..])));
+            ReadFixedBlob(source[28..]));
     }
+
+    private static void WriteFixedBlob(Span<byte> destination, ScriptFixedBlob blob)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(destination, blob.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[4..], blob.Page);
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[6..], blob.WordOffset);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[8..], blob.Generation);
+    }
+
+    private static ScriptFixedBlob ReadFixedBlob(ReadOnlySpan<byte> source) => new(
+        BinaryPrimitives.ReadUInt16LittleEndian(source[4..]),
+        BinaryPrimitives.ReadUInt16LittleEndian(source[6..]),
+        BinaryPrimitives.ReadUInt32LittleEndian(source),
+        BinaryPrimitives.ReadUInt32LittleEndian(source[8..]));
 
     internal static void ReadDispatchPhaseEntries(
         ReadOnlySpan<byte> packet,
@@ -168,24 +177,26 @@ internal static partial class ScriptPacketWire
         BinaryPrimitives.WriteUInt64LittleEndian(destination[16..], entry.TypeId);
         BinaryPrimitives.WriteUInt64LittleEndian(destination[24..], entry.AttachmentIdentity);
         destination[32] = entry.Enabled;
+        WriteFixedBlob(destination[36..], entry.FixedBlob);
     }
 
     internal static ScriptDispatchAttachmentEntry ReadDispatchAttachmentEntry(
         ReadOnlySpan<byte> source)
     {
         RequireSource(source, DispatchAttachmentEntrySize, nameof(source));
-        var entry = new ScriptDispatchAttachmentEntry(
-            BinaryPrimitives.ReadUInt64LittleEndian(source),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[24..]),
-            source[32]);
-        for (int offset = 33; offset < DispatchAttachmentEntrySize; offset++)
+        for (int offset = 33; offset < 36; offset++)
         {
             if (source[offset] != 0)
                 throw new InvalidDataException(
                     "Dispatch attachment entry reserved padding is nonzero.");
         }
+        var entry = new ScriptDispatchAttachmentEntry(
+            BinaryPrimitives.ReadUInt64LittleEndian(source),
+            BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
+            BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
+            BinaryPrimitives.ReadUInt64LittleEndian(source[24..]),
+            source[32],
+            ReadFixedBlob(source[36..]));
         ValidateAttachmentEntry(entry);
         return entry;
     }

@@ -35,7 +35,8 @@ internal static partial class ScriptDispatchPacket
             state.EntityBits,
             state.TypeId,
             state.AttachmentIdentity,
-            state.Enabled);
+            state.Enabled,
+            state.FixedBlob);
     private static readonly Action<PhaseInvocation> UpdateCallback =
         static state => ScriptBridge.InvokeUpdate(
             state.GcHandle,
