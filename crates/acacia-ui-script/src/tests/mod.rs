@@ -1,18 +1,44 @@
 // -----------------------------------------------------------------------
-// The script-facing presentation surface, without a frame
+// The script-facing presentation surface, without input or paint
 //
-// A test that runs the frame a script is scheduled in reaches input and
-// paint, so it lives with the frame harness. These
-// drive one pass or one proxy by hand and reach neither. The helpers both
-// sides use are here.
+// A test that runs the whole frame a script is scheduled in reaches input
+// and paint, so it lives with the frame harness. These drive the queue,
+// the arena, the script passes over mounted canvases, direct execution and
+// the proxy by hand, and reach neither. The helpers both sides use are
+// here.
 // -----------------------------------------------------------------------
 
-use acacia_ui_api::UiElementId;
+use std::mem::MaybeUninit;
+
+use acacia_app::{FrameDemand, FrameRenderMode, FrameUpdateMode, FrameWork};
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_events::{
+    BATCH_STATUS_INSUFFICIENT_BUFFER, EngineEventQueue, EventBlock, EventDrainQuery, FfiEngineEvent,
+    FfiEngineEventBatchInfo,
+};
+use acacia_ui_api::{
+    AbiType, UiActionBatch, UiActionCursor, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiBindingId,
+    UiBindingUpdate, UiCollectionChange, UiCollectionChangeData, UiCollectionFieldId, UiCollectionFieldValue,
+    UiCollectionId, UiCollectionKey, UiCollectionRecord, UiCommandCanvas, UiCommandError, UiCommandFindElement,
+    UiCommandId, UiCommandResultValueData, UiCommandTargetProperty, UiDirectResult, UiDocumentInstanceId, UiElementId,
+    UiEventId, UiEventPhase, UiFocusDirection, UiGradientStop, UiMessage, UiPresentationCommandData, UiPropertyId,
+    UiPropertyValueData, UiRange, UiScrollAlignment, UiStateId, UiStringRef, UiValue, UiValueData,
+};
+use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState};
 
 use super::*;
 use crate::test_support::*;
-use acacia_core::Entity;
-use acacia_ecs::World;
 
+include!("world.rs");
+include!("queue.rs");
+include!("arena.rs");
+include!("commands.rs");
+include!("snapshot.rs");
+include!("direct.rs");
 include!("actions.rs");
 include!("proxy.rs");
