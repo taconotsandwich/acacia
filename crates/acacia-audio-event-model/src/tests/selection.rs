@@ -1,5 +1,48 @@
 use super::*;
 
+/// The draws are xorshift64*, so one seed plays the same choices on every
+/// platform and run.
+#[test]
+fn a_seed_draws_the_same_sequence_everywhere() {
+    let mut random = Random::new(42);
+    let draws: Vec<usize> = (0..4).map(|_| random.index(1_000_000)).collect();
+    assert_eq!(draws, [693_600, 505_498, 217_846, 728_735]);
+    let mut zero = Random::new(0);
+    assert_eq!([zero.index(1_000_000), zero.index(1_000_000)], [395_165, 551_517]);
+}
+
+#[test]
+fn unit_draws_stay_in_the_unit_interval() {
+    let mut random = Random::new(7);
+    for _ in 0..4096 {
+        let unit = random.unit();
+        assert!((0.0..1.0).contains(&unit), "{unit}");
+    }
+}
+
+#[test]
+fn random_no_repeat_never_plays_the_same_entry_twice_in_a_row() {
+    let memory = AudioMemory::default();
+    let mut selections = Selections::default();
+    let mut random = Random::new(9);
+    for count in [2, 3, 5] {
+        let name = format!("no repeat {count}");
+        let mut seen = vec![false; count];
+        let mut last = None;
+        for _ in 0..256 {
+            let selected = selections
+                .prepare(&name, SelectionMode::RandomNoRepeat, count, &memory)
+                .unwrap()
+                .choose(SelectionMode::RandomNoRepeat, count, &mut random);
+            assert!(selected < count, "{selected} of {count}");
+            assert_ne!(Some(selected), last);
+            seen[selected] = true;
+            last = Some(selected);
+        }
+        assert!(seen.iter().all(|seen| *seen), "every entry plays: {seen:?}");
+    }
+}
+
 #[test]
 fn selection_storage_admits_names_and_shuffle_before_publishing() {
     let memory = AudioMemory::default();

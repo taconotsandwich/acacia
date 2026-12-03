@@ -73,3 +73,7 @@ pub fn label_index(kind: &ParameterKind, label: &str) -> Result<f32, AudioError>
 pub fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter { name: "event", reason }
 }
+
+#[cfg(test)]
+#[path = "tests/parameter_value.rs"]
+pub(crate) mod tests;
