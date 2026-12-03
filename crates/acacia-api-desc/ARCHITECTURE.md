@@ -88,8 +88,8 @@ Package: `acacia-core`. Zone: runtime.
 
 - `src/tests/lib/` covers id derivation, key padding, groups, JSON round
   trips, the dimension field, reference contracts (ordering against
-  .NET ordinal order, closed generics, malformed names) and presentation
-  checks.
+  .NET ordinal order, closed generics, malformed names, contracts nested
+  in arrays and tables) and presentation checks.
 - Steps: `breadth.acacia-api-desc`.
 
 ## Entry points

@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec;
@@ -30,6 +31,19 @@ fn transform_descriptor() -> ComponentDescriptor {
 fn descriptor_id_is_deterministic_from_key() {
     let key = DescriptorKey::new("acacia.core.Transform3D").unwrap();
     assert_eq!(DescriptorId::from_key(&key), DescriptorId::from_key(&key));
+}
+
+#[test]
+fn descriptor_and_field_ids_are_the_v5_uuids_of_their_keys() {
+    let key = DescriptorKey::new("acacia.core.Transform3D").unwrap();
+    let id = key.descriptor_id();
+    assert_eq!(id.uuid().to_string(), "2a503123-ff32-5521-8cf3-bd1336776107");
+    assert_eq!(id.to_string(), "2a503123-ff32-5521-8cf3-bd1336776107");
+
+    let field = FieldId::from_component_field(&key, "position");
+    assert_eq!(field.uuid().to_string(), "9f87f1d8-c347-5441-9e75-ecc0b8c84c91");
+    assert_eq!(field.to_string(), "9f87f1d8-c347-5441-9e75-ecc0b8c84c91");
+    assert_eq!(field.to_string().parse::<FieldId>().unwrap(), field);
 }
 
 #[test]
@@ -345,6 +359,119 @@ fn reference_contract_rejects_malformed_dotted_type_names() {
         Err(DescriptorError::InvalidReferenceContract { reason, .. })
             if reason.contains("is not a canonical type name")
     ));
+}
+
+fn reference_to(declared_type: &str) -> FieldType {
+    FieldType::Reference {
+        contract: ReferenceContract {
+            declared_type: declared_type.to_string(),
+            implementers: Vec::new(),
+        },
+    }
+}
+
+#[test]
+fn a_reference_is_found_through_arrays_and_tables() {
+    assert!(reference_to("Game.ITarget").contains_reference());
+    assert!(
+        FieldType::Array {
+            element: Box::new(reference_to("Game.ITarget")),
+        }
+        .contains_reference()
+    );
+    assert!(
+        FieldType::Table {
+            fields: vec![FieldDescriptor::new("target", reference_to("Game.ITarget"))],
+        }
+        .contains_reference()
+    );
+    assert!(
+        !FieldType::Array {
+            element: Box::new(FieldType::EntityRef),
+        }
+        .contains_reference()
+    );
+    assert!(
+        !FieldType::Table {
+            fields: vec![FieldDescriptor::new("position", FieldType::Vec3)],
+        }
+        .contains_reference()
+    );
+}
+
+#[test]
+fn reference_contracts_inside_arrays_and_tables_are_checked_under_their_paths() {
+    let mut descriptor = transform_descriptor();
+    descriptor.fields.push(crate::field_descriptor!(
+        "targets",
+        "Targets",
+        FieldType::Array {
+            element: Box::new(reference_to("Game.9Invalid")),
+        },
+    ));
+    assert!(matches!(
+        descriptor.validate(),
+        Err(DescriptorError::InvalidReferenceContract { field, .. }) if field == "targets[]"
+    ));
+
+    let mut descriptor = transform_descriptor();
+    descriptor.fields.push(crate::field_descriptor!(
+        "aim",
+        "Aim",
+        FieldType::Table {
+            fields: vec![crate::field_descriptor!(
+                "target",
+                "Target",
+                reference_to("Game.9Invalid")
+            )],
+        },
+    ));
+    assert!(matches!(
+        descriptor.validate(),
+        Err(DescriptorError::InvalidReferenceContract { field, .. }) if field == "aim.target"
+    ));
+}
+
+#[test]
+fn project_asset_paths_name_a_file_under_assets() {
+    for path in ["assets/icons/transform.png", "assets/my icons/transform.png"] {
+        assert_eq!(project_asset_path_error(path), None, "{path:?} refused");
+    }
+    let padded = "it has padding or control characters";
+    let segments = "it must name a file without empty, . or .. segments";
+    for (path, reason) in [
+        (" assets/icons/transform.png", padded),
+        ("assets/icons/\u{a0}transform.png", padded),
+        ("assets/icons/transform\t.png", padded),
+        ("assets\\icons\\transform.png", "it must use forward slashes"),
+        ("icons/transform.png", "it must start with assets/"),
+        ("assets//transform.png", segments),
+        ("assets/./transform.png", segments),
+        ("assets/../transform.png", segments),
+    ] {
+        assert_eq!(project_asset_path_error(path), Some(reason), "{path:?}");
+    }
+}
+
+#[test]
+fn help_urls_are_absolute_http_with_a_host() {
+    for url in [
+        "https://example.com",
+        "http://localhost:8080/docs",
+        "https://example.com/a?b#c",
+    ] {
+        assert!(is_absolute_http_url(url), "{url:?} refused");
+    }
+    for url in [
+        "example.com",
+        "ftp://example.com",
+        "https://",
+        "https:///docs",
+        "https://?query",
+        "https://example.com/a b",
+    ] {
+        assert!(!is_absolute_http_url(url), "{url:?} accepted");
+    }
 }
 
 /// `transform_descriptor` as JSON with the presentation fields set.
