@@ -1,5 +1,25 @@
-use crate::{AssetServer, Bytes, BytesLoader, PriorityTier, ResidentFootprint, Text, TextLoader};
+use crate::{
+    AssetServer, Bytes, BytesLoader, PriorityTier, ResidentFootprint, ResidentMemory, ResidentMemorySnapshot, Text,
+    TextLoader,
+};
 use acacia_core::AssetId;
+
+#[test]
+fn unknown_allocations_count_every_residency_class() {
+    let unknown = |count| ResidentMemory {
+        unknown_allocations: count,
+        allocations: count,
+        ..ResidentMemory::default()
+    };
+    let snapshot = ResidentMemorySnapshot {
+        referenced: unknown(1),
+        unreferenced: unknown(2),
+        pinned: unknown(4),
+        retained_revisions: unknown(8),
+    };
+    assert_eq!(snapshot.unknown_allocations(), 15);
+    assert_eq!(snapshot.total_bytes(), 0);
+}
 
 #[test]
 fn shared_handles_and_direct_readers_count_one_allocation() {
