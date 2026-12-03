@@ -1,0 +1,134 @@
+# acacia-rendering3d-editor
+
+The editor side of the `acacia-rendering3d` package: the World View's 3D
+world, the background lighting bakes, and the 3D pieces the editor
+runtime and host ask packages for, registered rather than named by them.
+
+Package: `acacia-rendering3d`. Zone: tooling.
+
+## Responsibilities
+
+- Provides the World View: the 3D plugins and render features of its
+  app, the editor camera, the ground grid, mesh picking, runtime camera
+  status, camera effect following, import hydration and the 3D guides.
+- Runs the lighting bakes in the background: scene lighting traced by
+  `acacia-lightbake` on a worker thread, reflection probes captured by
+  the Viewport's renderer, and their publication as the saved world's
+  baked sources.
+- Reads imported meshes and materials into worlds drawn outside the
+  World View, with placeholders for what the import store cannot serve.
+- Describes the 3D main camera for the Game View status line, binds
+  camera and material tween previews, composes 3D world transforms,
+  frames model thumbnails, reads model meshes and creates primitive mesh
+  assets.
+- Draws nothing itself: rendering is `acacia-render3d`, `acacia-material`
+  and `acacia-post`, and the editor crates own the contracts it fills.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `world_view` | `stages` (plugins and pipeline features), `view` (`Editor3dView`), `camera`, `camera_effects`, `runtime_camera`, `grid`, `picking`, `guides`, `preview_markers`, `stats` |
+| `lighting_bakes` | `LightingBakes` with its `worker`, `input` and `schema` (the `LightingBakeProfile` data schema) |
+| `lighting` | Reflection bake requests, the inspector's lighting status, the lighting guide view |
+| `imported_assets` | The `ImportedAssetHydrator` and its placeholder stand-in |
+| `camera_status`, `projection` | The `Camera3D` describer of the Game View status line |
+| `editor_capture` | The editor viewport a project test captures |
+| `tween_preview` | Camera field of view and renderer material tween bindings |
+| `world_transform_3d`, `model_meshes`, `model_thumbnails`, `primitive_meshes` | World transform composition, model mesh reading, the thumbnail world, the primitive mesh asset template |
+
+## Key types
+
+- `Editor3dView`: the `WorldView3d` the World View draws through: an
+  editor `Camera3D` at priority 1000, the grid overlay, and the
+  hydration, picking and guide hooks.
+- `LightingBakes`: the one active bake and its `Work` (capture, trace or
+  publish), plus the threads that cancelled bakes leave behind.
+- `EditorOverlays3D`: the editor overlay entities (the ground grid).
+- `ThumbnailCameraFraming`: a finite camera pose and depth range that
+  frames model bounds (`frame_thumbnail_camera`).
+
+## Flow
+
+1. `start` snapshots the saved world as `Input`, refusing Play mode,
+   unsaved changes and a second bake.
+2. A reflection bake asks the Viewport's renderer for a
+   `ReflectionBakeTicket` per active probe (`request_reflection_bakes`);
+   a scene bake runs `bake_scene_lighting` on a worker with a
+   `BakeControl` for progress and cancellation.
+3. `tick` collects the results, and a publish thread writes the
+   `SceneBake` or each probe's `baked_path` source.
+
+## Invariants and decisions
+
+1. Every contribution is a constant registered with the `EditorRegistry`
+   under the `acacia-rendering3d` package by `register`, so the editor
+   runtime and host carry no 3D rendering of their own.
+2. The World View exists only where this package is linked: its
+   `WorldViewFactory` is `WORLD_VIEW_FACTORY` under this package. Its
+   stages add the plugins (order 0), remove the required tone map,
+   composite and immediate overlay features (30), then add
+   `TonemapFeature` (40) and `CompositeFeature` with
+   `ImmediateOverlayFeature` (80).
+3. The editor camera draws alone through `ExclusiveCamera3D`, leaving the
+   authored cameras' enable state to the Game View. It follows the lens
+   and effects of the camera the runtime main-camera rule would pick,
+   and `CameraEffectAvailability` turns lens effects off when none is
+   followed.
+4. The World View and offscreen worlds both hydrate through
+   `acacia-world-hydrate`. Offscreen, a renderer whose mesh cannot
+   resolve gets a placeholder cube and loses `SkinnedMeshRenderer3D`,
+   which would drop it; a missing material becomes an unlit placeholder.
+5. One lighting bake runs at a time. A bake whose saved world stops
+   matching its `Input` is retired before publication, worker panics
+   become failures, and publication refuses a world source or import
+   store generation that changed.
+6. Picking tests rays against the world bounds of loaded meshes and never
+   picks the grid overlay.
+7. Thumbnail framing stays finite: inverted, zero-size or non-finite
+   bounds collapse to a unit box.
+8. The crate forbids `unsafe`.
+
+## Dependencies
+
+- `acacia-render3d`, `acacia-material`, `acacia-mesh`,
+  `acacia-world-hydrate`, `acacia-loader`, `acacia-editor-protocol`,
+  `acacia-ecs`, `acacia-core`; behind features `acacia-editor-runtime`,
+  `acacia-editor`, `acacia-editor-host`, `acacia-lightbake` (`scene`),
+  `acacia-light3d`, `acacia-import`, `acacia-node`,
+  `acacia-rendering-editor`, `acacia-post` (`post3d`), `acacia-render`,
+  `acacia-line`, `acacia-tween` and `acacia-tweening-editor`.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
+  `acacia-play-child`, `acacia-acceptance`; `acacia-environment3d-editor`
+  in its tests.
+
+## Features
+
+- `runtime`: camera status and imported asset hydration, for the editor
+  runtime.
+- `host`: lighting bakes and their profile schema, world transforms,
+  thumbnails, model meshes and primitive meshes.
+- `world-view`: the World View, with `host`; turns on
+  `acacia-material/profiler-gpu`.
+- `tweening`: the tween preview bindings.
+- `project-tests`: `editor_capture`, with `world-view`.
+- `benchmarks`: `benches/play_tick.rs` and `examples/startup_latency.rs`.
+
+## Testing
+
+- `src/tests/`: placeholder geometry, primitive mesh creation, thumbnail
+  framing, model mesh reading, transform composition, stage and
+  hydration ownership, picking, guides, and the bake workflow on a real
+  worker (progress, cancellation, a changed saved world, a failed
+  publication, profile defaults).
+- `tests/integration/` (`runtime`): camera status and, with `tweening`,
+  tween preview.
+- Steps: `breadth.acacia-rendering3d-editor` (with `runtime`,
+  `world-view` and `tweening`, on the import-worker fixture),
+  `formal.reachability.benchmark-workloads`.
+
+## Entry points
+
+- `register`, called from the `package_editors` module of
+  `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child`, and
+  by `acacia-acceptance`.
