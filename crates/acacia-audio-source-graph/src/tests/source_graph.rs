@@ -206,3 +206,68 @@ fn unknown_nodes_and_unrecognized_fields_are_not_silently_ignored() {
     };
     assert_eq!(graph.validate(None).unwrap_err().pin.as_deref(), Some("default"));
 }
+
+#[cfg(feature = "convolution")]
+#[test]
+fn a_convolution_impulse_response_resolves_like_a_clip() {
+    use acacia_audio_effects::DspEffectConfig;
+    let mut graph = oscillator();
+    graph.outputs.clear();
+    graph
+        .node(
+            20,
+            SourceGraphNodeKind::Effect {
+                effect: DspEffectConfig::ConvolutionReverb {
+                    ir: "hall".into(),
+                    mix: 1.0,
+                    gain_db: 0.0,
+                }
+                .into(),
+                channels: 1,
+            },
+        )
+        .connect(GraphPin::new(12, "audio"), GraphPin::new(20, "audio"))
+        .output("audio", GraphPin::new(20, "audio"));
+    let error = graph.validate_assets(None, 48_000, |_| None).unwrap_err();
+    assert_eq!(error.node, Some(20));
+    assert_eq!(error.pin.as_deref(), Some("effect.ir"));
+    let impulse = Arc::new(AudioClip::buffered(
+        Arc::from([1.0, 0.5, 0.25, 0.0]),
+        48_000,
+        1,
+        4,
+        4.0 / 48_000.0,
+    ));
+    graph
+        .validate_assets(None, 48_000, |name| (name == "hall").then(|| impulse.clone()))
+        .unwrap();
+}
+
+#[test]
+fn a_bound_subgraph_input_takes_only_its_own_signal() {
+    let mut parent = SourceGraphDefinition::default();
+    parent
+        .node(
+            1,
+            SourceGraphNodeKind::Constant {
+                value: GraphValue::Float(220.0),
+            },
+        )
+        .node(
+            2,
+            SourceGraphNodeKind::Constant {
+                value: GraphValue::Integer(220),
+            },
+        );
+    let bind = |node| std::collections::BTreeMap::from([("frequency".to_string(), GraphPin::new(node, "out"))]);
+    let before = parent.clone();
+    let error = parent
+        .compose("lead", &oscillator(), &bind(2), &GraphPreset::new())
+        .unwrap_err();
+    assert!(error.message.contains("different signal type"), "{}", error.message);
+    assert_eq!(parent, before);
+    let composition = parent
+        .compose("lead", &oscillator(), &bind(1), &GraphPreset::new())
+        .unwrap();
+    assert!(composition.outputs.contains_key("audio"));
+}

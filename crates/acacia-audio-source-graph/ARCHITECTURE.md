@@ -113,8 +113,9 @@ the sample the write names.
 ## Testing
 
 - Unit tests in `src/tests/`: `source_graph` (including the authoring
-  palette and control snapshots) and memory tests for programs,
-  renderers, controls and delays, under `ThreadCountingAllocator`.
+  palette, control snapshots, wind, modal banks, effect presets, runtime
+  rendering, replay, replacement and node snapshots) and memory tests for
+  programs, renderers, controls and delays, under `ThreadCountingAllocator`.
   Playback and authoring end to end are tested in
   `crates/acacia-audio-device/src/tests/source_graph_authoring`.
 - Steps: `breadth.acacia-audio-source-graph.full`, and the

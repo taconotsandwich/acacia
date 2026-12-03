@@ -198,3 +198,7 @@ fn unit(value: f32, current: f64) -> f64 {
         current
     }
 }
+
+#[cfg(test)]
+#[path = "tests/source_graph/wind.rs"]
+mod tests;

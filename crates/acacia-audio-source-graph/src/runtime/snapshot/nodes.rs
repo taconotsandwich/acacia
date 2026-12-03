@@ -233,3 +233,7 @@ fn take<'a>(bytes: &mut &'a [u8], length: usize) -> Result<&'a [u8], DspSnapshot
     *bytes = remaining;
     Ok(state)
 }
+
+#[cfg(test)]
+#[path = "../../tests/source_graph/runtime/snapshot/nodes.rs"]
+mod tests;

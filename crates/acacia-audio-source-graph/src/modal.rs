@@ -285,3 +285,7 @@ impl Modal {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/source_graph/modal.rs"]
+mod tests;

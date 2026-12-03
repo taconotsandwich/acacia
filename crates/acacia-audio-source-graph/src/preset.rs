@@ -129,3 +129,7 @@ fn invalid(reason: &'static str) -> AudioError {
         reason,
     }
 }
+
+#[cfg(test)]
+#[path = "tests/source_graph/preset.rs"]
+mod tests;
