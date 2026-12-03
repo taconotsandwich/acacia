@@ -1,5 +1,6 @@
 //! The crate's one integration test binary.
 
+mod architecture_docs;
 mod dependency_contract;
 mod host_profile;
 mod line_endings;

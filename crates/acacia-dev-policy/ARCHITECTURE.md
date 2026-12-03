@@ -1,9 +1,9 @@
 # acacia-dev-policy
 
 The workspace's policy tests: the dependency contract between crates, the
-source-text ratchet, warning-recipe coverage, and tests of the shell
-scripts behind `just check` and the step runner. The crate has no code of
-its own.
+source-text ratchet, warning-recipe coverage, the crate architecture docs,
+and tests of the shell scripts behind `just check` and the step runner. The
+crate has no code of its own.
 
 Package: none. Zone: dev.
 
@@ -14,6 +14,10 @@ Package: none. Zone: dev.
   (the edges are listed under Invariants).
 - Ratchets tests that inspect repository source as text: their call sites
   may shrink against `LEGACY_SOURCE_TEXT_TESTS`, never grow.
+- Holds every workspace member to an `ARCHITECTURE.md` beside its
+  `Cargo.toml` in the template of
+  `.agents/skills/acacia-change/SKILL.md`, and allows none elsewhere
+  under `crates/`.
 - Runs the scripts in `.config/just/` and `.config/vendor/` against
   temporary checkouts with stub tools, so a script change is tested
   without a real toolchain run.
@@ -33,6 +37,7 @@ Package: none. Zone: dev.
 | `tests/integration/host_profile.rs` | `.config/just/host-profile`: ratios from the local check settings, cgroup limits, explicit settings files, the Windows jobserver |
 | `tests/integration/local_env`, `tests/integration/local_tools.rs` | `.config/just/local-env` puts receipted pinned tools from the checkout's local folder first on the path; `.config/vendor/tools.cmake` fetches them from a `file://` mirror and writes receipts |
 | `tests/integration/profile.rs`, `tests/integration/require_produced.rs`, `tests/integration/managed_native_ffi.rs` | `.config/just/profile`, `.config/just/require-produced` and `.config/just/managed-native-ffi` |
+| `tests/integration/architecture_docs.rs` | Every member from `cargo metadata`: the doc exists, its first line is `# <package name>`, its one Package line names the package ids from `crates/acacia-engine-packages/catalog/packages.toml` and the zone, its `## ` headings follow the template order, it has at most 150 lines and cites no file line |
 
 ## Key types
 
@@ -47,6 +52,10 @@ Package: none. Zone: dev.
   utility crates they may link.
 - `LEGACY_SOURCE_TEXT_TESTS`: exact path and test identities of the
   source-text tests that predate the ratchet.
+- `RUNTIME_ROOTS` and `TOOL_ROOTS` (`tests/integration/architecture_docs.rs`):
+  the crates the zones are reached from. Runtime is reached from
+  `RUNTIME_ROOTS` through normal edges, tooling from either set through
+  normal or build edges, and every other member is dev.
 
 ## Invariants and decisions
 
@@ -86,14 +95,19 @@ Package: none. Zone: dev.
 8. The ledger is sorted and unique, and an entry that matches no call
    site fails, so a retired inspection leaves the ledger. A test that
    calls a production API which embeds source does not count.
+9. The architecture doc test takes the members and the zones from one
+   `cargo metadata` run with every feature on, keeping every target, so a
+   member reached only through a platform dependency keeps its zone. It
+   collects every problem of every member and fails once with the list.
 
 ## Dependencies
 
 - Dev-dependencies only: `acacia-dev-catalog` (`CargoInventory` and
   `FeaturePredicate` for warning gates, `source_modules::workspace_roots`
   for the ratchet),
-  `acacia-dev-support` (`workspace_root`), `cargo_metadata`, `syn`,
-  `serde_json`, `tempfile`.
+  `acacia-dev-support` (`workspace_root`, `git_source_files::enumerate`),
+  `cargo_metadata`, `syn`, `serde_json`, `tempfile`, `toml` (the engine
+  package catalog).
 - The tests run `cargo`, `just` and `bash` on the host.
 - Listed in `TOOLS`, so its normal and build closure is held to the dev
   tool set by its own `ci_tools_do_not_link_engine_crates`.
@@ -111,6 +125,9 @@ Package: none. Zone: dev.
   `host_profile::native_jobserver_preserves_arguments_and_shares_its_pool`
   by exact name. `fast.dev-cli-clippy` lints it. In
   `NAMED_STEP_PACKAGES`, so it has no breadth step.
+- `architecture_docs::every_workspace_member_has_a_template_architecture_doc`
+  holds every member's `ARCHITECTURE.md` to the template; a red run names
+  each missing, misplaced or misshapen doc on its own line.
 
 ## Entry points
 
