@@ -1,0 +1,150 @@
+# acacia-audio-event
+
+The audio runtime as an engine plugin: `AudioPlugin` opens the output,
+installs `AudioState`, `AudioMixer` and the event runtime, registers the
+audio asset loaders and schedules the per-frame systems; `AudioEvents`
+plays authored events, music and game syncs on the game thread; and the
+`acacia.audio` inspection domain serves snapshots and live edits. Games
+reach it through `acacia-audio`.
+
+Package: `acacia-audio`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `AudioPlugin` and `AudioPluginWithoutOutput`: the output runtime,
+  its replacement and recovery, output device and mode switching
+  (`switch_audio_output_device`, `switch_audio_output_mode`), and the ECS
+  systems that drive the device state and mixer each frame.
+- Owns `AudioEvents`, `EventInstance` and `EventState`: event creation,
+  start, stop, key-off, pause, timeline position, programmer clips and
+  notices, with one tick per instrument (single, multi, sequence,
+  switch, playlist, scatterer, layered, spawn, dialogue, programmer,
+  music switch).
+- Owns game syncs: global and owner parameters (`AudioOwnerId`), state
+  groups, bus bindings and meters, and snapshot events.
+- Owns music scheduling on a segment's timeline, transitions, nested
+  and referenced events, and bank residency for events.
+- Owns scene integration: listener and source sync, room graphs and
+  reverb zones, surfaces, reflections and physics geometry rays.
+- Owns `AudioInspection`, `AudioLiveEdit`, `ScopedAudioEdit` and the
+  `acacia.audio` inspection provider.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `plugin` | `AudioPlugin`, `refresh_audio_mixer_state`, `stop_active_audio_voices`; `process` (the process-lifetime runtime), `output`, `output_mode`, `recovery`, `runtime` |
+| `plugin::mix`, `plugin::mixer_settings`, `plugin::sync`, `plugin::source_start` | Mix and settings systems; bus bindings; component sync; source starts |
+| `plugin::spatial`, `plugin::spatial_systems`, `plugin::listener_sync`, `plugin::reflect`, `plugin::geometry` | Rooms, reverb zones and surfaces; source spatial updates; listeners; reflection settings; physics rays (`physics-2d`, `physics-3d`) |
+| `event::runtime`, `event::instance`, `event::tick`, `event::update` | `AudioEvents`; `EventInstance`, `EventState`; per-instrument ticks; the update |
+| `event::parameters`, `event::globals`, `event::layers` | `GameSyncs`, owners, state groups, bus bindings and meters; global parameters; layer control |
+| `event::music`, `event::transition_runtime`, `event::nested`, `event::reference`, `event::residency` | Music cursors, jumps and switches; transitions; child events; cycle refusal; bank retention |
+| `event::snapshot_runtime`, `event::concurrency_runtime`, `event::ducking`, `event::routing`, `event::listeners` | Snapshot events; owners and concurrency; ducking; routes; listener selection |
+| `event::systems`, `event::forward` | `audio_event_update`, `audio_snapshot_update`, `audio_concurrency_flush`; notices to the `EngineEventQueue` |
+| `inspection`, `live_update`, `session` | `AudioInspection` and its parts, `inspection::provider`; `AudioLiveEdit`, `AudioLiveContext`, `AudioLiveCaptureHost`; platform session notices |
+| `workloads`, `codec_seek_workload` | Benchmark workloads (`benchmarks`, `wav`, `flac`) |
+
+## Key types
+
+- `AudioPlugin`: shares one process-lifetime output runtime across app
+  rebuilds; `AudioPlugin::without_output` gives an application-owned
+  runtime in manual output mode.
+- `AudioEvents`: built over one `AudioState` and sharing its
+  concurrency state; `update` asserts it runs with that state, and
+  resolves clips, events and snapshots through the banks before the
+  asset server.
+- `AudioInspection`: an owned control-thread view; controls are the last
+  accepted values, and meters and playheads are separate render-thread
+  observations.
+- `ScopedAudioEdit`: an `AudioLiveEdit` guarded by an `audio_runtime_id`;
+  an edit aimed at a superseded runtime fails with
+  `STALE_AUDIO_RUNTIME_PREFIX`.
+
+## Flow
+
+Building the plugin registers the loaders (events, snapshots, source
+graphs, the event-model documents and each enabled codec), opens or
+reuses the output runtime through `acacia-audio-io`, builds `AudioState`
+from it, then adds `AudioMixer`, `BeatClock` and `AudioEvents`. Early
+update watches sessions, devices and input, applies output switches and
+updates impulse responses and PCM reaping; update runs
+`audio_event_update` and forwards notices; late update flushes
+concurrency, updates snapshots and drains reclaims. The spatial systems
+build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
+`compile_audio_reverb_zones` and hand paths to the device.
+
+## Invariants and decisions
+
+1. Events, music and game syncs run on the game thread only. Their
+   loaders decode the `acacia-binary` value form the importers emit;
+   TOML never enters the crate.
+2. An event retains its whole bank dependency closure before
+   concurrency admits it, and never nests under itself.
+3. A parent event ends only after its last retiring child is gone.
+4. A rebuild with the same memory owner reuses the process runtime and
+   resets its graph; another owner's runtime is retired first.
+5. A device switch keeps live voices, taps, effects, mixer settings and
+   the clock; when the device cannot open, the previous output keeps
+   running.
+6. Route and listener changes that meet a full command queue are
+   retried per voice during update; a retried route does not restart
+   modulation.
+7. Capturing an inspection consumes no notices.
+
+## Dependencies
+
+- Audio: `acacia-audio-core`, `acacia-audio-clock`,
+  `acacia-audio-capture-api`, `acacia-audio-codec`, `acacia-audio-effects`,
+  `acacia-audio-spatial`, `acacia-audio-analysis`, `acacia-audio-pcm`,
+  `acacia-audio-voice`, `acacia-audio-source-graph`, `acacia-audio-midi`,
+  `acacia-audio-mixer`, `acacia-audio-mixer-control`, `acacia-audio-io`,
+  `acacia-audio-event-model`, `acacia-audio-bank`, `acacia-audio-device`.
+- Engine: `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-events`,
+  `acacia-inspection`, `acacia-loader`, `acacia-binary`, `acacia-zone`,
+  `acacia-node` (dimension features), `acacia-physics2d` and
+  `acacia-physics3d` (physics features), `acacia-dylib` (not wasm32);
+  `cpal`, with `midir`, `windows`, `web-sys` and `wasm-bindgen` by
+  target; `glam`, `serde`, `serde_json`, `uuid`, `crossbeam-channel`,
+  `hound` (`wav`).
+- Dependents: `acacia-audio`, `acacia-audio-ffi`; `acacia-audio-import`
+  in tests.
+
+## Features
+
+- Codecs (`vorbis`, `wav`, `flac`, `mp3`, `opus`, `qoa`): forwarded to
+  `acacia-audio-codec`; the plugin registers the matching loaders.
+- `convolution`, `analysis`, `hrtf`, `authoring`, `graph-authoring`,
+  `dimension-2d`, `dimension-3d`: forwarded to the device, mixer and
+  other audio crates; `physics-2d` and `physics-3d` add geometry rays.
+- `asio`, `jack`, `pipewire`, `pulseaudio`: forwarded to the device,
+  mixer and the matching `cpal` hosts; `web-worklet`, `server`: forwarded
+  to the device and mixer.
+- `script-bridge`: the state the `acacia-audio-ffi` exports read.
+- `test-support`: internals for cross-crate tests; `benchmarks`: the
+  `codec_seek` workload and example.
+- `acacia-audio` turns on every feature but `benchmarks`;
+  `acacia-audio-ffi` always turns on `script-bridge`, and through its own
+  features `vorbis`, `wav`, `convolution`, `analysis` and the physics and
+  dimension features.
+
+## Testing
+
+- Unit tests in `src/tests/` (events, parity, plugin, output, mixer,
+  inspection, live updates, command capture, banks, clock) under
+  `ThreadCountingAllocator`, with `proptest` and `insta`.
+- Benches: `benches/playback_rate.rs`, `benches/source_graph.rs`,
+  `benches/time_stretch.rs`, `benches/midi_sampler.rs`, with
+  `benches/support/realtime.rs`; examples `examples/realtime.rs` and
+  `examples/codec_seek.rs`.
+- Steps: `breadth.acacia-audio-event.full`,
+  `quality.audio-parity` (`event::runtime::tests::parity::`),
+  `isolation.audio-backend-tests-check`,
+  `formal.reachability.benchmark-workloads`, and the
+  `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
+  `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and
+  `isolation.audio-wasm-lint` lints.
+
+## Entry points
+
+- `AudioPlugin`, which the engine adds to an app.
+- The `acacia.audio` inspection provider (`audio_inspection_provider`).
