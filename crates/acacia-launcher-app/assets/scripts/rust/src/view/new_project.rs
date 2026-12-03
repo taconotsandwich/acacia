@@ -82,17 +82,36 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
         .templates
         .iter()
         .map(|(id, label)| {
-            UiCollectionRow::new(id).text("label", label).text(
-                "class",
-                if id == &controller.wizard().template_id {
-                    "selected"
-                } else {
-                    ""
-                },
-            )
+            let (subtitle, is_3d, is_2d, is_empty) = template_presentation(id);
+            UiCollectionRow::new(id)
+                .text("label", label)
+                .text("subtitle", subtitle)
+                .flag("icon-3d", is_3d)
+                .flag("icon-2d", is_2d)
+                .flag("icon-empty", is_empty)
+                .text(
+                    "class",
+                    if id == &controller.wizard().template_id {
+                        "selected"
+                    } else {
+                        ""
+                    },
+                )
         })
         .collect();
     view.rows("templates", templates);
+}
+
+fn template_presentation(id: &str) -> (&'static str, bool, bool, bool) {
+    if id.contains("3d") {
+        ("3D render, physics", true, false, false)
+    } else if id.contains("2d") {
+        ("Sprites, 2D physics", false, true, false)
+    } else if id.contains("rust") || id.contains("nostd") {
+        ("Minimal Rust script", false, false, true)
+    } else {
+        ("Just core packages", false, false, true)
+    }
 }
 
 /// Slint draws Add and Remove as icon buttons, and the other package actions

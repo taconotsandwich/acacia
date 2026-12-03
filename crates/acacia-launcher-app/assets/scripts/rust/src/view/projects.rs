@@ -29,6 +29,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
         ),
     );
     view.text("project-filter", controller.list().filter.clone());
+    view.flag("filter-kbd-shown", controller.list().filter.is_empty());
     view.key("project-sort", controller.list().sort.name());
     let rows = controller.project_rows();
     let listed = !controller.projects().is_empty();

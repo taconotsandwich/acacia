@@ -59,6 +59,14 @@ fn rows(notices: Vec<(String, Notice)>) -> Vec<UiCollectionRow> {
                 .text("action", action)
                 .flag("has-action", !action.is_empty())
                 .flag("dismissable", notice.dismissable)
+                .flag(
+                    "is-warn",
+                    matches!(notice.tone, acacia_launcher::presentation::notices::NoticeTone::Warn),
+                )
+                .flag(
+                    "is-error",
+                    matches!(notice.tone, acacia_launcher::presentation::notices::NoticeTone::Error),
+                )
         })
         .collect()
 }

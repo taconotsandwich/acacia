@@ -183,15 +183,26 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
 
     let launcher = mounted.dom().query_selector("#launcher").unwrap();
     let top_bar = mounted.dom().query_selector(".top-bar").unwrap();
+    let toolbar = mounted.dom().query_selector("#project-toolbar").unwrap();
+    let project_list = mounted.dom().query_selector("#project-list").unwrap();
     let details = mounted.dom().query_selector(".details").unwrap();
+    let subpanel = mounted.dom().query_selector(".details .subpanel").unwrap();
     let status = mounted.dom().query_selector(".status").unwrap();
     let filter_box = mounted.dom().query_selector("#project-toolbar > .filter-box").unwrap();
+    let filter_kbd = mounted.dom().query_selector(".filter-kbd").unwrap();
 
     near_rgb(launcher, [0x0d, 0x0e, 0x12], "#launcher");
     near_rgb(top_bar, [0x21, 0x23, 0x2b], ".top-bar");
+    near_rgb(toolbar, [0x1a, 0x1b, 0x22], "#project-toolbar");
+    near_rgb(project_list, [0x1a, 0x1b, 0x22], "#project-list");
     near_rgb(details, [0x1a, 0x1b, 0x22], ".details");
+    near_rgb(subpanel, [0x23, 0x25, 0x2e], ".subpanel");
     near_rgb(status, [0x0d, 0x0e, 0x12], ".status");
     near_rgb(filter_box, [0x13, 0x14, 0x1a], ".filter-box");
+    assert_eq!(mounted.style(toolbar).border_radius.top_left.resolve(0.0), 8.0);
+    assert_eq!(mounted.style(project_list).border_radius.top_left.resolve(0.0), 8.0);
+    assert_eq!(mounted.style(details).border_radius.top_left.resolve(0.0), 8.0);
+    assert!(mounted.is_visible_at(filter_kbd));
     near_rgb(mounted.resolve(selected).unwrap(), [0x2b, 0x33, 0x44], "selected card");
     near_rgb(
         mounted.resolve(unselected).unwrap(),
@@ -199,7 +210,13 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
         "unselected card",
     );
 
-    for (selector, node) in [(".top-bar", top_bar), (".details", details), (".status", status)] {
+    for (selector, node) in [
+        (".top-bar", top_bar),
+        ("#project-toolbar", toolbar),
+        ("#project-list", project_list),
+        (".details", details),
+        (".status", status),
+    ] {
         assert_eq!(mounted.style(node).border_width.top.resolve(0.0), 0.0, "{selector}");
     }
     let legacy: [[u8; 3]; 5] = [

@@ -12,7 +12,7 @@
   </div>
 </template>
 <template name="template-card">
-  <button id="template-card" class="template-card" data-bind-class="$item.class" data-item-key="$key" data-action="template"><label data-bind-text="$item.label"></label></button>
+  <button id="template-card" class="template-card" data-bind-class="$item.class" data-item-key="$key" data-action="template"><div class="template-icon"><img src="project://assets/ui/icons/cube.png" data-bind-visible="$item.icon-3d"><img src="project://assets/ui/icons/squares-2x2.png" data-bind-visible="$item.icon-2d"><img src="project://assets/ui/icons/document.png" data-bind-visible="$item.icon-empty"></div><div class="template-copy"><label class="template-name" data-bind-text="$item.label"></label><label class="template-desc" data-bind-text="$item.subtitle"></label></div></button>
 </template>
 <ui-component name="new-project">
   <div id="new-project-backdrop" class="modal-backdrop" data-bind-visible="create-mode" data-action="cancel-create" focus-scope="modal" focusable="false">
@@ -23,7 +23,7 @@
       <label id="create-caption" class="create-caption" data-bind-class="caption-tone" data-bind-text="create-caption"></label>
       <div class="git-toggle"><input id="create-git" type="checkbox" class="git-check" data-bind-checked="create-git"><div class="git-box"><div class="git-dot"></div></div><label for="create-git">Create a git repository</label></div>
       <div class="sheet-packages">
-        <div class="bar soft"><label class="title header-title">Engine Packages</label><div class="filter-box"><input id="package-filter" data-bind-value="package-filter" placeholder="Filter packages"></div></div>
+        <div class="bar soft"><label class="title header-title">Engine Packages</label><div class="filter-box"><img class="filter-icon" src="project://assets/ui/icons/magnifying-glass.png"><input id="package-filter" data-bind-value="package-filter" placeholder="Filter packages"></div></div>
         <div id="packages" data-items="packages" data-item-template="package-card"></div>
       </div>
       <div class="dialog-actions"><button id="cancel-create" class="flat-button" data-action="cancel-create" data-shortcut="Escape"><label>Cancel</label></button><button id="create-only" class="flat-button" data-action="create-only" data-bind-enabled="can-create"><label>Create</label></button><button id="create-project" class="flat-button primary" data-action="create-project" data-bind-enabled="can-create"><label>Create and Open</label></button></div>
