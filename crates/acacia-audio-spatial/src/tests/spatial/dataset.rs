@@ -97,3 +97,17 @@ fn preparation_preserves_impulse_duration_and_integrated_gain_across_rates() {
         assert!((peak as f64 / f64::from(rate) - 0.001).abs() <= 1.0 / f64::from(rate));
     }
 }
+
+#[test]
+fn kemar_front_impulse_reaches_both_ears_alike_within_unit_range() {
+    let dataset = HrtfDataset::kemar(44_100, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut renderer = MeasuredHrtf::new(dataset).unwrap();
+    renderer.set_direction(0.0, 0.0);
+    let response: Vec<_> = (0..=renderer.tail_frames())
+        .map(|frame| renderer.process(if frame == 0 { [1.0; 2] } else { [0.0; 2] }))
+        .collect();
+    assert!(response.iter().flatten().all(|sample| sample.abs() <= 1.0));
+    let energy = |ear: usize| response.iter().map(|pair| pair[ear].powi(2)).sum::<f32>();
+    let ratio = energy(0) / energy(1);
+    assert!((ratio - 1.0).abs() < 0.1, "left to right energy {ratio}");
+}

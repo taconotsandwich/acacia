@@ -263,6 +263,39 @@ fn normalized_send_scales_above_one_and_preserves_priority_occlusion() {
 
 #[cfg(feature = "dimension-3d")]
 #[test]
+fn zone_weight_scales_its_send_inside_and_across_the_blend() {
+    let mut world = World::new();
+    ZoneOverrides::register(&mut world);
+    let bindings = world.resource::<AudioZoneBindings>().clone();
+    let zone = world.spawn();
+    world.add_component(zone, GlobalTransform3D::default());
+    world.add_component(
+        zone,
+        Zone3D {
+            shape: ZoneShape3D::Sphere { radius: 1.0 },
+            blend_distance: 2.0,
+            weight: 0.5,
+            profile: profile_handle(&bindings, send("half", 1.0, 0xFF, 0.1)),
+            ..Default::default()
+        },
+    );
+    let mut prepared = compile_world(
+        &mut world,
+        &PreparedAudioReverbZones::default(),
+        &HashMap::new(),
+        |name| (name == "half").then_some(BusId(1)),
+    )
+    .unwrap();
+
+    let inside = prepared.mix(&listener_at(Vec3::ZERO, GeometryDimension::ThreeD, u32::MAX));
+    assert!((level(&inside, 1, 0) - 0.5).abs() < 1e-6);
+    // Halfway across the blend the falloff of 0.5 meets the weight of 0.5.
+    let blended = prepared.mix(&listener_at(Vec3::X * 2.0, GeometryDimension::ThreeD, u32::MAX));
+    assert!((level(&blended, 1, 0) - 0.25).abs() < 1e-6);
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
 fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
     let mut world = World::new();
     ZoneOverrides::register(&mut world);

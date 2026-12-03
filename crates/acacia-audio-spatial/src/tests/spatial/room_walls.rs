@@ -171,3 +171,27 @@ fn a_higher_priority_volume_of_a_room_decides_its_wall() {
     let graph = graph(&[low, high, kitchen], &[]);
     assert_eq!(path(&graph, HALL, KITCHEN).occlusion, BRICK);
 }
+
+#[test]
+fn door_and_wall_compare_by_gain_times_filter_gain() {
+    // A fully obstructing bend keeps 1 - 0.4 = 0.6 of the door's level;
+    // brick keeps (1 - 0.65 * 0.75) * (1 - 0.4 * 0.5) = 0.41.
+    let settings = AudioDiffractionSettings {
+        points: vec![(0.0, 1.0), (180.0, 1.0)],
+        ..Default::default()
+    };
+    let rooms = walled(Some("brick"), None);
+    let door_path = |openness| graph(&rooms, &[door(openness)]).path(HALL, KITCHEN, &settings).unwrap();
+    // 0.75 * 0.6 = 0.45 beats the wall's 0.41.
+    let through_door = door_path(0.75);
+    assert_eq!(through_door.gain, 0.75);
+    assert_eq!(
+        through_door.occlusion,
+        OcclusionParams {
+            occlusion: 0.0,
+            obstruction: 1.0,
+        }
+    );
+    // 0.6 * 0.6 = 0.36 loses to it.
+    assert_eq!(door_path(0.6), path_without_door());
+}

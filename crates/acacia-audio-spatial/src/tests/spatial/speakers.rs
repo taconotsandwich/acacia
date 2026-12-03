@@ -183,3 +183,16 @@ fn speaker_output_admission_accounts_for_temporary_matrices_and_releases_them() 
     memory.set_limit(None, 0).unwrap();
     assert!(SpeakerOutput::new(&discrete, &memory).unwrap().is_none());
 }
+
+#[test]
+fn speaker_output_pan_lowers_only_the_side_it_moves_away_from() {
+    use crate::spatial::speaker_output::SpeakerOutput;
+    use acacia_audio_core::AudioMemory;
+    let output = SpeakerOutput::new(&SpeakerLayout::stereo(), &AudioMemory::default())
+        .unwrap()
+        .unwrap();
+    assert_eq!(output.pan_gain(0, 0.25), 0.75);
+    assert_eq!(output.pan_gain(0, -0.25), 1.0);
+    assert_eq!(output.pan_gain(1, -0.25), 0.75);
+    assert_eq!(output.pan_gain(1, 0.25), 1.0);
+}

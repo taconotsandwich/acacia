@@ -68,7 +68,9 @@ fn the_highest_priority_room_owns_a_shared_point() {
     let graph = graph(&rooms, &[]);
     assert_eq!(graph.room_at(HALL), Some("High"));
     assert_eq!(graph.room_index_at(HALL), Some(1));
+    assert_eq!(graph.room_priority_at(HALL), Some(("High", 2)));
     assert_eq!(graph.room_at(OUTSIDE), None);
+    assert_eq!(graph.room_priority_at(OUTSIDE), None);
     assert!(!graph.is_empty());
 }
 

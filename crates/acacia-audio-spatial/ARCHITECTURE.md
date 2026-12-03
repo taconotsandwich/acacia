@@ -115,10 +115,11 @@ voice's spatializer, and mixes the reverb sends from `ZoneMix`.
 
 ## Testing
 
-- Unit tests in `src/tests/`: `reverb_sends`, listener schema, and
-  `spatial` (attenuation, panning, Doppler, listeners, rooms, routes,
-  walls, reflections, emitters, speakers, snapshots, HRTF datasets and
-  memory), under `ThreadCountingAllocator`, with `proptest`.
+- Unit tests in `src/tests/`: `reverb_sends`, `ambisonic`, listener and
+  room schema, and `spatial` (attenuation, panning, Doppler, cones,
+  listeners, rooms, routes, walls, reflections, emitters, speakers,
+  renderers, snapshots, HRTF datasets and memory), under
+  `ThreadCountingAllocator`, with `proptest`.
 - Steps: `breadth.acacia-audio-spatial.full`, and the
   `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and
