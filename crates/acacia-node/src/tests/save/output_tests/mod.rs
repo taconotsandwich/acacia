@@ -26,6 +26,29 @@ multi = """
     assert!(cleaned.contains("0.30000001192092896\n\"\"\""));
 }
 
+#[test]
+fn float_cleanup_writes_f32_noise_in_its_shortest_form() {
+    assert_eq!(
+        clean_f32_floats_in_toml("value = 0.30000001192092896\n"),
+        "value = 0.3\n"
+    );
+    assert_eq!(
+        clean_f32_floats_in_toml("value = -1.2000000476837158\n"),
+        "value = -1.2\n"
+    );
+    assert_eq!(
+        clean_f32_floats_in_toml("value = 0.1234567891234\n"),
+        "value = 0.1234567891234\n",
+        "a value no f32 rounds to stays as written"
+    );
+}
+
+#[test]
+fn float_cleanup_leaves_digits_inside_bare_keys() {
+    let input = "a_0.30000001192092896 = 1\nb0.30000001192092896 = 2\n";
+    assert_eq!(clean_f32_floats_in_toml(input), input);
+}
+
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn save_excludes_entities_without_authored_identity() {

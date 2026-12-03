@@ -110,3 +110,7 @@ pub fn with_optional_entity_ref<C: Component>(
 
     registration
 }
+
+#[cfg(all(test, feature = "std"))]
+#[path = "../tests/node_component/entity_ref.rs"]
+mod tests;

@@ -119,6 +119,33 @@ fn a_resident_scene_closure_settles_in_one_poll() {
     );
 }
 
+fn child_key_reference(
+    _world: &acacia_ecs::World,
+    _file: &NodeFile,
+    _registry: &NodeComponentRegistry,
+    _ids: &[AssetId],
+) -> Vec<String> {
+    vec!["project://assets/child.scene-data".into()]
+}
+
+#[test]
+fn a_resident_closure_reached_by_key_and_by_id_settles_in_one_poll() {
+    // The collector names the child by key before the root's dependencies name
+    // it by id: the second reference reaches an asset discovery already
+    // tracks, so that pass changes nothing the next one could wait on.
+    let (root, child) = (AssetId::new(), AssetId::new());
+    let mut app = app(root, child, false);
+    let file = scene(&app, root);
+    load_node_file_into_world(&mut app.world, &file).unwrap();
+    crate::plugin::SceneAssetReferences::register(&mut app.world, child_key_reference);
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let mut assets = crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
+    assert!(
+        assets.poll(&mut app.world, &registry),
+        "a resident closure must converge without yielding to a polling sleep"
+    );
+}
+
 struct ReferenceMetadata(Option<String>);
 impl Resource for ReferenceMetadata {}
 impl Asset for ReferenceMetadata {
