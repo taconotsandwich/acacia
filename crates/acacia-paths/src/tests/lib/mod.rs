@@ -1,6 +1,8 @@
 use super::*;
 use crate::bundle::{macos_contents_dir_from_executable, outer_macos_contents_dir_from_helper_executable};
 
+mod user_files;
+
 #[test]
 fn macos_contents_dir_recognizes_flat_app_executable() {
     let executable = Path::new("/X/Foo.app/Contents/MacOS/bin");
@@ -45,36 +47,6 @@ fn macos_bundle_helpers_reject_non_bundle_executable() {
 
     assert_eq!(macos_contents_dir_from_executable(executable), None);
     assert_eq!(outer_macos_contents_dir_from_helper_executable(executable), None);
-}
-
-#[test]
-fn explicit_root_partitions_settings_state_data_cache_and_logs() {
-    let paths = AcaciaPaths::from_root("/tmp/acacia-user-root");
-
-    assert_eq!(
-        paths.launcher_settings_file(),
-        PathBuf::from("/tmp/acacia-user-root/settings/launcher.toml")
-    );
-    assert_eq!(
-        paths.launcher_state_file(),
-        PathBuf::from("/tmp/acacia-user-root/state/launcher.toml")
-    );
-    assert_eq!(
-        paths.launcher_cache_dir(),
-        PathBuf::from("/tmp/acacia-user-root/cache/launcher")
-    );
-    assert_eq!(
-        paths.launcher_logs_dir(),
-        PathBuf::from("/tmp/acacia-user-root/logs/launcher")
-    );
-    assert_eq!(
-        paths.templates_dir(),
-        PathBuf::from("/tmp/acacia-user-root/data/templates")
-    );
-    assert_eq!(
-        paths.native_build_cache_dir(),
-        PathBuf::from("/tmp/acacia-user-root/cache/native-builds")
-    );
 }
 
 #[test]
@@ -127,6 +99,35 @@ fn discovery_reads_the_portable_root_from_the_child_environment() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
 }
 
+/// The child starts two directories below a member manifest without
+/// `[workspace]`, which sits below the manifest that declares it.
+#[test]
+fn the_workspace_root_is_the_nearest_ancestor_declaring_a_workspace() {
+    const CHILD: &str = "ACACIA_PATHS_WORKSPACE_FIXTURE";
+    if let Some(root) = std::env::var_os(CHILD) {
+        assert_eq!(find_workspace_root(), Ok(PathBuf::from(root)));
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let member = root.join("crates/member");
+    let start = member.join("src/deep");
+    std::fs::create_dir_all(&start).unwrap();
+    std::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = [\"crates/member\"]\n").unwrap();
+    std::fs::write(member.join("Cargo.toml"), "[package]\nname = \"member\"\n").unwrap();
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "tests::the_workspace_root_is_the_nearest_ancestor_declaring_a_workspace",
+        ])
+        .current_dir(&start)
+        .env(CHILD, &root)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+}
+
 #[test]
 fn canonical_project_paths_share_one_state_key() {
     let temp = tempfile::tempdir().unwrap();
@@ -157,41 +158,6 @@ fn distinct_non_utf_project_paths_have_different_state_keys() {
     let second = PathBuf::from(OsString::from_vec(b"/tmp/acacia-project-\x81".to_vec()));
 
     assert_ne!(project_path_key(&first), project_path_key(&second));
-}
-
-#[test]
-fn dock_layout_is_outside_the_project() {
-    let temp = tempfile::tempdir().unwrap();
-    let project = temp.path().join("project");
-    let user_root = temp.path().join("user");
-    std::fs::create_dir(&project).unwrap();
-    let paths = AcaciaPaths::from_root(&user_root);
-
-    let layout = paths.dock_layout_file(&project);
-
-    assert!(layout.starts_with(user_root.join("state/projects")));
-    assert!(!layout.starts_with(project));
-}
-
-#[test]
-fn per_project_user_files_are_outside_the_project() {
-    let temp = tempfile::tempdir().unwrap();
-    let project = temp.path().join("project");
-    let user_root = temp.path().join("user");
-    std::fs::create_dir(&project).unwrap();
-    let paths = AcaciaPaths::from_root(&user_root);
-
-    let settings = paths.project_settings_dir(&project);
-    let overrides = paths.package_overrides_file(&project);
-    let state = paths.project_state_dir(&project);
-
-    assert!(overrides.starts_with(user_root.join("settings/projects")));
-    assert!(state.starts_with(user_root.join("state/projects")));
-    assert!(!overrides.starts_with(&project));
-    assert!(!state.starts_with(&project));
-    assert!(settings.starts_with(user_root.join("settings/projects")));
-    assert!(!settings.starts_with(&project));
-    assert_eq!(overrides.parent(), Some(settings.as_path()));
 }
 
 /// The three machine-local roots are siblings under one ignorable directory,
