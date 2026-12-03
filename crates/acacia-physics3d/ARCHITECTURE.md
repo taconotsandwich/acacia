@@ -1,0 +1,115 @@
+# acacia-physics3d
+
+The engine-facing 3D physics API: components, events, queries, the world
+facade, debug drawing and the systems that sync ECS state into a backend,
+step it and write poses back. The backend sits behind the
+`PhysicsBackend3D` trait.
+
+Package: `acacia-physics3d`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the 3D physics components (`Rigidbody3D`, `Collider3D`,
+  `ColliderProps3D`, `Joint3D`, `CharacterController3D`), their events,
+  query types, node-file descriptors and the `physics` settings.
+- Owns the systems and the debug-draw resources; `PhysicsPlugin3D` in
+  `acacia-physics3d-rapier` schedules them and supplies the backend.
+- Holds no physics engine and no plugin. Nothing here names a Rapier
+  type.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `backend` | `PhysicsBackend3D`, the object-safe backend contract |
+| `components` | `Rigidbody3D`, `Collider3D` (sphere, box, capsule, cylinder, cone, convex hull, trimesh, heightfield), `ColliderProps3D`, `Joint3D` with `JointType3D` and `JointAxesMask3D`, `CharacterController3D` |
+| `events` | `CollisionEvent3D`, `TriggerEvent3D`, `JointBrokenEvent3D`, `ContactPoint3D` |
+| `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `QueryShape3D`, `PhysicsHit3D`, `OverlapHit3D` |
+| `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig3D` and `DebugDrawBuffer3D`, `register_physics3d_inspection` |
+| `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
+| `node_descriptors` | `register_rigidbody_descriptor`, `register_collider_descriptor`, `register_collider_props_descriptor`, `register_character_controller_descriptor` |
+
+## Key types
+
+- `PhysicsBackend3D`: `Send + Sync`, object-safe, and spoken entirely in
+  engine types (`Entity`, `Vec3`, `Quat`, this crate's components,
+  queries and events). A backend's own handles never cross it.
+- `PhysicsWorld3D`: the one 3D world, a facade over
+  `Box<dyn PhysicsBackend3D>` built with `from_backend`. It holds the
+  pending joint-broken events; `step` takes the whole `PhysicsConfig3D`.
+- `PhysicsConfig3D`: the `physics` settings table (gravity, fixed
+  timestep, solver iterations, velocity cap, sleep thresholds, CCD,
+  whether queries hit triggers), validated through `acacia-physics-core`.
+
+## Flow
+
+1. `physics_cleanup` keeps active rigidbodies and the static bodies of
+   bare colliders, removes the rest, and takes out disabled colliders
+   while their body stays.
+2. `physics_sync` rebuilds colliders whose shape or props changed,
+   creates or updates bodies, attaches each child collider to the nearest
+   ancestor body found with `resolve_owning_body_by`, and makes a static
+   body for a collider with no ancestor body. `joint_sync` inserts active
+   joints and removes deactivated ones.
+3. `physics_step` applies `ForceBuffer3D` and steps the world at the
+   configured fixed delta.
+4. `joint_break_check` breaks joints past their force or torque
+   thresholds.
+5. `cache_parent_transforms` and `physics_writeback` write every
+   non-static body's world pose and parent-relative local pose back.
+6. `physics_publish_events_3d` drains the world's events into ECS events
+   and, when the resource exists, the `EngineEventQueue`.
+7. `physics_debug_draw` fills `DebugDrawBuffer3D` when
+   `PhysicsDebugConfig3D` is enabled, for the shapes its flags select.
+
+## Invariants and decisions
+
+1. Adding a backend means adding a crate: this crate defines the contract
+   and never depends on an engine.
+2. There is no default backend, so a build without a backend crate has
+   no `PhysicsWorld3D`.
+3. 3D physics has one world. Unlike 2D there is no world id on
+   `Rigidbody3D` and no script-driven stepping.
+4. A broken joint's constraint is removed and `broken` is set on its
+   component; `joint_sync` never reinserts a broken joint.
+5. Writeback compares poses by bits and leaves an unmoved body's
+   transforms untouched, so change filters and transform propagation pass
+   it by.
+6. `authoring` is a tooling feature no game-linked edge turns on
+   (`edge-feature-purity`).
+
+## Dependencies
+
+- `acacia-physics-core` (generic components, character solver, config
+  checks, inspection), `acacia-core`, `acacia-ecs`, `acacia-events`,
+  `acacia-app` (settings), `acacia-node` and `acacia-api-desc`
+  (descriptors), `acacia-binary`.
+- Dependents: `acacia-physics3d-rapier`, `acacia-physics3d-ffi`,
+  `acacia-animation3d`, `acacia-animation3d-ffi`, `acacia-particles3d`,
+  `acacia-tilemap`, `acacia-terrain`, `acacia-water`,
+  `acacia-audio-event`, `acacia-runtime`, `acacia`, `acacia-build`,
+  `acacia-editor-manifest`, `acacia-acceptance`.
+
+## Features
+
+- `authoring`: forwards `authoring` to `acacia-api-desc`, `acacia-app`,
+  `acacia-binary`, `acacia-node` and `acacia-physics-core`, and
+  implements `AuthoringSettingsProvider` for `PhysicsConfig3D`. Turned
+  on by the `editor-host` feature of `acacia-runtime`, by
+  `acacia-editor-manifest` and by `acacia-acceptance`.
+
+## Testing
+
+- Unit tests under `src/tests/` (components, events, node descriptors,
+  queries, config, debug, world, character, step, writeback) run without
+  a real backend. Backend-driven tests live in `acacia-physics3d-rapier`.
+- Steps: `physics.3d-api`, `isolation.editor-runtime-3d-check`,
+  `tilemap.tilemap3d-physics`, `tilemap.tilemap3d-collision`,
+  `fast.runtime-plugin-dylib-scripts`.
+
+## Entry points
+
+- The public systems, scheduled by `PhysicsPlugin3D` in
+  `acacia-physics3d-rapier`.
+- The four descriptor functions listed under Layout, for a node
+  component registry.

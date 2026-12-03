@@ -1,0 +1,94 @@
+# acacia-physics-rapier
+
+The Rapier simulation core both physics backends share: one `RapierCore`
+written as macros and instantiated over `rapier2d` and `rapier3d`, with the
+entity maps, cleanup, contact events and query helpers around it.
+
+Package: `acacia-physics`. Zone: runtime.
+
+## Responsibilities
+
+- Owns the Rapier world state and the bidirectional maps between ECS
+  entities and Rapier body, collider and joint handles.
+- Owns what both backends do the same way: removing dead entities,
+  stepping the pipeline, turning narrow-phase pairs into Enter, Stay and
+  Exit events, building query filters, depenetration.
+- Holds no components, systems or plugins. `acacia-physics2d-rapier` and
+  `acacia-physics3d-rapier` wrap `RapierCore` in their backends, which
+  implement `PhysicsBackend2D` and `PhysicsBackend3D`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `backend_core` | `define_rapier_core_impl!`: `RapierCore`, `combine_rule`, `body_type_to_rapier`, `interaction_groups`, insert, lookup, remove, `cleanup_dead_live`, `cleanup_dead_with_alive`, `step_pipeline`, `collect_events` |
+| `backend_queries` | `define_rapier_queries_impl!`: `query_membership_predicate`, `build_query_filter`, `query_pipeline`, `depenetrate_bvh` |
+| `dim2`, `dim3` | Each expands both macros over its Rapier crate and holds the glam conversions (`vec2_to_rapier`, `pose_from_pos_angle`, `quat_to_rapier`, `isometry_to_rapier`, ...) |
+| `common` | Entity packing (`entity_to_u64`, `pair_key`, `ordered_pair`), `max_toward`, `configure_joint_limits_and_motor` |
+| `plugin` | `with_node_registry_or_insert` and `MissingNodeComponentRegistryError` for the plugins' descriptor registration |
+| `proof_macros` | `define_rapier_group_proofs!` and `define_rapier_query_proof!`, Kani proof bodies the backends instantiate |
+
+## Key types
+
+- `RapierCore`: the Rapier sets, pipeline, broad and narrow phase, the
+  entity maps, and the active collision and trigger pair sets that events
+  are diffed against. `dim2::RapierCore` and `dim3::RapierCore` are two
+  expansions of one definition.
+
+## Flow
+
+1. A backend's sync inserts bodies, colliders and joints through
+   `RapierCore`, which records the entity for each handle.
+2. `cleanup_dead_live` removes every tracked entity absent from the
+   `PhysicsLiveEntities` the dimension crate collected, reporting an Exit
+   for each active pair that involved it.
+3. `step_pipeline` steps Rapier with the given gravity.
+4. `collect_events` walks the narrow phase's contact and intersection
+   pairs, compares them with the active sets to produce Enter or Stay,
+   and reports pairs that ended as Exit; the backend builds its event
+   type through the closures it passes.
+
+## Invariants and decisions
+
+1. Each piece of Rapier logic exists once. Macros, not generics, share it,
+   because `rapier2d` and `rapier3d` are distinct crates with distinct
+   types.
+2. Pair keys use `entity_to_u64`, which keeps the generation, so a
+   recycled entity index never continues an old pair.
+3. Collision layers map to Rapier groups with `InteractionTestMode::And`,
+   matching `CollisionFilter::allows`; the default filter is membership 1
+   and mask all. The Kani proofs check this mapping and the query
+   predicate.
+4. Removing a body reports Exit for its active pairs before the pairs are
+   dropped, so a despawn ends every contact a reader saw begin.
+5. Cleanup and event passes reuse scratch sets kept on `RapierCore`
+   instead of allocating them every step.
+
+## Dependencies
+
+- `acacia-physics-core`, `acacia-core`, `acacia-ecs`, `acacia-app`;
+  `rapier2d` and `rapier3d` (pinned) behind the dimension features.
+- Dependents: `acacia-physics2d-rapier`, `acacia-physics3d-rapier`.
+
+## Features
+
+- `2d` and `3d`: compile `dim2` with `rapier2d` and `dim3` with
+  `rapier3d`. `acacia-physics2d-rapier` turns on `2d`,
+  `acacia-physics3d-rapier` turns on `3d`.
+- `parallel-pipeline-2d` and `parallel-pipeline-3d` turn on their
+  dimension and nothing else in this crate; `acacia-physics3d-rapier`'s
+  `parallel-pipeline` turns on the 3D one together with the `parallel`
+  feature of `rapier3d`.
+
+## Testing
+
+- `src/tests/mod.rs`: the entity helpers always; `dim2_tests` and
+  `dim3_tests` (cleanup, events, scratch reuse, depenetration) only with
+  `2d` and `3d`.
+- Steps: `breadth.acacia-physics-rapier`. The proof macros run through
+  the rapier backends in `kani.classification`.
+
+## Entry points
+
+- The two macros, expanded in `dim2` and `dim3`; the proof macros,
+  expanded under `cfg(kani)` in the rapier backends.

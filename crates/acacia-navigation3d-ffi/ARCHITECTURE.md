@@ -1,0 +1,60 @@
+# acacia-navigation3d-ffi
+
+The C ABI that C# scripts use for 3D navigation: `extern "C"` exports over
+`acacia-navigation3d`.
+
+Package: `acacia-navigation3d`. Zone: runtime.
+
+## Responsibilities
+
+- Exports `NavMeshAgent3D` control and off-mesh links, and path, sampling,
+  raycast and reachability queries on `NavigationWorld3D`.
+- Exports builders, tiled bakes, and tiled navmeshes with streaming.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `agent`, `query` | `acacia_nav_agent3d_*` and `FfiOffMeshLinkData`; `acacia_nav3d_find_path`, async path handles over `AsyncPathTable`, `FfiNavMeshHit3D` |
+| `navigation_builder`, `bake_tiled` | `acacia_nav3d_builder_*` staging surfaces, obstacles, area modifiers and links; tiled bake results read tile by tile; `FfiNavMeshBakeSettings3D` |
+| `handle`, `registry`, `streaming`, `world` | `acacia_tiled_nav_*` over a handle table of tiled navmeshes and their queries; streaming policies, a filesystem source and ticks; `acacia_nav_world_register_tiled` |
+| `navigation_debug`, `component_probe` | Loaded-navmesh stats (`FfiNavMeshStats3D`); kinds 56 to 58 for the agent, surface and obstacle components |
+| `test_fixtures` | Test grid tiles and transient worlds, with `test-fixtures` |
+
+## Key types
+
+- `DOMAIN_FFI_EXPORTS`: the `acacia-navigation3d-ffi` export table.
+
+## Invariants and decisions
+
+1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
+   table in `src/lib.rs`.
+2. A tiled handle and `NavigationWorld3D` share one `TiledNavMesh`, so
+   tiles loaded or streamed through the C ABI reach agents of that type.
+3. Streaming runs on one lazily built tokio runtime per process; on
+   wasm32 it has one thread and refuses filesystem sources.
+
+## Dependencies
+
+- `acacia-navigation3d`, `acacia-navigation`, `acacia-navigation-ffi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
+  `acacia-core`, `tokio`; `acacia-ffi-abi` on Windows MSVC.
+- Dependent: `acacia-script-cs`.
+
+## Features
+
+- `test-fixtures`: the fixture exports the managed test suites call. Off
+  in shipped builds; turned on by `test-fixtures` of `acacia-script-cs`.
+
+## Testing
+
+- `src/tests/` covers agents, layouts, builders, tiled bakes and stats;
+  `tests/integration/` covers queries, tiled handles and streaming.
+- Steps: `breadth.acacia-navigation3d-ffi` with `test-fixtures`.
+
+## Entry points
+
+- The C exports, described in `crates/acacia-bindgen/api/navigation.toml`
+  and `crates/acacia-bindgen/api/navigation_debug.toml`, and kept linked
+  by `bindings/output/ffi_retain.rs`.
+- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.

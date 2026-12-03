@@ -1,0 +1,121 @@
+# acacia-navigation2d
+
+2D navigation in the XY plane: navmesh baking from outlines and obstacles,
+path queries, the surface, agent and obstacle components, and
+`NavigationPlugin2D`, which schedules the 2D systems on the shared
+navigation runtime.
+
+Package: `acacia-navigation2d`. Zone: runtime.
+
+## Responsibilities
+
+- Owns `NavMesh2D` and `NavMeshQuery2D` (paths, sampling, raycasts,
+  reachability), one per agent type, held by `NavigationWorld2D`.
+- Owns the bake: `NavMeshBuilder2D` turns outlines, obstacle shapes and
+  `NavMeshSource` components into convex polygons through the geometry of
+  `acacia-navigation`.
+- Owns the components `NavMeshSurface2D`, `NavMeshAgent2D`,
+  `NavMeshObstacle2D` and `NavMeshSource`, their node descriptors, the
+  `navigation2d` settings and the 2D systems.
+- Uses the shared A*, funnel, avoidance and debug buffer of
+  `acacia-navigation`. Holds no C ABI.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `bake`, `bake_mesh`, `collect` | `NavMeshBuilder2D`, `NavMeshBakeSettings2D`, `BakeError2D`; building a `NavMesh2D` from convex polygons; gathering a scene's surfaces, sources and obstacles |
+| `navmesh`, `query` | `NavMesh2D` and `NavMeshPolygon2D`; `NavMeshQuery2D`, `NavMeshHit2D`, `NavMeshRaycastResult2D` |
+| `world` | `NavigationWorld2D` (navmeshes per agent type, carving, async paths through `PathHandle2D`) and `Avoidance2D` |
+| `components`, `source`, `node_descriptors` | The four components and the three descriptor functions |
+| `config` | `NavigationConfig2D`: auto bake, obstacle layers, bake settings |
+| `systems` | Auto bake, area-cost sync, obstacles, agents, the RVO step and integration, debug draw |
+| `physics` | `collect_collider_obstacles`, compiled with `physics-2d` |
+| `plugin` | `NavigationPlugin2D`, `register_navigation2d_components`, `register_navigation2d_node_descriptors` |
+
+## Key types
+
+- `NavigationWorld2D`: the loaded navmeshes keyed by agent type, each
+  with its `NavMeshQuery2D`, the base meshes carving starts from, a load
+  generation per agent type, and the area costs synced last, which every
+  navmesh loaded later receives.
+- `NavMeshQuery2D`: snaps both ends of a path onto the mesh, runs
+  `find_corridor` over polygon neighbours, then `funnel_walk` over the
+  shared edges.
+- `Avoidance2D`: the 2D `RvoSimulation` and its `RvoAgentRegistry`.
+
+## Flow
+
+1. `NavigationPlugin2D::build` registers the components and descriptors,
+   calls `install_navigation_runtime`, registers `NavigationConfig2D`, and
+   inserts `NavigationWorld2D` and `Avoidance2D`.
+2. In `EarlyUpdate`, `sync_area_costs_system_2d` copies the shared
+   `NavAreaCosts` into every query when their generations differ.
+3. In `FixedUpdate`, `auto_bake_system` runs before obstacle carving and
+   rebakes every agent type when the collected scene, the agent types or
+   the bake settings differ from the last bake.
+   `nav_mesh_obstacle_system_2d` rebuilds the avoidance walls and recarves
+   the navmeshes; `nav_mesh_agent_system_2d` plans paths and steers;
+   `rvo_step_system_2d` steps avoidance and `rvo_system_2d` moves each
+   agent's `LocalTransform2D`.
+4. In `PreRender`, `nav_debug_draw_navmesh_2d` and `nav_debug_draw_2d`
+   fill `NavDebugDrawBuffer`.
+
+## Invariants and decisions
+
+1. A bake unions the walkable outlines, subtracts the union of the
+   obstructions and not-walkable outlines, erodes by the agent radius,
+   then partitions area by area from the highest index down, so the
+   higher area wins where outlines overlap.
+2. Loading, unloading or recarving a navmesh bumps its generation; an
+   agent whose path comes from another generation drops it and finds a
+   fresh one.
+3. Carving subtracts each carving obstacle's footprint, grown by the agent
+   radius, from the base mesh. An obstacle counts as changed when its
+   shape, rotation or scale changes or it moves past its
+   `carve_move_threshold`.
+4. Auto bake unloads only navmeshes it baked itself, so a navmesh loaded
+   through `load_navmesh` survives a scene with no walkable area.
+5. The plugin builds once per app through a schedule marker, and inserts
+   a `NodeComponentRegistry` when the app has none.
+6. `authoring` is a tooling feature no game-linked edge turns on
+   (`edge-feature-purity`).
+
+## Dependencies
+
+- `acacia-navigation` (shared algorithms and runtime), `acacia-core`,
+  `acacia-ecs`, `acacia-app` and `acacia-node` with `dimension-2d`,
+  `acacia-api-desc`, `acacia-binary`; `acacia-physics2d` with
+  `physics-2d`.
+- Dependents: `acacia-navigation2d-ffi`, `acacia-navigation2d-editor`,
+  `acacia-tilemap`, `acacia-runtime`, `acacia`, `acacia-build`,
+  `acacia-editor-manifest`, `acacia-acceptance`.
+
+## Features
+
+- `physics-2d`: bakes static, non-trigger `Collider2D` shapes in as
+  obstacles, filtered by `obstacle_layers`. Turned on by the
+  `acacia-physics2d` features of `acacia-runtime`, `acacia` and
+  `acacia-acceptance`, and by `physics-2d` of `acacia-navigation2d-ffi`.
+- `authoring`: forwards `authoring` to `acacia-navigation`, `acacia-app`,
+  `acacia-binary`, `acacia-node` and `acacia-api-desc`, adds range
+  attributes to the descriptors and implements
+  `AuthoringSettingsProvider` for `NavigationConfig2D`. Turned on by the
+  `editor-host` feature of `acacia-runtime`, by `acacia-editor-manifest`
+  and by `acacia-navigation2d-editor`.
+
+## Testing
+
+- `src/tests/` covers bake, config, components, navmesh, node
+  descriptors, query and world. `tests/integration/` runs apps for
+  avoidance, scene bakes, debug draw, plugin registration and runtime
+  bakes, and with `physics-2d` for collider obstacles.
+- Steps: `breadth.acacia-navigation2d` with `physics-2d`.
+
+## Entry points
+
+- `NavigationPlugin2D`, added by `acacia-runtime` and
+  `acacia-editor-manifest` for the `acacia-navigation2d` package; `acacia`
+  re-exports the crate as `navigation2d`.
+- `NavigationWorld2D::bake_scene` bakes a world's scene for one agent
+  type on demand; `acacia-navigation2d-ffi` exposes it to scripts.
