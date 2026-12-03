@@ -62,3 +62,7 @@ impl LayerCrossfadeInternal for LayerCrossfade {
         self.shape.sample(f64::from(rise.min(fall))) as f32
     }
 }
+
+#[cfg(test)]
+#[path = "tests/layer_crossfade.rs"]
+pub(crate) mod tests;

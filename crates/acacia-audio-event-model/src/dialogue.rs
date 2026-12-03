@@ -173,3 +173,7 @@ impl DialogueEventInternal for DialogueEvent {
         slot
     }
 }
+
+#[cfg(test)]
+#[path = "tests/dialogue.rs"]
+pub(crate) mod tests;

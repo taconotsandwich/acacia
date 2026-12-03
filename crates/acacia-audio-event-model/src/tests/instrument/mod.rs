@@ -63,3 +63,70 @@ fn scatterer_interval_must_be_ordered_and_count_positive() {
     let text = invalid_event_text(instrument.validate().unwrap_err());
     assert!(text.contains("count"), "{text}");
 }
+
+fn layered(layer: EventLayer) -> Instrument {
+    Instrument::Layered { layers: vec![layer] }
+}
+
+#[test]
+fn a_layer_plays_either_a_clip_or_an_event() {
+    let clip = EventLayer {
+        clip: "audio://hum".into(),
+        ..Default::default()
+    };
+    let event = EventLayer {
+        event: Some("events://choir".into()),
+        ..Default::default()
+    };
+    layered(clip.clone()).validate().expect("a clip layer");
+    layered(event).validate().expect("an event layer");
+
+    let both = EventLayer {
+        event: Some("events://choir".into()),
+        ..clip
+    };
+    let text = invalid_event_text(layered(both).validate().unwrap_err());
+    assert!(text.contains("layers[0].event"), "{text}");
+    assert!(text.contains("either a clip or an event"), "{text}");
+}
+
+#[test]
+fn only_layered_scatterer_and_continuous_sequences_follow_output_time() {
+    let multi = |sequence| Instrument::Multi {
+        clips: vec!["audio://a".into(), "audio://b".into()],
+        selection: SelectionMode::Sequential,
+        events: Vec::new(),
+        sequence,
+    };
+    let continuous = SequenceSettings {
+        mode: SequenceMode::Continuous,
+        ..Default::default()
+    };
+    let following = [
+        layered(EventLayer {
+            clip: "audio://hum".into(),
+            ..Default::default()
+        }),
+        Instrument::Scatterer {
+            clips: vec!["audio://drip".into()],
+            interval_seconds: (0.5, 2.0),
+            spread: 0.0,
+            count: 1,
+        },
+        multi(Some(continuous)),
+    ];
+    for instrument in following {
+        assert!(instrument.timeline_follows_output(), "{instrument:?}");
+    }
+    let playhead = [
+        multi(None),
+        multi(Some(SequenceSettings::default())),
+        Instrument::Single {
+            clip: "audio://door".into(),
+        },
+        Instrument::Programmer { name: "speech".into() },
+    ];
+    for instrument in playhead {
+        assert!(!instrument.timeline_follows_output(), "{instrument:?}");
+    }
+}

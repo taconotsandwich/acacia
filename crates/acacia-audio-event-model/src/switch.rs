@@ -136,3 +136,7 @@ impl SwitchContainerInternal for SwitchContainer {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "tests/switch.rs"]
+pub(crate) mod tests;

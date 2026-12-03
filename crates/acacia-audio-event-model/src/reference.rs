@@ -167,3 +167,7 @@ impl<L: FnMut(&str) -> Option<(String, AudioEventDefinition)>> Walk<L> {
         Ok(deepest)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/reference.rs"]
+pub(crate) mod tests;
