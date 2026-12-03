@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use super::{
     ACCENT, COLOR_TOKENS, CONTENT_INSET, CONTROL_IDLE_BG, CONTROL_RADIUS, DROP_HIGHLIGHT, FIELD_BG, HEADER_BG,
-    HOVER_BG, LENGTH_TOKENS, PACKAGE_BASE_CSS, PANEL_BG, PANEL_RADIUS, POPUP_BG, STRING_TOKENS, SUBPANEL_BG,
-    TEXT_COLUMN, THEME_CSS, WINDOW_BG,
+    HOVER_BG, LENGTH_TOKENS, PACKAGE_BASE_CSS, PANEL_BG, PANEL_RADIUS, POPUP_BG, RAISED_ACTIVE_BG, RAISED_HOVER_BG,
+    Rgba8, STRING_TOKENS, SUBPANEL_BG, TEXT_COLUMN, THEME_CSS, WINDOW_BG,
 };
 
 fn token_names() -> impl Iterator<Item = &'static str> {
@@ -90,4 +90,32 @@ fn theme_and_package_stylesheets_use_valid_root_and_tokens() {
     }
     let accent_hex = format!("#{:02x}{:02x}{:02x}", ACCENT.red, ACCENT.green, ACCENT.blue);
     assert!(THEME_CSS.contains(&accent_hex), "missing {accent_hex} in THEME_CSS");
+}
+
+#[test]
+fn borderless_luminance_ramp_and_no_legacy_monochrome_hexes() {
+    let luma = |color: Rgba8| u16::from(color.red) + u16::from(color.green) + u16::from(color.blue);
+    let ramp = [
+        ("window", WINDOW_BG),
+        ("field", FIELD_BG),
+        ("panel", PANEL_BG),
+        ("subpanel", SUBPANEL_BG),
+        ("control-idle", CONTROL_IDLE_BG),
+        ("raised-hover", RAISED_HOVER_BG),
+        ("raised-active", RAISED_ACTIVE_BG),
+    ];
+    for pair in ramp.windows(2) {
+        let (low_name, low) = pair[0];
+        let (high_name, high) = pair[1];
+        assert!(luma(low) < luma(high), "{low_name} must be darker than {high_name}");
+    }
+    for (name, color) in COLOR_TOKENS {
+        assert!(color.alpha > 0, "{name} must not have zero alpha");
+    }
+    let lowered_theme = THEME_CSS.to_ascii_lowercase();
+    let lowered_base = PACKAGE_BASE_CSS.to_ascii_lowercase();
+    for legacy in ["#0a0a0a", "#111111", "#343434", "#505050", "#0078d4"] {
+        assert!(!lowered_theme.contains(legacy), "THEME_CSS retained {legacy}");
+        assert!(!lowered_base.contains(legacy), "PACKAGE_BASE_CSS retained {legacy}");
+    }
 }

@@ -190,3 +190,47 @@ fn panel_text_follows_the_editor_type_scale() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn editor_shell_surfaces_use_borderless_tokens_without_legacy_grays() {
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let assert_bg = |selector: &str, token: acacia_editor_theme::Rgba8| {
+            let node = document.dom().query_selector(selector).unwrap();
+            let color = document.style(node).background_color;
+            let expected = [
+                f32::from(token.red) / 255.0,
+                f32::from(token.green) / 255.0,
+                f32::from(token.blue) / 255.0,
+                1.0,
+            ];
+            let actual = [color.r, color.g, color.b, color.a];
+            assert!(
+                actual
+                    .iter()
+                    .zip(expected)
+                    .all(|(channel, want)| (channel - want).abs() < 0.002),
+                "{selector}: expected {expected:?}, got {actual:?}"
+            );
+            node
+        };
+        assert_bg(".panel", acacia_editor_theme::PANEL_BG);
+        let dock_leaf = assert_bg(".dock-leaf", acacia_editor_theme::PANEL_BG);
+        assert_eq!(
+            document.style(dock_leaf).border_width.top.resolve(0.0),
+            0.0,
+            ".dock-leaf border must be zero"
+        );
+        assert_bg(".menu-bar", acacia_editor_theme::HEADER_BG);
+        assert_bg(".status", acacia_editor_theme::STATUS_BG);
+    }
+    let editor_css = include_str!("../../../../ui/editor.css").to_ascii_lowercase();
+    for legacy in ["#0a0a0a", "#111111", "#343434", "#505050", "#0078d4"] {
+        assert!(!editor_css.contains(legacy), "editor.css retained {legacy}");
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

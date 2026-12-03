@@ -61,18 +61,24 @@ fn stylesheets_outside_the_assets_and_bad_package_ids_are_refused() {
 
 #[test]
 fn package_base_styles_precede_document_styles_and_support_head_variants() {
-    let with_head = with_package_base_styles("<html><head><style>.a{}</style></head><body></body></html>");
+    let with_head = with_package_base_styles(
+        "<!-- <header> --><html><HEAD id=\"h\"><style>.a{}</style></HEAD><body></body></html>",
+    );
+    assert!(with_head.starts_with("<!-- <header> --><html><HEAD id=\"h\"><style>"));
+    assert!(with_head.ends_with("</style><style>.a{}</style></HEAD><body></body></html>"));
     let base_idx = with_head.find(acacia_editor_theme::PACKAGE_BASE_CSS).unwrap();
     let local_idx = with_head.find(".a{}").unwrap();
     assert!(base_idx < local_idx);
 
-    let without_head = with_package_base_styles("<html><body><button>Ok</button></body></html>");
-    assert!(without_head.starts_with("<html><head><style>"));
+    let without_head =
+        with_package_base_styles("<!-- <htmlx> --><HTML\tlang=\"en\"><body><button>Ok</button></body></HTML>");
+    assert!(without_head.starts_with("<!-- <htmlx> --><HTML\tlang=\"en\"><head><style>"));
+    assert!(without_head.ends_with("</style></head><body><button>Ok</button></body></HTML>"));
     assert!(without_head.contains(acacia_editor_theme::PACKAGE_BASE_CSS));
 
     let fragment = with_package_base_styles("<div class=\"panel\"></div>");
     assert!(fragment.starts_with("<head><style>"));
-    assert!(fragment.ends_with("<div class=\"panel\"></div>"));
+    assert!(fragment.ends_with("</style></head><div class=\"panel\"></div>"));
 }
 
 #[test]
@@ -88,4 +94,38 @@ fn package_documents_can_reference_shared_theme_tokens() {
     assert_eq!(prepared, ["ui/themed.html"]);
     let bytes = std::fs::read(out.path().join("ui/themed.html")).unwrap();
     acacia_ui_compiler::CompiledUiDocument::from_bytes(&bytes).unwrap();
+}
+
+#[test]
+fn prepared_package_document_inherits_shared_audio_picker_tokens() {
+    let html = concat!(
+        "<html><body>",
+        "<template name=\"audio-doc-panel\">",
+        "<option id=\"audio-doc-panel\" class=\"audio-doc-panel\"",
+        " data-item-key=\"$key\" data-bind-text=\"$item.title\"></option>",
+        "</template>",
+        "<select id=\"audio-doc-panels\" data-items=\"audio-doc-panels\"",
+        " data-item-template=\"audio-doc-panel\"></select>",
+        "</body></html>"
+    );
+    let root = assets(&[("ui/audio.html", html)]);
+    let out = tempfile::tempdir().unwrap();
+
+    let prepared = prepare_assets("fixture-package", root.path(), out.path()).unwrap();
+    assert_eq!(prepared, ["ui/audio.html"]);
+    let bytes = std::fs::read(out.path().join("ui/audio.html")).unwrap();
+    let compiled = acacia_ui_compiler::CompiledUiDocument::from_bytes(&bytes).unwrap();
+    assert!(!compiled.rules().is_empty());
+
+    let styled = with_package_base_styles(html);
+    assert!(styled.contains("#audio-doc-panels > context-menu"));
+    let popup = acacia_editor_theme::POPUP_BG;
+    let selection = acacia_editor_theme::SELECTION_BG;
+    let popup_hex = format!("#{:02x}{:02x}{:02x}", popup.red, popup.green, popup.blue);
+    let selection_hex = format!("#{:02x}{:02x}{:02x}", selection.red, selection.green, selection.blue);
+    assert!(styled.contains(&popup_hex), "missing {popup_hex} in injected styles");
+    assert!(
+        styled.contains(&selection_hex),
+        "missing {selection_hex} in injected styles"
+    );
 }

@@ -446,3 +446,45 @@ fn pointer_facts() -> UiPointerFacts {
         click_count: 1,
     }
 }
+
+#[test]
+fn graph_view_stylesheet_uses_borderless_subpanel_nodes_without_legacy_grays() {
+    let asset = fixture_asset();
+    let asset_handle = loaded_asset_handle(asset);
+    let mut world = graph_ui_world();
+    let bundle = GraphViewUiBundle::new(asset_handle, overlay_canvas());
+    let entity = bundle.spawn(&mut world);
+
+    graph_view_ui_system(&mut world);
+    ui_canvas_sync_system(&mut world);
+    graph_view_ui_system(&mut world);
+    acacia_ui_mount::systems::ui_style_resolution_system(&mut world);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("generated document is mounted");
+    let view = state.element_handle("elements").unwrap();
+    let id = GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(NODE_A)));
+    let handle = state
+        .collection_item_handle(view, &crate::projection::key(id), "node")
+        .unwrap();
+    let style = state.style(state.resolve(handle).unwrap());
+    let actual = [
+        style.background_color.r,
+        style.background_color.g,
+        style.background_color.b,
+        style.background_color.a,
+    ];
+    let expected = [35.0 / 255.0, 37.0 / 255.0, 46.0 / 255.0, 1.0];
+    assert!(
+        actual
+            .iter()
+            .zip(expected)
+            .all(|(channel, want)| (channel - want).abs() < 0.002),
+        "expected SUBPANEL_BG #23252e, got {actual:?}"
+    );
+    assert_eq!(style.border_width.top.resolve(0.0), 0.0);
+
+    let css = include_str!("../../../assets/graph-view.css").to_ascii_lowercase();
+    for legacy in ["#050505", "#0a0a0a", "#343434", "#505050"] {
+        assert!(!css.contains(legacy), "graph-view.css retained {legacy}");
+    }
+}

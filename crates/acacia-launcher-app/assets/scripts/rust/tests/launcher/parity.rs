@@ -156,3 +156,56 @@ fn project_cards_show_selection_and_validity() {
     assert!(has_class(&fixture, card(&fixture, &second, "card-body"), "missing"));
     assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
 }
+
+#[test]
+fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
+    let mut fixture = Fixture::new();
+    let first = create(&mut fixture, "first");
+    let second = create(&mut fixture, "second");
+    select(&mut fixture, &first);
+    let selected = fixture.item("projects", first.to_str().unwrap(), "project-card");
+    let unselected = fixture.item("projects", second.to_str().unwrap(), "project-card");
+
+    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let mounted = store.get(fixture.canvas).unwrap();
+    let near_rgb = |node, rgb: [u8; 3], label: &str| {
+        let color = mounted.style(node).background_color;
+        let expected = rgb.map(|c| f32::from(c) / 255.0);
+        let actual = [color.r, color.g, color.b, color.a];
+        assert!(
+            actual
+                .iter()
+                .zip([expected[0], expected[1], expected[2], 1.0])
+                .all(|(channel, want)| (channel - want).abs() < 0.002),
+            "{label}: expected {rgb:?}, got {actual:?}"
+        );
+    };
+
+    let launcher = mounted.dom().query_selector("#launcher").unwrap();
+    let top_bar = mounted.dom().query_selector(".top-bar").unwrap();
+    let details = mounted.dom().query_selector(".details").unwrap();
+    let status = mounted.dom().query_selector(".status").unwrap();
+    let filter_box = mounted.dom().query_selector("#project-toolbar > .filter-box").unwrap();
+
+    near_rgb(launcher, [0x0d, 0x0e, 0x12], "#launcher");
+    near_rgb(top_bar, [0x21, 0x23, 0x2b], ".top-bar");
+    near_rgb(details, [0x1a, 0x1b, 0x22], ".details");
+    near_rgb(status, [0x0d, 0x0e, 0x12], ".status");
+    near_rgb(filter_box, [0x13, 0x14, 0x1a], ".filter-box");
+    near_rgb(mounted.resolve(selected).unwrap(), [0x2b, 0x33, 0x44], "selected card");
+    near_rgb(
+        mounted.resolve(unselected).unwrap(),
+        [0x1a, 0x1b, 0x22],
+        "unselected card",
+    );
+
+    for (selector, node) in [(".top-bar", top_bar), (".details", details), (".status", status)] {
+        assert_eq!(mounted.style(node).border_width.top.resolve(0.0), 0.0, "{selector}");
+    }
+    let theme_css = include_str!("../../../../ui/theme.css").to_ascii_lowercase();
+    let launcher_css = include_str!("../../../../ui/launcher.css").to_ascii_lowercase();
+    for legacy in ["#0a0a0a", "#111111", "#343434", "#505050", "#0078d4"] {
+        assert!(!theme_css.contains(legacy), "theme.css retained {legacy}");
+        assert!(!launcher_css.contains(legacy), "launcher.css retained {legacy}");
+    }
+}
