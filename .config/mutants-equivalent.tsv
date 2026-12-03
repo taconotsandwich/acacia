@@ -1,0 +1,6 @@
+# Mutants no test can tell apart from the code they change, each approved
+# by the user. `just prove mutants` leaves an entry out of the packages it
+# mutates, and fails on an entry that names no mutant of its package.
+# package<TAB>mutant<TAB>why no test can catch it, sorted by package, then
+# mutant. The mutant is its name as `cargo mutants --list` prints it, with
+# its line and column: code that moves takes its entry along.

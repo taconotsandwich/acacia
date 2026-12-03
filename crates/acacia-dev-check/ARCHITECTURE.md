@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/host_files.rs` excludes sources this host does not compile |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and leaves out its mutants |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -84,6 +84,12 @@ Package: none. Zone: dev.
 8. `mutants package --shard k/N` shards round-robin: shard k runs every
    Nth mutant, so one shard samples the whole package, never one run of
    its files.
+9. A mutant no test can catch is left out only through an entry in
+   `.config/mutants-equivalent.tsv`, one exact mutant name each, approved
+   by the user. `diff`, `package` and `sweep` refuse a malformed entry, an
+   entry for no workspace package, and an entry of a package they mutate
+   that names none of its mutants, before the baseline. There is no
+   `#[mutants::skip]`.
 
 ## Dependencies
 

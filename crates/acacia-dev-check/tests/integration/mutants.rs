@@ -5,6 +5,8 @@ use std::{
     process::{Command, Output},
 };
 
+const LEDGER: &str = ".config/mutants-equivalent.tsv";
+
 fn repository() -> tempfile::TempDir {
     let root = tempfile::Builder::new()
         .prefix("mutation workspace ")
@@ -24,6 +26,8 @@ fn repository() -> tempfile::TempDir {
     )
     .unwrap();
     fs::write(root.path().join("mutants.toml"), "gitignore = true\n").unwrap();
+    fs::create_dir(root.path().join(".config")).unwrap();
+    fs::write(root.path().join(LEDGER), "# package\tmutant\treason\n").unwrap();
     fs::write(root.path().join("source file.rs"), "fn original() {}\n").unwrap();
     fs::write(root.path().join("unused.rs"), "pub fn unused() {}\n").unwrap();
     let output = Command::new(env!("CARGO"))
@@ -97,6 +101,12 @@ metadata|check|test) exec "$REAL_CARGO" "$@" --offline ;;
 mutants) shift ;;
 *) exit 90 ;;
 esac
+for arg in "$@"; do
+    if [ "$arg" = --list ]; then
+        printf '%s\n' "$@" > "$MUTATION_CALLER/list-args"
+        exec /bin/cat "$MUTATION_CALLER/listed.json"
+    fi
+done
 printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
 pwd -P > "$MUTATION_CALLER/source-path"
 while [ "$#" -gt 0 ]; do
@@ -331,6 +341,71 @@ fn variant_only_package_runs_its_variant_steps_as_the_baseline() {
             "breadth.mutation-diff-fixture.full"
         ]
     );
+}
+
+const ORIGINAL: &str = "source file.rs:1:15: replace original with ()";
+
+#[test]
+fn package_scope_leaves_out_each_ledgered_mutant_of_its_package() {
+    let root = repository();
+    fs::write(
+        root.path().join("listed.json"),
+        format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}"}}]"#),
+    )
+    .unwrap();
+    fs::write(
+        root.path().join(LEDGER),
+        format!("mutation-diff-fixture\t{ORIGINAL}\tno caller observes it\n"),
+    )
+    .unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    assert_failed_with("recorded package scope", &output, "cargo mutants failed");
+    let listing = fs::read_to_string(root.path().join("list-args")).unwrap();
+    assert_eq!(
+        listing.lines().collect::<Vec<_>>(),
+        [
+            "--config",
+            "mutants.toml",
+            "--list",
+            "--json",
+            "--package",
+            "mutation-diff-fixture"
+        ]
+    );
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    let args: Vec<_> = args.lines().collect();
+    assert_eq!(
+        args[args.len() - 2..],
+        ["--exclude-re", r"^source file\.rs:1:15: replace original with \(\)$"]
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains(&format!(
+        "==> No test can catch it (no caller observes it), left out: {ORIGINAL}"
+    )));
+}
+
+#[test]
+fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
+    let root = repository();
+    fs::write(
+        root.path().join("listed.json"),
+        format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}"}}]"#),
+    )
+    .unwrap();
+    let moved = ORIGINAL.replace(":1:", ":2:");
+    fs::write(
+        root.path().join(LEDGER),
+        format!("mutation-diff-fixture\t{moved}\tno caller observes it\n"),
+    )
+    .unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    assert_failed_with("stale ledger", &output, "names mutants their packages no longer have");
+    assert!(String::from_utf8_lossy(&output.stderr).contains(&format!("mutation-diff-fixture\t{moved}")));
+    assert!(!root.path().join("check-args").exists());
+    assert!(!root.path().join("mutants-args").exists());
+
+    fs::write(root.path().join(LEDGER), format!("mutation-diff-fixture\t{ORIGINAL}\n")).unwrap();
+    let output = run(root.path(), &[]);
+    assert_failed_with("malformed ledger", &output, ".config/mutants-equivalent.tsv: line 1:");
 }
 
 #[test]

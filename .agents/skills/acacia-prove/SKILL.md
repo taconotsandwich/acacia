@@ -99,16 +99,25 @@ just prove mutants sweep
 
    `diff` and `sweep` drop those packages. `package` and `render` stop
    instead, naming the hosts, and so does a left-out test package.
-2. **Snapshot.** The source is copied to a disposable snapshot with its
+2. **Ledger**, every scope but `render`. `.config/mutants-equivalent.tsv`
+   holds the mutants no test can tell apart from the code, one per line:
+   package, the exact name `cargo mutants --list` prints, and why, each
+   approved by the user. Before the baseline, the run refuses a
+   malformed entry, an entry for no workspace package, and an entry of a
+   package it mutates that names none of its mutants (the code moved:
+   update the line and column). It leaves out each entry of its packages
+   and prints `==> No test can catch it (<reason>), left out: <mutant>`.
+   There is no `#[mutants::skip]`.
+3. **Snapshot.** The source is copied to a disposable snapshot with its
    own target, and cargo-mutants runs there with `--in-place --config
    mutants.toml --output <output>`.
-3. **Host files**, every scope but `render`, which mutates its two fixed
+4. **Host files**, every scope but `render`, which mutates its two fixed
    files. A `cargo check --locked --all-targets` of the scoped
    packages in the snapshot lists every source file this host compiles.
    Each other `.rs` file under those packages is excluded and printed:
    `==> Not compiled on this host, left out: <path>`. A `#[cfg]` item
    inside a compiled file is still mutated.
-4. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
+5. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
    --step <breadth step>... --log-dir <output>/baseline` runs every
    breadth step of the package and of each test package planned on this
    host, with their producers, timed. A red baseline stops the run.

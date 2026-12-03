@@ -13,6 +13,7 @@ use acacia_dev_support::{
 
 mod gate;
 mod host_files;
+mod ledger;
 
 // Committed whole-percent floor for the pinned mutation-testing scope. This is a
 // ratchet: raise it as the score rises, and never lower it. A run below the floor
@@ -52,11 +53,12 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
         return Err("a package name is only valid for mutants package".to_string());
     }
     let root = workspace_root()?;
+    let ledger = ledger::load(&root)?;
     match options.scope {
-        MutationScope::Diff => run_diff(&root, options.base.as_deref().unwrap_or("main"), &options),
-        MutationScope::Package => run_package(&root, &options),
+        MutationScope::Diff => run_diff(&root, options.base.as_deref().unwrap_or("main"), &options, &ledger),
+        MutationScope::Package => run_package(&root, &options, &ledger),
         MutationScope::Render => run_render(&root, &options),
-        MutationScope::Sweep => run_sweep(&root, &options),
+        MutationScope::Sweep => run_sweep(&root, &options, &ledger),
     }
 }
 
@@ -93,7 +95,7 @@ fn require_mutants() -> Result<(), String> {
         .map_err(|_| format!("cargo-mutants {} is not installed; {INSTALL_HINT}", PINS.cargo_mutants))
 }
 
-fn run_diff(root: &Path, base: &str, options: &MutationOptions) -> Result<(), String> {
+fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
     let merge_base = Command::new("git")
         .current_dir(root)
         .args(["merge-base", "--", "HEAD", base])
@@ -150,6 +152,7 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions) -> Result<(), St
         println!("No host-runnable Rust source changes to test.");
         return Ok(());
     }
+    let equivalent = equivalent_mutants(root, ledger, &packages)?;
     let output = root.join("target/mutants");
     run_scope(
         root,
@@ -161,16 +164,18 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions) -> Result<(), St
             shard: None,
             baseline: None,
             environment: &BTreeMap::new(),
+            equivalent: &equivalent,
         },
     )
 }
 
-fn run_sweep(root: &Path, options: &MutationOptions) -> Result<(), String> {
+fn run_sweep(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
     let packages = scoped_packages(root, None, options)?;
     if packages.is_empty() {
         println!("No host-runnable packages to test.");
         return Ok(());
     }
+    let equivalent = equivalent_mutants(root, ledger, &packages)?;
     let output = root.join("target/mutants");
     run_scope(
         root,
@@ -182,11 +187,12 @@ fn run_sweep(root: &Path, options: &MutationOptions) -> Result<(), String> {
             shard: None,
             baseline: None,
             environment: &BTreeMap::new(),
+            equivalent: &equivalent,
         },
     )
 }
 
-fn run_package(root: &Path, options: &MutationOptions) -> Result<(), String> {
+fn run_package(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
     let package = options.package.as_deref().ok_or_else(package_usage)?;
     let output = gate::package_output(root, package, options.shard.as_deref())?;
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
@@ -194,10 +200,11 @@ fn run_package(root: &Path, options: &MutationOptions) -> Result<(), String> {
     for test_package in &options.test_package {
         gate.require_package(test_package)?;
     }
+    let packages = [package.to_string()];
+    let equivalent = equivalent_mutants(root, ledger, &packages)?;
     let step_ids = gate.package_steps(package, &options.test_package);
     let environment = gate.selected_environment(root, &step_ids)?;
     let baseline = gate.baseline(root, &step_ids, &output.join("baseline"))?;
-    let packages = [package.to_string()];
     run_scope(
         root,
         ScopeRun {
@@ -208,6 +215,7 @@ fn run_package(root: &Path, options: &MutationOptions) -> Result<(), String> {
             shard: options.shard.as_deref(),
             baseline: Some(baseline),
             environment: &environment,
+            equivalent: &equivalent,
         },
     )
 }
@@ -229,6 +237,17 @@ fn scoped_packages(root: &Path, changed: Option<&[PathBuf]>, options: &MutationO
     Ok(gate.admit(&packages))
 }
 
+/// The ledger's entries for `packages`, checked against the mutants they have
+/// before any long step runs.
+fn equivalent_mutants<'a>(
+    root: &Path,
+    ledger: &'a [ledger::Entry],
+    packages: &[String],
+) -> Result<Vec<&'a ledger::Entry>, String> {
+    let members = host_files::package_names(&host_files::metadata_at(root)?, None);
+    ledger::applicable(ledger, &members, packages, |packages| ledger::list(root, packages))
+}
+
 struct ScopeRun<'a> {
     scope: &'a [&'a OsStr],
     package_names: &'a [String],
@@ -237,6 +256,7 @@ struct ScopeRun<'a> {
     shard: Option<&'a str>,
     baseline: Option<Duration>,
     environment: &'a BTreeMap<String, String>,
+    equivalent: &'a [&'a ledger::Entry],
 }
 
 fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
@@ -266,6 +286,13 @@ fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
     for path in excluded {
         println!("==> Not compiled on this host, left out: {path}");
         command.arg("--exclude").arg(path);
+    }
+    for entry in run.equivalent {
+        println!(
+            "==> No test can catch it ({}), left out: {}",
+            entry.reason, entry.mutant
+        );
+        command.arg("--exclude-re").arg(ledger::anchored(&entry.mutant));
     }
     let status = command
         .status()
