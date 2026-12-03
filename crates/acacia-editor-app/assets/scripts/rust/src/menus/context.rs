@@ -13,7 +13,7 @@ use super::{Level, Menus, model, rows};
 use crate::elements::Elements;
 
 /// Each context menu, then the submenus it opens.
-const CHAINS: [&[&str]; 6] = [
+const CHAINS: [&[&str]; 7] = [
     &["hierarchy-menu", "hierarchy-create-menu"],
     &["structure-menu", "structure-add-menu"],
     &[
@@ -24,6 +24,7 @@ const CHAINS: [&[&str]; 6] = [
     ],
     &["inspector-component-menu"],
     &["inspector-overrides-menu"],
+    &["inspector-more-menu"],
     &["graph-context"],
 ];
 

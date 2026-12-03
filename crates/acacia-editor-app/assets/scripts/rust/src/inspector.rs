@@ -23,6 +23,7 @@ mod park;
 mod picker;
 mod range;
 mod rows;
+mod scrub;
 mod settings_search;
 
 #[derive(Clone, Default)]
@@ -370,6 +371,9 @@ impl Inspector {
                 ),
                 None => Ok(()),
             });
+        }
+        if let Some(result) = self.fields.scrub.handle(event, session) {
+            return Some(result);
         }
         let id = event.authored_id();
         let text_field =

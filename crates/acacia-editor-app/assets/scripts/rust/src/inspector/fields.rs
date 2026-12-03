@@ -5,7 +5,7 @@ use crate::{
     elements::Elements,
     thumbnails::ThumbnailTarget,
 };
-use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel};
+use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel, InspectorRow};
 use acacia_editor::state::AssetEntry;
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiPropertyValue, UiPropertyValueData};
 use acacia_ui_script::{UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
@@ -18,6 +18,8 @@ pub struct Fields {
     swatches: CollectionElements,
     /// The sliders of the shown fields a `Range` bounds.
     pub(super) ranges: super::range::Ranges,
+    pub(super) scrub: super::scrub::Scrub,
+    scrub_inputs: CollectionElements,
     anchors: CollectionElements,
     /// Each section header's icon image and the box it sits in, by row key.
     icons: IconImages,
@@ -31,6 +33,7 @@ impl Fields {
         found.extend(self.anchors.poll(snapshot));
         found.extend(self.icons.poll(snapshot));
         found.extend(self.ranges.poll(snapshot));
+        found.extend(self.scrub_inputs.poll(snapshot));
         found
     }
 
@@ -39,6 +42,8 @@ impl Fields {
         self.anchors.clear(commands);
         self.icons.clear(commands);
         self.ranges.clear(commands);
+        self.scrub_inputs.clear(commands);
+        self.scrub.clear();
     }
 
     /// The section header icons shown now, for the thumbnail pipeline to
@@ -85,12 +90,13 @@ impl Fields {
         cx: RowContext,
     ) {
         let rows = panel.rows.iter().filter(|row| cx.shows(row)).collect::<Vec<_>>();
-        let changed = collections.publish(
-            commands,
-            document,
-            "inspector-fields",
-            rows.iter().map(|row| field_row(row, feedback, cx)).collect(),
-        );
+        let slices = card_slices(&rows);
+        let published_rows = rows
+            .iter()
+            .zip(slices)
+            .map(|(row, slice)| field_row(row, feedback, cx, slice, self.scrub.preview_for(&row.key)))
+            .collect();
+        let changed = collections.publish(commands, document, "inspector-fields", published_rows);
         let refresh = changed || self.refresh;
         self.refresh = false;
         let view = elements.get("inspector-fields");
@@ -138,7 +144,39 @@ impl Fields {
                     .request(commands, view, row.key.clone(), &row.key, "field-swatch", refresh);
             }
         }
-        self.ranges.publish(commands, view, &shown, refresh);
+        let scrub_range = self.scrub.preview_target().and_then(|(key, channel, _)| {
+            channel.is_none().then_some(())?;
+            let (_, number, _) = self.scrub.preview_for(key)?;
+            let range = rows.iter().find(|row| row.key == key)?.hints.range?;
+            Some((
+                key,
+                acacia_ui_controls::fraction_of_value(range.min as f32, range.max as f32, number as f32),
+            ))
+        });
+        if let (Some(view), Some((key, channel, text))) = (view, self.scrub.preview_target()) {
+            let local_id = match channel {
+                None => Some("field-value"),
+                Some(0) => Some("field-channel-0"),
+                Some(1) => Some("field-channel-1"),
+                Some(2) => Some("field-channel-2"),
+                Some(3) => Some("field-channel-3"),
+                _ => None,
+            };
+            if let Some(local_id) = local_id {
+                let slot = format!("{local_id}:{key}");
+                self.scrub_inputs
+                    .request(commands, view, slot.clone(), key, local_id, refresh);
+                if let Some(element) = self.scrub_inputs.get(&slot) {
+                    commands.set_text(element, text);
+                }
+                self.scrub_inputs.retain(commands, |held, _, _| held == slot);
+            } else {
+                self.scrub_inputs.retain(commands, |_, _, _| false);
+            }
+        } else {
+            self.scrub_inputs.retain(commands, |_, _, _| false);
+        }
+        self.ranges.publish(commands, view, &shown, refresh, scrub_range);
         self.swatches.retain(commands, |key, element, commands| {
             let Some(row) = visible.iter().find(|row| row.key == key) else {
                 return false;
@@ -154,4 +192,35 @@ impl Fields {
             true
         });
     }
+}
+
+fn card_slices(rows: &[&InspectorRow]) -> Vec<&'static str> {
+    let mut out = vec![""; rows.len()];
+    let mut i = 0;
+    while i < rows.len() {
+        if !matches!(rows[i].editor_kind.as_str(), "section-header" | "ui-section-header") {
+            i += 1;
+            continue;
+        }
+        let mut end = i + 1;
+        while end < rows.len()
+            && !matches!(
+                rows[end].editor_kind.as_str(),
+                "section-header" | "ui-section-header" | "inspector-actions"
+            )
+        {
+            end += 1;
+        }
+        if end == i + 1 {
+            out[i] = "card-single";
+        } else {
+            out[i] = "card-header";
+            for slice in &mut out[(i + 1)..(end - 1)] {
+                *slice = "card-body";
+            }
+            out[end - 1] = "card-last";
+        }
+        i = end;
+    }
+    out
 }

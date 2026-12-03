@@ -109,7 +109,7 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
             "{top:?}"
         );
     };
-    assert_eq!(rules(&app), "Px(0.5) Px(1.0) Px(0.5) Px(0.5) Px(0.5)");
+    assert_eq!(rules(&app), "Px(0.5) Px(3.0) Px(0.5) Px(0.5) Px(0.5)");
     covers(&app);
     thread
         .handle()

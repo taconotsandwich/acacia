@@ -89,6 +89,8 @@ impl Elements {
             "inspector-fields",
             "inspector-component-menu",
             "inspector-overrides-menu",
+            "inspector-more",
+            "inspector-more-menu",
             "logs",
             "console-command",
             "tasks",

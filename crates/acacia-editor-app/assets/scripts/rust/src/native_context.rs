@@ -43,6 +43,7 @@ impl crate::EditorShell {
                 | "asset-context"
                 | "inspector-component-menu"
                 | "inspector-overrides-menu"
+                | "inspector-more-menu"
         ) || self
             .panels
             .iter()
@@ -66,6 +67,7 @@ impl crate::EditorShell {
             "asset-context" => "asset-context",
             "inspector-component-menu" => "inspector-component-menu",
             "inspector-overrides-menu" => "inspector-overrides-menu",
+            "inspector-more-menu" => "inspector-more-menu",
             authored => {
                 let Some(popup) = self
                     .panels
@@ -82,7 +84,9 @@ impl crate::EditorShell {
             "hierarchy-menu" => Some(self.hierarchy.menu(&snapshot, &self.authoring)),
             "structure-menu" => Some(self.structure_authoring.menu(&snapshot)),
             "asset-context" => Some(self.asset_actions.menu(&snapshot)),
-            "inspector-component-menu" | "inspector-overrides-menu" => self.inspector.menus.menu(&snapshot, popup),
+            "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
+                self.inspector.menus.menu(&snapshot, popup)
+            }
             _ => {
                 let Some(panel) = self
                     .panels
@@ -164,7 +168,9 @@ impl crate::EditorShell {
                         "hierarchy-menu" => self.hierarchy.cancel(),
                         "structure-menu" => self.structure_authoring.cancel(),
                         "asset-context" => self.asset_actions.cancel(),
-                        "inspector-component-menu" | "inspector-overrides-menu" => self.inspector.menus.cancel(),
+                        "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
+                            self.inspector.menus.cancel();
+                        }
                         popup => {
                             for panel in self.panels.iter_mut() {
                                 panel.cancel_context(popup, session);
@@ -174,7 +180,7 @@ impl crate::EditorShell {
                     result.map(|_| ())
                 }
             };
-            if self.hierarchy.take_component_picker() {
+            if self.hierarchy.take_component_picker() || self.inspector.menus.take_add_component() {
                 self.inspector.open_components();
             }
             self.notifications.report(cx.elapsed(), outcome);
@@ -201,7 +207,9 @@ impl crate::EditorShell {
                 .structure_authoring
                 .choose(command, session)
                 .unwrap_or_else(|| Err("Unknown asset structure command.".into())),
-            "inspector-component-menu" | "inspector-overrides-menu" => self.inspector.menus.choose(command, session),
+            "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
+                self.inspector.menus.choose(command, session)
+            }
             "asset-context" => self.asset_actions.choose(command, session).map(|request| {
                 if let Some(request) = request
                     && let Some(mut platform) = cx.resource_mut::<crate::platform::EditorPlatform>()

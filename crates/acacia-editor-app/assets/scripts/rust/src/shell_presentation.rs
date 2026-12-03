@@ -263,6 +263,7 @@ impl EditorShell {
             self.inspector
                 .menus
                 .menu(&snapshot.snapshot, "inspector-overrides-menu"),
+            self.inspector.menus.menu(&snapshot.snapshot, "inspector-more-menu"),
         ];
         let packages = self.panels.iter().flat_map(|panel| {
             panel

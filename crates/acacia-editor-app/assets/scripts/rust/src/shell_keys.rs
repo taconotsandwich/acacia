@@ -145,7 +145,7 @@ impl EditorShell {
     pub(super) fn run_menu_item(&mut self, cx: &mut ScriptCtx, session: &SessionHandle, window: WindowId) {
         if let Some((popup, command)) = self.menus.take_chosen() {
             let outcome = self.choose_context(cx, session, popup, &command);
-            if self.hierarchy.take_component_picker() {
+            if self.hierarchy.take_component_picker() || self.inspector.menus.take_add_component() {
                 self.inspector.open_components();
             }
             self.notifications.report(cx.elapsed(), outcome);
