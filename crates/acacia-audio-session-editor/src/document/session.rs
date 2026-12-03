@@ -341,3 +341,7 @@ pub fn create_asset(name: &str, text: &str, label: &str) -> Result<(String, Stri
     let id = host::write_bytes(&path, text.as_bytes(), label)?;
     Ok((id, path))
 }
+
+#[cfg(test)]
+#[path = "../tests/document/session.rs"]
+mod tests;

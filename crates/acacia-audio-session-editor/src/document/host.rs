@@ -177,3 +177,7 @@ impl Drop for UndoGroup {
         let _ = self.finish();
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/document/host.rs"]
+mod tests;

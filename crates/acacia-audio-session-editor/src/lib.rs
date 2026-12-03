@@ -30,3 +30,7 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(register);
 }
+
+#[cfg(all(test, feature = "shell"))]
+#[path = "tests/editor.rs"]
+mod tests;
