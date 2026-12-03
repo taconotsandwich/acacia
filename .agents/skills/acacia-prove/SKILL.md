@@ -79,7 +79,7 @@ just prove mutants sweep
 | Scope | Mutates | Output |
 |---|---|---|
 | `diff` (default) | the Rust lines changed since the merge base with `--base` (default `main`), uncommitted edits included, in the packages that own them | `target/mutants` |
-| `package <name>` | one package; `--test-package` adds a package whose tests also run, `--shard k/N` takes one of N parts | `target/mutants/<name>`, or `target/mutants/<name>-<k>-of-<N>` |
+| `package <name>` | one package; `--test-package` adds a package whose tests also run, `--shard k/N` takes every Nth mutant from the kth (round-robin), so one shard samples the whole package | `target/mutants/<name>`, or `target/mutants/<name>-<k>-of-<N>` |
 | `render` | `crates/acacia-render/src/config/merge.rs` and `config/registry.rs`, against a score floor | `target/mutants` |
 | `sweep` | every workspace member; manual or overnight only | `target/mutants` |
 

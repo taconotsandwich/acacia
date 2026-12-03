@@ -81,6 +81,9 @@ Package: none. Zone: dev.
 7. `REQUIRED_RUST_TARGETS` mirrors `acacia_build::TargetPlatform` without
    depending on it; `pin_formats_deserialize_expected_fields` holds the
    two equal.
+8. `mutants package --shard k/N` shards round-robin: shard k runs every
+   Nth mutant, so one shard samples the whole package, never one run of
+   its files.
 
 ## Dependencies
 

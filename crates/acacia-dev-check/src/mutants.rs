@@ -255,7 +255,9 @@ fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
         command.arg("--test-package").arg(package);
     }
     if let Some(shard) = run.shard {
-        command.arg("--shard").arg(shard);
+        // Shard k of N takes every Nth mutant, so any one shard samples the
+        // whole package instead of one run of its files.
+        command.arg("--shard").arg(shard).args(["--sharding", "round-robin"]);
     }
     if let Some(baseline) = run.baseline {
         command.arg("--baseline").arg("skip");

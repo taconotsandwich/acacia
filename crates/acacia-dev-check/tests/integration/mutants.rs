@@ -280,6 +280,8 @@ fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
             "mutation-diff-fixture",
             "--shard",
             "0/8",
+            "--sharding",
+            "round-robin",
             "--baseline",
             "skip",
             "--timeout",
