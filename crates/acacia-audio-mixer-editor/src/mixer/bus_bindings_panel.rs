@@ -237,3 +237,7 @@ impl FormAudioPanel for BindingsPanel {
         self.command(host.document, id)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/bus_bindings_panel.rs"]
+mod tests;

@@ -1,0 +1,78 @@
+//! What the rack page sends a playing game.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Instant;
+
+use acacia_app::App;
+use acacia_audio::{AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, DspEffectKind};
+use acacia_audio_session_editor::catalog::load_mixer;
+use acacia_audio_session_editor::live::LiveObservation;
+use acacia_loader::AssetLoaderPlugin;
+
+use super::{LIVE_ADD, LIVE_KIND, LIVE_TARGET, RackPanel};
+use crate::mixer::{MixSource, set_mix_source};
+
+const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+
+/// A game playing `MIXER` that keeps every edit it is sent.
+struct Recorder {
+    seen: Arc<LiveObservation>,
+    sent: RefCell<Vec<AudioLiveEdit>>,
+}
+
+impl Recorder {
+    fn new() -> Self {
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin);
+        app.add_resource(load_mixer(MIXER).unwrap());
+        app.add_plugin(AudioPlugin::without_output());
+        let state = app.world.remove_resource::<AudioState>().unwrap();
+        let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
+        let snapshot = Box::new(AudioInspection::capture(&state, &mixer, None, None));
+        Self {
+            seen: Arc::new(LiveObservation {
+                sequence: 0,
+                runtime: 0,
+                received_at: Instant::now(),
+                snapshot,
+            }),
+            sent: RefCell::default(),
+        }
+    }
+}
+
+impl MixSource for Recorder {
+    fn update(&self) {}
+
+    fn observation(&self) -> Option<Arc<LiveObservation>> {
+        Some(self.seen.clone())
+    }
+
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
+        self.sent.borrow_mut().push(edit);
+        Ok(())
+    }
+
+    fn refusal(&self) -> Option<String> {
+        None
+    }
+}
+
+#[test]
+fn a_live_add_sends_the_kind_typed_to_the_game() {
+    let game = Rc::new(Recorder::new());
+    set_mix_source(game.clone());
+    let mut panel = RackPanel::default();
+    panel.inputs.insert(LIVE_TARGET.to_string(), "Music".to_string());
+    panel.inputs.insert(LIVE_KIND.to_string(), "Gain".to_string());
+    panel.live(LIVE_ADD).unwrap();
+    let sent = game.sent.borrow();
+    assert_eq!(sent.len(), 1);
+    assert!(
+        matches!(&sent[0], AudioLiveEdit::EffectAdd { config, .. } if config.kind() == DspEffectKind::Gain),
+        "{:?}",
+        sent[0]
+    );
+}

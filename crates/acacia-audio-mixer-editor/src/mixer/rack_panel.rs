@@ -313,3 +313,7 @@ impl FormAudioPanel for RackPanel {
         self.command(host.document, id)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/rack_panel.rs"]
+mod tests;

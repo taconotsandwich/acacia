@@ -325,6 +325,18 @@ fn a_renamed_bus_takes_the_table_along_and_a_named_one_stays() {
 }
 
 #[test]
+fn a_rename_leaves_the_bindings_of_other_buses_as_they_are() {
+    assert_eq!(
+        plan_rename_bus(&bound(), "Voice", "Lines").unwrap(),
+        vec![
+            set("buses[1].name", "Lines"),
+            set("bus_bindings.bindings[1].target.bus_send_level.target_bus", "Lines"),
+            set("bus_bindings.meters[0].bus", "Lines"),
+        ]
+    );
+}
+
+#[test]
 fn a_chain_keeps_the_effects_a_binding_writes_where_they_are() {
     let text = bound();
     let shifts = plan_remove_effect(&text, "Music", 0).unwrap_err();

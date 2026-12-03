@@ -272,3 +272,7 @@ fn bus_uses(bus: &str) -> Result<Vec<BusUse>, String> {
     }
     Ok(uses)
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/routing_panel.rs"]
+mod tests;
