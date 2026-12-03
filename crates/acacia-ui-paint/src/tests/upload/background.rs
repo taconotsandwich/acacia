@@ -142,6 +142,40 @@ fn background_round_resizes_tiles_to_an_integral_axis_count() {
     assert_eq!(instance.repeat_mode, [1, 1]);
 }
 
+/// Rounding down the vertical axis fits a whole number of rows the same way,
+/// and a width left automatic follows the height the tile was rounded to, so
+/// the tile keeps the image's proportions.
+#[test]
+fn background_round_resizes_rows_and_keeps_an_automatic_width_in_proportion() {
+    let instance = resolve_background_for_test(
+        UiBackgroundImageLayout {
+            size: UiBackgroundSize::Explicit {
+                width: UiBackgroundSizeValue::Auto,
+                height: UiBackgroundSizeValue::Length(UiImageLength::Px(25.0)),
+            },
+            position: [
+                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+            ],
+            repeat: [UiBackgroundRepeatStyle::Repeat, UiBackgroundRepeatStyle::Round],
+        },
+        [100.0, 80.0],
+        [30.0, 25.0],
+    );
+
+    assert!(
+        (instance.tile_size[1] - 80.0 / 3.0).abs() < 0.001,
+        "three rows of 25 are the nearest whole count to 80: {:?}",
+        instance.tile_size
+    );
+    assert!(
+        (instance.tile_size[0] - 32.0).abs() < 0.001,
+        "the automatic width grows with the height: {:?}",
+        instance.tile_size
+    );
+    assert_eq!(instance.repeat_mode, [1, 1]);
+}
+
 /// A background that does not repeat is one image with edges of its own, and
 /// lands on whole pixels like a replaced image does. A repeating axis is a
 /// pattern with no edge to land, and keeps the offset its position gives it.

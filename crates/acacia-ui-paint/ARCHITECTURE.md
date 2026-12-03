@@ -128,16 +128,16 @@ Package: `acacia-ui`. Zone: runtime.
 ## Testing
 
 - `src/tests/<module>/`: unit tests per module, including clip nesting,
-  batching, layer planning, dynamic admission and image fit.
+  batching, layer planning, composite scissors, gradient colour spaces,
+  dynamic admission and image fit.
 - `tests/integration/layer_graph.rs`: isolated layers get a surface and
   a pass, blurs split in two passes, only blends that read the backdrop
   copy it, and the layered graph executes on a device.
 - `tests/integration/shader_registry.rs`: every variant composes and
   validates with no device.
 - Device tests return early with no adapter; `gpu.ui-layer-graph` and
-  `gpu.ui-view-slots` (`gpu_buffers::tests::`) set
-  `ACACIA_REQUIRE_GPU`. Pixel output is covered by `gpu.ui-pixels` in
-  `acacia-ui-shader-aot`.
+  `gpu.ui-view-slots` (`gpu_buffers::tests::`) set `ACACIA_REQUIRE_GPU`.
+  `gpu.ui-pixels` in `acacia-ui-shader-aot` covers pixel output.
 - Steps: `breadth.acacia-ui-paint`, `gpu.ui-layer-graph`,
   `gpu.ui-view-slots`.
 

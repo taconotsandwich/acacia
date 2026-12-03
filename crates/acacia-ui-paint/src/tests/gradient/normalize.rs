@@ -22,6 +22,16 @@ fn unplaced_stops_spread_evenly_between_the_placed_ones() {
 
     let bounded = normalize(&[stop(RED, 0.2), unplaced(BLUE), unplaced(RED), stop(BLUE, 0.8)]);
     assert_positions(&bounded, &[0.0, 0.2, 0.4, 0.6, 0.8, 1.0]);
+
+    let late = normalize(&[
+        stop(RED, 0.0),
+        stop(BLUE, 0.2),
+        unplaced(RED),
+        unplaced(BLUE),
+        unplaced(RED),
+        stop(BLUE, 1.0),
+    ]);
+    assert_positions(&late, &[0.0, 0.2, 0.4, 0.6, 0.8, 1.0]);
 }
 
 #[test]

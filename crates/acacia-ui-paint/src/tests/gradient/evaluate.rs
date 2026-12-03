@@ -62,3 +62,32 @@ fn analytic_gradient_evaluation_matches_conic_and_radial_geometry() {
     assert_eq!(circle.evaluate_at([64.0, 64.0], [32.0, 32.0]), RED);
     assert_eq!(circle.evaluate_at([64.0, 64.0], [8.0, 8.0]), BLUE);
 }
+
+/// Every space weights a stop's channels by its alpha on the way in and
+/// divides the alpha back out on the way out, and converts into its own
+/// coordinates and back again, so a run between two stops of one translucent
+/// colour is that colour all the way along whichever space it is mixed in.
+#[test]
+fn a_run_between_two_stops_of_one_translucent_colour_keeps_that_colour_in_every_space() {
+    const AMBER: [f32; 4] = [0.8, 0.4, 0.2, 0.5];
+    for space in [
+        GradientColorSpace::Srgb,
+        GradientColorSpace::SrgbLinear,
+        GradientColorSpace::Oklab,
+        GradientColorSpace::Oklch,
+    ] {
+        let gradient =
+            NormalizedGradient::normalize_with(linear(), &[stop(AMBER, 0.0), stop(AMBER, 1.0)], false, space)
+                .expect("two stops normalize");
+        for along in [0.25, 0.5, 0.75] {
+            let color = gradient.evaluate(along);
+            assert!(
+                color
+                    .iter()
+                    .zip(AMBER)
+                    .all(|(found, expected)| (found - expected).abs() < 1e-3),
+                "{space:?} at {along}: {color:?} is not {AMBER:?}"
+            );
+        }
+    }
+}

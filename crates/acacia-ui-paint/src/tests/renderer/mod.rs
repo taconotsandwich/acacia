@@ -195,6 +195,27 @@ fn a_registered_validator_answers_for_the_ui() {
     assert!(!is_ui_camera_target(&world, Entity::new(1, 1)));
 }
 
+/// A world-space canvas sits on its node's transform, so one on a node with no
+/// transform the view can read is placed nowhere, rather than at the origin
+/// with no size.
+#[test]
+fn a_canvas_on_a_node_with_no_transform_is_placed_nowhere() {
+    let mut world = World::new();
+    let placement = world.spawn();
+    for space in [UiViewSpace::World3D, UiViewSpace::World2D] {
+        let view = UiViewProjection {
+            space,
+            view_projection: Mat4::IDENTITY,
+            camera_rotation: Quat::IDENTITY,
+        };
+        assert_eq!(
+            ui_canvas_world_transform(&world, placement, false, &view),
+            None,
+            "{space:?}"
+        );
+    }
+}
+
 #[test]
 fn a_world_with_no_current_view_has_no_view_projection() {
     assert!(current_ui_view_projection(&World::new()).is_none());
