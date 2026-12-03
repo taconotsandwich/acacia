@@ -1,0 +1,298 @@
+# Acacia architecture
+
+Acacia is a game engine and editor in Rust, with scripts in C# or Rust.
+This workspace builds the `acacia` command-line tool; the launcher and the
+editor, which are Acacia tool projects themselves; the player every game
+ships, on `acacia-runtime` as a desktop executable, an Android or Web
+library, an iOS static library or a dedicated server, or on `acacia-boot`
+as a no-std host; the import worker and the play child the tools start;
+the editor MCP server; and the C# assemblies scripts compile against.
+`AGENTS.md` says how to work here. This file says what the code is, for
+everything that spans crates.
+
+## Repository layout
+
+| Path | Holds |
+|---|---|
+| `crates/` | Every Rust crate; the root `Cargo.toml` lists the members. Also the tool projects `crates/acacia-editor-app` and `crates/acacia-launcher-app` |
+| `dotnet/Acacia/` | The C# projects (see "Rust, C ABI and C#") |
+| `shaders/` | WGSL shared by the renderer crates; `shaders/public/` holds the `@acacia/` modules project shaders import |
+| `samples/` | Project templates listed in `samples/catalog.toml`, used by `acacia new --template` and staged into bundles; each is its own Cargo workspace |
+| `bindings/output/` | What `acacia-bindgen` writes for C and Rust: `acacia.h` and the `.rs` files crates `include!` |
+| `testdata/` | Inputs shared by several crates and the C# tests: serialization vectors, refused audio documents |
+| `containers/` | `fedora/` (the development image; `containers/fedora/run` runs a command in it), `android/` (emulator device), `kde/` (KDE desktop session), `server/` (dedicated-server images), `kubernetes/` (deployment conformance of the server image), `engine` (picks podman or docker) |
+| `docs/` | The mdBook API site; `just docs` (`acacia-dev-docs`) generates its pages from the code |
+| `.config/` | `just/` (recipes), `just/verify/` (verifier steps), `just/ci/` (shared local CI), `vendor/` (fetch scripts for `vendor/` and `local/`), `dev-tools.toml` (tool pins), `deny-player.toml`, `nextest.toml`, `source-caps.tsv` |
+| `.agents/skills/` | Agent skills; `AGENTS.md` indexes them |
+| `.cargo/config.toml` | sccache as the rustc wrapper; linkers and runners per target |
+| Root files | `Cargo.toml` (members, dependency pins, lints, profiles), `justfile`, `benchmarks.toml`, `mutants.toml`, `deny.toml`, `rust-toolchain.toml`, `global.json`, `Directory.Build.props` |
+
+Ignored by Git; `local/` and `worktree/` live only in the main checkout:
+
+| Path | Holds |
+|---|---|
+| `vendor/` | C++ sources at pinned, commit-verified tags (`just vendor sources`): ACL and RTM for `acacia-acl` |
+| `local/` | Tools pinned in `.config/dev-tools.toml` (`just vendor tools`: .NET SDK, Chrome for Testing, Node, jq, FFmpeg, ...) and an optional `local/check.env` with the machine's check settings, shared by worktrees |
+| `worktree/` | One worktree per branch |
+| `target/` | Cargo output; `target/acacia-dev/` holds check logs and evidence |
+| `coverage/` | `just coverage` reports |
+| `bin/` | Default output of the `acacia-build` NativeAOT tool (`acacia-scripting-build`) |
+
+## Crate families
+
+Every crate name starts with `acacia`; the rest says what the crate is:
+
+| Name | What it is | Examples |
+|---|---|---|
+| `acacia-<domain>` | A domain's runtime crate: components, systems, assets, plugin | `acacia-tween`, `acacia-physics2d` |
+| `2d`, `3d` | Joined to the domain word, only for a concept that exists in both dimensions; the shared part has no suffix (acacia-api skill) | `acacia-navigation`, `acacia-navigation2d`, `acacia-navigation3d` |
+| `-core` | The base a family's other crates build on | `acacia-physics-core`, `acacia-audio-core`, `acacia-scripting-core` |
+| `-ffi` | A package's C ABI exports for C# scripts | `acacia-physics3d-ffi`, `acacia-tween-ffi` |
+| `-editor` | A package's editor extension, registered with the editor | `acacia-tilemap2d-editor`, `acacia-timeline-editor` |
+| `acacia-editor-*` | The editor itself | `acacia-editor-host`, `acacia-editor-protocol` |
+| `-import` | A package's importers, run in import workers | `acacia-audio-import`, `acacia-rendering3d-import` |
+| `-shader-aot` | Build-tool library declaring a package's shader groups for player bakes | `acacia-rendering-shader-aot`, `acacia-water-shader-aot` |
+| `-cdylib` | Builds its parent crate as a library with a stable file name | `acacia-runtime-cdylib` (`acacia_runtime`), `acacia-editor-cdylib` |
+| `-derive`, `-macros` | Procedural macros | `acacia-derive`, `acacia-script-rs-derive`, `acacia-input-macros` |
+| `-test-support`, `-fixtures` | Helpers and inputs for other crates' tests | `acacia-gpu-test-support`, `acacia-video-fixtures` |
+| `-rapier` | Physics backed by Rapier | `acacia-physics-rapier`, `acacia-physics2d-rapier` |
+| `-cli` | A subcommand library the `acacia` binary links | `acacia-editor-cli`, `acacia-import-cli` |
+| `-app` | A tool project whose crate installs into the runtime as an application plugin | `acacia-editor-app`, `acacia-launcher-app` |
+| `acacia-dev-*` | Repository tools behind the `just` recipes, in no product | `acacia-dev-packages`, `acacia-dev-catalog` |
+| `acacia` | The facade: the Rust-library surface a game links; its features are package ids | |
+
+Model formats have frontend crates (`acacia-gltf`, `acacia-fbx`,
+`acacia-obj`) over the shared `acacia-model-import`. Graphics stack up from
+`acacia-rhi` (backend-neutral contracts) and its backends `acacia-rhi-ash`
+(Vulkan), `acacia-rhi-metal` and `acacia-rhi-wgpu`, through `acacia-gpu`
+and the dimension-neutral `acacia-render`, to `acacia-render2d` and
+`acacia-render3d`.
+
+## Packages
+
+Engine features are packages, declared in
+`crates/acacia-engine-packages/catalog/packages.toml`, the source of truth
+that `acacia-engine-packages` compiles in and resolves. An entry has an
+`id`, a `kind` (`required` or `optional`), a `domain` (`core`, `editor`,
+`feature`, `tooling`, `build-foundation`, `platform`), `requires`, the
+`crates` it owns, its `editor_crates`, and the features each composition
+root gets (`runtime_features`, `server_runtime_features`, the
+`*_feature_entries`, ...). `acacia-core` is the one required package;
+importers such as `acacia-import-gltf` are `tooling`; the
+`acacia-platform-*` packages are `platform`, over `acacia-platform-build`.
+A project enables packages in `acacia.toml` (`[engine.packages] enabled`),
+and resolution adds their `requires`. `managed-sources.toml`, beside it,
+assigns every C# source of `Acacia.Engine` and `Acacia.Editor` to the
+packages it needs; code within a file is guarded by
+`ACACIA_ENGINE_PACKAGE_*` defines.
+
+Only the composition roots name every package. `just packages sync --write`
+generates what they say about packages from the two catalogs:
+
+| Generated | Where |
+|---|---|
+| Package feature sections | `acacia-runtime`, `acacia-import`, `acacia-script-cs`, `acacia-editor-manifest`, `acacia-editor-cli`, `acacia-play-child`, `acacia-import-cli`, `acacia-build`, `acacia-run`, `acacia-test-runner`, `acacia-cli`, `acacia-editor-shaders`, `acacia-editor-app`, `acacia`, `acacia-acceptance` |
+| Registration of each package's editor crates | `src/package_editors.rs` in `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child` |
+| Registration of each package's `-ffi` crate | `crates/acacia-script-cs/src/package_ffi.rs` |
+| Linked packages and their shaders for acceptance | `crates/acacia-acceptance/src/linked_packages.rs`, `crates/acacia-acceptance/tests/integration/package_shaders.rs` |
+| The C# sources of each package | `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props` |
+
+The editor engine profiles (`core`, `editor-core`, `2d`, `3d`, `headless`,
+`full`) are TOML files in `crates/acacia-engine-packages/profiles/editor/`.
+The acacia-packages skill covers selectors, scoped builds and contracts.
+
+## Layers and dependency rules
+
+From the bottom: `acacia-core`, `acacia-value`, `acacia-binary`,
+`acacia-ecs`, `acacia-app` (`App`, plugins, plugin groups), `acacia-node`
+(node files), `acacia-asset` and `acacia-loader`; then each package's
+domain crates; then the hosts that compose them: `acacia-runtime`,
+`acacia-build`, `acacia-import`, `acacia-script-cs` and the editor.
+
+| Rule | Held by |
+|---|---|
+| A package's code lives in the crates it lists. No crate is listed by two packages, except those in `ALLOWED_SHARED_CRATES` | The catalog parser in `crates/acacia-engine-packages/src/catalog.rs` |
+| A shared or core crate never names a package. Packages plug into hooks it defines: `APPLICATION_PLUGINS` (`acacia-runtime`), `EditorRegistry` (`acacia-editor-protocol`), `ShaderRegistry` (`acacia-shader-groups`), `UiPackageRegistry` (`acacia-ui-mount`), `InspectionRegistry` (`acacia-inspection`) | acacia-change skill |
+| A domain crate keeps no `mod ffi`; its C ABI lives in its `-ffi` crate | acacia-change skill |
+| A crate links unconditionally only the packages that own it and their `requires`, and any other package only through an optional dependency | `just packages`: `crate-ownership-closure`, `engine-dependency-model` |
+| Nothing reachable from `acacia-runtime` or `acacia` turns on an `authoring`, `*-authoring` or `editor*` feature of a workspace crate. Runtime projects leave authoring out; tool projects (`kind = "tool"`) host it | `just packages`: `edge-feature-purity` |
+| A server package combined with `acacia-script-cs` turns on no crate or feature of a package without server features that neither turns on alone | `just packages`: `managed-server-headlessness` |
+| `acacia-shader-aot` and the `-shader-aot` crates stay out of every shipped runtime graph | `crates/acacia-shader-aot/tests/integration/runtime_graph.rs` |
+| `dimension-2d` and `dimension-3d` features forward only their own dimension; a single-dimension crate never depends on the other; only `acacia`, `acacia-build` and `acacia-editor-manifest` hold both outside a gate | `acacia-dev-policy`, `dependency_contract` |
+| The editor app runs no project script in its own process; `acacia-editor-cli` never links `acacia-script-rs` | `acacia-dev-policy`, `dependency_contract` |
+| The CI tools (`acacia-dev-check`, `acacia-dev-catalog`, `acacia-bench`, ...) link no engine crate | `acacia-dev-policy`, `ci_tools.rs` |
+| What a game ships (`acacia`, `acacia-runtime`, `acacia-runtime-cdylib`, all features, no dev-dependencies) passes `.config/deny-player.toml`. FFmpeg (`acacia-video-ffmpeg`) serves only the editor and the importer | `just deps copyleft` |
+
+The root `Cargo.toml` forces `smallvec`'s `union` feature, which changes
+the layout of every type holding a `SmallVec`. Left to the graph, wgpu
+would turn it on transitively, and a plugin dylib built in its own
+workspace without wgpu would disagree with the host that loads it.
+
+## Processes and entry points
+
+| Process | Code | Role |
+|---|---|---|
+| `acacia` | `acacia-cli` | `new`, `build`, `run`, `import`, `test`, `check`, `doctor`, `pkg`, `editor`, through `acacia-build`, `acacia-run`, `acacia-import-cli`, `acacia-editor-cli` and `acacia-pkg` |
+| Player | `acacia-runtime` | Boots a built project: `run_native`, `run_headless_once` or, with `server`, `run_server` |
+| Launcher | `crates/acacia-launcher-app`, `acacia-launcher` | The bundle's front door: lists projects and starts the editor |
+| Editor | `crates/acacia-editor-app`, `acacia-editor-host`, `acacia-editor` | Editor shell and session; its UI is the Rust-script crate `acacia-editor-ui` in `assets/scripts/rust` |
+| Play child | `acacia-play-child` | Links a project's Rust scripts and serves Play to the editor |
+| Import worker | `acacia-import-worker` in `acacia-import` | Runs importers for the import pipeline |
+| Headless editor | `acacia internal editor-host` (`acacia-editor-cli`) | An editor session with no window, behind the same control socket |
+| Editor MCP server | `acacia-editor-mcp` | MCP over stdio or HTTP (`rmcp`) for a live or headless editor |
+| Project tests | `acacia-test-runner`, `acacia-test-host` | `acacia test`: drives test workers inside packaged players |
+
+How they connect:
+
+- `just bundle` builds the launcher and the editor with `acacia-build`'s
+  `build_project`, like games; each `-app` crate installs itself into
+  `APPLICATION_PLUGINS`. The bundle stages them with the play child, the
+  CLI, the import worker, the managed assemblies and the sample templates.
+- The launcher spawns the editor for a project and waits for its
+  `StartupStatus` (`acacia-editor-protocol`) in the editor's log.
+- Play is the `PlayModeBackend` trait of `acacia-editor-play`. Its
+  `ipc_backend` sends each call to the play child over a line-framed
+  channel (`LineChannel`, `acacia-process-supervisor`); frames come back
+  through a shared-memory ring (`frame_ring`, `frame_handles`). The child
+  serves the trait with `acacia-editor-runtime`'s `native-play`. A
+  project's child image is the same `main` plus its script crates.
+- The import pipeline in `acacia-import` spawns import workers, writes a
+  session token on each worker's stdin, reads its `WorkerHello`, then
+  exchanges the length-prefixed JSON frames of `acacia-import-protocol`.
+  An import is for an `ImportRole`: `editor`, `client` or `server`.
+- On Unix the editor serves a control socket (`control` in
+  `acacia-editor-host`): one NDJSON request, one NDJSON response.
+  `acacia-editor-client` speaks it for `acacia editor` and the MCP server.
+
+`acacia build` compiles a game's player as a generated host crate that
+depends on `acacia-runtime` and links the project's native Rust plugins:
+the `acacia-runtime` binary on desktop, the `acacia_runtime` cdylib on
+Android (in an APK) and Web, and `libacacia_runtime.a` in a generated Xcode
+project on iOS. A host profile with `kind = "no-std"` builds on
+`acacia-boot` instead (`samples/sample-nostd-minimal`). The player draws
+with Metal on macOS, Vulkan (`ash`) on Windows and Linux, and wgpu
+elsewhere; tool projects link wgpu beside the native backend.
+
+## Rust, C ABI and C#
+
+C# scripts reach the engine through `extern "C"` exports named
+`acacia_<domain>_<operation>` (acacia-api skill). `acacia-ffi-abi` turns
+an export's raw arguments into checked values (`In`, `Out`, `slice`,
+`utf8`, `HandleTable`). The core exports live in `acacia-scripting-core`
+and `acacia-scripting-ffi`; each package's live in its `-ffi` crate.
+
+`acacia-bindgen` reads the TOML descriptors in `crates/acacia-bindgen/api/`
+and the other `api/` folders `API_SOURCE_DIRS` lists
+(`crates/acacia-bindgen/src/api_sources.rs`). It writes `bindings/output/`
+(`acacia.h`, `ffi_types.rs`, `ffi_retain.rs`, ...), the C# bindings in
+`dotnet/Acacia/Engine` (`NativeMethods.g.cs`, `Enablement/*.g.cs`,
+`Timeline/Generated/`) and `ComponentDescriptorKeys.g.cs` in
+`dotnet/Acacia/Shared`. `acacia-runtime` includes `ffi_retain.rs` so every
+export stays linked; `just check bindgen` proves the outputs current.
+`acacia-api-desc` holds the component descriptors, with stable UUIDv5 ids,
+that Rust components, C# scripts, node files, the editor and bindgen share;
+`acacia-api-manifest` is their JSON wire format for tooling.
+
+| Project | What it is |
+|---|---|
+| `Acacia.Engine` | The engine API scripts use (`AcaciaScript`, components, assets); loads its exports from `acacia_runtime` |
+| `Acacia.Editor` | The managed editor API: component editors, windows, tools, importers; loads `acacia_editor` (`acacia-editor-cdylib`) |
+| `Shared` | Source files compiled into `Acacia.SourceGenerator` and `Acacia.Weaver`; no project of its own |
+| `Acacia.SourceGenerator` | Roslyn generator emitting script registration, factories, serializers and field metadata |
+| `Acacia.Weaver` | IL weaver that makes the native ECS blob a compiled assembly's field store |
+| `Acacia.PackageContract` | Checks C# references across package selections (`just packages managed`) |
+| `Acacia.Testing` | Test framework for project tests (`[AcaciaTest]`) |
+
+`acacia-script-cs` hosts C#: CoreCLR through hostfxr, with hot reload, or
+NativeAOT. Android and iOS always use NativeAOT, desktop dev builds
+CoreCLR, desktop release builds CoreCLR unless the project asks for
+NativeAOT; Web builds have their own managed pipeline.
+
+Rust scripts are first-class equivalents of C# `AcaciaScript`s:
+`acacia-script-rs`, with `#[script]` and `#[data]` from
+`acacia-script-rs-derive`, in the same script identity space as C#. They
+ride the native plugin vehicle of `acacia-dylib` (`PLUGIN_ABI`,
+`crates/acacia-dylib/include/acacia_plugin.h`): linked statically into a
+player, or loaded as dylibs (`native-plugin-dylib`), with hot reload in
+dev builds.
+
+## Server builds
+
+`acacia build --server` and `acacia run --server` build a dedicated
+server: `acacia-runtime` with the `server` feature and each enabled
+package's `server_runtime_features` in place of its `runtime_features`.
+That list is opt-in, so a package that leaves it empty (rendering, window,
+input, UI, audio, video, post, particles, ...) adds nothing to a server.
+Physics, navigation, networking, 3D animation, tweening, behavior,
+persistence and both scripting hosts carry server features.
+
+`server` is a Cargo feature many crates declare (`acacia-ui`, `acacia-net`,
+`acacia-render`, `acacia-gpu`, `acacia-window`, `acacia-audio`, ...) so it
+can be forwarded through the graph. `acacia-runtime` forwards it weakly
+(`acacia-render?/server`), so it never pulls a render, window or GPU crate
+into a headless build. With `server`:
+
+- `acacia-runtime`'s `main` runs `run_server`: `server_loop` ticks at the
+  project's fixed timestep until `AppExit` or a termination signal;
+- boot installs `ServerPlugins` from `acacia-app` in place of
+  `DefaultPlugins`, and the plugins gated `not(feature = "server")` stay
+  out: input, audio, video, images, rendering and gizmos;
+- startup node files lose their presentation components (cameras,
+  renderers, lights, UI canvases, audio sources, particles, ...) through a
+  `NodeLoadPolicy` (`world_boot` in `acacia-runtime`);
+- the build imports with `ImportRole::Server` into a `server` folder under
+  the target's build folder, bakes no shader library, stages no
+  client-only settings (`PROVIDER_OWNED_SETTINGS` in `acacia-build`), and
+  turns on a native plugin's own `server` feature when it declares one.
+
+`containers/server/` packages a release server as a container image;
+`containers/kubernetes/conformance` checks its deployment lifecycle.
+
+## Shaders
+
+Engine WGSL lives in `shaders/` (`common/`, `pbr/`, `light/`, `post/`,
+`sky/`, `vfx/`, `ui/`, ...) and in the `src/shaders/` folders of
+`acacia-render2d`, `acacia-terrain` and `acacia-tilemap`. Renderer crates
+mirror what they embed into `OUT_DIR` from `build.rs` through
+`acacia-wgsl-minify`, which keeps line counts so naga's spans stay right,
+and `include_str!` the copies.
+
+Each crate with authored WGSL declares its shaders as `ShaderVariantSet`s
+(`acacia-shader`, which also holds composition, the preprocessor, the
+shader graph compiler and the runtime `ShaderLibrary`). A package's
+`-shader-aot` crate registers its `ShaderGroup`s, each naming the packages
+it needs, into a `ShaderRegistry` (`acacia-shader-groups`).
+`acacia-shader-aot` selects the groups of the enabled packages,
+naga-validates them and builds a shader library holding an artifact per
+backend: Metal, Vulkan SPIR-V, wgpu WGSL. `acacia-build` bakes a player's
+library with the project's own `.wgsl` assets, which may import the
+`@acacia/` modules in `shaders/public/`; `acacia-editor-shaders` bakes the
+editor's at build time.
+
+## Tests and checks
+
+- Unit tests sit in `src/tests/`, mirroring the module tree, attached with
+  `#[cfg(test)] #[path = "tests/..."] mod tests;`. Integration tests are
+  `tests/integration/main.rs`. C# tests are the `Tests/` projects under
+  `dotnet/Acacia/`.
+- Verifier steps are recipes in `.config/just/verify/<area>.just`, each
+  with `[group("<tier>")]` and `[metadata("id=<step id>", "timeout=...",
+  "host=<gate>")]`. `acacia-dev-catalog` holds the step catalog and checks
+  it against the Cargo inventory; `just check` and `just plan` run and
+  list the steps.
+- `acacia-acceptance` is the Cucumber acceptance suite.
+- `acacia-dev-policy` holds the policy tests: source ratchets, dependency
+  contracts, warning settings and the step runner.
+- `acacia-dev-formal` lists the Kani harnesses and Miri packages;
+  `mutants.toml` configures cargo-mutants.
+- `benchmarks.toml` registers every benchmark; `acacia-bench` runs them.
+
+The skills under `.agents/skills/` say how to run each: acacia-check,
+acacia-acceptance, acacia-packages, acacia-prove, acacia-coverage and
+acacia-bench, with acacia-verify for which checks a change needs.
+
+## Crate docs
+
+Every crate has its own `ARCHITECTURE.md` beside its `Cargo.toml`. It maps
+that crate: its modules, its types and how they fit together. Read it
+before editing the crate; this file covers only what spans crates.
