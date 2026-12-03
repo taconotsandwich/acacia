@@ -1,0 +1,90 @@
+# acacia-terrain-editor
+
+The editor side of the 2D spline terrain: the shape outline and shape tool
+routes with their host handlers, a Rust facade over the managed shape
+tool, and what the terrain package adds to the World View.
+
+Package: `acacia-terrain2d`. Zone: tooling.
+
+## Responsibilities
+
+- Declares the `acacia-terrain2d` package routes and answers them in the
+  editor host.
+- Gives Rust editor plugins `Terrain2DShapeTool` and ships the point
+  overlay page.
+- Adds the 2D terrain plugins, shape profile preloading and terrain
+  picking to the World View.
+- Holds no shape math or gestures: outlines are `acacia-terrain`'s
+  `outline`, and the shape tool is the managed editor's, in
+  `dotnet/Acacia/Editor/Terrain2D`.
+
+## Layout
+
+| Module | Responsibility |
+|---|---|
+| `routes` | `Terrain2DRoute`: five `ShapeOutline` queries and three shape tool routes |
+| `host`, `outline` | The session and live package route handlers; the outline answers |
+| `shape_tool` | `Terrain2DShapeTool` |
+| `src/world_view/` | `stages` (the plugins), `assets` (`ShapeProfile` loading), `picking` and `geometry` (the 2D hit test) |
+| `build.rs` | Compiles the package's editor assets from `dotnet/Acacia/Editor/Terrain2D`; `PointOverlay.html` ships through `package_asset!` |
+
+## Key types
+
+- `Terrain2DRoute`: the route group, registered at `order` 22 between the
+  authoring group's head and the editor tool routes.
+- `Terrain2DShapeTool`: a handle to the active shape tool in an editor
+  callback; reads the selected points, edits one in one undo step, and
+  subscribes to `Terrain2DPointSelectionChanged`.
+
+## Invariants and decisions
+
+1. Outline queries are pure geometry over the request, through the same
+   `outline` functions the runtime uses, so any session answers them. They
+   validate every `ShapePoint`, require finite positions and parameters,
+   and clamp `detail` to 1 through 64.
+2. Shape tool routes need a live editor: they reach the managed tool's
+   `InvokeTerrain2DShapeTool` callback, and an accepted edit requests a
+   viewport frame. A refused edit, or a bare session, answers a state
+   error. A selection change raises
+   `terrain2dPointSelectionChanged` without asking the tool.
+3. Picking places a Terrain2D as the 2D pass draws it (at the origin with
+   no transform), hit-tests its fill and edge triangles, and orders hits by
+   the pass's sort key. A degenerate transform is a miss.
+4. The World View gets a 2D surface while the world holds any Terrain2D,
+   active or not.
+5. `plugin` runs in the editor's script runtime; the headless editor CLI
+   links only `host`, so it never reaches that runtime.
+
+## Dependencies
+
+- `acacia-editor-protocol` always; `acacia-editor-rs`, `acacia-script-rs`
+  (`plugin`); `acacia-editor` (`host`); `acacia-editor-host`,
+  `acacia-ecs`, `acacia-loader`, `acacia-render`, `acacia-render2d`,
+  `acacia-core` (`world-view`); `acacia-terrain` (`terrain2d`, plus
+  `render-2d` for `world-view`); `acacia-editor-build` to build.
+- Dependents: `acacia-editor-app` (`host`, `world-view`),
+  `acacia-editor-cli` and `acacia-editor-cdylib` (`host`),
+  `acacia-acceptance`.
+
+## Features
+
+- `plugin` (default): `Terrain2DShapeTool` and the point overlay.
+- `routes`: the route specs alone. `host`: `routes` and their handlers.
+- `world-view`: the World View stage, assets and picking.
+
+## Testing
+
+- `src/tests/host.rs`, `src/tests/outline.rs`, `src/tests/shape_tool.rs`:
+  invariants 1 and 2 and the facade against a fake host.
+- `crates/acacia-acceptance/tests/integration/` holds
+  `terrain_shape_tool`, `terrain_point_overlay` and
+  `world_view_rendering_terrain2d`.
+- Steps: `breadth.acacia-terrain-editor` (`host`, `world-view`),
+  `gpu.terrain2d-viewport`, `replay.route-inventory-snapshot`.
+
+## Entry points
+
+- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`,
+  `crates/acacia-editor-cli/src/package_editors.rs` and
+  `crates/acacia-editor-cdylib/src/lib.rs`.
+- `Terrain2DShapeTool::active` for editor plugins.
