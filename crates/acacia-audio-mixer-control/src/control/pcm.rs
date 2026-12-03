@@ -87,3 +87,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/pcm.rs"]
+mod tests;

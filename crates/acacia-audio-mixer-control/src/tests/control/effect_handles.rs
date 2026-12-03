@@ -44,3 +44,27 @@ fn handles_do_not_survive_runtime_recreation_or_effect_replacement() {
     assert!(matches!(rx.try_recv(), Ok(AudioCommand::SetBusEffect { .. })));
     assert!(rx.try_recv().is_err());
 }
+
+#[test]
+fn bus_effect_latency_sums_the_slots_that_are_not_bypassed() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(8);
+    let fixture = MixerFixture::new(tx, &config);
+    let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
+    assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(0));
+    let limiter = DspEffectConfig::for_kind(DspEffectKind::Limiter).unwrap();
+    let first = mixer.add_effect(BusId(0), &limiter).unwrap();
+    let gain = mixer
+        .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
+        .unwrap();
+    let second = mixer.add_effect(BusId(0), &limiter).unwrap();
+    let lookahead = mixer.effect_latency_frames(first).unwrap();
+    assert!(lookahead > 0);
+    assert_eq!(mixer.effect_latency_frames(gain), Some(0));
+    assert_eq!(mixer.effect_latency_frames(second), Some(lookahead));
+    assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(2 * lookahead));
+    mixer.set_effect_bypass(first, true).unwrap();
+    assert_eq!(mixer.effect_latency_frames(first), Some(0));
+    assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(lookahead));
+    assert_eq!(mixer.bus_effect_latency_frames(BusId(99)), None);
+}
