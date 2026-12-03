@@ -111,3 +111,7 @@ impl LoudnessAnalyzer {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/loudness/snapshot.rs"]
+mod tests;

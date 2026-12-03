@@ -164,3 +164,23 @@ fn readers_get_one_publication() {
     writer.join().unwrap();
     assert_eq!(shared.read().unwrap().sequence, 100_000);
 }
+
+#[test]
+fn a_restored_envelope_continues_from_the_saved_level() {
+    let options = EnvelopeOptions {
+        hop_size: 7,
+        ..Default::default()
+    };
+    let mut original = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
+    original.analyze(&[0.5; 40], 1, 48000, 0);
+    assert!(original.shared.read().unwrap().level > 0.0);
+    let mut bytes = Vec::new();
+    assert_eq!(original.write_snapshot(&mut bytes).unwrap(), bytes.len());
+    let mut restored = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
+    restored.restore_snapshot(&bytes).unwrap();
+    assert_eq!(restored.shared.read(), original.shared.read());
+    original.analyze(&[0.25; 9], 1, 48000, 40);
+    restored.analyze(&[0.25; 9], 1, 48000, 40);
+    assert_eq!(restored.shared.read(), original.shared.read());
+    assert_eq!(restored.shared.read().unwrap().sequence, 7);
+}

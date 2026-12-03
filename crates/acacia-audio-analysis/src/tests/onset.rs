@@ -215,6 +215,23 @@ fn invalid_options_do_not_prepare_unbounded_work() {
     }
 }
 
+#[test]
+fn flux_is_the_mean_rise_of_the_magnitudes_above_dc() {
+    let options = OnsetOptions::default();
+    let mut analyzer = OnsetAnalyzer::new(&options, RATE, None).unwrap();
+    let pcm: Vec<f32> = (0..options.hop_size)
+        .map(|index| 0.5 * (index as f32 * 0.3).sin())
+        .collect();
+    analyzer.analyze(&pcm, 1, RATE, 0);
+    // The first analysis rises from silence, so every magnitude is its rise.
+    let mut spectrum = crate::SpectrumSnapshot::default();
+    assert!(analyzer.spectrum.shared().read_into(&mut spectrum));
+    let rise: f64 = spectrum.magnitudes[1..].iter().map(|value| f64::from(*value)).sum();
+    let expected = (rise / (spectrum.magnitudes.len() - 1) as f64) as f32;
+    assert!(expected > 0.0);
+    assert_eq!(analyzer.shared.read().unwrap().flux, expected);
+}
+
 #[path = "onset_support.rs"]
 mod support;
 use support::{RATE, bursts};

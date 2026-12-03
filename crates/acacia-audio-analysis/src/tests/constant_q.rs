@@ -182,3 +182,28 @@ fn concurrent_readers_keep_phase_and_magnitude_from_one_publication() {
     assert_eq!(snapshot.magnitudes, vec![20_000.0; 24]);
     assert_eq!(snapshot.phases, vec![-20_000.0; 24]);
 }
+
+#[test]
+fn a_restored_tap_continues_from_the_saved_window() {
+    let options = ConstantQOptions {
+        min_hz: 220.0,
+        bands: 24,
+        hop_size: 79,
+        ..Default::default()
+    };
+    let mut original = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
+    original.analyze(&tone(440.0, 3211), 1, RATE, 0);
+    let mut bytes = Vec::new();
+    assert_eq!(original.write_snapshot(&mut bytes).unwrap(), bytes.len());
+    let mut restored = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
+    restored.restore_snapshot(&bytes).unwrap();
+    let more = tone(440.0, 373);
+    original.analyze(&more, 1, RATE, 3211);
+    restored.analyze(&more, 1, RATE, 3211);
+    let mut expected = ConstantQSnapshot::default();
+    let mut actual = ConstantQSnapshot::default();
+    assert!(original.shared.read_into(&mut expected));
+    assert!(restored.shared.read_into(&mut actual));
+    assert_eq!(actual, expected);
+    assert_eq!(actual.sequence, (3211 + 373) / 79);
+}
