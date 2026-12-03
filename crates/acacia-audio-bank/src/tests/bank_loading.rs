@@ -361,18 +361,19 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
     let id = banks.create("unknown length").unwrap();
     let bytes: Arc<[u8]> =
         Arc::from(&include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-no-xing.mp3")[..]);
-    assert_eq!(
-        acacia_audio_codec::stream::decoder::storage::PreparedDecoder::new(
-            AudioCodec::Mp3,
-            StreamSource::Bytes(bytes.clone()),
-            None,
-            None,
-        )
-        .and_then(|prepared| prepared.open(acacia_audio_codec::stream::buffers::default_read_chunk_bytes()))
-        .unwrap()
-        .total_frames(),
-        None
-    );
+    let decoder = acacia_audio_codec::stream::decoder::storage::PreparedDecoder::new(
+        AudioCodec::Mp3,
+        StreamSource::Bytes(bytes.clone()),
+        None,
+        None,
+    )
+    .and_then(|prepared| prepared.open(acacia_audio_codec::stream::buffers::default_read_chunk_bytes()))
+    .unwrap();
+    assert_eq!(decoder.total_frames(), None);
+    let scan_bytes = acacia_audio_codec::stream::buffered::DECODE_CHUNK_FRAMES as u64
+        * u64::from(decoder.channels())
+        * size_of::<f32>() as u64;
+    drop(decoder);
     for max_frames in [0, 1] {
         assert!(
             banks
@@ -405,7 +406,100 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
     let value = banks.memory().samples();
     assert_eq!(value.pcm_bytes, 0);
     assert_eq!(value.encoded_bytes, bytes.len() as u64);
+    assert_eq!(value.peak_bytes, scan_bytes + bytes.len() as u64);
     let clip = banks.asset::<AudioClip>(id, "bounded").unwrap().get().unwrap();
     assert!(clip.frames > 1);
     assert_eq!(clip.duration, clip.frames as f64 / f64::from(clip.sample_rate));
+}
+
+#[test]
+fn bank_byte_loading_copies_its_input_and_a_refusal_keeps_nothing() {
+    let bytes = wave();
+    let options = AudioBankLoadOptions {
+        codec: AudioCodec::Wav,
+        load_type: AudioClipLoadType::Streaming,
+        max_frames: 0,
+    };
+    let budget = AudioBanks::default();
+    let id = budget.create("budget").unwrap();
+    budget
+        .memory()
+        .set_limit(Some(AudioMemoryCategory::Samples), bytes.len() as u64 - 1)
+        .unwrap();
+    assert!(matches!(
+        budget.load_clip_bytes(id, "tone", &bytes, options),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert!(budget.asset_names(id).unwrap().is_empty());
+    assert_eq!(budget.memory().samples().resident_bytes(), 0);
+
+    let banks = AudioBanks::default();
+    let id = banks.create("bytes").unwrap();
+    assert!(banks.load_clip_bytes(id, "", &bytes, options).is_err());
+    assert!(banks.load_clip_bytes(AudioBankId(0), "tone", &bytes, options).is_err());
+    assert!(banks.load_clip_bytes(id, "tone", b"noise", options).is_err());
+    assert!(banks.asset_names(id).unwrap().is_empty());
+    assert_eq!(banks.memory().samples().resident_bytes(), 0);
+
+    banks.load_clip_bytes(id, "tone", &bytes, options).unwrap();
+    assert!(banks.load_clip_bytes(id, "tone", &bytes, options).is_err());
+    let clip = banks.asset::<AudioClip>(id, "tone").unwrap().get().unwrap();
+    let AudioClipData::Streaming {
+        encoded: Some(encoded), ..
+    } = &clip.data
+    else {
+        panic!("byte-backed stream expected");
+    };
+    assert_eq!(&**encoded, &*bytes);
+    assert!(!Arc::ptr_eq(encoded, &bytes));
+    assert_eq!(clip.frames, 4);
+    assert_eq!(clip.metadata.cues[0].frame, 2);
+    assert_eq!(banks.memory().samples().encoded_bytes, bytes.len() as u64);
+    banks.remove_asset(id, "tone").unwrap();
+    drop(clip);
+    assert_eq!(banks.memory().samples().resident_bytes(), 0);
+}
+
+/// One silent 16-bit frame with `channels` channels.
+fn silent_wave(channels: u16) -> Arc<[u8]> {
+    let frame_bytes = channels * 2;
+    let mut bytes = b"RIFF".to_vec();
+    bytes.extend(0u32.to_le_bytes());
+    bytes.extend(b"WAVEfmt ");
+    bytes.extend(16u32.to_le_bytes());
+    bytes.extend(1u16.to_le_bytes());
+    bytes.extend(channels.to_le_bytes());
+    bytes.extend(48_000u32.to_le_bytes());
+    bytes.extend((48_000 * u32::from(frame_bytes)).to_le_bytes());
+    bytes.extend(frame_bytes.to_le_bytes());
+    bytes.extend(16u16.to_le_bytes());
+    bytes.extend(b"data");
+    bytes.extend(u32::from(frame_bytes).to_le_bytes());
+    bytes.resize(bytes.len() + usize::from(frame_bytes), 0);
+    let length = (bytes.len() - 8) as u32;
+    bytes[4..8].copy_from_slice(&length.to_le_bytes());
+    bytes.into()
+}
+
+#[test]
+fn bank_loading_accepts_the_widest_channel_count() {
+    let banks = AudioBanks::default();
+    let id = banks.create("wide").unwrap();
+    let options = AudioBankLoadOptions {
+        codec: AudioCodec::Wav,
+        load_type: AudioClipLoadType::Buffer,
+        max_frames: 1,
+    };
+    let widest = acacia_audio_core::MAX_AUDIO_CHANNELS as u16;
+    banks
+        .load_clip(id, "widest", StreamSource::Bytes(silent_wave(widest)), options)
+        .unwrap();
+    let clip = banks.asset::<AudioClip>(id, "widest").unwrap().get().unwrap();
+    assert_eq!((clip.channels, clip.frames), (widest, 1));
+    assert!(
+        banks
+            .load_clip(id, "wider", StreamSource::Bytes(silent_wave(widest + 1)), options)
+            .is_err()
+    );
+    assert_eq!(banks.asset_names(id).unwrap(), ["widest"]);
 }
