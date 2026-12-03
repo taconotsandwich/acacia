@@ -84,6 +84,14 @@ coverage *args: (local-ready "jq")
     run_status=$?
     set -e
     [ -z "$not_covered" ] || printf '%s\n' "$not_covered"
+    set +e
+    just _coverage-merge
+    merge_status=$?
+    set -e
+    if [ "$merge_status" -ne 0 ]; then
+        [ "$run_status" -eq 0 ] || exit "$run_status"
+        exit "$merge_status"
+    fi
     # The report finds the profiles and objects through the same variables.
     while IFS= read -r pair; do export "$pair"; done <<<"$coverage_env"
     set +e
@@ -118,6 +126,35 @@ coverage *args: (local-ready "jq")
     [ "$lcov_status" -eq 0 ] || exit "$lcov_status"
     [ "$summary_status" -eq 0 ] || exit "$summary_status"
     exit "$report_status"
+
+# Merge the run's raw profiles once, into one indexed profile. llvm-profdata
+# merges on one thread per CPU unless told otherwise, each holding its own
+# copy of the merged profile, and a full run ran out of memory that way; the
+# host profile's cargo jobs bound it as they bound a build. The merged
+# profile replaces the raw ones under a .profraw name, the only files
+# cargo llvm-cov report collects; llvm-profdata reads a profile by its
+# header, so each report merges that one input.
+[private]
+_coverage-merge:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    . {{ quote(justfile_directory() / ".config/just/host-profile") }} {{ quote(justfile_directory()) }}
+    target="$PWD/target/coverage"
+    mapfile -d '' raw < <(find "$target" -maxdepth 1 -name '*.profraw' -print0 | sort -z)
+    if [ "${#raw[@]}" -eq 0 ]; then
+        echo "coverage: no profiles in $target; no selected test ran" >&2
+        exit 1
+    fi
+    sysroot=$(rustc --print sysroot)
+    host=$(rustc -vV | sed -n 's/^host: //p')
+    profdata=${LLVM_PROFDATA:-"$sysroot/lib/rustlib/$host/bin/llvm-profdata"}
+    list="$target/profiles.txt"
+    printf '%s\n' "${raw[@]}" > "$list"
+    merged="$target/merged.profdata"
+    "$profdata" merge -sparse -failure-mode=all "-num-threads=$CARGO_BUILD_JOBS" -f "$list" -o "$merged"
+    rm -f -- "${raw[@]}" "$list"
+    mv -- "$merged" "$target/merged.profraw"
+    printf 'coverage: merged %s profiles on %s threads\n' "${#raw[@]}" "$CARGO_BUILD_JOBS" >&2
 
 [private]
 _coverage-report *args:
