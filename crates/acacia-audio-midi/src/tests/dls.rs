@@ -1,4 +1,6 @@
-use crate::{MidiBankOptions, MidiEnvelope, MidiKeyRange, MidiSampleBank, MidiSampleLoop, MidiSampleOptions};
+use crate::{
+    MidiArticulation, MidiBankOptions, MidiEnvelope, MidiKeyRange, MidiSampleBank, MidiSampleLoop, MidiSampleOptions,
+};
 use acacia_audio_core::{AudioClipData, AudioError};
 use proptest::prelude::*;
 
@@ -287,6 +289,101 @@ fn budgets_and_invalid_sample_or_articulation_records_are_rejected() {
             .is_err()
         );
     }
+}
+
+fn named(name: &[u8]) -> Result<MidiSampleBank, AudioError> {
+    let mut header = 1u32.to_le_bytes().to_vec();
+    header.extend_from_slice(&0x8000_0102u32.to_le_bytes());
+    header.extend_from_slice(&7u32.to_le_bytes());
+    let instrument = list(
+        b"ins ",
+        &[
+            list(b"INFO", &chunk(b"INAM", name)),
+            list(b"lrgn", &region(0, &[], &[])),
+            chunk(b"insh", &header),
+        ]
+        .concat(),
+    );
+    let mut table = 12u32.to_le_bytes().to_vec();
+    table.extend_from_slice(&1u32.to_le_bytes());
+    table.extend_from_slice(&[0xa5; 4]);
+    table.extend_from_slice(&0u32.to_le_bytes());
+    let data = [
+        b"DLS ".to_vec(),
+        list(b"wvpl", &wave(8, &[128; 4], &[])),
+        list(b"lins", &instrument),
+        chunk(b"ptbl", &table),
+        chunk(b"colh", &1u32.to_le_bytes()),
+    ]
+    .concat();
+    MidiSampleBank::from_dls(
+        &acacia_audio_core::AudioMemory::default(),
+        &chunk(b"RIFF", &data),
+        MidiBankOptions::default(),
+    )
+}
+
+#[test]
+fn instrument_names_hold_up_to_4096_bytes_after_replacement_characters() {
+    let longest = vec![b'a'; 4096];
+    assert_eq!(named(&longest).unwrap().instruments()[0].name.as_bytes(), longest);
+    let terminated = [longest.as_slice(), &[0, b'b']].concat();
+    assert_eq!(named(&terminated).unwrap().instruments()[0].name.as_bytes(), longest);
+    assert!(named(&vec![b'a'; 4098]).is_err());
+    let replaced = [&[b'a'; 4094][..], &[0xff, b'a']].concat();
+    assert!(named(&replaced).is_err());
+}
+
+#[test]
+fn record_arrays_refuse_a_header_shorter_than_their_fixed_fields() {
+    let articulated = |header: u32| {
+        let mut data = header.to_le_bytes().to_vec();
+        data.extend_from_slice(&0u32.to_le_bytes());
+        collection(
+            &[region(0, &[], &[])],
+            &list(b"lart", &chunk(b"art1", &data)),
+            &[0],
+            &wave(8, &[128; 4], &[]),
+        )
+    };
+    assert_eq!(
+        load(&articulated(8)).instruments()[0].articulation,
+        MidiArticulation::default()
+    );
+    assert!(
+        MidiSampleBank::from_dls(
+            &acacia_audio_core::AudioMemory::default(),
+            &articulated(4),
+            MidiBankOptions::default()
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn a_sixteen_byte_loop_record_is_complete() {
+    // The loop record follows the chunk header and the 24-byte sample header.
+    const LOOP_SIZE: usize = 8 + 24;
+    let looped = |size: u32| {
+        let mut options = sample_options(60, 0, 0, Some((1, 2)));
+        options[LOOP_SIZE..LOOP_SIZE + 4].copy_from_slice(&size.to_le_bytes());
+        collection(&[region(0, &[], &[])], &[], &[0], &wave(8, &[128; 4], &options))
+    };
+    assert_eq!(
+        load(&looped(16)).instruments()[0].regions[0].sample_options.loop_region,
+        Some(MidiSampleLoop {
+            start_frame: 1,
+            length_frames: 2
+        })
+    );
+    assert!(
+        MidiSampleBank::from_dls(
+            &acacia_audio_core::AudioMemory::default(),
+            &looped(15),
+            MidiBankOptions::default()
+        )
+        .is_err()
+    );
 }
 
 proptest! {

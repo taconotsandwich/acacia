@@ -157,3 +157,7 @@ impl Bytes {
         self.append(&bytes[index..])
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/file/timeline/recording.rs"]
+mod tests;

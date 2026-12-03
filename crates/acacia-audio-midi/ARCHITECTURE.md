@@ -102,12 +102,17 @@ decoder; the file's end turns every note off and clears the queue.
 
 ## Testing
 
-- Unit tests in `src/tests/`, attached to `bank` and `file`: banks,
-  `dls`, files, and the `bank_memory` and `file_memory` allocation tests
-  over `acacia_benchmark_support::ThreadCountingAllocator`; `proptest`
-  for malformed input. `midi_dls_external_bank_import` is ignored and
-  reads the bank named by `ACACIA_MIDI_DLS_PATH`.
-- The sampler is exercised through its owners:
+- Unit tests in `src/tests/`, attached to `bank`, `decoder`, `file`,
+  `sampler` and `file/timeline/recording`: banks, `dls`, files, and the
+  `bank_memory` and `file_memory` allocation tests over
+  `acacia_benchmark_support::ThreadCountingAllocator`; `proptest` for
+  malformed input. `midi_dls_external_bank_import` is ignored and reads
+  the bank named by `ACACIA_MIDI_DLS_PATH`.
+- `src/tests/sampler.rs` drives the engine with raw messages, renders
+  notes, envelopes and file events sample by sample, and restores
+  captured samplers through serde; `src/tests/decoder.rs` restores a
+  saved partial message.
+- The sampler is also exercised through its owners:
   `crates/acacia-audio-ffi/tests/integration/midi_sampler.rs` and the
   other `midi*` modules there, and the `midi_sampler` bench of
   `acacia-audio-event`.

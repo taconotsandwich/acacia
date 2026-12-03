@@ -122,3 +122,7 @@ impl MidiDecoder {
         self.status.messages = self.status.messages.saturating_add(1);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/decoder.rs"]
+mod tests;
