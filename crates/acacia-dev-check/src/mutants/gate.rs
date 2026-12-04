@@ -268,21 +268,31 @@ pub(super) fn print_summary(output: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The percent of tested mutants caught. A timed-out mutant counts as caught:
+/// a mutant that makes code loop forever can only time out, and a hung test
+/// fails its suite.
 pub(super) fn score(outcomes: &MutationOutcomes) -> Result<f64, String> {
+    let (detected, tested) = score_parts(outcomes)?;
+    Ok(detected as f64 * 100.0 / tested as f64)
+}
+
+/// The caught and timed-out mutants, and those plus the missed ones.
+pub(super) fn score_parts(outcomes: &MutationOutcomes) -> Result<(u128, u128), String> {
     if outcomes.total_mutants == 0 {
         return Err(
             "mutation report says zero mutants were tested; an empty scope means the gate is inert".to_string(),
         );
     }
-    let denominator = u128::from(outcomes.caught) + u128::from(outcomes.missed) + u128::from(outcomes.timeout);
-    if denominator == 0 {
+    let detected = u128::from(outcomes.caught) + u128::from(outcomes.timeout);
+    let tested = detected + u128::from(outcomes.missed);
+    if tested == 0 {
         return Err(
             "mutation report has no caught, missed, or timed-out mutants; an empty score \
              denominator means the gate is inert"
                 .to_string(),
         );
     }
-    Ok(outcomes.caught as f64 * 100.0 / denominator as f64)
+    Ok((detected, tested))
 }
 
 fn plan(root: &Path, host_tiers: &[String], cross_tiers: &[String], steps: &[String]) -> Result<Plan, String> {

@@ -173,15 +173,36 @@ fn mutation_timeout_is_at_least_two_minutes_and_five_baselines() {
 #[test]
 fn summary_names_all_outcomes_and_missed_report() {
     let outcomes = MutationOutcomes {
-        total_mutants: 10,
-        caught: 7,
-        missed: 1,
+        total_mutants: 13,
+        caught: 6,
+        missed: 2,
         timeout: 2,
         unviable: 3,
     };
+    // A timed-out mutant counts as caught, and is still named on its own.
     assert_eq!(
         summary_line(&outcomes, Path::new("target/mutants/game/mutants.out/missed.txt")).unwrap(),
-        "==> Mutation outcomes: 7 caught, 1 missed, 2 timeout, 3 unviable, score 70.00%; \
+        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, score 80.00%; \
          target/mutants/game/mutants.out/missed.txt"
+    );
+}
+
+#[test]
+fn the_score_counts_a_timed_out_mutant_as_caught() {
+    let outcomes = |caught, missed, timeout| MutationOutcomes {
+        total_mutants: caught + missed + timeout,
+        caught,
+        missed,
+        timeout,
+        unviable: 0,
+    };
+    assert_eq!(score(&outcomes(0, 0, 2)).unwrap(), 100.0);
+    assert_eq!(score(&outcomes(1, 2, 1)).unwrap(), 50.0);
+    assert_eq!(score(&outcomes(0, 1, 0)).unwrap(), 0.0);
+    assert_eq!(score_parts(&outcomes(3, 1, 2)).unwrap(), (5, 6));
+    assert!(
+        score(&outcomes(0, 0, 0))
+            .unwrap_err()
+            .contains("zero mutants were tested")
     );
 }

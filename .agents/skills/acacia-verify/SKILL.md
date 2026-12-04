@@ -65,7 +65,7 @@ run it.
   run-steps summary line, and the run id of each CI run the user asked for.
 - Every row above that applies is clean, with zero warnings.
 - For a Rust change, your report's `Mutants:` line holds the diff run's
-  `==> Mutation outcomes:` line with 0 missed and 0 timeout, or what it
+  `==> Mutation outcomes:` line with 0 missed, or what it
   printed instead (`No mutants in the changed lines.`, `No host-runnable
   Rust source changes to test.`); each miss it could not close is under
   Exceptions.

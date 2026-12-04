@@ -391,27 +391,32 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
     let status = command
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
-    let completed = completed(status);
-    if completed {
-        scratch.snapshot.require_lockfile()?;
-        // cargo-mutants writes no report when it finds nothing to test.
-        if status.success() && !run.output.join("mutants.out/outcomes.json").is_file() {
-            if let Some(none) = run.none {
-                println!("{none}");
-                return Ok(false);
-            }
-            return Err(format!(
-                "cargo mutants found no mutants to test in {}; an empty scope means the gate is inert",
-                run.package_names.join(", ")
-            ));
+    if !completed(status) {
+        return Err(format!("cargo mutants failed with {}", exit_status_label(status)));
+    }
+    scratch.snapshot.require_lockfile()?;
+    // cargo-mutants writes no report when it finds nothing to test.
+    if status.success() && !run.output.join("mutants.out/outcomes.json").is_file() {
+        if let Some(none) = run.none {
+            println!("{none}");
+            return Ok(false);
         }
-        gate::print_summary(run.output)?;
+        return Err(format!(
+            "cargo mutants found no mutants to test in {}; an empty scope means the gate is inert",
+            run.package_names.join(", ")
+        ));
     }
-    if status.success() {
-        Ok(true)
-    } else {
-        Err(format!("cargo mutants failed with {}", exit_status_label(status)))
+    let (outcomes, missed_path) = gate::read_outcomes(run.output)?;
+    println!("{}", gate::summary_line(&outcomes, &missed_path)?);
+    // A timed-out mutant counts as caught; only a missed one fails the run.
+    if outcomes.missed > 0 {
+        return Err(format!(
+            "no test noticed {} of the mutants; see {}",
+            outcomes.missed,
+            missed_path.display()
+        ));
     }
+    Ok(true)
 }
 
 fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
@@ -444,7 +449,8 @@ fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
 /// Whether cargo-mutants tested every mutant and wrote its report: it exits
 /// 0 when every mutant was caught or unviable, 2 when one was missed, and 3
 /// when one timed out, missed ones or not. Any other status is a failure of
-/// the run itself, such as a red baseline (4).
+/// the run itself, such as a red baseline (4). The report, not the status,
+/// says whether the run passes.
 fn completed(status: ExitStatus) -> bool {
     status.success() || matches!(status.code(), Some(2 | 3))
 }
@@ -461,9 +467,8 @@ fn configure_mutants(command: &mut Command, scratch: &Scratch, output: &Path) ->
 fn enforce_mutation_score(output: &Path) -> Result<(), String> {
     let (outcomes, missed_path) = gate::read_outcomes(output)?;
     let score_pct = gate::score(&outcomes)?;
-    let denominator = u128::from(outcomes.caught) + u128::from(outcomes.missed) + u128::from(outcomes.timeout);
-    let below_floor = u128::from(outcomes.caught) * 100 < u128::from(MUTATION_SCORE_FLOOR_PCT) * denominator;
-    if below_floor {
+    let (detected, tested) = gate::score_parts(&outcomes)?;
+    if detected * 100 < u128::from(MUTATION_SCORE_FLOOR_PCT) * tested {
         let missed =
             std::fs::read_to_string(&missed_path).map_err(|err| format!("read {}: {err}", missed_path.display()))?;
         return Err(format!(
@@ -474,9 +479,9 @@ fn enforce_mutation_score(output: &Path) -> Result<(), String> {
         ));
     }
     println!(
-        "==> Mutation score floor OK: {} caught, {} missed, {} unviable, {} total; \
+        "==> Mutation score floor OK: {} caught, {} missed, {} timeout, {} unviable, {} total; \
          score {score_pct:.2}% >= floor {MUTATION_SCORE_FLOOR_PCT}%",
-        outcomes.caught, outcomes.missed, outcomes.unviable, outcomes.total_mutants
+        outcomes.caught, outcomes.missed, outcomes.timeout, outcomes.unviable, outcomes.total_mutants
     );
     Ok(())
 }

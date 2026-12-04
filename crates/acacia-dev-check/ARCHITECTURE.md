@@ -77,11 +77,10 @@ Package: none. Zone: dev.
    dirty those crates every time. The identity is exported for the same
    reason, so the identity build script does not rerun.
 5. The snapshot must live outside the caller's sources; a `TMPDIR`
-   inside the checkout is refused. A mutation run builds outside
-   `TMPDIR`, which may be memory with a quota, in
-   `target/mutants/build`: empty when the run takes its snapshot lock and
-   removed before it releases it, since the copy keeps source times that
-   can precede the last mutant's build.
+   inside the checkout is refused. A mutation run builds on disk in
+   `target/mutants/build`, not in `TMPDIR`, which may be memory: empty
+   when the run takes its snapshot lock and removed before it releases
+   it, since the copy keeps source times that can precede the last build.
 6. Version probes never let rustup install a toolchain, and Kani is
    accepted only when its recorded bundle is set up
    (`kani_setup::require_setup`).
@@ -90,7 +89,9 @@ Package: none. Zone: dev.
    two equal.
 8. `mutants package --shard k/N` shards round-robin: shard k runs every
    Nth mutant, so one shard samples the whole package, never one run of
-   its files.
+   its files. A run fails on a missed mutant. A timed-out one counts as
+   caught: code a mutant makes loop forever can only time out, and a hung
+   test fails its suite. The report decides, not cargo-mutants' status.
 9. A mutant no test can catch is left out only through an entry in
    `.config/mutants-equivalent.tsv`, one exact mutant name each, approved
    by the user. `diff`, `package` and `sweep` refuse a malformed entry, an

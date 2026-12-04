@@ -507,23 +507,50 @@ fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
     assert_failed_with("malformed ledger", &output, ".config/mutants-equivalent.tsv: line 1:");
 }
 
-#[test]
-fn a_sample_with_a_timed_out_mutant_reports_its_outcomes_then_fails() {
-    // cargo-mutants exits 3 when a mutant timed out, missed ones or not.
+/// A package run where cargo-mutants exits `status` with `outcomes`.
+fn reported_run(outcomes: &str, status: u8) -> (tempfile::TempDir, Output) {
     let root = repository();
-    fs::write(
-        root.path().join("outcomes.json"),
-        r#"{"total_mutants":4,"missed":1,"caught":2,"timeout":1,"unviable":0}"#,
-    )
-    .unwrap();
-    fs::write(root.path().join("exit-status"), "3").unwrap();
+    fs::write(root.path().join("outcomes.json"), outcomes).unwrap();
+    fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
     let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    (root, output)
+}
+
+#[test]
+fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
+    // cargo-mutants exits 3 when a mutant timed out, missed ones or not.
+    let (_root, output) = reported_run(
+        r#"{"total_mutants":4,"missed":0,"caught":3,"timeout":1,"unviable":0}"#,
+        3,
+    );
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("==> Mutation outcomes: 2 caught, 1 missed, 1 timeout, 0 unviable, score 50.00%"),
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains("==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, score 100.00%"),
         "{stdout}"
     );
-    assert_failed_with("timed out", &output, "cargo mutants failed with exit status 3");
+
+    for status in [2, 3] {
+        let (root, output) = reported_run(
+            r#"{"total_mutants":4,"missed":1,"caught":2,"timeout":1,"unviable":0}"#,
+            status,
+        );
+        let missed = root
+            .path()
+            .canonicalize()
+            .unwrap()
+            .join("target/mutants/mutation-diff-fixture/mutants.out/missed.txt");
+        assert_failed_with(
+            "a missed mutant",
+            &output,
+            &format!("no test noticed 1 of the mutants; see {}", missed.display()),
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).contains("score 75.00%"));
+    }
 }
 
 #[test]

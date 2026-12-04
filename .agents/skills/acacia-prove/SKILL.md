@@ -159,8 +159,9 @@ Every scope ends with:
 ==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, score <x>%; <output>/mutants.out/missed.txt
 ```
 
-- The score is caught over caught plus missed plus timeout. Unviable
-  mutants (they don't build) don't count. A run with no mutants, or none
+- The score is caught plus timeout over caught plus missed plus timeout:
+  a timed-out mutant counts as caught. Unviable mutants (they don't
+  build) don't count. A run with no mutants, or none
   that built, is an error, except in a `diff`, where a package whose
   changed lines hold no mutant (tests, comments, left-out files) prints
   `==> No mutants in the changed lines.` and passes, and in a `sweep`,
@@ -170,13 +171,15 @@ Every scope ends with:
   own.
 - **Missed:** no test noticed that change. `missed.txt` lists each with
   its file, line and replacement.
-- **Timeout:** the tests ran over the timeout; it counts against the
-  score.
+- **Timeout:** the tests ran over the timeout. It counts as caught: a
+  mutant that makes code loop forever can only time out, and a hung test
+  fails its suite. The outcomes and floor lines still name the count.
 - `<output>/mutants.out/` also holds cargo-mutants' `outcomes.json`,
   `mutants.json` and a log per mutant.
-- In `diff`, `package` and `sweep`, a missed or timed-out mutant fails
-  the run: the summary still prints (cargo-mutants exits 2 for a miss, 3
-  for a timeout, missed ones or not), then the run fails.
+- In `diff`, `package` and `sweep`, a missed mutant fails the run and a
+  timed-out one does not. The summary always prints (cargo-mutants exits
+  2 for a miss, 3 for a timeout, missed ones or not); the report, not the
+  exit status, decides.
 - `render` fails only below its floor, 76 %, and then lists the surviving
   mutants. Above it, it prints `==> Mutation score floor OK: ...`. The
   floor is a ratchet: raise it as the score rises, never lower it.
