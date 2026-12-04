@@ -13,7 +13,8 @@ mod host_destination;
 mod locations;
 
 use capture::{CapturedExecutable, permission_identity, platform_file_identity, same_file_identity, stable_metadata};
-use capture::{MAX_EXECUTABLE_BYTES, PermissionIdentity, PlatformFileIdentity, capture_executable};
+use capture::{MAX_SHIPPED_EXECUTABLE_BYTES, MAX_TOOLCHAIN_EXECUTABLE_BYTES, capture_executable};
+use capture::{PermissionIdentity, PlatformFileIdentity};
 pub(crate) use error::ExecutableArtifactError;
 use host_destination::{prepare_host_destination, validate_hosted_path};
 pub(crate) use locations::ExecutableLocations;
@@ -77,6 +78,9 @@ impl ExecutableRole {
     }
 }
 
+/// The identity a lease or probe retains of a host or toolchain program, read
+/// under [`MAX_TOOLCHAIN_EXECUTABLE_BYTES`]; a [`RequiredExecutableArtifact`]
+/// holds one read under [`MAX_SHIPPED_EXECUTABLE_BYTES`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ExecutableFileIdentity {
     canonical_path: PathBuf,
@@ -100,9 +104,9 @@ impl ExecutableFileIdentity {
                 canonical_path.display()
             ));
         }
-        if bytes.len() as u64 > MAX_EXECUTABLE_BYTES {
+        if bytes.len() as u64 > MAX_TOOLCHAIN_EXECUTABLE_BYTES {
             return Err(format!(
-                "executable identity path `{}` exceeds the {MAX_EXECUTABLE_BYTES}-byte limit",
+                "executable identity path `{}` exceeds the {MAX_TOOLCHAIN_EXECUTABLE_BYTES}-byte limit",
                 canonical_path.display()
             ));
         }
@@ -116,7 +120,7 @@ impl ExecutableFileIdentity {
     }
 
     pub(crate) fn capture(candidate: PathBuf) -> Result<Self, String> {
-        capture_executable(candidate)
+        capture_executable(candidate, MAX_TOOLCHAIN_EXECUTABLE_BYTES)
             .map(|captured| captured.identity)
             .map_err(|error| error.to_string())
     }
@@ -164,7 +168,7 @@ impl ExecutableFileIdentity {
 
     #[cfg(test)]
     pub(crate) fn copy_into(&self, destination: &Path) -> Result<Self, String> {
-        let mut source = capture_executable(self.canonical_path.clone())
+        let mut source = capture_executable(self.canonical_path.clone(), MAX_TOOLCHAIN_EXECUTABLE_BYTES)
             .map_err(|error| format!("recapture executable before isolated copy: {error}"))?;
         if source.identity != *self {
             return Err(format!(
@@ -279,6 +283,8 @@ pub(crate) fn executable_identity_token(executables: &[(&str, &ExecutableFileIde
     Ok(hash_bytes(&projection).to_string())
 }
 
+/// An executable a scenario runs in its role and copies into an isolated
+/// host, read under [`MAX_SHIPPED_EXECUTABLE_BYTES`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RequiredExecutableArtifact {
     role: ExecutableRole,
@@ -287,7 +293,8 @@ pub(crate) struct RequiredExecutableArtifact {
 
 impl RequiredExecutableArtifact {
     pub(crate) fn capture(role: ExecutableRole, candidate: PathBuf) -> Result<Self, ExecutableArtifactError> {
-        let captured = capture_executable(candidate).map_err(|error| error.with_role(role))?;
+        let captured =
+            capture_executable(candidate, MAX_SHIPPED_EXECUTABLE_BYTES).map_err(|error| error.with_role(role))?;
         let canonical_path = captured.identity.canonical_path.clone();
         if canonical_path.file_name().and_then(|name| name.to_str()) != Some(role.file_name().as_str()) {
             return Err(ExecutableArtifactError::WrongFileName {
@@ -328,8 +335,8 @@ impl RequiredExecutableArtifact {
 
     pub(crate) fn copy_into(&self, directory: &Path) -> Result<HostedExecutableArtifact, ExecutableArtifactError> {
         let destination = directory.join(self.role.file_name());
-        let mut source =
-            capture_executable(self.identity.canonical_path.clone()).map_err(|error| error.with_role(self.role))?;
+        let mut source = capture_executable(self.identity.canonical_path.clone(), MAX_SHIPPED_EXECUTABLE_BYTES)
+            .map_err(|error| error.with_role(self.role))?;
         if source.identity != self.identity {
             return Err(ExecutableArtifactError::Changed {
                 expected: Box::new(self.clone()),
@@ -428,8 +435,9 @@ fn copy_file_create_new(
         identity: None,
         committed: false,
     };
+    let max_byte_length = source.max_byte_length;
     source.file.seek(SeekFrom::Start(0))?;
-    let copied = copy_and_hash_bounded(&mut source.file, &mut pending.hosted)?;
+    let copied = copy_and_hash_bounded(&mut source.file, &mut pending.hosted, max_byte_length)?;
     let source_after = source.file.metadata()?;
     let source_named_after = std::fs::symlink_metadata(&source.identity.canonical_path)?;
     if copied.byte_length != source.identity.byte_length
@@ -446,16 +454,16 @@ fn copy_file_create_new(
     pending.hosted.sync_all()?;
     pending.hosted.seek(SeekFrom::Start(0))?;
     let before = pending.hosted.metadata()?;
-    if before.len() > MAX_EXECUTABLE_BYTES {
+    if before.len() > max_byte_length {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "hosted executable exceeds the hard byte limit",
         ));
     }
-    let observed = hash_bounded(&mut pending.hosted)?;
+    let observed = hash_bounded(&mut pending.hosted, max_byte_length)?;
     let after = pending.hosted.metadata()?;
     if observed.byte_length == 0
-        || observed.byte_length > MAX_EXECUTABLE_BYTES
+        || observed.byte_length > max_byte_length
         || observed.byte_length != after.len()
         || !stable_metadata(&before, &after)
     {
@@ -486,17 +494,21 @@ struct StreamedIdentity {
     byte_length: u64,
 }
 
-fn hash_bounded(reader: &mut impl Read) -> io::Result<StreamedIdentity> {
+fn hash_bounded(reader: &mut impl Read, max_byte_length: u64) -> io::Result<StreamedIdentity> {
     let mut sink = io::sink();
-    copy_and_hash_bounded(reader, &mut sink)
+    copy_and_hash_bounded(reader, &mut sink, max_byte_length)
 }
 
-fn copy_and_hash_bounded(reader: &mut impl Read, writer: &mut impl Write) -> io::Result<StreamedIdentity> {
+fn copy_and_hash_bounded(
+    reader: &mut impl Read,
+    writer: &mut impl Write,
+    max_byte_length: u64,
+) -> io::Result<StreamedIdentity> {
     let mut hasher = Sha256::new();
     let mut byte_length = 0_u64;
     let mut chunk = [0_u8; 64 * 1024];
     loop {
-        let remaining = MAX_EXECUTABLE_BYTES.saturating_sub(byte_length);
+        let remaining = max_byte_length.saturating_sub(byte_length);
         let request = usize::try_from((remaining + 1).min(chunk.len() as u64))
             .expect("bounded executable chunk length fits usize");
         let read = reader.read(&mut chunk[..request])?;
@@ -506,7 +518,7 @@ fn copy_and_hash_bounded(reader: &mut impl Read, writer: &mut impl Write) -> io:
         byte_length = byte_length
             .checked_add(read as u64)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "byte length overflow"))?;
-        if byte_length > MAX_EXECUTABLE_BYTES {
+        if byte_length > max_byte_length {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "executable exceeds the hard byte limit",

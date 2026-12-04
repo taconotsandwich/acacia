@@ -25,7 +25,7 @@ fn installed_web(label: &str) -> (TestProbeSystem, PathBuf) {
         .join("bin")
         .join(binary("rust-lld"));
     let target_libdir = sysroot.join("lib/rustlib").join(WEB_RUST_TARGET).join("lib");
-    system.add_path_directory(path);
+    system.add_path_directory(path.clone());
     for file in [
         rustc_shim.clone(),
         rustc.clone(),
@@ -60,7 +60,16 @@ fn installed_web(label: &str) -> (TestProbeSystem, PathBuf) {
     );
     system.successful_target_compilation(rustc, WEB_RUST_TARGET);
     system.command(cargo, &["--version"], true, "cargo reviewed\n", "");
+    // The managed clang's layout: a `clang` link to its versioned driver.
+    let clang = clang_driver(&system);
+    system.add_file(clang.clone());
+    system.add_link(path.join(binary("clang")), clang.clone());
+    system.command(clang, &["--version"], true, "clang version reviewed\n", "");
     (system, target_libdir)
+}
+
+fn clang_driver(system: &TestProbeSystem) -> PathBuf {
+    system.root().join("clang/23/bin").join(binary("clang-23"))
 }
 
 #[test]
@@ -77,6 +86,44 @@ fn available_web_probe_retains_actual_rustc_and_exact_target() {
         }
     );
     assert_eq!(owner.target_libdir(), target_libdir);
+    assert_eq!(owner.c_compiler_path(), clang_driver(&system));
+}
+
+#[test]
+fn web_probe_without_clang_on_path_is_unavailable_and_names_the_local_tool() {
+    let (mut system, _) = installed_web("web-clang-absent");
+    let clang = clang_driver(&system);
+    system.remove_file(&clang);
+    let ConcreteProbeResult::Unavailable { reason } = web_toolchain_probe_with(&system) else {
+        panic!("a Web toolchain without clang must be unavailable");
+    };
+    assert_eq!(
+        reason,
+        "Web C compiler `clang` was not found on PATH; install the repository's `clang` local tool"
+    );
+}
+
+#[test]
+fn web_probe_with_a_failing_clang_is_failed() {
+    let (mut system, _) = installed_web("web-clang-failed");
+    let clang = clang_driver(&system);
+    system.command(clang, &["--version"], false, "", "broken driver");
+    let ConcreteProbeResult::Failed { reason } = web_toolchain_probe_with(&system) else {
+        panic!("a clang that cannot report its version must fail the probe");
+    };
+    assert!(reason.starts_with("Web C compiler version probe"), "{reason}");
+    assert!(reason.ends_with("failed: broken driver"), "{reason}");
+}
+
+#[test]
+fn web_probe_with_a_clang_that_prints_no_version_is_failed() {
+    let (mut system, _) = installed_web("web-clang-silent");
+    let clang = clang_driver(&system);
+    system.command(clang, &["--version"], true, "", "");
+    let ConcreteProbeResult::Failed { reason } = web_toolchain_probe_with(&system) else {
+        panic!("a clang that prints no version must fail the probe");
+    };
+    assert_eq!(reason, "Web C compiler version probe did not return non-empty stdout");
 }
 
 #[test]

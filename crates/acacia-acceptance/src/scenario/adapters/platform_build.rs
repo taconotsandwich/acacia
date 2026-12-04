@@ -35,6 +35,8 @@ pub(crate) const PLATFORM_TOOLCHAIN_PROBE_ENV: &str = "ACACIA_ACCEPTANCE_TOOLCHA
 pub(crate) const PLATFORM_EXECUTABLE_IDENTITY_ENV: &str = "ACACIA_ACCEPTANCE_TOOLCHAIN_EXECUTABLE_IDENTITY";
 pub(crate) const PLATFORM_ANDROID_NDK_BIN_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_NDK_BIN";
 pub(crate) const PLATFORM_WEB_RUST_LLD_ENV: &str = "ACACIA_ACCEPTANCE_WEB_RUST_LLD";
+/// The variable cc-rs reads first for the Web target's C compiler.
+pub(crate) const PLATFORM_WEB_C_COMPILER_ENV: &str = "CC_wasm32_unknown_unknown";
 
 struct PlatformBuildState {
     target: PlatformTarget,
@@ -263,7 +265,8 @@ impl PlatformBuildAdapter {
                 command
                     .env("RUSTC", owner.rustc_path())
                     .env("CARGO", owner.cargo_path())
-                    .env(PLATFORM_WEB_RUST_LLD_ENV, owner.rust_lld_path());
+                    .env(PLATFORM_WEB_RUST_LLD_ENV, owner.rust_lld_path())
+                    .env(PLATFORM_WEB_C_COMPILER_ENV, owner.c_compiler_path());
                 let cargo_directory = owner
                     .cargo_path()
                     .parent()

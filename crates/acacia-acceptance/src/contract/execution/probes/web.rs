@@ -1,7 +1,11 @@
 use super::{
     CapabilityProbeFacts, ConcreteProbeResult, WebToolchainOwner,
-    toolchain::{HostProbeSystem, ProbeIssue, ProbeSystem, WEB_RUST_TARGET, resolve_rust_target},
+    toolchain::{
+        HostProbeSystem, ProbeIssue, ProbeSystem, WEB_RUST_TARGET, canonical_file, find_path_tool,
+        observed_executable_identity, required_stdout_text, resolve_rust_target, run_required,
+    },
 };
+use crate::executable_artifact::ExecutableFileIdentity;
 
 pub(super) fn web_toolchain_probe() -> ConcreteProbeResult<WebToolchainOwner> {
     web_toolchain_probe_with(&HostProbeSystem)
@@ -24,9 +28,25 @@ fn inspect_web_toolchain(system: &impl ProbeSystem) -> Result<(CapabilityProbeFa
     let rust_lld = rust
         .external_linker
         .ok_or_else(|| ProbeIssue::failed("Web Rust target probe did not retain its external linker"))?;
-    let owner = WebToolchainOwner::from_observed(rust.rustc, rust.cargo, rust_lld, rust.target_libdir)
+    let c_compiler = resolve_web_c_compiler(system)?;
+    let owner = WebToolchainOwner::from_observed(rust.rustc, rust.cargo, rust_lld, c_compiler, rust.target_libdir)
         .map_err(|reason| ProbeIssue::failed(format!("Web toolchain owner could not be retained: {reason}")))?;
     Ok((facts, owner))
+}
+
+/// The `clang` first on PATH: the repository's `clang` local tool on a
+/// developer host, the image's on a CI worker. cc-rs compiles the target's
+/// C sources with it.
+fn resolve_web_c_compiler(system: &impl ProbeSystem) -> Result<ExecutableFileIdentity, ProbeIssue> {
+    let candidate = find_path_tool(system, "clang")?.ok_or_else(|| {
+        ProbeIssue::unavailable(
+            "Web C compiler `clang` was not found on PATH; install the repository's `clang` local tool",
+        )
+    })?;
+    let path = canonical_file(system, &candidate, "Web C compiler")?;
+    let version = run_required(system, &path, &["--version"], "Web C compiler version probe")?;
+    required_stdout_text(&version, "Web C compiler version probe")?;
+    observed_executable_identity(system, &path, "Web C compiler")
 }
 
 #[cfg(test)]

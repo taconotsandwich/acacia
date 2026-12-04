@@ -224,22 +224,33 @@ impl AndroidToolchainOwner {
     }
 }
 
+/// Retains the Rust compiler, Cargo and the sysroot's rust-lld, and the C
+/// compiler cc-rs runs for the target's C sources (zstd-sys among them): the
+/// `clang` the repository's tools put first on PATH, handed to the nested
+/// build by path rather than through it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct WebToolchainOwner {
     rustc: ExecutableFileIdentity,
     cargo: ExecutableFileIdentity,
     rust_lld: ExecutableFileIdentity,
+    c_compiler: ExecutableFileIdentity,
     target_libdir: PathBuf,
 }
 
 impl WebToolchainOwner {
     #[cfg(test)]
-    pub(crate) fn new(rustc_path: PathBuf, cargo_path: PathBuf, target_libdir: PathBuf) -> Result<Self, String> {
+    pub(crate) fn new(
+        rustc_path: PathBuf,
+        cargo_path: PathBuf,
+        c_compiler_path: PathBuf,
+        target_libdir: PathBuf,
+    ) -> Result<Self, String> {
         let rust_lld_path = rust_lld_path(&rustc_path)?;
         Self::from_observed(
             ExecutableFileIdentity::capture(rustc_path)?,
             ExecutableFileIdentity::capture(cargo_path)?,
             ExecutableFileIdentity::capture(rust_lld_path)?,
+            ExecutableFileIdentity::capture(c_compiler_path)?,
             target_libdir,
         )
     }
@@ -248,12 +259,14 @@ impl WebToolchainOwner {
         rustc: ExecutableFileIdentity,
         cargo: ExecutableFileIdentity,
         rust_lld: ExecutableFileIdentity,
+        c_compiler: ExecutableFileIdentity,
         target_libdir: PathBuf,
     ) -> Result<Self, String> {
         require_absolute_paths([
             rustc.canonical_path(),
             cargo.canonical_path(),
             rust_lld.canonical_path(),
+            c_compiler.canonical_path(),
             target_libdir.as_path(),
         ])?;
         require_target_libdir_under_rustc(rustc.canonical_path(), &target_libdir)?;
@@ -262,6 +275,7 @@ impl WebToolchainOwner {
             rustc,
             cargo,
             rust_lld,
+            c_compiler,
             target_libdir,
         })
     }
@@ -282,6 +296,11 @@ impl WebToolchainOwner {
     }
 
     #[must_use]
+    pub(crate) fn c_compiler_path(&self) -> &Path {
+        self.c_compiler.canonical_path()
+    }
+
+    #[must_use]
     pub(crate) fn target_libdir(&self) -> &Path {
         &self.target_libdir
     }
@@ -295,7 +314,10 @@ impl WebToolchainOwner {
             .map_err(|error| format!("Cargo identity changed after probe: {error}"))?;
         self.rust_lld
             .validate_unchanged()
-            .map_err(|error| format!("Web Rust linker identity changed after probe: {error}"))
+            .map_err(|error| format!("Web Rust linker identity changed after probe: {error}"))?;
+        self.c_compiler
+            .validate_unchanged()
+            .map_err(|error| format!("Web C compiler identity changed after probe: {error}"))
     }
 
     pub(crate) fn executable_identity_token(&self) -> Result<String, String> {
@@ -303,6 +325,7 @@ impl WebToolchainOwner {
             ("rustc", &self.rustc),
             ("cargo", &self.cargo),
             ("web-rust-lld", &self.rust_lld),
+            ("web-c-compiler", &self.c_compiler),
         ])
     }
 
@@ -314,6 +337,7 @@ impl WebToolchainOwner {
             ("rustc", &self.rustc),
             ("cargo", &self.cargo),
             ("web-rust-lld", &self.rust_lld),
+            ("web-c-compiler", &self.c_compiler),
             ("wasm-bindgen", wasm_bindgen),
         ])
     }

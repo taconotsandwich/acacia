@@ -78,10 +78,15 @@ fn android_owner(root: &std::path::Path) -> AndroidToolchainOwner {
 }
 
 fn web_owner(root: &std::path::Path) -> WebToolchainOwner {
+    web_owner_with_c_compiler(root, b"reviewed tool identity")
+}
+
+fn web_owner_with_c_compiler(root: &std::path::Path, c_compiler_bytes: &[u8]) -> WebToolchainOwner {
     WebToolchainOwner::from_observed(
         observed_identity(root.join("rust/bin/rustc")),
         observed_identity(root.join("rust/bin/cargo")),
         observed_identity(root.join("rust/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld")),
+        ExecutableFileIdentity::from_observed_bytes(root.join("clang/bin/clang-23"), c_compiler_bytes).unwrap(),
         root.join("rust/lib/rustlib/wasm32-unknown-unknown/lib"),
     )
     .unwrap()
@@ -283,6 +288,28 @@ fn platform_toolchain_accessors_retain_owner_identity_across_lease_clones() {
         &web.web_toolchain().unwrap(),
         &web_clone.web_toolchain().unwrap()
     ));
+}
+
+#[test]
+fn web_toolchain_tokens_name_the_retained_c_compiler() {
+    let root = std::env::temp_dir().join("acacia-web-lease-c-compiler");
+    let owner = web_owner(&root);
+    let other = web_owner_with_c_compiler(&root, b"another clang build");
+    assert_eq!(owner.c_compiler_path(), root.join("clang/bin/clang-23"));
+    // The owners differ only in the C compiler's bytes.
+    assert_ne!(
+        owner.executable_identity_token().unwrap(),
+        other.executable_identity_token().unwrap()
+    );
+    let wasm_bindgen = observed_identity(root.join("cache/wasm-bindgen"));
+    assert_ne!(
+        owner
+            .executable_identity_token_with_wasm_bindgen(&wasm_bindgen)
+            .unwrap(),
+        other
+            .executable_identity_token_with_wasm_bindgen(&wasm_bindgen)
+            .unwrap()
+    );
 }
 
 struct DropOwner {

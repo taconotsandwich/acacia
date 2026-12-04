@@ -151,7 +151,7 @@ fn capture_rejects_a_sparse_executable_over_the_hard_limit() {
         .write(true)
         .open(&fixture.path)
         .unwrap()
-        .set_len(MAX_EXECUTABLE_BYTES + 1)
+        .set_len(MAX_SHIPPED_EXECUTABLE_BYTES + 1)
         .unwrap();
 
     assert!(matches!(
@@ -163,9 +163,30 @@ fn capture_rejects_a_sparse_executable_over_the_hard_limit() {
             byte_length,
             max_byte_length,
             ..
-        }) if byte_length == MAX_EXECUTABLE_BYTES + 1
-            && max_byte_length == MAX_EXECUTABLE_BYTES
+        }) if byte_length == MAX_SHIPPED_EXECUTABLE_BYTES + 1
+            && max_byte_length == MAX_SHIPPED_EXECUTABLE_BYTES
     ));
+}
+
+#[test]
+fn toolchain_identity_reads_a_program_over_the_shipped_cap_under_its_own_bound() {
+    let fixture = TempExecutable::new(ExecutableRole::ImportWorker, b"toolchain driver");
+    let file = OpenOptions::new().write(true).open(&fixture.path).unwrap();
+    // A compiler driver over the shipped cap, as the pinned LLVM clang is.
+    file.set_len(MAX_SHIPPED_EXECUTABLE_BYTES + 1).unwrap();
+    let identity = ExecutableFileIdentity::capture(fixture.path.clone()).unwrap();
+    assert_eq!(identity.byte_length, MAX_SHIPPED_EXECUTABLE_BYTES + 1);
+    identity.validate_unchanged().unwrap();
+
+    file.set_len(MAX_TOOLCHAIN_EXECUTABLE_BYTES + 1).unwrap();
+    assert_eq!(
+        ExecutableFileIdentity::capture(fixture.path.clone()).unwrap_err(),
+        format!(
+            "executable path `{}` is {} bytes, exceeding the {MAX_TOOLCHAIN_EXECUTABLE_BYTES}-byte limit",
+            fixture.path.display(),
+            MAX_TOOLCHAIN_EXECUTABLE_BYTES + 1
+        )
+    );
 }
 
 #[test]
@@ -279,7 +300,7 @@ fn hosted_copy_requires_an_absolute_canonical_directory() {
 #[test]
 fn hosted_copy_uses_retained_directory_after_host_path_replacement() {
     let fixture = TempExecutable::new(ExecutableRole::ImportWorker, b"retained worker");
-    let mut source = capture_executable(fixture.path.clone()).unwrap();
+    let mut source = capture_executable(fixture.path.clone(), MAX_SHIPPED_EXECUTABLE_BYTES).unwrap();
     let host = fixture.root.join("host");
     let displaced_host = fixture.root.join("displaced-host");
     fs::create_dir(&host).unwrap();
@@ -304,7 +325,7 @@ fn hosted_copy_uses_retained_directory_after_host_path_replacement() {
 #[test]
 fn rollback_never_unlinks_a_replacement_destination() {
     let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"retained cli");
-    let mut source = capture_executable(fixture.path.clone()).unwrap();
+    let mut source = capture_executable(fixture.path.clone(), MAX_SHIPPED_EXECUTABLE_BYTES).unwrap();
     let host = fixture.root.join("host");
     fs::create_dir(&host).unwrap();
     let destination = host.join(ExecutableRole::AcaciaCli.file_name());

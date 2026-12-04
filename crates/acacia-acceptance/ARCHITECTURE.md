@@ -90,6 +90,13 @@ and `benches/`.
    regular file of at most 16 MiB that does not change while it is read.
 7. The library builds only with `harness`, so a test that spans two
    packages links neither the harness nor the packages it drives.
+8. A platform build runs the executables its toolchain probe retained,
+   identity-checked before each child. The Web toolchain needs the `clang`
+   first on PATH, which its lease hands cc-rs as `CC_wasm32_unknown_unknown`.
+9. A role executable (`RequiredExecutableArtifact`) is read under
+   `MAX_SHIPPED_EXECUTABLE_BYTES`, its shipped shape; a host or toolchain
+   program a lease retains (`ExecutableFileIdentity`), whose release sets
+   its size, under `MAX_TOOLCHAIN_EXECUTABLE_BYTES`.
 
 ## Dependencies
 
