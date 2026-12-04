@@ -24,8 +24,10 @@ pub(super) struct Scratch {
 }
 
 impl Scratch {
-    pub(super) fn prepare(root: &Path) -> Result<Self, String> {
-        let snapshot = SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop();
+    /// The copy goes under `temporary`: TMPDIR for a run, a root a test owns
+    /// for a test's throwaway checkout.
+    pub(super) fn prepare(root: &Path, temporary: &Path) -> Result<Self, String> {
+        let snapshot = SourceSnapshot::prepare(root, temporary, 1, Command::output)?.discard_on_drop();
         let root = dunce::canonicalize(root).map_err(|error| format!("resolve {}: {error}", root.display()))?;
         let build = root.join(BUILD_DIR);
         remove(&build)?;

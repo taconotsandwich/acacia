@@ -230,7 +230,7 @@ fn run_package(
     } else {
         &options.test_package[..]
     };
-    let scratch = Scratch::prepare(root)?;
+    let scratch = Scratch::prepare(root, &std::env::temp_dir())?;
     run_scope(
         &scratch,
         &gate,
@@ -258,7 +258,7 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
     let output = root.join("target/mutants");
     require_mutants()?;
     let memory = memory::arguments(root)?;
-    let scratch = Scratch::prepare(root)?;
+    let scratch = Scratch::prepare(root, &std::env::temp_dir())?;
     let mut command = cargo_subcommand_command("mutants");
     configure_mutants(&mut command, &scratch, &output)?;
     let metadata = host_files::metadata(&command)?;
@@ -338,7 +338,7 @@ fn run_each(
 ) -> Result<(), String> {
     let uncounted = uncounted_mutants(root, ledger, packages)?;
     let memory = memory::arguments(root)?;
-    let scratch = Scratch::prepare(root)?;
+    let scratch = Scratch::prepare(root, &std::env::temp_dir())?;
     let mut tested = false;
     let mut failures = Vec::new();
     for package in packages {

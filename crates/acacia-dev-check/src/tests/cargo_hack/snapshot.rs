@@ -1,3 +1,5 @@
+use std::env;
+
 use super::*;
 
 #[path = "matrix.rs"]
@@ -15,55 +17,37 @@ fn write(root: &Path, name: &str, contents: &str) {
     fs::write(path, contents).unwrap();
 }
 
-/// A fixture checkout. Its source copies in TMPDIR, the default one and each
-/// lane's, are kept between snapshots by design and keyed by the checkout's
-/// path, which no later run reuses: they go with the fixture.
-struct Fixture(tempfile::TempDir);
+/// A throwaway checkout and the temporary root its source copies go under,
+/// both in one temporary directory. A copy outlives its snapshot by design,
+/// keyed by the checkout's path, which no later run reuses; under the
+/// fixture's own root it goes with the fixture.
+struct Fixture {
+    _directory: tempfile::TempDir,
+    checkout: PathBuf,
+    copies: PathBuf,
+}
 
 impl Fixture {
     fn path(&self) -> &Path {
-        self.0.path()
+        &self.checkout
     }
-}
 
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let (Ok(caller), Ok(temporary)) = (dunce::canonicalize(self.path()), dunce::canonicalize(env::temp_dir()))
-        else {
-            return;
-        };
-        let default = source_path(&temporary, &caller, None);
-        let Some(name) = default.file_name().and_then(|name| name.to_str()) else {
-            return;
-        };
-        let lane = format!("{name}-");
-        let Ok(entries) = fs::read_dir(&temporary) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let entry_name = entry.file_name();
-            let Some(entry_name) = entry_name.to_str() else {
-                continue;
-            };
-            let copy = entry_name == name
-                || entry_name
-                    .strip_prefix(&lane)
-                    .is_some_and(|lane| lane.parse::<usize>().is_ok());
-            if !copy {
-                continue;
-            }
-            // A failed cleanup fails the test, unless it already failed.
-            if let Err(error) = remove(&entry.path())
-                && !std::thread::panicking()
-            {
-                panic!("{error}");
-            }
-        }
+    fn copies(&self) -> &Path {
+        &self.copies
     }
 }
 
 fn fixture(masked_error: bool) -> Fixture {
-    let root = Fixture(tempfile::tempdir().unwrap());
+    let directory = tempfile::tempdir().unwrap();
+    let checkout = directory.path().join("checkout");
+    let copies = directory.path().join("copies");
+    fs::create_dir(&checkout).unwrap();
+    fs::create_dir(&copies).unwrap();
+    let root = Fixture {
+        _directory: directory,
+        checkout,
+        copies,
+    };
     write(root.path(), ".gitignore", "target/\n");
     write(
         root.path(),
@@ -129,8 +113,26 @@ fn git_add(root: &Path, path: &str) {
     );
 }
 
-fn snapshot(root: &Path) -> SourceSnapshot {
-    SourceSnapshot::prepare(root, 1, Command::output).unwrap()
+fn snapshot(root: &Fixture) -> SourceSnapshot {
+    SourceSnapshot::prepare(root.path(), root.copies(), 1, Command::output).unwrap()
+}
+
+/// The source copies in `temporary` whose owner record names `caller`.
+fn copies_owned_by(temporary: &Path, caller: &Path) -> Vec<PathBuf> {
+    fs::read_dir(temporary)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("acacia-feature-coverage-")
+        })
+        .map(|entry| entry.path())
+        .filter(|copy| {
+            fs::read(copy.join(OWNER_FILE)).is_ok_and(|owner| owner == caller.as_os_str().as_encoded_bytes())
+        })
+        .collect()
 }
 
 #[test]
@@ -167,10 +169,10 @@ fn snapshot_paths_keep_the_default_and_suffix_each_lane() {
 fn lane_snapshots_lock_their_own_cache_and_reuse_their_copy_path() {
     let root = fixture(false);
     let caller = dunce::canonicalize(root.path()).unwrap();
-    let temporary = dunce::canonicalize(env::temp_dir()).unwrap();
+    let temporary = dunce::canonicalize(root.copies()).unwrap();
     for _ in 0..2 {
-        let first = SourceSnapshot::prepare(root.path(), 2, Command::output).unwrap();
-        let second = SourceSnapshot::prepare(root.path(), 2, Command::output).unwrap();
+        let first = SourceSnapshot::prepare(root.path(), root.copies(), 2, Command::output).unwrap();
+        let second = SourceSnapshot::prepare(root.path(), root.copies(), 2, Command::output).unwrap();
         for (lane, snapshot) in [first, second].into_iter().enumerate() {
             assert_eq!(snapshot.target, target_path(&caller, Some(lane)));
             assert_eq!(snapshot.source, source_path(&temporary, &caller, Some(lane)));
@@ -195,11 +197,36 @@ fn lane_snapshots_lock_their_own_cache_and_reuse_their_copy_path() {
         }
     }
     assert!(!caller.join(LOCK_FILE).exists());
-    let copies = [0, 1].map(|lane| source_path(&temporary, &caller, Some(lane)));
+    assert_eq!(copies_owned_by(&temporary, &caller).len(), 2);
     drop(root);
+    let left = copies_owned_by(&dunce::canonicalize(env::temp_dir()).unwrap(), &caller);
+    assert!(left.is_empty(), "a fixture's lane copies outlived it: {left:?}");
+}
+
+/// A copy kept for the checkout's next snapshot, even one a failed
+/// preparation leaves, stays under the root the checkout names, so a
+/// throwaway checkout leaves none in the shared temporary directory.
+#[test]
+fn a_throwaway_checkout_leaves_no_source_copy_behind() {
+    let root = fixture(false);
+    let caller = dunce::canonicalize(root.path()).unwrap();
+    let copies = dunce::canonicalize(root.copies()).unwrap();
+    let kept = snapshot(&root);
+    assert!(kept.source.starts_with(&copies), "{}", kept.source.display());
+    kept.finish(true).unwrap();
+    let failed = SourceSnapshot::prepare(root.path(), root.copies(), 1, |command| {
+        if command.get_program() == "cargo" {
+            return Err(io::Error::other("injected metadata failure"));
+        }
+        command.output()
+    });
+    assert!(failed.is_err());
+    assert_eq!(copies_owned_by(&copies, &caller).len(), 1);
+    drop(root);
+    let left = copies_owned_by(&dunce::canonicalize(env::temp_dir()).unwrap(), &caller);
     assert!(
-        copies.iter().all(|copy| !copy.exists()),
-        "a fixture's lane copies outlived it: {copies:?}"
+        left.is_empty(),
+        "a throwaway checkout left source copies behind: {left:?}"
     );
 }
 
@@ -241,7 +268,7 @@ fn snapshots_include_intent_to_add_files_and_refresh_tracked_deletions() {
             .success()
     );
     write(root.path(), "untracked.rs", "not a snapshot input\n");
-    let first = snapshot(root.path());
+    let first = snapshot(&root);
     assert_eq!(
         fs::read_to_string(first.source.join("subject/src/new.rs")).unwrap(),
         "pub fn added() {}\n"
@@ -252,7 +279,7 @@ fn snapshots_include_intent_to_add_files_and_refresh_tracked_deletions() {
     drop(first);
 
     fs::remove_file(root.path().join("subject/src/new.rs")).unwrap();
-    let second = snapshot(root.path());
+    let second = snapshot(&root);
     assert_eq!(second.source, source);
     assert!(!second.source.join("subject/src/new.rs").exists());
     assert!(!second.source.join("untracked.rs").exists());
@@ -276,7 +303,7 @@ fn a_snapshot_copy_preserves_the_source_modification_time() {
     readonly.set_readonly(true);
     fs::set_permissions(&source, readonly).unwrap();
 
-    let snapshot = snapshot(root.path());
+    let snapshot = snapshot(&root);
     let copied = fs::metadata(snapshot.source.join(relative)).unwrap();
     assert_eq!(copied.modified().unwrap(), expected);
     assert!(!copied.permissions().readonly());
@@ -290,7 +317,7 @@ fn a_snapshot_copy_preserves_the_source_modification_time() {
 #[test]
 fn a_snapshot_target_accepts_native_assembly_include_paths() {
     let root = fixture(false);
-    let snapshot = snapshot(root.path());
+    let snapshot = snapshot(&root);
     let include = snapshot.target.join("include");
     fs::create_dir_all(&include).unwrap();
     fs::write(include.join("config.asm"), "%define VALUE 42\n").unwrap();
@@ -346,7 +373,7 @@ fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller
     );
     let manifest = fs::read(root.path().join("subject/Cargo.toml")).unwrap();
     let lock = fs::read(root.path().join("Cargo.lock")).unwrap();
-    let snapshot = snapshot(root.path());
+    let snapshot = snapshot(&root);
     let source = snapshot.source.clone();
     let output = hack(&snapshot);
     assert!(!output.status.success());
@@ -378,7 +405,7 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
     let private_target = dunce::canonicalize(root.path()).unwrap().join(TARGET_DIR);
     write(root.path(), "target/ordinary-job", "untouched");
     for iteration in 0..2 {
-        let snapshot = snapshot(root.path());
+        let snapshot = snapshot(&root);
         assert_eq!(snapshot.target, private_target);
         let output = hack(&snapshot);
         let log = String::from_utf8_lossy(&output.stderr);
@@ -416,7 +443,7 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
         "subject/src/lib.rs",
         "compile_error!(\"changed after cached check\");\n",
     );
-    let snapshot = snapshot(root.path());
+    let snapshot = snapshot(&root);
     let output = hack(&snapshot);
     let log = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "{log}");
@@ -429,12 +456,12 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
 fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
     let root = fixture(false);
     let source = source_path(
-        &dunce::canonicalize(env::temp_dir()).unwrap(),
+        &dunce::canonicalize(root.copies()).unwrap(),
         &dunce::canonicalize(root.path()).unwrap(),
         None,
     );
     write(&source, "stale/file", "left by a killed check");
-    let first = snapshot(root.path());
+    let first = snapshot(&root);
     assert_eq!(first.source, source);
     assert!(!source.join("stale").exists());
     write(&first.source, "subject/Cargo.toml", "rewritten by cargo-hack\n");
@@ -455,7 +482,7 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
     drop(FileLock::try_lock(contender).unwrap());
 
     write(root.path(), "subject/src/lib.rs", "pub fn changed() {}\n");
-    let second = snapshot(root.path());
+    let second = snapshot(&root);
     assert_eq!(second.source, source);
     assert!(
         fs::read_to_string(second.source.join("subject/Cargo.toml"))
@@ -467,7 +494,7 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
         "pub fn changed() {}\n"
     );
     let other_workspace = fixture(false);
-    let other = snapshot(other_workspace.path());
+    let other = snapshot(&other_workspace);
     assert_ne!(second.source, other.source);
     assert_ne!(second.target, other.target);
 }
@@ -484,7 +511,7 @@ fn a_file_included_from_outside_its_package_stays_fresh_across_snapshots() {
     );
     // Cargo records the included file by its absolute path inside the copy.
     for round in 0..2 {
-        let snapshot = snapshot(root.path());
+        let snapshot = snapshot(&root);
         let output = hack(&snapshot);
         let log = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{log}");
@@ -504,7 +531,7 @@ fn a_file_included_from_outside_its_package_stays_fresh_across_snapshots() {
 fn preparation_failure_keeps_the_copy_and_releases_the_lane() {
     let root = fixture(false);
     let mut source = None;
-    let result = SourceSnapshot::prepare(root.path(), 1, |command| {
+    let result = SourceSnapshot::prepare(root.path(), root.copies(), 1, |command| {
         if command.get_program() == "cargo" {
             source = command.get_current_dir().map(Path::to_path_buf);
             return Err(io::Error::other("injected metadata failure"));
@@ -514,14 +541,14 @@ fn preparation_failure_keeps_the_copy_and_releases_the_lane() {
     assert!(result.is_err());
     let source = source.unwrap();
     assert!(source.is_dir());
-    let next = snapshot(root.path());
+    let next = snapshot(&root);
     assert_eq!(next.source, source);
 }
 
 #[test]
 fn successful_checks_cannot_upgrade_the_copied_lockfile() {
     let root = fixture(false);
-    let snapshot = snapshot(root.path());
+    let snapshot = snapshot(&root);
     let source = snapshot.source.clone();
     let lock = fs::read_to_string(snapshot.source.join("Cargo.lock")).unwrap();
     write(&snapshot.source, "Cargo.lock", &lock.replace("1.0.18", "1.0.19"));
@@ -532,7 +559,7 @@ fn successful_checks_cannot_upgrade_the_copied_lockfile() {
 #[test]
 fn successful_checks_cannot_change_a_locked_checksum() {
     let root = fixture(false);
-    let snapshot = snapshot(root.path());
+    let snapshot = snapshot(&root);
     let lock = fs::read_to_string(snapshot.source.join("Cargo.lock")).unwrap();
     let modified = lock
         .lines()
@@ -561,7 +588,9 @@ fn absolute_path_dependencies_cannot_escape_into_another_cargo_workspace() {
             external.path().join("dependency").to_str().unwrap()
         ),
     );
-    let error = SourceSnapshot::prepare(root.path(), 1, Command::output).err().unwrap();
+    let error = SourceSnapshot::prepare(root.path(), root.copies(), 1, Command::output)
+        .err()
+        .unwrap();
     assert!(error.contains("escapes disposable source"), "{error}");
 }
 
@@ -576,6 +605,8 @@ fn symlinked_manifests_cannot_reach_the_original_workspace() {
         root.path().join("subject/Cargo.toml"),
     )
     .unwrap();
-    let error = SourceSnapshot::prepare(root.path(), 1, Command::output).err().unwrap();
+    let error = SourceSnapshot::prepare(root.path(), root.copies(), 1, Command::output)
+        .err()
+        .unwrap();
     assert!(error.contains("source symlink"), "{error}");
 }

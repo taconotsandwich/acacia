@@ -5,6 +5,8 @@ use std::fs;
 fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path();
+    // The throwaway checkout's copies go under a root the test owns.
+    let copies = tempfile::tempdir().unwrap();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("Cargo.toml"),
@@ -58,7 +60,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     fs::create_dir_all(&build).unwrap();
     fs::write(build.join("stale"), "").unwrap();
     let mut command = cargo_subcommand_command("mutants");
-    let scratch = Scratch::prepare(root).unwrap();
+    let scratch = Scratch::prepare(root, copies.path()).unwrap();
     assert!(!build.exists(), "an earlier mutation build survived into a new run");
     configure_mutants(&mut command, &scratch, &root.join("target/mutants")).unwrap();
     let copied = command.get_current_dir().unwrap().to_path_buf();
@@ -95,7 +97,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     let aborted;
     {
         let mut command = cargo_subcommand_command("mutants");
-        let scratch = Scratch::prepare(root).unwrap();
+        let scratch = Scratch::prepare(root, copies.path()).unwrap();
         configure_mutants(&mut command, &scratch, &root.join("target/mutants")).unwrap();
         aborted = command.get_current_dir().unwrap().to_path_buf();
         fs::write(aborted.join("src/lib.rs"), "pub fn answer() -> bool { false }").unwrap();
@@ -109,7 +111,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     // its restored source mtimes precede the last mutant's compilation. A
     // feature check keeps its copy, keyed by the checkout's path; this
     // temporary checkout's goes with the test.
-    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)
+    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, copies.path(), 1, Command::output)
         .unwrap()
         .discard_on_drop();
     let mut baseline = Command::new("cargo");
