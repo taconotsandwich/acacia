@@ -50,9 +50,12 @@ Package: `acacia-ui`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/lib/mod.rs`: ordering, deduplication and conflict
-  rejection on a local `UiAuthoringRegistry`, and that the global
-  manifest always holds the engine's own surface.
+- `src/tests/lib/mod.rs`: ordering, deduplication, closure and
+  function contributors and conflict rejection on a local
+  `UiAuthoringRegistry`. One test alone registers with the global
+  registry, so no other test sees its selection change; it checks that
+  both registrations reach the selection and that the manifest holds
+  them and the engine's own surface.
 - Step: `breadth.acacia-ui-authoring`.
 
 ## Entry points

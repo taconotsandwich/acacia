@@ -246,6 +246,45 @@ fn hover_follows_content_that_scrolls_under_a_still_pointer() {
     );
 }
 
+#[test]
+fn content_a_key_scrolls_under_a_still_pointer_asks_for_the_frame_that_hovers_it() {
+    let doc = LIST_DOC.replace(r#"<div id="list">"#, r#"<div id="list" tabindex="0">"#);
+    let (mut world, entity) = input_canvas(&doc, 200, 200);
+    let demand = acacia_app::FrameDemand::new(
+        acacia_app::FrameUpdateMode::OnDemand,
+        acacia_app::FrameRenderMode::OnDemand,
+    );
+    world.insert_resource(demand.clone());
+    let [a, c, list] = ["#a", "#c", "#list"].map(|selector| node_index(&world, entity, selector));
+
+    pointer_frame(&mut world, [20.0, 20.0], &[]);
+    assert_eq!(canvas(&world, entity).hovered_node, Some(a));
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let element = state.identify(list);
+        acacia_ui_mount::try_presentation_focus(state, None, entity, element).unwrap();
+    }
+    let _ = demand.take_work();
+
+    // The keys are routed after the frame read what the pointer is over, so
+    // content they move leaves that reading stale.
+    key_frame(&mut world, [20.0, 20.0], &["PageDown"]);
+    assert_eq!(offset_of(&world, entity, "#list"), [0.0, 60.0]);
+    assert_eq!(canvas(&world, entity).hovered_node, Some(a));
+    assert!(
+        demand.has_update_work(),
+        "content moved under the pointer asks for the frame that reads it again"
+    );
+
+    key_frame(&mut world, [20.0, 20.0], &[]);
+    assert_eq!(
+        canvas(&world, entity).hovered_node,
+        Some(c),
+        "the row the keys brought under the still pointer is hovered next frame"
+    );
+}
+
 /// A box that scrolls across and not down, over content three times as wide.
 const ACROSS_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }

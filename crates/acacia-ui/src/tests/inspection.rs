@@ -84,6 +84,25 @@ fn linked_registry_exposes_ui_domain() {
 }
 
 #[test]
+fn capture_names_the_document_asset_each_canvas_mounts() {
+    let mut app = inspection_test_app();
+    ui_inspection_provider().prepare(&mut app);
+    let document = loaded_document("<html><body><div>Hi</div></body></html>");
+    let document_id = document.id();
+    let entity = app.world.spawn();
+    let uuid = app.world.assign_id(entity);
+    app.world
+        .add_component(entity, overlay_canvas(document, 0, PRIMARY_WINDOW_ID));
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let records = ui_inspection_provider().capture(&app.world, &[]).unwrap();
+    assert_eq!(records.len(), 1);
+    let canvas = decode_ui_canvas(&records[0].payload).unwrap();
+    assert_eq!(canvas.canvas_entity, uuid);
+    assert_eq!(canvas.document_asset, Some(document_id.uuid()));
+}
+
+#[test]
 fn capture_without_prepare_returns_empty() {
     let mut app = inspection_test_app();
     let _ = spawn_canvas_with_id(

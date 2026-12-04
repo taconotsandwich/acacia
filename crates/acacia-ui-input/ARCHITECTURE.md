@@ -111,6 +111,12 @@ Package: `acacia-ui`. Zone: runtime.
 - `src/tests/lib/`: one file per interaction (pointer capture, hover,
   focus scopes, key order and repeat, text input, IME, clipboard,
   scrolling, popups, drag, shortcuts, on-screen keyboard and more).
+  `mounted_wheel.rs` builds a canvas mounted at a host element from
+  `UICanvas` and `UICanvasMount` components, without paint;
+  `select_keys.rs` and `split_drag.rs` drive a closed select and a split
+  view's separator.
+- What this crate routes is tested here and not only through `acacia-ui`,
+  so the crate's mutation sample is caught by its own tests.
 - Step: `breadth.acacia-ui-input`.
 
 ## Entry points

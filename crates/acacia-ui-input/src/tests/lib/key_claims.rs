@@ -94,3 +94,43 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
     );
     assert_eq!(focused(&world, canvas), Some(target));
 }
+
+/// What the primary window reports its UI claims of the keys: every key, and
+/// the keys named one by one.
+fn reported_claims(world: &mut World) -> (bool, Vec<String>) {
+    publish_ui_context_claims(world);
+    let port = world.resource::<UiInputPort>();
+    let report = port
+        .reports
+        .iter()
+        .find(|report| report.window == PRIMARY_WINDOW_ID.0)
+        .expect("the primary window is reported");
+    (report.claims_all_keys, report.claimed_keys.clone())
+}
+
+#[test]
+fn the_window_reports_the_keys_its_focused_element_claims() {
+    for (claims, expected) in [
+        ("*", (true, Vec::new())),
+        ("arrowleft Tab", (false, vec!["arrowleft".to_owned(), "Tab".to_owned()])),
+        ("Escape *", (true, vec!["Escape".to_owned()])),
+    ] {
+        let html = PAGE.replace("key-claims=\"*\"", &format!("key-claims=\"{claims}\""));
+        let (mut world, canvas) = navigation_world(&html);
+        hold_keys(&mut world, &[]);
+        assert_eq!(
+            reported_claims(&mut world),
+            (false, Vec::new()),
+            "{claims}: nothing is focused, so nothing claims a key"
+        );
+
+        let target = node_index(&world, canvas, "#target");
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            let state = store.get_mut(canvas).unwrap();
+            let element = state.identify(target);
+            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
+        }
+        assert_eq!(reported_claims(&mut world), expected, "{claims}");
+    }
+}

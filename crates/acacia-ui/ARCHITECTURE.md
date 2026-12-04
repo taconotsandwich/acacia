@@ -111,6 +111,10 @@ Package: `acacia-ui`. Zone: runtime.
 ## Testing
 
 - `src/tests/plugin/`: commands, audio cues, render-only worlds.
+- `src/tests/text_renderer_descriptor/`: the `UICanvas` and
+  `TextRenderer` codecs, the canvas field checks and scene readiness.
+- `src/tests/scene_assets.rs`: the asset keys a document's attributes
+  and declarations name; `src/tests/inspection.rs`: canvas snapshots.
 - `src/tests/lib/`: canvas descriptors, scaling, reload, and
   `src/tests/lib/frame/` for whole frames of controls, text input,
   scrolling, selects and collections.

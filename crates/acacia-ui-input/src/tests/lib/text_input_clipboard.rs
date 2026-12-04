@@ -1,1 +1,40 @@
+/// The texts this world has asked its window to put on the clipboard.
+fn clipboard_writes(world: &World) -> Vec<String> {
+    world
+        .resource::<acacia_window::WindowCommands>()
+        .queue
+        .iter()
+        .filter_map(|command| match command {
+            acacia_window::WindowCommand::WriteClipboardText { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
 
+#[test]
+fn copying_hands_the_selected_text_to_the_window() {
+    let (mut world, entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    pointer_frame(&mut world, IN_FIELD, &["LeftButton"]);
+    pointer_frame(&mut world, IN_FIELD, &[]);
+    type_frame(&mut world, IN_FIELD, "abcdef");
+    key_frame(&mut world, IN_FIELD, &[]);
+    for _ in 0..2 {
+        key_frame(&mut world, IN_FIELD, &["ShiftLeft", "ArrowLeft"]);
+        key_frame(&mut world, IN_FIELD, &["ShiftLeft"]);
+    }
+
+    key_frame(&mut world, IN_FIELD, &[EDIT_ACCELERATOR, "KeyC"]);
+
+    assert_eq!(
+        clipboard_writes(&world),
+        vec!["ef".to_owned()],
+        "the window is handed what the field had selected"
+    );
+    assert_eq!(field_text(&world, entity, input), "abcdef");
+    assert_eq!(
+        canvas(&world, entity).selection().range(),
+        4..6,
+        "a copy leaves the selection where it found it"
+    );
+}

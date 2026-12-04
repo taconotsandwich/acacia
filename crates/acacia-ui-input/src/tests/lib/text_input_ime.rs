@@ -85,3 +85,81 @@ fn game_session_survives_a_ui_field_losing_focus() {
         "and the platform composes where the game asked again"
     );
 }
+
+/// The area the window was last told to compose at.
+fn told_candidate_area(world: &World) -> Option<Rect> {
+    world
+        .resource::<WindowCommands>()
+        .queue
+        .iter()
+        .rev()
+        .find_map(|command| match command {
+            WindowCommand::SetImeCandidateArea { area, .. } => Some(*area),
+            _ => None,
+        })
+        .flatten()
+}
+
+/// The platform stands its candidate window against the caret the focused
+/// field shows, measured in the window's physical pixels.
+#[test]
+fn the_candidate_area_is_the_fields_caret_in_physical_pixels() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#f { position: absolute; left: 40px; top: 30px; width: 200px; height: 28px; }
+</style></head><body><input id="f" type="text"></input></body></html>"#;
+    let (mut world, entity) = input_canvas_scaled(doc, 600, 200, 2.0);
+    let input = node_index(&world, entity, "#f");
+    // The window reports its pointer in physical pixels: this is logical
+    // (60, 44), inside the field.
+    pointer_frame(&mut world, [120.0, 88.0], &["LeftButton"]);
+    pointer_frame(&mut world, [120.0, 88.0], &[]);
+    assert_eq!(canvas(&world, entity).focused_node, Some(input));
+
+    let caret = controls::text_input_caret_rect(&canvas(&world, entity), input).expect("a laid out field has a caret");
+    assert!(caret.y >= 30.0, "the caret stands inside the field, at {caret:?}");
+    let area = told_candidate_area(&world).expect("a focused field says where the platform composes");
+    for (told, logical, what) in [
+        (area.x, caret.x, "x"),
+        (area.y, caret.y, "y"),
+        (area.width, caret.width, "width"),
+        (area.height, caret.height, "height"),
+    ] {
+        assert!(
+            (told - logical * 2.0).abs() < 0.01,
+            "the window is told {what} {told} for a caret at {logical} logical pixels"
+        );
+    }
+}
+
+/// A platform keeps its composition open once a word is committed, with
+/// nothing left in it. A field holds no preedit then, so the keys are its
+/// own again.
+#[test]
+fn a_committed_composition_hands_the_field_back_to_its_keys() {
+    use acacia_window::WindowTextEvent;
+
+    let (mut world, entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    pointer_frame(&mut world, IN_FIELD, &["LeftButton"]);
+    pointer_frame(&mut world, IN_FIELD, &[]);
+    text_event_frame(
+        &mut world,
+        IN_FIELD,
+        [WindowTextEvent::CompositionUpdated {
+            text: "にほん".to_owned(),
+            selection: None,
+        }],
+    );
+    assert!(canvas(&world, entity).composition().is_some());
+
+    text_event_frame(&mut world, IN_FIELD, [WindowTextEvent::Committed("日本".to_owned())]);
+    assert_eq!(field_text(&world, entity, input), "日本");
+    assert!(
+        canvas(&world, entity).composition().is_none(),
+        "an open composition with nothing in it is no preedit"
+    );
+
+    key_frame(&mut world, IN_FIELD, &["Backspace"]);
+    assert_eq!(field_text(&world, entity, input), "日");
+}
