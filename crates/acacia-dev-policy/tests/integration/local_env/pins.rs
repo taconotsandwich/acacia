@@ -139,7 +139,10 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             }
         }
         if suffix == "LINUX" {
-            assert!(defaults.contains_key("ACACIA_LOCAL_C_INCLUDE_PATH_LINUX"));
+            for purpose in ["C_INCLUDE_PATH", "LIBCLANG_PATH", "CLANG_RESOURCE_DIR"] {
+                let key = format!("ACACIA_LOCAL_{purpose}_{suffix}");
+                assert!(defaults.contains_key(&key), ".env is missing {key}");
+            }
         }
         let mut installed = tools
             .iter()
@@ -192,6 +195,21 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                     assert_eq!(tool, "valgrind");
                     assert_eq!(relative, "include");
                     assert_eq!(call.executable, "include/valgrind/callgrind.h");
+                } else if key.starts_with("ACACIA_LOCAL_LIBCLANG_PATH_") {
+                    // bindgen reads one folder, the one holding the library.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "libclang");
+                    assert_eq!(
+                        format!("{relative}/libclang.so"),
+                        call.executable,
+                        "{key}: library drift"
+                    );
+                } else if key.starts_with("ACACIA_LOCAL_CLANG_RESOURCE_DIR_") {
+                    // The folder libclang reads its builtin headers from.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "libclang");
+                    let major = version.split('.').next().unwrap();
+                    assert_eq!(relative, format!("lib/clang/{major}"), "{key}: resource folder drift");
                 } else {
                     panic!("unknown local tool variable: {key}");
                 }
@@ -208,7 +226,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
         for tool in installed
             .keys()
             .copied()
-            .filter(|tool| !matches!(*tool, "chrome-for-testing" | "valgrind"))
+            .filter(|tool| !matches!(*tool, "chrome-for-testing" | "valgrind" | "libclang"))
         {
             assert!(on_path.contains(tool), ".env PATH must expose {tool} on {host}");
         }

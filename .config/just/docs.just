@@ -1,6 +1,6 @@
 # Build the API site with build (default), or build and serve it locally with serve.
 [group("build")]
-docs *args: (local-ready "dotnet" "pkgconf" "ffmpeg")
+docs *args: (local-ready "dotnet" "pkgconf" "ffmpeg" "nasm")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} docs "$0" "$@"; done

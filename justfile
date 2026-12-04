@@ -67,7 +67,8 @@ default:
 
 # Check tiers, actions, complexity, toolchain, bindgen or external-texture; defaults to fast checks.
 [group("quality")]
-check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind")
+check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind"
+    "libclang" "nasm")
     #!/usr/bin/env bash
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} check "$0" "$@"; done
@@ -122,7 +123,7 @@ inspect *args:
 
 # Benchmark with list, check, build, run and compare; measurements use the shared registry and result store.
 [group("performance")]
-bench *args: (local-ready "valgrind")
+bench *args: (local-ready "valgrind" "libclang" "nasm")
     #!/usr/bin/env bash
     set -euo pipefail
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bench "$0" "$@"; done
@@ -132,7 +133,7 @@ bench *args: (local-ready "valgrind")
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 [group("build")]
-bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg")
+bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bundle "$0" "$@"; done
