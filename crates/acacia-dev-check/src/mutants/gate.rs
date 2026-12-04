@@ -258,8 +258,9 @@ impl Gate {
             Ok(started.elapsed())
         } else {
             Err(format!(
-                "mutation baseline failed with {}; see the run-steps summary above",
-                exit_status_label(status)
+                "mutation baseline failed with {}; see the run-steps summary above and the step logs in {}",
+                exit_status_label(status),
+                log_dir.display()
             ))
         }
     }

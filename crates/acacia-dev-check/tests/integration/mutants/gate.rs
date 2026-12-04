@@ -258,6 +258,78 @@ fn left_out_test_package_stops_before_baseline_or_cargo_mutants() {
 }
 
 #[test]
+fn diff_scope_tests_with_the_environment_of_the_steps_its_baseline_ran() {
+    let root = repository();
+    fs::write(root.path().join("source file.rs"), "fn changed() {}\n").unwrap();
+    let plan = concat!(
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","#,
+        r#""env":{"MUTATION_FIXTURE":"built by the baseline","CARGO_TARGET_DIR":"/baseline/target"}}],"#,
+        r#""left_out":[]}"#,
+    );
+    let output = fake_cargo_run_with_plan(root.path(), &["--base", "HEAD"], plan, 0);
+    assert_failed_with("recorded diff scope", &output, "cargo mutants failed");
+    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
+    assert!(
+        baseline.contains("--step\nbreadth.mutation-diff-fixture\n--log-dir"),
+        "{baseline}"
+    );
+    // The steps' own snapshots take the checkout's lock, so the run takes
+    // it only after the baseline.
+    assert_eq!(fs::read_to_string(root.path().join("snapshot-lock")).unwrap(), "free\n");
+    assert_eq!(
+        fs::read_to_string(root.path().join("fixture-env")).unwrap(),
+        "built by the baseline"
+    );
+    // The mutated build keeps its own target folder, not the baseline's.
+    let target = fs::read_to_string(root.path().join("target-dir")).unwrap();
+    let build = root.path().canonicalize().unwrap().join("target/mutants/build");
+    assert_eq!(Path::new(&target), build);
+}
+
+#[test]
+fn a_sweep_keeps_cargo_mutants_own_baseline() {
+    let root = repository();
+    let output = fake_cargo_run(root.path(), &["sweep"]);
+    assert_failed_with("recorded sweep", &output, "cargo mutants failed");
+    assert!(!root.path().join("check-args").exists());
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    assert!(!args.contains("--baseline"), "{args}");
+    assert_eq!(fs::read_to_string(root.path().join("fixture-env")).unwrap(), "unset");
+}
+
+#[test]
+fn a_red_diff_baseline_stops_its_package_and_names_its_logs() {
+    let root = repository();
+    fs::write(root.path().join("source file.rs"), "fn changed() {}\n").unwrap();
+    let output = fake_cargo_run_with_plan(
+        root.path(),
+        &["--base", "HEAD"],
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#,
+        1,
+    );
+    assert_failed_with(
+        "red diff baseline",
+        &output,
+        "mutation-diff-fixture: mutation baseline failed with",
+    );
+    let logs = root
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("target/mutants/diff/mutation-diff-fixture/baseline");
+    assert_failed_with(
+        "red diff baseline",
+        &output,
+        &format!(
+            "see the run-steps summary above and the step logs in {}",
+            logs.display()
+        ),
+    );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("run-steps: 0 passed, 1 failed"));
+    assert!(!root.path().join("mutants-args").exists());
+}
+
+#[test]
 fn red_baseline_stops_before_cargo_mutants() {
     let root = repository();
     let output = fake_cargo_run_with_plan(

@@ -155,6 +155,7 @@ done
 printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
 pwd -P > "$MUTATION_CALLER/source-path"
 printf '%s' "$CARGO_TARGET_DIR" > "$MUTATION_CALLER/target-dir"
+printf '%s' "${MUTATION_FIXTURE-unset}" > "$MUTATION_CALLER/fixture-env"
 output=
 while [ "$#" -gt 0 ]; do
     if [ "$1" = --in-diff ]; then
@@ -191,6 +192,11 @@ plan)
     ;;
 check)
     printf '%s\n' "$@" > "$MUTATION_CALLER/check-args"
+    if [ -e "$MUTATION_CALLER/target/acacia-dev/feature-coverage.lock" ]; then
+        printf 'taken\n' > "$MUTATION_CALLER/snapshot-lock"
+    else
+        printf 'free\n' > "$MUTATION_CALLER/snapshot-lock"
+    fi
     if [ "$MUTATION_CHECK_STATUS" != 0 ]; then
         printf '%s\n' 'run-steps: 0 passed, 1 failed, 0 timed out, 0 unavailable, '\
 '0 not run, 0 left out for other hosts' >&2
@@ -298,10 +304,29 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
         "--package".to_string(),
         "mutation-diff-fixture".to_string(),
         "--no-default-features".to_string(),
+        "--baseline".to_string(),
+        "skip".to_string(),
+        "--timeout".to_string(),
+        "120".to_string(),
     ];
     expected.extend(scope_runner());
     expected.extend(["--exclude".to_string(), "unused.rs".to_string()]);
     assert_eq!(args.lines().collect::<Vec<_>>(), expected);
+    // The package's gate steps ran first, as in the package scope.
+    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
+    assert_eq!(
+        baseline.lines().collect::<Vec<_>>(),
+        [
+            "check",
+            "host",
+            "--skip-tier",
+            "web",
+            "--step",
+            "breadth.mutation-diff-fixture",
+            "--log-dir",
+            out.join("baseline").to_str().unwrap(),
+        ]
+    );
     assert!(String::from_utf8_lossy(&output.stdout).contains("==> Mutating mutation-diff-fixture"));
     assert!(String::from_utf8_lossy(&output.stdout).contains("==> Not compiled on this host, left out: unused.rs"));
     let copied = fs::read_to_string(root.path().join("source-path")).unwrap();

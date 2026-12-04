@@ -48,11 +48,11 @@ Package: none. Zone: dev.
    `git ls-files`, prepare vendored native sources, capture the engine
    identity, refuse any package path outside the copy, run cargo-hack,
    then require the lockfile to be a subset of the original.
-2. `mutants <scope>`: plan each package's steps for the host tiers, probe
-   the memory cap, run the steps as the baseline, then `cargo mutants
-   --in-place` in a discarded copy with the baseline-based timeout, the
-   steps' features, the memory cap and host-only exclusions, per package
-   for `diff` and `sweep`; then one probe build for the missed mutants.
+2. `mutants <scope>`: plan the host tiers' steps, probe the memory cap;
+   `package` and `diff` run each package's steps and producers as its
+   baseline before taking the snapshot lock (`render`, `sweep` use
+   cargo-mutants'); then per package `cargo mutants --in-place` in a copy
+   with their environment, features, timeout, memory cap and exclusions.
 3. `profile-run`: spawn the script, sample processes, memory, disk and
    GPU every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the
    target directory, and exit with the script's status.

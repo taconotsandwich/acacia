@@ -161,14 +161,16 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    and excluded using their original spelling, including `..` from `#[path]`
    modules. Every spelling of a compiled file stays in; a `#[cfg]` item
    inside it is still mutated.
-6. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
-   --step <step>... --log-dir <output>/baseline` runs every step from
-   the gate of the package and of each test package planned on this
-   host, with their producers, timed. A red baseline stops the run.
-   cargo-mutants then gets those steps' environment from the plan (not
-   `CARGO_TARGET_DIR`), `--baseline skip` and `--timeout` of five times
-   the baseline, at least 120 s. The other scopes use cargo-mutants' own
-   baseline and `mutants.toml`'s timeout (multiplier 5, at least 120 s).
+6. **Baseline**, `package` and `diff`. `just check <host-tiers>
+   --skip-tier ... --step <step>... --log-dir <output>/baseline` runs
+   every step from the gate of the package and of each test package
+   planned on this host, with their producers, timed; `diff` runs it for
+   each package it mutates, into that package's output folder. A red
+   baseline stops its package and names its step logs. cargo-mutants then
+   gets those steps' environment from the plan (not `CARGO_TARGET_DIR`),
+   `--baseline skip` and `--timeout` of five times the baseline, at least
+   120 s. `render` and `sweep` use cargo-mutants' own baseline and
+   `mutants.toml`'s timeout (multiplier 5, at least 120 s).
 7. **Memory cap and cleanup**, every scope, probed once before any
    baseline. On Linux, each test process cargo-mutants starts (its own
    baseline and every mutant) runs in a transient systemd user scope with
