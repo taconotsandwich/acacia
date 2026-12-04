@@ -172,6 +172,20 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
 }
 
 #[test]
+fn a_zone_that_sets_no_blur_radius_turns_motion_blur_off() {
+    let config = crate::MotionBlurConfig::default();
+    let blur = |radius: f32| {
+        MotionBlurOverride {
+            max_blur_radius: ZoneValue::set(radius),
+            ..MotionBlurOverride::from_base(true, config)
+        }
+        .applied_to(config)
+    };
+    assert_eq!(blur(0.0), None);
+    assert_eq!(blur(0.01).map(|applied| applied.max_blur_radius), Some(0.01));
+}
+
+#[test]
 fn camera_effect_zones_keep_camera_defaults_below_half_weight() {
     let mut world = camera_world(CameraEffects::ALL);
     let p = profile(&world, false);

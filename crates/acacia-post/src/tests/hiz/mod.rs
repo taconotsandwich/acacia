@@ -64,6 +64,13 @@ fn pyramid_buffer_size_single_level() {
 }
 
 #[test]
+fn each_mip_starts_after_every_texel_of_the_mips_before_it() {
+    // An 8x4 pyramid: 8x4, 4x2, 2x1, 1x1, 1x1.
+    let offsets: Vec<u32> = (0..5).map(|level| mip_offset_elements(8, 4, level)).collect();
+    assert_eq!(offsets, [0, 32, 40, 42, 43]);
+}
+
+#[test]
 fn hiz_builds_compute_pass() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();

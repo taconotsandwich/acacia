@@ -79,3 +79,38 @@ fn each_camera_resolves_ssao_against_its_own_history() {
     assert_eq!(ssao_passes(&again), ["ssao", "ssao_temporal", "ssao_blur"]);
     assert_eq!(ssao_passes(&other), ["ssao", "ssao_blur"]);
 }
+
+#[test]
+fn history_of_another_size_is_not_resolved_against() {
+    let mut store = ViewHistoryStore::default();
+    let first = frame_of(&mut store, camera_view(1));
+    first
+        .get_resource::<CurrentViewHistory>()
+        .unwrap()
+        .state()
+        .get_or_default::<SsaoTemporalState>()
+        .seed_history(SIZE.0 / 2, SIZE.1 / 2);
+    store.end_frame(&mut TexturePool::new());
+
+    let again = frame_of(&mut store, camera_view(1));
+
+    assert_eq!(ssao_passes(&again), ["ssao", "ssao_blur"]);
+}
+
+#[test]
+fn a_point_past_any_edge_of_the_previous_view_is_offscreen() {
+    // With an identity view-projection, NDC is the world position.
+    for point in [
+        Vec3::new(-3.0, 0.0, 0.5),
+        Vec3::new(3.0, 0.0, 0.5),
+        Vec3::new(0.0, 3.0, 0.5),
+        Vec3::new(0.0, -3.0, 0.5),
+    ] {
+        let reprojection = reproject_to_prev_uv(point, Mat4::IDENTITY);
+        assert!(!reprojection.behind, "{point:?}");
+        assert!(reprojection.offscreen, "{point:?}");
+    }
+    let inside = reproject_to_prev_uv(Vec3::new(0.5, -0.5, 0.5), Mat4::IDENTITY);
+    assert!(!inside.rejected());
+    assert_eq!(inside.prev_uv, Vec2::new(0.75, 0.75));
+}
