@@ -242,3 +242,37 @@ fn select_decreasing_coverage_gives_increasing_lod() {
         prev_lod = lod;
     }
 }
+
+#[test]
+fn generate_lods_rejects_an_incomplete_triangle_list_before_simplifying() {
+    let mut base = grid_mesh(2);
+    base.indices.pop();
+    assert!(
+        generate_lods(&base, &LodGenConfig::default())
+            .unwrap()
+            .levels
+            .is_empty()
+    );
+}
+
+#[test]
+fn generate_lods_keeps_a_valid_single_triangle_level() {
+    let mut base = dummy_triangle();
+    base.positions = vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 2.0], [0.5, 0.0, 0.5]];
+    base.indices = vec![0, 2, 3, 2, 1, 3, 1, 0, 3];
+    base.bounds = crate::bounds_from_positions(&base.positions);
+    let config = LodGenConfig {
+        target_ratios: vec![0.34],
+        screen_thresholds: vec![0.25],
+        ..Default::default()
+    };
+
+    let group = generate_lods(&base, &config).unwrap();
+
+    assert_eq!(group.levels.len(), 1);
+    let level = &group.levels[0];
+    assert_eq!(level.mesh.indices.len(), 3);
+    assert_eq!(level.mesh.positions.len(), 3);
+    assert_eq!(level.screen_threshold, 0.25);
+    assert_eq!(level.mesh.bounds, base.bounds);
+}
