@@ -78,6 +78,17 @@ pub(super) fn render(
                 ("features".into(), toml::Value::Array(vec!["dotnet".into()])),
             ])),
         );
+        // The worker's main starts process tracing before it serves imports.
+        dependencies.insert(
+            "acacia-process-supervisor".into(),
+            toml::Value::Table(toml::Table::from_iter([
+                (
+                    "path".into(),
+                    crates.join("acacia-process-supervisor").display().to_string().into(),
+                ),
+                ("features".into(), toml::Value::Array(vec!["trace".into()])),
+            ])),
+        );
         manifest.insert(
             "bin".into(),
             toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([
@@ -169,3 +180,7 @@ pub(super) fn script_dependencies(
     }
     Ok(dependencies)
 }
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/image_manifest.rs"]
+mod tests;

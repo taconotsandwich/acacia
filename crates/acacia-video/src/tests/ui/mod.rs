@@ -484,13 +484,13 @@ fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
 #[test]
 fn an_authored_id_keeps_the_playback_when_the_document_is_reordered() {
     let (survived, dom_index) = playback_survives_reorder("reorder-id", "id=\"intro\"");
-    assert_eq!(dom_index, 3, "the reload was supposed to move the element");
+    assert_eq!(dom_index, 4, "the reload was supposed to move the element");
     assert!(survived, "the playback should follow the element, not its index");
 }
 
 #[test]
 fn without_an_authored_id_the_playback_follows_the_index() {
     let (survived, dom_index) = playback_survives_reorder("reorder-noid", "");
-    assert_eq!(dom_index, 3, "the reload was supposed to move the element");
+    assert_eq!(dom_index, 4, "the reload was supposed to move the element");
     assert!(!survived, "a positional surface is rebuilt when its index moves");
 }

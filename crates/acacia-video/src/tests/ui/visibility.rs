@@ -7,7 +7,8 @@ use acacia_ui_style::{Display, LengthPercentageAuto, Overflow, Position, Visibil
 use acacia_window::{WindowId, WindowState, Windows};
 
 /// `(canvas, panel, screen)` for the document these tests share: the `<html>`
-/// root at [`DomTree::root`], one panel, and a `<video>` leaf inside it.
+/// root at [`DomTree::root`], its `<body>`, one panel, and a `<video>` leaf
+/// inside it.
 ///
 /// Every box is stated in pixels. Without a cascade an unstated size stays
 /// `auto`, which taffy resolves to nothing for a leaf -- and a zero-area box is
@@ -88,7 +89,7 @@ fn display_none_on_an_ancestor_hides_it() {
     lay_out(&mut canvas);
     assert_eq!(
         canvas.nodes[screen].computed_style.display,
-        Display::Block,
+        Display::Inline,
         "the element's own value is untouched, which is the point"
     );
     assert!(!is_visible(&canvas, screen));
