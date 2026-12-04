@@ -649,3 +649,7 @@ pub(super) fn graph_texture_view<'a>(
     let handle = res.allocations.texture_handle(resource)?;
     res.textures.view(handle).ok()
 }
+
+#[cfg(test)]
+#[path = "../tests/feature/layer/mod.rs"]
+mod tests;

@@ -28,3 +28,23 @@ fn a_mode_is_never_guessed_from_a_word_no_one_defined() {
         "the authored word is the one the engine spells, not a near miss"
     );
 }
+
+#[test]
+fn a_select_selects_many_only_when_multiple_is_not_false() {
+    assert_eq!(
+        UiSelectionMode::for_element("select", None, Some("")),
+        UiSelectionMode::Multiple
+    );
+    assert_eq!(
+        UiSelectionMode::for_element("select", None, Some("true")),
+        UiSelectionMode::Multiple
+    );
+    assert_eq!(
+        UiSelectionMode::for_element("select", None, Some("false")),
+        UiSelectionMode::Single
+    );
+    assert_eq!(
+        UiSelectionMode::for_element("select", None, None),
+        UiSelectionMode::Single
+    );
+}

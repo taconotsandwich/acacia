@@ -508,3 +508,7 @@ mod ecs_ports {
 
 #[cfg(feature = "ecs")]
 pub use ecs_ports::{UiMotionHost, UiMotionPort, UiPropertyBackend, UiPropertyPort};
+
+#[cfg(test)]
+#[path = "tests/motion/mod.rs"]
+mod tests;

@@ -439,3 +439,58 @@ fn ui_values_project_onto_canonical_acacia_value_shapes() {
         None
     );
 }
+
+#[test]
+fn a_list_projects_every_element_in_its_order() {
+    use acacia_value::Value;
+
+    let mut arena = Vec::new();
+    for id in [42u32, 43, 44] {
+        arena.extend_from_slice(&id.to_le_bytes());
+    }
+    let ids = UiPropertyValue::new(UiPropertyValueData::PropertyIdList(UiSliceRef::new(0, 3)));
+    assert_eq!(
+        ids.to_canonical_value(&arena),
+        Some(Value::List(vec![Value::Id(42), Value::Id(43), Value::Id(44)]))
+    );
+}
+
+#[test]
+fn a_percentage_projects_onto_the_canonical_percentage() {
+    use acacia_value::{Length, Value};
+
+    let half = UiLengthPercentage::percent(50.0);
+    assert_eq!(half.to_value_length(), Some(Length::percent(50.0)));
+    assert_eq!(
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(half)).to_canonical_value(&[]),
+        Some(Value::Length(Length::percent(50.0)))
+    );
+}
+
+#[test]
+fn the_composite_shader_knows_a_blend_mode_by_its_place_in_the_list() {
+    use crate::style::UiBlendMode as B;
+
+    let modes = [
+        B::Normal,
+        B::Multiply,
+        B::Screen,
+        B::Overlay,
+        B::Darken,
+        B::Lighten,
+        B::ColorDodge,
+        B::ColorBurn,
+        B::HardLight,
+        B::SoftLight,
+        B::Difference,
+        B::Exclusion,
+        B::Hue,
+        B::Saturation,
+        B::Color,
+        B::Luminosity,
+        B::PlusLighter,
+    ];
+    for (place, mode) in modes.into_iter().enumerate() {
+        assert_eq!(mode.shader_code(), place as f32, "{mode:?}");
+    }
+}

@@ -60,3 +60,40 @@ fn projected_expansion_rejects_a_key_as_a_boolean_source() {
         CompiledUiDocumentError::InvalidBindingTarget { .. }
     ));
 }
+
+#[test]
+fn a_surface_offers_what_its_tag_and_input_type_hold() {
+    use crate::compiled::CompiledBindingSurface;
+    use CompiledBindingKind::{Number, Text};
+
+    let surface = |tag, input_type| CompiledBindingSurface {
+        tag,
+        input_type,
+        selection_mode: acacia_ui_api::UiSelectionMode::None,
+    };
+    assert_eq!(
+        surface("vector-path", None).kind_of(UiPropertyId::PATH_DATA),
+        Some(Text)
+    );
+    assert_eq!(surface("div", None).kind_of(UiPropertyId::PATH_DATA), None);
+    assert_eq!(surface("input", None).kind_of(UiPropertyId::VALUE), Some(Text));
+    assert_eq!(surface("input", Some("text")).kind_of(UiPropertyId::VALUE), Some(Text));
+    assert_eq!(
+        surface("input", Some("Range")).kind_of(UiPropertyId::VALUE),
+        Some(Number)
+    );
+    assert_eq!(surface("input", Some("Checkbox")).kind_of(UiPropertyId::VALUE), None);
+    assert_eq!(surface("textarea", None).kind_of(UiPropertyId::VALUE), Some(Text));
+}
+
+#[test]
+fn a_binding_attribute_names_the_property_it_binds_and_nothing_else_does() {
+    use crate::compiled::{binding_attribute, bound_property};
+
+    for property in [UiPropertyId::TEXT, UiPropertyId::CHECKED, UiPropertyId::EXPANDED] {
+        let attribute = binding_attribute(property).expect("the property is bindable");
+        assert_eq!(bound_property(attribute), Some(property), "{attribute}");
+    }
+    assert_eq!(bound_property("data-score"), None);
+    assert_eq!(bound_property(""), None);
+}

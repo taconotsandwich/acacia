@@ -90,9 +90,12 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/compiled/`: validation, selectors, conditions, binding
-  targets, and `src/tests/compiled/declaration_shapes.rs` comparing the
-  committed `compiled/declarations.txt` with the stored shapes.
+- `src/tests/compiled/`: validation, tables, selectors, conditions,
+  binding targets, and `src/tests/compiled/declaration_shapes.rs`
+  comparing the committed `compiled/declarations.txt` with the stored
+  shapes.
+- `src/tests/dom/`: building a `DomTree`, `content_matches` and element
+  content.
 - `src/tests/boundary_tests/`: the manifest names no render, GPU,
   window, input or paint crate.
 - `src/tests/authoring/`, `src/tests/css_loader/`, `src/tests/vector/`.

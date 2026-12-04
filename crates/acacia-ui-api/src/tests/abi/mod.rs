@@ -1,8 +1,8 @@
 //! Codec, layout, and validation behaviour of the ABI spine.
 
 use crate::abi::{
-    AbiEnum, AbiError, AbiRecord, AbiType, AbiUnion, UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar,
-    abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
+    ABI_OPTION_RECORD_LIMIT, ABI_OPTION_VALUE_LIMIT, AbiEnum, AbiError, AbiRecord, AbiType, AbiUnion, UiBool, UiBool8,
+    UiExtent, UiReserved32, UiUnitScalar, abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
 };
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiCommandId, UiElementId};
@@ -83,6 +83,13 @@ fn constrained_scalars_reject_values_outside_their_range() {
         Err(AbiError::OutOfRange { .. })
     ));
     assert_eq!(UiUnitScalar::abi_read(&1.0f32.to_le_bytes()), Ok(UiUnitScalar::ONE));
+}
+
+#[test]
+fn an_extent_reads_back_the_size_it_was_given() {
+    assert_eq!(UiExtent::new(2.5).map(UiExtent::get), Some(2.5));
+    assert_eq!(UiExtent::abi_read(&7.0f32.to_le_bytes()).map(UiExtent::get), Ok(7.0));
+    assert_eq!(UiExtent::ZERO.get(), 0.0);
 }
 
 #[test]
@@ -232,6 +239,45 @@ fn every_option_specialization_has_a_zeroed_absent_form() {
     assert!(!UiOptionElementId::none().is_present());
     assert!(!UiOptionValue::none().is_present());
     assert_eq!(UiOptionValue::none().value.kind(), UiValueKind::None);
+}
+
+crate::abi_record! {
+    /// A value exactly as wide as an option may wrap.
+    pub struct WidestOptionValue {
+        pub first: [u8; 16],
+        pub second: [u8; 16],
+        pub third: [u8; 16],
+        pub fourth: [u8; 16],
+    }
+}
+
+crate::abi_option! {
+    /// An option around the widest value an option may wrap.
+    pub struct WidestOption(WidestOptionValue);
+}
+
+#[test]
+fn an_option_around_the_widest_value_it_may_wrap_has_a_zeroed_absent_form() {
+    assert_eq!(
+        <WidestOptionValue as AbiType>::ABI_SIZE as usize,
+        ABI_OPTION_VALUE_LIMIT
+    );
+    assert_eq!(<WidestOption as AbiType>::ABI_SIZE as usize, ABI_OPTION_RECORD_LIMIT);
+
+    let absent = WidestOption::none();
+    assert!(!absent.is_present());
+    assert_eq!(absent.get(), None);
+    assert!(encoded(&absent).iter().all(|byte| *byte == 0));
+
+    let value = WidestOptionValue {
+        first: [1; 16],
+        second: [2; 16],
+        third: [3; 16],
+        fourth: [4; 16],
+    };
+    let present = WidestOption::some(value);
+    assert_eq!(present.get(), Some(value));
+    round_trip(present);
 }
 
 #[test]

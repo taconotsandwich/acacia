@@ -137,3 +137,7 @@ state_properties! {
     /// bytes of the value, and a selection names no class.
     TEXT_SELECTION = 1051, "text-selection", [Range], READ | WRITE;
 }
+
+#[cfg(test)]
+#[path = "tests/property/mod.rs"]
+mod tests;
