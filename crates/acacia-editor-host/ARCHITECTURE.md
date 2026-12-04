@@ -92,12 +92,11 @@ Package: `acacia-editor`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor`, `acacia-editor-protocol`, `acacia-editor-manifest`,
-  `acacia-editor-rs` (`host`), `acacia-editor-shaders`, `acacia-import`,
-  `acacia-project`, `acacia-scripting-build`, `acacia-script-cs`,
-  `acacia-script-manifest`, `acacia-scripting-tools`, `acacia-runtime`,
-  `acacia-render`, `acacia-gpu`, `acacia-ui`, `acacia-ui-mount`,
-  `acacia-window`, `acacia-file-lock`; optional
-  `acacia-editor-test-support` and `acacia-gpu-test-support`.
+  `acacia-editor-rs` (`host`), `acacia-import`, `acacia-project`,
+  `acacia-scripting-build`, `acacia-script-cs`, `acacia-script-manifest`,
+  `acacia-scripting-tools`, `acacia-runtime`, `acacia-render`,
+  `acacia-window`, `acacia-file-lock`; `acacia-gpu` only for its default
+  `submit-validation`; optional `acacia-editor-test-support`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, the package editor
   crates and `acacia-acceptance`.
 

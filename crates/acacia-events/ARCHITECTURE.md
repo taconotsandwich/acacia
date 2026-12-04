@@ -91,7 +91,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Dependencies
 
 - Workspace: `acacia-core`, `acacia-value`; `acacia-ecs` with `ecs`.
-  External: `glam`, `hashbrown`, `serde`, `smallvec`, `uuid`.
+  External: `glam`, `hashbrown`, `serde`, `uuid`.
 - `acacia-ui-api` depends on it, and `dependency_contract` limits that
   crate's first-party closure to `acacia-api-desc`, `acacia-binary`,
   `acacia-core`, `acacia-curve`, `acacia-derive`, `acacia-ecs`, this

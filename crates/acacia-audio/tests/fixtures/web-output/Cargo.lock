@@ -580,7 +580,6 @@ dependencies = [
  "glam",
  "hashbrown",
  "serde",
- "smallvec",
  "uuid",
 ]
 

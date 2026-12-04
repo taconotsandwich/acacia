@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# `animation3d-test-support` turns on acacia-animation3d's `runtime-render`
+# for acacia-acceptance's world-view animation tests; no code names the crate.
+[package.metadata.cargo-machete]
+ignored = ["acacia-animation3d"]
+
 [features]
 runtime = ["dep:acacia-editor-runtime", "dep:acacia-editor-play", "dep:acacia-editor-shaders"]
 test-support = ["runtime", "host", "acacia-editor-runtime/test-support", "dep:acacia-gpu-test-support", "dep:acacia-editor-test-support", "dep:acacia-api-desc", "acacia-editor-host/test-support", "dep:tempfile", "dep:acacia-paths"]
@@ -27,13 +32,13 @@ host = [
 ]
 rendering3d-test-support = ["test-support", "dep:acacia-light3d", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d"]
 rendering2d-test-support = ["test-support", "dep:acacia-render2d", "acacia-editor-test-support/rendering2d-fixtures"]
-ui-test-support = ["test-support", "dep:acacia-ui", "dep:acacia-ui-mount", "dep:acacia-ui-paint", "acacia-editor-test-support/ui-fixtures"]
+ui-test-support = ["test-support", "dep:acacia-ui-mount", "dep:acacia-ui-paint", "acacia-editor-test-support/ui-fixtures"]
 tilemap-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-tilemap", "acacia-tilemap/render", "acacia-editor-test-support/tilemap-fixtures"]
 tilemap3d-test-support = ["test-support", "rendering3d-test-support", "dep:acacia-tilemap", "acacia-tilemap/tilemap3d"]
 terrain2d-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-terrain", "acacia-terrain/render-2d"]
-navigation3d-test-support = ["test-support", "dep:acacia-navigation", "dep:acacia-navigation3d"]
+navigation3d-test-support = ["test-support", "dep:acacia-navigation3d"]
 animation3d-test-support = ["test-support", "dep:acacia-animation3d"]
-environment3d-test-support = ["test-support", "dep:acacia-environment"]
+environment3d-test-support = ["test-support"]
 post-test-support = ["test-support"]
 benchmarks = ["host", "test-support", "acacia-editor-host/benchmarks"]
 
@@ -76,15 +81,12 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures"], optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
-acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
-acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime-render"], optional = true }
-acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime", "runtime-render"], optional = true }
 glam.workspace = true
 tracing.workspace = true
 uuid.workspace = true

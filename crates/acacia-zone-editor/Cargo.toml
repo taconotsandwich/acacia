@@ -4,9 +4,6 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-[package.metadata.cargo-machete]
-ignored = ["acacia-script-rs"]
-
 [features]
 default = []
 host = [
@@ -43,7 +40,6 @@ host = [
 shell = [
     "host",
     "dep:acacia-editor-build",
-    "dep:acacia-editor-host",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
     "dep:linkme",
@@ -54,7 +50,6 @@ runtime = [
     "dep:acacia-binary",
     "dep:acacia-core",
     "dep:acacia-ecs",
-    "dep:acacia-editor-runtime",
     "dep:acacia-inspection",
     "dep:acacia-node",
     "acacia-node/std",
@@ -75,9 +70,7 @@ acacia-binary = { path = "../acacia-binary", default-features = false, optional 
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }
@@ -108,8 +101,6 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
-acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-project = { path = "../acacia-project" }

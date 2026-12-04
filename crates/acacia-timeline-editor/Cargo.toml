@@ -16,7 +16,6 @@ shell = [
     "dep:acacia-editor-theme",
     "dep:acacia-editor-ui",
     "dep:acacia-ui-script",
-    "dep:acacia-ui-style",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-api",
     "dep:acacia-window",
@@ -25,7 +24,6 @@ shell = [
 
 [dependencies]
 acacia-curve = { path = "../acacia-curve", default-features = false }
-acacia-animation3d = { path = "../acacia-animation3d" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
@@ -38,13 +36,11 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-tweening-editor = { path = "../acacia-tweening-editor" }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
-acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-window = { path = "../acacia-window", optional = true }
 glam.workspace = true
 linkme.workspace = true
-serde.workspace = true
 toml_edit.workspace = true
 uuid.workspace = true
 
@@ -63,7 +59,6 @@ acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-script = { path = "../acacia-ui-script" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
-acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 serde_json.workspace = true
 tempfile.workspace = true

@@ -8,7 +8,6 @@ publish = false
 acacia-curve = { path = "../../../../acacia-curve", default-features = false }
 acacia-editor-shaders = { path = "../../../../acacia-editor-shaders", default-features = false }
 acacia-app = { path = "../../../../acacia-app" }
-glam.workspace = true
 acacia-core = { path = "../../../../acacia-core" }
 acacia-ecs = { path = "../../../../acacia-ecs" }
 acacia-loader = { path = "../../../../acacia-loader" }
@@ -50,7 +49,6 @@ acacia-ui-editor = { path = "../../../../acacia-ui-editor", features = ["host"] 
 acacia-rendering-editor = { path = "../../../../acacia-rendering-editor", default-features = false, features = ["host"] }
 acacia-benchmark-support = { path = "../../../../acacia-benchmark-support" }
 acacia-editor-rs = { path = "../../../../acacia-editor-rs", default-features = false, features = ["host"] }
-glam.workspace = true
 acacia-asset = { path = "../../../../acacia-asset", features = ["authoring"] }
 acacia-import = { path = "../../../../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["test-support"] }

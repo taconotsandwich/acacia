@@ -48,7 +48,6 @@ acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-window = { path = "../acacia-window" }
-taffy = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]

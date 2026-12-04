@@ -4,13 +4,17 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# acacia-gpu is named for its default `submit-validation`, which no other
+# dependency turns on in builds such as acacia-editor-cli; no code names it.
+[package.metadata.cargo-machete]
+ignored = ["acacia-gpu"]
+
 [features]
 profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render/profiler-tracy-gpu"]
 import-worker-fixtures = ["acacia-editor/import-worker-fixtures"]
 route-samples = []
 test-support = [
-    "dep:acacia-gpu-test-support",
     "dep:acacia-editor-test-support",
     "acacia-editor-test-support/world-view",
     "acacia-editor/test-support",
@@ -40,11 +44,8 @@ acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-gizmos = { path = "../acacia-gizmos" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
-acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
-acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
@@ -56,18 +57,10 @@ acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
-acacia-shader = { path = "../acacia-shader" }
-# The viewports draw with the editor's shader library, baked for the packages
-# the composing editor build turns on.
-acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false }
-acacia-ui = { path = "../acacia-ui" }
-acacia-ui-style = { path = "../acacia-ui-style" }
-acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-window = { path = "../acacia-window" }
 image.workspace = true
 base64.workspace = true
 glam = { workspace = true }
-pollster.workspace = true
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -90,7 +83,6 @@ acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, fea
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
 # Tests write presentation commands the way managed code writes them.
 acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-window = { path = "../acacia-window" }
 insta = { workspace = true }
 tempfile = { workspace = true }

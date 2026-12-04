@@ -84,8 +84,8 @@ Package: `acacia-audio`. Zone: tooling.
 - `acacia-audio-session-editor` (live link, document sessions, mixer
   catalog), `acacia-audio-mixer-editor` (mixer plans and parameter
   places), `acacia-audio` with `analysis`, `acacia-audio-mixer`,
-  `acacia-audio-mixer-control`, `acacia-audio-codec`, `acacia-inspection`
-  with `remote`, `acacia-zone-editor` (zone query debugger), `acacia-app`,
+  `acacia-audio-mixer-control`, `acacia-inspection` with `remote`,
+  `acacia-zone-editor` (zone query debugger), `acacia-app`,
   `acacia-loader`, `acacia-paths`, `acacia-editor-rs`,
   `acacia-editor-protocol`, `acacia-script-rs`, `serde`, `serde_json`,
   `toml`. `acacia-editor-build` builds the assets.

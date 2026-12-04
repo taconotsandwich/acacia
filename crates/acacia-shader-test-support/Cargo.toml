@@ -5,7 +5,6 @@ edition = "2024"
 publish = false
 
 [dependencies]
-acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }

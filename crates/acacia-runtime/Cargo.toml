@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# The acacia-ui package's generated `acacia-vfx?/ui` feature entry turns on
+# the VFX UI integration through this dependency; no code names the crate.
+[package.metadata.cargo-machete]
+ignored = ["acacia-vfx"]
+
 [lib]
 name = "acacia_runtime"
 
@@ -30,7 +35,6 @@ profiler = [
     "acacia-tween?/profiler",
     "acacia-script-cs?/profiler",
     "acacia-script-rs?/profiler",
-    "dep:acacia-profiler",
     "dep:acacia-inspection",
     "acacia-inspection?/profiler",
 ]
@@ -38,7 +42,6 @@ profiler-gpu = [
     "profiler",
     "acacia-app/profiler-gpu",
     "acacia-render?/profiler-gpu",
-    "acacia-profiler?/profiler-gpu",
     "acacia-inspection?/profiler-gpu",
 ]
 profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
@@ -660,7 +663,6 @@ acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
-acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }

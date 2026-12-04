@@ -17,7 +17,6 @@ acacia-water = ["dep:acacia-water", "dep:acacia-water-shader-aot"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-value = { path = "../acacia-value" }
 acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"], optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
 acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
@@ -34,7 +33,6 @@ acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true
 naga = "=30.0.1"
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 
 [lints]
 workspace = true

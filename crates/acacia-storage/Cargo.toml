@@ -11,7 +11,6 @@ acacia-paths = { path = "../acacia-paths" }
 aes-gcm.workspace = true
 hmac.workspace = true
 sha2.workspace = true
-serde.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
 dirs.workspace = true

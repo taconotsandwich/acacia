@@ -18,7 +18,6 @@ world-view = [
     "dep:acacia-editor-host",
     "dep:acacia-gpu",
     "dep:acacia-loader",
-    "dep:acacia-render",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
     "dep:glam",
@@ -32,7 +31,6 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 glam = { workspace = true, optional = true }

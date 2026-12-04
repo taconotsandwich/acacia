@@ -68,11 +68,11 @@ Package: `acacia-timeline`. Zone: tooling.
 
 - `acacia-tweening-editor`, `acacia-editor`, `acacia-editor-protocol`,
   `acacia-import`, `acacia-node` and `acacia-binary` (`authoring`),
-  `acacia-animation3d`, `acacia-curve`, `acacia-ui-controls`,
-  `acacia-core`, `toml_edit`, `linkme`.
+  `acacia-curve`, `acacia-ui-controls`, `acacia-core`, `toml_edit`,
+  `linkme`.
 - `shell` adds `acacia-editor-host`, `acacia-editor-theme`,
   `acacia-editor-ui`, `acacia-ui-script`, `acacia-ui-mount`,
-  `acacia-ui-style`, `acacia-ui-api`, `acacia-window`, and turns on
+  `acacia-ui-api`, `acacia-window`, and turns on
   `acacia-tweening-editor/host`.
 - Dependents: `acacia-editor-app` (with `shell`), `acacia-editor-cli`,
   `acacia-audio-media-editor` (registers its audio track),

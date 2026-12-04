@@ -13,7 +13,6 @@ shell = [
     "dep:acacia-app",
     "dep:acacia-audio",
     "acacia-audio/analysis",
-    "dep:acacia-audio-codec",
     "dep:acacia-audio-mixer",
     "dep:acacia-audio-mixer-control",
     "dep:acacia-audio-mixer-editor",
@@ -39,7 +38,6 @@ benchmarks = ["shell"]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app", features = ["authoring"], optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
-acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control", optional = true }
 acacia-audio-mixer-editor = { path = "../acacia-audio-mixer-editor", default-features = false, optional = true }

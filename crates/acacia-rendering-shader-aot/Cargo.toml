@@ -15,7 +15,6 @@ acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-shader-groups = { path = "../acacia-shader-groups" }
 acacia-value = { path = "../acacia-value" }
 naga = "=30.0.1"
-serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 

@@ -11,9 +11,7 @@ shader-authoring = ["acacia-shader/authoring"]
 ui-authoring = ["dep:acacia-ui-api"]
 ui = [
     "dep:acacia-ui-api",
-    "dep:acacia-ui-core",
     "dep:acacia-ui-mount",
-    "dep:acacia-ui-paint",
     "dep:acacia-window",
 ]
 
@@ -34,9 +32,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
-acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
-acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 glam = { workspace = true }
 serde = { workspace = true }

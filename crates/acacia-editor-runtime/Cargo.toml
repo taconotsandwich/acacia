@@ -25,7 +25,6 @@ project-tests = ["test-support", "native-play", "dep:acacia-test", "dep:acacia-t
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
 
 [dependencies]
-acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
@@ -42,12 +41,10 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-inspection = { path = "../acacia-inspection", features = ["profiler-gpu"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
-acacia-render = { path = "../acacia-render", features = ["authoring", "profiler-gpu"] }
 # `scripting` is the C# managed host the backend calls unconditionally
 # (`managed_play_is_loaded`, `setup_managed_play`, ...). It is named explicitly -
 # rather than relying on another workspace member unifying the default-on
@@ -85,10 +82,8 @@ acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-script-fields = { path = "../acacia-script-fields", features = ["managed"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
-acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }
 image = { workspace = true }
-serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 tracing.workspace = true
