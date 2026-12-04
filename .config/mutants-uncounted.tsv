@@ -11,6 +11,7 @@
 #               it cannot inject, an editor host, a guard no dependency
 #               reaches, or a known bug
 #   device      only tests that need a GPU or an audio device reach it
+acacia-gpu-test-support	crates/acacia-gpu-test-support/src/lib.rs:176:5: replace report_gpu_facts with ()	device	prints the GPU evidence line to stderr; reaching it needs a real GpuDevice
 acacia-process-supervisor	crates/acacia-process-supervisor/src/command.rs:180:38: replace match guard Instant::now() < grace && interrupted(deadline, should_cancel).is_none() with false in run_captured	production	Distinguishing the descendant exit grace requires controlling its exit within the uninjectable wall-clock deadline after the root exits.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:313:48: replace && with || in abort_prepared_child	production	After successful root reap, distinguishing the skipped containment check requires a prepared group surviving termination; concrete OS calls expose no failure-injection seam.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:355:26: replace match guard Instant::now() < deadline with true in bounded_reap	production	Reaching the abort deadline requires a child that remains alive after termination; neither the concrete child nor Instant::now can be injected.
