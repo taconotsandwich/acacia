@@ -158,3 +158,7 @@ impl FormAudioPanel for VoiceRackPanel {
         self.command(host.document, id)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/voice_rack_panel.rs"]
+mod tests;

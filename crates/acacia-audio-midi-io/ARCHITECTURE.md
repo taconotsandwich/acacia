@@ -98,6 +98,8 @@ seek and looping.
   `TestHost` in `src/tests/support/host.rs`; the memory modules
   (`input_memory`, `output_memory`, `schedule_memory`) count
   allocations with `acacia_benchmark_support::ThreadCountingAllocator`.
+  The input tests build a `MidiInput` around a queue with no backend
+  connection, so its handle is checked without a MIDI device.
   `native_virtual_ports_round_trip_input_and_scheduled_output` is
   ignored: it needs a CoreMIDI or ALSA sequencer service.
 - Steps: `breadth.acacia-audio-midi-io.full`, and the

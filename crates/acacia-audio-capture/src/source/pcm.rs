@@ -25,3 +25,7 @@ pub(super) fn prepare(
         })
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/source_pcm.rs"]
+mod tests;

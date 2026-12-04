@@ -127,6 +127,10 @@ Each page's document sits under `editor-assets/mixer/`, embedded with
 - `src/tests/mixer.rs` and `src/tests/mixer/`: plans with no editor, plus
   console, HDR and snapshot tests against a real headless mixer, with
   scripted `MixSource` and `OutputHost` doubles.
+- The `src/tests/mixer/*_panel.rs` files attach to their panel modules:
+  what a page makes of typed fields and fader actions, and what it sends a
+  scripted `MixSource`, with no editor. What needs a `PanelHost` or an
+  `EditorGui` runs only in the workspace editor's tests below.
 - The window and pages run end to end in
   `crates/acacia-audio-workspace-editor/tests/integration/audio/audio_mixer/`.
 - Steps: `breadth.acacia-audio-mixer-editor`,

@@ -406,3 +406,7 @@ impl RecordedPreparedVoice {
         Ok(voice)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/transition_voice_parts.rs"]
+mod tests;

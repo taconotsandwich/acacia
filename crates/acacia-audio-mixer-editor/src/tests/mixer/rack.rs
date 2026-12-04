@@ -4,7 +4,7 @@
 
 use acacia_audio::{
     AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection, DspEffectConfig,
-    DspEffectKind, DspParam, DspParamKind,
+    DspEffectKind, DspParam, DspParamKind, DspValue,
 };
 use acacia_audio_mixer::{processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind};
 
@@ -12,8 +12,8 @@ use super::console::Game;
 use crate::mixer::console::MixSource;
 use crate::mixer::live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
 use crate::mixer::rack::{
-    ParamPlace, bus_chain, descriptors_text, effect_kinds, kinds_text, param_place, plan_add_effect, plan_move_effect,
-    plan_remove_effect, plan_set_parameter,
+    ParamPlace, bus_chain, descriptors_text, effect_kinds, kinds_text, param_place, parameter_value, plan_add_effect,
+    plan_move_effect, plan_remove_effect, plan_set_parameter,
 };
 use crate::mixer::voice_rack::{
     voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove, voice_set_bypass,
@@ -350,6 +350,15 @@ fn a_value_out_of_range_never_goes_to_the_game() {
     let unknown = rack.set_parameter(&game, &mix(&game), "nope", 0.0).unwrap_err();
     assert!(unknown.contains("Gain has no parameter"), "{unknown}");
     assert_eq!(game.sent.get(), sent);
+}
+
+#[test]
+fn a_whole_number_parameter_takes_only_whole_numbers_in_its_range() {
+    let steps = DspParam::integer("steps", 0, 4, 1);
+    assert_eq!(parameter_value(&steps, 3.0), Ok(DspValue::Integer(3)));
+    let fraction = parameter_value(&steps, 2.5).unwrap_err();
+    assert!(fraction.contains("steps runs from 0 to 4, and 2.5"), "{fraction}");
+    assert!(parameter_value(&steps, 5.0).is_err());
 }
 
 #[test]

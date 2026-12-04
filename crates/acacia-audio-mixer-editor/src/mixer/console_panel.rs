@@ -310,3 +310,7 @@ impl Drop for ConsolePanel {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/console_panel.rs"]
+mod tests;

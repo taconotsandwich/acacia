@@ -38,3 +38,36 @@ fn spatial_rate_change_budget_refusal_preserves_live_renderer_and_format() {
     assert_eq!(engine.output_sample_rate, next_rate);
     assert!(engine.spatial_voices[0].voice.is_none());
 }
+
+#[test]
+fn a_spatial_voice_restores_only_unit_listener_directions() {
+    let memory = AudioMemory::default();
+    let config = AudioConfig {
+        physical_voices: 1,
+        virtual_voices: 4,
+        spatializer: Spatializer::Panning,
+        ..Default::default()
+    };
+    let mut engine = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    engine.spatial_voices[0].bind(VoiceId(17));
+    let captured =
+        serde_json::to_vec(&BorrowedSpatialVoice::capture(&engine.spatial_voices[0], config.sample_rate).unwrap())
+            .unwrap();
+    let restore = |direction: glam::Vec3| {
+        let mut recorded: super::RecordedSpatialVoice = serde_json::from_slice(&captured).unwrap();
+        for listener in &mut recorded.listeners {
+            listener.direction = glam::Vec3::Z;
+        }
+        recorded.listeners[0].direction = direction;
+        recorded.prepare(Spatializer::Panning, config.sample_rate, &memory)
+    };
+    let tilted = glam::Vec3::new(0.6, 0.0, 0.8);
+    assert_eq!(restore(tilted).unwrap().listeners[0].direction, tilted);
+    for direction in [
+        glam::Vec3::new(0.0, 0.0, 2.0),
+        glam::Vec3::new(0.0, 0.5, 0.0),
+        glam::Vec3::NAN,
+    ] {
+        assert!(restore(direction).is_err(), "{direction}");
+    }
+}

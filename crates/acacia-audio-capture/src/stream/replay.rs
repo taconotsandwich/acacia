@@ -158,6 +158,9 @@ impl StreamReplayRegistry {
 #[cfg(test)]
 #[path = "../tests/stream_replay_memory.rs"]
 mod memory_tests;
+#[cfg(test)]
+#[path = "../tests/stream_observations.rs"]
+mod observation_tests;
 
 fn register_voice(
     voice: &crate::RecordedPreparedVoice,

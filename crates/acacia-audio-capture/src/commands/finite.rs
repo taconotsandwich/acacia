@@ -145,3 +145,7 @@ impl ser::SerializeMap for Finite {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/command_finite.rs"]
+mod tests;

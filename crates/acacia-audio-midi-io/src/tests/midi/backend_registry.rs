@@ -49,3 +49,19 @@ fn receiver_registry_admits_before_allocating_and_releases_removed_sessions() {
     assert_eq!(other.usage(None).reserved_bytes, 0);
     assert_eq!(released.load(Ordering::Relaxed), 4);
 }
+
+/// Entries form a linked list. Dropping a list far longer than any thread's
+/// stack can recurse through must still release every entry.
+#[test]
+fn dropping_a_long_registry_releases_every_entry_one_at_a_time() {
+    const ENTRIES: u64 = 1_000_000;
+    let memory = AudioMemory::default();
+    let released = Arc::new(AtomicUsize::new(0));
+    let mut registry = Registry::default();
+    for id in 0..ENTRIES {
+        registry.insert(&memory, id, Receiver(released.clone(), 0)).unwrap();
+    }
+    drop(registry);
+    assert_eq!(released.load(Ordering::Relaxed), ENTRIES as usize);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
