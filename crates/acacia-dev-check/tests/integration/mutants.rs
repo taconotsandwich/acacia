@@ -158,7 +158,18 @@ esac
 "#,
     )
     .unwrap();
-    for name in ["cargo", "cargo-mutants", "just"] {
+    fs::write(
+        bin.join("systemd-run"),
+        r#"#!/bin/sh
+printf '%s\n' "$@" > "$MUTATION_CALLER/scope-args"
+if [ -f "$MUTATION_CALLER/no-scope" ]; then
+    echo 'Failed to connect to bus: No medium found' >&2
+    exit 1
+fi
+"#,
+    )
+    .unwrap();
+    for name in ["cargo", "cargo-mutants", "just", "systemd-run"] {
         fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o755)).unwrap();
     }
     let mut paths = vec![bin];
@@ -175,6 +186,27 @@ esac
         .args(args)
         .output()
         .unwrap()
+}
+
+/// The arguments that start each test process in a capped systemd scope: on
+/// Linux, where the fake `systemd-run` makes one, for the host rustc names.
+fn scope_runner() -> Vec<String> {
+    if !cfg!(target_os = "linux") {
+        return Vec::new();
+    }
+    let version = Command::new("rustc").arg("-vV").output().unwrap();
+    let version = String::from_utf8(version.stdout).unwrap();
+    let host = version.lines().find_map(|line| line.strip_prefix("host: ")).unwrap();
+    vec![
+        "--cargo-test-arg=--config".to_string(),
+        format!(
+            concat!(
+                r#"--cargo-test-arg=target.{}.runner=["systemd-run","--user","--scope","--quiet","--collect","#,
+                r#""-p","MemoryMax=8G","-p","MemorySwapMax=0","--"]"#
+            ),
+            host
+        ),
+    ]
 }
 
 #[track_caller]
@@ -208,23 +240,21 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
         .canonicalize()
         .unwrap()
         .join("target/mutants/diff/mutation-diff-fixture");
-    assert_eq!(
-        args.lines().collect::<Vec<_>>(),
-        [
-            "--in-place",
-            "--config",
-            "mutants.toml",
-            "--output",
-            out.to_str().unwrap(),
-            "--in-diff",
-            &diff_path,
-            "--package",
-            "mutation-diff-fixture",
-            "--no-default-features",
-            "--exclude",
-            "unused.rs",
-        ]
-    );
+    let mut expected = vec![
+        "--in-place".to_string(),
+        "--config".to_string(),
+        "mutants.toml".to_string(),
+        "--output".to_string(),
+        out.to_str().unwrap().to_string(),
+        "--in-diff".to_string(),
+        diff_path.clone(),
+        "--package".to_string(),
+        "mutation-diff-fixture".to_string(),
+        "--no-default-features".to_string(),
+    ];
+    expected.extend(scope_runner());
+    expected.extend(["--exclude".to_string(), "unused.rs".to_string()]);
+    assert_eq!(args.lines().collect::<Vec<_>>(), expected);
     assert!(String::from_utf8_lossy(&output.stdout).contains("==> Mutating mutation-diff-fixture"));
     assert!(String::from_utf8_lossy(&output.stdout).contains("==> Not compiled on this host, left out: unused.rs"));
     let copied = fs::read_to_string(root.path().join("source-path")).unwrap();
@@ -374,31 +404,31 @@ fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
         .unwrap()
         .join("target/mutants/mutation-diff-fixture-0-of-8");
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
-    assert_eq!(
-        args.lines().collect::<Vec<_>>(),
-        [
-            "--in-place",
-            "--config",
-            "mutants.toml",
-            "--output",
-            out.to_str().unwrap(),
-            "--package",
-            "mutation-diff-fixture",
-            "--test-package",
-            "mutation-diff-fixture",
-            "--no-default-features",
-            "--shard",
-            "0/8",
-            "--sharding",
-            "round-robin",
-            "--baseline",
-            "skip",
-            "--timeout",
-            "120",
-            "--exclude",
-            "unused.rs",
-        ]
-    );
+    let mut expected: Vec<String> = [
+        "--in-place",
+        "--config",
+        "mutants.toml",
+        "--output",
+        out.to_str().unwrap(),
+        "--package",
+        "mutation-diff-fixture",
+        "--test-package",
+        "mutation-diff-fixture",
+        "--no-default-features",
+        "--shard",
+        "0/8",
+        "--sharding",
+        "round-robin",
+        "--baseline",
+        "skip",
+        "--timeout",
+        "120",
+    ]
+    .map(str::to_string)
+    .into();
+    expected.extend(scope_runner());
+    expected.extend(["--exclude".to_string(), "unused.rs".to_string()]);
+    assert_eq!(args.lines().collect::<Vec<_>>(), expected);
     let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
     assert_eq!(
         baseline.lines().collect::<Vec<_>>(),
@@ -413,6 +443,97 @@ fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
             out.join("baseline").to_str().unwrap(),
         ]
     );
+}
+
+const SCOPE: [&str; 8] = [
+    "--user",
+    "--scope",
+    "--quiet",
+    "--collect",
+    "-p",
+    "MemoryMax=8G",
+    "-p",
+    "MemorySwapMax=0",
+];
+
+#[test]
+fn each_test_process_runs_in_a_capped_scope_probed_once_before_the_baseline() {
+    for scope in [&["package", "mutation-diff-fixture"][..], &["sweep"]] {
+        let root = repository();
+        let output = fake_cargo_run(root.path(), scope);
+        assert_failed_with(scope[0], &output, "cargo mutants failed");
+        let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if cfg!(target_os = "linux") {
+            let runner = scope_runner();
+            assert!(
+                args.lines()
+                    .collect::<Vec<_>>()
+                    .windows(runner.len())
+                    .any(|window| window == runner),
+                "{args}"
+            );
+            let probe = fs::read_to_string(root.path().join("scope-args")).unwrap();
+            let mut expected = SCOPE.to_vec();
+            expected.extend(["--", "true"]);
+            assert_eq!(probe.lines().collect::<Vec<_>>(), expected);
+            assert!(
+                stdout.contains(&format!(
+                    "==> Each test process runs in a systemd user scope: {}\n",
+                    SCOPE.join(" ")
+                )),
+                "{stdout}"
+            );
+        } else {
+            assert!(!root.path().join("scope-args").exists());
+            assert!(!args.contains("systemd-run"), "{args}");
+            assert!(!stdout.contains("systemd"), "{stdout}");
+        }
+    }
+}
+
+#[test]
+fn without_a_scope_a_run_is_bounded_by_its_cgroup_or_stops_before_its_baseline() {
+    let root = repository();
+    fs::write(root.path().join("no-scope"), "").unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    if !cfg!(target_os = "linux") {
+        assert!(!root.path().join("scope-args").exists());
+        assert!(!stdout.contains("systemd"), "{stdout}");
+        return;
+    }
+    assert!(root.path().join("scope-args").is_file(), "no scope was probed");
+    // The limit of the cgroup this test, and so the run it starts, is in.
+    let limit = fs::read_to_string("/sys/fs/cgroup/memory.max")
+        .ok()
+        .and_then(|limit| limit.trim().parse::<u64>().ok());
+    match limit {
+        Some(bytes) => {
+            assert_failed_with("bounded by its cgroup", &output, "cargo mutants failed");
+            assert!(
+                stdout.contains(&format!(
+                    "==> No systemd user scope for test processes; this run is bounded by its cgroup's memory \
+                     limit, {} MiB\n",
+                    bytes / 1_048_576
+                )),
+                "{stdout}"
+            );
+            let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+            assert!(!args.contains("systemd-run"), "{args}");
+        }
+        None => {
+            assert_failed_with(
+                "unbounded",
+                &output,
+                "cannot bound the memory of mutation test processes: `systemd-run --user --scope --quiet --collect \
+                 -p MemoryMax=8G -p MemorySwapMax=0` failed (Failed to connect to bus: No medium found), and \
+                 /sys/fs/cgroup/memory.max sets no limit",
+            );
+            assert!(!root.path().join("check-args").exists(), "the baseline ran unbounded");
+            assert!(!root.path().join("mutants-args").exists());
+        }
+    }
 }
 
 #[test]

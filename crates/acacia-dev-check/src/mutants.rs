@@ -15,6 +15,7 @@ mod features;
 mod gate;
 mod host_files;
 mod ledger;
+mod memory;
 mod scratch;
 
 use scratch::Scratch;
@@ -204,6 +205,7 @@ fn run_package(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry])
     let equivalent = equivalent_mutants(root, ledger, &packages)?;
     let step_ids = gate.package_steps(package, &options.test_package);
     let environment = gate.selected_environment(root, &step_ids)?;
+    let memory = memory::arguments(root)?;
     let baseline = gate.baseline(root, &step_ids, &output.join("baseline"))?;
     // cargo-mutants runs the test packages' tests in place of the package's
     // own, so their cargo commands select only the test packages.
@@ -225,6 +227,7 @@ fn run_package(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry])
             shard: options.shard.as_deref(),
             baseline: Some(baseline),
             environment: &environment,
+            memory: &memory,
             equivalent: &equivalent,
             none: None,
         },
@@ -237,7 +240,8 @@ fn run_render(root: &Path, options: &MutationOptions) -> Result<(), String> {
     gate.require_package("acacia-render")?;
     let output = root.join("target/mutants");
     require_mutants()?;
-    run_mutants(root, &output)?;
+    let memory = memory::arguments(root)?;
+    run_mutants(root, &output, &memory)?;
     gate::print_summary(&output)?;
     enforce_mutation_score(&output)
 }
@@ -282,6 +286,7 @@ fn run_each(
     scope: &EachScope<'_>,
 ) -> Result<(), String> {
     let equivalent = equivalent_mutants(root, ledger, packages)?;
+    let memory = memory::arguments(root)?;
     let scratch = Scratch::prepare(root)?;
     let mut tested = false;
     let mut failures = Vec::new();
@@ -302,6 +307,7 @@ fn run_each(
             shard: None,
             baseline: None,
             environment: &BTreeMap::new(),
+            memory: &memory,
             equivalent: &equivalent,
             none: Some(scope.none),
         };
@@ -334,6 +340,8 @@ struct ScopeRun<'a> {
     shard: Option<&'a str>,
     baseline: Option<Duration>,
     environment: &'a BTreeMap<String, String>,
+    /// The cargo-mutants arguments that bound the test processes' memory.
+    memory: &'a [String],
     equivalent: &'a [&'a ledger::Entry],
     /// What a scope that holds no mutant prints, and then passes. Without
     /// it, a scope that finds none tests nothing, and fails.
@@ -377,6 +385,7 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
         command.arg("--baseline").arg("skip");
         command.arg("--timeout").arg(gate::timeout(baseline).to_string());
     }
+    command.args(run.memory);
     for path in excluded {
         println!("==> Not compiled on this host, left out: {path}");
         command.arg("--exclude").arg(path);
@@ -419,7 +428,7 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
     Ok(true)
 }
 
-fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
+fn run_mutants(root: &Path, output: &Path, memory: &[String]) -> Result<(), String> {
     let scratch = Scratch::prepare(root)?;
     let mut command = cargo_subcommand_command("mutants");
     configure_mutants(&mut command, &scratch, output)?;
@@ -433,6 +442,7 @@ fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
             "crates/acacia-render/src/config/registry.rs",
             "--no-shuffle",
         ])
+        .args(memory)
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
     if completed(status) {
