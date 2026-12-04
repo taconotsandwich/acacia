@@ -1,5 +1,7 @@
 //! Immutable tween definitions and shared native playback for Rust and C#.
 
+#![forbid(unsafe_code)]
+
 // Instrumentation is opt-in and excluded from ordinary runtime builds.
 #[cfg(feature = "measurement")]
 #[doc(hidden)]

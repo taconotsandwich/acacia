@@ -1,6 +1,8 @@
 //! Internal building block of `acacia-audio`; not a stable API.
 //! Games use the `acacia-audio` facade.
 
+#![forbid(unsafe_code)]
+
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

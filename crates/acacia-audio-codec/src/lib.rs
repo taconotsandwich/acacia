@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod stream;
 
 pub use stream::buffers::StreamBufferOptionsInternal;

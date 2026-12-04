@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

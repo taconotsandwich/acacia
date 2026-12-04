@@ -326,7 +326,7 @@
 //! The crate's `tests/fixtures/effects` directory holds example effects; its
 //! tests decode each one and validate it on the targets it names.
 
-#![deny(unsafe_code)]
+#![forbid(unsafe_code)]
 #[cfg(test)]
 #[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;

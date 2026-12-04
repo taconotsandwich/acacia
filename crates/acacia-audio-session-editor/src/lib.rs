@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod mailbox;
 pub use mailbox::Mailbox;
 

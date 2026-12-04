@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "host")]
 mod inspector;
 #[cfg(feature = "runtime")]

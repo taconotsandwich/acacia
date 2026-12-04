@@ -3,6 +3,8 @@
 //! and previews a tween in the scene, registering each with the editor
 //! rather than the editor knowing tweens.
 
+#![forbid(unsafe_code)]
+
 pub mod project;
 pub mod session;
 pub mod tween_preview;

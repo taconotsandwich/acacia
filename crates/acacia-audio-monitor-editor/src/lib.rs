@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "shell")]
 pub mod live;
 #[cfg(feature = "shell")]

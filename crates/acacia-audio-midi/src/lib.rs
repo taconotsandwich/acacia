@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod bank;
 pub mod message;
 pub mod sampler;

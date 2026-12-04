@@ -1,6 +1,8 @@
 //! Internal building block of `acacia-audio`; not a stable API.
 //! Games use the `acacia-audio` facade.
 
+#![forbid(unsafe_code)]
+
 pub mod ambisonic;
 pub mod geometry;
 pub mod reverb_inspect;

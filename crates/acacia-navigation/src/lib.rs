@@ -3,6 +3,8 @@
 //! and funnel smoothing, local avoidance, and the runtime installer and
 //! schedule names the 2D and 3D runtimes order against.
 
+#![forbid(unsafe_code)]
+
 pub mod agent;
 pub mod agent_type;
 pub mod area;

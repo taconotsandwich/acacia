@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod analyzer;
 pub mod analyzer_recording;
 pub mod decision;

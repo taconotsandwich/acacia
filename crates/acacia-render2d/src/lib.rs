@@ -13,6 +13,8 @@
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
 //! - [`RenderPlugin2D`] — owns [`SpritesFeature`], the single painter-ordered 2D pass
 
+#![forbid(unsafe_code)]
+
 pub mod atlas_loader;
 #[cfg(feature = "render")]
 pub mod atlas_upload;
