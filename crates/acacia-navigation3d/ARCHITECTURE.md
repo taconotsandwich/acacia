@@ -130,10 +130,10 @@ Package: `acacia-navigation3d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` covers bake, BVH, clusters, components, events, navmesh,
-  node descriptors, obstacles, pathfinding, resources, serialization,
-  systems, tiles and tile streaming.
-- `tests/integration/` runs bakes, carving, hierarchical and async
-  pathfinding, agents, avoidance, off-mesh links, tiles and streaming,
+  node descriptors, obstacles, pathfinding, queries, resources,
+  serialization, systems, tiles and tile streaming.
+- `tests/integration/` runs bakes and rebakes, carving, hierarchical and
+  async pathfinding, agents, avoidance, off-mesh links, tiles, streaming,
   the binary format, and stress and property tests. The symmetric RVO
   square is an `insta` snapshot under `tests/integration/snapshots/`.
 - `benches/navigation_hot_paths.rs` times avoidance, pathfinding, bakes,

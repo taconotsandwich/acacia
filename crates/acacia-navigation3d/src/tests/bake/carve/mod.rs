@@ -192,6 +192,25 @@ fn carve_repairs_neighbor_indices() {
 }
 
 #[test]
+fn an_obstacle_carves_floors_within_the_clearance_tolerance_of_its_height() {
+    // The floor sits at y = 0. The tolerance reaches past both ends of the
+    // obstacle's height range.
+    let base = flat_quad_grid(5);
+    let carves = |y_min: f32, y_max: f32| {
+        let obstacle = ObstacleVolume {
+            footprint_xz: unit_square_at(2.5, 2.5, 0.5),
+            y_min,
+            y_max,
+        };
+        carve_navmesh(&base, &[obstacle], 6).polygons().len() != base.polygons().len()
+    };
+    assert!(carves(0.5, 2.0), "an obstacle 0.5 m above the floor carves it");
+    assert!(!carves(1.5, 3.0), "an obstacle 1.5 m above the floor leaves it");
+    assert!(carves(-2.0, -0.5), "a floor 0.5 m above an obstacle's top is carved");
+    assert!(!carves(-3.0, -1.5), "a floor 1.5 m above an obstacle's top is kept");
+}
+
+#[test]
 fn carve_far_away_obstacle_keeps_all_polygons() {
     let base = flat_quad_grid(3);
     let obstacle = unit_square_at(100.0, 100.0, 1.0);

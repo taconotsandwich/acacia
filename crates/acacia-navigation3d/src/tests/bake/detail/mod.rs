@@ -70,3 +70,41 @@ fn detail_mesh_for_flat_polygon_has_no_extra_verts() {
     // The detail triangle list should still cover the polygon.
     assert!(!detail.detail_triangles.is_empty());
 }
+
+#[test]
+fn a_raised_sample_fans_the_polygon_from_its_centroid() {
+    let polymesh = flat_polygon();
+    let mut hf = flat_heightfield();
+    // Raise the floor of column (2, 2) to y = 2.0, past the 0.5 error.
+    hf.spans[2 * 4 + 2][0].smax = 10;
+    let settings = NavMeshBakeSettings3D {
+        detail_sample_distance: 1.0,
+        detail_sample_max_error: 0.5,
+        ..Default::default()
+    };
+
+    let detail = build_detail_mesh(&polymesh, &hf, &settings);
+
+    let mut expected_vertices = polymesh.vertices.clone();
+    expected_vertices.push(Vec3::new(2.0, 2.0, 2.0));
+    expected_vertices.push(Vec3::new(2.0, 0.0, 2.0));
+    assert_eq!(detail.detail_vertices, expected_vertices);
+    // The centroid (vertex 5) fans every corner edge, closing back to 0.
+    assert_eq!(
+        detail.detail_triangles[..4],
+        [[5, 0, 1, 0], [5, 1, 2, 0], [5, 2, 3, 0], [5, 3, 0, 0]]
+    );
+}
+
+#[test]
+fn plane_height_follows_a_polygon_that_does_not_start_at_the_origin() {
+    // The plane rises 0.5 per metre along z and passes through y = 1 at z = 2.
+    let verts = [
+        Vec3::new(0.0, 1.0, 2.0),
+        Vec3::new(4.0, 1.0, 2.0),
+        Vec3::new(4.0, 3.0, 6.0),
+    ];
+
+    assert!((sample_polygon_plane_y(&verts, 1.0, 4.0) - 2.0).abs() < 1e-5);
+    assert!((sample_polygon_plane_y(&verts, 3.0, 2.0) - 1.0).abs() < 1e-5);
+}

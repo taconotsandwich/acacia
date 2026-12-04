@@ -17,11 +17,12 @@
 
 use acacia_core::Aabb3D;
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation3d::NavMeshPolygon3D;
+use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::ObstacleShape3D;
 use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, rebake_region};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
+use acacia_navigation3d::{NavBvh, NavMesh3D, NavMeshPolygon3D};
 use glam::{Quat, Vec3};
 use std::sync::Arc;
 
@@ -275,6 +276,67 @@ fn rebake_result_anav_round_trip() {
     assert_eq!(restored.polygons().len(), after.polygons().len());
     assert_eq!(restored.vertices().len(), after.vertices().len());
     assert_eq!(restored.cluster_count(), after.cluster_count());
+}
+
+/// A navmesh holding one hand-made rectangle at `y = 0` spanning `min` to
+/// `max` in XZ. A rebake over a 20 m floor shows whether the rectangle was
+/// kept, clipped or dropped.
+fn marker_mesh(min: (f32, f32), max: (f32, f32)) -> NavMesh3D {
+    let vertices = vec![
+        Vec3::new(min.0, 0.0, min.1),
+        Vec3::new(max.0, 0.0, min.1),
+        Vec3::new(max.0, 0.0, max.1),
+        Vec3::new(min.0, 0.0, max.1),
+    ];
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
+    vertex_indices[..4].copy_from_slice(&[0, 1, 2, 3]);
+    let polygons = vec![NavMeshPolygon3D {
+        vertex_indices,
+        vertex_count: 4,
+        area: AREA_WALKABLE,
+        ..Default::default()
+    }];
+    let bvh = NavBvh::build(&polygons, &vertices);
+    let mut mesh = NavMesh3D::new(0);
+    mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE], bvh);
+    mesh
+}
+
+fn rebake_marker_over_floor(marker: &NavMesh3D, dirty: Aabb3D) -> NavMesh3D {
+    let mut builder = NavMeshBuilder3D::new();
+    builder.add_surface(quad_surface(Vec3::ZERO, 20.0));
+    rebake_region(&builder, &AgentType::default(), &small_grid_settings(), marker, dirty).expect("rebake")
+}
+
+#[test]
+fn rebake_keeps_a_polygon_beside_the_dirty_region_verbatim() {
+    let marker = marker_mesh((1.25, 3.75), (2.75, 5.25));
+    let dirty = Aabb3D::from_min_max(Vec3::new(12.0, -1.0, -1.0), Vec3::new(16.0, 1.0, 21.0));
+
+    let after = rebake_marker_over_floor(&marker, dirty);
+
+    let kept = after.polygons().iter().any(|poly| {
+        poly.vertex_indices[..poly.vertex_count as usize]
+            .iter()
+            .map(|&index| after.vertices()[index as usize])
+            .eq(marker.vertices().iter().copied())
+    });
+    assert!(kept, "the marker 9 m left of the dirty region must stay as it was");
+}
+
+#[test]
+fn rebake_keeps_the_part_of_a_straddling_polygon_outside_the_dirty_region() {
+    // The marker reaches from z = 2 into the dirty region, which starts at z = 4.
+    let marker = marker_mesh((13.0, 2.0), (15.0, 6.0));
+    let dirty = Aabb3D::from_min_max(Vec3::new(12.0, -1.0, 4.0), Vec3::new(16.0, 1.0, 21.0));
+
+    let after = rebake_marker_over_floor(&marker, dirty);
+
+    let probe = Vec3::new(14.0, 0.0, 3.0);
+    let hit = NavMeshQuery3D::new(Arc::new(after))
+        .sample_position(probe, 0.1)
+        .expect("the marker's part below z = 4 survives");
+    assert!((hit.position - probe).length() < 1e-4, "hit at {:?}", hit.position);
 }
 
 /// Walk every active polygon edge in `mesh`. For each edge, assert that
