@@ -3,7 +3,8 @@
 # sed expression. Rust, .NET and nextest are pinned in rust-toolchain.toml,
 # global.json and .config/nextest.toml. A `-sha256` key pins the archive the
 # images or `just vendor tools` download for the tool it names, on the platform
-# named in the upstream archive. The `llvmpipe-` keys pin Mesa and LLVM, and
+# named in the upstream archive; the `libclang` keys pin the LLVM release
+# whose libclang bindgen loads. The `llvmpipe-` keys pin Mesa and LLVM, and
 # `qemu` and `valgrind` pin QEMU and Valgrind; the Fedora image's smoke test
 # checks those package versions.
 # Rendering checks validate their numerical tolerances separately.
@@ -62,6 +63,9 @@ just = "1.59.0"
 kani-verifier = "0.68.0"
 libaom = "3.15.3"
 libaom-source-sha256 = "12c01dc731ed7b5a999e28120b45bf58a002ba3435a4ba2cfbc1e084a27c9c04"
+libclang = "23.1.5"
+libclang-linux-arm64-sha256 = "44f1e4b7a125b2763d56386a199928dd57ec32e151cc6042dce2f7b0da7bb651"
+libclang-linux-x64-sha256 = "f72edb0b36580ece7f52e23858f00c18fad4e87395ea7ad05d7e55c39f8fc78a"
 libvpx = "1.17.0"
 libvpx-source-sha256 = "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a"
 llvmpipe-llvm = "23.1.6"

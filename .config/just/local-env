@@ -78,7 +78,8 @@ acacia_local_env() {
     Darwin) suffix=MACOS ;;
     *) suffix=LINUX ;;
     esac
-    for purpose in PATH DOTNET_ROOT CHROME_FOR_TESTING_PATH PKG_CONFIG PKG_CONFIG_PATH C_INCLUDE_PATH; do
+    for purpose in PATH DOTNET_ROOT CHROME_FOR_TESTING_PATH PKG_CONFIG PKG_CONFIG_PATH C_INCLUDE_PATH LIBCLANG_PATH \
+        CLANG_RESOURCE_DIR; do
         if [ "$purpose" = CHROME_FOR_TESTING_PATH ] && [ -n "${ACACIA_CHROME_FOR_TESTING_PATH-}" ]; then
             continue
         fi
@@ -110,6 +111,21 @@ acacia_local_env() {
         C_INCLUDE_PATH)
             C_INCLUDE_PATH=$value${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}
             export C_INCLUDE_PATH
+            ;;
+        LIBCLANG_PATH)
+            # bindgen loads libclang from this one folder; nothing joins PATH.
+            LIBCLANG_PATH=$value
+            [ -z "$windows" ] || LIBCLANG_PATH=$(cygpath -w "$value") || return 2
+            export LIBCLANG_PATH
+            ;;
+        CLANG_RESOURCE_DIR)
+            # A loaded libclang never finds its builtin headers by itself.
+            # bindgen splits these arguments as shell words, so the folder is
+            # one quoted word and later arguments keep the last say.
+            [ -z "$windows" ] || value=$(cygpath -w "$value") || return 2
+            case "$value" in *\'*) return 2 ;; esac
+            BINDGEN_EXTRA_CLANG_ARGS="'-resource-dir=$value'${BINDGEN_EXTRA_CLANG_ARGS:+ $BINDGEN_EXTRA_CLANG_ARGS}"
+            export BINDGEN_EXTRA_CLANG_ARGS
             ;;
         esac
     done

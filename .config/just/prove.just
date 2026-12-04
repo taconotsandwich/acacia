@@ -1,9 +1,11 @@
 # Run kani and miri as verifier steps; mutants accepts diff, package, render and sweep scopes.
 [group("quality")]
-prove +args:
+prove +args: (local-ready "libclang")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} prove "$0" "$@"; done
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     usage() {
         echo 'usage: just prove kani|miri|mutants [ARGS...]' >&2
         exit 2

@@ -1,12 +1,26 @@
 //! `.config/vendor/tools.cmake` fetches pinned tools into local/ from fixture
 //! archives through a `file://` mirror.
 
+mod libclang;
+
 use std::{
     collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
 };
+
+/// An LLVM release under its top folder, beside `lib/libclang.so`, a link to
+/// the versioned library. Only the library and its builtin headers install.
+const LLVM_FILES: [&str; 7] = [
+    "bin/clang",
+    "lib/libclang.so.1.0.0",
+    "lib/libclang-cpp.so.1",
+    "lib/libLLVMCore.a",
+    "lib/clang/1/include/stddef.h",
+    "lib/clang/1/include-fixed/limits.h",
+    "lib/clang/1/lib/x86_64-unknown-linux-gnu/libclang_rt.asan.so",
+];
 
 struct Fixture {
     dir: tempfile::TempDir,
@@ -25,6 +39,7 @@ impl Fixture {
             "pkgconf.cmake",
             "ffmpeg.cmake",
             "valgrind.cmake",
+            "libclang.cmake",
         ] {
             fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -53,6 +68,19 @@ impl Fixture {
             "mold-1.0.0-x86_64-linux.tar.gz",
             &["mold-1.0.0-x86_64-linux/bin/ld.mold"],
         );
+        for platform in ["Linux-X64", "Linux-ARM64"] {
+            let top = format!("LLVM-1.0.0-{platform}");
+            let files = LLVM_FILES.map(|file| format!("{top}/{file}"));
+            let link = format!("{top}/lib/libclang.so");
+            fixture.pack(
+                &format!("{top}.tar.xz"),
+                &files
+                    .iter()
+                    .map(|file| (file.as_str(), file.as_str()))
+                    .collect::<Vec<_>>(),
+                &[(link.as_str(), "libclang.so.1.0.0")],
+            );
+        }
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
@@ -64,6 +92,9 @@ impl Fixture {
              jq = \"1.0.0\"\n\
              jq-linux-amd64-sha256 = \"{}\"\n\
              jq-windows-amd64-sha256 = \"{}\"\n\
+             libclang = \"1.0.0\"\n\
+             libclang-linux-arm64-sha256 = \"{}\"\n\
+             libclang-linux-x64-sha256 = \"{}\"\n\
              mold = \"1.0.0\"\n\
              mold-linux-x64-sha256 = \"{}\"\n\
              node = \"1.0.0\"\n\
@@ -77,6 +108,8 @@ impl Fixture {
             sha256("chrome-win64.zip"),
             sha256("jq-linux-amd64"),
             sha256("jq-windows-amd64.exe"),
+            sha256("LLVM-1.0.0-Linux-ARM64.tar.xz"),
+            sha256("LLVM-1.0.0-Linux-X64.tar.xz"),
             sha256("mold-1.0.0-x86_64-linux.tar.gz"),
             sha256("node-v1.0.0-linux-x64.tar.gz"),
             sha256("node-v1.0.0-win-x64.zip"),
@@ -108,15 +141,32 @@ impl Fixture {
         self.dir.path().join(relative)
     }
 
-    /// Packs `files` under their top-level entries into `mirror/<name>`.
+    /// Packs `files` under their top-level entries into `mirror/<name>`, each
+    /// holding its own path.
     fn archive(&self, name: &str, files: &[&str]) {
+        let files = files.iter().map(|file| (*file, *file)).collect::<Vec<_>>();
+        self.pack(name, &files, &[]);
+    }
+
+    /// Packs `(path, contents)` files and `(path, target)` links into
+    /// `mirror/<name>`. A link is a symbolic link on Unix and a copy of its
+    /// target's contents elsewhere.
+    fn pack(&self, name: &str, files: &[(&str, &str)], links: &[(&str, &str)]) {
         let source = self.path("pack").join(name);
         let mut entries = BTreeSet::new();
-        for file in files {
+        for (file, contents) in files {
             let path = source.join(file);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, *file).unwrap();
+            fs::write(path, contents).unwrap();
             entries.insert(file.split('/').next().unwrap());
+        }
+        for (link, target) in links {
+            let path = source.join(link);
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(target, &path).unwrap();
+            #[cfg(not(unix))]
+            fs::copy(path.parent().unwrap().join(target), &path).unwrap();
+            entries.insert(link.split('/').next().unwrap());
         }
         let mut command = Command::new("cmake");
         command.args(["-E", "tar"]);
@@ -127,6 +177,8 @@ impl Fixture {
                 .arg("--format=zip");
         } else if name.ends_with(".tar.bz2") {
             command.args(["cjf"]).arg(self.path("mirror").join(name));
+        } else if name.ends_with(".tar.xz") {
+            command.args(["cJf"]).arg(self.path("mirror").join(name));
         } else {
             command.args(["czf"]).arg(self.path("mirror").join(name));
         }
@@ -186,6 +238,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "node/1.0.0/bin/node",
                 "mold/1.0.0/bin/ld.mold",
                 "jq/1.0.0/jq",
+                "libclang/1.0.0/lib/libclang.so",
             ] as &[&str],
             "jq 1.0.0\nlinux-amd64\nSHA256=",
         ),
@@ -333,15 +386,20 @@ fn source_tool_checks_report_missing_installs_without_writing() {
 }
 
 #[test]
-fn client_headers_are_linux_only_in_both_modes() {
+fn linux_build_inputs_are_noops_on_macos_and_windows_in_both_modes() {
     let fixture = Fixture::new();
     for host in ["osx-arm64", "win-x64"] {
         for check in ["-DACACIA_LOCAL_CHECK_ONLY=OFF", "-DACACIA_LOCAL_CHECK_ONLY=ON"] {
-            let output = fixture.run(host, &["-DACACIA_LOCAL_TOOLS=valgrind", check]);
-            assert_success(&output);
-            assert!(String::from_utf8_lossy(&output.stdout).contains("Skip valgrind: Linux only"));
-            assert!(!fixture.path("local/valgrind").exists());
-            assert!(!fixture.path("local/.staging").exists());
+            for tool in ["valgrind", "libclang"] {
+                let output = fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]);
+                assert_success(&output);
+                assert!(
+                    String::from_utf8_lossy(&output.stdout).contains(&format!("Skip {tool}: Linux only")),
+                    "{host}: {tool}"
+                );
+                assert!(!fixture.path("local").join(tool).exists());
+                assert!(!fixture.path("local/.staging").exists());
+            }
         }
     }
 }

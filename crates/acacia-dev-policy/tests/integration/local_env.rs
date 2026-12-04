@@ -130,6 +130,8 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
             .env_remove("PKG_CONFIG")
             .env_remove("PKG_CONFIG_PATH")
             .env_remove("C_INCLUDE_PATH")
+            .env_remove("LIBCLANG_PATH")
+            .env_remove("BINDGEN_EXTRA_CLANG_ARGS")
             .stdin(Stdio::null());
         command
     }
@@ -295,6 +297,68 @@ printenv C_INCLUDE_PATH || printf 'unset\n'
     let mut unreceipted = checkout.shell("Linux", script);
     unreceipted.env("C_INCLUDE_PATH", "/host/include");
     assert_eq!(stdout(unreceipted), "/host/include\n");
+}
+
+#[test]
+fn linux_points_bindgen_only_at_a_receipted_libclang_and_leaves_path_alone() {
+    let checkout = Checkout::new();
+    let root = checkout.dir.path().join("checkout");
+    let mut defaults = fs::read_to_string(root.join(".env")).unwrap();
+    defaults += "ACACIA_LOCAL_LIBCLANG_PATH_LINUX=libclang/6.0.0/lib\n";
+    defaults += "ACACIA_LOCAL_CLANG_RESOURCE_DIR_LINUX=libclang/6.0.0/lib/clang/6\n";
+    fs::write(root.join(".env"), defaults).unwrap();
+    let script = r#"before=$PATH
+. "$1"
+acacia_local_env "$2"
+printf '%s\n' "${LIBCLANG_PATH-unset}" "${BINDGEN_EXTRA_CLANG_ARGS-unset}" "${PATH%"$before"}"
+"#;
+    let host = |mut command: Command| {
+        command
+            .env("LIBCLANG_PATH", "/host/lib")
+            .env("BINDGEN_EXTRA_CLANG_ARGS", "--sysroot=/host");
+        command
+    };
+    assert_eq!(stdout(checkout.shell("Linux", script)), "unset\nunset\n\n");
+    assert_eq!(
+        stdout(host(checkout.shell("Linux", script))),
+        "/host/lib\n--sysroot=/host\n\n"
+    );
+    let receipted = |local: &Path| {
+        let libclang = local.join("libclang/6.0.0");
+        fs::create_dir_all(&libclang).unwrap();
+        fs::write(libclang.join(".acacia-local"), "receipt").unwrap();
+    };
+    receipted(&checkout.local());
+    let local = slashed(&checkout.local());
+    let resource = format!("'-resource-dir={local}/libclang/6.0.0/lib/clang/6'");
+    assert_eq!(
+        stdout(checkout.shell("Linux", script)),
+        format!("{local}/libclang/6.0.0/lib\n{resource}\n\n")
+    );
+    // A host's own arguments follow, so they still win a clash.
+    assert_eq!(
+        stdout(host(checkout.shell("Linux", script))),
+        format!("{local}/libclang/6.0.0/lib\n{resource} --sysroot=/host\n\n")
+    );
+    for (os, unit) in [("Darwin", false), ("MINGW64_NT-10.0", false), ("Linux", true)] {
+        let mut other = host(checkout.shell(os, script));
+        if os.starts_with("MINGW") {
+            other.env("ACACIA_LOCAL_ROOT", "C:/local");
+        }
+        if unit {
+            other.env("ACACIA_CHECK_UNIT", "1");
+        }
+        assert_eq!(stdout(other), "/host/lib\n--sysroot=/host\n\n", "{os}");
+    }
+
+    // A quote in the folder would end bindgen's word early.
+    let quoted = checkout.dir.path().join("it's local");
+    receipted(&quoted);
+    let mut refused = checkout.shell("Linux", script);
+    refused.env("ACACIA_LOCAL_ROOT", slashed(&quoted));
+    let output = refused.output().unwrap();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(output.stdout.is_empty(), "{output:?}");
 }
 
 #[cfg(unix)]
