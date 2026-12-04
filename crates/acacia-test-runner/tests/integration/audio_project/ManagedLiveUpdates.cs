@@ -68,19 +68,17 @@ internal static class ManagedLiveUpdates
         }
     }
 
-    private static AudioSourceGraphDefinition Definition(string clip) =>
-        new AudioSourceGraphDefinition()
-            .Node(1, AudioSourceGraphNode.Clip(clip, channels: 1))
-            .Node(2, AudioSourceGraphNode.Value("gain", new AudioGraphValue(1f)))
-            .Node(3, AudioSourceGraphNode.Multiply())
-            .Connect(new AudioGraphPin(1, "out"), new AudioGraphPin(3, "a"))
-            .Connect(new AudioGraphPin(2, "value"), new AudioGraphPin(3, "b"))
-            .Output("audio", new AudioGraphPin(3, "out"));
+    private static AudioSourceGraphDefinition Definition(string clip) => new AudioSourceGraphDefinition()
+        .Node(1, AudioSourceGraphNode.Clip(clip, 1, looping: true))
+        .Node(2, AudioSourceGraphNode.Input("gain", AudioGraphSignal.Float, new AudioGraphValue(1f)))
+        .Node(3, AudioSourceGraphNode.Gain(1))
+        .Connect(new(1, "audio"), new(3, "audio"))
+        .Connect(new(2, "out"), new(3, "gain"))
+        .Output("audio", new(3, "audio"));
 
-    private static void Signal(ReadOnlySpan<float> interleaved, float expected)
+    private static void Signal(ReadOnlySpan<float> samples, float expected)
     {
-        for (int index = 0; index < interleaved.Length; index++)
-            if (MathF.Abs(interleaved[index] - expected) > 1e-4f)
-                throw new InvalidOperationException($"Expected {expected}, got {interleaved[index]} at {index}");
+        Expect.True(!samples.IsEmpty);
+        foreach (float sample in samples) Expect.Near(expected, sample, 0.00001);
     }
 }
