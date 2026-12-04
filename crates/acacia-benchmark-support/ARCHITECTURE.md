@@ -81,8 +81,13 @@ Package: none. Zone: runtime.
 ## Testing
 
 - Unit tests in `src/tests/`: the case macros and sample validation
-  (`src/tests/lib/mod.rs`), allocation counting and the `Instructions`
-  measurement.
+  against a staged sample project in a temporary directory
+  (`src/tests/lib/mod.rs`), allocation counting, the `Instructions`
+  measurement, and one file per fixture module.
+- The RIFF builders are checked by reading their bytes back with
+  `src/tests/lib/riff.rs`; the audio processor descriptors are driven
+  through their callbacks as a host would; `AudioPluginFixture::counts`
+  reads a hand-written unload log, so no C compiler runs.
 - Steps: `breadth.acacia-benchmark-support`.
 
 ## Entry points

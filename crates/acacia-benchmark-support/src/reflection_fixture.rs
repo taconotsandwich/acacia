@@ -31,3 +31,7 @@ pub fn mirrored(center: Vec3, half_extents: Vec3, rotation: Quat, source: Vec3, 
     found.remove(0);
     found
 }
+
+#[cfg(test)]
+#[path = "tests/reflection_fixture.rs"]
+mod tests;
