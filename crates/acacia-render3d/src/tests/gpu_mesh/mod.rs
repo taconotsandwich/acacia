@@ -95,6 +95,8 @@ fn cleanup_stale_ids_keeps_only_live_meshes() {
     let mut buffers = BufferStore::new();
     let live_ids = std::collections::HashSet::from([live]);
 
+    assert_eq!(store.len(), 2);
+
     let removed = store.cleanup_stale_ids(&live_ids, &mut buffers);
 
     assert_eq!(removed, 1);

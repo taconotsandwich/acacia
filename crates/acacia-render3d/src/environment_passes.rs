@@ -117,3 +117,7 @@ impl Resource for EnvironmentPasses {}
 pub struct SceneCameraBuffer(pub acacia_gpu::GpuBufferId);
 
 impl Resource for SceneCameraBuffer {}
+
+#[cfg(test)]
+#[path = "tests/environment_passes/mod.rs"]
+mod tests;

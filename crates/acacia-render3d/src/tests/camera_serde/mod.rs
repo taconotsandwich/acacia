@@ -160,6 +160,41 @@ fn camera_projection_type_rejects_unknown_value() {
 }
 
 #[test]
+fn camera_orthographic_size_falls_back_unless_finite_and_positive() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera3D").unwrap();
+
+    for size in [0.0, -4.0, f64::INFINITY] {
+        let mut table = acacia_binary::Table::new();
+        table.insert(
+            "ProjectionType".into(),
+            acacia_binary::Value::String("Orthographic".into()),
+        );
+        table.insert("OrthographicSize".into(), acacia_binary::Value::Float(size));
+        table.insert("Aspect".into(), acacia_binary::Value::Float(2.0));
+        let entity = world.spawn();
+
+        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap();
+
+        assert_eq!(
+            world.get_component::<Camera3D>(entity).unwrap().projection,
+            Projection::Orthographic {
+                left: -20.0,
+                right: 20.0,
+                bottom: -10.0,
+                top: 10.0,
+                near: 0.1,
+                far: 1000.0,
+            },
+            "orthographic size {size}"
+        );
+    }
+}
+
+#[test]
 fn camera_output_metadata_round_trips() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
