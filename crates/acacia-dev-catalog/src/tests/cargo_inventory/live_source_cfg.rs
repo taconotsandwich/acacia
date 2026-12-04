@@ -46,6 +46,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-tween:scale:+dimension-3d",
             "acacia-tween:ui_image_targets:all(+test-fixtures,+ui)",
             "acacia-tween:ui_targets:all(+test-fixtures,+ui)",
+            "acacia-video:integration:any(+authoring,+ui)",
             "acacia-video-vulkan:acacia_video_vulkan:none",
         ]
     );
