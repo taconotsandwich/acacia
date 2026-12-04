@@ -12,6 +12,43 @@ use std::time::Duration;
 use super::LineChannel;
 
 #[test]
+fn flushing_a_closed_tcp_transport_reports_cancellation() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let socket = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let (_peer, _) = listener.accept().unwrap();
+    let mut transport = super::tcp::InterruptibleTcp::new(socket).unwrap();
+    transport.shutdown().unwrap();
+
+    let error = transport.flush().unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::ConnectionAborted);
+}
+
+struct PanickingWriter;
+
+impl Write for PanickingWriter {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        panic!("transport writer failed");
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn joining_a_panicked_transport_reports_the_worker_failure() {
+    let mut transport = super::transport::Transport::new(Box::new(std::io::empty()), Box::new(PanickingWriter));
+    transport.send("request\n".to_owned(), true).unwrap();
+    assert!(matches!(
+        transport.receive(Duration::from_secs(5)),
+        Err(mpsc::RecvTimeoutError::Disconnected)
+    ));
+    transport.close();
+    let result = transport.join_until(std::time::Instant::now() + Duration::from_secs(5));
+    assert_eq!(result, Err("process transport worker panicked".to_owned()));
+}
+
+#[test]
 #[cfg(unix)]
 fn close_after_shutdown_exchange_sends_no_extra_frame_and_preserves_exit_status() {
     let mut command = Command::new("/bin/sh");
