@@ -183,3 +183,7 @@ fn reset_at_playhead(voice: &mut ActiveVoice, processor: &mut PreparedTimeStretc
     voice.resample_phase = 0.0;
     voice.resample_history.clear();
 }
+
+#[cfg(test)]
+#[path = "../../../tests/mixer/state/render/time_stretch.rs"]
+mod tests;

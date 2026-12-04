@@ -212,3 +212,7 @@ impl MixerEngine {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/mixer/state/command_limits.rs"]
+mod tests;

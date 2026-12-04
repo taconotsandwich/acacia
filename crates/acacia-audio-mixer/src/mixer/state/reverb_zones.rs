@@ -181,3 +181,7 @@ impl ActiveVoice {
         }
     }
 }
+
+#[cfg(all(test, feature = "dimension-3d"))]
+#[path = "../../tests/mixer/state/reverb_zones.rs"]
+mod tests;

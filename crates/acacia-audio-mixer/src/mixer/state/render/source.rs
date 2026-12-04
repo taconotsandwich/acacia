@@ -413,3 +413,7 @@ fn record_playback_rate_progress(
         position = next;
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/mixer/state/render/tape_progress.rs"]
+mod tests;

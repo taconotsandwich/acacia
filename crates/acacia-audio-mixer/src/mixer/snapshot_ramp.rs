@@ -158,3 +158,7 @@ impl SnapshotMix {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/snapshot_ramp.rs"]
+mod tests;

@@ -183,3 +183,11 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         assert_declared(&field, stored, &field.key);
     }
 }
+
+#[test]
+fn an_optional_field_says_so_with_empty_variants_and_keeps_the_rest() {
+    let field = optional(text("vca", "VCA"));
+    assert_eq!(field.variants, Some(Vec::new()));
+    assert_eq!((field.key.as_str(), field.label.as_str()), ("vca", "VCA"));
+    assert!(matches!(field.field_type, SettingsFieldType::String));
+}

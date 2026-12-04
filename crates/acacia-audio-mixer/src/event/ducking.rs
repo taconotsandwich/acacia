@@ -144,3 +144,7 @@ impl DuckingState {
         self.envelope.set(target, seconds, sample, rate);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/event/ducking.rs"]
+mod tests;

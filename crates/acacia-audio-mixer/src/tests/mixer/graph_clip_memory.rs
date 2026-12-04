@@ -29,3 +29,21 @@ fn graph_clip_box_admission_precedes_source_factory_and_failed_open_releases_sto
     assert!(opened);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn a_graph_clip_snapshot_resumes_only_at_the_rate_it_was_taken() {
+    let samples: Vec<f32> = (0..64).map(|frame| frame as f32 / 64.0).collect();
+    let clip = AudioClip::buffered(samples.into(), 48_000, 1, 64, 64.0 / 48_000.0);
+    let memory = AudioMemory::default();
+    let mut played = MixerGraphClip::new(&clip, 48_000, false, true, None, &memory).unwrap();
+    for sample in 0..5 {
+        played.sample(sample, 1.0);
+    }
+    let mut bytes = Vec::new();
+    assert_eq!(played.write_snapshot(&mut bytes).unwrap(), bytes.len());
+    let mut resumed = MixerGraphClip::new(&clip, 48_000, false, true, None, &memory).unwrap();
+    resumed.load_snapshot(&bytes).unwrap();
+    assert_eq!(resumed.sample(5, 1.0), played.sample(5, 1.0));
+    let mut other = MixerGraphClip::new(&clip, 44_100, false, true, None, &memory).unwrap();
+    assert!(other.load_snapshot(&bytes).is_err());
+}

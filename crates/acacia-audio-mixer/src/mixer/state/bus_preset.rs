@@ -56,3 +56,7 @@ impl MixerEngine {
         }));
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/mixer/state/bus_preset.rs"]
+mod tests;

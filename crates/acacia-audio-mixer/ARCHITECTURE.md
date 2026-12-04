@@ -117,14 +117,12 @@ dropped off the audio thread.
 
 - `wav`: bus capture and `AudioCaptureOptions`; `hrtf`: the HRTF
   spatializer; `convolution`: convolution reverb in effect chains;
-  `authoring`: the settings edit schemas (`mixer_schema`,
-  `output_schema`).
+  `authoring`: the settings edit schemas `mixer_schema` and `output_schema`.
 - `analysis`, `vorbis`, `flac`, `mp3`, `opus`, `qoa`, `graph-authoring`,
   `physics-2d`, `physics-3d`: forwarded to the audio crates below.
 - `asio`, `jack`, `pipewire`, `pulseaudio`: the matching `cpal` hosts;
   turned on by `acacia-audio-io` and `acacia-audio-event`.
-- `dimension-2d`, `dimension-3d`: source components and node
-  descriptors.
+- `dimension-2d`, `dimension-3d`: source components and node descriptors.
 - `web-worklet`, `server`: carry no code here; `acacia-audio-io`,
   `acacia-audio-device` and `acacia-audio-event` forward them.
 - `test-support`: makes engine internals public; turned on by the
@@ -133,11 +131,13 @@ dropped off the audio thread.
 
 ## Testing
 
-- Unit tests in `src/tests/` (analysis, backend, commands, components,
-  config schemas, effect chains, event parameters and snapshots, mixer
-  buses, captures, compensation and graph memory, spatial rendering,
-  streams, voices) under `ThreadCountingAllocator`, with `proptest` and
-  `insta`; `benches/constant_q.rs` (`analysis`, `test-support`).
+- Unit tests in `src/tests/` run under `ThreadCountingAllocator`, with
+  `proptest` and `insta`: analysis, backend, commands, components, config
+  schemas, effect chains, event ducking, parameters and snapshots, input
+  rings, mixer buses, topology, snapshot ramps, captures, compensation,
+  graph memory, mixer state (command limits, reclaims, bus presets, HDR
+  windows, reverb zones, tape progress, time stretch), spatial rendering,
+  streams and voices; `benches/constant_q.rs` (`analysis`, `test-support`).
 - Steps: `breadth.acacia-audio-mixer.full`,
   `isolation.audio-backend-tests-check`,
   `formal.reachability.benchmark-workloads`, and the

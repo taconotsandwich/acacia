@@ -12,3 +12,4 @@
 #               reaches, or a known bug
 #   device      only tests that need a GPU or an audio device reach it
 acacia-audio-event	crates/acacia-audio-event/src/plugin/process.rs:344:65: delete ! in refresh_output_route	production	acacia-audio-mixer's stream_route returns None under cpal 0.18.2, so the function never gets past current_route()?
+acacia-audio-mixer	crates/acacia-audio-mixer/src/backend.rs:12:5: replace stream_creation_timeout -> Option<std::time::Duration> with None	device	Some only for a cpal PulseAudio device, which needs a live PulseAudio or PipeWire server
