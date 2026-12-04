@@ -150,6 +150,40 @@ fn a_payload_at_the_size_limit_round_trips() {
     assert_eq!(cache.load().unwrap(), Some(payload));
 }
 
+/// The length check runs before the read, so a record that grows in between
+/// is cut off one byte past the limit and refused, never truncated into a
+/// valid record. A FIFO reports no length and grows as its writer writes.
+#[cfg(unix)]
+#[test]
+fn a_record_that_grows_past_the_limit_while_it_is_read_is_ignored() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let directory = tempfile::tempdir().unwrap();
+    let cache = store(directory.path());
+    cache.save(b"leaves the directory lock behind").unwrap();
+    fs::remove_file(&cache.path).unwrap();
+    let fifo = std::ffi::CString::new(cache.path.as_os_str().as_bytes()).unwrap();
+    // SAFETY: `fifo` is a NUL-terminated path that mkfifo only reads.
+    assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+    let payload = vec![7_u8; MAX_PIPELINE_CACHE_BYTES];
+    let mut record = Vec::with_capacity(HEADER + MAX_PIPELINE_CACHE_BYTES + 1);
+    record.extend_from_slice(MAGIC);
+    record.extend_from_slice(&cache.key);
+    record.extend_from_slice(&(payload.len() as u64).to_le_bytes());
+    record.extend_from_slice(&Sha256::digest(&payload));
+    record.extend_from_slice(&payload);
+    record.push(0);
+    std::thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            let mut file = OpenOptions::new().write(true).open(&cache.path).unwrap();
+            // A reader that stops early breaks the pipe under the last bytes.
+            let _ = file.write_all(&record);
+        });
+        assert_eq!(cache.load().unwrap(), None);
+        writer.join().unwrap();
+    });
+}
+
 /// A lock path below a regular file fails with `NotADirectory`, which is not
 /// a missing cache.
 #[cfg(unix)]
