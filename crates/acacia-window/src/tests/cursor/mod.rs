@@ -102,3 +102,77 @@ fn a_picture_reveals_only_the_pointer_a_hidden_shape_hid() {
         "a pointer hidden on purpose stays hidden under a new picture"
     );
 }
+
+/// An icon shows a pointer only the `Hidden` shape hid, and leaves alone one
+/// that was hidden for another reason.
+#[test]
+fn an_icon_reveals_only_the_pointer_a_hidden_shape_hid() {
+    let mut state = WindowState::default();
+    state.record_pointer_command(&WindowCommand::SetCursorVisible {
+        id: PRIMARY_WINDOW_ID,
+        visible: false,
+    });
+    state.record_pointer_command(&set_icon(CursorIcon::Text));
+    assert!(
+        !state.cursor_visible,
+        "a pointer hidden on purpose stays hidden under a new shape"
+    );
+
+    state.record_pointer_command(&set_icon(CursorIcon::Hidden));
+    state.record_pointer_command(&set_icon(CursorIcon::Pointer));
+    assert!(state.cursor_visible, "the shape that hid it is gone");
+}
+
+/// A window with no state to compare against gets the shape the input API
+/// resolved for it once, when the API changed it.
+#[test]
+fn a_window_without_state_gets_a_shape_only_when_the_input_api_changed_it() {
+    let mut world = World::new();
+    world.insert_resource(WindowCommands::default());
+    let mut cursor = CursorState::new();
+    cursor.set_window_appearance(
+        5,
+        Some(&acacia_input_core::cursor::CursorRequest::Icon(CursorIcon::Text)),
+        false,
+    );
+    world.insert_resource(cursor);
+
+    sync_input_cursor_commands(&mut world);
+    sync_input_cursor_commands(&mut world);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        vec![WindowCommand::SetCursorIcon {
+            id: crate::WindowId(5),
+            icon: CursorIcon::Text,
+        }]
+    );
+}
+
+/// The input API learns what each window applied, so the next request starts
+/// from the window's cursor rather than from one it refused.
+#[test]
+fn the_input_api_learns_the_cursor_each_window_holds() {
+    let primary = WindowState {
+        cursor_visible: false,
+        cursor_grab: acacia_core::CursorLockMode::Locked,
+        cursor_icon: CursorIcon::Text,
+        ..WindowState::default()
+    };
+    let mut windows = crate::Windows::from_primary(primary.clone());
+    let tool = windows.create(&crate::WindowDescriptor::default());
+    windows.get_mut(tool).expect("tool window").cursor_icon = CursorIcon::Pointer;
+    let mut world = World::new();
+    world.insert_resource(primary);
+    world.insert_resource(windows);
+    world.insert_resource(CursorState::new());
+
+    report_input_cursor(&mut world);
+
+    let cursor = world.resource::<CursorState>();
+    assert!(!cursor.visible);
+    assert_eq!(cursor.lock_mode, acacia_core::CursorLockMode::Locked);
+    let icon = |window: u64| cursor.window_appearance(window).map(|state| state.icon);
+    assert_eq!(icon(PRIMARY_WINDOW_ID.0), Some(CursorIcon::Text));
+    assert_eq!(icon(tool.0), Some(CursorIcon::Pointer));
+}

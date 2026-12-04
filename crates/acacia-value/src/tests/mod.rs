@@ -1,4 +1,7 @@
-use alloc::{string::String, vec};
+use alloc::{
+    string::{String, ToString},
+    vec,
+};
 use core::f32::consts::FRAC_PI_2;
 
 use acacia_core::{AssetId, Color};
@@ -166,4 +169,107 @@ fn serde_round_trips_all_shapes_through_json() {
     let encoded = serde_json::to_string(&values).expect("serialize");
     let decoded: Value = serde_json::from_str(&encoded).expect("deserialize");
     assert_eq!(decoded, values);
+}
+
+#[test]
+fn shape_and_unit_names_match_their_serde_names_and_display() {
+    for shape in ValueShape::ALL {
+        let serde_name = serde_json::to_value(shape).expect("serialize shape");
+        assert_eq!(serde_name, serde_json::Value::from(shape.as_str()), "{shape:?}");
+        assert_eq!(shape.to_string(), shape.as_str());
+    }
+    assert_eq!(ValueShape::Vec2.as_str(), "vec2");
+    for (unit, name) in [(LengthUnit::Px, "px"), (LengthUnit::Percent, "percent")] {
+        assert_eq!(unit.as_str(), name);
+        assert_eq!(unit.to_string(), name);
+        assert_eq!(
+            serde_json::to_value(unit).expect("serialize unit"),
+            serde_json::Value::from(name)
+        );
+    }
+}
+
+#[test]
+fn length_constructors_keep_value_and_unit() {
+    let px = Length::px(4.0);
+    assert_eq!((px.value, px.unit), (4.0, LengthUnit::Px));
+    let percent = Length::percent(62.5);
+    assert_eq!((percent.value, percent.unit), (62.5, LengthUnit::Percent));
+    assert!(percent.is_finite());
+    assert!(!Length::px(f32::NAN).is_finite());
+}
+
+#[test]
+fn accessors_return_only_their_own_shape_payload() {
+    let asset = AssetId::from_stable_name("asset");
+    let quat = Quat::from_rotation_z(0.5);
+    let color = Color::new(0.25, 0.5, 0.75, 1.0);
+    let samples = [
+        Value::Bool(true),
+        Value::Int(-7),
+        Value::Float(2.5),
+        Value::Vec2(Vec2::new(1.0, 2.0)),
+        Value::Vec3(Vec3::new(1.0, 2.0, 3.0)),
+        Value::Vec4(Vec4::new(1.0, 2.0, 3.0, 4.0)),
+        Value::Quat(quat),
+        Value::Color(color),
+        Value::Length(Length::percent(62.5)),
+        Value::Asset(asset),
+        Value::Id(99),
+        Value::String(String::from("hello")),
+        Value::List(vec![Value::Int(1)]),
+    ];
+    for (index, value) in samples.iter().enumerate() {
+        assert_eq!(value.shape(), ValueShape::ALL[index]);
+        assert_eq!(value.as_bool(), (index == 0).then_some(true));
+        assert_eq!(value.as_int(), (index == 1).then_some(-7));
+        assert_eq!(value.as_i32(), (index == 1).then_some(-7));
+        assert_eq!(value.as_u32(), None);
+        assert_eq!(value.as_f64(), (index == 2).then_some(2.5));
+        assert_eq!(value.as_f32(), (index == 2).then_some(2.5));
+        assert_eq!(value.as_finite_f32(), (index == 2).then_some(2.5));
+        assert_eq!(value.as_vec2(), (index == 3).then_some(Vec2::new(1.0, 2.0)));
+        assert_eq!(value.as_vec3(), (index == 4).then_some(Vec3::new(1.0, 2.0, 3.0)));
+        assert_eq!(value.as_vec4(), (index == 5).then_some(Vec4::new(1.0, 2.0, 3.0, 4.0)));
+        assert_eq!(value.as_quat(), (index == 6).then_some(quat));
+        assert_eq!(value.as_color(), (index == 7).then_some(color));
+        assert_eq!(value.as_length(), (index == 8).then_some(Length::percent(62.5)));
+        assert_eq!(value.as_asset(), (index == 9).then_some(asset));
+        assert_eq!(value.as_id(), (index == 10).then_some(99));
+        assert_eq!(value.as_str(), (index == 11).then_some("hello"));
+        assert_eq!(value.as_list(), (index == 12).then_some(&[Value::Int(1)][..]));
+    }
+    assert_eq!(Value::Int(7).as_u32(), Some(7));
+}
+
+#[test]
+fn list_validity_checks_every_item_against_its_shape_rules() {
+    let out_of_range = Value::Color(Color::new(0.5, 1.2, 0.5, 1.0));
+    let nested = Value::List(vec![Value::Int(1), Value::List(vec![out_of_range])]);
+    assert!(nested.is_finite());
+    assert!(!nested.is_valid());
+    let zero_quat = Value::List(vec![Value::Quat(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0))]);
+    assert!(zero_quat.is_finite());
+    assert!(!zero_quat.is_valid());
+    assert!(Value::List(vec![Value::Color(Color::WHITE), Value::Quat(Quat::IDENTITY)]).is_valid());
+}
+
+#[test]
+fn quat_validity_needs_length_squared_above_the_threshold() {
+    let at_threshold = Quat::from_xyzw(1e-6, 0.0, 0.0, 0.0);
+    assert_eq!(at_threshold.length_squared(), 1e-12);
+    assert!(!Value::Quat(at_threshold).is_valid());
+    assert!(Value::Quat(Quat::from_xyzw(2e-6, 0.0, 0.0, 0.0)).is_valid());
+    assert!(!Value::Quat(Quat::from_xyzw(f32::INFINITY, 0.0, 0.0, 0.0)).is_valid());
+}
+
+#[test]
+fn interpolate_slerps_quaternion_values() {
+    let a = Quat::IDENTITY;
+    let b = Quat::from_rotation_y(FRAC_PI_2);
+    let blended = interpolate(&Value::Quat(a), &Value::Quat(b), 0.25)
+        .as_quat()
+        .expect("quat blend stays a quat");
+    let expected = Quat::from_rotation_y(FRAC_PI_2 * 0.25);
+    assert!(blended.dot(expected).abs() > 0.9999, "blended={blended:?}");
 }

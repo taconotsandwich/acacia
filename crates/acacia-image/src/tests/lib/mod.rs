@@ -256,4 +256,142 @@ fn image_loader_decodes_atex_under_source_file_extensions() {
     }
 }
 
+/// An RGBA8 ATEX header for `width` x `height` with `mip_count` levels and
+/// nothing after it.
+fn atex_rgba8_header(width: u32, height: u32, mip_count: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(ATEX_MAGIC);
+    bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&width.to_le_bytes());
+    bytes.extend_from_slice(&height.to_le_bytes());
+    bytes.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());
+    bytes.extend_from_slice(&mip_count.to_le_bytes());
+    bytes
+}
+
+fn atex_load_error(bytes: &[u8]) -> String {
+    ImageLoader
+        .load(bytes, &mut load_context("acaciadata"))
+        .expect_err("the ATEX texture must be refused")
+        .to_string()
+}
+
+#[test]
+fn image_loader_rejects_atex_with_a_zero_dimension() {
+    for (width, height) in [(0, 1), (1, 0)] {
+        let mut bytes = atex_rgba8_header(width, height, 1);
+        bytes.extend_from_slice(&4u32.to_le_bytes());
+        bytes.extend_from_slice(&[0u8; 4]);
+        let message = atex_load_error(&bytes);
+        assert!(
+            message.contains("dimensions must be non-zero"),
+            "{width}x{height}: {message}"
+        );
+    }
+}
+
+/// A header that ends exactly where a field ends is complete; the error
+/// names the first part that is actually missing.
+#[test]
+fn image_loader_names_the_missing_part_of_a_short_atex() {
+    let message = atex_load_error(&atex_rgba8_header(1, 1, 0));
+    assert!(message.contains("at least one mip"), "{message}");
+
+    let mut bytes = atex_rgba8_header(1, 1, 1);
+    bytes.extend_from_slice(&4u32.to_le_bytes());
+    let message = atex_load_error(&bytes);
+    assert!(message.contains("mip 0 data is truncated"), "{message}");
+
+    let message = atex_load_error(&bytes[..ATEX_HEADER_LEN + 2]);
+    assert!(message.contains("header is truncated"), "{message}");
+}
+
+#[test]
+fn a_texture_with_a_zero_dimension_is_never_complete() {
+    for (width, height) in [(0, 4), (4, 0)] {
+        let mut texture = Texture {
+            width,
+            height,
+            format: ImageFormat::Rgba8,
+            data: Vec::new(),
+            mips: Vec::new(),
+        };
+        texture.data = vec![0; texture.expected_data_len()];
+        assert!(!texture.is_data_complete(), "{width}x{height}");
+    }
+}
+
+#[test]
+fn mip_extents_halve_each_level_and_end_after_the_last() {
+    let mip = |width: u32, height: u32| ImageMip {
+        width,
+        height,
+        data: vec![0; ImageFormat::Rgba8.data_len_for_extent(width, height)],
+    };
+    let texture = Texture {
+        width: 8,
+        height: 2,
+        format: ImageFormat::Rgba8,
+        data: vec![0; 64],
+        mips: vec![mip(4, 1), mip(2, 1), mip(1, 1)],
+    };
+    assert!(texture.is_data_complete());
+    assert_eq!(texture.mip_count(), 4);
+    assert_eq!(
+        (0..=4).map(|level| texture.mip_extent(level)).collect::<Vec<_>>(),
+        vec![Some((8, 2)), Some((4, 1)), Some((2, 1)), Some((1, 1)), None]
+    );
+    let level = texture.mip_level(2).expect("level 2");
+    assert_eq!((level.width, level.height, level.data.len()), (2, 1, 8));
+    assert!(texture.mip_level(4).is_none());
+}
+
+#[test]
+fn every_format_round_trips_through_its_stable_id() {
+    let formats = [
+        ImageFormat::Rgba8,
+        ImageFormat::Bc7,
+        ImageFormat::Astc4x4,
+        ImageFormat::Etc2,
+    ];
+    for (id, format) in (0u32..).zip(formats) {
+        assert_eq!(format.stable_id(), id);
+        assert_eq!(ImageFormat::from_stable_id(id), Some(format));
+    }
+    assert_eq!(ImageFormat::from_stable_id(4), None);
+}
+
+#[test]
+fn rows_count_whole_blocks_and_their_bytes() {
+    assert_eq!(ImageFormat::Rgba8.bytes_per_row(5), 20);
+    assert_eq!(ImageFormat::Rgba8.rows_per_image(3), 3);
+    assert_eq!(ImageFormat::Bc7.bytes_per_row(5), 32);
+    assert_eq!(ImageFormat::Bc7.rows_per_image(5), 2);
+    assert_eq!(ImageFormat::Etc2.rows_per_image(1), 1);
+}
+
+#[cfg(feature = "codecs")]
+#[test]
+fn image_loader_decodes_every_registered_source_extension() {
+    let pixel = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(1, 1, image::Rgb([10, 200, 30])));
+    let formats = [
+        ("png", image::ImageFormat::Png),
+        ("jpg", image::ImageFormat::Jpeg),
+        ("jpeg", image::ImageFormat::Jpeg),
+        ("bmp", image::ImageFormat::Bmp),
+        ("tga", image::ImageFormat::Tga),
+        ("gif", image::ImageFormat::Gif),
+    ];
+    for (extension, format) in formats {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        pixel.write_to(&mut bytes, format).expect("the pixel encodes");
+        let texture = ImageLoader
+            .load(bytes.get_ref(), &mut load_context(extension))
+            .unwrap_or_else(|error| panic!("a .{extension} image must decode: {error}"));
+        assert_eq!((texture.width, texture.height), (1, 1), "{extension}");
+        assert_eq!(texture.format, ImageFormat::Rgba8, "{extension}");
+        assert!(texture.is_data_complete(), "{extension}");
+    }
+}
+
 include!("integration.rs");
