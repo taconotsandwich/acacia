@@ -120,23 +120,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-runtime/src/tests/render_2d.rs",
-        "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/render_2d.rs",
-        "tests::render_2d::runtime_render_package_plugins_are_split_from_render_pipeline",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/render_2d.rs",
         "tests::render_2d::windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/source_layout.rs",
-        "tests::source_layout::coreclr_managed_hosting_is_split_from_managed_scripts_root",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/source_layout.rs",
-        "tests::source_layout::nativeaot_managed_hosting_is_split_from_managed_scripts_root",
     ),
     (
         "crates/acacia-runtime/src/tests/source_layout.rs",
