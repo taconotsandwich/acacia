@@ -12,6 +12,13 @@ fn cmake_list(source: &str, name: &str) -> Vec<String> {
         .collect()
 }
 
+/// Tools fetched for Linux x64 but not Linux ARM64, whose shared Linux .env
+/// entries still name the right pins there.
+const NOT_ON_LINUX_ARM64: [&str; 3] = ["chrome-for-testing", "android-ndk", "temurin"];
+
+/// Tools .env names by a purpose of their own rather than on the path.
+const OFF_PATH: [&str; 5] = ["chrome-for-testing", "valgrind", "libclang", "android-ndk", "temurin"];
+
 struct Tool {
     version: String,
     executable: String,
@@ -139,7 +146,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             }
         }
         if suffix == "LINUX" {
-            for purpose in ["C_INCLUDE_PATH", "LIBCLANG_PATH", "CLANG_RESOURCE_DIR", "ANDROID_HOME"] {
+            for purpose in LINUX_PURPOSES {
                 let key = format!("ACACIA_LOCAL_{purpose}_{suffix}");
                 assert!(defaults.contains_key(&key), ".env is missing {key}");
             }
@@ -163,13 +170,10 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                 let tool = parts.next().unwrap();
                 let version = parts.next().expect("tool/version/");
                 let relative = parts.next().expect("tool/version/");
-                // Chrome for Testing and the Android NDK have no Linux ARM64
-                // archive. Their shared Linux entries still name the right
-                // pins, but stay unfetched.
                 let fallback;
                 let call = if let Some(call) = installed.get(tool) {
                     call
-                } else if host == "linux-arm64" && matches!(tool, "chrome-for-testing" | "android-ndk") {
+                } else if host == "linux-arm64" && NOT_ON_LINUX_ARM64.contains(&tool) {
                     fallback = install_call("linux-x64", tool).unwrap();
                     &fallback
                 } else {
@@ -220,6 +224,12 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                         call.executable.starts_with(&format!("ndk/{version}/")),
                         "{key}: NDK folder drift"
                     );
+                } else if key.starts_with("ACACIA_LOCAL_JAVA_HOME_") {
+                    // The JDK Gradle runs on, named by its home folder.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "temurin");
+                    assert!(relative.is_empty(), "{key}");
+                    assert_eq!(call.executable, "bin/java", "{key}: JDK layout drift");
                 } else {
                     panic!("unknown local tool variable: {key}");
                 }
@@ -233,11 +243,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             installed.keys().copied().collect(),
             ".env must expose every tool tools.cmake installs on {host}"
         );
-        for tool in installed
-            .keys()
-            .copied()
-            .filter(|tool| !matches!(*tool, "chrome-for-testing" | "valgrind" | "libclang" | "android-ndk"))
-        {
+        for tool in installed.keys().copied().filter(|tool| !OFF_PATH.contains(tool)) {
             assert!(on_path.contains(tool), ".env PATH must expose {tool} on {host}");
         }
     }

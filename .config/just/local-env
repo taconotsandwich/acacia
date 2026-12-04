@@ -79,7 +79,7 @@ acacia_local_env() {
     *) suffix=LINUX ;;
     esac
     for purpose in PATH DOTNET_ROOT CHROME_FOR_TESTING_PATH PKG_CONFIG PKG_CONFIG_PATH C_INCLUDE_PATH LIBCLANG_PATH \
-        CLANG_RESOURCE_DIR ANDROID_HOME; do
+        CLANG_RESOURCE_DIR ANDROID_HOME JAVA_HOME; do
         if [ "$purpose" = CHROME_FOR_TESTING_PATH ] && [ -n "${ACACIA_CHROME_FOR_TESTING_PATH-}" ]; then
             continue
         fi
@@ -131,6 +131,11 @@ acacia_local_env() {
             ANDROID_HOME=$value
             [ -z "$windows" ] || ANDROID_HOME=$(cygpath -w "$value") || return 2
             export ANDROID_HOME
+            ;;
+        JAVA_HOME)
+            JAVA_HOME=$value
+            [ -z "$windows" ] || JAVA_HOME=$(cygpath -w "$value") || return 2
+            export JAVA_HOME
             ;;
         esac
     done

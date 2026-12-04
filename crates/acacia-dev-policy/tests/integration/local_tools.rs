@@ -5,6 +5,7 @@ mod android_ndk;
 mod bootstrap;
 mod libclang;
 mod nasm;
+mod temurin;
 
 use std::{
     collections::BTreeSet,
@@ -45,6 +46,7 @@ impl Fixture {
             "libclang.cmake",
             "nasm.cmake",
             "android-ndk.cmake",
+            "temurin.cmake",
         ] {
             fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -104,6 +106,7 @@ impl Fixture {
         }
         fixture.pack("nasm-1.0.0.tar.xz", &nasm::SOURCE, &[]);
         android_ndk::pack(&fixture, "android-ndk-r1-linux.zip", "1.0.0");
+        temurin::pack(&fixture, temurin::ARCHIVE, "1.0.0+1");
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
@@ -115,6 +118,8 @@ impl Fixture {
              chrome-for-testing = \"1.0.0\"\n\
              chrome-for-testing-linux64-sha256 = \"{}\"\n\
              chrome-for-testing-win64-sha256 = \"{}\"\n\
+             jdk = \"1.0.0+1\"\n\
+             jdk-linux-x64-sha256 = \"{}\"\n\
              jq = \"1.0.0\"\n\
              jq-linux-amd64-sha256 = \"{}\"\n\
              jq-windows-amd64-sha256 = \"{}\"\n\
@@ -135,6 +140,7 @@ impl Fixture {
             sha256("android-ndk-r1-linux.zip"),
             sha256("chrome-linux64.zip"),
             sha256("chrome-win64.zip"),
+            sha256(temurin::ARCHIVE),
             sha256("jq-linux-amd64"),
             sha256("jq-windows-amd64.exe"),
             sha256("LLVM-1.0.0-Linux-ARM64.tar.xz"),
@@ -275,6 +281,12 @@ fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
+/// The output's stderr with CMake's wrapping of long messages undone: each
+/// run of whitespace as one space.
+fn message(output: &Output) -> String {
+    stderr(output).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn assert_success(output: &Output) {
     assert!(output.status.success(), "{}", stderr(output));
 }
@@ -313,6 +325,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "libclang/1.0.0/lib/libclang.so",
                 "nasm/1.0.0/bin/nasm",
                 "android-ndk/1.0.0/ndk/1.0.0/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
+                "temurin/1.0.0+1/bin/java",
             ] as &[&str],
             "jq 1.0.0\nlinux-amd64\nSHA256=",
         ),
@@ -380,7 +393,7 @@ fn check_only_names_the_missing_tool_and_creates_nothing() {
     let fixture = Fixture::new();
     let output = fixture.run("linux-x64", &["-DACACIA_LOCAL_CHECK_ONLY=ON"]);
     assert_eq!(output.status.code(), Some(1));
-    let stderr = stderr(&output).split_whitespace().collect::<Vec<_>>().join(" ");
+    let stderr = message(&output);
     assert!(stderr.contains("dotnet 1.0.0: missing or stale in"), "{stderr}");
     assert!(stderr.contains("run `just vendor tools`"), "{stderr}");
     assert!(!fixture.path("local").exists());
