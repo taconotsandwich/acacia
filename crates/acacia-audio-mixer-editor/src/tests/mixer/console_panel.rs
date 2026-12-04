@@ -46,3 +46,36 @@ fn a_fader_action_carries_its_number_and_any_other_value_none() {
     let toggled = batch(UiActionPayloadData::Value(UiValue::boolean(true)));
     assert_eq!(number_in(&toggled), None);
 }
+
+/// A bus typed is the strip the page shows, and one the mixer does not
+/// declare says so.
+#[test]
+fn typing_a_bus_the_mixer_lacks_says_so() {
+    use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
+    use acacia_audio_session_editor::document::{DocumentSession, MIXER_SETTINGS_PATH};
+
+    use super::{BUS, STATUS};
+    use crate::editor::{Action, Assets, Editor, act_on, panel};
+
+    let editor = Editor::over(&Assets::default())
+        .with_file(
+            MIXER_SETTINGS_PATH,
+            "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n",
+        )
+        .with_panel_window();
+    editor.inside(|| {
+        let mut document =
+            DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE).unwrap();
+        let actions = [Action::typed(BUS, "Nowhere")];
+        act_on(
+            &mut *panel(MIXER_DATA_TYPE, "acacia-audio.mixer.console"),
+            &mut document,
+            &actions,
+        )
+        .unwrap();
+    });
+    assert_eq!(
+        editor.shown(STATUS).as_deref(),
+        Some("The mixer declares no bus 'Nowhere'.")
+    );
+}

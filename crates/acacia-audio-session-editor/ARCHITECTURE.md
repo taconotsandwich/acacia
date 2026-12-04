@@ -116,17 +116,21 @@ Package: `acacia-audio`. Zone: tooling.
 
 ## Testing
 
-- Unit tests: `src/tests/document.rs` (merge), one file per document module
-  under `src/tests/document/` (`check`, `deck`, `host`, `panel`, `session`),
-  `src/tests/catalog.rs`, `src/tests/output.rs`, `src/tests/play.rs`
-  (`runtime`; the capture host), `src/tests/live.rs` and
-  `src/tests/live_peers.rs` (`LiveClient` against a `RemoteInspectionServer`
-  and misbehaving peers), `src/tests/live_transport.rs` (`LiveClient` over an
-  `InspectionTransport`) and `src/tests/live_link.rs` (`LiveLink`).
+- Unit tests in `src/tests/`: `document.rs` (merge), one file per document
+  module under `document/` (`check`, `deck`, `host`, `panel`, `session`),
+  `catalog.rs`, `output.rs`, `play.rs` (`runtime`; the capture host),
+  `live.rs` and `live_peers.rs` (`LiveClient` against a
+  `RemoteInspectionServer` and misbehaving peers), `live_transport.rs`
+  (`LiveClient` over an `InspectionTransport`), `live_link.rs` (`LiveLink`).
 - `src/tests/editor.rs` is the crate-level `tests` module: `Editor`, a
   `LinkedEditorSession` of the tests' declarations on a temporary project,
   over a host that answers the routes a test hands it and plays back its
-  actions. `Editor::inside` runs a closure in an editor callback.
+  actions. `Editor::inside` runs a closure in an editor callback. With its
+  panel window open, the presentation finds every element and keeps the
+  text and binding writes, `with_host` lends panels a `PanelHost`, and
+  `Assets` serves the asset routes. The authoring, mixer and media editor
+  crates include the file with `#[path]`; `lib.rs` names this crate
+  `acacia_audio_session_editor` in tests so its paths resolve here too.
 - `tests/integration/`: `play` (`runtime`) runs Play sessions with the
   audio package, `tween_preview` (`tweening`), and the ignored
   `live_play_child`, which needs a built play child.

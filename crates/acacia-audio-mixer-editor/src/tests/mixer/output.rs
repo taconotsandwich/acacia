@@ -245,3 +245,42 @@ fn the_fallback_policy_reads_in_the_order_an_open_tries() {
     };
     assert_eq!(fallback_text(&plain), "Fallback: the default device, then an error");
 }
+
+/// Apply on the output page writes only an output that a trial opened: with
+/// no trial, it refuses and says why.
+#[test]
+fn applying_an_untested_output_is_refused() {
+    use std::sync::Arc;
+
+    use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
+    use acacia_audio_session_editor::document::{DocumentSession, MIXER_SETTINGS_PATH};
+
+    use crate::editor::{Action, Assets, Editor, act_on, panel};
+    use crate::mixer::set_output_host;
+
+    let editor = Editor::over(&Assets::default())
+        .with_file(MIXER_SETTINGS_PATH, MIXER)
+        .with_panel_window();
+    let diagnostics = editor.inside(|| {
+        set_output_host(Arc::new(Scripted::default()));
+        let mut document =
+            DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE).unwrap();
+        let actions = [Action::clicked("mixer-output-apply")];
+        act_on(
+            &mut *panel(MIXER_DATA_TYPE, "acacia-audio.mixer.output"),
+            &mut document,
+            &actions,
+        )
+        .unwrap();
+        document
+            .diagnostics()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert!(
+        diagnostics[0].contains("Test this output before applying it. The settings have not changed."),
+        "{diagnostics:?}"
+    );
+}

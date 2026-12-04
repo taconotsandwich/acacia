@@ -198,3 +198,24 @@ fn the_crate_registers_the_sampler_panel_and_its_check() {
     let findings = (checks[0].check)("type = \"acacia.audio.midisampler\"\nname = 3\n");
     assert!(findings.iter().any(|finding| finding.is_error()), "{findings:?}");
 }
+
+/// The add button stages a new region on the instrument shown, unsaved.
+#[test]
+fn a_click_on_add_region_stages_a_region() {
+    use acacia_audio_session_editor::document::DocumentSession;
+
+    use crate::editor::{Action, Assets, Editor, act_on, panel};
+
+    const PATH: &str = "assets/audio/piano.acaciadata";
+    let assets = Assets::default().with("piano", PATH, &sampler_template("Piano"));
+    let editor = Editor::over(&assets).with_panel_window();
+    let regions = editor.inside(|| {
+        let mut document = DocumentSession::open_asset("piano", PATH).unwrap();
+        let mut panel = panel(MIDI_SAMPLER_DATA_TYPE, "acacia-audio.media.midi-sampler");
+        act_on(&mut *panel, &mut document, &[Action::clicked("midi-region-add")]).unwrap();
+        assert!(document.is_dirty(), "a click stages, unsaved");
+        let staged: MidiSamplerDocument = document.read().unwrap();
+        staged.instruments[0].regions.len()
+    });
+    assert_eq!(regions, 2);
+}

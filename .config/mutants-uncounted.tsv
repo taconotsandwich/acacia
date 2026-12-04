@@ -11,8 +11,26 @@
 #               it cannot inject, an editor host, a guard no dependency
 #               reaches, or a known bug
 #   device      only tests that need a GPU or an audio device reach it
+acacia-asset	crates/acacia-asset/src/project_import_store/transaction.rs:372:31: replace match guard error.kind() == std::io::ErrorKind::AlreadyExists with true in ProjectImportWrite::publish_object	production	needs a filesystem error other than AlreadyExists at publish
+acacia-asset	crates/acacia-asset/src/registry.rs:289:81: replace != with == in AssetRegistry::register_entry	production	dead guard: validate_path_for_key and the by_path match run first
+acacia-audio-analysis	crates/acacia-audio-analysis/src/spectrum.rs:122:80: replace / with * in SpectrumOptions::validate	equivalent	no output can differ
+acacia-audio-codec	crates/acacia-audio-codec/src/stream/vorbis.rs:67:50: replace > with == in <impl AudioDecoder for VorbisDecoder>::decode	production	dead guard: lewton caps a block at 4096 frames per channel
+acacia-audio-midi-io	crates/acacia-audio-midi-io/src/backend/native.rs:130:9: replace <impl Drop for NativeOutput>::drop with ()	equivalent	midir's own Drop runs the same close_internal(); listed twice (module declared under two cfgs)
+acacia-audio-monitor-editor	crates/acacia-audio-monitor-editor/src/live/views/analysis/show.rs:112:31: replace > with >= in graph_path	equivalent	at +-0.0 the -inf dB clamps to the same y
+acacia-audio-monitor-editor	crates/acacia-audio-monitor-editor/src/live/views/recording/replay.rs:239:65: replace >= with < in replay	production	50 ms progress cadence on a real clock
+acacia-audio-session-editor	crates/acacia-audio-session-editor/src/live/link.rs:133:68: replace < with <= in LiveLink::update	production	differs only at exactly 100 ms; Instant::now() is read inside update
+acacia-audio-spatial	crates/acacia-audio-spatial/src/reverb_snapshot.rs:226:5: replace check_3d_depth -> Result<(), AudioError> with Ok(())	production	dead guard: acacia-zone's internal_traversal_depth() always returns 0
+acacia-audio-spatial	crates/acacia-audio-spatial/src/spatial/listeners.rs:68:13: replace || with && in AudioListener::validate	equivalent	non-finite axis normalizes to zero, the cross term rejects
+acacia-audio-voice	crates/acacia-audio-voice/src/stream/restart.rs:160:31: replace - with + in decode_prefix	production	dead guard: every in-tree decoder caps its count at max_frames; no decoder can be injected
+acacia-benchmark-support	crates/acacia-benchmark-support/src/instructions.rs:26:9: replace <impl Measurement for Instructions>::zero -> Duration with Default::default()	equivalent	Duration::default() is Duration::ZERO
+acacia-editor-protocol	crates/acacia-editor-protocol/src/viewport.rs:85:29: replace | with ^ in ToolModifiers::bits	equivalent	disjoint bits
+acacia-events	crates/acacia-events/src/queue.rs:303:24: replace < with == in EngineEventQueue::begin_frame	equivalent	cursors at or below oldest compare alike
+acacia-events	crates/acacia-events/src/queue.rs:521:50: replace < with <= in EngineEventQueue::read_batch_into	equivalent	a tie re-stores the same value
+acacia-ffi-abi	crates/acacia-ffi-abi/src/handle.rs:101:33: replace | with ^ in pack	equivalent	shifted generation and zero-extended index share no bit
+acacia-gpu	crates/acacia-gpu/src/readback.rs:68:36: replace | with ^ in TextureCopy::submit	equivalent	disjoint usage bits
 acacia-gpu-test-support	crates/acacia-gpu-test-support/src/lib.rs:176:5: replace report_gpu_facts with ()	device	prints the GPU evidence line to stderr; reaching it needs a real GpuDevice
 acacia-import-core	crates/acacia-import-core/src/typed_data.rs:52:9: replace TypedDataImporter::references -> Result<Vec<FieldReference>, AssetRegistryError> with Ok(vec![])	equivalent	the default body already returns Ok(Vec::new())
+acacia-inspection	crates/acacia-inspection/src/provider.rs:47:9: replace InspectionProvider::prepare with ()	equivalent	the default body is `let _ = app;`
 acacia-process-supervisor	crates/acacia-process-supervisor/src/command.rs:180:38: replace match guard Instant::now() < grace && interrupted(deadline, should_cancel).is_none() with false in run_captured	production	Distinguishing the descendant exit grace requires controlling its exit within the uninjectable wall-clock deadline after the root exits.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:313:48: replace && with || in abort_prepared_child	production	After successful root reap, distinguishing the skipped containment check requires a prepared group surviving termination; concrete OS calls expose no failure-injection seam.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:355:26: replace match guard Instant::now() < deadline with true in bounded_reap	production	Reaching the abort deadline requires a child that remains alive after termination; neither the concrete child nor Instant::now can be injected.
@@ -20,5 +38,26 @@ acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:379:5: rep
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:383:41: replace < with <= in bounded_containment_empty	production	The operators differ only when Instant::now equals the deadline exactly while containment is populated; the clock is not injectable.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:401:41: replace < with > in bounded_prepared_empty	production	Distinguishing the wait requires a prepared group still populated after termination and root reap; its OS state and clock have no injection seam.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/line_channel.rs:346:49: replace < with == in LineChannel::cleanup	production	Distinguishing the cleanup wait requires containment to remain populated after termination and reap, then empty within an uninjectable deadline.
+acacia-render	crates/acacia-render/src/depth_resolve/packed.rs:125:9: replace PackedResolveGpu::record -> Result<(), GpuError> with Ok(())	device	records GPU commands
+acacia-render2d	crates/acacia-render2d/src/frame_prep.rs:240:41: replace > with < in prepare_sprite_frame	device	GPU buffer growth needs a device and an existing buffer
+acacia-render2d	crates/acacia-render2d/src/render_resources.rs:162:13: delete field mipmap_filter from struct acacia_rhi::SamplerDescriptor expression in SpriteRenderResources::build_inner	equivalent	SamplerDescriptor::default() also sets mipmap_filter Nearest
+acacia-render3d	crates/acacia-render3d/src/indirect.rs:100:9: replace <impl IndirectDispatcher for RenderPassDispatcher<'_, '_>>::draw_indexed_indirect with ()	device	records a GPU draw
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:150:35: replace < with > in SkinnedMeshGpuStore::prepare	device	GPU skinning buffers
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:260:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	device	GPU skinning buffers
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:413:27: replace != with == in update_entry	device	GPU skinning buffers
+acacia-script-fields	crates/acacia-script-fields/src/replication_policy.rs:24:63: replace | with ^ in ReplicationPolicy::wire_bits	equivalent	the left operand holds bits 0-1, the right is 0 or 4: disjoint bits
 acacia-script-rs	crates/acacia-script-rs/src/behavior/install.rs:59:47: replace + with - in install_behavior_systems	equivalent	Keys belong to separate per-phase executors; for phase values p in 0..=2, both 3+p and 3-p differ from the preparation key p, so installation and replacement are unchanged.
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/component_probe/core.rs:14:9: delete match arm 53 in exists	equivalent	without dimension-2d the arm expands to None, the same as the `_ => None` arm
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:154:19: replace > with == in ResponseEncoder::reserve_records	equivalent	the later resize(end, 0) with end >= offset zero-fills the same bytes; differs only on an error the only caller propagates and drops
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/script_spawn/placement.rs:131:34: replace * with + in root_placement	equivalent	inside a #[cfg(feature = "dimension-2d")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-shader-aot	crates/acacia-shader-aot/src/emit/backends.rs:231:13: replace | with ^ in emit_spirv	equivalent	The writer flags contain distinct bits, so combining them with OR or XOR produces the same SPIR-V options and output.
+acacia-ui-api	crates/acacia-ui-api/src/abi.rs:202:26: replace > with >= in abi_max	equivalent	equal values give the same max
+acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:281:16: replace > with >= in close_ranges	equivalent	no output can differ
+acacia-ui-draw	crates/acacia-ui-draw/src/geometry.rs:327:38: replace * with / in shadow_extras_for_replay	production	reachable only through the cb_width == 0 fallback, a known bug (geometry.rs:615-619)
+acacia-ui-mount	crates/acacia-ui-mount/src/systems/inline_layout/lines.rs:443:74: replace + with * in justify_inline_line	equivalent	no output can differ
+acacia-ui-paint	crates/acacia-ui-paint/src/feature/render.rs:377:5: replace render_target_size -> Option<(u32, u32)> with None	device	needs a GPU device (its device tests run in gpu.ui-view-slots / gpu.ui-layer-graph)
+acacia-ui-paint	crates/acacia-ui-paint/src/feature/world.rs:132:39: replace && with || in draw_world_ui_entry	device	needs a GPU device
+acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/frame.rs:148:16: delete ! in UiFrameBuffers::idle	device	needs a GPU device
+acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/path.rs:44:51: replace || with && in UiPathGpuBuffer::upload	device	needs a GPU device
+acacia-ui-paint	crates/acacia-ui-paint/src/material/gpu.rs:572:41: replace == with != in UiMaterialGpuState::resolve_textures	device	needs a GPU device
+acacia-ui-text	crates/acacia-ui-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ

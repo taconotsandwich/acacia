@@ -107,12 +107,11 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-gpu` and `acacia-rhi` for devices and resources,
-  `acacia-shader`, `acacia-ecs`, `acacia-app`, `acacia-core`,
-  `acacia-loader`, `acacia-node`, `acacia-binary`, `acacia-value`,
-  `acacia-image`, `acacia-zone`, `acacia-api-desc`; optional
-  `acacia-gizmos`, `acacia-asset`, `acacia-profiler`; `acacia-wgsl-minify`
-  in `build.rs`.
+- `acacia-gpu` and `acacia-rhi` for devices and resources, `acacia-shader`,
+  `acacia-ecs`, `acacia-app`, `acacia-core`, `acacia-loader`, `acacia-node`,
+  `acacia-binary`, `acacia-value`, `acacia-image`, `acacia-zone`,
+  `acacia-api-desc`; optional `acacia-gizmos`, `acacia-asset`,
+  `acacia-profiler`; `acacia-wgsl-minify` in `build.rs`.
 - Dependents: every renderer and render-feature crate (`acacia-render2d`,
   `acacia-render3d`, `acacia-material`, `acacia-post`, `acacia-light2d`,
   `acacia-line`, `acacia-ui-paint`, ...) and their `-ffi`, `-editor` and
@@ -134,7 +133,9 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules; GPU tests use
-  `acacia-gpu-test-support`. `tests/integration/`:
+  `acacia-gpu-test-support`. The timestamp, texture-upload and capture
+  tests open a `GpuDevice` on `acacia-gpu`'s mock backend, which `lib.rs`
+  includes as `timestamp_test_support`. `tests/integration/`:
   `advanced_dag_acyclic`, `render_graph_phase_gate` (an `insta`
   snapshot of the pass order), `shader_registry` (`shader-authoring`).
 - Steps: `breadth.acacia-render` (needs a GPU adapter),
@@ -144,7 +145,6 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Entry points
 
-- `RenderCorePlugin`; `render_pipeline_system` and
-  `drive_render_pipeline`.
+- `RenderCorePlugin`; `render_pipeline_system` and `drive_render_pipeline`.
 - `RenderFeatureConstructorRegistry::ensure_in` and
   `RenderOutputPreparers::register` for feature packages.

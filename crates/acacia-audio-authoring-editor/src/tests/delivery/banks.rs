@@ -288,3 +288,38 @@ fn a_clip_the_project_cannot_read_is_a_failure_of_its_group() {
         .unwrap();
     assert_eq!(residency.failure_lines(), "forest: wind: the file is gone");
 }
+
+/// An asset of the catalog carries what its last import found it needs. An
+/// id the catalog does not hold is no asset.
+#[test]
+fn a_catalog_asset_carries_the_dependencies_its_import_found() {
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_rs::{EditorContext, json};
+
+    use crate::editor::Editor;
+
+    let editor = Editor::new(|route, arguments| match route {
+        api::ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES if arguments["id"] == "event-birds" => {
+            Ok(json!({ "directDependencies": ["chirp", "wind"] }))
+        }
+        _ => Err(format!("No route '{route}' in this editor")),
+    });
+    let (found, unknown) = editor.inside(|| {
+        let context = EditorContext::current().unwrap();
+        let assets = [json!({ "id": "event-birds", "name": "Birds", "path": "assets/birds.acaciadata" })];
+        (
+            super::catalog_asset(&context, &assets, "event-birds"),
+            super::catalog_asset(&context, &assets, "gone"),
+        )
+    });
+    assert_eq!(
+        found,
+        Ok(Some(CatalogAsset {
+            id: "event-birds".to_owned(),
+            name: "Birds".to_owned(),
+            path: "assets/birds.acaciadata".to_owned(),
+            dependencies: vec!["chirp".to_owned(), "wind".to_owned()],
+        }))
+    );
+    assert_eq!(unknown, Ok(None));
+}

@@ -109,8 +109,7 @@ Each page's document sits under `editor-assets/mixer/`, embedded with
   `acacia-editor-rs` and `acacia-script-rs` for windows and assets,
   `serde`, `serde_json`, `toml`; `acacia-editor-build` builds the assets.
 - Must not depend on `acacia-editor-app`
-  (`nothing_depends_on_the_editor_app`), nor on its dependents below,
-  which would be a cycle.
+  (`nothing_depends_on_the_editor_app`) or the dependents below (a cycle).
 - Dependents: `acacia-audio-workspace-editor` (opens the window),
   `acacia-audio-authoring-editor` (`event_group_problems`),
   `acacia-audio-monitor-editor` (`param_place`, `parse_release_mode`),
@@ -129,8 +128,11 @@ Each page's document sits under `editor-assets/mixer/`, embedded with
   scripted `MixSource` and `OutputHost` doubles.
 - The `src/tests/mixer/*_panel.rs` files attach to their panel modules:
   what a page makes of typed fields and fader actions, and what it sends a
-  scripted `MixSource`, with no editor. What needs a `PanelHost` or an
-  `EditorGui` runs only in the workspace editor's tests below.
+  scripted `MixSource`, with no editor.
+- `editor` includes the session editor's `src/tests/editor.rs`, and
+  `initialize_editor_registry` in `src/tests/registry.rs` installs the
+  session editor's and this crate's registrations: pages that need a
+  `PanelHost` or an `EditorGui` run on a linked editor's presentation.
 - The window and pages run end to end in
   `crates/acacia-audio-workspace-editor/tests/integration/audio/audio_mixer/`.
 - Steps: `breadth.acacia-audio-mixer-editor`,

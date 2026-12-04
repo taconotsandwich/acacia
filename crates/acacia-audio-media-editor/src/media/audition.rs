@@ -370,3 +370,7 @@ impl ClipAuditionWindow {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/media/audition.rs"]
+mod tests;

@@ -24,13 +24,10 @@ Package: `acacia-audio`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `event` | Event panels: `panel` (General), `instrument` with its edits in `instrument_edit` and `variants`, `switch`, `sequence`, `blend` (`blend_curve`), `virtualization`; the snapshot panel (`snapshot`); `fields` parses and prints table rows |
-| `event::programmer` | Auditions a programmer instrument on its own engine and thread, answering its request with the clip bound in the panel |
-| `event::references` | Checks of what an event starts: nesting, child overrides, and whether a stinger or dialogue line names an event |
+| `event` | Event panels: `panel` (General), `instrument` with its edits in `instrument_edit` and `variants`, `switch`, `sequence`, `blend` (`blend_curve`), `virtualization`; the snapshot panel (`snapshot`); `fields` parses and prints table rows; `programmer` auditions a programmer instrument on its own engine and thread, answering its request with the clip bound in the panel; `references` checks what an event starts: nesting, child overrides, and whether a stinger or dialogue line names an event |
 | `music` | Timeline, transitions, segment, playlist (`src/music/playlist/tree.rs`), transition matrix (`src/music/matrix/rows.rs`, `src/music/matrix/order.rs`) and stinger panels; `marker_strip` puts markers on the curve control; `timeline_rows` and `transition_rows` hold the row grammars |
 | `sync` | Parameter, automation (`src/sync/curve.rs`), modulator (`modulator_form`) and concurrency panels; `manager` is the Game Syncs window over `catalog` (every sync of the project) and `names` (where documents hold each name) |
-| `delivery` | The Audio Delivery window; conversion profile, language, dialogue (`src/delivery/dialogue/resolver.rs`) and output (`src/delivery/output/engine.rs`, `src/delivery/output/plans.rs`) panels |
-| `delivery::banks` | The Audio Banks window: content groups and their closures (`groups`), what loading one costs (`residency`) |
+| `delivery` | The Audio Delivery window; conversion profile, language, dialogue (`src/delivery/dialogue/resolver.rs`) and output (`src/delivery/output/engine.rs`, `src/delivery/output/plans.rs`) panels; `banks` is the Audio Banks window: content groups and their closures (`groups`), what loading one costs (`residency`) |
 | `curve` | `PanelCurve`: the curve control of a mounted panel, which has no window to bind it to |
 | `editor-assets/` | One HTML document per panel or window, a folder per module |
 
@@ -102,6 +99,7 @@ Package: `acacia-audio`. Zone: tooling.
 
 ## Dependencies
 
+- Always `acacia-editor-protocol`; `acacia-editor-build` at build time.
 - Under `shell`: `acacia-audio-session-editor` (document host, `catalog`,
   `live`, `output` previews), `acacia-audio-mixer-editor`
   (`event_group_problems`), `acacia-audio` with `authoring`,
@@ -109,8 +107,7 @@ Package: `acacia-audio`. Zone: tooling.
   (`CurveShape`), `acacia-app` and `acacia-loader` for the audition and
   rehearsal engines, `acacia-bindgen` (`AudioBusEntry`), `acacia-editor-rs`,
   `acacia-script-rs`, `acacia-ui-style`, `serde`, `toml`, and
-  `acacia-audio-codec` for the unit tests' stream sources. `acacia-editor-protocol` always;
-  `acacia-editor-build` at build time.
+  `acacia-audio-codec` for the unit tests' stream sources.
 - Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
   in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`)
   or on `acacia-audio-workspace-editor` (a cycle).
@@ -132,11 +129,15 @@ Package: `acacia-audio`. Zone: tooling.
   engines on `PreviewOutput::Manual` with sound files in `tempfile`
   folders and wait with `acacia_benchmark_support::wait_until`;
   `src/tests/document_templates.rs` decodes and validates the templates.
+- `editor` includes the session editor's `src/tests/editor.rs`: panels made
+  from their registrations take actions on a linked editor's presentation,
+  over a host serving fake assets (`src/tests/panels.rs` and the delivery
+  and sync manager tests).
 - Steps: `breadth.acacia-audio-authoring-editor`,
-  `breadth.acacia-audio-authoring-editor.doc`; the panels and windows in
-  the running editor run in `breadth.acacia-audio-workspace-editor.audio-content`,
-  `breadth.acacia-audio-workspace-editor.audio-spatial` and
-  `editor.audio-qualification`.
+  `breadth.acacia-audio-authoring-editor.doc`; the running editor's panels
+  and windows run in `editor.audio-qualification`,
+  `breadth.acacia-audio-workspace-editor.audio-content` and
+  `breadth.acacia-audio-workspace-editor.audio-spatial`.
 
 ## Entry points
 

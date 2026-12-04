@@ -131,3 +131,39 @@ fn a_fade_reads_each_shape_and_refuses_what_is_not_one() {
     let refused = parse_fade("1", "wobble").unwrap_err();
     assert!(refused.contains("s_curve"), "{refused}");
 }
+
+/// The page's add button saves the state typed, as one undo step.
+#[test]
+fn a_click_on_add_saves_the_state_typed() {
+    use acacia_audio_session_editor::catalog::STATE_GROUP_DATA_TYPE;
+    use acacia_audio_session_editor::document::DocumentSession;
+
+    use crate::editor::{Action, Assets, Editor, act_on, panel};
+
+    const PATH: &str = "assets/audio/combat.acaciadata";
+    let assets = Assets::default().with(
+        "combat",
+        PATH,
+        concat!(
+            "type = \"acacia.audio.audiostategroup\"\nname = \"combat\"\n",
+            "default_state = \"calm\"\n\n[[states]]\nname = \"calm\"\n",
+        ),
+    );
+    let editor = Editor::over(&assets).with_panel_window();
+    editor.inside(|| {
+        let mut document = DocumentSession::open_asset("combat", PATH).unwrap();
+        let actions = [
+            Action::typed("mixer-state-group-state", "panic"),
+            Action::clicked("mixer-state-group-add"),
+        ];
+        let mut panel = panel(STATE_GROUP_DATA_TYPE, "acacia-audio.mixer.state-group");
+        act_on(&mut *panel, &mut document, &actions).unwrap();
+        assert_eq!(document.diagnostics(), []);
+    });
+    let names: Vec<String> = read(&assets.text("combat"))
+        .states
+        .into_iter()
+        .map(|state| state.name)
+        .collect();
+    assert_eq!(names, ["calm", "panic"]);
+}

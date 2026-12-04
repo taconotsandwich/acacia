@@ -14,7 +14,7 @@ use crate::SourceGraphOptions;
 use crate::authoring::AudioGraphCompiler;
 use crate::authoring::keys::audio_graph_domain;
 use crate::authoring::lower::{edge_kind_for, lower_node, signal_type};
-use crate::{ModalOptions, SourceGraphDefinition, SourceGraphNodeKind};
+use crate::{GraphPin, ModalOptions, SourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_core::AudioMemory;
 
 struct Accept;
@@ -189,6 +189,23 @@ fn an_output_of_each_signal_compiles_from_an_input_of_it() {
             .compile_any_asset(&graph)
             .unwrap_or_else(|failure| panic!("{signal}: {:?}", failure.diagnostics));
     }
+}
+
+/// A runtime node's id is its document index plus one, and the outputs name
+/// their sources by that id.
+#[test]
+fn runtime_node_ids_count_document_nodes_from_one() {
+    let input = entry("Input (Float)");
+    let output = entry("Output (Float)");
+    let edge = connect(&input, &output);
+    let mut graph = graph_of(vec![input, output]);
+    graph.edges.push(edge);
+    let compiled = AudioGraphCompiler::new().compile_any_asset(&graph).unwrap();
+    let definition = SourceGraphDefinition::from_runtime_bytes(&compiled.bytes).unwrap();
+    let ids: Vec<u32> = definition.nodes.iter().map(|node| node.id).collect();
+    assert_eq!(ids, [1]);
+    assert_eq!(definition.outputs.len(), 1);
+    assert_eq!(definition.outputs[0].source, GraphPin::new(1, "out"));
 }
 
 #[test]
