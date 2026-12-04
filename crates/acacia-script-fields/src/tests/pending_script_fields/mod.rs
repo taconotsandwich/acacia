@@ -59,3 +59,28 @@ fn enabled_state_tracks_insert_replace_and_remove() {
     assert_eq!(pending.remove("Disabled"), Some(vec![2]));
     assert_eq!(pending.is_enabled("Disabled"), None);
 }
+
+#[test]
+fn bundled_pending_fields_can_be_located_and_consumed_by_column_name() {
+    use acacia_ecs::command::Bundle;
+
+    let mut world = World::new();
+    let entity = world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields_with_enabled("EnemyAI".to_string(), vec![1, 2, 3], false);
+    (pending,).apply(entity, &mut world);
+
+    let column = world
+        .component_registry()
+        .iter()
+        .find(|info| info.name == PENDING_SCRIPT_FIELDS_COMPONENT_NAME)
+        .expect("script hosts resolve the pending column by its registered name")
+        .type_id;
+    assert!(world.has_component_by_id(entity, column));
+    let stored = world.get::<PendingScriptFields>(entity).unwrap();
+    assert_eq!(stored.scripts["EnemyAI"], [1, 2, 3]);
+    assert_eq!(stored.is_enabled("EnemyAI"), Some(false));
+    drop(stored);
+    assert!(world.remove_component_by_id(entity, column).unwrap());
+    assert!(world.get::<PendingScriptFields>(entity).is_none());
+}

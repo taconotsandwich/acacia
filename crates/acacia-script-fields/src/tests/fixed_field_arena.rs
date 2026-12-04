@@ -106,3 +106,22 @@ fn clone_owns_an_independent_slot() {
     assert_eq!(original.as_slice(), &[9, 2, 3]);
     assert_eq!(copy.as_slice(), &[1, 2, 3]);
 }
+
+#[test]
+#[should_panic(expected = "exceeds 131064-byte page limit")]
+fn allocation_rejects_payload_that_would_overlap_the_page_header() {
+    let bytes = vec![0; FIXED_ARENA_PAGE_BYTES - FIXED_ARENA_SLOT_HEADER_BYTES + 1];
+    let _ = FixedFieldAllocation::new(bytes);
+}
+
+#[test]
+fn whole_page_slots_start_at_zero_on_distinct_pages() {
+    let mut allocator = ARENA_ALLOCATOR.lock().unwrap();
+    // Reserve coordinates without writing payloads, so an invalid placement
+    // fails the bounds assertions before any pointer can be dereferenced.
+    let (first_page, first_offset, _) = allocator.allocate(FIXED_ARENA_PAGE_WORDS);
+    assert_eq!(first_offset, 0);
+    let (second_page, second_offset, _) = allocator.allocate(FIXED_ARENA_PAGE_WORDS);
+    assert_eq!(second_offset, 0);
+    assert_ne!(first_page, second_page);
+}
