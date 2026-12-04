@@ -88,7 +88,3 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(COMPOSITE);
     registry.add(WORLD_VIEW);
 }
-
-#[cfg(test)]
-#[path = "../tests/world_view/stages.rs"]
-mod tests;

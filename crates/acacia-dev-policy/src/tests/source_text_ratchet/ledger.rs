@@ -3,10 +3,6 @@
 // renaming, replacement, or addition fails. Keep sorted by path and test name.
 pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
-        "crates/acacia-animation3d-editor/src/tests/project/animation.rs",
-        "project::animation::tests::animation_view_is_split_from_animation_authoring",
-    ),
-    (
         "crates/acacia-boot/src/tests/ffi.rs",
         "tests::ffi::header_names_every_exported_symbol",
     ),
@@ -163,30 +159,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "plugin::tests::plugin_concerns_are_split_into_focused_submodules",
     ),
     (
-        "crates/acacia-rendering2d-editor/src/tests/world_view/geometry.rs",
-        "world_view::geometry::tests::sprite_geometry_is_split_from_picker_orchestration",
-    ),
-    (
-        "crates/acacia-rendering2d-editor/src/tests/world_view/stages.rs",
-        "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
-    ),
-    (
-        "crates/acacia-rendering3d-editor/src/tests/primitive_meshes.rs",
-        "primitive_meshes::tests::primitive_mesh_creation_is_owned_by_the_package_editor",
-    ),
-    (
-        "crates/acacia-rendering3d-editor/src/tests/world_view/guides.rs",
-        "world_view::guides::tests::guide_3d_helpers_are_owned_by_the_package_guides",
-    ),
-    (
-        "crates/acacia-rendering3d-editor/src/tests/world_view/stages.rs",
-        "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
-    ),
-    (
-        "crates/acacia-rendering3d-editor/src/tests/world_view/view.rs",
-        "world_view::view::tests::mesh_and_material_hydration_is_owned_by_the_package_view",
-    ),
-    (
         "crates/acacia-runtime/src/tests/render_2d.rs",
         "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root",
     ),
@@ -245,26 +217,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
         "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
-    ),
-    (
-        "crates/acacia-tilemap2d-editor/src/tests/world_view/geometry.rs",
-        "world_view::geometry::tests::tile_geometry_is_split_from_picker_orchestration",
-    ),
-    (
-        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
-        "project::tests::timeline_default_authoring_is_split_from_timeline_commands",
-    ),
-    (
-        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
-        "project::tests::timeline_document_helpers_are_split_from_timeline_authoring",
-    ),
-    (
-        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
-        "project::tests::timeline_sampling_is_split_from_timeline_authoring",
-    ),
-    (
-        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
-        "project::tests::timeline_view_is_split_from_timeline_authoring",
     ),
     (
         "crates/acacia-ui-core/src/tests/boundary_tests/mod.rs",

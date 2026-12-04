@@ -252,7 +252,3 @@ const EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(EDITOR_3D_VIEW);
 }
-
-#[cfg(test)]
-#[path = "../tests/world_view/view.rs"]
-mod tests;

@@ -201,7 +201,3 @@ fn draw_light_direction(
     let tip = transform.position + forward * LIGHT_DIRECTION_LENGTH;
     painter.segment_3d(transform.position, tip, view_proj, color);
 }
-
-#[cfg(test)]
-#[path = "../tests/world_view/guides.rs"]
-mod tests;

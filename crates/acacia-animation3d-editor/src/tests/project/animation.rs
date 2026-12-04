@@ -260,35 +260,3 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     assert!(text.contains("sample_rate = 24.0"));
     assert!(!text.contains("sample_rate = 60.0"));
 }
-
-#[test]
-fn animation_view_is_split_from_animation_authoring() {
-    let animation_src = include_str!("../../project/animation.rs");
-    let view_src = concat!(
-        include_str!("../../project/animation/view.rs"),
-        include_str!("../../project/animation/sprite_view.rs"),
-    );
-
-    assert!(
-        animation_src.contains("#[path = \"animation/view.rs\"]\nmod view;"),
-        "animation module must keep inspector and panel shaping in a focused submodule"
-    );
-    assert!(
-        animation_src.contains("pub(super) use view::animation_clip_inspector_fields;")
-            && animation_src.contains("pub(crate) use view::selected_animation_view;"),
-        "animation module must re-export view entry points through the existing API"
-    );
-    for token in [
-        "pub(in crate::project) fn animation_clip_inspector_fields(",
-        "pub(crate) fn selected_animation_view(",
-        "fn animation_clip3d_lanes(",
-        "fn selected_sprite_animation_clip_view(",
-        "fn selected_animation_node_view(",
-    ] {
-        assert!(view_src.contains(token), "animation view module must own `{token}`");
-        assert!(
-            !animation_src.contains(token),
-            "animation authoring module must not own view token `{token}`"
-        );
-    }
-}

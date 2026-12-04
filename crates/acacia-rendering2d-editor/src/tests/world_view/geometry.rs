@@ -44,13 +44,3 @@ fn canvas2d_world_hit_honors_rotation_and_degenerate_scale() {
         [2.0, 2.0],
     ));
 }
-
-#[test]
-fn sprite_geometry_is_split_from_picker_orchestration() {
-    let geometry_src = include_str!("../../world_view/geometry.rs");
-
-    assert!(
-        geometry_src.contains("pub(super) fn sprite_world_hit("),
-        "2D picking geometry module must own sprite hit-test geometry"
-    );
-}
