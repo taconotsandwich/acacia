@@ -211,3 +211,23 @@ fn wav_metadata_reader_refuses_growth_between_preflight_and_copy() {
     assert_eq!(reader.starts, 2);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn wav_metadata_reader_accepts_a_riff_with_no_chunks_but_not_a_shorter_one() {
+    let empty = *b"RIFF\x04\0\0\0WAVE";
+    let memory = crate::AudioMemory::default();
+    let parsed = AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&empty), 0, &memory).unwrap();
+    assert_eq!(*parsed, AudioClipMetadata::default());
+    assert_eq!(*parsed, AudioClipMetadata::from_wav(&empty, 0).unwrap());
+    drop(parsed);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    for length in [0, 3, 5] {
+        let mut source = empty;
+        source[4] = length;
+        assert!(
+            AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 0, &memory).is_err(),
+            "RIFF length {length}"
+        );
+    }
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

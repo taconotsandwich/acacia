@@ -40,3 +40,7 @@ impl CurveShape {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/curve.rs"]
+mod tests;

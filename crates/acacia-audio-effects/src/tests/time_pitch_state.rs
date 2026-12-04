@@ -222,3 +222,28 @@ fn restore(processor: &mut TimePitchProcessor, bytes: &[u8]) -> Result<(), DspSn
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     result
 }
+
+#[test]
+fn time_pitch_restore_requires_a_full_filter_lookahead_of_history_for_every_channel() {
+    for channels in [2, 8] {
+        let mut processor =
+            TimePitchProcessor::new(channels, 44100, 512, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let original = save(&processor);
+        let state: TimePitchState = postcard::from_bytes(&original).unwrap();
+        assert_eq!(state.stretched.len(), MAX_FILTER_LOOKAHEAD * channels);
+        for frames in [MAX_FILTER_LOOKAHEAD / channels, MAX_FILTER_LOOKAHEAD - 1] {
+            let mut short: TimePitchState = postcard::from_bytes(&original).unwrap();
+            short.stretched.truncate(frames * channels);
+            assert!(
+                matches!(
+                    restore(&mut processor, &postcard::to_stdvec(&short).unwrap()),
+                    Err(DspSnapshotError::InvalidState)
+                ),
+                "channels {channels}, frames {frames}"
+            );
+            assert_eq!(save(&processor), original);
+        }
+        restore(&mut processor, &original).unwrap();
+        assert_eq!(save(&processor), original);
+    }
+}

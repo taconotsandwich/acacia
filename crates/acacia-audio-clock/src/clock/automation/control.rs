@@ -171,3 +171,7 @@ impl ClockAutomationValidationInternal for ClockAutomationTarget {
         self.range().map_or(Ok(()), |(min, max)| curve.validate_range(min, max))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/clock/automation_control.rs"]
+mod tests;

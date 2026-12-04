@@ -163,3 +163,39 @@ fn prepared_sample_admission_releases_decode_headroom_when_registry_storage_is_r
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn sample_export_admits_a_clip_its_reservation_covers_and_refuses_a_larger_one() {
+    let memory = AudioMemory::default();
+    let layout = crate::SpeakerLayout::stereo();
+    let pcm_bytes = 16 * size_of::<f32>() as u64;
+    let exported = |export: &crate::memory::SampleExport| AudioClip {
+        metadata: export.metadata(),
+        ..AudioClip::buffered(vec![0.5; 16].into(), 48_000, 2, 8, 8.0 / 48_000.0)
+    };
+
+    let export = memory.reserve_sample_export(&layout).unwrap();
+    let clip = exported(&export);
+    let mut reservation = memory.reserve(AudioMemoryCategory::Samples, pcm_bytes - 1).unwrap();
+    assert!(matches!(
+        export.admit(&clip, &mut reservation),
+        Err(AudioError::InvalidParameter { .. })
+    ));
+    assert_eq!(memory.samples().pcm_bytes, 0);
+    drop((clip, reservation));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+
+    let export = memory.reserve_sample_export(&layout).unwrap();
+    let clip = exported(&export);
+    let mut reservation = memory.reserve(AudioMemoryCategory::Samples, pcm_bytes).unwrap();
+    export.admit(&clip, &mut reservation).unwrap();
+    drop(reservation);
+    assert_eq!(memory.samples().pcm_bytes, pcm_bytes);
+    assert_eq!(
+        memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes,
+        pcm_bytes
+    );
+    assert_eq!(clip.metadata.speaker_layout, Some(layout));
+    drop(clip);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

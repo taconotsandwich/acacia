@@ -27,3 +27,7 @@ impl Write for Length {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/memory_error.rs"]
+mod tests;

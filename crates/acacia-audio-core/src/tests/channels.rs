@@ -80,6 +80,34 @@ fn custom_matrix_handles_inversion_amplification_and_validates_before_writing() 
 }
 
 #[test]
+fn raw_gains_mix_every_frame_unless_they_form_a_square_identity() {
+    let input = [1.0, 2.0, 3.0, 4.0];
+    let mut output = [0.0; 4];
+    ChannelMixMatrix::process_gains(2, 2, &[0.0, 1.0, 1.0, 0.0], &input, &mut output).unwrap();
+    assert_eq!(output, [2.0, 1.0, 4.0, 3.0]);
+    ChannelMixMatrix::process_gains(2, 2, &[1.0, 0.0, 0.0, 1.0], &input, &mut output).unwrap();
+    assert_eq!(output, input);
+    let mut wide = [9.0; 6];
+    ChannelMixMatrix::process_gains(2, 3, &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0], &input, &mut wide).unwrap();
+    assert_eq!(wide, [1.0, 2.0, 0.0, 3.0, 4.0, 0.0]);
+}
+
+#[test]
+fn raw_gains_are_validated_before_any_output_is_written() {
+    let mut output = [9.0; 2];
+    for (inputs, outputs, gains) in [
+        (2, 2, &[1.0; 3][..]),
+        (2, 2, &[1.0, 0.0, 0.0, f32::NAN][..]),
+        (0, 2, &[][..]),
+        (65, 1, &[1.0; 65][..]),
+    ] {
+        assert!(ChannelMixMatrix::process_gains(inputs, outputs, gains, &[1.0, 2.0], &mut output).is_err());
+    }
+    assert!(ChannelMixMatrix::process_gains(2, 2, &[1.0, 0.0, 0.0, 1.0], &[1.0; 3], &mut output).is_err());
+    assert_eq!(output, [9.0; 2]);
+}
+
+#[test]
 fn discrete_channels_copy_by_index_without_guessing_a_speaker_layout() {
     let matrix = ChannelMixMatrix::for_layouts(&SpeakerLayout::discrete(3).unwrap(), &SpeakerLayout::stereo());
     let mut output = [0.0; 2];

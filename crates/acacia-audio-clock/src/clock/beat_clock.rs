@@ -357,3 +357,7 @@ impl BeatClockInternal for BeatClock {
         Arc::ptr_eq(&self.clock, clock)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/clock/beat_clock.rs"]
+mod tests;
