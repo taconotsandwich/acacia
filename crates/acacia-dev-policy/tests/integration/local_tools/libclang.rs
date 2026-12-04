@@ -3,26 +3,6 @@
 
 use super::*;
 
-/// Every path under `dir`, relative to it, with links listed as such.
-fn tree(dir: &Path) -> BTreeSet<String> {
-    let mut paths = BTreeSet::new();
-    let mut pending = vec![dir.to_path_buf()];
-    while let Some(next) = pending.pop() {
-        for entry in fs::read_dir(next).unwrap() {
-            let path = entry.unwrap().path();
-            let relative = path.strip_prefix(dir).unwrap().to_string_lossy().replace('\\', "/");
-            if path.is_symlink() {
-                paths.insert(format!("{relative} -> {}", fs::read_link(&path).unwrap().display()));
-            } else if path.is_dir() {
-                pending.push(path);
-            } else {
-                paths.insert(relative);
-            }
-        }
-    }
-    paths
-}
-
 #[test]
 fn libclang_installs_only_the_library_and_its_builtin_headers() {
     for (host, platform) in [("linux-x64", "Linux-X64"), ("linux-arm64", "Linux-ARM64")] {

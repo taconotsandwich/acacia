@@ -131,6 +131,8 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
             .env_remove("PKG_CONFIG_PATH")
             .env_remove("C_INCLUDE_PATH")
             .env_remove("LIBCLANG_PATH")
+            .env_remove("ANDROID_HOME")
+            .env_remove("ANDROID_SDK_ROOT")
             .env_remove("BINDGEN_EXTRA_CLANG_ARGS")
             .stdin(Stdio::null());
         command
@@ -359,6 +361,46 @@ printf '%s\n' "${LIBCLANG_PATH-unset}" "${BINDGEN_EXTRA_CLANG_ARGS-unset}" "${PA
     let output = refused.output().unwrap();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     assert!(output.stdout.is_empty(), "{output:?}");
+}
+
+#[test]
+fn linux_names_a_receipted_ndk_as_the_android_sdk() {
+    let checkout = Checkout::new();
+    let root = checkout.dir.path().join("checkout");
+    let mut defaults = fs::read_to_string(root.join(".env")).unwrap();
+    defaults += "ACACIA_LOCAL_ANDROID_HOME_LINUX=android-ndk/7.0.0/\n";
+    fs::write(root.join(".env"), defaults).unwrap();
+    let script = r#"before=$PATH
+. "$1"
+acacia_local_env "$2"
+printf '%s\n' "${ANDROID_HOME-unset}" "${PATH%"$before"}"
+"#;
+    let host = |variable: &str| {
+        let mut command = checkout.shell("Linux", script);
+        command.env(variable, "/host/sdk");
+        command
+    };
+    assert_eq!(stdout(checkout.shell("Linux", script)), "unset\n\n");
+    assert_eq!(stdout(host("ANDROID_HOME")), "/host/sdk\n\n");
+    let ndk = checkout.local().join("android-ndk/7.0.0");
+    fs::create_dir_all(&ndk).unwrap();
+    fs::write(ndk.join(".acacia-local"), "receipt").unwrap();
+    let local = slashed(&checkout.local());
+    let receipted = format!("{local}/android-ndk/7.0.0\n\n");
+    assert_eq!(stdout(checkout.shell("Linux", script)), receipted);
+    // Like DOTNET_ROOT, the receipted tool replaces a host's own; every
+    // Android lookup reads ANDROID_HOME before ANDROID_SDK_ROOT.
+    for variable in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        assert_eq!(stdout(host(variable)), receipted, "{variable}");
+    }
+    for (os, unit) in [("Darwin", false), ("Linux", true)] {
+        let mut other = checkout.shell(os, script);
+        other.env("ANDROID_HOME", "/host/sdk");
+        if unit {
+            other.env("ACACIA_CHECK_UNIT", "1");
+        }
+        assert_eq!(stdout(other), "/host/sdk\n\n", "{os}");
+    }
 }
 
 #[cfg(unix)]

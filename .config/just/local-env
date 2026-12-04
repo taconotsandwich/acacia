@@ -79,7 +79,7 @@ acacia_local_env() {
     *) suffix=LINUX ;;
     esac
     for purpose in PATH DOTNET_ROOT CHROME_FOR_TESTING_PATH PKG_CONFIG PKG_CONFIG_PATH C_INCLUDE_PATH LIBCLANG_PATH \
-        CLANG_RESOURCE_DIR; do
+        CLANG_RESOURCE_DIR ANDROID_HOME; do
         if [ "$purpose" = CHROME_FOR_TESTING_PATH ] && [ -n "${ACACIA_CHROME_FOR_TESTING_PATH-}" ]; then
             continue
         fi
@@ -126,6 +126,11 @@ acacia_local_env() {
             case "$value" in *\'*) return 2 ;; esac
             BINDGEN_EXTRA_CLANG_ARGS="'-resource-dir=$value'${BINDGEN_EXTRA_CLANG_ARGS:+ $BINDGEN_EXTRA_CLANG_ARGS}"
             export BINDGEN_EXTRA_CLANG_ARGS
+            ;;
+        ANDROID_HOME)
+            ANDROID_HOME=$value
+            [ -z "$windows" ] || ANDROID_HOME=$(cygpath -w "$value") || return 2
+            export ANDROID_HOME
             ;;
         esac
     done

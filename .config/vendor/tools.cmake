@@ -4,7 +4,8 @@ cmake_minimum_required(VERSION 3.24)
 # beside the main checkout, so every worktree shares one copy:
 #   -DACACIA_LOCAL_TOOLS=<list>   dotnet, chrome-for-testing, node, jq;
 #                               pkgconf and ffmpeg on macOS, valgrind headers,
-#                               libclang and nasm on Linux
+#                               libclang and nasm on Linux, the
+#                               Android NDK on Linux x64
 #   -DACACIA_LOCAL_CHECK_ONLY=ON  fail when a selected tool is missing or stale
 #   -DACACIA_LOCAL_MIRROR=<url>   fetch each archive by its file name from this URL
 #   -DACACIA_LOCAL_HOST=<host>    fetch for another host, such as win-x64
@@ -13,7 +14,7 @@ cmake_minimum_required(VERSION 3.24)
 # never replaced.
 
 get_filename_component(ACACIA_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-set(ACACIA_LOCAL_ALL dotnet chrome-for-testing node jq mold pkgconf ffmpeg valgrind libclang nasm)
+set(ACACIA_LOCAL_ALL dotnet chrome-for-testing node jq mold pkgconf ffmpeg valgrind libclang nasm android-ndk)
 if(NOT DEFINED ACACIA_LOCAL_TOOLS)
     set(ACACIA_LOCAL_TOOLS ${ACACIA_LOCAL_ALL})
 endif()
@@ -105,6 +106,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/ffmpeg.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/valgrind.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/libclang.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/nasm.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/android-ndk.cmake")
 
 function(acacia_local_install tool version platform url algorithm hash top executable)
     set(receipt "${tool} ${version}\n${platform}\n${algorithm}=${hash}\n")
@@ -223,6 +225,13 @@ foreach(tool IN LISTS ACACIA_LOCAL_TOOLS)
         endif()
         acacia_local_pin(nasm version)
         acacia_local_nasm("${version}" "${ACACIA_LOCAL_HOST}")
+    elseif(tool STREQUAL "android-ndk")
+        if(NOT ACACIA_LOCAL_HOST STREQUAL "linux-x64")
+            message(STATUS "Skip android-ndk: Linux x64 only")
+            continue()
+        endif()
+        acacia_local_pin(android-ndk version)
+        acacia_local_android_ndk("${version}" "${ACACIA_LOCAL_HOST}")
     else()
         string(REPLACE osx macos platform "${os}")
         string(REPLACE win windows platform "${platform}")
