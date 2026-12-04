@@ -91,3 +91,15 @@ fn a_sigma_reads_only_the_word_it_stands_in() {
         "\u{03bf}\u{03c2} \u{03bf}\u{03c2}"
     );
 }
+
+#[test]
+fn only_a_cased_letter_decides_the_form_of_a_sigma() {
+    // A digit joins a word without carrying case: it gives a sigma no letter
+    // to end, and the word running on past the sigma in digits alone still
+    // leaves the sigma ending its letters.
+    assert_eq!(cased("1\u{03a3}", TextTransform::Lowercase), "1\u{03c3}");
+    assert_eq!(
+        cased("\u{039f}\u{03a3}1", TextTransform::Lowercase),
+        "\u{03bf}\u{03c2}1"
+    );
+}

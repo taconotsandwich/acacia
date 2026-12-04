@@ -1,4 +1,5 @@
-use super::{compile, document};
+use super::{compile, document, kinds};
+use crate::diagnostic::UiCompileErrorKind;
 use acacia_ui_core::compiled::{CompiledUiDocument, table::CompiledColumnWidth};
 
 const ROW: &str = concat!(
@@ -99,4 +100,54 @@ fn formatted_table_columns_ignore_only_whitespace_and_keep_cell_order() {
         assert!(compile(&markup(separator, ["second", "first"])).is_err());
     }
     assert!(compile(&markup("unexpected", ["first", "second"])).is_err());
+}
+
+#[test]
+fn a_named_column_takes_an_unnamed_cell_unless_another_cell_carries_its_name() {
+    let markup = |cells: &str| {
+        document(
+            &format!(r#"<template name="row"><tr data-item-key="$key">{cells}</tr></template>"#),
+            concat!(
+                r#"<table data-items="rows" data-item-template="row" item-height="20"><thead><tr>"#,
+                r#"<th name="title" field="label">Label</th><th name="state" field="status">Status</th>"#,
+                "</tr></thead></table>",
+            ),
+        )
+    };
+
+    let compiled = compile(&markup(
+        r#"<td data-bind-text="$item.label"></td><td data-bind-text="$item.status"></td>"#,
+    ))
+    .expect("unnamed cells take the names of the columns above them");
+    let names: Vec<&str> = compiled.tables()[0]
+        .columns
+        .iter()
+        .map(|column| compiled.string(column.name))
+        .collect();
+    assert_eq!(names, ["title", "state"]);
+
+    let errors = compile(&markup(
+        r#"<td data-bind-text="$item.label"></td><td name="title" data-bind-text="$item.status"></td>"#,
+    ))
+    .expect_err("the title cell stands under the state column");
+    assert_eq!(
+        kinds(&errors),
+        [UiCompileErrorKind::InvalidTable {
+            reason: "table cells must follow authored column order".to_owned()
+        }]
+    );
+}
+
+#[test]
+fn a_column_reading_a_field_its_row_template_never_reads_is_refused() {
+    let errors = compile(&table(r#"<th name="label" field="status">Status</th>"#))
+        .expect_err("the row template reads label, never status");
+
+    assert_eq!(
+        kinds(&errors),
+        [UiCompileErrorKind::InvalidTable {
+            reason: "column field is not read by its row template".to_owned()
+        }],
+        "the template reading some other field does not make this one readable"
+    );
 }

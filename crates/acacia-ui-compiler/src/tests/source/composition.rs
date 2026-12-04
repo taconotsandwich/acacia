@@ -1,5 +1,5 @@
 use crate::source::load_ui_source;
-use crate::{assemble_authoring_manifest, compile_ui_document, compile_ui_source};
+use crate::{UiCompileErrorKind, assemble_authoring_manifest, compile_ui_document, compile_ui_source};
 use std::path::Path;
 
 fn write(root: &Path, name: &str, text: &str) {
@@ -269,4 +269,66 @@ fn imported_component_rebases_audio_cue_attributes_and_compiles_css_cues() {
     assert!(attrs.contains(&("audio-cue-click", "components/sfx/card_click.wav 0.4")));
     assert!(attrs.contains(&("audio-cue-press", "sfx/press.wav")));
     assert_eq!(document.rules().len(), 2);
+}
+
+#[test]
+fn a_component_href_must_be_a_relative_file_path() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        "card.html",
+        "<ui-component name=card><div></div></ui-component>",
+    );
+    // card.html exists, so only the form of the href can refuse these.
+    for href in ["", "card.html#top", "card.html?v=1", "project:card.html"] {
+        write(
+            dir.path(),
+            "main.html",
+            &format!("<html>\n<link rel=ui-component href=\"{href}\">\n</html>"),
+        );
+        let errors = load_ui_source(&dir.path().join("main.html")).expect_err(href);
+        let [error] = errors.errors() else {
+            panic!("one link is refused, got {errors}");
+        };
+        assert_eq!(
+            error.kind,
+            UiCompileErrorKind::InvalidSourceImport {
+                reason: "component href must be a relative file path".to_owned()
+            },
+            "{href:?}"
+        );
+        assert_eq!(error.line(), 2, "{href:?}");
+    }
+}
+
+#[test]
+fn imported_component_keeps_a_material_of_none_as_written() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        "main.html",
+        "<link rel=ui-component href=components/card.html><ui-use component=card></ui-use>",
+    );
+    write(
+        dir.path(),
+        "components/card.html",
+        "<ui-component name=card><div material=none></div></ui-component>",
+    );
+    let document = compile(dir.path()).expect("a material of none compiles");
+    let materials: Vec<&str> = document
+        .nodes()
+        .iter()
+        .filter_map(|node| match &node.kind {
+            acacia_ui_core::compiled::CompiledNodeKind::Element(element) => Some(element),
+            _ => None,
+        })
+        .flat_map(|element| element.attributes.iter())
+        .filter(|attribute| document.string(attribute.name) == "material")
+        .map(|attribute| document.string(attribute.value))
+        .collect();
+    assert_eq!(
+        materials,
+        ["none"],
+        "none clears the material; it names no file to rebase onto the entry"
+    );
 }

@@ -168,3 +168,49 @@ fn a_caret_keeps_its_side_of_the_run_it_marks() {
         "the Latin run should still read left to right inside the paragraph"
     );
 }
+
+/// A first-line indent lays the rest of its paragraph out again, apart from
+/// the first line, and the authored direction holds there too: a left to right
+/// paragraph whose second line opens with a right to left word still reads
+/// left to right, the Hebrew first and the Latin after it.
+#[test]
+fn an_indented_paragraph_keeps_its_direction_past_the_first_line() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let text = format!("alpha {} xyz", ALEF.repeat(6));
+    let attributes = TextAttributes {
+        direction: Direction::Ltr,
+        text_indent: 40.0,
+        ..TextAttributes::default()
+    };
+    let shaped = shaper.shape(&mut fs, &verbatim(&text), attributes, 140.0);
+
+    let [_, second] = shaped.lines.as_slice() else {
+        panic!("the indent wraps the text onto two lines, got {}", shaped.lines.len());
+    };
+    let latin: Vec<&ShapedGlyph> = second
+        .glyphs
+        .iter()
+        .filter(|glyph| {
+            text[glyph.source_start..glyph.source_end]
+                .bytes()
+                .all(|byte| byte.is_ascii_alphabetic())
+        })
+        .collect();
+    assert_eq!(latin.len(), 3, "xyz wraps onto the second line");
+    assert!(
+        latin.iter().all(|glyph| glyph.bidi_level == 0),
+        "Latin text in a left to right paragraph lays out at the paragraph's own level"
+    );
+    let hebrew_end = second
+        .glyphs
+        .iter()
+        .filter(|glyph| glyph.is_rtl())
+        .map(|glyph| glyph.layout_x + glyph.advance_width)
+        .fold(f32::MIN, f32::max);
+    let latin_start = latin.iter().map(|glyph| glyph.layout_x).fold(f32::MAX, f32::min);
+    assert!(
+        hebrew_end <= latin_start + 0.01,
+        "the word written first comes first: Hebrew ends at {hebrew_end}, Latin starts at {latin_start}"
+    );
+}

@@ -182,3 +182,35 @@ fn value_from_pointer_and_keys_honor_explicit_step() {
     assert_eq!(step_value(50.0, 0.0, 100.0, Some(10.0), StepOp::Home), 0.0);
     assert_eq!(step_value(50.0, 0.0, 100.0, Some(10.0), StepOp::End), 100.0);
 }
+
+/// A step that is not positive is no step at all, for the keyboard and the
+/// pointer alike: the keys still move by a share of the span, and a pointer
+/// lands where it would on an unstepped slider, even one that lands nowhere.
+#[test]
+fn a_step_that_is_not_positive_is_no_step() {
+    assert_eq!(step_value(50.0, 0.0, 100.0, Some(0.0), StepOp::Increment), 51.0);
+    let ops = [
+        StepOp::Increment,
+        StepOp::Decrement,
+        StepOp::PageIncrement,
+        StepOp::PageDecrement,
+        StepOp::Home,
+        StepOp::End,
+    ];
+    for step in [0.0, -5.0] {
+        for op in ops {
+            assert_eq!(
+                step_value(37.0, 0.0, 100.0, Some(step), op),
+                step_value(37.0, 0.0, 100.0, None, op),
+                "step {step}, {op:?}"
+            );
+        }
+        for pointer in [-10.0, 0.0, 37.3, 100.0, 250.0, f32::NAN] {
+            assert_eq!(
+                value_from_pointer(pointer, 0.0, 100.0, 0.0, 0.0, 100.0, Some(step)).to_bits(),
+                value_from_pointer(pointer, 0.0, 100.0, 0.0, 0.0, 100.0, None).to_bits(),
+                "step {step}, pointer {pointer}"
+            );
+        }
+    }
+}

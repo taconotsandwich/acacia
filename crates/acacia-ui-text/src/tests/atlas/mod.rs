@@ -1,6 +1,7 @@
 use super::*;
 #[cfg(feature = "embedded-font")]
 mod raster;
+mod sdf;
 mod stroke;
 
 /// A key for a glyph of a face that is drawn upright and not instanced to a
@@ -366,7 +367,25 @@ fn atlas_renders_synthetic_box_when_font_and_notdef_are_unavailable() {
         .expect("synthetic fallback should remain renderable");
     assert_eq!(region.fallback, Some(GlyphFallback::Synthetic));
     assert!(region.width > 0 && region.height > 0);
-    assert!(read_region(&atlas, region).contains(&u8::MAX));
+    let pixels = read_region(&atlas, region);
+    assert!(pixels.contains(&u8::MAX));
+    // A box, closed on every side and empty inside, not a bracket.
+    let (w, h) = (region.width as usize, region.height as usize);
+    for x in 0..w {
+        assert_eq!(
+            (pixels[x], pixels[(h - 1) * w + x]),
+            (u8::MAX, u8::MAX),
+            "top and bottom at {x}"
+        );
+    }
+    for y in 0..h {
+        assert_eq!(
+            (pixels[y * w], pixels[y * w + w - 1]),
+            (u8::MAX, u8::MAX),
+            "left and right at {y}"
+        );
+    }
+    assert_eq!(pixels[(h / 2) * w + w / 2], 0, "the box is empty inside");
 }
 
 /// A 2x window rasterizes authored 16px text at 32 physical pixels: the bitmap
