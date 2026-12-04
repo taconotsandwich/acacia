@@ -38,6 +38,27 @@ fn total_secs_advances() {
     assert!(time.total_secs() > 0.0);
 }
 
+/// Each update reads the wall time since the one before, so the real clock
+/// never runs ahead of a measurement taken around all of them. A constant
+/// delta would claim a thousand seconds for a thousand updates.
+#[test]
+#[cfg(feature = "std")]
+fn updates_advance_by_the_wall_time_between_them() {
+    let started = std::time::Instant::now();
+    let mut time = Time::new();
+    for _ in 0..1_000 {
+        time.update();
+    }
+    let measured = started.elapsed().as_secs_f64();
+    assert_eq!(time.frame_count(), 1_000);
+    // A microsecond covers the rounding of a thousand f64 sums.
+    assert!(
+        time.unscaled_total_secs() <= measured + 1e-6,
+        "{} s of updates inside {measured} s",
+        time.unscaled_total_secs()
+    );
+}
+
 #[test]
 #[cfg(feature = "std")]
 fn schedule_update_consumes_host_update_without_resampling() {
