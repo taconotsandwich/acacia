@@ -14,8 +14,6 @@ Package: none. Zone: dev.
   coverage and mutations, isolated from callers' sources and builds.
 - Builds and measures the `sample-nostd-minimal` template for the
   desktop and bare no-std hosts.
-- Links no engine crate; the engine is reached only through `cargo`,
-  `just` and the `acacia` CLI it builds.
 
 ## Layout
 
@@ -32,9 +30,9 @@ Package: none. Zone: dev.
 
 ## Key types
 
-- `SourceSnapshot`: a lane's source copy in `TMPDIR`, its target
-  directory, the original `Lockfile`, the engine identity captured from
-  the caller's git, and the lane `FileLock` held for its whole life.
+- `SourceSnapshot`: a lane's source copy, its target directory, the
+  original `Lockfile`, the engine identity captured from the caller's
+  git, and the lane `FileLock` held for its whole life.
 - `Scratch`: a mutation run's disposable `SourceSnapshot` and its build
   directory, `target/mutants/build` in the caller's checkout.
 - `Gate`: each package's steps `just plan` selects for the host tiers
@@ -71,9 +69,10 @@ Package: none. Zone: dev.
    but never change the version, source or checksum of an entry in it.
 4. Each lane keeps one source path: Cargo records files read from
    outside a package by absolute path, so a fresh path per run would
-   dirty those crates every time. The identity is exported for the same
-   reason, so the identity build script does not rerun.
-5. The snapshot must live outside the caller's sources; a `TMPDIR`
+   dirty those crates every time; the identity is exported so its build
+   script does not rerun either. Checks and runs keep the copy in `TMPDIR`;
+   a test keeps its throwaway checkout's copies under a root it owns.
+5. The snapshot must live outside the caller's sources; a temporary root
    inside the checkout is refused. A mutation run builds on disk in
    `target/mutants/build`, not in `TMPDIR`, which may be memory: empty
    when the run takes its snapshot lock and removed before it releases
@@ -123,8 +122,9 @@ Package: none. Zone: dev.
 - `acacia-dev-support`, `acacia-file-lock` (lane locks),
   `acacia-chrome-for-testing` (locating the pinned browser);
   `cargo_metadata`, `syn`, `toml_edit`; on Linux `rustix` for the runner.
-- Must not link engine crates: `ci_tools_do_not_link_engine_crates` in
-  `acacia-dev-policy` (`dependency_contract`).
+- Links no engine crate (`ci_tools_do_not_link_engine_crates` in
+  `acacia-dev-policy`'s `dependency_contract`): it reaches the engine
+  only through `cargo`, `just` and the `acacia` CLI it builds.
 - Dev-dependencies: `acacia-dev-catalog` (the feature matrix under
   test), `acacia-engine-identity` with `capture`.
 - Dependents: none. Callers: the justfile, `.config/just/` `prove.just`,

@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeSet,
-    env, fs, io,
+    fs, io,
     path::{Component, Path, PathBuf},
     process::{Command, Output},
 };
@@ -18,7 +18,8 @@ use super::lockfile::Lockfile;
 // Feature coverage checks claim the first free cache and snapshot lock per
 // checkout when ACACIA_CHECK_JOBS > 1. A single lane keeps the original
 // unsuffixed paths and blocking lock. Ordinary Cargo steps never use these
-// caches. Each lane's source copy stays in TMPDIR between rows and runs.
+// caches. Each lane's source copy stays under the temporary root its caller
+// names, TMPDIR for feature checks, between rows and runs.
 const TARGET_DIR: &str = "target/acacia-dev/feature-coverage";
 const LOCK_FILE: &str = "target/acacia-dev/feature-coverage.lock";
 const OWNER_FILE: &str = ".acacia-feature-coverage-owner";
@@ -35,8 +36,13 @@ pub(crate) struct SourceSnapshot {
 }
 
 impl SourceSnapshot {
+    /// Copies the checkout at `root` into its lane's copy under `temporary`.
+    /// The copy outlives the snapshot, keyed by the checkout's path, so a
+    /// real checkout names TMPDIR and reuses its copy; a throwaway checkout
+    /// names a root it owns, and its copies go with that root.
     pub(crate) fn prepare(
         root: &Path,
+        temporary: &Path,
         lanes: usize,
         mut run: impl FnMut(&mut Command) -> io::Result<Output>,
     ) -> Result<Self, String> {
@@ -44,7 +50,8 @@ impl SourceSnapshot {
         // locations without Windows' verbatim prefix when ordinary paths work:
         // tools such as nasm-rs append forward slashes to their include paths.
         let caller = dunce::canonicalize(root).map_err(|error| error.to_string())?;
-        let temporary = dunce::canonicalize(env::temp_dir()).map_err(|error| format!("resolve TMPDIR: {error}"))?;
+        let temporary = dunce::canonicalize(temporary)
+            .map_err(|error| format!("resolve the temporary root {}: {error}", temporary.display()))?;
         if temporary.starts_with(&caller) {
             return Err(
                 "disposable feature workspace must be outside caller sources; choose an external TMPDIR".to_owned(),

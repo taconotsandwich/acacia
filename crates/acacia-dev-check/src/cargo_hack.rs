@@ -30,7 +30,7 @@ fn require_version(root: &Path, run: impl FnOnce(&mut Command) -> io::Result<Out
 
 /// Runs one feature coverage check as the verifier does: in its lane's source
 /// copy and feature cache, refusing a lockfile that gained packages. Each copy
-/// stays in TMPDIR between rows and runs.
+/// stays in TMPDIR between rows and runs, so the checkout's next row reuses it.
 pub(crate) fn feature_check(args: Vec<String>) -> Result<(), String> {
     if args.len() < 3 || args[0] != "cargo" || args[1] != "hack" {
         return Err("usage: acacia-dev-check feature-check cargo hack <args>...".to_owned());
@@ -40,7 +40,7 @@ pub(crate) fn feature_check(args: Vec<String>) -> Result<(), String> {
     let root = acacia_dev_support::workspace_root()?;
     let run = |command: &mut Command| command.output();
     require_version(&root, run)?;
-    let snapshot = SourceSnapshot::prepare(&root, lanes, run)?;
+    let snapshot = SourceSnapshot::prepare(&root, &env::temp_dir(), lanes, run)?;
     let mut command = Command::new("cargo");
     command.args(&args[1..]);
     snapshot.configure_check(&mut command);

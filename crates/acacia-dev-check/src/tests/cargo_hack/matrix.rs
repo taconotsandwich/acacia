@@ -27,7 +27,7 @@ fn matrix_fixture(name: &str, features: &[&str], source: &str) -> (Fixture, BTre
     (root, map)
 }
 
-fn run_check(root: &Path, check: &Check, print_only: bool) -> Output {
+fn run_check(root: &Fixture, check: &Check, print_only: bool) -> Output {
     let snapshot = snapshot(root);
     let mut command = Command::new("cargo");
     command.args(&check.args).arg("--offline");
@@ -83,7 +83,7 @@ fn depth_two_really_checks_the_combined_dimensions() {
         .iter()
         .find(|check| check.target == native_target() && check.mode == "pairs")
         .unwrap();
-    let output = run_check(root.path(), check, false);
+    let output = run_check(&root, check, false);
     assert!(!output.status.success());
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("dimension pair reached"),
@@ -113,7 +113,7 @@ fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dime
         .iter()
         .filter(|check| check.target == Target::Bare)
     {
-        let output = run_check(root.path(), check, false);
+        let output = run_check(&root, check, false);
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let log = String::from_utf8_lossy(&output.stderr);
         assert!(log.contains("aarch64-unknown-none"));
@@ -144,7 +144,7 @@ fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dime
             .filter(|check| check.target == Target::Bare)
             .collect::<Vec<_>>();
         assert_eq!(bare.len(), 1, "{name}");
-        let output = run_check(root.path(), bare[0], false);
+        let output = run_check(&root, bare[0], false);
         let log = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{name}: {log}");
         assert!(log.contains("--no-default-features"), "{log}");
@@ -177,7 +177,7 @@ fn only_powersets_receive_the_real_runtime_product_exclusion() {
         );
         assert!(check.args.iter().any(|arg| arg == "--exclude-all-features"));
         if check.target == native_target() {
-            let output = run_check(root.path(), &check, false);
+            let output = run_check(&root, &check, false);
             assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         }
     }
@@ -205,7 +205,7 @@ fn linux_window_crates_keep_a_display_backend_in_every_linux_run() {
             if !linux {
                 continue;
             }
-            let output = run_check(root.path(), &check, true);
+            let output = run_check(&root, &check, true);
             assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
             let commands = String::from_utf8_lossy(&output.stdout);
             assert!(commands.contains("--no-default-features"), "{commands}");
@@ -239,7 +239,7 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
         library: true,
     };
     for check in package_checks(&package).unwrap() {
-        let output = run_check(root.path(), &check, true);
+        let output = run_check(&root, &check, true);
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let commands = String::from_utf8_lossy(&output.stdout);
         assert!(commands.contains("--no-default-features"), "{commands}");
@@ -276,7 +276,7 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
                 .iter()
                 .find(|check| check.target == target && check.mode == "each")
                 .unwrap();
-            let output = run_check(root.path(), each, true);
+            let output = run_check(&root, each, true);
             assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         }
     }
@@ -316,7 +316,7 @@ fn stale_selected_feature_names_fail_instead_of_shrinking_the_matrix() {
         .iter()
         .find(|check| check.target == native_target() && check.mode == "pairs")
         .unwrap();
-    let output = run_check(root.path(), check, false);
+    let output = run_check(&root, check, false);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("assets"));
     let unknown = Package {
@@ -381,7 +381,7 @@ fn warning_rows_deny_workspace_warnings_but_allow_vendored_path_dependencies() {
         .iter()
         .find(|check| check.target == Target::Linux && check.mode == "each")
         .unwrap();
-    let output = run_check(root.path(), check, false);
+    let output = run_check(&root, check, false);
     let log = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{log}");
     assert!(log.contains("function `unused` is never used"), "{log}");
@@ -390,7 +390,7 @@ fn warning_rows_deny_workspace_warnings_but_allow_vendored_path_dependencies() {
         "subject/src/lib.rs",
         "pub fn check() { third_party::value(); }\nfn workspace_unused() {}\n",
     );
-    let output = run_check(root.path(), check, false);
+    let output = run_check(&root, check, false);
     let log = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "{log}");
     assert!(log.contains("function `workspace_unused` is never used"), "{log}");

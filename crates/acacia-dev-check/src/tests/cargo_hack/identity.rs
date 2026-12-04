@@ -13,9 +13,11 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
     let expected = capture::from_source_with(root, Command::output).unwrap();
     let original_lock = fs::read(root.join("Cargo.lock")).unwrap();
     let original_stamp = fs::read(root.join(ENGINE_IDENTITY_FILE)).ok();
-    // Reuse the lane's source copy and Cargo target across feature rows.
+    // Reuse the lane's source copy and Cargo target across feature rows. The
+    // checkout is the repository itself, a real one, so its copy is the one
+    // its feature checks keep in TMPDIR.
     for round in 0..2 {
-        let snapshot = snapshot(root);
+        let snapshot = SourceSnapshot::prepare(root, &env::temp_dir(), 1, Command::output).unwrap();
         assert!(!snapshot.source.join(".git").exists());
         assert_eq!(capture::from_source(&snapshot.source).unwrap(), expected);
         if root.join("vendor/xatlas/.acacia-source").is_file() {
@@ -102,7 +104,7 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
     }
 
     for kind in [io::ErrorKind::TimedOut, io::ErrorKind::Interrupted] {
-        let error = SourceSnapshot::prepare(root, 1, |command| {
+        let error = SourceSnapshot::prepare(root, &env::temp_dir(), 1, |command| {
             if command.get_args().any(|arg| arg == "capture-identity") {
                 assert_eq!(command.get_program(), "cargo");
                 return Err(io::Error::new(kind, "identity capture stopped by supervisor"));
