@@ -145,6 +145,29 @@ fn a_stinger_lands_on_its_sync_at_any_block_size() {
 }
 
 #[test]
+fn a_cue_behind_the_playhead_of_a_loop_lands_on_the_next_pass() {
+    for block in [64, 480, 1024] {
+        let mut h = Harness::new(1024);
+        hit_event(&mut h, 480);
+        let mut music = quiet(&mut h, "music", 3 * 48_000);
+        music.timeline.stingers = table(stinger(MusicSync::NextCue { name: "cue".into() }, 0.0));
+        music.timeline.markers = vec![Marker {
+            name: "cue".into(),
+            position_seconds: 0.25,
+        }];
+        music.timeline.loop_region = Some(acacia_audio_event_model::Region {
+            name: "loop".into(),
+            start: 0.0,
+            end: 1.0,
+        });
+        let id = begin(&mut h, music);
+        // Half a second in, the cue is the rest of the pass and a quarter more away.
+        let output = post_at(&mut h, id, &[24_000], 100_000, block);
+        assert_eq!(onsets(&output), [60_000], "block {block}");
+    }
+}
+
+#[test]
 fn a_stinger_follows_the_grid_and_cues_of_the_segment_playing() {
     let cases = [
         (MusicSync::NextBeat, 60_000),

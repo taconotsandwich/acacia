@@ -3,9 +3,12 @@ use acacia_audio_clock::{Fade, FadeShape};
 use acacia_audio_core::{AudioError, AudioEventId, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::event::parameter::{ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_ecs::World;
 use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
+use std::sync::Arc;
 
 use crate::*;
 
@@ -227,6 +230,65 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
         .apply(&mut context)
         .is_err()
     );
+}
+
+#[test]
+fn an_event_label_edit_selects_that_label_and_refuses_an_unknown_one() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(8);
+    let mut audio = AudioState::new(tx, &config);
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
+    let mut events = AudioEvents::new(&audio, 8, 42).unwrap();
+    let id = events
+        .create(Arc::new(AudioEventDefinition {
+            listeners: None,
+            time_stretch: Default::default(),
+            concurrency: Vec::new(),
+            effects: Vec::new(),
+            sends: Vec::new(),
+            modulators: Vec::new(),
+            spatializer: None,
+            name: "footstep".into(),
+            bus: "Master".into(),
+            priority: 128,
+            max_instances: 1,
+            stealing: StealingMode::Oldest,
+            instrument: Instrument::Programmer { name: "line".into() },
+            parameters: vec![ParameterDefinition {
+                name: "surface".into(),
+                kind: ParameterKind::Labeled {
+                    labels: vec!["wood".into(), "stone".into()],
+                    default: 0,
+                },
+                flags: ParameterFlags::empty(),
+            }],
+            automation: Vec::new(),
+            timeline: Timeline::default(),
+            fade_in: Fade::NONE,
+            fade_out: Fade::NONE,
+        }))
+        .unwrap();
+    assert_eq!(events.parameter_label(id, "surface"), Some("wood"));
+    let label = |label: &str| AudioLiveEdit::EventLabel {
+        event: id,
+        name: "surface".into(),
+        label: label.into(),
+    };
+    let mut context = AudioLiveContext {
+        audio: &mut audio,
+        mixer: &mut mixer,
+        events: Some(&mut events),
+        beat: None,
+        input: None,
+        processors: None,
+        capture: None,
+    };
+    assert!(matches!(
+        label("stone").apply(&mut context).unwrap(),
+        AudioLiveEditResult::Accepted
+    ));
+    assert!(label("sand").apply(&mut context).is_err());
+    assert_eq!(events.parameter_label(id, "surface"), Some("stone"));
 }
 
 #[derive(Default)]

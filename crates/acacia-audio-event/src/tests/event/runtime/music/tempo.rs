@@ -174,6 +174,21 @@ fn local_grid_follows_the_playback_rate_of_the_voice() {
 }
 
 #[test]
+fn local_grid_follows_the_tempo_of_the_voice() {
+    for block in [64, 480] {
+        let mut h = Harness::new(256);
+        let id = begin(&mut h, segment(local(120.0), Quantization::NextBeat));
+        h.events.set_tempo(id, 2.0).unwrap();
+        h.tick();
+        advance(&mut h, 4800, block);
+        h.events.trigger_transition(id, "jump", None).unwrap();
+        h.tick();
+        // Half a clip second at double tempo, as at double speed.
+        assert_eq!(planned(&h, id), Some(12_000), "block {block}");
+    }
+}
+
+#[test]
 fn pausing_defers_the_local_boundary_and_keeps_it_on_the_grid_after_resume() {
     for block in [64, 480] {
         let mut h = Harness::new(256);

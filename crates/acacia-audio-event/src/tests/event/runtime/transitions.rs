@@ -125,6 +125,16 @@ fn named_quantized_jump_preserves_the_old_timeline_and_both_marker_sequences() {
 }
 
 #[test]
+fn the_tick_that_takes_a_named_jump_still_follows_the_playing_source() {
+    let mut h = Harness::new(32);
+    let id = begin(&mut h, with_transition(false));
+    h.render(100);
+    h.events.trigger_transition(id, "to-chorus", None).unwrap();
+    h.tick();
+    assert!((h.events.timeline_position(id) - 116.0 / 48_000.0).abs() < 1e-8);
+}
+
+#[test]
 fn automatic_parameter_transition_triggers_once_per_condition_entry() {
     let mut definition = with_transition(false);
     definition.parameters.push(ParameterDefinition {

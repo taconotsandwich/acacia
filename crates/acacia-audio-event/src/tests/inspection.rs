@@ -206,6 +206,22 @@ fn inspection_encoding_rejects_oversized_snapshots_and_nonfinite_meter_data() {
 }
 
 #[test]
+fn inspection_json_holds_snapshots_up_to_sixteen_mebibytes() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(8);
+    let audio = AudioState::new(tx, &config);
+    let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
+    let mut snapshot = AudioInspection::capture(&audio, &mixer, None, None);
+    snapshot.buses[0].path = "a".repeat(15 * 1024 * 1024);
+
+    let json = snapshot.to_json().unwrap();
+
+    assert!(json.len() < 16 * 1024 * 1024);
+    let decoded = AudioInspection::from_json(&json).unwrap();
+    assert_eq!(decoded.buses[0].path, snapshot.buses[0].path);
+}
+
+#[test]
 fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(64);

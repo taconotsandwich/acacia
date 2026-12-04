@@ -291,3 +291,25 @@ fn kill_ends_the_event_when_its_only_voice_loses_its_slot() {
     assert_eq!(monitor.read().state, AudioRenderState::Evicted);
     assert_eq!(h.events.state(id), EventState::Stopped);
 }
+
+#[test]
+fn a_bare_event_voice_reserves_its_modulator_table_and_one_float_per_marker() {
+    let mut h = Harness::new(1);
+    let mut marked = definition(Instrument::Single { clip: "short".into() });
+    marked.timeline.markers = (0..3)
+        .map(|index| Marker {
+            name: format!("m{index}"),
+            position_seconds: index as f32 * 0.1,
+        })
+        .collect();
+    let id = h.events.create(Arc::new(marked)).unwrap();
+    let instance = h.events.instance(id).unwrap();
+    let table = acacia_audio_voice::voice::modulation::MAX_MODULATORS
+        * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>();
+
+    assert_eq!(super::storage_bytes(instance, false).unwrap(), table as u64);
+    assert_eq!(
+        super::storage_bytes(instance, true).unwrap(),
+        (table + 3 * size_of::<f32>()) as u64
+    );
+}

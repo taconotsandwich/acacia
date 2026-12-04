@@ -66,3 +66,25 @@ fn the_listener_collider_does_not_count() {
     });
     assert_eq!(total, Some(THIN));
 }
+
+#[cfg(feature = "physics-2d")]
+#[test]
+fn a_2d_ray_runs_a_unit_direction_from_the_listener_to_the_source() {
+    let ray = GeometryRay {
+        source: glam::Vec3::new(4.0, 6.0, 9.0),
+        listener: glam::Vec3::new(1.0, 2.0, -3.0),
+        listener_index: 0,
+        source_entity: None,
+        options: acacia_audio_spatial::geometry::GeometryOcclusionOptions {
+            dimension: GeometryDimension::TwoD,
+            layer_mask: 1,
+            ..Default::default()
+        },
+    };
+
+    let (origin, direction, distance, _) = ray_2d(&ray).unwrap();
+
+    assert_eq!(origin, glam::Vec2::new(1.0, 2.0));
+    assert_eq!(direction, glam::Vec2::new(0.6, 0.8));
+    assert_eq!(distance, 5.0);
+}

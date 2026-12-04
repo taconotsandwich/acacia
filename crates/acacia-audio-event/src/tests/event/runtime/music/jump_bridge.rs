@@ -201,6 +201,29 @@ fn a_pause_holds_what_is_left_of_the_bridge() {
 }
 
 #[test]
+fn a_pause_after_the_bridge_has_played_leaves_the_destination_to_take_over() {
+    for bus in [false, true] {
+        let what = format!("bus {bus}");
+        let mut h = Harness::new(256);
+        ramp(&mut h, "sting", SECOND);
+        load(&mut h, "destination", destination());
+        let id = begin(&mut h, through_instrument(Some(0.25)));
+        advance(&mut h, 480, 480);
+        trigger(&mut h, id);
+        assert_eq!(status(&h, id).start_sample, Some(48_000), "{what}");
+        // The bridge plays out with no update in between, so the pause is the
+        // first thing the event sees after its destination's sample.
+        h.render(48_000);
+        set_paused(&mut h, id, bus, true);
+        h.tick();
+        assert_eq!(status(&h, id).phase, TransitionPhase::Started, "{what}");
+        assert_eq!(status(&h, id).start_sample, Some(48_000), "{what}");
+        let destination = h.events.child(id).unwrap().expect("the destination took over");
+        assert_eq!(h.events.state(destination), EventState::Playing, "{what}");
+    }
+}
+
+#[test]
 fn stopping_during_the_bridge_leaves_nothing_behind() {
     // Before the departure, and with the instrument sounding.
     for stop_at in [9_600, 40_320] {
@@ -478,6 +501,17 @@ fn a_tail_outlasting_the_destination_follows_the_event_and_stops_with_it() {
         assert_eq!(h.events.instances.len(), 1);
         assert!(h.render(480).iter().all(|sample| *sample == 0.0));
     }
+}
+
+#[test]
+fn a_tail_outlasting_the_destination_follows_the_event_s_transposition() {
+    let [(mut h, id), _] = tail_outlasting_the_destination();
+    let tail = h.events.instance(id).unwrap().retiring[0].id;
+
+    h.events.set_transpose_semitones(id, 7.0).unwrap();
+    h.tick();
+
+    assert_eq!(h.audio.time_stretch(tail).unwrap().transpose_semitones, 7.0);
 }
 
 #[test]

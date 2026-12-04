@@ -5,3 +5,4 @@
 # package<TAB>shards, sorted by package. A row for a package the workspace
 # does not have fails the run.
 acacia-audio-device	60
+acacia-audio-event	57
