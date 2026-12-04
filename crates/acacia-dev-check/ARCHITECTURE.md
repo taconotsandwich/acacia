@@ -115,8 +115,9 @@ Package: none. Zone: dev.
     with no scope, in a cgroup with a finite `memory.max`, or not at all.
 13. A missed mutant whose function the run's build never compiles is not
     counted: one `cargo check` as the tests build puts an unknown attribute
-    on each such function, which rustc reports only on items their `#[cfg]`
-    keeps. Any other error, or an undecidable probe, fails the run.
+    after each function's outer attributes and doc comments, which rustc
+    reports only on items their `#[cfg]` keeps. The position must parse as a
+    function header, including visibility and qualifiers. Any other error, or an undecidable probe, fails the run.
 
 ## Dependencies
 

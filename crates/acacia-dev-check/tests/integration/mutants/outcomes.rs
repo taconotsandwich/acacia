@@ -169,3 +169,36 @@ fn a_package_or_sweep_that_finds_no_mutant_fails_as_inert() {
         );
     }
 }
+
+#[test]
+fn attribute_led_functions_are_counted_only_when_compiled() {
+    let root = repository();
+    fs::write(
+        root.path().join("source file.rs"),
+        "#[inline]\n/// Kept.\n#[allow(\n    dead_code\n)]\npub(crate) const unsafe fn original() {}\n\
+         #[cfg(any())]\n/** Gone. */\n#[doc(hidden)]\nfn gone() {}\n",
+    )
+    .unwrap();
+    let kept = "source file.rs:1:1: replace original with ()";
+    let gone = "source file.rs:7:1: replace gone with ()";
+    fs::write(
+        root.path().join("outcomes.json"),
+        report([0, 2, 0, 0], &[(kept, "MissedMutant"), (gone, "MissedMutant")]),
+    )
+    .unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    assert_failed_with(
+        "compiled attribute-led function",
+        &output,
+        &format!("no test noticed 1 of the mutants:\n  {kept}"),
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(&format!("==> Not compiled by the run's build, not counted: {gone}\n")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("==> Mutation outcomes: 0 caught, 1 missed, 0 timeout, 0 unviable, 1 not compiled"),
+        "{stdout}"
+    );
+}

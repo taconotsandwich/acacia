@@ -188,7 +188,9 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
 8. **Probe build**, every scope, after cargo-mutants and only when a
    counted mutant was missed. In the snapshot, each such mutant's function
    gets a probe, `#[acacia_mutation_probe_<n>]`, an attribute no crate
-   defines, where cargo-mutants' `outcomes.json` says its item starts.
+   defines, after the outer attributes and doc comments of the item that
+   cargo-mutants' `outcomes.json` names. The position must start a function
+   header after those attributes, including its visibility and qualifiers.
    Then one `cargo check --locked --all-targets --keep-going` of the
    packages whose tests run, with their features, and the files are
    restored. rustc reports a probe only where its `#[cfg]` keeps the
