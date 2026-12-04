@@ -32,13 +32,13 @@ isolation-editor-shell-default-check:
 [private, group("feature-isolation")]
 [metadata("id=isolation.node-featureless-tests", "timeout=180", "host=any", "kind=libtest")]
 isolation-node-featureless-tests:
-    cargo test -p acacia-node --no-default-features --features std --locked
+    cargo test -p acacia-node --no-default-features --features std --locked --no-fail-fast
 
 # node Rust-scripting-only tests (scripting without managed scripting; 3D for the scripted node fixtures)
 [private, group("feature-isolation")]
 [metadata("id=isolation.node-scripting-only-tests", "timeout=180", "host=any", "kind=libtest")]
 isolation-node-scripting-only-tests:
-    cargo test -p acacia-node --no-default-features --features std,scripting,dimension-3d --locked
+    cargo test -p acacia-node --no-default-features --features std,scripting,dimension-3d --locked --no-fail-fast
 
 # node spawn tests without the 3D package
 [private, group("feature-isolation")]

@@ -2,6 +2,8 @@
 
 mod inventory;
 mod pins;
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+mod pkg_config;
 mod reader;
 
 use std::{
@@ -322,4 +324,15 @@ fn the_main_checkout_holds_local_by_default() {
         stdout(command),
         format!("{}/jq/4.0.0:\nunset\nunset\n", local.display())
     );
+
+    // What a recipe starts finds that folder too, even from a copied tree.
+    let mut named = checkout.shell(
+        "Linux",
+        r#". "$1"
+acacia_local_env "$2"
+printenv ACACIA_LOCAL_ROOT
+"#,
+    );
+    named.env_remove("ACACIA_LOCAL_ROOT");
+    assert_eq!(stdout(named), format!("{}\n", local.display()));
 }

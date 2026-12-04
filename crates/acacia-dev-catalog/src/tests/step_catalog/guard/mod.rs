@@ -3,6 +3,7 @@ use crate::cargo_inventory::{FeaturePredicate, InventoryKind, InventoryPackage, 
 use crate::step_catalog::live_catalog_steps;
 use crate::step_catalog::omissions::{target_omissions, validate_deferred_target_ledger_text};
 use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module};
+use crate::test_support::no_fail_fast;
 
 fn live_inventory() -> CargoInventory {
     CargoInventory::workspace(&acacia_dev_support::workspace_root().expect("workspace root"))
@@ -371,7 +372,7 @@ fn module_check_in(inventory: &CargoInventory, commands: &[&[&str]]) -> Result<(
         .enumerate()
         .map(|(index, args)| {
             let command = [&["cargo", "test", "-p", "fixture"][..], args].concat();
-            catalog_step(&format!("fixture.step-{index}"), None, &command)
+            catalog_step(&format!("fixture.step-{index}"), None, &no_fail_fast(&command))
         })
         .collect::<Vec<_>>();
     group_coverage(inventory, &cargo_tests(inventory, &steps).expect("cargo test steps"))

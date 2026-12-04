@@ -4,7 +4,7 @@
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-visible-range:
-    cargo nextest run -p acacia-tilemap --lib visible_range --locked
+    cargo nextest run --no-fail-fast -p acacia-tilemap --lib visible_range --locked
 
 # tilemap frame prep tests
 [private, group("tilemap")]
@@ -12,7 +12,7 @@ tilemap-visible-range:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-frame-prep:
-    cargo nextest run -p acacia-tilemap --lib frame_prep --locked
+    cargo nextest run --no-fail-fast -p acacia-tilemap --lib frame_prep --locked
 
 # tilemap isometric picking tests
 [private, group("tilemap")]
@@ -20,7 +20,7 @@ tilemap-frame-prep:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-isometric-picking:
-    cargo nextest run -p acacia-tilemap --lib isometric_cell_from_local_picks_the_containing_diamond --locked
+    cargo nextest run --no-fail-fast -p acacia-tilemap --lib isometric_cell_from_local_picks_the_containing_diamond --locked
 
 # tilemap end-to-end viewport tests
 [private, group("tilemap")]
@@ -28,7 +28,7 @@ tilemap-isometric-picking:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-viewport-end-to-end:
-    cargo nextest run -p acacia-tilemap --test integration --features render --locked -- end_to_end::
+    cargo nextest run --no-fail-fast -p acacia-tilemap --test integration --features render --locked -- end_to_end::
 
 # tilemap collision integration tests
 [private, group("tilemap")]
@@ -36,7 +36,7 @@ tilemap-viewport-end-to-end:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-integration:
-    cargo nextest run -p acacia-acceptance --test integration --no-default-features --features acacia-tilemap,acacia-physics2d --locked -- tilemap_physics2d::
+    cargo nextest run --no-fail-fast -p acacia-acceptance --test integration --no-default-features --features acacia-tilemap,acacia-physics2d --locked -- tilemap_physics2d::
 
 # tilemap collision invalidation tests
 [private, group("tilemap")]
@@ -44,7 +44,7 @@ tilemap-collision-integration:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-invalidation:
-    cargo nextest run -p acacia-tilemap --no-default-features --features physics-2d --locked -- collision
+    cargo nextest run --no-fail-fast -p acacia-tilemap --no-default-features --features physics-2d --locked -- collision
 
 # tilemap shader parse tests
 [private, group("tilemap")]
@@ -52,7 +52,7 @@ tilemap-collision-invalidation:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-shader-parse:
-    cargo nextest run -p acacia-tilemap --test integration --features shader-authoring --locked -- shader_parse::
+    cargo nextest run --no-fail-fast -p acacia-tilemap --test integration --features shader-authoring --locked -- shader_parse::
 
 # Tilemap3D cells, orientations, coordinates and assets
 [private, group("tilemap")]
@@ -60,7 +60,7 @@ tilemap-shader-parse:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d:
-    cargo nextest run -p acacia-tilemap --lib --no-default-features --features render-3d --locked -- tilemap3d::
+    cargo nextest run --no-fail-fast -p acacia-tilemap --lib --no-default-features --features render-3d --locked -- tilemap3d::
 
 # Tilemap3D chunk collision generation.
 [private, group("tilemap")]
@@ -68,7 +68,7 @@ tilemap-tilemap3d:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-physics:
-    cargo nextest run -p acacia-tilemap --lib --no-default-features --features physics-3d --locked -- tilemap3d::tests::collision::
+    cargo nextest run --no-fail-fast -p acacia-tilemap --lib --no-default-features --features physics-3d --locked -- tilemap3d::tests::collision::
 
 # Tilemap3D navigation bake surfaces.
 [private, group("tilemap")]
@@ -76,7 +76,7 @@ tilemap-tilemap3d-physics:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-navigation:
-    cargo nextest run -p acacia-tilemap --lib --no-default-features --features navigation-3d --locked -- tilemap3d::tests::navigation::
+    cargo nextest run --no-fail-fast -p acacia-tilemap --lib --no-default-features --features navigation-3d --locked -- tilemap3d::tests::navigation::
 
 # Tilemap3D node files hydrating their cells from the data asset
 [private, group("tilemap")]
@@ -84,7 +84,7 @@ tilemap-tilemap3d-navigation:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-node:
-    cargo nextest run -p acacia-tilemap --test integration --features tilemap3d,authoring --locked -- tilemap3d::
+    cargo nextest run --no-fail-fast -p acacia-tilemap --test integration --features tilemap3d,authoring --locked -- tilemap3d::
 
 # Tilemap3D chunk colliders under rapier
 [private, group("tilemap")]
@@ -92,7 +92,7 @@ tilemap-tilemap3d-node:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-collision:
-    cargo nextest run -p acacia-acceptance --test integration --no-default-features --features acacia-tilemap3d,acacia-physics3d --locked -- tilemap3d_physics3d::
+    cargo nextest run --no-fail-fast -p acacia-acceptance --test integration --no-default-features --features acacia-tilemap3d,acacia-physics3d --locked -- tilemap3d_physics3d::
 
 # Tilemap3D scripting FFI and the TileData3D codec
 [private, group("tilemap")]
@@ -100,4 +100,4 @@ tilemap-tilemap3d-collision:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-ffi:
-    cargo nextest run -p acacia-tilemap3d-ffi --test integration --locked -- tilemap3d_ffi::
+    cargo nextest run --no-fail-fast -p acacia-tilemap3d-ffi --test integration --locked -- tilemap3d_ffi::

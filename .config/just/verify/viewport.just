@@ -10,7 +10,7 @@ viewport-canvas-pointer-mapping:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-reload-model:
-    cargo nextest run -p acacia-editor-app --test integration --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui reload_world_does_not_accumulate_entities --locked
+    cargo nextest run --no-fail-fast -p acacia-editor-app --test integration --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui reload_world_does_not_accumulate_entities --locked
 
 # editor shell viewport command surface
 [private, group("viewport")]
@@ -18,7 +18,7 @@ viewport-reload-model:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-command-surface:
-    cargo nextest run -p acacia-editor-app --test integration --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui play_overlay::execute_command_runs_builtins_on_preview_world --locked
+    cargo nextest run --no-fail-fast -p acacia-editor-app --test integration --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui play_overlay::execute_command_runs_builtins_on_preview_world --locked
 
 # editor viewport render readback
 [private, group("viewport")]

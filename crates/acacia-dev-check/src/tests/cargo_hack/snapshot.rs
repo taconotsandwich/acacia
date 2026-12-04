@@ -15,8 +15,55 @@ fn write(root: &Path, name: &str, contents: &str) {
     fs::write(path, contents).unwrap();
 }
 
-fn fixture(masked_error: bool) -> tempfile::TempDir {
-    let root = tempfile::tempdir().unwrap();
+/// A fixture checkout. Its source copies in TMPDIR, the default one and each
+/// lane's, are kept between snapshots by design and keyed by the checkout's
+/// path, which no later run reuses: they go with the fixture.
+struct Fixture(tempfile::TempDir);
+
+impl Fixture {
+    fn path(&self) -> &Path {
+        self.0.path()
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let (Ok(caller), Ok(temporary)) = (dunce::canonicalize(self.path()), dunce::canonicalize(env::temp_dir()))
+        else {
+            return;
+        };
+        let default = source_path(&temporary, &caller, None);
+        let Some(name) = default.file_name().and_then(|name| name.to_str()) else {
+            return;
+        };
+        let lane = format!("{name}-");
+        let Ok(entries) = fs::read_dir(&temporary) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let entry_name = entry.file_name();
+            let Some(entry_name) = entry_name.to_str() else {
+                continue;
+            };
+            let copy = entry_name == name
+                || entry_name
+                    .strip_prefix(&lane)
+                    .is_some_and(|lane| lane.parse::<usize>().is_ok());
+            if !copy {
+                continue;
+            }
+            // A failed cleanup fails the test, unless it already failed.
+            if let Err(error) = remove(&entry.path())
+                && !std::thread::panicking()
+            {
+                panic!("{error}");
+            }
+        }
+    }
+}
+
+fn fixture(masked_error: bool) -> Fixture {
+    let root = Fixture(tempfile::tempdir().unwrap());
     write(root.path(), ".gitignore", "target/\n");
     write(
         root.path(),
@@ -148,6 +195,12 @@ fn lane_snapshots_lock_their_own_cache_and_reuse_their_copy_path() {
         }
     }
     assert!(!caller.join(LOCK_FILE).exists());
+    let copies = [0, 1].map(|lane| source_path(&temporary, &caller, Some(lane)));
+    drop(root);
+    assert!(
+        copies.iter().all(|copy| !copy.exists()),
+        "a fixture's lane copies outlived it: {copies:?}"
+    );
 }
 
 #[test]

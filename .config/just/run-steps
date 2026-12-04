@@ -2,16 +2,18 @@
 # Runs the verifier steps a justfile declares:
 #
 #   run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...
-#       [--kind <libtest|nextest|dotnet>]... [--env <name>=<value>]... [--keep-going] [--jobs <n>]
+#       [--covering <path>]... [--kind <libtest|nextest|dotnet>]... [--env <name>=<value>]... [--keep-going] [--jobs <n>]
 #       [--log-dir <dir>] [--timeout <seconds>]
 #   run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...
-#       [--kind <libtest|nextest|dotnet>]... [--jobs <n>] [--json]
+#       [--covering <path>]... [--kind <libtest|nextest|dotnet>]... [--jobs <n>] [--json]
 #   run-steps <justfile> tiers
 #
 # Several tiers select the steps of any of them, each once. --skip-tier drops
 # a selected step that also belongs to that tier, whose own run covers it; a
 # producer still runs for every step that needs it. A selected step whose
-# id matches --only or equals --step is kept; --kind then keeps the chosen
+# id matches --only or equals --step is kept, and so is one the justfile's
+# recipe marked covering=steps prints for the --covering paths, given as one
+# JSON array: the steps that check a change to them. --kind then keeps the chosen
 # kinds, before producers of every kind are added. A selected step whose
 # host gates do not all hold here is left out, and so is a step whose
 # producer is left out: plan lists them, check counts them, and a selection
@@ -310,7 +312,7 @@ def host_split($holds; $chosen):
 
 # The chosen steps and their producers, split by host_split. A step of a
 # tier in $skip is not chosen, though it still runs as another's producer.
-def selection($steps; $tiers; $skip; $only; $exact; $selected_kinds; $holds; $here):
+def selection($steps; $tiers; $skip; $only; $exact; $covered; $selected_kinds; $holds; $here):
   ([$steps[].tiers[]] | unique) as $known
   | [$tiers[], $skip[] | select(. as $tier | any($known[]; . == $tier) | not) | "`\(.)`"] as $unknown
   | if $unknown != [] then
@@ -325,9 +327,12 @@ def selection($steps; $tiers; $skip; $only; $exact; $selected_kinds; $holds; $he
              | select($skipped != [])
              | "step `\($id)` belongs to skipped tier\(if ($skipped | length) == 1 then "" else "s" end) \($skipped | join(", "))"
            end] as $step_errors
+      | [($covered // [])[] as $id | select(any($steps[]; .id == $id) | not)
+         | "the covering recipe printed `\($id)`, which is not a step"] as $covered_errors
       | if $unknown_kinds != [] then
           {error: "unknown kind\(if ($unknown_kinds | length) == 1 then "" else "s" end) \($unknown_kinds | join(", ")); known kinds: \($known_kinds | join(", "))"}
         elif $step_errors != [] then {error: ($step_errors | join("; "))}
+        elif $covered_errors != [] then {error: ($covered_errors | join("; "))}
         else [$steps[] | select(any(.tiers[]; IN($tiers[])))] as $tiered
       | [$tiered[] | select(any(.tiers[]; IN($skip[])) | not)] as $base
       | [$only[] | select(ascii_downcase as $filter | any($base[]; .id | contains($filter)) | not) | "`--only=\(.)`"]
@@ -338,7 +343,8 @@ def selection($steps; $tiers; $skip; $only; $exact; $selected_kinds; $holds; $he
           {error: "step filters did not match any verifier step in the catalog: \($unmatched | join(", "))"}
         else ($only | map(ascii_downcase)) as $filters
           | [$base[] | .id as $id
-             | select(($filters == [] and $exact == []) or ($id | IN($exact[]))
+             | select(($filters == [] and $exact == [] and $covered == null) or ($id | IN($exact[]))
+                 or ($id | IN(($covered // [])[]))
                  or any($filters[]; . as $filter | $id | contains($filter)))
              | select($selected_kinds == [] or (.kind | IN($selected_kinds[])))]
             as $chosen
@@ -414,10 +420,12 @@ JQ
 usage() {
     printf '%s\n' \
         'usage: run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...' \
-        '                                 [--kind <libtest|nextest|dotnet>]... [--env <name>=<value>]...' \
+        '                                 [--covering <path>]... [--kind <libtest|nextest|dotnet>]...' \
+        '                                 [--env <name>=<value>]...' \
         '                                 [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]' \
         '       run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...' \
-        '                                [--kind <libtest|nextest|dotnet>]... [--jobs <n>] [--json]' \
+        '                                [--covering <path>]... [--kind <libtest|nextest|dotnet>]... [--jobs <n>]' \
+        '                                [--json]' \
         '       run-steps <justfile> tiers' >&2
     exit 2
 }
@@ -468,6 +476,7 @@ esac
 
 only='[]'
 step_filters='[]'
+covering_paths='[]'
 kind_filters='[]'
 step_env='{}'
 skip='[]'
@@ -482,6 +491,10 @@ add_filter() {
 }
 add_step() {
     step_filters=$(jq --binary -c --arg id "$1" '. + [$id]' <<<"$step_filters") || die "cannot read the exact steps"
+}
+add_covering() {
+    covering_paths=$(jq --binary -c --arg path "$1" '. + [$path]' <<<"$covering_paths") ||
+        die "cannot read the covering paths"
 }
 add_kind() {
     kind_filters=$(jq --binary -c --arg kind "$1" '. + [$kind]' <<<"$kind_filters") || die "cannot read the kinds"
@@ -510,6 +523,12 @@ while [ $# -gt 0 ]; do
         shift
         ;;
     "check --step="* | "plan --step="*) add_step "${1#--step=}" ;;
+    "check --covering" | "plan --covering")
+        [ $# -ge 2 ] || usage
+        add_covering "$2"
+        shift
+        ;;
+    "check --covering="* | "plan --covering="*) add_covering "${1#--covering=}" ;;
     "check --kind" | "plan --kind")
         [ $# -ge 2 ] || usage
         add_kind "$2"
@@ -705,14 +724,26 @@ if [ "$mode" = tiers ]; then
     exit 0
 fi
 
+# The steps the covering recipe prints for the --covering paths, or null.
+covered=null
+if [ "$covering_paths" != '[]' ]; then
+    covering_recipe=$(jq --binary -r "$jq_defs"' [all_recipes | select(marked("covering")) | .namepath]
+        | if length == 1 then .[0] else empty end' "$tmp/dump.json") || die "cannot read the recipes of $justfile"
+    [ -n "$covering_recipe" ] || die "--covering needs exactly one recipe marked covering=steps in $justfile"
+    just --justfile "$justfile" "$covering_recipe" "$covering_paths" >"$tmp/covered.txt" ||
+        die "recipe \`$covering_recipe\` failed"
+    covered=$(jq --binary -R -s -c '[splits("\n") | select(. != "")]' "$tmp/covered.txt") ||
+        die "cannot read the output of recipe \`$covering_recipe\`"
+fi
+
 holds=
 for gate in $(jq --binary -nr "$jq_defs"' gates[]'); do
     gate_holds "$gate" && holds="$holds $gate"
 done
 jq --binary -n --slurpfile catalog "$tmp/catalog.json" --argjson tiers "$tiers" --argjson skip "$skip" --argjson only "$only" \
-    --argjson exact "$step_filters" --argjson kinds "$kind_filters" \
+    --argjson exact "$step_filters" --argjson covered "$covered" --argjson kinds "$kind_filters" \
     --arg holds "$holds" --arg here "$host_os $host_arch" \
-    "$jq_defs"' selection($catalog[0].steps; $tiers; $skip; $only; $exact; $kinds; [$holds | splits(" ") | select(. != "")]; $here)' \
+    "$jq_defs"' selection($catalog[0].steps; $tiers; $skip; $only; $exact; $covered; $kinds; [$holds | splits(" ") | select(. != "")]; $here)' \
     >"$tmp/selection.json" || die "cannot select steps"
 error=$(jq --binary -r '.error // empty' "$tmp/selection.json")
 [ -z "$error" ] || die "$error"

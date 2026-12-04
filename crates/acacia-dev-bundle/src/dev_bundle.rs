@@ -37,7 +37,7 @@ use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 #[cfg(test)]
 use cargo::bundle_cargo_args;
 use cargo::{build_bundle_bins, cargo_target_dir};
-use dotnet::{build_dotnet, clean_dotnet};
+use dotnet::{ManagedBuild, build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
 use options::{BuildBundleOptions, print_build_bundle_help};
 use package::{MacosPackageOptions, package_macos_app, package_tarball};
@@ -156,8 +156,11 @@ fn build_bundle_with_options(
     let root = acacia_dev_support::workspace_root()?;
     let stage_lock = BundleStageLock::acquire(&root)?;
     let profile = if options.release { "release" } else { "debug" };
-    let dotnet_config = if options.release { "Release" } else { "Debug" };
     let plan = prepare_bundle_plan(&root, profile, &options.selector)?;
+    let managed = ManagedBuild {
+        config: if options.release { "Release" } else { "Debug" },
+        defines: &plan.managed_defines,
+    };
     let platform = HostPlatform::detect()?;
     let (target, target_is_host) = platform.target(options.target_platform)?;
 
@@ -190,7 +193,7 @@ fn build_bundle_with_options(
             remove_dir_if_exists(&target_bundle_dir(&root, target))?;
         }
         if requires_dotnet(&plan.artifacts) {
-            clean_dotnet(&root, dotnet_config, &plan.artifacts)?;
+            clean_dotnet(&root, managed, &plan.artifacts)?;
         }
         for package in cargo_packages_for_artifacts(&plan.artifacts) {
             run_status(
@@ -203,7 +206,7 @@ fn build_bundle_with_options(
 
     let engine_identity = acacia_engine_identity::capture::from_source(&root)?;
     println!("engine: {engine_identity}");
-    build_dotnet(&root, dotnet_config, &plan.managed_defines, &plan.artifacts)?;
+    build_dotnet(&root, managed, &plan.artifacts)?;
     build_bundle_bins(
         &root,
         options.release,
@@ -261,7 +264,7 @@ fn build_bundle_with_options(
             play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
-            dotnet_config,
+            managed,
             manifest_path: &plan.manifest_path,
             artifacts: &plan.artifacts,
         };
@@ -307,7 +310,7 @@ fn build_bundle_with_options(
             &bundle_dir,
             &cli_bin,
             &import_worker_bin,
-            dotnet_config,
+            managed,
             &plan.artifacts,
             &engine_identity,
         )?;

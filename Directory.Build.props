@@ -1,7 +1,12 @@
 <Project>
+  <!-- A build for a package selection compiles a different engine, so it
+       writes apart from the whole engine's outputs: tests and tools take
+       target/dotnet/bin as the whole engine's without building it. -->
   <PropertyGroup Condition="'$(ArtifactsPath)' == '' And '$(UseArtifactsOutput)' != 'true'">
-    <BaseOutputPath>$(MSBuildThisFileDirectory)target/dotnet/bin/$(MSBuildProjectName)/</BaseOutputPath>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)target/dotnet/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <AcaciaDotnetOutputRoot>$(MSBuildThisFileDirectory)target/dotnet/</AcaciaDotnetOutputRoot>
+    <AcaciaDotnetOutputRoot Condition="'$(AcaciaEnginePackageDefines)' != ''">$(MSBuildThisFileDirectory)target/dotnet/filtered/</AcaciaDotnetOutputRoot>
+    <BaseOutputPath>$(AcaciaDotnetOutputRoot)bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(AcaciaDotnetOutputRoot)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
   </PropertyGroup>
   <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**;$(MSBuildThisFileDirectory)target/**</DefaultItemExcludes>

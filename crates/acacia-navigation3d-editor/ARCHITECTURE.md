@@ -58,10 +58,9 @@ None.
 - `src/tests/world_view.rs` drives a `ContributionView` and checks the
   overlay defaults off, follows visibility, and stays off outside the
   editor 3D surface.
-- Steps: `breadth.acacia-navigation3d-editor` with `world-view`, listed
-  in `ROWS_WITHOUT_TESTS`, so the zero-test guard does not judge it;
-  `gpu.host-viewport-model` runs the acceptance World View navigation 3D
-  tests.
+- Steps: `breadth.acacia-navigation3d-editor` with `world-view`, which
+  the zero-test guard judges; `gpu.host-viewport-model` runs the
+  acceptance World View navigation 3D tests.
 
 ## Entry points
 

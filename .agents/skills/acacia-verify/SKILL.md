@@ -26,10 +26,12 @@ never `full`.
 ## 2. The covering check
 
 When the change is ready, run the covering script once. It checks every
-step that names a changed crate.
+step that builds or tests a changed crate or a crate that depends on one
+directly.
 
-Changes outside `crates/` (recipes, containers, scripts) aren't mapped
-automatically: choose the steps of that area by hand. For example, a change
+Changes outside the crates (recipes, containers, scripts, root files) aren't
+mapped automatically; the check names each such path. Choose the steps of
+that area by hand. For example, a change
 under `.config/just/ci/` needs the CI's own test steps. Ask the integrator
 when you can't tell which steps cover it.
 

@@ -2,7 +2,7 @@ use super::*;
 use acacia_dev_catalog::cargo_hack::matrix::{Check, Package, Target, package_checks};
 use std::collections::BTreeMap;
 
-fn matrix_fixture(name: &str, features: &[&str], source: &str) -> (tempfile::TempDir, BTreeMap<String, Vec<String>>) {
+fn matrix_fixture(name: &str, features: &[&str], source: &str) -> (Fixture, BTreeMap<String, Vec<String>>) {
     let root = fixture(false);
     let mut manifest = format!(
         "[package]\nname = '{name}'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[features]\ndefault = ['std']\n"

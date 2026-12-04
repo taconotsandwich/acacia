@@ -29,7 +29,7 @@ quality-toolchain-pins:
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 quality-dependency-contract:
-    cargo nextest run -p acacia-dev-policy --test integration --locked -- dependency_contract::
+    cargo nextest run --no-fail-fast -p acacia-dev-policy --test integration --locked -- dependency_contract::
 
 # managed ABI generated-artifact parity
 [private, group("quality")]
@@ -37,7 +37,7 @@ quality-dependency-contract:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-managed-abi-contract:
-    cargo nextest run -p acacia-bindgen --test integration --locked -- managed_abi_contract::
+    cargo nextest run --no-fail-fast -p acacia-bindgen --test integration --locked -- managed_abi_contract::
 
 # managed effect identifiers and defaults against the audio runtime
 [private, group("quality")]

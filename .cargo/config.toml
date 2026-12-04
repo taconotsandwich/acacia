@@ -28,3 +28,7 @@ SCCACHE_MAX_FRAME_LENGTH = "4294967295"
 # shared cache to it at start, so every server cargo starts gets this one; a
 # machine with more disk sets SCCACHE_CACHE_SIZE in its environment instead.
 SCCACHE_CACHE_SIZE = "32G"
+# Build scripts for x86_64 Linux find the devel files a host lacks under
+# local/sysroot, when a machine keeps them there (see the script). Other
+# targets, and a caller that sets this, keep their own pkg-config.
+PKG_CONFIG_x86_64_unknown_linux_gnu = { value = ".config/cargo/pkg-config", relative = true }

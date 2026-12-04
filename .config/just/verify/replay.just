@@ -2,7 +2,7 @@
 [private, group("replay")]
 [metadata("id=replay.protocol-unit", "timeout=1350", "host=dev-only-host", "kind=libtest")]
 replay-protocol-unit:
-    cargo test -p acacia-editor protocol::tests:: --locked
+    cargo test -p acacia-editor protocol::tests:: --locked --no-fail-fast
 
 # editor route registry contract tests
 [private, group("replay")]
@@ -10,7 +10,7 @@ replay-protocol-unit:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 replay-route-registry-contract:
-    cargo nextest run -p acacia-editor-protocol --test integration --locked -- registry_contract::
+    cargo nextest run --no-fail-fast -p acacia-editor-protocol --test integration --locked -- registry_contract::
 
 # editor route registry architecture tests
 [private, group("replay")]
@@ -18,7 +18,7 @@ replay-route-registry-contract:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 replay-route-registry-architecture:
-    cargo nextest run -p acacia-editor-protocol --test integration --locked -- registry_architecture::
+    cargo nextest run --no-fail-fast -p acacia-editor-protocol --test integration --locked -- registry_architecture::
 
 # editor route inventory and replay UX snapshot
 [private, group("replay")]

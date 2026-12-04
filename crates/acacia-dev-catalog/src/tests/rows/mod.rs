@@ -42,7 +42,8 @@ fn libtest_rows_print_the_runner_keys_in_order() {
     let worker = root.path().join(IMPORT_FIXTURE_WORKER);
     let expected = concat!(
         r#"{"id":"breadth.acacia-alpha","name":"acacia-alpha breadth tests","#,
-        r#""command":["cargo","test","-p","acacia-alpha","--locked"],"timeout":600,"tiers":["macos"],"#,
+        r#""command":["cargo","test","-p","acacia-alpha","--locked","--no-fail-fast"],"timeout":600,"#,
+        r#""tiers":["macos"],"#,
         r#""env":{"ACACIA_IMPORT_FIXTURE_WORKER_PATH":<worker>,"ACACIA_REQUIRE_GPU":"1"},"#,
         r#""unset":[],"host":["macos-aarch64"],"#,
         r#""probe":["gpu-adapter-hardware"],"needs":[],"resource":["gpu"],"kind":"libtest","#,
@@ -186,20 +187,15 @@ fn generated_rows_have_unique_ids_and_run_cargo() {
         assert!(ids.insert(row.id), "duplicate row `{}`", row.id);
         let command = row.command();
         assert_eq!(command[0], "cargo", "{}", row.id);
-        let arguments = row
-            .args
-            .iter()
-            .filter(|word| **word != "--locked")
-            .copied()
-            .collect::<Vec<_>>();
-        let unlocked = command
-            .iter()
-            .filter(|word| **word != "--locked")
-            .copied()
-            .collect::<Vec<_>>();
-        assert!(unlocked.ends_with(&arguments), "{}", row.id);
+        let written = |word: &&str| !matches!(*word, "--locked" | "--no-fail-fast");
+        let arguments = row.args.iter().copied().filter(written).collect::<Vec<_>>();
+        let given = command.iter().copied().filter(written).collect::<Vec<_>>();
+        assert!(given.ends_with(&arguments), "{}", row.id);
         let options = command.split(|word| *word == "--").next().unwrap();
         assert!(options.contains(&"--locked"), "{}", row.id);
+        if matches!(row.kind, RowKind::Libtest(_)) {
+            assert!(options.contains(&"--no-fail-fast"), "{}", row.id);
+        }
     }
 }
 

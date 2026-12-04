@@ -5,7 +5,7 @@ use acacia_engine_packages::BundleArtifact;
 use acacia_paths::install::{Bundle, MACOS_EDITOR_HELPER_APP, Tool};
 
 use super::{
-    dotnet::copy_dotnet_bundle,
+    dotnet::{ManagedBuild, copy_dotnet_bundle},
     file_ops::{copy_dir_contents, ensure_parent, remove_dir_if_exists, symlink_file_replace, write_text_file},
 };
 
@@ -64,7 +64,7 @@ pub(super) struct AcaciaBundleStage<'a> {
     pub(super) play_child_bin: &'a Path,
     pub(super) cli_bin: &'a Path,
     pub(super) import_worker_bin: &'a Path,
-    pub(super) dotnet_config: &'a str,
+    pub(super) managed: ManagedBuild<'a>,
     pub(super) manifest_path: &'a Path,
     pub(super) artifacts: &'a [BundleArtifact],
 }
@@ -80,7 +80,7 @@ pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage
         play_child_bin,
         cli_bin,
         import_worker_bin,
-        dotnet_config,
+        managed,
         manifest_path,
         artifacts,
     } = stage;
@@ -128,7 +128,7 @@ pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage
     stage_tool_link(&bundle, Tool::PlayChild, play_child_bin)?;
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
-    copy_dotnet_bundle(root, &bundle.dotnet_dir(), dotnet_config, artifacts)?;
+    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     stage_sample_templates(root, &resources_dir)?;
@@ -152,7 +152,7 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
         play_child_bin,
         cli_bin,
         import_worker_bin,
-        dotnet_config,
+        managed,
         manifest_path,
         artifacts,
     } = stage;
@@ -187,7 +187,7 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
     stage_tool_link(&bundle, Tool::PlayChild, play_child_bin)?;
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
-    copy_dotnet_bundle(root, &bundle.dotnet_dir(), dotnet_config, artifacts)?;
+    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     stage_sample_templates(root, &resources_dir)
@@ -198,7 +198,7 @@ pub(super) fn stage_cli_bundle(
     bundle_dir: &Path,
     cli_bin: &Path,
     import_worker_bin: &Path,
-    dotnet_config: &str,
+    managed: ManagedBuild<'_>,
     artifacts: &[BundleArtifact],
     identity: &EngineBuildIdentity,
 ) -> Result<(), String> {
@@ -214,7 +214,7 @@ pub(super) fn stage_cli_bundle(
     std::fs::create_dir_all(&resources_dir).map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
-    copy_dotnet_bundle(root, &bundle.dotnet_dir(), dotnet_config, artifacts)?;
+    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_sample_templates(root, &resources_dir)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)
 }

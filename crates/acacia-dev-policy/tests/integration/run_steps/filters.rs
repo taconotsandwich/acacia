@@ -156,3 +156,94 @@ fn json_plan_with_exact_steps_and_kinds_keeps_its_shape() {
     assert_eq!(steps[0]["kind"], "dotnet");
     assert_eq!(steps[1]["kind"], "libtest");
 }
+
+/// The selection catalog with a covering recipe that keeps the paths it is
+/// given and prints the ids in RUN_STEPS_COVERED.
+fn covering_catalog() -> Catalog {
+    let catalog = selection_catalog();
+    let justfile = catalog.root().join("justfile");
+    let mut text = fs::read_to_string(&justfile).unwrap();
+    text.push_str(
+        r#"
+[metadata("covering=steps")]
+covering paths:
+    @printf '%s' {{ quote(paths) }} >"$RUN_STEPS_STATE/covering-paths"
+    @for id in $RUN_STEPS_COVERED; do echo "$id"; done
+"#,
+    );
+    fs::write(justfile, text).unwrap();
+    catalog
+}
+
+fn run_covering(catalog: &Catalog, covered: &str, args: &[&str]) -> Output {
+    catalog
+        .command(args)
+        .env("RUN_STEPS_COVERED", covered)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn covering_paths_choose_the_steps_the_covering_recipe_prints_in_the_selected_tiers() {
+    let catalog = covering_catalog();
+    let output = run_covering(
+        &catalog,
+        "breadth.a-b other.c",
+        &[
+            "check",
+            "breadth",
+            "--covering",
+            "crates/a/src/lib.rs",
+            "--covering=a path",
+        ],
+    );
+    assert_exit(&output, 0);
+    // other.c is in no selected tier, so it is not chosen.
+    assert_eq!(ran(&output), ["breadth.a-b"]);
+    assert_eq!(
+        catalog.state("covering-paths").as_deref(),
+        Some(r#"["crates/a/src/lib.rs","a path"]"#)
+    );
+    let union = run_covering(
+        &catalog,
+        "breadth.a-b",
+        &[
+            "check",
+            "breadth",
+            "--covering",
+            "crates/a/src/lib.rs",
+            "--step",
+            "breadth.a",
+        ],
+    );
+    assert_exit(&union, 0);
+    assert_eq!(ran(&union), ["setup.producer", "breadth.a", "breadth.a-b"]);
+}
+
+#[test]
+fn covering_needs_one_covering_recipe_that_prints_only_steps() {
+    let catalog = covering_catalog();
+    for mode in ["check", "plan"] {
+        let unknown = run_covering(
+            &catalog,
+            "breadth.a breadth.gone",
+            &[mode, "breadth", "--covering", "x"],
+        );
+        assert_exit(&unknown, 2);
+        assert_eq!(
+            stderr(&unknown),
+            "run-steps: the covering recipe printed `breadth.gone`, which is not a step\n"
+        );
+        let none = run_covering(&catalog, "", &[mode, "breadth", "--covering", "x"]);
+        assert_exit(&none, 2);
+        assert_eq!(stderr(&none), "run-steps: step filters selected no steps\n");
+    }
+    let without = selection_catalog();
+    let output = without.run(&["plan", "breadth", "--covering", "x"]);
+    assert_exit(&output, 2);
+    assert!(
+        stderr(&output).starts_with("run-steps: --covering needs exactly one recipe marked covering=steps in "),
+        "{}",
+        stderr(&output)
+    );
+}

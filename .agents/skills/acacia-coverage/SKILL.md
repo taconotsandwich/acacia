@@ -45,9 +45,13 @@ the probes and the check itself build and run as in a plain `just check`,
 so they are neither measured nor rebuilt instrumented. A producer that
 stages the import worker beside the steps' test executables finds them in
 `target/coverage`, through the JSON copy described in acacia-check. The
-selected steps' test executables stay after the run, for the report. The
-reports are written even when steps fail. The exit status is the run's
-first, then the reports'. A selection `just plan` refuses ends the recipe
+selected steps' test executables stay after the run, for the report.
+Before any report, the run's raw profiles are merged once into one,
+`target/coverage/merged.profraw`, on as many threads as the host profile's
+cargo jobs (each merge thread holds a copy of the profile); every report
+reads that one. The reports are written even when steps fail. The exit status is the run's
+first, then the merge's (a failed merge writes no report), then the
+reports'. A selection `just plan` refuses ends the recipe
 before it cleans anything.
 
 `dotnet` passes the collector to the selected `dotnet test` steps the same
