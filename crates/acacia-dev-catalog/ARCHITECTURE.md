@@ -93,7 +93,8 @@ command with the benchmark features of the packages it names.
     tests the member holding it (the innermost where members nest), or
     a member whose code depends on that one directly; a member that
     uses it only as a dev-dependency is checked only by steps that
-    compile its tests. A feature-coverage row's package is its id's.
+    compile its tests. A feature-coverage row's package is its id's, and
+    a `just prove` step builds acacia-dev-check, which `prove` runs.
     Dependents of dependents are not reached. A step whose cargo
     command cannot be read fails the selection rather than drop out.
 

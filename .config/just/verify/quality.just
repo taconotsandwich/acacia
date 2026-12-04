@@ -91,7 +91,7 @@ quality-cargo-deny:
 [private, group("quality")]
 [metadata("id=quality.mutation-score", "timeout=3600", "host=dev-only-host", "needs=cargo-mutants")]
 quality-mutation-score:
-    cargo run -p acacia-dev-check --locked -- mutants render
+    just prove mutants render
 
 # NativeAOT compile-and-link of the managed boundary
 [private, group("quality")]
