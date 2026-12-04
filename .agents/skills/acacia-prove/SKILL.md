@@ -114,9 +114,11 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    approved by the user. Before the baseline, the run refuses a
    malformed entry, an entry for no workspace package, and an entry of a
    package it mutates that names none of its mutants (the code moved:
-   update the line and column). It leaves out each entry of its packages
-   and prints `==> No test can catch it (<reason>), left out: <mutant>`.
-   There is no `#[mutants::skip]`.
+   update the line and column). Ledgered mutants run like any other, so
+   the ledger never shifts a shard. A missed one is left out of the score
+   and prints `==> No test can catch it (<reason>), not counted:
+   <mutant>`; one the tests catch or time out on fails the run, naming
+   the entry as wrong or stale. There is no `#[mutants::skip]`.
 3. **Snapshot.** The tracked source is copied to a disposable snapshot
    in `TMPDIR`, and cargo-mutants runs there with `--in-place
    --config mutants.toml --output <output>`, with the same pinned
@@ -175,21 +177,22 @@ and three `workload.rs` modules it names), or `tests/` directories, nor
 Every scope ends with:
 
 ```
-==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, score <x>%; <output>/mutants.out/missed.txt
+==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> equivalent, score <x>%; <output>/mutants.out/missed.txt
 ```
 
 - The score is caught plus timeout over caught plus missed plus timeout:
   a timed-out mutant counts as caught. Unviable mutants (they don't
-  build) don't count. A run with no mutants, or none
-  that built, is an error, except in a `diff`, where a package whose
+  build) and missed ledgered ones (`equivalent`) don't count. A run with
+  no mutants, or none that built or was ledgered, is an error, except in a `diff`, where a package whose
   changed lines hold no mutant (tests, comments, left-out files) prints
   `==> No mutants in the changed lines.` and passes, and in a `sweep`,
   where a package with none prints `==> No mutants in this package.` and
   the sweep fails only when no package has one. A run moves the last
   report aside to `mutants.out.old` first, so it never reads it as its
   own.
-- **Missed:** no test noticed that change. `missed.txt` lists each with
-  its file, line and replacement.
+- **Missed:** no test noticed that change, and the mutant is not in the
+  ledger. The failing run names each; `missed.txt` lists every missed
+  mutant, ledgered ones too, with its file, line and replacement.
 - **Timeout:** the tests ran over the timeout. It counts as caught: a
   mutant that makes code loop forever can only time out, and a hung test
   fails its suite. The outcomes and floor lines still name the count.

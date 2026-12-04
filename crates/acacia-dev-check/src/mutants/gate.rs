@@ -1,6 +1,5 @@
 use std::{
     collections::BTreeMap,
-    fs,
     path::{Path, PathBuf},
     process::Command,
     time::{Duration, Instant},
@@ -219,15 +218,6 @@ impl Gate {
     }
 }
 
-#[derive(Debug, Deserialize)]
-pub(super) struct MutationOutcomes {
-    pub(super) total_mutants: u64,
-    pub(super) missed: u64,
-    pub(super) caught: u64,
-    pub(super) timeout: u64,
-    pub(super) unviable: u64,
-}
-
 pub(super) fn package_output(root: &Path, package: &str, shard: Option<&str>) -> Result<PathBuf, String> {
     let mut output = root.join("target/mutants").join(package);
     if let Some(shard) = shard {
@@ -238,61 +228,6 @@ pub(super) fn package_output(root: &Path, package: &str, shard: Option<&str>) ->
 
 pub(super) fn timeout(baseline: Duration) -> u64 {
     baseline.as_secs().saturating_mul(5).max(120)
-}
-
-pub(super) fn read_outcomes(output: &Path) -> Result<(MutationOutcomes, PathBuf), String> {
-    let report = output.join("mutants.out");
-    let outcomes_path = report.join("outcomes.json");
-    let outcomes =
-        fs::read_to_string(&outcomes_path).map_err(|error| format!("read {}: {error}", outcomes_path.display()))?;
-    let outcomes =
-        serde_json::from_str(&outcomes).map_err(|error| format!("parse {}: {error}", outcomes_path.display()))?;
-    Ok((outcomes, report.join("missed.txt")))
-}
-
-pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path) -> Result<String, String> {
-    let score = score(outcomes)?;
-    Ok(format!(
-        "==> Mutation outcomes: {} caught, {} missed, {} timeout, {} unviable, score {score:.2}%; {}",
-        outcomes.caught,
-        outcomes.missed,
-        outcomes.timeout,
-        outcomes.unviable,
-        missed_path.display()
-    ))
-}
-
-pub(super) fn print_summary(output: &Path) -> Result<(), String> {
-    let (outcomes, missed_path) = read_outcomes(output)?;
-    println!("{}", summary_line(&outcomes, &missed_path)?);
-    Ok(())
-}
-
-/// The percent of tested mutants caught. A timed-out mutant counts as caught:
-/// a mutant that makes code loop forever can only time out, and a hung test
-/// fails its suite.
-pub(super) fn score(outcomes: &MutationOutcomes) -> Result<f64, String> {
-    let (detected, tested) = score_parts(outcomes)?;
-    Ok(detected as f64 * 100.0 / tested as f64)
-}
-
-/// The caught and timed-out mutants, and those plus the missed ones.
-pub(super) fn score_parts(outcomes: &MutationOutcomes) -> Result<(u128, u128), String> {
-    if outcomes.total_mutants == 0 {
-        return Err(
-            "mutation report says zero mutants were tested; an empty scope means the gate is inert".to_string(),
-        );
-    }
-    let detected = u128::from(outcomes.caught) + u128::from(outcomes.timeout);
-    let tested = detected + u128::from(outcomes.missed);
-    if tested == 0 {
-        return Err(
-            "mutation report has no caught, missed, or timed-out mutants; an empty score \
-             denominator means the gate is inert"
-                .to_string(),
-        );
-    }
-    Ok((detected, tested))
 }
 
 fn plan(root: &Path, host_tiers: &[String], cross_tiers: &[String], steps: &[String]) -> Result<Plan, String> {

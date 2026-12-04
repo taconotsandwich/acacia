@@ -1,16 +1,16 @@
 //! Mutants no test can tell apart from the code they change, each approved by
-//! the user. A run leaves out the entries of the packages it mutates, and an
-//! entry that names no mutant of its package, or no package, fails it.
+//! the user. A run tests the entries of the packages it mutates like any
+//! other mutant and leaves their outcomes out of the score. An entry that
+//! names no mutant of its package, or no package, fails the run before it
+//! starts; one its tests catch fails it after.
 
 use std::{collections::BTreeSet, path::Path};
 
 use acacia_dev_support::cargo_subcommand_command;
 
-pub(super) const LEDGER: &str = ".config/mutants-equivalent.tsv";
+use super::outcomes::{MutationOutcomes, Scenario};
 
-/// Characters the `regex` crate treats as syntax somewhere; escaped, each
-/// matches itself.
-const REGEX_SYNTAX: &str = "\\.+*?()|[]{}^$#&-~";
+pub(super) const LEDGER: &str = ".config/mutants-equivalent.tsv";
 
 #[derive(Debug, PartialEq)]
 pub(super) struct Entry {
@@ -129,6 +129,37 @@ pub(super) fn applicable<'a>(
     Ok(scoped)
 }
 
+/// Leaves the outcomes of `entries` out of `outcomes`: a missed entry no
+/// longer counts as missed. Returns each entry the tests caught or timed out
+/// on, which is wrong or stale; an unviable one stays unviable.
+pub(super) fn score_out(outcomes: &mut MutationOutcomes, entries: &[&Entry]) -> Result<Vec<String>, String> {
+    let mut equivalent = Vec::new();
+    let mut told_apart = Vec::new();
+    for outcome in &outcomes.outcomes {
+        let Scenario::Mutant { name, package } = &outcome.scenario else {
+            continue;
+        };
+        if !entries
+            .iter()
+            .any(|entry| entry.package == *package && entry.mutant == *name)
+        {
+            continue;
+        }
+        match outcome.summary.as_str() {
+            "MissedMutant" => equivalent.push(name.clone()),
+            "CaughtMutant" => told_apart.push(format!("  {package}\t{name} (caught)")),
+            "Timeout" => told_apart.push(format!("  {package}\t{name} (timed out)")),
+            _ => {}
+        }
+    }
+    outcomes.missed = outcomes
+        .missed
+        .checked_sub(equivalent.len() as u64)
+        .ok_or("the mutation report lists more missed mutants than it counts")?;
+    outcomes.equivalent = equivalent;
+    Ok(told_apart)
+}
+
 #[derive(serde::Deserialize)]
 struct Listed {
     name: String,
@@ -153,19 +184,6 @@ pub(super) fn list(root: &Path, packages: &[String]) -> Result<Vec<u8>, String> 
         ));
     }
     Ok(output.stdout)
-}
-
-/// An `--exclude-re` that matches `mutant` and no other name.
-pub(super) fn anchored(mutant: &str) -> String {
-    let mut pattern = String::from("^");
-    for character in mutant.chars() {
-        if REGEX_SYNTAX.contains(character) {
-            pattern.push('\\');
-        }
-        pattern.push(character);
-    }
-    pattern.push('$');
-    pattern
 }
 
 #[cfg(test)]

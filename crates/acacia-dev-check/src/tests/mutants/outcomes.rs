@@ -1,0 +1,113 @@
+use super::*;
+
+fn counts(caught: u64, missed: u64, timeout: u64) -> MutationOutcomes {
+    MutationOutcomes {
+        total_mutants: caught + missed + timeout,
+        caught,
+        missed,
+        timeout,
+        ..MutationOutcomes::default()
+    }
+}
+
+fn mutant(name: &str, summary: &str) -> Outcome {
+    Outcome {
+        scenario: Scenario::Mutant {
+            name: name.to_string(),
+            package: "game".to_string(),
+        },
+        summary: summary.to_string(),
+    }
+}
+
+#[test]
+fn summary_names_all_outcomes_and_missed_report() {
+    let outcomes = MutationOutcomes {
+        total_mutants: 14,
+        caught: 6,
+        missed: 2,
+        timeout: 2,
+        unviable: 3,
+        equivalent: vec!["src/lib.rs:1:1: replace f with ()".to_string()],
+        ..MutationOutcomes::default()
+    };
+    // A timed-out mutant counts as caught, and is still named on its own.
+    assert_eq!(
+        summary_line(&outcomes, Path::new("target/mutants/game/mutants.out/missed.txt")).unwrap(),
+        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 1 equivalent, score 80.00%; \
+         target/mutants/game/mutants.out/missed.txt"
+    );
+}
+
+#[test]
+fn the_score_counts_a_timed_out_mutant_as_caught() {
+    assert_eq!(score(&counts(0, 0, 2)).unwrap(), 100.0);
+    assert_eq!(score(&counts(1, 2, 1)).unwrap(), 50.0);
+    assert_eq!(score(&counts(0, 1, 0)).unwrap(), 0.0);
+    assert_eq!(score_parts(&counts(3, 1, 2)).unwrap(), (5, 6));
+    assert!(
+        score(&counts(0, 0, 0))
+            .unwrap_err()
+            .contains("zero mutants were tested")
+    );
+}
+
+#[test]
+fn a_run_of_only_ledgered_mutants_counts_none_and_is_not_inert() {
+    let mut outcomes = MutationOutcomes {
+        total_mutants: 2,
+        unviable: 1,
+        equivalent: vec!["src/lib.rs:1:1: replace f with ()".to_string()],
+        ..MutationOutcomes::default()
+    };
+    assert_eq!(score_parts(&outcomes).unwrap(), (0, 0));
+    assert_eq!(score(&outcomes).unwrap(), 100.0);
+
+    outcomes.equivalent.clear();
+    assert!(
+        score(&outcomes)
+            .unwrap_err()
+            .contains("an empty score denominator means the gate is inert")
+    );
+}
+
+#[test]
+fn survivors_are_the_missed_mutants_but_the_ledgered_ones() {
+    let outcomes = MutationOutcomes {
+        outcomes: vec![
+            Outcome {
+                scenario: Scenario::Baseline,
+                summary: "Success".to_string(),
+            },
+            mutant("src/lib.rs:1:1: replace f with ()", "MissedMutant"),
+            mutant("src/lib.rs:2:5: replace < with >", "CaughtMutant"),
+            mutant("src/lib.rs:3:5: replace g with 0", "MissedMutant"),
+            mutant("src/lib.rs:4:5: replace h with 1", "Timeout"),
+        ],
+        equivalent: vec!["src/lib.rs:3:5: replace g with 0".to_string()],
+        ..counts(1, 1, 1)
+    };
+    assert_eq!(survivors(&outcomes), ["src/lib.rs:1:1: replace f with ()"]);
+}
+
+#[test]
+fn a_report_names_each_mutant_and_what_it_came_to() {
+    let output = tempfile::tempdir().unwrap();
+    fs::create_dir(output.path().join("mutants.out")).unwrap();
+    fs::write(
+        output.path().join("mutants.out/outcomes.json"),
+        r#"{"total_mutants":1,"missed":1,"caught":0,"timeout":0,"unviable":0,"success":0,"outcomes":[
+            {"scenario":"Baseline","summary":"Success","phase_results":[]},
+            {"scenario":{"Mutant":{"name":"src/lib.rs:1:1: replace f with ()","package":"game","file":"src/lib.rs",
+             "function":{"function_name":"f","return_type":"","span":{"start":{"line":1,"column":1},
+             "end":{"line":1,"column":10}}},"span":{"start":{"line":1,"column":1},"end":{"line":1,"column":10}},
+             "replacement":"()","genre":"FnValue"}},"summary":"MissedMutant","phase_results":[]}
+        ]}"#,
+    )
+    .unwrap();
+    let (outcomes, missed_path) = read_outcomes(output.path()).unwrap();
+    assert_eq!(missed_path, output.path().join("mutants.out/missed.txt"));
+    assert_eq!(outcomes.missed, 1);
+    assert!(matches!(outcomes.outcomes[0].scenario, Scenario::Baseline));
+    assert_eq!(survivors(&outcomes), ["src/lib.rs:1:1: replace f with ()"]);
+}

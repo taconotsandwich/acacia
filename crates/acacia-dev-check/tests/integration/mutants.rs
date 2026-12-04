@@ -565,8 +565,33 @@ fn variant_only_package_runs_its_variant_steps_as_the_baseline() {
 
 const ORIGINAL: &str = "source file.rs:1:15: replace original with ()";
 
-#[test]
-fn package_scope_leaves_out_each_ledgered_mutant_of_its_package() {
+/// An `outcomes.json` of the fixture with `counts` (caught, missed, timeout,
+/// unviable) and each `(name, summary)` mutant.
+fn report(counts: [u64; 4], mutants: &[(&str, &str)]) -> String {
+    let [caught, missed, timeout, unviable] = counts;
+    let outcomes: Vec<_> = mutants
+        .iter()
+        .map(|(name, summary)| {
+            serde_json::json!({
+                "scenario": {"Mutant": {"name": name, "package": "mutation-diff-fixture"}},
+                "summary": summary,
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "total_mutants": caught + missed + timeout + unviable,
+        "caught": caught,
+        "missed": missed,
+        "timeout": timeout,
+        "unviable": unviable,
+        "outcomes": outcomes,
+    })
+    .to_string()
+}
+
+/// A package run of the fixture whose one mutant, `ORIGINAL`, is ledgered
+/// and comes to `summary`.
+fn ledgered_run(counts: [u64; 4], summary: &str, status: u8) -> (tempfile::TempDir, Output) {
     let root = repository();
     fs::write(
         root.path().join("listed.json"),
@@ -578,8 +603,25 @@ fn package_scope_leaves_out_each_ledgered_mutant_of_its_package() {
         format!("mutation-diff-fixture\t{ORIGINAL}\tno caller observes it\n"),
     )
     .unwrap();
+    fs::write(
+        root.path().join("outcomes.json"),
+        report(counts, &[(ORIGINAL, summary)]),
+    )
+    .unwrap();
+    fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
     let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
-    assert_failed_with("recorded package scope", &output, "cargo mutants failed");
+    (root, output)
+}
+
+#[test]
+fn a_ledgered_mutant_runs_and_its_miss_is_left_out_of_the_score() {
+    let (root, output) = ledgered_run([0, 1, 0, 0], "MissedMutant", 2);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let listing = fs::read_to_string(root.path().join("list-args")).unwrap();
     assert_eq!(
         listing.lines().collect::<Vec<_>>(),
@@ -592,15 +634,41 @@ fn package_scope_leaves_out_each_ledgered_mutant_of_its_package() {
             "mutation-diff-fixture"
         ]
     );
+    // Nothing is left out of the run, so the shards stay as they are.
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
-    let args: Vec<_> = args.lines().collect();
-    assert_eq!(
-        args[args.len() - 2..],
-        ["--exclude-re", r"^source file\.rs:1:15: replace original with \(\)$"]
+    assert!(!args.contains("--exclude-re"), "{args}");
+    assert!(
+        stdout.contains(&format!(
+            "==> No test can catch it (no caller observes it), not counted: {ORIGINAL}\n"
+        )),
+        "{stdout}"
     );
-    assert!(String::from_utf8_lossy(&output.stdout).contains(&format!(
-        "==> No test can catch it (no caller observes it), left out: {ORIGINAL}"
-    )));
+    assert!(
+        stdout
+            .contains("==> Mutation outcomes: 0 caught, 0 missed, 0 timeout, 0 unviable, 1 equivalent, score 100.00%"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn a_ledgered_mutant_the_tests_catch_fails_the_run_naming_its_entry() {
+    for (counts, summary, status, outcome) in [
+        ([1, 0, 0, 0], "CaughtMutant", 0, "caught"),
+        ([0, 0, 1, 0], "Timeout", 3, "timed out"),
+    ] {
+        let (_root, output) = ledgered_run(counts, summary, status);
+        assert_failed_with(
+            summary,
+            &output,
+            &format!(
+                "tests caught mutants .config/mutants-equivalent.tsv says no test can catch; each entry is wrong or \
+                 stale:\n  mutation-diff-fixture\t{ORIGINAL} ({outcome})"
+            ),
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("0 missed"), "{stdout}");
+        assert!(!stdout.contains("not counted"), "{stdout}");
+    }
 }
 
 #[test]
@@ -640,10 +708,7 @@ fn reported_run(outcomes: &str, status: u8) -> (tempfile::TempDir, Output) {
 #[test]
 fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
     // cargo-mutants exits 3 when a mutant timed out, missed ones or not.
-    let (_root, output) = reported_run(
-        r#"{"total_mutants":4,"missed":0,"caught":3,"timeout":1,"unviable":0}"#,
-        3,
-    );
+    let (_root, output) = reported_run(&report([3, 0, 1, 0], &[]), 3);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -651,24 +716,26 @@ fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(
-        stdout.contains("==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, score 100.00%"),
+        stdout
+            .contains("==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 equivalent, score 100.00%"),
         "{stdout}"
     );
 
     for status in [2, 3] {
-        let (root, output) = reported_run(
-            r#"{"total_mutants":4,"missed":1,"caught":2,"timeout":1,"unviable":0}"#,
+        let (_root, output) = reported_run(
+            &report(
+                [2, 1, 1, 0],
+                &[
+                    (ORIGINAL, "MissedMutant"),
+                    ("source file.rs:1:1: other", "CaughtMutant"),
+                ],
+            ),
             status,
         );
-        let missed = root
-            .path()
-            .canonicalize()
-            .unwrap()
-            .join("target/mutants/mutation-diff-fixture/mutants.out/missed.txt");
         assert_failed_with(
             "a missed mutant",
             &output,
-            &format!("no test noticed 1 of the mutants; see {}", missed.display()),
+            &format!("no test noticed 1 of the mutants:\n  {ORIGINAL}"),
         );
         assert!(String::from_utf8_lossy(&output.stdout).contains("score 75.00%"));
     }

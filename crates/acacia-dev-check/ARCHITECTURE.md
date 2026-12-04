@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and leaves out its mutants; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and scores out its mutants; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -92,12 +92,12 @@ Package: none. Zone: dev.
    its files. A run fails on a missed mutant. A timed-out one counts as
    caught: code a mutant makes loop forever can only time out, and a hung
    test fails its suite. The report decides, not cargo-mutants' status.
-9. A mutant no test can catch is left out only through an entry in
-   `.config/mutants-equivalent.tsv`, one exact mutant name each, approved
-   by the user. `diff`, `package` and `sweep` refuse a malformed entry, an
-   entry for no workspace package, and an entry of a package they mutate
-   that names none of its mutants, before the baseline. There is no
-   `#[mutants::skip]`.
+9. A mutant no test can catch leaves the score only through an entry in
+   `.config/mutants-equivalent.tsv`, one exact name each, approved by the
+   user. Entries run like any mutant: a missed one is not counted, and one
+   the tests catch or time out on fails the run as wrong or stale. A
+   malformed entry, one for no workspace package, or one naming none of
+   its package's mutants fails before the baseline. No `#[mutants::skip]`.
 10. Results are the run's own: each run moves the last `mutants.out`
     aside first, since cargo-mutants writes no report when it finds
     nothing to test. A `diff` whose changed lines hold no mutant passes;

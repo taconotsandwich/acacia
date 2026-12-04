@@ -1,5 +1,6 @@
+use super::super::outcomes::Outcome;
 use super::*;
-use std::{cell::Cell, fs, process::Command};
+use std::{cell::Cell, fs};
 
 const LESS: &str = "src/lib.rs:2:7: replace < with <= in less";
 
@@ -128,7 +129,7 @@ fn every_stale_entry_is_named_before_the_run() {
 }
 
 #[test]
-fn a_ledgered_name_leaves_out_exactly_its_mutant_from_a_real_listing() {
+fn the_listing_names_each_mutant_of_its_package_and_writes_nothing() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path();
     fs::create_dir(root.join("src")).unwrap();
@@ -149,31 +150,10 @@ fn a_ledgered_name_leaves_out_exactly_its_mutant_from_a_real_listing() {
     let names: Vec<_> = all.iter().map(|mutant| mutant.name.as_str()).collect();
     assert!(names.contains(&LESS), "{names:?}");
     assert!(all.iter().all(|mutant| mutant.package == "ledger-fixture"));
-    let tricky = *names
-        .iter()
-        .find(|name| name.contains("-> Option<(u8, [u8; 1])>"))
-        .expect("a name with regex syntax in it");
-
-    for left_out in [LESS, tricky] {
-        let output = Command::new("cargo")
-            .current_dir(root)
-            .args(["mutants", "--config", "mutants.toml", "--list", "--exclude-re"])
-            .arg(anchored(left_out))
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        let kept: Vec<_> = String::from_utf8(output.stdout)
-            .unwrap()
-            .lines()
-            .map(str::to_string)
-            .collect();
-        let expected: Vec<_> = names
-            .iter()
-            .filter(|name| **name != left_out)
-            .map(|name| name.to_string())
-            .collect();
-        assert_eq!(kept, expected);
-    }
+    assert!(
+        names.iter().any(|name| name.contains("-> Option<(u8, [u8; 1])>")),
+        "{names:?}"
+    );
     let mut tree: Vec<_> = fs::read_dir(root)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -184,4 +164,75 @@ fn a_ledgered_name_leaves_out_exactly_its_mutant_from_a_real_listing() {
         ["Cargo.toml", "mutants.toml", "src"],
         "listing writes nothing into the tree"
     );
+}
+
+fn tested(package: &str, name: &str, summary: &str) -> Outcome {
+    Outcome {
+        scenario: Scenario::Mutant {
+            name: name.to_string(),
+            package: package.to_string(),
+        },
+        summary: summary.to_string(),
+    }
+}
+
+#[test]
+fn a_missed_entry_is_scored_out_and_one_the_tests_catch_is_named() {
+    let caught = "src/lib.rs:5:9: replace + with - in add";
+    let hung = "src/lib.rs:7:9: replace step with 0";
+    let broken = "src/lib.rs:9:9: replace load with None";
+    let other = "src/lib.rs:11:9: replace size with 1";
+    let entries = [
+        entry("alpha", LESS),
+        entry("alpha", caught),
+        entry("alpha", hung),
+        entry("alpha", broken),
+    ];
+    let mut outcomes = MutationOutcomes {
+        total_mutants: 6,
+        missed: 2,
+        caught: 2,
+        timeout: 1,
+        unviable: 1,
+        outcomes: vec![
+            Outcome {
+                scenario: Scenario::Baseline,
+                summary: "Success".to_string(),
+            },
+            tested("alpha", LESS, "MissedMutant"),
+            tested("alpha", caught, "CaughtMutant"),
+            tested("alpha", hung, "Timeout"),
+            tested("alpha", broken, "Unviable"),
+            tested("alpha", other, "MissedMutant"),
+            // The same name under another package is not the entry.
+            tested("beta", caught, "CaughtMutant"),
+        ],
+        ..MutationOutcomes::default()
+    };
+    let refs: Vec<_> = entries.iter().collect();
+    let told_apart = score_out(&mut outcomes, &refs).unwrap();
+    assert_eq!(
+        told_apart,
+        [
+            format!("  alpha\t{caught} (caught)"),
+            format!("  alpha\t{hung} (timed out)")
+        ]
+    );
+    assert_eq!(outcomes.equivalent, [LESS]);
+    assert_eq!(
+        (outcomes.missed, outcomes.caught, outcomes.timeout, outcomes.unviable),
+        (1, 2, 1, 1)
+    );
+}
+
+#[test]
+fn a_report_that_counts_fewer_misses_than_it_lists_is_refused() {
+    let entries = [entry("alpha", LESS)];
+    let mut outcomes = MutationOutcomes {
+        total_mutants: 1,
+        outcomes: vec![tested("alpha", LESS, "MissedMutant")],
+        ..MutationOutcomes::default()
+    };
+    let error = score_out(&mut outcomes, &[&entries[0]]).unwrap_err();
+    assert!(error.contains("lists more missed mutants than it counts"), "{error}");
 }

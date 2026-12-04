@@ -16,6 +16,7 @@ mod gate;
 mod host_files;
 mod ledger;
 mod memory;
+mod outcomes;
 mod scratch;
 
 use scratch::Scratch;
@@ -242,7 +243,7 @@ fn run_render(root: &Path, options: &MutationOptions) -> Result<(), String> {
     require_mutants()?;
     let memory = memory::arguments(root)?;
     run_mutants(root, &output, &memory)?;
-    gate::print_summary(&output)?;
+    outcomes::print_summary(&output)?;
     enforce_mutation_score(&output)
 }
 
@@ -390,13 +391,6 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
         println!("==> Not compiled on this host, left out: {path}");
         command.arg("--exclude").arg(path);
     }
-    for entry in run.equivalent {
-        println!(
-            "==> No test can catch it ({}), left out: {}",
-            entry.reason, entry.mutant
-        );
-        command.arg("--exclude-re").arg(ledger::anchored(&entry.mutant));
-    }
     let status = command
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
@@ -415,14 +409,30 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
             run.package_names.join(", ")
         ));
     }
-    let (outcomes, missed_path) = gate::read_outcomes(run.output)?;
-    println!("{}", gate::summary_line(&outcomes, &missed_path)?);
+    let (mut outcomes, missed_path) = outcomes::read_outcomes(run.output)?;
+    let told_apart = ledger::score_out(&mut outcomes, run.equivalent)?;
+    for entry in run.equivalent {
+        if outcomes.equivalent.contains(&entry.mutant) {
+            println!(
+                "==> No test can catch it ({}), not counted: {}",
+                entry.reason, entry.mutant
+            );
+        }
+    }
+    println!("{}", outcomes::summary_line(&outcomes, &missed_path)?);
+    if !told_apart.is_empty() {
+        return Err(format!(
+            "tests caught mutants {} says no test can catch; each entry is wrong or stale:\n{}",
+            ledger::LEDGER,
+            told_apart.join("\n")
+        ));
+    }
     // A timed-out mutant counts as caught; only a missed one fails the run.
     if outcomes.missed > 0 {
         return Err(format!(
-            "no test noticed {} of the mutants; see {}",
+            "no test noticed {} of the mutants:\n  {}",
             outcomes.missed,
-            missed_path.display()
+            outcomes::survivors(&outcomes).join("\n  ")
         ));
     }
     Ok(true)
@@ -475,9 +485,9 @@ fn configure_mutants(command: &mut Command, scratch: &Scratch, output: &Path) ->
 }
 
 fn enforce_mutation_score(output: &Path) -> Result<(), String> {
-    let (outcomes, missed_path) = gate::read_outcomes(output)?;
-    let score_pct = gate::score(&outcomes)?;
-    let (detected, tested) = gate::score_parts(&outcomes)?;
+    let (outcomes, missed_path) = outcomes::read_outcomes(output)?;
+    let score_pct = outcomes::score(&outcomes)?;
+    let (detected, tested) = outcomes::score_parts(&outcomes)?;
     if detected * 100 < u128::from(MUTATION_SCORE_FLOOR_PCT) * tested {
         let missed =
             std::fs::read_to_string(&missed_path).map_err(|err| format!("read {}: {err}", missed_path.display()))?;
