@@ -14,7 +14,7 @@ Package: `acacia-rendering`. Zone: tooling.
   rules live in one place.
 - Adds `GpuTestHarness` for crates that probe with their own closure, and
   helpers that resolve a single probe or GPU action.
-- Holds no rendering and no test cases of its own.
+- Holds no rendering and no test cases for other crates.
 
 ## Layout
 
@@ -61,8 +61,15 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Testing
 
 - `src/tests/lib/mod.rs`: shared parsers, skip, run and fail per failure
-  class, and evidence lines. No test needs a GPU.
-- Step: `breadth.acacia-gpu-test-support`.
+  class, evidence lines and exit teardown. No test touches a GPU.
+- `src/tests/lib/probe.rs`: `get_or_probe`, `gpu_or_skip` and
+  `gpu_action_or_skip` on injected results, and `linked_gpu`,
+  `linked_gpu_evidence` and `play_project_on_linked_gpu` on the real
+  adapter. Each test holds with `ACACIA_REQUIRE_GPU` unset or `1`. It is
+  a registered GPU test source of `acacia-dev-catalog`.
+- Steps: `breadth.acacia-gpu-test-support`, which skips the `probe`
+  tests, and `gpu.gpu-test-support-library`, which runs every library
+  test with `ACACIA_REQUIRE_GPU=1` on any adapter.
 
 ## Entry points
 
