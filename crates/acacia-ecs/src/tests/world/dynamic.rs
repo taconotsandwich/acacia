@@ -39,6 +39,29 @@ fn test_add_component_by_id_overwrite() {
 }
 
 #[test]
+fn byte_writes_reach_only_the_addressed_row() {
+    let mut world = World::new();
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
+    let first = world.spawn();
+    let second = world.spawn();
+    let third = world.spawn();
+    for (entity, value) in [(first, 1u32), (second, 2), (third, 3)] {
+        world
+            .add_component_by_id(entity, type_id, &value.to_ne_bytes())
+            .unwrap();
+    }
+
+    world
+        .get_component_bytes_mut_by_id(third, type_id)
+        .expect("dynamic component")
+        .copy_from_slice(&99u32.to_ne_bytes());
+
+    assert_eq!(read_dynamic_u32(&world, first, type_id), 1);
+    assert_eq!(read_dynamic_u32(&world, second, type_id), 2);
+    assert_eq!(read_dynamic_u32(&world, third, type_id), 99);
+}
+
+#[test]
 fn attachment_cursor_survives_updates_and_moves_but_changes_after_reattach() {
     let mut world = World::new();
     let entity = world.spawn();

@@ -82,6 +82,34 @@ fn managed_constraint_prefix_can_be_rebuilt_without_stale_edges() {
 }
 
 #[test]
+fn clearing_ordering_prefix_removes_crossing_edges_and_preserves_unrelated_edges() {
+    for (before, after, removed) in [
+        ("managed::first", "native::second", true),
+        ("native::first", "managed::second", true),
+        ("native::first", "native::second", false),
+    ] {
+        let mut schedule = Schedule::new();
+        for label in [after, before] {
+            schedule.add_exclusive_system_to_set(Phase::Update, label, move |world| {
+                world.resource_mut::<Log>().entries.push(label.to_owned());
+            });
+        }
+        schedule.configure_set_order(Phase::Update, before, after);
+
+        let mut world = World::new();
+        world.insert_resource(Log { entries: Vec::new() });
+        schedule.run_once(&mut world);
+        assert_eq!(world.resource::<Log>().entries, [before, after]);
+
+        world.resource_mut::<Log>().entries.clear();
+        schedule.clear_set_ordering_with_prefix(Phase::Update, "managed::");
+        schedule.run_once(&mut world);
+        let expected = if removed { [after, before] } else { [before, after] };
+        assert_eq!(world.resource::<Log>().entries, expected, "{before} -> {after}");
+    }
+}
+
+#[test]
 fn removing_an_absent_node_preserves_pending_system_initialization() {
     for phase in [Phase::Update, Phase::LateUpdate] {
         let mut schedule = Schedule::new();

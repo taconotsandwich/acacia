@@ -269,6 +269,35 @@ fn direct_parent_despawn_respects_reentrant_child_reparenting() {
 }
 
 #[test]
+fn direct_parent_despawn_keeps_a_child_reparented_under_a_disabled_parent_inactive() {
+    let mut world = setup_world();
+    let dying_parent = world.spawn();
+    let disabled_parent = world.spawn();
+    let child = world.spawn();
+    world.set_parent(child, dying_parent);
+    world.set_active(disabled_parent, false);
+    world.on_remove(
+        ComponentTypeId::of::<Parent>(),
+        ComponentHook {
+            label: "reparent_under_disabled_parent",
+            callback: Arc::new(move |world, entity| {
+                if entity == child && world.is_alive(disabled_parent) {
+                    world.set_parent(entity, disabled_parent);
+                }
+            }),
+        },
+    );
+
+    assert!(world.despawn(dying_parent));
+
+    assert_eq!(
+        world.get_component::<Parent>(child).map(|parent| parent.0),
+        Some(disabled_parent)
+    );
+    assert!(!world.is_active_in_hierarchy(child));
+}
+
+#[test]
 fn despawn_recursive_subtree() {
     let mut world = setup_world();
     let parent = world.spawn();

@@ -149,6 +149,15 @@ fn world_structural_allocation_read_write_conflict() {
 }
 
 #[test]
+fn world_structural_allocation_read_is_reported_once_declared() {
+    let mut access = Access::new();
+    assert!(!access.reads_world_structural_allocation());
+    access.add_world_structural_allocation_read();
+    assert!(access.reads_world_structural_allocation());
+    assert!(!access.writes_world_structural_allocation());
+}
+
+#[test]
 fn logical_access_conflicts_only_with_matching_keys() {
     let key = LogicalAccessKey::new(7, 42);
     let other = LogicalAccessKey::new(7, 43);

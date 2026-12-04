@@ -98,9 +98,11 @@ thread.
    one instance.
 8. `parallel` is off by default so a downstream switch can turn it off;
    `acacia-runtime` forwards it.
-9. No `unsafe` code: `forbid(unsafe_code)`, which the unsafe lint in
-   `.config/just/lint.just` requires of this crate. `no_std` with `alloc`
-   without `std`.
+9. No `unsafe` code: `forbid(unsafe_code)`, as the unsafe lint in
+   `.config/just/lint.just` requires. `no_std` with `alloc` without `std`.
+10. When a node's `Parent` and a `Children` list disagree, a pass that
+    walks the list's owner places the node under it, once; a pass that
+    reaches only the node places it from `Parent`.
 
 ## Dependencies
 
