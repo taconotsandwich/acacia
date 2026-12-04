@@ -18,9 +18,9 @@ hold the detail; the index at the end says when to read each one.
 
 - Work in your own worktree under `worktree/`, on your own branch. Other
   agents work in parallel in theirs.
-- Read a crate's `ARCHITECTURE.md` before editing the crate. Update it in
-  the same commit when the crate's responsibilities, invariants,
-  dependencies, features or entry points change.
+- Read a crate's `ARCHITECTURE.md` before editing the crate. A commit
+  that changes a crate brings its `ARCHITECTURE.md` up to date in the
+  same commit.
 - Build and check bare metal on every platform, scoped to your change,
   only through the repo's entry points:
   - **Light runs:** single-crate builds, narrow engine-profile or
@@ -46,13 +46,13 @@ hold the detail; the index at the end says when to read each one.
 
 ## Hard rules
 
-- No `[patch]`, vendored forks or dependency overrides. A broken upstream
-  stays red and goes in your report.
 - No forwarding modules, glob re-exports or `#[allow(unused_imports)]`. A
   move rewrites every caller. Tests move with the code they test.
 - No relaxed asserts, retries or skipped tests. No `#[mutants::skip]`,
   and no mutation exclusion for code a test could judge.
-- No docs unless asked, except `ARCHITECTURE.md`.
+- No intermediate content in any comment, in code, config or recipes: no
+  history of a change, progress or session notes, run ids, commit hashes
+  or notes to a reviewer. A comment says what the code is and why.
 - JavaScript tooling uses npm and node.
 
 ## Decisions to report
@@ -65,6 +65,10 @@ to the user. List each under Decisions in your report.
 - Designing, redesigning or changing a system's public API: Rust, C# or
   C ABI. The acacia-api skill says what the proposal holds.
 - Adding, removing or upgrading a dependency.
+- Patching a dependency: `[patch]`, `[replace]`, a git override or a
+  vendored fork. Until it is decided, a broken upstream stays red.
+- Adding or changing any doc other than an `ARCHITECTURE.md`, with
+  `docs/`, `AGENTS.md`, `CONTRIBUTING.md` and the skills among them.
 - An entry in `.config/mutants-uncounted.tsv`.
 - Accepting a license for a toolchain or dependency download.
 

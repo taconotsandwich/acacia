@@ -1,6 +1,6 @@
 ---
 name: acacia-change
-description: Rules for making any code change in the Acacia repository - worktree and branch, scope, which crate package code lives in, refactors without shims, dependency changes without patches, tests, the crate ARCHITECTURE.md template and rules, commit message and trailer, and the report an agent hands back. Use before editing code, when planning a refactor or crate split, when touching Cargo manifests or dependencies, when writing or updating an ARCHITECTURE.md, and before committing.
+description: Rules for making any code change in the Acacia repository - worktree and branch, scope, which crate package code lives in, refactors without shims, dependency changes and patches, tests, the crate ARCHITECTURE.md template and rules, commit message and trailer, and the report an agent hands back. Use before editing code, when planning a refactor or crate split, when touching Cargo manifests or dependencies, when writing or updating an ARCHITECTURE.md, and before committing.
 ---
 
 # Making a change
@@ -56,11 +56,13 @@ A refactor leaves no trace of the old layout:
 ## Dependencies
 
 - Depend on crates.io releases or workspace path crates only.
-- Never add `[patch]`, `[replace]`, git overrides, vendored forks or files
-  under `vendor/` that replace a dependency's code.
+- A `[patch]`, `[replace]`, git override, vendored fork or file under
+  `vendor/` that replaces a dependency's code is a decision to report
+  (`AGENTS.md`). Never add one before it is decided.
 - If an upstream crate is broken, the affected step stays red. Record the
   crate, version, failure and evidence in your report so the integrator can
-  track it. "If it's broken, it's broken": don't work around it.
+  track it, and propose a patch under Decisions if one would fix it. "If
+  it's broken, it's broken": don't work around it.
 - After any change to a `Cargo.toml` or lockfile, refresh and check every
   lockfile with `just deps lockfiles`. The standalone fixture and sample
   workspaces have their own locks.
@@ -93,10 +95,10 @@ together and what must stay true. The root `ARCHITECTURE.md` covers what
 spans crates; a crate's file never repeats it.
 
 - Read a crate's `ARCHITECTURE.md` before editing the crate.
-- Update it in the same commit when the crate's responsibilities,
-  invariants, dependencies, features or entry points change. A commit that
-  adds a crate adds its `ARCHITECTURE.md`; a move or split updates the file
-  of every crate it touches.
+- A commit that changes a crate brings its `ARCHITECTURE.md` up to date
+  in the same commit: everything the file says stays true of the crate. A
+  commit that adds a crate adds its `ARCHITECTURE.md`; a move or split
+  updates the file of every crate it touches.
 - Before writing one, read the reference example closest to the crate:
   `crates/acacia-core/ARCHITECTURE.md` (a large crate),
   `crates/acacia-vfx/ARCHITECTURE.md` (a domain crate) or
