@@ -440,6 +440,39 @@ fn dispatch_phase_entry_blob_validates_generation_and_arena_bounds() {
 }
 
 #[test]
+fn dispatch_fixed_blob_length_limit_is_inclusive() {
+    let largest = DispatchPhaseEntry {
+        gc_handle: 1,
+        entity_bits: 2,
+        script_type_id: 3,
+        flags: PHASE_ENTRY_FLAG_INVOKE,
+        fixed_blob: DispatchFixedBlob {
+            page: 0,
+            word_offset: 0,
+            len: MAX_FIXED_BLOB_BYTES as u32,
+            generation: 1,
+        },
+    };
+    let mut bytes = [0; DispatchPhaseEntry::SIZE];
+    largest.encode(&mut bytes).unwrap();
+    assert_eq!(DispatchPhaseEntry::decode(&bytes).unwrap(), largest);
+
+    let oversized = DispatchPhaseEntry {
+        fixed_blob: DispatchFixedBlob {
+            len: MAX_FIXED_BLOB_BYTES as u32 + 1,
+            ..largest.fixed_blob
+        },
+        ..largest
+    };
+    assert_eq!(
+        oversized.encode(&mut bytes),
+        Err(WireError::InvalidSemantics(
+            "dispatch phase entry fixed blob exceeds arena bounds"
+        ))
+    );
+}
+
+#[test]
 fn dispatch_phase_and_control_semantics_are_strict() {
     let entry = DispatchPhaseEntry {
         gc_handle: 1,

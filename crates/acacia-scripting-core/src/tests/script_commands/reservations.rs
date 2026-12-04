@@ -5,7 +5,8 @@ use acacia_ecs::{Entity, World};
 
 use crate::StatusCode;
 use crate::script_commands::{
-    DeferredWorldScope, abort_core_commands, clear_commands, exit_deferred, flush_core_commands, is_deferred,
+    CoreCommand, DeferredWorldScope, WorldCommand, abort_core_commands, clear_commands, exit_deferred,
+    flush_core_commands, is_deferred, is_pending_node_root, pending_node_dimension, push_command,
     push_reserved_world_command, take_commands, take_leaked_reserved_roots,
 };
 
@@ -141,6 +142,30 @@ fn stale_target_cancels_mutation_without_touching_a_reused_entity() {
     assert_eq!(flush_core_commands(&mut world), StatusCode::EntityDead);
     assert!(world.is_alive(replacement));
     assert_eq!(world.alive_count(), 1);
+}
+
+#[test]
+fn a_queued_node_root_reports_its_dimension_only_in_the_buffer_world() {
+    let mut world = setup();
+    let mut other = World::new();
+    let foreign = other.reserve_entity();
+    {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let entities = reserve(&mut scope);
+        let root = entities[0];
+        let child = entities[1];
+        push_command(CoreCommand::World(
+            WorldCommand::new(entities, |_| panic!("discarded spawn")).with_node_dimension(root, 2),
+        ));
+
+        assert_eq!(pending_node_dimension(scope.world(), root), Some(2));
+        assert!(is_pending_node_root(scope.world(), root));
+        assert_eq!(pending_node_dimension(scope.world(), child), None);
+        assert_eq!(foreign, root);
+        assert_eq!(pending_node_dimension(&other, foreign), None);
+    }
+    assert_eq!(world.alive_count(), 0);
+    assert!(take_commands().is_empty());
 }
 
 #[test]

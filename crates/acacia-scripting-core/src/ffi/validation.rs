@@ -159,3 +159,7 @@ pub fn require_non_zero_quat(value: Quat, name: &str) -> Result<Quat, StatusCode
         invalid_arg(&format!("{name} must not be the zero quaternion"))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/ffi/validation/mod.rs"]
+mod tests;

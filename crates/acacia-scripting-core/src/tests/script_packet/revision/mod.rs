@@ -44,6 +44,15 @@ fn storage_epochs_are_monotonic_across_sequential_and_interleaved_worlds() {
 }
 
 #[test]
+fn an_epoch_built_from_another_owners_revision_claims_a_newer_one_for_dispatch() {
+    let mut first = ScriptStorageEpoch::new(Revision::FIRST);
+    let claimed = first.advance().unwrap();
+    let mut second = ScriptStorageEpoch::new(claimed);
+
+    assert!(second.claim_for_dispatch().unwrap() > claimed);
+}
+
+#[test]
 fn concurrent_world_epoch_claims_are_process_unique() {
     let mut epochs = (0..8)
         .map(|_| std::thread::spawn(|| ScriptStorageEpoch::default().get()))

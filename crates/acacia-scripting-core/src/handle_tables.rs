@@ -146,3 +146,7 @@ impl<T> Default for AsyncOpTable<T> {
         Self::new()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/handle_tables/mod.rs"]
+mod tests;
