@@ -21,12 +21,12 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `src/main.rs`, `tasks` | Dispatch: `check <complexity\|toolchain\|environment>`, `external-texture`, `feature-check`, `mutants`, `nostd-host-probe`, `profile-run` |
+| `src/main.rs`, `tasks` | Dispatch: `check <complexity\|toolchain\|environment>`, `external-texture`, `feature-check`, `mutants`, `mutants-runner`, `nostd-host-probe`, `profile-run` |
 | `complexity` | Per-function cyclomatic complexity over the git-visible Rust sources with `syn`; `COMPLEXITY_CEILING` and `LEGACY_OVER_CEILING` |
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -65,9 +65,8 @@ Package: none. Zone: dev.
    raised; each `LEGACY_OVER_CEILING` entry must match its function
    exactly, so it can only be paid down; an `UNRELATED_CRATES` entry
    whose crate stops using the name fails the gate.
-2. Generated bindings (`bindings/output`,
-   `crates/acacia-scripting-core/src/generated`) are exempt from the
-   complexity gate; `just check bindgen` verifies them.
+2. `just check bindgen`, not the complexity gate, checks generated bindings
+   (`bindings/output`, `crates/acacia-scripting-core/src/generated`).
 3. A feature check may prune `Cargo.lock` (dropping dev-dependencies)
    but never change the version, source or checksum of an entry in it.
 4. Each lane keeps one source path: Cargo records files read from
@@ -79,12 +78,10 @@ Package: none. Zone: dev.
    `target/mutants/build`, not in `TMPDIR`, which may be memory: empty
    when the run takes its snapshot lock and removed before it releases
    it, since the copy keeps source times that can precede the last build.
-6. Version probes never let rustup install a toolchain, and Kani is
-   accepted only when its recorded bundle is set up
-   (`kani_setup::require_setup`).
+6. Version probes never let rustup install a toolchain; Kani is accepted
+   only with its recorded bundle set up (`kani_setup::require_setup`).
 7. `REQUIRED_RUST_TARGETS` mirrors `acacia_build::TargetPlatform` without
-   depending on it; `pin_formats_deserialize_expected_fields` holds the
-   two equal.
+   depending on it, held equal by `pin_formats_deserialize_expected_fields`.
 8. Shards are round-robin: shard k of N runs every Nth mutant, so one
    samples the whole package. Without `--shard`, `package` runs shard 0 of
    its `mutants-samples.tsv` row. Any scope passes only when its tests catch
@@ -107,10 +104,13 @@ Package: none. Zone: dev.
 12. Host exclusions compare canonical source identities, including the
     paths `cargo mutants --list --json` names, and exclude original spellings
     so `#[path]` aliases with `..` cannot escape or hide compiled files.
-13. A Linux run never tests unbounded: each test process runs in a
-    systemd user scope (`MemoryMax=8G`, no swap), a cargo runner given
-    only to `cargo test`, not a `CARGO_*` variable sccache would hash; or,
-    with no scope, in a cgroup with a finite `memory.max`, or not at all.
+13. A Linux run never tests unbounded: each test process runs through
+    `mutants-runner` in a delegated systemd user scope (`MemoryMax=8G`, no
+    swap), a cargo runner only `cargo test` gets, not a `CARGO_*` variable
+    sccache would hash; with no scope, in a cgroup with a finite
+    `memory.max` and no cleanup, or not at all. Outside the process group a
+    timeout signals, the runner kills its test's cgroup once the test or
+    cargo exits, and refuses any cgroup but a `run-*.scope` made for it.
 14. A missed function is uncounted only when the probe build never
     compiles it. One `cargo check` puts unknown attributes after its outer
     attributes and doc comments, preserving `#[cfg]`. Positions must parse
@@ -122,7 +122,7 @@ Package: none. Zone: dev.
 
 - `acacia-dev-support`, `acacia-file-lock` (lane locks),
   `acacia-chrome-for-testing` (locating the pinned browser);
-  `cargo_metadata`, `syn`, `toml_edit`.
+  `cargo_metadata`, `syn`, `toml_edit`; on Linux `rustix` for the runner.
 - Must not link engine crates: `ci_tools_do_not_link_engine_crates` in
   `acacia-dev-policy` (`dependency_contract`).
 - Dev-dependencies: `acacia-dev-catalog` (the feature matrix under
@@ -136,7 +136,7 @@ Package: none. Zone: dev.
 - `src/tests/`, a module per command; the `cargo_hack` and `mutants`
   tests build small git fixture workspaces and run real snapshots.
 - `tests/integration/`: `command_help`, `environment`, `mutants` (git
-  fixtures and a fake cargo) and `profile_run`.
+  fixtures, a fake cargo, a leaking test in a real scope) and `profile_run`.
 - Steps: `fast.dev-tests-check`, `fast.complexity`, `fast.external-texture`,
   `quality.toolchain-pins`, `quality.mutation-score`,
   `isolation.nostd-host-desktop-build`, `isolation.nostd-host-bare-build`.
@@ -146,5 +146,5 @@ Package: none. Zone: dev.
 ## Entry points
 
 - Binary `acacia-dev-check`: `just check complexity|toolchain`,
-  `just check external-texture`, `just prove mutants`, and the
-  `--profile` flag of Just recipes (`profile-run`).
+  `just check external-texture`, `just prove mutants` with its test runner
+  `mutants-runner`, and the `--profile` flag of Just recipes (`profile-run`).

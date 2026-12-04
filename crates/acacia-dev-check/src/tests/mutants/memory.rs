@@ -25,8 +25,8 @@ fn a_linux_run_caps_each_test_process_in_a_scope_when_one_can_be_made() {
     assert_eq!(decide("linux", || Ok(()), unread), Ok(TestMemory::Scope));
     assert_eq!(
         TestMemory::Scope.announcement().unwrap(),
-        "==> Each test process runs in a systemd user scope: --user --scope --quiet --collect -p MemoryMax=8G \
-         -p MemorySwapMax=0"
+        "==> Each test process runs in a systemd user scope, which ends with it: --user --scope --quiet --collect \
+         -p Delegate=yes -p MemoryMax=8G -p MemorySwapMax=0"
     );
 }
 
@@ -54,8 +54,8 @@ fn without_a_scope_or_a_finite_cgroup_limit_a_linux_run_stops() {
         assert!(
             error.starts_with(
                 "cannot bound the memory of mutation test processes: `systemd-run --user --scope --quiet \
-                 --collect -p MemoryMax=8G -p MemorySwapMax=0` failed (Failed to connect to user scope bus), \
-                 and /sys/fs/cgroup/memory.max sets no limit "
+                 --collect -p Delegate=yes -p MemoryMax=8G -p MemorySwapMax=0` failed (Failed to connect to user \
+                 scope bus), and /sys/fs/cgroup/memory.max sets no limit "
             ),
             "{error}"
         );
@@ -67,17 +67,33 @@ fn without_a_scope_or_a_finite_cgroup_limit_a_linux_run_stops() {
 }
 
 #[test]
-fn the_runner_starts_each_test_binary_of_the_host_in_a_capped_scope() {
+fn the_runner_starts_each_test_binary_of_the_host_through_the_gate_in_a_capped_scope() {
     assert_eq!(
-        runner("x86_64-unknown-linux-gnu"),
+        runner("x86_64-unknown-linux-gnu", "/opt/acacia dev/acacia-dev-check"),
         [
             "--cargo-test-arg=--config",
             concat!(
                 r#"--cargo-test-arg=target.x86_64-unknown-linux-gnu.runner=["systemd-run","--user","--scope","#,
-                r#""--quiet","--collect","-p","MemoryMax=8G","-p","MemorySwapMax=0","--"]"#
+                r#""--quiet","--collect","-p","Delegate=yes","-p","MemoryMax=8G","-p","MemorySwapMax=0","--","#,
+                r#""/opt/acacia dev/acacia-dev-check","mutants-runner"]"#
             ),
         ]
     );
+}
+
+#[test]
+fn cargo_reads_back_a_gate_path_that_needs_quoting() {
+    let gate = r#"/tmp/a "quoted" \ path/acacia-dev-check"#;
+    let [_, config] = <[String; 2]>::try_from(runner("aarch64-unknown-linux-gnu", gate)).unwrap();
+    let config: toml::Table = toml::from_str(config.strip_prefix("--cargo-test-arg=").unwrap()).unwrap();
+    let program = &config["target"]["aarch64-unknown-linux-gnu"]["runner"];
+    let program: Vec<_> = program
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|arg| arg.as_str().unwrap())
+        .collect();
+    assert_eq!(program[program.len() - 3..], ["--", gate, "mutants-runner"]);
 }
 
 #[test]

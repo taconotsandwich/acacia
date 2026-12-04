@@ -10,9 +10,25 @@ mod host_files;
 mod ledger;
 mod memory;
 mod outcomes;
+#[cfg(target_os = "linux")]
+mod runner;
 
 const LEDGER: &str = ".config/mutants-uncounted.tsv";
 const SAMPLES: &str = ".config/mutants-samples.tsv";
+
+/// The `systemd-run` arguments of the capped scope each test process runs in.
+const SCOPE: [&str; 10] = [
+    "--user",
+    "--scope",
+    "--quiet",
+    "--collect",
+    "-p",
+    "Delegate=yes",
+    "-p",
+    "MemoryMax=8G",
+    "-p",
+    "MemorySwapMax=0",
+];
 
 fn repository() -> tempfile::TempDir {
     repository_of("mutation-diff-fixture")
@@ -99,6 +115,22 @@ fn fake_cargo_run(root: &Path, args: &[&str]) -> Output {
 }
 
 fn fake_cargo_run_with_plan(root: &Path, args: &[&str], plan: &str, baseline_status: i32) -> Output {
+    fake_tools_run(root, args, plan, baseline_status, true)
+}
+
+/// A run with fake cargo and just, like `fake_cargo_run`, and the host's
+/// own `systemd-run`.
+fn host_scope_run(root: &Path, args: &[&str]) -> Output {
+    fake_tools_run(
+        root,
+        args,
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#,
+        0,
+        false,
+    )
+}
+
+fn fake_tools_run(root: &Path, args: &[&str], plan: &str, baseline_status: i32, fake_scope: bool) -> Output {
     let bin = root.join("tools");
     fs::create_dir(&bin).unwrap();
     write_executable(&bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n");
@@ -169,16 +201,18 @@ check)
 esac
 "#,
     );
-    write_executable(
-        &bin.join("systemd-run"),
-        r#"#!/bin/sh
+    if fake_scope {
+        write_executable(
+            &bin.join("systemd-run"),
+            r#"#!/bin/sh
 printf '%s\n' "$@" > "$MUTATION_CALLER/scope-args"
 if [ -f "$MUTATION_CALLER/no-scope" ]; then
     echo 'Failed to connect to bus: No medium found' >&2
     exit 1
 fi
 "#,
-    );
+        );
+    }
     let mut paths = vec![bin];
     paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
     Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
@@ -195,6 +229,17 @@ fi
         .unwrap()
 }
 
+/// The command cargo starts each test binary through on Linux, the test and
+/// its arguments after it: the gate's runner in a capped systemd scope.
+fn runner_program() -> Vec<String> {
+    let gate = fs::canonicalize(env!("CARGO_BIN_EXE_acacia-dev-check")).unwrap();
+    std::iter::once("systemd-run")
+        .chain(SCOPE)
+        .chain(["--", gate.to_str().unwrap(), "mutants-runner"])
+        .map(str::to_string)
+        .collect()
+}
+
 /// The arguments that start each test process in a capped systemd scope: on
 /// Linux, where the fake `systemd-run` makes one, for the host rustc names.
 fn scope_runner() -> Vec<String> {
@@ -204,15 +249,10 @@ fn scope_runner() -> Vec<String> {
     let version = Command::new("rustc").arg("-vV").output().unwrap();
     let version = String::from_utf8(version.stdout).unwrap();
     let host = version.lines().find_map(|line| line.strip_prefix("host: ")).unwrap();
+    let program: Vec<_> = runner_program().iter().map(|arg| format!("\"{arg}\"")).collect();
     vec![
         "--cargo-test-arg=--config".to_string(),
-        format!(
-            concat!(
-                r#"--cargo-test-arg=target.{}.runner=["systemd-run","--user","--scope","--quiet","--collect","#,
-                r#""-p","MemoryMax=8G","-p","MemorySwapMax=0","--"]"#
-            ),
-            host
-        ),
+        format!("--cargo-test-arg=target.{host}.runner=[{}]", program.join(",")),
     ]
 }
 

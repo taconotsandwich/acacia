@@ -1,9 +1,10 @@
 //! The memory cap on a mutation run's test processes. A mutant can make code
 //! allocate without end, and a test binary that outgrows the machine brings
 //! the kernel's OOM killer down on whatever it picks first. On Linux,
-//! cargo-mutants starts each test process in a transient systemd user scope
-//! the kernel holds to `MemoryMax`, with no swap, so a runaway fails its own
-//! tests and nothing else.
+//! cargo-mutants starts each test process through this binary's runner
+//! (`super::runner`) in a transient systemd user scope the kernel holds to
+//! `MemoryMax`, with no swap, so a runaway fails its own tests and nothing
+//! else, and nothing the test starts outlives it.
 
 use std::{
     fs,
@@ -11,17 +12,26 @@ use std::{
     process::{Command, Stdio},
 };
 
-/// The `systemd-run` arguments that start a command in a capped scope.
-const SCOPE: [&str; 8] = [
+use super::RUNNER;
+
+/// The `systemd-run` arguments that start a command in a capped scope. The
+/// scope is delegated, so the runner may make the cgroup it runs the test in.
+const SCOPE: [&str; 10] = [
     "--user",
     "--scope",
     "--quiet",
     "--collect",
     "-p",
+    "Delegate=yes",
+    "-p",
     "MemoryMax=8G",
     "-p",
     "MemorySwapMax=0",
 ];
+
+/// `MemoryMax=8G` of `SCOPE` in bytes, as the scope's `memory.max` reads.
+#[cfg(target_os = "linux")]
+pub(super) const MEMORY_MAX: u64 = 8 << 30;
 
 /// The memory limit of the cgroup this process runs in, where
 /// `.config/just/host-profile` reads it.
@@ -40,17 +50,20 @@ pub(super) enum TestMemory {
 }
 
 /// The cargo-mutants arguments that bound a run's test processes. Probes
-/// once that a scope can be made, before any test runs, and prints how the
-/// run is bounded.
+/// once, before any test runs, that the runner can run a command in a scope,
+/// and prints how the run is bounded.
 pub(super) fn arguments(root: &Path) -> Result<Vec<String>, String> {
-    let memory = decide(std::env::consts::OS, scope_works, || {
-        fs::read_to_string(CGROUP_LIMIT).ok()
-    })?;
+    let gate = gate()?;
+    let memory = decide(
+        std::env::consts::OS,
+        || scope_works(&gate),
+        || fs::read_to_string(CGROUP_LIMIT).ok(),
+    )?;
     if let Some(line) = memory.announcement() {
         println!("{line}");
     }
     match memory {
-        TestMemory::Scope => Ok(runner(&host(root)?)),
+        TestMemory::Scope => Ok(runner(&host(root)?, &gate)),
         TestMemory::Cgroup(_) | TestMemory::Uncapped => Ok(Vec::new()),
     }
 }
@@ -86,7 +99,7 @@ impl TestMemory {
     pub(super) fn announcement(&self) -> Option<String> {
         match self {
             Self::Scope => Some(format!(
-                "==> Each test process runs in a systemd user scope: {}",
+                "==> Each test process runs in a systemd user scope, which ends with it: {}",
                 SCOPE.join(" ")
             )),
             Self::Cgroup(bytes) => Some(format!(
@@ -100,15 +113,15 @@ impl TestMemory {
 }
 
 /// The `--cargo-test-arg`s that make cargo start each test binary of `host`
-/// through `systemd-run` in a capped scope. cargo-mutants gives them only to
-/// the `cargo test` that runs the tests, so no build or cache key changes:
-/// cargo configuration rather than a `CARGO_*` variable, which sccache would
-/// hash.
-pub(super) fn runner(host: &str) -> Vec<String> {
+/// through `gate`'s runner in a capped scope. cargo-mutants gives them only
+/// to the `cargo test` that runs the tests, so no build or cache key
+/// changes: cargo configuration rather than a `CARGO_*` variable, which
+/// sccache would hash.
+pub(super) fn runner(host: &str, gate: &str) -> Vec<String> {
     let program: Vec<_> = std::iter::once("systemd-run")
         .chain(SCOPE)
-        .chain(["--"])
-        .map(|arg| format!("\"{arg}\""))
+        .chain(["--", gate, RUNNER])
+        .map(|arg| toml_edit::Value::from(arg).to_string())
         .collect();
     vec![
         "--cargo-test-arg=--config".to_string(),
@@ -116,10 +129,12 @@ pub(super) fn runner(host: &str) -> Vec<String> {
     ]
 }
 
-fn scope_works() -> Result<(), String> {
+/// Whether the runner can run `true` in a capped scope, as it runs each test
+/// binary.
+fn scope_works(gate: &str) -> Result<(), String> {
     let output = Command::new("systemd-run")
         .args(SCOPE)
-        .args(["--", "true"])
+        .args(["--", gate, RUNNER, "true"])
         .stdin(Stdio::null())
         .output()
         .map_err(|error| error.to_string())?;
@@ -128,6 +143,14 @@ fn scope_works() -> Result<(), String> {
     } else {
         Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
     }
+}
+
+/// This binary, which holds the runner.
+fn gate() -> Result<String, String> {
+    let path = std::env::current_exe().map_err(|error| format!("locate acacia-dev-check: {error}"))?;
+    path.into_os_string()
+        .into_string()
+        .map_err(|path| format!("acacia-dev-check's path is not UTF-8: {path:?}"))
 }
 
 /// The host triple of the toolchain `root` builds with.

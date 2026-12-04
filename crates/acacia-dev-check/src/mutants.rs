@@ -18,10 +18,16 @@ mod ledger;
 mod memory;
 mod outcomes;
 mod probe;
+#[cfg(target_os = "linux")]
+pub(crate) mod runner;
 mod samples;
 mod scratch;
 
 use scratch::Scratch;
+
+/// The command cargo starts each test binary of a Linux run through, in its
+/// capped scope: `acacia-dev-check mutants-runner <test> <args>`.
+pub(crate) const RUNNER: &str = "mutants-runner";
 
 pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
     let args = acacia_dev_support::prepare_clap_args(
