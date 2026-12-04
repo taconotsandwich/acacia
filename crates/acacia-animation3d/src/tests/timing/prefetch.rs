@@ -127,6 +127,26 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
 }
 
 #[test]
+fn backward_travel_from_a_looping_clip_start_wraps_to_its_last_segment() {
+    let ids = SceneIds::new();
+    let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
+    let server = app.world.resource_mut::<AssetServer>();
+    set_loop_mode(server, ids.clip, LoopMode::Loop);
+    let baked = segment(server, ids.clip, ids.clip, 0.25);
+    serve(server, &baked.segments, None);
+    set_budget(&mut app, 0.3, 256);
+    tick(&mut app, 0.2, FrameExecution::UpdateOnly);
+    finish_loads(&app);
+    let last = baked.segments.last().unwrap().id;
+    assert!(!referenced(&app, last));
+    app.world.get_component_mut::<Animator3D>(entity).unwrap().speed = -1.0;
+    tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    finish_loads(&app);
+    close(cursor(&app, entity), 0.1);
+    assert!(referenced(&app, last), "0.3 back from 0.1 wraps past the start");
+}
+
+#[test]
 fn a_later_state_clip_start_stays_held_while_the_first_state_plays() {
     let ids = SceneIds::new();
     let next = AssetId::new();

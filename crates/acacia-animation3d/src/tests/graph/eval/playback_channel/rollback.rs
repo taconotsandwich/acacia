@@ -3,7 +3,7 @@ use crate::components::{Animator3D, AnimatorState, PoseOutput};
 use crate::graph::eval::StateTarget;
 use crate::skinning::SkinningData;
 use crate::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
-use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStatus};
+use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStatus, PlaybackStop};
 use acacia_loader::Handle;
 
 const CHANNEL: u32 = 4;
@@ -263,4 +263,39 @@ fn a_checkpoint_replays_a_play_that_cancels_a_waiting_then() {
     close(expected.1[5].height(), 1.0);
     controller.animator.restore_state(&checkpoint).unwrap();
     assert_eq!(run(&mut controller), expected);
+}
+
+#[test]
+fn a_checkpoint_holding_every_request_a_channel_can_queue_replays_them() {
+    let mut controller = following();
+    let b = controller.play(B, 0.0);
+    let mut playing = vec![b];
+    for state in [C, A, C, A] {
+        let last = *playing.last().unwrap();
+        playing.push(controller.then(last, state, FollowOnOptions::default()));
+    }
+    controller.advance();
+    // A stop for each follow-on and the state they follow, then a play and four
+    // follow-ons of its own: everything one channel takes before an update.
+    for handle in playing.iter().rev() {
+        controller.animator.stop_playback(*handle, PlaybackStop::Immediate);
+    }
+    let a = controller.play(A, 0.0);
+    let mut queued = vec![a];
+    for state in [B, C, B, C] {
+        let last = *queued.last().unwrap();
+        queued.push(controller.then(last, state, FollowOnOptions::default()));
+    }
+    for handle in playing.iter().chain(&queued) {
+        assert_ne!(
+            controller.animator.playback_status(*handle).result,
+            PlaybackResult::Rejected
+        );
+    }
+    let checkpoint = controller.checkpoint();
+
+    let updates = assert_replays(&mut controller, [b, a], &checkpoint, 2);
+    assert_eq!(updates[0].status[0].result, PlaybackResult::Cancelled);
+    assert_eq!(updates[0].status[1].result, PlaybackResult::Active);
+    close(updates[0].height(), 1.0);
 }

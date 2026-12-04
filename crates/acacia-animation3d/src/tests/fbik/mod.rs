@@ -1,5 +1,5 @@
 use super::*;
-use crate::graph::node::{FBIKEffector, FBIKSolverSettings, FullBodyIKConfig};
+use crate::graph::node::{FBIKBoneSetting, FBIKEffector, FBIKSolverSettings, FullBodyIKConfig};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
@@ -211,4 +211,99 @@ fn test_compute_model_space_chain() {
     // Hand at (0,2,0).
     let hand_pos = model[2].w_axis.truncate();
     assert!((hand_pos - Vec3::new(0.0, 2.0, 0.0)).length() < 1e-5);
+}
+
+#[test]
+fn pre_pull_moves_the_skeleton_by_the_strength_weighted_mean_displacement() {
+    let skeleton = make_chain_skeleton();
+    let mut pose = PoseBuffer::from_rest_pose(&skeleton);
+    let layout = ParameterLayout {
+        vec3_names: [("spine", 0u16), ("hand", 1), ("rotation", 2)]
+            .into_iter()
+            .map(|(name, index)| (name.to_string(), index))
+            .collect(),
+        ..ParameterLayout::default()
+    };
+    let mut params = AnimationParameters::new(&layout);
+    params.vec3s[0] = Vec3::new(1.0, 1.0, 0.0);
+    params.vec3s[1] = Vec3::new(0.0, 2.0, 2.0);
+    // No effector pulls a chain or its own bone, so only the pre-pull moves.
+    let effector = |bone_index, target_position_param, strength| FBIKEffector {
+        bone_index,
+        target_position_param,
+        target_rotation_param: 2,
+        position_alpha: 0.0,
+        rotation_alpha: 0.0,
+        strength,
+        chain_depth: 0,
+    };
+    let config = FullBodyIKConfig {
+        effectors: vec![effector(1, 0, 1.0), effector(2, 1, 3.0)],
+        bone_settings: vec![],
+        solver: FBIKSolverSettings {
+            allow_stretch: true,
+            root_behavior: FBIKRootBehavior::PrePull,
+            ..make_default_solver()
+        },
+    };
+
+    solve_full_body_ik(&skeleton, &mut pose, &config, &params);
+
+    // The spine is (1, 0, 0) from its target at weight 1, the hand (0, 0, 2)
+    // from its own at weight 3.
+    let shift = Vec3::new(0.25, 0.0, 1.5);
+    let model = compute_model_space(&skeleton, &pose);
+    for (bone, rest) in [Vec3::ZERO, Vec3::Y, 2.0 * Vec3::Y].into_iter().enumerate() {
+        let position = model[bone].w_axis.truncate();
+        assert!((position - (rest + shift)).length() < 1e-5, "bone {bone} at {position}");
+    }
+}
+
+#[test]
+fn a_bone_with_no_rotation_stiffness_is_not_pulled_toward_its_rest_rotation() {
+    let solve = |rest_rotation: Quat| {
+        let mut skeleton = make_chain_skeleton();
+        skeleton.rest_pose[1].rotation = rest_rotation;
+        let mut pose = PoseBuffer::from_rest_pose(&skeleton);
+        pose.transforms[1].rotation = Quat::from_xyzw(0.4, 0.5, 0.3, 0.7).normalize();
+        let (_layout, params) = make_params_with_target(Vec3::ZERO);
+        // The effector neither pulls its chain nor moves its bone, so only the
+        // spine's constraint pass touches the pose.
+        let config = FullBodyIKConfig {
+            effectors: vec![FBIKEffector {
+                bone_index: 2,
+                target_position_param: 0,
+                target_rotation_param: 1,
+                position_alpha: 0.0,
+                rotation_alpha: 0.0,
+                strength: 1.0,
+                chain_depth: 0,
+            }],
+            bone_settings: vec![FBIKBoneSetting {
+                bone_index: 1,
+                rotation_stiffness: 0.0,
+                position_stiffness: 0.0,
+                preferred_angles: Vec3::ZERO,
+                use_preferred_angles: false,
+                x_limit: AxisLimit::Free,
+                y_limit: AxisLimit::Free,
+                z_limit: AxisLimit::Free,
+            }],
+            solver: make_default_solver(),
+        };
+        solve_full_body_ik(&skeleton, &mut pose, &config, &params);
+        pose.transforms
+    };
+
+    // Each rest is the identity or a half turn, so the solver's step into and
+    // out of rest-relative space only permutes and negates the rotation: with
+    // nothing pulling toward the rest, every solve is the same bit for bit.
+    let unrotated = solve(Quat::IDENTITY);
+    for rest_rotation in [
+        Quat::from_xyzw(1.0, 0.0, 0.0, 0.0),
+        Quat::from_xyzw(0.0, 1.0, 0.0, 0.0),
+        Quat::from_xyzw(0.0, 0.0, 1.0, 0.0),
+    ] {
+        assert_eq!(solve(rest_rotation), unrotated, "rest rotation {rest_rotation}");
+    }
 }

@@ -4,6 +4,7 @@ use crate::pose::PoseArena;
 use crate::skeleton::{BoneTransform, Skeleton};
 use glam::{Mat4, Quat, Vec3};
 
+mod blend_spaces;
 mod foot_placement;
 mod look_at;
 #[cfg(feature = "authoring")]
