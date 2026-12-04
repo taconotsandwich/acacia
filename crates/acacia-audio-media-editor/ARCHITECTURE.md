@@ -122,12 +122,12 @@ Window documents sit under `editor-assets/media/` and
 ## Testing
 
 - `src/tests/` mirrors the modules. Engines run with
-  `PreviewOutput::Manual`, the input tests put a synthetic microphone
-  behind an `InputBackend`, and the MIDI tests use `src/media/midi/fixture.rs`.
+  `PreviewOutput::Manual`; input tests put a synthetic microphone behind
+  an `InputBackend`, and MIDI tests use `src/media/midi/fixture.rs`.
 - `editor` includes the session editor's `src/tests/editor.rs`, and
-  `initialize_editor_registry` in `src/lib.rs` installs the session
-  editor's and this crate's registrations: the MIDI sampler panel and the
-  Clip Audition window run on a linked editor's presentation.
+  `initialize_editor_registry` in `src/tests/registry.rs` installs the
+  session editor's and this crate's registrations: the MIDI sampler panel
+  and the Clip Audition window run on a linked editor's presentation.
 - Windows run end to end in `acacia-audio-workspace-editor`'s
   integration tests.
 - Steps: `breadth.acacia-audio-media-editor`,
