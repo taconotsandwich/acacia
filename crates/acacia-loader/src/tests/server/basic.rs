@@ -79,6 +79,32 @@ fn load_same_id_as_other_type_fails_without_overwriting_canonical_handle() {
 }
 
 #[test]
+fn type_mismatch_names_the_type_already_loaded_under_the_id() {
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.register_loader(OtherLoader);
+
+    let id = AssetId::new();
+    let _original = server.load_from_bytes::<TextAsset>(id, b"text");
+    let expected = format!(
+        "{} ({:?})",
+        core::any::type_name::<TextAsset>(),
+        AssetTypeId::of::<TextAsset>()
+    );
+
+    for wrong_type in [
+        server.load::<OtherAsset>(id),
+        server.load_from_bytes::<OtherAsset>(id, b"other"),
+    ] {
+        assert!(matches!(
+            wrong_type.error().as_deref(),
+            Some(AssetError::TypeMismatch { requested, actual, .. })
+                if requested == "OtherAsset" && *actual == expected
+        ));
+    }
+}
+
+#[test]
 fn load_rejects_catalog_type_mismatch_without_inserting_handle() {
     let id = AssetId::new();
     let toml_str = format!(

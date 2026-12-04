@@ -368,3 +368,7 @@ fn aggregate_leaf_value<'a>(table: &'a acacia_binary::Table, path: &str) -> Opti
     }
     Some(value)
 }
+
+#[cfg(all(test, feature = "managed-scripting"))]
+#[path = "../tests/save/scripts.rs"]
+mod tests;

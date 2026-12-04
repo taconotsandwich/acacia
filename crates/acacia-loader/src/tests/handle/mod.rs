@@ -195,6 +195,16 @@ fn untyped_handle_wrong_type_returns_none() {
 }
 
 #[test]
+fn untyped_handle_reports_the_rust_type_of_its_asset() {
+    let test = UntypedHandle::from_typed(&Handle::<TestAsset>::new(AssetId::new()));
+    let other = UntypedHandle::from_typed(&Handle::<OtherAsset>::new(AssetId::new()));
+    assert_eq!(test.asset_type_name(), core::any::type_name::<TestAsset>());
+    assert_eq!(test.asset_type_id(), TypeId::of::<TestAsset>());
+    assert_eq!(other.asset_type_name(), core::any::type_name::<OtherAsset>());
+    assert_eq!(other.asset_type_id(), TypeId::of::<OtherAsset>());
+}
+
+#[test]
 #[cfg(feature = "std")]
 fn concurrent_set_loaded_from_multiple_threads() {
     use std::thread;

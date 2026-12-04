@@ -188,6 +188,40 @@ fn generated_authoring_functions_propagate_serialization_errors() {
 }
 
 #[test]
+fn field_ids_resolve_to_top_level_and_nested_fields() {
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_with_fields::<TestHealth>(
+        "TestHealth",
+        vec![
+            acacia_api_desc::field_descriptor!("hp", "HP", FieldType::U32),
+            acacia_api_desc::field_descriptor!(
+                "limits",
+                "Limits",
+                FieldType::Table {
+                    fields: vec![acacia_api_desc::field_descriptor!("max_hp", "Max HP", FieldType::U32)],
+                }
+            ),
+        ],
+    );
+    let component = registry.get_by_name("TestHealth").unwrap();
+    let component_id = component.descriptor.id;
+    let field_id = |path: &str| FieldId::from_component_field(&component.component_descriptor.key, path);
+
+    let top = registry.get_field_by_ids(component_id, field_id("hp")).unwrap();
+    assert_eq!(top.component.name, "TestHealth");
+    assert_eq!(top.field.name, "hp");
+    assert_eq!(top.field_path, ["hp"]);
+
+    let nested = registry
+        .get_field_by_ids(component_id, field_id("limits.max_hp"))
+        .unwrap();
+    assert_eq!(nested.field.name, "max_hp");
+    assert_eq!(nested.field_path, ["limits", "max_hp"]);
+
+    assert!(registry.get_field_by_ids(component_id, field_id("max_hp")).is_none());
+}
+
+#[test]
 fn requires_field_default_empty() {
     let mut registry = NodeComponentRegistry::new();
     registry.register_runtime::<TestHealth>("TestHealth");
