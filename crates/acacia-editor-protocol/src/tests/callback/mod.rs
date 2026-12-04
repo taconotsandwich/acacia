@@ -45,3 +45,18 @@ fn copying_a_response_never_replays_a_mutation() {
         -2
     );
 }
+
+#[test]
+fn an_exchange_carries_messages_of_up_to_sixteen_mebibytes() {
+    let limit = 16 * 1024 * 1024;
+    let buffer = std::ptr::NonNull::<u8>::dangling().as_ptr();
+    assert!(valid_exchange_buffers(buffer, limit, buffer, limit));
+    assert!(
+        !valid_exchange_buffers(buffer, limit + 1, buffer, 0),
+        "request past the limit"
+    );
+    assert!(
+        !valid_exchange_buffers(buffer, 0, buffer, limit + 1),
+        "output past the limit"
+    );
+}

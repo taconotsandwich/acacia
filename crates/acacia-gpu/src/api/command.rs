@@ -432,3 +432,7 @@ impl CommandEncoder {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/api/command.rs"]
+mod tests;

@@ -183,3 +183,5 @@ fn a_copy_keeps_its_bind_group_until_it_grows() {
     assert_eq!(writes(grown), 1, "{grown:?}");
     assert_eq!(made, 2);
 }
+
+mod growth;

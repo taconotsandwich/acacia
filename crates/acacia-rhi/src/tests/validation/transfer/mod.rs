@@ -307,6 +307,41 @@ fn multi_row_copies_require_an_explicit_row_stride() {
 }
 
 #[test]
+fn multi_image_copies_require_an_explicit_image_stride() {
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(copyable_texture(2, 1, 2));
+    let write = |rows_per_image| TransferCommand::WriteTexture {
+        destination: TextureCopyView {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        layout: BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(8),
+            rows_per_image,
+        },
+        size: Extent3d {
+            width: 2,
+            height: 1,
+            depth_or_array_layers: 2,
+        },
+        data: vec![0; 16].into(),
+    };
+
+    let error = reject(&resolver, vec![write(None)]);
+    assert!(
+        error.contains("multi-image texel copies require rows_per_image"),
+        "{error}"
+    );
+
+    transfer(vec![write(Some(1))])
+        .validate(&capabilities(), &resolver)
+        .expect("an explicit image stride lets the copy span layers");
+}
+
+#[test]
 fn compressed_upload_extent_must_describe_complete_blocks() {
     let mut resolver = TestResolver::new();
     let texture = resolver.add_texture(TextureDescriptor {

@@ -268,6 +268,45 @@ fn depth_clear_outside_zero_to_one_is_rejected() {
 }
 
 #[test]
+fn stencil_operations_need_a_view_with_a_stencil_aspect() {
+    let mut resolver = TestResolver::new();
+    let stencil_ops = Some(AttachmentOps {
+        load: LoadOp::Clear(0),
+        store: StoreOp::Store,
+    });
+    let depth_only = add_view(
+        &mut resolver,
+        texture(TextureFormat::Depth32Float, 1, 1),
+        TextureFormat::Depth32Float,
+        1,
+        1,
+    );
+    let depth_stencil = add_view(
+        &mut resolver,
+        texture(TextureFormat::Depth32FloatStencil8, 1, 1),
+        TextureFormat::Depth32FloatStencil8,
+        1,
+        1,
+    );
+    let pass = |view| {
+        render_pass(
+            Vec::new(),
+            Some(DepthStencilAttachment {
+                view,
+                depth_ops: None,
+                stencil_ops,
+            }),
+        )
+    };
+    validate_render_pass_attachments(&pass(depth_stencil), &capabilities(), &resolver)
+        .expect("a depth-stencil view takes stencil operations");
+    assert_descriptor_error(
+        validate_render_pass_attachments(&pass(depth_only), &capabilities(), &resolver),
+        "depth/stencil operations target an aspect absent from the selected view",
+    );
+}
+
+#[test]
 fn attachment_view_with_two_mip_levels_is_rejected() {
     let mut resolver = TestResolver::new();
     let mut descriptor = texture(TextureFormat::Rgba8Unorm, 1, 1);

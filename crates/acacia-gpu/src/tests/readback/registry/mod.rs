@@ -10,6 +10,14 @@ fn cpu_request_buffer_immediately_done() {
 }
 
 #[test]
+fn every_status_reads_back_from_its_code() {
+    for status in [ReadbackStatus::Pending, ReadbackStatus::Done, ReadbackStatus::Error] {
+        assert_eq!(ReadbackStatus::from_u8(status as u8), Some(status));
+    }
+    assert_eq!(ReadbackStatus::from_u8(3), None);
+}
+
+#[test]
 fn release_invalidates_request() {
     let mut registry = ReadbackRegistry::new();
     let handle = registry.request_buffer(&[1]);

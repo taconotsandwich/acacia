@@ -406,6 +406,27 @@ fn multisampled_cube_view_regression_is_rejected() {
 }
 
 #[test]
+fn a_cube_array_view_needs_square_single_sampled_whole_cubes() {
+    let cube_array = TextureViewDescriptor {
+        dimension: Some(TextureViewDimension::CubeArray),
+        ..TextureViewDescriptor::default()
+    };
+    let view_of = |width, layers, sample_count| {
+        let mut texture = texture_descriptor(TextureDimension::D2);
+        texture.size.width = width;
+        texture.size.depth_or_array_layers = layers;
+        texture.sample_count = sample_count;
+        validate_texture_view(&cube_array, &texture)
+    };
+    let validated = view_of(8, 12, 1).expect("two square cubes");
+    assert_eq!(validated.dimension, TextureViewDimension::CubeArray);
+    assert_eq!(validated.array_layer_count, 12);
+    assert!(view_of(4, 12, 1).is_err(), "faces that are not square");
+    assert!(view_of(8, 7, 1).is_err(), "a partial cube");
+    assert!(view_of(8, 12, 4).is_err(), "a multisampled texture");
+}
+
+#[test]
 fn anisotropic_sampler_regression_requires_linear_filters() {
     let capabilities = capabilities_with(&[], GraphicsFeatures::empty());
     let mut descriptor = SamplerDescriptor {

@@ -578,3 +578,7 @@ impl Default for PipelineCache {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "tests/pipeline_cache/lifetimes.rs"]
 mod lifetime_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "tests/pipeline_cache/cached.rs"]
+mod cached_tests;

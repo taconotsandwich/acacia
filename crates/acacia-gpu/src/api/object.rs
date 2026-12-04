@@ -501,3 +501,7 @@ impl BindGroupLayout {
         !self.is_destroyed() && Arc::ptr_eq(&self.inner.owner, gpu.raw_device())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/api/object.rs"]
+mod tests;

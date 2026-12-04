@@ -3,6 +3,7 @@
 mod fingerprint;
 mod registry_architecture;
 mod registry_contract;
+mod route_groups;
 mod route_kinds;
 mod route_names;
 mod route_types;

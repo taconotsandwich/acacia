@@ -301,3 +301,7 @@ pub struct SessionTarget {
     pub mode: String,
     pub project: Option<std::path::PathBuf>,
 }
+
+#[cfg(test)]
+#[path = "tests/agentic.rs"]
+mod tests;

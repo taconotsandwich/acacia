@@ -25,9 +25,19 @@ pub struct State {
     pub reads: Vec<TimestampReadback>,
     pub polls: Vec<PollMode>,
     pub buffer_reads: usize,
+    /// What the device answers a video decode query with; none panics.
+    pub video_decode: Option<Fact<bool>>,
+    objects: u32,
     responses: BTreeMap<SubmissionId, VecDeque<RhiResult<Option<TimestampResults>>>>,
     startup_submissions: HashSet<SubmissionId>,
     startup_responses: VecDeque<RhiResult<Option<TimestampResults>>>,
+}
+
+impl State {
+    fn next_object(&mut self) -> u32 {
+        self.objects += 1;
+        self.objects
+    }
 }
 
 impl Fixture {
@@ -39,7 +49,18 @@ impl Fixture {
     }
 
     pub fn with_capabilities(features: GraphicsFeatures, period: Fact<u64>) -> Self {
+        Self::build(features, period, false)
+    }
+
+    /// A device that also makes buffers, textures, views and shaders, answers
+    /// every buffer idle, and records each object it destroys as retired.
+    pub fn with_resources() -> Self {
+        Self::build(GraphicsFeatures::empty(), Fact::unavailable(), true)
+    }
+
+    fn build(features: GraphicsFeatures, period: Fact<u64>, resources: bool) -> Self {
         let raw = Arc::new(TestDevice {
+            resources,
             adapter: AdapterInfo {
                 backend: BackendId::new(0x74657374).unwrap(),
                 backend_adapter_index: 0,
@@ -70,6 +91,8 @@ impl Fixture {
                 reads: Vec::new(),
                 polls: Vec::new(),
                 buffer_reads: 0,
+                video_decode: None,
+                objects: 0,
                 responses: BTreeMap::new(),
                 startup_submissions: HashSet::new(),
                 startup_responses: VecDeque::new(),
@@ -109,6 +132,7 @@ impl Fixture {
 
 pub struct TestDevice {
     adapter: AdapterInfo,
+    resources: bool,
     state: Mutex<State>,
 }
 
@@ -181,7 +205,7 @@ impl RhiDevice for TestDevice {
         &self.adapter
     }
     fn video_decode_profile_support(&self, _: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
-        panic!("unexpected video query")
+        Ok(self.state().video_decode.expect("unexpected video query"))
     }
 
     fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
@@ -202,6 +226,9 @@ impl RhiDevice for TestDevice {
             | ObjectHandle::BindGroupLayout(_)
             | ObjectHandle::RenderPipeline(_)
             | ObjectHandle::ComputePipeline(_) => {
+                state.retired.insert(object);
+            }
+            _ if self.resources => {
                 state.retired.insert(object);
             }
             _ => panic!("unexpected destruction: {object:?}"),
@@ -289,23 +316,28 @@ impl RhiDevice for TestDevice {
     }
 
     fn buffer_idle(&self, _: BufferHandle) -> RhiResult<bool> {
-        panic!("timestamp collection asked whether a buffer is idle")
+        assert!(self.resources, "timestamp collection asked whether a buffer is idle");
+        Ok(true)
     }
 
     fn create_buffer(&self, _: &BufferDescriptor) -> RhiResult<BufferHandle> {
-        panic!("unexpected buffer allocation")
+        assert!(self.resources, "unexpected buffer allocation");
+        Ok(BufferHandle::from_parts(self.state().next_object(), 1).unwrap())
     }
     fn create_texture(&self, _: &TextureDescriptor) -> RhiResult<TextureHandle> {
-        panic!("unexpected texture allocation")
+        assert!(self.resources, "unexpected texture allocation");
+        Ok(TextureHandle::from_parts(self.state().next_object(), 1).unwrap())
     }
     fn create_texture_view(&self, _: TextureHandle, _: &TextureViewDescriptor) -> RhiResult<TextureViewHandle> {
-        panic!("unexpected texture view")
+        assert!(self.resources, "unexpected texture view");
+        Ok(TextureViewHandle::from_parts(self.state().next_object(), 1).unwrap())
     }
     fn create_sampler(&self, _: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
         panic!("unexpected sampler")
     }
     fn create_shader(&self, _: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
-        panic!("unexpected shader")
+        assert!(self.resources, "unexpected shader");
+        Ok(ShaderHandle::from_parts(self.state().next_object(), 1).unwrap())
     }
     fn create_bind_group_layout(&self, _: &BindGroupLayoutDescriptor) -> RhiResult<BindGroupLayoutHandle> {
         Ok(BindGroupLayoutHandle::from_parts(0, 1).unwrap())

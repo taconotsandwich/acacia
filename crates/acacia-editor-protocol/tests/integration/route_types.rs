@@ -161,6 +161,20 @@ fn numbers_accept_any_number_and_integers_only_whole_ones() {
 }
 
 #[test]
+fn lists_accept_items_of_their_type_and_fixed_lists_only_their_length() {
+    crate::initialize_editor_registry();
+    let any_length = RouteType::parse("list<string>");
+    assert!(any_length.accepts(&value(json!([]))));
+    assert!(any_length.accepts(&value(json!(["a", "b", "c"]))));
+    assert!(!any_length.accepts(&value(json!(["a", 1]))), "item type");
+    assert!(!any_length.accepts(&value(json!("a"))), "not a list");
+    let vec3 = RouteType::parse("vec3");
+    assert!(vec3.accepts(&value(json!([1, 2.5, 3]))));
+    assert!(!vec3.accepts(&value(json!([1, 2]))), "too short");
+    assert!(!vec3.accepts(&value(json!([1, 2, 3, 4]))), "too long");
+}
+
+#[test]
 fn tool_descriptors_carry_real_schemas() {
     crate::initialize_editor_registry();
     let create = route_descriptor(route_spec(api::WORLD_WORLD_NODES_CREATE_NODE).unwrap());
