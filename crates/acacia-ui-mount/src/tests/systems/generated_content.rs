@@ -94,3 +94,31 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         .get(span, acacia_ui_style::PseudoElement::Before)
         .is_none());
 }
+
+#[test]
+fn a_derived_box_has_its_glyphs_placed_in_the_atlas() {
+    let (world, entity) = input_canvas(DERIVED_DOC, 300, 300);
+    let panel = node_index(&world, entity, "#panel");
+    let state = canvas(&world, entity);
+    let derived = state
+        .generated
+        .get(panel, acacia_ui_style::PseudoElement::Before)
+        .expect("the rule derives a box");
+    let shaped = derived.shaped.as_ref().expect("layout shaped what the box holds");
+
+    let sizes: Vec<[f32; 2]> = shaped
+        .lines
+        .iter()
+        .flat_map(|line| &line.glyphs)
+        .map(|glyph| [glyph.width, glyph.height])
+        .collect();
+    assert_eq!(sizes.len(), 2, "one glyph each for A and B");
+    assert!(
+        sizes.iter().all(|&[width, height]| width > 0.0 && height > 0.0),
+        "each glyph has a region in the atlas to be painted from: {sizes:?}"
+    );
+    assert!(
+        derived.shape_key.is_some() && derived.atlas_key == derived.shape_key,
+        "the box remembers the shape it placed, so it is placed once"
+    );
+}

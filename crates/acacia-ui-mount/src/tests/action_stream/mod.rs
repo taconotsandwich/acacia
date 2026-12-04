@@ -385,3 +385,15 @@ fn a_copy_for_a_listening_ancestor_reads_back_whole() {
         ]
     );
 }
+
+/// A sink stages over the stream it was opened on, so what it reads back is
+/// that stream as the passes before it left it.
+#[test]
+fn a_sink_reads_the_stream_it_stages_for() {
+    let mut stream = acacia_events::EngineEventQueue::new();
+    assert!(push_click(&mut stream, canvas_entity(), 4));
+    let sink = crate::action_events::UiActionSink::new(&mut stream);
+    let published = sink.queue().current_frame_ui_actions();
+    assert_eq!(published.len(), 1, "the click an earlier pass published is there");
+    assert_eq!(published[0].node, 4);
+}

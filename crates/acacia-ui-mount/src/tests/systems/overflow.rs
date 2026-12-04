@@ -23,3 +23,23 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         "a box that scrolls one axis cannot spill out of the other"
     );
 }
+
+#[test]
+fn a_positioned_box_escapes_the_clip_of_a_box_between_it_and_its_containing_block() {
+    let document = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#scope { position: relative; width: 200px; height: 200px; }
+#clipper { width: 50px; height: 50px; overflow: hidden; }
+#escapee { position: absolute; left: 0; top: 0; width: 150px; height: 150px; }
+</style></head><body><div id="scope"><div id="clipper"><div id="escapee"></div></div></div></body></html>"#;
+    let (world, entity) = input_canvas(document, 400, 400);
+    let escapee = node_index(&world, entity, "#escapee");
+    let state = canvas(&world, entity);
+
+    assert_eq!(hit_test_canvas_at(&state, [20.0, 20.0]), Some(escapee));
+    assert_eq!(
+        hit_test_canvas_at(&state, [100.0, 100.0]),
+        Some(escapee),
+        "the box it is laid out against is outside the clip, so the clip does not cut it"
+    );
+}

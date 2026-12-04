@@ -73,6 +73,11 @@ fn immediate_runtime_values_override_track_writes_and_compositor_until_restored(
     let target = UiAnimTarget::Longhand(opacity);
     let lease = backend.reserve(&mut world, entity, element, opacity).unwrap();
     let snapshot = backend.capture_snapshot(&world, entity, element, opacity).unwrap();
+    assert_eq!(
+        snapshot.property(),
+        opacity,
+        "a snapshot names the longhand it was taken of"
+    );
     assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
     world
         .resource_mut::<UiDocumentStore>()

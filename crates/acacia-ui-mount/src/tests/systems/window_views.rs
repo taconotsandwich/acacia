@@ -195,3 +195,32 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
     assert!((node_layout(&world, entity, node_index(&world, entity, "#panel")).width - 400.0).abs() < 0.1);
     assert!((node_layout(&world, entity, node_index(&world, entity, "#adaptive")).width - 40.0).abs() < 0.1);
 }
+
+#[test]
+fn a_window_measures_a_css_pixel_against_the_density_of_its_monitor() {
+    let mut world = World::new();
+    let mut scales = HashMap::new();
+    world.insert_resource(WindowState {
+        scale_factor: 2.0,
+        pixels_per_inch: Some(384.0),
+        ..WindowState::default()
+    });
+    window_physical_size_scales_into(&world, &mut scales);
+    assert_eq!(
+        scales.get(&PRIMARY_WINDOW_ID),
+        Some(&2.0),
+        "384 pixels to the inch at scale 2 is two logical pixels for every CSS pixel"
+    );
+
+    world.insert_resource(WindowState {
+        scale_factor: 2.0,
+        pixels_per_inch: None,
+        ..WindowState::default()
+    });
+    window_physical_size_scales_into(&world, &mut scales);
+    assert_eq!(
+        scales.get(&PRIMARY_WINDOW_ID),
+        Some(&1.0),
+        "a monitor that reports no density keeps one logical pixel per CSS pixel"
+    );
+}

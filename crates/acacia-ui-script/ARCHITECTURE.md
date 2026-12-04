@@ -112,8 +112,13 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` drives one pass or one proxy by hand (`actions.rs`,
-  `proxy.rs`). Tests that run a whole frame live in
+- `src/tests/` drives the surface by hand, without input or paint:
+  `world.rs` mounts canvases and runs the script passes between the
+  mount crate's style, layout and semantics passes. The queue and the
+  arena (`queue.rs`, `arena.rs`), the command and snapshot passes
+  (`commands.rs`, `snapshot.rs`), the action stream (`actions.rs`),
+  direct execution (`direct.rs`) and the proxy (`proxy.rs`) each have a
+  file. Tests that run a whole frame, input and paint included, live in
   `crates/acacia-ui/src/tests/lib/frame/script/`.
 - Steps: `breadth.acacia-ui-script`; `breadth.acacia-ui` runs the frame
   tests; `breadth.acacia-script-cs.ui-presentation` runs cross-thread
