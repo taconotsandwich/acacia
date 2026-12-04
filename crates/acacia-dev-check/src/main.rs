@@ -12,6 +12,12 @@ mod tasks;
 mod toolchain;
 
 fn main() -> ExitCode {
+    // The runner hands each test binary cargo's environment as it is, its
+    // `CARGO_*` package variables included, so it starts before they go.
+    #[cfg(target_os = "linux")]
+    if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(mutants::RUNNER)) {
+        return mutants::runner::run(env::args_os().skip(2).collect());
+    }
     acacia_dev_support::drop_cargo_run_environment();
     let args = env::args().skip(1).collect::<Vec<_>>();
     if args.first().map(String::as_str) == Some("profile-run") {

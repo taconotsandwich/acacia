@@ -169,20 +169,37 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    `CARGO_TARGET_DIR`), `--baseline skip` and `--timeout` of five times
    the baseline, at least 120 s. The other scopes use cargo-mutants' own
    baseline and `mutants.toml`'s timeout (multiplier 5, at least 120 s).
-7. **Memory cap**, every scope, probed once before any baseline. On
-   Linux, each test process cargo-mutants starts (its own baseline and
-   every mutant) runs in a transient systemd user scope with
+7. **Memory cap and cleanup**, every scope, probed once before any
+   baseline. On Linux, each test process cargo-mutants starts (its own
+   baseline and every mutant) runs in a transient systemd user scope with
    `MemoryMax=8G` and `MemorySwapMax=0`, so a mutant that allocates
    without end kills only its own test, which then fails. The scope is a
    cargo target runner for the host triple, `systemd-run --user --scope
-   --quiet --collect -p MemoryMax=8G -p MemorySwapMax=0 --`, given as
+   --quiet --collect -p Delegate=yes -p MemoryMax=8G -p MemorySwapMax=0
+   -- acacia-dev-check mutants-runner`, given as
    `--cargo-test-arg=--config ...`: only the `cargo test` that runs the
    tests sees it, so builds and sccache keys don't change. The run prints
-   `==> Each test process runs in a systemd user scope: ...`. When no
-   scope can be made (`systemd-run --user --scope ... -- true` fails):
+   `==> Each test process runs in a systemd user scope, which ends with
+   it: ...`.
+
+   On a timeout, cargo-mutants sends one `SIGTERM` to the process group
+   it started `cargo test` in and waits for cargo alone, so a process a
+   test starts in a group or session of its own would outlive it in its
+   scope, beside later mutants. `mutants-runner` leaves that group, runs
+   the test binary in a `test` cgroup it makes in the scope and, once the
+   test exits or cargo is gone, kills that cgroup through `cgroup.kill`
+   and waits until it is empty. It exits with the test's status, or 128
+   plus the signal that ended it. It signals nothing else, and refuses
+   any cgroup but a `run-*.scope` that holds only itself, with the run's
+   `memory.max` and `memory.swap.max`.
+
+   When no scope can be made (`systemd-run ... -- acacia-dev-check
+   mutants-runner true` fails):
    - with a finite `/sys/fs/cgroup/memory.max`, as in a CI container,
      the run goes on and prints `==> No systemd user scope for test
-     processes; this run is bounded by its cgroup's memory limit, <n> MiB`;
+     processes; this run is bounded by its cgroup's memory limit, <n> MiB`.
+     Nothing cleans up after a test there: a process it starts outside
+     cargo's process group outlives a timeout;
    - otherwise it stops before the baseline: it never runs unbounded.
 
    cargo gives the runner to rustdoc too (`--test-runtool`), so doctests
