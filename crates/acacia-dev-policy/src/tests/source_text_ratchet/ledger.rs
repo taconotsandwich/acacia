@@ -119,10 +119,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "integration::main::dependency_boundary::player_and_managed_surfaces_do_not_depend_on_graph_authoring",
     ),
     (
-        "crates/acacia-node/src/tests/plugin/ownership.rs",
-        "plugin::tests::plugin_concerns_are_split_into_focused_submodules",
-    ),
-    (
         "crates/acacia-runtime/src/tests/render_2d.rs",
         "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root",
     ),
