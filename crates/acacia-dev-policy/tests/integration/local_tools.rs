@@ -1,6 +1,7 @@
 //! `.config/vendor/tools.cmake` fetches pinned tools into local/ from fixture
 //! archives through a `file://` mirror.
 
+mod android_gradle_plugin;
 mod android_sdk_root;
 mod bootstrap;
 mod gradle;
@@ -49,6 +50,8 @@ impl Fixture {
             "android-sdk-root.cmake",
             "temurin.cmake",
             "gradle.cmake",
+            "android-gradle-plugin.cmake",
+            "android-maven.gradle",
         ] {
             fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -184,6 +187,7 @@ impl Fixture {
         fs::create_dir_all(sdk_pins.parent().unwrap()).unwrap();
         fs::write(sdk_pins, sdk).unwrap();
         gradle::pin(&fixture);
+        android_gradle_plugin::pin(&fixture);
         fixture
     }
 
@@ -291,6 +295,22 @@ impl Fixture {
     }
 }
 
+/// The SHA-256 of the file at `path`.
+fn sha256(path: &Path) -> String {
+    let output = Command::new("cmake")
+        .args(["-E", "sha256sum"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert_success(&output);
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .to_owned()
+}
+
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
@@ -343,6 +363,8 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "android-sdk-root/android-1.2_build-tools-1.0.0_ndk-1.0.0/build-tools/1.0.0/package.xml",
                 "temurin/1.0.0+1/bin/java",
                 "gradle/1.0.0/wrapper/dists/gradle-1.0.0-bin/eh0ikz0om8wp1w98f7rr6g8ro/gradle-1.0.0/bin/gradle",
+                "gradle/1.0.0/init.d/android-maven.gradle",
+                "android-gradle-plugin/1.0.0/com/android/tools/build/gradle/1.0.0/gradle-1.0.0.jar",
             ] as &[&str],
             "jq 1.0.0\nlinux-amd64\nSHA256=",
         ),

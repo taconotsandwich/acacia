@@ -5,6 +5,8 @@
 # wrapper/dists/<zip name>/<the base-36 MD5 of its URL>, beside the marker the
 # wrapper writes once it is done, so the wrapper never downloads it. The
 # wrapper's properties are the pin; Gradle keeps its caches in the same home.
+# The home's init.d holds android-maven.gradle, which points a build at the
+# android-gradle-plugin repository when local-env names it.
 
 # The wrapper's folder name for a distribution URL: its MD5 as an unsigned
 # number in base 36, as Java's BigInteger(1, digest).toString(36) writes it.
@@ -54,7 +56,9 @@ function(acacia_local_gradle platform)
     acacia_local_gradle_dist_hash("${url}" dist_hash)
     set(dist "wrapper/dists/${name}/${dist_hash}")
     set(executable "${dist}/gradle-${version}/bin/gradle")
-    set(receipt "gradle ${version}\n${platform}\nSHA256=${hash}\n")
+    set(init "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android-maven.gradle")
+    file(SHA256 "${init}" init_hash)
+    set(receipt "gradle ${version}\n${platform}\nSHA256=${hash}\ninit.d/android-maven.gradle SHA256=${init_hash}\n")
     acacia_local_ready(gradle "${version}" "${receipt}" "${executable}" ready)
     if(ready)
         return()
@@ -62,7 +66,7 @@ function(acacia_local_gradle platform)
     set(staging "${ACACIA_LOCAL_ROOT}/.staging/gradle")
     acacia_local_archive(gradle "${version}" "${platform}" "${url}" SHA256 "${hash}" . "" "${staging}" source)
     set(home "${staging}/home")
-    file(MAKE_DIRECTORY "${home}/${dist}")
+    file(MAKE_DIRECTORY "${home}/${dist}" "${home}/init.d")
     if(EXISTS "${source}/gradle-${version}")
         file(RENAME "${source}/gradle-${version}" "${home}/${dist}/gradle-${version}")
     endif()
@@ -71,6 +75,7 @@ function(acacia_local_gradle platform)
         message(FATAL_ERROR "gradle ${version}: ${name}.zip holds no gradle-${version}/bin/gradle")
     endif()
     file(TOUCH "${home}/${dist}/${name}.zip.ok")
+    file(COPY_FILE "${init}" "${home}/init.d/android-maven.gradle")
     acacia_local_publish(gradle "${version}" "${home}" "${receipt}")
     file(REMOVE_RECURSE "${staging}")
 endfunction()

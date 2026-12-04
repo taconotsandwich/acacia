@@ -14,13 +14,14 @@ use std::{
 };
 
 /// The local/ tool purposes .env names for Linux alone.
-const LINUX_PURPOSES: [&str; 6] = [
+const LINUX_PURPOSES: [&str; 7] = [
     "C_INCLUDE_PATH",
     "LIBCLANG_PATH",
     "CLANG_RESOURCE_DIR",
     "ANDROID_HOME",
     "JAVA_HOME",
     "GRADLE_USER_HOME",
+    "ANDROID_MAVEN_REPOSITORY",
 ];
 
 fn root() -> PathBuf {
@@ -145,6 +146,7 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
             .env_remove("ANDROID_SDK_ROOT")
             .env_remove("JAVA_HOME")
             .env_remove("GRADLE_USER_HOME")
+            .env_remove("ACACIA_ANDROID_MAVEN_REPOSITORY")
             .env_remove("BINDGEN_EXTRA_CLANG_ARGS")
             .stdin(Stdio::null());
         command
@@ -376,13 +378,15 @@ printf '%s\n' "${LIBCLANG_PATH-unset}" "${BINDGEN_EXTRA_CLANG_ARGS-unset}" "${PA
 }
 
 /// Linux names the receipted tool folder `folder` as `variable`, without
-/// touching the path. Like DOTNET_ROOT, it replaces a host's own, which any of
+/// touching the path; .env names it by its purpose, the variable without an
+/// `ACACIA_` prefix. Like DOTNET_ROOT, it replaces a host's own, which any of
 /// `hosts` names, and the host's stays off Linux and on CI workers.
 fn assert_linux_names_a_receipted_home(variable: &str, folder: &str, hosts: &[&str]) {
     let checkout = Checkout::new();
     let root = checkout.dir.path().join("checkout");
+    let purpose = variable.strip_prefix("ACACIA_").unwrap_or(variable);
     let mut defaults = fs::read_to_string(root.join(".env")).unwrap();
-    defaults += &format!("ACACIA_LOCAL_{variable}_LINUX={folder}/\n");
+    defaults += &format!("ACACIA_LOCAL_{purpose}_LINUX={folder}/\n");
     fs::write(root.join(".env"), defaults).unwrap();
     let script = format!(
         r#"before=$PATH
@@ -432,6 +436,12 @@ fn linux_names_a_receipted_temurin_jdk_as_the_java_home() {
 #[test]
 fn linux_names_a_receipted_gradle_as_the_gradle_user_home() {
     assert_linux_names_a_receipted_home("GRADLE_USER_HOME", "gradle/7.0.0", &["GRADLE_USER_HOME"]);
+}
+
+#[test]
+fn linux_names_a_receipted_android_gradle_plugin_as_the_android_maven_repository() {
+    let variable = "ACACIA_ANDROID_MAVEN_REPOSITORY";
+    assert_linux_names_a_receipted_home(variable, "android-gradle-plugin/7.0.0", &[variable]);
 }
 
 #[cfg(unix)]

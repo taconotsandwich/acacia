@@ -5,8 +5,9 @@ cmake_minimum_required(VERSION 3.24)
 #   -DACACIA_LOCAL_TOOLS=<list>   dotnet, chrome-for-testing, node, jq;
 #                               pkgconf and ffmpeg on macOS, valgrind headers,
 #                               libclang and nasm on Linux, the
-#                               Android SDK root, Temurin's JDK and the Gradle
-#                               home the Android wrapper pins on Linux x64
+#                               Android SDK root, Temurin's JDK, the Gradle
+#                               home the Android wrapper pins and the Android
+#                               Gradle plugin's Maven repository on Linux x64
 #   -DACACIA_LOCAL_CHECK_ONLY=ON  fail when a selected tool is missing or stale
 #   -DACACIA_LOCAL_MIRROR=<url>   fetch each archive by its file name from this URL
 #   -DACACIA_LOCAL_HOST=<host>    fetch for another host, such as win-x64
@@ -15,7 +16,8 @@ cmake_minimum_required(VERSION 3.24)
 # never replaced.
 
 get_filename_component(ACACIA_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-set(ACACIA_LOCAL_ALL dotnet chrome-for-testing node jq mold pkgconf ffmpeg valgrind libclang nasm android-sdk-root temurin gradle)
+set(ACACIA_LOCAL_ALL dotnet chrome-for-testing node jq mold pkgconf ffmpeg valgrind libclang nasm android-sdk-root temurin gradle
+    android-gradle-plugin)
 if(NOT DEFINED ACACIA_LOCAL_TOOLS)
     set(ACACIA_LOCAL_TOOLS ${ACACIA_LOCAL_ALL})
 endif()
@@ -110,6 +112,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/nasm.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/android-sdk-root.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/temurin.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/gradle.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/android-gradle-plugin.cmake")
 
 function(acacia_local_install tool version platform url algorithm hash top executable)
     set(receipt "${tool} ${version}\n${platform}\n${algorithm}=${hash}\n")
@@ -247,6 +250,12 @@ foreach(tool IN LISTS ACACIA_LOCAL_TOOLS)
             continue()
         endif()
         acacia_local_gradle("${ACACIA_LOCAL_HOST}")
+    elseif(tool STREQUAL "android-gradle-plugin")
+        if(NOT ACACIA_LOCAL_HOST STREQUAL "linux-x64")
+            message(STATUS "Skip android-gradle-plugin: Linux x64 only")
+            continue()
+        endif()
+        acacia_local_android_gradle_plugin("${ACACIA_LOCAL_HOST}")
     else()
         string(REPLACE osx macos platform "${os}")
         string(REPLACE win windows platform "${platform}")

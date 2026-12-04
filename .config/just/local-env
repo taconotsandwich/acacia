@@ -79,7 +79,7 @@ acacia_local_env() {
     *) suffix=LINUX ;;
     esac
     for purpose in PATH DOTNET_ROOT CHROME_FOR_TESTING_PATH PKG_CONFIG PKG_CONFIG_PATH C_INCLUDE_PATH LIBCLANG_PATH \
-        CLANG_RESOURCE_DIR ANDROID_HOME JAVA_HOME GRADLE_USER_HOME; do
+        CLANG_RESOURCE_DIR ANDROID_HOME JAVA_HOME GRADLE_USER_HOME ANDROID_MAVEN_REPOSITORY; do
         if [ "$purpose" = CHROME_FOR_TESTING_PATH ] && [ -n "${ACACIA_CHROME_FOR_TESTING_PATH-}" ]; then
             continue
         fi
@@ -142,6 +142,12 @@ acacia_local_env() {
             GRADLE_USER_HOME=$value
             [ -z "$windows" ] || GRADLE_USER_HOME=$(cygpath -w "$value") || return 2
             export GRADLE_USER_HOME
+            ;;
+        ANDROID_MAVEN_REPOSITORY)
+            # The managed Gradle home's init script resolves only from here.
+            ACACIA_ANDROID_MAVEN_REPOSITORY=$value
+            [ -z "$windows" ] || ACACIA_ANDROID_MAVEN_REPOSITORY=$(cygpath -w "$value") || return 2
+            export ACACIA_ANDROID_MAVEN_REPOSITORY
             ;;
         esac
     done

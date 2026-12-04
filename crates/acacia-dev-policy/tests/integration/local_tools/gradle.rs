@@ -1,5 +1,6 @@
 //! The Gradle the Android wrapper pins installs as a Gradle user home: its
-//! distribution where the wrapper unpacks one, beside the wrapper's marker.
+//! distribution where the wrapper unpacks one, beside the wrapper's marker,
+//! with the init script that points a build at the Android Maven repository.
 
 use super::*;
 
@@ -51,16 +52,23 @@ fn gradle_installs_as_the_user_home_its_wrapper_reads() {
         tree(&prefix),
         BTreeSet::from([
             ".acacia-local".to_owned(),
+            "init.d/android-maven.gradle".to_owned(),
             format!("{DIST}/gradle-1.0.0-bin.zip.ok"),
             format!("{DIST}/gradle-1.0.0/bin/gradle"),
             format!("{DIST}/gradle-1.0.0/lib/gradle-launcher.jar"),
         ])
     );
+    let init = fixture.path("workspace/.config/vendor/android-maven.gradle");
+    assert_eq!(
+        fs::read(prefix.join("init.d/android-maven.gradle")).unwrap(),
+        fs::read(&init).unwrap()
+    );
     assert_eq!(
         fs::read_to_string(prefix.join(".acacia-local")).unwrap(),
         format!(
-            "gradle 1.0.0\n{host}\nSHA256={}\n",
-            fixture.digest("sha256", "gradle-1.0.0-bin.zip")
+            "gradle 1.0.0\n{host}\nSHA256={}\ninit.d/android-maven.gradle SHA256={}\n",
+            fixture.digest("sha256", "gradle-1.0.0-bin.zip"),
+            sha256(&init)
         )
     );
     assert_eq!(fs::read_dir(fixture.path("local/.staging")).unwrap().count(), 0);

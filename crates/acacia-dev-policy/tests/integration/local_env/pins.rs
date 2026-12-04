@@ -1,29 +1,38 @@
 use super::*;
 
+/// The words of the `set(<name> ...)` call that starts a line of `source`,
+/// over as many lines as it takes.
 fn cmake_list(source: &str, name: &str) -> Vec<String> {
     let prefix = format!("set({name} ");
-    source
-        .lines()
-        .find_map(|line| line.strip_prefix(&prefix))
+    let start = source
+        .match_indices(&prefix)
+        .map(|(index, _)| index)
+        .find(|index| *index == 0 || source[..*index].ends_with('\n'))
         .expect("installer's tool and host lists")
-        .trim_end_matches(')')
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect()
+        + prefix.len();
+    let end = start + source[start..].find(')').expect("a closed list");
+    source[start..end].split_whitespace().map(str::to_owned).collect()
 }
 
 /// Tools fetched for Linux x64 but not Linux ARM64, whose shared Linux .env
 /// entries still name the right pins there.
-const NOT_ON_LINUX_ARM64: [&str; 4] = ["chrome-for-testing", "android-sdk-root", "temurin", "gradle"];
+const NOT_ON_LINUX_ARM64: [&str; 5] = [
+    "chrome-for-testing",
+    "android-sdk-root",
+    "temurin",
+    "gradle",
+    "android-gradle-plugin",
+];
 
 /// Tools .env names by a purpose of their own rather than on the path.
-const OFF_PATH: [&str; 6] = [
+const OFF_PATH: [&str; 7] = [
     "chrome-for-testing",
     "valgrind",
     "libclang",
     "android-sdk-root",
     "temurin",
     "gradle",
+    "android-gradle-plugin",
 ];
 
 struct Tool {
@@ -251,6 +260,13 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                             && call.executable.ends_with(&format!("/gradle-{version}/bin/gradle")),
                         "{key}: wrapper layout drift"
                     );
+                } else if key.starts_with("ACACIA_LOCAL_ANDROID_MAVEN_REPOSITORY_") {
+                    // The Maven repository the Gradle home's init script resolves from.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "android-gradle-plugin");
+                    assert!(relative.is_empty(), "{key}");
+                    let plugin = format!("com/android/tools/build/gradle/{version}/gradle-{version}.jar");
+                    assert_eq!(call.executable, plugin, "{key}: repository layout drift");
                 } else {
                     panic!("unknown local tool variable: {key}");
                 }
