@@ -75,9 +75,11 @@ sniff the format; TGA has no signature, so it is not recognised there.
 
 ## Testing
 
-- `src/tests/lib/mod.rs`: ATEX headers, mip validation, extension
-  dispatch and the ATEX-first rule; `src/tests/lib/integration.rs` loads
-  a PNG through an `AssetServer` with `codecs`.
+- `src/tests/lib/mod.rs`: ATEX headers and their errors, mip extents
+  and validation, format ids and block layout, extension dispatch over
+  every registered source extension and the ATEX-first rule;
+  `src/tests/lib/integration.rs` loads a PNG through an `AssetServer`
+  with `codecs`.
 - `src/tests/decode/mod.rs`: `decode_image` over ATEX and source bytes.
 - `breadth.acacia-image`.
 
