@@ -14,20 +14,21 @@ const LEDGER: &str = ".config/mutants-uncounted.tsv";
 const SAMPLES: &str = ".config/mutants-samples.tsv";
 
 fn repository() -> tempfile::TempDir {
+    repository_of("mutation-diff-fixture")
+}
+
+/// A git repository of one package, `package`, whose library is
+/// `source file.rs`.
+fn repository_of(package: &str) -> tempfile::TempDir {
     let root = tempfile::Builder::new()
         .prefix("mutation workspace ")
         .tempdir()
         .unwrap();
     fs::write(
         root.path().join("Cargo.toml"),
-        concat!(
-            "[package]\n",
-            "name = 'mutation-diff-fixture'\n",
-            "version = '0.1.0'\n",
-            "edition = '2021'\n",
-            "[lib]\n",
-            "path = 'source file.rs'\n",
-            "[workspace]\n",
+        format!(
+            "[package]\nname = '{package}'\nversion = '0.1.0'\nedition = '2021'\n[lib]\npath = 'source file.rs'\n\
+             [workspace]\n"
         ),
     )
     .unwrap();
@@ -289,14 +290,22 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
 const ORIGINAL: &str = "source file.rs:1:15: replace original with ()";
 
 /// An `outcomes.json` of the fixture with `counts` (caught, missed, timeout,
-/// unviable) and each `(name, summary)` mutant.
+/// unviable) and each `(name, summary)` mutant, in `source file.rs`, in a
+/// function that starts on the mutant's line.
 fn report(counts: [u64; 4], mutants: &[(&str, &str)]) -> String {
     let [caught, missed, timeout, unviable] = counts;
     let outcomes: Vec<_> = mutants
         .iter()
         .map(|(name, summary)| {
+            let line: u32 = name.split(':').nth(1).unwrap().parse().unwrap();
+            let span = serde_json::json!({"start": {"line": line, "column": 1}, "end": {"line": line, "column": 17}});
             serde_json::json!({
-                "scenario": {"Mutant": {"name": name, "package": "mutation-diff-fixture"}},
+                "scenario": {"Mutant": {
+                    "name": name,
+                    "package": "mutation-diff-fixture",
+                    "file": "source file.rs",
+                    "function": {"function_name": "original", "return_type": "", "span": span},
+                }},
                 "summary": summary,
             })
         })

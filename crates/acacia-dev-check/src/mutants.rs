@@ -17,6 +17,7 @@ mod host_files;
 mod ledger;
 mod memory;
 mod outcomes;
+mod probe;
 mod samples;
 mod scratch;
 
@@ -251,8 +252,38 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
     let output = root.join("target/mutants");
     require_mutants()?;
     let memory = memory::arguments(root)?;
-    run_mutants(root, &output, &memory)?;
-    judge(&output, &uncounted)
+    let scratch = Scratch::prepare(root)?;
+    let mut command = cargo_subcommand_command("mutants");
+    configure_mutants(&mut command, &scratch, &output)?;
+    let metadata = host_files::metadata(&command)?;
+    let render = host_files::named_packages(&metadata, &["acacia-render".to_string()])?;
+    let status = command
+        .args([
+            "--package",
+            "acacia-render",
+            "--file",
+            "crates/acacia-render/src/config/merge.rs",
+            "--file",
+            "crates/acacia-render/src/config/registry.rs",
+            "--no-shuffle",
+        ])
+        .args(&memory)
+        .status()
+        .map_err(|err| format!("failed to start cargo: {err}"))?;
+    if !completed(status) {
+        return Err(format!(
+            "cargo-mutants render scope: cargo mutants failed with {}",
+            exit_status_label(status)
+        ));
+    }
+    scratch.snapshot.require_lockfile()?;
+    let build = probe::Build {
+        template: &command,
+        packages: &render,
+        selected: &render,
+        features: &[],
+    };
+    judge(&output, &uncounted, &build)
 }
 
 fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) -> Result<Vec<String>, String> {
@@ -424,15 +455,34 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
             run.package_names.join(", ")
         ));
     }
-    judge(run.output, run.uncounted).map(|()| true)
+    let build = probe::Build {
+        template: &command,
+        packages: &packages,
+        selected: &selected,
+        features: &features,
+    };
+    judge(run.output, run.uncounted, &build).map(|()| true)
 }
 
-/// Leaves the ledgered mutants out of the run's report and prints its
-/// outcomes. The run passes only when its tests caught every counted
-/// mutant and none of the ledgered ones.
-fn judge(output: &Path, uncounted: &[&ledger::Entry]) -> Result<(), String> {
+/// Leaves the ledgered mutants, and the missed ones `build` never compiles,
+/// out of the run's report and prints its outcomes. The run passes only
+/// when its tests caught every counted mutant and none of the ledgered
+/// ones.
+fn judge(output: &Path, uncounted: &[&ledger::Entry], build: &probe::Build<'_>) -> Result<(), String> {
     let (mut outcomes, missed_path) = outcomes::read_outcomes(output)?;
     let told_apart = ledger::score_out(&mut outcomes, uncounted)?;
+    let missed = outcomes::counted_misses(&outcomes);
+    if !missed.is_empty() {
+        let not_compiled = probe::not_compiled(build, &missed)?;
+        for name in &not_compiled {
+            println!("==> Not compiled by the run's build, not counted: {name}");
+        }
+        outcomes.missed = outcomes
+            .missed
+            .checked_sub(not_compiled.len() as u64)
+            .ok_or("the mutation report lists more missed mutants than it counts")?;
+        outcomes.not_compiled = not_compiled;
+    }
     for entry in uncounted {
         if outcomes.uncounted.iter().any(|(name, _)| *name == entry.mutant) {
             println!("==> Uncounted, {} ({}): {}", entry.category, entry.reason, entry.mutant);
@@ -455,34 +505,6 @@ fn judge(output: &Path, uncounted: &[&ledger::Entry]) -> Result<(), String> {
         ));
     }
     Ok(())
-}
-
-fn run_mutants(root: &Path, output: &Path, memory: &[String]) -> Result<(), String> {
-    let scratch = Scratch::prepare(root)?;
-    let mut command = cargo_subcommand_command("mutants");
-    configure_mutants(&mut command, &scratch, output)?;
-    let status = command
-        .args([
-            "--package",
-            "acacia-render",
-            "--file",
-            "crates/acacia-render/src/config/merge.rs",
-            "--file",
-            "crates/acacia-render/src/config/registry.rs",
-            "--no-shuffle",
-        ])
-        .args(memory)
-        .status()
-        .map_err(|err| format!("failed to start cargo: {err}"))?;
-    if completed(status) {
-        scratch.snapshot.require_lockfile()?;
-        Ok(())
-    } else {
-        Err(format!(
-            "cargo-mutants mutation-score gate: cargo mutants failed with {}",
-            exit_status_label(status)
-        ))
-    }
 }
 
 /// Whether cargo-mutants tested every mutant and wrote its report: it exits

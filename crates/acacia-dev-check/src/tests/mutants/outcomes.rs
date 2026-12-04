@@ -11,10 +11,17 @@ fn counts(caught: u64, missed: u64, timeout: u64) -> MutationOutcomes {
 }
 
 fn mutant(name: &str, summary: &str) -> Outcome {
+    let line = name.split(':').nth(1).unwrap().parse().unwrap();
     Outcome {
         scenario: Scenario::Mutant {
             name: name.to_string(),
             package: "game".to_string(),
+            file: "src/lib.rs".to_string(),
+            function: Some(Function {
+                span: Span {
+                    start: Position { line, column: 1 },
+                },
+            }),
         },
         summary: summary.to_string(),
     }
@@ -33,13 +40,14 @@ fn summary_names_all_outcomes_and_missed_report() {
             ("src/lib.rs:2:1: replace g with ()".to_string(), Category::Device),
             ("src/lib.rs:3:1: replace h with ()".to_string(), Category::Device),
         ],
+        not_compiled: vec!["src/lib.rs:4:1: replace k with ()".to_string()],
         ..MutationOutcomes::default()
     };
     // A timed-out mutant counts as caught, and is still named on its own.
     assert_eq!(
         summary_line(&outcomes, Path::new("target/mutants/game/mutants.out/missed.txt")).unwrap(),
-        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 3 uncounted (1 equivalent, \
-         0 production, 2 device), score 80.00%; target/mutants/game/mutants.out/missed.txt"
+        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 1 not compiled, 3 uncounted (1 \
+         equivalent, 0 production, 2 device), score 80.00%; target/mutants/game/mutants.out/missed.txt"
     );
 }
 
@@ -68,6 +76,10 @@ fn a_run_of_only_ledgered_mutants_counts_none_and_is_not_inert() {
     assert_eq!(score(&outcomes).unwrap(), 100.0);
 
     outcomes.uncounted.clear();
+    outcomes.not_compiled = vec!["src/lib.rs:2:1: replace g with ()".to_string()];
+    assert_eq!(score(&outcomes).unwrap(), 100.0);
+
+    outcomes.not_compiled.clear();
     assert!(
         score(&outcomes)
             .unwrap_err()
@@ -76,8 +88,8 @@ fn a_run_of_only_ledgered_mutants_counts_none_and_is_not_inert() {
 }
 
 #[test]
-fn survivors_are_the_missed_mutants_but_the_ledgered_ones() {
-    let outcomes = MutationOutcomes {
+fn survivors_are_the_missed_mutants_but_the_ledgered_and_uncompiled_ones() {
+    let mut outcomes = MutationOutcomes {
         outcomes: vec![
             Outcome {
                 scenario: Scenario::Baseline,
@@ -89,9 +101,33 @@ fn survivors_are_the_missed_mutants_but_the_ledgered_ones() {
             mutant("src/lib.rs:4:5: replace h with 1", "Timeout"),
         ],
         uncounted: vec![("src/lib.rs:3:5: replace g with 0".to_string(), Category::Equivalent)],
+        not_compiled: vec!["src/lib.rs:5:5: replace k with 0".to_string()],
         ..counts(1, 1, 1)
     };
-    assert_eq!(survivors(&outcomes), ["src/lib.rs:1:1: replace f with ()"]);
+    outcomes
+        .outcomes
+        .push(mutant("src/lib.rs:5:5: replace k with 0", "MissedMutant"));
+    let mut without_function = mutant("src/lib.rs:6:5: replace m with 0", "MissedMutant");
+    if let Scenario::Mutant { function, .. } = &mut without_function.scenario {
+        *function = None;
+    }
+    outcomes.outcomes.push(without_function);
+    assert_eq!(
+        survivors(&outcomes),
+        ["src/lib.rs:1:1: replace f with ()", "src/lib.rs:6:5: replace m with 0"]
+    );
+    let missed = counted_misses(&outcomes);
+    let probed: Vec<_> = missed
+        .iter()
+        .map(|mutant| (mutant.name.as_str(), mutant.file.as_str(), mutant.function))
+        .collect();
+    assert_eq!(
+        probed,
+        [
+            ("src/lib.rs:1:1: replace f with ()", "src/lib.rs", Some((1, 1))),
+            ("src/lib.rs:6:5: replace m with 0", "src/lib.rs", None)
+        ]
+    );
 }
 
 #[test]
@@ -114,4 +150,9 @@ fn a_report_names_each_mutant_and_what_it_came_to() {
     assert_eq!(outcomes.missed, 1);
     assert!(matches!(outcomes.outcomes[0].scenario, Scenario::Baseline));
     assert_eq!(survivors(&outcomes), ["src/lib.rs:1:1: replace f with ()"]);
+    let missed = counted_misses(&outcomes);
+    assert_eq!(
+        (missed[0].file.as_str(), missed[0].function),
+        ("src/lib.rs", Some((1, 1)))
+    );
 }

@@ -194,6 +194,8 @@ fn tested(package: &str, name: &str, summary: &str) -> Outcome {
         scenario: Scenario::Mutant {
             name: name.to_string(),
             package: package.to_string(),
+            file: "src/lib.rs".to_string(),
+            function: None,
         },
         summary: summary.to_string(),
     }

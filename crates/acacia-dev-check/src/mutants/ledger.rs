@@ -176,7 +176,7 @@ pub(super) fn score_out(outcomes: &mut MutationOutcomes, entries: &[&Entry]) -> 
     let mut uncounted = Vec::new();
     let mut told_apart = Vec::new();
     for outcome in &outcomes.outcomes {
-        let Scenario::Mutant { name, package } = &outcome.scenario else {
+        let Scenario::Mutant { name, package, .. } = &outcome.scenario else {
             continue;
         };
         let Some(entry) = entries

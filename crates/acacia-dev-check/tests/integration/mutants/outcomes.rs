@@ -21,8 +21,8 @@ fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
     );
     assert!(
         stdout.contains(
-            "==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 uncounted (0 equivalent, 0 \
-             production, 0 device), score 100.00%"
+            "==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 not compiled, 0 uncounted (0 \
+             equivalent, 0 production, 0 device), score 100.00%"
         ),
         "{stdout}"
     );
@@ -50,7 +50,7 @@ fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
 #[test]
 fn render_passes_only_when_its_tests_catch_every_counted_mutant() {
     let plan = r#"{"steps":[{"id":"breadth.acacia-render","env":{}}],"left_out":[]}"#;
-    let root = repository();
+    let root = repository_of("acacia-render");
     fs::write(root.path().join("outcomes.json"), report([3, 0, 1, 0], &[])).unwrap();
     fs::write(root.path().join("exit-status"), "3").unwrap();
     let output = fake_cargo_run_with_plan(root.path(), &["render"], plan, 0);
@@ -61,14 +61,14 @@ fn render_passes_only_when_its_tests_catch_every_counted_mutant() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(
-        stdout.contains("==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 uncounted"),
+        stdout.contains("==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 not compiled"),
         "{stdout}"
     );
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
     assert!(args.contains("--package\nacacia-render\n"), "{args}");
 
     // Nine of ten caught is not enough.
-    let root = repository();
+    let root = repository_of("acacia-render");
     fs::write(
         root.path().join("outcomes.json"),
         report([9, 1, 0, 0], &[(ORIGINAL, "MissedMutant")]),
@@ -82,6 +82,47 @@ fn render_passes_only_when_its_tests_catch_every_counted_mutant() {
         &format!("no test noticed 1 of the mutants:\n  {ORIGINAL}"),
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("score 90.00%"));
+}
+
+#[test]
+fn a_missed_mutant_whose_function_the_run_never_compiles_is_not_counted() {
+    let root = repository();
+    fs::write(
+        root.path().join("source file.rs"),
+        "#[cfg(any())]\nfn gone() {}\nfn original() {}\n",
+    )
+    .unwrap();
+    let gone = "source file.rs:2:11: replace gone with ()";
+    fs::write(
+        root.path().join("outcomes.json"),
+        report(
+            [1, 1, 0, 0],
+            &[
+                (gone, "MissedMutant"),
+                ("source file.rs:3:15: replace original with ()", "CaughtMutant"),
+            ],
+        ),
+    )
+    .unwrap();
+    fs::write(root.path().join("exit-status"), "2").unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains(&format!("==> Not compiled by the run's build, not counted: {gone}\n")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(
+            "==> Mutation outcomes: 1 caught, 0 missed, 0 timeout, 0 unviable, 1 not compiled, 0 uncounted (0 \
+             equivalent, 0 production, 0 device), score 100.00%"
+        ),
+        "{stdout}"
+    );
 }
 
 #[test]

@@ -185,6 +185,19 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    cargo gives the runner to rustdoc too (`--test-runtool`), so doctests
    run capped, all in one process. macOS and Windows have no cap, and the
    `package` baseline runs through `just check`, outside it.
+8. **Probe build**, every scope, after cargo-mutants and only when a
+   counted mutant was missed. In the snapshot, each such mutant's function
+   gets a probe, `#[acacia_mutation_probe_<n>]`, an attribute no crate
+   defines, where cargo-mutants' `outcomes.json` says its item starts.
+   Then one `cargo check --locked --all-targets --keep-going` of the
+   packages whose tests run, with their features, and the files are
+   restored. rustc reports a probe only where its `#[cfg]` keeps the
+   function: a reported probe leaves the mutant missed, and a silent one
+   leaves it out as never compiled, printing `==> Not compiled by the
+   run's build, not counted: <mutant>`. The run fails on any other error,
+   on a mutant cargo-mutants names no function for, and on silent probes
+   when a package's library failed and cargo checked none of its
+   binaries. A `#[cfg]` inside a compiled function is still counted.
 
 `mutants.toml` never mutates generated bindings, bindgen, the derive and
 macro crates, the bench and dev tools, the LTC table, shaders, benchmark
@@ -197,23 +210,25 @@ and three `workload.rs` modules it names), or `tests/` directories, nor
 Every scope ends with:
 
 ```
-==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> uncounted (<n> equivalent, <n> production, <n> device), score <x>%; <output>/mutants.out/missed.txt
+==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> not compiled, <n> uncounted (<n> equivalent, <n> production, <n> device), score <x>%; <output>/mutants.out/missed.txt
 ```
 
 - The score is caught plus timeout over caught plus missed plus timeout:
   a timed-out mutant counts as caught. Unviable mutants (they don't
-  build) and missed ledgered ones (`uncounted`) don't count. A run with
-  no mutants, or none that built or was ledgered, is an error, except in
-  a `diff`, where a package whose
+  build), missed ones the run's build never compiles (`not compiled`)
+  and missed ledgered ones (`uncounted`) don't count. A run with no
+  mutants, or none that built, was ledgered or went uncompiled, is an
+  error, except in a `diff`, where a package whose
   changed lines hold no mutant (tests, comments, left-out files) prints
   `==> No mutants in the changed lines.` and passes, and in a `sweep`,
   where a package with none prints `==> No mutants in this package.` and
   the sweep fails only when no package has one. A run moves the last
   report aside to `mutants.out.old` first, so it never reads it as its
   own.
-- **Missed:** no test noticed that change, and the mutant is not in the
-  ledger. The failing run names each; `missed.txt` lists every missed
-  mutant, ledgered ones too, with its file, line and replacement.
+- **Missed:** no test noticed that change, the run's build compiles it,
+  and the mutant is not in the ledger. The failing run names each;
+  `missed.txt` lists every missed mutant, not compiled and ledgered ones
+  too, with its file, line and replacement.
 - **Timeout:** the tests ran over the timeout. It counts as caught: a
   mutant that makes code loop forever can only time out, and a hung test
   fails its suite. The outcomes line still names the count.

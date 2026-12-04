@@ -56,8 +56,8 @@ fn a_ledgered_mutant_runs_and_its_miss_is_left_out_of_the_score() {
     );
     assert!(
         stdout.contains(
-            "==> Mutation outcomes: 0 caught, 0 missed, 0 timeout, 0 unviable, 1 uncounted (1 equivalent, 0 \
-             production, 0 device), score 100.00%"
+            "==> Mutation outcomes: 0 caught, 0 missed, 0 timeout, 0 unviable, 0 not compiled, 1 uncounted (1 \
+             equivalent, 0 production, 0 device), score 100.00%"
         ),
         "{stdout}"
     );

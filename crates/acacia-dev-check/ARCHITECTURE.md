@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -52,11 +52,11 @@ Package: none. Zone: dev.
    `git ls-files`, prepare vendored native sources, capture the engine
    identity, refuse any package path outside the copy, run cargo-hack,
    then require the lockfile to be a subset of the original.
-2. `mutants <scope>`: plan each package's steps for the host tiers, probe the
-   memory cap, run the steps as the baseline (`--skip-tier` for cross
-   tiers), then `cargo mutants --in-place` in a discarded copy with the
-   baseline-based timeout, the steps' features, the memory cap and
-   host-only exclusions; `diff` and `sweep` run it per package, in one copy.
+2. `mutants <scope>`: plan each package's steps for the host tiers, probe
+   the memory cap, run the steps as the baseline, then `cargo mutants
+   --in-place` in a discarded copy with the baseline-based timeout, the
+   steps' features, the memory cap and host-only exclusions, per package
+   for `diff` and `sweep`; then one probe build for the missed mutants.
 3. `profile-run`: spawn the script, sample processes, memory, disk and
    GPU every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the
    target directory, and exit with the script's status.
@@ -92,30 +92,31 @@ Package: none. Zone: dev.
    its `mutants-samples.tsv` row. Any scope passes only when its tests catch
    every counted mutant; a timed-out one counts as caught, since a hung test
    fails its suite. The report decides, not cargo-mutants' status.
-9. A mutant no host test can catch leaves the score only through an entry
-   in `.config/mutants-uncounted.tsv`: one exact name, a category
-   (`equivalent`, `production`, `device`) and why, approved by the user.
-   Entries run like any mutant: a missed one is not counted, and one the
-   tests catch or time out on fails the run as wrong or stale. A malformed
-   entry or category, one for no workspace package, or one naming none of
-   its package's mutants fails before the baseline. No `#[mutants::skip]`.
+9. A mutant no host test can catch leaves the score only through a
+   user-approved `.config/mutants-uncounted.tsv` entry: exact name,
+   category (`equivalent`, `production`, `device`) and why. Entries run
+   like any mutant: missed, not counted; caught or timed out, the run fails
+   naming it stale. A malformed entry, one for no workspace package, or one
+   naming none of its package's mutants fails first. No `#[mutants::skip]`.
 10. Results are the run's own: each run moves the last `mutants.out`
     aside first, since cargo-mutants writes no report when it finds
     nothing to test. A `diff` whose changed lines hold no mutant passes;
     a `package` with none, or a `sweep` where none has one, fails as inert.
 11. A package is judged by its breadth steps or, having none anywhere,
     by every libtest step whose group is exactly `<package>[...]`, bare or
-    with its own target folder or `CARGO_INCREMENTAL=0`; nothing in the
-    catalog changes. It is mutated as those steps build it: cargo-mutants'
-    test commands and the host check select the packages whose tests run
-    (the test packages, else the mutated one) with `--no-default-features`
-    and every feature a step turns on, as `<package>/<feature>`. cargo
-    refuses a feature of a package a command does not select, so `diff`
-    and `sweep` run each package on its own.
+    with its own target folder or `CARGO_INCREMENTAL=0`. It is mutated as
+    those steps build it: the commands select the packages whose tests run
+    with `--no-default-features` and every feature a step turns on, as
+    `<package>/<feature>`; cargo refuses a feature of a package a command
+    does not select, so `diff` and `sweep` run each package on its own.
 12. A Linux run never tests unbounded: each test process runs in a
     systemd user scope (`MemoryMax=8G`, no swap), a cargo runner given
     only to `cargo test`, not a `CARGO_*` variable sccache would hash; or,
     with no scope, in a cgroup with a finite `memory.max`, or not at all.
+13. A missed mutant whose function the run's build never compiles is not
+    counted: one `cargo check` as the tests build puts an unknown attribute
+    on each such function, which rustc reports only on items their `#[cfg]`
+    keeps. Any other error, or an undecidable probe, fails the run.
 
 ## Dependencies
 
@@ -126,10 +127,9 @@ Package: none. Zone: dev.
   `acacia-dev-policy` (`dependency_contract`).
 - Dev-dependencies: `acacia-dev-catalog` (the feature matrix under
   test), `acacia-engine-identity` with `capture`.
-- Dependents: none. Callers: the justfile, `.config/just/prove.just`,
-  `.config/just/profile`, `.config/just/run-steps`,
-  `.config/just/run-steps-environment`, and the step catalog of
-  `acacia-dev-catalog`.
+- Dependents: none. Callers: the justfile, `.config/just/` `prove.just`,
+  `profile`, `run-steps` and `run-steps-environment`, and the step catalog
+  of `acacia-dev-catalog`.
 
 ## Testing
 
