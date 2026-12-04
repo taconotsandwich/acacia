@@ -455,3 +455,7 @@ impl AudioAnalyzer for LoudnessAnalyzer {
         Some(&mut self.recording)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/loudness.rs"]
+mod tests;

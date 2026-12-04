@@ -1,5 +1,6 @@
 use acacia_benchmark_support::audio_processor_fixture::*;
 mod spatializer;
+use crate::NativeDspFactoryInternal;
 use crate::processor::NativeDspFactory;
 use acacia_audio_effects::DspValue;
 use acacia_audio_plugin_api as sdk;
@@ -215,4 +216,55 @@ fn a_factory_can_create_independent_instances_on_different_threads() {
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
     drop(factory);
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn creation_refuses_an_empty_or_oversized_format_before_calling_the_plugin() {
+    let counts = Arc::new(Counters::default());
+    let factory = factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeDspFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
+    let memory = acacia_audio_core::AudioMemory::default();
+    let largest = u32::MAX as usize;
+    for (frames, channels, sample_rate) in [(0, 1, 1_000), (4, 0, 1_000), (4, 1, 0), (largest, largest, 1_000)] {
+        assert!(
+            factory.create(frames, channels, sample_rate, &memory).is_err(),
+            "{frames} frames, {channels} channels, {sample_rate} Hz"
+        );
+    }
+    assert_eq!(counts.created.load(Ordering::Relaxed), 0);
+    assert_eq!(factory.fault_count(), 0);
+}
+
+#[test]
+fn a_factory_is_in_use_while_an_instance_or_an_unowned_clone_lives() {
+    let counts = Arc::new(Counters::default());
+    let factory = factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeDspFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
+    assert!(!factory.in_use(1));
+    let clone = factory.clone();
+    assert!(factory.in_use(1));
+    assert!(!factory.in_use(2));
+    drop(clone);
+    let effect = factory
+        .create(4, 1, 1_000, &acacia_audio_core::AudioMemory::default())
+        .unwrap();
+    assert!(factory.in_use(2));
+    drop(effect);
+    assert!(!factory.in_use(1));
 }

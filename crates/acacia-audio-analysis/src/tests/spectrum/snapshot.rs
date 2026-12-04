@@ -26,3 +26,20 @@ fn analyzer_snapshot_rejects_invalid_window_cursors_buffers_and_publications() {
         assert_eq!(unchanged, original);
     }
 }
+
+#[test]
+fn analyzer_snapshot_rejects_a_tap_prepared_at_another_rate() {
+    let options = SpectrumOptions::default();
+    let mut source = SpectrumAnalyzer::new(&options, 48000, None).unwrap();
+    source.analyze(&[0.25; 2201], 1, 48000, 19);
+    let mut bytes = Vec::new();
+    source.write_saved(&mut bytes).unwrap();
+    // Same options and window shape, prepared for 44.1 kHz.
+    let mut analyzer = SpectrumAnalyzer::new(&options, 44100, None).unwrap();
+    let mut before = Vec::new();
+    analyzer.write_saved(&mut before).unwrap();
+    assert_eq!(analyzer.restore_saved(&bytes), Err(DspSnapshotError::InvalidState));
+    let mut after = Vec::new();
+    analyzer.write_saved(&mut after).unwrap();
+    assert_eq!(after, before);
+}

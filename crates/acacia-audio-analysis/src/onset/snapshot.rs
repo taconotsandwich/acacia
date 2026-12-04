@@ -59,3 +59,7 @@ impl OnsetAnalyzer {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/onset/snapshot.rs"]
+mod tests;

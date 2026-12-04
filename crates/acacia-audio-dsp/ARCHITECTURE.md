@@ -77,7 +77,9 @@ destroyed.
 
 - `src/tests/processor/` with fake callback tables: parameter copies and
   real-time bounds, fault and reset, context release, concurrent
-  creation, spatializer direction, and budget ordering in `storage`.
+  creation, formats refused before the plugin's `create`, `in_use` with
+  clones and live instances, spatializer direction, and budget ordering
+  in `storage`.
 - Steps: `breadth.acacia-audio-dsp.full`, and
   the `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

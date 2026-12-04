@@ -101,6 +101,10 @@ reclaimed off the callback by the mixer.
 - Unit tests in `src/tests/` for each tap, offline ranges and memory
   (`offline_memory`, `onset_memory`), under `ThreadCountingAllocator`;
   WAV cases use `hound` and `tempfile`.
+- Snapshot tests restore saved envelope, constant-Q, loudness and onset
+  taps and refuse corrupt state; those in `src/tests/loudness/`,
+  `src/tests/onset/` and `src/tests/spectrum/` attach to the tap's
+  `snapshot` module to edit its saved `State`.
 - Steps: `breadth.acacia-audio-analysis.full`, and the
   `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

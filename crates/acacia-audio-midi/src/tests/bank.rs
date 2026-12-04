@@ -287,3 +287,26 @@ fn region_articulation_and_bank_budgets_are_validated() {
         0.8
     );
 }
+
+#[test]
+fn a_recording_over_the_decoded_budget_is_refused_before_its_pcm_is_admitted() {
+    let memory = acacia_audio_core::AudioMemory::default();
+    memory.set_limit(None, 1 << 20).unwrap();
+    // One f32 past 512 MiB; the zeroed pages stay untouched, so they cost no resident memory.
+    let saved = recording::RecordedBank {
+        samples: vec![recording::RecordedSample {
+            sample_rate: 48_000,
+            channels: 1,
+            shared: None,
+            samples: vec![0.0; 134_217_729],
+        }],
+        instruments: Vec::new(),
+    };
+    assert!(matches!(
+        saved.prepare(&memory),
+        Err(AudioError::InvalidParameter {
+            reason: "decoded sample-bank memory budget exceeded",
+            ..
+        })
+    ));
+}

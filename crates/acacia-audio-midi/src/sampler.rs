@@ -271,3 +271,7 @@ impl SamplerInternal for Sampler {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sampler.rs"]
+mod tests;

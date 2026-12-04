@@ -474,3 +474,7 @@ impl AudioAnalyzer for SpectrumAnalyzer {
         Some(&mut self.recording)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/spectrum.rs"]
+mod tests;

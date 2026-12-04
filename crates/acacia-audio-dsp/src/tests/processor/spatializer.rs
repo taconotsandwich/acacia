@@ -1,4 +1,5 @@
 use super::*;
+use crate::NativeSpatializerFactoryInternal;
 
 #[test]
 fn spatial_callbacks_keep_direction_across_reset_and_retain_context() {
@@ -78,4 +79,33 @@ fn spatial_initialization_failure_destroys_the_instance_but_keeps_the_factory() 
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
     drop(factory);
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_spatializer_factory_keeps_its_name_and_is_in_use_while_shared() {
+    let counts = Arc::new(Counters::default());
+    let factory = spatial_factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeSpatializerFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
+    assert_eq!(factory.name(), "native spatial");
+    assert!(!factory.in_use(1));
+    let clone = factory.clone();
+    assert!(factory.in_use(1));
+    assert!(!factory.in_use(2));
+    drop(clone);
+    assert!(factory.create(0, &acacia_audio_core::AudioMemory::default()).is_err());
+    assert_eq!(counts.created.load(Ordering::Relaxed), 0);
+    let renderer = factory
+        .create(48_000, &acacia_audio_core::AudioMemory::default())
+        .unwrap();
+    assert!(factory.in_use(2));
+    drop(renderer);
+    assert!(!factory.in_use(1));
 }
