@@ -1,3 +1,4 @@
+use super::support::{audio_world, hold_inspection_registry};
 use acacia_audio::{AudioInspection, AudioLiveEdit, AudioLiveEditResult, AudioState};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::StatusCode;
@@ -45,7 +46,8 @@ fn command(edit: &AudioLiveEdit) -> AudioLiveEditResult {
 
 #[test]
 fn inspection_ffi_reads_and_commands_match_world_resources() {
-    let (mut world, receiver) = super::support::audio_world();
+    let _registry = hold_inspection_registry();
+    let (mut world, receiver) = audio_world();
     world.insert_resource(acacia_audio::AudioInput::new());
     let processors = world
         .resource::<acacia_audio::AudioState>()
@@ -92,7 +94,8 @@ fn inspection_ffi_reads_and_commands_match_world_resources() {
 
 #[test]
 fn inspection_ffi_bounds_handle_retention_and_reuses_released_capacity() {
-    let (mut world, _) = super::support::audio_world();
+    let _registry = hold_inspection_registry();
+    let (mut world, _) = audio_world();
     enter_world(&mut world, |_| {
         let mut handles = Vec::new();
         for _ in 0..16 {

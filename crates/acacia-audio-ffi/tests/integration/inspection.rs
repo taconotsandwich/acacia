@@ -1,11 +1,9 @@
-use super::support::audio_world;
+use super::support::{audio_world, hold_inspection_registry};
 use acacia_audio::{AudioInspection, AudioState};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-
-static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Reads `handle`'s JSON into `bytes`, offering all of it.
 fn read(handle: u64, bytes: &mut [u8]) -> i32 {
@@ -15,7 +13,7 @@ fn read(handle: u64, bytes: &mut [u8]) -> i32 {
 
 #[test]
 fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
-    let _guard = TEST_LOCK.lock().unwrap();
+    let _registry = hold_inspection_registry();
     let (mut world, _receiver) = audio_world();
     world.insert_resource(acacia_audio::AudioInput::new());
     let processors = world
@@ -62,7 +60,7 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
 
 #[test]
 fn inspection_ffi_bounds_retained_snapshots_and_recovers_capacity_after_release() {
-    let _guard = TEST_LOCK.lock().unwrap();
+    let _registry = hold_inspection_registry();
     let (mut world, _) = audio_world();
     enter_world(&mut world, |_| {
         let mut handles = Vec::new();

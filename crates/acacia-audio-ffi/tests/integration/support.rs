@@ -8,7 +8,7 @@
 //! the config and the DSP clock.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acacia_audio::AudioCodec;
 use acacia_audio::{
@@ -28,6 +28,16 @@ use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::script_commands::{clear_commands, end_script_overlay, exit_deferred};
 use crossbeam_channel::Receiver;
+
+static INSPECTION_REGISTRY: Mutex<()> = Mutex::new(());
+
+/// Holds the inspection registry for one test. The registry that keeps
+/// captured inspection snapshots and live-edit results is one per process
+/// and bounded at 16 entries, so a test that retains any holds this guard
+/// while it does, and a test that fills the registry sees only its own.
+pub fn hold_inspection_registry() -> MutexGuard<'static, ()> {
+    INSPECTION_REGISTRY.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 pub struct MemoryHandle(pub u64);
 
