@@ -76,3 +76,19 @@ fn a_live_add_sends_the_kind_typed_to_the_game() {
         sent[0]
     );
 }
+
+/// While the page shows, the window's update reads the game onto it.
+#[test]
+fn the_window_update_reads_the_game_onto_the_page() {
+    use super::{PROCESSORS, processors_text, update};
+    use crate::editor::{Editor, with_panel_gui};
+
+    let game = Rc::new(Recorder::new());
+    let processors = processors_text(game.seen.snapshot.processors.as_ref());
+    let editor = Editor::new(|route, _| Err(format!("No route '{route}' in this editor"))).with_panel_window();
+    editor.inside(move || {
+        set_mix_source(game);
+        with_panel_gui(update).unwrap();
+    });
+    assert_eq!(editor.shown(PROCESSORS), Some(processors));
+}

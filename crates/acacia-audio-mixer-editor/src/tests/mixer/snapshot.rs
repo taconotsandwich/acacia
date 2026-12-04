@@ -252,3 +252,31 @@ fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends
     }
     assert!((level(&game) - 0.5).abs() < 1.0e-3);
 }
+
+/// The page's set button saves the volume typed for the bus typed, against
+/// the project's mixer.
+#[test]
+fn a_click_on_set_volume_saves_the_volume_typed() {
+    use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
+    use acacia_audio_session_editor::document::{DocumentSession, MIXER_SETTINGS_PATH};
+
+    use crate::editor::{Action, Assets, Editor, act_on, panel};
+
+    const PATH: &str = "assets/audio/duck.acaciadata";
+    let assets = Assets::default().with("duck", PATH, DOCUMENT);
+    let editor = Editor::over(&assets)
+        .with_file(MIXER_SETTINGS_PATH, MIXER)
+        .with_panel_window();
+    editor.inside(|| {
+        let mut document = DocumentSession::open_asset("duck", PATH).unwrap();
+        let actions = [
+            Action::typed("mixer-snapshot-bus", "Music"),
+            Action::typed("mixer-snapshot-volume", "-6"),
+            Action::clicked("mixer-snapshot-set-volume"),
+        ];
+        let mut panel = panel(SNAPSHOT_DATA_TYPE, "acacia-audio.mixer.snapshot");
+        act_on(&mut *panel, &mut document, &actions).unwrap();
+        assert_eq!(document.diagnostics(), []);
+    });
+    assert_eq!(read(&assets.text("duck")).bus_volumes, [("Music".to_string(), -6.0)]);
+}
