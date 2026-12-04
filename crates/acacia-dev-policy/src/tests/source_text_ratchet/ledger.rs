@@ -23,10 +23,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::full_feature_exposes_every_optional_command_family",
     ),
     (
-        "crates/acacia-dev-bundle/src/tests/dev_bundle/mod.rs",
-        "dev_bundle::tests::package_artifact_plan_is_split_from_command_runner",
-    ),
-    (
         "crates/acacia-editor/src/tests/project/assets_a.rs",
         "project::tests::player_build_spawns_the_resolved_cli_not_the_running_exe",
     ),

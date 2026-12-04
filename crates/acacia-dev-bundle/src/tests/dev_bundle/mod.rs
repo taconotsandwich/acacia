@@ -137,32 +137,6 @@ fn staged_and_intermediate_apps_sit_under_a_noindex_directory() {
 }
 
 #[test]
-fn package_artifact_plan_is_split_from_command_runner() {
-    let dev_bundle_src = include_str!("../../dev_bundle.rs");
-    let command_runner_src = dev_bundle_src
-        .split("#[cfg(test)]")
-        .next()
-        .expect("dev bundle source prefix");
-    let plan_src = include_str!("../../dev_bundle/plan.rs");
-
-    assert!(
-        command_runner_src.contains("mod plan;"),
-        "dev bundle command runner must register the focused plan module"
-    );
-    for token in [
-        "prepare_bundle_plan",
-        "managed_engine_package_defines",
-        "editor_cargo_features_for_packages",
-    ] {
-        assert!(plan_src.contains(token), "plan module must own `{token}`");
-    }
-    assert!(
-        !command_runner_src.contains("managed_engine_package_defines"),
-        "dev bundle command runner must not own managed define derivation"
-    );
-}
-
-#[test]
 fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     let root = acacia_dev_support::workspace_root().unwrap();
 
