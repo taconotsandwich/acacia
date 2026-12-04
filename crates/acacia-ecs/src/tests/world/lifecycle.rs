@@ -196,3 +196,23 @@ fn snapshot_skips_all_resources() {
 // ------------------------------------------------------------------
 // Multi-instance component tests
 // ------------------------------------------------------------------
+
+#[test]
+fn remove_resource_returns_ownership_and_keeps_other_resources() {
+    let mut world = World::new();
+    world.insert_resource(GameConfig {
+        difficulty: 7,
+        name: "custom".to_string(),
+    });
+    world.insert_resource(GpuDevice { _handle: 41 });
+
+    let removed = world.remove_resource::<GameConfig>().expect("stored configuration");
+    assert_eq!(removed.difficulty, 7);
+    assert_eq!(removed.name, "custom");
+    assert!(world.get_resource::<GameConfig>().is_none());
+    assert_eq!(world.remove_resource::<GameConfig>(), None);
+    assert_eq!(world.resource::<GpuDevice>()._handle, 41);
+
+    world.insert_resource(removed);
+    assert_eq!(world.resource::<GameConfig>().difficulty, 7);
+}

@@ -94,3 +94,28 @@ fn current_frame_publication_does_not_replay_or_change_buffered_delivery() {
     queue.swap();
     assert!(queue.read().is_empty());
 }
+
+#[test]
+fn reserve_provisions_additional_events_on_both_sides_of_a_swap() {
+    let mut queue = EventQueue::new();
+    queue.send(Damage(1));
+    queue.swap();
+    queue.send(Damage(2));
+    queue.reserve(16);
+
+    let (_, allocations) = acacia_benchmark_support::allocations_during(|| {
+        for value in 10..26 {
+            queue.send(Damage(value));
+        }
+        queue.swap();
+        for value in 30..46 {
+            queue.send(Damage(value));
+        }
+    });
+
+    assert_eq!(allocations, 0);
+    let expected: Vec<_> = core::iter::once(Damage(2)).chain((10..26).map(Damage)).collect();
+    assert_eq!(queue.read(), expected);
+    queue.swap();
+    assert_eq!(queue.read(), (30..46).map(Damage).collect::<Vec<_>>());
+}

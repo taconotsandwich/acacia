@@ -80,3 +80,17 @@ fn managed_constraint_prefix_can_be_rebuilt_without_stale_edges() {
 
     assert_eq!(world.resource::<Log>().entries, ["second", "first"]);
 }
+
+#[test]
+fn removing_an_absent_node_preserves_pending_system_initialization() {
+    for phase in [Phase::Update, Phase::LateUpdate] {
+        let mut schedule = Schedule::new();
+        schedule.add_system(Phase::Update, |mut counter: ResMut<Counter>| counter.value += 1);
+        assert!(!schedule.remove_node(phase, ScheduleNodeKey::new(19, 23)));
+
+        let mut world = World::new();
+        world.insert_resource(Counter { value: 0 });
+        schedule.run_once(&mut world);
+        assert_eq!(world.resource::<Counter>().value, 1);
+    }
+}
