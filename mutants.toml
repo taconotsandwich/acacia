@@ -23,6 +23,15 @@ exclude_globs = [
     "crates/acacia-dev-probe/**",
     "crates/acacia-dev-support/**",
     "crates/acacia-ltc-table/**",
+    # Benchmark loads drive a crate for a measurement; a test that catches
+    # their mutants judges the load, not the crate. Named by path where a
+    # `workload.rs` elsewhere is product code (dotnet_sdk's SDK workloads).
+    "crates/*/src/**/workloads/**",
+    "crates/*/src/**/workloads.rs",
+    "crates/*/src/**/*_workload.rs",
+    "crates/acacia-audio-io/src/output/workload.rs",
+    "crates/acacia-editor-host/src/session_thread/workload.rs",
+    "crates/acacia-editor-host/src/startup/workload.rs",
     "**/shaders/**",
     "**/tests/**",
 ]

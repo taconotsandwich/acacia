@@ -1,6 +1,5 @@
 use std::{
-    collections::BTreeMap,
-    fs,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     process::Command,
     time::{Duration, Instant},
@@ -10,17 +9,32 @@ use serde::Deserialize;
 
 use acacia_dev_support::process_helpers::exit_status_label;
 
+use super::features::{StepFeatures, step_features};
+
 #[derive(Debug, Deserialize)]
 struct Plan {
     steps: Vec<PlanStep>,
     left_out: Vec<LeftOutStep>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 struct PlanStep {
     id: String,
     #[serde(default)]
     env: BTreeMap<String, String>,
+    /// The step's cargo command; none for a step that runs a recipe.
+    #[serde(default)]
+    command: Option<Vec<String>>,
+    /// How run-steps runs the step's tests, such as `libtest`.
+    #[serde(default)]
+    kind: Option<String>,
+    /// The build the step shares with others: `<package>[<features>]` and
+    /// what else sets the build apart.
+    #[serde(default)]
+    group: Option<String>,
+    /// The `cargo test --no-run` that builds a recipe step's tests.
+    #[serde(default)]
+    list: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -28,20 +42,30 @@ struct LeftOutStep {
     id: String,
     #[serde(default)]
     missing_hosts: Vec<String>,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    group: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum PackageGate {
     In,
+    /// No breadth step: the package's own single-package test steps, by id.
+    Named(Vec<String>),
     LeftOut(Vec<String>),
     Missing,
 }
 
+/// The steps that test packages on this host: a package's breadth steps,
+/// or, for a package with none here or elsewhere, every single-package
+/// libtest step of it. Each maps its id to the package it tests.
 pub(super) struct Gate {
     host_tiers: Vec<String>,
     cross_tiers: Vec<String>,
-    steps: BTreeMap<String, PlanStep>,
-    left_out: BTreeMap<String, Vec<String>>,
+    steps: BTreeMap<String, (String, PlanStep)>,
+    /// The same steps this host cannot run, with the hosts they need.
+    left_out: BTreeMap<String, (String, Vec<String>)>,
 }
 
 impl Gate {
@@ -53,26 +77,34 @@ impl Gate {
     }
 
     fn from_plan(plan: Plan, host_tiers: Vec<String>, cross_tiers: Vec<String>) -> Self {
+        let breadth: BTreeSet<String> = plan
+            .steps
+            .iter()
+            .map(|step| step.id.as_str())
+            .chain(plan.left_out.iter().map(|step| step.id.as_str()))
+            .filter_map(breadth_package)
+            .map(str::to_owned)
+            .collect();
+        let tested = |id: &str, kind: Option<&str>, group: Option<&str>| match breadth_package(id) {
+            Some(package) => Some(package.to_owned()),
+            None => single_package(kind, group)
+                .filter(|package| !breadth.contains(*package))
+                .map(str::to_owned),
+        };
         let steps = plan
             .steps
             .into_iter()
             .filter_map(|step| {
-                if breadth_package(&step.id).is_some() {
-                    Some((step.id.clone(), step))
-                } else {
-                    None
-                }
+                let package = tested(&step.id, step.kind.as_deref(), step.group.as_deref())?;
+                Some((step.id.clone(), (package, step)))
             })
             .collect();
         let left_out = plan
             .left_out
             .into_iter()
             .filter_map(|step| {
-                if breadth_package(&step.id).is_some() {
-                    Some((step.id, step.missing_hosts))
-                } else {
-                    None
-                }
+                let package = tested(&step.id, step.kind.as_deref(), step.group.as_deref())?;
+                Some((step.id, (package, step.missing_hosts)))
             })
             .collect();
         Self {
@@ -84,13 +116,23 @@ impl Gate {
     }
 
     pub(super) fn package(&self, name: &str) -> PackageGate {
-        if self.steps.keys().any(|id| package_step(id, name)) {
-            return PackageGate::In;
+        let ids: Vec<String> = self
+            .steps
+            .iter()
+            .filter(|(_, (package, _))| package == name)
+            .map(|(id, _)| id.clone())
+            .collect();
+        if let Some(first) = ids.first() {
+            return if breadth_package(first).is_some() {
+                PackageGate::In
+            } else {
+                PackageGate::Named(ids)
+            };
         }
         let mut found = false;
         let mut hosts = Vec::new();
-        for (id, missing_hosts) in &self.left_out {
-            if package_step(id, name) {
+        for (package, missing_hosts) in self.left_out.values() {
+            if package == name {
                 found = true;
                 hosts.extend(missing_hosts.iter().cloned());
             }
@@ -104,11 +146,11 @@ impl Gate {
         }
     }
 
-    /// The breadth steps of `package` and each test package that run on this host, in id order.
+    /// The steps of `package` and each test package that run on this host, in id order.
     pub(super) fn package_steps(&self, package: &str, test_packages: &[String]) -> Vec<String> {
         let mut steps: Vec<String> = Vec::new();
         for name in std::iter::once(package).chain(test_packages.iter().map(String::as_str)) {
-            for id in self.steps.keys().filter(|id| package_step(id, name)) {
+            for (id, _) in self.steps.iter().filter(|(_, (tested, _))| tested == name) {
                 if !steps.contains(id) {
                     steps.push(id.clone());
                 }
@@ -117,11 +159,25 @@ impl Gate {
         steps
     }
 
+    /// What each step of `package` that runs on this host turns on: a
+    /// breadth step's command, or a recipe step's `cargo test --no-run`.
+    pub(super) fn step_features(&self, package: &str) -> Vec<StepFeatures> {
+        self.steps
+            .values()
+            .filter(|(tested, _)| tested == package)
+            .map(|(_, step)| step_features(step.command.as_deref().or(step.list.as_deref()).unwrap_or_default()))
+            .collect()
+    }
+
     pub(super) fn admit(&self, names: &[String]) -> Vec<String> {
         names
             .iter()
             .filter_map(|name| match self.package(name) {
                 PackageGate::In => Some(name.clone()),
+                PackageGate::Named(ids) => {
+                    println!("{}", named_line(name, &ids));
+                    Some(name.clone())
+                }
                 PackageGate::LeftOut(hosts) => {
                     println!(
                         "==> Not run on this host, left out: {name} (needs hosts: {})",
@@ -130,7 +186,7 @@ impl Gate {
                     None
                 }
                 PackageGate::Missing => {
-                    println!("==> No breadth verifier step, left out: {name}");
+                    println!("==> No breadth or single-package test step, left out: {name}");
                     None
                 }
             })
@@ -140,11 +196,15 @@ impl Gate {
     pub(super) fn require_package(&self, name: &str) -> Result<(), String> {
         match self.package(name) {
             PackageGate::In => Ok(()),
+            PackageGate::Named(ids) => {
+                println!("{}", named_line(name, &ids));
+                Ok(())
+            }
             PackageGate::LeftOut(hosts) => Err(format!(
                 "package {name} is left out on this host; it needs hosts: {}",
                 hosts_label(&hosts)
             )),
-            PackageGate::Missing => Err(format!("package {name} has no breadth verifier step")),
+            PackageGate::Missing => Err(format!("package {name} has no breadth or single-package test step")),
         }
     }
 
@@ -205,15 +265,6 @@ impl Gate {
     }
 }
 
-#[derive(Debug, Deserialize)]
-pub(super) struct MutationOutcomes {
-    pub(super) total_mutants: u64,
-    pub(super) missed: u64,
-    pub(super) caught: u64,
-    pub(super) timeout: u64,
-    pub(super) unviable: u64,
-}
-
 pub(super) fn package_output(root: &Path, package: &str, shard: Option<&str>) -> Result<PathBuf, String> {
     let mut output = root.join("target/mutants").join(package);
     if let Some(shard) = shard {
@@ -226,63 +277,16 @@ pub(super) fn timeout(baseline: Duration) -> u64 {
     baseline.as_secs().saturating_mul(5).max(120)
 }
 
-pub(super) fn read_outcomes(output: &Path) -> Result<(MutationOutcomes, PathBuf), String> {
-    let report = output.join("mutants.out");
-    let outcomes_path = report.join("outcomes.json");
-    let outcomes =
-        fs::read_to_string(&outcomes_path).map_err(|error| format!("read {}: {error}", outcomes_path.display()))?;
-    let outcomes =
-        serde_json::from_str(&outcomes).map_err(|error| format!("parse {}: {error}", outcomes_path.display()))?;
-    Ok((outcomes, report.join("missed.txt")))
-}
-
-pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path) -> Result<String, String> {
-    let score = score(outcomes)?;
-    Ok(format!(
-        "==> Mutation outcomes: {} caught, {} missed, {} timeout, {} unviable, score {score:.2}%; {}",
-        outcomes.caught,
-        outcomes.missed,
-        outcomes.timeout,
-        outcomes.unviable,
-        missed_path.display()
-    ))
-}
-
-pub(super) fn print_summary(output: &Path) -> Result<(), String> {
-    let (outcomes, missed_path) = read_outcomes(output)?;
-    println!("{}", summary_line(&outcomes, &missed_path)?);
-    Ok(())
-}
-
-pub(super) fn score(outcomes: &MutationOutcomes) -> Result<f64, String> {
-    if outcomes.total_mutants == 0 {
-        return Err(
-            "mutation report says zero mutants were tested; an empty scope means the gate is inert".to_string(),
-        );
-    }
-    let denominator = u128::from(outcomes.caught) + u128::from(outcomes.missed) + u128::from(outcomes.timeout);
-    if denominator == 0 {
-        return Err(
-            "mutation report has no caught, missed, or timed-out mutants; an empty score \
-             denominator means the gate is inert"
-                .to_string(),
-        );
-    }
-    Ok(outcomes.caught as f64 * 100.0 / denominator as f64)
-}
-
 fn plan(root: &Path, host_tiers: &[String], cross_tiers: &[String], steps: &[String]) -> Result<Plan, String> {
     let mut command = Command::new("just");
     command.current_dir(root).arg("plan").args(host_tiers);
     for tier in cross_tiers {
         command.args(["--skip-tier", tier]);
     }
-    if steps.is_empty() {
-        command.args(["--only", "breadth."]);
-    } else {
-        for step in steps {
-            command.args(["--step", step]);
-        }
+    // With no steps named, the whole plan of these tiers: a package without
+    // a breadth step is tested through its own steps, whatever their names.
+    for step in steps {
+        command.args(["--step", step]);
     }
     let output = command
         .arg("--json")
@@ -328,16 +332,36 @@ fn tiers(tiers: &str) -> Vec<String> {
     tiers.split_whitespace().map(str::to_owned).collect()
 }
 
-/// A package's breadth steps are `breadth.<package>` and its variant or explicit rows,
-/// `breadth.<package>.<label>`. Package names never contain a dot.
-fn package_step(id: &str, package: &str) -> bool {
-    breadth_package(id)
-        .and_then(|rest| rest.strip_prefix(package))
-        .is_some_and(|label| label.is_empty() || label.starts_with('.'))
+/// The package a breadth step tests: `breadth.<package>`, or a variant or
+/// explicit row, `breadth.<package>.<label>`. Package names never contain a
+/// dot.
+fn breadth_package(id: &str) -> Option<&str> {
+    let rest = id.strip_prefix("breadth.")?;
+    Some(rest.split_once('.').map_or(rest, |(package, _)| package))
 }
 
-fn breadth_package(id: &str) -> Option<&str> {
-    id.strip_prefix("breadth.")
+/// The one package a libtest step builds and tests on the host: its group
+/// is `<package>[<features>]`, set apart by nothing but its own target
+/// folder or `CARGO_INCREMENTAL=0`. A cross target, another profile or
+/// another variable makes it some other build.
+fn single_package<'a>(kind: Option<&str>, group: Option<&'a str>) -> Option<&'a str> {
+    if kind != Some("libtest") {
+        return None;
+    }
+    let (package, rest) = group?.split_once('[')?;
+    let (_, apart) = rest.split_once(']')?;
+    let own_folder = apart
+        .strip_prefix(" target-dir=")
+        .is_some_and(|folder| !folder.is_empty() && !folder.contains(' '));
+    let valid = !package.is_empty() && !package.contains([' ', '[', ']']);
+    (valid && (apart.is_empty() || apart == " CARGO_INCREMENTAL=0" || own_folder)).then_some(package)
+}
+
+fn named_line(name: &str, ids: &[String]) -> String {
+    format!(
+        "==> No breadth verifier step, tested through its own steps: {name} ({})",
+        ids.join(", ")
+    )
 }
 
 fn hosts_label(hosts: &[String]) -> String {

@@ -31,6 +31,12 @@ hold the detail; the index at the end says when to read each one.
     with the steps and tiers that cover the change.
   - Bare-metal runs use the host profile, with the machine's ratio from
     `local/check.env`.
+- Every change to Rust source runs `just prove mutants diff`, which
+  judges it by the tests of the crates that own the changed lines. Each
+  missed mutant gets a test in the crate that owns the mutated code. A
+  mutant no host test can catch goes in your report with why and its
+  category (equivalent, production or device); it enters
+  `.config/mutants-uncounted.tsv` only with the user's approval.
 - The shared local CI runs only when the user explicitly asks for a CI
   run.
 - Never hand-set jobs, CPUs, memory or disk. Never change a machine's
@@ -44,7 +50,8 @@ hold the detail; the index at the end says when to read each one.
   stays red and goes in your report.
 - No forwarding modules, glob re-exports or `#[allow(unused_imports)]`. A
   move rewrites every caller. Tests move with the code they test.
-- No relaxed asserts, retries or skipped tests.
+- No relaxed asserts, retries or skipped tests. No `#[mutants::skip]`,
+  and no mutation exclusion for code a test could judge.
 - No new CI steps. No docs unless asked, except `ARCHITECTURE.md`.
 - JavaScript tooling uses npm and node.
 

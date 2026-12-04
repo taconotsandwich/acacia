@@ -98,10 +98,12 @@ fn environment_merge_keeps_fixture_values_and_refuses_conflicts() {
             ("ACACIA_FIXTURE".to_string(), "/fixtures/worker".to_string()),
             ("CARGO_TARGET_DIR".to_string(), "/baseline/target".to_string()),
         ]),
+        ..PlanStep::default()
     };
     let same = PlanStep {
         id: "breadth.tests".to_string(),
         env: BTreeMap::from([("ACACIA_FIXTURE".to_string(), "/fixtures/worker".to_string())]),
+        ..PlanStep::default()
     };
     assert_eq!(
         merge_environment(&[first.clone(), same]).unwrap(),
@@ -110,10 +112,43 @@ fn environment_merge_keeps_fixture_values_and_refuses_conflicts() {
     let conflicting = PlanStep {
         id: "breadth.other-tests".to_string(),
         env: BTreeMap::from([("ACACIA_FIXTURE".to_string(), "/fixtures/other".to_string())]),
+        ..PlanStep::default()
     };
     let error = merge_environment(&[first, conflicting]).unwrap_err();
     assert!(error.contains("breadth.game"));
     assert!(error.contains("breadth.other-tests"));
+}
+
+#[test]
+fn a_package_is_built_with_what_each_of_its_breadth_steps_turns_on() {
+    let gate = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.audio.device", "command": ["cargo", "test", "-p", "audio"]},
+                    {"id": "breadth.audio.full", "command": ["cargo", "test", "-p", "audio", "--all-features"]},
+                    {"id": "breadth.audio-io", "command": ["cargo", "test", "-p", "audio-io", "--features", "wav"]},
+                    {"id": "breadth.recipe", "command": null}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    let steps = gate.step_features("audio");
+    assert_eq!(steps.len(), 2);
+    assert!(!steps[0].all && steps[1].all, "{steps:?}");
+    assert_eq!(gate.step_features("audio-io")[0].listed, ["wav"]);
+    assert!(gate.step_features("absent").is_empty());
+    // A step that runs a recipe has no cargo command: it builds the default
+    // features.
+    assert_eq!(
+        gate.step_features("recipe"),
+        [step_features(&[])],
+        "a recipe step keeps the defaults"
+    );
 }
 
 #[test]
@@ -135,18 +170,136 @@ fn mutation_timeout_is_at_least_two_minutes_and_five_baselines() {
     assert_eq!(timeout(Duration::from_secs(31)), 155);
 }
 
-#[test]
-fn summary_names_all_outcomes_and_missed_report() {
-    let outcomes = MutationOutcomes {
-        total_mutants: 10,
-        caught: 7,
-        missed: 1,
-        timeout: 2,
-        unviable: 3,
-    };
-    assert_eq!(
-        summary_line(&outcomes, Path::new("target/mutants/game/mutants.out/missed.txt")).unwrap(),
-        "==> Mutation outcomes: 7 caught, 1 missed, 2 timeout, 3 unviable, score 70.00%; \
-         target/mutants/game/mutants.out/missed.txt"
+/// The breadth steps of `variant_gate`, with or without named test steps
+/// for its packages and others.
+fn plan_with(named: &str) -> Gate {
+    let json = format!(
+        r#"{{
+            "steps": [
+                {{"id": "breadth.audio.device", "command": ["cargo", "test", "-p", "audio"]}},
+                {{"id": "breadth.audio.full", "command": ["cargo", "test", "-p", "audio", "--all-features"]}},
+                {{"id": "breadth.audio-io", "env": {{"IO": "1"}}}},
+                {{"id": "breadth.mixed.full"}}
+                {named}
+            ],
+            "left_out": [
+                {{"id": "breadth.mixed.apple", "missing_hosts": ["macos"]}},
+                {{"id": "breadth.devices.android", "missing_hosts": ["android"]}}
+            ]
+        }}"#
     );
+    Gate::from_plan(
+        parse_plan(json.as_bytes()).unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    )
+}
+
+const NAMED: &str = r#",
+    {"id": "fast.audio-tests", "kind": "libtest", "group": "audio[]"},
+    {"id": "fast.devices-tests", "kind": "libtest", "group": "devices[]"},
+    {"id": "fast.tree-tests", "kind": "libtest", "group": "tree[default]",
+     "list": ["cargo", "test", "--package", "tree", "--locked", "--no-run"]},
+    {"id": "editor.tree-io", "kind": "libtest", "group": "tree[io] target-dir=target/tree-io",
+     "list": ["cargo", "test", "--package", "tree", "--features", "io", "--no-run"]},
+    {"id": "player.tree-native", "kind": "libtest", "group": "tree[] CARGO_INCREMENTAL=0"},
+    {"id": "fast.tree-runner", "kind": "nextest", "group": "tree[]"},
+    {"id": "release.tree-build", "kind": "libtest", "group": "tree[] profile=release"},
+    {"id": "web.tree-tests", "kind": "libtest", "group": "tree[] target=wasm32-unknown-unknown"},
+    {"id": "fast.tree-docs", "kind": null, "group": "tree[]"},
+    {"id": "fast.pair-tests", "kind": "libtest", "group": "pair[] ANY=1"}"#;
+
+#[test]
+fn named_steps_leave_every_breadth_package_as_it_was() {
+    let breadth = plan_with("");
+    let widened = plan_with(NAMED);
+    for package in ["audio", "audio-io", "mixed", "devices", "absent"] {
+        assert_eq!(widened.package(package), breadth.package(package), "{package}");
+        assert_eq!(
+            widened.package_steps(package, &[]),
+            breadth.package_steps(package, &[]),
+            "{package}"
+        );
+        assert_eq!(
+            widened.step_features(package),
+            breadth.step_features(package),
+            "{package}"
+        );
+    }
+}
+
+#[test]
+fn a_package_without_a_breadth_step_is_tested_through_its_single_package_steps() {
+    let gate = plan_with(NAMED);
+    assert_eq!(
+        gate.package("tree"),
+        PackageGate::Named(vec![
+            "editor.tree-io".to_string(),
+            "fast.tree-tests".to_string(),
+            "player.tree-native".to_string(),
+        ])
+    );
+    assert_eq!(
+        gate.package_steps("tree", &[]),
+        ["editor.tree-io", "fast.tree-tests", "player.tree-native"]
+    );
+    let features = gate.step_features("tree");
+    assert_eq!(features.len(), 3);
+    assert_eq!(features[0].listed, ["io"]);
+    // A step with no cargo command builds the default features.
+    assert!(features.iter().all(|step| step.default && !step.all));
+    // Nextest, release, cross and recipe steps, and a group set apart by
+    // another variable, are other builds.
+    assert_eq!(gate.package("pair"), PackageGate::Missing);
+}
+
+#[test]
+fn a_package_whose_single_package_steps_need_other_hosts_is_left_out() {
+    let gate = plan_with(
+        r#",
+        {"id": "fast.solo-tests", "kind": "libtest", "group": "solo[]"}"#,
+    );
+    assert_eq!(
+        gate.package("solo"),
+        PackageGate::Named(vec!["fast.solo-tests".to_string()])
+    );
+    let gate = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [],
+                "left_out": [
+                    {"id": "gpu.solo-decode", "kind": "libtest", "group": "solo[]", "missing_hosts": ["linux-x86_64"]},
+                    {"id": "ui-mac.solo", "kind": "libtest", "group": "solo[] target=aarch64-apple-darwin",
+                     "missing_hosts": ["macos-aarch64"]}
+                ]
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    assert_eq!(
+        gate.package("solo"),
+        PackageGate::LeftOut(vec!["linux-x86_64".to_string()])
+    );
+}
+
+#[test]
+fn only_a_bare_or_own_folder_libtest_group_names_one_host_package() {
+    for (kind, group, package) in [
+        (Some("libtest"), Some("tree[default]"), Some("tree")),
+        (Some("libtest"), Some("tree[] target-dir=target/tree"), Some("tree")),
+        (Some("libtest"), Some("tree[] CARGO_INCREMENTAL=0"), Some("tree")),
+        (Some("libtest"), Some("tree[] target-dir="), None),
+        (Some("libtest"), Some("tree[] target-dir=a b"), None),
+        (Some("libtest"), Some("tree[] CARGO_INCREMENTAL=1"), None),
+        (Some("libtest"), Some("tree[] profile=release"), None),
+        (Some("libtest"), Some("tree"), None),
+        (Some("libtest"), Some("[a]"), None),
+        (Some("libtest"), None, None),
+        (Some("nextest"), Some("tree[]"), None),
+        (None, Some("tree[]"), None),
+    ] {
+        assert_eq!(single_package(kind, group), package, "{kind:?} {group:?}");
+    }
 }

@@ -53,7 +53,7 @@ run it.
 | A new or grown `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` or `.sh` file | source caps | acacia-check |
 | A public Rust, C# or C ABI name | the bindings check: the generated C# must match | acacia-check; acacia-api for the name |
 | A `.feature` file, step definition or scenario fixture | the feature contract, then the step of the scenario's environment | acacia-acceptance |
-| New or changed tests | mutants of the diff, to show they catch faults; each missed mutant is a test gap to report | acacia-prove |
+| Any Rust source change | `just prove mutants diff`, judged by the owning crates' own tests: each missed mutant gets a test in the crate that owns the mutated code, or goes under Exceptions with why no host test can catch it and its category | acacia-prove |
 | `unsafe` code in a crate Miri interprets (`PACKAGES` in `crates/acacia-dev-formal/src/miri.rs`) | miri | acacia-prove |
 | Code a Kani harness proves (`#[kani::proof]`) | kani | acacia-prove |
 | A hot path, or a claim that something got faster | a benchmark baseline at the base, then a compare at the change | acacia-bench |
@@ -64,6 +64,11 @@ run it.
 - The covering check passed. Your report names the platform and the
   run-steps summary line, and the run id of each CI run the user asked for.
 - Every row above that applies is clean, with zero warnings.
+- For a Rust change, your report's `Mutants:` line holds the diff run's
+  `==> Mutation outcomes:` line with 0 missed, or what it
+  printed instead (`No mutants in the changed lines.`, `No host-runnable
+  Rust source changes to test.`); each miss it could not close is under
+  Exceptions.
 - Nothing beyond the covering set and the rows that apply ran unless
   someone asked for it.
 

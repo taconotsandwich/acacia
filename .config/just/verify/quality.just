@@ -87,7 +87,7 @@ quality-engine-copyleft:
 quality-cargo-deny:
     just deps deny
 
-# ratcheted mutation-score floor for the pinned render scope
+# every counted mutant of the pinned render scope caught
 [private, group("quality")]
 [metadata("id=quality.mutation-score", "timeout=3600", "host=dev-only-host", "needs=cargo-mutants")]
 quality-mutation-score:

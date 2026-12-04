@@ -5,25 +5,37 @@ use std::{
     process::{Command, Output},
 };
 
+mod gate;
+mod ledger;
+mod memory;
+mod outcomes;
+
+const LEDGER: &str = ".config/mutants-uncounted.tsv";
+const SAMPLES: &str = ".config/mutants-samples.tsv";
+
 fn repository() -> tempfile::TempDir {
+    repository_of("mutation-diff-fixture")
+}
+
+/// A git repository of one package, `package`, whose library is
+/// `source file.rs`.
+fn repository_of(package: &str) -> tempfile::TempDir {
     let root = tempfile::Builder::new()
         .prefix("mutation workspace ")
         .tempdir()
         .unwrap();
     fs::write(
         root.path().join("Cargo.toml"),
-        concat!(
-            "[package]\n",
-            "name = 'mutation-diff-fixture'\n",
-            "version = '0.1.0'\n",
-            "edition = '2021'\n",
-            "[lib]\n",
-            "path = 'source file.rs'\n",
-            "[workspace]\n",
+        format!(
+            "[package]\nname = '{package}'\nversion = '0.1.0'\nedition = '2021'\n[lib]\npath = 'source file.rs'\n\
+             [workspace]\n"
         ),
     )
     .unwrap();
     fs::write(root.path().join("mutants.toml"), "gitignore = true\n").unwrap();
+    fs::create_dir(root.path().join(".config")).unwrap();
+    fs::write(root.path().join(LEDGER), "# package\tmutant\tcategory\treason\n").unwrap();
+    fs::write(root.path().join(SAMPLES), "# package\tshards\n").unwrap();
     fs::write(root.path().join("source file.rs"), "fn original() {}\n").unwrap();
     fs::write(root.path().join("unused.rs"), "pub fn unused() {}\n").unwrap();
     let output = Command::new(env!("CARGO"))
@@ -97,15 +109,38 @@ metadata|check|test) exec "$REAL_CARGO" "$@" --offline ;;
 mutants) shift ;;
 *) exit 90 ;;
 esac
+for arg in "$@"; do
+    if [ "$arg" = --list ]; then
+        printf '%s\n' "$@" > "$MUTATION_CALLER/list-args"
+        exec /bin/cat "$MUTATION_CALLER/listed.json"
+    fi
+done
 printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
 pwd -P > "$MUTATION_CALLER/source-path"
+printf '%s' "$CARGO_TARGET_DIR" > "$MUTATION_CALLER/target-dir"
+output=
 while [ "$#" -gt 0 ]; do
     if [ "$1" = --in-diff ]; then
         printf '%s' "$2" > "$MUTATION_CALLER/diff-path"
         /bin/cat "$2" > "$MUTATION_CALLER/received.diff"
     fi
+    if [ "$1" = --output ]; then
+        output=$2
+    fi
     shift
 done
+if [ -f "$MUTATION_CALLER/no-mutants" ]; then
+    exit 0
+fi
+if [ -f "$MUTATION_CALLER/outcomes.json" ]; then
+    /bin/mkdir -p "$output/mutants.out"
+    /bin/cp "$MUTATION_CALLER/outcomes.json" "$output/mutants.out/outcomes.json"
+    printf '%s\n' "$MUTATION_MISSED" > "$output/mutants.out/missed.txt"
+    if [ -f "$MUTATION_CALLER/exit-status" ]; then
+        exit "$(/bin/cat "$MUTATION_CALLER/exit-status")"
+    fi
+    exit 2
+fi
 exit 7
 "#,
     )
@@ -131,7 +166,18 @@ esac
 "#,
     )
     .unwrap();
-    for name in ["cargo", "cargo-mutants", "just"] {
+    fs::write(
+        bin.join("systemd-run"),
+        r#"#!/bin/sh
+printf '%s\n' "$@" > "$MUTATION_CALLER/scope-args"
+if [ -f "$MUTATION_CALLER/no-scope" ]; then
+    echo 'Failed to connect to bus: No medium found' >&2
+    exit 1
+fi
+"#,
+    )
+    .unwrap();
+    for name in ["cargo", "cargo-mutants", "just", "systemd-run"] {
         fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o755)).unwrap();
     }
     let mut paths = vec![bin];
@@ -143,10 +189,32 @@ esac
         .env("MUTATION_CALLER", root.canonicalize().unwrap())
         .env("MUTATION_PLAN", plan)
         .env("MUTATION_CHECK_STATUS", baseline_status.to_string())
+        .env("MUTATION_MISSED", ORIGINAL)
         .args(["mutants", "--host-tiers", "host", "--cross-tiers", "web"])
         .args(args)
         .output()
         .unwrap()
+}
+
+/// The arguments that start each test process in a capped systemd scope: on
+/// Linux, where the fake `systemd-run` makes one, for the host rustc names.
+fn scope_runner() -> Vec<String> {
+    if !cfg!(target_os = "linux") {
+        return Vec::new();
+    }
+    let version = Command::new("rustc").arg("-vV").output().unwrap();
+    let version = String::from_utf8(version.stdout).unwrap();
+    let host = version.lines().find_map(|line| line.strip_prefix("host: ")).unwrap();
+    vec![
+        "--cargo-test-arg=--config".to_string(),
+        format!(
+            concat!(
+                r#"--cargo-test-arg=target.{}.runner=["systemd-run","--user","--scope","--quiet","--collect","#,
+                r#""-p","MemoryMax=8G","-p","MemorySwapMax=0","--"]"#
+            ),
+            host
+        ),
+    ]
 }
 
 #[track_caller]
@@ -175,23 +243,27 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
     assert_failed_with("failing cargo mutants", &output, "cargo mutants failed");
     let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
     let diff_path = fs::read_to_string(root.path().join("diff-path")).unwrap();
-    let out = root.path().canonicalize().unwrap().join("target/mutants");
-    assert_eq!(
-        args.lines().collect::<Vec<_>>(),
-        [
-            "--in-place",
-            "--config",
-            "mutants.toml",
-            "--output",
-            out.to_str().unwrap(),
-            "--in-diff",
-            &diff_path,
-            "--package",
-            "mutation-diff-fixture",
-            "--exclude",
-            "unused.rs",
-        ]
-    );
+    let out = root
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("target/mutants/diff/mutation-diff-fixture");
+    let mut expected = vec![
+        "--in-place".to_string(),
+        "--config".to_string(),
+        "mutants.toml".to_string(),
+        "--output".to_string(),
+        out.to_str().unwrap().to_string(),
+        "--in-diff".to_string(),
+        diff_path.clone(),
+        "--package".to_string(),
+        "mutation-diff-fixture".to_string(),
+        "--no-default-features".to_string(),
+    ];
+    expected.extend(scope_runner());
+    expected.extend(["--exclude".to_string(), "unused.rs".to_string()]);
+    assert_eq!(args.lines().collect::<Vec<_>>(), expected);
+    assert!(String::from_utf8_lossy(&output.stdout).contains("==> Mutating mutation-diff-fixture"));
     assert!(String::from_utf8_lossy(&output.stdout).contains("==> Not compiled on this host, left out: unused.rs"));
     let copied = fs::read_to_string(root.path().join("source-path")).unwrap();
     assert_ne!(Path::new(copied.trim()), root.path());
@@ -199,6 +271,11 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
         !Path::new(copied.trim()).exists(),
         "mutation source survived command failure"
     );
+    // The host-file check built there before cargo-mutants started.
+    let target = fs::read_to_string(root.path().join("target-dir")).unwrap();
+    let build = root.path().canonicalize().unwrap().join("target/mutants/build");
+    assert_eq!(Path::new(&target), build);
+    assert!(!build.exists(), "mutation build survived command failure");
     let diff = fs::read_to_string(root.path().join("received.diff")).unwrap();
     assert!(diff.contains("source file.rs"));
     assert!(diff.contains("+fn changed() {}"));
@@ -210,157 +287,38 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
     );
 }
 
-#[test]
-fn host_compilation_excludes_the_other_platform_module_but_keeps_the_host_module() {
-    let root = repository();
-    let other_os = if cfg!(target_os = "windows") {
-        "macos"
-    } else {
-        "windows"
-    };
-    fs::write(
-        root.path().join("source file.rs"),
-        format!(
-            "#[cfg(target_os = \"{other_os}\")] mod other;\n\
-             #[cfg(not(target_os = \"{other_os}\"))] mod host;\n"
-        ),
-    )
-    .unwrap();
-    fs::write(root.path().join("other.rs"), "pub fn other() {}\n").unwrap();
-    fs::write(root.path().join("host.rs"), "pub fn host() {}\n").unwrap();
-    git(root.path(), &["add", "."]);
-    let output = fake_cargo_run(root.path(), &["sweep"]);
-    assert_failed_with("recorded host scope", &output, "cargo mutants failed");
-    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
-    let excluded: Vec<_> = args
-        .lines()
-        .collect::<Vec<_>>()
-        .windows(2)
-        .filter(|pair| pair[0] == "--exclude")
-        .map(|pair| pair[1])
+const ORIGINAL: &str = "source file.rs:1:15: replace original with ()";
+
+/// An `outcomes.json` of the fixture with `counts` (caught, missed, timeout,
+/// unviable) and each `(name, summary)` mutant, in `source file.rs`, in a
+/// function that starts on the mutant's line.
+fn report(counts: [u64; 4], mutants: &[(&str, &str)]) -> String {
+    let [caught, missed, timeout, unviable] = counts;
+    let outcomes: Vec<_> = mutants
+        .iter()
+        .map(|(name, summary)| {
+            let line: u32 = name.split(':').nth(1).unwrap().parse().unwrap();
+            let span = serde_json::json!({"start": {"line": line, "column": 1}, "end": {"line": line, "column": 17}});
+            serde_json::json!({
+                "scenario": {"Mutant": {
+                    "name": name,
+                    "package": "mutation-diff-fixture",
+                    "file": "source file.rs",
+                    "function": {"function_name": "original", "return_type": "", "span": span},
+                }},
+                "summary": summary,
+            })
+        })
         .collect();
-    assert_eq!(excluded, ["other.rs", "unused.rs"]);
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("==> Not compiled on this host, left out: other.rs"));
-    assert!(!stdout.contains("left out: host.rs"));
-}
-
-#[test]
-fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
-    let root = repository();
-    let output = fake_cargo_run(
-        root.path(),
-        &[
-            "package",
-            "mutation-diff-fixture",
-            "--test-package",
-            "mutation-diff-fixture",
-            "--shard",
-            "0/8",
-        ],
-    );
-    assert_failed_with("recorded package scope", &output, "cargo mutants failed");
-    let out = root
-        .path()
-        .canonicalize()
-        .unwrap()
-        .join("target/mutants/mutation-diff-fixture-0-of-8");
-    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
-    assert_eq!(
-        args.lines().collect::<Vec<_>>(),
-        [
-            "--in-place",
-            "--config",
-            "mutants.toml",
-            "--output",
-            out.to_str().unwrap(),
-            "--package",
-            "mutation-diff-fixture",
-            "--test-package",
-            "mutation-diff-fixture",
-            "--shard",
-            "0/8",
-            "--baseline",
-            "skip",
-            "--timeout",
-            "120",
-            "--exclude",
-            "unused.rs",
-        ]
-    );
-    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
-    assert_eq!(
-        baseline.lines().collect::<Vec<_>>(),
-        [
-            "check",
-            "host",
-            "--skip-tier",
-            "web",
-            "--step",
-            "breadth.mutation-diff-fixture",
-            "--log-dir",
-            out.join("baseline").to_str().unwrap(),
-        ]
-    );
-}
-
-#[test]
-fn variant_only_package_runs_its_variant_steps_as_the_baseline() {
-    let root = repository();
-    let plan = concat!(
-        r#"{"steps":[{"id":"breadth.mutation-diff-fixture.device","env":{}},"#,
-        r#"{"id":"breadth.mutation-diff-fixture.full","env":{}},"#,
-        r#"{"id":"breadth.mutation-diff-fixture-other","env":{}}],"left_out":[]}"#,
-    );
-    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
-    assert_failed_with("recorded variant package", &output, "cargo mutants failed");
-    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
-    let steps: Vec<_> = baseline
-        .lines()
-        .collect::<Vec<_>>()
-        .windows(2)
-        .filter(|pair| pair[0] == "--step")
-        .map(|pair| pair[1].to_string())
-        .collect();
-    assert_eq!(
-        steps,
-        [
-            "breadth.mutation-diff-fixture.device",
-            "breadth.mutation-diff-fixture.full"
-        ]
-    );
-}
-
-#[test]
-fn left_out_test_package_stops_before_baseline_or_cargo_mutants() {
-    let root = repository();
-    let plan = concat!(
-        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"#,
-        r#""left_out":[{"id":"breadth.helper","missing_hosts":["windows"]}]}"#,
-    );
-    let output = fake_cargo_run_with_plan(
-        root.path(),
-        &["package", "mutation-diff-fixture", "--test-package", "helper"],
-        plan,
-        0,
-    );
-    assert_failed_with("left-out test package", &output, "needs hosts: windows");
-    assert!(!root.path().join("check-args").exists());
-    assert!(!root.path().join("mutants-args").exists());
-}
-
-#[test]
-fn red_baseline_stops_before_cargo_mutants() {
-    let root = repository();
-    let output = fake_cargo_run_with_plan(
-        root.path(),
-        &["package", "mutation-diff-fixture"],
-        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#,
-        1,
-    );
-    assert_failed_with("red baseline", &output, "mutation baseline failed");
-    assert!(String::from_utf8_lossy(&output.stderr).contains("run-steps: 0 passed, 1 failed"));
-    assert!(!root.path().join("mutants-args").exists());
+    serde_json::json!({
+        "total_mutants": caught + missed + timeout + unviable,
+        "caught": caught,
+        "missed": missed,
+        "timeout": timeout,
+        "unviable": unviable,
+        "outcomes": outcomes,
+    })
+    .to_string()
 }
 
 #[test]

@@ -1,8 +1,8 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     ffi::OsStr,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, ExitStatus},
     time::Duration,
 };
 
@@ -11,13 +11,17 @@ use acacia_dev_support::{
     cargo_subcommand_command, process_helpers::exit_status_label, require_tool_in_path, workspace_root,
 };
 
+mod features;
 mod gate;
 mod host_files;
+mod ledger;
+mod memory;
+mod outcomes;
+mod probe;
+mod samples;
+mod scratch;
 
-// Committed whole-percent floor for the pinned mutation-testing scope. This is a
-// ratchet: raise it as the score rises, and never lower it. A run below the floor
-// means a mutation-score regression to fix, not a number to relax.
-const MUTATION_SCORE_FLOOR_PCT: u32 = 76;
+use scratch::Scratch;
 
 pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
     let args = acacia_dev_support::prepare_clap_args(
@@ -31,7 +35,7 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
         println!("Default: mutation-test changes against main, including uncommitted edits.");
         println!("  diff    Test changes since the merge base; --base defaults to main.");
         println!("  package Test one package; accepts --test-package <name> and --shard k/N.");
-        println!("  render  Test render configuration and enforce its mutation-score floor.");
+        println!("  render  Test render configuration; every counted mutant must be caught.");
         println!("  sweep   Run the full workspace sweep; manual/overnight only.");
         println!("  -h, --help  Show this help.");
         return Ok(());
@@ -52,11 +56,13 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
         return Err("a package name is only valid for mutants package".to_string());
     }
     let root = workspace_root()?;
+    let ledger = ledger::load(&root)?;
+    let samples = samples::load(&root)?;
     match options.scope {
-        MutationScope::Diff => run_diff(&root, options.base.as_deref().unwrap_or("main"), &options),
-        MutationScope::Package => run_package(&root, &options),
-        MutationScope::Render => run_render(&root, &options),
-        MutationScope::Sweep => run_sweep(&root, &options),
+        MutationScope::Diff => run_diff(&root, options.base.as_deref().unwrap_or("main"), &options, &ledger),
+        MutationScope::Package => run_package(&root, &options, &ledger, &samples),
+        MutationScope::Render => run_render(&root, &options, &ledger),
+        MutationScope::Sweep => run_sweep(&root, &options, &ledger),
     }
 }
 
@@ -93,7 +99,7 @@ fn require_mutants() -> Result<(), String> {
         .map_err(|_| format!("cargo-mutants {} is not installed; {INSTALL_HINT}", PINS.cargo_mutants))
 }
 
-fn run_diff(root: &Path, base: &str, options: &MutationOptions) -> Result<(), String> {
+fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
     let merge_base = Command::new("git")
         .current_dir(root)
         .args(["merge-base", "--", "HEAD", base])
@@ -145,144 +151,112 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions) -> Result<(), St
         println!("No Rust source changes to test.");
         return Ok(());
     }
-    let packages = scoped_packages(root, Some(&changed), options)?;
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    let packages = scoped_packages(root, &gate, Some(&changed))?;
     if packages.is_empty() {
         println!("No host-runnable Rust source changes to test.");
         return Ok(());
     }
-    let output = root.join("target/mutants");
-    run_scope(
+    run_each(
         root,
-        ScopeRun {
-            scope: &["--in-diff".as_ref(), diff.path().as_os_str()],
-            package_names: &packages,
-            output: &output,
-            test_packages: &[],
-            shard: None,
-            baseline: None,
-            environment: &BTreeMap::new(),
+        &gate,
+        ledger,
+        &packages,
+        &EachScope {
+            args: &["--in-diff".as_ref(), diff.path().as_os_str()],
+            output: root.join("target/mutants/diff"),
+            none: "==> No mutants in the changed lines.",
+            needs_one: false,
         },
     )
 }
 
-fn run_sweep(root: &Path, options: &MutationOptions) -> Result<(), String> {
-    let packages = scoped_packages(root, None, options)?;
+fn run_sweep(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    let packages = scoped_packages(root, &gate, None)?;
     if packages.is_empty() {
         println!("No host-runnable packages to test.");
         return Ok(());
     }
-    let output = root.join("target/mutants");
-    run_scope(
+    run_each(
         root,
-        ScopeRun {
-            scope: &[],
-            package_names: &packages,
-            output: &output,
-            test_packages: &[],
-            shard: None,
-            baseline: None,
-            environment: &BTreeMap::new(),
+        &gate,
+        ledger,
+        &packages,
+        &EachScope {
+            args: &[],
+            output: root.join("target/mutants/sweep"),
+            none: "==> No mutants in this package.",
+            needs_one: true,
         },
     )
 }
 
-fn run_package(root: &Path, options: &MutationOptions) -> Result<(), String> {
+fn run_package(
+    root: &Path,
+    options: &MutationOptions,
+    ledger: &[ledger::Entry],
+    samples: &[samples::Sample],
+) -> Result<(), String> {
     let package = options.package.as_deref().ok_or_else(package_usage)?;
-    let output = gate::package_output(root, package, options.shard.as_deref())?;
+    let shard = samples::shard(samples, &workspace_members(root)?, package, options.shard.as_deref())?;
+    if options.shard.is_none()
+        && let Some(shard) = &shard
+    {
+        println!("==> The sample of {package}: shard {shard}, from {}", samples::SAMPLES);
+    }
+    let output = gate::package_output(root, package, shard.as_deref())?;
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
     gate.require_package(package)?;
     for test_package in &options.test_package {
         gate.require_package(test_package)?;
     }
+    let packages = [package.to_string()];
+    let uncounted = uncounted_mutants(root, ledger, &packages)?;
     let step_ids = gate.package_steps(package, &options.test_package);
     let environment = gate.selected_environment(root, &step_ids)?;
+    let memory = memory::arguments(root)?;
     let baseline = gate.baseline(root, &step_ids, &output.join("baseline"))?;
-    let packages = [package.to_string()];
+    // cargo-mutants runs the test packages' tests in place of the package's
+    // own, so their cargo commands select only the test packages.
+    let selected = if options.test_package.is_empty() {
+        &packages[..]
+    } else {
+        &options.test_package[..]
+    };
+    let scratch = Scratch::prepare(root)?;
     run_scope(
-        root,
+        &scratch,
+        &gate,
         ScopeRun {
             scope: &[],
             package_names: &packages,
+            selected,
             output: &output,
             test_packages: &options.test_package,
-            shard: options.shard.as_deref(),
+            shard: shard.as_deref(),
             baseline: Some(baseline),
             environment: &environment,
+            memory: &memory,
+            uncounted: &uncounted,
+            none: None,
         },
     )
+    .map(|_| ())
 }
 
-fn run_render(root: &Path, options: &MutationOptions) -> Result<(), String> {
+fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
     gate.require_package("acacia-render")?;
+    let uncounted = uncounted_mutants(root, ledger, &["acacia-render".to_string()])?;
     let output = root.join("target/mutants");
     require_mutants()?;
-    run_mutants(root, &output)?;
-    gate::print_summary(&output)?;
-    enforce_mutation_score(&output)
-}
-
-fn scoped_packages(root: &Path, changed: Option<&[PathBuf]>, options: &MutationOptions) -> Result<Vec<String>, String> {
-    let metadata = host_files::metadata_at(root)?;
-    let packages = host_files::package_names(&metadata, changed);
-    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
-    Ok(gate.admit(&packages))
-}
-
-struct ScopeRun<'a> {
-    scope: &'a [&'a OsStr],
-    package_names: &'a [String],
-    output: &'a Path,
-    test_packages: &'a [String],
-    shard: Option<&'a str>,
-    baseline: Option<Duration>,
-    environment: &'a BTreeMap<String, String>,
-}
-
-fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
-    require_mutants()?;
+    let memory = memory::arguments(root)?;
+    let scratch = Scratch::prepare(root)?;
     let mut command = cargo_subcommand_command("mutants");
-    let snapshot = configure_mutants(&mut command, root, run.output)?;
-    command.envs(run.environment);
+    configure_mutants(&mut command, &scratch, &output)?;
     let metadata = host_files::metadata(&command)?;
-    let packages = host_files::named_packages(&metadata, run.package_names)?;
-    let excluded = host_files::exclude(&command, &packages)?;
-    command.args(run.scope);
-    for package in run.package_names {
-        command.arg("--package").arg(package);
-    }
-    for package in run.test_packages {
-        command.arg("--test-package").arg(package);
-    }
-    if let Some(shard) = run.shard {
-        command.arg("--shard").arg(shard);
-    }
-    if let Some(baseline) = run.baseline {
-        command.arg("--baseline").arg("skip");
-        command.arg("--timeout").arg(gate::timeout(baseline).to_string());
-    }
-    for path in excluded {
-        println!("==> Not compiled on this host, left out: {path}");
-        command.arg("--exclude").arg(path);
-    }
-    let status = command
-        .status()
-        .map_err(|err| format!("failed to start cargo: {err}"))?;
-    let completed = status.success() || status.code() == Some(2);
-    snapshot.finish(completed)?;
-    if completed {
-        gate::print_summary(run.output)?;
-    }
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("cargo mutants failed with {}", exit_status_label(status)))
-    }
-}
-
-fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
-    let mut command = cargo_subcommand_command("mutants");
-    let snapshot = configure_mutants(&mut command, root, output)?;
+    let render = host_files::named_packages(&metadata, &["acacia-render".to_string()])?;
     let status = command
         .args([
             "--package",
@@ -293,60 +267,277 @@ fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
             "crates/acacia-render/src/config/registry.rs",
             "--no-shuffle",
         ])
+        .args(&memory)
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
-    snapshot.finish(status.success() || status.code() == Some(2))?;
-    if status.success() || status.code() == Some(2) {
-        Ok(())
-    } else {
-        Err(format!(
-            "cargo-mutants mutation-score gate: cargo mutants failed with {}",
+    if !completed(status) {
+        return Err(format!(
+            "cargo-mutants render scope: cargo mutants failed with {}",
             exit_status_label(status)
-        ))
+        ));
     }
+    scratch.snapshot.require_lockfile()?;
+    let build = probe::Build {
+        template: &command,
+        packages: &render,
+        selected: &render,
+        features: &[],
+    };
+    judge(&output, &uncounted, &build)
 }
 
-fn configure_mutants(
-    command: &mut Command,
+fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) -> Result<Vec<String>, String> {
+    let metadata = host_files::metadata_at(root)?;
+    Ok(gate.admit(&host_files::package_names(&metadata, changed)))
+}
+
+fn workspace_members(root: &Path) -> Result<Vec<String>, String> {
+    Ok(host_files::package_names(&host_files::metadata_at(root)?, None))
+}
+
+/// The ledger's entries for `packages`, checked against the mutants they have
+/// before any long step runs.
+fn uncounted_mutants<'a>(
     root: &Path,
-    output: &Path,
-) -> Result<crate::cargo_hack::SourceSnapshot, String> {
-    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop();
-    snapshot.configure(command);
-    let target = command
-        .get_current_dir()
-        .expect("snapshot working directory")
-        .join("target");
-    command
-        .env("CARGO_TARGET_DIR", &target)
-        .env("CARGO_BUILD_BUILD_DIR", target.join("build"));
+    ledger: &'a [ledger::Entry],
+    packages: &[String],
+) -> Result<Vec<&'a ledger::Entry>, String> {
+    ledger::applicable(ledger, &workspace_members(root)?, packages, |packages| {
+        ledger::list(root, packages)
+    })
+}
+
+/// A run of several packages, `diff` or `sweep`.
+struct EachScope<'a> {
+    args: &'a [&'a OsStr],
+    /// Each package reports to its own folder in this one.
+    output: PathBuf,
+    /// Printed for a package whose scope holds no mutant.
+    none: &'static str,
+    /// Whether the run fails when no package's scope holds a mutant.
+    needs_one: bool,
+}
+
+/// Each of `packages` in a cargo-mutants run of its own, all in one
+/// scratch copy: cargo-mutants gives every cargo command it runs the same
+/// feature arguments, and each package is built with its own breadth
+/// steps' features. Every package runs; the run fails naming each that
+/// failed.
+fn run_each(
+    root: &Path,
+    gate: &gate::Gate,
+    ledger: &[ledger::Entry],
+    packages: &[String],
+    scope: &EachScope<'_>,
+) -> Result<(), String> {
+    let uncounted = uncounted_mutants(root, ledger, packages)?;
+    let memory = memory::arguments(root)?;
+    let scratch = Scratch::prepare(root)?;
+    let mut tested = false;
+    let mut failures = Vec::new();
+    for package in packages {
+        println!("==> Mutating {package}");
+        let names = std::slice::from_ref(package);
+        let uncounted: Vec<_> = uncounted
+            .iter()
+            .copied()
+            .filter(|entry| entry.package == *package)
+            .collect();
+        let run = ScopeRun {
+            scope: scope.args,
+            package_names: names,
+            selected: names,
+            output: &scope.output.join(package),
+            test_packages: &[],
+            shard: None,
+            baseline: None,
+            environment: &BTreeMap::new(),
+            memory: &memory,
+            uncounted: &uncounted,
+            none: Some(scope.none),
+        };
+        match run_scope(&scratch, gate, run) {
+            Ok(found) => tested |= found,
+            Err(error) => failures.push(format!("{package}: {error}")),
+        }
+    }
+    if !failures.is_empty() {
+        return Err(failures.join("\n"));
+    }
+    if scope.needs_one && !tested {
+        return Err(format!(
+            "cargo mutants found no mutants to test in {}; an empty scope means the gate is inert",
+            packages.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+struct ScopeRun<'a> {
+    scope: &'a [&'a OsStr],
+    package_names: &'a [String],
+    /// The packages cargo-mutants' test commands select: the test packages,
+    /// or else the mutated ones. They are built with their breadth steps'
+    /// features.
+    selected: &'a [String],
+    output: &'a Path,
+    test_packages: &'a [String],
+    shard: Option<&'a str>,
+    baseline: Option<Duration>,
+    environment: &'a BTreeMap<String, String>,
+    /// The cargo-mutants arguments that bound the test processes' memory.
+    memory: &'a [String],
+    /// The ledger's entries for the mutated packages: they run, and their
+    /// misses are not counted.
+    uncounted: &'a [&'a ledger::Entry],
+    /// What a scope that holds no mutant prints, and then passes. Without
+    /// it, a scope that finds none tests nothing, and fails.
+    none: Option<&'static str>,
+}
+
+/// One cargo-mutants run in `scratch`; true when it found mutants to test.
+fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<bool, String> {
+    require_mutants()?;
+    let mut command = cargo_subcommand_command("mutants");
+    configure_mutants(&mut command, scratch, run.output)?;
+    command.envs(run.environment);
+    let metadata = host_files::metadata(&command)?;
+    let packages = host_files::named_packages(&metadata, run.package_names)?;
+    let selected = host_files::named_packages(&metadata, run.selected)?;
+    let mut enabled = BTreeSet::new();
+    for package in &selected {
+        let declared = package.features.keys().map(String::as_str).collect();
+        enabled.extend(features::enabled(
+            package.name.as_str(),
+            &declared,
+            &gate.step_features(package.name.as_str()),
+        ));
+    }
+    let features = features::arguments(&enabled);
+    let excluded = host_files::exclude(&command, &packages, &selected, &features)?;
+    command.args(run.scope);
+    for package in run.package_names {
+        command.arg("--package").arg(package);
+    }
+    for package in run.test_packages {
+        command.arg("--test-package").arg(package);
+    }
+    command.args(&features);
+    if let Some(shard) = run.shard {
+        // Shard k of N takes every Nth mutant, so any one shard samples the
+        // whole package instead of one run of its files.
+        command.arg("--shard").arg(shard).args(["--sharding", "round-robin"]);
+    }
+    if let Some(baseline) = run.baseline {
+        command.arg("--baseline").arg("skip");
+        command.arg("--timeout").arg(gate::timeout(baseline).to_string());
+    }
+    command.args(run.memory);
+    for path in excluded {
+        println!("==> Not compiled on this host, left out: {path}");
+        command.arg("--exclude").arg(path);
+    }
+    let status = command
+        .status()
+        .map_err(|err| format!("failed to start cargo: {err}"))?;
+    if !completed(status) {
+        return Err(format!("cargo mutants failed with {}", exit_status_label(status)));
+    }
+    scratch.snapshot.require_lockfile()?;
+    // cargo-mutants writes no report when it finds nothing to test.
+    if status.success() && !run.output.join("mutants.out/outcomes.json").is_file() {
+        if let Some(none) = run.none {
+            println!("{none}");
+            return Ok(false);
+        }
+        return Err(format!(
+            "cargo mutants found no mutants to test in {}; an empty scope means the gate is inert",
+            run.package_names.join(", ")
+        ));
+    }
+    let build = probe::Build {
+        template: &command,
+        packages: &packages,
+        selected: &selected,
+        features: &features,
+    };
+    judge(run.output, run.uncounted, &build).map(|()| true)
+}
+
+/// Leaves the ledgered mutants, and the missed ones `build` never compiles,
+/// out of the run's report and prints its outcomes. The run passes only
+/// when its tests caught every counted mutant and none of the ledgered
+/// ones.
+fn judge(output: &Path, uncounted: &[&ledger::Entry], build: &probe::Build<'_>) -> Result<(), String> {
+    let (mut outcomes, missed_path) = outcomes::read_outcomes(output)?;
+    let told_apart = ledger::score_out(&mut outcomes, uncounted)?;
+    let missed = outcomes::counted_misses(&outcomes);
+    if !missed.is_empty() {
+        let not_compiled = probe::not_compiled(build, &missed)?;
+        for name in &not_compiled {
+            println!("==> Not compiled by the run's build, not counted: {name}");
+        }
+        outcomes.missed = outcomes
+            .missed
+            .checked_sub(not_compiled.len() as u64)
+            .ok_or("the mutation report lists more missed mutants than it counts")?;
+        outcomes.not_compiled = not_compiled;
+    }
+    for entry in uncounted {
+        if outcomes.uncounted.iter().any(|(name, _)| *name == entry.mutant) {
+            println!("==> Uncounted, {} ({}): {}", entry.category, entry.reason, entry.mutant);
+        }
+    }
+    println!("{}", outcomes::summary_line(&outcomes, &missed_path)?);
+    if !told_apart.is_empty() {
+        return Err(format!(
+            "tests caught mutants {} leaves uncounted; each entry is wrong or stale:\n{}",
+            ledger::LEDGER,
+            told_apart.join("\n")
+        ));
+    }
+    // A timed-out mutant counts as caught; only a missed one fails the run.
+    if outcomes.missed > 0 {
+        return Err(format!(
+            "no test noticed {} of the mutants:\n  {}",
+            outcomes.missed,
+            outcomes::survivors(&outcomes).join("\n  ")
+        ));
+    }
+    Ok(())
+}
+
+/// Whether cargo-mutants tested every mutant and wrote its report: it exits
+/// 0 when every mutant was caught or unviable, 2 when one was missed, and 3
+/// when one timed out, missed ones or not. Any other status is a failure of
+/// the run itself, such as a red baseline (4). The report, not the status,
+/// says whether the run passes.
+fn completed(status: ExitStatus) -> bool {
+    status.success() || matches!(status.code(), Some(2 | 3))
+}
+
+/// `command` runs cargo-mutants in `scratch` and reports to `output`.
+fn configure_mutants(command: &mut Command, scratch: &Scratch, output: &Path) -> Result<(), String> {
+    scratch.configure(command);
     command
         .args(["--in-place", "--config", "mutants.toml", "--output"])
         .arg(output);
-    Ok(snapshot)
+    retire_report(output)
 }
 
-fn enforce_mutation_score(output: &Path) -> Result<(), String> {
-    let (outcomes, missed_path) = gate::read_outcomes(output)?;
-    let score_pct = gate::score(&outcomes)?;
-    let denominator = u128::from(outcomes.caught) + u128::from(outcomes.missed) + u128::from(outcomes.timeout);
-    let below_floor = u128::from(outcomes.caught) * 100 < u128::from(MUTATION_SCORE_FLOOR_PCT) * denominator;
-    if below_floor {
-        let missed =
-            std::fs::read_to_string(&missed_path).map_err(|err| format!("read {}: {err}", missed_path.display()))?;
-        return Err(format!(
-            "mutation score {score_pct:.2}% is below the committed floor of \
-             {MUTATION_SCORE_FLOOR_PCT}%; fix the mutation-testing regression instead of lowering \
-             the floor\n\nSurviving mutants:\n{}",
-            missed.trim()
-        ));
+/// Move the last run's report aside, as cargo-mutants does when it writes a
+/// new one: a run that finds nothing to test writes none, and must not be
+/// read as the last run's.
+fn retire_report(output: &Path) -> Result<(), String> {
+    let report = output.join("mutants.out");
+    if !report.exists() {
+        return Ok(());
     }
-    println!(
-        "==> Mutation score floor OK: {} caught, {} missed, {} unviable, {} total; \
-         score {score_pct:.2}% >= floor {MUTATION_SCORE_FLOOR_PCT}%",
-        outcomes.caught, outcomes.missed, outcomes.unviable, outcomes.total_mutants
-    );
-    Ok(())
+    let old = output.join("mutants.out.old");
+    if old.exists() {
+        std::fs::remove_dir_all(&old).map_err(|err| format!("remove {}: {err}", old.display()))?;
+    }
+    std::fs::rename(&report, &old).map_err(|err| format!("move {} aside: {err}", report.display()))
 }
 
 fn package_usage() -> String {

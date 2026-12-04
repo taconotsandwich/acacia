@@ -78,68 +78,164 @@ just prove mutants sweep
 
 | Scope | Mutates | Output |
 |---|---|---|
-| `diff` (default) | the Rust lines changed since the merge base with `--base` (default `main`), uncommitted edits included, in the packages that own them | `target/mutants` |
-| `package <name>` | one package; `--test-package` adds a package whose tests also run, `--shard k/N` takes one of N parts | `target/mutants/<name>`, or `target/mutants/<name>-<k>-of-<N>` |
-| `render` | `crates/acacia-render/src/config/merge.rs` and `config/registry.rs`, against a score floor | `target/mutants` |
-| `sweep` | every workspace member; manual or overnight only | `target/mutants` |
+| `diff` (default) | the Rust lines changed since the merge base with `--base` (default `main`), uncommitted edits included, in the packages that own them | `target/mutants/diff/<package>` |
+| `package <name>` | one package; `--test-package` names the packages whose tests run in place of its own (name the package too to keep its tests), `--shard k/N` takes every Nth mutant from the kth (round-robin), so one shard samples the whole package | `target/mutants/<name>`, or `target/mutants/<name>-<k>-of-<N>` |
+| `render` | `crates/acacia-render/src/config/merge.rs` and `config/registry.rs` | `target/mutants` |
+| `sweep` | every workspace member; manual or overnight only | `target/mutants/sweep/<package>` |
+
+`diff` and `sweep` run cargo-mutants once per package, each printing
+`==> Mutating <package>` and its own outcomes; the run fails naming every
+package that failed.
 
 `--base` is only for `diff`; a package name, `--test-package` and
 `--shard` are only for `package`.
 
+`.config/mutants-samples.tsv` holds the sample a package is held on, one
+row each: the package and a shard count N, sorted by package. Without
+`--shard`, `package <name>` runs round-robin shard 0/N of its row and
+prints `==> The sample of <name>: shard 0/N, from
+.config/mutants-samples.tsv`; a package with no row runs whole. Every
+run refuses a malformed row, and a `package` run a row for no workspace
+package, before anything else.
+
+`diff` runs only the tests of the packages that own the changed lines,
+never their dependents', on purpose: a crate's own tests judge its code.
+A mutant caught only by a dependent's tests is a test to move or write
+in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
+
 ### What a run does
 
 1. **Package gate.** One `just plan <host-tiers> --skip-tier <each cross
-   tier> --only breadth. --json`. A package's breadth steps are
-   `breadth.<name>` and its variant and explicit rows,
-   `breadth.<name>.<label>`; a package with variant rows has no plain
-   step. It is in when any of its breadth steps is planned on this host.
-   Otherwise:
+   tier> --json`. A package's breadth steps are `breadth.<name>` and its
+   variant and explicit rows, `breadth.<name>.<label>`; a package with
+   variant rows has no plain step. A package with no breadth step, here
+   or for another host (the named-step packages), is tested through its
+   own steps instead: every `libtest` step whose plan `group` is exactly
+   `<name>[<features>]`, or that followed by ` target-dir=...` or
+   ` CARGO_INCREMENTAL=0`. Nextest, recipe, release, cross-target and
+   other-variable steps are other builds. It is in when one of its steps
+   is planned on this host, and a named-step package prints
+   `==> No breadth verifier step, tested through its own steps: <name>
+   (<step ids>)`. Otherwise:
    - `==> Not run on this host, left out: <name> (needs hosts: ...)`, or
-   - `==> No breadth verifier step, left out: <name>`.
+   - `==> No breadth or single-package test step, left out: <name>`.
 
    `diff` and `sweep` drop those packages. `package` and `render` stop
    instead, naming the hosts, and so does a left-out test package.
-2. **Snapshot.** The source is copied to a disposable snapshot with its
-   own target, and cargo-mutants runs there with `--in-place --config
-   mutants.toml --output <output>`.
-3. **Host files**, every scope but `render`, which mutates its two fixed
-   files. A `cargo check --locked --all-targets` of the scoped
-   packages in the snapshot lists every source file this host compiles.
-   Each other `.rs` file under those packages is excluded and printed:
+2. **Ledger**, every scope. `.config/mutants-uncounted.tsv` holds the
+   mutants the score leaves uncounted, one per line: package, the exact
+   name `cargo mutants --list` prints, a category and why, each approved
+   by the user. The category is `equivalent` (no output can differ),
+   `production` (a test can catch it only after a production change: a
+   clock it cannot inject, an editor host, a guard no dependency reaches,
+   a known bug) or `device` (only GPU or audio-device tests reach it).
+   Before the baseline, the run refuses a malformed entry, an unknown
+   category, an entry for no workspace package, and an entry of a
+   package it mutates that names none of its mutants (the code moved:
+   update the line and column). Ledgered mutants run like any other, so
+   the ledger never shifts a shard. A missed one is left out of the score
+   and prints `==> Uncounted, <category> (<reason>): <mutant>`; one the
+   tests catch or time out on fails the run, naming the entry as wrong or
+   stale. There is no `#[mutants::skip]`.
+3. **Snapshot.** The tracked source is copied to a disposable snapshot
+   in `TMPDIR`, and cargo-mutants runs there with `--in-place
+   --config mutants.toml --output <output>`, with the same pinned
+   `local/` tools on PATH as `just check`. Only tracked files are
+   copied: stage a new file before a run. The run builds in
+   `target/mutants/build` of the checkout, on disk: empty when it starts
+   and removed when it ends, so no build of mutated code outlives it.
+4. **Features**, every scope but `render`. A package is built as its
+   steps from the gate build it: cargo-mutants gets `--no-default-features
+   --features <package>/<feature>,...` with every feature one of the
+   steps of the packages whose tests run (the test packages, else the
+   mutated one) turns on, `--all-features` as all they declare. A named
+   step's features come from its `cargo test --no-run`; one without it
+   builds the defaults.
+5. **Host files**, every scope but `render`, which mutates its two fixed
+   files. A `cargo check --locked --all-targets` in the snapshot of the
+   packages whose tests run, with those features, lists every source file
+   of the mutated packages this host compiles. Each other `.rs` file
+   under them is excluded and printed:
    `==> Not compiled on this host, left out: <path>`. A `#[cfg]` item
    inside a compiled file is still mutated.
-4. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
-   --step <breadth step>... --log-dir <output>/baseline` runs every
-   breadth step of the package and of each test package planned on this
+6. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
+   --step <step>... --log-dir <output>/baseline` runs every step from
+   the gate of the package and of each test package planned on this
    host, with their producers, timed. A red baseline stops the run.
    cargo-mutants then gets those steps' environment from the plan (not
    `CARGO_TARGET_DIR`), `--baseline skip` and `--timeout` of five times
    the baseline, at least 120 s. The other scopes use cargo-mutants' own
    baseline and `mutants.toml`'s timeout (multiplier 5, at least 120 s).
+7. **Memory cap**, every scope, probed once before any baseline. On
+   Linux, each test process cargo-mutants starts (its own baseline and
+   every mutant) runs in a transient systemd user scope with
+   `MemoryMax=8G` and `MemorySwapMax=0`, so a mutant that allocates
+   without end kills only its own test, which then fails. The scope is a
+   cargo target runner for the host triple, `systemd-run --user --scope
+   --quiet --collect -p MemoryMax=8G -p MemorySwapMax=0 --`, given as
+   `--cargo-test-arg=--config ...`: only the `cargo test` that runs the
+   tests sees it, so builds and sccache keys don't change. The run prints
+   `==> Each test process runs in a systemd user scope: ...`. When no
+   scope can be made (`systemd-run --user --scope ... -- true` fails):
+   - with a finite `/sys/fs/cgroup/memory.max`, as in a CI container,
+     the run goes on and prints `==> No systemd user scope for test
+     processes; this run is bounded by its cgroup's memory limit, <n> MiB`;
+   - otherwise it stops before the baseline: it never runs unbounded.
+
+   cargo gives the runner to rustdoc too (`--test-runtool`), so doctests
+   run capped, all in one process. macOS and Windows have no cap, and the
+   `package` baseline runs through `just check`, outside it.
+8. **Probe build**, every scope, after cargo-mutants and only when a
+   counted mutant was missed. In the snapshot, each such mutant's function
+   gets a probe, `#[acacia_mutation_probe_<n>]`, an attribute no crate
+   defines, where cargo-mutants' `outcomes.json` says its item starts.
+   Then one `cargo check --locked --all-targets --keep-going` of the
+   packages whose tests run, with their features, and the files are
+   restored. rustc reports a probe only where its `#[cfg]` keeps the
+   function: a reported probe leaves the mutant missed, and a silent one
+   leaves it out as never compiled, printing `==> Not compiled by the
+   run's build, not counted: <mutant>`. The run fails on any other error,
+   on a mutant cargo-mutants names no function for, and on silent probes
+   when a package's library failed and cargo checked none of its
+   binaries. A `#[cfg]` inside a compiled function is still counted.
 
 `mutants.toml` never mutates generated bindings, bindgen, the derive and
-macro crates, the bench and dev tools, the LTC table, shaders, or `tests/`
-directories, nor `Debug` formatting.
+macro crates, the bench and dev tools, the LTC table, shaders, benchmark
+workloads (`src/` `workloads` folders, `workloads.rs`, `*_workload.rs`
+and three `workload.rs` modules it names), or `tests/` directories, nor
+`Debug` formatting. `testing` modules are mutated.
 
 ### Reading outcomes
 
 Every scope ends with:
 
 ```
-==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, score <x>%; <output>/mutants.out/missed.txt
+==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> not compiled, <n> uncounted (<n> equivalent, <n> production, <n> device), score <x>%; <output>/mutants.out/missed.txt
 ```
 
-- The score is caught over caught plus missed plus timeout. Unviable
-  mutants (they don't build) don't count. A run with no mutants, or none
-  that built, is an error.
-- **Missed:** no test noticed that change. `missed.txt` lists each with
-  its file, line and replacement.
-- **Timeout:** the tests ran over the timeout; it counts against the
-  score.
+- The score is caught plus timeout over caught plus missed plus timeout:
+  a timed-out mutant counts as caught. Unviable mutants (they don't
+  build), missed ones the run's build never compiles (`not compiled`)
+  and missed ledgered ones (`uncounted`) don't count. A run with no
+  mutants, or none that built, was ledgered or went uncompiled, is an
+  error, except in a `diff`, where a package whose
+  changed lines hold no mutant (tests, comments, left-out files) prints
+  `==> No mutants in the changed lines.` and passes, and in a `sweep`,
+  where a package with none prints `==> No mutants in this package.` and
+  the sweep fails only when no package has one. A run moves the last
+  report aside to `mutants.out.old` first, so it never reads it as its
+  own.
+- **Missed:** no test noticed that change, the run's build compiles it,
+  and the mutant is not in the ledger. The failing run names each;
+  `missed.txt` lists every missed mutant, not compiled and ledgered ones
+  too, with its file, line and replacement.
+- **Timeout:** the tests ran over the timeout. It counts as caught: a
+  mutant that makes code loop forever can only time out, and a hung test
+  fails its suite. The outcomes line still names the count.
 - `<output>/mutants.out/` also holds cargo-mutants' `outcomes.json`,
   `mutants.json` and a log per mutant.
-- In `diff`, `package` and `sweep`, a missed mutant fails the run: the
-  summary still prints (cargo-mutants exits 2), then the run fails.
-- `render` fails only below its floor, 76 %, and then lists the surviving
-  mutants. Above it, it prints `==> Mutation score floor OK: ...`. The
-  floor is a ratchet: raise it as the score rises, never lower it.
+- Every scope, `render` too, passes only when its tests catch every
+  counted mutant: a missed one fails the run, and a timed-out one does
+  not. The summary always prints (cargo-mutants exits 2 for a miss, 3 for
+  a timeout, missed ones or not); the report, not the exit status,
+  decides.

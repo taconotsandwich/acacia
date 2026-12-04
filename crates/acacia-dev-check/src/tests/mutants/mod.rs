@@ -53,11 +53,23 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     );
     let lock = fs::read(root.join("Cargo.lock")).unwrap();
 
+    // A build left by an earlier run never reaches this one's tests.
+    let build = root.canonicalize().unwrap().join("target/mutants/build");
+    fs::create_dir_all(&build).unwrap();
+    fs::write(build.join("stale"), "").unwrap();
     let mut command = cargo_subcommand_command("mutants");
-    let snapshot = configure_mutants(&mut command, root, &root.join("target/mutants")).unwrap();
+    let scratch = Scratch::prepare(root).unwrap();
+    assert!(!build.exists(), "an earlier mutation build survived into a new run");
+    configure_mutants(&mut command, &scratch, &root.join("target/mutants")).unwrap();
     let copied = command.get_current_dir().unwrap().to_path_buf();
     assert_ne!(copied.canonicalize().unwrap(), root.canonicalize().unwrap());
     assert!(!copied.join(".git").exists());
+    // The copy may sit in memory; the build goes to the checkout's target.
+    let target = command
+        .get_envs()
+        .find(|(name, _)| *name == "CARGO_TARGET_DIR")
+        .and_then(|(_, value)| value);
+    assert_eq!(target, Some(build.as_os_str()));
     command.args(["--package", "snapshot-mutants", "--file", "src/lib.rs", "--no-shuffle"]);
     let output = command.output().unwrap();
     assert!(
@@ -66,8 +78,11 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    snapshot.finish(true).unwrap();
+    assert!(build.join("debug").is_dir(), "the run built elsewhere");
+    scratch.snapshot.require_lockfile().unwrap();
+    drop(scratch);
     assert!(!copied.exists());
+    assert!(!build.exists(), "the mutation build survived its run");
     assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), source);
     assert_eq!(fs::read(root.join("Cargo.lock")).unwrap(), lock);
     let outcomes: serde_json::Value =
@@ -75,22 +90,31 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     assert_eq!(outcomes["caught"], 1);
     assert_eq!(outcomes["total_mutants"], 1);
 
-    // An aborted mutation command must discard its changed source as well.
+    // An aborted mutation command must discard its changed source and its
+    // partial build as well.
     let aborted;
     {
         let mut command = cargo_subcommand_command("mutants");
-        let _snapshot = configure_mutants(&mut command, root, &root.join("target/mutants")).unwrap();
+        let scratch = Scratch::prepare(root).unwrap();
+        configure_mutants(&mut command, &scratch, &root.join("target/mutants")).unwrap();
         aborted = command.get_current_dir().unwrap().to_path_buf();
         fs::write(aborted.join("src/lib.rs"), "pub fn answer() -> bool { false }").unwrap();
+        fs::create_dir_all(build.join("debug")).unwrap();
     }
     assert!(!aborted.exists());
+    assert!(!build.exists(), "an aborted run's mutation build survived");
     assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), source);
 
     // An ordinary check of the next copy must use original code even though
-    // its restored source mtimes precede the last mutant's compilation.
-    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output).unwrap();
+    // its restored source mtimes precede the last mutant's compilation. A
+    // feature check keeps its copy, keyed by the checkout's path; this
+    // temporary checkout's goes with the test.
+    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)
+        .unwrap()
+        .discard_on_drop();
     let mut baseline = Command::new("cargo");
     snapshot.configure(&mut baseline);
+    let checked = baseline.get_current_dir().unwrap().to_path_buf();
     let output = baseline
         .args(["test", "--lib", "--locked", "--offline"])
         .output()
@@ -102,4 +126,5 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
         String::from_utf8_lossy(&output.stderr)
     );
     snapshot.finish(true).unwrap();
+    assert!(!checked.exists(), "the test's source copy outlived it");
 }

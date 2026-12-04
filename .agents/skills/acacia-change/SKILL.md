@@ -69,6 +69,17 @@ A refactor leaves no trace of the old layout:
 
 - Never relax an assert, add a retry, widen a tolerance, skip or ignore a
   test to make a check pass.
+- A crate's own tests judge its code. A missed mutant from
+  `just prove mutants diff` gets a test in the crate that owns the
+  mutated code, through that crate's API: never a test in a dependent,
+  never an exclusion in `mutants.toml`, never `#[mutants::skip]`.
+- A mutant no host test can catch goes under Exceptions in your report,
+  with why and its category: `equivalent` (both behave the same for every
+  input a caller can give), `production` (a test can catch it only after
+  a production change: a clock it cannot inject, an editor host, a guard
+  no dependency reaches, a known bug) or `device` (only GPU or audio
+  device tests reach it). It enters `.config/mutants-uncounted.tsv` only
+  once the user approves that entry.
 - Editor checks assert state (revisions, document contents, selection),
   not pixels. Comparing two captures of the editor UI breaks on every
   layout change. Play-vs-player parity tests are the exception: they compare
@@ -246,6 +257,7 @@ Hand this back when the work is done or blocked:
 Branch: <branch> (base <commit>)
 Changed: <one line per change>
 Runs: <platform and run-steps summary, or CI run id if the user asked> <tiers> --only <filters>: <outcome>
+Mutants: <the diff run's outcomes line, or what it printed instead> | no Rust change
 Red: <step id>: <regression|flake|environment|upstream>: <evidence path>
 Exceptions: none | <rule>: <why>: <who approved>
 Model: <provider>/<model>
