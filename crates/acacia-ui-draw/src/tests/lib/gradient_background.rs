@@ -172,3 +172,89 @@ fn a_pixel_stop_is_resolved_against_the_box_it_paints() {
         "a wider box puts the band somewhere else"
     );
 }
+
+/// The stop offsets `gradient` samples, as fractions of its colour line.
+fn gradient_stop_offsets(world: &World, gradient: &acacia_ui_paint::UiGradientDrawInstance) -> Vec<f32> {
+    let list = world.resource::<UiDrawList>();
+    let start = gradient.stop_start as usize;
+    list.gradient_stops[start..start + gradient.stop_count as usize]
+        .iter()
+        .map(|stop| stop.offset)
+        .collect()
+}
+
+/// The centre a radial or conic gradient was painted around.
+fn gradient_center(gradient: &acacia_ui_paint::UiGradientDrawInstance) -> [f32; 2] {
+    match gradient.geometry {
+        acacia_ui_paint::GradientGeometry::Radial { center, .. }
+        | acacia_ui_paint::GradientGeometry::Conic { center, .. } => center,
+        acacia_ui_paint::GradientGeometry::Linear { .. } => panic!("a linear gradient has no centre"),
+    }
+}
+
+fn assert_centre(actual: [f32; 2], expected: [f32; 2]) {
+    assert!(
+        (actual[0] - expected[0]).abs() < 1e-4 && (actual[1] - expected[1]).abs() < 1e-4,
+        "expected {expected:?}, got {actual:?}"
+    );
+}
+
+/// A gradient placed in the padding box is extended out to the border box it
+/// is clipped to wherever the box sits on the canvas: the quad covers the
+/// clip, and its stops move so each colour stays where the padding box put it.
+#[test]
+fn a_gradient_is_extended_to_its_clip_wherever_the_box_sits() {
+    let doc = clipped_doc(
+        "border-box",
+        "margin: 30px 0 0 20px; background-image: linear-gradient(to bottom, rgb(255, 0, 0), rgb(0, 0, 255));",
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_gradients(&world);
+    assert_eq!(painted.len(), 1, "one gradient: {painted:?}");
+    assert_eq!(painted[0].position, [20.0, 30.0], "the quad is the border box");
+    assert_eq!(painted[0].size, [100.0, 60.0]);
+    // The padding box runs from 10px to 50px down the 60px border box.
+    let offsets = gradient_stop_offsets(&world, &painted[0]);
+    for expected in [1.0 / 6.0, 5.0 / 6.0] {
+        assert!(
+            offsets.iter().any(|offset| (offset - expected).abs() < 1e-4),
+            "a stop at {expected}: {offsets:?}"
+        );
+    }
+}
+
+/// A circle centred a quarter of the way into the padding box is still
+/// centred there once its quad is extended to the border box.
+#[test]
+fn a_radial_gradient_keeps_its_centre_when_extended_to_its_clip() {
+    let doc = clipped_doc(
+        "border-box",
+        "background-image: radial-gradient(circle at 25% 25%, rgb(255, 0, 0), rgb(0, 0, 255));",
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_gradients(&world);
+    assert_eq!(painted.len(), 1, "one gradient: {painted:?}");
+    assert_eq!(painted[0].size, [100.0, 60.0], "the quad is the border box");
+    // A quarter into the 80 by 40 padding box at (10, 10) is (30, 20).
+    assert_centre(gradient_center(&painted[0]), [0.3, 20.0 / 60.0]);
+}
+
+/// A centre written from the right and bottom edges sits that far in from
+/// them.
+#[test]
+fn a_centre_written_from_the_far_edges_is_measured_back_from_them() {
+    let conic = "conic-gradient(at right 10px bottom 10px, rgb(255, 0, 0), rgb(0, 0, 255))";
+    let doc = panels_doc(&format!(
+        r#"<div style="width: 100px; background-image: {conic};"></div>"#
+    ));
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_gradients(&world);
+    assert_eq!(painted.len(), 1, "one gradient: {painted:?}");
+    assert_centre(gradient_center(&painted[0]), [0.9, 0.75]);
+}

@@ -219,3 +219,92 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         "while the box's own clip must not cut the ring outside it: {ring_clip:?}"
     );
 }
+
+/// The marks of a dotted outline walk the whole ring at one even step and ink
+/// every other one. Round the 40x20 box the ring's middle is 42 by 22 at
+/// (9, 9): 128 pixels, 64 steps of 2px, so 32 marks, the first half a step in
+/// and the rest four pixels apart, on all four sides.
+#[test]
+fn a_dotted_outline_s_marks_walk_the_whole_ring() {
+    let world = painted_outline("outline: 2px dotted red;");
+    let rects = painted_rects(&world);
+    assert_eq!(rects.len(), 32, "every other step of 64: {rects:?}");
+
+    let top = marks_along_the_top("outline: 2px dotted red;");
+    assert_eq!(top.len(), 11, "{top:?}");
+    for (index, x) in top.iter().enumerate() {
+        let expected = 9.0 + 4.0 * index as f32;
+        assert!(
+            (x - expected).abs() < 1e-3,
+            "mark {index} at {x}, not {expected}: {top:?}"
+        );
+    }
+    for rect in &rects {
+        let [x, y] = rect.position;
+        assert!(
+            x >= 8.0 - 1e-3 && y >= 8.0 - 1e-3 && x + 2.0 <= 52.0 + 1e-3 && y + 2.0 <= 32.0 + 1e-3,
+            "a mark off the ring: {rect:?}"
+        );
+    }
+    let on = |side: fn(&acacia_ui_paint::UiRectInstance) -> bool| rects.iter().any(side);
+    assert!(on(|rect| rect.position[0] == 50.0), "marks down the right side");
+    assert!(on(|rect| rect.position[1] == 30.0), "marks along the bottom");
+    assert!(on(|rect| rect.position[0] == 8.0), "marks up the left side");
+}
+
+/// Round a rounded box the marks bend with the corners: every mark stands on
+/// the middle of the ring, and each is no further from the one before it
+/// than the two steps walked between them.
+#[test]
+fn a_dotted_outline_bends_its_marks_round_rounded_corners() {
+    let world = painted_outline("border-radius: 6px; outline: 2px dotted red;");
+    let centres: Vec<[f32; 2]> = painted_rects(&world)
+        .iter()
+        .map(|rect| [rect.position[0] + 1.0, rect.position[1] + 1.0])
+        .collect();
+    // The ring's middle is the 42 by 22 box at (9, 9) with 7px corners: the
+    // 8px outer radius less half the stroke.
+    let (centre, half, radius) = ([30.0f32, 20.0f32], [21.0f32, 11.0f32], 7.0f32);
+    let distance_from_middle = |[x, y]: [f32; 2]| {
+        let q = [
+            (x - centre[0]).abs() - (half[0] - radius),
+            (y - centre[1]).abs() - (half[1] - radius),
+        ];
+        q[0].max(0.0).hypot(q[1].max(0.0)) + q[0].max(q[1]).min(0.0) - radius
+    };
+    for mark in &centres {
+        assert!(
+            distance_from_middle(*mark).abs() < 1e-3,
+            "a mark off the ring's middle: {mark:?}"
+        );
+    }
+    let length = 2.0 * (42.0 - 14.0) + 2.0 * (22.0 - 14.0) + 2.0 * std::f32::consts::PI * radius;
+    let step = length / (length / 2.0).round();
+    for pair in centres.windows(2) {
+        let gap = (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+        assert!(
+            gap <= 2.0 * step + 1e-3,
+            "marks {pair:?} are {gap} apart, more than two steps of {step}"
+        );
+    }
+}
+
+/// An outline is drawn at the opacity the compositor carries for its box,
+/// down to none at all.
+#[test]
+fn an_outline_fades_with_the_opacity_the_compositor_carries() {
+    let html = concat!(
+        "<style>",
+        "html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }",
+        "#b { position: absolute; left: 10px; top: 10px; width: 40px; height: 20px;",
+        " outline: 2px solid #00ff00; }",
+        "</style>",
+        "<div id=\"b\"></div>"
+    );
+    for carried in [0.5, 0.0] {
+        let (world, _) = layered_canvas(html, &[("#b", carried)]);
+        let rects = painted_rects(&world);
+        assert_eq!(rects.len(), 1, "one ring: {rects:?}");
+        assert_eq!(rects[0].color, [0.0, 1.0, 0.0, carried], "carrying {carried}");
+    }
+}

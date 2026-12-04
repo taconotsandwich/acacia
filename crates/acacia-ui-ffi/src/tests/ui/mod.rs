@@ -4,6 +4,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 
 mod mount;
+mod render_texture;
 mod screen_flow;
 mod text_renderer;
 
@@ -164,6 +165,131 @@ fn canvas_add_get_round_trips_constant_physical_size() {
         assert_eq!(status, StatusCode::Ok);
         let out = canvas_of(FfiEntity::from(canvas_entity)).expect("the canvas reads back");
         assert_eq!(out.scale_mode, 2);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn canvas_add_get_round_trips_every_setting() {
+    let mut world = setup();
+    enter_world(&mut world, |scope| {
+        let canvas_entity = scope.with_mut(|world| world.spawn());
+        let data = FfiUiCanvas {
+            document_id: [8; 16],
+            scale_mode: 1,
+            sort_layer: 3,
+            sort_order: -2,
+            reference_resolution_x: 1280.0,
+            reference_resolution_y: 720.0,
+            screen_match_mode: 2,
+            match_width_or_height: 0.25,
+            pixels_per_unit: 50.0,
+            world_size_x: 2.0,
+            world_size_y: 3.0,
+            depth_test: 0,
+            face_camera: 1,
+            ..default_ffi_canvas()
+        };
+        let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
+        assert_eq!(status, StatusCode::Ok);
+
+        scope.with_mut(|world| {
+            let canvas = world
+                .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
+                .expect("the canvas is added");
+            assert_eq!(canvas.scale_mode, acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize);
+            assert_eq!(canvas.screen_match_mode, acacia_ui_mount::CanvasScreenMatchMode::Shrink);
+            assert!(!canvas.depth_test);
+            assert!(canvas.face_camera);
+        });
+        let out = canvas_of(FfiEntity::from(canvas_entity)).expect("the canvas reads back");
+        assert_eq!(out.document_id, [8; 16]);
+        assert_eq!(out.scale_mode, 1);
+        assert_eq!((out.sort_layer, out.sort_order), (3, -2));
+        assert_eq!(
+            (out.reference_resolution_x, out.reference_resolution_y),
+            (1280.0, 720.0)
+        );
+        assert_eq!(out.screen_match_mode, 2);
+        assert_eq!(out.match_width_or_height, 0.25);
+        assert_eq!(out.pixels_per_unit, 50.0);
+        assert_eq!((out.world_size_x, out.world_size_y), (2.0, 3.0));
+        assert_eq!((out.depth_test, out.face_camera), (0, 1));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn canvas_add_refuses_each_world_setting_out_of_range() {
+    let mut world = setup();
+    enter_world(&mut world, |scope| {
+        let canvas_entity = FfiEntity::from(scope.with_mut(|world| world.spawn()));
+        let resolution = "reference_resolution must be finite and greater than zero";
+        let matching = "match_width_or_height must be finite and between 0 and 1";
+        let density = "pixels_per_unit must be finite and greater than zero";
+        let size = "world_size must be finite and greater than zero";
+        type Flaw = fn(&mut FfiUiCanvas);
+        let flaws: [(Flaw, &str); 9] = [
+            (|data| data.reference_resolution_x = f32::NAN, resolution),
+            (|data| data.reference_resolution_y = f32::INFINITY, resolution),
+            (|data| data.reference_resolution_y = 0.0, resolution),
+            (|data| data.match_width_or_height = 1.5, matching),
+            (|data| data.match_width_or_height = -0.5, matching),
+            (|data| data.match_width_or_height = f32::NAN, matching),
+            (|data| data.pixels_per_unit = 0.0, density),
+            (|data| data.world_size_x = f32::NAN, size),
+            (|data| data.world_size_y = -1.0, size),
+        ];
+        for (flaw, error) in flaws {
+            let mut data = default_ffi_canvas();
+            flaw(&mut data);
+            assert_eq!(
+                acacia_ui_canvas_add(canvas_entity, Some(&data)),
+                StatusCode::InvalidArgument,
+                "{error}"
+            );
+            assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), error);
+        }
+        assert_eq!(
+            canvas_of(canvas_entity).err(),
+            Some(StatusCode::ComponentNotFound),
+            "a refused canvas is not added"
+        );
+
+        let edge = FfiUiCanvas {
+            match_width_or_height: 1.0,
+            ..default_ffi_canvas()
+        };
+        assert_eq!(acacia_ui_canvas_add(canvas_entity, Some(&edge)), StatusCode::Ok);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn canvas_add_names_why_a_world_placement_is_refused() {
+    let mut world = setup();
+    enter_world(&mut world, |scope| {
+        let canvas_entity = FfiEntity::from(scope.with_mut(|world| world.spawn()));
+        let bare = scope.with_mut(|world| world.spawn());
+        let gone = scope.with_mut(|world| world.spawn());
+        scope.with_mut(|world| assert!(world.despawn(gone)));
+
+        for (placement, error) in [
+            (gone, "world placement entity is not alive"),
+            (bare, "world placement entity has no transform in an enabled dimension"),
+        ] {
+            let data = FfiUiCanvas {
+                render_mode: render_mode_to_u8(acacia_ui_mount::RenderMode::WorldSpace),
+                world_placement: FfiEntity::from(placement).0,
+                ..default_ffi_canvas()
+            };
+            assert_eq!(
+                acacia_ui_canvas_add(canvas_entity, Some(&data)),
+                StatusCode::InvalidArgument,
+                "{error}"
+            );
+            assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), error);
+        }
     })
     .expect("no world is bound");
 }

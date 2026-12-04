@@ -180,3 +180,22 @@ fn curves_and_open_subpaths_fill_and_nothing_fills_for_nothing() {
     let huge = fill_path("M 0 0 L 1e99 0 L 0 1 Z", UiFillRule::NonZero, [0.0; 2], [1.0; 4]);
     assert!(huge.is_err());
 }
+
+/// A subpath that draws its last edge back to where it started before closing
+/// is the same polygon as one that closes there, so the corner it started at
+/// is softened round like every other.
+#[test]
+fn a_subpath_that_returns_to_its_start_fills_like_one_that_closes_there() {
+    let returning = fill_path("M 0 0 H 40 V 20 H 0 L 0 0 Z", UiFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    let closing = fill_path("M 0 0 H 40 V 20 H 0 Z", UiFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    // A quarter pixel off the start corner, a third of the way round it.
+    let (sin, cos) = 30f32.to_radians().sin_cos();
+    assert_coverage(&returning, [-0.25 * sin, -0.25 * cos], 0.25);
+    for point in [[-0.25, 10.0], [20.0, -0.25], [-0.2, -0.1], [20.0, 10.0]] {
+        assert_eq!(
+            fill_coverage(&returning, point),
+            fill_coverage(&closing, point),
+            "{point:?}"
+        );
+    }
+}
