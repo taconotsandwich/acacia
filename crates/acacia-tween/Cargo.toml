@@ -4,6 +4,12 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# The material and UI target tests path-include fixtures from
+# acacia-rendering3d-ffi and acacia-ui-ffi that name these crates;
+# cargo-machete reads only this crate's folder.
+[package.metadata.cargo-machete]
+ignored = ["acacia-shader", "acacia-ui-compiler"]
+
 [features]
 default = []
 measurement = []

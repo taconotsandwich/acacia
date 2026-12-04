@@ -7,6 +7,8 @@
 //! world's queryable surfaces sit behind the `runtime` feature; their
 //! scripting API lives in acacia-water-ffi.
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "runtime")]
 pub mod buoyancy;
 pub mod cascade;

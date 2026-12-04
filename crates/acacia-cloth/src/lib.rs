@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(all(test, feature = "runtime"))]
 #[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;

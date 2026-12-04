@@ -57,7 +57,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-launcher`, `acacia-launcher-ui`, `acacia-runtime` (features
   `application`, `scripting-rs`, `acacia-ui`, `wgpu-alternative`),
-  `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-window` with
+  `acacia-app`, `acacia-ecs`, `acacia-window` with
   `editor-native-dialogs`, `rfd`, `tracing`.
 
 ## Testing

@@ -82,7 +82,7 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-ecs`, `acacia-events`, `acacia-node`, `acacia-loader`,
   `acacia-render`, `acacia-window`, `acacia-inspection`,
   `acacia-binary`, `acacia-api-desc`, `acacia-core`; `cssparser`,
-  `taffy`, `uuid`.
+  `uuid`.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or
   `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in
   `dependency_contract`).

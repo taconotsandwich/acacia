@@ -139,7 +139,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             }
         }
         if suffix == "LINUX" {
-            for purpose in ["C_INCLUDE_PATH", "LIBCLANG_PATH", "CLANG_RESOURCE_DIR"] {
+            for purpose in ["C_INCLUDE_PATH", "LIBCLANG_PATH", "CLANG_RESOURCE_DIR", "ANDROID_HOME"] {
                 let key = format!("ACACIA_LOCAL_{purpose}_{suffix}");
                 assert!(defaults.contains_key(&key), ".env is missing {key}");
             }
@@ -163,12 +163,13 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                 let tool = parts.next().unwrap();
                 let version = parts.next().expect("tool/version/");
                 let relative = parts.next().expect("tool/version/");
-                // Chrome for Testing has no Linux ARM64 archive. Its shared
-                // Linux entry still names the right pin, but stays unfetched.
+                // Chrome for Testing and the Android NDK have no Linux ARM64
+                // archive. Their shared Linux entries still name the right
+                // pins, but stay unfetched.
                 let fallback;
                 let call = if let Some(call) = installed.get(tool) {
                     call
-                } else if host == "linux-arm64" && tool == "chrome-for-testing" {
+                } else if host == "linux-arm64" && matches!(tool, "chrome-for-testing" | "android-ndk") {
                     fallback = install_call("linux-x64", tool).unwrap();
                     &fallback
                 } else {
@@ -210,6 +211,15 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                     assert_eq!(tool, "libclang");
                     let major = version.split('.').next().unwrap();
                     assert_eq!(relative, format!("lib/clang/{major}"), "{key}: resource folder drift");
+                } else if key.starts_with("ACACIA_LOCAL_ANDROID_HOME_") {
+                    // The SDK root the Android build finds its NDK in.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "android-ndk");
+                    assert!(relative.is_empty(), "{key}");
+                    assert!(
+                        call.executable.starts_with(&format!("ndk/{version}/")),
+                        "{key}: NDK folder drift"
+                    );
                 } else {
                     panic!("unknown local tool variable: {key}");
                 }
@@ -226,7 +236,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
         for tool in installed
             .keys()
             .copied()
-            .filter(|tool| !matches!(*tool, "chrome-for-testing" | "valgrind" | "libclang"))
+            .filter(|tool| !matches!(*tool, "chrome-for-testing" | "valgrind" | "libclang" | "android-ndk"))
         {
             assert!(on_path.contains(tool), ".env PATH must expose {tool} on {host}");
         }

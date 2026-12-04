@@ -39,6 +39,8 @@
 //!     the generated collider children cover every solid cell and miss every
 //!     empty cell, plus a runtime-edit triggering regeneration.
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "render")]
 pub mod atlas_upload;
 #[cfg(feature = "render")]

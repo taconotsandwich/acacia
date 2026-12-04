@@ -50,7 +50,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 
 - `acacia-editor-protocol` always; `acacia-editor-host`, `acacia-tilemap`,
   `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-gpu`,
-  `acacia-loader`, `acacia-render`, `acacia-render2d` and `glam` with
+  `acacia-loader`, `acacia-render2d` and `glam` with
   `world-view`.
 - Dependents: `acacia-editor-app` (`world-view`), `acacia-acceptance`.
 

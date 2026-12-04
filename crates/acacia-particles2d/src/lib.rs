@@ -1,6 +1,6 @@
 //! 2D particle components, simulation and rendering registration.
 
-#![deny(unsafe_code)]
+#![forbid(unsafe_code)]
 
 mod components;
 mod culling;

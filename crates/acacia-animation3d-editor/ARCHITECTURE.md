@@ -87,8 +87,8 @@ Package: `acacia-animation3d`. Zone: tooling.
   `acacia-editor`, `acacia-asset`, `acacia-import`, `acacia-loader`,
   `acacia-graph-editor`, `acacia-graph`, `acacia-animation2d`,
   `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-ui` and
-  the `acacia-ui-script`, `acacia-ui-style`, `acacia-ui-mount`,
-  `acacia-ui-api`, `acacia-ui-controls` crates.
+  the `acacia-ui-script`, `acacia-ui-mount`, `acacia-ui-api`,
+  `acacia-ui-controls` crates.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
   `acacia-play-child`, `acacia-acceptance`, each calling `register` from
   its package editor list.

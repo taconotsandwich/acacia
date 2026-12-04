@@ -74,8 +74,6 @@ acacia-input = ["acacia-core"]
 acacia-animation3d = [
     "acacia-core",
     "dep:acacia-animation3d-import",
-    "dep:acacia-animation3d",
-    "acacia-animation3d/authoring",
     "acacia-gltf?/animation",
     "acacia-fbx?/animation",
     "acacia-graph-import?/animation3d",
@@ -89,14 +87,11 @@ acacia-ui = [
     "acacia-input",
     "acacia-window",
     "dep:acacia-ui-import",
-    "dep:acacia-ui-core",
     "acacia-rendering-import?/ui",
 ]
 acacia-graph = [
     "acacia-ui",
     "dep:acacia-graph-import",
-    "dep:acacia-graph",
-    "dep:acacia-graph-view",
 ]
 acacia-video = [
     "acacia-ui",
@@ -160,7 +155,6 @@ acacia-post = ["acacia-rendering"]
 acacia-rendering = [
     "acacia-core",
     "dep:acacia-rendering-import",
-    "dep:acacia-shader",
     "acacia-graph-import?/rendering",
 ]
 acacia-rendering2d = [
@@ -177,9 +171,6 @@ acacia-lighting2d = ["acacia-rendering2d"]
 acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain3d-import",
-    "dep:acacia-terrain",
-    "dep:image",
-    "acacia-terrain/source",
 ]
 acacia-tweening = ["acacia-core"]
 acacia-networking = ["acacia-core"]
@@ -208,12 +199,8 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-import = { path = "../acacia-graph-import", optional = true }
-acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-rendering-import = { path = "../acacia-rendering-import", optional = true }
-acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
-acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
 acacia-audio-import = { path = "../acacia-audio-import", optional = true }
 acacia-rendering3d-import = { path = "../acacia-rendering3d-import", optional = true }
@@ -222,37 +209,25 @@ acacia-fs = { path = "../acacia-fs", features = ["watch"] }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
-acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Hosts the .NET runtime that runs managed `[AssetImporter]` classes.
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-video-import = { path = "../acacia-video-import", optional = true }
-acacia-ui-core = { path = "../acacia-ui-core", features = [
-    "authoring",
-], optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
-acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # Importers emit CPU asset data only. Rendering is selected by runtime
 # packages, not by the offline import pipeline.
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }
 acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }
 acacia-tilemap3d-import = { path = "../acacia-tilemap3d-import", optional = true }
-# default = [] on acacia-terrain; the `acacia-terrain3d` feature above
-# (generated from packages.toml) explicitly enables `runtime` only —
-# terrain tile import and settings use only CPU-side
-# types (e.g. `HeightmapFormat`), never the GPU/render half.
-acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 tracing.workspace = true
-glam.workspace = true
-image = { workspace = true, optional = true, features = ["webp", "tiff"] }
 serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

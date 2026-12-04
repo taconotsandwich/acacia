@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "host")]
 mod control_schemes;
 #[cfg(feature = "runtime")]

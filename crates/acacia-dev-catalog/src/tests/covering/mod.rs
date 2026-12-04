@@ -157,6 +157,36 @@ fn a_step_reaches_the_packages_its_cargo_command_selects() {
 }
 
 #[test]
+fn a_just_prove_step_reaches_the_code_of_the_runner_prove_builds() {
+    let reach_of = |command: &[&str]| reach(&catalog_step("named.just", None, command));
+    assert_eq!(
+        reach_of(&["just", "prove", "mutants", "render"]),
+        Ok(members_of(&["acacia-dev-check"], false))
+    );
+    // Other recipes and other programs naming `prove` reach no member.
+    assert_eq!(reach_of(&["just", "lint", "fmt"]), Ok(members_of(&[], false)));
+    assert_eq!(reach_of(&["dotnet", "prove"]), Ok(members_of(&[], false)));
+}
+
+#[test]
+fn a_change_to_the_prove_runner_selects_the_mutation_score_step() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let metadata = acacia_dev_support::workspace_metadata(&root).unwrap();
+    let covering = covering(
+        &catalog_steps(&root).unwrap(),
+        &members(&root, &metadata).unwrap(),
+        &dependents(&metadata),
+        &["crates/acacia-dev-check/src/mutants/ledger.rs".to_owned()],
+    )
+    .unwrap();
+    assert!(
+        covering.steps.contains(&"quality.mutation-score".to_owned()),
+        "{:?}",
+        covering.steps
+    );
+}
+
+#[test]
 fn a_change_selects_its_members_steps_and_their_direct_dependents_steps() {
     assert_eq!(
         covered(&["crates/acacia-ui/src/lib.rs"]),

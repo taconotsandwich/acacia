@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "shell")]
 mod curve;
 #[cfg(feature = "shell")]

@@ -47,7 +47,7 @@ Package: none. Zone: tooling.
 
 - Optional: `acacia-core`, `acacia-ecs`, `acacia-node`, `acacia-binary`,
   `acacia-asset`, `acacia-loader`, `acacia-window`, `acacia-render2d`,
-  `acacia-tilemap`, `acacia-ui`, `acacia-ui-core`, `acacia-ui-mount`,
+  `acacia-tilemap`, `acacia-ui-core`, `acacia-ui-mount`,
   `acacia-ui-compiler`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-mcp`, `acacia-rendering-editor`, `acacia-ui-editor` and

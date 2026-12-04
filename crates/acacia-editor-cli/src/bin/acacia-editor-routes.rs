@@ -2,6 +2,8 @@
 //! editor CLI's linked package editors register, or with `--check` compares it
 //! with the committed file and exits nonzero when it drifted.
 
+#![forbid(unsafe_code)]
+
 #[path = "../package_editors.rs"]
 mod package_editors;
 

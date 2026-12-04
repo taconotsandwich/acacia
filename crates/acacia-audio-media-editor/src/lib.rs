@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "graph")]
 pub mod graph;
 #[cfg(feature = "shell")]

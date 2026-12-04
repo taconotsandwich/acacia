@@ -24,11 +24,21 @@ pub enum Reach {
     Members { packages: BTreeSet<String>, tests: bool },
 }
 
+/// The member the `prove` recipe builds and runs, with `cargo run -p`.
+const PROVE_RUNNER: &str = "acacia-dev-check";
+
 /// What `step` builds or tests: the packages its cargo command selects. A
 /// feature-coverage row runs `cargo hack check --no-dev-deps`, so its
 /// package is its id's, `feature-coverage.<package>.<target>.<lane>`:
-/// package names hold no dot.
+/// package names hold no dot. A `just prove` step runs acacia-dev-check's
+/// code, not its tests.
 pub fn reach(step: &CatalogStep) -> Result<Reach, String> {
+    if matches!(step.command.as_slice(), [program, recipe, ..] if program == "just" && recipe == "prove") {
+        return Ok(Reach::Members {
+            packages: BTreeSet::from([PROVE_RUNNER.to_owned()]),
+            tests: false,
+        });
+    }
     match request(&step.command) {
         Some(Ok(request)) if request.workspace => Ok(Reach::Workspace),
         Some(Ok(request)) => Ok(Reach::Members {

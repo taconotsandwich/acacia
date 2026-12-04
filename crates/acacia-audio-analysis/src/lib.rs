@@ -5,6 +5,8 @@
 //! result at its own pace and the callback never waits. They are started
 //! and stopped through `acacia-audio-mixer`.
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "test-support")]
 pub mod analyzer;
 #[cfg(not(feature = "test-support"))]

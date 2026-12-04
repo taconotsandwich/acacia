@@ -68,14 +68,14 @@ Package: `acacia-collections`. Zone: runtime.
 ## Dependencies
 
 - Workspace: `acacia-core`, for `Aabb3D` and `Frustum`, without default
-  features. External: `glam`, `parry3d`, `smallvec`, `serde`.
+  features. External: `glam`, `parry3d`, `smallvec`.
 - Dependents: `acacia-collections-ffi` and the `acacia` facade, behind
   their `acacia-collections` features.
 
 ## Features
 
-- `std` (default): `std` in `acacia-core`, `glam`, `parry3d` and `serde`,
-  and the `spade` feature of `parry3d`.
+- `std` (default): `std` in `acacia-core`, `glam` and `parry3d`, and the
+  `spade` feature of `parry3d`.
 
 ## Testing
 

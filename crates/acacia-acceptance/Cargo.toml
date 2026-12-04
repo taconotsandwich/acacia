@@ -5,8 +5,11 @@ edition = "2024"
 publish = false
 autobenches = false
 
+# The authored-behavior integration test path-includes acacia-script-cs's
+# behavior fixture, which names acacia-script-time; cargo-machete reads only
+# this crate's folder.
 [package.metadata.cargo-machete]
-ignored = ["acacia-editor-shaders"]
+ignored = ["acacia-script-time"]
 
 [lib]
 name = "acacia_acceptance"

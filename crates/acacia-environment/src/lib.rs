@@ -6,6 +6,8 @@
 //! feature and what hands them to the renderer behind `runtime-render`; their
 //! scripting API lives in acacia-environment3d-ffi.
 
+#![forbid(unsafe_code)]
+
 pub mod atmosphere;
 #[cfg(feature = "runtime")]
 mod zone_overrides;

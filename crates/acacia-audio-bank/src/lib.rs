@@ -5,6 +5,8 @@
 //! graphs, snapshots, language documents and surface materials, their
 //! residency leases and the sample budget they are charged to.
 
+#![forbid(unsafe_code)]
+
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

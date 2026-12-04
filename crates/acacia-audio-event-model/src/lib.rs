@@ -4,6 +4,8 @@
 //! The authored audio model: event definitions, their instruments, music
 //! containers and timelines, and the `schema` documents editors author.
 
+#![forbid(unsafe_code)]
+
 pub mod automation;
 pub mod child_options;
 pub mod command;

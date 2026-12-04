@@ -96,8 +96,8 @@ Package: `acacia-audio`. Zone: tooling.
   `acacia-inspection` (`remote`), `acacia-loader`, `acacia-audio-codec`,
   `acacia-bindgen` (`audio_bus_gen`), `base64`, `toml`, `toml_edit`,
   `uuid` and the `acacia-audio` authoring and codec features. `runtime`
-  adds `acacia-editor-runtime`, `acacia-audio-device`, `acacia-ecs` and
-  `tracing`; `tweening` adds `acacia-tween` and `acacia-tweening-editor`.
+  adds `acacia-editor-runtime`, `acacia-ecs` and `tracing`; `tweening`
+  adds `acacia-tween` and `acacia-tweening-editor`.
 - Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
   in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`)
   or on any sibling audio editor crate, which would be a cycle.

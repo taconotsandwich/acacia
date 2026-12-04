@@ -4,6 +4,8 @@
 //! components along with a CPU-side ribbon mesh generator that produces vertex
 //! and index arrays suitable for GPU upload.
 
+#![forbid(unsafe_code)]
+
 pub mod draw;
 pub mod gpu;
 pub mod line_renderer;

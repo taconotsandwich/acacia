@@ -1,6 +1,7 @@
 //! `.config/vendor/tools.cmake` fetches pinned tools into local/ from fixture
 //! archives through a `file://` mirror.
 
+mod android_ndk;
 mod bootstrap;
 mod libclang;
 mod nasm;
@@ -43,6 +44,7 @@ impl Fixture {
             "valgrind.cmake",
             "libclang.cmake",
             "nasm.cmake",
+            "android-ndk.cmake",
         ] {
             fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -101,12 +103,16 @@ impl Fixture {
             );
         }
         fixture.pack("nasm-1.0.0.tar.xz", &nasm::SOURCE, &[]);
+        android_ndk::pack(&fixture, "android-ndk-r1-linux.zip", "1.0.0");
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
         let sha256 = |name| fixture.digest("sha256", name);
         let mut pins = format!(
-            "chrome-for-testing = \"1.0.0\"\n\
+            "android-ndk = \"1.0.0\"\n\
+             android-ndk-linux-sha256 = \"{}\"\n\
+             android-ndk-linux-zip = \"android-ndk-r1-linux.zip\"\n\
+             chrome-for-testing = \"1.0.0\"\n\
              chrome-for-testing-linux64-sha256 = \"{}\"\n\
              chrome-for-testing-win64-sha256 = \"{}\"\n\
              jq = \"1.0.0\"\n\
@@ -126,6 +132,7 @@ impl Fixture {
              pkgconf-source-sha256 = \"{}\"\n\
              valgrind = \"1.0.0\"\n\
              valgrind-source-sha256 = \"{}\"\n",
+            sha256("android-ndk-r1-linux.zip"),
             sha256("chrome-linux64.zip"),
             sha256("chrome-win64.zip"),
             sha256("jq-linux-amd64"),
@@ -272,6 +279,26 @@ fn assert_success(output: &Output) {
     assert!(output.status.success(), "{}", stderr(output));
 }
 
+/// Every path under `dir`, relative to it, with links listed as such.
+fn tree(dir: &Path) -> BTreeSet<String> {
+    let mut paths = BTreeSet::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for entry in fs::read_dir(next).unwrap() {
+            let path = entry.unwrap().path();
+            let relative = path.strip_prefix(dir).unwrap().to_string_lossy().replace('\\', "/");
+            if path.is_symlink() {
+                paths.insert(format!("{relative} -> {}", fs::read_link(&path).unwrap().display()));
+            } else if path.is_dir() {
+                pending.push(path);
+            } else {
+                paths.insert(relative);
+            }
+        }
+    }
+    paths
+}
+
 #[test]
 fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
     for (host, files, receipt) in [
@@ -285,6 +312,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "jq/1.0.0/jq",
                 "libclang/1.0.0/lib/libclang.so",
                 "nasm/1.0.0/bin/nasm",
+                "android-ndk/1.0.0/ndk/1.0.0/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
             ] as &[&str],
             "jq 1.0.0\nlinux-amd64\nSHA256=",
         ),

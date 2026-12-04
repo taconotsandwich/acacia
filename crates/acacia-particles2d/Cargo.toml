@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# define_particle_system! (acacia-vfx) derives serde::Serialize and
+# serde::Deserialize in this crate, which cargo-machete does not see.
+[package.metadata.cargo-machete]
+ignored = ["serde"]
+
 [features]
 default = []
 authoring = ["acacia-vfx/authoring", "acacia-node/authoring"]

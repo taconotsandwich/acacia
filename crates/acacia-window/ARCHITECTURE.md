@@ -98,7 +98,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 - `acacia-input-core` (cursor, pointer capabilities, `WindowFramesFeed`),
   `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node` (`WindowId` is a
   `DescriptorField`), `acacia-api-desc`, `acacia-binary`,
-  `raw-window-handle`, `serde`; optional `acacia-input` and `rfd`.
+  `raw-window-handle`; optional `acacia-input` and `rfd`.
 - Must not depend on `acacia-winit`, `acacia-runtime` or any of its
   dependents: they depend on it, so that would be a cycle.
 - Dependents include `acacia-winit`, `acacia-window-ffi`,

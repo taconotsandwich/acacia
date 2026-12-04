@@ -1,5 +1,7 @@
 //! The audio workspace hub and composition checks for the package's editors.
 
+#![forbid(unsafe_code)]
+
 #[cfg(all(test, feature = "shell"))]
 #[path = "tests/document.rs"]
 mod document_tests;
