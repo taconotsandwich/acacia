@@ -335,3 +335,32 @@ fn unsupported_default_transport_and_history_record_behave_as_specified() {
 
 #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
 mod remote;
+
+#[test]
+fn factory_registration_populates_the_registry_and_counts_domains() {
+    let mut registry = InspectionRegistry::new();
+    assert_eq!(registry.len(), 0);
+    assert!(registry.is_empty());
+
+    registry.register_factory(InspectionProviderFactory(build_linked_fixture));
+    assert_eq!(registry.len(), 1);
+    assert!(!registry.is_empty());
+    assert_eq!(registry.domains(), vec![LINKED_TEST_DOMAIN]);
+
+    let records = registry
+        .provider(LINKED_TEST_DOMAIN)
+        .expect("the factory provider is registered")
+        .capture(&World::new(), &OPAQUE)
+        .expect("the factory provider answers captures");
+    assert_eq!(
+        records,
+        vec![InspectionRecord {
+            identity: identity(Uuid::nil(), None),
+            payload: OPAQUE.to_vec(),
+        }]
+    );
+
+    registry.register_factory(InspectionProviderFactory(build_linked_fixture));
+    assert_eq!(registry.len(), 1);
+    assert_eq!(registry.domains(), vec![LINKED_TEST_DOMAIN]);
+}
