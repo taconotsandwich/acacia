@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and scores out its mutants; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and scores out its mutants; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -39,8 +39,9 @@ Package: none. Zone: dev.
   the caller's git, and the lane `FileLock` held for its whole life.
 - `Scratch`: a mutation run's disposable `SourceSnapshot` and its build
   directory, `target/mutants/build` in the caller's checkout.
-- `Gate`: the breadth steps `just plan` selects for the host tiers,
-  used to admit packages, run their baseline and set the mutant timeout.
+- `Gate`: each package's steps `just plan` selects for the host tiers
+  (breadth, else its own libtest steps), used to admit packages, run
+  their baseline and set the mutant timeout.
 - `ToolchainPins`: the pins read from `rust-toolchain.toml`,
   `global.json` and `.config/nextest.toml`; the rest come from `PINS`.
 
@@ -51,7 +52,7 @@ Package: none. Zone: dev.
    `git ls-files`, prepare vendored native sources, capture the engine
    identity, refuse any package path outside the copy, run cargo-hack,
    then require the lockfile to be a subset of the original.
-2. `mutants <scope>`: plan the breadth steps for the host tiers, probe the
+2. `mutants <scope>`: plan each package's steps for the host tiers, probe the
    memory cap, run the steps as the baseline (`--skip-tier` for cross
    tiers), then `cargo mutants --in-place` in a discarded copy with the
    baseline-based timeout, the steps' features, the memory cap and
@@ -102,14 +103,15 @@ Package: none. Zone: dev.
     aside first, since cargo-mutants writes no report when it finds
     nothing to test. A `diff` whose changed lines hold no mutant passes;
     a `package` with none, or a `sweep` where none has one, fails as inert.
-11. A package is mutated as its breadth steps build it: cargo-mutants'
-    test commands, and the host check that leaves out uncompiled files,
-    select the packages whose tests run (the test packages, else the
-    mutated one) with `--no-default-features` and every feature one of
-    their breadth steps turns on, each named `<package>/<feature>`.
-    cargo-mutants gives every cargo command the same feature arguments
-    and cargo refuses a feature of a package a command does not select,
-    so `diff` and `sweep` run each package on its own.
+11. A package is judged by its breadth steps or, having none anywhere,
+    by every libtest step whose group is exactly `<package>[...]`, bare or
+    with its own target folder or `CARGO_INCREMENTAL=0`; nothing in the
+    catalog changes. It is mutated as those steps build it: cargo-mutants'
+    test commands and the host check select the packages whose tests run
+    (the test packages, else the mutated one) with `--no-default-features`
+    and every feature a step turns on, as `<package>/<feature>`. cargo
+    refuses a feature of a package a command does not select, so `diff`
+    and `sweep` run each package on its own.
 12. A Linux run never tests unbounded: each test process runs in a
     systemd user scope (`MemoryMax=8G`, no swap), a cargo runner given
     only to `cargo test`, not a `CARGO_*` variable sccache would hash; or,
@@ -139,7 +141,7 @@ Package: none. Zone: dev.
   `quality.toolchain-pins`, `quality.mutation-score`,
   `isolation.nostd-host-desktop-build`, `isolation.nostd-host-bare-build`.
   Every feature-coverage row runs `feature-check`. The crate is in
-  `NAMED_STEP_PACKAGES`, so it has no breadth step.
+  `NAMED_STEP_PACKAGES`: no breadth step, so `fast.dev-tests-check` gates it.
 
 ## Entry points
 

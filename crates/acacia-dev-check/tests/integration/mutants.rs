@@ -563,6 +563,52 @@ fn variant_only_package_runs_its_variant_steps_as_the_baseline() {
     );
 }
 
+#[test]
+fn a_package_without_a_breadth_step_runs_its_own_test_steps_as_the_baseline() {
+    let root = repository();
+    let plan = concat!(
+        r#"{"steps":[{"id":"fast.fixture-tests","kind":"libtest","env":{},"#,
+        r#""group":"mutation-diff-fixture[] target-dir=target/fixture","#,
+        r#""list":["cargo","test","--package","mutation-diff-fixture","--no-default-features","--no-run"]},"#,
+        r#"{"id":"fast.fixture-docs","kind":null,"group":"mutation-diff-fixture[]"}],"left_out":[]}"#,
+    );
+    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    assert_failed_with("recorded named package", &output, "cargo mutants failed");
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains(
+            "==> No breadth verifier step, tested through its own steps: mutation-diff-fixture (fast.fixture-tests)\n"
+        ),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
+    assert!(baseline.contains("--step\nfast.fixture-tests\n--log-dir"), "{baseline}");
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    assert!(args.contains("--no-default-features\n"), "{args}");
+    assert!(!args.contains("--features"), "{args}");
+
+    // A sweep plans every step of the host tiers, not only breadth ones.
+    let root = repository();
+    let output = fake_cargo_run_with_plan(root.path(), &["sweep"], plan, 0);
+    assert_failed_with("recorded named sweep", &output, "cargo mutants failed");
+    let planned = fs::read_to_string(root.path().join("plan-args")).unwrap();
+    assert_eq!(
+        planned.lines().collect::<Vec<_>>(),
+        ["plan", "host", "--skip-tier", "web", "--json"]
+    );
+
+    let root = repository();
+    let plan = r#"{"steps":[{"id":"fast.fixture-docs","kind":null,"group":"mutation-diff-fixture[]"}],"left_out":[]}"#;
+    let output = fake_cargo_run_with_plan(root.path(), &["sweep"], plan, 0);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}");
+    assert!(
+        stdout.contains("==> No breadth or single-package test step, left out: mutation-diff-fixture\n"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("No host-runnable packages to test."), "{stdout}");
+}
+
 const ORIGINAL: &str = "source file.rs:1:15: replace original with ()";
 
 /// An `outcomes.json` of the fixture with `counts` (caught, missed, timeout,

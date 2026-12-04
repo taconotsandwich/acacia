@@ -73,7 +73,7 @@ A dependency is broken: a crates.io release, a driver or a toolchain bug.
 
 `just prove mutants diff` and `package` need the package's tests green
 before any mutant: cargo-mutants' own unmutated pass in `diff`, the
-breadth steps in `package`. A red there means no mutation result is
+package's breadth or own test steps in `package`. A red there means no mutation result is
 true yet. Classify it with the classes above and fix it first; if it is
 outside your lane, stop and report it, with the mutation run left
 undone and named in the report. A test whose outcome depends on which

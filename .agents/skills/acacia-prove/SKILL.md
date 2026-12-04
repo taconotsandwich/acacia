@@ -98,13 +98,19 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
 ### What a run does
 
 1. **Package gate.** One `just plan <host-tiers> --skip-tier <each cross
-   tier> --only breadth. --json`. A package's breadth steps are
-   `breadth.<name>` and its variant and explicit rows,
-   `breadth.<name>.<label>`; a package with variant rows has no plain
-   step. It is in when any of its breadth steps is planned on this host.
-   Otherwise:
+   tier> --json`. A package's breadth steps are `breadth.<name>` and its
+   variant and explicit rows, `breadth.<name>.<label>`; a package with
+   variant rows has no plain step. A package with no breadth step, here
+   or for another host (the named-step packages), is tested through its
+   own steps instead: every `libtest` step whose plan `group` is exactly
+   `<name>[<features>]`, or that followed by ` target-dir=...` or
+   ` CARGO_INCREMENTAL=0`. Nextest, recipe, release, cross-target and
+   other-variable steps are other builds. It is in when one of its steps
+   is planned on this host, and a named-step package prints
+   `==> No breadth verifier step, tested through its own steps: <name>
+   (<step ids>)`. Otherwise:
    - `==> Not run on this host, left out: <name> (needs hosts: ...)`, or
-   - `==> No breadth verifier step, left out: <name>`.
+   - `==> No breadth or single-package test step, left out: <name>`.
 
    `diff` and `sweep` drop those packages. `package` and `render` stop
    instead, naming the hosts, and so does a left-out test package.
@@ -127,10 +133,12 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    `target/mutants/build` of the checkout, on disk: empty when it starts
    and removed when it ends, so no build of mutated code outlives it.
 4. **Features**, every scope but `render`. A package is built as its
-   breadth steps build it: cargo-mutants gets `--no-default-features
+   steps from the gate build it: cargo-mutants gets `--no-default-features
    --features <package>/<feature>,...` with every feature one of the
-   breadth steps of the packages whose tests run (the test packages, else
-   the mutated one) turns on, `--all-features` as all they declare.
+   steps of the packages whose tests run (the test packages, else the
+   mutated one) turns on, `--all-features` as all they declare. A named
+   step's features come from its `cargo test --no-run`; one without it
+   builds the defaults.
 5. **Host files**, every scope but `render`, which mutates its two fixed
    files. A `cargo check --locked --all-targets` in the snapshot of the
    packages whose tests run, with those features, lists every source file
@@ -139,8 +147,8 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    `==> Not compiled on this host, left out: <path>`. A `#[cfg]` item
    inside a compiled file is still mutated.
 6. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
-   --step <breadth step>... --log-dir <output>/baseline` runs every
-   breadth step of the package and of each test package planned on this
+   --step <step>... --log-dir <output>/baseline` runs every step from
+   the gate of the package and of each test package planned on this
    host, with their producers, timed. A red baseline stops the run.
    cargo-mutants then gets those steps' environment from the plan (not
    `CARGO_TARGET_DIR`), `--baseline skip` and `--timeout` of five times
