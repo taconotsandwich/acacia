@@ -543,3 +543,7 @@ pub struct CurrentRenderCameraOutput {
 impl Resource for CurrentRenderCameraOutput {}
 
 pub use crate::environment_effects::EnvironmentEffects;
+
+#[cfg(test)]
+#[path = "tests/camera/mod.rs"]
+mod tests;

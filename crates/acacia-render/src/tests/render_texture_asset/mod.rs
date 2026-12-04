@@ -21,6 +21,19 @@ fn render_texture_assets_reject_invalid_extents_and_non_color_formats() {
     }
 }
 
+#[test]
+fn a_render_texture_field_describes_one_render_texture_asset_reference() {
+    let render_texture = acacia_api_desc::FieldType::AssetRef {
+        asset_type: Some(acacia_api_desc::DescriptorRef::new(
+            acacia_api_desc::DescriptorKey::new("RenderTextureAsset").unwrap(),
+        )),
+    };
+    let fields = RenderTextureAssetField::group_fields("targetTexture", "Target Texture");
+    let described: Vec<(&str, &acacia_api_desc::FieldType)> =
+        fields.iter().map(|field| (field.name.as_str(), &field.ty)).collect();
+    assert_eq!(described, [("targetTexture", &render_texture)]);
+}
+
 struct Lens {
     target: u64,
 }

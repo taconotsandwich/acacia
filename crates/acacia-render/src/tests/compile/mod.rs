@@ -206,6 +206,41 @@ fn later_writer_waits_for_all_prior_readers() {
 }
 
 #[test]
+fn a_later_writer_waits_for_a_reader_whose_result_goes_elsewhere() {
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.add_pass("write_first", |b| {
+        b.write_color("shared", acacia_rhi::TextureFormat::Rgba8Unorm);
+    });
+    graph.add_pass("read_shared", |b| {
+        b.read("shared");
+        b.write_color("side", acacia_rhi::TextureFormat::Rgba8Unorm);
+    });
+    graph.add_pass("write_second", |b| {
+        b.write_color("shared", acacia_rhi::TextureFormat::Rgba8Unorm);
+    });
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
+    graph.add_pass("output", |b| {
+        b.read("side");
+        b.read("shared");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+
+    let compiled = graph.compile().unwrap();
+    let names: Vec<&str> = compiled
+        .pass_order
+        .iter()
+        .map(|id| graph.passes[id.0 as usize].name.as_str())
+        .collect();
+    assert_eq!(names, vec!["write_first", "read_shared", "write_second", "output"]);
+    assert_eq!(compiled.recording_schedule.initial_dependencies, vec![0, 1, 2, 2]);
+    assert_eq!(
+        compiled.recording_schedule.dependents,
+        vec![vec![1, 2], vec![2, 3], vec![3], vec![]]
+    );
+}
+
+#[test]
 fn imported_resource_no_writer_edge() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.import_texture("shadow_atlas", GpuTextureId::PLACEHOLDER);

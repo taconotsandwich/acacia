@@ -85,6 +85,27 @@ cull = "back"
 }
 
 #[test]
+fn a_vec4_uniform_packs_its_four_components_in_order() {
+    let value = Value::Vec4(glam::Vec4::new(1.0, -2.0, 0.5, 8.0));
+    let (words, count) = MaterialPropertyKind::Vec4.pack_uniform_words(&value).unwrap();
+
+    assert_eq!(count, 4);
+    assert_eq!(
+        words,
+        [
+            1.0_f32.to_bits(),
+            (-2.0_f32).to_bits(),
+            0.5_f32.to_bits(),
+            8.0_f32.to_bits()
+        ]
+    );
+    assert_eq!(
+        MaterialPropertyKind::Vec4.unpack_uniform_words(&words[..count]),
+        Ok(value)
+    );
+}
+
+#[test]
 fn ui_pass_phase_defaults_depth_write_off() {
     let phase: MaterialPassPhase = serde_json::from_str("\"ui\"").unwrap();
     assert_eq!(phase, MaterialPassPhase::Ui);

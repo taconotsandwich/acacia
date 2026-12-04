@@ -76,6 +76,24 @@ fn try_add_compute_pass_returns_error_and_rolls_back_new_resources() {
 }
 
 #[test]
+fn a_failed_pass_setup_forgets_only_the_names_it_declared() {
+    let mut graph = RenderGraph::new(1920, 1080);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
+
+    graph
+        .try_add_compute_pass("bad", |builder| {
+            builder.try_write_buffer("data", BufferUsages::STORAGE, 1024)?;
+            builder.try_read("missing")
+        })
+        .expect_err("setup reading a missing resource fails");
+
+    assert!(graph.has_resource("swapchain"));
+    assert_eq!(graph.resource_id("swapchain"), Some(VirtualResourceId(0)));
+    assert!(!graph.has_resource("data"));
+    assert_eq!(graph.resource_id("data"), None);
+}
+
+#[test]
 fn import_texture_creates_resource() {
     let mut graph = RenderGraph::new(1920, 1080);
     let id = graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
@@ -122,6 +140,16 @@ fn clear_resets_state() {
     assert_eq!(graph.pass_count(), 0);
     assert_eq!(graph.resource_count(), 0);
     assert!(graph.output.is_none());
+}
+
+#[test]
+fn taking_kept_textures_hands_over_what_the_last_run_kept_once() {
+    let mut graph = RenderGraph::new(1920, 1080);
+    let history = GpuTextureId::from_bits(0x0000_0001_0000_0003).unwrap();
+    graph.kept_textures = vec![("history".to_string(), history)];
+
+    assert_eq!(graph.take_kept_textures(), vec![("history".to_string(), history)]);
+    assert!(graph.take_kept_textures().is_empty());
 }
 
 #[test]

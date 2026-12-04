@@ -12,6 +12,35 @@ fn all_shared_filter_shaders_validate_with_naga() {
 }
 
 #[test]
+fn a_separable_blur_pass_reads_its_source_and_draws_its_target() {
+    let format = acacia_rhi::TextureFormat::Rgba16Float;
+    let mut graph = crate::RenderGraph::new(64, 32);
+    graph.add_pass("draw", |b| {
+        b.write_color("scene", format);
+    });
+    add_separable_blur_pass(
+        &mut graph,
+        "blur_horizontal",
+        "scene",
+        FilterTarget::Color {
+            name: "blurred".to_string(),
+            format,
+        },
+        None,
+        SeparableBlurSpec::bloom(BlurAxis::Horizontal, (64, 32), 1, 1.0),
+        FilterUniformSlot::new("blur_test"),
+    );
+
+    let scene = graph.resource_id("scene").unwrap();
+    let blurred = graph.resource_id("blurred").expect("the blur declares its target");
+    let pass = graph.pass(1).expect("the blur adds one pass");
+    assert_eq!(graph.pass_count(), 2);
+    assert_eq!(pass.name(), "blur_horizontal");
+    assert_eq!(pass.all_reads().collect::<Vec<_>>(), [scene]);
+    assert_eq!(pass.all_writes().collect::<Vec<_>>(), [blurred]);
+}
+
+#[test]
 fn separable_blur_spec_preserves_ui_spacing_and_bloom_mapping() {
     let ui_h = SeparableBlurSpec::ui_layer(BlurAxis::Horizontal, (40, 30), (64, 64), 3.0)
         .to_uniform([0.0, 0.0, 1.0, 1.0], FilterMaskMode::None);
