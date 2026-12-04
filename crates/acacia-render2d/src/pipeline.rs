@@ -485,3 +485,7 @@ fn sprite_defines(
     }
     defines
 }
+
+#[cfg(test)]
+#[path = "tests/pipeline/mod.rs"]
+mod tests;

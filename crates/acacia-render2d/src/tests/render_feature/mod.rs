@@ -501,3 +501,5 @@ fn collect_breaks_sort_key_ties_by_entity() {
         "second sprite should be the second-spawned entity (b, at x=+1.0)"
     );
 }
+
+mod motion;

@@ -107,3 +107,10 @@ fn view_uniform_key_tracks_matrix_changes() {
     assert_eq!(view_uniform_key(&first), view_uniform_key(&same));
     assert_ne!(view_uniform_key(&first), view_uniform_key(&moved));
 }
+
+#[test]
+fn missing_gpu_cannot_make_a_missing_view_buffer_ready() {
+    let mut world = World::new();
+    assert_eq!(ensure_sprite_view_buffer(&mut world), None);
+    assert!(world.get_resource::<SpriteViewBuffer>().is_none());
+}

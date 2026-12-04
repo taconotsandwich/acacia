@@ -155,3 +155,37 @@ fn affine_rotation_plus_scale_compose() {
     approx_row(r0, [0.0, -0.5, 3.0]);
     approx_row(r1, [2.0, 0.0, 4.0]);
 }
+
+#[test]
+fn sprite_instance_normalizes_an_offset_region_by_each_atlas_dimension() {
+    let atlas = TextureAtlas {
+        width: 128,
+        height: 256,
+        ..Default::default()
+    };
+    let sprite = Sprite::from_atlas(
+        Handle::new(AssetId::NIL),
+        Aabb2D::new(Vec2::new(16.0, 32.0), Vec2::new(48.0, 96.0)),
+        Vec2::splat(0.5),
+        100.0,
+    );
+    let instance = build_instance(
+        &SpriteRenderer::new(Handle::new(AssetId::NIL)),
+        Vec2::ZERO,
+        0.0,
+        Vec2::ONE,
+        &sprite,
+        &atlas,
+        0,
+    );
+
+    assert_eq!(instance.region_uv, [8192, 8192, 24576, 24576]);
+}
+
+#[test]
+fn quad_bounds_enclose_transformed_corners_around_an_offset_pivot() {
+    let bounds = quad_bounds(([2.0, -4.0, 10.0], [3.0, 6.0, -5.0]), Vec2::new(0.25, 0.5));
+
+    assert_eq!(bounds.min, Vec2::new(7.5, -8.75));
+    assert_eq!(bounds.max, Vec2::new(13.5, 0.25));
+}

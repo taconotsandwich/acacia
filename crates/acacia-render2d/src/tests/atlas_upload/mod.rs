@@ -68,3 +68,17 @@ fn astc4x4_and_etc2_use_4x4_blocks() {
         assert_eq!(extent.height, 1808, "format={format:?}");
     }
 }
+
+#[test]
+fn atlas_cache_is_nonempty_after_inserting_a_texture() {
+    let mut cache = SpriteAtlasTextures::new();
+    let atlas = AssetId::new();
+    assert!(cache.is_empty());
+    assert_eq!(cache.len(), 0);
+
+    cache.insert(atlas, GpuTextureId::PLACEHOLDER);
+
+    assert!(!cache.is_empty());
+    assert_eq!(cache.len(), 1);
+    assert_eq!(cache.get(atlas), Some(GpuTextureId::PLACEHOLDER));
+}

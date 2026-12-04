@@ -128,3 +128,22 @@ fn fitting_rejects_invalid_extents_and_density() {
             .is_none()
     );
 }
+
+#[test]
+fn fitting_tall_content_uses_the_viewport_height() {
+    let mut camera = Camera2D {
+        viewport: [0.25, 0.25, 0.5, 0.5],
+        ..Default::default()
+    };
+    let screen = ScreenSize {
+        width: 800,
+        height: 600,
+    };
+    let ppu = PixelsPerUnit(25.0);
+    camera.zoom = camera.fit_zoom(Vec2::new(4.0, 12.0), &screen, &ppu).unwrap();
+
+    assert_eq!(camera.zoom, 1.0);
+    let bounds = viewport_rect(&camera, Vec2::ZERO, &screen, &ppu);
+    assert_eq!(bounds.min, Vec2::new(-8.0, -6.0));
+    assert_eq!(bounds.max, Vec2::new(8.0, 6.0));
+}
