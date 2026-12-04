@@ -243,3 +243,7 @@ impl SecondaryRenderer {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/output_secondary_renderer.rs"]
+mod tests;

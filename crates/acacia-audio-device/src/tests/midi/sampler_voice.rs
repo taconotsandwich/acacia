@@ -418,6 +418,38 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
     assert!(rx.is_empty());
 }
 
+#[test]
+fn sampler_messages_at_each_byte_budget_are_sent_and_one_byte_over_is_refused() {
+    let sysex = |bytes: u8| -> Vec<u8> {
+        let mut message: Vec<u8> = (0..bytes).collect();
+        message[0] = 0xf0;
+        message[usize::from(bytes) - 1] = 0xf7;
+        message
+    };
+    for (max_message_bytes, max_bytes) in [(8, 64), (64, 8)] {
+        let (mut audio, _mixer, rx) = controls();
+        let voice = audio
+            .play_midi(
+                &instrument(),
+                None,
+                MidiSamplerOptions {
+                    max_voices: 1,
+                    queue: MidiQueueOptions { capacity: 4, max_bytes },
+                    max_message_bytes,
+                    ..Default::default()
+                },
+                &PlayOptions::default(),
+            )
+            .unwrap();
+        drop(rx.recv().unwrap());
+
+        send(&audio, voice, &sysex(8), 0);
+        assert!(matches!(rx.try_recv(), Ok(AudioCommand::SendMidi { .. })));
+        assert!(audio.send_midi(voice, MidiMessage::new(&sysex(9)).unwrap(), 0).is_err());
+        assert!(rx.is_empty());
+    }
+}
+
 #[cfg(feature = "script-bridge")]
 #[test]
 fn sampler_borrowed_messages_reserve_before_copying_and_release_failed_commands() {

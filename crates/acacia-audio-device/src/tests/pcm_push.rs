@@ -77,6 +77,7 @@ fn pcm_stream_flush_drops_old_samples_and_drop_drains_short_final_block() {
     assert_eq!(stream.write_interleaved(&[0.9; 5]), 5);
     let generation = stream.flush().unwrap();
     assert_eq!(generation, 2);
+    assert_eq!(stream.status().generation, 2);
     assert_eq!(stream.status().buffered_frames, 0);
     assert_eq!(stream.write_interleaved(&[0.25; 5]), 5);
     let completion = stream.completion();

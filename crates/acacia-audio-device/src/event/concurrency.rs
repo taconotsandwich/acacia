@@ -371,3 +371,7 @@ fn select<'a>(
     };
     (!reject).then_some(selected)
 }
+
+#[cfg(test)]
+#[path = "../tests/event/concurrency.rs"]
+mod tests;

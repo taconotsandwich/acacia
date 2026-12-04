@@ -102,6 +102,32 @@ fn placement_refusal_preserves_attachment_and_submits_no_command() {
 
 #[cfg(feature = "dimension-3d")]
 #[test]
+fn stopping_a_source_reports_whether_every_attached_voice_stopped() {
+    let (tx, rx) = crossbeam_channel::bounded(2);
+    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
+    let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
+    let options = acacia_audio_mixer::state::options::PlayOptions {
+        placement: Some(acacia_audio_mixer::state::options::Placement::Attached3D(key(1).entity)),
+        ..Default::default()
+    };
+    let voices = [
+        state.play(&clip, &options).unwrap(),
+        state.play(&clip, &options).unwrap(),
+    ];
+    assert!(rx.is_full());
+
+    assert!(!state.stop_source_voices(key(1)));
+    assert_eq!(state.tracked_audio_sources.get(&key(1)), Some(&voices[..]));
+
+    rx.recv().unwrap();
+    rx.recv().unwrap();
+    assert!(state.stop_source_voices(key(1)));
+    assert_eq!(state.tracked_audio_sources.get(&key(1)), None);
+    assert_eq!(rx.len(), 2);
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
 fn source_admission_covers_single_grouped_and_transition_starts() {
     for kind in 0..3 {
         let count = match kind {

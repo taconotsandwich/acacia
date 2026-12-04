@@ -262,6 +262,21 @@ mod streamed {
     }
 
     #[test]
+    fn seeking_past_a_looped_region_wraps_by_the_region_length() {
+        let (mut audio, receiver, voice, _play) = streaming_voice(AudioConfig::default());
+        audio.set_loop_region(voice, Some(1_000..3_000)).unwrap();
+        replacement(&receiver.recv().unwrap());
+
+        audio.seek(voice, 0.1).unwrap();
+
+        let sent = replacement(&receiver.recv().unwrap());
+        assert_eq!(sent.start_frame, 2_800);
+        assert!(sent.looping);
+        assert_eq!(sent.loop_region, Some(1_000..3_000));
+        assert_eq!(sent.offset_seconds, 0.0);
+    }
+
+    #[test]
     fn a_second_seek_before_the_swap_runs_out_of_stream_slots() {
         let config = AudioConfig {
             max_stream_voices: 1,
