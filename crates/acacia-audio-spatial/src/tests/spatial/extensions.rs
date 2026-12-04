@@ -19,6 +19,53 @@ fn cone_interpolates_between_inner_and_outer_angles() {
     assert_eq!(cone.gain(Vec3::ZERO), 1.0);
 }
 
+#[test]
+fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
+    let valid = DirectionalCone {
+        forward: Vec3::Z,
+        inner_angle: 60.0,
+        outer_angle: 120.0,
+        outer_gain: 0.2,
+    };
+    assert!(valid.validate().is_ok());
+    for invalid in [
+        DirectionalCone {
+            forward: Vec3::ZERO,
+            ..valid
+        },
+        DirectionalCone {
+            forward: Vec3::splat(f32::NAN),
+            ..valid
+        },
+        DirectionalCone {
+            inner_angle: -10.0,
+            ..valid
+        },
+        DirectionalCone {
+            inner_angle: f32::NAN,
+            ..valid
+        },
+        DirectionalCone {
+            outer_angle: 30.0,
+            ..valid
+        },
+        DirectionalCone {
+            outer_angle: 400.0,
+            ..valid
+        },
+        DirectionalCone {
+            outer_gain: 1.5,
+            ..valid
+        },
+        DirectionalCone {
+            outer_gain: f32::NAN,
+            ..valid
+        },
+    ] {
+        assert!(invalid.validate().is_err(), "{invalid:?}");
+    }
+}
+
 fn filtered_energy(frequency: f32, params: OcclusionParams) -> f32 {
     let mut filter = OcclusionFilter::default();
     filter.configure(params, 48000);

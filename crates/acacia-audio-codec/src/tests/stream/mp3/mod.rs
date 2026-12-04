@@ -119,3 +119,9 @@ fn imported_mp3_loaders_preserve_streaming_and_decode_buffers() {
         }
     }
 }
+
+#[test]
+fn mp3_loader_claims_the_mp3_extension_and_other_codecs_claim_none() {
+    assert_eq!(SymphoniaLoader::new(AudioCodec::Mp3).extensions(), &["mp3"]);
+    assert!(SymphoniaLoader::new(AudioCodec::Wav).extensions().is_empty());
+}

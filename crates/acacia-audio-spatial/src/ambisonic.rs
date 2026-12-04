@@ -39,3 +39,7 @@ impl AmbisonicOptions {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/ambisonic.rs"]
+mod tests;

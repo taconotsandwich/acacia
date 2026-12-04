@@ -293,3 +293,49 @@ fn rect_and_polygon_emit_reflections_in_2d_while_round_shapes_emit_none() {
         assert!(collect_2d(round).is_empty());
     }
 }
+
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn rect_image_ids_are_unique_across_orders_and_listeners() {
+    use crate::spatial::rooms::{RoomGraph2D, Space2D};
+    use acacia_zone::{ZoneGeometry2D, ZoneShape2D};
+    use glam::Vec2;
+
+    let geometry = ZoneGeometry2D::prepare(
+        &ZoneShape2D::Rect {
+            size: Vec2::new(10.0, 6.0),
+        },
+        Vec2::ZERO,
+        0.0,
+        Vec2::ONE,
+    )
+    .unwrap();
+    let room = AudioRoom {
+        name: "Room2D".into(),
+        ..Default::default()
+    };
+    let graph = RoomGraph2D::new(&[(&room, 0, &geometry)], &[]);
+    let rooms = [ReflectiveRoom2D {
+        geometry,
+        absorption: 0.0,
+    }];
+    let scene = ReflectionScene::<Space2D> {
+        graph: &graph,
+        rooms: &rooms,
+        settings: settings(4),
+        speed_of_sound: 343.0,
+        sample_rate: 48_000,
+    };
+    let source = Vec2::new(-1.0, 0.5);
+    let mut reflections = Vec::new();
+    scene.collect(source, source, 0, Vec2::new(1.5, -0.5), &mut reflections);
+    scene.collect(source, source, 7, Vec2::new(1.5, -0.5), &mut reflections);
+    let taps = scene.taps(reflections);
+    // Up to four bounces off four walls make 40 images for each listener.
+    assert_eq!(taps.len(), 80);
+    let mut ids: Vec<_> = taps.iter().map(|tap| tap.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), 80);
+    assert!(taps.iter().all(|tap| tap.validate().is_ok()));
+}

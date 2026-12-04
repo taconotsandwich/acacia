@@ -285,3 +285,7 @@ fn execute(
     };
     (value, finished, underruns)
 }
+
+#[cfg(test)]
+#[path = "../tests/source_graph/runtime/render.rs"]
+mod tests;

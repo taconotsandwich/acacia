@@ -143,6 +143,99 @@ fn decodes_independent_constant_golden_vector() {
     assert_eq!(samples, [1.0 / 32_768.0; 20]);
 }
 
+/// One sample in each of eight channels, every LMS state zero, so each
+/// channel decodes to the dequantized residual its slice names alone.
+fn residual_probe_qoa(scalefactor: usize) -> Vec<u8> {
+    const PROBE_CHANNELS: usize = 8;
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"qoaf");
+    bytes.extend_from_slice(&1u32.to_be_bytes());
+    bytes.push(PROBE_CHANNELS as u8);
+    bytes.extend_from_slice(&44_100u32.to_be_bytes()[1..]);
+    bytes.extend_from_slice(&1u16.to_be_bytes());
+    // Frame header, then per channel 16 bytes of LMS state and one slice.
+    let size = 8 + PROBE_CHANNELS * (16 + 8);
+    bytes.extend_from_slice(&(size as u16).to_be_bytes());
+    bytes.extend_from_slice(&[0; PROBE_CHANNELS * 16]);
+    for quantized in 0..PROBE_CHANNELS {
+        let slice = ((scalefactor as u64) << 60) | ((quantized as u64) << 57);
+        bytes.extend_from_slice(&slice.to_be_bytes());
+    }
+    bytes
+}
+
+/// The specification's dequantization: `round(scalefactor * dqt[q])` with
+/// `scalefactor = round((s + 1)^2.75)`, both rounding half away from zero.
+fn specified_dequantized(scalefactor: usize, quantized: usize) -> f32 {
+    const DQT: [f64; 8] = [0.75, -0.75, 2.5, -2.5, 4.5, -4.5, 7.0, -7.0];
+    let scale = ((scalefactor + 1) as f64).powf(2.75).round();
+    (scale * DQT[quantized]).round() as f32
+}
+
+#[test]
+fn every_scale_factor_and_residual_decodes_to_the_specified_step() {
+    for scalefactor in 0..16 {
+        let mut decoder = QoaDecoder::new(&residual_probe_qoa(scalefactor)).unwrap();
+        let mut samples = [0.0; 8];
+        assert_eq!(decoder.decode(&mut samples, 1).unwrap(), 1);
+        for (quantized, sample) in samples.iter().enumerate() {
+            let expected = specified_dequantized(scalefactor, quantized) / 32_768.0;
+            assert_eq!(*sample, expected, "scale factor {scalefactor}, residual {quantized}");
+        }
+    }
+}
+
+/// A mono stream of `frames` whole frames of silence at `sample_rate`.
+fn silent_qoa(frames: usize, sample_rate: u32) -> Vec<u8> {
+    // Frame header, 16 bytes of LMS state, then 8 bytes per 20-sample slice.
+    let size = 8 + 16 + 8 * FRAME_LEN / 20;
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"qoaf");
+    bytes.extend_from_slice(&((frames * FRAME_LEN) as u32).to_be_bytes());
+    for _ in 0..frames {
+        bytes.push(1);
+        bytes.extend_from_slice(&sample_rate.to_be_bytes()[1..]);
+        bytes.extend_from_slice(&(FRAME_LEN as u16).to_be_bytes());
+        bytes.extend_from_slice(&(size as u16).to_be_bytes());
+        bytes.resize(bytes.len() + size - 8, 0);
+    }
+    bytes
+}
+
+#[test]
+fn opening_rejects_a_later_frame_that_breaks_the_stream() {
+    let valid = silent_qoa(3, 44_100);
+    assert!(QoaDecoder::new(&valid).is_ok());
+    let frame_bytes = (valid.len() - 8) / 3;
+    let third = 8 + 2 * frame_bytes;
+
+    let mut rate_change = valid.clone();
+    rate_change[third + 1..third + 4].copy_from_slice(&48_000u32.to_be_bytes()[1..]);
+    assert!(QoaDecoder::new(&rate_change).is_err());
+
+    let mut short_total = valid.clone();
+    short_total[4..8].copy_from_slice(&((2 * FRAME_LEN + 100) as u32).to_be_bytes());
+    assert!(QoaDecoder::new(&short_total).is_err());
+
+    assert!(QoaDecoder::new(&valid[..valid.len() - 1]).is_err());
+}
+
+#[test]
+fn decode_stops_at_the_whole_frames_the_output_holds() {
+    let encoded = encode_qoa(&source_samples());
+    let expected = decode_all(&encoded);
+    let mut decoder = QoaDecoder::new(&encoded).unwrap();
+    let mut output = [0.0; 10 * CHANNELS + 1];
+    assert_eq!(decoder.decode(&mut output, 1_000).unwrap(), 10);
+    assert_eq!(output[..10 * CHANNELS], expected[..10 * CHANNELS]);
+    assert_eq!(output[10 * CHANNELS], 0.0);
+}
+
+#[test]
+fn qoa_loader_claims_the_qoa_extension() {
+    assert_eq!(QoaLoader.extensions(), &["qoa"]);
+}
+
 #[test]
 fn lms_prediction_uses_format_defined_i32_wrapping() {
     let lms = Lms {

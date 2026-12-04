@@ -93,3 +93,17 @@ fn failed_spatializer_factory_releases_prepared_listener_boxes_and_admission() {
     assert_eq!(calls, 4);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn prepared_spatializers_record_their_builtin_kind_with_its_rate() {
+    let memory = AudioMemory::default();
+    let mut prepared = PreparedSpatializers::new(|| build(Spatializer::Panning, 48000, &memory), &memory).unwrap();
+    assert_eq!((prepared.builtin(), prepared.sample_rate()), (None, None));
+    prepared.set_builtin(Some(Spatializer::Panning), 48000);
+    assert_eq!(
+        (prepared.builtin(), prepared.sample_rate()),
+        (Some(Spatializer::Panning), Some(48000))
+    );
+    prepared.set_builtin(None, 44100);
+    assert_eq!((prepared.builtin(), prepared.sample_rate()), (None, None));
+}

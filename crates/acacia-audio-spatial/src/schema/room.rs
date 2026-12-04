@@ -221,3 +221,7 @@ impl AudioDiffractionSettings {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/schema/room.rs"]
+mod tests;
