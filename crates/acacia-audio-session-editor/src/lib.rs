@@ -32,5 +32,8 @@ fn initialize_editor_registry() {
 }
 
 #[cfg(all(test, feature = "shell"))]
+extern crate self as acacia_audio_session_editor;
+#[cfg(all(test, feature = "shell"))]
+#[allow(dead_code)]
 #[path = "tests/editor.rs"]
 mod tests;

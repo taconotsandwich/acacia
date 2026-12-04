@@ -1,45 +1,128 @@
-//! An editor for this crate's tests: a linked session of the declarations the
-//! tests make, on a project folder of its own, over a host that answers the
-//! routes a test hands it and plays back the actions a test makes.
+//! An editor for the audio editor crates' tests: a linked session of the
+//! declarations the tests make, on a project folder of its own, over a host
+//! that answers the routes a test hands it and plays back the actions a test
+//! makes. With its panel window open, the presentation finds every element,
+//! keeps the text last set on each, and lends a [`PanelHost`] to a panel.
+//! The authoring, mixer and media editor crates include this file as it is.
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::rc::Rc;
 
+use acacia_audio_session_editor::document::{AudioPanel, DocumentSession, PanelHost, panels_for};
 use acacia_editor_rs::native::{HostRequest, PresentationOperation};
+use acacia_editor_rs::ui::presentation;
 use acacia_editor_rs::ui::{
-    UiActionBatch, UiActionCursor, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiElementId,
-    UiEventKey, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiPointerButton, UiPointerButtons,
-    UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UiActionBatch, UiActionCursor, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiBindingId,
+    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiDocumentInstanceId, UiElementId,
+    UiEventId, UiEventKey, UiEventPhase, UiMessage, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPresentationCommandData,
+    UiPropertyId, UiPropertyValueData, UiUnitScalar, UiValue, UiValueData,
 };
-use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, Value, json};
+use acacia_editor_rs::{EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json};
 use acacia_script_rs::editor::menu_item;
 
-/// The plugin the declarations of this crate's tests belong to.
+/// The plugin the declarations of the including crate's tests belong to.
 const PLUGIN: &str = env!("CARGO_CRATE_NAME");
-const RUN: &str = "menu:Tests/Audio Session Editor/Run";
+const RUN: &str = "menu:Tests/Audio Editor/Run";
+const PANEL_WINDOW: &str = "tests.audio-editor.panel";
+const INSTANCE: UiDocumentInstanceId = UiDocumentInstanceId::new(1);
 
 type Task = Box<dyn FnOnce()>;
 
 thread_local! {
     static TASK: RefCell<Option<Task>> = const { RefCell::new(None) };
+    static GUI: RefCell<Option<EditorGui<PanelWindow>>> = const { RefCell::new(None) };
 }
 
-#[menu_item("Tests/Audio Session Editor/Run")]
+#[menu_item("Tests/Audio Editor/Run")]
 fn run_task() {
     let task = TASK.take().expect("a task handed over by Editor::inside");
     task();
 }
 
+/// A window with no document of its own, whose presentation panels borrow.
+#[derive(Default)]
+pub(crate) struct PanelWindow;
+
+#[editor_window(id = "tests.audio-editor.panel")]
+impl EditorWindow for PanelWindow {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        GUI.set(Some(gui.clone()));
+        Ok(())
+    }
+}
+
 /// One action on an element of a window's document.
-type Action = (UiEventKey, &'static str);
+type Played = (UiEventKey, &'static str);
+
+/// The documents of the open windows as the presentation knows them: the
+/// authored id of each element found, in the order found, the text last set
+/// on each, and each text written to a binding. Until the panel window opens,
+/// the editor has no UI to present on.
+#[derive(Default)]
+struct Shown {
+    presenting: bool,
+    elements: Vec<String>,
+    texts: BTreeMap<String, String>,
+    bindings: Vec<(UiBindingId, String)>,
+}
+
+impl Shown {
+    fn answer(&mut self, message: &[u8]) -> Result<Vec<u8>, String> {
+        if !self.presenting {
+            return Err("This editor has no UI to present on".into());
+        }
+        let parsed = UiMessage::parse(message).unwrap();
+        let commands = parsed.presentation_commands().unwrap();
+        let id = commands[0].command().unwrap();
+        let value = match commands[0].data().unwrap() {
+            UiPresentationCommandData::TryGetDocumentInstance(_) => {
+                UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(INSTANCE))
+            }
+            UiPresentationCommandData::TryFindElement(find) => {
+                let authored = parsed.string(find.authored_id).unwrap().to_owned();
+                let index = match self.elements.iter().position(|known| *known == authored) {
+                    Some(index) => index,
+                    None => {
+                        self.elements.push(authored);
+                        self.elements.len() - 1
+                    }
+                };
+                let slot = u64::try_from(index).unwrap() + 1;
+                UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
+            }
+            UiPresentationCommandData::TrySet(set) if set.property == UiPropertyId::TEXT => {
+                let UiPropertyValueData::String(text) = set.value.data().unwrap() else {
+                    panic!("text set as {:?}", set.value);
+                };
+                let index = usize::try_from(set.element.slot).unwrap() - 1;
+                let text = parsed.string(text).unwrap().to_owned();
+                self.texts.insert(self.elements[index].clone(), text);
+                UiCommandResultValue::none()
+            }
+            UiPresentationCommandData::TrySetBinding(set) => {
+                if let Ok(UiValueData::Text(text)) = set.value.data() {
+                    let text = parsed.string(text).unwrap().to_owned();
+                    self.bindings.push((set.binding, text));
+                }
+                UiCommandResultValue::none()
+            }
+            _ => UiCommandResultValue::none(),
+        };
+        let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
+        let results = writer.push_list(&[UiCommandResult::served(id, value)]).unwrap();
+        Ok(writer.finish(&UiDirectResult { results }).unwrap())
+    }
+}
 
 pub(crate) struct Editor {
     linked: LinkedEditorSession,
     project: tempfile::TempDir,
-    routes: Rc<RefCell<Vec<String>>>,
-    actions: Rc<RefCell<Vec<Action>>>,
+    routes: Rc<RefCell<Vec<(String, Value)>>>,
+    actions: Rc<RefCell<Vec<Played>>>,
+    shown: Rc<RefCell<Shown>>,
 }
 
 impl Editor {
@@ -49,13 +132,15 @@ impl Editor {
         let project = tempfile::tempdir().unwrap();
         let routes = Rc::new(RefCell::new(Vec::new()));
         let actions = Rc::new(RefCell::new(Vec::new()));
+        let shown = Rc::new(RefCell::new(Shown::default()));
         let asked = Rc::clone(&routes);
         let played = Rc::clone(&actions);
+        let presented = Rc::clone(&shown);
         let tokens = Cell::new(1_u64 << 63);
         let host = Box::new(move |request| match request {
             HostRequest::Editor { api, arguments } => {
                 let answered = answer(&api, &arguments);
-                asked.borrow_mut().push(api);
+                asked.borrow_mut().push((api, arguments));
                 answered
             }
             HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
@@ -63,7 +148,10 @@ impl Editor {
                 operation: PresentationOperation::ReadActions { cursor },
                 ..
             } => Ok(json!(read_actions(&played.borrow(), cursor))),
-            HostRequest::Presentation { .. } => Err("This editor has no UI to present on".into()),
+            HostRequest::Presentation {
+                operation: PresentationOperation::Execute { message },
+                ..
+            } => presented.borrow_mut().answer(&message).map(|result| json!(result)),
             HostRequest::PluginFunction { .. } => Err("This editor links no other plugin".into()),
         });
         let linked = LinkedEditorSession::default();
@@ -81,16 +169,72 @@ impl Editor {
             project,
             routes,
             actions,
+            shown,
         }
+    }
+
+    /// An editor whose host answers the asset routes from `assets` and the
+    /// revision of a settings page, and no other route.
+    pub(crate) fn over(assets: &Assets) -> Self {
+        let assets = assets.clone();
+        Self::new(move |route, arguments| {
+            assets
+                .answer(route, arguments)
+                .unwrap_or_else(|| Err(format!("No route '{route}' in this editor")))
+        })
+    }
+
+    /// Open the panel window on a canvas, which [`with_host`] presents on.
+    pub(crate) fn with_panel_window(self) -> Self {
+        self.shown.borrow_mut().presenting = true;
+        self.call("windowOpen", json!(PANEL_WINDOW));
+        self.call("windowPresent", json!({ PANEL_WINDOW: 1 }));
+        self
     }
 
     pub(crate) fn project(&self) -> &Path {
         self.project.path()
     }
 
+    /// Write `text` to the project file at the project-relative `path`.
+    pub(crate) fn with_file(self, path: &str, text: &str) -> Self {
+        let file = self.project.path().join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+        self
+    }
+
     /// The routes asked since the last call, oldest first.
     pub(crate) fn routes(&self) -> Vec<String> {
-        self.routes.take()
+        self.routes.take().into_iter().map(|(route, _)| route).collect()
+    }
+
+    /// The arguments of each time `route` was asked since the last call to
+    /// [`Self::routes`], oldest first.
+    pub(crate) fn asked(&self, route: &str) -> Vec<Value> {
+        self.routes
+            .borrow()
+            .iter()
+            .filter(|(asked, _)| asked == route)
+            .map(|(_, arguments)| arguments.clone())
+            .collect()
+    }
+
+    /// The text the panel window's presentation last set on the element `id`.
+    pub(crate) fn shown(&self, id: &str) -> Option<String> {
+        self.shown.borrow().texts.get(id).cloned()
+    }
+
+    /// The text the presentation last wrote to the binding `name`.
+    pub(crate) fn bound(&self, name: &str) -> Option<String> {
+        let binding = UiBindingId::from_name(name);
+        self.shown
+            .borrow()
+            .bindings
+            .iter()
+            .rev()
+            .find(|(written, _)| *written == binding)
+            .map(|(_, text)| text.clone())
     }
 
     /// Run `task` inside an editor callback, where the editor context is.
@@ -112,14 +256,100 @@ impl Editor {
 
     /// Make `actions` on the window `id` and present it, which hands them to
     /// its handlers in order.
-    pub(crate) fn act(&self, id: &str, actions: &[Action]) {
+    pub(crate) fn act(&self, id: &str, actions: &[Played]) {
         self.actions.borrow_mut().extend_from_slice(actions);
         self.call("windowPresent", json!({ id: 1 }));
     }
 }
 
+impl Drop for Editor {
+    fn drop(&mut self) {
+        GUI.take();
+    }
+}
+
+/// A new panel as the registration `id` for `data_type` documents makes it.
+/// Call it once an [`Editor`] has filled the registry.
+pub(crate) fn panel(data_type: &str, id: &str) -> Box<dyn AudioPanel> {
+    let registration = panels_for(data_type)
+        .into_iter()
+        .find(|registration| registration.id == id)
+        .unwrap_or_else(|| panic!("no panel '{id}' for {data_type}"));
+    (registration.make)()
+}
+
+/// Run `task` on the panel window's GUI, as a window's update would. Call it
+/// inside [`Editor::inside`], with the panel window open.
+pub(crate) fn with_panel_gui<R>(task: impl FnOnce(&EditorGui<PanelWindow>) -> R) -> R {
+    GUI.with_borrow(|gui| task(gui.as_ref().expect("the panel window is open")))
+}
+
+/// Run `task` on a panel host over `document`, presenting on the panel
+/// window. Call it inside [`Editor::inside`], with the panel window open.
+pub(crate) fn with_host<R>(document: &mut DocumentSession, task: impl FnOnce(&mut PanelHost<'_>) -> R) -> R {
+    let presentation = with_panel_gui(EditorGui::presentation).unwrap();
+    task(&mut PanelHost {
+        document,
+        presentation: &presentation,
+    })
+}
+
+/// Hand `actions` in turn to `panel` over `document`, as a deck does, and stop
+/// at the first the panel refuses.
+pub(crate) fn act_on(
+    panel: &mut dyn AudioPanel,
+    document: &mut DocumentSession,
+    actions: &[Action],
+) -> Result<(), String> {
+    with_host(document, |host| {
+        actions.iter().try_for_each(|action| panel.action(host, action.event()))
+    })
+}
+
+/// An action message: what an element did, and what it reports.
+pub(crate) struct Action(Vec<u8>);
+
+impl Action {
+    /// The text of the element `id` changed to `text`.
+    pub(crate) fn typed(id: &str, text: &str) -> Self {
+        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+        let text = writer.push_str(text).unwrap();
+        let payload = UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)));
+        let event = action_event(&mut writer, 0, UiEventKey::change(UiPropertyId::TEXT), id, payload);
+        Self::of(writer, event)
+    }
+
+    /// The element `id` was clicked.
+    pub(crate) fn clicked(id: &str) -> Self {
+        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+        let event = pointer(&mut writer, 0, UiEventId::Click.at(UiEventPhase::End), id);
+        Self::of(writer, event)
+    }
+
+    fn of(mut writer: UiMessageWriter, event: UiActionEvent) -> Self {
+        let events = writer.push_list(&[event]).unwrap();
+        let bytes = writer
+            .finish(&UiActionBatch {
+                first_cursor: UiActionCursor::new(0),
+                next_cursor: UiActionCursor::new(1),
+                error: UiOptionActionReadError::none(),
+                events,
+            })
+            .unwrap();
+        Self(bytes)
+    }
+
+    /// The action as a panel receives it.
+    pub(crate) fn event(&self) -> presentation::UiActionEvent<'_> {
+        let message = UiMessage::parse(&self.0).unwrap();
+        let batch = message.root::<UiActionBatch>().unwrap();
+        let event = message.list(batch.events).unwrap().remove(0);
+        presentation::UiActionEvent { event, message }
+    }
+}
+
 /// The actions from `cursor` on, as the editor's action stream answers a read.
-fn read_actions(actions: &[Action], cursor: u64) -> Vec<u8> {
+fn read_actions(actions: &[Played], cursor: u64) -> Vec<u8> {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
     let events: Vec<_> = (cursor..)
         .zip(actions.iter().skip(usize::try_from(cursor).unwrap()))
@@ -136,6 +366,7 @@ fn read_actions(actions: &[Action], cursor: u64) -> Vec<u8> {
         .unwrap()
 }
 
+/// A primary mouse button's `event` on the element `id`.
 fn pointer(writer: &mut UiMessageWriter, sequence: u64, event: UiEventKey, id: &str) -> UiActionEvent {
     let facts = UiPointerFacts {
         pointer: UiPointerId::new(1),
@@ -149,6 +380,17 @@ fn pointer(writer: &mut UiMessageWriter, sequence: u64, event: UiEventKey, id: &
         pressure: UiUnitScalar::ONE,
         click_count: 1,
     };
+    let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts));
+    action_event(writer, sequence, event, id, payload)
+}
+
+fn action_event(
+    writer: &mut UiMessageWriter,
+    sequence: u64,
+    event: UiEventKey,
+    id: &str,
+    payload: UiActionPayload,
+) -> UiActionEvent {
     let mut action = UiActionEvent::new(
         1,
         sequence,
@@ -156,9 +398,124 @@ fn pointer(writer: &mut UiMessageWriter, sequence: u64, event: UiEventKey, id: &
         UiElementId::new(1, 1),
         event,
         UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts)),
+        payload,
     )
     .unwrap();
     action.authored_id = writer.push_str(id).unwrap();
     action
+}
+
+/// An asset as the host's asset routes serve it.
+struct Asset {
+    id: String,
+    path: String,
+    text: String,
+    revision: u32,
+}
+
+impl Asset {
+    fn info(&self) -> Value {
+        json!({ "id": self.id, "name": self.id, "path": self.path })
+    }
+}
+
+/// The project's assets as the host's asset routes serve them. Settings pages
+/// read from the project's files, all at one revision.
+#[derive(Clone, Default)]
+pub(crate) struct Assets(Rc<RefCell<Vec<Asset>>>);
+
+impl Assets {
+    pub(crate) fn with(self, id: &str, path: &str, text: &str) -> Self {
+        self.0.borrow_mut().push(Asset {
+            id: id.to_owned(),
+            path: path.to_owned(),
+            text: text.to_owned(),
+            revision: 1,
+        });
+        self
+    }
+
+    /// The text the asset `id` holds now.
+    pub(crate) fn text(&self, id: &str) -> String {
+        self.0
+            .borrow()
+            .iter()
+            .find(|asset| asset.id == id)
+            .map(|asset| asset.text.clone())
+            .expect("a known asset")
+    }
+
+    /// The answer to an asset route or a settings page's revision, or `None`
+    /// for any other route.
+    fn answer(&self, route: &str, arguments: &Value) -> Option<Result<Value, String>> {
+        use acacia_editor_protocol::routes::api;
+        let mut assets = self.0.borrow_mut();
+        let id = arguments["id"].as_str().unwrap_or_default();
+        let path = arguments["path"].as_str().unwrap_or_default();
+        let by_id = assets.iter().position(|asset| asset.id == id);
+        let by_path = assets.iter().position(|asset| asset.path == path);
+        let missing = || format!("No asset '{id}{path}'");
+        Some(match route {
+            api::ASSETS_EDITOR_ASSETS_READ_BYTES => by_id
+                .map(|at| json!(encode(assets[at].text.as_bytes())))
+                .ok_or_else(missing),
+            api::ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION => by_id
+                .map(|at| json!(format!("r{}", assets[at].revision)))
+                .ok_or_else(missing),
+            api::ASSETS_EDITOR_ASSETS_WRITE_BYTES => by_path
+                .map(|at| {
+                    let asset = &mut assets[at];
+                    asset.text = String::from_utf8(decode(arguments["bytes"].as_str().unwrap_or_default())).unwrap();
+                    asset.revision += 1;
+                    json!(asset.id)
+                })
+                .ok_or_else(missing),
+            api::ASSETS_EDITOR_ASSETS_GET_ASSET => Ok(by_id.map_or(Value::Null, |at| assets[at].info())),
+            api::ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH => Ok(by_path.map_or(Value::Null, |at| assets[at].info())),
+            api::ASSETS_EDITOR_ASSETS_SEARCH => {
+                Ok(json!({ "assets": assets.iter().map(Asset::info).collect::<Vec<_>>() }))
+            }
+            api::SETTINGS_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
+            _ => return None,
+        })
+    }
+}
+
+/// Standard base64, which the asset byte routes carry. Not every crate that
+/// includes this file depends on a base64 crate.
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn encode(bytes: &[u8]) -> String {
+    let mut text = String::new();
+    for chunk in bytes.chunks(3) {
+        let word = chunk
+            .iter()
+            .enumerate()
+            .fold(0_u32, |word, (at, byte)| word | u32::from(*byte) << (16 - 8 * at));
+        for at in 0..4 {
+            text.push(if at <= chunk.len() {
+                char::from(BASE64[(word >> (18 - 6 * at)) as usize & 63])
+            } else {
+                '='
+            });
+        }
+    }
+    text
+}
+
+fn decode(text: &str) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for chunk in text.as_bytes().chunks(4) {
+        let digits: Vec<u32> = chunk
+            .iter()
+            .take_while(|digit| **digit != b'=')
+            .map(|digit| BASE64.iter().position(|known| known == digit).unwrap() as u32)
+            .collect();
+        let word = digits
+            .iter()
+            .enumerate()
+            .fold(0_u32, |word, (at, digit)| word | digit << (18 - 6 * at));
+        bytes.extend((0..digits.len().saturating_sub(1)).map(|at| (word >> (16 - 8 * at)) as u8));
+    }
+    bytes
 }
