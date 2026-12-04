@@ -185,3 +185,39 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
     let gf = rec.gameplay_frame(1).unwrap();
     assert!(gf.pinches.iter().any(|p| p.phase == GesturePhase::Started));
 }
+
+#[test]
+fn ui_pan_starts_only_after_crossing_the_slop_boundary() {
+    let mut recognizer = GestureRecognizer::new();
+    let env = DummyEnv {
+        accepted: true,
+        lands: true,
+    };
+    recognizer.recognize_ui(
+        1,
+        &[touch_frame(1, [0.0, 0.0], [0.0, 0.0], true, true)],
+        &[contact(1, 7, [0.0, 0.0], true, true)],
+        &env,
+    );
+    let boundary = recognizer.recognize_ui(
+        1,
+        &[touch_frame(1, [PAN_SLOP, 0.0], [PAN_SLOP, 0.0], true, false)],
+        &[],
+        &env,
+    );
+    assert!(boundary.events.is_empty());
+    let crossed = recognizer.recognize_ui(
+        1,
+        &[touch_frame(1, [PAN_SLOP + 1.0, 0.0], [1.0, 0.0], true, false)],
+        &[],
+        &env,
+    );
+    assert!(matches!(
+        crossed.events.as_slice(),
+        [UiGestureEvent::Pan {
+            phase: UiEventPhase::Start,
+            node: 7,
+            ..
+        }]
+    ));
+}

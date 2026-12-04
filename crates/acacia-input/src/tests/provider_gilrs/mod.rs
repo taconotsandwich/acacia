@@ -180,3 +180,25 @@ fn playstation_pad_names_south_cross() {
     assert_eq!(pads.label(playstation, "Gamepad/LeftStickX"), None);
     assert_eq!(pads.label(playstation, "Keyboard/KeyS"), None);
 }
+
+#[test]
+fn polling_removes_orphaned_effects_and_keeps_registered_pads_effects() {
+    let mut provider = GilrsProvider::new().expect("gilrs initializes without connected gamepads");
+    let orphan = DeviceId(u32::MAX);
+    let registered = DeviceId(u32::MAX - 1);
+    for device in [orphan, registered] {
+        let effect = gilrs::ff::EffectBuilder::new()
+            .finish(provider.gilrs.get_mut().unwrap())
+            .expect("an effect with no attached devices needs no force-feedback hardware");
+        provider.effects.insert(device, effect);
+    }
+    provider.pads.models.insert(registered, GamepadModel::Generic);
+
+    provider.poll(&mut Vec::new(), &mut Vec::new(), &mut ControlPathInterner::new());
+
+    assert!(!provider.effects.contains_key(&orphan));
+    assert!(provider.effects.contains_key(&registered));
+    assert_eq!(provider.effects.len(), 1);
+    provider.stop_haptics(registered);
+    assert!(provider.effects.is_empty());
+}

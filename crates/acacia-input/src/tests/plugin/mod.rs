@@ -128,3 +128,5 @@ include!("platform_users.rs");
 include!("fixed_input.rs");
 
 include!("haptics.rs");
+
+mod contracts;

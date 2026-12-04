@@ -463,3 +463,39 @@ fn scale_vector2_axis_passes_through() {
 }
 
 include!("parse_variants.rs");
+
+#[test]
+fn deadzone_remaps_three_dimensional_magnitude() {
+    assert_eq!(
+        Processor::Deadzone(0.5).apply(ActionValue::Vector3([0.0, 0.0, 0.75]), 0.125),
+        ActionValue::Vector3([0.0, 0.0, 0.5]),
+    );
+}
+
+#[test]
+fn threshold_uses_the_length_of_each_vector_axis() {
+    for value in [[0.75, 0.0, 0.0], [0.0, 0.75, 0.0], [0.0, 0.0, 0.75]] {
+        assert_eq!(
+            Processor::Threshold(0.5).apply(ActionValue::Vector3(value), 0.125),
+            ActionValue::Bool(true),
+        );
+    }
+    assert_eq!(
+        Processor::Threshold(0.5).apply(ActionValue::Vector3([0.25, 0.0, 0.0]), 0.125),
+        ActionValue::Bool(false),
+    );
+}
+
+#[test]
+fn normalize_three_dimensional_vector_divides_by_magnitude() {
+    for axis in 0..3 {
+        let mut value = [0.0; 3];
+        value[axis] = 2.0;
+        let mut normalized = [0.0; 3];
+        normalized[axis] = 1.0;
+        assert_eq!(
+            Processor::Normalize.apply(ActionValue::Vector3(value), 0.125),
+            ActionValue::Vector3(normalized),
+        );
+    }
+}
