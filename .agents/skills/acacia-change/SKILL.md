@@ -73,7 +73,7 @@ A refactor leaves no trace of the old layout:
   `just prove mutants diff` gets a test in the crate that owns the
   mutated code, through that crate's API: never a test in a dependent,
   never an exclusion in `mutants.toml`, never `#[mutants::skip]`.
-- A mutant no host test can catch goes under Exceptions in your report,
+- A mutant no host test can catch goes under Decisions in your report,
   with why and its category: `equivalent` (both behave the same for every
   input a caller can give), `production` (a test can catch it only after
   a production change: a clock it cannot inject, an editor host, a guard
@@ -84,8 +84,6 @@ A refactor leaves no trace of the old layout:
   not pixels. Comparing two captures of the editor UI breaks on every
   layout change. Play-vs-player parity tests are the exception: they compare
   the same scene rendered by both hosts.
-- Don't add a new CI step. If a check misses a bug that actually happened,
-  extend the existing step that owns that area.
 
 ## Architecture docs
 
@@ -259,12 +257,14 @@ Changed: <one line per change>
 Runs: <platform and run-steps summary, or CI run id if the user asked> <tiers> --only <filters>: <outcome>
 Mutants: <the diff run's outcomes line, or what it printed instead> | no Rust change
 Red: <step id>: <regression|flake|environment|upstream>: <evidence path>
+Decisions: none | <decision>: <what you proposed>: <the answer, or pending>
 Exceptions: none | <rule>: <why>: <who approved>
 Model: <provider>/<model>
 ```
 
-Anything that bends a rule in this skill or in `AGENTS.md` goes under
-Exceptions, even if you think it's harmless.
+Every action listed under Decisions to report in `AGENTS.md` goes under
+Decisions. Anything that bends a rule in this skill or in `AGENTS.md` goes
+under Exceptions, even if you think it's harmless.
 
 Before writing the report, verify the change with the acacia-verify skill
 (`.agents/skills/acacia-verify/SKILL.md`).

@@ -35,8 +35,8 @@ hold the detail; the index at the end says when to read each one.
   judges it by the tests of the crates that own the changed lines. Each
   missed mutant gets a test in the crate that owns the mutated code. A
   mutant no host test can catch goes in your report with why and its
-  category (equivalent, production or device); it enters
-  `.config/mutants-uncounted.tsv` only with the user's approval.
+  category (equivalent, production or device); its ledger entry is a
+  decision to report.
 - The shared local CI runs only when the user explicitly asks for a CI
   run.
 - Never hand-set jobs, CPUs, memory or disk. Never change a machine's
@@ -52,8 +52,21 @@ hold the detail; the index at the end says when to read each one.
   move rewrites every caller. Tests move with the code they test.
 - No relaxed asserts, retries or skipped tests. No `#[mutants::skip]`,
   and no mutation exclusion for code a test could judge.
-- No new CI steps. No docs unless asked, except `ARCHITECTURE.md`.
+- No docs unless asked, except `ARCHITECTURE.md`.
 - JavaScript tooling uses npm and node.
+
+## Decisions to report
+
+These land only once decided. When your work reaches one, stop and raise
+it with the integrator: what you propose and why. The integrator brings it
+to the user. List each under Decisions in your report.
+
+- Adding, removing or changing a verifier step or tier.
+- Designing, redesigning or changing a system's public API: Rust, C# or
+  C ABI. The acacia-api skill says what the proposal holds.
+- Adding, removing or upgrading a dependency.
+- An entry in `.config/mutants-uncounted.tsv`.
+- Accepting a license for a toolchain or dependency download.
 
 ## Sharing the CI
 
