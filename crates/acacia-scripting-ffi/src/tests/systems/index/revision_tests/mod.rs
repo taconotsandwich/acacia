@@ -356,3 +356,45 @@ fn cloned_destination_replacement_drops_stale_live_dispatch_entry() {
         vec![81]
     );
 }
+
+#[test]
+fn an_index_built_before_any_store_adopts_the_first_paired_attachment() {
+    let script_type_id = ScriptTypeId(9);
+    let mask = CallbackMask(CallbackMask::CB_UPDATE);
+    let mut world = World::new();
+    world.register_component::<Disabled>("Disabled");
+    let mut map = ScriptTypeMap::new();
+    register(&mut map, script_type_id, mask);
+    world.insert_resource(map);
+    assert!(ensure_dispatch_index(&mut world));
+    let rebuilds = world.resource::<ScriptDispatchIndex>().rebuild_count();
+    assert_eq!(
+        world.resource::<ScriptDispatchIndex>().observed_store_revisions(),
+        ManagedScriptStoreRevisions::default()
+    );
+
+    world.insert_resource(ManagedScriptStore::new());
+    let entity = world.spawn();
+    let revisions_before = world.resource::<ManagedScriptStore>().revisions();
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(slot(entity, 91, mask, true), Vec::new()),
+            0,
+        )
+        .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
+    index_attached_script(&mut world, entity, script_type_id, revisions_before);
+    let index = world.resource::<ScriptDispatchIndex>();
+    assert_eq!(index.len(), 1);
+    assert_eq!(
+        index.observed_store_revisions(),
+        world.resource::<ManagedScriptStore>().revisions()
+    );
+    drop(index);
+
+    assert!(ensure_dispatch_index(&mut world));
+    assert_eq!(world.resource::<ScriptDispatchIndex>().rebuild_count(), rebuilds);
+}

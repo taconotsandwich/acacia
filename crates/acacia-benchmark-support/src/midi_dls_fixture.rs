@@ -114,3 +114,7 @@ pub fn simple() -> Vec<u8> {
     let pcm = wave(8, &[0, 128, 255, 64], &[]);
     collection(&[region(0, &[], &[])], &[], &[0], &pcm)
 }
+
+#[cfg(test)]
+#[path = "tests/midi_dls_fixture.rs"]
+mod tests;

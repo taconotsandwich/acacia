@@ -44,7 +44,7 @@ fn failed_or_invalid_metadata_preserves_the_published_image() {
     let (temp, build) = fixture();
     emitter(
         &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
     );
     let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
@@ -67,7 +67,7 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
     let (temp, build) = fixture();
     emitter(
         &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
     );
     let mut image = build.publish(None, &|| false).unwrap();
     ProjectPlayImage::load(temp.path()).unwrap();
@@ -88,13 +88,14 @@ fn server_metadata_does_not_replace_the_client_play_image() {
     let (temp, mut build) = fixture();
     emitter(
         &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
     );
     let client = build.publish(None, &|| false).unwrap();
     build.server = true;
     emitter(
         &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"\nexit 0",
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"\n\
+         exit 0",
     );
     let server = build.publish(None, &|| false).unwrap();
     assert_ne!(client.executable, server.executable);
@@ -110,7 +111,8 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
         return;
     }
     let (temp, play) = fixture();
-    let valid = "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"";
+    let valid =
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"";
     emitter(&play, valid);
     let current = play.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(play.root.join("current.json")).unwrap();
@@ -185,7 +187,7 @@ fn failed_reexport_of_the_same_executable_preserves_both_current_documents() {
     let source = format!(
         r##"#!/bin/sh
 if [ "$1" = --emit-script-manifests ]; then
-    printf '%s' '{{"schema":1,"abi_revision":1,"scripts":[],"data":[]}}' > "$2"
+    printf '%s' '{{"schema":1,"abi_revision":1,"scripts":[],"data":[],"zone_schemas":[]}}' > "$2"
     exit 0
 fi
 case "$(cat {state:?})" in
@@ -259,7 +261,7 @@ fn canceling_metadata_emission_keeps_the_previous_publication() {
     let (temp, build) = fixture();
     emitter(
         &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
     );
     let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
@@ -333,7 +335,7 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     build.engine_identity = capture::from_source(&build.engine_root).unwrap();
     emitter(
         &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
     );
     let image = build.publish(None, &|| false).unwrap();
     let publication = std::fs::read(build.root.join("current.json")).unwrap();
@@ -364,7 +366,7 @@ fn test_images_publish_the_real_import_worker_with_immutable_identity() {
     let (temp, regular) = fixture();
     emitter(
         &regular,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
     );
     let ordinary = regular.publish(None, &|| false).unwrap();
     drop(regular);
@@ -408,7 +410,7 @@ fn test_images_publish_the_real_import_worker_with_immutable_identity() {
     std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
     emitter(
         &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
     );
     let worker = build.binary.with_file_name(IMPORT_WORKER_NAME);
     std::fs::write(&worker, "first worker").unwrap();

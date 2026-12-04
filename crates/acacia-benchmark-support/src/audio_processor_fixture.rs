@@ -248,3 +248,7 @@ pub fn spatial_factory<T, E: std::fmt::Debug>(
 pub fn instance_bytes() -> usize {
     size_of::<Processor>()
 }
+
+#[cfg(test)]
+#[path = "tests/audio_processor_fixture.rs"]
+mod tests;

@@ -80,3 +80,7 @@ impl AudioPluginFixture {
             .collect()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/audio_plugin.rs"]
+mod tests;

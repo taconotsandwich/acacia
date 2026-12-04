@@ -476,3 +476,7 @@ pub unsafe extern "C" fn acacia_curve_find_segment(
         StatusCode::Ok
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/ffi/curve.rs"]
+mod tests;

@@ -16,3 +16,7 @@ pub fn smf(format: u16, division: u16, tracks: &[&[u8]]) -> Vec<u8> {
     }
     bytes
 }
+
+#[cfg(test)]
+#[path = "tests/midi_file_fixture.rs"]
+mod tests;

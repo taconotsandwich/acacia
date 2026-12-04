@@ -76,3 +76,7 @@ pub fn extensible_wav(mask: u32, channels: u16) -> Vec<u8> {
     payload.extend(chunk(b"data", &data));
     chunk(b"RIFF", &payload)
 }
+
+#[cfg(test)]
+#[path = "tests/wav_fixture.rs"]
+mod tests;
