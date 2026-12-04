@@ -2,6 +2,15 @@ use super::*;
 use acacia_shader::ShaderVariantSet;
 use acacia_shader_test_support::threadgroup_argument_count;
 
+#[test]
+fn generated_symbol_prefixing_respects_tokens_and_a_final_identifier() {
+    let source = b"naga_fn(foo_naga_x, _naga_x, naga2) + naga_last";
+    assert_eq!(
+        namespace_generated_symbols(source, "ac_variant_"),
+        b"ac_variant_naga_fn(foo_naga_x, _naga_x, naga2) + ac_variant_naga_last"
+    );
+}
+
 /// Two runtime-sized arrays; each entry point reads only its own length.
 const SOURCE: &str = r#"@group(0) @binding(0) var<storage, read_write> first: array<u32>;
 @group(0) @binding(1) var<storage, read_write> second: array<u32>;

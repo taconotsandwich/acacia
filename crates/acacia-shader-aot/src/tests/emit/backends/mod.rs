@@ -1,5 +1,59 @@
 use super::*;
 
+#[test]
+fn metal_texture_slots_follow_binding_order_independently_of_other_resources() {
+    let (module, _) = parse_and_validate(
+        r#"
+@group(1) @binding(0) var later: texture_3d<f32>;
+@group(0) @binding(1) var first: texture_2d<f32>;
+@group(0) @binding(0) var samp: sampler;
+@group(0) @binding(2) var<uniform> parameters: vec4<f32>;
+@compute @workgroup_size(1) fn main() {}
+"#,
+    )
+    .unwrap();
+    let resources = assign_msl_resource_slots(&module).unwrap();
+    let binding = |group, binding| naga::ResourceBinding { group, binding };
+    assert_eq!(resources.resources[&binding(0, 1)].texture, Some(0));
+    assert_eq!(resources.resources[&binding(1, 0)].texture, Some(1));
+    assert_eq!(resources.resources[&binding(0, 2)].buffer, Some(0));
+    assert_eq!(
+        resources.resources[&binding(0, 0)].sampler,
+        Some(naga::back::msl::BindSamplerTarget::Resource(0))
+    );
+    assert_eq!(resources.sizes_buffer, Some(1));
+}
+
+#[test]
+fn capability_insertion_is_idempotent_and_handles_the_end_of_the_section() {
+    let mut words = vec![0x0723_0203, 0x0001_0300, 0, 1, 0];
+    assert!(!has_spirv_capability(&words, spirv::Capability::Shader).unwrap());
+    ensure_spirv_capability(&mut words, spirv::Capability::Shader).unwrap();
+    let once = words.clone();
+    ensure_spirv_capability(&mut words, spirv::Capability::Shader).unwrap();
+    assert_eq!(words, once);
+    assert!(has_spirv_capability(&words, spirv::Capability::Shader).unwrap());
+    assert!(!has_spirv_capability(&words, spirv::Capability::Float64).unwrap());
+}
+
+#[test]
+fn a_new_spirv_extension_encodes_its_full_string_and_word_count_once() {
+    let mut words = vec![0x0723_0203, 0x0001_0300, 0, 1, 0];
+    ensure_spirv_capability(&mut words, spirv::Capability::Shader).unwrap();
+    let extension = "SPV_KHR_non_semantic_info";
+    ensure_spirv_extension(&mut words, extension).unwrap();
+    let parsed = rspirv::dr::load_words(&words).unwrap();
+    assert_eq!(parsed.capabilities.len(), 1);
+    assert_eq!(parsed.extensions.len(), 1);
+    assert_eq!(
+        parsed.extensions[0].operands,
+        [rspirv::dr::Operand::LiteralString(extension.to_owned())]
+    );
+    let once = words.clone();
+    ensure_spirv_extension(&mut words, extension).unwrap();
+    assert_eq!(words, once);
+}
+
 fn words(bytes: &[u8]) -> Vec<u32> {
     bytes
         .as_chunks::<4>()

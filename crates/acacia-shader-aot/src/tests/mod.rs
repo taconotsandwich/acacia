@@ -69,6 +69,10 @@ fn report_counts_composed_variants_per_define_set() {
     let report = validate_registries(&[("small", SMALL)]).unwrap();
     assert_eq!(report.total_sets, 1);
     assert_eq!(report.total_variants, 2);
+    assert_eq!(
+        report.to_string(),
+        "1 shader variant sets, 2 composed variants across 1 crates"
+    );
     let variants = &report.crates[0].variants;
     assert_eq!(variants.len(), 2);
     assert_ne!(
