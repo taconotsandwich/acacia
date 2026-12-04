@@ -14,8 +14,8 @@ help: the trait `DescriptorField` is not implemented for `Widget`
             [f32; 2]
             acacia_core::asset_id::AssetId
             acacia_core::asset_id::AssetRef<T>
+            acacia_core::clock::ClockId
             acacia_loader::handle::Handle<T>
             bool
             f32
-            f64
           and $N others

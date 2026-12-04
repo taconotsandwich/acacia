@@ -1,6 +1,8 @@
 //! A UI authoring build that selects the video package compiles documents
 //! against the `<video>` element.
 
+#![cfg(any(feature = "authoring", feature = "ui"))]
+
 use acacia_ui_api::UiAuthoringEntryKind;
 use acacia_ui_authoring::{register_ui_authoring_fragment, ui_authoring_manifest};
 

@@ -48,7 +48,7 @@ pub unsafe fn main() -> ExitCode {
     finish({
         #[cfg(feature = "project-tests")]
         if command == Command::ProjectTests {
-            return acacia_test_host::worker::serve_stdio(&mut served_backend());
+            return finish(acacia_test_host::worker::serve_stdio(&mut served_backend()));
         }
         execute_command(command, || {
             #[cfg(feature = "play-backend")]
