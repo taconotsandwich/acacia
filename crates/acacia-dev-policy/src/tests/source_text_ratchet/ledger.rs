@@ -51,14 +51,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "session::tests::architecture::session_tree_is_wire_free_and_uniquely_owns_play_state",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_catalog.rs",
-        "tests::engine_package_crate_root_is_a_facade_over_focused_modules",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_catalog.rs",
-        "tests::feature_sync_module_delegates_to_focused_submodules",
-    ),
-    (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::catalog_editor_features_are_declared_across_editor_crates",
     ),
