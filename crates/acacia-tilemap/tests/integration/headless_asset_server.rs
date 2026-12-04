@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_core::AssetState;
-use acacia_core::RectInt;
 use acacia_core::{AssetId, BodyType, FilterMode};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
