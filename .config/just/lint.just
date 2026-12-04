@@ -1,6 +1,6 @@
 # Lint runtime, editor, dev or cli; fmt, caps, unsafe and taffy check source policies; --quick skips dependencies.
 [group("quality")]
-lint *args: (local-ready "pkgconf" "ffmpeg" "libclang")
+lint *args: (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} lint "$0" "$@"; done

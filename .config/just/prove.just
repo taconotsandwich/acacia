@@ -1,6 +1,6 @@
 # Run kani and miri as verifier steps; mutants accepts diff, package, render and sweep scopes.
 [group("quality")]
-prove +args: (local-ready "libclang")
+prove +args: (local-ready "libclang" "nasm")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} prove "$0" "$@"; done

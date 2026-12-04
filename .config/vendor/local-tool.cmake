@@ -1,6 +1,12 @@
 # Shared archive, receipt and source-build operations for tools.cmake.
-set(ACACIA_LOCAL_COMPILER_ENV "CC=/usr/bin/clang" "CXX=/usr/bin/clang++"
-    "CFLAGS=-O2 -fPIC" "CXXFLAGS=-O2 -fPIC")
+# Source builds use Apple's clang on macOS and the host's cc on Linux.
+if(ACACIA_LOCAL_HOST MATCHES "^osx-")
+    set(ACACIA_LOCAL_COMPILER_ENV "CC=/usr/bin/clang" "CXX=/usr/bin/clang++"
+        "CFLAGS=-O2 -fPIC" "CXXFLAGS=-O2 -fPIC")
+else()
+    set(ACACIA_LOCAL_COMPILER_ENV "CC=/usr/bin/cc" "CXX=/usr/bin/c++"
+        "CFLAGS=-O2 -fPIC" "CXXFLAGS=-O2 -fPIC")
+endif()
 
 function(acacia_local_ready tool version receipt executable result)
     set(destination "${ACACIA_LOCAL_ROOT}/${tool}/${version}")
