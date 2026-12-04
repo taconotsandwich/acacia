@@ -354,3 +354,22 @@ fn the_second_uv_set_is_the_lightmap_set() {
     mesh.uv_sets[1].pop();
     assert_eq!(mesh.lightmap_uvs(), None, "a set missing vertices is not used");
 }
+
+#[test]
+fn bounds_enclose_each_axis_without_including_the_origin() {
+    let positions = [[2.0, -7.0, 4.0], [6.0, -3.0, 9.0], [3.0, -9.0, 5.0]];
+    let bounds = bounds_from_positions(&positions);
+    assert_eq!(bounds.min, Vec3::new(2.0, -9.0, 4.0));
+    assert_eq!(bounds.max, Vec3::new(6.0, -3.0, 9.0));
+    assert_eq!(bounds_from_positions(&[]), Aabb3D::ZERO);
+}
+
+#[test]
+fn resolved_tangents_project_authored_data_and_generate_missing_data() {
+    let mut mesh = sample_mesh();
+    mesh.tangents = vec![[2.0, 0.0, 1.0, -1.0]; 3];
+    assert_eq!(mesh.resolved_tangents(), vec![[1.0, 0.0, 0.0, -1.0]; 3]);
+
+    mesh.tangents.clear();
+    assert_eq!(mesh.resolved_tangents(), vec![[1.0, 0.0, 0.0, 1.0]; 3]);
+}

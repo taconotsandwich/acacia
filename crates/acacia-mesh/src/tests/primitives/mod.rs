@@ -157,3 +157,71 @@ fn interleave_position_normal_output() {
     assert_eq!(interleaved[4], 1.0);
     assert_eq!(interleaved[5], 0.0);
 }
+
+#[test]
+fn every_cube_triangle_covers_half_of_its_face_with_outward_winding() {
+    let mesh = cube_mesh();
+    for triangle in mesh.indices.as_chunks::<3>().0 {
+        let normal = triangle_normal(&mesh, triangle);
+        let expected = mesh.normals[triangle[0] as usize];
+        assert_eq!(normal, expected, "triangle {triangle:?}");
+        for &index in triangle {
+            assert_eq!(mesh.normals[index as usize], expected);
+        }
+    }
+}
+
+fn assert_position(actual: [f32; 3], expected: [f32; 3]) {
+    for (actual, expected) in actual.into_iter().zip(expected) {
+        assert!((actual - expected).abs() < 1e-6, "{actual} differs from {expected}");
+    }
+}
+
+#[test]
+fn sphere_equator_visits_each_cardinal_direction() {
+    let mesh = sphere_mesh(8, 4);
+    for (sector, expected) in [
+        (0, [0.5, 0.0, 0.0]),
+        (2, [0.0, 0.0, 0.5]),
+        (4, [-0.5, 0.0, 0.0]),
+        (6, [0.0, 0.0, -0.5]),
+        (8, [0.5, 0.0, 0.0]),
+    ] {
+        let index = 18 + sector;
+        assert_position(mesh.positions[index], expected);
+        assert_position(mesh.normals[index], expected.map(|value| value * 2.0));
+        assert_eq!(mesh.uvs[index], [sector as f32 / 8.0, 0.5]);
+    }
+}
+
+#[test]
+fn capsule_rings_follow_the_hemispheres_and_cylinder() {
+    let mesh = capsule_mesh(8, 2);
+    let diagonal = 0.25 * std::f32::consts::FRAC_1_SQRT_2;
+    for (index, expected, uv) in [
+        (0, [0.0, 0.75, 0.0], [0.0, 0.0]),
+        (9, [diagonal, 0.5 + diagonal, 0.0], [0.0, 1.0 / 6.0]),
+        (18, [0.25, 0.5, 0.0], [0.0, 2.0 / 6.0]),
+        (27, [0.25, -0.5, 0.0], [0.0, 0.5]),
+        (29, [0.0, -0.5, 0.25], [0.25, 0.5]),
+        (36, [0.25, -0.5, 0.0], [0.0, 4.0 / 6.0]),
+        (45, [diagonal, -0.5 - diagonal, 0.0], [0.0, 5.0 / 6.0]),
+        (54, [0.0, -0.75, 0.0], [0.0, 1.0]),
+    ] {
+        assert_position(mesh.positions[index], expected);
+        assert_eq!(mesh.uvs[index], uv);
+    }
+}
+
+#[test]
+fn capsule_quads_connect_adjacent_vertices_across_each_ring_boundary() {
+    let mesh = capsule_mesh(8, 2);
+    for (offset, expected) in [
+        (30, [10, 11, 19, 11, 20, 19]),
+        (78, [19, 20, 28, 20, 29, 28]),
+        (126, [28, 29, 37, 29, 38, 37]),
+        (174, [37, 38, 46, 38, 47, 46]),
+    ] {
+        assert_eq!(&mesh.indices[offset..offset + 6], &expected);
+    }
+}
