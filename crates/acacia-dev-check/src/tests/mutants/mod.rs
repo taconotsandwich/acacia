@@ -1,20 +1,19 @@
 use super::*;
 use std::fs;
 
-#[test]
-fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
-    let temporary = tempfile::tempdir().unwrap();
-    let root = temporary.path();
-    // The throwaway checkout's copies go under a root the test owns.
-    let copies = tempfile::tempdir().unwrap();
+const SOURCE: &str =
+    "pub fn answer() -> bool { true }\n#[cfg(test)] mod tests { #[test] fn works() { assert!(super::answer()); } }\n";
+
+/// A git checkout at `root` of one package whose one test catches its one
+/// mutant; returns its lockfile.
+fn mutable_checkout(root: &Path) -> Vec<u8> {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("Cargo.toml"),
         "[package]\nname = 'snapshot-mutants'\nversion = '0.1.0'\nedition = '2021'\n[workspace]\n",
     )
     .unwrap();
-    let source = "pub fn answer() -> bool { true }\n#[cfg(test)] mod tests { #[test] fn works() { assert!(super::answer()); } }\n";
-    fs::write(root.join("src/lib.rs"), source).unwrap();
+    fs::write(root.join("src/lib.rs"), SOURCE).unwrap();
     fs::write(root.join(".gitignore"), "target/\n").unwrap();
     fs::write(
         root.join("mutants.toml"),
@@ -53,7 +52,44 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
             .unwrap()
             .success()
     );
-    let lock = fs::read(root.join("Cargo.lock")).unwrap();
+    fs::read(root.join("Cargo.lock")).unwrap()
+}
+
+#[test]
+fn a_first_run_reports_to_a_folder_whose_parents_it_creates() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path();
+    let copies = tempfile::tempdir().unwrap();
+    mutable_checkout(root);
+    assert!(
+        !root.join("target/mutants").exists(),
+        "the checkout has a mutation run behind it"
+    );
+    // A diff run reports each package to its own folder under `diff`.
+    let output = root.join("target/mutants/diff/snapshot-mutants");
+    let mut command = cargo_subcommand_command("mutants");
+    let scratch = Scratch::prepare(root, copies.path()).unwrap();
+    configure_mutants(&mut command, &scratch, &output).unwrap();
+    command.args(["--package", "snapshot-mutants", "--file", "src/lib.rs", "--no-shuffle"]);
+    let run = command.output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let outcomes: serde_json::Value =
+        serde_json::from_slice(&fs::read(output.join("mutants.out/outcomes.json")).unwrap()).unwrap();
+    assert_eq!(outcomes["caught"], 1);
+}
+
+#[test]
+fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path();
+    // The throwaway checkout's copies go under a root the test owns.
+    let copies = tempfile::tempdir().unwrap();
+    let lock = mutable_checkout(root);
 
     // A build left by an earlier run never reaches this one's tests.
     let build = root.canonicalize().unwrap().join("target/mutants/build");
@@ -85,7 +121,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     drop(scratch);
     assert!(!copied.exists());
     assert!(!build.exists(), "the mutation build survived its run");
-    assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), source);
+    assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), SOURCE);
     assert_eq!(fs::read(root.join("Cargo.lock")).unwrap(), lock);
     let outcomes: serde_json::Value =
         serde_json::from_slice(&fs::read(root.join("target/mutants/mutants.out/outcomes.json")).unwrap()).unwrap();
@@ -105,7 +141,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     }
     assert!(!aborted.exists());
     assert!(!build.exists(), "an aborted run's mutation build survived");
-    assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), source);
+    assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), SOURCE);
 
     // An ordinary check of the next copy must use original code even though
     // its restored source mtimes precede the last mutant's compilation. A

@@ -528,6 +528,9 @@ fn configure_mutants(command: &mut Command, scratch: &Scratch, output: &Path) ->
     command
         .args(["--in-place", "--config", "mutants.toml", "--output"])
         .arg(output);
+    // cargo-mutants creates the last folder of `--output` and not its parents,
+    // such as `target/mutants/diff` in a checkout no run has reported to.
+    std::fs::create_dir_all(output).map_err(|err| format!("create {}: {err}", output.display()))?;
     retire_report(output)
 }
 

@@ -345,7 +345,6 @@ crates/acacia-dev-catalog/src/tests/step_catalog/guard/mod.rs	-	1
 crates/acacia-dev-check/src/cargo_hack/lockfile.rs	-	1
 crates/acacia-dev-check/src/tests/cargo_hack/matrix.rs	-	3
 crates/acacia-dev-check/src/tests/cargo_hack/snapshot.rs	-	1
-crates/acacia-dev-check/src/tests/mutants/mod.rs	-	1
 crates/acacia-dev-check/src/tests/nostd_host_probe/mod.rs	-	1
 crates/acacia-dev-check/src/tests/toolchain/mod.rs	-	1
 crates/acacia-dev-check/src/toolchain/environment.rs	-	1
