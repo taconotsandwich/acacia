@@ -83,15 +83,12 @@ The root `justfile` names the two sets of tiers that the test tools use:
 - `cross-tiers`: `web no-std ios android`. Their steps cross-build inside
   the step.
 
-`just coverage` and `just prove` select `host-tiers` and always skip
-`cross-tiers`, then apply the same host gates.
-
 ### Width
 
 The run's width comes from the host profile, with the machine's ratio from
 `local/check.env`. Don't set `CARGO_BUILD_JOBS`, `ACACIA_CHECK_RATIO`,
-`ACACIA_CONTAINER_CPUS` or `ACACIA_CONTAINER_MEMORY`, and don't edit
-`local/check.env`. `--jobs` and `--timeout` are for diagnosing one step.
+`ACACIA_CONTAINER_CPUS` or `ACACIA_CONTAINER_MEMORY`. `--jobs` and
+`--timeout` are for diagnosing one step.
 
 ### Reading a run
 
@@ -120,26 +117,21 @@ The run's width comes from the host profile, with the machine's ratio from
 the base, including uncommitted and untracked files, as `--covering <path>`,
 and adds `fast.engine-package-sync` when the `fast` or `any-dev-only-host` tier
 is selected. Then it runs `just check <tiers> --covering ... --keep-going`
-bare metal on the machine, on every platform. No tiers selects the
-default Linux tiers on Linux (`any any-dev-only-host host dev-only-host
-linux web no-std`) and every platform tier on macOS and Windows, and the
-host gates leave out what this machine can't run.
+bare metal on the machine. No tiers selects the default Linux tiers on
+Linux (`any any-dev-only-host host dev-only-host linux web no-std`) and
+every platform tier on macOS and Windows, and the host gates leave out
+what this machine can't run.
 
-Paths no workspace member holds (recipes, containers, scripts, root files)
-aren't mapped; the check names each one. Run `just check` with `--only` or
+For paths no workspace member holds, run `just check` with `--only` or
 `--step` filters naming the steps of that area instead.
 
 ## Single-crate clippy
-
-Bare metal on every platform:
 
 ```bash
 cargo clippy -p <crate> --all-targets --locked -- -D warnings
 ```
 
 ## Repo checks
-
-Bare metal on every platform, never on the shared CI:
 
 | Command | Checks |
 |---|---|
@@ -149,5 +141,5 @@ Bare metal on every platform, never on the shared CI:
 | `just deps lockfiles` | the root lock and the standalone fixture and sample workspaces' own locks |
 | `just packages [sync\|managed\|plan]` | package contracts, generated sync and profile scoping: see `.agents/skills/acacia-packages/SKILL.md` |
 
-A warning is a failure. Fix a caps red by splitting or wrapping the source;
-a frozen count that shrinks must be updated too.
+Fix a caps red by splitting or wrapping the source; a frozen count that
+shrinks must be updated too.

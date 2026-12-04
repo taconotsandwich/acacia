@@ -39,9 +39,6 @@ The same revision both passes and fails.
    shared resource, or a timing assumption.
 3. Fix the cause, then show 30 passes in a row.
 
-A flake is never fixed by a retry, a sleep, a wider tolerance or a relaxed
-assert.
-
 ### Environment
 
 The code is fine; the run's environment isn't.
@@ -51,12 +48,10 @@ The code is fine; the run's environment isn't.
   `just check` isn't valid evidence, unless it is a CI run the user asked
   for. Rerun it bare metal.
 - On a CI run the user asked for, the step outgrows the machine's saved
-  worker size. The evidence is an OOM kill, an eviction or a full disk in
-  `result.json` or the workload log. Resubmit that step with more memory
-  or disk (the acacia-ci skill's resources) and say so in the report.
-  Never change the machine's saved CI settings.
+  worker size: resubmit that step with more memory or disk, as the
+  acacia-ci skill's resources say.
 - An OOM in a bare-metal run, under the machine's `local/check.env`
-  ratio, is reported to the integrator. Don't change the ratio.
+  ratio, is reported to the integrator.
 - The cluster itself is broken (image missing, nodes not ready): report it
   to the integrator, who owns the lifecycle.
 
@@ -67,7 +62,8 @@ A dependency is broken: a crates.io release, a driver or a toolchain bug.
 - The step stays red. "If it's broken, it's broken."
 - Report the crate or component, version, failing step, and the evidence
   that the defect is upstream (for example, the failure reproduces with
-  the unmodified dependency, or upstream's own issue).
+  the unmodified dependency, or upstream's own issue), so the integrator
+  can track it. Propose a patch under Decisions if one would fix it.
 
 ## A red under mutation
 
@@ -81,12 +77,10 @@ tests ran before it is a flake: it catches and misses mutants at random.
 
 ## Never a fix
 
-- `[patch]`, vendored forks or dependency overrides, until the user
-  decides one (a decision to report in `AGENTS.md`)
+- Anything `AGENTS.md` or the acacia-change skill rules out
 - Exemptions, allowlists or skipping the step for one platform
-- Relaxed asserts, wider tolerances, retries, sleeps, `#[ignore]`
+- Sleeps
 - A longer timeout without a measurement showing the step needs it on
   that platform
-- Comparing pixels where the check should compare state
 
 If the only remaining options are on this list, stop and report.

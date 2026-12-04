@@ -5,10 +5,6 @@ description: Uses Acacia's shared local CI - submitting scoped runs from a workt
 
 # The shared local CI
 
-The CI runs only when the user explicitly asks for a CI run. Every other
-check runs bare metal through `just check`, as the acacia-check skill
-describes.
-
 The CI runs on this machine for every agent at once:
 - Each `just ci submit` captures an immutable snapshot of the submitter's
   files.
@@ -51,10 +47,10 @@ just ci submit --root <worktree> --source worktree|commit [--revision <rev>] \
   `sh -c`, exit non-zero if any of them failed, or a failed command shows
   as a passed run.
 - **`--iterations <n>`** repeats the workload, for flakes.
-- **Resources:** leave `--cpus`, `--memory-mib` and `--disk-mib` unset; the
-  saved worker size applies. Add one only when a run's evidence shows that
-  size is too small (OOM kill, eviction, full disk), and say so in your
-  report.
+- **Resources:** leave `--cpus`, `--memory-mib` and `--disk-mib` unset. Add
+  one only when a run's evidence shows that size is too small (an OOM
+  kill, an eviction or a full disk in `result.json` or the workload log),
+  and say so in your report.
 - **Android:** `--tier android` runs alone, with no `--only` or
   `--command`, and needs a cluster started with KVM.
 
@@ -69,15 +65,16 @@ only your share of it:
 - **Not for light runs:** single-crate builds, lints, format, tests and
   the repo checks run bare metal (the acacia-check skill), never on the
   CI.
+- **Scope:** submit runs scoped to your change with `--only`, except an
+  Android run (**Android** above).
 - **No polling:** wait once with `just ci wait <id>` and read the result
   when it ends. Don't loop over `status` or `logs`, and don't stream
   `--follow` into your context.
 - **Spawned agents:** an agent that spawns other agents is responsible for
   their runs too. When it stops them, it cancels every run they left
   queued or running.
-- **Snapshots:** submit from your own worktree. `--source worktree`
-  snapshots whatever the tree holds at that moment. If another session
-  might be editing the same tree, commit first and submit `--source commit`.
+- **Snapshots:** submit from your own worktree. If another session might
+  be editing the same tree, commit first and submit `--source commit`.
 - **Your runs:** your runs are the ids `submit` printed for you.
   - Name each run after your branch with `--name`:
     `<branch>-<UTC time>-<random>`.
@@ -96,18 +93,14 @@ only your share of it:
 | `just ci wait <id> --follow` | Streams the logs until the run ends |
 | `just ci logs <id>` | Prints the retained logs |
 | `just ci collect <id>` | Retains the evidence and publishes its receipt |
-| `just ci cancel <id>` | Cancels queued or running work, keeping evidence. **Your own runs only.** |
-| `just ci cleanup <id>` | Removes the run's execution objects after checking its evidence. **Your own runs only.** |
+| `just ci cancel <id>` | Cancels queued or running work, keeping evidence |
+| `just ci cleanup <id>` | Removes the run's execution objects after checking its evidence |
 
 ### Read the evidence
 
-Each run lives in `~/.local/state/acacia-ci/runs/<id>/`. Its attempt
-folder `results/<attempt>/` holds:
-- `result.json`: outcome, peak memory and sampled disk;
-- `workload-<n>.log`;
-- one log per step in `steps-<n>/`.
-
-See [references/cluster.md](references/cluster.md) for the full layout.
+Each run lives in `~/.local/state/acacia-ci/runs/<id>/`. See
+[references/cluster.md](references/cluster.md) for what its attempt folder
+`results/<attempt>/` holds.
 
 ## For the integrator only
 

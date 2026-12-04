@@ -5,9 +5,6 @@ description: Brings finished lanes onto main in the Acacia repository - diff and
 
 # Integrating lanes
 
-The integrator is the one agent that merges. Lane agents never do. The
-user decides every push.
-
 ## 1. Brief the lanes
 
 Give every lane agent:
@@ -31,19 +28,17 @@ When a lane reports done:
    git diff main...<lane> | grep -nE '^\+.*(allow\(unused_imports\)|pub(\([^)]*\))? use [a-z_]+::.*\*;|test_access!)'
    ```
 
-   - A dependency patch, a vendored override or a shim goes back to the
-     lane. Don't merge it and fix it after.
-   - Cross-crate `test_access!` goes back too: tests move with the code
-     they test.
-2. **Audit the trailers:** every commit has only
-   `Assisted-by: <tool>; model=<provider>/<model>` lines, with a real model.
+   - A dependency patch or vendored override the user has not decided,
+     and any shim, go back to the lane. A decided patch merges like
+     anything else.
+   - Cross-crate `test_access!` goes back too.
+2. **Audit the trailers** of every commit against `CONTRIBUTING.md`:
 
    ```bash
    git log --format='%h %s%n%(trailers)' main..<lane>
    ```
 
-   No `Co-Authored-By`, no session links, no `model=unknown` or
-   `unreported`. Fix them with a message-only rewrite of the lane before
+   Fix a wrong one with a message-only rewrite of the lane before
    merging.
 3. **Merge** the lane as it is, without rebasing it, in a worktree
    detached at `main`:

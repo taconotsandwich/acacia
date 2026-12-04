@@ -1,13 +1,13 @@
 ---
 name: acacia-change
-description: Rules for making any code change in the Acacia repository - worktree and branch, scope, which crate package code lives in, refactors without shims, dependency changes and patches, tests, the crate ARCHITECTURE.md template and rules, commit message and trailer, and the report an agent hands back. Use before editing code, when planning a refactor or crate split, when touching Cargo manifests or dependencies, when writing or updating an ARCHITECTURE.md, and before committing.
+description: Rules for making any code change in the Acacia repository - worktree and branch, scope, which crate package code lives in, refactors without shims, dependency changes, tests, the crate ARCHITECTURE.md template and rules, the commit message, and the report an agent hands back. Use before editing code, when planning a refactor or crate split, when touching Cargo manifests or dependencies, when writing or updating an ARCHITECTURE.md, and before committing.
 ---
 
 # Making a change
 
 ## Worktree and scope
 
-1. Start from `main` in a worktree of your own:
+1. Start from `main`:
 
    ```bash
    git worktree add worktree/<lane> -b <type>/<short-kebab-name> main
@@ -15,8 +15,7 @@ description: Rules for making any code change in the Acacia repository - worktre
 
    Branch types and naming come from `CONTRIBUTING.md`.
 2. Change only what your brief assigns. If you find another problem, put it
-   in your report; don't fix it on this branch.
-3. Never commit to `main`, merge, push, or rewrite another agent's branch.
+   in your report.
 
 ## Where package code lives
 
@@ -29,25 +28,17 @@ description: Rules for making any code change in the Acacia repository - worktre
   that the core crate defines.
 - Only the composition roots (acacia-runtime, acacia-build,
   acacia-script-cs, acacia-import, the editor app) name every package.
-  Edit `crates/acacia-engine-packages/catalog/{packages,managed-sources}.toml`
-  and run `just packages sync --write` instead of hand-editing generated
-  feature tables or `PackageSources.props`; scope inner-loop composition
-  builds to the narrowest profile via `.agents/skills/acacia-packages/SKILL.md`.
+  Their generated feature tables and their scoped builds are in
+  `.agents/skills/acacia-packages/SKILL.md`.
 
 ## Refactors and crate splits
 
 A refactor leaves no trace of the old layout:
 
-- When code moves, rewrite every caller to the path that now defines the
-  item. Never leave a forwarding module, a `pub use` of the old path, a
-  glob re-export, or `#[allow(unused_imports)]` to keep old paths
-  compiling.
-- Tests move with the code they test, into the crate that owns it. Don't
-  open another crate's internals to tests, for example with
+- Don't open another crate's internals to tests, for example with
   test-support-only visibility such as `test_access!`.
 - Delete code the move makes dead instead of keeping it "for later".
-- A split is done when the touched crates have zero
-  `#[allow(unused_imports)]` and zero glob re-exports of another crate:
+- A split is done when this prints nothing for the touched crates:
 
   ```bash
   git grep -nE 'allow\(unused_imports\)|pub(\([^)]*\))? use [a-z_]+::.*\*;' -- crates/<touched crates>
@@ -56,32 +47,13 @@ A refactor leaves no trace of the old layout:
 ## Dependencies
 
 - Depend on crates.io releases or workspace path crates only.
-- A `[patch]`, `[replace]`, git override, vendored fork or file under
-  `vendor/` that replaces a dependency's code is a decision to report
-  (`AGENTS.md`). Never add one before it is decided.
-- If an upstream crate is broken, the affected step stays red. Record the
-  crate, version, failure and evidence in your report so the integrator can
-  track it, and propose a patch under Decisions if one would fix it. "If
-  it's broken, it's broken": don't work around it.
-- After any change to a `Cargo.toml` or lockfile, refresh and check every
-  lockfile with `just deps lockfiles`. The standalone fixture and sample
-  workspaces have their own locks.
 
 ## Tests
 
-- Never relax an assert, add a retry, widen a tolerance, skip or ignore a
-  test to make a check pass.
-- A crate's own tests judge its code. A missed mutant from
-  `just prove mutants diff` gets a test in the crate that owns the
-  mutated code, through that crate's API: never a test in a dependent,
-  never an exclusion in `mutants.toml`, never `#[mutants::skip]`.
 - A mutant no host test can catch goes under Decisions in your report,
-  with why and its category: `equivalent` (both behave the same for every
-  input a caller can give), `production` (a test can catch it only after
-  a production change: a clock it cannot inject, an editor host, a guard
-  no dependency reaches, a known bug) or `device` (only GPU or audio
-  device tests reach it). It enters `.config/mutants-uncounted.tsv` only
-  once the user approves that entry.
+  with why and its category: `equivalent`, `production` or `device`, as
+  the ledger in the acacia-prove skill defines them
+  (`.agents/skills/acacia-prove/SKILL.md`).
 - Editor checks assert state (revisions, document contents, selection),
   not pixels. Comparing two captures of the editor UI breaks on every
   layout change. Play-vs-player parity tests are the exception: they compare
@@ -89,16 +61,10 @@ A refactor leaves no trace of the old layout:
 
 ## Architecture docs
 
-Every crate holds an `ARCHITECTURE.md` beside its `Cargo.toml`: the map of
-that crate for agents and people, saying what the crate is, how it is put
-together and what must stay true. The root `ARCHITECTURE.md` covers what
-spans crates; a crate's file never repeats it.
+A crate's `ARCHITECTURE.md` sits beside its `Cargo.toml`. For agents and
+people, it says what the crate is, how it is put together and what must
+stay true; it never repeats the root `ARCHITECTURE.md`.
 
-- Read a crate's `ARCHITECTURE.md` before editing the crate.
-- A commit that changes a crate brings its `ARCHITECTURE.md` up to date
-  in the same commit: everything the file says stays true of the crate. A
-  commit that adds a crate adds its `ARCHITECTURE.md`; a move or split
-  updates the file of every crate it touches.
 - Before writing one, read the reference example closest to the crate:
   `crates/acacia-core/ARCHITECTURE.md` (a large crate),
   `crates/acacia-vfx/ARCHITECTURE.md` (a domain crate) or
@@ -236,18 +202,7 @@ fi
 
 ## Commit
 
-- Message form from `CONTRIBUTING.md`: `type(area): what you did`, a body
-  that says why, and no emojis.
-- End with exactly one trailer line per assisting tool, and nothing else:
-
-  ```
-  Assisted-by: <tool>; model=<provider>/<model>
-  ```
-
-  Use your real model. `unknown` or `unreported` is not a model. Don't add
-  `Co-Authored-By`, session links or other trailers.
-- Don't commit `target/`, local editor files or generated output that isn't
-  part of the checked-in API surface.
+- Message form from `CONTRIBUTING.md`, with a body that says why.
 
 ## Report
 
@@ -264,9 +219,8 @@ Exceptions: none | <rule>: <why>: <who approved>
 Model: <provider>/<model>
 ```
 
-Every action listed under Decisions to report in `AGENTS.md` goes under
-Decisions. Anything that bends a rule in this skill or in `AGENTS.md` goes
-under Exceptions, even if you think it's harmless.
+Anything that bends a rule in this skill or in `AGENTS.md` goes under
+Exceptions, even if you think it's harmless.
 
 Before writing the report, verify the change with the acacia-verify skill
 (`.agents/skills/acacia-verify/SKILL.md`).

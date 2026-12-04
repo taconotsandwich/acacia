@@ -19,7 +19,7 @@ Coverage runs the test steps of `just check`, so it scopes by platform the
 same way (`.agents/skills/acacia-check/SKILL.md`):
 
 - No tier selects the justfile's `host-tiers`. The `cross-tiers` are always
-  skipped: their steps cross-build inside the step.
+  skipped.
 - Host gates leave out the steps this machine can't run.
 - `--only` and `--step` filter as in `just check`.
 - `rust` and the report actions keep the `libtest` and `nextest` steps;

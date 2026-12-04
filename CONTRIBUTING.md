@@ -40,8 +40,9 @@ This document defines the repository git workflow for `acacia`.
 - Avoid vague messages such as `update`, `fix stuff`, or `wip`.
 - Do not include emojis in commit messages.
 - If an AI tool, coding agent, or LLM substantially assisted with
-  implementation, review, or testing, add this trailer at the end of the
-  commit message:
+  implementation, review, or testing, end the commit message with one
+  trailer line per assisting tool, naming its real model (`unknown` or
+  `unreported` is not a model):
   - `Assisted-by: <tool>; model=<provider>/<model>`
 - Write model versions with dots.
 - Leave effort levels out of the model name.
