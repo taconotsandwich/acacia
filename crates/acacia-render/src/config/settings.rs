@@ -121,3 +121,7 @@ pub fn setting_f32_in_range(
     }
     Ok(value)
 }
+
+#[cfg(test)]
+#[path = "../tests/config/settings/mod.rs"]
+mod tests;

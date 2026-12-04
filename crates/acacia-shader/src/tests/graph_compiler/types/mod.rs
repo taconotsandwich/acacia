@@ -37,3 +37,11 @@ fn narrowing_to_scalar_warns() {
 fn no_matrix_vector_conversion() {
     assert!(coerce_expr("m", Mat3, Vec3).is_none());
 }
+
+#[test]
+fn widens_vec3_to_an_opaque_vec4() {
+    assert_eq!(
+        coerce_expr("v", Vec3, Vec4),
+        Some(("vec4<f32>(v, 1.0)".to_string(), false))
+    );
+}

@@ -181,6 +181,29 @@ fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
 }
 
 #[test]
+fn render_pipeline_settings_schema_names_every_target_format_in_ordinal_order() {
+    let schema = RenderPipelineSettings::schema();
+    let variants = |key: &str| {
+        schema
+            .sections
+            .iter()
+            .flat_map(|section| &section.fields)
+            .find(|field| field.key == key)
+            .and_then(|field| field.variants.clone())
+            .unwrap_or_else(|| panic!("the schema lists the {key} variants"))
+    };
+    assert_eq!(variants("hdr_format"), ["Rgba16Float", "Rgba32Float", "Rg11B10Ufloat"]);
+    assert_eq!(
+        variants("ldr_format"),
+        ["Rgba8UnormSrgb", "Bgra8UnormSrgb", "Rgba8Unorm", "Bgra8Unorm"]
+    );
+    assert_eq!(
+        variants("depth_format"),
+        ["Depth32Float", "Depth24Plus", "Depth24PlusStencil8"]
+    );
+}
+
+#[test]
 fn render_pipeline_settings_schema_offers_every_exposure_mode() {
     let schema = RenderPipelineSettings::schema();
     let field = schema

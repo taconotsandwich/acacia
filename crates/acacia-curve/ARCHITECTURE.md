@@ -95,6 +95,12 @@ storage.
 - `src/tests/mod.rs`: Penner and spring endpoints, CSS presets and steps,
   validation, Hermite and per-key eases, `ValueCurve` over every shape,
   Catmull-Rom and slerp, serde, and `proptest` properties.
+- `src/tests/ease.rs`: wire bytes and names, closed forms between the
+  endpoints, parameterized against built-in eases, the bezier solver, and
+  critical points.
+- `src/tests/curve.rs`: wire bytes, key iteration, baking, linear pairs,
+  splines and Hermite segments over every value shape, and strict
+  validation.
 - `breadth.acacia-curve`.
 
 ## Entry points

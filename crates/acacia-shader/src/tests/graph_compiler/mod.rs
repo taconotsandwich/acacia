@@ -1,4 +1,16 @@
+use naga::{Expression, Function, Handle, Literal, Module, ResourceBinding, Statement, TypeInner};
+
 use super::*;
+
+/// Stand-ins for the common modules every generated graph imports. They hold
+/// only what the graphs below reach, so these tests judge the emitter's WGSL.
+const IMPORT_STAND_INS: [(&str, &str); 2] = [
+    ("shaders/common/uniforms.wgsl", ""),
+    (
+        "shaders/common/vertex.wgsl",
+        "struct VertexOutput {\n    @builtin(position) clip_position: vec4<f32>,\n};\n",
+    ),
+];
 
 fn node(id: NodeId, kind: NodeKind) -> NodeIR {
     NodeIR { id, kind }
@@ -79,4 +91,111 @@ fn lowering_is_stable_across_ir_declaration_order() {
     assert_eq!(a.wgsl, b.wgsl);
     assert_eq!(a.layout, b.layout);
     assert_eq!(a.warnings, b.warnings);
+}
+
+/// Lowers `graph` through the emitter, resolves its imports against the
+/// stand-ins and returns the module naga parsed and validated.
+fn emitted_module(graph: &GraphIR) -> Module {
+    let master = graph
+        .nodes
+        .iter()
+        .find(|node| matches!(node.kind, NodeKind::Master))
+        .expect("the graph has a master")
+        .id;
+    let order = sort::topological_sort(graph).expect("the graph sorts");
+    let (wgsl, _, _) = emit::emit(graph, master, &order).expect("the graph lowers");
+    let mut provider = InMemorySourceProvider::new();
+    for (path, source) in IMPORT_STAND_INS {
+        provider.insert(path, source);
+    }
+    let resolved = preprocess(GENERATED_ROOT_PATH, &wgsl, &BTreeSet::new(), &provider).expect("the imports resolve");
+    let module = naga::front::wgsl::parse_str(&resolved.wgsl).expect("the emitted WGSL parses");
+    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&module)
+        .expect("the emitted module validates");
+    module
+}
+
+/// Evaluates the value `fs_main` returns from the module's own expressions.
+/// The graphs that use it feed the master from constants only.
+fn fragment_output(module: &Module) -> Vec<f32> {
+    let entry = module
+        .entry_points
+        .iter()
+        .find(|entry| entry.name == "fs_main")
+        .expect("the module has the fragment entry point");
+    let value = entry
+        .function
+        .body
+        .iter()
+        .find_map(|statement| match statement {
+            Statement::Return { value } => *value,
+            _ => None,
+        })
+        .expect("fs_main returns a value");
+    evaluate(&entry.function, value)
+}
+
+fn evaluate(function: &Function, expression: Handle<Expression>) -> Vec<f32> {
+    match &function.expressions[expression] {
+        Expression::Literal(Literal::F32(value)) => vec![*value],
+        Expression::Compose { components, .. } => components
+            .iter()
+            .flat_map(|component| evaluate(function, *component))
+            .collect(),
+        Expression::Swizzle { size, vector, pattern } => {
+            let source = evaluate(function, *vector);
+            pattern[..*size as usize]
+                .iter()
+                .map(|component| source[*component as usize])
+                .collect()
+        }
+        other => panic!("fs_main's value depends on {other:?}, not only on constants"),
+    }
+}
+
+/// The type of one member of the material uniform block at group 3, binding 0.
+fn material_member<'m>(module: &'m Module, name: &str) -> &'m TypeInner {
+    let material = ResourceBinding { group: 3, binding: 0 };
+    let block = module
+        .global_variables
+        .iter()
+        .find(|(_, variable)| variable.binding.as_ref() == Some(&material))
+        .map(|(_, variable)| &module.types[variable.ty].inner)
+        .expect("the module binds the material uniform block");
+    let TypeInner::Struct { members, .. } = block else {
+        panic!("the material uniform block is {block:?}, not a struct");
+    };
+    let member = members
+        .iter()
+        .find(|member| member.name.as_deref() == Some(name))
+        .unwrap_or_else(|| panic!("the material uniform block has no {name}"));
+    &module.types[member.ty].inner
+}
+
+#[test]
+fn a_three_channel_swizzle_widens_back_to_an_opaque_color() {
+    let swizzled = graph(
+        MasterType::Unlit,
+        vec![
+            node(1, NodeKind::ConstVec4([0.2, 0.4, 0.6, 0.5])),
+            node(2, NodeKind::Swizzle("xyz".into())),
+            node(100, NodeKind::Master),
+        ],
+        vec![edge(1, 2, 0), edge(2, 100, 0)],
+    );
+    assert_eq!(fragment_output(&emitted_module(&swizzled)), [0.2, 0.4, 0.6, 1.0]);
+}
+
+#[test]
+fn an_int_property_is_declared_as_a_signed_uniform() {
+    let mut with_count = graph(MasterType::Unlit, vec![node(100, NodeKind::Master)], vec![]);
+    with_count.properties = vec![PropertyIR {
+        name: "Count".into(),
+        port_type: PortType::Int,
+    }];
+    assert_eq!(
+        material_member(&emitted_module(&with_count), "Count"),
+        &TypeInner::Scalar(naga::Scalar::I32)
+    );
 }
