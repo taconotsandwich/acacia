@@ -1,8 +1,7 @@
 # acacia-dev-check
 
-The repository gate binary: source ratchets, tool pin checks, the
-disposable source copy that feature coverage and mutation testing run
-in, the no-std host probes, and the `--profile` run recorder.
+The repository gate binary: source ratchets, tool pins, disposable copies
+for feature coverage and mutations, no-std probes and `--profile` records.
 
 Package: none. Zone: dev.
 
@@ -113,11 +112,12 @@ Package: none. Zone: dev.
     systemd user scope (`MemoryMax=8G`, no swap), a cargo runner given
     only to `cargo test`, not a `CARGO_*` variable sccache would hash; or,
     with no scope, in a cgroup with a finite `memory.max`, or not at all.
-13. A missed mutant whose function the run's build never compiles is not
-    counted: one `cargo check` as the tests build puts an unknown attribute
-    after each function's outer attributes and doc comments, which rustc
-    reports only on items their `#[cfg]` keeps. The position must parse as a
-    function header, including visibility and qualifiers. Any other error, or an undecidable probe, fails the run.
+13. A missed function is uncounted only when the probe build never
+    compiles it. One `cargo check` puts unknown attributes after its outer
+    attributes and doc comments, preserving `#[cfg]`. Positions must parse
+    as function headers, with visibility and qualifiers. Missing function
+    spans stay counted and are printed; other errors or undecidable probes
+    fail the run.
 
 ## Dependencies
 

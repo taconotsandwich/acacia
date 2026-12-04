@@ -145,15 +145,6 @@ fn any_failure_but_a_probe_fails_the_probe_build() {
         fs::read_to_string(temporary.path().join("src/lib.rs")).unwrap(),
         LIBRARY
     );
-
-    let outside = Missed {
-        function: None,
-        ..missed("const", 1)
-    };
-    assert_eq!(
-        probed(&template, &[outside]).unwrap_err(),
-        "cargo-mutants names no function for const, so no probe can tell whether it compiles"
-    );
 }
 
 #[test]
@@ -209,4 +200,31 @@ fn attribute_led_functions_are_classified_and_restored() {
         ["gone"]
     );
     assert_eq!(fs::read_to_string(temporary.path().join("src/lib.rs")).unwrap(), source);
+}
+
+#[test]
+fn a_miss_without_a_function_stays_counted_with_or_without_other_probes() {
+    let (_temporary, template) = fixture(&[("src/lib.rs", LIBRARY)]);
+    let without_function = || Missed {
+        function: None,
+        file: "no-probe-needed.rs".to_string(),
+        ..missed("const", 1)
+    };
+    assert!(probed(&template, &[without_function()]).unwrap().is_empty());
+    assert_eq!(
+        probed(
+            &template,
+            &[
+                without_function(),
+                missed("gone", 5),
+                missed("kept", 1),
+                without_function(),
+            ]
+        )
+        .unwrap(),
+        ["gone"]
+    );
+    // With no functions there is no probe build, even if a check would fail.
+    let (_temporary, template) = fixture(&[("src/lib.rs", "compile_error!(\"no check needed\");")]);
+    assert!(probed(&template, &[without_function()]).unwrap().is_empty());
 }

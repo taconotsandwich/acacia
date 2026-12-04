@@ -49,16 +49,17 @@ pub(super) fn not_compiled(build: &Build<'_>, missed: &[Missed]) -> Result<Vec<S
     let root = build.template.get_current_dir().expect("snapshot working directory");
     let mut by_file: BTreeMap<&str, Vec<(usize, usize, usize)>> = BTreeMap::new();
     for (id, mutant) in missed.iter().enumerate() {
-        let (line, column) = mutant.function.ok_or_else(|| {
-            format!(
-                "cargo-mutants names no function for {}, so no probe can tell whether it compiles",
-                mutant.name
-            )
-        })?;
+        let Some((line, column)) = mutant.function else {
+            println!("==> No function to probe, counted: {}", mutant.name);
+            continue;
+        };
         by_file
             .entry(mutant.file.as_str())
             .or_default()
             .push((line, column, id));
+    }
+    if by_file.is_empty() {
+        return Ok(Vec::new());
     }
     let mut originals = Vec::new();
     let checked = place_all(root, &by_file, &mut originals).and_then(|()| check(build));
@@ -277,7 +278,11 @@ fn classify(build: &Build<'_>, missed: &[Missed], checked: &Checked) -> Result<V
     if !checked.success && reported.is_empty() {
         return Err(format!("the probe build failed:\n{}", checked.stderr.trim_end()));
     }
-    let (compiled, silent): (Vec<_>, Vec<_>) = missed.iter().enumerate().partition(|(id, _)| reported.contains(id));
+    let (compiled, silent): (Vec<_>, Vec<_>) = missed
+        .iter()
+        .enumerate()
+        .filter(|(_, mutant)| mutant.function.is_some())
+        .partition(|(id, _)| reported.contains(id));
     // A package's binaries build on its library: when the library fails on
     // a probe, cargo checks none of them, and their probes stay silent.
     let unchecked: Vec<_> = build

@@ -202,3 +202,40 @@ fn attribute_led_functions_are_counted_only_when_compiled() {
         "{stdout}"
     );
 }
+
+#[test]
+fn a_missed_constant_without_a_function_is_printed_and_stays_counted() {
+    for include_function in [false, true] {
+        let root = repository();
+        fs::write(
+            root.path().join("source file.rs"),
+            "pub const VALUE: u32 = 1;\n#[cfg(any())]\nfn gone() {}\n",
+        )
+        .unwrap();
+        let constant = "source file.rs:1:23: replace 1 with 0";
+        let gone = "source file.rs:2:1: replace gone with ()";
+        let mut mutants = vec![(constant, "MissedMutant")];
+        if include_function {
+            mutants.push((gone, "MissedMutant"));
+        }
+        let mut outcomes: serde_json::Value =
+            serde_json::from_str(&report([0, mutants.len() as u64, 0, 0], &mutants)).unwrap();
+        outcomes["outcomes"][0]["scenario"]["Mutant"]["function"] = serde_json::Value::Null;
+        fs::write(root.path().join("outcomes.json"), outcomes.to_string()).unwrap();
+        let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+        assert_failed_with(
+            "missed constant",
+            &output,
+            &format!("no test noticed 1 of the mutants:\n  {constant}"),
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains(&format!("==> No function to probe, counted: {constant}\n")),
+            "{stdout}"
+        );
+        let uncompiled = usize::from(include_function);
+        assert!(stdout.contains(&format!(
+            "==> Mutation outcomes: 0 caught, 1 missed, 0 timeout, 0 unviable, {uncompiled} not compiled, 0 uncounted"
+        )), "{stdout}");
+    }
+}

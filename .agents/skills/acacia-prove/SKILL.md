@@ -196,10 +196,10 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    restored. rustc reports a probe only where its `#[cfg]` keeps the
    function: a reported probe leaves the mutant missed, and a silent one
    leaves it out as never compiled, printing `==> Not compiled by the
-   run's build, not counted: <mutant>`. The run fails on any other error,
-   on a mutant cargo-mutants names no function for, and on silent probes
-   when a package's library failed and cargo checked none of its
-   binaries. A `#[cfg]` inside a compiled function is still counted.
+   run's build, not counted: <mutant>`. A mutant with no function span stays counted and prints
+   `==> No function to probe, counted: <mutant>`; it gets no probe. The run
+   fails on any other error and on silent probes when a package's library
+   failed and cargo checked none of its binaries. A `#[cfg]` inside a compiled function is still counted.
 
 `mutants.toml` never mutates generated bindings, bindgen, the derive and
 macro crates, the bench and dev tools, the LTC table, shaders, benchmark
