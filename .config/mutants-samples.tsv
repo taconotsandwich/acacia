@@ -5,6 +5,7 @@
 # package<TAB>shards, sorted by package. A row for a package the workspace
 # does not have fails the run.
 acacia-animation3d	112
+acacia-animation3d-editor	64
 acacia-api-desc	3
 acacia-app	11
 acacia-asset	32
