@@ -6,6 +6,7 @@ use std::{
 };
 
 mod gate;
+mod host_files;
 mod ledger;
 mod memory;
 mod outcomes;
@@ -112,7 +113,11 @@ esac
 for arg in "$@"; do
     if [ "$arg" = --list ]; then
         printf '%s\n' "$@" > "$MUTATION_CALLER/list-args"
-        exec /bin/cat "$MUTATION_CALLER/listed.json"
+        if [ -f "$MUTATION_CALLER/listed.json" ]; then
+            exec /bin/cat "$MUTATION_CALLER/listed.json"
+        fi
+        printf '[]\n'
+        exit 0
     fi
 done
 printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"

@@ -156,8 +156,11 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    packages whose tests run, with those features, lists every source file
    of the mutated packages this host compiles. Each other `.rs` file
    under them is excluded and printed:
-   `==> Not compiled on this host, left out: <path>`. A `#[cfg]` item
-   inside a compiled file is still mutated.
+   `==> Not compiled on this host, left out: <path>`. Paths from
+   `cargo mutants --list --json` are also compared by canonical file identity
+   and excluded using their original spelling, including `..` from `#[path]`
+   modules. Every spelling of a compiled file stays in; a `#[cfg]` item
+   inside it is still mutated.
 6. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
    --step <step>... --log-dir <output>/baseline` runs every step from
    the gate of the package and of each test package planned on this

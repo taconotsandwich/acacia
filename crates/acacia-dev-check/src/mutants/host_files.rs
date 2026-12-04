@@ -170,7 +170,22 @@ pub(super) fn exclude(
             &mut sources,
         )?;
     }
-    exclude_set(&sources, &compiled)
+    sources.extend(mutant_sources(root, packages)?);
+    exclude_set(root, &sources, &compiled)
+}
+
+/// Keep cargo-mutants' spelling of module paths, including `..` components:
+/// exclusions match those names, while dep-info records canonical sources.
+fn mutant_sources(root: &Path, packages: &[&Package]) -> Result<BTreeSet<PathBuf>, String> {
+    #[derive(serde::Deserialize)]
+    struct Source {
+        file: PathBuf,
+    }
+    let names: Vec<_> = packages.iter().map(|package| package.name.to_string()).collect();
+    let listed = super::ledger::list(root, &names)?;
+    let sources: Vec<Source> =
+        serde_json::from_slice(&listed).map_err(|error| format!("read listed mutation sources: {error}"))?;
+    Ok(sources.into_iter().map(|source| source.file).collect())
 }
 
 fn dep_info_path(artifact: &Path) -> Option<PathBuf> {
@@ -263,7 +278,7 @@ fn collect_sources(root: &Path, directory: &Path, sources: &mut BTreeSet<PathBuf
     Ok(())
 }
 
-fn exclude_set(sources: &BTreeSet<PathBuf>, compiled: &BTreeSet<PathBuf>) -> Result<Vec<String>, String> {
+fn exclude_set(root: &Path, sources: &BTreeSet<PathBuf>, compiled: &BTreeSet<PathBuf>) -> Result<Vec<String>, String> {
     let mut excluded = Vec::new();
     for path in sources {
         let path_text = path
@@ -274,7 +289,14 @@ fn exclude_set(sources: &BTreeSet<PathBuf>, compiled: &BTreeSet<PathBuf>) -> Res
                 "mutation source path contains a glob metacharacter: {path_text}"
             ));
         }
-        if !compiled.contains(path) {
+        let resolved = root
+            .join(path)
+            .canonicalize()
+            .map_err(|error| format!("resolve mutation source {path_text}: {error}"))?;
+        let relative = resolved
+            .strip_prefix(root)
+            .map_err(|error| format!("mutation source {path_text} is outside the snapshot: {error}"))?;
+        if !compiled.contains(relative) {
             excluded.push(path_text.replace(std::path::MAIN_SEPARATOR, "/"));
         }
     }
