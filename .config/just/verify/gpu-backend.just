@@ -95,6 +95,15 @@ gpu-ordered-backend-recording:
 gpu-acacia-gpu-library:
     cargo test -p acacia-gpu --features compute --lib --locked --
 
+# acacia-gpu-test-support probe helpers on the linked GPU
+[private, group("gpu")]
+[metadata("id=gpu.gpu-test-support-library", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-gpu-test-support-library:
+    cargo test -p acacia-gpu-test-support --lib --locked
+
 # Native Vulkan RHI tests enumerate both adapter classes themselves.
 [private, group("gpu")]
 [metadata("id=gpu.rhi-ash-library", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
