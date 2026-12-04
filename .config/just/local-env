@@ -79,7 +79,7 @@ acacia_local_env() {
     *) suffix=LINUX ;;
     esac
     for purpose in PATH DOTNET_ROOT CHROME_FOR_TESTING_PATH PKG_CONFIG PKG_CONFIG_PATH C_INCLUDE_PATH LIBCLANG_PATH \
-        CLANG_RESOURCE_DIR ANDROID_HOME JAVA_HOME; do
+        CLANG_RESOURCE_DIR ANDROID_HOME JAVA_HOME GRADLE_USER_HOME; do
         if [ "$purpose" = CHROME_FOR_TESTING_PATH ] && [ -n "${ACACIA_CHROME_FOR_TESTING_PATH-}" ]; then
             continue
         fi
@@ -136,6 +136,12 @@ acacia_local_env() {
             JAVA_HOME=$value
             [ -z "$windows" ] || JAVA_HOME=$(cygpath -w "$value") || return 2
             export JAVA_HOME
+            ;;
+        GRADLE_USER_HOME)
+            # The wrapper finds its distribution here; Gradle keeps its caches here.
+            GRADLE_USER_HOME=$value
+            [ -z "$windows" ] || GRADLE_USER_HOME=$(cygpath -w "$value") || return 2
+            export GRADLE_USER_HOME
             ;;
         esac
     done

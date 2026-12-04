@@ -14,12 +14,13 @@ use std::{
 };
 
 /// The local/ tool purposes .env names for Linux alone.
-const LINUX_PURPOSES: [&str; 5] = [
+const LINUX_PURPOSES: [&str; 6] = [
     "C_INCLUDE_PATH",
     "LIBCLANG_PATH",
     "CLANG_RESOURCE_DIR",
     "ANDROID_HOME",
     "JAVA_HOME",
+    "GRADLE_USER_HOME",
 ];
 
 fn root() -> PathBuf {
@@ -143,6 +144,7 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
             .env_remove("ANDROID_HOME")
             .env_remove("ANDROID_SDK_ROOT")
             .env_remove("JAVA_HOME")
+            .env_remove("GRADLE_USER_HOME")
             .env_remove("BINDGEN_EXTRA_CLANG_ARGS")
             .stdin(Stdio::null());
         command
@@ -424,6 +426,11 @@ fn linux_names_a_receipted_ndk_as_the_android_sdk() {
 #[test]
 fn linux_names_a_receipted_temurin_jdk_as_the_java_home() {
     assert_linux_names_a_receipted_home("JAVA_HOME", "temurin/7.0.0+1", &["JAVA_HOME"]);
+}
+
+#[test]
+fn linux_names_a_receipted_gradle_as_the_gradle_user_home() {
+    assert_linux_names_a_receipted_home("GRADLE_USER_HOME", "gradle/7.0.0", &["GRADLE_USER_HOME"]);
 }
 
 #[cfg(unix)]

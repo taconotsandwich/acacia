@@ -68,7 +68,7 @@ default:
 # Check tiers, actions, complexity, toolchain, bindgen or external-texture; defaults to fast checks.
 [group("quality")]
 check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind"
-    "libclang" "nasm" "android-ndk" "temurin")
+    "libclang" "nasm" "android-ndk" "temurin" "gradle")
     #!/usr/bin/env bash
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} check "$0" "$@"; done

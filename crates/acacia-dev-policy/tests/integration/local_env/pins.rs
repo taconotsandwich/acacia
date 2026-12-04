@@ -14,10 +14,17 @@ fn cmake_list(source: &str, name: &str) -> Vec<String> {
 
 /// Tools fetched for Linux x64 but not Linux ARM64, whose shared Linux .env
 /// entries still name the right pins there.
-const NOT_ON_LINUX_ARM64: [&str; 3] = ["chrome-for-testing", "android-ndk", "temurin"];
+const NOT_ON_LINUX_ARM64: [&str; 4] = ["chrome-for-testing", "android-ndk", "temurin", "gradle"];
 
 /// Tools .env names by a purpose of their own rather than on the path.
-const OFF_PATH: [&str; 5] = ["chrome-for-testing", "valgrind", "libclang", "android-ndk", "temurin"];
+const OFF_PATH: [&str; 6] = [
+    "chrome-for-testing",
+    "valgrind",
+    "libclang",
+    "android-ndk",
+    "temurin",
+    "gradle",
+];
 
 struct Tool {
     version: String,
@@ -230,6 +237,16 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                     assert_eq!(tool, "temurin");
                     assert!(relative.is_empty(), "{key}");
                     assert_eq!(call.executable, "bin/java", "{key}: JDK layout drift");
+                } else if key.starts_with("ACACIA_LOCAL_GRADLE_USER_HOME_") {
+                    // The home the Android wrapper finds its distribution in.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "gradle");
+                    assert!(relative.is_empty(), "{key}");
+                    assert!(
+                        call.executable.starts_with("wrapper/dists/")
+                            && call.executable.ends_with(&format!("/gradle-{version}/bin/gradle")),
+                        "{key}: wrapper layout drift"
+                    );
                 } else {
                     panic!("unknown local tool variable: {key}");
                 }

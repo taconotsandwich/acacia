@@ -3,6 +3,7 @@
 
 mod android_ndk;
 mod bootstrap;
+mod gradle;
 mod libclang;
 mod nasm;
 mod temurin;
@@ -47,6 +48,7 @@ impl Fixture {
             "nasm.cmake",
             "android-ndk.cmake",
             "temurin.cmake",
+            "gradle.cmake",
         ] {
             fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -107,6 +109,7 @@ impl Fixture {
         fixture.pack("nasm-1.0.0.tar.xz", &nasm::SOURCE, &[]);
         android_ndk::pack(&fixture, "android-ndk-r1-linux.zip", "1.0.0");
         temurin::pack(&fixture, temurin::ARCHIVE, "1.0.0+1");
+        gradle::pack(&fixture, "gradle-1.0.0");
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
@@ -170,6 +173,7 @@ impl Fixture {
         let sdk_pins = fixture.path("workspace/crates/acacia-scripting-build/dotnet-sdk.toml");
         fs::create_dir_all(sdk_pins.parent().unwrap()).unwrap();
         fs::write(sdk_pins, sdk).unwrap();
+        gradle::pin(&fixture);
         fixture
     }
 
@@ -326,6 +330,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "nasm/1.0.0/bin/nasm",
                 "android-ndk/1.0.0/ndk/1.0.0/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
                 "temurin/1.0.0+1/bin/java",
+                "gradle/1.0.0/wrapper/dists/gradle-1.0.0-bin/eh0ikz0om8wp1w98f7rr6g8ro/gradle-1.0.0/bin/gradle",
             ] as &[&str],
             "jq 1.0.0\nlinux-amd64\nSHA256=",
         ),
