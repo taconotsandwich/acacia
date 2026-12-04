@@ -55,10 +55,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "dev_bundle::tests::package_artifact_plan_is_split_from_command_runner",
     ),
     (
-        "crates/acacia-editor-host/src/tests/managed_editor/mod.rs",
-        "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root",
-    ),
-    (
         "crates/acacia-editor/src/tests/project/assets_a.rs",
         "project::tests::player_build_spawns_the_resolved_cli_not_the_running_exe",
     ),
