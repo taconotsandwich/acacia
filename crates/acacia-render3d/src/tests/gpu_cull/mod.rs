@@ -73,6 +73,27 @@ fn instance_data_size_matches_max() {
 }
 
 #[test]
+fn multi_batch_indirect_args_hold_one_record_per_batch_and_at_least_one() {
+    let feature = GpuCullFeature {
+        multi_batch: Some(MultiBatchCull {
+            batch_count: 3,
+            max_per_batch: 64,
+        }),
+        ..Default::default()
+    };
+    assert_eq!(feature.indirect_args_size(), 3 * 20);
+
+    let empty = GpuCullFeature {
+        multi_batch: Some(MultiBatchCull {
+            batch_count: 0,
+            max_per_batch: 64,
+        }),
+        ..Default::default()
+    };
+    assert_eq!(empty.indirect_args_size(), 20);
+}
+
+#[test]
 fn zero_max_instances_sizes() {
     let feature = GpuCullFeature {
         max_instances: 0,

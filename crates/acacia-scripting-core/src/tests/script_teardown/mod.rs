@@ -13,6 +13,8 @@ use crate::script_packet::{
 use crate::{ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeMap};
 use {
     crate::script_host::{CallbackMask, ScriptTypeId},
+    acacia_script_fields::ScriptReferenceTable,
+    acacia_script_fields::field_map::FieldMapResource,
     acacia_script_fields::reference_table::GCHandle,
 };
 
@@ -325,4 +327,20 @@ fn retirement_scopes_clear_after_panics() {
         script_type_id,
         attachment_identity
     ));
+}
+
+#[test]
+fn reference_teardown_removes_a_table_that_holds_no_managed_handles() {
+    let mut world = World::new();
+    ScriptReferenceTable::register(&mut world);
+    let entity = world.spawn();
+    let mut table = ScriptReferenceTable::new(FieldMapResource::new().reference_schema());
+    table.bind_entity(entity).unwrap();
+    world.add_component(entity, table);
+
+    fire_entity_reference_teardown(&mut world, entity).unwrap();
+
+    assert!(world.get_component::<ScriptReferenceTable>(entity).is_none());
+    assert!(world.is_alive(entity));
+    fire_entity_reference_teardown(&mut world, entity).unwrap();
 }

@@ -391,3 +391,36 @@ fn action_rejects_unknown_fields() {
     }"#;
     assert!(serde_json::from_slice::<ImporterRequest>(encoded).is_err());
 }
+
+#[test]
+fn execute_request_exposes_the_identity_source_inputs() {
+    let source_id = AssetId::new();
+    let palette = AssetKey::project("assets/palette.bin").unwrap();
+    let identity = ImportActionIdentity::new(
+        ImportPrimaryInput::new(source_id, source_key(), crate::hash_bytes(b"source")).unwrap(),
+        vec![ImportSourceInput::new(palette.clone(), Some(crate::hash_bytes(b"palette")), true).unwrap()],
+        Vec::new(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        ImporterActionIdentity::new(
+            "test",
+            "algorithm",
+            "default",
+            "acacia-asset",
+            "test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+
+    let execute =
+        ImportExecuteRequest::new(identity, "/project/assets/source.bin", "/tmp/output", "/project/assets").unwrap();
+
+    assert_eq!(execute.source_inputs(), execute.identity().source_inputs());
+    let [input] = execute.source_inputs() else {
+        panic!("one source input, got {:?}", execute.source_inputs());
+    };
+    assert_eq!(input.source_key(), &palette);
+    assert!(input.is_claimed());
+}

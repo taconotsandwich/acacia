@@ -133,8 +133,9 @@ runs the same three actions behind `ImporterRequest` and
 
 - `src/tests/`: one directory per module; `src/tests/project_import_store/`
   covers baselines, the fence, garbage collection, integrity, OS metadata
-  files, durability and recovery after injected commit faults, and
-  `src/tests/registry/` pins the TOML form with an `insta` snapshot.
+  files, history rebasing, and durability and recovery after injected
+  commit faults, and `src/tests/registry/` pins the TOML form with an
+  `insta` snapshot.
 - `breadth.acacia-asset` runs the tests with the default features.
 - The feature-coverage rows also check it without default features on
   a bare target.

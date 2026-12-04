@@ -126,6 +126,11 @@ fn indirect_feature_declares_args_buffer() {
         compact_draws: true,
     });
     assert_eq!(feature.id(), "acacia::indirect_draw");
+    assert_eq!(feature.name(), "Indirect Draw");
+    assert_eq!(
+        feature.description(),
+        "Compacts visible draw commands into a GPU indirect argument buffer"
+    );
     assert_eq!(feature.indirect_args_size(), 160);
     assert_eq!(
         feature.produces(),

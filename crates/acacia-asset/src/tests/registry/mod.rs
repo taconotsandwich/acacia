@@ -374,3 +374,53 @@ type_name = "acacia.image.texture"
         "project://assets/textures/rock.png"
     );
 }
+
+#[test]
+fn imported_source_reregistration_refuses_another_importer() {
+    let mut registry = AssetRegistry::new();
+    let id = registry
+        .register_imported_source("assets/textures/rock.png", "acacia.image.texture", binding("image"))
+        .unwrap();
+
+    let error = registry
+        .register_imported_source("assets/textures/rock.png", "acacia.other.texture", binding("other"))
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "import error: asset 'assets/textures/rock.png' is owned by importer 'image', not 'other'"
+    );
+    let entry = registry.lookup(id).unwrap();
+    assert_eq!(entry.path(), "assets/textures/rock.png");
+    assert_eq!(entry.type_name(), "acacia.image.texture");
+    assert_eq!(entry.importer().map(ImporterBinding::importer_id), Some("image"));
+}
+
+#[test]
+fn retargeting_a_project_source_moves_its_subassets_and_keeps_their_ids() {
+    let mut registry = AssetRegistry::new();
+    let source = registry
+        .register_imported_source("assets/models/hero.glb", "acacia.asset.model", binding("gltf"))
+        .unwrap();
+    let mesh = registry
+        .register_generated_subasset(source, "mesh/Body", "acacia.mesh.mesh")
+        .unwrap();
+    let unrelated = register(&mut registry, "assets/models/villain.glb");
+
+    registry
+        .retarget_project_source(source, "assets/characters/hero.glb")
+        .unwrap();
+
+    for (id, path) in [
+        (source, "assets/characters/hero.glb"),
+        (mesh, "assets/characters/hero.glb#mesh/Body"),
+        (unrelated, "assets/models/villain.glb"),
+    ] {
+        assert_eq!(registry.lookup(id).map(RegistryEntry::path), Some(path));
+        assert_eq!(registry.lookup_by_path(path).map(RegistryEntry::id), Some(id));
+        let key = AssetKey::project(path).unwrap();
+        assert_eq!(registry.lookup_by_key(&key).map(RegistryEntry::id), Some(id));
+    }
+    assert!(registry.lookup_by_path("assets/models/hero.glb").is_none());
+    assert!(registry.lookup_by_path("assets/models/hero.glb#mesh/Body").is_none());
+}

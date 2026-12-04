@@ -4,6 +4,11 @@ use super::*;
 fn feature_metadata_is_stable() {
     let feature = SkinnedMeshDeformFeature;
     assert_eq!(feature.id(), "acacia::skinned_mesh_deform");
+    assert_eq!(feature.name(), "Skinned Mesh Deformation");
+    assert_eq!(
+        feature.description(),
+        "Deforms skinned and morphed mesh vertices on the GPU"
+    );
     assert!(feature.requires().is_empty());
     assert_eq!(
         feature.produces(),

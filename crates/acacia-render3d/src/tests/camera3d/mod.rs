@@ -246,3 +246,20 @@ fn current_camera_output_state_tracks_skybox_clear() {
     assert!(output.clears_depth);
     assert!(output.draws_sky);
 }
+
+#[test]
+fn removing_an_overlay_keeps_the_others_and_drops_an_emptied_base() {
+    let base = Entity::new(1, 0);
+    let first = Entity::new(2, 0);
+    let second = Entity::new(3, 0);
+    let mut stack = CameraOverlayStack::default();
+    stack.add_overlay(base, first);
+    stack.add_overlay(base, second);
+
+    stack.remove_overlay(base, first);
+    assert_eq!(stack.overlays(base), &[second]);
+
+    stack.remove_overlay(base, second);
+    assert!(stack.overlays(base).is_empty());
+    assert_eq!(stack.overlay_entities().count(), 0);
+}

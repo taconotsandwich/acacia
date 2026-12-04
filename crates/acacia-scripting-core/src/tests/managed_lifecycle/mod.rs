@@ -63,6 +63,35 @@ fn aborted_registration_preserves_active_descriptors() {
 }
 
 #[test]
+fn clearing_drops_active_and_staged_descriptors_and_changes_the_revision() {
+    let mut registry = ManagedLifecycleRegistry::new();
+    registry
+        .register(
+            ScriptTypeId(1),
+            CallbackMask::CB_UPDATE,
+            ManagedLifecycleDescriptor::world_exclusive(),
+        )
+        .unwrap();
+    registry.begin_registration_set();
+    registry
+        .register(
+            ScriptTypeId(2),
+            CallbackMask::CB_START,
+            ManagedLifecycleDescriptor::world_exclusive(),
+        )
+        .unwrap();
+    let before = registry.revision();
+
+    registry.clear();
+
+    assert!(registry.descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE).is_none());
+    assert!(!registry.registration_set_active());
+    assert_ne!(registry.revision(), before);
+    registry.commit_registration_set();
+    assert!(registry.descriptor(ScriptTypeId(2), CallbackMask::CB_START).is_none());
+}
+
+#[test]
 fn missing_descriptor_is_world_exclusive() {
     let registry = ManagedLifecycleRegistry::new();
     let descriptor = registry.descriptor_or_fallback(ScriptTypeId(99), CallbackMask::CB_FIXED);

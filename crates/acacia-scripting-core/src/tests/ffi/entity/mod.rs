@@ -76,6 +76,28 @@ fn destroy_entity_success() {
 }
 
 #[test]
+fn deferred_destroy_queues_the_despawn_and_keeps_the_entity_alive() {
+    use crate::script_commands::{enter_deferred, exit_deferred, take_commands};
+
+    let mut world = setup();
+    enter_world(&mut world, |_| {
+        let entity = acacia_entity_create();
+        enter_deferred();
+        let status = acacia_entity_destroy(entity);
+        exit_deferred();
+        let commands = take_commands();
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_entity_is_alive(entity), FfiBool::TRUE);
+        assert!(matches!(
+            commands.as_slice(),
+            [CoreCommand::Despawn(queued)] if *queued == acacia_core::Entity::from(entity)
+        ));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn destroy_entity_batch_reports_partial_statuses() {
     let mut world = setup();
     enter_world(&mut world, |_| {
