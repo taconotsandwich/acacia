@@ -203,3 +203,7 @@ impl<H: ControlHost> TryFrom<&UntypedHandle> for AudioBankAsset<H> {
         Err(super::invalid("unsupported audio bank asset type"))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/asset.rs"]
+pub(crate) mod tests;

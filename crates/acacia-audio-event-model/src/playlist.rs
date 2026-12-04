@@ -129,3 +129,7 @@ impl MusicPlaylist {
         acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/playlist.rs"]
+pub(crate) mod tests;

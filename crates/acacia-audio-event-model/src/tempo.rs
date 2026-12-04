@@ -98,3 +98,7 @@ impl SegmentCues {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/tempo.rs"]
+pub(crate) mod tests;

@@ -353,6 +353,109 @@ fn asset_reference_walks_agree_on_every_instrument() {
     }
 }
 
+#[test]
+fn asset_reference_walks_agree_on_every_container_and_stinger() {
+    use crate::{
+        ChildOptions, DialogueEntry, DialogueEvent, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer, MusicSync,
+        MusicTransitionRule, PlaylistItem, Stinger, StingerTable, SwitchCase, SwitchContainer,
+    };
+    use acacia_audio_clock::Fade;
+
+    let stingers = |events: &[&str]| StingerTable {
+        entries: events
+            .iter()
+            .map(|event| Stinger {
+                trigger: format!("{event} trigger"),
+                event: (*event).into(),
+                sync: MusicSync::Immediate,
+                dont_repeat_seconds: 0.0,
+            })
+            .collect(),
+    };
+    let case = |label: &str| SwitchCase {
+        label: label.into(),
+        event: format!("{label} event"),
+    };
+    let segment = |event: &str| PlaylistItem::Segment {
+        event: event.into(),
+        loop_count: 1,
+        weight: 1.0,
+    };
+    let rule = |bridge: Option<&str>| MusicTransitionRule {
+        from: MusicRuleMatch::Any,
+        to: MusicRuleMatch::Any,
+        sync: MusicSync::Immediate,
+        fade_out: Fade::NONE,
+        fade_in: Fade::NONE,
+        bridge: bridge.map(str::to_owned),
+        destination_marker: None,
+    };
+    let cases = [
+        (
+            Instrument::Switch(SwitchContainer {
+                parameter: "surface".into(),
+                cases: vec![case("grass"), case("stone")],
+                default_event: Some("default".into()),
+                crossfade: Fade::NONE,
+                child: ChildOptions::default(),
+            }),
+            vec!["grass event", "stone event", "default"],
+        ),
+        (
+            Instrument::Playlist(MusicPlaylist {
+                root: PlaylistItem::Group {
+                    selection: SelectionMode::Sequential,
+                    children: vec![segment("intro"), segment("verse")],
+                    loop_count: 1,
+                    weight: 1.0,
+                },
+                stingers: stingers(&["playlist sting"]),
+                child: ChildOptions::default(),
+            }),
+            vec!["intro", "verse", "playlist sting"],
+        ),
+        (
+            Instrument::MusicSwitch(MusicSwitchContainer {
+                parameter: "intensity".into(),
+                cases: vec![case("calm")],
+                default_event: None,
+                rules: vec![rule(Some("bridge")), rule(None)],
+                stingers: stingers(&["music sting"]),
+                child: ChildOptions::default(),
+            }),
+            vec!["calm event", "bridge", "music sting"],
+        ),
+        (
+            Instrument::Dialogue(DialogueEvent {
+                arguments: vec!["who".into()],
+                entries: vec![DialogueEntry {
+                    path: vec!["*".into()],
+                    event: "line".into(),
+                    weight: 1.0,
+                }],
+                fallback: Some("fallback".into()),
+                child: ChildOptions::default(),
+            }),
+            vec!["line", "fallback"],
+        ),
+    ];
+    for (instrument, mut expected) in cases {
+        let mut definition = footstep_event();
+        definition.instrument = instrument;
+        definition.timeline.stingers = stingers(&["first sting", "second sting"]);
+        expected.extend(["first sting", "second sting"]);
+        assert_eq!(definition.asset_references().collect::<Vec<_>>(), expected);
+        assert_eq!(
+            definition
+                .asset_references_mut()
+                .iter()
+                .map(|reference| reference.as_str())
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+}
+
 /// Readers report an unset impulse response and importers have nothing to
 /// rewrite in it. Both resolve it to no asset.
 #[cfg(feature = "convolution")]

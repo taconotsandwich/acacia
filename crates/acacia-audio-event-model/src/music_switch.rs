@@ -210,3 +210,7 @@ impl MusicSwitchContainerInternal for MusicSwitchContainer {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/music_switch.rs"]
+pub(crate) mod tests;

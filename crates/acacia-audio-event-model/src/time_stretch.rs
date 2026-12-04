@@ -32,3 +32,7 @@ pub fn validate(instrument: &Instrument, options: TimeStretchOptions) -> Result<
         | Instrument::Dialogue(_) => Ok(()),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/time_stretch.rs"]
+pub(crate) mod tests;

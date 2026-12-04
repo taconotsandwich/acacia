@@ -233,3 +233,7 @@ impl TransitionDestinationInternal for TransitionDestination {
         Ok(position)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/transition.rs"]
+pub(crate) mod tests;

@@ -100,9 +100,17 @@ Package: `acacia-audio`. Zone: runtime.
 
 - Unit tests in `src/tests/`, attached to their modules by `#[path]`:
   `definition` round-trips the footstep example against an `insta`
-  snapshot, `automation` uses `proptest`, plus instrument, selection,
-  timeline and child override cases. Runtime behavior of the model is
-  tested in `acacia-audio-event`.
+  snapshot and checks both reference walks agree, `automation` uses
+  `proptest`, plus child override cases. `instrument`,
+  `layer_crossfade`, `dialogue`, `switch`, `music_switch`, `playlist`,
+  `reference`, `timeline`, `transition`, `tempo` and `time_stretch` pin
+  each rule that refuses a document and the queries their `Internal`
+  traits and grids answer (`gain`, `best_path`, `slot`, `resolve`, grid
+  lines, nesting depth). `selection` pins the seeded draw sequence, each
+  mode's choices and the memory selections charge; `parameter_value`
+  pins glides; `schema` pins the conversion codec and rate rules and the
+  references each document lists. Playing the model is tested in
+  `acacia-audio-event`.
 - Steps: `breadth.acacia-audio-event-model.full`, and the
   `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

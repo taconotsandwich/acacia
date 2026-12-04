@@ -89,6 +89,69 @@ fn finite_wide_parameter_and_output_ranges_interpolate_without_overflow() {
     assert_eq!(curve.evaluate(-f32::MAX / 2.0), -f32::MAX / 2.0);
 }
 
+#[test]
+fn event_targets_name_a_slot_a_layer_or_a_send_the_event_can_drive() {
+    let single = Instrument::Single {
+        clip: "audio://door".into(),
+    };
+    let layered = Instrument::Layered {
+        layers: vec![crate::EventLayer {
+            clip: "audio://hum".into(),
+            ..Default::default()
+        }],
+    };
+    let level = [(0.0, 0.5)];
+    let send = |target: &str| AutomationTarget::SendLevel {
+        target_bus: target.into(),
+    };
+    let accepted = [
+        (AutomationTarget::Volume, &single, "SFX"),
+        (AutomationTarget::EffectParam { slot: 7, index: 0 }, &single, "SFX"),
+        (send("Reverb"), &single, "SFX"),
+        (AutomationTarget::LayerVolume { layer: 0 }, &layered, "SFX"),
+        (AutomationTarget::LayerPlaybackRate { layer: 0 }, &layered, "SFX"),
+    ];
+    for (target, instrument, bus) in accepted {
+        target
+            .validate(instrument, bus, &level)
+            .expect("a target the event drives");
+    }
+    let refused = [
+        (
+            AutomationTarget::EffectParam { slot: 8, index: 0 },
+            &single,
+            "SFX",
+            "no slot 8",
+        ),
+        (send("SFX"), &single, "SFX", "cannot send to itself"),
+        (send("Reverb"), &single, MASTER_BUS, "has no sends"),
+        (
+            AutomationTarget::LayerVolume { layer: 1 },
+            &layered,
+            "SFX",
+            "no such layer",
+        ),
+        (
+            AutomationTarget::LayerPlaybackRate { layer: 0 },
+            &single,
+            "SFX",
+            "no such layer",
+        ),
+        (
+            AutomationTarget::BusVolume { bus: "SFX".into() },
+            &single,
+            "SFX",
+            "bus binding table",
+        ),
+    ];
+    for (target, instrument, bus, reason) in refused {
+        let text = invalid_event_text(target.validate(instrument, bus, &level).unwrap_err());
+        assert!(text.contains(reason), "{text}");
+    }
+    let text = invalid_event_text(send("Reverb").validate(&single, "SFX", &[(0.0, -0.5)]).unwrap_err());
+    assert!(text.contains("send level cannot be negative"), "{text}");
+}
+
 /// One to seven points with distinct, sorted, exactly representable x.
 fn curve_strategy() -> impl Strategy<Value = Vec<(f32, f32)>> {
     prop::collection::btree_set(-1000i32..1000, 1..8).prop_flat_map(|xs| {
