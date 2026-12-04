@@ -372,10 +372,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-runtime/src/tests/render_2d.rs",
-        "tests::render_2d::supplemental_ffi_export_retention_is_split_from_runtime_entrypoint",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/render_2d.rs",
         "tests::render_2d::windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface",
     ),
     (
