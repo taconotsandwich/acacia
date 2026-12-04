@@ -13,6 +13,16 @@ fn builtins_match_expected_names() {
 }
 
 #[test]
+fn clocks_order_by_name() {
+    let ui = ClockId::new("ui").unwrap();
+    assert_eq!(ClockId::GAME.partial_cmp(&ClockId::REAL), Some(Ordering::Less));
+    assert_eq!(ui.partial_cmp(&ClockId::REAL), Some(Ordering::Greater));
+    assert_eq!(ui.partial_cmp(&ClockId::new("ui").unwrap()), Some(Ordering::Equal));
+    assert!(ClockId::GAME < ClockId::REAL);
+    assert!(ui > ClockId::REAL);
+}
+
+#[test]
 fn validates_names_and_bounds() {
     assert_eq!(ClockId::new(""), Err(ClockIdError::Empty));
     assert_eq!(ClockId::new(" ui"), Err(ClockIdError::InvalidName));

@@ -225,3 +225,21 @@ fn task_waker_requests_a_frame() {
     assert_eq!(wakes.load(Ordering::Relaxed), 2);
     assert_eq!(demand.take_work(), ONE_FRAME);
 }
+
+#[test]
+fn switching_to_a_continuous_mode_wakes_the_host_once() {
+    let demand = idle_on_demand();
+    let wakes = count_wakes(&demand);
+
+    demand.set_render_mode(FrameRenderMode::Continuous);
+    assert_eq!(wakes.load(Ordering::Relaxed), 1);
+    demand.set_render_mode(FrameRenderMode::Continuous);
+    demand.set_render_mode(FrameRenderMode::OnDemand);
+    assert_eq!(wakes.load(Ordering::Relaxed), 1);
+
+    demand.set_update_mode(FrameUpdateMode::Continuous);
+    assert_eq!(wakes.load(Ordering::Relaxed), 2);
+    demand.set_update_mode(FrameUpdateMode::Continuous);
+    demand.set_update_mode(FrameUpdateMode::OnDemand);
+    assert_eq!(wakes.load(Ordering::Relaxed), 2);
+}

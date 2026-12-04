@@ -39,3 +39,7 @@ impl PackCompression {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/compression.rs"]
+mod tests;

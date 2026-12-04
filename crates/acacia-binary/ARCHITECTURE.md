@@ -82,9 +82,9 @@ Package: none. Zone: runtime.
 ## Testing
 
 - `src/tests/value/mod.rs`, `src/tests/binary_io/` (with
-  `contracts.rs`), `src/tests/binary_value/` (with `golden.rs` and
-  `tags.rs`) and `src/tests/typed_payload/` (with `golden.rs`): golden
-  bytes, tag coverage, bounds and round trips.
+  `contracts.rs` and `cursors.rs`), `src/tests/binary_value/` (with
+  `golden.rs` and `tags.rs`) and `src/tests/typed_payload/` (with
+  `golden.rs`): golden bytes, tag coverage, bounds and round trips.
 - `breadth.acacia-binary`.
 
 ## Entry points

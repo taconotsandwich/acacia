@@ -77,11 +77,12 @@ fn intersect_keeps_the_shared_cells() {
 
 #[test]
 fn empty_rectangles_hold_no_cell() {
-    let r = rect(3, 3, 0, 5);
-    assert!(r.is_empty());
-    assert_eq!(r.cell_count(), 0);
-    assert!(!r.contains(IVec2::new(3, 3)));
-    assert_eq!(r.cells().count(), 0);
+    for r in [rect(3, 3, 0, 5), rect(3, 3, 5, 0)] {
+        assert!(r.is_empty());
+        assert_eq!(r.cell_count(), 0);
+        assert!(!r.contains(IVec2::new(3, 3)));
+        assert_eq!(r.cells().count(), 0);
+    }
 }
 
 #[test]

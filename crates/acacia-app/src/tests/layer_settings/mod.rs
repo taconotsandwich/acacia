@@ -61,3 +61,23 @@ fn minimal_plugins_register_zone_layer_settings() {
     let registry = app.world.resource::<crate::SettingsRegistry>();
     assert!(registry.get(ZoneLayerSettings::KEY).is_some());
 }
+
+#[test]
+fn collision_presets_need_a_trimmed_name_other_than_custom() {
+    for name in ["", " ", " Player", "Player ", "Custom"] {
+        let mut filter = Table::new();
+        filter.insert("membership".to_string(), Value::Integer(1));
+        filter.insert("mask".to_string(), Value::Integer(2));
+        let mut presets = Table::new();
+        presets.insert(name.to_string(), Value::Table(filter));
+        let mut table = Table::new();
+        table.insert("presets".to_string(), Value::Table(presets));
+
+        let error = CollisionSettings::from_value_table(&table).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "invalid value for 'presets': preset name must be nonempty, trimmed, and different from Custom",
+            "{name:?}"
+        );
+    }
+}

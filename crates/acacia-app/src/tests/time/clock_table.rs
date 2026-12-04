@@ -119,3 +119,37 @@ fn fixed_timestep_and_controlled_clock_obey_game_clock() {
     app.update();
     assert_eq!(app.world.resource::<FixedTicks>().0, ticks_before_pause);
 }
+
+#[test]
+fn clocks_lists_the_built_in_clocks_then_custom_clocks_in_order() {
+    let mut time = Time::new();
+    let ui = ClockId::from_static("ui");
+    let cutscene = ClockId::from_static("cutscene");
+    time.add_clock(ui).unwrap();
+    time.add_clock(cutscene).unwrap();
+    time.set_clock_scale(ui, 2.0).unwrap();
+    time.set_clock_paused(cutscene, true).unwrap();
+
+    let clocks = time.clocks().collect::<Vec<_>>();
+    assert_eq!(
+        clocks,
+        [
+            (ClockId::GAME, ClockState::default()),
+            (ClockId::REAL, ClockState::default()),
+            (
+                ui,
+                ClockState {
+                    scale: 2.0,
+                    ..ClockState::default()
+                }
+            ),
+            (
+                cutscene,
+                ClockState {
+                    paused: true,
+                    ..ClockState::default()
+                }
+            ),
+        ]
+    );
+}

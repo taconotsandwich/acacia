@@ -62,3 +62,9 @@ fn settings_order_reader_rejects_duplicate_paths_even_for_single_key_tables() {
     );
     assert!(settings_table_key_order(&table, &["choices"]).is_err());
 }
+
+#[test]
+fn root_key_order_leaves_out_the_order_metadata() {
+    let table = decode_authored_settings_table(b"zulu = 1\nalpha = 2\n").unwrap();
+    assert_eq!(settings_table_key_order(&table, &[]).unwrap(), vec!["zulu", "alpha"]);
+}
