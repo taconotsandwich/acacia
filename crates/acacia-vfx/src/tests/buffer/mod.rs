@@ -2,6 +2,8 @@ use super::*;
 use glam::{Vec2, Vec3, Vec4};
 use proptest::prelude::*;
 
+mod curl_noise;
+
 #[test]
 fn push_respects_capacity() {
     let mut buf = ParticleBuffer::<Vec3>::with_capacity(3);

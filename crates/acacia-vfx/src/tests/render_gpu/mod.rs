@@ -23,6 +23,30 @@ fn the_executor_is_a_no_op_without_a_device() {
 }
 
 #[test]
+fn the_test_runner_replays_the_executor_and_drops_stale_draws() {
+    // `unstable::run_gpu_particles` runs the executor as `PreRender` does: a
+    // draw list left from an earlier frame never reaches this frame's pass.
+    let mut world = World::new();
+    world.insert_resource(GpuDrawList {
+        items: vec![GpuDrawItem {
+            id: GpuEmitterId {
+                entity: Entity::new(3, 0),
+                dimension: ParticleDimension::D3,
+                instance: crate::gpu::GpuInstance::default(),
+            },
+            sub: None,
+            effect: compiled(&ParticleEffect::default()),
+            shape: GpuDrawShape::Billboard,
+            position: Vec3::ZERO,
+            sorting_order: 0,
+        }],
+    });
+    crate::unstable::run_gpu_particles(&mut world);
+    let draws = world.get_resource::<GpuDrawList>().expect("the draw list is published");
+    assert!(draws.items.is_empty(), "no device draws nothing this frame");
+}
+
+#[test]
 fn workgroups_cover_every_thread() {
     assert_eq!(workgroups(0), 0);
     assert_eq!(workgroups(1), 1);

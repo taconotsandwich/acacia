@@ -60,6 +60,22 @@ fn per_particle_bytes_is_the_cost_of_one_more_slot() {
 }
 
 #[test]
+fn per_particle_bytes_is_the_same_for_a_pool_of_any_capacity() {
+    // The per-slot cost belongs to the pool's shape; the capacity of the
+    // layout it is asked on does not change it.
+    for (trail, sorted) in [(false, false), (true, false), (false, true), (true, true)] {
+        let per = layout(1, trail, sorted).per_particle_bytes();
+        for capacity in [0, 2, 3, 10, 600] {
+            assert_eq!(
+                layout(capacity, trail, sorted).per_particle_bytes(),
+                per,
+                "capacity {capacity}, trail {trail}, sorted {sorted}"
+            );
+        }
+    }
+}
+
+#[test]
 fn per_particle_bytes_bound_a_sorted_pool_at_every_capacity() {
     // The sort keys round the capacity up to a power of two, so the linear
     // cost the budget uses must never undercount.

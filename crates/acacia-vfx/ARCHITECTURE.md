@@ -123,9 +123,10 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/support` defines test
-  components with `define_particle_system!`, and
-  `src/tests/authored_ledger` requires one consumer claim per authored
-  field. Only the `gpu::buffers` tests need a device.
+  components with `define_particle_system!`; `src/tests/authored_ledger`
+  requires one consumer claim per authored field. The sub-emitter chain
+  tests read warnings through a global `tracing` subscriber installed
+  once. Only the `gpu::buffers` tests need a device.
 - `tests/integration/`: `api_surface` pins signatures at compile time;
   `api_snapshot` is an `insta` snapshot of the root exports of
   `acacia_vfx`, `acacia_particles3d` and `acacia_particles2d`, parsed
@@ -133,11 +134,10 @@ Package: `acacia-rendering`. Zone: runtime.
   API change. `spec` checks `CAPABILITIES` against the validator;
   `example_effects` checks each `tests/fixtures/effects/*.acaciadata`
   against its `# targets:` and `# rejects:` lines.
-- Steps: `breadth.acacia-vfx` (needs a GPU adapter),
-  `gpu.vfx-buffer-pool`, `isolation.vfx-featureless-build`. Kernel parity
-  with the CPU backend runs in `acacia-vfx-shader-aot`, which bakes the
-  kernels: `gpu.particle-parity`, `gpu.particle-parity-2d` and
-  `gpu.vfx-depth-collision`.
+- Steps: `breadth.acacia-vfx` (needs a GPU adapter), `gpu.vfx-buffer-pool`,
+  `isolation.vfx-featureless-build`. `acacia-vfx-shader-aot` bakes the
+  kernels and runs their parity with the CPU backend: `gpu.particle-parity`,
+  `gpu.particle-parity-2d` and `gpu.vfx-depth-collision`.
 
 ## Entry points
 
