@@ -1,0 +1,129 @@
+use alloc::vec;
+use alloc::vec::Vec;
+
+use acacia_value::Length;
+use glam::{Vec2, Vec3, Vec4};
+
+use crate::{Curve, CurveError, CurveInterpolation, CurveKey, CurveValue, MAX_CURVE_KEYS, sample_linear_pairs};
+
+/// `x^2 + 1` at `x = 0..=3`. Catmull-Rom reproduces a quadratic, so the middle segment
+/// passes through `1.5^2 + 1 = 3.25` at its midpoint.
+const RISE: [f32; 4] = [1.0, 2.0, 5.0, 10.0];
+
+fn spline<T: CurveValue>(value: impl Fn(f32) -> T) -> Curve<T> {
+    let keys = RISE
+        .iter()
+        .enumerate()
+        .map(|(index, rise)| CurveKey::new(index as f32, value(*rise)))
+        .collect();
+    Curve::new(keys, CurveInterpolation::CubicSpline)
+}
+
+#[test]
+fn interpolation_modes_decode_from_their_wire_bytes() {
+    assert_eq!(CurveInterpolation::from_u8(0), Some(CurveInterpolation::Step));
+    assert_eq!(CurveInterpolation::from_u8(1), Some(CurveInterpolation::Linear));
+    assert_eq!(CurveInterpolation::from_u8(2), Some(CurveInterpolation::CubicSpline));
+    assert_eq!(CurveInterpolation::from_u8(3), Some(CurveInterpolation::CubicHermite));
+    assert_eq!(CurveInterpolation::from_u8(4), None);
+}
+
+#[test]
+fn key_iteration_reports_exactly_the_keys_left() {
+    let curve = Curve::from_pairs([(0.0, 1.0_f32), (1.0, 2.0), (2.0, 3.0)]);
+    let mut keys = curve.keyframes();
+    assert_eq!(keys.len(), 3);
+    keys.next();
+    assert_eq!(keys.size_hint(), (2, Some(2)));
+}
+
+#[test]
+fn baking_samples_the_function_evenly_and_refuses_bad_counts() {
+    let baked = Curve::bake(|t| t * t, 5).unwrap();
+    let keys: Vec<_> = baked.keyframes().map(|key| (key.time, key.value)).collect();
+    assert_eq!(
+        keys,
+        [(0.0, 0.0), (0.25, 0.0625), (0.5, 0.25), (0.75, 0.5625), (1.0, 1.0)]
+    );
+    assert_eq!(Curve::bake(|t| t, 1).unwrap_err(), CurveError::EmptyKeys);
+    assert_eq!(
+        Curve::bake(|t| t, MAX_CURVE_KEYS + 1).unwrap_err(),
+        CurveError::TooManyKeys
+    );
+}
+
+#[test]
+fn linear_pairs_interpolate_inside_and_clamp_outside() {
+    let samples = [(0.0, 0.0), (1.0, 10.0), (2.0, 30.0)];
+    assert_eq!(sample_linear_pairs(&samples, 0.5), 5.0);
+    assert_eq!(sample_linear_pairs(&samples, 1.5), 20.0);
+    assert_eq!(sample_linear_pairs(&samples, -1.0), 0.0);
+    assert_eq!(sample_linear_pairs(&samples, 3.0), 30.0);
+}
+
+#[test]
+fn catmull_rom_splines_reproduce_a_quadratic_rise_in_every_shape() {
+    assert_eq!(spline(|rise| rise).sample(1.5), 3.25_f32);
+    assert_eq!(spline(f64::from).sample(1.5), 3.25_f64);
+    assert_eq!(
+        spline(|rise| Vec2::new(rise, -rise)).sample(1.5),
+        Vec2::new(3.25, -3.25)
+    );
+    assert_eq!(
+        spline(|rise| Vec3::new(rise, -rise, 2.0 * rise)).sample(1.5),
+        Vec3::new(3.25, -3.25, 6.5)
+    );
+    assert_eq!(
+        spline(|rise| Vec4::new(rise, -rise, 2.0 * rise, 0.5 * rise)).sample(1.5),
+        Vec4::new(3.25, -3.25, 6.5, 1.625)
+    );
+    assert_eq!(spline(Length::px).sample(1.5), Length::px(3.25));
+}
+
+#[test]
+fn hermite_segments_reproduce_a_quadratic_from_its_slopes() {
+    // y = x^2 between x = 1 and x = 2, whose slopes there are 2 and 4.
+    let scalar = Curve::new(
+        vec![
+            CurveKey::hermite(1.0, 1.0_f64, 2.0, 2.0),
+            CurveKey::hermite(2.0, 4.0, 4.0, 4.0),
+        ],
+        CurveInterpolation::CubicHermite,
+    );
+    assert_eq!(scalar.sample(1.5), 2.25);
+
+    let length = Curve::new(
+        vec![
+            CurveKey::hermite(1.0, Length::px(1.0), Length::px(2.0), Length::px(2.0)),
+            CurveKey::hermite(2.0, Length::px(4.0), Length::px(4.0), Length::px(4.0)),
+        ],
+        CurveInterpolation::CubicHermite,
+    );
+    assert_eq!(length.sample(1.5), Length::px(2.25));
+}
+
+#[test]
+fn a_long_hermite_segment_is_held_to_the_peak_of_its_swing() {
+    // Over a span of 100 the tangents scale by 100. Between two zero keys the swing
+    // peaks at about 0.96 times the scaled tangent over ten.
+    let segment = |tangent: f32| {
+        [
+            CurveKey::hermite(0.0, 0.0_f32, 0.0, tangent),
+            CurveKey::hermite(100.0, 0.0, tangent, 0.0),
+        ]
+    };
+    assert!(Curve::try_new(&segment(f32::MAX / 10.0), CurveInterpolation::CubicHermite).is_ok());
+    assert_eq!(
+        Curve::try_new(&segment(f32::MAX / 5.0), CurveInterpolation::CubicHermite).unwrap_err(),
+        CurveError::HermiteOverflow
+    );
+}
+
+#[test]
+fn a_vec4_key_with_a_nan_lane_is_refused() {
+    let keys = [CurveKey::new(0.0, Vec4::new(0.0, 0.0, 0.0, f32::NAN))];
+    assert_eq!(
+        Curve::try_new(&keys, CurveInterpolation::Linear).unwrap_err(),
+        CurveError::NonFiniteValue
+    );
+}

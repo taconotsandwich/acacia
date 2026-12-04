@@ -8,6 +8,9 @@ use proptest::prelude::*;
 
 use crate::{Curve, CurveError, CurveInterpolation, CurveKey, Ease, EaseDirection, StepPosition, ValueCurve};
 
+mod curve;
+mod ease;
+
 #[test]
 fn all_penner_and_spring_endpoints_match() {
     for ease in Ease::BUILT_IN_ALL {
