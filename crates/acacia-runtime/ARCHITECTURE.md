@@ -1,9 +1,7 @@
 # acacia-runtime
 
-The game player: it boots a packed project from its data directory, adds
-the plugins of the packages the project selects, hosts its C# and Rust
-scripts and native plugins, and runs it windowed, headless, as a
-dedicated server, on Android or on the web.
+The game player: boots packed projects with their package plugins, scripts
+and native plugins, for windowed, headless, server, Android and web runs.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -77,7 +75,9 @@ pass. `prepare_app_for_execution` then shuts down an app that recorded a
    `scripts` directory beside the data directory, else NativeAOT; staged
    files neither can load fail boot.
 7. CoreCLR starts once per process, and one play session at a time owns
-   it through a `CoreClrPlayLease` checked against its thread.
+   it through a `CoreClrPlayLease` checked against its thread. Assembly
+   load, reload and shutdown bind the live world through `world_ptr`,
+   including shutdown's unregistering of gameplay zone schemas.
 8. `validate_native_plugin_product`: a dylib product refuses embedded
    plugin metadata and the reverse, and an embedded product needs one.
 9. A server loads nodes without `PRESENTATION_COMPONENTS`, and its loop
