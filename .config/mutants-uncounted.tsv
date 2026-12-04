@@ -54,6 +54,10 @@ acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/component_probe/core.rs
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:154:19: replace > with == in ResponseEncoder::reserve_records	equivalent	the later resize(end, 0) with end >= offset zero-fills the same bytes; differs only on an error the only caller propagates and drops
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/script_spawn/placement.rs:131:34: replace * with + in root_placement	equivalent	inside a #[cfg(feature = "dimension-2d")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-shader-aot	crates/acacia-shader-aot/src/emit/backends.rs:231:13: replace | with ^ in emit_spirv	equivalent	The writer flags contain distinct bits, so combining them with OR or XOR produces the same SPIR-V options and output.
+acacia-terrain	crates/acacia-terrain/src/gpu_storage.rs:319:53: replace * with / in TerrainGpuStorage::rebuild_slot_map	device	the size goes only to gpu.create_buffer
+acacia-terrain	crates/acacia-terrain/src/layer_upload.rs:241:41: replace * with + in apply_plan	device	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/render/features.rs:158:14: replace == with != in draw_terrain_shadow_view	device	guards the viewport and draws of a live render pass
+acacia-terrain	crates/acacia-terrain/src/upload.rs:407:47: replace * with + in upload_tile_heightmap_rect	device	bytes_per_row goes only to gpu.write_texture
 acacia-ui-api	crates/acacia-ui-api/src/abi.rs:202:26: replace > with >= in abi_max	equivalent	equal values give the same max
 acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:281:16: replace > with >= in close_ranges	equivalent	no output can differ
 acacia-ui-draw	crates/acacia-ui-draw/src/geometry.rs:327:38: replace * with / in shadow_extras_for_replay	production	reachable only through the cb_width == 0 fallback, a known bug (geometry.rs:615-619)

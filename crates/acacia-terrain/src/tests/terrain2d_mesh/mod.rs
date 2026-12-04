@@ -469,3 +469,55 @@ fn open_shape_has_no_fill() {
     let closed = sprites.build(&points, &ShapeMeshSettings::default(), &profile);
     assert_eq!(closed.fill_indices.len(), 3);
 }
+
+#[test]
+fn corners_sharing_an_atlas_draw_in_one_batch_after_the_edges() {
+    let SquareScene {
+        mut sprites,
+        mut profile,
+        top,
+        wall,
+        corner,
+    } = square_scene();
+    let shared = sprites.add(0.0, 0.0, 64.0, 64.0, 64.0);
+    profile.corners = [
+        (ShapeCornerKind::OuterBottomLeft, corner),
+        (ShapeCornerKind::OuterBottomRight, shared),
+        (ShapeCornerKind::OuterTopRight, shared),
+    ]
+    .map(|(kind, sprite)| ShapeCornerSprite {
+        kind,
+        sprite: Handle::new(sprite),
+    })
+    .to_vec();
+    let mesh = sprites.build(&square(), &ShapeMeshSettings::default(), &profile);
+
+    let atlases: Vec<_> = mesh.edge_batches.iter().map(|batch| batch.atlas).collect();
+    assert_eq!(atlases, [top, wall, corner, shared].map(|sprite| sprites.atlas(sprite)));
+    // One quad at the bottom-left point; the two right-hand quads share a batch.
+    assert_eq!(mesh.edge_batches[2].vertices.len(), 4);
+    assert_eq!(mesh.edge_batches[3].vertices.len(), 8);
+}
+
+#[test]
+fn closed_strips_face_out_and_run_along_the_outline() {
+    let SquareScene {
+        sprites,
+        profile,
+        top,
+        wall,
+        ..
+    } = square_scene();
+    let mesh = sprites.build(&square(), &ShapeMeshSettings::default(), &profile);
+
+    // Counterclockwise, the top side runs left and the left side runs down.
+    // The corner cuts the top side's end and the left side's start, and the
+    // bare right and bottom sides mitre nothing, so every vertex of a strip
+    // carries its side's normal.
+    for (sprite, normal, travel) in [(top, Vec2::Y, Vec2::NEG_X), (wall, Vec2::NEG_X, Vec2::NEG_Y)] {
+        for vertex in &batch(&mesh, sprites.atlas(sprite)).vertices {
+            assert!(vertex.bitangent.distance(normal) < EPSILON, "{vertex:?}");
+            assert!(vertex.tangent.distance(travel) < EPSILON, "{vertex:?}");
+        }
+    }
+}

@@ -147,6 +147,14 @@ fn collects_only_an_enabled_terrain_on_an_active_entity() {
     assert_eq!(collect_terrain_entities(&world), vec![collected]);
 }
 
+#[test]
+fn camera_tile_distance_is_planar_and_ignores_the_source_height() {
+    for height in [-50.0, 0.0, 300.0] {
+        let distance = camera_tile_xz_distance(Vec3::new(4.0, height, 5.0), (1.0, 1.0));
+        assert!((distance - 5.0).abs() < 1e-5, "at height {height}: {distance}");
+    }
+}
+
 #[path = "transitions.rs"]
 mod transitions;
 

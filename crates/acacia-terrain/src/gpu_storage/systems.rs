@@ -154,3 +154,7 @@ fn tile_capacity_for(terrain: &Terrain3D, _data: &crate::data::TerrainData, gpu:
     // policy) and clamp by the GPU limit + the minimum.
     grid_tiles.max(MIN_TILE_CAPACITY).min(max_layers.max(MIN_TILE_CAPACITY))
 }
+
+#[cfg(test)]
+#[path = "../tests/gpu_storage/systems.rs"]
+mod tests;

@@ -130,13 +130,13 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules (`insta`, `proptest`);
+- `src/tests/` mirrors the modules (`insta`, `proptest`). No step runs the
+  `authoring`+`terrain3d` or `render-3d` unit tests; the mutation run does.
   `tests/integration/main.rs` gates a module per feature set;
   `benches/terrain_hot_paths.rs` is `terrain-hot-paths` (`benchmarks.toml`).
-- Steps: `breadth.acacia-terrain` and its `.runtime`, `.terrain2d`,
-  `.render-2d` variants; `.authoring`, `.physics`, `.physics-render`,
-  `.shader` and `.source` select integration modules by name
-  (`end_to_end::`, `directory_loader::`, ...), so renaming one breaks its
+- Steps: the `breadth.acacia-terrain.runtime`, `.terrain2d` and `.render-2d`
+  variants; `.authoring`, `.physics`, `.physics-render`, `.shader` and
+  `.source` pick integration modules by name, so renaming one breaks its
   step. Also `isolation.terrain-featureless-build`,
   `isolation.terrain-runtime-build`, `formal.reachability.terrain-hot-paths`.
 

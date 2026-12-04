@@ -86,6 +86,32 @@ fn collider_offset_moves_the_outline_outward() {
 }
 
 #[test]
+fn collider_offset_moves_an_open_outline_along_its_end_normals() {
+    let (mut app, entity) = setup(true, Collider2D::edge(Vec::new()));
+    app.world
+        .get_component_mut::<Terrain2D>(entity)
+        .unwrap()
+        .collider_offset = 0.5;
+    sync_terrain2d_collider_system(&mut app.world);
+    let collider = app.world.get_component::<Collider2D>(entity).unwrap();
+    let Collider2D::Edge { points } = &*collider else {
+        panic!("edge expected")
+    };
+    // An open outline faces the left of travel, the inside of this
+    // square; each end moves along its own segment's normal.
+    let expected = [
+        Vec2::new(0.0, 0.5),
+        Vec2::new(3.5, 0.5),
+        Vec2::splat(3.5),
+        Vec2::new(0.0, 3.5),
+    ];
+    assert_eq!(points.len(), expected.len());
+    for (&actual, expected) in points.iter().zip(expected) {
+        assert!(actual.distance(expected) < 1e-4, "{actual} vs {expected}");
+    }
+}
+
+#[test]
 fn update_collider_off_leaves_the_collider_alone() {
     let original = Collider2D::edge(vec![Vec2::new(-2.0, -1.0), Vec2::new(2.0, -1.0)]);
     let (mut app, entity) = setup(true, original.clone());

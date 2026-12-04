@@ -180,6 +180,27 @@ fn smooth_tool_reduces_spike_variance() {
 }
 
 #[test]
+fn smooth_tool_moves_a_texel_toward_its_neighbour_average_by_strength_times_dt() {
+    let mut tile = flat_tile(9, u16::MAX / 4);
+    let terrain = terrain(9);
+    let spike_idx = (4 * 9 + 4) * 2;
+    tile.heightmap[spike_idx..spike_idx + 2].copy_from_slice(&u16::MAX.to_le_bytes());
+    let height = |tile: &TileData, x: u32, y: u32| {
+        sample_height_nearest(&tile.heightmap, terrain.heightmap_format, 9, terrain.height_range, x, y)
+    };
+    let (flat, spike) = (height(&tile, 0, 0), height(&tile, 4, 4));
+    let average = (8.0 * flat + spike) / 9.0;
+
+    // A constant brush has intensity 1 inside its radius, so the blend
+    // is strength * dt = 0.5.
+    SmoothTool.apply(&unit_brush(64.0), Vec3::new(32.0, 5.0, 32.0), &mut tile, &terrain, 0.5);
+
+    let expected = spike + (average - spike) * 0.5;
+    let after = height(&tile, 4, 4);
+    assert!((after - expected).abs() < 1e-3, "expected {expected}, got {after}");
+}
+
+#[test]
 fn flatten_tool_pulls_toward_hit_point_height() {
     let mut tile = flat_tile(17, u16::MAX);
     let terrain = terrain(17);
@@ -490,6 +511,14 @@ fn stamp_tool_bilinear_sampling() {
     // Out-of-range UVs clamp to edge values, not zero.
     assert!((pattern.sample(-1.0, 0.0) - 0.0).abs() < 1e-5);
     assert!((pattern.sample(2.0, 0.0) - 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn stamp_pattern_keeps_its_heights_and_resolution() {
+    let heights = vec![0.5, -2.0, 3.0, 4.25];
+    let pattern = StampPattern::new(heights.clone(), 2).expect("2x2 stamp constructs");
+    assert_eq!(pattern.heights(), heights.as_slice());
+    assert_eq!(pattern.resolution(), 2);
 }
 
 #[test]
