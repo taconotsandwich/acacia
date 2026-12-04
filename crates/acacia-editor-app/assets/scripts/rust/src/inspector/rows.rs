@@ -39,6 +39,115 @@ fn foldout_depth(depth: usize) -> String {
     }
 }
 
+/// What a row's editor kind makes it: the delegate Slint shows it with and,
+/// for a field, the control that edits it.
+#[derive(Clone, Copy)]
+struct RowShape {
+    section: bool,
+    ui_section: bool,
+    foldout: bool,
+    style_section: bool,
+    prepare: bool,
+    actions: bool,
+    ui_element: bool,
+    gui: bool,
+    field: bool,
+    array: bool,
+    toggle: bool,
+    reference: bool,
+    combo: bool,
+    picker: bool,
+    fixed: bool,
+    /// How many axis boxes a vector or color field shows; 0 for any other.
+    channels: usize,
+}
+
+impl RowShape {
+    fn of(kind: &str) -> Self {
+        let section = kind == "section-header";
+        let ui_section = kind == "ui-section-header";
+        let foldout = kind == "group-header";
+        let style_section = matches!(kind, "ui-style-section" | "ui-authoring-section");
+        let prepare = kind == "ui-authoring-action-row";
+        let actions = kind == "inspector-actions";
+        let ui_element = kind == "ui-element";
+        let gui = kind == "component-gui";
+        let reference = matches!(kind, "asset" | "node");
+        let combo = matches!(kind, "enum" | "reference-type" | "ui-style-enum");
+        Self {
+            section,
+            ui_section,
+            foldout,
+            style_section,
+            prepare,
+            actions,
+            ui_element,
+            gui,
+            field: !(section || ui_section || foldout || style_section || prepare || actions || ui_element || gui),
+            array: kind == "array-header",
+            toggle: matches!(kind, "bool" | "toggle" | "node-asset-bool"),
+            reference,
+            combo,
+            picker: reference || combo || kind == "flags",
+            fixed: kind == "none",
+            channels: match kind {
+                "vec2" => 2,
+                "vec3" | "euler" => 3,
+                "vec4" | "quat" | "rgba" => 4,
+                _ => 0,
+            },
+        }
+    }
+
+    /// The delegate the row shows with; a field that scrubs with the pointer
+    /// gets the scrubbing label.
+    fn class(self, scrubbable: bool) -> &'static str {
+        if self.section {
+            "section"
+        } else if self.ui_section {
+            "ui-section"
+        } else if self.foldout {
+            "foldout"
+        } else if self.style_section {
+            "ui-style"
+        } else if self.prepare {
+            "authoring-action"
+        } else if self.actions {
+            "actions"
+        } else if self.ui_element {
+            "ui-element"
+        } else if self.gui {
+            "component-gui"
+        } else if scrubbable {
+            "scrub"
+        } else {
+            ""
+        }
+    }
+
+    /// Whether a field edits one value in a text box.
+    fn scalar(self) -> bool {
+        self.field
+            && !self.array
+            && !self.toggle
+            && !self.picker
+            && !self.ui_element
+            && !self.fixed
+            && self.channels == 0
+    }
+
+    /// What a picker field opens.
+    fn picker_kind(self) -> &'static str {
+        if self.combo {
+            "combo"
+        } else if self.reference {
+            "reference"
+        } else {
+            "flags"
+        }
+    }
+}
+
 pub fn field_row(
     row: &InspectorRow,
     feedback: &FieldFeedback,
@@ -47,27 +156,8 @@ pub fn field_row(
     scrub: Option<(Option<usize>, f64, &str)>,
 ) -> UiCollectionRow {
     let kind = row.editor_kind.as_str();
-    let channels = match kind {
-        "vec2" => 2,
-        "vec3" | "euler" => 3,
-        "vec4" | "quat" | "rgba" => 4,
-        _ => 0,
-    };
-    let section = kind == "section-header";
-    let ui_section = kind == "ui-section-header";
-    let foldout = kind == "group-header";
-    let style_section = matches!(kind, "ui-style-section" | "ui-authoring-section");
-    let prepare = kind == "ui-authoring-action-row";
-    let actions = kind == "inspector-actions";
-    let ui_element = kind == "ui-element";
-    let gui = kind == "component-gui";
-    let field = !(section || ui_section || foldout || style_section || prepare || actions || ui_element || gui);
-    let array = kind == "array-header";
-    let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
-    let reference = matches!(kind, "asset" | "node");
-    let combo = matches!(kind, "enum" | "reference-type" | "ui-style-enum");
-    let picker = reference || combo || kind == "flags";
-    let fixed = kind == "none";
+    let shape = RowShape::of(kind);
+    let section = shape.section;
     let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
     let removable = section && cx.node && row.is_removable && !cx.multi;
     let check = section && cx.node && row.enableable;
@@ -75,79 +165,22 @@ pub fn field_row(
     let help = section && !row.help_url.is_empty();
     let ranged = super::range::shows(row);
     let invalid = (feedback.stamp == row.stamp && !feedback.message.is_empty()) || !row.diagnostic.is_empty();
-    let scrubbable = field && super::scrub::scalar_scrubbable(row);
-    let value_text = match scrub {
-        Some((None, _, text)) => text,
-        _ => row.value.as_str(),
-    };
-    let x_text = match scrub {
-        Some((Some(0), _, text)) => text,
-        _ => row.value_x.as_str(),
-    };
-    let y_text = match scrub {
-        Some((Some(1), _, text)) => text,
-        _ => row.value_y.as_str(),
-    };
-    let z_text = match scrub {
-        Some((Some(2), _, text)) => text,
-        _ => row.value_z.as_str(),
-    };
-    let w_text = match scrub {
-        Some((Some(3), _, text)) => text,
-        _ => row.value_w.as_str(),
-    };
-    let range_value = match scrub {
-        Some((None, number, _)) => row.hints.range.map_or_else(
-            || super::range::fraction(row),
-            |range| acacia_ui_controls::fraction_of_value(range.min as f32, range.max as f32, number as f32),
-        ),
-        _ => super::range::fraction(row),
-    };
+    let scrubbable = shape.field && super::scrub::scalar_scrubbable(row);
+    let [axis_x, axis_y, axis_z, axis_w] = axis_labels(kind);
+    let badge = section_badge(section, row, cx);
     let ui_row = UiCollectionRow::new(&row.key)
-        .text(
-            "kind",
-            if section {
-                "section"
-            } else if ui_section {
-                "ui-section"
-            } else if foldout {
-                "foldout"
-            } else if style_section {
-                "ui-style"
-            } else if prepare {
-                "authoring-action"
-            } else if actions {
-                "actions"
-            } else if ui_element {
-                "ui-element"
-            } else if gui {
-                "component-gui"
-            } else if scrubbable {
-                "scrub"
-            } else {
-                ""
-            },
-        )
+        .text("kind", shape.class(scrubbable))
         .text("card-slice", card_slice)
         .text(
             "foldout-depth",
-            if field || foldout {
+            if shape.field || shape.foldout {
                 foldout_depth(row.hints.foldout.len())
             } else {
                 String::new()
             },
         )
         .text("header", header_class(removable, check, help))
-        .text(
-            "field-state",
-            if invalid {
-                "invalid"
-            } else if row.is_overridden {
-                "overridden"
-            } else {
-                ""
-            },
-        )
+        .text("field-state", field_state(invalid, row.is_overridden))
         .text("name", &row.name)
         .text(
             "name-tooltip",
@@ -157,13 +190,13 @@ pub fn field_row(
                 &row.diagnostic
             },
         )
-        .text("axis-x", if kind == "rgba" { "R" } else { "X" })
-        .text("axis-y", if kind == "rgba" { "G" } else { "Y" })
-        .text("axis-z", if kind == "rgba" { "B" } else { "Z" })
-        .text("axis-w", if kind == "rgba" { "A" } else { "W" })
+        .text("axis-x", axis_x)
+        .text("axis-y", axis_y)
+        .text("axis-z", axis_z)
+        .text("axis-w", axis_w)
         .flag("color", matches!(kind, "rgba" | "ui-style-color"))
         .text("swatch-class", if kind == "ui-style-color" { "css-color" } else { "" })
-        .text("value", value_text)
+        .text("value", scrubbed(scrub, None, &row.value))
         .text("section-title", &row.group)
         // A node's section shows its component's icon before the title, or
         // the icon the Add Component picker shows for its kind.
@@ -181,75 +214,38 @@ pub fn field_row(
             ),
         )
         .text("title-tone", if section && !row.enabled { "dim" } else { "" })
-        .text(
-            "fold-tooltip",
-            match (foldout, row.collapsed) {
-                (false, true) => "Expand section",
-                (false, false) => "Collapse section",
-                (true, true) => "Expand group",
-                (true, false) => "Collapse group",
-            },
-        )
+        .text("fold-tooltip", fold_tooltip(shape.foldout, row.collapsed))
         .text("tooltip", field_tooltip(kind, row))
-        .flag("component-gui", gui)
+        .flag("component-gui", shape.gui)
         .flag("collapsed", row.collapsed)
         .flag("expanded", !row.collapsed)
-        .text("x", x_text)
-        .text("y", y_text)
-        .text("z", z_text)
-        .text("w", w_text)
+        .text("x", scrubbed(scrub, Some(0), &row.value_x))
+        .text("y", scrubbed(scrub, Some(1), &row.value_y))
+        .text("z", scrubbed(scrub, Some(2), &row.value_z))
+        .text("w", scrubbed(scrub, Some(3), &row.value_w))
         .flag("editable", row.editable)
         .flag("readonly", !row.editable)
-        .text(
-            "value-tone",
-            match (row.editable, ranged) {
-                (true, false) => "",
-                (false, false) => "readonly",
-                (true, true) => "ranged",
-                (false, true) => "ranged-readonly",
-            },
-        )
+        .text("value-tone", value_tone(row.editable, ranged))
         .flag("range", ranged)
-        .number("range-value", range_value.into())
+        .number("range-value", range_value(row, scrub).into())
         .text("value-tooltip", if kind == "none" { row.value.as_str() } else { "" })
         .flag("digits-only", matches!(kind, "int" | "node-asset-int"))
         .flag("section", section)
         .flag("accent", section && row.is_modified)
-        .text(
-            "badge",
-            if section && row.script {
-                "Script"
-            } else if section && cx.asset && row.group == "Import" {
-                "Import"
-            } else {
-                ""
-            },
-        )
-        .flag(
-            "badge-visible",
-            section && (row.script || (cx.asset && row.group == "Import")),
-        )
+        .text("badge", badge)
+        .flag("badge-visible", !badge.is_empty())
         .flag("modified", section && row.is_modified && !cx.asset)
         .flag("section-toggle", check)
         .flag("section-editable", check && !cx.multi)
         .flag("section-enabled", row.enabled)
-        .text(
-            "section-tooltip",
-            if cx.multi {
-                String::from("Multiple nodes selected")
-            } else if row.enabled {
-                format!("Disable {}", row.group)
-            } else {
-                format!("Enable {}", row.group)
-            },
-        )
+        .text("section-tooltip", section_tooltip(row, cx.multi))
         .flag("removable", removable)
         .flag("has-help", help)
-        .flag("ui-section", ui_section)
-        .flag("foldout", foldout)
-        .flag("style-section", style_section)
-        .flag("ui-prepare", prepare)
-        .flag("actions", actions)
+        .flag("ui-section", shape.ui_section)
+        .flag("foldout", shape.foldout)
+        .flag("style-section", shape.style_section)
+        .flag("ui-prepare", shape.prepare)
+        .flag("actions", shape.actions)
         .flag("add-visible", cx.node && !cx.multi)
         .flag("add-enabled", cx.can_add)
         .text(
@@ -263,39 +259,113 @@ pub fn field_row(
         .flag("multi-note", cx.node && cx.multi)
         .flag("asset-actions", cx.asset)
         .flag("asset-enabled", cx.asset_selected)
-        .flag("field", field)
-        .flag(
-            "scalar",
-            field && !array && !toggle && !picker && !ui_element && !fixed && channels == 0,
-        )
-        .flag("fixed", fixed)
-        .flag("ui-element", ui_element)
+        .flag("field", shape.field)
+        .flag("scalar", shape.scalar())
+        .flag("fixed", shape.fixed)
+        .flag("ui-element", shape.ui_element)
         .flag("ui-selectable", !row.field_key.is_empty())
         .text("ui-element-state", if row.is_modified { "selected" } else { "" })
         .text("ui-element-depth", format!("depth-{}", row.array_index.clamp(0, 16)))
         .flag("ui-element-branch", row.fixed_size)
-        .flag("toggle", toggle)
+        .flag("toggle", shape.toggle)
         .flag("checked", row.value == "true")
-        .flag("picker", picker)
-        .text(
-            "picker-kind",
-            if combo {
-                "combo"
-            } else if reference {
-                "reference"
-            } else {
-                "flags"
-            },
-        )
-        .flag("picker-icon-visible", reference)
+        .flag("picker", shape.picker)
+        .text("picker-kind", shape.picker_kind())
+        .flag("picker-icon-visible", shape.reference)
         .text("picker-icon", reference_icon(kind, &row.icon_token))
         .flag("has-open", kind == "asset" && !row.raw_value.is_empty())
-        .flag("vector", channels > 0)
-        .flag("z-visible", channels >= 3)
-        .flag("w-visible", channels == 4)
+        .flag("vector", shape.channels > 0)
+        .flag("z-visible", shape.channels >= 3)
+        .flag("w-visible", shape.channels == 4)
         .flag("revert", row.is_overridden)
         .text("revert-tooltip", format!("Revert {}", row.name));
-    crate::list_field::row(ui_row, &row.name, array, field, &structure)
+    crate::list_field::row(ui_row, &row.name, shape.array, shape.field, &structure)
+}
+
+/// What a value box shows: the text a pointer scrub previews while it drags
+/// that box's `channel` (`None` for a scalar's own box), or the row's value.
+fn scrubbed<'a>(scrub: Option<(Option<usize>, f64, &'a str)>, channel: Option<usize>, value: &'a str) -> &'a str {
+    match scrub {
+        Some((scrubbed, _, text)) if scrubbed == channel => text,
+        _ => value,
+    }
+}
+
+/// Where the range slider beside a scalar sits: at the number a scrub of
+/// that scalar previews, or at the row's own value.
+fn range_value(row: &InspectorRow, scrub: Option<(Option<usize>, f64, &str)>) -> f32 {
+    match scrub {
+        Some((None, number, _)) => row.hints.range.map_or_else(
+            || super::range::fraction(row),
+            |range| acacia_ui_controls::fraction_of_value(range.min as f32, range.max as f32, number as f32),
+        ),
+        _ => super::range::fraction(row),
+    }
+}
+
+/// The badges a vector's axis boxes carry, channel letters for a color.
+fn axis_labels(kind: &str) -> [&'static str; 4] {
+    if kind == "rgba" {
+        ["R", "G", "B", "A"]
+    } else {
+        ["X", "Y", "Z", "W"]
+    }
+}
+
+/// How a field's name reads: flagged by a rejected edit or a diagnostic,
+/// marked where its value differs from its node asset, plain otherwise.
+fn field_state(invalid: bool, overridden: bool) -> &'static str {
+    if invalid {
+        "invalid"
+    } else if overridden {
+        "overridden"
+    } else {
+        ""
+    }
+}
+
+/// What the fold arrow of a section or a group foldout does when pressed.
+fn fold_tooltip(foldout: bool, collapsed: bool) -> &'static str {
+    match (foldout, collapsed) {
+        (false, true) => "Expand section",
+        (false, false) => "Collapse section",
+        (true, true) => "Expand group",
+        (true, false) => "Collapse group",
+    }
+}
+
+/// The tone of a field's value box: whether it takes edits and whether a
+/// range slider shares its row.
+fn value_tone(editable: bool, ranged: bool) -> &'static str {
+    match (editable, ranged) {
+        (true, false) => "",
+        (false, false) => "readonly",
+        (true, true) => "ranged",
+        (false, true) => "ranged-readonly",
+    }
+}
+
+/// The badge a section header shows: a script's, or an asset's import
+/// settings; none for any other row.
+fn section_badge(section: bool, row: &InspectorRow, cx: RowContext) -> &'static str {
+    if section && row.script {
+        "Script"
+    } else if section && cx.asset && row.group == "Import" {
+        "Import"
+    } else {
+        ""
+    }
+}
+
+/// What a section header's enable toggle does, or why it cannot.
+fn section_tooltip(row: &InspectorRow, multi: bool) -> String {
+    if multi {
+        String::from("Multiple nodes selected")
+    } else if row.enabled {
+        format!("Disable {}", row.group)
+    } else {
+        format!("Enable {}", row.group)
+    }
 }
 
 /// The class that makes room for a section header's buttons, which sit from
