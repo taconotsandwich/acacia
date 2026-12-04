@@ -83,6 +83,8 @@ Package: `acacia-core`. Zone: tooling.
 - `src/tests/` covers typed baking, path confinement, the copy importer,
   the enum rule, request hooks and the ATEX encoder's channel packing,
   with `acacia-import-test-support` building requests.
+- `src/tests/contracts.rs` covers extension replacement, source identity,
+  typed importer lookup, unresolved fields and model adapter validation.
 - Steps: `breadth.acacia-import-core`.
 
 ## Entry points
