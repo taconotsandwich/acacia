@@ -20,6 +20,7 @@ acacia-audio-dsp	4
 acacia-audio-effects	85
 acacia-audio-event	57
 acacia-audio-event-model	18
+acacia-audio-ffi	48
 acacia-audio-media-editor	27
 acacia-audio-midi	80
 acacia-audio-midi-io	14

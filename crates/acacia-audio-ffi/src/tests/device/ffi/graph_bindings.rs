@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_scripting_core::assets::release_asset_handle;
+use acacia_scripting_core::error_buffer::peek_last_error;
 
 fn fixture() -> (u64, std::sync::Weak<AudioClip>) {
     let clip = AudioClip::buffered([0.25; 8].into(), 48_000, 1, 8, 8.0 / 48_000.0);
@@ -129,4 +130,19 @@ fn binding_count_and_key_boundaries_reject_before_borrowing() {
     drop(unsafe { clip_bindings(&source, &memory) }.unwrap());
     release_asset_handle(handle).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn graph_bytes_outside_the_size_bounds_are_refused_before_parsing() {
+    let bounds = "graph binary data must contain 1..=4194304 bytes";
+    for bytes in [Vec::new(), vec![0; MAX_GRAPH_BYTES + 1]] {
+        assert!(matches!(decode(&bytes), Err(StatusCode::InvalidArgument)));
+        assert_eq!(peek_last_error(), bounds, "{} bytes", bytes.len());
+    }
+    assert!(matches!(decode(&[0]), Err(StatusCode::InvalidArgument)));
+    assert_ne!(
+        peek_last_error(),
+        bounds,
+        "one byte is in bounds and reaches the parser"
+    );
 }

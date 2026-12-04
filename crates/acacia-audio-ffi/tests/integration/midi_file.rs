@@ -407,3 +407,16 @@ fn midi_file_abi_errors_leave_outputs_untouched_and_reject_wrong_handle_types() 
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn smpte_divisions_keep_their_signed_frame_rate_byte() {
+    for rate in [-24_i8, -25, -29, -30] {
+        let division = u16::from_be_bytes([rate as u8, 40]);
+        let mut bytes = bytes(&[0, 0xff, 0x2f, 0]);
+        bytes[12..14].copy_from_slice(&division.to_be_bytes());
+        let file = Handle(written(|out| parse(independent_memory().0, &bytes, out)).unwrap());
+        let (code, info) = kept(NO_FILE_INFO, |out| acacia_audio_midi_file_info(file.0, out));
+        assert_eq!(code, StatusCode::Ok);
+        assert_eq!(info.division, division, "{rate} fps");
+    }
+}

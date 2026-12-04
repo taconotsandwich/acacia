@@ -248,6 +248,23 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
 
 #[cfg(feature = "analysis")]
 #[test]
+fn each_window_code_names_the_window_the_start_documents() {
+    use acacia_audio_analysis::SpectrumWindow;
+    let windows = [
+        SpectrumWindow::Rectangular,
+        SpectrumWindow::Hann,
+        SpectrumWindow::Hamming,
+        SpectrumWindow::Blackman,
+        SpectrumWindow::Triangle,
+        SpectrumWindow::BlackmanHarris,
+    ];
+    for (code, window) in (0_u8..).zip(windows) {
+        assert_eq!(super::window(code), Ok(window));
+    }
+}
+
+#[cfg(feature = "analysis")]
+#[test]
 fn bad_spectrum_calls_fail_before_the_mixer_hears_of_them() {
     let (mut world, receiver) = mixer_world();
     enter_world(&mut world, |_| {

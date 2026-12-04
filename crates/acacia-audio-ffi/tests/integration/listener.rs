@@ -3,13 +3,14 @@
 use acacia_audio::{AudioListener2D, AudioListener3D};
 use acacia_audio_ffi::{
     acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_weight, acacia_audio_listener2d_get_zone_layers,
-    acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_weight, acacia_audio_listener2d_set_zone_layers,
-    acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume, acacia_audio_listener3d_get_weight,
-    acacia_audio_listener3d_get_zone_layers, acacia_audio_listener3d_set_index, acacia_audio_listener3d_set_volume,
-    acacia_audio_listener3d_set_weight, acacia_audio_listener3d_set_zone_layers,
+    acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_volume, acacia_audio_listener2d_set_weight,
+    acacia_audio_listener2d_set_zone_layers, acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume,
+    acacia_audio_listener3d_get_weight, acacia_audio_listener3d_get_zone_layers, acacia_audio_listener3d_set_index,
+    acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight, acacia_audio_listener3d_set_zone_layers,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -179,6 +180,31 @@ fn deferred_listener_volume_reads_through_and_flushes() {
         });
 
         reset_dispatch_state();
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn listener_volume_accepts_zero_and_refuses_negative_or_non_finite_values() {
+    let (mut world, _rx) = audio_world();
+    world.register_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener2D>("AudioListener2D");
+    let entity = world.spawn();
+    world.add_component(entity, AudioListener3D::default());
+    world.add_component(entity, AudioListener2D::default());
+    let ffi = entity.into();
+    enter_world(&mut world, |scope| {
+        for set in [acacia_audio_listener3d_set_volume, acacia_audio_listener2d_set_volume] {
+            assert_eq!(set(ffi, 0.0), StatusCode::Ok);
+            for volume in [-1.0, -f32::MIN_POSITIVE, f32::NAN, f32::INFINITY] {
+                assert_eq!(set(ffi, volume), StatusCode::InvalidArgument, "{volume}");
+                assert_eq!(peek_last_error(), "listener volume must be non-negative and finite");
+            }
+        }
+        scope.with_mut(|world| {
+            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().volume, 0.0);
+            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().volume, 0.0);
+        });
     })
     .expect("no world is bound");
 }
