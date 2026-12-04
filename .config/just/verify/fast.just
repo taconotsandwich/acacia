@@ -181,7 +181,7 @@ fast-script-rs-tests:
 [metadata("id=fast.script-rs-parallel-tests", "timeout=900", "host=any", "kind=libtest")]
 [env("ACACIA_TEST_SCRIPT_EXECUTOR", "parallel")]
 fast-script-rs-parallel-tests:
-    cargo test -p acacia-script-rs --lib --test plugin --test data_only --features acacia-ecs/parallel --locked --no-fail-fast -- --include-ignored
+    cargo test -p acacia-script-rs --lib --test plugin --test data_only --features acacia-ecs/parallel,profiler --locked --no-fail-fast -- --include-ignored
 
 # Rust scripting documentation tests
 [private, group("fast")]
