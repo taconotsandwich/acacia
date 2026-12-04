@@ -494,3 +494,7 @@ fn list_panels(presentation: &UiPresentation, data_type: &str, mounted: &Mounted
     presentation.set_binding(CURRENT_PANEL, current as i64)?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/document/deck.rs"]
+mod tests;

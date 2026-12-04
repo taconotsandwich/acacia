@@ -13,25 +13,16 @@ Package: `acacia-audio`. Zone: tooling.
   calls to the editor routes the documents go through.
 - Owns what the sibling crates share: the two live connections to a
   running game (`live`), project readers (`catalog`) and preview output.
-- With `runtime` it is the package's `editor_runtime_crates` entry:
-  `acacia-play-child` links it, without `shell`, to start audio in Play.
-- Holds no window of its own: the sibling audio editor crates, which
-  depend on this one, hold the windows.
+- Holds no window: the sibling audio editor crates built on it hold them.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `document` | `DocumentSession` (`src/document/session.rs`), `DocumentDeck` and its chrome (`src/document/deck.rs`), `AudioPanel`, `FormAudioPanel`, `PanelRegistration` and `audio_panel!` (`src/document/panel.rs`), `DocumentCheck`, `Diagnostic` and `document_check!` (`src/document/check.rs`) |
-| `document::host` | The typed editor routes: asset lookup, `read_bytes`, `write_bytes`, revisions, `edit_settings` with `FieldEdit`, `UndoGroup`, undo and redo |
-| `src/document/stage.rs` | `document_table` and `merge_document`: write only the keys an edit changed back into the source text |
-| `src/document/source_panel.rs` | The Source panel of every audio data type, and the save checks of state groups, surface materials and conversion profiles |
-| `catalog` | Data type ids (`EVENT_DATA_TYPE`, `SNAPSHOT_DATA_TYPE`, `STATE_GROUP_DATA_TYPE`, `MIXER_DATA_TYPE`); `project_documents`, `project_events`, `project_mixer`, `load_mixer` |
-| `output` | `PreviewOutput` and the session's choice of it; `follow_play`; `codec_of`, `load_single_clip`, `load_clip_into_bank` |
-| `live` | `LiveLink` (`src/live/link.rs`) over the Play inspection routes; `LiveClient` (`src/live/client.rs`) over a remote inspection endpoint |
-| `play` | `runtime`: the `PlayStart` of `acacia-audio` and `PlayCaptures`, the command capture host |
-| `tween_preview` | `tweening`: the `TweenPreviewAdapter` that binds a node's audio voice volume or pitch |
-| `mailbox`, `workloads` | `Mailbox`, a single-slot value a worker thread hands a view; `live_timing`, shared by the live tests and the `live_timing` example |
+| `document` | `DocumentSession` (`src/document/session.rs`), `DocumentDeck` and its chrome (`src/document/deck.rs`), `AudioPanel`, `FormAudioPanel`, `PanelRegistration` and `audio_panel!` (`src/document/panel.rs`), `DocumentCheck`, `Diagnostic` and `document_check!` (`src/document/check.rs`). `host`: the typed editor routes (asset lookup, `read_bytes`, `write_bytes`, revisions, `edit_settings` with `FieldEdit`, `UndoGroup`, undo and redo). `src/document/stage.rs`: `document_table` and `merge_document` write only the keys an edit changed back into the source text. `src/document/source_panel.rs`: the Source panel of every audio data type, and the save checks of state groups, surface materials and conversion profiles |
+| `catalog`, `output` | Data type ids (`EVENT_DATA_TYPE`, `SNAPSHOT_DATA_TYPE`, `STATE_GROUP_DATA_TYPE`, `MIXER_DATA_TYPE`); `project_documents`, `project_events`, `project_mixer`, `load_mixer`. `output`: `PreviewOutput` and the session's choice of it; `follow_play`; `codec_of`, `load_single_clip`, `load_clip_into_bank` |
+| `live`, `mailbox`, `workloads` | `LiveLink` (`src/live/link.rs`) over the Play inspection routes; `LiveClient` (`src/live/client.rs`) over a remote inspection endpoint. `Mailbox`, a single-slot value a worker thread hands a view. `live_timing`, shared by the live tests and the `live_timing` example, the audio-editor-live entry of `benchmarks.toml` |
+| `play`, `tween_preview` | `runtime`: the `PlayStart` of `acacia-audio` and `PlayCaptures`, the command capture host. `tweening`: the `TweenPreviewAdapter` that binds a node's audio voice volume or pitch |
 
 ## Key types
 
@@ -53,9 +44,8 @@ Package: `acacia-audio`. Zone: tooling.
 1. A window calls `DocumentDeck::attach` from `create_gui` and opens an
    asset through the deck. `DocumentSession::open_asset` reads the bytes
    and the `type` header; the deck mounts the first panel of that type.
-2. A panel edits through `DocumentSession::stage`: the text decodes as the
-   typed document, the edit runs, and `merge_document` writes the changed
-   keys into the draft.
+2. `DocumentSession::stage` runs a panel's edit on the decoded typed
+   document; `merge_document` writes the changed keys into the draft.
 3. `DocumentSession::save` runs every registered check of the data type.
    An error, or a revision that changed, refuses the save; otherwise
    `host::write_bytes` writes and imports the file as one undo step.
@@ -78,16 +68,14 @@ Package: `acacia-audio`. Zone: tooling.
    any edit. Assets change through their text; settings change only
    through `FieldEdit` lists, and each refuses the other's write.
 2. A merge touches only the keys that changed: comments, key order,
-   `[[array]]` sections and keys the type does not model survive.
-   `document_table` goes through the text serializer so an `f32` keeps
-   its precision.
+   `[[array]]` sections and keys the type does not model survive, and
+   `document_table` goes through the text serializer to keep `f32` precision.
 3. Nothing overwrites silently: a file that changed under a draft stays
    in conflict, and saves are refused until `DocumentSession::reload`.
-4. A document saves only when every `DocumentCheck` of its data type
-   passes. Checks decode as the importer does (`parse_valid`); an unknown
-   asset reference is an error and an unknown bus a warning, since the
-   event still imports. `testdata/audio-refused` holds the editor, the
-   importer and the loader to the same refusals.
+4. A save needs every `DocumentCheck` of the data type to pass. Checks
+   decode as the importer does (`parse_valid`): an unknown asset reference
+   is an error and an unknown bus a warning, since the event still imports.
+   Editor, importer and loader refuse `testdata/audio-refused` alike.
 5. Panels and checks register from the module that owns them, through
    the `EditorRegistry`; no shared list changes. Every data type has the
    Source panel at order 1000 as its last resort. A package document cannot
@@ -119,17 +107,26 @@ Package: `acacia-audio`. Zone: tooling.
 ## Features
 
 - `shell` (default): all but `play` and `tween_preview`; siblings turn it on.
-- `runtime`: the Play start and capture host, turned on by
-  `acacia-play-child` and forwarded by `acacia-audio-workspace-editor`.
+- `runtime`: the Play start and capture host, as the package's
+  `editor_runtime_crates` entry: `acacia-play-child` links it without
+  `shell`; `acacia-audio-workspace-editor` forwards it.
 - `tweening`: the tween preview binding; the editor app turns it on with
   the acacia-tweening package.
 - `benchmarks`: `shell` and `acacia-benchmark-support`, for `live_timing`.
 
 ## Testing
 
-- Unit tests: `src/tests/document.rs` (merge), `src/tests/document/panel.rs`,
-  `src/tests/live.rs` and `src/tests/live_peers.rs` (`LiveClient` against a
-  `RemoteInspectionServer` and misbehaving peers).
+- Unit tests: `src/tests/document.rs` (merge), one file per document module
+  under `src/tests/document/` (`check`, `deck`, `host`, `panel`, `session`),
+  `src/tests/catalog.rs`, `src/tests/output.rs`, `src/tests/play.rs`
+  (`runtime`; the capture host), `src/tests/live.rs` and
+  `src/tests/live_peers.rs` (`LiveClient` against a `RemoteInspectionServer`
+  and misbehaving peers), `src/tests/live_transport.rs` (`LiveClient` over an
+  `InspectionTransport`) and `src/tests/live_link.rs` (`LiveLink`).
+- `src/tests/editor.rs` is the crate-level `tests` module: `Editor`, a
+  `LinkedEditorSession` of the tests' declarations on a temporary project,
+  over a host that answers the routes a test hands it and plays back its
+  actions. `Editor::inside` runs a closure in an editor callback.
 - `tests/integration/`: `play` (`runtime`) runs Play sessions with the
   audio package, `tween_preview` (`tweening`), and the ignored
   `live_play_child`, which needs a built play child.
@@ -137,8 +134,7 @@ Package: `acacia-audio`. Zone: tooling.
   `breadth.acacia-audio-session-editor.doc`,
   `breadth.acacia-audio-session-editor.integration`, `editor.audio-live-play`
   (runs `live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child`
-  by exact name), `formal.reachability.benchmark-workloads`. The
-  `live_timing` example is the audio-editor-live entry of `benchmarks.toml`.
+  by exact name), `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 

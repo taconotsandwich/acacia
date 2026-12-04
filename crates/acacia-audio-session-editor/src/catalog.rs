@@ -85,3 +85,7 @@ pub fn project_mixer() -> Result<AudioConfig, String> {
         Err(error) => Err(error.to_string()),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/catalog.rs"]
+mod tests;
