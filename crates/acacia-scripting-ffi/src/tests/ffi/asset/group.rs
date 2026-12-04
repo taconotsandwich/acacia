@@ -1,5 +1,12 @@
+use acacia_core::{AssetId, PackCompression};
+use acacia_ecs::World;
+use acacia_loader::AssetServer;
+use acacia_loader::binary_catalog::BinaryCatalog;
+use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
+
+use super::support::with_bound_world;
 
 use crate::ffi::asset::{
     acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload, acacia_group_dispose,
@@ -146,4 +153,54 @@ fn load_group_null_out_returns_invalid() {
 fn load_group_no_world_returns_error() {
     let (status, _) = out_value(|out| acacia_asset_load_group(1, out));
     assert_eq!(status, StatusCode::InternalError);
+}
+
+#[test]
+fn a_label_group_reports_its_unloadable_asset_as_error_zero() {
+    let type_name = "acacia.test.unregistered";
+    let entry = CatalogEntry {
+        asset_id: AssetId::new(),
+        type_name: type_name.to_owned(),
+        content_group: GroupId(1),
+        offset: 0,
+        compressed_size: 0,
+        uncompressed_size: 0,
+        dependencies: Vec::new(),
+        keys: vec!["project://assets/broken.acaciadata".to_owned()],
+        labels: vec!["broken".to_owned()],
+    };
+    let group = GroupDescriptor {
+        id: GroupId(1),
+        file: "broken.bin".to_owned(),
+        compression: PackCompression::None,
+        always_loaded: false,
+    };
+    let encoded = BinaryCatalog::encode(std::slice::from_ref(&entry), &[group]).unwrap();
+    let mut server = AssetServer::new();
+    server.add_catalog(BinaryCatalog::from_bytes(&encoded).unwrap());
+    let mut world = World::new();
+    world.insert_resource(server);
+    let (status, handle) = with_bound_world(&mut world, || out_value(|out| load_label("broken", out)));
+    assert_eq!(status, StatusCode::Ok);
+
+    let counts = [
+        acacia_group_total_count(handle),
+        acacia_group_failed_count(handle),
+        acacia_group_error_count(handle),
+    ];
+    assert_eq!(counts, [1, 1, 1]);
+    assert_eq!(
+        out_value(|out| acacia_group_error_id(handle, 0, out)),
+        (StatusCode::Ok, *entry.asset_id.uuid().as_bytes())
+    );
+    for index in [-1, 1] {
+        let (status, _) = out_value(|out| acacia_group_error_id(handle, index, out));
+        assert_eq!(status, StatusCode::InvalidArgument, "error {index}");
+    }
+    let mut message = [0_u8; 512];
+    // SAFETY: `message` is `message.len()` writable bytes.
+    let length = unsafe { acacia_group_error_message(handle, 0, message.as_mut_ptr(), message.len() as i32) };
+    let text = std::str::from_utf8(&message[..length as usize]).unwrap();
+    assert!(text.contains(type_name), "{text}");
+    assert_eq!(acacia_group_dispose(handle), StatusCode::Ok);
 }

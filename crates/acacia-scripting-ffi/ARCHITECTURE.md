@@ -128,6 +128,10 @@ runs at `Phase::PostRender`.
 - `src/tests/` mirrors the modules; `tests/integration/main.rs` runs
   `production_script_invariants` and `script_spawn`; the
   `dispatch_index` bench drives the sequential runners.
+- Curve exports are checked against `acacia-curve` sampling. The asset
+  tests register the crate's only `TextureInfo` query, because the query
+  registry is global and the first registration wins, and they get a real
+  group error from a catalog entry whose type has no loader.
 - Steps: `breadth.acacia-scripting-ffi`,
   `animation.scheduling.feedback.after-managed` (runs
   `animation_runs_after_managed_callbacks_across_reconciliation`),

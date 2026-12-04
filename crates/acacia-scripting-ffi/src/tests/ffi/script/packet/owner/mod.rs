@@ -79,6 +79,8 @@ fn detach_despawn_and_world_reset_evict_revision_rows() {
     assert!(store.evict_owner(owner(1, 10)));
     assert!(!store.evict_owner(owner(1, 10)));
     assert_eq!(store.evict_entity(1), 1);
+    assert!(!store.contains_script_type(1, 11));
+    assert!(store.contains_script_type(2, 10));
     assert_eq!(store.evict_entity(1), 0);
     store.clear();
     assert!(store.owners.is_empty());
