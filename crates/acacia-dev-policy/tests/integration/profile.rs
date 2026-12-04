@@ -8,11 +8,14 @@ use std::{
 
 use serde_json::Value;
 
+/// Builds the profiler's dev-check into this test target's own scratch folder.
+/// A temporary folder held in a static is never dropped, so each run would
+/// leave a whole build behind in the system temporary folder.
 fn dev_check_bin() -> &'static Path {
-    static BIN: OnceLock<(tempfile::TempDir, PathBuf)> = OnceLock::new();
-    &BIN.get_or_init(|| {
+    static BIN: OnceLock<PathBuf> = OnceLock::new();
+    BIN.get_or_init(|| {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let temp_dir = tempfile::tempdir().expect("profile test build dir");
+        let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("profile-dev-check");
         let output = Command::new("cargo")
             .current_dir(&root)
             .args([
@@ -25,7 +28,7 @@ fn dev_check_bin() -> &'static Path {
                 "--message-format=json",
                 "--target-dir",
             ])
-            .arg(temp_dir.path())
+            .arg(&target)
             .stdin(Stdio::null())
             .output()
             .expect("build acacia-dev-check");
@@ -43,9 +46,8 @@ fn dev_check_bin() -> &'static Path {
             .rfind(|path| path.file_stem().and_then(|stem| stem.to_str()) == Some("acacia-dev-check"))
             .expect("acacia-dev-check executable in cargo json output");
         assert!(path.is_file(), "missing {}", path.display());
-        (temp_dir, path)
+        path
     })
-    .1
 }
 
 /// A workspace holding a copy of the profile runner, which keeps its records
