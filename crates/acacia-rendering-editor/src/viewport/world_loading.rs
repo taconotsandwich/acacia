@@ -1,7 +1,3 @@
-#[cfg(test)]
-#[path = "../tests/viewport/world_loading/mod.rs"]
-mod tests;
-
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use std::path::PathBuf;

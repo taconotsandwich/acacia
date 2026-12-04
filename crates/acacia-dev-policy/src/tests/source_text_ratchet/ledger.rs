@@ -163,34 +163,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "plugin::tests::plugin_concerns_are_split_into_focused_submodules",
     ),
     (
-        "crates/acacia-rendering-editor/src/tests/viewport/canvas_picking.rs",
-        "viewport::test_support::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/drawing/mod.rs",
-        "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
-        "viewport::test_support::gizmo::gizmo_2d_drawing_is_split_from_renderer_gizmo_module",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
-        "viewport::test_support::gizmo::gizmo_drag_math_is_split_from_renderer_gizmo_module",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/guides/mod.rs",
-        "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/world_loading/mod.rs",
-        "viewport::world_loading::tests::world_asset_hydration_is_split_from_world_loading",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport_world/app/mod.rs",
-        "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap",
-    ),
-    (
         "crates/acacia-rendering2d-editor/src/tests/world_view/geometry.rs",
         "world_view::geometry::tests::sprite_geometry_is_split_from_picker_orchestration",
     ),

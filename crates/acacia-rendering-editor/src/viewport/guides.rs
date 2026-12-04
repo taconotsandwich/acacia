@@ -1,7 +1,3 @@
-#[cfg(test)]
-#[path = "../tests/viewport/guides/mod.rs"]
-mod tests;
-
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use super::ViewportRenderer;
