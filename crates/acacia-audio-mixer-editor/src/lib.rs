@@ -7,12 +7,10 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
 }
 
 #[cfg(all(test, feature = "shell"))]
-fn initialize_editor_registry() {
-    acacia_editor_protocol::ensure_editor_registry_with(|registry| {
-        acacia_audio_session_editor::register(registry);
-        register(registry);
-    });
-}
+#[path = "tests/registry.rs"]
+mod registry;
+#[cfg(all(test, feature = "shell"))]
+use registry::initialize_editor_registry;
 
 #[cfg(all(test, feature = "shell"))]
 #[allow(dead_code)]

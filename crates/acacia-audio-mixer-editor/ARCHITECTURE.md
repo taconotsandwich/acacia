@@ -130,9 +130,9 @@ Each page's document sits under `editor-assets/mixer/`, embedded with
   what a page makes of typed fields and fader actions, and what it sends a
   scripted `MixSource`, with no editor.
 - `editor` includes the session editor's `src/tests/editor.rs`, and
-  `initialize_editor_registry` in `src/lib.rs` installs the session
-  editor's and this crate's registrations: pages that need a `PanelHost` or
-  an `EditorGui` run on a linked editor's presentation.
+  `initialize_editor_registry` in `src/tests/registry.rs` installs the
+  session editor's and this crate's registrations: pages that need a
+  `PanelHost` or an `EditorGui` run on a linked editor's presentation.
 - The window and pages run end to end in
   `crates/acacia-audio-workspace-editor/tests/integration/audio/audio_mixer/`.
 - Steps: `breadth.acacia-audio-mixer-editor`,
