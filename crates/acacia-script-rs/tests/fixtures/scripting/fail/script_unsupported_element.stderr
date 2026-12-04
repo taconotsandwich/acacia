@@ -12,12 +12,12 @@ help: the trait `acacia_script_rs::__private::FieldElement` is not implemented f
    = note: a collection `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
    = note: nested collections (a `Vec` of `Vec`) are not supported
    = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
+             NodeRef
+             Quat
+             Vec2
+             Vec3
+             Vec4
              acacia_core::asset_id::AssetRef<T>
-             acacia_script_rs::NodeRef
-             acacia_scripting_core::glam::Quat
-             acacia_scripting_core::glam::Vec2
-             acacia_scripting_core::glam::Vec3
-             acacia_scripting_core::glam::Vec4
              bool
              char
            and $N others
@@ -37,12 +37,12 @@ help: the trait `acacia_script_rs::__private::FieldElement` is not implemented f
    = note: a collection `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
    = note: nested collections (a `Vec` of `Vec`) are not supported
    = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
+             NodeRef
+             Quat
+             Vec2
+             Vec3
+             Vec4
              acacia_core::asset_id::AssetRef<T>
-             acacia_script_rs::NodeRef
-             acacia_scripting_core::glam::Quat
-             acacia_scripting_core::glam::Vec2
-             acacia_scripting_core::glam::Vec3
-             acacia_scripting_core::glam::Vec4
              bool
              char
            and $N others
