@@ -59,14 +59,16 @@ type Played = (UiEventKey, &'static str);
 
 /// The documents of the open windows as the presentation knows them: the
 /// authored id of each element found, in the order found, the text last set
-/// on each, and each text written to a binding. Until the panel window opens,
-/// the editor has no UI to present on.
+/// on each, each text written to a binding, and the element whose text it
+/// refuses to set. Until the panel window opens, the editor has no UI to
+/// present on.
 #[derive(Default)]
 struct Shown {
     presenting: bool,
     elements: Vec<String>,
     texts: BTreeMap<String, String>,
     bindings: Vec<(UiBindingId, String)>,
+    refused: Option<String>,
 }
 
 impl Shown {
@@ -98,6 +100,9 @@ impl Shown {
                     panic!("text set as {:?}", set.value);
                 };
                 let index = usize::try_from(set.element.slot).unwrap() - 1;
+                if self.refused.as_ref() == Some(&self.elements[index]) {
+                    return Err(format!("The presentation cannot show '{}'", self.elements[index]));
+                }
                 let text = parsed.string(text).unwrap().to_owned();
                 self.texts.insert(self.elements[index].clone(), text);
                 UiCommandResultValue::none()
@@ -223,6 +228,12 @@ impl Editor {
     /// The text the panel window's presentation last set on the element `id`.
     pub(crate) fn shown(&self, id: &str) -> Option<String> {
         self.shown.borrow().texts.get(id).cloned()
+    }
+
+    /// Refuse to set text on the element `id` from now on, as a presentation
+    /// that cannot show it does, or with `None`, refuse nothing again.
+    pub(crate) fn refuse_text(&self, id: Option<&str>) {
+        self.shown.borrow_mut().refused = id.map(str::to_owned);
     }
 
     /// The text the presentation last wrote to the binding `name`.
