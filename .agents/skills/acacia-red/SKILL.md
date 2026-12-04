@@ -81,7 +81,8 @@ tests ran before it is a flake: it catches and misses mutants at random.
 
 ## Never a fix
 
-- `[patch]`, vendored forks or dependency overrides
+- `[patch]`, vendored forks or dependency overrides, until the user
+  decides one (a decision to report in `AGENTS.md`)
 - Exemptions, allowlists or skipping the step for one platform
 - Relaxed asserts, wider tolerances, retries, sleeps, `#[ignore]`
 - A longer timeout without a measurement showing the step needs it on
