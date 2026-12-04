@@ -99,6 +99,27 @@ fn a_negation_reads_a_state_where_it_is_asked() {
 }
 
 #[test]
+fn a_functional_selector_that_reads_no_flipped_state_still_has_to_hold() {
+    let (dom, [_, _, row, _, _]) = reach_dom(PseudoState::empty());
+    let hover = PseudoState::HOVER;
+    assert_eq!(
+        reach("div:hover:not(#after) { color: red; }", &dom, row, hover),
+        StateReach::Itself,
+        "the row is not #after, so its hover can match"
+    );
+    assert_eq!(
+        reach("div:hover:not(.row) { color: red; }", &dom, row, hover),
+        StateReach::Nowhere,
+        "the row is a row, so its hover cannot match"
+    );
+    assert_eq!(
+        reach("div:hover:is(.panel) { color: red; }", &dom, row, hover),
+        StateReach::Nowhere,
+        "the row is no panel"
+    );
+}
+
+#[test]
 fn the_user_agent_sheet_reads_no_interaction_state() {
     let (dom, [body, panel, row, label, after]) = reach_dom(PseudoState::empty());
     for node in [body, panel, row, label, after] {

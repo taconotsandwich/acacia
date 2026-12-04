@@ -60,6 +60,15 @@ fn height_orientation_and_aspect_ratio_read_the_axes_they_name() {
 }
 
 #[test]
+fn an_orientation_written_alone_asks_for_a_surface_of_any_shape() {
+    let any = condition("(orientation)");
+    assert!(any.matches(sized(480.0, 800.0)), "portrait");
+    assert!(any.matches(sized(800.0, 480.0)), "landscape");
+    assert!(!any.matches(sized(0.0, 0.0)), "a surface of no size stands neither way");
+    assert_eq!(any.to_string(), "(orientation)");
+}
+
+#[test]
 fn the_surface_answers_resolution_pointer_hover_and_reduced_motion() {
     let dense = MediaEnvironment {
         resolution: 2.0,

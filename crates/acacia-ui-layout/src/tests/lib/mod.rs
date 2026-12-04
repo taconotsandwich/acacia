@@ -13,6 +13,7 @@ include!("rich_tracks.rs");
 include!("overflow.rs");
 include!("rounding.rs");
 include!("containing_blocks.rs");
+include!("edges.rs");
 
 #[test]
 fn basic_flex_column_layout() {

@@ -118,3 +118,7 @@ impl SelectorImpl for AcaciaSelector {
     type NonTSPseudoClass = PseudoClass;
     type PseudoElement = PseudoElement;
 }
+
+#[cfg(test)]
+#[path = "../tests/selector/atoms.rs"]
+mod tests;
