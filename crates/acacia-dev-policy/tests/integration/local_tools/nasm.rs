@@ -14,7 +14,8 @@ for arg; do
 done
 printf '#!/bin/sh\necho "NASM version 1.0.0 compiled with %s"\n' "$CC" > program
 printf 'all:\n\tcp program nasm\n\tcp program ndisasm\n\tchmod 755 nasm ndisasm\n' > Makefile
-printf 'install: all\n\tmkdir -p $(DESTDIR)%s/bin\n\tcp nasm ndisasm $(DESTDIR)%s/bin/\n' "$prefix" "$prefix" >> Makefile
+printf 'install: all\n\tmkdir -p $(DESTDIR)%s/bin\n' "$prefix" >> Makefile
+printf '\tcp nasm ndisasm $(DESTDIR)%s/bin/\n' "$prefix" >> Makefile
 "#,
 )];
 
