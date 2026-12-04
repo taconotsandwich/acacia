@@ -417,10 +417,10 @@ printf '%s\n' "${{{variable}-unset}}" "${{PATH%"$before"}}"
 }
 
 #[test]
-fn linux_names_a_receipted_ndk_as_the_android_sdk() {
+fn linux_names_a_receipted_sdk_root_as_the_android_home() {
     // Every Android lookup reads ANDROID_HOME before ANDROID_SDK_ROOT.
     let hosts = ["ANDROID_HOME", "ANDROID_SDK_ROOT"];
-    assert_linux_names_a_receipted_home("ANDROID_HOME", "android-ndk/7.0.0", &hosts);
+    assert_linux_names_a_receipted_home("ANDROID_HOME", "android-sdk-root/android-7_ndk-7.0.0", &hosts);
 }
 
 #[test]

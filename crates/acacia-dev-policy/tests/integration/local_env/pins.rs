@@ -14,14 +14,14 @@ fn cmake_list(source: &str, name: &str) -> Vec<String> {
 
 /// Tools fetched for Linux x64 but not Linux ARM64, whose shared Linux .env
 /// entries still name the right pins there.
-const NOT_ON_LINUX_ARM64: [&str; 4] = ["chrome-for-testing", "android-ndk", "temurin", "gradle"];
+const NOT_ON_LINUX_ARM64: [&str; 4] = ["chrome-for-testing", "android-sdk-root", "temurin", "gradle"];
 
 /// Tools .env names by a purpose of their own rather than on the path.
 const OFF_PATH: [&str; 6] = [
     "chrome-for-testing",
     "valgrind",
     "libclang",
-    "android-ndk",
+    "android-sdk-root",
     "temurin",
     "gradle",
 ];
@@ -223,12 +223,16 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                     let major = version.split('.').next().unwrap();
                     assert_eq!(relative, format!("lib/clang/{major}"), "{key}: resource folder drift");
                 } else if key.starts_with("ACACIA_LOCAL_ANDROID_HOME_") {
-                    // The SDK root the Android build finds its NDK in.
+                    // The SDK root the Android build finds its NDK and platform in.
                     assert!(!value.contains(':'), "{key} names one folder");
-                    assert_eq!(tool, "android-ndk");
+                    assert_eq!(tool, "android-sdk-root");
                     assert!(relative.is_empty(), "{key}");
+                    let ndk = call
+                        .executable
+                        .strip_prefix("ndk/")
+                        .and_then(|rest| rest.split_once('/'));
                     assert!(
-                        call.executable.starts_with(&format!("ndk/{version}/")),
+                        ndk.is_some_and(|(ndk, _)| version.ends_with(&format!("_ndk-{ndk}"))),
                         "{key}: NDK folder drift"
                     );
                 } else if key.starts_with("ACACIA_LOCAL_JAVA_HOME_") {

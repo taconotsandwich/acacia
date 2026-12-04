@@ -1,7 +1,7 @@
 //! `.config/vendor/tools.cmake` fetches pinned tools into local/ from fixture
 //! archives through a `file://` mirror.
 
-mod android_ndk;
+mod android_sdk_root;
 mod bootstrap;
 mod gradle;
 mod libclang;
@@ -46,7 +46,7 @@ impl Fixture {
             "valgrind.cmake",
             "libclang.cmake",
             "nasm.cmake",
-            "android-ndk.cmake",
+            "android-sdk-root.cmake",
             "temurin.cmake",
             "gradle.cmake",
         ] {
@@ -107,7 +107,8 @@ impl Fixture {
             );
         }
         fixture.pack("nasm-1.0.0.tar.xz", &nasm::SOURCE, &[]);
-        android_ndk::pack(&fixture, "android-ndk-r1-linux.zip", "1.0.0");
+        android_sdk_root::pack_ndk(&fixture, "android-ndk-r1-linux.zip", "1.0.0");
+        android_sdk_root::pack_platform(&fixture, "platform-1.2_r01.zip", "1.2");
         temurin::pack(&fixture, temurin::ARCHIVE, "1.0.0+1");
         gradle::pack(&fixture, "gradle-1.0.0");
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
@@ -118,6 +119,9 @@ impl Fixture {
             "android-ndk = \"1.0.0\"\n\
              android-ndk-linux-sha256 = \"{}\"\n\
              android-ndk-linux-zip = \"android-ndk-r1-linux.zip\"\n\
+             android-platform = \"android-1.2\"\n\
+             android-platform-sha256 = \"{}\"\n\
+             android-platform-zip = \"platform-1.2_r01.zip\"\n\
              chrome-for-testing = \"1.0.0\"\n\
              chrome-for-testing-linux64-sha256 = \"{}\"\n\
              chrome-for-testing-win64-sha256 = \"{}\"\n\
@@ -141,6 +145,7 @@ impl Fixture {
              valgrind = \"1.0.0\"\n\
              valgrind-source-sha256 = \"{}\"\n",
             sha256("android-ndk-r1-linux.zip"),
+            sha256("platform-1.2_r01.zip"),
             sha256("chrome-linux64.zip"),
             sha256("chrome-win64.zip"),
             sha256(temurin::ARCHIVE),
@@ -328,7 +333,8 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "jq/1.0.0/jq",
                 "libclang/1.0.0/lib/libclang.so",
                 "nasm/1.0.0/bin/nasm",
-                "android-ndk/1.0.0/ndk/1.0.0/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
+                "android-sdk-root/android-1.2_ndk-1.0.0/ndk/1.0.0/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
+                "android-sdk-root/android-1.2_ndk-1.0.0/platforms/android-1.2/package.xml",
                 "temurin/1.0.0+1/bin/java",
                 "gradle/1.0.0/wrapper/dists/gradle-1.0.0-bin/eh0ikz0om8wp1w98f7rr6g8ro/gradle-1.0.0/bin/gradle",
             ] as &[&str],
