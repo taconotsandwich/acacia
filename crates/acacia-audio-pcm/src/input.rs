@@ -172,3 +172,7 @@ impl Drop for Writer {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/input.rs"]
+mod tests;

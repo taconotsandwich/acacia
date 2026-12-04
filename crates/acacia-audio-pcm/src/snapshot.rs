@@ -119,3 +119,7 @@ impl Tap {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/snapshot.rs"]
+mod tests;

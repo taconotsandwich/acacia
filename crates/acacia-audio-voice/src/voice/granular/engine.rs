@@ -273,3 +273,7 @@ impl GranulatorInternal for Granulator {
         self.options
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/voice/granular_engine.rs"]
+mod engine_tests;

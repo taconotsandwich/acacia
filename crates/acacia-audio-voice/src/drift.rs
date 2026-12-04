@@ -128,3 +128,7 @@ impl AudioInputDriftOptionsInternal for AudioInputDriftOptions {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/drift.rs"]
+mod tests;

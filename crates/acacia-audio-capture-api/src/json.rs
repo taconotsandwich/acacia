@@ -83,3 +83,7 @@ impl std::io::Write for FixedWriter {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/json.rs"]
+mod tests;

@@ -327,3 +327,7 @@ impl VoiceMonitorInternal for VoiceMonitor {
 #[cfg(test)]
 #[path = "../tests/voice/processed_loop_markers.rs"]
 mod processed_loop_markers_tests;
+
+#[cfg(test)]
+#[path = "../tests/voice/monitor/position.rs"]
+mod position_tests;

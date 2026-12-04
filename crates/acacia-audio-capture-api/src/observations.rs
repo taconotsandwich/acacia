@@ -133,3 +133,7 @@ impl InputCaptureBuffer {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/observations.rs"]
+mod tests;

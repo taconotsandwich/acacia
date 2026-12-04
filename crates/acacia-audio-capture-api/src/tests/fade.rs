@@ -141,3 +141,60 @@ fn interrupting_a_fade_continues_from_its_current_gain() {
     assert_eq!(fade.advance(), 0.0);
     assert!(fade.is_complete());
 }
+
+#[test]
+fn fades_report_their_duration_elapsed_samples_and_progress() {
+    let mut fade = FadeState::new_fade_in(480, FadeShape::EaseIn);
+    assert_eq!(fade.duration_samples(), 480);
+    assert_eq!(fade.elapsed_samples(), 0);
+    assert_eq!(fade.progress(), 0.0);
+    assert_eq!(fade.remaining_samples(), 480);
+    fade.advance_frames(120);
+    assert_eq!(fade.elapsed_samples(), 120);
+    assert_eq!(fade.progress(), 0.25);
+    assert_eq!(fade.remaining_samples(), 360);
+    fade.advance_frames(1000);
+    assert_eq!(fade.duration_samples(), 480);
+    assert_eq!(fade.elapsed_samples(), 480);
+    assert_eq!(fade.progress(), 1.0);
+    assert_eq!(fade.remaining_samples(), 0);
+    let instant = FadeState::new_instant(0.3);
+    assert_eq!(instant.duration_samples(), 0);
+    assert_eq!(instant.progress(), 1.0);
+    let unchanged = FadeState::new_transition(0.4, 0.4, 64, FadeShape::Linear);
+    assert_eq!(unchanged.duration_samples(), 64);
+    assert_eq!(unchanged.progress(), 1.0);
+}
+
+#[test]
+fn recorded_fades_refuse_non_finite_levels_and_finished_active_cursors() {
+    let fade = RecordedFade::capture(&FadeState::new_fade_in(8, FadeShape::Linear)).unwrap();
+    fade.validate().unwrap();
+    for invalid in [
+        RecordedFade {
+            current: f32::NAN,
+            ..fade
+        },
+        RecordedFade {
+            target: f32::INFINITY,
+            ..fade
+        },
+        RecordedFade {
+            start: f32::NEG_INFINITY,
+            ..fade
+        },
+        RecordedFade { elapsed: 8, ..fade },
+    ] {
+        assert!(invalid.validate().is_err(), "{invalid:?}");
+    }
+    RecordedFade {
+        elapsed: 8,
+        active: false,
+        ..fade
+    }
+    .validate()
+    .unwrap();
+    let mut broken = FadeState::new_fade_in(8, FadeShape::Linear);
+    broken.target = f32::NAN;
+    assert!(RecordedFade::capture(&broken).is_none());
+}

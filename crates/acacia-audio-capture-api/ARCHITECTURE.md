@@ -102,9 +102,15 @@ the log, and each live read is answered from the recorded one.
 
 ## Testing
 
-- Unit tests in `src/tests/`: `fade` and `decision_memory`, the latter
-  under `ThreadCountingAllocator`. The recorder and replayer are tested
-  in `acacia-audio-capture` and `acacia-audio-device`.
+- Unit tests in `src/tests/`, one file per module, attached with
+  `#[path]`: header round trips for every stream and analyzer event,
+  capture and strict replay through `AnalyzerRecording`, `StreamTrace`
+  and `DecisionTrace`, `InputCaptureBuffer` capacity and settle rules,
+  `Timeline` claims, `Receipt` and `RenderPosition` stamping, the
+  validators, `JsonStorage` limits and the `Recording` charges.
+  `decision_memory` runs under `ThreadCountingAllocator`. The recorder
+  and replayer are tested in `acacia-audio-capture` and
+  `acacia-audio-device`.
 - Steps: `breadth.acacia-audio-capture-api.full`, and the
   `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

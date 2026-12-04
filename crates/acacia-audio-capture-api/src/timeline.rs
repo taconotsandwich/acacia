@@ -128,3 +128,7 @@ impl Timeline {
         (blocks, pending, claimed.saturating_sub(self.slots.len()))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/timeline.rs"]
+mod tests;

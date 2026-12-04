@@ -33,3 +33,7 @@ impl RecordedSidechainHistory {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sidechain.rs"]
+mod tests;
