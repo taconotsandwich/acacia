@@ -387,3 +387,7 @@ impl GameSyncWindow {
         Ok(format!("'{name}' is {scope}: changed {}.", counted(written)))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/sync/manager.rs"]
+mod tests;

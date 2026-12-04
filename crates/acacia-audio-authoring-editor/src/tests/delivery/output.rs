@@ -375,3 +375,45 @@ fn the_rows_are_shown_one_to_a_line() {
         ]
     );
 }
+
+/// The clear button takes the objects row out of the project's mixer
+/// settings, as one undo step.
+#[test]
+fn clearing_the_objects_edits_them_out_of_the_mixer_settings() {
+    use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
+    use acacia_audio_session_editor::document::{DocumentSession, MIXER_SETTINGS_PATH};
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_rs::json;
+
+    use crate::editor::{Editor, with_host};
+
+    let objects = "audio_objects = [{ bus = \"Stems\", max_objects = 8, fallback = \"Panning\" }]\n";
+    let (header, tables) = MIXER.split_once('\n').unwrap();
+    let editor = Editor::new(|route, _| match route {
+        api::SETTINGS_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
+        api::SETTINGS_SETTINGS_PAGE_EDIT_FIELDS => Ok(json!(null)),
+        _ => Err(format!("No route '{route}' in this editor")),
+    })
+    .with_file(MIXER_SETTINGS_PATH, &format!("{header}\n{objects}{tables}"))
+    .with_panel_window();
+    editor.inside(|| {
+        let mut document =
+            DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE).unwrap();
+        with_host(&mut document, |host| {
+            super::OutputPanel::default().command(host, super::OBJECTS_CLEAR)
+        })
+        .unwrap();
+    });
+    let edits: Vec<_> = editor
+        .asked(api::SETTINGS_SETTINGS_PAGE_EDIT_FIELDS)
+        .into_iter()
+        .map(|arguments| (arguments["undoLabel"].clone(), arguments["edits"].clone()))
+        .collect();
+    assert_eq!(
+        edits,
+        [(
+            json!("Clear audio objects"),
+            json!([{ "path": "audio_objects", "op": "remove", "index": 0 }])
+        )]
+    );
+}

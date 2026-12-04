@@ -12,6 +12,13 @@ pub mod sync;
 #[cfg(all(test, feature = "shell"))]
 #[path = "tests/document_templates.rs"]
 mod document_template_tests;
+#[cfg(all(test, feature = "shell"))]
+#[allow(dead_code)]
+#[path = "../../acacia-audio-session-editor/src/tests/editor.rs"]
+mod editor;
+#[cfg(all(test, feature = "shell"))]
+#[path = "tests/panels.rs"]
+mod panel_tests;
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "shell")]

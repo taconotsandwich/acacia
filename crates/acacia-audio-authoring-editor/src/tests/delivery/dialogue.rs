@@ -377,3 +377,23 @@ fn the_tree_branches_by_argument_with_exact_labels_before_the_wildcard() {
         "speaker: hero\n  mood: calm\n    line (weight 1)\nNo fallback: a start nothing matches plays nothing."
     );
 }
+
+/// An event that plays no dialogue shows why in the tree and nothing in the
+/// fields.
+#[test]
+fn presenting_an_event_without_dialogue_says_so() {
+    use crate::editor::{Assets, Editor, with_host};
+    use acacia_audio_session_editor::document::{AudioPanel, DocumentSession};
+
+    const ID: &str = "step";
+    const PATH: &str = "assets/audio/step.acaciadata";
+    let editor = Editor::over(&Assets::default().with(ID, PATH, &event_template("step"))).with_panel_window();
+    editor.inside(|| {
+        let mut document = DocumentSession::open_asset(ID, PATH).unwrap();
+        with_host(&mut document, |host| super::DialoguePanel::default().present(host)).unwrap();
+    });
+    assert_eq!(editor.shown(super::TREE).as_deref(), Some(NOT_DIALOGUE));
+    assert_eq!(editor.shown(ARGUMENTS).as_deref(), Some(""));
+    assert_eq!(editor.shown(ENTRIES).as_deref(), Some(""));
+    assert_eq!(editor.shown(FALLBACK).as_deref(), Some(""));
+}
