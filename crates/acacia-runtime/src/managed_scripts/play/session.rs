@@ -219,7 +219,8 @@ pub(super) fn shutdown_managed_play_runtime(world: &mut acacia_ecs::World) -> Re
         )
     };
     if unload_gameplay_assembly {
-        host.shutdown_gameplay_assembly(&engine_dll)
+        acacia_script_cs::ffi::world_ptr::enter_world(world, |_| host.shutdown_gameplay_assembly(&engine_dll))
+            .ok_or_else(|| "managed gameplay assembly shutdown could not enter the world context".to_string())?
             .map_err(|error| format!("managed gameplay assembly shutdown failed: {error}"))?;
     }
     Ok(())
