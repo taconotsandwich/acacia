@@ -390,6 +390,35 @@ fn scatterer_schedules_each_emission_and_finishes_after_its_last_voice() {
     assert_eq!(h.audio.voice_pool.virtual_count(), 0);
 }
 
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn scatterer_without_spread_starts_every_voice_at_the_event_position() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 4);
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Scatterer {
+            clips: vec!["tone".into()],
+            interval_seconds: (0.01, 0.01),
+            spread: 0.0,
+            count: 3,
+        })))
+        .unwrap();
+    let at = glam::Vec3::new(2.0, 0.5, 0.0);
+    h.events.set_placement(id, Placement::At3D(at)).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    let positions: Vec<_> = h
+        .receiver
+        .try_iter()
+        .filter_map(|command| match command {
+            AudioCommand::PlayVoice { start, .. } => start.spatial.map(|spatial| spatial.position),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(positions, [at; 3]);
+}
+
 #[test]
 fn sequential_multi_keeps_selection_between_instances() {
     let mut h = Harness::new(32);

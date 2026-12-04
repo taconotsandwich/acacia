@@ -231,3 +231,7 @@ where
             .position(|send| send.is_some_and(|send| send.source == source && send.target == target && send.tap == tap))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/topology.rs"]
+mod tests;

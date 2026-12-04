@@ -184,3 +184,30 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
     drop(h);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn a_referenced_child_starts_from_its_source_s_combined_volume_and_rate() {
+    let mut h = Harness::new(8);
+    let parent = definition(Instrument::Nested {
+        event: "child".into(),
+        parameters: Default::default(),
+        inherit_bus: false,
+        inherit_parameters: false,
+    });
+    let parent = h.events.create(Arc::new(parent)).unwrap();
+    h.events.set_volume(parent, 0.5).unwrap();
+    h.events.set_playback_rate(parent, 1.5).unwrap();
+    let mut source = h.events.instances.remove(&parent).unwrap();
+    source.inherited.volume = 0.5;
+    source.inherited.playback_rate = 2.0;
+    h.events.updating = 1;
+    let child = Arc::new(definition(Instrument::Programmer { name: "pending".into() }));
+
+    let child = h
+        .events
+        .start_referenced(&source, child, "child", &Default::default(), None)
+        .unwrap();
+
+    let inherited = &h.events.instance(child).unwrap().inherited;
+    assert_eq!((inherited.volume, inherited.playback_rate), (0.25, 3.0));
+}

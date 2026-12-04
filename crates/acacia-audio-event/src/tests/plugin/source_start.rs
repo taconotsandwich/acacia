@@ -110,6 +110,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                     blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
                 },
                 play_on_start: true,
+                bus: BusId(1),
                 volume: 0.3,
                 playback_rate: 1.5,
                 time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
@@ -134,6 +135,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         panic!("play command")
     };
     assert_eq!((start.volume, start.playback_rate, start.pan), (0.3, 1.5, -0.25));
+    assert_eq!(start.bus, BusId(1));
     assert!(start.looping);
     assert_eq!(
         start.listeners,

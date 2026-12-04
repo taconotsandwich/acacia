@@ -446,3 +446,7 @@ pub mod construction;
 #[cfg(not(feature = "test-support"))]
 mod construction;
 pub use construction::capture_ring;
+
+#[cfg(test)]
+#[path = "../tests/input/ring.rs"]
+mod tests;

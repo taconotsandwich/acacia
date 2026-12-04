@@ -2,10 +2,12 @@ use acacia_app::App;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::AudioPlugin;
-use acacia_audio_clock::AudioClock;
-use acacia_audio_core::VoiceId;
+use acacia_audio_clock::{AudioClock, Fade};
+use acacia_audio_core::{AudioClip, AudioRenderState, VoiceId};
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
+use acacia_audio_mixer::{
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+};
 use acacia_audio_voice::voice::source::VoiceSource;
 
 #[cfg(feature = "wav")]
@@ -84,6 +86,22 @@ fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
     let output = app.world.resource::<AudioState>().render(17).unwrap();
     assert_eq!(output, [0.0; 34]);
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
+}
+
+#[test]
+fn an_update_forgets_a_voice_that_its_late_command_drain_stopped() {
+    let mut app = offline_app();
+    let clip = AudioClip::buffered(vec![0.25; 256].into(), 48_000, 1, 256, 256.0 / 48_000.0);
+    let state = app.world.resource_mut::<AudioState>();
+    let voice = state.play(&clip, &PlayOptions::default()).unwrap();
+    state.stop(voice, Fade::NONE).unwrap();
+    let monitor = state.voice_monitor(voice).expect("a voice just played is tracked");
+    assert_eq!(monitor.read().state, AudioRenderState::Pending);
+
+    app.update();
+
+    assert_eq!(monitor.read().state, AudioRenderState::Stopped);
+    assert!(app.world.resource::<AudioState>().voice_monitor(voice).is_none());
 }
 
 #[cfg(feature = "wav")]

@@ -383,3 +383,7 @@ fn write_all(
     }
     shared.finished.store(true, Ordering::Release);
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/capture/snapshot.rs"]
+mod tests;

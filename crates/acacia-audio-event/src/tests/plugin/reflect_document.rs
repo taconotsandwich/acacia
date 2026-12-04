@@ -269,6 +269,25 @@ fn an_invalid_file_keeps_the_last_good_settings_and_says_why() {
 }
 
 #[test]
+fn a_change_that_follows_a_refused_one_before_the_next_frame_takes_the_refusal_back() {
+    let (mut app, voice) = scene();
+    let id = mount(&mut app, &file(-6.0));
+    wait_heard_at(&mut app, voice, -6.0);
+
+    // The good change is in force at the next frame; the refusal and the
+    // reload that replaced it are read, in that order, a frame later.
+    change_file(&app, id, "enabled = true\nmax_order = 9\nlevel_db = -30.0\n").unwrap_err();
+    change_file(&app, id, &file(-12.0)).unwrap();
+    wait_heard_at(&mut app, voice, -12.0);
+    for _ in 0..5 {
+        app.run_once();
+    }
+    let audio = app.world.resource::<AudioState>();
+    assert_eq!(audio.reflection_settings().level_db, -12.0);
+    assert_eq!(audio.reflection_settings_issue(), None);
+}
+
+#[test]
 fn an_invalid_file_at_startup_leaves_the_defaults_and_says_why() {
     let (mut app, voice) = scene();
     mount(&mut app, "enabled = true\nmax_distance = -1.0\n");

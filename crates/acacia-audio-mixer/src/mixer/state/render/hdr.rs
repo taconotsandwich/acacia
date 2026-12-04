@@ -39,3 +39,7 @@ impl ActiveVoice {
             * fade_after(&self.ducking_fade, frames)
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/mixer/state/render/hdr.rs"]
+mod tests;

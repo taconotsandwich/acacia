@@ -120,5 +120,30 @@ fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
     }
 }
 
+#[test]
+fn spatializer_names_must_fit_256_bytes_without_nul_and_leave_the_built_ins() {
+    let (sender, _receiver) = crossbeam_channel::bounded(1);
+    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let longest = "s".repeat(256);
+    let too_long = "s".repeat(257);
+    for name in ["", " \t", too_long.as_str(), "a\0b", "panning", "hrtf"] {
+        assert!(
+            matches!(
+                audio.register_spatializer(name, |_| Err(AudioError::InvalidClipMetadata)),
+                Err(AudioError::InvalidParameter {
+                    name: "spatializer",
+                    ..
+                })
+            ),
+            "{name:?}"
+        );
+    }
+    for name in [longest.as_str(), " padded "] {
+        audio
+            .register_spatializer(name, |_| Err(AudioError::InvalidClipMetadata))
+            .unwrap();
+    }
+}
+
 #[path = "state_spatializers/memory.rs"]
 mod memory;

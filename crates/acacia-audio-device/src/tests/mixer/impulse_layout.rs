@@ -160,3 +160,45 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
         }
     }
 }
+
+#[test]
+fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server() {
+    use acacia_audio_mixer_control::control::EffectLoadState;
+    let config = AudioConfig {
+        mix_layout: Some(SpeakerLayout::stereo()),
+        ..Default::default()
+    };
+    let (sender, _receiver) = crossbeam_channel::bounded(64);
+    let mut audio = AudioState::new(sender, &config);
+    let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
+    let voice = audio
+        .play(
+            &AudioClip::buffered(Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0),
+            &acacia_audio_mixer::state::options::PlayOptions::default(),
+        )
+        .unwrap();
+    let missing = DspEffectConfig::ConvolutionReverb {
+        ir: "missing-room".into(),
+        mix: 1.0,
+        gain_db: 0.0,
+    };
+    let bus_effect = mixer.add_effect(BusId(0), &missing).unwrap();
+    let voice_effect = audio.add_effect(voice, &missing).unwrap();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(mixer);
+    world.insert_resource(audio);
+    world.insert_resource(acacia_loader::AssetServer::new());
+    let mut schedule = acacia_ecs::Schedule::new();
+    schedule.add_system(acacia_ecs::Phase::Update, crate::mixer::audio_impulse_response_update);
+
+    schedule.run_once(&mut world);
+
+    let failed =
+        |state: &EffectLoadState| matches!(state, EffectLoadState::Failed(reason) if reason.contains("missing-room"));
+    let mixer = world.resource::<AudioMixer>();
+    let bus_state = &mixer.effect(bus_effect).unwrap().load_state;
+    assert!(failed(bus_state), "{bus_state:?}");
+    let audio = world.resource::<AudioState>();
+    let voice_state = &audio.effect(voice_effect).unwrap().load_state;
+    assert!(failed(voice_state), "{voice_state:?}");
+}

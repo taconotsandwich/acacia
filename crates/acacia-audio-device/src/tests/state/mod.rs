@@ -94,6 +94,54 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
 }
 
 #[test]
+fn the_internal_view_reports_whether_the_runtime_froze_its_config() {
+    use crate::state::internal::AudioStateInternal;
+    let config = AudioConfig::default();
+    let (direct_tx, _direct_rx) = crossbeam_channel::bounded(1);
+    let direct = AudioState::new(direct_tx, &config);
+    assert!(!AudioStateInternal::runtime_config_is_frozen(&direct));
+    for frozen in [false, true] {
+        let control = AudioRuntimeControl::new(Default::default());
+        let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(1);
+        let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &control.memory).unwrap();
+        let generation = control.begin_generation();
+        let state = AudioState::from_runtime(
+            sender,
+            Arc::new(DspClock::new(config.sample_rate)),
+            AudioDiagnostics::default(),
+            reclaim_rx,
+            control,
+            generation,
+            frozen,
+            &config,
+        )
+        .unwrap();
+        assert_eq!(AudioStateInternal::runtime_config_is_frozen(&state), frozen);
+    }
+}
+
+#[test]
+fn the_output_format_reads_back_what_the_open_output_reported() {
+    use crate::state::internal::AudioStateInternal;
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(1);
+    let mut state = AudioState::new(tx, &config);
+    assert_eq!(state.output_format(), None);
+    let format = acacia_audio_io::output::AudioOutputFormat {
+        buffering: Default::default(),
+        backend: acacia_audio_mixer::backend::AudioBackend::Alsa,
+        device_id: "hw:1".into(),
+        device_name: "Speakers".into(),
+        sample_rate: 44_100,
+        channels: 6,
+    };
+
+    AudioStateInternal::set_output_format(&mut state, Some(format.clone()));
+
+    assert_eq!(state.output_format(), Some(&format));
+}
+
+#[test]
 fn autoplay_status_is_shared_with_the_audio_resource() {
     let config = AudioConfig::default();
     let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(1);
@@ -252,3 +300,4 @@ fn velocity_tiny_dt_is_zero() {
 
 mod banks;
 mod storage;
+mod transitions;

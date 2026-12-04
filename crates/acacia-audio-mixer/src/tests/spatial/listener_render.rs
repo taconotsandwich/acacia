@@ -464,3 +464,56 @@ fn returning_from_nonspatial_playback_does_not_replay_spatializer_history() {
     close(&render::<2>(&mut engine), &[0.0; 2]);
     assert_eq!(monitor.position_seconds(), 3.0 / 48_000.0);
 }
+
+/// A spatializer that hands its input straight back.
+struct Through;
+
+impl HrtfSpatializer for Through {
+    fn set_direction(&mut self, _azimuth: f32, _elevation: f32) {}
+    fn process(&mut self, input: [f32; 2]) -> [f32; 2] {
+        input
+    }
+    fn reset(&mut self) {}
+    fn tail_frames(&self) -> usize {
+        0
+    }
+    fn latency_frames(&self) -> usize {
+        0
+    }
+}
+
+/// A mono source through a custom spatializer reaches 5.1 speakers through
+/// the spatializer's stereo pair, in proportion to its samples.
+#[test]
+fn a_mono_source_through_a_custom_spatializer_scales_with_its_samples_on_surround_speakers() {
+    let surround = |level: f32| {
+        let mut engine = MixerEngine::new_from_config(&AudioConfig {
+            buffer_size: 16,
+            physical_voices: 1,
+            virtual_voices: 4,
+            mix_layout: Some(acacia_audio_core::SpeakerLayout::surround_5_1()),
+            ..Default::default()
+        });
+        engine
+            .prepare_render(acacia_audio_core::RenderLimits::new(4, 6), 48_000)
+            .unwrap();
+        set_listener(&mut engine, 0, Some(listener(-1.0, 1.0)));
+        let spatializer =
+            PreparedSpatializers::new(|| Ok(Box::new(Through)), &acacia_audio_core::AudioMemory::default()).unwrap();
+        play(
+            &mut engine,
+            1,
+            &[level; 4],
+            VoiceStart {
+                spatializer: Some(spatializer),
+                ..Default::default()
+            },
+        );
+        let mut output = [0.0; 24];
+        engine.render(&mut output, 4, 6, 48_000);
+        output
+    };
+    let full = surround(1.0);
+    assert!(full.iter().any(|sample| *sample != 0.0));
+    close(&surround(0.5), &full.map(|sample| sample * 0.5));
+}

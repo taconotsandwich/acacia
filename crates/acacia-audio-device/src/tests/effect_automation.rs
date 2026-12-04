@@ -319,5 +319,23 @@ fn effect_clock_does_not_reset_gate_hold_at_each_callback() {
     }
 }
 
+#[test]
+fn a_voice_effect_curve_takes_an_added_point_in_time_order() {
+    let mut h = Harness::gain(false);
+    let handle = h.schedule(0, &[point(0, -6.0), point(20, 0.0)]).unwrap();
+    while h.rx.try_recv().is_ok() {}
+
+    h.audio.add_automation_point(handle, point(10, -12.0)).unwrap();
+
+    assert_eq!(
+        h.points(handle).unwrap(),
+        &[point(0, -6.0), point(10, -12.0), point(20, 0.0)]
+    );
+    assert!(matches!(
+        h.rx.try_recv(),
+        Ok(AudioCommand::SetAutomation { target, .. }) if target == h.target(0)
+    ));
+}
+
 #[path = "effect_automation_lifecycle.rs"]
 mod lifecycle;

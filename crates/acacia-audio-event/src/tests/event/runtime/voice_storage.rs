@@ -100,6 +100,39 @@ fn loading_layers_keep_their_handle_storage_admitted_until_stopped() {
 }
 
 #[test]
+fn a_layered_event_of_clips_alone_keeps_only_its_voice_storage() {
+    let mut h = Harness::new(8);
+    h.clip("short", 48);
+    h.clip("long", 192);
+    let layer = |clip: &str| EventLayer {
+        clip: clip.into(),
+        volume: 1.0,
+        playback_rate: 1.0,
+        ..Default::default()
+    };
+    let memory = h.audio.memory();
+    let mut held = Vec::new();
+    for instrument in [
+        Instrument::Single { clip: "long".into() },
+        Instrument::Layered {
+            layers: vec![layer("short"), layer("long")],
+        },
+    ] {
+        let id = h.events.create(Arc::new(definition(instrument))).unwrap();
+        h.events.start(id, Quantization::Immediate).unwrap();
+        h.tick();
+        h.render(256);
+        h.tick();
+        assert_eq!(h.events.state(id), EventState::Stopped);
+        let before = memory.usage(None).reserved_bytes;
+        h.events.release(id).unwrap();
+        held.push(before - memory.usage(None).reserved_bytes);
+    }
+    assert_eq!(held[0], 2 * size_of::<crate::event::instance::EventVoice>() as u64);
+    assert_eq!(held[1], held[0], "no room for layer children without an event layer");
+}
+
+#[test]
 fn transition_retirement_storage_is_ready_before_playback_acceptance() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);

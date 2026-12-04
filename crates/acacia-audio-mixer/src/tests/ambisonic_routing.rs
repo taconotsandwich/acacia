@@ -128,3 +128,18 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
         [0.0, 0.0],
     );
 }
+
+#[test]
+fn soundfield_paths_filter_only_for_a_selected_listener_with_occlusion() {
+    let mut params = [None; acacia_audio_spatial::MAX_LISTENERS];
+    params[1] = Some(acacia_audio_spatial::OcclusionParams {
+        occlusion: 0.5,
+        obstruction: 0.0,
+    });
+    let mut paths = paths::SoundfieldPaths::new().unwrap();
+    paths.configure(&params, 48_000);
+    paths.select(0b01);
+    assert!(!paths.enabled);
+    paths.select(0b10);
+    assert!(paths.enabled);
+}

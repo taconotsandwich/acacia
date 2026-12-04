@@ -15,12 +15,15 @@ acacia-audio-capture-api	10
 acacia-audio-clock	15
 acacia-audio-codec	24
 acacia-audio-core	42
+acacia-audio-device	60
 acacia-audio-dsp	4
 acacia-audio-effects	85
+acacia-audio-event	57
 acacia-audio-event-model	18
 acacia-audio-media-editor	27
 acacia-audio-midi	80
 acacia-audio-midi-io	14
+acacia-audio-mixer	223
 acacia-audio-mixer-control	14
 acacia-audio-mixer-editor	28
 acacia-audio-monitor-editor	18

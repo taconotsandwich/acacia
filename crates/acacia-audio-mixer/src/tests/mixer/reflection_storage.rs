@@ -142,3 +142,32 @@ fn a_tap_that_stays_keeps_its_place_and_one_that_left_fades() {
     assert!(line.taps.iter().all(|tap| tap.target_level == 0.0));
     assert!(line.taps[0].audible());
 }
+
+#[test]
+fn the_mixer_takes_storage_that_holds_its_blocks_and_retires_storage_that_does_not() {
+    let mut engine = crate::mixer::MixerEngine::new_from_config(&crate::AudioConfig {
+        buffer_size: 16,
+        ..Default::default()
+    });
+    let fitting = ReflectionLimits {
+        slots: engine.spatial_voices.len() as _,
+        max_frames: engine.render_limits.max_frames as _,
+        ..limits()
+    };
+    let short = ReflectionLimits {
+        max_frames: fitting.max_frames - 1,
+        ..fitting
+    };
+    let prepare = |limits| {
+        crate::command::AudioCommand::Reflect(crate::command::ReflectCommand::Prepare {
+            storage: Box::new(ReflectionStorage::new(limits, &AudioMemory::default()).unwrap()),
+        })
+    };
+    engine.apply_command(prepare(short)).unwrap();
+    assert!(engine.reflections.is_none());
+    engine.apply_command(prepare(fitting)).unwrap();
+    assert_eq!(
+        engine.reflections.as_ref().map(|storage| storage.limits()),
+        Some(fitting)
+    );
+}

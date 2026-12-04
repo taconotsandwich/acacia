@@ -62,3 +62,7 @@ impl DelayLine {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/mixer/compensation/delay.rs"]
+mod tests;

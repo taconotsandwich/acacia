@@ -158,3 +158,7 @@ impl AudioState {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/output_haptics.rs"]
+mod tests;

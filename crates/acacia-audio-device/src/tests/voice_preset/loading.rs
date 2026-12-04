@@ -182,3 +182,26 @@ fn newer_presets_and_changed_effect_targets_cannot_install_stale_requests() {
     assert!(h.audio.effect(current).is_some());
     assert!(h.commands.is_empty());
 }
+
+#[test]
+fn reordering_the_chain_alone_cancels_a_loading_preset() {
+    let mut h = Harness::new();
+    let added = h
+        .audio
+        .add_effect(h.voice, &DspEffectConfig::Gain { gain_db: -6.0 })
+        .unwrap();
+    h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
+    h.audio.apply_preset(h.voice, &preset(&["room"])).unwrap();
+    h.audio.move_effect(added, 0).unwrap();
+    h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
+
+    h.audio
+        .update_impulse_responses(|_| panic!("a reordered chain is rejected before asset resolution"));
+
+    assert!(matches!(
+        h.audio.preset_load_state(h.voice),
+        Some(EffectLoadState::Failed(error)) if error.contains("preset target changed")
+    ));
+    assert_eq!(h.audio.effect_position(added).unwrap(), 0);
+    assert!(h.commands.is_empty());
+}
