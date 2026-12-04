@@ -1,0 +1,179 @@
+use super::*;
+
+/// A package run of the fixture whose one mutant, `ORIGINAL`, is ledgered
+/// and comes to `summary`.
+fn ledgered_run(counts: [u64; 4], summary: &str, status: u8) -> (tempfile::TempDir, Output) {
+    let root = repository();
+    fs::write(
+        root.path().join("listed.json"),
+        format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}"}}]"#),
+    )
+    .unwrap();
+    fs::write(
+        root.path().join(LEDGER),
+        format!("mutation-diff-fixture\t{ORIGINAL}\tequivalent\tno caller observes it\n"),
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("outcomes.json"),
+        report(counts, &[(ORIGINAL, summary)]),
+    )
+    .unwrap();
+    fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    (root, output)
+}
+
+#[test]
+fn a_ledgered_mutant_runs_and_its_miss_is_left_out_of_the_score() {
+    let (root, output) = ledgered_run([0, 1, 0, 0], "MissedMutant", 2);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let listing = fs::read_to_string(root.path().join("list-args")).unwrap();
+    assert_eq!(
+        listing.lines().collect::<Vec<_>>(),
+        [
+            "--config",
+            "mutants.toml",
+            "--list",
+            "--json",
+            "--package",
+            "mutation-diff-fixture"
+        ]
+    );
+    // Nothing is left out of the run, so the shards stay as they are.
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    assert!(!args.contains("--exclude-re"), "{args}");
+    assert!(
+        stdout.contains(&format!(
+            "==> Uncounted, equivalent (no caller observes it): {ORIGINAL}\n"
+        )),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(
+            "==> Mutation outcomes: 0 caught, 0 missed, 0 timeout, 0 unviable, 1 uncounted (1 equivalent, 0 \
+             production, 0 device), score 100.00%"
+        ),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn a_ledgered_mutant_the_tests_catch_fails_the_run_naming_its_entry() {
+    for (counts, summary, status, outcome) in [
+        ([1, 0, 0, 0], "CaughtMutant", 0, "caught"),
+        ([0, 0, 1, 0], "Timeout", 3, "timed out"),
+    ] {
+        let (_root, output) = ledgered_run(counts, summary, status);
+        assert_failed_with(
+            summary,
+            &output,
+            &format!(
+                "tests caught mutants .config/mutants-uncounted.tsv leaves uncounted; each entry is wrong or \
+                 stale:\n  mutation-diff-fixture\t{ORIGINAL} ({outcome})"
+            ),
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("0 missed"), "{stdout}");
+        assert!(!stdout.contains("==> Uncounted"), "{stdout}");
+    }
+}
+
+#[test]
+fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
+    let root = repository();
+    fs::write(
+        root.path().join("listed.json"),
+        format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}"}}]"#),
+    )
+    .unwrap();
+    let moved = ORIGINAL.replace(":1:", ":2:");
+    fs::write(
+        root.path().join(LEDGER),
+        format!("mutation-diff-fixture\t{moved}\tequivalent\tno caller observes it\n"),
+    )
+    .unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    assert_failed_with("stale ledger", &output, "names mutants their packages no longer have");
+    assert!(String::from_utf8_lossy(&output.stderr).contains(&format!("mutation-diff-fixture\t{moved}")));
+    assert!(!root.path().join("check-args").exists());
+    assert!(!root.path().join("mutants-args").exists());
+
+    fs::write(
+        root.path().join(LEDGER),
+        format!("mutation-diff-fixture\t{ORIGINAL}\tno caller observes it\n"),
+    )
+    .unwrap();
+    let output = run(root.path(), &[]);
+    assert_failed_with(
+        "malformed ledger",
+        &output,
+        ".config/mutants-uncounted.tsv: line 1: expected a package, a mutant, a category and a reason",
+    );
+    fs::write(
+        root.path().join(LEDGER),
+        format!("mutation-diff-fixture\t{ORIGINAL}\tslow\tno caller observes it\n"),
+    )
+    .unwrap();
+    let output = run(root.path(), &[]);
+    assert_failed_with(
+        "unknown category",
+        &output,
+        ".config/mutants-uncounted.tsv: line 1: unknown category `slow`",
+    );
+}
+
+#[test]
+fn a_package_runs_on_its_sample_unless_a_shard_is_asked_for() {
+    let root = repository();
+    fs::write(root.path().join(SAMPLES), "mutation-diff-fixture\t4\n").unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    assert_failed_with("sampled package", &output, "cargo mutants failed");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("==> The sample of mutation-diff-fixture: shard 0/4, from .config/mutants-samples.tsv\n"),
+        "{stdout}"
+    );
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    assert!(args.contains("--shard\n0/4\n--sharding\nround-robin\n"), "{args}");
+    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
+    assert!(
+        baseline.contains("target/mutants/mutation-diff-fixture-0-of-4/baseline"),
+        "{baseline}"
+    );
+
+    let root = repository();
+    fs::write(root.path().join(SAMPLES), "mutation-diff-fixture\t4\n").unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture", "--shard", "1/2"]);
+    assert_failed_with("asked shard", &output, "cargo mutants failed");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("The sample of"));
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    assert!(args.contains("--shard\n1/2\n"), "{args}");
+}
+
+#[test]
+fn a_stale_or_malformed_sample_stops_the_run_before_its_baseline() {
+    let root = repository();
+    fs::write(root.path().join(SAMPLES), "gone\t4\nmutation-diff-fixture\t4\n").unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    assert_failed_with(
+        "stale sample",
+        &output,
+        ".config/mutants-samples.tsv names packages the workspace does not have:\n  gone",
+    );
+    assert!(!root.path().join("check-args").exists());
+    assert!(!root.path().join("mutants-args").exists());
+
+    fs::write(root.path().join(SAMPLES), "mutation-diff-fixture\t4\t76\n").unwrap();
+    let output = run(root.path(), &[]);
+    assert_failed_with(
+        "malformed sample",
+        &output,
+        ".config/mutants-samples.tsv: line 1: expected a package and a shard count",
+    );
+}

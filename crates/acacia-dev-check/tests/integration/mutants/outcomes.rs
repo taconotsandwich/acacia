@@ -1,0 +1,130 @@
+use super::*;
+
+/// A package run where cargo-mutants exits `status` with `outcomes`.
+fn reported_run(outcomes: &str, status: u8) -> (tempfile::TempDir, Output) {
+    let root = repository();
+    fs::write(root.path().join("outcomes.json"), outcomes).unwrap();
+    fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
+    let output = fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"]);
+    (root, output)
+}
+
+#[test]
+fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
+    // cargo-mutants exits 3 when a mutant timed out, missed ones or not.
+    let (_root, output) = reported_run(&report([3, 0, 1, 0], &[]), 3);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains(
+            "==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 uncounted (0 equivalent, 0 \
+             production, 0 device), score 100.00%"
+        ),
+        "{stdout}"
+    );
+
+    for status in [2, 3] {
+        let (_root, output) = reported_run(
+            &report(
+                [2, 1, 1, 0],
+                &[
+                    (ORIGINAL, "MissedMutant"),
+                    ("source file.rs:1:1: other", "CaughtMutant"),
+                ],
+            ),
+            status,
+        );
+        assert_failed_with(
+            "a missed mutant",
+            &output,
+            &format!("no test noticed 1 of the mutants:\n  {ORIGINAL}"),
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).contains("score 75.00%"));
+    }
+}
+
+#[test]
+fn render_passes_only_when_its_tests_catch_every_counted_mutant() {
+    let plan = r#"{"steps":[{"id":"breadth.acacia-render","env":{}}],"left_out":[]}"#;
+    let root = repository();
+    fs::write(root.path().join("outcomes.json"), report([3, 0, 1, 0], &[])).unwrap();
+    fs::write(root.path().join("exit-status"), "3").unwrap();
+    let output = fake_cargo_run_with_plan(root.path(), &["render"], plan, 0);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains("==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 uncounted"),
+        "{stdout}"
+    );
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    assert!(args.contains("--package\nacacia-render\n"), "{args}");
+
+    // Nine of ten caught is not enough.
+    let root = repository();
+    fs::write(
+        root.path().join("outcomes.json"),
+        report([9, 1, 0, 0], &[(ORIGINAL, "MissedMutant")]),
+    )
+    .unwrap();
+    fs::write(root.path().join("exit-status"), "2").unwrap();
+    let output = fake_cargo_run_with_plan(root.path(), &["render"], plan, 0);
+    assert_failed_with(
+        "render with a missed mutant",
+        &output,
+        &format!("no test noticed 1 of the mutants:\n  {ORIGINAL}"),
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("score 90.00%"));
+}
+
+#[test]
+fn a_diff_whose_lines_hold_no_mutant_passes_and_never_reads_an_earlier_report() {
+    let root = repository();
+    fs::write(root.path().join("source file.rs"), "// no mutant\nfn original() {}\n").unwrap();
+    fs::write(root.path().join("no-mutants"), "").unwrap();
+    let earlier = root
+        .path()
+        .join("target/mutants/diff/mutation-diff-fixture/mutants.out");
+    fs::create_dir_all(&earlier).unwrap();
+    fs::write(
+        earlier.join("outcomes.json"),
+        r#"{"total_mutants":1,"missed":1,"caught":0,"timeout":0,"unviable":0}"#,
+    )
+    .unwrap();
+    let output = fake_cargo_run(root.path(), &["--base", "HEAD"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("==> No mutants in the changed lines."), "{stdout}");
+    assert!(!stdout.contains("Mutation outcomes"), "{stdout}");
+    assert!(!earlier.exists());
+    assert!(
+        root.path()
+            .join("target/mutants/diff/mutation-diff-fixture/mutants.out.old/outcomes.json")
+            .is_file()
+    );
+}
+
+#[test]
+fn a_package_or_sweep_that_finds_no_mutant_fails_as_inert() {
+    for scope in [&["package", "mutation-diff-fixture"][..], &["sweep"]] {
+        let root = repository();
+        fs::write(root.path().join("no-mutants"), "").unwrap();
+        let output = fake_cargo_run(root.path(), scope);
+        assert_failed_with(
+            scope[0],
+            &output,
+            "cargo mutants found no mutants to test in mutation-diff-fixture; an empty scope means the gate is inert",
+        );
+    }
+}
