@@ -139,3 +139,60 @@ fn cache_reads_wait_for_the_publishers_directory_lock() {
         );
     });
 }
+
+/// A zeroed payload maps the shared zero page until `load` copies it.
+#[test]
+fn a_payload_at_the_size_limit_round_trips() {
+    let directory = tempfile::tempdir().unwrap();
+    let cache = store(directory.path());
+    let payload = vec![0; MAX_PIPELINE_CACHE_BYTES];
+    cache.save(&payload).unwrap();
+    assert_eq!(cache.load().unwrap(), Some(payload));
+}
+
+/// A lock path below a regular file fails with `NotADirectory`, which is not
+/// a missing cache.
+#[cfg(unix)]
+#[test]
+fn a_cache_directory_that_cannot_be_opened_is_an_error_not_a_miss() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("not-a-directory");
+    File::create(&file).unwrap();
+    assert!(store(&file).load().is_err());
+}
+
+#[test]
+fn prune_removes_the_oldest_files_until_the_incoming_one_fits() {
+    let directory = tempfile::tempdir().unwrap();
+    let names = [".tmp-oldest", ".tmp-older", ".tmp-newest"];
+    for (age, name) in (1u64..).zip(names) {
+        let file = File::create(directory.path().join(name)).unwrap();
+        file.set_len(DIRECTORY_BYTES / 2).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(age))
+            .unwrap();
+    }
+
+    store(directory.path()).save(b"bytes").unwrap();
+
+    let kept = names.map(|name| directory.path().join(name).exists());
+    assert_eq!(kept, [false, false, true]);
+}
+
+#[test]
+fn the_app_digest_hashes_the_whole_running_executable() {
+    use std::io::BufRead;
+
+    let mut reader = io::BufReader::new(File::open(std::env::current_exe().unwrap()).unwrap());
+    let mut hash = Sha256::new();
+    loop {
+        let chunk = reader.fill_buf().unwrap();
+        let length = chunk.len();
+        if length == 0 {
+            break;
+        }
+        hash.update(chunk);
+        reader.consume(length);
+    }
+    let expected: [u8; 32] = hash.finalize().into();
+    assert_eq!(executable_digest(), Some(expected));
+}

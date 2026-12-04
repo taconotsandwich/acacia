@@ -96,6 +96,13 @@ Package: none. Zone: runtime.
 
 - `src/tests/` mirrors the modules, with `src/tests/private_file/windows.rs`
   reading the DACL back on Windows.
+- `src/tests/lib/mod.rs` reruns its own test binary as a child process for
+  `ACACIA_HOME` discovery and `find_workspace_root`, which read the
+  process environment and working directory.
+- `src/tests/lib/user_files.rs` holds the files named under an explicit
+  root, apart from discovery: acacia-editor's source scan
+  (`only_the_editor_startup_reaches_the_user_recents_file`) refuses any
+  file that both discovers the user's folders and names the recents file.
 - Step: `breadth.acacia-paths`.
 
 ## Entry points

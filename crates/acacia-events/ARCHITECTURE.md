@@ -114,6 +114,11 @@ Package: `acacia-core`. Zone: runtime.
   coalescing and discrete order, domain-filtered drains, cursor overrun,
   buffer truncation, the value codec, and all ten blocks through one
   queue.
+- `src/tests/ids.rs`: an id's block and offset. `src/tests/queue.rs`: the
+  frame counter, payload offsets in a drained batch, an update after its
+  key was drained, retained and unread counts, `map_open_domain` and the
+  thread event proxy. `src/tests/wire.rs`: the drain flag and status bit
+  values the managed `EngineEventDispatcher` shares.
 - `breadth.acacia-events`.
 
 ## Entry points
