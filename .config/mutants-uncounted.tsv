@@ -33,6 +33,18 @@ acacia-gpu	crates/acacia-gpu/src/readback.rs:68:36: replace | with ^ in TextureC
 acacia-gpu-test-support	crates/acacia-gpu-test-support/src/lib.rs:176:5: replace report_gpu_facts with ()	device	prints the GPU evidence line to stderr; reaching it needs a real GpuDevice
 acacia-import-core	crates/acacia-import-core/src/typed_data.rs:52:9: replace TypedDataImporter::references -> Result<Vec<FieldReference>, AssetRegistryError> with Ok(vec![])	equivalent	the default body already returns Ok(Vec::new())
 acacia-inspection	crates/acacia-inspection/src/provider.rs:47:9: replace InspectionProvider::prepare with ()	equivalent	the default body is `let _ = app;`
+acacia-navigation3d	crates/acacia-navigation3d/src/bake/contour.rs:452:67: replace + with * in douglas_peucker	equivalent	skip(start) adds pts[start], the segment's own start, at distance exactly 0.0, and 0.0 > max_d never holds
+acacia-navigation3d	crates/acacia-navigation3d/src/cluster.rs:153:25: replace > with >= in merge_small_clusters	equivalent	at one cluster every polygon has id 0, so the extra pass finds no neighbour to merge and returns 1
+acacia-navigation3d	crates/acacia-navigation3d/src/pathfind/hierarchical/abstract_search.rs:46:53: replace || with && in find_portal_sequence	equivalent	no portal leads to or from CLUSTER_NONE, so a search with one endpoint there still returns None
+acacia-navigation3d	crates/acacia-navigation3d/src/systems/agent.rs:170:42: replace - with / in update_nav_mesh_agents_3d	production	known bug: auto-braking never takes effect at the default stopping distance
+acacia-post	crates/acacia-post/src/atmosphere_apply.rs:55:26: replace && with || in warm_atmosphere_apply	device	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/dof/gpu.rs:145:5: replace depth_view -> Option<TextureView> with None	device	reads the textures of a live render pass
+acacia-post	crates/acacia-post/src/exposure.rs:230:27: replace > with >= in exposure_is_adapting	equivalent	at target == ev100 only the speed changes, and the distance test is false either way
+acacia-post	crates/acacia-post/src/exposure.rs:53:62: replace * with +	device	HISTOGRAM_BYTES sizes only GPU buffers and their copies
+acacia-post	crates/acacia-post/src/exposure/meter.rs:90:38: replace < with <= in LuminanceMeter::reserve	device	reserve takes a GpuDevice and its slots hold GPU buffers
+acacia-post	crates/acacia-post/src/fullscreen.rs:386:13: delete match arm TextureFormat::Rgba8Unorm in FullscreenPipelineRes::composite_pipeline_for	device	its pipelines are built only on a GpuDevice
+acacia-post	crates/acacia-post/src/motion_blur/gpu.rs:120:17: delete field label from struct SamplerDescriptor expression in bind_group	device	the debug label of a GPU sampler
+acacia-post	crates/acacia-post/src/temporal.rs:174:17: replace | with & in create_persistent_texture	device	the usages go only to gpu.create_texture
 acacia-process-supervisor	crates/acacia-process-supervisor/src/command.rs:180:38: replace match guard Instant::now() < grace && interrupted(deadline, should_cancel).is_none() with false in run_captured	production	Distinguishing the descendant exit grace requires controlling its exit within the uninjectable wall-clock deadline after the root exits.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:313:48: replace && with || in abort_prepared_child	production	After successful root reap, distinguishing the skipped containment check requires a prepared group surviving termination; concrete OS calls expose no failure-injection seam.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:355:26: replace match guard Instant::now() < deadline with true in bounded_reap	production	Reaching the abort deadline requires a child that remains alive after termination; neither the concrete child nor Instant::now can be injected.
@@ -54,6 +66,10 @@ acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/component_probe/core.rs
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:154:19: replace > with == in ResponseEncoder::reserve_records	equivalent	the later resize(end, 0) with end >= offset zero-fills the same bytes; differs only on an error the only caller propagates and drops
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/script_spawn/placement.rs:131:34: replace * with + in root_placement	equivalent	inside a #[cfg(feature = "dimension-2d")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-shader-aot	crates/acacia-shader-aot/src/emit/backends.rs:231:13: replace | with ^ in emit_spirv	equivalent	The writer flags contain distinct bits, so combining them with OR or XOR produces the same SPIR-V options and output.
+acacia-terrain	crates/acacia-terrain/src/gpu_storage.rs:319:53: replace * with / in TerrainGpuStorage::rebuild_slot_map	device	the size goes only to gpu.create_buffer
+acacia-terrain	crates/acacia-terrain/src/layer_upload.rs:241:41: replace * with + in apply_plan	device	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/render/features.rs:158:14: replace == with != in draw_terrain_shadow_view	device	guards the viewport and draws of a live render pass
+acacia-terrain	crates/acacia-terrain/src/upload.rs:407:47: replace * with + in upload_tile_heightmap_rect	device	bytes_per_row goes only to gpu.write_texture
 acacia-ui-api	crates/acacia-ui-api/src/abi.rs:202:26: replace > with >= in abi_max	equivalent	equal values give the same max
 acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:281:16: replace > with >= in close_ranges	equivalent	no output can differ
 acacia-ui-draw	crates/acacia-ui-draw/src/geometry.rs:327:38: replace * with / in shadow_extras_for_replay	production	reachable only through the cb_width == 0 fallback, a known bug (geometry.rs:615-619)

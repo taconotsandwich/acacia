@@ -37,6 +37,11 @@ fn ssr_id_and_name() {
 }
 
 #[test]
+fn scene_captures_render_without_ssr() {
+    assert!(!SsrFeature::new().in_capture());
+}
+
+#[test]
 fn ssr_params_gpu_layout_matches_shader() {
     // Six matrices plus the trace/history scalars, 16-byte aligned.
     assert_eq!(SsrParamsGpu::SHADER_SIZE.get(), 416);

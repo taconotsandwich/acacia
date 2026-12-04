@@ -22,7 +22,13 @@ const DT: f32 = 0.125;
 
 /// A clip whose only bone moves along +X by one unit per second from the origin
 /// and sits at `height` on Y, so a pose tells which clip it shows and when.
-fn ramp(server: &mut AssetServer, skeleton_id: AssetId, duration: f32, loop_mode: LoopMode, height: f32) -> AssetId {
+pub(super) fn ramp(
+    server: &mut AssetServer,
+    skeleton_id: AssetId,
+    duration: f32,
+    loop_mode: LoopMode,
+    height: f32,
+) -> AssetId {
     let id = AssetId::new();
     let mut clip = AnimationClip3D::new(skeleton_id, duration, 30.0);
     clip.loop_mode = loop_mode;
@@ -42,7 +48,7 @@ fn ramp(server: &mut AssetServer, skeleton_id: AssetId, duration: f32, loop_mode
     id
 }
 
-fn clip_server() -> AssetServer {
+pub(super) fn clip_server() -> AssetServer {
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
     server

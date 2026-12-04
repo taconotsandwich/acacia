@@ -106,8 +106,9 @@ Package: `acacia-post`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules: configs and zone blending, uniform
-  bytes and layouts, pipeline cache reuse, exposure histograms, temporal
-  history, and the passes each feature builds.
+  bytes and layouts, pipeline cache reuse, exposure histograms and
+  adaptation, temporal history and reprojection, SSR result readiness,
+  the Hi-Z mip layout, and the passes each feature builds.
 - `tests/integration/`: CPU ports of the WGSL math (froxel coverage, the
   GTAO kernel, SSR rays, SSAO and SSR reprojection) and
   `shader_registry` (every variant validates, unique keys).

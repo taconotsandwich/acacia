@@ -142,6 +142,19 @@ effect = "3f1a2b4c-5d6e-4f80-9123-456789abcdef"
 }
 
 #[test]
+fn a_sprite_sheet_without_a_grid_is_one_cell_played_once() {
+    // An authored sheet may omit its grid: the whole texture is one cell.
+    let effect = decode_ok("schema = 1\n[[modifiers]]\ntype = \"TextureSheetAnimation\"\n");
+    let [ModifierDesc::TextureSheetAnimation(sheet)] = effect.modifiers.as_slice() else {
+        panic!("one sheet modifier: {:?}", effect.modifiers);
+    };
+    assert_eq!(sheet.grid, UVec2::ONE);
+    assert_eq!(sheet.cycles, 1);
+    assert_eq!(*sheet, TextureSheetModifier::default());
+    assert!(effect.validate().is_clean(), "{:?}", effect.validate());
+}
+
+#[test]
 fn a_full_effect_round_trips_through_toml_json_and_binary() {
     let effect = sample_effect();
 

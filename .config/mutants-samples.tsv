@@ -4,6 +4,7 @@
 # mutant .config/mutants-uncounted.tsv does not leave uncounted.
 # package<TAB>shards, sorted by package. A row for a package the workspace
 # does not have fails the run.
+acacia-animation3d	112
 acacia-api-desc	3
 acacia-app	11
 acacia-asset	32
@@ -49,9 +50,12 @@ acacia-import-core	3
 acacia-input	69
 acacia-inspection	2
 acacia-loader	14
+acacia-material	69
 acacia-mesh	14
+acacia-navigation3d	76
 acacia-node	23
 acacia-paths	6
+acacia-post	28
 acacia-process-supervisor	8
 acacia-project	19
 acacia-render	49
@@ -64,6 +68,7 @@ acacia-scripting-core	70
 acacia-scripting-ffi	52
 acacia-shader	16
 acacia-shader-aot	15
+acacia-terrain	78
 acacia-ui	3
 acacia-ui-api	18
 acacia-ui-authoring	1
@@ -81,5 +86,6 @@ acacia-ui-shader-aot	1
 acacia-ui-style	167
 acacia-ui-text	42
 acacia-value	5
+acacia-vfx	37
 acacia-window	13
 acacia-zone	29

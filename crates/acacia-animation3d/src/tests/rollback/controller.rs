@@ -538,3 +538,36 @@ fn a_restored_channel_index_must_name_a_state() {
         f.animator.restore_state(&good).unwrap();
     }
 }
+
+#[test]
+fn a_restored_fade_pose_must_be_well_formed_and_held_by_a_channel() {
+    let mut f = fixture();
+    advance(&mut f);
+    let offset = f
+        .graph
+        .nodes
+        .iter()
+        .find_map(|node| match node {
+            GraphNode::PlaybackChannel { state_offset, .. } => Some(*state_offset),
+            _ => None,
+        })
+        .unwrap();
+    let saved = f.animator.capture_state().unwrap();
+    let before = saved.to_bytes().unwrap();
+    let with_fade_pose = |at: u32, pose: crate::pose::PoseBuffer| {
+        let mut state = saved.clone();
+        state.runtime.channel_fade_poses.insert(at, pose);
+        state
+    };
+    let rest = crate::pose::PoseBuffer::from_rest_pose(&f.skeleton);
+    let mut stretched = rest.clone();
+    stretched.transforms[0].rotation = Quat::from_xyzw(0.0, 0.0, 0.0, 2.0);
+    for bad in [
+        with_fade_pose(offset, stretched),
+        with_fade_pose(offset + 1, rest.clone()),
+    ] {
+        assert!(f.animator.restore_state(&bad).is_err());
+        assert_eq!(f.animator.capture_state().unwrap().to_bytes().unwrap(), before);
+    }
+    f.animator.restore_state(&with_fade_pose(offset, rest)).unwrap();
+}

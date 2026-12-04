@@ -562,3 +562,7 @@ fn segment_segment_intersection_xz(p: Vec3, q: Vec3, a: Vec3, b: Vec3) -> Option
     let py = p.y + t * (q.y - p.y);
     Some((t, Vec3::new(px, py, pz)))
 }
+
+#[cfg(test)]
+#[path = "tests/query/mod.rs"]
+mod tests;

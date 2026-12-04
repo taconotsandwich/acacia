@@ -42,6 +42,30 @@ fn contour_of_square_region_simplifies_to_four_corners() {
 }
 
 #[test]
+fn simplification_keeps_the_vertices_where_the_neighbour_region_changes() {
+    // Region 7 borders the bottom edge from x = 3 to x = 7.
+    let mut raw = square_raw_contour(10);
+    for vertex in &mut raw[3..=6] {
+        vertex[3] = 7;
+    }
+    let outside = OUTSIDE_REGION as i32;
+
+    let simplified = simplify_contour(&raw, 1.3, 0.3);
+
+    assert_eq!(
+        simplified,
+        vec![
+            [0, 0, 0, outside],
+            [3, 0, 0, 7],
+            [7, 0, 0, outside],
+            [10, 0, 0, outside],
+            [10, 0, 10, outside],
+            [0, 0, 10, outside],
+        ]
+    );
+}
+
+#[test]
 fn contour_max_edge_length_subdivides_long_edges() {
     // A single very long edge from (0,0,0) to (40,0,0).
     let verts = vec![

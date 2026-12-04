@@ -240,6 +240,28 @@ fn sample_normal_world_xz_out_of_bounds_returns_none() {
 }
 
 #[test]
+fn sample_normal_world_xz_past_the_grid_on_one_axis_returns_none() {
+    let resolution = 4;
+    let heightmap = build_r16_heightmap(resolution, 0x8000);
+    // A lookup that serves a tile for any coordinate, so only the grid
+    // bounds keep the sample off the terrain.
+    let lookup = |_coord| {
+        Some(TileSampleData {
+            heightmap: &heightmap,
+            format: HeightmapFormat::R16Unorm,
+            hole_mask: None,
+            resolution,
+        })
+    };
+    for world_xz in [(15.0, 5.0), (5.0, 25.0)] {
+        let n = try_sample_normal_world_xz(UVec2::new(1, 2), 10.0, (0.0, 10.0), world_xz, lookup);
+        assert_eq!(n, None, "at {world_xz:?}");
+    }
+    let inside = try_sample_normal_world_xz(UVec2::new(1, 2), 10.0, (0.0, 10.0), (5.0, 15.0), lookup);
+    assert!(inside.is_some());
+}
+
+#[test]
 fn sample_normal_world_xz_over_hole_returns_none() {
     let resolution = 4;
     let heightmap = build_r16_heightmap(resolution, 0x8000);

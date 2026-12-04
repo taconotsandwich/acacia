@@ -85,6 +85,15 @@ fn a_lens_that_cannot_blur_draws_no_depth_of_field() {
 }
 
 #[test]
+fn an_f_number_that_is_not_positive_and_finite_draws_no_depth_of_field() {
+    for aperture in [-2.0, f32::INFINITY, f32::NAN] {
+        let mut camera = fifty_millimetre_camera();
+        camera.lens.aperture = aperture;
+        assert_eq!(lens_params(&camera, 0.015), None, "f/{aperture}");
+    }
+}
+
+#[test]
 fn the_gather_takes_the_shape_of_the_lens_blades() {
     let mut camera = fifty_millimetre_camera();
     camera.lens.blade_count = 6;

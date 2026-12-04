@@ -202,6 +202,26 @@ fn sample_returns_none_when_2_of_4_corners_are_holes() {
 }
 
 #[test]
+fn sample_returns_none_when_any_one_corner_is_hole() {
+    let map = build_r16_heightmap(8, 32768);
+    // UV (1.5/7, 1.5/7) falls inside the cell with corners
+    // (1,1), (2,1), (1,2), (2,2); each alone hides the sample.
+    for (x, y) in [(1, 1), (2, 1), (1, 2), (2, 2)] {
+        let mut mask = HoleMask::new(8);
+        mask.set_hole(x, y, true).unwrap();
+        let h = try_sample_height_with_holes(
+            &map,
+            HeightmapFormat::R16Unorm,
+            8,
+            (-50.0, 500.0),
+            (1.5 / 7.0, 1.5 / 7.0),
+            Some(&mask),
+        );
+        assert_eq!(h, None, "hole at ({x}, {y})");
+    }
+}
+
+#[test]
 fn sample_returns_none_when_mask_resolution_mismatches() {
     let map = build_r16_heightmap(8, 32768);
     // 4-vertex mask, but heightmap is 8-resolution.

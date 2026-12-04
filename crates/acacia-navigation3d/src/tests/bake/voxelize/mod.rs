@@ -135,3 +135,35 @@ fn obstacle_carving_marks_spans_non_walkable() {
     let center_walkable = hf.spans[col_idx].iter().any(|s| s.walkable);
     assert!(!center_walkable, "expected center column to be carved by obstacle");
 }
+
+#[test]
+fn a_ramp_fills_each_column_with_only_its_own_height_range() {
+    // One row of four 1 m columns. The ramp rises 0.5 m per metre along x,
+    // so column x holds heights 0.5 * x to 0.5 * (x + 1).
+    let mut hf = Heightfield {
+        width: 4,
+        height: 1,
+        bmin: Vec3::ZERO,
+        bmax: Vec3::new(4.0, 4.0, 1.0),
+        cs: 1.0,
+        ch: 0.35,
+        spans: vec![Vec::new(); 4],
+    };
+
+    rasterize_triangle(
+        &mut hf,
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(4.0, 2.0, 0.0),
+        Vec3::new(4.0, 2.0, 1.0),
+        AREA_WALKABLE,
+        true,
+    );
+
+    // In 0.35 m cells the bottom rounds down and the top rounds up.
+    let spans: Vec<Vec<(u16, u16)>> = hf
+        .spans
+        .iter()
+        .map(|column| column.iter().map(|span| (span.smin, span.smax)).collect())
+        .collect();
+    assert_eq!(spans, vec![vec![(0, 2)], vec![(1, 3)], vec![(2, 5)], vec![(4, 6)]]);
+}

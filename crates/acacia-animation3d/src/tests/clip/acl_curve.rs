@@ -280,3 +280,21 @@ fn off_grid_keys_preserve_step_boundaries_cubic_shape_and_rotation_arc() {
         }
     }
 }
+
+#[test]
+fn quaternion_error_is_the_shortest_rotation_between_the_values_in_radians() {
+    let turn = Quat::from_rotation_z(0.5);
+    for (from, to, angle) in [
+        (Quat::IDENTITY, Quat::IDENTITY, 0.0),
+        (Quat::IDENTITY, turn, 0.5),
+        (turn, Quat::IDENTITY, 0.5),
+        // Both signs of a quaternion are the same rotation.
+        (Quat::IDENTITY, -turn, 0.5),
+        (Quat::from_rotation_x(1.0), Quat::from_rotation_x(-2.0), 3.0),
+        // Four radians one way is the shorter way round the other.
+        (Quat::IDENTITY, Quat::from_rotation_y(4.0), std::f64::consts::TAU - 4.0),
+    ] {
+        let error = from.error(to);
+        assert!((error - angle).abs() < 1e-5, "{from} to {to}: {error}, not {angle}");
+    }
+}

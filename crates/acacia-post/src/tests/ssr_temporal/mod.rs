@@ -106,3 +106,27 @@ fn each_camera_resolves_ssr_against_its_own_history() {
     let missing = frame_of(&mut store, camera_view(1));
     assert_eq!(ssr_passes(&missing), ["ssr_hiz", "ssr"]);
 }
+
+#[test]
+fn an_ssr_result_is_ready_once_every_stage_encoded_into_that_texture() {
+    let texture = GpuTextureId::from_parts(1, 1).unwrap();
+    let other = GpuTextureId::from_parts(2, 1).unwrap();
+    let attempt = SsrAttempt {
+        frame: 0,
+        pre_exposure: 1.0,
+        view_proj: Mat4::IDENTITY,
+        camera: None,
+        required: AtomicU32::new(0),
+        encoded: AtomicU32::new(0),
+        result: Mutex::new(None),
+    };
+    let inputs = SsrProducer::DepthCopy as u32 | SsrProducer::GBuffer as u32;
+    attempt.require_stages(inputs | HIZ_ENCODED | TRACE_ENCODED | RESOLVE_ENCODED | HISTORY_ENCODED);
+    attempt.mark_encoded(inputs | HIZ_ENCODED | TRACE_ENCODED | RESOLVE_ENCODED);
+    assert!(!attempt.result_ready(texture), "the history stage has not run");
+
+    attempt.record_result(texture);
+
+    assert!(attempt.result_ready(texture));
+    assert!(!attempt.result_ready(other), "another texture holds no result");
+}

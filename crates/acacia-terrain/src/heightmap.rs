@@ -64,3 +64,7 @@ pub(crate) fn write_height(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/heightmap/mod.rs"]
+mod tests;

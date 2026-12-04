@@ -1,7 +1,11 @@
 use super::*;
-use crate::effect::{ColorModifier, DragModifier, GravityModifier, ModifierDesc, ParticleEffect, SimulationSpace};
+use crate::effect::{
+    ColorModifier, DragModifier, GravityModifier, ModifierDesc, ParticleEffect, SimulationSpace, SubEmitterDesc,
+    SubEmitterEventDesc,
+};
 use crate::parameters::ParameterDecl;
-use crate::value::{ParticleColor, ParticleValue};
+use crate::value::{ParticleColor, ParticleValue, RandomMode};
+use acacia_core::{AssetId, AssetRef};
 use acacia_curve::{Curve, CurveKey};
 use acacia_value::Value;
 
@@ -67,6 +71,58 @@ fn curves_reference_rows_of_the_lut_texture() {
     assert!(rows >= 1);
     assert_eq!(texels.len(), rows as usize * LUT_WIDTH);
     assert!(size.head[1] < rows, "the curve row exists");
+}
+
+#[test]
+fn a_range_curve_reads_its_two_rows_with_its_multiplier() {
+    let mut effect = ParticleEffect::default();
+    effect.initial.lifetime = ParticleValue::RangeCurve {
+        min: Curve::from_pairs([(0.0, 1.0f32), (1.0, 1.0)]),
+        max: Curve::from_pairs([(0.0, 3.0f32), (1.0, 3.0)]),
+        multiplier: 1.5,
+        random: RandomMode::PerComponent,
+    };
+    let compiled = CompiledEffect::compile(&effect);
+    let program = GpuProgram::encode(&compiled, &[], 0, ProgramRole::default()).expect("encodes");
+    let lifetime = &program.values[program.initial[0] as usize];
+    assert_eq!(lifetime.head[0] & 0xff, VALUE_RANGE_CURVE);
+    assert_eq!((lifetime.head[0] >> 8) & 0xff, 1, "a lifetime has one component");
+    assert_eq!((lifetime.head[0] >> 16) & 1, 1, "drawn per component");
+    assert_eq!(lifetime.head[3], 1.5f32.to_bits());
+    // The first row holds the lower curve, the second the upper one.
+    let (texels, rows) = lut_texels(&compiled);
+    let first = |row: u32| {
+        assert!(row < rows, "row {row} of {rows}");
+        texels[row as usize * LUT_WIDTH][0]
+    };
+    assert_eq!((first(lifetime.head[1]), first(lifetime.head[2])), (1.0, 3.0));
+}
+
+#[test]
+fn a_parent_program_fires_the_events_its_sub_emitters_trigger() {
+    for (event, fires) in [
+        (SubEmitterEventDesc::Birth, PROGRAM_FIRES_BIRTH),
+        (SubEmitterEventDesc::Death, PROGRAM_FIRES_DEATH),
+        (SubEmitterEventDesc::Collision, PROGRAM_FIRES_COLLISION),
+    ] {
+        let mut effect = ParticleEffect {
+            modifiers: vec![ModifierDesc::ColorOverLifetime(ColorModifier::new(
+                ParticleColor::constant(Vec4::ONE),
+            ))],
+            sub_emitters: vec![SubEmitterDesc::new(event, AssetRef::new(AssetId::new()), 1)],
+            ..ParticleEffect::default()
+        };
+        effect.lifecycle.simulation_space = SimulationSpace::Local;
+        let program = encode(&effect, ProgramRole::default()).unwrap();
+        let events = PROGRAM_FIRES_BIRTH | PROGRAM_FIRES_DEATH | PROGRAM_FIRES_COLLISION;
+        assert_eq!(program.flags[0] & events, fires, "{event:?}");
+        // The event flags keep the program's other flags.
+        assert_eq!(
+            program.flags[0] & (PROGRAM_LOCAL | PROGRAM_HAS_COLOR_OP),
+            PROGRAM_LOCAL | PROGRAM_HAS_COLOR_OP,
+            "{event:?}"
+        );
+    }
 }
 
 #[test]

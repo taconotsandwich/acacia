@@ -328,3 +328,7 @@ fn add_pass(
         });
     });
 }
+
+#[cfg(test)]
+#[path = "tests/motion_blur/mod.rs"]
+mod tests;

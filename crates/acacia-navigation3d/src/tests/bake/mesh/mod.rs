@@ -115,3 +115,17 @@ fn polygon_adjacency_is_symmetric() {
         b.neighbors
     );
 }
+
+#[test]
+fn a_clockwise_turn_of_exactly_the_tolerance_still_counts_as_convex() {
+    // The corner at (1, 0) turns clockwise with an XZ cross product of exactly
+    // -1e-5; every other corner turns counter-clockwise.
+    let verts = [
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(2.0, 0.0, -1e-5),
+        Vec3::new(2.0, 0.0, 2.0),
+        Vec3::new(0.0, 0.0, 2.0),
+    ];
+    assert!(polygon_is_convex_xz(&[0, 1, 2, 3, 4], &verts));
+}

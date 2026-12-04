@@ -5,8 +5,8 @@ use acacia_value::Value;
 use glam::{UVec2, Vec3};
 
 use crate::effect::{
-    Burst, LimitVelocityModifier, NoiseModifier, SizeModifier, SubEmitterDesc, SubEmitterEventDesc,
-    TextureSheetModifier,
+    Burst, ColorModifier, EmitterShapeDesc, LimitVelocityModifier, NoiseModifier, SizeModifier, SubEmitterDesc,
+    SubEmitterEventDesc, TextureSheetModifier,
 };
 use acacia_curve::Curve;
 
@@ -41,6 +41,97 @@ fn bindings_must_name_a_declared_parameter_of_a_fitting_type() {
     assert_eq!(paths(&report, Severity::Error), ["initial.speed", "initial.size"]);
     let message = &report.errors().next().unwrap().message;
     assert!(message.contains("undeclared parameter `missing`"), "{message}");
+}
+
+#[test]
+fn a_color_binding_must_name_a_declared_color_parameter() {
+    let mut effect = ParticleEffect {
+        parameters: vec![ParameterDecl::new("power", Value::from_f32(2.0))],
+        ..Default::default()
+    };
+    effect.initial.color = ParticleColor::Binding {
+        parameter: "missing".into(),
+        intensity: 1.0,
+    };
+    effect.modifiers = vec![ModifierDesc::ColorOverLifetime(ColorModifier::new(
+        ParticleColor::Binding {
+            parameter: "power".into(),
+            intensity: 1.0,
+        },
+    ))];
+    let report = validate_effect(&effect);
+    assert_eq!(paths(&report, Severity::Error), ["initial.color", "modifiers[0].color"]);
+    let messages: Vec<&str> = report.errors().map(|error| error.message.as_str()).collect();
+    assert!(messages[0].contains("undeclared parameter `missing`"), "{messages:?}");
+    assert!(
+        messages[1].contains("cannot drive a value with 4 component(s)"),
+        "{messages:?}"
+    );
+}
+
+#[test]
+fn only_negative_shape_extents_are_mirrored() {
+    let shapes = |extent: f32| {
+        [
+            EmitterShapeDesc::Sphere { radius: extent },
+            EmitterShapeDesc::Hemisphere { radius: extent },
+            EmitterShapeDesc::Circle { radius: extent },
+            EmitterShapeDesc::Cone {
+                angle: 0.5,
+                radius: extent,
+            },
+            EmitterShapeDesc::Edge { length: extent },
+            EmitterShapeDesc::Box {
+                half_extents: Vec3::new(1.0, extent, 1.0),
+            },
+            EmitterShapeDesc::Rectangle {
+                half_extents: glam::Vec2::new(extent, 1.0),
+            },
+        ]
+    };
+    for (zero, negative) in shapes(0.0).into_iter().zip(shapes(-0.5)) {
+        let flat = validate_effect(&ParticleEffect {
+            shape: zero.clone(),
+            ..Default::default()
+        });
+        assert!(flat.is_clean(), "{zero:?}: {:?}", flat.diagnostics());
+        let mirrored = validate_effect(&ParticleEffect {
+            shape: negative.clone(),
+            ..Default::default()
+        });
+        assert!(!mirrored.has_errors(), "{negative:?}: {:?}", mirrored.diagnostics());
+        assert_eq!(paths(&mirrored, Severity::Warning), ["shape"], "{negative:?}");
+    }
+}
+
+#[test]
+fn non_finite_shape_numbers_are_errors() {
+    for shape in [
+        EmitterShapeDesc::Sphere { radius: f32::NAN },
+        EmitterShapeDesc::Hemisphere { radius: f32::INFINITY },
+        EmitterShapeDesc::Circle { radius: f32::NAN },
+        EmitterShapeDesc::Cone {
+            angle: f32::NAN,
+            radius: 1.0,
+        },
+        EmitterShapeDesc::Cone {
+            angle: 0.5,
+            radius: f32::NEG_INFINITY,
+        },
+        EmitterShapeDesc::Edge { length: f32::NAN },
+        EmitterShapeDesc::Box {
+            half_extents: Vec3::new(1.0, 1.0, f32::NAN),
+        },
+        EmitterShapeDesc::Rectangle {
+            half_extents: glam::Vec2::new(f32::INFINITY, 1.0),
+        },
+    ] {
+        let report = validate_effect(&ParticleEffect {
+            shape: shape.clone(),
+            ..Default::default()
+        });
+        assert_eq!(paths(&report, Severity::Error), ["shape"], "{shape:?}");
+    }
 }
 
 #[test]

@@ -324,3 +324,25 @@ collision_resolution = 0
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn directory_loader_rejects_a_heightmap_resolution_off_two_to_the_n_plus_one() {
+    let tmp = tempdir("bad_resolution");
+    for resolution in [64, 66] {
+        let dir = tmp.join(format!("Off{resolution}.acaciadata"));
+        fs::create_dir_all(&dir).unwrap();
+        let toml = FIXTURE_TOML.replace(
+            "heightmap_resolution = 65",
+            &format!("heightmap_resolution = {resolution}"),
+        );
+        fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
+
+        let err = TerrainDirectoryLoader::load_directory(&dir).expect_err("tiles could not share edges");
+        let AssetError::Deserialize(message) = err else {
+            panic!("expected deserialize error, got {err:?}");
+        };
+        assert!(message.contains("power of two plus one"), "unexpected error: {message}");
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
+}

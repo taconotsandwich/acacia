@@ -126,10 +126,10 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `systems::tests` needs
-  `runtime-render`, `systems::timing_tests` and `systems::lod_tests` need
-  `runtime`. `tests/fixtures/` holds golden descriptor encodings.
-- `benches/state_playback.rs`, `benches/lod_crowd.rs`: criterion benches.
+- `src/tests/` mirrors the modules; `systems::tests` needs `runtime-render`,
+  so `graph::eval::tests` also judges blend spaces; `systems::timing_tests`
+  and `systems::lod_tests` need `runtime`. `tests/fixtures/` holds golden
+  descriptor encodings; `benches/` holds its criterion benches.
 - Steps: `breadth.acacia-animation3d` (with `authoring`); the
   `animation.playback.*`, `animation.scheduling.*`, `animation.identity.*`
   and `animation.preview.*` steps in `.config/just/verify/animation.just`

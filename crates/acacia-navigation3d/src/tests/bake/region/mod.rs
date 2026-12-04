@@ -165,3 +165,35 @@ fn region_merge_drops_tiny_regions() {
     }
     assert_eq!(discarded, 2);
 }
+
+#[test]
+fn distance_field_counts_two_per_straight_step_and_three_per_diagonal_step() {
+    // A 9x9 floor with one hole in the middle. Spans next to the hole or
+    // the grid edge are the boundary, at distance 0.
+    let size = 9;
+    let mut walkable = vec![true; (size * size) as usize];
+    walkable[(4 * size + 4) as usize] = false;
+    let mut chf = synthetic_chf(size, size, &walkable);
+
+    compute_distance_field(&mut chf);
+
+    let cell = |span: &CompactSpan| (span.col as i32 % size, span.col as i32 / size);
+    let boundary: Vec<(i32, i32)> = chf
+        .spans
+        .iter()
+        .filter(|span| span.neighbors.contains(&NEIGHBOR_NONE))
+        .map(cell)
+        .collect();
+    for span in &chf.spans {
+        let (x, z) = cell(span);
+        let nearest = boundary
+            .iter()
+            .map(|&(bx, bz)| {
+                let (dx, dz) = ((x - bx).abs(), (z - bz).abs());
+                3 * dx.min(dz) + 2 * (dx.max(dz) - dx.min(dz))
+            })
+            .min()
+            .expect("the grid has a boundary");
+        assert_eq!(i32::from(span.dist), nearest, "span at ({x}, {z})");
+    }
+}
