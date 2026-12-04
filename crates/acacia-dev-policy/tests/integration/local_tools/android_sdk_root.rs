@@ -1,13 +1,13 @@
-//! The Android SDK root installs the pinned NDK under `ndk/<version>` and the
-//! platform under `platforms/<platform>` with the package.xml sdkmanager
-//! would write, beside the Android SDK License file the user accepted.
+//! The Android SDK root installs the pinned NDK under `ndk/<version>`, and
+//! the platform and build-tools where sdkmanager would with the package.xml
+//! it would write, beside the Android SDK License file the user accepted.
 
 use super::*;
 
 const PREBUILT: &str = "toolchains/llvm/prebuilt/linux-x86_64/bin";
 
 /// The version folder the fixture's pins name.
-const VERSION: &str = "android-1.2_ndk-1.0.0";
+const VERSION: &str = "android-1.2_build-tools-1.0.0_ndk-1.0.0";
 
 /// An NDK zip under `android-ndk-r1`, the top folder its name gives, whose
 /// `source.properties` names `revision` and whose `clang` links to the
@@ -45,6 +45,20 @@ pub(super) fn pack_platform(fixture: &Fixture, name: &str, level: &str) {
     fixture.pack(
         name,
         &[(properties.as_str(), contents.as_str()), (library.as_str(), "android")],
+        &[],
+    );
+}
+
+/// A build-tools zip under `android-1.0`, a top folder its revision does not
+/// give, whose `source.properties` names `revision`.
+pub(super) fn pack_build_tools(fixture: &Fixture, name: &str, revision: &str) {
+    let contents = format!("Pkg.Desc=Android SDK Build-Tools\nPkg.Revision={revision}\n");
+    fixture.pack(
+        name,
+        &[
+            ("android-1.0/source.properties", contents.as_str()),
+            ("android-1.0/aapt2", "aapt2"),
+        ],
         &[],
     );
 }
@@ -92,6 +106,9 @@ fn the_sdk_root_installs_its_packages_with_the_license() {
             "platforms/android-1.2/android.jar".to_owned(),
             "platforms/android-1.2/package.xml".to_owned(),
             "platforms/android-1.2/source.properties".to_owned(),
+            "build-tools/1.0.0/aapt2".to_owned(),
+            "build-tools/1.0.0/package.xml".to_owned(),
+            "build-tools/1.0.0/source.properties".to_owned(),
         ])
     );
     assert_eq!(
@@ -106,6 +123,15 @@ fn the_sdk_root_installs_its_packages_with_the_license() {
         )
     );
     assert_eq!(
+        fs::read_to_string(prefix.join("build-tools/1.0.0/package.xml")).unwrap(),
+        package_xml(
+            "build-tools;1.0.0",
+            "<type-details xsi:type=\"ns5:genericDetailsType\"/>",
+            "<major>1</major><minor>0</minor><micro>0</micro>",
+            "Android SDK Build-Tools 1.0.0",
+        )
+    );
+    assert_eq!(
         fs::read_to_string(prefix.join("licenses/android-sdk-license")).unwrap(),
         "\n24333f8a63b6825ea9c5514f83c2829b004d1fee"
     );
@@ -115,9 +141,11 @@ fn the_sdk_root_installs_its_packages_with_the_license() {
             "android-sdk-root {VERSION}\n{host}\n\
              android-ndk-r1-linux.zip SHA256={}\n\
              platform-1.2_r01.zip SHA256={}\n\
+             build-tools_r1_linux.zip SHA256={}\n\
              license=24333f8a63b6825ea9c5514f83c2829b004d1fee\n",
             fixture.digest("sha256", "android-ndk-r1-linux.zip"),
             fixture.digest("sha256", "platform-1.2_r01.zip"),
+            fixture.digest("sha256", "build-tools_r1_linux.zip"),
         )
     );
     assert_eq!(fs::read_dir(fixture.path("local/.staging")).unwrap().count(), 0);
@@ -176,6 +204,15 @@ fn a_platform_zip_of_another_api_level_is_refused_and_leaves_nothing_behind() {
     pack_platform(&fixture, "platform-1.2_r01.zip", "1.3");
     repin(&fixture, &pinned, "platform-1.2_r01.zip");
     assert_refused(&fixture, "platform-1.2_r01.zip is API level 1.3");
+}
+
+#[test]
+fn a_build_tools_zip_of_another_revision_is_refused_and_leaves_nothing_behind() {
+    let fixture = Fixture::new();
+    let pinned = fixture.digest("sha256", "build-tools_r1_linux.zip");
+    pack_build_tools(&fixture, "build-tools_r1_linux.zip", "1.0.1");
+    repin(&fixture, &pinned, "build-tools_r1_linux.zip");
+    assert_refused(&fixture, "build-tools_r1_linux.zip is build-tools 1.0.1");
 }
 
 #[test]
