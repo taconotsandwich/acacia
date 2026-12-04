@@ -181,10 +181,10 @@ pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Resul
         errors.push(format!("failed to stop standalone managed play sessions: {error}"));
     }
     #[cfg(feature = "acacia-http-server")]
-    if let Some(server) = _world.get_resource::<acacia_http_server::HttpServer>() {
-        if let Err(error) = server.stop() {
-            errors.push(format!("failed to stop managed play HTTP server: {error}"));
-        }
+    if let Some(server) = _world.get_resource::<acacia_http_server::HttpServer>()
+        && let Err(error) = server.stop()
+    {
+        errors.push(format!("failed to stop managed play HTTP server: {error}"));
     }
     if errors.is_empty() {
         Ok(())
