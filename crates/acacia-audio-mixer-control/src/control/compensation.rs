@@ -36,3 +36,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .map_or_else(Default::default, |meter| meter.read())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/compensation.rs"]
+mod tests;

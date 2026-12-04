@@ -95,3 +95,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .map(|send| (send.level, send.tap))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/routing.rs"]
+mod tests;

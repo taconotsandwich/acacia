@@ -167,3 +167,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.pending_impulses.retain(|(id, _), _| *id != bus.0);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/preset.rs"]
+mod tests;

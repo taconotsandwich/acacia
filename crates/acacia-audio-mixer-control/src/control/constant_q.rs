@@ -49,3 +49,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .is_some_and(|shared| shared.read_into(snapshot))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/constant_q.rs"]
+mod tests;

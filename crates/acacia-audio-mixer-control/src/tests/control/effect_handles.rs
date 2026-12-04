@@ -44,3 +44,85 @@ fn handles_do_not_survive_runtime_recreation_or_effect_replacement() {
     assert!(matches!(rx.try_recv(), Ok(AudioCommand::SetBusEffect { .. })));
     assert!(rx.try_recv().is_err());
 }
+
+#[test]
+fn bus_effect_latency_sums_the_slots_that_are_not_bypassed() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(8);
+    let fixture = MixerFixture::new(tx, &config);
+    let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
+    assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(0));
+    let limiter = DspEffectConfig::for_kind(DspEffectKind::Limiter).unwrap();
+    let first = mixer.add_effect(BusId(0), &limiter).unwrap();
+    let gain = mixer
+        .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
+        .unwrap();
+    let second = mixer.add_effect(BusId(0), &limiter).unwrap();
+    let lookahead = mixer.effect_latency_frames(first).unwrap();
+    assert!(lookahead > 0);
+    assert_eq!(mixer.effect_latency_frames(gain), Some(0));
+    assert_eq!(mixer.effect_latency_frames(second), Some(lookahead));
+    assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(2 * lookahead));
+    mixer.set_effect_bypass(first, true).unwrap();
+    assert_eq!(mixer.effect_latency_frames(first), Some(0));
+    assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(lookahead));
+    assert_eq!(mixer.bus_effect_latency_frames(BusId(99)), None);
+}
+
+#[test]
+fn effect_positions_follow_moves_and_forget_removed_effects() {
+    let config = AudioConfig::default();
+    let (tx, rx) = crossbeam_channel::bounded(8);
+    let fixture = MixerFixture::new(tx, &config);
+    let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
+    let gain = mixer
+        .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
+        .unwrap();
+    let pan = mixer.add_effect(BusId(0), &DspEffectConfig::Pan { pan: 0.0 }).unwrap();
+    assert_eq!(
+        (mixer.effect_position(gain), mixer.effect_position(pan)),
+        (Some(0), Some(1))
+    );
+    mixer.move_effect(pan, 0).unwrap();
+    assert_eq!(
+        (mixer.effect_position(gain), mixer.effect_position(pan)),
+        (Some(1), Some(0))
+    );
+    mixer.remove_effect(pan).unwrap();
+    assert_eq!(
+        (mixer.effect_position(gain), mixer.effect_position(pan)),
+        (Some(0), None)
+    );
+    assert_eq!(rx.try_iter().count(), 4);
+}
+
+#[test]
+fn resetting_costs_opens_a_new_window_for_every_bus_and_effect() {
+    let config = AudioConfig {
+        buses: vec![acacia_audio_mixer::config::BusConfig {
+            name: "Voice".into(),
+            effects: vec![DspEffectConfig::Gain { gain_db: 0.0 }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let (tx, rx) = crossbeam_channel::bounded(8);
+    let fixture = MixerFixture::new(tx, &config);
+    let mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
+    let voice = mixer.find_bus("Voice").unwrap();
+    let effect = mixer.effect_handle(voice, 0).unwrap();
+    let windows = |mixer: &AudioMixer<_>| {
+        let cost = |bus| mixer.bus(bus).unwrap().cost();
+        [
+            cost(BusId(0)).exclusive.window,
+            cost(BusId(0)).inclusive.window,
+            cost(voice).exclusive.window,
+            cost(voice).inclusive.window,
+            mixer.effect_cost(effect).unwrap().window,
+        ]
+    };
+    let before = windows(&mixer);
+    mixer.reset_costs();
+    assert_eq!(windows(&mixer), before.map(|window| window + 1));
+    assert!(rx.is_empty());
+}

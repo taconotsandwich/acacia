@@ -49,3 +49,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .and_then(|shared| shared.read())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/envelope.rs"]
+mod tests;

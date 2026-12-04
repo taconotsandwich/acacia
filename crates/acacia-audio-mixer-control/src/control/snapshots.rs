@@ -174,3 +174,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .set_intensity(name, owner, sample, self.sample_rate(), intensity, fade)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/snapshots.rs"]
+mod tests;

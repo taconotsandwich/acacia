@@ -61,3 +61,7 @@ impl<H: ControlHost> AudioMixer<H> {
 #[cfg(test)]
 #[path = "../tests/control/onset_memory.rs"]
 mod memory_tests;
+
+#[cfg(test)]
+#[path = "../tests/control/onset.rs"]
+mod tests;

@@ -224,3 +224,7 @@ impl<H: ControlHost> AutomationHost for AudioMixer<H> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/automation.rs"]
+mod tests;
