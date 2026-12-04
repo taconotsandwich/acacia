@@ -12,8 +12,7 @@ Package: `acacia-rendering`. Zone: runtime.
   macOS, `acacia-rhi-ash` on Linux and Windows) and `acacia-rhi-wgpu`
   everywhere else or by feature; ranks adapters and opens the `GpuDevice`.
 - Owns the object API renderers record with (`Buffer`, `Texture`,
-  `CommandEncoder`, `RenderPass`, ...), which becomes RHI `CommandPacket`s
-  at submission.
+  `CommandEncoder`, `RenderPass`, ...), submitted as RHI `CommandPacket`s.
 - Owns the shared GPU resources (stores, pools, `PipelineCache`, uploads,
   surfaces, readback) and, with `compute`, script-facing compute shaders.
 - Compiles no shaders: a `ShaderModuleDescriptor` carries a compiled
@@ -116,8 +115,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Features
 
-- `submit-validation` (default): turns on the backends' own
-  `submit-validation`.
+- `submit-validation` (default): enables the backends' `submit-validation`.
 - `compute`: the compute modules and `GpuComputePlugin`; turned on by
   `acacia-shader`, `acacia-runtime` and `acacia`.
 - `wgpu-alternative`: links `acacia-rhi-wgpu` beside the native backend so
@@ -133,7 +131,9 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/`, a module per source module; `src/tests/support/backend.rs`
-  opens a `GpuDevice` on a mock backend (`Fixture`, `Fixture::with_resources`).
+  opens a `GpuDevice` on a mock backend (`Fixture`, `Fixture::with_resources`,
+  `Fixture::with_formats` for an adapter reporting given texture formats).
+  `acacia-render` includes the same file for its device-free tests.
 - `tests/integration/main.rs` is the one integration binary, counting
   allocations with `ThreadCountingAllocator`; `benches/gpu_hot_paths.rs`.
 - Steps: `breadth.acacia-gpu` (needs a GPU adapter) skips the tests of each
