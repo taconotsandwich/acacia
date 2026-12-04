@@ -26,3 +26,46 @@ fn sprite_color_target_uses_hdr_format() {
         acacia_rhi::TextureFormat::Rgba16Float
     );
 }
+
+#[test]
+fn lazy_initialization_queries_the_sprite_target_only_during_rendering() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use acacia_ecs::FrameExecution;
+    use acacia_render::{RenderFeature, RenderGraph};
+
+    struct ObservedSpriteTarget(Arc<AtomicBool>);
+
+    impl RenderFeature for ObservedSpriteTarget {
+        fn id(&self) -> &'static str {
+            "acacia::sprites"
+        }
+
+        fn name(&self) -> &str {
+            "Observed sprite target"
+        }
+
+        fn produces(&self) -> Vec<PipelineSlot> {
+            self.0.store(true, Ordering::Relaxed);
+            vec![PipelineSlot::Color("hdr".to_owned())]
+        }
+
+        fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    }
+
+    let queried = Arc::new(AtomicBool::new(false));
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(ObservedSpriteTarget(Arc::clone(&queried))));
+    let mut app = App::new();
+    app.world.insert_resource(pipeline);
+    app.world.insert_resource(RenderTargetSettings::default());
+    register_lazy_init_system(&mut app);
+    queried.store(false, Ordering::Relaxed);
+
+    app.run_frame(FrameExecution::UpdateOnly);
+    assert!(!queried.load(Ordering::Relaxed));
+
+    app.run_frame(FrameExecution::RenderOnly);
+    assert!(queried.load(Ordering::Relaxed));
+    assert!(app.world.get_resource::<SpriteRenderResources>().is_none());
+}
