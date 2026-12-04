@@ -135,22 +135,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::source_layout::web_managed_dispatch_is_split_from_web_boot",
     ),
     (
-        "crates/acacia-script-fields/src/tests/field_map/aggregates.rs",
-        "field_map::tests::field_map_module_is_split",
-    ),
-    (
-        "crates/acacia-scripting-ffi/src/tests/domain_commands/source_tests/mod.rs",
-        "domain_commands::source_tests::domain_command_dispatch_is_split_from_queue_api",
-    ),
-    (
-        "crates/acacia-scripting-ffi/src/tests/plugin/mod.rs",
-        "plugin::tests::plugin_schedule_wiring_is_split_from_resource_registration",
-    ),
-    (
-        "crates/acacia-scripting-ffi/src/tests/systems/reentry.rs",
-        "systems::tests::reentry::sequential_dispatch_is_split_from_systems_root",
-    ),
-    (
         "crates/acacia-shader/src/tests/graph_compiler/mod.rs",
         "graph_compiler::tests::emits_naga_valid_unlit_and_pbr_outputs",
     ),

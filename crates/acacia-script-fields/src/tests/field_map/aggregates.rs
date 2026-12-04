@@ -1,20 +1,3 @@
-/// Source-shape guard: the monolith must remain split into focused submodules
-/// and the parent must stay a thin re-export entrypoint, not host the logic.
-#[test]
-fn field_map_module_is_split() {
-    let parent = include_str!("../../field_map/reflection.rs");
-    assert!(parent.contains("mod types;"));
-    assert!(parent.contains("mod container;"));
-    assert!(parent.contains("mod fixed_blob;"));
-    assert!(parent.contains("mod dynamic_field;"));
-    assert!(parent.contains("mod array_element;"));
-    assert!(parent.contains("mod cursor;"));
-    assert!(parent.contains("mod resource;"));
-    assert!(!parent.contains("pub fn parse_field_map"));
-    assert!(!parent.contains("pub fn blob_to_value_table"));
-    assert!(!parent.contains("struct FieldMapResource"));
-}
-
 fn aggregate_layout() -> Vec<AggregateLeaf> {
     vec![
         AggregateLeaf {
