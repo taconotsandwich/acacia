@@ -42,9 +42,12 @@ fn a_tool_mesh_draws_in_the_world_view() {
     );
 }
 
+/// One queued triangle: its three world-space corners and its linear tint.
+type CapturedTriangle = ([f32; 3], [f32; 3], [f32; 3], [f32; 4]);
+
 /// The depth-tested triangles queued in each frame, in frame order.
 #[derive(Default)]
-struct CapturedToolTriangles(Vec<Vec<([f32; 3], [f32; 3], [f32; 3], [f32; 4])>>);
+struct CapturedToolTriangles(Vec<Vec<CapturedTriangle>>);
 
 impl Resource for CapturedToolTriangles {}
 

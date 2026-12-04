@@ -70,7 +70,7 @@ fn a_no_post_scene_view_draws_world_debug_overlays() {
     renderer
         .app
         .add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "Test2DOverlay", |world| {
-            let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
+            let gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
             let mut overlay = gizmos.with_depth_mode(acacia_gizmos::GizmoDepthMode::Overlay);
             overlay.triangle(
                 glam::Vec2::new(-0.2, -0.2),
