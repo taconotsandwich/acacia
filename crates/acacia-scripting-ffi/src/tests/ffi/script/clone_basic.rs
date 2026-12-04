@@ -360,3 +360,48 @@ fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
         Some(other_payload.as_slice())
     );
 }
+
+#[test]
+fn clone_reshell_replaces_pending_fields_authored_under_the_type_id_name() {
+    // A pending entry keyed by a name that hashes to the script's type id is that
+    // script, even when the type now goes by another name and no field map knows
+    // the id. The reshell must replace it, or the clone stages one script twice.
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(ManagedScriptStore::new());
+    PendingScriptFields::register(&mut world);
+    let authored_name = "Legacy.Script";
+    let script_type_id = ScriptTypeId(xxhash_rust::xxh64::xxh64(authored_name.as_bytes(), 0));
+    let mut types = ScriptTypeMap::new();
+    types.register(
+        script_type_id,
+        "Game.Renamed".to_string(),
+        TEST_LAYOUT_FINGERPRINT,
+        CallbackMask::NONE,
+    );
+    world.insert_resource(types);
+    let source = world.spawn();
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            source,
+            script_type_id,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(0xbeef), FfiEntity::from(source).0, CallbackMask::NONE),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    acacia_scripting_core::managed_component::attach(&mut world, source, script_type_id, true);
+    let mut pending = PendingScriptFields::default();
+    pending.insert_materialized(authored_name.to_string(), vec![1, 2]);
+    world.add_component(source, pending);
+
+    let clone = world.clone_entity_recursive(source, None).expect("clone succeeds");
+
+    let clone_pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("clone staged for reattach");
+    let staged: Vec<&str> = clone_pending.scripts.keys().map(String::as_str).collect();
+    assert_eq!(staged, ["Game.Renamed"]);
+}
