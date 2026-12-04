@@ -233,6 +233,17 @@ mod with_the_asset_stack {
         assert_eq!(handle.text().unwrap(), "hello");
     }
 
+    #[test]
+    fn an_unavailable_host_seam_overrides_the_local_asset_stack() {
+        let mut fixture = fixture();
+        let seams = ScriptSeams::default().with_assets(AssetSeam::unavailable());
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        assert!(matches!(ctx.load_asset::<Text>(TEXT_KEY), Err(AssetError::Unavailable)));
+        assert!(matches!(ctx.asset_path(fixture.text), Err(AssetError::Unavailable)));
+        assert_eq!(tabled(fixture.text), 0);
+    }
+
     /// An unknown key is a refusal a script can branch on, not a handle that
     /// stands for nothing.
     #[test]

@@ -297,3 +297,46 @@ fn settings_page_declares_the_type_under_its_path_with_scope_and_keywords() {
 fn the_attributes_declare_nothing_else() {
     assert_eq!(EDITOR_DECLARATIONS.len(), 24);
 }
+
+#[test]
+fn field_drawer_identity_matches_the_stable_hash_of_the_canonical_key() {
+    use acacia_script_rs::__private::field_drawer_identity;
+
+    for name in ["game::Range", "script://Rust/game::Range"] {
+        assert_eq!(field_drawer_identity(name), 0x55d01129801aa3101386f3e001e6ad50);
+    }
+    assert_eq!(field_drawer_identity("A"), 0xd228cb694f1a8caf78912b704e4a6204);
+    assert_eq!(field_drawer_identity("I"), 0xd228cb69471a8caf78912b704e4a582c);
+}
+
+#[test]
+fn gizmo_target_preserves_nonuniform_and_mirrored_scale() {
+    use acacia_script_rs::editor::GizmoInput;
+
+    let fields = acacia_script_rs::__private::AuthoredScriptFields::default();
+    let target = GizmoTarget::<super::Full>::from_input(GizmoInput {
+        node: "scaled-node",
+        position: [0.0; 3],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale: [2.0, -3.0, 0.5],
+        fields: &fields,
+    });
+    assert_eq!(target.scale(), [2.0, -3.0, 0.5]);
+}
+
+#[test]
+fn declaration_documents_sort_command_identities_independently_of_link_order() {
+    use acacia_script_manifest::editor::DeclarationLevel;
+    use acacia_script_rs::editor::document::declarations_from;
+
+    let entries = [command("z.last", "Last", "Tools"), command("a.first", "First", "Tools")];
+    let document = declarations_from(&entries, DeclarationLevel::Project);
+    assert_eq!(
+        document
+            .commands
+            .iter()
+            .map(|command| command.id.as_str())
+            .collect::<Vec<_>>(),
+        ["a.first", "z.last"]
+    );
+}

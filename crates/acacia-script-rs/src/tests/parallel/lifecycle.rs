@@ -225,6 +225,9 @@ impl Update for DeclToggle {
         self.updates += 1;
         self.trace.push(EV_UPDATE);
         if self.updates == 1 {
+            self.reads.push(cx.is_script_enabled());
+            cx.set_script_enabled(true);
+            self.reads.push(cx.is_script_enabled());
             cx.set_script_enabled(false);
             self.reads.push(cx.is_script_enabled());
         }
@@ -265,7 +268,7 @@ fn a_declared_scripts_own_toggle_fires_on_disable_at_the_flush_barrier() {
     );
     assert_eq!(
         { script::<DeclToggle>(&world, e, cid) }.reads,
-        vec![false],
+        vec![true, true, false],
         "the buffered toggle already reads back inside the callback"
     );
 

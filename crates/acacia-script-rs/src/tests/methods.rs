@@ -156,3 +156,17 @@ fn registry_rejects_malformed_method_tables() {
     record.invoke_method = None;
     assert!(NativeScriptRegistry::new().register_records(&[record], None).is_err());
 }
+
+#[test]
+fn registry_accepts_the_method_limit_and_rejects_one_more() {
+    let methods: Vec<&'static str> = (0..4097)
+        .map(|index| &*Box::leak(format!("method{index:04}").into_boxed_str()))
+        .collect();
+    let methods: &'static [&'static str] = Box::leak(methods.into_boxed_slice());
+    for (count, accepted) in [(4096, true), (4097, false)] {
+        let mut record = lever_record();
+        record.methods = &methods[..count];
+        let result = NativeScriptRegistry::new().register_records(&[record], None);
+        assert_eq!(result.is_ok(), accepted, "{count} methods: {result:?}");
+    }
+}

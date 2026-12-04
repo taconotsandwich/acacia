@@ -56,3 +56,23 @@ fn owner_removal_cancels_and_replacement_gets_a_new_attachment() {
     assert_eq!(next.status(), BehaviorStatus::Completed);
     assert_eq!(handle.status(), BehaviorStatus::Cancelled);
 }
+
+#[test]
+fn despawning_an_owner_cancels_a_task_already_taken_for_execution() {
+    let mut f = Fixture::new(true, false);
+    let handle = f.start(0, Mode::Complete);
+    let tasks = f.world.get_component::<Behaviors>(f.entities[0]).unwrap().prepare(
+        WorldAccess::from_shared(&f.world),
+        f.entities[0],
+        crate::behavior::pump::BehaviorTick::default(),
+        0.25,
+    );
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(handle.status(), BehaviorStatus::Running);
+    assert!(f.world.get_component::<Behaviors>(f.entities[0]).unwrap().is_empty());
+
+    f.world.despawn(f.entities[0]);
+
+    assert_eq!(handle.status(), BehaviorStatus::Cancelled);
+    drop(tasks);
+}
