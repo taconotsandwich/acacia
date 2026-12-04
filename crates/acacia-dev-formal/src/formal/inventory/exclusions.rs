@@ -162,6 +162,18 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-engine-identity build script captures source or supplied engine provenance into compile-time environment values; it has no independent target selector and is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-environment",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-environment build script mirrors the workspace shaders tree into OUT_DIR as ",
+            "minified WGSL that its sky and cloud shader registry embeds; it has no independent ",
+            "Cargo target selector and only this implementation target is excluded from ",
+            "target-level correctness mapping.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-graph-editor",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -309,6 +321,30 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-timeline-editor build script exports acacia_* native symbols from Linux test executables and has no independent Cargo target selector; only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
+        package: "acacia-ui-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-ui-editor build script compiles the acacia-ui live debugger HTML into ",
+            "embedded OUT_DIR assets when shell is enabled; it has no independent Cargo target ",
+            "selector and only this implementation target is excluded from target-level ",
+            "correctness mapping.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-ui-input",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-ui-input build script generates the text, email, url, number, decimal and ",
+            "phone on-screen keyboard layouts and compiles them into embedded OUT_DIR .uic ",
+            "documents; it has no independent Cargo target selector and only this ",
+            "implementation target is excluded from target-level correctness mapping.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-ui-paint",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -321,6 +357,18 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-vfx build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-water",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-water build script mirrors the workspace shaders tree into OUT_DIR as ",
+            "minified WGSL that its water shader registry embeds; it has no independent ",
+            "Cargo target selector and only this implementation target is excluded from ",
+            "target-level correctness mapping.",
+        ),
     },
     ExclusionRow {
         package: "acacia-xatlas",
