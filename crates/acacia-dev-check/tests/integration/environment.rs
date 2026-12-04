@@ -1,7 +1,7 @@
+use crate::executable::write_executable;
 use serde_json::Value;
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, Output},
 };
@@ -18,8 +18,7 @@ fn fixture() -> (tempfile::TempDir, PathBuf) {
         ("just", format!("just {}", acacia_dev_support::dev_tools::PINS.just)),
     ] {
         let path = bin.path().join(name);
-        fs::write(&path, format!("#!/bin/sh\nprintf '%s\\n' '{version}'\n")).unwrap();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        write_executable(&path, &format!("#!/bin/sh\nprintf '%s\\n' '{version}'\n"));
     }
     (bin, root)
 }

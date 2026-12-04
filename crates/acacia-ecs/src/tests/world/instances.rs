@@ -92,6 +92,25 @@ fn add_instance_by_id_rejects_a_typed_id() {
 }
 
 #[test]
+fn add_instance_by_id_returns_the_index_that_reads_the_added_instance() {
+    let mut world = World::new();
+    let id = ComponentTypeId::next_dynamic();
+    world
+        .component_registry_mut()
+        .register_by_id(id, core::alloc::Layout::new::<u32>(), None, None, "Charge");
+    let entity = world.spawn();
+
+    for value in [10u32, 20, 30] {
+        let index = world
+            .add_instance_by_id(entity, id, &value.to_ne_bytes())
+            .expect("byte-accessible instance");
+        let bytes = world.get_instance_by_id(entity, id, index).expect("added instance");
+        assert_eq!(u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row")), value);
+    }
+    assert_eq!(world.get_instance_count_by_id(entity, id), 3);
+}
+
+#[test]
 fn remove_extra_instance() {
     let mut world = world_with_collider();
     let e = world.spawn();

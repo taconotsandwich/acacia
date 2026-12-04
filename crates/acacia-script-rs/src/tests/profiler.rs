@@ -1,15 +1,25 @@
 use super::*;
 
 #[cfg(feature = "profiler")]
-struct EnabledGuard(bool);
+static ENABLED_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(feature = "profiler")]
+struct EnabledGuard {
+    previous: bool,
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
 
 #[cfg(feature = "profiler")]
 impl EnabledGuard {
     fn enable() -> Self {
+        let lock = ENABLED_LOCK.lock().unwrap();
         let prev = acacia_profiler::scope::is_enabled();
         acacia_profiler::scope::reset_thread_state();
         acacia_profiler::scope::set_enabled(true);
-        Self(prev)
+        Self {
+            previous: prev,
+            _lock: lock,
+        }
     }
 }
 
@@ -17,7 +27,7 @@ impl EnabledGuard {
 impl Drop for EnabledGuard {
     fn drop(&mut self) {
         acacia_profiler::scope::reset_thread_state();
-        acacia_profiler::scope::set_enabled(self.0);
+        acacia_profiler::scope::set_enabled(self.previous);
     }
 }
 
@@ -55,4 +65,19 @@ fn profiler_records_when_feature_enabled() {
             .iter()
             .any(|g| g.name == "script_rs_gauge" && g.value == 3.5)
     );
+}
+
+#[cfg(feature = "profiler")]
+#[test]
+fn gauge_records_locally_without_a_host_profiler() {
+    let _guard = EnabledGuard::enable();
+    #[cfg(feature = "plugin")]
+    assert!(!acacia_dylib::profiler::is_connected());
+
+    Profiler::gauge("script_rs_local_gauge", -7.25);
+
+    let samples = acacia_profiler::scope::take_thread_samples();
+    assert_eq!(samples.gauges.len(), 1);
+    assert_eq!(samples.gauges[0].name, "script_rs_local_gauge");
+    assert_eq!(samples.gauges[0].value, -7.25);
 }

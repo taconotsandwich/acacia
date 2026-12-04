@@ -40,7 +40,9 @@ mod epoch;
 mod instances;
 mod lifecycle;
 mod observers;
+mod removal;
 mod requirements;
 mod reserve;
 #[cfg(feature = "std")]
 mod resource_scope;
+mod transform_motion;

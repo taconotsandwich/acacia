@@ -1,11 +1,12 @@
+use crate::executable::write_executable;
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::Path,
     process::{Command, Output},
 };
 
 mod gate;
+mod host_files;
 mod ledger;
 mod memory;
 mod outcomes;
@@ -100,9 +101,9 @@ fn fake_cargo_run(root: &Path, args: &[&str]) -> Output {
 fn fake_cargo_run_with_plan(root: &Path, args: &[&str], plan: &str, baseline_status: i32) -> Output {
     let bin = root.join("tools");
     fs::create_dir(&bin).unwrap();
-    fs::write(bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n").unwrap();
-    fs::write(
-        bin.join("cargo"),
+    write_executable(&bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n");
+    write_executable(
+        &bin.join("cargo"),
         r#"#!/bin/sh
 case "$1" in
 metadata|check|test) exec "$REAL_CARGO" "$@" --offline ;;
@@ -112,7 +113,11 @@ esac
 for arg in "$@"; do
     if [ "$arg" = --list ]; then
         printf '%s\n' "$@" > "$MUTATION_CALLER/list-args"
-        exec /bin/cat "$MUTATION_CALLER/listed.json"
+        if [ -f "$MUTATION_CALLER/listed.json" ]; then
+            exec /bin/cat "$MUTATION_CALLER/listed.json"
+        fi
+        printf '[]\n'
+        exit 0
     fi
 done
 printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
@@ -143,10 +148,9 @@ if [ -f "$MUTATION_CALLER/outcomes.json" ]; then
 fi
 exit 7
 "#,
-    )
-    .unwrap();
-    fs::write(
-        bin.join("just"),
+    );
+    write_executable(
+        &bin.join("just"),
         r#"#!/bin/sh
 case "$1" in
 plan)
@@ -164,10 +168,9 @@ check)
 *) exit 90 ;;
 esac
 "#,
-    )
-    .unwrap();
-    fs::write(
-        bin.join("systemd-run"),
+    );
+    write_executable(
+        &bin.join("systemd-run"),
         r#"#!/bin/sh
 printf '%s\n' "$@" > "$MUTATION_CALLER/scope-args"
 if [ -f "$MUTATION_CALLER/no-scope" ]; then
@@ -175,11 +178,7 @@ if [ -f "$MUTATION_CALLER/no-scope" ]; then
     exit 1
 fi
 "#,
-    )
-    .unwrap();
-    for name in ["cargo", "cargo-mutants", "just", "systemd-run"] {
-        fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    );
     let mut paths = vec![bin];
     paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
     Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))

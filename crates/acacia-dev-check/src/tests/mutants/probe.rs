@@ -19,7 +19,6 @@ fn a_probe_goes_where_each_function_item_starts_and_probes_share_a_place() {
 fn a_probe_refuses_a_place_where_no_function_starts() {
     let source = "/// Kept.\npub fn kept() {}\nfnord();\n";
     for (probe, fault) in [
-        ((1, 1, 0), "1:1 does not start a function: `/// Kept.`"),
         ((2, 2, 0), "2:2 does not start a function: `ub fn kept() {}`"),
         ((3, 1, 0), "3:1 does not start a function: `fnord();`"),
         ((2, 40, 0), "2:40 is past the end of its line"),
@@ -146,13 +145,86 @@ fn any_failure_but_a_probe_fails_the_probe_build() {
         fs::read_to_string(temporary.path().join("src/lib.rs")).unwrap(),
         LIBRARY
     );
+}
 
-    let outside = Missed {
+#[test]
+fn probes_follow_attributes_and_comments_before_qualified_function_items() {
+    for attributes in [
+        "#[allow(clippy::too_many_arguments)]\n",
+        "#[doc(hidden)] ",
+        "#[cfg_attr(\n    any(), allow(clippy::all, reason = \"[quoted]\\\" ]\")\n)]\n",
+        "#[custom([nested([1, 2])], r##\"raw ] \" text\"##)]\n",
+        "/// Line doc.\n/** Block doc [ ]. */\n#[inline]\n// Between.\n/* outer /* nested */ */\n#[doc(hidden)]\n",
+    ] {
+        for header in [
+            "fn f() {}",
+            "pub(crate) const unsafe fn f() {}",
+            "pub(in crate::module) async unsafe extern \"C\" fn f() {}",
+            "default fn f<T: Fn()>(arg: T) {}",
+            "pub safe extern \"C\" fn f() {}",
+        ] {
+            let source = format!("{attributes}{header}\n");
+            assert_eq!(
+                place(&source, &[(1, 1, 0)]).unwrap(),
+                format!("{attributes}#[acacia_mutation_probe_0] {header}\n")
+            );
+        }
+    }
+}
+
+#[test]
+fn attributes_do_not_make_non_function_items_probeable() {
+    for source in [
+        "#[inline]\npub struct S;",
+        "#[doc(hidden)]\nconst VALUE: u32 = 1;",
+        "#[doc = \"unterminated]\nfn f() {}",
+        "/* unterminated fn f() {}",
+        "//! Inner doc\nfn f() {}",
+        "#[inline]\nunsafe impl S { fn f() {} }",
+    ] {
+        assert!(
+            place(source, &[(1, 1, 0)])
+                .unwrap_err()
+                .starts_with("1:1 does not start a function:")
+        );
+    }
+}
+
+#[test]
+fn attribute_led_functions_are_classified_and_restored() {
+    let source = "#[inline]\n/// Kept.\n#[allow(dead_code)]\npub(crate) const unsafe fn kept() {}\n\n\
+                  #[cfg(any())]\n/** Gone. */\n#[doc(\n    hidden\n)]\nfn gone() {}\n";
+    let (temporary, template) = fixture(&[("src/lib.rs", source)]);
+    assert_eq!(
+        probed(&template, &[missed("kept", 1), missed("gone", 6)]).unwrap(),
+        ["gone"]
+    );
+    assert_eq!(fs::read_to_string(temporary.path().join("src/lib.rs")).unwrap(), source);
+}
+
+#[test]
+fn a_miss_without_a_function_stays_counted_with_or_without_other_probes() {
+    let (_temporary, template) = fixture(&[("src/lib.rs", LIBRARY)]);
+    let without_function = || Missed {
         function: None,
+        file: "no-probe-needed.rs".to_string(),
         ..missed("const", 1)
     };
+    assert!(probed(&template, &[without_function()]).unwrap().is_empty());
     assert_eq!(
-        probed(&template, &[outside]).unwrap_err(),
-        "cargo-mutants names no function for const, so no probe can tell whether it compiles"
+        probed(
+            &template,
+            &[
+                without_function(),
+                missed("gone", 5),
+                missed("kept", 1),
+                without_function(),
+            ]
+        )
+        .unwrap(),
+        ["gone"]
     );
+    // With no functions there is no probe build, even if a check would fail.
+    let (_temporary, template) = fixture(&[("src/lib.rs", "compile_error!(\"no check needed\");")]);
+    assert!(probed(&template, &[without_function()]).unwrap().is_empty());
 }

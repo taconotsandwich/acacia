@@ -6,7 +6,7 @@ fn ledgered_run(counts: [u64; 4], summary: &str, status: u8) -> (tempfile::TempD
     let root = repository();
     fs::write(
         root.path().join("listed.json"),
-        format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}"}}]"#),
+        format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}","file":"source file.rs"}}]"#),
     )
     .unwrap();
     fs::write(
@@ -89,7 +89,7 @@ fn a_stale_or_malformed_ledger_stops_the_run_before_its_baseline() {
     let root = repository();
     fs::write(
         root.path().join("listed.json"),
-        format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}"}}]"#),
+        format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}","file":"source file.rs"}}]"#),
     )
     .unwrap();
     let moved = ORIGINAL.replace(":1:", ":2:");

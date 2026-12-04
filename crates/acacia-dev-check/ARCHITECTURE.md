@@ -1,8 +1,7 @@
 # acacia-dev-check
 
-The repository gate binary: source ratchets, tool pin checks, the
-disposable source copy that feature coverage and mutation testing run
-in, the no-std host probes, and the `--profile` run recorder.
+The repository gate binary: source ratchets, tool pins, disposable copies
+for feature coverage and mutations, no-std probes and `--profile` records.
 
 Package: none. Zone: dev.
 
@@ -11,9 +10,8 @@ Package: none. Zone: dev.
 - Owns the checks `just check complexity`, `just check toolchain` and
   `just check external-texture` run, the environment check the step
   runner makes before it starts steps, and `just prove mutants`.
-- Owns `SourceSnapshot`, the per-lane copy of the git-visible sources in
-  which every feature-coverage row and every mutation run builds, so
-  neither touches the caller's sources or their ordinary builds.
+- Owns `SourceSnapshot`: git-visible sources copied per lane for feature
+  coverage and mutations, isolated from callers' sources and builds.
 - Builds and measures the `sample-nostd-minimal` template for the
   desktop and bare no-std hosts.
 - Links no engine crate; the engine is reached only through `cargo`,
@@ -92,16 +90,13 @@ Package: none. Zone: dev.
    its `mutants-samples.tsv` row. Any scope passes only when its tests catch
    every counted mutant; a timed-out one counts as caught, since a hung test
    fails its suite. The report decides, not cargo-mutants' status.
-9. A mutant no host test can catch leaves the score only through a
-   user-approved `.config/mutants-uncounted.tsv` entry: exact name,
-   category (`equivalent`, `production`, `device`) and why. Entries run
-   like any mutant: missed, not counted; caught or timed out, the run fails
-   naming it stale. A malformed entry, one for no workspace package, or one
-   naming none of its package's mutants fails first. No `#[mutants::skip]`.
-10. Results are the run's own: each run moves the last `mutants.out`
-    aside first, since cargo-mutants writes no report when it finds
-    nothing to test. A `diff` whose changed lines hold no mutant passes;
-    a `package` with none, or a `sweep` where none has one, fails as inert.
+9. Only user-approved `.config/mutants-uncounted.tsv` entries leave the
+   score: exact name, category (`equivalent`, `production`, `device`) and
+   why. Entries run normally: missed is uncounted; caught or timeout fails
+   as stale. Malformed entries, unknown packages or absent mutants fail
+   before the run. No `#[mutants::skip]`.
+10. Each run moves `mutants.out` aside: cargo-mutants writes no report
+    for empty scopes. Empty diffs pass; an empty package or sweep fails.
 11. A package is judged by its breadth steps or, having none anywhere,
     by every libtest step whose group is exactly `<package>[...]`, bare or
     with its own target folder or `CARGO_INCREMENTAL=0`. It is mutated as
@@ -109,14 +104,19 @@ Package: none. Zone: dev.
     with `--no-default-features` and every feature a step turns on, as
     `<package>/<feature>`; cargo refuses a feature of a package a command
     does not select, so `diff` and `sweep` run each package on its own.
-12. A Linux run never tests unbounded: each test process runs in a
+12. Host exclusions compare canonical source identities, including the
+    paths `cargo mutants --list --json` names, and exclude original spellings
+    so `#[path]` aliases with `..` cannot escape or hide compiled files.
+13. A Linux run never tests unbounded: each test process runs in a
     systemd user scope (`MemoryMax=8G`, no swap), a cargo runner given
     only to `cargo test`, not a `CARGO_*` variable sccache would hash; or,
     with no scope, in a cgroup with a finite `memory.max`, or not at all.
-13. A missed mutant whose function the run's build never compiles is not
-    counted: one `cargo check` as the tests build puts an unknown attribute
-    on each such function, which rustc reports only on items their `#[cfg]`
-    keeps. Any other error, or an undecidable probe, fails the run.
+14. A missed function is uncounted only when the probe build never
+    compiles it. One `cargo check` puts unknown attributes after its outer
+    attributes and doc comments, preserving `#[cfg]`. Positions must parse
+    as function headers, with visibility and qualifiers. Missing function
+    spans stay counted and are printed; other errors or undecidable probes
+    fail the run.
 
 ## Dependencies
 

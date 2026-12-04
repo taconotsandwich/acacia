@@ -80,3 +80,31 @@ fn bundle_spawn() {
     );
     assert_eq!(world.get::<Health>(entity).as_deref(), Some(&Health { hp: 50 }));
 }
+
+#[test]
+fn remove_parent_is_deferred_and_preserves_siblings() {
+    use crate::hierarchy::{Children, Parent};
+
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.register_component::<crate::Disabled>("Disabled");
+    let parent = world.spawn();
+    let child = world.spawn();
+    let sibling = world.spawn();
+    world.set_parent(child, parent);
+    world.set_parent(sibling, parent);
+    world.set_active(parent, false);
+
+    let mut queue = CommandQueue::new();
+    Commands::new(&mut queue, WorldAccess::from_world(&mut world)).remove_parent(child);
+    assert_eq!(world.get::<Parent>(child).unwrap().0, parent);
+    assert!(!world.is_active_in_hierarchy(child));
+
+    assert!(queue.apply(&mut world));
+    assert!(world.get::<Parent>(child).is_none());
+    assert!(world.is_active_in_hierarchy(child));
+    assert_eq!(world.get::<Parent>(sibling).unwrap().0, parent);
+    assert!(!world.is_active_in_hierarchy(sibling));
+    assert_eq!(world.get::<Children>(parent).unwrap().0.as_slice(), &[sibling]);
+}

@@ -4,3 +4,13 @@
 # mutant .config/mutants-uncounted.tsv does not leave uncounted.
 # package<TAB>shards, sorted by package. A row for a package the workspace
 # does not have fails the run.
+acacia-ecs	57
+acacia-file-lock	1
+acacia-gpu-test-support	1
+acacia-import-core	3
+acacia-input	69
+acacia-process-supervisor	8
+acacia-script-fields	7
+acacia-script-rs	36
+acacia-shader-aot	15
+acacia-zone	29

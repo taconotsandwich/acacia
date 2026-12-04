@@ -149,6 +149,15 @@ fn world_structural_allocation_read_write_conflict() {
 }
 
 #[test]
+fn world_structural_allocation_read_is_reported_once_declared() {
+    let mut access = Access::new();
+    assert!(!access.reads_world_structural_allocation());
+    access.add_world_structural_allocation_read();
+    assert!(access.reads_world_structural_allocation());
+    assert!(!access.writes_world_structural_allocation());
+}
+
+#[test]
 fn logical_access_conflicts_only_with_matching_keys() {
     let key = LogicalAccessKey::new(7, 42);
     let other = LogicalAccessKey::new(7, 43);
@@ -223,4 +232,24 @@ fn access_set_snapshot() {
         assert_json_snapshot!("access_b_writes", writes_b);
         assert_json_snapshot!("access_a_b_conflicts", a.conflicts_with(&b));
     });
+}
+
+#[test]
+fn allocator_access_does_not_conflict_with_unrelated_access() {
+    let mut allocator_reader = Access::new();
+    allocator_reader.add_entity_allocator_read();
+    let mut allocator_writer = Access::new();
+    allocator_writer.add_entity_allocator_write();
+    let mut structural_writer = Access::new();
+    structural_writer.add_world_structural_allocation_write();
+    let mut component_writer = Access::new();
+    component_writer.add_component_write(comp_id(17));
+
+    for allocator in [&allocator_reader, &allocator_writer] {
+        for unrelated in [&Access::new(), &structural_writer, &component_writer] {
+            assert!(!allocator.conflicts_with(unrelated));
+            assert!(!unrelated.conflicts_with(allocator));
+        }
+    }
+    assert!(!allocator_reader.conflicts_with(&allocator_reader));
 }

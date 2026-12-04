@@ -92,3 +92,38 @@ fn former_script_names_resolve_merge_once_and_leave_with_their_script() {
     assert!(merged.remove_script("game::Walker"));
     assert_eq!(merged.current_script_name("game::Mover"), None);
 }
+
+#[test]
+fn former_keys_use_declared_precedence_and_remove_every_alias() {
+    use acacia_binary::{Table, Value};
+
+    let mut registry = ScriptReferenceFieldRegistry::new();
+    registry.register_former_keys(
+        "game::Mover",
+        vec![("speed".to_owned(), vec!["velocity".to_owned(), "rate".to_owned()])],
+    );
+    for (current, expected) in [(None, 2), (Some(1), 1)] {
+        let mut table = Table::from_iter([
+            ("velocity".to_owned(), Value::Integer(2)),
+            ("rate".to_owned(), Value::Integer(3)),
+            ("other".to_owned(), Value::Integer(4)),
+        ]);
+        if let Some(value) = current {
+            table.insert("speed".to_owned(), Value::Integer(value));
+        }
+        let original = table.clone();
+        registry.rename_former_keys("game::Unregistered", &mut table);
+        assert_eq!(table, original);
+        registry.rename_former_keys("game::Mover", &mut table);
+        assert_eq!(
+            table,
+            Table::from_iter([
+                ("speed".to_owned(), Value::Integer(expected)),
+                ("other".to_owned(), Value::Integer(4)),
+            ])
+        );
+        let renamed = table.clone();
+        registry.rename_former_keys("game::Mover", &mut table);
+        assert_eq!(table, renamed);
+    }
+}

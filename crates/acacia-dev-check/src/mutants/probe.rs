@@ -14,6 +14,8 @@ use std::{
 
 use cargo_metadata::{Message, Package, PackageId, Target, diagnostic::DiagnosticLevel};
 
+use syn::parse::Parser;
+
 use super::host_files;
 
 const PROBE: &str = "acacia_mutation_probe_";
@@ -25,7 +27,7 @@ pub(super) struct Missed {
     /// The mutated file, from the root of the tree cargo-mutants ran in.
     pub(super) file: String,
     /// The line and column, both from 1, where cargo-mutants says the
-    /// mutated function's item starts, after its attributes.
+    /// mutated function's item starts, possibly at its outer attributes.
     pub(super) function: Option<(usize, usize)>,
 }
 
@@ -47,16 +49,17 @@ pub(super) fn not_compiled(build: &Build<'_>, missed: &[Missed]) -> Result<Vec<S
     let root = build.template.get_current_dir().expect("snapshot working directory");
     let mut by_file: BTreeMap<&str, Vec<(usize, usize, usize)>> = BTreeMap::new();
     for (id, mutant) in missed.iter().enumerate() {
-        let (line, column) = mutant.function.ok_or_else(|| {
-            format!(
-                "cargo-mutants names no function for {}, so no probe can tell whether it compiles",
-                mutant.name
-            )
-        })?;
+        let Some((line, column)) = mutant.function else {
+            println!("==> No function to probe, counted: {}", mutant.name);
+            continue;
+        };
         by_file
             .entry(mutant.file.as_str())
             .or_default()
             .push((line, column, id));
+    }
+    if by_file.is_empty() {
+        return Ok(Vec::new());
     }
     let mut originals = Vec::new();
     let checked = place_all(root, &by_file, &mut originals).and_then(|()| check(build));
@@ -73,38 +76,107 @@ pub(super) fn place(source: &str, probes: &[(usize, usize, usize)]) -> Result<St
     for &(line, column, id) in probes {
         places.entry((line, column)).or_default().insert(id);
     }
-    let mut lines: Vec<String> = source.split_inclusive('\n').map(str::to_string).collect();
-    // From the end, so each insertion leaves the places before it as they were.
-    for ((line_number, column), ids) in places.into_iter().rev() {
+    let mut insertions: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+    for ((line_number, column), ids) in places {
+        let before: usize = source
+            .split_inclusive('\n')
+            .take(line_number.saturating_sub(1))
+            .map(str::len)
+            .sum();
         let line = line_number
             .checked_sub(1)
-            .and_then(|index| lines.get_mut(index))
+            .and_then(|index| source.split_inclusive('\n').nth(index))
             .ok_or_else(|| format!("line {line_number} is past the end of the file"))?;
         let at = column
             .checked_sub(1)
             .and_then(|skip| line.char_indices().nth(skip))
             .map(|(at, _)| at)
             .ok_or_else(|| format!("{line_number}:{column} is past the end of its line"))?;
-        if !starts_function(&line[at..]) {
-            return Err(format!(
-                "{line_number}:{column} does not start a function: `{}`",
-                line[at..].trim()
-            ));
-        }
-        let probes: String = ids.iter().map(|id| format!("#[{PROBE}{id}] ")).collect();
-        line.insert_str(at, &probes);
+        let text = &source[before + at..];
+        let rest = after_attributes(text)
+            .filter(|rest| starts_function(rest))
+            .ok_or_else(|| {
+                format!(
+                    "{line_number}:{column} does not start a function: `{}`",
+                    line[at..].trim()
+                )
+            })?;
+        insertions.entry(source.len() - rest.len()).or_default().extend(ids);
     }
-    Ok(lines.concat())
+    let mut probed = source.to_string();
+    // From the end, so each insertion leaves the places before it as they were.
+    for (at, ids) in insertions.into_iter().rev() {
+        let probes: String = ids.iter().map(|id| format!("#[{PROBE}{id}] ")).collect();
+        probed.insert_str(at, &probes);
+    }
+    Ok(probed)
 }
 
-/// Whether `text` starts with a keyword a function item can start with.
+/// Parse each outer attribute through its closing bracket. Trying bracket
+/// boundaries lets syn handle nested groups and quoted or raw strings.
+fn after_attributes(mut text: &str) -> Option<&str> {
+    loop {
+        text = after_comments(text)?;
+        if !text.starts_with('#') {
+            return Some(text);
+        }
+        let end = text
+            .match_indices(']')
+            .find_map(|(at, _)| syn::Attribute::parse_outer.parse_str(&text[..=at]).ok().map(|_| at + 1))?;
+        text = &text[end..];
+    }
+}
+
+/// Doc comments are outer attributes too; preserve all comments before the
+/// probe, including ordinary comments between attributes and nested blocks.
+fn after_comments(mut text: &str) -> Option<&str> {
+    loop {
+        text = text.trim_start();
+        if text.starts_with("//") && !text.starts_with("//!") {
+            text = &text[text.find('\n')?..];
+        } else if text.starts_with("/*") && !text.starts_with("/*!") {
+            let mut depth = 1;
+            let mut at = 2;
+            while depth > 0 {
+                let rest = text.get(at..)?;
+                if rest.starts_with("/*") {
+                    depth += 1;
+                    at += 2;
+                } else if rest.starts_with("*/") {
+                    depth -= 1;
+                    at += 2;
+                } else {
+                    at += rest.chars().next()?.len_utf8();
+                }
+            }
+            text = &text[at..];
+        } else {
+            return Some(text);
+        }
+    }
+}
+
+/// Prove a function header precedes the argument list, including visibility
+/// and qualifiers. Parsing only this prefix also works inside an impl body.
 fn starts_function(text: &str) -> bool {
-    ["fn", "pub", "const", "async", "unsafe", "extern", "default", "safe"]
-        .iter()
-        .any(|keyword| {
-            text.strip_prefix(keyword)
-                .is_some_and(|rest| !rest.starts_with(|next: char| next.is_alphanumeric() || next == '_'))
-        })
+    let header = |input: syn::parse::ParseStream<'_>| -> syn::Result<()> {
+        input.parse::<syn::Visibility>()?;
+        input.parse::<Option<syn::Token![default]>>()?;
+        input.parse::<Option<syn::Token![const]>>()?;
+        input.parse::<Option<syn::Token![async]>>()?;
+        if input.peek(syn::Token![safe]) {
+            input.parse::<syn::Token![safe]>()?;
+        } else {
+            input.parse::<Option<syn::Token![unsafe]>>()?;
+        }
+        input.parse::<Option<syn::Abi>>()?;
+        input.parse::<syn::Token![fn]>()?;
+        input.parse::<syn::Ident>()?;
+        input.parse::<syn::Generics>()?;
+        Ok(())
+    };
+    text.match_indices('(')
+        .any(|(at, _)| header.parse_str(&text[..at]).is_ok())
 }
 
 /// The ids of the probes `message` names.
@@ -206,7 +278,11 @@ fn classify(build: &Build<'_>, missed: &[Missed], checked: &Checked) -> Result<V
     if !checked.success && reported.is_empty() {
         return Err(format!("the probe build failed:\n{}", checked.stderr.trim_end()));
     }
-    let (compiled, silent): (Vec<_>, Vec<_>) = missed.iter().enumerate().partition(|(id, _)| reported.contains(id));
+    let (compiled, silent): (Vec<_>, Vec<_>) = missed
+        .iter()
+        .enumerate()
+        .filter(|(_, mutant)| mutant.function.is_some())
+        .partition(|(id, _)| reported.contains(id));
     // A package's binaries build on its library: when the library fails on
     // a probe, cargo checks none of them, and their probes stay silent.
     let unchecked: Vec<_> = build

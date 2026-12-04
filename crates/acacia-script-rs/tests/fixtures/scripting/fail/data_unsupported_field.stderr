@@ -76,10 +76,10 @@ help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for
              BTreeSet<T>
              HashMap<K, V, S>
              HashSet<T, S>
-             Vec<T>
-             acacia_core::asset_id::AssetRef<T>
-             acacia_script_rs::NodeRef
-             acacia_scripting_core::glam::Quat
+             NodeRef
+             Quat
+             Vec2
+             Vec3
            and $N others
 
 error[E0277]: `Widget` is not a supported `#[field]` type
@@ -101,10 +101,10 @@ help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for
              BTreeSet<T>
              HashMap<K, V, S>
              HashSet<T, S>
-             Vec<T>
-             acacia_core::asset_id::AssetRef<T>
-             acacia_script_rs::NodeRef
-             acacia_scripting_core::glam::Quat
+             NodeRef
+             Quat
+             Vec2
+             Vec3
            and $N others
 note: required by a bound in `__assert_field`
   --> tests/fixtures/scripting/fail/data_unsupported_field.rs:8:1

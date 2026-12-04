@@ -1,0 +1,121 @@
+use super::*;
+use crate::{Zone2D, ZoneErrorCode, ZoneFieldBlock, ZoneFieldValue, ZoneShape2D};
+use glam::Vec2;
+
+#[test]
+fn derived_decoder_rejects_another_schema_with_the_same_field_count() {
+    let value = fog(0.5);
+    let original = value.encode_fields().unwrap();
+    assert_eq!(Fog::decode_fields(&original).unwrap(), value);
+    let values = original
+        .schema()
+        .fields
+        .iter()
+        .map(|field| original.get(&field.name).unwrap())
+        .collect();
+    let mut foreign_schema = original.schema().clone();
+    foreign_schema.type_name = "acacia.zone.tests.ForeignFog".into();
+    let foreign = ZoneFieldBlock::try_from((foreign_schema, values)).unwrap();
+    let error = Fog::decode_fields(&foreign).unwrap_err();
+    assert_eq!(error.code, ZoneErrorCode::SchemaConflict);
+    assert_eq!(error.type_name.as_deref(), Some("acacia.zone.tests.Fog"));
+}
+
+#[test]
+fn profile_rejects_foreign_world_reads_and_removals_without_mutating() {
+    let first = test_registry();
+    let second = test_registry();
+    let own = binding::<Fog>(&first);
+    let foreign = binding::<Fog>(&second);
+    let mut profile = ZoneProfile::new().with(&own, fog(0.5)).unwrap();
+    let revision = profile.snapshot_revision();
+    assert_eq!(profile.get(&foreign).unwrap_err().code, ZoneErrorCode::StaleBinding);
+    assert_eq!(profile.remove(&foreign).unwrap_err().code, ZoneErrorCode::StaleBinding);
+    assert_eq!(profile.get(&own).unwrap(), Some(fog(0.5)));
+    assert_eq!(profile.snapshot_revision(), revision);
+}
+
+#[test]
+fn intersected_layer_mask_is_preserved_in_2d_queries() {
+    let mask = ZoneLayerMask::new(0b110) & ZoneLayerMask::new(0b101);
+    assert_eq!(mask, ZoneLayerMask::new(0b100));
+    assert_eq!(mask & ZoneLayerMask::NONE, ZoneLayerMask::NONE);
+    assert_eq!(mask & ZoneLayerMask::ALL, mask);
+    let mut world = world();
+    Zones::prepare(&mut world);
+    let query = Zones::query_2d(&world, Vec2::new(1.0, 2.0), mask).unwrap();
+    assert_eq!(query.layers(), mask);
+    assert_eq!(query.clone().layers(), mask);
+}
+
+#[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.zone.tests.NormalizedVector", resolve_mode = Normalized)]
+struct NormalizedVector {
+    #[zone_field(blend = Lerp)]
+    scalar: ZoneValue<f32>,
+    #[zone_field(blend = Lerp)]
+    vector: ZoneValue<Vec3>,
+}
+
+#[test]
+fn normalized_vectors_share_weight_with_a_nonzero_base() {
+    let mut world = world();
+    let registry = world.resource::<ZoneOverrideRegistry>().clone();
+    let batch = registry.begin_registration("normalized-vector-tests").unwrap();
+    let binding = batch.register::<NormalizedVector>().unwrap();
+    batch.commit().unwrap();
+    for (scalar, vector) in [(4.0, Vec3::new(4.0, 8.0, 12.0)), (12.0, Vec3::new(12.0, 16.0, 20.0))] {
+        let value = NormalizedVector {
+            scalar: ZoneValue::set(scalar),
+            vector: ZoneValue::set(vector),
+        };
+        let profile = ZoneProfile::new().with(&binding, value).unwrap();
+        spawn(
+            &mut world,
+            Zone3D {
+                weight: 0.25,
+                profile: loaded(profile),
+                ..Zone3D::default()
+            },
+            None,
+        );
+    }
+    Zones::prepare(&mut world);
+    let base = NormalizedVector {
+        scalar: ZoneValue::inherit(8.0),
+        vector: ZoneValue::inherit(Vec3::new(8.0, 4.0, 0.0)),
+    };
+    let resolved = Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
+    assert_eq!(resolved.scalar, ZoneValue::inherit(8.0));
+    assert_eq!(resolved.vector, ZoneValue::inherit(Vec3::splat(8.0)));
+}
+
+#[test]
+fn vector2_lerp_preserves_both_endpoints_and_the_weighted_interior() {
+    let source = ZoneFieldValue::Vec2(Vec2::new(10.0, 4.0));
+    for (factor, expected) in [
+        (0.0, Vec2::new(2.0, -4.0)),
+        (0.25, Vec2::new(4.0, -2.0)),
+        (1.0, Vec2::new(10.0, 4.0)),
+    ] {
+        let mut value = ZoneFieldValue::Vec2(Vec2::new(2.0, -4.0));
+        value.lerp_in_place(&source, factor);
+        assert_eq!(value, ZoneFieldValue::Vec2(expected));
+    }
+}
+
+#[test]
+fn invalid_2d_shape_errors_identify_the_component_and_preserve_detail() {
+    let shape = ZoneShape2D::Rect { size: Vec2::ZERO };
+    let shape_error = shape.validate().unwrap_err();
+    let error = Zone2D {
+        shape,
+        ..Zone2D::default()
+    }
+    .validate()
+    .unwrap_err();
+    assert_eq!(error.code, ZoneErrorCode::InvalidShape);
+    assert_eq!(error.type_name.as_deref(), Some("Zone2D"));
+    assert_eq!(error.field, shape_error.field);
+    assert_eq!(error.message, shape_error.message);
+}

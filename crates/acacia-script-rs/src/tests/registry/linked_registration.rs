@@ -8,6 +8,15 @@ use super::*;
 use crate::registry::records::CallbackThunk;
 use crate::registry::register_native_records;
 
+#[cfg(feature = "plugin")]
+#[test]
+fn a_binary_without_script_builders_reports_no_linked_records() {
+    assert!(!NativeScriptRegistry::has_linked_records());
+    let mut registry = NativeScriptRegistry::new();
+    registry.register_linked(None).unwrap();
+    assert!(registry.is_empty());
+}
+
 /// Whether two callback slots hold the same thunk. Function pointers carry no
 /// unique identity, so the two are compared by address, and an absent slot
 /// matches an absent one only.

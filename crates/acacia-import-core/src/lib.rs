@@ -27,3 +27,7 @@ pub trait ImporterRegistry {
 
     fn take_typed_data_importers(&mut self) -> TypedDataImporters;
 }
+
+#[cfg(test)]
+#[path = "tests/contracts.rs"]
+mod tests;

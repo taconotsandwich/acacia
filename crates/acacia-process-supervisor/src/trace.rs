@@ -24,6 +24,10 @@ use crate::trace_env::{TRACE_EPOCH_NS_ENV, TRACE_OUT_ENV, clear_active_trace_env
 
 static NEXT_THREAD_ID: AtomicU64 = AtomicU64::new(1);
 
+#[cfg(test)]
+#[path = "tests/trace_lifecycle.rs"]
+mod lifecycle_tests;
+
 thread_local! {
     static THREAD_NUMERIC_ID: u64 = NEXT_THREAD_ID.fetch_add(1, Ordering::Relaxed);
 }

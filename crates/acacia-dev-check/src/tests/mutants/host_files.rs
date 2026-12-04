@@ -39,9 +39,15 @@ fn exclude_set_keeps_compiled_files_and_orders_only_the_remaining_sources() {
         PathBuf::from("src/apple.rs"),
         PathBuf::from("src/android.rs"),
     ]);
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().canonicalize().unwrap();
+    fs::create_dir(root.join("src")).unwrap();
+    for path in &sources {
+        fs::write(root.join(path), "").unwrap();
+    }
     let compiled = BTreeSet::from([PathBuf::from("src/lib.rs"), PathBuf::from("src/apple.rs")]);
     assert_eq!(
-        exclude_set(&sources, &compiled).unwrap(),
+        exclude_set(&root, &sources, &compiled).unwrap(),
         ["src/android.rs", "src/web.rs"]
     );
 }
@@ -50,7 +56,7 @@ fn exclude_set_keeps_compiled_files_and_orders_only_the_remaining_sources() {
 fn literal_exclusions_refuse_glob_metacharacters() {
     let sources = BTreeSet::from([PathBuf::from("src/[platform].rs")]);
     assert!(
-        exclude_set(&sources, &BTreeSet::new())
+        exclude_set(Path::new("."), &sources, &BTreeSet::new())
             .unwrap_err()
             .contains("glob metacharacter")
     );
@@ -66,4 +72,28 @@ fn rmeta_dep_info_drops_the_library_prefix() {
         dep_info_path(Path::new("target/debug/deps/integration-123")),
         Some(PathBuf::from("target/debug/deps/integration-123.d"))
     );
+}
+
+#[test]
+fn parent_path_aliases_use_the_compiled_file_identity_but_keep_their_spelling() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().canonicalize().unwrap();
+    for directory in ["src/a", "src/x", "other/x"] {
+        fs::create_dir_all(root.join(directory)).unwrap();
+    }
+    for file in ["src/x/y.rs", "other/x/y.rs"] {
+        fs::write(root.join(file), "").unwrap();
+    }
+    let sources = BTreeSet::from([
+        PathBuf::from("src/a/../x/y.rs"),
+        PathBuf::from("src/x/y.rs"),
+        PathBuf::from("other/x/y.rs"),
+    ]);
+    let compiled = parse_dep_info(&root, "target/test: other/x/y.rs").unwrap();
+    assert_eq!(
+        exclude_set(&root, &sources, &compiled).unwrap(),
+        ["src/a/../x/y.rs", "src/x/y.rs"]
+    );
+    let compiled = parse_dep_info(&root, "target/test: src/a/../x/y.rs other/x/y.rs").unwrap();
+    assert!(exclude_set(&root, &sources, &compiled).unwrap().is_empty());
 }

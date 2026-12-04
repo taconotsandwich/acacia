@@ -254,3 +254,40 @@ fn child_of_a_transformless_parent_is_a_root() {
     assert_at(&world, child, Vec2::new(3.0, 4.0));
     assert_at(&world, grandchild, Vec2::new(4.0, 4.0));
 }
+
+/// A child whose `Parent` names one node while another node's `Children`
+/// holds it goes under the node that lists it whenever that node is walked,
+/// even when the child itself waits for the walk too.
+#[test]
+fn a_children_list_places_a_child_whose_parent_disagrees() {
+    let mut world = setup_world();
+    let root = world.spawn();
+    world.add_component(root, at(Vec2::new(10.0, 0.0)));
+    let owner = world.spawn();
+    world.add_component(owner, at(Vec2::new(1.0, 0.0)));
+    world.set_parent(owner, root);
+    let other_root = world.spawn();
+    world.add_component(other_root, at(Vec2::new(1000.0, 0.0)));
+    let named = world.spawn();
+    world.add_component(named, at(Vec2::new(100.0, 0.0)));
+    world.set_parent(named, other_root);
+    let child = world.spawn();
+    world.add_component(child, at(Vec2::new(5.0, 0.0)));
+    world.add_component(child, Parent(named));
+    world.add_component(owner, Children(SmallVec::from_slice(&[child])));
+    let x = |world: &World, entity| world.get_component::<GlobalTransform2D>(entity).unwrap().position.x;
+
+    world.propagate_transforms_2d();
+    assert!(approx_eq(x(&world, child), 16.0));
+
+    // The root is touched but stays put, so the owner and the child both wait
+    // for the walk, the owner first; the node the child's `Parent` names moves
+    // elsewhere.
+    world.add_component(root, at(Vec2::new(10.0, 0.0)));
+    world.add_component(owner, at(Vec2::new(2.0, 0.0)));
+    world.add_component(named, at(Vec2::new(200.0, 0.0)));
+    world.add_component(child, at(Vec2::new(6.0, 0.0)));
+    world.propagate_transforms_2d();
+    assert!(approx_eq(x(&world, named), 1200.0));
+    assert!(approx_eq(x(&world, child), 18.0));
+}

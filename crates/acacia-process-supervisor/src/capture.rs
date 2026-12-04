@@ -7,6 +7,11 @@ use std::{
 };
 
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[cfg(test)]
+#[path = "tests/capture.rs"]
+mod tests;
+
 pub const MAX_CAPTURE_BYTES_PER_STREAM: usize = 8 * 1024 * 1024;
 pub(super) const MAX_DISPLAY_BYTES_PER_STREAM: usize = 16 * 1024;
 

@@ -260,3 +260,19 @@ fn invalid_2d_shapes_and_transforms_are_rejected() {
     };
     assert_eq!(bad_weight.validate().unwrap_err().code, ZoneErrorCode::InvalidValue);
 }
+
+#[test]
+fn placed_rect_preserves_full_extents_when_reconstructed() {
+    let placed = crate::PlacedZone2D::Rect {
+        translation: [4.0, 5.0],
+        rotation: 0.0,
+        half_extents: [3.0, 2.0],
+    };
+    let geometry = placed.to_geometry().unwrap();
+    assert_eq!(
+        geometry.bounds(),
+        Some(ZoneBounds2D::new(Vec2::new(1.0, 3.0), Vec2::new(7.0, 7.0)))
+    );
+    assert!(geometry.project(Vec2::new(6.5, 6.5)).inside);
+    assert_eq!(geometry.to_placed(), placed);
+}

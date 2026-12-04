@@ -548,3 +548,7 @@ impl_world_query_tuple!(A, B, C, D, E, F, G, H, I);
 impl_world_query_tuple!(A, B, C, D, E, F, G, H, I, J);
 impl_world_query_tuple!(A, B, C, D, E, F, G, H, I, J, K);
 impl_world_query_tuple!(A, B, C, D, E, F, G, H, I, J, K, L);
+
+#[cfg(test)]
+#[path = "../tests/query/fetch/mod.rs"]
+mod tests;

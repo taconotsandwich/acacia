@@ -102,6 +102,9 @@ abort the whole tree, reap the root and finish the readers.
 - `tests/integration/` checks containment against real process trees
   and, in `trace.rs`, a trace merged from a root and supervised
   children.
+- `src/tests/capture.rs` injects queued output and read failures;
+  `src/tests/trace_lifecycle.rs` checks root-guard finalization and
+  trace duration units with a supplied span start.
 - Steps: `breadth.acacia-process-supervisor` (with `trace`),
   `fast.test-framework-process`.
 

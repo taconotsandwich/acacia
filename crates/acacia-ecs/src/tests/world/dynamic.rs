@@ -39,6 +39,29 @@ fn test_add_component_by_id_overwrite() {
 }
 
 #[test]
+fn byte_writes_reach_only_the_addressed_row() {
+    let mut world = World::new();
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
+    let first = world.spawn();
+    let second = world.spawn();
+    let third = world.spawn();
+    for (entity, value) in [(first, 1u32), (second, 2), (third, 3)] {
+        world
+            .add_component_by_id(entity, type_id, &value.to_ne_bytes())
+            .unwrap();
+    }
+
+    world
+        .get_component_bytes_mut_by_id(third, type_id)
+        .expect("dynamic component")
+        .copy_from_slice(&99u32.to_ne_bytes());
+
+    assert_eq!(read_dynamic_u32(&world, first, type_id), 1);
+    assert_eq!(read_dynamic_u32(&world, second, type_id), 2);
+    assert_eq!(read_dynamic_u32(&world, third, type_id), 99);
+}
+
+#[test]
 fn attachment_cursor_survives_updates_and_moves_but_changes_after_reattach() {
     let mut world = World::new();
     let entity = world.spawn();
@@ -449,3 +472,30 @@ fn entities_include_recycled() {
 // -----------------------------------------------------------------------
 // Component compatibility system tests
 // -----------------------------------------------------------------------
+
+#[test]
+fn mutable_component_pointer_marks_only_present_components_changed() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let present = register_dynamic_u32(&mut world, "Present");
+    let absent = register_dynamic_u32(&mut world, "Absent");
+    world.add_component_by_id(entity, present, &7u32.to_ne_bytes()).unwrap();
+    let expected = world.get_component_bytes_by_id(entity, present).unwrap().as_ptr();
+    let reader = crate::ChangeReader::from_cursor(world.change_cursor());
+
+    let pointer = world
+        .component_ptr_mut_by_id(entity, present)
+        .expect("present component");
+    assert_eq!(pointer.cast_const(), expected);
+    let change = world
+        .component_change_by_id(entity, present, world.change_read(&reader))
+        .unwrap();
+    assert!(change.changed);
+    assert!(!change.added);
+
+    let before = world.change_cursor();
+    assert_eq!(world.component_ptr_mut_by_id(entity, absent), None);
+    assert_eq!(world.change_cursor(), before);
+    world.despawn(entity);
+    assert_eq!(world.component_ptr_mut_by_id(entity, present), None);
+}

@@ -13,6 +13,51 @@ const SETS: &[ShaderVariantSet] = &[ShaderVariantSet {
     define_sets: &[&[]],
 }];
 
+#[test]
+fn define_sets_keep_distinct_entry_namespaces_even_when_the_wgsl_is_identical() {
+    const NAMESPACE_SETS: &[ShaderVariantSet] = &[ShaderVariantSet {
+        name: "namespace_fixture",
+        root_path: "namespace_fixture.wgsl",
+        root_source: SOURCE,
+        includes: &[],
+        define_sets: &[&["FLAG_A"], &["FLAG_B"]],
+    }];
+    let variants = prepare_variants(&[("fixture", NAMESPACE_SETS)]).unwrap();
+    assert_eq!(variants.len(), 2);
+    assert_eq!(variants[0].wgsl, variants[1].wgsl);
+    assert_eq!(variants[0].interface_digest, variants[1].interface_digest);
+    let first = variants[0].entries[0].id;
+    let second = variants[1].entries[0].id;
+    assert_eq!(first.local(), second.local());
+    assert_ne!(first.namespace(), second.namespace());
+}
+
+#[test]
+fn wgpu_packages_preserve_unsigned_overrides_and_immediate_data_size() {
+    const IMMEDIATE_SETS: &[ShaderVariantSet] = &[ShaderVariantSet {
+        name: "immediate_fixture",
+        root_path: "immediate_fixture.wgsl",
+        root_source: r#"
+@id(7) override AMOUNT: u32 = 2u;
+var<immediate> value: u32;
+@group(0) @binding(0) var<storage, read_write> output: array<u32>;
+@compute @workgroup_size(1) fn main() { output[0] = AMOUNT + value; }
+"#,
+        includes: &[],
+        define_sets: &[&[]],
+    }];
+    let library = build_shader_library(&[("fixture", IMMEDIATE_SETS)], &[ShaderBackend::Wgpu]).unwrap();
+    let package = library.iter().next().unwrap().1;
+    assert_eq!(package.overrides().len(), 1);
+    assert_eq!(package.overrides()[0].name, "AMOUNT");
+    assert_eq!(package.overrides()[0].id, 7);
+    assert_eq!(package.overrides()[0].ty, acacia_rhi::PipelineConstantType::U32);
+    let artifact = package.artifact(BackendId::WGPU).unwrap();
+    let abi = acacia_rhi_wgpu::decode_wgpu_backend_abi(&artifact.artifact.backend_abi).unwrap();
+    assert_eq!(abi.immediate_data_size, 4);
+    assert_eq!(abi.immediate_stages, acacia_rhi::ShaderStages::COMPUTE);
+}
+
 #[cfg(target_os = "macos")]
 const METAL_BINDING_SOURCE: &str = r#"@group(0) @binding(0)
 var<storage, read_write> values: array<u32>;
