@@ -32,6 +32,9 @@ fn strict_startup_returns_failure_instead_of_recovery() {
 
 #[test]
 fn extensions_report_their_step_and_then_the_layout_step() {
+    let _lock = crate::managed_editor::fixture::MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let temp = tempfile::tempdir().unwrap();
     let prepared = prepare_editor(&temp.path().join("missing"), false, None, &|_| {}).unwrap();
     let services = services_for_session(prepared.session);
