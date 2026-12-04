@@ -6,12 +6,18 @@ use std::sync::Arc;
 use acacia_audio::{AudioEventDefinition, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
+use acacia_editor_rs::ui::presentation::UiActionEvent as PanelAction;
+use acacia_editor_rs::ui::{
+    UiActionBatch, UiActionCursor, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiElementId,
+    UiEventId, UiEventPhase, UiMessage, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiPointerButton,
+    UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiSliceRef, UiUnitScalar,
+};
 use acacia_editor_rs::{CurveEditor, CurvePoint};
 
 use super::super::blend::{add_crossfade, remove_crossfade, write_points};
-use super::super::blend_curve::{BlendCurve, BlendDomain, crossfade_of, gain, points_of};
+use super::super::blend_curve::{BlendCurve, BlendDomain, crossfade_curve, crossfade_of, gain, points_of};
 use super::{EVENT, Runtime, SEED, authored, parse};
-use crate::curve::{curve_surface, parameter_axis};
+use crate::curve::{CurveOutcome, curve_surface, parameter_axis};
 
 const SHAPES: [CurveShape; 5] = [
     CurveShape::Linear,
@@ -151,6 +157,98 @@ fn zooming_the_view_leaves_the_values() {
     let mut editor = CurveEditor::new(curve_surface::<BlendDomain>().unwrap(), domain, points_of(&fade)).unwrap();
     editor.zoom(2.0).unwrap();
     assert_eq!(crossfade_of("mix", editor.points()).unwrap(), fade);
+}
+
+const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
+const PRESS: (UiEventId, UiEventPhase) = (UiEventId::Press, UiEventPhase::Start);
+const MOVE: (UiEventId, UiEventPhase) = (UiEventId::Hover, UiEventPhase::Update);
+const RELEASE: (UiEventId, UiEventPhase) = (UiEventId::Press, UiEventPhase::End);
+
+/// An action batch holding nothing: the arena a panel's action is read against.
+fn arena() -> Vec<u8> {
+    UiMessageWriter::new(UiMessageRootKind::ActionBatch)
+        .finish(&UiActionBatch {
+            first_cursor: UiActionCursor::new(0),
+            next_cursor: UiActionCursor::new(0),
+            error: UiOptionActionReadError::none(),
+            events: UiSliceRef::EMPTY,
+        })
+        .unwrap()
+}
+
+/// The primary pointer at `at`, in window units, reporting `what`.
+fn pointer((event, phase): (UiEventId, UiEventPhase), at: [f32; 2]) -> UiActionEvent {
+    let facts = UiPointerFacts {
+        pointer: UiPointerId::new(1),
+        pointer_type: UiPointerType::Mouse,
+        button: UiPointerButton::Primary,
+        buttons: UiPointerButtons::PRIMARY,
+        window_x: at[0],
+        window_y: at[1],
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: UiUnitScalar::ONE,
+        click_count: 1,
+    };
+    UiActionEvent::new(
+        1,
+        1,
+        1,
+        UiElementId::new(1, 1),
+        event.at(phase),
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(facts)),
+    )
+    .unwrap()
+}
+
+#[test]
+fn the_zoom_buttons_scale_the_view_a_drag_travels_and_zooming_out_undoes_zooming_in() {
+    let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::Linear);
+    let event = blended(vec![Some(fade.clone())]);
+    let arena = arena();
+    let message = UiMessage::parse(&arena).unwrap();
+    let act = |curve: &mut BlendCurve, id: &str, what, at| {
+        curve
+            .action(
+                id,
+                &PanelAction {
+                    event: pointer(what, at),
+                    message,
+                },
+            )
+            .unwrap()
+    };
+    // The fade-in after the clicks `zooms`, then the top corner dragged 40
+    // pixels to the right.
+    let dragged = |zooms: &[&str]| {
+        let mut curve = BlendCurve::default();
+        assert_eq!(curve.show(Some(crossfade_curve(&event, &fade))).unwrap(), None);
+        for zoom in zooms {
+            let outcome = act(&mut curve, zoom, CLICK, [0.0, 0.0]);
+            assert!(matches!(outcome, CurveOutcome::Redraw), "{zoom}");
+        }
+        let corner = "blend-point-1";
+        assert!(matches!(
+            act(&mut curve, corner, PRESS, [100.0, 40.0]),
+            CurveOutcome::Redraw
+        ));
+        assert!(matches!(
+            act(&mut curve, corner, MOVE, [140.0, 40.0]),
+            CurveOutcome::Redraw
+        ));
+        let CurveOutcome::Edit(edit) = act(&mut curve, corner, RELEASE, [140.0, 40.0]) else {
+            panic!("releasing a moved corner writes it");
+        };
+        crossfade_of("mix", &edit.points).unwrap().fade_in
+    };
+
+    // The whole unit spans 400 pixels; zoomed in, half of it does.
+    assert_eq!(dragged(&[]), 0.35);
+    assert_eq!(dragged(&["blend-zoom-in"]), 0.3);
+    assert_eq!(dragged(&["blend-zoom-in", "blend-zoom-out"]), 0.35);
+    // The view never shows more than the axis, so zooming out first is no change.
+    assert_eq!(dragged(&["blend-zoom-out"]), 0.35);
 }
 
 #[test]

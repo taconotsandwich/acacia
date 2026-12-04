@@ -424,3 +424,7 @@ impl AudioPanel for PlaylistPanel {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/music/playlist_labels.rs"]
+mod tests;

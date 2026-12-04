@@ -461,6 +461,16 @@ fn units_say_what_they_are() {
 }
 
 #[test]
+fn the_units_button_switches_what_the_window_reads_in() {
+    let mut window = AudioAnalysisWindow::default();
+    assert_eq!(window.view.units, Units::Decibels);
+    window.toggle_units().unwrap();
+    assert_eq!(window.view.units, Units::Linear);
+    window.toggle_units().unwrap();
+    assert_eq!(window.view.units, Units::Decibels);
+}
+
+#[test]
 fn an_empty_graph_lies_along_the_foot() {
     assert_eq!(
         show::graph_path(&SpectrumInspection::default()),

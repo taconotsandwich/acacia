@@ -106,7 +106,8 @@ Package: `acacia-audio`. Zone: tooling.
 - `src/tests/live/views/` drives each view against a real game over a
   real socket (`testing.rs`: `Game`) and against a scripted link;
   `src/tests/remote.rs` and `src/tests/remote/places.rs` play and save
-  remote changes against `RemoteInspectionServer` over loopback.
+  remote changes against `RemoteInspectionServer` over loopback, and
+  `src/tests/remote/window.rs` connects the remote window there.
 - `benches/live_profiler.rs` and `benches/analysis_draw.rs` count
   instructions; `benchmarks.toml` declares them as audio-editor-profiler
   and audio-editor-analysis.

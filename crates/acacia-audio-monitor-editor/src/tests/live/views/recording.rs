@@ -299,6 +299,28 @@ fn the_verdict_says_exact_only_of_what_was_proven() {
 }
 
 #[test]
+fn an_exact_verdict_says_how_long_came_out_the_same() {
+    let pass = Pass {
+        frames: 96_000,
+        sample_rate: 48_000,
+        peak: 0.5,
+        rms: 0.25,
+        fingerprint: 0,
+    };
+    let exact = |pass| Reading::Exact {
+        about: String::new(),
+        pass,
+    };
+    assert_eq!(
+        show::verdict_text("a", &exact(pass)),
+        "a: exact replay. 2.00 s came out the same twice, sample for sample. Peak -6.0 dB, RMS -12.0 dB"
+    );
+    // A pass that names no rate is not divided by zero.
+    let rateless = Pass { sample_rate: 0, ..pass };
+    assert!(show::verdict_text("a", &exact(rateless)).contains(" 96000.00 s came out"));
+}
+
+#[test]
 fn saved_looks_preserve_the_recorded_float_values() {
     let project = tempfile::tempdir().unwrap();
     let recorded = LooksFile {

@@ -223,3 +223,7 @@ fn program_of(asset: &str) -> Result<AuditionProgram, String> {
         Ok(root.join(info.path))
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/graph_window.rs"]
+mod tests;
