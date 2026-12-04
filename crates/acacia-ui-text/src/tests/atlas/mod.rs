@@ -1,4 +1,5 @@
 use super::*;
+mod notdef;
 #[cfg(feature = "embedded-font")]
 mod raster;
 mod sdf;
