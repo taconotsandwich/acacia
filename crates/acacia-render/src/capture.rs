@@ -104,3 +104,7 @@ fn copy_scene(
         .map(|_| ())
         .map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+#[path = "tests/capture.rs"]
+mod tests;

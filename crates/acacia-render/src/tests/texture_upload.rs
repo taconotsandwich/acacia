@@ -1,4 +1,40 @@
+use acacia_rhi::{TextureFormatCapabilities, TextureFormatFeatures, TextureUsages};
+
 use super::*;
+use crate::timestamp_test_support::Fixture;
+
+/// A device whose only format is sRGB RGBA8, with `allowed_usages`.
+fn srgb_rgba8_device(allowed_usages: TextureUsages) -> Fixture {
+    Fixture::with_formats(vec![TextureFormatCapabilities {
+        format: acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        allowed_usages,
+        features: TextureFormatFeatures::empty(),
+    }])
+}
+
+/// An upload is sampled and has its mips copied in, so it needs the format
+/// to allow both usages and creates the texture with exactly those.
+#[test]
+fn an_upload_needs_and_requests_sampling_and_copy_destination() {
+    let image = Texture {
+        width: 1,
+        height: 1,
+        format: ImageFormat::Rgba8,
+        data: vec![255; 4],
+        mips: Vec::new(),
+    };
+    let both = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST;
+    let device = srgb_rgba8_device(both);
+    let descriptor = prepare_upload_descriptor(&device.gpu, &image, TextureColorSpace::Srgb, "upload").unwrap();
+    assert_eq!(descriptor.usage, both);
+    for missing in [TextureUsages::TEXTURE_BINDING, TextureUsages::COPY_DST] {
+        let device = srgb_rgba8_device(both - missing);
+        assert!(
+            prepare_upload_descriptor(&device.gpu, &image, TextureColorSpace::Srgb, "upload").is_none(),
+            "a format without {missing:?}"
+        );
+    }
+}
 
 #[test]
 fn rgba8_copy_extent_passes_through_unchanged() {
