@@ -191,3 +191,38 @@ fn invalid_3d_shapes_coplanar_hulls_and_bad_transforms_are_rejected() {
     };
     assert_eq!(bad_zone.validate().unwrap_err().code, ZoneErrorCode::InvalidValue);
 }
+
+#[test]
+fn rays_respect_surface_distance_range_and_solid_interiors() {
+    let geometry = ZoneGeometry3D::prepare(
+        &ZoneShape3D::Sphere { radius: 2.0 },
+        Vec3::new(2.0, 0.0, 0.0),
+        Quat::IDENTITY,
+        Vec3::ONE,
+    )
+    .unwrap();
+    let origin = Vec3::new(-5.0, 0.0, 0.0);
+    assert_eq!(geometry.ray_toi(origin, Vec3::X, 6.0, true), Some(5.0));
+    assert_eq!(geometry.ray_toi(origin, Vec3::X, 4.0, true), None);
+    assert_eq!(geometry.ray_toi(origin, Vec3::Y, 10.0, true), None);
+    let inside = Vec3::new(2.0, 0.0, 0.0);
+    assert_eq!(geometry.ray_toi(inside, Vec3::X, 3.0, true), Some(0.0));
+    assert_eq!(geometry.ray_toi(inside, Vec3::X, 3.0, false), Some(2.0));
+}
+
+#[test]
+fn hull_validation_uses_edges_independently_of_the_coordinate_origin() {
+    let vertices = [
+        Vec3::new(1.0, 1.0, 1.0),
+        Vec3::new(-1.0, -1.0, -1.0),
+        Vec3::new(1.0, -1.0, -1.0),
+        Vec3::new(-1.0, 1.0, -1.0),
+    ];
+    for offset in [Vec3::ZERO, Vec3::new(7.0, 5.0, 3.0)] {
+        let shape = ZoneShape3D::ConvexHull {
+            points: vertices.iter().map(|point| *point + offset).collect(),
+        };
+        let geometry = ZoneGeometry3D::prepare(&shape, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE).unwrap();
+        assert!(geometry.project(Vec3::new(0.0, 0.0, -0.5) + offset).inside);
+    }
+}

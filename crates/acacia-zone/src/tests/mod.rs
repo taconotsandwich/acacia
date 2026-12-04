@@ -144,3 +144,5 @@ fn bind_profile(world: &World, handle: &Handle<ZoneProfile>) {
         assert!(handle.reload_with(ZoneProfile::decode(&bytes, &registry).unwrap()));
     }
 }
+
+mod contracts;
