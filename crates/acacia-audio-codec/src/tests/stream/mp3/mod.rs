@@ -125,3 +125,13 @@ fn mp3_loader_claims_the_mp3_extension_and_other_codecs_claim_none() {
     assert_eq!(SymphoniaLoader::new(AudioCodec::Mp3).extensions(), &["mp3"]);
     assert!(SymphoniaLoader::new(AudioCodec::Wav).extensions().is_empty());
 }
+
+/// The decoder boxes an MPEG reader, which boxes its source, beside an MP3
+/// decoder, and its control reservation holds all three.
+#[test]
+fn mp3_control_storage_covers_the_reader_its_source_and_the_decoder() {
+    let reader = size_of::<symphonia_bundle_mp3::MpaReader<'static>>();
+    let source = size_of::<Box<dyn MediaSource>>();
+    let decoder = size_of::<codecs::MpaDecoder>();
+    assert!(control_storage_bytes(AudioCodec::Mp3) >= reader + source + decoder);
+}
