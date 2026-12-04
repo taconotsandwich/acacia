@@ -250,6 +250,7 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
             "acacia-tween:integration-test:test:scale:source=+dimension-3d",
             "acacia-tween:integration-test:test:ui_image_targets:source=all(+test-fixtures,+ui)",
             "acacia-tween:integration-test:test:ui_targets:source=all(+test-fixtures,+ui)",
+            "acacia-video:integration-test:test:integration:source=any(+authoring,+ui)",
         ],
         "source feature predicates not implied by Cargo required-features"
     );
