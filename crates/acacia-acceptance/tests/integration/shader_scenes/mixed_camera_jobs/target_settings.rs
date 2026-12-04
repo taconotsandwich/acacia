@@ -230,7 +230,7 @@ fn red_sky(app: &mut App) {
 /// project build bakes it and loaded through the app's asset server.
 pub(super) fn project_material_box(app: &mut App) -> acacia_core::Entity {
     let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
-        "schema": 1,
+        "schema": 2,
         "shader": "33333333-3333-3333-3333-333333333333",
         "passes": [{
             "name": "surface",
@@ -289,7 +289,7 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     let shader = built.into_iter().find_map(|built| built.asset).unwrap();
     let material_shader_id = AssetId::new();
     let instance_descriptor: MaterialInstanceDescriptor = serde_json::from_value(serde_json::json!({
-        "schema": 1,
+        "schema": 2,
         "shader": material_shader_id,
         "properties": {}
     }))
