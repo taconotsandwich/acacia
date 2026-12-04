@@ -287,36 +287,3 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
     let mismatch = host.dispatch_spec(mismatch_spec, &EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTES));
     assert_eq!(mismatch.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
-
-#[test]
-fn render_route_args_are_split_from_common_host_args() {
-    crate::initialize_editor_registry();
-    let route_args_src = include_str!("../../host/route_args.rs");
-    let render_route_args_src = include_str!("../../host/route_args/render.rs");
-    assert!(route_args_src.contains("#[path = \"route_args/render.rs\"]\nmod render;"));
-    let helper = "pub(crate) fn optional_color_arg(";
-    assert!(!route_args_src.contains(helper));
-    assert!(render_route_args_src.contains(helper));
-    assert!(route_args_src.contains("pub(crate) fn vec3_arg("));
-}
-
-#[test]
-fn command_host_values_are_split_from_snapshot_values() {
-    crate::initialize_editor_registry();
-    let values_src = include_str!("../../host/values.rs");
-    let command_values_src = include_str!("../../host/values/commands.rs");
-    let snapshot_values_src = include_str!("../../host/values/snapshot.rs");
-    for helper in ["pub fn command_response(", "fn command_error_kind("] {
-        assert!(!values_src.contains(helper));
-        assert!(command_values_src.contains(helper));
-    }
-    for helper in [
-        "snapshot_value",
-        "world_node_value_with_children",
-        "asset_value",
-        "console_entry_value",
-    ] {
-        assert!(!values_src.contains(&format!("pub(crate) fn {helper}(")));
-        assert!(snapshot_values_src.contains(&format!("pub(crate) fn {helper}")));
-    }
-}

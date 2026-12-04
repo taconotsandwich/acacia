@@ -61,23 +61,6 @@ fn write_minimal_test_project_manifest(project_dir: &Path) {
 }
 
 #[test]
-fn animation_and_timeline_project_modules_are_package_split() {
-    let project_src = include_str!("../../project.rs");
-    let lifecycle_src = include_str!("../../project/asset_lifecycle/entries.rs");
-
-    assert!(
-        !project_src.contains("mod animation;") && !project_src.contains("mod timeline;"),
-        "acacia-editor has no Animation or Timeline project module; each lives in its package's crate"
-    );
-    assert!(
-        lifecycle_src.contains("use crate::package::asset_kinds;")
-            && !lifecycle_src.contains("animation")
-            && !lifecycle_src.contains("timeline"),
-        "asset lifecycle must source Animation and Timeline inspector rows from the package asset kinds"
-    );
-}
-
-#[test]
 fn editor_resolves_existing_package_script_projects_for_the_entry_graph() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path().join("project");
@@ -162,104 +145,6 @@ git = "https://example.invalid/remote-scripts.git"
 
     assert!(error.contains("remote-scripts"));
     assert!(error.contains("package build/install"));
-}
-
-#[test]
-fn project_build_platform_path_is_split_from_script_build() {
-    let build_src = include_str!("../../project/build.rs");
-    let platform_src = include_str!("../../project/build/platform.rs");
-
-    assert!(
-        build_src.contains("#[path = \"build/platform.rs\"]\nmod platform;"),
-        "project build module must keep platform-build subprocess orchestration in a focused submodule"
-    );
-    assert!(
-        build_src.contains("pub use platform::{")
-            && build_src.contains("run_platform_build_blocking")
-            && build_src.contains("PlatformBuildParams"),
-        "project build module must re-export platform build API through the existing facade"
-    );
-    for token in [
-        "pub struct PlatformBuildParams",
-        "pub struct PlatformBuildSummary",
-        "pub enum PlatformBuildError",
-        "pub fn prepare_platform_build_params(",
-        "pub fn run_platform_build_blocking(",
-        "pub(in crate::project) fn run_streaming_command(",
-    ] {
-        assert!(
-            platform_src.contains(token),
-            "platform build module must own `{token}`"
-        );
-        assert!(
-            !build_src.contains(token),
-            "script build module must not own platform helper `{token}`"
-        );
-    }
-}
-
-#[test]
-fn project_build_process_helpers_are_split_from_script_workflow() {
-    let build_src = include_str!("../../project/build.rs");
-    let process_src = include_str!("../../project/build/process.rs");
-
-    assert!(
-        build_src.contains("#[path = \"build/process.rs\"]\nmod process;"),
-        "project build module must keep cancellation/process helpers in a focused submodule"
-    );
-    assert!(
-        build_src.contains("pub use process::BuildCancelHandle;"),
-        "project build module must re-export the build cancel handle through the existing facade"
-    );
-    for token in [
-        "pub struct BuildCancelHandle",
-        "pub(in crate::project) fn isolate_process_group(",
-        "pub(in crate::project) fn run_cancellable_command(",
-        "fn drain_pipe_into",
-    ] {
-        assert!(
-            process_src.contains(token),
-            "build process module must own `{token}`"
-        );
-        assert!(
-            !build_src.contains(token),
-            "script build workflow must not own process helper `{token}`"
-        );
-    }
-}
-
-#[test]
-fn project_build_managed_dotnet_helpers_are_split_from_script_workflow() {
-    let build_src = include_str!("../../project/build.rs");
-    let managed_src = include_str!("../../project/build/managed.rs");
-
-    assert!(
-        build_src.contains("#[path = \"build/managed.rs\"]\nmod managed;"),
-        "project build module must keep managed .NET tooling in a focused submodule"
-    );
-    for token in [
-        "pub(in crate::project) struct EditorDotnetTools",
-        "pub(in crate::project) enum EditorDotnetToolSource",
-        "pub(in crate::project) fn write_directory_build_props_if_available(",
-        "pub(super) fn refresh_directory_build_props(",
-        "pub(super) fn resolve_editor_dotnet_tools(",
-        "pub(in crate::project) fn ensure_source_generator_dll(",
-        "pub(in crate::project) fn ensure_weaver_dll(",
-        "pub(super) fn ensure_editor_engine_dll(",
-        "pub(super) fn run_script_metadata_extraction(",
-        "pub(super) fn reset_metadata_assembly_list(",
-        "fn managed_assembly_name(",
-        "pub(in crate::project) fn workspace_root(",
-    ] {
-        assert!(
-            managed_src.contains(token),
-            "managed build module must own `{token}`"
-        );
-        assert!(
-            !build_src.contains(token),
-            "script build workflow must not own managed tooling `{token}`"
-        );
-    }
 }
 
 #[test]

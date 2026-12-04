@@ -1,13 +1,3 @@
-#[test]
-fn animation_and_timeline_session_modules_are_package_split() {
-    let session_src = include_str!("../../session.rs");
-
-    assert!(
-        !session_src.contains("mod animation;") && !session_src.contains("mod timeline;"),
-        "EditorSession has no Animation or Timeline module; each lives in its package's crate"
-    );
-}
-
 /// Source text with every whitespace character removed, so a scan matches
 /// the code whatever line breaks rustfmt chose.
 fn without_whitespace(source: &str) -> String {

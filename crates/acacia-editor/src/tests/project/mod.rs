@@ -3,7 +3,6 @@ pub(super) mod managed_engine_test_fixture;
 
 include!("store_fixtures.rs");
 include!("setup.rs");
-include!("facade_structure.rs");
 include!("assets_a.rs");
 include!("assets_descriptors.rs");
 include!("assets_b.rs");
