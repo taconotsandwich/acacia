@@ -80,7 +80,7 @@ just prove mutants sweep
 |---|---|---|
 | `diff` (default) | the Rust lines changed since the merge base with `--base` (default `main`), uncommitted edits included, in the packages that own them | `target/mutants/diff/<package>` |
 | `package <name>` | one package; `--test-package` names the packages whose tests run in place of its own (name the package too to keep its tests), `--shard k/N` takes every Nth mutant from the kth (round-robin), so one shard samples the whole package | `target/mutants/<name>`, or `target/mutants/<name>-<k>-of-<N>` |
-| `render` | `crates/acacia-render/src/config/merge.rs` and `config/registry.rs`, against a score floor | `target/mutants` |
+| `render` | `crates/acacia-render/src/config/merge.rs` and `config/registry.rs` | `target/mutants` |
 | `sweep` | every workspace member; manual or overnight only | `target/mutants/sweep/<package>` |
 
 `diff` and `sweep` run cargo-mutants once per package, each printing
@@ -89,6 +89,14 @@ package that failed.
 
 `--base` is only for `diff`; a package name, `--test-package` and
 `--shard` are only for `package`.
+
+`.config/mutants-samples.tsv` holds the sample a package is held on, one
+row each: the package and a shard count N, sorted by package. Without
+`--shard`, `package <name>` runs round-robin shard 0/N of its row and
+prints `==> The sample of <name>: shard 0/N, from
+.config/mutants-samples.tsv`; a package with no row runs whole. Every
+run refuses a malformed row, and a `package` run a row for no workspace
+package, before anything else.
 
 `diff` runs only the tests of the packages that own the changed lines,
 never their dependents', on purpose: a crate's own tests judge its code.
@@ -114,17 +122,21 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
 
    `diff` and `sweep` drop those packages. `package` and `render` stop
    instead, naming the hosts, and so does a left-out test package.
-2. **Ledger**, every scope but `render`. `.config/mutants-equivalent.tsv`
-   holds the mutants no test can tell apart from the code, one per line:
-   package, the exact name `cargo mutants --list` prints, and why, each
-   approved by the user. Before the baseline, the run refuses a
-   malformed entry, an entry for no workspace package, and an entry of a
+2. **Ledger**, every scope. `.config/mutants-uncounted.tsv` holds the
+   mutants the score leaves uncounted, one per line: package, the exact
+   name `cargo mutants --list` prints, a category and why, each approved
+   by the user. The category is `equivalent` (no output can differ),
+   `production` (a test can catch it only after a production change: a
+   clock it cannot inject, an editor host, a guard no dependency reaches,
+   a known bug) or `device` (only GPU or audio-device tests reach it).
+   Before the baseline, the run refuses a malformed entry, an unknown
+   category, an entry for no workspace package, and an entry of a
    package it mutates that names none of its mutants (the code moved:
    update the line and column). Ledgered mutants run like any other, so
    the ledger never shifts a shard. A missed one is left out of the score
-   and prints `==> No test can catch it (<reason>), not counted:
-   <mutant>`; one the tests catch or time out on fails the run, naming
-   the entry as wrong or stale. There is no `#[mutants::skip]`.
+   and prints `==> Uncounted, <category> (<reason>): <mutant>`; one the
+   tests catch or time out on fails the run, naming the entry as wrong or
+   stale. There is no `#[mutants::skip]`.
 3. **Snapshot.** The tracked source is copied to a disposable snapshot
    in `TMPDIR`, and cargo-mutants runs there with `--in-place
    --config mutants.toml --output <output>`, with the same pinned
@@ -185,13 +197,14 @@ and three `workload.rs` modules it names), or `tests/` directories, nor
 Every scope ends with:
 
 ```
-==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> equivalent, score <x>%; <output>/mutants.out/missed.txt
+==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> uncounted (<n> equivalent, <n> production, <n> device), score <x>%; <output>/mutants.out/missed.txt
 ```
 
 - The score is caught plus timeout over caught plus missed plus timeout:
   a timed-out mutant counts as caught. Unviable mutants (they don't
-  build) and missed ledgered ones (`equivalent`) don't count. A run with
-  no mutants, or none that built or was ledgered, is an error, except in a `diff`, where a package whose
+  build) and missed ledgered ones (`uncounted`) don't count. A run with
+  no mutants, or none that built or was ledgered, is an error, except in
+  a `diff`, where a package whose
   changed lines hold no mutant (tests, comments, left-out files) prints
   `==> No mutants in the changed lines.` and passes, and in a `sweep`,
   where a package with none prints `==> No mutants in this package.` and
@@ -203,13 +216,11 @@ Every scope ends with:
   mutant, ledgered ones too, with its file, line and replacement.
 - **Timeout:** the tests ran over the timeout. It counts as caught: a
   mutant that makes code loop forever can only time out, and a hung test
-  fails its suite. The outcomes and floor lines still name the count.
+  fails its suite. The outcomes line still names the count.
 - `<output>/mutants.out/` also holds cargo-mutants' `outcomes.json`,
   `mutants.json` and a log per mutant.
-- In `diff`, `package` and `sweep`, a missed mutant fails the run and a
-  timed-out one does not. The summary always prints (cargo-mutants exits
-  2 for a miss, 3 for a timeout, missed ones or not); the report, not the
-  exit status, decides.
-- `render` fails only below its floor, 76 %, and then lists the surviving
-  mutants. Above it, it prints `==> Mutation score floor OK: ...`. The
-  floor is a ratchet: raise it as the score rises, never lower it.
+- Every scope, `render` too, passes only when its tests catch every
+  counted mutant: a missed one fails the run, and a timed-out one does
+  not. The summary always prints (cargo-mutants exits 2 for a miss, 3 for
+  a timeout, missed ones or not); the report, not the exit status,
+  decides.

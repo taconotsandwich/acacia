@@ -17,14 +17,10 @@ mod host_files;
 mod ledger;
 mod memory;
 mod outcomes;
+mod samples;
 mod scratch;
 
 use scratch::Scratch;
-
-// Committed whole-percent floor for the pinned mutation-testing scope. This is a
-// ratchet: raise it as the score rises, and never lower it. A run below the floor
-// means a mutation-score regression to fix, not a number to relax.
-const MUTATION_SCORE_FLOOR_PCT: u32 = 76;
 
 pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
     let args = acacia_dev_support::prepare_clap_args(
@@ -38,7 +34,7 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
         println!("Default: mutation-test changes against main, including uncommitted edits.");
         println!("  diff    Test changes since the merge base; --base defaults to main.");
         println!("  package Test one package; accepts --test-package <name> and --shard k/N.");
-        println!("  render  Test render configuration and enforce its mutation-score floor.");
+        println!("  render  Test render configuration; every counted mutant must be caught.");
         println!("  sweep   Run the full workspace sweep; manual/overnight only.");
         println!("  -h, --help  Show this help.");
         return Ok(());
@@ -60,10 +56,11 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
     }
     let root = workspace_root()?;
     let ledger = ledger::load(&root)?;
+    let samples = samples::load(&root)?;
     match options.scope {
         MutationScope::Diff => run_diff(&root, options.base.as_deref().unwrap_or("main"), &options, &ledger),
-        MutationScope::Package => run_package(&root, &options, &ledger),
-        MutationScope::Render => run_render(&root, &options),
+        MutationScope::Package => run_package(&root, &options, &ledger, &samples),
+        MutationScope::Render => run_render(&root, &options, &ledger),
         MutationScope::Sweep => run_sweep(&root, &options, &ledger),
     }
 }
@@ -194,16 +191,27 @@ fn run_sweep(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -
     )
 }
 
-fn run_package(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
+fn run_package(
+    root: &Path,
+    options: &MutationOptions,
+    ledger: &[ledger::Entry],
+    samples: &[samples::Sample],
+) -> Result<(), String> {
     let package = options.package.as_deref().ok_or_else(package_usage)?;
-    let output = gate::package_output(root, package, options.shard.as_deref())?;
+    let shard = samples::shard(samples, &workspace_members(root)?, package, options.shard.as_deref())?;
+    if options.shard.is_none()
+        && let Some(shard) = &shard
+    {
+        println!("==> The sample of {package}: shard {shard}, from {}", samples::SAMPLES);
+    }
+    let output = gate::package_output(root, package, shard.as_deref())?;
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
     gate.require_package(package)?;
     for test_package in &options.test_package {
         gate.require_package(test_package)?;
     }
     let packages = [package.to_string()];
-    let equivalent = equivalent_mutants(root, ledger, &packages)?;
+    let uncounted = uncounted_mutants(root, ledger, &packages)?;
     let step_ids = gate.package_steps(package, &options.test_package);
     let environment = gate.selected_environment(root, &step_ids)?;
     let memory = memory::arguments(root)?;
@@ -225,26 +233,26 @@ fn run_package(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry])
             selected,
             output: &output,
             test_packages: &options.test_package,
-            shard: options.shard.as_deref(),
+            shard: shard.as_deref(),
             baseline: Some(baseline),
             environment: &environment,
             memory: &memory,
-            equivalent: &equivalent,
+            uncounted: &uncounted,
             none: None,
         },
     )
     .map(|_| ())
 }
 
-fn run_render(root: &Path, options: &MutationOptions) -> Result<(), String> {
+fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
     gate.require_package("acacia-render")?;
+    let uncounted = uncounted_mutants(root, ledger, &["acacia-render".to_string()])?;
     let output = root.join("target/mutants");
     require_mutants()?;
     let memory = memory::arguments(root)?;
     run_mutants(root, &output, &memory)?;
-    outcomes::print_summary(&output)?;
-    enforce_mutation_score(&output)
+    judge(&output, &uncounted)
 }
 
 fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) -> Result<Vec<String>, String> {
@@ -252,15 +260,20 @@ fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) 
     Ok(gate.admit(&host_files::package_names(&metadata, changed)))
 }
 
+fn workspace_members(root: &Path) -> Result<Vec<String>, String> {
+    Ok(host_files::package_names(&host_files::metadata_at(root)?, None))
+}
+
 /// The ledger's entries for `packages`, checked against the mutants they have
 /// before any long step runs.
-fn equivalent_mutants<'a>(
+fn uncounted_mutants<'a>(
     root: &Path,
     ledger: &'a [ledger::Entry],
     packages: &[String],
 ) -> Result<Vec<&'a ledger::Entry>, String> {
-    let members = host_files::package_names(&host_files::metadata_at(root)?, None);
-    ledger::applicable(ledger, &members, packages, |packages| ledger::list(root, packages))
+    ledger::applicable(ledger, &workspace_members(root)?, packages, |packages| {
+        ledger::list(root, packages)
+    })
 }
 
 /// A run of several packages, `diff` or `sweep`.
@@ -286,7 +299,7 @@ fn run_each(
     packages: &[String],
     scope: &EachScope<'_>,
 ) -> Result<(), String> {
-    let equivalent = equivalent_mutants(root, ledger, packages)?;
+    let uncounted = uncounted_mutants(root, ledger, packages)?;
     let memory = memory::arguments(root)?;
     let scratch = Scratch::prepare(root)?;
     let mut tested = false;
@@ -294,7 +307,7 @@ fn run_each(
     for package in packages {
         println!("==> Mutating {package}");
         let names = std::slice::from_ref(package);
-        let equivalent: Vec<_> = equivalent
+        let uncounted: Vec<_> = uncounted
             .iter()
             .copied()
             .filter(|entry| entry.package == *package)
@@ -309,7 +322,7 @@ fn run_each(
             baseline: None,
             environment: &BTreeMap::new(),
             memory: &memory,
-            equivalent: &equivalent,
+            uncounted: &uncounted,
             none: Some(scope.none),
         };
         match run_scope(&scratch, gate, run) {
@@ -343,7 +356,9 @@ struct ScopeRun<'a> {
     environment: &'a BTreeMap<String, String>,
     /// The cargo-mutants arguments that bound the test processes' memory.
     memory: &'a [String],
-    equivalent: &'a [&'a ledger::Entry],
+    /// The ledger's entries for the mutated packages: they run, and their
+    /// misses are not counted.
+    uncounted: &'a [&'a ledger::Entry],
     /// What a scope that holds no mutant prints, and then passes. Without
     /// it, a scope that finds none tests nothing, and fails.
     none: Option<&'static str>,
@@ -409,20 +424,24 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
             run.package_names.join(", ")
         ));
     }
-    let (mut outcomes, missed_path) = outcomes::read_outcomes(run.output)?;
-    let told_apart = ledger::score_out(&mut outcomes, run.equivalent)?;
-    for entry in run.equivalent {
-        if outcomes.equivalent.contains(&entry.mutant) {
-            println!(
-                "==> No test can catch it ({}), not counted: {}",
-                entry.reason, entry.mutant
-            );
+    judge(run.output, run.uncounted).map(|()| true)
+}
+
+/// Leaves the ledgered mutants out of the run's report and prints its
+/// outcomes. The run passes only when its tests caught every counted
+/// mutant and none of the ledgered ones.
+fn judge(output: &Path, uncounted: &[&ledger::Entry]) -> Result<(), String> {
+    let (mut outcomes, missed_path) = outcomes::read_outcomes(output)?;
+    let told_apart = ledger::score_out(&mut outcomes, uncounted)?;
+    for entry in uncounted {
+        if outcomes.uncounted.iter().any(|(name, _)| *name == entry.mutant) {
+            println!("==> Uncounted, {} ({}): {}", entry.category, entry.reason, entry.mutant);
         }
     }
     println!("{}", outcomes::summary_line(&outcomes, &missed_path)?);
     if !told_apart.is_empty() {
         return Err(format!(
-            "tests caught mutants {} says no test can catch; each entry is wrong or stale:\n{}",
+            "tests caught mutants {} leaves uncounted; each entry is wrong or stale:\n{}",
             ledger::LEDGER,
             told_apart.join("\n")
         ));
@@ -435,7 +454,7 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
             outcomes::survivors(&outcomes).join("\n  ")
         ));
     }
-    Ok(true)
+    Ok(())
 }
 
 fn run_mutants(root: &Path, output: &Path, memory: &[String]) -> Result<(), String> {
@@ -482,28 +501,6 @@ fn configure_mutants(command: &mut Command, scratch: &Scratch, output: &Path) ->
         .args(["--in-place", "--config", "mutants.toml", "--output"])
         .arg(output);
     retire_report(output)
-}
-
-fn enforce_mutation_score(output: &Path) -> Result<(), String> {
-    let (outcomes, missed_path) = outcomes::read_outcomes(output)?;
-    let score_pct = outcomes::score(&outcomes)?;
-    let (detected, tested) = outcomes::score_parts(&outcomes)?;
-    if detected * 100 < u128::from(MUTATION_SCORE_FLOOR_PCT) * tested {
-        let missed =
-            std::fs::read_to_string(&missed_path).map_err(|err| format!("read {}: {err}", missed_path.display()))?;
-        return Err(format!(
-            "mutation score {score_pct:.2}% is below the committed floor of \
-             {MUTATION_SCORE_FLOOR_PCT}%; fix the mutation-testing regression instead of lowering \
-             the floor\n\nSurviving mutants:\n{}",
-            missed.trim()
-        ));
-    }
-    println!(
-        "==> Mutation score floor OK: {} caught, {} missed, {} timeout, {} unviable, {} total; \
-         score {score_pct:.2}% >= floor {MUTATION_SCORE_FLOOR_PCT}%",
-        outcomes.caught, outcomes.missed, outcomes.timeout, outcomes.unviable, outcomes.total_mutants
-    );
-    Ok(())
 }
 
 /// Move the last run's report aside, as cargo-mutants does when it writes a

@@ -7,6 +7,8 @@ use std::{
 
 use serde::Deserialize;
 
+use super::ledger::Category;
+
 /// cargo-mutants' `outcomes.json`, with the ledgered mutants scored out.
 #[derive(Debug, Default, Deserialize)]
 pub(super) struct MutationOutcomes {
@@ -17,10 +19,10 @@ pub(super) struct MutationOutcomes {
     pub(super) unviable: u64,
     /// What each scenario the run tested came to.
     pub(super) outcomes: Vec<Outcome>,
-    /// The ledgered mutants the run missed, taken out of `missed`: no test
-    /// can tell them apart, so they count neither way.
+    /// The ledgered mutants the run missed, with their category, taken out
+    /// of `missed`: they count neither way.
     #[serde(skip)]
-    pub(super) equivalent: Vec<String>,
+    pub(super) uncounted: Vec<(String, Category)>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -48,21 +50,28 @@ pub(super) fn read_outcomes(output: &Path) -> Result<(MutationOutcomes, PathBuf)
 
 pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path) -> Result<String, String> {
     let score = score(outcomes)?;
+    let categories: Vec<_> = Category::ALL
+        .iter()
+        .map(|category| {
+            let count = outcomes
+                .uncounted
+                .iter()
+                .filter(|(_, uncounted)| uncounted == category)
+                .count();
+            format!("{count} {category}")
+        })
+        .collect();
     Ok(format!(
-        "==> Mutation outcomes: {} caught, {} missed, {} timeout, {} unviable, {} equivalent, score {score:.2}%; {}",
+        "==> Mutation outcomes: {} caught, {} missed, {} timeout, {} unviable, {} uncounted ({}), score \
+         {score:.2}%; {}",
         outcomes.caught,
         outcomes.missed,
         outcomes.timeout,
         outcomes.unviable,
-        outcomes.equivalent.len(),
+        outcomes.uncounted.len(),
+        categories.join(", "),
         missed_path.display()
     ))
-}
-
-pub(super) fn print_summary(output: &Path) -> Result<(), String> {
-    let (outcomes, missed_path) = read_outcomes(output)?;
-    println!("{}", summary_line(&outcomes, &missed_path)?);
-    Ok(())
 }
 
 /// The missed mutants that count, by name: all but the ledgered ones.
@@ -72,7 +81,9 @@ pub(super) fn survivors(outcomes: &MutationOutcomes) -> Vec<&str> {
         .iter()
         .filter(|outcome| outcome.summary == "MissedMutant")
         .filter_map(|outcome| match &outcome.scenario {
-            Scenario::Mutant { name, .. } if !outcomes.equivalent.contains(name) => Some(name.as_str()),
+            Scenario::Mutant { name, .. } if !outcomes.uncounted.iter().any(|(uncounted, _)| uncounted == name) => {
+                Some(name.as_str())
+            }
             _ => None,
         })
         .collect()
@@ -99,7 +110,7 @@ pub(super) fn score_parts(outcomes: &MutationOutcomes) -> Result<(u128, u128), S
     }
     let detected = u128::from(outcomes.caught) + u128::from(outcomes.timeout);
     let tested = detected + u128::from(outcomes.missed);
-    if tested == 0 && outcomes.equivalent.is_empty() {
+    if tested == 0 && outcomes.uncounted.is_empty() {
         return Err(
             "mutation report has no caught, missed, or timed-out mutants; an empty score \
              denominator means the gate is inert"

@@ -8,6 +8,7 @@ fn entry(package: &str, mutant: &str) -> Entry {
     Entry {
         package: package.to_string(),
         mutant: mutant.to_string(),
+        category: Category::Equivalent,
         reason: "why".to_string(),
     }
 }
@@ -21,15 +22,26 @@ fn listed(mutants: &[(&str, &str)]) -> Vec<u8> {
 }
 
 #[test]
-fn entries_skip_comments_and_keep_their_three_fields() {
-    let text = format!("# header\n\nalpha\t{LESS}\tno caller can observe the order\n");
+fn entries_skip_comments_and_keep_their_four_fields() {
+    let text = format!(
+        "# header\n\nalpha\t{LESS}\tequivalent\tno caller can observe the order\n\
+         beta\t{LESS}\tdevice\tonly the GPU tests reach it\n\
+         gamma\t{LESS}\tproduction\tthe clock cannot be injected\n"
+    );
+    let entries = parse(&text).unwrap();
     assert_eq!(
-        parse(&text).unwrap(),
-        [Entry {
+        entries[0],
+        Entry {
             package: "alpha".to_string(),
             mutant: LESS.to_string(),
+            category: Category::Equivalent,
             reason: "no caller can observe the order".to_string(),
-        }]
+        }
+    );
+    let categories: Vec<_> = entries.iter().map(|entry| entry.category).collect();
+    assert_eq!(
+        categories,
+        [Category::Equivalent, Category::Device, Category::Production]
     );
 }
 
@@ -37,37 +49,48 @@ fn entries_skip_comments_and_keep_their_three_fields() {
 fn malformed_entries_name_their_line_and_fault() {
     for (text, fault) in [
         (
-            format!("alpha\t{LESS}\n"),
-            "line 1: expected a package, a mutant and a reason",
+            format!("alpha\t{LESS}\twhy\n"),
+            "line 1: expected a package, a mutant, a category and a reason",
         ),
-        (format!("alpha\t{LESS}\twhy\textra\n"), "line 1: expected a package"),
-        (format!("alpha\t{LESS}\t\n"), "line 1: a field is empty"),
         (
-            format!(" alpha\t{LESS}\twhy\n"),
+            format!("alpha\t{LESS}\tequivalent\twhy\textra\n"),
+            "line 1: expected a package",
+        ),
+        (format!("alpha\t{LESS}\tequivalent\t\n"), "line 1: a field is empty"),
+        (
+            format!(" alpha\t{LESS}\tequivalent\twhy\n"),
             "line 1: a field is empty or has spaces",
         ),
         (
-            "alpha\tsrc/lib.rs: replace < with <= in less\twhy\n".to_string(),
+            "alpha\tsrc/lib.rs: replace < with <= in less\tequivalent\twhy\n".to_string(),
             "is not a mutant name",
         ),
         (
-            "alpha\tsrc/lib.rs:2:x: replace < with <= in less\twhy\n".to_string(),
+            "alpha\tsrc/lib.rs:2:x: replace < with <= in less\tequivalent\twhy\n".to_string(),
             "is not a mutant name",
         ),
         (
-            "alpha\tsrc/lib.rs:2:7: \twhy\n".to_string(),
+            "alpha\tsrc/lib.rs:2:7: \tequivalent\twhy\n".to_string(),
             "a field is empty or has spaces",
         ),
         (
-            "alpha\tsrc/lib.rs:2:7:replace\twhy\n".to_string(),
+            "alpha\tsrc/lib.rs:2:7:replace\tequivalent\twhy\n".to_string(),
             "is not a mutant name",
         ),
         (
-            format!("beta\t{LESS}\twhy\nalpha\t{LESS}\twhy\n"),
+            format!("alpha\t{LESS}\tslow\twhy\n"),
+            "line 1: unknown category `slow`; it is one of equivalent, production, device",
+        ),
+        (
+            format!("alpha\t{LESS}\tEquivalent\twhy\n"),
+            "line 1: unknown category `Equivalent`",
+        ),
+        (
+            format!("beta\t{LESS}\tequivalent\twhy\nalpha\t{LESS}\tequivalent\twhy\n"),
             "line 2: entries are sorted",
         ),
         (
-            format!("alpha\t{LESS}\twhy\nalpha\t{LESS}\tagain\n"),
+            format!("alpha\t{LESS}\tequivalent\twhy\nalpha\t{LESS}\tdevice\tagain\n"),
             "line 2: entries are sorted",
         ),
     ] {
@@ -183,7 +206,10 @@ fn a_missed_entry_is_scored_out_and_one_the_tests_catch_is_named() {
     let broken = "src/lib.rs:9:9: replace load with None";
     let other = "src/lib.rs:11:9: replace size with 1";
     let entries = [
-        entry("alpha", LESS),
+        Entry {
+            category: Category::Device,
+            ..entry("alpha", LESS)
+        },
         entry("alpha", caught),
         entry("alpha", hung),
         entry("alpha", broken),
@@ -218,7 +244,7 @@ fn a_missed_entry_is_scored_out_and_one_the_tests_catch_is_named() {
             format!("  alpha\t{hung} (timed out)")
         ]
     );
-    assert_eq!(outcomes.equivalent, [LESS]);
+    assert_eq!(outcomes.uncounted, [(LESS.to_string(), Category::Device)]);
     assert_eq!(
         (outcomes.missed, outcomes.caught, outcomes.timeout, outcomes.unviable),
         (1, 2, 1, 1)

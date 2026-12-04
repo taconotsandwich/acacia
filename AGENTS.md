@@ -34,8 +34,9 @@ hold the detail; the index at the end says when to read each one.
 - Every change to Rust source runs `just prove mutants diff`, which
   judges it by the tests of the crates that own the changed lines. Each
   missed mutant gets a test in the crate that owns the mutated code. A
-  mutant no test can tell apart goes in your report with why; it enters
-  `.config/mutants-equivalent.tsv` only with the user's approval.
+  mutant no host test can catch goes in your report with why and its
+  category (equivalent, production or device); it enters
+  `.config/mutants-uncounted.tsv` only with the user's approval.
 - The shared local CI runs only when the user explicitly asks for a CI
   run.
 - Never hand-set jobs, CPUs, memory or disk. Never change a machine's

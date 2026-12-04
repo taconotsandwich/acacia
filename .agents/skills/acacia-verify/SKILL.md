@@ -53,7 +53,7 @@ run it.
 | A new or grown `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` or `.sh` file | source caps | acacia-check |
 | A public Rust, C# or C ABI name | the bindings check: the generated C# must match | acacia-check; acacia-api for the name |
 | A `.feature` file, step definition or scenario fixture | the feature contract, then the step of the scenario's environment | acacia-acceptance |
-| Any Rust source change | `just prove mutants diff`, judged by the owning crates' own tests: each missed mutant gets a test in the crate that owns the mutated code, or goes under Exceptions with why no test can tell it apart | acacia-prove |
+| Any Rust source change | `just prove mutants diff`, judged by the owning crates' own tests: each missed mutant gets a test in the crate that owns the mutated code, or goes under Exceptions with why no host test can catch it and its category | acacia-prove |
 | `unsafe` code in a crate Miri interprets (`PACKAGES` in `crates/acacia-dev-formal/src/miri.rs`) | miri | acacia-prove |
 | Code a Kani harness proves (`#[kani::proof]`) | kani | acacia-prove |
 | A hot path, or a claim that something got faster | a benchmark baseline at the base, then a compare at the change | acacia-bench |

@@ -1,0 +1,6 @@
+# The sample each package's mutation run is held on. `just prove mutants
+# package <name>` runs round-robin shard 0 of the package's shard count
+# unless --shard names another, and passes only when its tests catch every
+# mutant .config/mutants-uncounted.tsv does not leave uncounted.
+# package<TAB>shards, sorted by package. A row for a package the workspace
+# does not have fails the run.

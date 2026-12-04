@@ -1,16 +1,48 @@
-//! Mutants no test can tell apart from the code they change, each approved by
-//! the user. A run tests the entries of the packages it mutates like any
-//! other mutant and leaves their outcomes out of the score. An entry that
-//! names no mutant of its package, or no package, fails the run before it
-//! starts; one its tests catch fails it after.
+//! Mutants the score leaves uncounted, each approved by the user with its
+//! category and why. A run tests the entries of the packages it mutates
+//! like any other mutant and leaves their misses out of the score. An entry
+//! that names no mutant of its package, or no package, fails the run before
+//! it starts; one its tests catch fails it after.
 
-use std::{collections::BTreeSet, path::Path};
+use std::{collections::BTreeSet, fmt, path::Path};
 
 use acacia_dev_support::cargo_subcommand_command;
 
 use super::outcomes::{MutationOutcomes, Scenario};
 
-pub(super) const LEDGER: &str = ".config/mutants-equivalent.tsv";
+pub(super) const LEDGER: &str = ".config/mutants-uncounted.tsv";
+
+/// Why no test of the host gate can catch a mutant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Category {
+    /// No output can differ.
+    Equivalent,
+    /// A test can catch it only after a production change: a clock it
+    /// cannot inject, an editor host, a guard no dependency reaches, or a
+    /// known bug.
+    Production,
+    /// Only tests that need a GPU or an audio device reach it, and the host
+    /// gate runs none.
+    Device,
+}
+
+impl Category {
+    pub(super) const ALL: [Category; 3] = [Category::Equivalent, Category::Production, Category::Device];
+
+    fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|category| category.to_string() == name)
+    }
+}
+
+impl fmt::Display for Category {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Category::Equivalent => "equivalent",
+            Category::Production => "production",
+            Category::Device => "device",
+        })
+    }
+}
 
 #[derive(Debug, PartialEq)]
 pub(super) struct Entry {
@@ -18,6 +50,7 @@ pub(super) struct Entry {
     /// The mutant's name as `cargo mutants --list` prints it, with its line
     /// and column, so an entry is one mutant.
     pub(super) mutant: String,
+    pub(super) category: Category,
     pub(super) reason: String,
 }
 
@@ -35,12 +68,12 @@ pub(super) fn parse(text: &str) -> Result<Vec<Entry>, String> {
         }
         let number = index + 1;
         let fields: Vec<&str> = line.split('\t').collect();
-        let [package, mutant, reason] = fields[..] else {
+        let [package, mutant, category, reason] = fields[..] else {
             return Err(format!(
-                "line {number}: expected a package, a mutant and a reason, separated by tabs"
+                "line {number}: expected a package, a mutant, a category and a reason, separated by tabs"
             ));
         };
-        if [package, mutant, reason]
+        if [package, mutant, category, reason]
             .iter()
             .any(|field| field.is_empty() || field.trim() != *field)
         {
@@ -52,6 +85,12 @@ pub(super) fn parse(text: &str) -> Result<Vec<Entry>, String> {
                  `cargo mutants --list` prints it"
             ));
         }
+        let Some(category) = Category::parse(category) else {
+            return Err(format!(
+                "line {number}: unknown category `{category}`; it is one of {}",
+                Category::ALL.map(|category| category.to_string()).join(", ")
+            ));
+        };
         if let Some(previous) = entries.last()
             && (previous.package.as_str(), previous.mutant.as_str()) >= (package, mutant)
         {
@@ -62,6 +101,7 @@ pub(super) fn parse(text: &str) -> Result<Vec<Entry>, String> {
         entries.push(Entry {
             package: package.to_string(),
             mutant: mutant.to_string(),
+            category,
             reason: reason.to_string(),
         });
     }
@@ -133,20 +173,20 @@ pub(super) fn applicable<'a>(
 /// longer counts as missed. Returns each entry the tests caught or timed out
 /// on, which is wrong or stale; an unviable one stays unviable.
 pub(super) fn score_out(outcomes: &mut MutationOutcomes, entries: &[&Entry]) -> Result<Vec<String>, String> {
-    let mut equivalent = Vec::new();
+    let mut uncounted = Vec::new();
     let mut told_apart = Vec::new();
     for outcome in &outcomes.outcomes {
         let Scenario::Mutant { name, package } = &outcome.scenario else {
             continue;
         };
-        if !entries
+        let Some(entry) = entries
             .iter()
-            .any(|entry| entry.package == *package && entry.mutant == *name)
-        {
+            .find(|entry| entry.package == *package && entry.mutant == *name)
+        else {
             continue;
-        }
+        };
         match outcome.summary.as_str() {
-            "MissedMutant" => equivalent.push(name.clone()),
+            "MissedMutant" => uncounted.push((name.clone(), entry.category)),
             "CaughtMutant" => told_apart.push(format!("  {package}\t{name} (caught)")),
             "Timeout" => told_apart.push(format!("  {package}\t{name} (timed out)")),
             _ => {}
@@ -154,9 +194,9 @@ pub(super) fn score_out(outcomes: &mut MutationOutcomes, entries: &[&Entry]) -> 
     }
     outcomes.missed = outcomes
         .missed
-        .checked_sub(equivalent.len() as u64)
+        .checked_sub(uncounted.len() as u64)
         .ok_or("the mutation report lists more missed mutants than it counts")?;
-    outcomes.equivalent = equivalent;
+    outcomes.uncounted = uncounted;
     Ok(told_apart)
 }
 

@@ -1,0 +1,13 @@
+# Mutants the mutation score leaves uncounted, each approved by the user.
+# `just prove mutants` runs an entry of the packages it mutates like any
+# other mutant and leaves it out of the score when no test notices it. It
+# fails on an entry that names no mutant of its package, and on one the
+# tests catch: such an entry is wrong or stale.
+# package<TAB>mutant<TAB>category<TAB>why, sorted by package, then mutant.
+# The mutant is its name as `cargo mutants --list` prints it, with its line
+# and column: code that moves takes its entry along. The category is one of
+#   equivalent  no output can differ
+#   production  a test can catch it only after a production change: a clock
+#               it cannot inject, an editor host, a guard no dependency
+#               reaches, or a known bug
+#   device      only tests that need a GPU or an audio device reach it

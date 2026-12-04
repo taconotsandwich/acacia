@@ -28,14 +28,18 @@ fn summary_names_all_outcomes_and_missed_report() {
         missed: 2,
         timeout: 2,
         unviable: 3,
-        equivalent: vec!["src/lib.rs:1:1: replace f with ()".to_string()],
+        uncounted: vec![
+            ("src/lib.rs:1:1: replace f with ()".to_string(), Category::Equivalent),
+            ("src/lib.rs:2:1: replace g with ()".to_string(), Category::Device),
+            ("src/lib.rs:3:1: replace h with ()".to_string(), Category::Device),
+        ],
         ..MutationOutcomes::default()
     };
     // A timed-out mutant counts as caught, and is still named on its own.
     assert_eq!(
         summary_line(&outcomes, Path::new("target/mutants/game/mutants.out/missed.txt")).unwrap(),
-        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 1 equivalent, score 80.00%; \
-         target/mutants/game/mutants.out/missed.txt"
+        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 3 uncounted (1 equivalent, \
+         0 production, 2 device), score 80.00%; target/mutants/game/mutants.out/missed.txt"
     );
 }
 
@@ -57,13 +61,13 @@ fn a_run_of_only_ledgered_mutants_counts_none_and_is_not_inert() {
     let mut outcomes = MutationOutcomes {
         total_mutants: 2,
         unviable: 1,
-        equivalent: vec!["src/lib.rs:1:1: replace f with ()".to_string()],
+        uncounted: vec![("src/lib.rs:1:1: replace f with ()".to_string(), Category::Production)],
         ..MutationOutcomes::default()
     };
     assert_eq!(score_parts(&outcomes).unwrap(), (0, 0));
     assert_eq!(score(&outcomes).unwrap(), 100.0);
 
-    outcomes.equivalent.clear();
+    outcomes.uncounted.clear();
     assert!(
         score(&outcomes)
             .unwrap_err()
@@ -84,7 +88,7 @@ fn survivors_are_the_missed_mutants_but_the_ledgered_ones() {
             mutant("src/lib.rs:3:5: replace g with 0", "MissedMutant"),
             mutant("src/lib.rs:4:5: replace h with 1", "Timeout"),
         ],
-        equivalent: vec!["src/lib.rs:3:5: replace g with 0".to_string()],
+        uncounted: vec![("src/lib.rs:3:5: replace g with 0".to_string(), Category::Equivalent)],
         ..counts(1, 1, 1)
     };
     assert_eq!(survivors(&outcomes), ["src/lib.rs:1:1: replace f with ()"]);

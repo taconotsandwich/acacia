@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-equivalent.tsv` and scores out its mutants; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/memory.rs` caps the memory of each test process on Linux; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -65,9 +65,8 @@ Package: none. Zone: dev.
 
 1. Ratchets only move one way: `COMPLEXITY_CEILING` is lowered, never
    raised; each `LEGACY_OVER_CEILING` entry must match its function
-   exactly, so it can only be paid down; `MUTATION_SCORE_FLOOR_PCT` is
-   raised, never lowered; an `UNRELATED_CRATES` entry whose crate
-   stops using the name fails the gate.
+   exactly, so it can only be paid down; an `UNRELATED_CRATES` entry
+   whose crate stops using the name fails the gate.
 2. Generated bindings (`bindings/output`,
    `crates/acacia-scripting-core/src/generated`) are exempt from the
    complexity gate; `just check bindgen` verifies them.
@@ -88,16 +87,17 @@ Package: none. Zone: dev.
 7. `REQUIRED_RUST_TARGETS` mirrors `acacia_build::TargetPlatform` without
    depending on it; `pin_formats_deserialize_expected_fields` holds the
    two equal.
-8. `mutants package --shard k/N` shards round-robin: shard k runs every
-   Nth mutant, so one shard samples the whole package, never one run of
-   its files. A run fails on a missed mutant. A timed-out one counts as
-   caught: code a mutant makes loop forever can only time out, and a hung
-   test fails its suite. The report decides, not cargo-mutants' status.
-9. A mutant no test can catch leaves the score only through an entry in
-   `.config/mutants-equivalent.tsv`, one exact name each, approved by the
-   user. Entries run like any mutant: a missed one is not counted, and one
-   the tests catch or time out on fails the run as wrong or stale. A
-   malformed entry, one for no workspace package, or one naming none of
+8. Shards are round-robin: shard k of N runs every Nth mutant, so one
+   samples the whole package. Without `--shard`, `package` runs shard 0 of
+   its `mutants-samples.tsv` row. Any scope passes only when its tests catch
+   every counted mutant; a timed-out one counts as caught, since a hung test
+   fails its suite. The report decides, not cargo-mutants' status.
+9. A mutant no host test can catch leaves the score only through an entry
+   in `.config/mutants-uncounted.tsv`: one exact name, a category
+   (`equivalent`, `production`, `device`) and why, approved by the user.
+   Entries run like any mutant: a missed one is not counted, and one the
+   tests catch or time out on fails the run as wrong or stale. A malformed
+   entry or category, one for no workspace package, or one naming none of
    its package's mutants fails before the baseline. No `#[mutants::skip]`.
 10. Results are the run's own: each run moves the last `mutants.out`
     aside first, since cargo-mutants writes no report when it finds

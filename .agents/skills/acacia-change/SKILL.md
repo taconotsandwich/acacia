@@ -73,10 +73,13 @@ A refactor leaves no trace of the old layout:
   `just prove mutants diff` gets a test in the crate that owns the
   mutated code, through that crate's API: never a test in a dependent,
   never an exclusion in `mutants.toml`, never `#[mutants::skip]`.
-- A mutant no test can tell apart from the original (both behave the same
-  for every input a caller can give) goes under Exceptions in your
-  report, with why. It enters `.config/mutants-equivalent.tsv` only once
-  the user approves that entry.
+- A mutant no host test can catch goes under Exceptions in your report,
+  with why and its category: `equivalent` (both behave the same for every
+  input a caller can give), `production` (a test can catch it only after
+  a production change: a clock it cannot inject, an editor host, a guard
+  no dependency reaches, a known bug) or `device` (only GPU or audio
+  device tests reach it). It enters `.config/mutants-uncounted.tsv` only
+  once the user approves that entry.
 - Editor checks assert state (revisions, document contents, selection),
   not pixels. Comparing two captures of the editor UI breaks on every
   layout change. Play-vs-player parity tests are the exception: they compare
