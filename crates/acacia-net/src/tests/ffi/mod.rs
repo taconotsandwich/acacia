@@ -228,7 +228,7 @@ fn disconnect_and_error_records_keep_independent_utf8_details_in_engine_queue() 
     );
 
     let mut out = [FfiEngineEvent::default(); 8];
-    let mut arena = Vec::new();
+    let mut arena = vec![0; queue.open_arena_len()];
     let info = queue.read_batch(
         EventDrainQuery {
             domain_mask: EventBlock::VIDEO_NET_MASK,
