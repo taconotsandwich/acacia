@@ -55,7 +55,10 @@ gate.
   itself don't see it.
   The check frees each build group's test executables once its steps end;
   those of a step given `--env` stay for the caller, as `just coverage`
-  needs them.
+  needs them. A build folder goes once its last step ends, unless a process
+  holds a shared lock on `<folder>.lock`: then the check prints that the
+  folder is held and leaves it, and a background remover deletes it once the
+  holder lets go.
 - A step's producers (the steps it depends on) are added and run first,
   once. A step runs only when its producers passed.
 

@@ -594,7 +594,7 @@ fixture_env=$(jq --binary --arg root "$root" 'with_entries(.value |= with_entrie
 jq_defs="def fixture_envs: $fixture_env; $jq_defs"
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/run-steps.XXXXXX") || die "cannot create a temporary folder"
-workers= setup_workers= jobserver_open=0
+workers= setup_workers= jobserver_open=0 holders=()
 
 # Stops what is left of a process group: TERM, then KILL 10 s later.
 stop_group() {
@@ -615,6 +615,9 @@ stop_group() {
 cleanup() {
     local worker
     trap '' INT TERM HUP
+    for worker in "${!holders[@]}"; do
+        release_group "$worker"
+    done
     for worker in $setup_workers; do
         stop_group "$worker"
         wait "$worker" 2>/dev/null
