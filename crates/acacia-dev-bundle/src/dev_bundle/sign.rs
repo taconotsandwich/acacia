@@ -167,7 +167,7 @@ impl<'a> DevSigner<'a> {
     /// every bundle seal holds.
     pub(super) fn seal_app(&self, app: &Path) -> Result<(), String> {
         for (code, identifier) in dev_app_signing_plan(app) {
-            self.sign(&code, identifier)?;
+            self.sign(&code, &identifier)?;
         }
         run_status(
             self.root,
@@ -208,18 +208,38 @@ pub(super) fn sign_dev_binaries(root: &Path, binaries: &[(&Path, &str)]) -> Resu
 }
 
 /// The codesign calls that seal an installed dev `.app`, nested code before
-/// the bundle that holds it: the helper's play child, the editor helper, the
-/// outer app's other tools, then the outer app. Signing a bundle signs its
-/// main executable, so the launcher and the editor need no call of their own.
-pub(super) fn dev_app_signing_plan(app: &Path) -> Vec<(PathBuf, &'static str)> {
+/// the bundle that holds it: the native libraries, the helper's play child,
+/// the editor helper, the outer app's other tools, then the outer app. Signing
+/// a bundle signs its main executable, so the launcher and the editor need no
+/// call of their own.
+pub(super) fn dev_app_signing_plan(app: &Path) -> Vec<(PathBuf, String)> {
     let bundle = Bundle::macos(app.join("Contents"));
-    vec![
-        (bundle.tool(Tool::PlayChild), dev_identifier(Tool::PlayChild)),
-        (macos_editor_helper_app_path(app), dev_identifier(Tool::Editor)),
-        (bundle.tool(Tool::Cli), dev_identifier(Tool::Cli)),
-        (bundle.tool(Tool::ImportWorker), dev_identifier(Tool::ImportWorker)),
-        (app.to_path_buf(), dev_identifier(Tool::Launcher)),
-    ]
+    let mut libs: Vec<PathBuf> = std::fs::read_dir(bundle.native_libs_dir())
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .map(|entry| entry.path())
+        .collect();
+    libs.sort();
+    let mut plan: Vec<(PathBuf, String)> = libs
+        .into_iter()
+        .map(|lib| {
+            let name = lib.file_name().map(|name| name.to_string_lossy().into_owned());
+            (lib, format!("dev.acacia.native.{}", name.unwrap_or_default()))
+        })
+        .collect();
+    plan.extend(
+        [
+            (bundle.tool(Tool::PlayChild), dev_identifier(Tool::PlayChild)),
+            (macos_editor_helper_app_path(app), dev_identifier(Tool::Editor)),
+            (bundle.tool(Tool::Cli), dev_identifier(Tool::Cli)),
+            (bundle.tool(Tool::ImportWorker), dev_identifier(Tool::ImportWorker)),
+            (app.to_path_buf(), dev_identifier(Tool::Launcher)),
+        ]
+        .map(|(path, identifier)| (path, identifier.to_owned())),
+    );
+    plan
 }
 
 /// Seal an installed copy of the dev `.app` with the dev identity, so its

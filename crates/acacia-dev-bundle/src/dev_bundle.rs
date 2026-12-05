@@ -12,6 +12,8 @@ mod cargo;
 mod dotnet;
 #[path = "dev_bundle/file_ops.rs"]
 mod file_ops;
+#[path = "dev_bundle/native_libs.rs"]
+mod native_libs;
 #[path = "dev_bundle/options.rs"]
 mod options;
 #[path = "dev_bundle/package.rs"]
@@ -39,6 +41,7 @@ use cargo::bundle_cargo_args;
 use cargo::{build_bundle_bins, cargo_target_dir};
 use dotnet::{ManagedBuild, build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
+pub(crate) use native_libs::finish_native_libs;
 use options::{BuildBundleOptions, print_build_bundle_help};
 use package::{MacosPackageOptions, package_macos_app, package_tarball};
 pub use plan::BuildSelectorSource;

@@ -82,21 +82,54 @@ fn zero_or_multiple_detected_identities_resolve_to_none() {
     assert_eq!(resolve_signing_identity(None, &two), None);
 }
 
-#[test]
-fn an_installed_app_is_signed_inside_out_with_the_dev_identifiers() {
-    let app = Path::new("/slot/payload");
+fn tool_plan(app: &Path, native: &[PathBuf]) -> Vec<(PathBuf, String)> {
     let helper = app.join("Contents/Library/Helpers/Acacia Editor.app");
-    assert_eq!(
-        dev_app_signing_plan(app),
-        vec![
+    let mut plan: Vec<(PathBuf, String)> = native
+        .iter()
+        .map(|lib| {
+            let name = lib.file_name().unwrap().to_string_lossy();
+            (lib.clone(), format!("dev.acacia.native.{name}"))
+        })
+        .collect();
+    plan.extend(
+        [
             (helper.join("Contents/MacOS/acacia-play-child"), "dev.acacia.play-child"),
             (helper, "dev.acacia.editor"),
             (app.join("Contents/MacOS/acacia"), "dev.acacia.cli"),
             (
                 app.join("Contents/MacOS/acacia-import-worker"),
-                "dev.acacia.import-worker"
+                "dev.acacia.import-worker",
             ),
             (app.to_path_buf(), "dev.acacia"),
         ]
+        .map(|(path, identifier)| (path, identifier.to_owned())),
+    );
+    plan
+}
+
+#[test]
+fn an_installed_app_is_signed_inside_out_with_the_dev_identifiers() {
+    let app = Path::new("/slot/payload");
+    assert_eq!(dev_app_signing_plan(app), tool_plan(app, &[]));
+}
+
+#[test]
+fn the_native_libraries_of_an_installed_app_are_signed_before_everything_that_loads_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = temp.path();
+    let frameworks = app.join("Contents/Frameworks");
+    std::fs::create_dir_all(frameworks.join("nested")).unwrap();
+    for name in ["libswscale.9.dylib", "libavcodec.62.dylib"] {
+        std::fs::write(frameworks.join(name), b"").unwrap();
+    }
+    assert_eq!(
+        dev_app_signing_plan(app),
+        tool_plan(
+            app,
+            &[
+                frameworks.join("libavcodec.62.dylib"),
+                frameworks.join("libswscale.9.dylib")
+            ]
+        )
     );
 }

@@ -75,6 +75,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
     }
     let output = build_bundle(vec!["--release".to_string()], overrides.clone())?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
+        crate::dev_bundle::finish_native_libs(&root, &layout.bundle_at(staged))?;
         if let Some(signing) = &signing {
             package::sign_macos_app(&root, staged, signing)?;
         }

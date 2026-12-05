@@ -28,6 +28,7 @@ Package: none. Zone: dev.
 | `src/dev_bundle/options.rs`, `src/dev_bundle/plan.rs` | `BuildBundleOptions`; `prepare_bundle_plan` resolves the selector (`BuildSelectorSource`) and writes the editor package build manifest |
 | `src/dev_bundle/cargo.rs`, `src/dev_bundle/dotnet.rs`, `src/dev_bundle/project.rs` | Cargo builds of the CLI, play child and import worker; .NET builds; the editor and launcher application builds |
 | `src/dev_bundle/stage.rs`, `src/dev_bundle/platform.rs` | Headed macOS, headed Linux and CLI-only staging; host and target platform detection |
+| `src/dev_bundle/native_libs.rs`, `src/dev_bundle/native_libs/` | `finish_native_libs`: copies the shared libraries the tools load from the pinned native prefix into a bundle copy, with that prefix's licenses and sources; `macho.rs` plans the macOS install-name and run-path edits, `elf.rs` finds the Linux shared objects |
 | `src/dev_bundle/sign.rs`, `src/dev_bundle/package.rs` | Development signing and `seal_dev_app`; `package_macos_app` (signed DMG, `notarytool`) and `package_tarball` |
 | `app_install` | The normal installation: `Layout`, its `Receipt` and a `Transaction` that replaces the payload, desktop entry and command link together |
 | `dev_install` | Named slots: `BundleId`, `BundleLayout`, receipts and the active-slot file, ownership markers, command links, activation and inventory |
@@ -55,10 +56,12 @@ Package: none. Zone: dev.
    and stages a headed bundle (target/dev-app.noindex/acacia.app on
    macOS, target/dev-bundle/acacia-<platform> on Linux); otherwise a
    CLI-only tree is staged under target/dev-bundle.
-3. With `--package`, the stage is deep-copied to real files, signed and
-   wrapped in a DMG, or archived as `.tar.gz`.
+3. With `--package`, the stage is deep-copied to real files, given its
+   native libraries, signed and wrapped in a DMG, or archived as
+   `.tar.gz`.
 4. `install` builds a release bundle, copies it into a transaction
-   directory, signs it on macOS and commits payload, desktop entry,
+   directory, bundles the native libraries into the copy, signs it on
+   macOS and commits payload, desktop entry,
    receipt and `acacia` link together. `dev install` builds a bundle into
    a named slot and re-points the command links only when that slot is
    active.
@@ -88,13 +91,28 @@ Package: none. Zone: dev.
    overwritten by a selection. The source generator and weaver build
    without the defines.
 
+9. Native libraries are bundled into real-file copies only: a staged
+   bundle links its tools into `target/` and finds the pinned libraries
+   through the development environment (absolute install names on macOS,
+   `LD_LIBRARY_PATH` on Linux), and `finish_native_libs` refuses a linked
+   tool, so it never edits build output. A library comes from a native
+   prefix, a lib folder whose sibling `share/licenses` holds the license
+   files, source archives and `SOURCES.txt`; a library without them, or
+   from two prefixes, is not bundled, and those files go to
+   `resources/licenses/native`. On macOS every dylib id and reference
+   becomes `@rpath/<file name>`, every run-path entry outside the bundle
+   is deleted, each tool gets `Bundle::native_rpath` and each dylib
+   `@loader_path`, and every edited file is signed ad hoc until the
+   bundle's own signing. The dev slot signing plan signs the dylibs first.
+
 ## Dependencies
 
 - `acacia-build` (application builds, platforms, `EnvOverrides`),
   `acacia-engine-packages` (plans, artifacts, features),
   `acacia-engine-identity` (capture), `acacia-project`,
   `acacia-scripting-build`, `acacia-paths` (install layouts),
-  `acacia-file-lock`, `acacia-fs`, `acacia-dev-support`.
+  `acacia-file-lock`, `acacia-fs`, `acacia-dev-support`; `goblin` reads
+  the load commands and dynamic section of the tools and libraries.
 - Dependents: none; the `bundle` recipe in `justfile` runs it.
 
 ## Features

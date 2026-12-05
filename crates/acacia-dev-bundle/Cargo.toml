@@ -21,6 +21,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-paths = { path = "../acacia-paths" }
+goblin = "=0.10.7"
 clap = { workspace = true }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 serde_json.workspace = true

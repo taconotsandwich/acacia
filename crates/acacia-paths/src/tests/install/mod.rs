@@ -75,8 +75,13 @@ fn native_libraries_sit_where_each_tool_is_told_to_look() {
     }
     let tree = Bundle::prefix(PathBuf::from("/A/tree"));
     assert_eq!(tree.native_libs_dir(), Path::new("/A/tree/lib"));
+    let origin = if cfg!(target_vendor = "apple") {
+        "@executable_path/../lib"
+    } else {
+        "$ORIGIN/../lib"
+    };
     for tool in Tool::ALL {
-        assert_eq!(tree.native_rpath(tool), "$ORIGIN/../lib", "{tool:?}");
+        assert_eq!(tree.native_rpath(tool), origin, "{tool:?}");
     }
 }
 
