@@ -14,3 +14,17 @@ fn play_refuses_a_project_package_this_build_lacks() {
     assert!(error.contains("`acacia-audio`"), "{error}");
     assert!(error.contains("not linked into this Play host"), "{error}");
 }
+
+/// A host that links a package links the packages it requires, so a project
+/// that enables only the package is not refused for its requirement.
+#[test]
+fn play_accepts_a_project_package_whose_requirement_the_host_links_through_it() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-physics3d"], "");
+    let mut app = RuntimePlayBackend::build_scripting_app();
+    let outcome = RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path(), &["acacia-physics3d"]);
+    if let Err(error) = outcome {
+        assert!(!error.to_string().contains("not linked into this Play host"), "{error}");
+    }
+}

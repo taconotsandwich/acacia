@@ -109,7 +109,10 @@ pub(super) fn apply_engine_packages(
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|err| PlayError::backend(format!("failed to resolve engine packages for play mode: {err}")))?;
-    if let Some(package) = first_unlinked_package(linked_packages, packages.enabled().iter().map(String::as_str)) {
+    // The packages the project names are the ones a host links by feature; a
+    // package they require is linked whenever they are, so only the roots are
+    // checked against what the host reports.
+    if let Some(package) = first_unlinked_package(linked_packages, packages.requested().iter().map(String::as_str)) {
         return Err(PlayError::backend(format!(
             "engine package `{package}` is not linked into this Play host"
         )));
