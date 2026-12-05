@@ -339,7 +339,11 @@ fn validate_no_std_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Result
     if graph.resolved_packages.contains_key("tokio") {
         return no_std_graph_error("package 'tokio'");
     }
-    for (package_name, features) in &graph.resolved_packages {
+    // `graph.packages` lists the packages the host links, each with the
+    // features it links them with. `resolved_packages` unions a package's
+    // features over every build role, so it names `std` for a crate that a
+    // proc-macro on the build host uses with `std`.
+    for (package_name, features) in &graph.packages {
         if package_name.starts_with("acacia-") && features.contains("std") {
             return no_std_graph_error(&format!("feature '{package_name}::std'"));
         }
@@ -396,7 +400,7 @@ fn tree_command(engine_root: &Path, manifest_path: &Utf8Path, target_triple: &st
         .arg("--target")
         .arg(target_triple)
         .arg("--edges")
-        .arg("normal")
+        .arg("normal,no-proc-macro")
         .arg("--prefix")
         .arg("none")
         .arg("--locked")
