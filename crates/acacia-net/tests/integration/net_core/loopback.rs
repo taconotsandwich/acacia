@@ -355,6 +355,16 @@ fn double_open_conflict_returns_conflict() {
 }
 
 #[test]
+#[should_panic(expected = "network registration conflict")]
+fn duplicate_plugin_receivers_conflict_on_the_same_channel() {
+    let mut app = App::new();
+    let plugin = NetPlugin::new().same_thread();
+    plugin.recv::<Numbered>(ChannelKind::ReliableOrdered);
+    plugin.recv::<Numbered>(ChannelKind::ReliableOrdered);
+    app.add_plugin(plugin);
+}
+
+#[test]
 fn late_open_receiver_delivers_messages_without_an_ecs_inbox_resource() {
     let fabric = LoopbackFabric::new();
     let mut server = App::new();

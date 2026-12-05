@@ -153,6 +153,26 @@ fn validates_claims_and_fails_closed_for_mutation_expiry_and_audience() {
 }
 
 #[test]
+fn ticket_expiry_must_fit_the_signed_timestamp_range() {
+    let key = key();
+    let maximum = i64::MAX as u64;
+    let issued = maximum - 1;
+    let audience = b"server-alpha";
+    let authenticator = JoinTicketAuthenticator::new(key.clone(), options(audience)).unwrap();
+    let in_range = encode_ticket(&key, issued, maximum, [1; 16], SUBJECT, audience, &[]);
+    let out_of_range = encode_ticket(&key, issued, maximum + 1, [2; 16], SUBJECT, audience, &[]);
+
+    assert_eq!(
+        authenticator.try_validate_at(&in_range, issued).unwrap().expires_at,
+        maximum
+    );
+    assert_eq!(
+        authenticator.try_validate_at(&out_of_range, issued),
+        Err(JoinTicketValidationError::InvalidLifetime)
+    );
+}
+
+#[test]
 fn replay_cache_is_bounded_and_prunes_expired_entries() {
     let key = key();
     let mut validation = options(b"server-alpha");

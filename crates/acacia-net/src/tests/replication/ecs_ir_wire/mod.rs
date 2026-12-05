@@ -88,6 +88,28 @@ fn decoder_rejects_zero_sequence_and_trailing_data() {
 }
 
 #[test]
+fn decoder_checks_a_complete_spawn_identity_before_the_missing_suffix() {
+    let message = EcsIrMessage::Snapshot(
+        EcsIrSnapshotBatch::new(
+            NonZeroU64::MIN,
+            Default::default(),
+            vec![id(1)],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .unwrap(),
+    );
+    let mut bytes = encode_ecs_ir_message(&message).unwrap();
+    let spawn_start = HEADER_BYTES + 3 * size_of::<u64>() + size_of::<u32>();
+    bytes.truncate(spawn_start + size_of::<u64>());
+    assert_eq!(decode_ecs_ir_message(&bytes), Err(EcsIrWireError::Truncated));
+
+    bytes[spawn_start..].fill(0);
+    assert_eq!(decode_ecs_ir_message(&bytes), Err(EcsIrWireError::InvalidHeader));
+}
+
+#[test]
 fn decoder_rejects_tampered_schema_and_oversized_lengths() {
     let schema = ScriptReplicationSchema::try_new(
         vec![ScriptSchemaRow::new(10, 20, 30)],

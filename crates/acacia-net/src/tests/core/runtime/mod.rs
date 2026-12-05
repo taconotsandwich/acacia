@@ -228,6 +228,23 @@ fn raw_inbox_flood_evicts_only_the_offender_and_drains_fairly() {
 
 #[cfg(feature = "script-bridge")]
 #[test]
+fn raw_inbox_retains_both_payloads_at_the_peer_byte_limit() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let mut inbox = RawInboxBuffer::new(budget.clone());
+    let peer = ConnectionId(1);
+    let channel = ChannelKind::ReliableOrdered;
+    let remainder = vec![2; RAW_INBOX_BYTE_CAPACITY_PER_PEER - 1];
+
+    assert!(inbox.push(peer, channel, &[1]).stored);
+    let at_limit = inbox.push(peer, channel, &remainder);
+    assert!(at_limit.stored);
+    assert_eq!(at_limit.messages_dropped, 0);
+    assert_eq!(budget.total_bytes(), RAW_INBOX_BYTE_CAPACITY_PER_PEER);
+    assert_eq!(inbox.len(), 2);
+}
+
+#[cfg(feature = "script-bridge")]
+#[test]
 fn raw_inbox_peer_byte_limit_is_shared_across_message_types() {
     let budget = Arc::new(RawInboxBudget::default());
     let mut first_type = RawInboxBuffer::new(budget.clone());
