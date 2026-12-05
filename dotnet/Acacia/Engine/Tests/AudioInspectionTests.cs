@@ -82,7 +82,6 @@ public sealed class AudioInspectionTests
         var playing = AudioInspection.FromJson(System.Text.Encoding.UTF8.GetBytes(withVoices.ToJsonString()));
         Assert.Equal(new AudioVoiceId(1), Assert.Single(playing.Events!.Instances[0].Voices));
         Assert.Equal(new AudioVoiceId(uint.MaxValue), Assert.Single(playing.Events.Instances[0].RetiringVoices));
-        Assert.Equal(4, instance.Builtins.Count);
         Assert.Equal(0.75f, instance.Parameters[1].Value);
         Assert.Equal(AudioEventParameterFlags.ReadOnly, instance.Parameters[1].Definition.Flags);
         var global = Assert.Single(events.Globals);

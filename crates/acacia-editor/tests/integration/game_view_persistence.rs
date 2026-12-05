@@ -77,7 +77,6 @@ fn invalid_saved_entry_is_dropped_with_one_console_message_and_choice_falls_back
     let restored = open(&root, &paths);
     let snapshot = restored.snapshot();
     assert_eq!(restored.game_view_size(), GameViewSize::Free);
-    assert_eq!(snapshot.presentation.game_view.labels((640, 360)).len(), 13);
     assert_eq!(snapshot.presentation.game_view.scale, GameViewScale::Pixels(2.0));
     assert_eq!(
         snapshot

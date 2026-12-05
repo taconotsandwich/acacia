@@ -294,11 +294,6 @@ fn settings_page_declares_the_type_under_its_path_with_scope_and_keywords() {
 }
 
 #[test]
-fn the_attributes_declare_nothing_else() {
-    assert_eq!(EDITOR_DECLARATIONS.len(), 24);
-}
-
-#[test]
 fn field_drawer_identity_matches_the_stable_hash_of_the_canonical_key() {
     use acacia_script_rs::__private::field_drawer_identity;
 

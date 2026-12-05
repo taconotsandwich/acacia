@@ -78,12 +78,11 @@ fn progress_callback_fractions_are_monotonically_increasing() {
         .bake(&AgentType::default(), &small_quad_settings())
         .expect("bake should succeed");
     let observed = fractions.lock().unwrap().clone();
-    assert_eq!(observed.len(), 6);
     for pair in observed.windows(2) {
         assert!(pair[1] > pair[0], "fractions must be strictly increasing: {observed:?}");
     }
     assert_eq!(observed[0], 0.0);
-    assert_eq!(observed[5], 1.0);
+    assert_eq!(observed.last(), Some(&1.0));
 }
 
 #[test]

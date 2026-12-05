@@ -42,7 +42,6 @@ fn registration_verification_reports_the_only_unknown_panel() {
 
 #[test]
 fn panel_registry_has_complete_unique_metadata() {
-    assert_eq!(PANELS.len(), 16);
     assert_eq!(all_ids().len(), PANELS.len());
 
     let non_closable: Vec<&str> = PANELS

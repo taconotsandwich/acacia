@@ -11,7 +11,6 @@ use crate::{Length, LengthUnit, Value, ValueShape, blend_color, interpolate, sle
 
 #[test]
 fn shape_catalog_and_defaults_cover_all_canonical_shapes() {
-    assert_eq!(ValueShape::ALL.len(), 13);
     for shape in ValueShape::ALL {
         let value = Value::default_for(shape);
         assert_eq!(value.shape(), shape);

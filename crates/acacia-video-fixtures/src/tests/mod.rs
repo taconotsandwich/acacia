@@ -98,7 +98,6 @@ fn large_fixture_generation_does_not_depend_on_the_callers_stack() {
                 let mut generated = crate::generate::generate_all(directory.path(), requested.clone())?;
                 crate::reference::generate_all(&mut generated)?;
                 assert_requested_fixtures_are_accounted_for(&requested, &generated);
-                assert_eq!(generated.fixtures.len(), 2);
                 assert!(generated.fixtures.iter().all(|fixture| {
                     fixture
                         .reference

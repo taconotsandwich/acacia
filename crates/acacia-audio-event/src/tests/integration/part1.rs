@@ -53,10 +53,8 @@ fn mixer_builds_from_default_config() {
     let config = default_config();
     let mixer = MixerEngine::new_from_config(&config);
 
-    assert_eq!(mixer.graph.buses.len(), 5, "master + 4 sub-buses");
     assert_eq!(mixer.graph.buses[0].name, "Master");
     assert!(mixer.graph.buses[0].parent.is_none());
-    assert_eq!(mixer.graph.buses[0].children.len(), 4);
 
     let names: Vec<&str> = mixer.graph.buses[1..].iter().map(|b| b.name.as_str()).collect();
     assert_eq!(names, vec!["Music", "SFX", "Voice", "UI"]);

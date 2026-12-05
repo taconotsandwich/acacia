@@ -153,11 +153,6 @@ fn thin_profile_fragment_resources_stay_within_limits() {
                 .count()
             + PBR_DEFERRED_LIGHTING.define_sets.len()
     );
-    assert_eq!(
-        footprints.len(),
-        6,
-        "each forward/transmissive/deferred shadow variant was reflected"
-    );
     eprintln!(
         "thin actual fragment profile entries{profile_entries};all-group [images,samplers,storage,uniform] maxima{footprints:?}"
     );

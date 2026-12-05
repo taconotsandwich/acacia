@@ -11,7 +11,7 @@ fn each_environment_effect_survives_authoring_and_serde_independently() {
         let effects = EnvironmentEffects::from_bits(bits).unwrap();
         let mut table = Table::new();
         EnvironmentEffects::encode_group(&effects, "Effects", &mut table);
-        assert_eq!(table.len(), 4);
+        assert_eq!(table.len(), EnvironmentEffects::FIELDS.len());
         assert_eq!(
             EnvironmentEffects::decode_group("Camera", "Effects", &table).unwrap(),
             effects

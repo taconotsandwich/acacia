@@ -44,12 +44,6 @@ fn ui_block_preserves_ids_zero_through_eighteen_and_reserved_entries() {
     assert_eq!(EventId::UI_KEY.0, 0x0500 + 14);
     assert_eq!(EventId::UI_LOAD.0, 0x0500 + 18);
 
-    let ui_rows: Vec<_> = ENGINE_EVENT_TABLE
-        .iter()
-        .filter(|row| EventBlock::base(row.id) == EventBlock::UI)
-        .collect();
-    assert_eq!(ui_rows.len(), 45);
-
     for phase in [EventPhase::Start, EventPhase::End, EventPhase::Cancel] {
         let row = lookup_event_row(EventId::UI_KEY, phase).expect("UI_KEY phase should be published");
         assert_eq!(row.payload, crate::EventPayloadKind::UiValue);

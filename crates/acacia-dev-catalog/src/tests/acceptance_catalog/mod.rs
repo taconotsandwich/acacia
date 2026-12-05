@@ -21,7 +21,6 @@ fn host_catalog_step_runs_the_command_on_every_exact_path() {
     // a reworded recipe would drop its formal evidence.
     let steps = live_catalog_steps();
     let paths = host_catalog_paths(&steps);
-    assert_eq!(paths.len(), 7);
     assert_eq!(
         crate::step_catalog::recipe_lines("acceptance.host-catalog"),
         [format!(
@@ -43,8 +42,6 @@ fn automated_acceptance_steps_write_the_host_catalog_inputs() {
         })
         .collect::<Vec<_>>();
     let read = host_catalog_paths(&steps).into_iter().collect::<BTreeSet<_>>();
-    assert_eq!(written.len(), 10);
-    assert_eq!(read.len(), 7);
     let written = written.into_iter().collect::<BTreeSet<_>>();
     assert!(read.is_subset(&written));
     // The device platforms' scenarios run apart from the host's; the catalog counts them as

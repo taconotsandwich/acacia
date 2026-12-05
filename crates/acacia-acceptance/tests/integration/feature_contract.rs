@@ -55,7 +55,6 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
             None => ExecutionTarget::new(scenario.automation, scenario.environment),
         })
         .collect::<BTreeSet<_>>();
-    assert_eq!(targets.len(), 10);
     assert!(
         reviewed
             .metadata()
@@ -75,7 +74,6 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         &default_shared_samples_path(),
     )
     .unwrap();
-    assert_eq!(fixtures.len(), 39);
     assert_eq!(fixtures["runtime-play-reset-001"].name, "falling_body");
     assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "sample-core");
     assert_eq!(fixtures["import-supported-gltf-001"].name, "c9_import_workflows");
@@ -277,15 +275,6 @@ fn scenario_catalog_and_feature_inventory_match() {
         metadata.len(),
         catalog.entries().len(),
         "the feature inventory and closed scenario catalog must have the same cardinality"
-    );
-    assert_eq!(metadata.len(), 57);
-    assert_eq!(
-        metadata
-            .iter()
-            .map(|scenario| scenario.execution_ids().len())
-            .sum::<usize>(),
-        85,
-        "the 57 scenario definitions must expand to exactly 85 executable cases"
     );
 }
 

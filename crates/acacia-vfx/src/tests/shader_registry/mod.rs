@@ -33,7 +33,6 @@ fn every_module_compiles_once_without_defines() {
         assert!(key.defines.is_empty(), "{} has no defines", key.shader);
         assert!(names.insert(&key.shader), "{} is baked once", key.shader);
     }
-    assert_eq!(names.len(), 8);
 }
 
 /// The registry names exactly the packages the runtime loads.

@@ -128,13 +128,5 @@ pub fn set_names(registries: &[CrateRegistry]) -> BTreeSet<&'static str> {
         .collect()
 }
 
-pub fn variant_count(registries: &[CrateRegistry]) -> usize {
-    registries
-        .iter()
-        .flat_map(|(_, sets)| sets.iter())
-        .map(|set| set.define_sets.len())
-        .sum()
-}
-
 #[cfg(test)]
 mod tests;

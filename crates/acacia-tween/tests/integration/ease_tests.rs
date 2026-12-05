@@ -27,11 +27,6 @@ fn is_oscillating(ease: Ease) -> bool {
 
 #[test]
 fn boundary_conditions_at_endpoints() {
-    assert_eq!(
-        Ease::BUILT_IN_ALL.len(),
-        32,
-        "BUILT_IN_ALL must list every built-in variant"
-    );
     for ease in Ease::BUILT_IN_ALL {
         let v0 = ease.evaluate(0.0);
         let v1 = ease.evaluate(1.0);

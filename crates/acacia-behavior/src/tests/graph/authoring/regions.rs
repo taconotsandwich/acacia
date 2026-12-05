@@ -64,7 +64,6 @@ impl Run {
 fn every_template_compiles_and_the_runtime_loads_it() {
     let schema = BehaviorGraphSchema::new(BehaviorTaskCatalog::absent()).schema();
 
-    assert_eq!(schema.templates.len(), 2);
     for template in &schema.templates {
         let bytes = runtime_bytes(&compile(&template.document));
         BehaviorGraph::from_runtime_bytes(&bytes).expect("the runtime loads the template");

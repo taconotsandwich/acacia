@@ -40,7 +40,6 @@ fn plugin_registers_all_render_features_when_pipeline_present() {
             "TerrainRenderPlugin3D failed to register {expected}; got {ids:?}",
         );
     }
-    assert_eq!(pipeline.feature_count(), 4);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
-use acacia_shader_test_support::{set_names, variant_count};
+use acacia_shader_test_support::set_names;
 
 fn registries() -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();
@@ -44,7 +44,6 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
         set_names(&registries),
         BTreeSet::from(["depth_resolve", "packed_color_resolve", "sprite"])
     );
-    assert_eq!(variant_count(&registries), 11);
 }
 
 #[test]

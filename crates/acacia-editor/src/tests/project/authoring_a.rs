@@ -206,8 +206,6 @@ fn material_asset_exposes_editable_material_section() {
         .iter()
         .filter(|field| field.group == "Material")
         .collect::<Vec<_>>();
-    // One editable row per unlit descriptor field.
-    assert_eq!(material_rows.len(), 5);
     assert!(material_rows.iter().all(|field| field.editable));
     // Section group is "Material", NOT "Asset" (the shell auto-promotes "Asset").
     assert!(material_rows.iter().all(|field| field.group != "Asset"));

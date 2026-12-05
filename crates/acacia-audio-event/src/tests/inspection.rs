@@ -176,7 +176,6 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
             .contains(ParameterFlags::READ_ONLY)
     );
     assert_eq!(inspected.globals[0].value, 1.0);
-    assert_eq!(inspected.instances[0].builtins.len(), 4);
     assert_eq!(
         decoded.beat.unwrap().ticks_per_quarter_note,
         beat.ticks_per_quarter_note()

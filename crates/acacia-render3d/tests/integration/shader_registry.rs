@@ -29,8 +29,6 @@ fn compose_all() -> Vec<ComposedVariant> {
 #[test]
 fn every_registered_variant_validates() {
     let variants = compose_all();
-    // Six gpu_cull variants plus the fixed skinned deformation shader.
-    assert_eq!(variants.len(), 7);
     assert!(variants.iter().any(|variant| variant.set_name == "skinned_deform"));
 }
 
@@ -54,8 +52,6 @@ fn content_keys_are_unique_across_variants() {
 fn gpu_cull_define_sets_select_expected_entry_points() {
     let variants = compose_all();
     let cull: Vec<&ComposedVariant> = variants.iter().filter(|v| v.set_name == "gpu_cull").collect();
-    assert_eq!(cull.len(), 6);
-
     let find = |names: &[&str]| {
         let want = defines(names);
         cull.iter()

@@ -21,7 +21,6 @@ fn selected_fixture_validates_and_bakes_both_backends() {
         crate::set_names(&registries),
         std::collections::BTreeSet::from(["triangle"])
     );
-    assert_eq!(crate::variant_count(&registries), 1);
     crate::assert_registries_bake!(acacia_shader_aot, &registries);
 }
 

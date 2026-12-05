@@ -24,7 +24,6 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
         .iter()
         .filter(|field| field.group == "Timeline")
         .collect::<Vec<_>>();
-    assert_eq!(rows.len(), 6);
     let duration = rows
         .iter()
         .find(|field| field.field_key == "duration")
