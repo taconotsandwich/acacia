@@ -126,7 +126,8 @@ coreclr-project-tests-managed:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-coreclr-project-tests-managed-editor:
+[metadata("fixtures=import-worker")]
+coreclr-project-tests-managed-editor: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-ui --test integration -- managed_editor_project:: --ignored
 
 # managed CoreCLR audio parity with the native acceptance probes
@@ -136,7 +137,8 @@ coreclr-project-tests-managed-editor:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-coreclr-project-tests-audio-managed:
+[metadata("fixtures=import-worker")]
+coreclr-project-tests-audio-managed: import-fixture-worker
     cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup -- --ignored --exact
 
 # managed timeline audio through the engine's own TimelinePlayer and the real binder
@@ -146,5 +148,6 @@ coreclr-project-tests-audio-managed:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-coreclr-project-tests-audio-timeline:
+[metadata("fixtures=import-worker")]
+coreclr-project-tests-audio-timeline: import-fixture-worker
     cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_timeline_audio_renders_through_the_real_binder -- --ignored --exact
