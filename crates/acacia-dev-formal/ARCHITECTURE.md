@@ -77,6 +77,8 @@ Package: none. Zone: dev.
    unsupported operation is incomplete, not a pass; a package with failing
    or zero tests fails. Leak checking is off and isolation disabled, for
    the reasons in `MIRIFLAGS`'s doc comment.
+   Tests that read a linker-generated distributed slice are skipped by
+   name per package, since Miri cannot interpret one.
 
 ## Dependencies
 

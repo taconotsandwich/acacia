@@ -72,6 +72,18 @@ fn every_package_runs_its_own_library_selection() {
 }
 
 #[test]
+fn tests_that_read_a_linker_slice_are_skipped_before_the_suite_filters() {
+    let package = PACKAGES.iter().find(|package| package.name == "acacia-script-rs");
+    let args = test_args(package.unwrap());
+    let separator = args.iter().position(|arg| arg == "--").unwrap();
+    assert_eq!(
+        args[separator + 1..separator + 3],
+        ["--skip", "registry::tests::linked_registration::"]
+    );
+    assert_eq!(args[separator + 3], SCRIPT_RS_SUITES[0]);
+}
+
+#[test]
 fn a_missing_toolchain_reports_how_to_complete_validation() {
     let error = report(Err("toolchain unavailable".to_owned())).unwrap_err();
     assert!(error.contains("not run"));

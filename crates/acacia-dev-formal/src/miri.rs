@@ -3,7 +3,8 @@
 //! unavailable toolchain, or unsupported operation is reported as incomplete
 //! validation. Undefined behavior in any package always fails the run.
 //! Linker-generated distributed slices and real-thread rendezvous remain outside
-//! this interpreter selection; native integration and parallel tests cover them.
+//! this interpreter selection, by suite filter or per-package skip; native
+//! integration and parallel tests cover them.
 
 use std::{
     path::Path,
@@ -31,6 +32,9 @@ struct Package {
     /// The libtest filters naming the suites to interpret; empty runs every
     /// library test.
     suites: &'static [&'static str],
+    /// The libtest filters naming tests left out of the selected suites: they
+    /// read a linker-generated distributed slice, which Miri cannot interpret.
+    skips: &'static [&'static str],
 }
 
 /// The crates under interpretation, sorted by name. Every one must pass.
@@ -39,21 +43,25 @@ const PACKAGES: &[Package] = &[
         name: "acacia-ffi-abi",
         features: &[],
         suites: &[],
+        skips: &[],
     },
     Package {
         name: "acacia-script-rs",
         features: &[],
         suites: SCRIPT_RS_SUITES,
+        skips: &["registry::tests::linked_registration::"],
     },
     Package {
         name: "acacia-scripting-core",
         features: &["managed"],
         suites: &["ffi::world_ptr::", "script_commands::"],
+        skips: &[],
     },
     Package {
         name: "acacia-scripting-ffi",
         features: &[],
         suites: &["systems::teardown::"],
+        skips: &[],
     },
 ];
 
@@ -254,12 +262,11 @@ fn test_args(package: &Package) -> Vec<String> {
     for &feature in package.features {
         args.extend(["--features", feature].map(str::to_owned));
     }
-    args.extend(
-        ["--lib", "--"]
-            .into_iter()
-            .chain(package.suites.iter().copied())
-            .map(str::to_owned),
-    );
+    args.extend(["--lib", "--"].map(str::to_owned));
+    for &skip in package.skips {
+        args.extend(["--skip", skip].map(str::to_owned));
+    }
+    args.extend(package.suites.iter().copied().map(str::to_owned));
     args
 }
 
