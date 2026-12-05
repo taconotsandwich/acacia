@@ -3,8 +3,8 @@ use super::*;
 const LC_LOAD_DYLIB: u32 = 0x0c;
 const LC_ID_DYLIB: u32 = 0x0d;
 const LC_RPATH: u32 = 0x8000_001c;
-const MH_EXECUTE: u32 = 2;
-const MH_DYLIB: u32 = 6;
+pub(super) const MH_EXECUTE: u32 = 2;
+pub(super) const MH_DYLIB: u32 = 6;
 
 fn command(kind: u32, string_offset: u32, string: &str, dylib: bool) -> Vec<u8> {
     let mut body = string.as_bytes().to_vec();
@@ -24,7 +24,7 @@ fn command(kind: u32, string_offset: u32, string: &str, dylib: bool) -> Vec<u8> 
 }
 
 /// A thin arm64 Mach-O image holding only the load commands the planner reads.
-fn macho(filetype: u32, id: Option<&str>, deps: &[&str], rpaths: &[&str]) -> Vec<u8> {
+pub(super) fn macho(filetype: u32, id: Option<&str>, deps: &[&str], rpaths: &[&str]) -> Vec<u8> {
     let mut commands = Vec::new();
     let mut count = 0u32;
     if let Some(id) = id {
@@ -51,13 +51,13 @@ fn macho(filetype: u32, id: Option<&str>, deps: &[&str], rpaths: &[&str]) -> Vec
     out
 }
 
-fn write(path: &Path, bytes: &[u8]) {
+pub(super) fn write(path: &Path, bytes: &[u8]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, bytes).unwrap();
 }
 
 /// A native prefix holding `lib/` and the license folder that ships with it.
-fn prefix(root: &Path, name: &str) -> PathBuf {
+pub(super) fn prefix(root: &Path, name: &str) -> PathBuf {
     let prefix = root.join(name);
     fs::create_dir_all(prefix.join("lib")).unwrap();
     write(&prefix.join("share/licenses/SOURCES.txt"), b"sources\n");

@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `src/dev_bundle/options.rs`, `src/dev_bundle/plan.rs` | `BuildBundleOptions`; `prepare_bundle_plan` resolves the selector (`BuildSelectorSource`) and writes the editor package build manifest |
 | `src/dev_bundle/cargo.rs`, `src/dev_bundle/dotnet.rs`, `src/dev_bundle/project.rs` | Cargo builds of the CLI, play child and import worker; .NET builds; the editor and launcher application builds |
 | `src/dev_bundle/stage.rs`, `src/dev_bundle/platform.rs` | Headed macOS, headed Linux and CLI-only staging; host and target platform detection |
-| `src/dev_bundle/native_libs.rs`, `src/dev_bundle/native_libs/` | `finish_native_libs`: copies the shared libraries the tools load from the pinned native prefix into a bundle copy, with that prefix's licenses and sources; `macho.rs` plans the macOS install-name and run-path edits, `elf.rs` finds the Linux shared objects |
+| `src/dev_bundle/native_libs.rs`, `src/dev_bundle/native_libs/` | `finish_native_libs`: copies the shared libraries the tools load from the pinned native prefix into a bundle copy, with that prefix's licenses and sources; `macho.rs` plans the macOS install-name and run-path edits, `elf.rs` finds the Linux shared objects, `check.rs` refuses a finished bundle that still loads or searches outside itself |
 | `src/dev_bundle/sign.rs`, `src/dev_bundle/package.rs` | Development signing and `seal_dev_app`; `package_macos_app` (signed DMG, `notarytool`) and `package_tarball` |
 | `app_install` | The normal installation: `Layout`, its `Receipt` and a `Transaction` that replaces the payload, desktop entry and command link together |
 | `dev_install` | Named slots: `BundleId`, `BundleLayout`, receipts and the active-slot file, ownership markers, command links, activation and inventory |
@@ -103,7 +103,12 @@ Package: none. Zone: dev.
    becomes `@rpath/<file name>`, every run-path entry outside the bundle
    is deleted, each tool gets `Bundle::native_rpath` and each dylib
    `@loader_path`, and every edited file is signed ad hoc until the
-   bundle's own signing. The dev slot signing plan signs the dylibs first.
+   bundle's own signing. The dev slot signing plan signs the dylibs first. `check.rs` then
+   fails the copy when any tool or bundled library names a dependency
+   that is neither bundled nor an operating system library, has an
+   absolute or bundle-leaving run path or a dylib id other than
+   `@rpath/<file>`, when the play child loads a bundled library, or when
+   the license folder lacks `SOURCES.txt` or a source archive it names.
 
 ## Dependencies
 

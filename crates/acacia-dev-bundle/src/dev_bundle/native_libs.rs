@@ -9,6 +9,8 @@
 //! paths are rewritten and signed again; on Linux the tools already carry a
 //! relative run path, so the libraries are only copied.
 
+#[path = "native_libs/check.rs"]
+mod check;
 #[path = "native_libs/elf.rs"]
 mod elf;
 #[path = "native_libs/macho.rs"]
@@ -28,6 +30,7 @@ use super::{
     file_ops::copy_dir_contents,
     process::{require_tool_in_path, run_status},
 };
+use check::native_lib_problems;
 use elf::plan_elf;
 use macho::{MachoEdit, plan_macho};
 
@@ -77,11 +80,21 @@ fn native_search_dirs(library_path: Option<&OsStr>) -> Vec<PathBuf> {
 
 /// Copies what the tools of `bundle` load from the pinned native prefix into
 /// it. `bundle` must be a copy: its tools are real files, never links into the
-/// build output. A bundle whose tools load nothing from the prefix is left as
-/// it is.
+/// build output. Afterwards nothing the bundle loads may come from outside it
+/// but the operating system's libraries. A bundle whose tools load nothing
+/// from the prefix is left as it is.
 pub(crate) fn finish_native_libs(root: &Path, bundle: &Bundle) -> Result<(), String> {
     let search = native_search_dirs(env::var_os("LD_LIBRARY_PATH").as_deref());
-    finish_native_libs_with(bundle, &search, |edit| rewrite_macho(root, edit))
+    finish_native_libs_with(bundle, &search, |edit| rewrite_macho(root, edit))?;
+    let problems = native_lib_problems(bundle)?;
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "the bundle still depends on its build machine:\n{}",
+            problems.join("\n")
+        ))
+    }
 }
 
 fn finish_native_libs_with(
