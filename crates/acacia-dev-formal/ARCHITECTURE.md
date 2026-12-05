@@ -79,6 +79,9 @@ Package: none. Zone: dev.
    the reasons in `MIRIFLAGS`'s doc comment.
    Tests that read a linker-generated distributed slice are skipped by
    name per package, since Miri cannot interpret one.
+7. A Kani check belongs to a harness by its function name, not its file: a
+   harness a macro defines names the macro's file as its source, and its
+   checks name the file that expands it.
 
 ## Dependencies
 

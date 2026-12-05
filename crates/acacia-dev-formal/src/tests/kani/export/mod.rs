@@ -39,6 +39,22 @@ fn accepts_complete_proof_and_rejects_failed_unknown_or_vacuous_checks() {
 }
 
 #[test]
+fn a_macro_defined_harness_is_judged_by_its_checks_in_the_expanding_file() {
+    let mut report = passing();
+    report["harness_metadata"][0]["source"]["file"] = json!("proof_macros.rs");
+    assert!(check(&report).is_ok());
+}
+
+#[test]
+fn checks_of_another_function_do_not_count_for_a_harness() {
+    for index in [0, 1] {
+        let mut report = passing();
+        report["verification_results"]["results"][0]["checks"][index]["function"] = json!("callee");
+        assert!(check(&report).is_err(), "{index}");
+    }
+}
+
+#[test]
 fn rejects_partial_duplicate_and_wrong_harness_results() {
     for path in ["/verification_results/results", "/harness_metadata"] {
         let mut report = passing();
