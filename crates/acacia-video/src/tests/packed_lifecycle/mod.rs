@@ -16,7 +16,8 @@ use acacia_ui_mount::{RenderMode, UiDocumentStore};
 use crossbeam_channel::Receiver;
 
 use crate::{
-    PlaybackState, VideoClip, VideoEventKind, VideoPlugin, VideoSnapshot, VideoState, VideoSurfaceId, VideoSurfaceToken,
+    PlaybackState, VideoClip, VideoEvent, VideoEventKind, VideoPlugin, VideoSnapshot, VideoState, VideoSurfaceId,
+    VideoSurfaceToken,
 };
 
 mod build;
@@ -271,6 +272,11 @@ struct PlayerHarness {
     commands: Receiver<AudioCommand>,
     output: Vec<f32>,
     sample_rate: u32,
+    /// Every event the player has raised, in emission order. The app's update
+    /// flush moves them out of `VideoState` into the world's event queue as
+    /// they are raised, so each pump swaps that queue the way a frame does and
+    /// keeps what it held.
+    events: Vec<VideoEvent>,
 }
 
 impl PlayerHarness {
@@ -307,12 +313,17 @@ impl PlayerHarness {
             commands,
             output,
             sample_rate: config.sample_rate,
+            events: Vec::new(),
         }
     }
 
     fn pump(&mut self, advance_audio: bool) {
         self.app.world.resource::<AssetServer>().process_dependencies();
         acacia_ui_mount::ui_extension_system(&mut self.app.world);
+        self.app.world.swap_events();
+        if let Some(raised) = self.app.world.read_events::<VideoEvent>() {
+            self.events.extend(raised.iter().cloned());
+        }
         self.apply_audio_commands();
         if advance_audio {
             self.output.fill(0.0);
@@ -327,9 +338,6 @@ impl PlayerHarness {
             self.mixer.drain_reclaims();
         }
         if let Some(error) = self
-            .app
-            .world
-            .resource::<VideoState>()
             .events
             .iter()
             .find(|event| matches!(event.kind, VideoEventKind::Error(_)))
@@ -349,7 +357,7 @@ impl PlayerHarness {
                 std::time::Instant::now() < deadline,
                 "timed out waiting for {signal}; snapshot={:?}; events={:?}; mixer voices={:?}",
                 self.snapshot(),
-                self.app.world.resource::<VideoState>().events,
+                self.events,
                 self.mixer.active_voices
             );
             std::thread::yield_now();
@@ -377,13 +385,7 @@ impl PlayerHarness {
     }
 
     fn event_count(&self, predicate: impl Fn(&VideoEventKind) -> bool) -> usize {
-        self.app
-            .world
-            .resource::<VideoState>()
-            .events
-            .iter()
-            .filter(|event| predicate(&event.kind))
-            .count()
+        self.events.iter().filter(|event| predicate(&event.kind)).count()
     }
 
     fn mixer_voice(&self) -> Option<(u64, VoiceState)> {
