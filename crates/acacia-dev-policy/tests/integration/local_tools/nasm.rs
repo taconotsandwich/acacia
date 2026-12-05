@@ -68,6 +68,7 @@ fn source_builds_use_apple_clang_on_macos_and_the_host_cc_on_linux() {
         ("osx-arm64", "ffmpeg", "CC=/usr/bin/clang\nCXX=/usr/bin/clang++"),
         ("linux-x64", "nasm", "CC=/usr/bin/cc\nCXX=/usr/bin/c++"),
         ("linux-arm64", "nasm", "CC=/usr/bin/cc\nCXX=/usr/bin/c++"),
+        ("linux-x64", "qemu", "CC=/usr/bin/cc\nCXX=/usr/bin/c++"),
     ] {
         let receipt = fixture.receipt(host, tool);
         assert!(
