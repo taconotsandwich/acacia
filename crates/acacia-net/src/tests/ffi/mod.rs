@@ -369,6 +369,9 @@ fn accepted_callback_cannot_bypass_structural_join_ticket_validation() {
 #[test]
 #[cfg(feature = "quic")]
 fn failed_authority_start_returns_only_after_validator_revocation() {
+    let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
+    reset_standalone_test_state();
+
     let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
     let private_key = development.private_key_der();
