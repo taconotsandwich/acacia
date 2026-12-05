@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
+acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 cargo_metadata = { workspace = true }

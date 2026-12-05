@@ -24,7 +24,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory and links the held baseline's build folders into the copy and the worker its producers stage beside its test executables into the build's; `src/mutants/locks.rs` takes a shared flock on `<folder>.lock` of each build folder of a baseline's plan before it starts and holds them until the package ends, so run-steps' remover frees the folders only then, killed run included; each package takes its own baseline and copy |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -33,8 +33,8 @@ Package: none. Zone: dev.
 - `SourceSnapshot`: a lane's source copy, its target directory, the
   original `Lockfile`, the engine identity captured from the caller's
   git, and the lane `FileLock` held for its whole life.
-- `Scratch`: a mutation run's disposable `SourceSnapshot` and its build
-  directory, `target/mutants/build` in the caller's checkout.
+- `Scratch`: a mutation run's disposable `SourceSnapshot`, its build
+  directory `target/mutants/build` and links to the held baseline's folders.
 - `Gate`: each package's steps `just plan` selects for the host tiers
   (breadth, else its own libtest steps), used to admit packages, run
   their baseline and set the mutant timeout.
@@ -50,9 +50,9 @@ Package: none. Zone: dev.
    then require the lockfile to be a subset of the original.
 2. `mutants <scope>`: plan the host tiers' steps, probe the memory cap;
    `package` and `diff` run each package's steps and producers as its
-   baseline before taking the snapshot lock (`render`, `sweep` use
-   cargo-mutants'); then per package `cargo mutants --in-place` in a copy
-   with their environment, features, timeout, memory cap and exclusions.
+   baseline, held, before its copy takes the snapshot lock (`render`,
+   `sweep` use cargo-mutants'); then `cargo mutants --in-place` in a copy
+   linking the held folders, with their environment, features and limits.
 3. `profile-run`: spawn the script, sample processes, memory, disk and
    GPU every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the
    target directory, and exit with the script's status.
@@ -119,9 +119,9 @@ Package: none. Zone: dev.
 
 ## Dependencies
 
-- `acacia-dev-support`, `acacia-file-lock` (lane locks),
-  `acacia-chrome-for-testing` (locating the pinned browser);
-  `cargo_metadata`, `syn`, `toml_edit`; on Linux `rustix` for the runner.
+- `acacia-dev-support`, `acacia-file-lock` (lane locks), `acacia-dev-fixtures`
+  (the import worker's sibling name), `acacia-chrome-for-testing` (the pinned
+  browser); `cargo_metadata`, `syn`, `toml_edit`; on Linux `rustix`.
 - Links no engine crate (`ci_tools_do_not_link_engine_crates` in
   `acacia-dev-policy`'s `dependency_contract`): it reaches the engine
   only through `cargo`, `just` and the `acacia` CLI it builds.

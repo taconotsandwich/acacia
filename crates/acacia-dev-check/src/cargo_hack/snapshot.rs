@@ -209,6 +209,11 @@ impl SourceSnapshot {
         Ok(())
     }
 
+    /// The copy of the checkout's tracked source.
+    pub(crate) fn source(&self) -> &Path {
+        &self.source
+    }
+
     pub(crate) fn configure(&self, command: &mut Command) {
         // Cargo keeps an incremental cache per crate and feature set. Across
         // every feature set of the workspace they outgrow the build artifacts

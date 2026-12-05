@@ -342,3 +342,65 @@ fn red_baseline_stops_before_cargo_mutants() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("run-steps: 0 passed, 1 failed"));
     assert!(!root.path().join("mutants-args").exists());
 }
+
+#[test]
+fn a_package_whose_copy_cannot_be_prepared_fails_alone() {
+    let root = repository();
+    let path = root.path();
+    fs::write(
+        path.join("Cargo.toml"),
+        "[package]\nname = 'mutation-diff-fixture'\nversion = '0.1.0'\nedition = '2021'\n\
+         [lib]\npath = 'source file.rs'\n[workspace]\nmembers = ['second']\n",
+    )
+    .unwrap();
+    fs::create_dir_all(path.join("second/src")).unwrap();
+    fs::write(
+        path.join("second/Cargo.toml"),
+        "[package]\nname = 'second'\nversion = '0.1.0'\nedition = '2021'\n",
+    )
+    .unwrap();
+    fs::write(path.join("second/src/lib.rs"), "pub fn original() {}\n").unwrap();
+    let generated = Command::new(env!("CARGO"))
+        .args(["generate-lockfile", "--offline"])
+        .current_dir(path)
+        .output()
+        .unwrap();
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    git(path, &["add", "."]);
+    git(
+        path,
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-m",
+            "second package",
+        ],
+    );
+    fs::write(path.join("source file.rs"), "fn changed() {}\n").unwrap();
+    fs::write(path.join("second/src/lib.rs"), "pub fn changed() {}\n").unwrap();
+    fs::write(path.join("outcomes.json"), report([3, 0, 0, 0], &[])).unwrap();
+    fs::write(path.join("exit-status"), "0").unwrap();
+    let plan = concat!(
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}},"#,
+        r#"{"id":"breadth.second","env":{}}],"left_out":[]}"#
+    );
+    let mut command = fake_tools_command(path, &["--base", "HEAD"], plan, 0, true);
+    command.env("MUTATION_BREAK_BUILD", "1");
+    let output = command.output().unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert_eq!(stderr.matches("remove mutation build").count(), 1, "{stderr}");
+    assert!(
+        path.join("mutants-args").exists(),
+        "no package ran after the one that failed to prepare:\n{stderr}"
+    );
+}

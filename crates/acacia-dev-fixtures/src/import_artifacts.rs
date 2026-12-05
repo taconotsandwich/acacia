@@ -179,7 +179,9 @@ fn publish_worker_siblings(label: &str, source: &Path, directories: &BTreeSet<Pa
     Ok(())
 }
 
-fn worker_sibling(directory: &Path) -> PathBuf {
+/// Where producers stage the import worker beside the test executables in
+/// `directory`: the product finds it only as a sibling of the running one.
+pub fn worker_sibling(directory: &Path) -> PathBuf {
     directory.join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX))
 }
 

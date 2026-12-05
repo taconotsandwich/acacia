@@ -15,6 +15,7 @@ mod features;
 mod gate;
 mod host_files;
 mod ledger;
+mod locks;
 mod memory;
 mod outcomes;
 mod probe;
@@ -316,11 +317,20 @@ fn uncounted_mutants<'a>(
 /// the gate steps of a package and its test packages, with their producers,
 /// through `just check`, timed. cargo-mutants then runs with those steps'
 /// environment instead of its own baseline.
+///
+/// The baseline's build folders stay locked while the baseline is alive, so
+/// run-steps leaves them to the mutated tests, which find the fixtures the
+/// producers built; the locks go with the baseline, when the package's run
+/// ends.
 struct Baseline {
     elapsed: Duration,
-    /// The steps' environment from the plan, which points the tests at the
-    /// fixtures the steps' producers built.
+    /// The steps' environment from the plan.
     environment: BTreeMap<String, String>,
+    /// The build folders of the steps and their producers.
+    folders: BTreeSet<PathBuf>,
+    /// Where the steps' test executables may be, in the order to look.
+    targets: Vec<PathBuf>,
+    _locks: locks::FolderLocks,
 }
 
 impl Baseline {
@@ -334,9 +344,16 @@ impl Baseline {
         output: &Path,
     ) -> Result<Self, String> {
         let step_ids = gate.package_steps(package, test_packages);
-        let environment = gate.selected_environment(root, &step_ids)?;
+        let selected = gate.selected(root, &step_ids)?;
+        let locks = locks::FolderLocks::take(&selected.folders)?;
         let elapsed = gate.baseline(root, &step_ids, &output.join("baseline"))?;
-        Ok(Self { elapsed, environment })
+        Ok(Self {
+            elapsed,
+            environment: selected.environment,
+            folders: selected.folders,
+            targets: scratch::staging_targets(root, selected.targets, std::env::var_os("CARGO_TARGET_DIR")),
+            _locks: locks,
+        })
     }
 }
 
@@ -354,14 +371,17 @@ struct EachScope<'a> {
     gated_baseline: bool,
 }
 
-/// Each of `packages` in a cargo-mutants run of its own, all in one
-/// scratch copy: cargo-mutants gives every cargo command it runs the same
-/// feature arguments, and each package is built with its own breadth
-/// steps' features. Every package runs; the run fails naming each that
-/// failed, and a red baseline stops only its own package.
+/// Each of `packages` in a cargo-mutants run of its own, in one scratch copy
+/// shared by all unless each has its gated baseline, in which case each gets a
+/// copy of its own that links the baseline's held build folders:
+/// cargo-mutants gives every cargo command it runs the same feature
+/// arguments, and each package is built with its own breadth steps' features.
+/// Every package runs; the run fails naming each that failed, and a red
+/// baseline stops only its own package.
 ///
-/// Every baseline runs before the run takes the checkout's snapshot lock,
-/// as in the package scope: the steps' feature checks and tests take it too.
+/// A package's baseline runs before its copy takes the checkout's snapshot
+/// lock, as in the package scope: the steps' feature checks and tests take it
+/// too. The baseline stays held until the package's run ends.
 fn run_each(
     root: &Path,
     gate: &gate::Gate,
@@ -372,24 +392,27 @@ fn run_each(
     let uncounted = uncounted_mutants(root, ledger, packages)?;
     let memory = memory::arguments(root)?;
     let mut failures = Vec::new();
-    let mut baselines = BTreeMap::new();
-    if scope.gated_baseline {
-        for package in packages {
-            match Baseline::run(root, gate, package, &[], &scope.output.join(package)) {
-                Ok(baseline) => {
-                    baselines.insert(package.as_str(), baseline);
-                }
-                Err(error) => failures.push(format!("{package}: {error}")),
-            }
-        }
-    }
-    let scratch = Scratch::prepare(root, &std::env::temp_dir())?;
+    // Without a baseline per package, the packages share one copy and its
+    // build. With one, each package gets its own copy once its baseline is
+    // held, so the baseline's steps never wait for a copy's snapshot lock.
+    let shared = if scope.gated_baseline {
+        None
+    } else {
+        Some(Scratch::prepare(root, &std::env::temp_dir())?)
+    };
     let mut tested = false;
     for package in packages {
-        let baseline = baselines.get(package.as_str());
-        if scope.gated_baseline && baseline.is_none() {
-            continue;
-        }
+        let baseline = if scope.gated_baseline {
+            match Baseline::run(root, gate, package, &[], &scope.output.join(package)) {
+                Ok(baseline) => Some(baseline),
+                Err(error) => {
+                    failures.push(format!("{package}: {error}"));
+                    continue;
+                }
+            }
+        } else {
+            None
+        };
         println!("==> Mutating {package}");
         let names = std::slice::from_ref(package);
         let uncounted: Vec<_> = uncounted
@@ -405,12 +428,16 @@ fn run_each(
             output: &output,
             test_packages: &[],
             shard: None,
-            baseline,
+            baseline: baseline.as_ref(),
             memory: &memory,
             uncounted: &uncounted,
             none: Some(scope.none),
         };
-        match run_scope(&scratch, gate, run) {
+        let result = match &shared {
+            Some(scratch) => run_scope(scratch, gate, run),
+            None => Scratch::prepare(root, &std::env::temp_dir()).and_then(|scratch| run_scope(&scratch, gate, run)),
+        };
+        match result {
             Ok(found) => tested |= found,
             Err(error) => failures.push(format!("{package}: {error}")),
         }
@@ -455,9 +482,16 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
     require_mutants()?;
     let mut command = cargo_subcommand_command("mutants");
     configure_mutants(&mut command, scratch, run.output)?;
-    if let Some(baseline) = run.baseline {
-        command.envs(&baseline.environment);
-    }
+    let _fixtures = match run.baseline {
+        Some(baseline) => {
+            command.envs(&baseline.environment);
+            Some((
+                scratch.link_folders(&baseline.folders)?,
+                scratch.link_staged(&baseline.targets)?,
+            ))
+        }
+        None => None,
+    };
     let metadata = host_files::metadata(&command)?;
     let packages = host_files::named_packages(&metadata, run.package_names)?;
     let selected = host_files::named_packages(&metadata, run.selected)?;
