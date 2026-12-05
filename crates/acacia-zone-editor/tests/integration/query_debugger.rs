@@ -304,7 +304,7 @@ fields = [{ name = "intensity", overrides = true, value = 2.5 }]
     drop(session);
 
     let mut state = EditorState::default();
-    let (_info, service) = open_project_into_state(&mut state, &project_dir).unwrap();
+    let (_info, service) = open_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let mut zone_node = Node::new("zone-2d-node", "Tint Zone");
     zone_node.dimension = NodeDimension::D2;

@@ -33,8 +33,8 @@ pub fn open_project_with_progress(
     // manifest it already had.
     let refresh = acacia_editor_manifest::refresh_native_script_manifest(project_root);
     let mut state = EditorState::default();
-    let (_info, import_service) =
-        open_project_into_state_with_progress(&mut state, project_root, progress).map_err(|err| {
+    let (_info, import_service) = open_project_into_state_with_progress(&mut state, project_root, None, progress)
+        .map_err(|err| {
             std::io::Error::other(format!(
                 "could not open editor project at {}: {err}",
                 project_root.display()

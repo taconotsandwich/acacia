@@ -11,7 +11,7 @@ fn project_script_attach_save_reopen_workflow() {
     assert!(session.create_script_asset("PlayerController").is_success());
     write_behavior_manifest(&project_dir, "Game.PlayerController", "PlayerController");
 
-    let (mut session, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (mut session, _) = EditorSession::open_project(&project_dir, None).unwrap();
     let root_id = session.snapshot().nodes[0].id.clone();
 
     session.select_node(&root_id);
@@ -22,7 +22,7 @@ fn project_script_attach_save_reopen_workflow() {
     );
     session.save_world();
 
-    let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
     let root = &reopened.snapshot().nodes[0];
 
     assert!(project_dir.join("assets/scripts/csharp/PlayerController.cs").exists());

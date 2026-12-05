@@ -31,6 +31,16 @@ fn fixture_result(
     result_descriptor: TestDescriptor,
     status: TestStatus,
 ) -> (tempfile::TempDir, crate::TestRunner) {
+    fixture_expecting(exit, result_descriptor, status, "")
+}
+
+/// A worker that refuses a start request lacking `start_fragment`.
+fn fixture_expecting(
+    exit: i32,
+    result_descriptor: TestDescriptor,
+    status: TestStatus,
+    start_fragment: &str,
+) -> (tempfile::TempDir, crate::TestRunner) {
     let adapter = serde_json::to_string(&result_descriptor.options.gpu_adapter).unwrap();
     let frame = |id, response| {
         let json = serde_json::to_string(&WorkerResponseEnvelope { id: Some(id), response }).unwrap();
@@ -83,7 +93,7 @@ fn fixture_result(
         })),
     );
     discovery::script_worker(format!(
-        "#!/bin/sh\nread -r request\ncase \"$request\" in *'\"op\":\"discover\"'*)\n{discovered}read -r request\n{}exit 0;;\nesac\ncase \"$request\" in *'\"gpu_adapter\":{adapter}'*) ;; *) exit 9;; esac\n{}read -r request\n{}read -r request\n{finished}read -r request\n{}exit {exit}\n",
+        "#!/bin/sh\nread -r request\ncase \"$request\" in *'\"op\":\"discover\"'*)\n{discovered}read -r request\n{}exit 0;;\nesac\ncase \"$request\" in *'\"gpu_adapter\":{adapter}'*) ;; *) exit 9;; esac\ncase \"$request\" in *'{start_fragment}'*) ;; *) exit 10;; esac\n{}read -r request\n{}read -r request\n{finished}read -r request\n{}exit {exit}\n",
         stopped(2),
         progress(1, TestStatus::Running, 0, vec![]),
         progress(2, TestStatus::Passed, 1, vec![log]),
@@ -162,4 +172,23 @@ fn cancellation_after_selection_finishes_the_run_without_starting_a_case() {
     assert_eq!(report.status(), TestStatus::Canceled);
     assert_eq!(report.results[0].frames, 0);
     assert!(!runner.cancel(&run_id));
+}
+
+#[test]
+fn an_editor_case_start_names_the_installed_import_worker_and_other_cases_name_none() {
+    use acacia_paths::install::{InstallLayout, Tool};
+    let worker = InstallLayout::current().unwrap().tool(Tool::ImportWorker);
+    let named = format!("\"import_worker\":\"{}\"", worker.display());
+    for (host, fragment) in [
+        (acacia_test::TestHost::Editor, named.as_str()),
+        (acacia_test::TestHost::App, "\"import_worker\":null"),
+    ] {
+        let mut selected = descriptor();
+        selected.options.host = host;
+        let (project, runner) = fixture_expecting(0, selected, TestStatus::Passed, fragment);
+        let mut request = TestRunRequest::new(project.path());
+        request.host = Some(host);
+        let report = runner.run(&request, |_| {}).unwrap();
+        assert!(report.passed(), "{host:?}: {report:?}");
+    }
 }

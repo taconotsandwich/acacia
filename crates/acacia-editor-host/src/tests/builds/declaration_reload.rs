@@ -147,7 +147,7 @@ struct BuildFixtureHost {
 impl BuildFixtureHost {
     fn new(project: &Path) -> Self {
         crate::initialize_editor_registry();
-        let (mut session, _) = EditorSession::open_project(project).unwrap();
+        let (mut session, _) = EditorSession::open_project(project, None).unwrap();
         // Hosts open projects with a component manifest installed, and node
         // creation entries resolve against it. Install the built-in manifest the
         // shell surfaces fell back to.

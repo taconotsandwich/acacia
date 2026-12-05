@@ -208,7 +208,7 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
     std::fs::write(assets_dir.join("music.WAV"), []).expect("write disabled-package source");
     std::fs::write(assets_dir.join("ignored.unknown"), []).expect("write unknown source");
 
-    let service = project_import_service_for_project(project_dir.path()).expect("open project service");
+    let service = project_import_service_for_project(project_dir.path(), None).expect("open project service");
     load_asset_registry(&service, project_dir.path()).expect("reconcile sources");
     let store = ProjectImportStore::open(project_dir.path()).expect("open project import store");
     let registry = store.registry();
@@ -244,7 +244,7 @@ fn source_reconciliation_finds_importable_sources_under_a_symlinked_ancestor() {
     let project_dir = parent.path().join("link/project");
     write_manifest(&project_dir, &[]);
 
-    let service = project_import_service_for_project(&project_dir).expect("open project service");
+    let service = project_import_service_for_project(&project_dir, None).expect("open project service");
     load_asset_registry(&service, &project_dir).expect("reconcile sources");
     let store = ProjectImportStore::open(&project_dir).expect("open project import store");
 
@@ -261,14 +261,14 @@ fn source_reconciliation_finds_importable_sources_under_a_symlinked_ancestor() {
 fn project_importable_extensions_respect_enabled_packages() {
     let core_project = tempfile::tempdir().expect("create core project temp dir");
     write_manifest(core_project.path(), &[]);
-    let core_service = project_import_service_for_project(core_project.path()).expect("open core service");
+    let core_service = project_import_service_for_project(core_project.path(), None).expect("open core service");
     let core_extensions = project_importable_extensions(&core_service).expect("resolve core catalog");
     assert!(core_extensions.iter().any(|i| i == "acacia"));
     assert!(!core_extensions.iter().any(|i| i == "wav"));
 
     let audio_project = tempfile::tempdir().expect("create audio project temp dir");
     write_manifest(audio_project.path(), &["acacia-audio"]);
-    let audio_service = project_import_service_for_project(audio_project.path()).expect("open audio service");
+    let audio_service = project_import_service_for_project(audio_project.path(), None).expect("open audio service");
     let audio_extensions = project_importable_extensions(&audio_service).expect("resolve audio catalog");
     assert!(audio_extensions.iter().any(|i| i == "wav"));
 }

@@ -36,7 +36,7 @@ fn opening_a_project_recovers_pending_manifest_and_import_head_together() {
     assert_ne!(candidate_head, original_head);
     drop(refresh);
 
-    let (reopened, _) = EditorSession::open_project(&project_dir).expect("recover and reopen");
+    let (reopened, _) = EditorSession::open_project(&project_dir, None).expect("recover and reopen");
 
     assert_eq!(
         std::fs::read(project_dir.join("acacia.toml")).expect("recovered manifest"),

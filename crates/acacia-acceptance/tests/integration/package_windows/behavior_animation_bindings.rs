@@ -74,7 +74,7 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
 
     // A new editor on the same project finds the binding as it was left, and
     // still reads its choices from the graph.
-    let (session, _) = EditorSession::open_project(&project.root).unwrap();
+    let (session, _) = EditorSession::open_project(&project.root, None).unwrap();
     let reopened = acacia_editor_host::editor_services::fixture::services_for_session(session);
     install_linked_editors(&reopened, &project.root, &[GRAPH_EDITOR]);
     {

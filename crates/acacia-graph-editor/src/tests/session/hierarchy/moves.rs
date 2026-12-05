@@ -118,7 +118,7 @@ fn ordered_children_take_the_order_a_drag_gives_and_keep_it_through_a_reopen() {
     let asset = session.graphs().graph_snapshot().unwrap().asset_id.to_string();
     drop(session);
     let project_dir = temp.path().join("sample-project");
-    let (mut reopened, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (mut reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
     reopened.graphs_mut().replace_graph_schemas(vec![schema()], None);
     let opened = reopened.graphs_mut().open_graph_asset(&asset);
     assert!(opened.is_success(), "{}", opened.message);

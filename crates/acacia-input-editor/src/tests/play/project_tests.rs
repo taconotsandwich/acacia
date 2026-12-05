@@ -44,6 +44,7 @@ fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile::TempDir, 
             artifact_root: directory.path().join("results"),
             user_root: directory.path().join("user"),
             update_baselines: false,
+            import_worker: None,
         })
         .unwrap();
     assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");

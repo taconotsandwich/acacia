@@ -37,7 +37,7 @@ pub(super) fn project_session(project: &Path, packages: &[&str]) -> EditorSessio
         }
     }
     std::fs::write(&manifest_path, toml::to_string(&manifest).unwrap()).unwrap();
-    EditorSession::open_project(project).unwrap().0
+    EditorSession::open_project(project, None).unwrap().0
 }
 
 pub(super) fn create(session: &mut EditorSession, kind: &str) -> GraphNode {

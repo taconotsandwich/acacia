@@ -192,3 +192,4 @@ fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory>
 }
 
 mod asset_browser;
+mod import_worker;

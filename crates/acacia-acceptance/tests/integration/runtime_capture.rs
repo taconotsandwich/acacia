@@ -90,6 +90,7 @@ fn capture_running_world() {
             artifact_root: project.path().join("results"),
             user_root: project.path().join("user"),
             update_baselines: false,
+            import_worker: None,
         })
         .unwrap();
     assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");

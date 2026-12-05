@@ -3,7 +3,7 @@ use acacia_test_runner::{TestRuntime, TestTarget};
 
 use crate::support::managed_project;
 use crate::support::project as project_support;
-use acacia_test_runner::stage_fresh_import_worker;
+use acacia_test_runner::stage_import_worker;
 
 #[test]
 #[ignore = "builds a real managed desktop Player and executes its packed startup world"]
@@ -24,7 +24,7 @@ fn qualify_player(runtime: TestRuntime, environment: &str) {
     eprintln!("Managed Player qualification: {}", project.display());
     let runner = project_support::runner();
     managed_project::discover(&runner, project);
-    stage_fresh_import_worker(project);
+    stage_import_worker();
     managed_project::run_cases(&runner, project, TestHost::Player, runtime, TestTarget::Native);
 
     let target = acacia_build::TargetPlatform::detect_host();

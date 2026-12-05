@@ -33,6 +33,14 @@ pub(super) fn play_adapter(adapter: Option<acacia_test::TestGpuAdapter>) -> Play
     }
 }
 
+/// What the host asks of one case beyond its descriptor.
+struct CaseStart {
+    artifact_root: PathBuf,
+    user_root: PathBuf,
+    update_baselines: bool,
+    import_worker: Option<PathBuf>,
+}
+
 pub(super) struct TestSession {
     case: acacia_test_host::TestSession,
     _editor_host: Option<editor::EditorTestHost>,
@@ -87,6 +95,7 @@ impl RuntimePlayBackend {
                 artifact_root,
                 user_root,
                 update_baselines,
+                import_worker,
             } => {
                 if self.is_active() || self.test_session.is_some() {
                     return Err(PlayError::AlreadyActive);
@@ -94,7 +103,13 @@ impl RuntimePlayBackend {
                 if let Err(failure) = preflight(&project_root, &options, self.linked_packages) {
                     return Ok(TestSessionResponse::Rejected { failure });
                 }
-                match self.start_test(&project_root, &id, options, artifact_root, user_root, update_baselines) {
+                let case = CaseStart {
+                    artifact_root,
+                    user_root,
+                    update_baselines,
+                    import_worker,
+                };
+                match self.start_test(&project_root, &id, options, case) {
                     Ok(response) => Ok(response),
                     Err(failure) => {
                         let failure = match acacia_test::ProjectTestWorker::shutdown_test_worker(self) {
@@ -123,12 +138,20 @@ impl RuntimePlayBackend {
         root: &Path,
         id: &str,
         options: TestOptions,
-        artifact_root: PathBuf,
-        user_root: PathBuf,
-        update_baselines: bool,
+        case: CaseStart,
     ) -> Result<TestSessionResponse, TestFailure> {
+        let CaseStart {
+            artifact_root,
+            user_root,
+            update_baselines,
+            import_worker,
+        } = case;
         let mut editor_host = if options.host == TestHost::Editor {
-            Some(editor::EditorTestHost::open(root, &options.fixture)?)
+            Some(editor::EditorTestHost::open(
+                root,
+                &options.fixture,
+                import_worker.as_deref(),
+            )?)
         } else {
             None
         };

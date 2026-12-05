@@ -52,6 +52,7 @@ pub(super) fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile
             artifact_root: directory.path().join("results"),
             user_root: directory.path().join("user"),
             update_baselines: false,
+            import_worker: None,
         })
         .unwrap();
     assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
@@ -167,6 +168,7 @@ fn unsupported_capability_rejects_before_case_or_runtime_startup() {
             artifact_root: directory.path().join("artifacts"),
             user_root: directory.path().join("user"),
             update_baselines: false,
+            import_worker: None,
         })
         .unwrap();
     let TestSessionResponse::Rejected { failure } = response else {
@@ -202,6 +204,7 @@ fn failed_setup_clears_the_pending_native_case_before_a_later_start() {
             artifact_root: artifact_root.clone(),
             user_root: directory.path().join("user"),
             update_baselines: false,
+            import_worker: None,
         })
         .unwrap();
     let TestSessionResponse::Rejected { failure } = response else {
@@ -229,6 +232,7 @@ fn a_second_start_preserves_the_active_case_and_its_cleanup() {
             artifact_root: directory.path().join("unrelated-artifacts"),
             user_root: directory.path().join("unrelated-user"),
             update_baselines: false,
+            import_worker: None,
         })
         .unwrap_err();
     assert!(error.message.contains("already active"), "{error:?}");
@@ -285,6 +289,7 @@ fn missing_managed_host_rejects_csharp_capability_and_releases_the_started_app()
             artifact_root: directory.path().join("artifacts"),
             user_root: directory.path().join("user"),
             update_baselines: false,
+            import_worker: None,
         })
         .unwrap();
     let TestSessionResponse::Rejected { failure } = response else {

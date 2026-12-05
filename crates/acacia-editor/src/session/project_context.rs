@@ -146,10 +146,17 @@ impl EditorSession {
         self.workspace.state.set_settings_categories(categories);
     }
 
-    pub fn open_project(path: impl AsRef<Path>) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
+    /// Open the project at `path`. Its import service starts `import_worker`,
+    /// or the worker beside the running tool when it is `None`.
+    pub fn open_project(
+        path: impl AsRef<Path>,
+        import_worker: Option<&Path>,
+    ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
         let mut state = EditorState::default();
-        let (project, import_service) = project::open_project_into_state(&mut state, path)?;
-        Ok((Self::from_project(state, import_service), project))
+        let (project, import_service) = project::open_project_into_state(&mut state, path, import_worker)?;
+        let mut session = Self::from_project(state, import_service);
+        session.workspace.set_import_worker(import_worker);
+        Ok((session, project))
     }
 
     pub fn create_project(
@@ -190,7 +197,8 @@ impl EditorSession {
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
         self.preflight_project_replacement()?;
         let mut candidate_state = EditorState::default();
-        let (project, import_service) = project::open_project_into_state(&mut candidate_state, path)?;
+        let (project, import_service) =
+            project::open_project_into_state(&mut candidate_state, path, self.workspace.import_worker())?;
         self.finish_project_replacement(candidate_state, import_service, project, None)
     }
 
@@ -374,8 +382,8 @@ impl EditorSession {
         if project_path.as_os_str().is_empty() {
             return Err(EditorProjectError::NoOpenProject.to_string());
         }
-        let import_service =
-            project::project_import_service_for_project(&project_path).map_err(|err| err.to_string())?;
+        let import_service = project::project_import_service_for_project(&project_path, self.workspace.import_worker())
+            .map_err(|err| err.to_string())?;
         let asset_registry =
             project::prepare_asset_registry_refresh_with_write(&import_service, &project_path, import_write)
                 .map_err(|err| err.to_string())?;

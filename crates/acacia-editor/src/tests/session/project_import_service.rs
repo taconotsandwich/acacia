@@ -35,7 +35,7 @@ fn project_import_service_serializes_concurrent_imports() {
         handle.join().unwrap();
     }
 
-    let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
     let imported: HashSet<String> = reopened
         .snapshot()
         .assets

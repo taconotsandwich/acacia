@@ -337,7 +337,7 @@ fn a_registered_track_uses_the_timeline_gestures_and_reopens() {
     drop(session);
 
     // Reopening reads back what the gestures wrote, payload included.
-    let (mut reopened, _) = EditorSession::open_project(&project).unwrap();
+    let (mut reopened, _) = EditorSession::open_project(&project, None).unwrap();
     let id = asset(&reopened);
     reopened.select_asset(&id);
     let view = reopened.snapshot().timeline_panel.unwrap();

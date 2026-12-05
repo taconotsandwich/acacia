@@ -37,7 +37,7 @@ fn session_run_job_executes_save_world_operation() {
     assert_eq!(session.jobs()[0].status, EditorJobStatus::Succeeded);
     assert!(!session.snapshot().is_world_dirty);
 
-    let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
     assert_eq!(reopened.snapshot().nodes[0].name, "Player");
 }
 

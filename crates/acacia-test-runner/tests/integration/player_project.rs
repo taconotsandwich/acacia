@@ -7,7 +7,7 @@ use acacia_test::{FailureKind, TestHost, TestStatus};
 use acacia_test_runner::{TestRunRequest, TestTarget};
 
 use crate::support::project as project_support;
-use acacia_test_runner::stage_fresh_import_worker;
+use acacia_test_runner::stage_import_worker;
 
 #[test]
 #[ignore = "builds a real desktop Player bundle and executes its packed startup world"]
@@ -40,7 +40,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
     assert!(cases.iter().all(|case| case.options.host == TestHost::Player));
     assert!(!project.join("test-constructed").exists());
     assert!(!project.join("gameplay-updated").exists());
-    stage_fresh_import_worker(project);
+    stage_import_worker();
 
     let mut request = TestRunRequest::new(project);
     request.target = target;

@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use crate::file_stamp::{FileStamp, read_if_changed};
 use crate::state::EditorState;
@@ -151,6 +152,9 @@ pub(super) struct WorkspaceDomain {
     pub(super) state: EditorState,
     history: OperationHistory,
     import_service: Option<ProjectImportService>,
+    /// The import worker this session's import services start, or `None` for
+    /// the one beside the running tool.
+    import_worker: Option<PathBuf>,
     /// What the project's player settings file stamped as when the workspace
     /// last read it, and the window size it gave, so it is read again only
     /// once it changed.
@@ -178,11 +182,20 @@ impl WorkspaceDomain {
             state,
             history: OperationHistory::default(),
             import_service,
+            import_worker: None,
             player_settings_stamp: None,
             player_window_size: project::player_window_size(None),
         };
         workspace.reread_player_settings();
         workspace
+    }
+
+    pub(super) fn set_import_worker(&mut self, worker: Option<&Path>) {
+        self.import_worker = worker.map(Path::to_path_buf);
+    }
+
+    pub(super) fn import_worker(&self) -> Option<&Path> {
+        self.import_worker.as_deref()
     }
 
     pub(super) fn replace_project(&mut self, mut state: EditorState, import_service: ProjectImportService) {

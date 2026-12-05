@@ -81,7 +81,7 @@ fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2
             .unwrap();
     }
     let thread = SessionThread::spawn_services(move || {
-        let (session, _) = EditorSession::open_project(&root).unwrap();
+        let (session, _) = EditorSession::open_project(&root, None).unwrap();
         let mut session = session.with_launcher(LauncherService::with_recents_path(recents));
         for name in ["first", "second"] {
             assert!(session.register_asset(&format!("assets/{name}.png")).is_success());
@@ -254,7 +254,7 @@ fn a_selected_image_asset_reaches_the_asset_preview_as_its_image() {
         .save(root.join("assets/preview.png"))
         .unwrap();
     let thread = SessionThread::spawn_services(move || {
-        let (mut session, _) = EditorSession::open_project(&root).unwrap();
+        let (mut session, _) = EditorSession::open_project(&root, None).unwrap();
         assert!(session.register_asset("assets/preview.png").is_success());
         assert!(session.refresh_assets().is_success());
         let asset = session

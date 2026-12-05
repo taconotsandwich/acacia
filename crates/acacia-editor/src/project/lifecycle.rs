@@ -33,11 +33,14 @@ enum HealDiagnostics {
     Silent,
 }
 
+/// Open `path` into `state`. The import service starts `import_worker`, or the
+/// worker beside the running tool when it is `None`.
 pub fn open_project_into_state(
     state: &mut EditorState,
     path: impl AsRef<Path>,
+    import_worker: Option<&Path>,
 ) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
-    open_project(state, path, HealDiagnostics::Report, &|_| {})
+    open_project(state, path, import_worker, HealDiagnostics::Report, &|_| {})
 }
 
 /// [`open_project_into_state`], reporting the project, import and world steps
@@ -45,14 +48,16 @@ pub fn open_project_into_state(
 pub fn open_project_into_state_with_progress(
     state: &mut EditorState,
     path: impl AsRef<Path>,
+    import_worker: Option<&Path>,
     progress: StartupProgress<'_>,
 ) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
-    open_project(state, path, HealDiagnostics::Report, progress)
+    open_project(state, path, import_worker, HealDiagnostics::Report, progress)
 }
 
 fn open_project(
     state: &mut EditorState,
     path: impl AsRef<Path>,
+    import_worker: Option<&Path>,
     heal_diagnostics: HealDiagnostics,
     progress: StartupProgress<'_>,
 ) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
@@ -70,7 +75,7 @@ fn open_project(
     // against what is installed now and sees every generator input; without an
     // engine to point at it is left alone.
     write_directory_build_props_if_available(&project_dir)?;
-    let import_service = project_import_service_for_project(&project_dir)?;
+    let import_service = project_import_service_for_project(&project_dir, import_worker)?;
     // Refresh the editor target before loading assets: a shipping-only import
     // has no editor manifest, and an existing one may use an older importer.
     let healed_editor_target = prepare_editor_target(&import_service, &project_dir, progress);
@@ -299,7 +304,7 @@ pub fn create_project_into_state(
             ..Default::default()
         },
     )?;
-    open_project(state, project_dir, HealDiagnostics::Silent, &|_| {})
+    open_project(state, project_dir, None, HealDiagnostics::Silent, &|_| {})
 }
 
 fn normalize_project_dir(path: &Path) -> Result<PathBuf, EditorProjectError> {

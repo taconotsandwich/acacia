@@ -19,7 +19,7 @@ fn tween_fixture() -> (
     )
     .unwrap();
     let thread = SessionThread::spawn(move || {
-        let (mut session, _) = EditorSession::open_project(&root).unwrap();
+        let (mut session, _) = EditorSession::open_project(&root, None).unwrap();
         assert!(session.new_world(None).is_success());
         assert!(session.create_and_select_asset(AssetCreation::Tween).is_success());
         session

@@ -11,7 +11,7 @@ fn save_project_world_persists_node_edits() {
     save_project_world_from_state(&mut state).unwrap();
 
     let mut reopened = EditorState::default();
-    open_project_into_state(&mut reopened, &project_dir).unwrap();
+    open_project_into_state(&mut reopened, &project_dir, None).unwrap();
 
     assert_eq!(reopened.snapshot().nodes[0].name, "Player");
 }
@@ -104,7 +104,7 @@ fn register_refresh_and_delete_project_asset_update_registry() {
         .unwrap();
 
     let mut reopened = EditorState::default();
-    let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir).unwrap();
+    let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir, None).unwrap();
     assert!(
         reopened
             .snapshot()
@@ -252,7 +252,7 @@ fn refresh_project_assets_never_reads_a_script_crate() {
     std::fs::write(script_crate.join("target/debug/output.txt"), "built").unwrap();
 
     let mut state = EditorState::default();
-    let (_, service) = open_project_into_state(&mut state, &project_dir).unwrap();
+    let (_, service) = open_project_into_state(&mut state, &project_dir, None).unwrap();
     // A scan that descends into an unreadable crate directory fails.
     #[cfg(unix)]
     let set_crate_mode = |mode| {
@@ -313,7 +313,7 @@ fn register_project_asset_refuses_a_file_inside_a_script_crate() {
     )
     .unwrap();
     let mut state = EditorState::default();
-    let (_, service) = open_project_into_state(&mut state, &project_dir).unwrap();
+    let (_, service) = open_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::write(script_crate.join("src/fixture.txt"), "embedded").unwrap();
     std::fs::write(script_crate.join("src/Drawer.cs"), "class Drawer {}").unwrap();
     std::fs::write(project_dir.join("assets/scripts/rustic/notes.txt"), "notes").unwrap();
@@ -375,7 +375,7 @@ fn register_project_asset_rejects_registry_unreadable_paths() {
     ));
 
     let mut reopened = EditorState::default();
-    open_project_into_state(&mut reopened, &project_dir).unwrap();
+    open_project_into_state(&mut reopened, &project_dir, None).unwrap();
 }
 
 #[test]
@@ -548,7 +548,7 @@ fn project_assets_report_import_lifecycle_state() {
     assert_eq!(stale.lifecycle_state, AssetLifecycleState::ImportStale);
 
     let mut reopened = EditorState::default();
-    let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir).unwrap();
+    let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir, None).unwrap();
     let refreshed_on_open =
         get_project_asset_by_path(&reopened_service, &reopened, "assets/custom/player.txt")
             .unwrap()

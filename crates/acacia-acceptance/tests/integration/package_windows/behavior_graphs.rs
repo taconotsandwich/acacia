@@ -380,7 +380,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     services_a.shutdown_with_host();
 
     // A new editor on the same project finds the graph as it was left.
-    let (session, _) = EditorSession::open_project(&project).unwrap();
+    let (session, _) = EditorSession::open_project(&project, None).unwrap();
     let services_b = acacia_editor_host::editor_services::fixture::services_for_session(session);
     install_linked_editors(&services_b, &project, &[GRAPH_EDITOR]);
     {

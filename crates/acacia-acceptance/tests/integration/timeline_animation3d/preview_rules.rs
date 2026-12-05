@@ -28,7 +28,7 @@ fn project_session(project_dir: &Path) -> EditorSession {
         }
     }
     std::fs::write(&manifest_path, toml::to_string(&manifest).unwrap()).unwrap();
-    EditorSession::open_project(project_dir).unwrap().0
+    EditorSession::open_project(project_dir, None).unwrap().0
 }
 
 /// Import a rig into the session's project. Returns its clip and skeleton.

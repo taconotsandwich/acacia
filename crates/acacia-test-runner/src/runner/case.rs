@@ -1,6 +1,6 @@
 use crate::{TestImage, TestTarget, worker::WorkerClient};
 use acacia_test::{
-    FailureKind, TestDescriptor, TestEvent, TestFailure, TestResult, TestSessionRequest, TestSessionResponse,
+    FailureKind, TestDescriptor, TestEvent, TestFailure, TestHost, TestResult, TestSessionRequest, TestSessionResponse,
     TestStatus,
 };
 use std::{
@@ -115,6 +115,10 @@ pub(super) fn run_case(
         let exchange = (|| {
             backend.upload_baselines(project).map_err(infrastructure)?;
             let remote = backend.is_remote();
+            let import_worker = (!remote && descriptor.options.host == TestHost::Editor)
+                .then(crate::import_worker::installed)
+                .transpose()
+                .map_err(|error| TestFailure::new(FailureKind::Setup, error))?;
             let mut response = backend
                 .test_session(TestSessionRequest::Start {
                     project_root: if remote { "/project".into() } else { project.to_owned() },
@@ -131,6 +135,7 @@ pub(super) fn run_case(
                         user_data.path().to_owned()
                     },
                     update_baselines: request.update_baselines,
+                    import_worker,
                 })
                 .map_err(session_failure)?;
             let mut cancel_case = false;

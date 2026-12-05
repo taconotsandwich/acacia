@@ -85,7 +85,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
         )
         .unwrap();
         EditorSession::create_project(project.path().join("fixture"), None).unwrap();
-        let original = EditorSession::open_project(project.path().join("fixture"))
+        let original = EditorSession::open_project(project.path().join("fixture"), None)
             .unwrap()
             .0
             .to_node_file()
@@ -121,6 +121,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                 artifact_root: project.path().join("results"),
                 user_root: project.path().join("user"),
                 update_baselines: false,
+                import_worker: None,
             })
             .unwrap();
         assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
@@ -150,7 +151,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                 "capture dimensions for {name}"
             );
         }
-        let unchanged = EditorSession::open_project(project.path().join("fixture"))
+        let unchanged = EditorSession::open_project(project.path().join("fixture"), None)
             .unwrap()
             .0
             .to_node_file()

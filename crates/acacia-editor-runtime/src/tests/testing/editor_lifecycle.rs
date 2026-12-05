@@ -61,6 +61,7 @@ fn real_native_case_keeps_the_authoring_session_through_frames_and_teardown() {
             artifact_root: root.path().join("artifacts"),
             user_root: root.path().join("user"),
             update_baselines: false,
+            import_worker: None,
         })
         .unwrap();
     assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
@@ -122,6 +123,7 @@ fn generic_gameplay_commands_cannot_succeed_against_the_authoring_scheduler() {
                 artifact_root: root.path().join(name),
                 user_root: root.path().join("user"),
                 update_baselines: false,
+                import_worker: None,
             })
             .unwrap();
         assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");

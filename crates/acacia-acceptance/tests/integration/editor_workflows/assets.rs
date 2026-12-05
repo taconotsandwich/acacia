@@ -28,7 +28,7 @@ fn project_asset_register_refresh_open_workflow() {
         entry.source == "assets" && entry.message == "Selected asset path: assets/custom/player.node_asset"
     }));
 
-    let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
     assert!(
         reopened
             .snapshot()
@@ -50,7 +50,7 @@ fn launcher_job_and_asset_lifecycle_workflow() {
     assert_eq!(created.action, LauncherProjectAction::Created);
     assert_eq!(created.recent_projects.len(), 1);
 
-    let (mut session, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (mut session, _) = EditorSession::open_project(&project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/enemy.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "enemy").unwrap();

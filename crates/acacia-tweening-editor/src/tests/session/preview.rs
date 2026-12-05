@@ -15,7 +15,7 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();
-    let (mut session, _) = EditorSession::open_project(temp.path()).unwrap();
+    let (mut session, _) = EditorSession::open_project(temp.path(), None).unwrap();
     let result = session.new_world(None);
     assert!(result.is_success(), "{}", result.message);
     let (result, node_id) =
@@ -109,7 +109,7 @@ fn subsystem_preview_fields_require_complete_bindings_without_editing_the_asset(
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();
-    let (mut session, _) = EditorSession::open_project(temp.path()).unwrap();
+    let (mut session, _) = EditorSession::open_project(temp.path(), None).unwrap();
     assert!(session.new_world(None).is_success());
     let (_, node) = session.create_node_with_options(Some("Preview"), NewNodeParent::TopLevel, None, NodeDimension::D3);
     let node = node.unwrap();

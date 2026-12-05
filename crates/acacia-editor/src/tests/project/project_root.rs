@@ -32,7 +32,7 @@ fn open_through_relative_path_resolves_an_absolute_project_dir() {
     let relative_project_dir = relative_path_to(&project_dir);
     assert!(relative_project_dir.is_relative());
     let mut reopened = EditorState::default();
-    let (info, service) = open_project_into_state(&mut reopened, &relative_project_dir).unwrap();
+    let (info, service) = open_project_into_state(&mut reopened, &relative_project_dir, None).unwrap();
 
     // The reported symptom: the editor derives import source paths by joining
     // the project directory, and the importer rejects anything that is not
@@ -74,7 +74,7 @@ fn open_rejects_a_project_path_that_does_not_resolve() {
     let temp = tempfile::tempdir().unwrap();
     let mut state = EditorState::default();
 
-    let result = open_project_into_state(&mut state, temp.path().join("missing-project"));
+    let result = open_project_into_state(&mut state, temp.path().join("missing-project"), None);
 
     assert!(matches!(result, Err(EditorProjectError::InvalidPath(_))));
 }

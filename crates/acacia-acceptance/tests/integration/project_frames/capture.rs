@@ -192,7 +192,7 @@ pub(super) fn play(project: &Path, frame: u32) -> Vec<u8> {
     // build the harness staged as the editor's entry point takes the user's.
     acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
     let mut state = EditorState::default();
-    acacia_editor::project::open_project_into_state(&mut state, project)
+    acacia_editor::project::open_project_into_state(&mut state, project, None)
         .expect("open the project and import it for the editor");
     let mut session = EditorSession::from_state(state);
     session
