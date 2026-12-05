@@ -36,7 +36,6 @@ struct Solver {
 #[derive(Deserialize)]
 struct Harness {
     pretty_name: String,
-    source: Source,
     attributes: Attributes,
     has_loop_contracts: bool,
     is_automatically_generated: bool,
@@ -71,14 +70,8 @@ struct HarnessResult {
 }
 
 #[derive(Deserialize)]
-struct Source {
-    file: String,
-}
-
-#[derive(Deserialize)]
 struct Check {
     function: String,
-    location: Source,
     status: String,
     description: String,
     category: String,
@@ -145,12 +138,17 @@ pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
         }
     }
     for result in &export.verification_results.results {
-        let harness = export
+        if !export
             .harness_metadata
             .iter()
-            .find(|h| h.pretty_name == result.harness_id)
-            .ok_or("missing harness metadata")?;
-        let local = |check: &Check| check.function == result.harness_id && check.location.file == harness.source.file;
+            .any(|h| h.pretty_name == result.harness_id)
+        {
+            return Err("missing harness metadata".into());
+        }
+        // A harness a macro defines names the macro's file as its source while
+        // its checks name the file that expands it, so a check belongs to the
+        // harness by its function, not by its file.
+        let local = |check: &Check| check.function == result.harness_id;
         let assertion = result.checks.iter().any(|check| {
             local(check)
                 && check.category == "assertion"
