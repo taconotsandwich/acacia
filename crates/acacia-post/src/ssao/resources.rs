@@ -61,8 +61,9 @@ impl SsaoPipelines {
         let (main_layout, main_pipeline) =
             crate::temporal::create_compute_pipeline(gpu, "ssao", main_bgl, main_package)?;
 
-        let blur_bgl = gpu
-            .create_bind_group_layout(&BindGroupLayoutDescriptor::new(blur_layout_entries()).with_label("ssao_blur_bgl"))?;
+        let blur_bgl = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(blur_layout_entries()).with_label("ssao_blur_bgl"),
+        )?;
         let (blur_layout, blur_pipeline) =
             crate::temporal::create_compute_pipeline(gpu, "ssao_blur", blur_bgl, blur_package)?;
 
