@@ -141,7 +141,7 @@ Package: none. Zone: dev.
   `quality.toolchain-pins`, `quality.mutation-score`,
   `isolation.nostd-host-desktop-build`, `isolation.nostd-host-bare-build`.
   Every feature-coverage row runs `feature-check`. The crate is in
-  `NAMED_STEP_PACKAGES`: no breadth step, so `fast.dev-tests-check` gates it.
+  `NAMED_STEP_PACKAGES`: `fast.dev-tests-check` gates it and its mutants.
 
 ## Entry points
 

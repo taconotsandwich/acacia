@@ -223,8 +223,7 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    fails on any other error and on silent probes when a package's library
    failed and cargo checked none of its binaries. A `#[cfg]` inside a compiled function is still counted.
 
-`mutants.toml` never mutates generated bindings, bindgen, the derive and
-macro crates, the bench and dev tools, the LTC table, shaders, benchmark
+`mutants.toml` never mutates generated bindings, shaders, benchmark
 workloads (`src/` `workloads` folders, `workloads.rs`, `*_workload.rs`
 and three `workload.rs` modules it names), or `tests/` directories, nor
 `Debug` formatting. `testing` modules are mutated.
