@@ -116,6 +116,34 @@ impl Bundle {
         }
     }
 
+    /// The shared libraries the engine's executables load from the install:
+    /// `Contents/Frameworks` of a macOS app, `lib/` of a prefix tree.
+    pub fn native_libs_dir(&self) -> PathBuf {
+        match self.kind {
+            BundleKind::MacOs => self.root.join("Frameworks"),
+            BundleKind::Prefix => self.root.join("lib"),
+        }
+    }
+
+    /// The run-path entry that lets `tool` find [`Bundle::native_libs_dir`]
+    /// from where it runs: relative to the executable, so the install can be
+    /// moved. The editor helper app sits below the outer bundle, so its
+    /// entry climbs out of the helper first.
+    pub fn native_rpath(&self, tool: Tool) -> String {
+        match self.kind {
+            BundleKind::MacOs => {
+                let depth = match tool {
+                    Tool::Launcher | Tool::Cli | Tool::ImportWorker => 1,
+                    Tool::Editor | Tool::PlayChild => {
+                        Path::new(MACOS_EDITOR_HELPER_APP).components().count() + 2
+                    }
+                };
+                format!("@executable_path/{}Frameworks", "../".repeat(depth))
+            }
+            BundleKind::Prefix => "$ORIGIN/../lib".to_string(),
+        }
+    }
+
     fn helper_executable_dir(&self) -> PathBuf {
         self.root.join(MACOS_EDITOR_HELPER_APP).join("Contents/MacOS")
     }

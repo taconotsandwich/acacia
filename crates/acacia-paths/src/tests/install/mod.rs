@@ -60,6 +60,49 @@ fn macos_tools_sit_where_the_bundle_is_staged() {
 }
 
 #[test]
+fn native_libraries_sit_where_each_tool_is_told_to_look() {
+    let app = Bundle::macos(PathBuf::from("/A/acacia.app/Contents"));
+    assert_eq!(app.native_libs_dir(), Path::new("/A/acacia.app/Contents/Frameworks"));
+    for tool in [Tool::Launcher, Tool::Cli, Tool::ImportWorker] {
+        assert_eq!(app.native_rpath(tool), "@executable_path/../Frameworks", "{tool:?}");
+    }
+    for tool in [Tool::Editor, Tool::PlayChild] {
+        assert_eq!(
+            app.native_rpath(tool),
+            "@executable_path/../../../../../Frameworks",
+            "{tool:?}"
+        );
+    }
+    let tree = Bundle::prefix(PathBuf::from("/A/tree"));
+    assert_eq!(tree.native_libs_dir(), Path::new("/A/tree/lib"));
+    for tool in Tool::ALL {
+        assert_eq!(tree.native_rpath(tool), "$ORIGIN/../lib", "{tool:?}");
+    }
+}
+
+#[test]
+fn a_tools_native_rpath_reaches_the_native_libs_dir() {
+    let (_temp, root) = canonical_tempdir();
+    let app = Bundle::macos(root.join("acacia.app/Contents"));
+    let tree = Bundle::prefix(root.join("tree"));
+    for bundle in [app, tree] {
+        for tool in Tool::ALL {
+            let executable_dir = bundle.tool(tool).parent().unwrap().to_path_buf();
+            let rpath = bundle.native_rpath(tool);
+            let relative = rpath.split_once('/').unwrap().1;
+            let mut resolved = executable_dir;
+            for part in relative.split('/') {
+                match part {
+                    ".." => assert!(resolved.pop()),
+                    part => resolved.push(part),
+                }
+            }
+            assert_eq!(resolved, bundle.native_libs_dir(), "{tool:?} in {bundle:?}");
+        }
+    }
+}
+
+#[test]
 fn host_layouts_use_host_executable_names() {
     let layouts = [
         InstallLayout::Bundle(Bundle::prefix(PathBuf::from("/A/tree"))),
