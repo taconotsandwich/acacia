@@ -101,6 +101,7 @@ fn validate_reserved_bindings(prepared: &PreparedVariant, domain: MaterialShader
                         access: naga::StorageAccess::LOAD,
                     },
                 )),
+                (1, 20) => Some(("acacia_atmosphere_transmittance", naga::AddressSpace::Uniform)),
                 (2, 0) => Some(("acacia_model", naga::AddressSpace::Uniform)),
                 (2, 1) => Some((
                     "acacia_instances",

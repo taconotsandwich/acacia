@@ -37,9 +37,13 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Invariants and decisions
 
 1. A binding outside the material group must be the public ABI resource
-   at that slot (`acacia_camera`, `acacia_light_buffer`, `acacia_model`,
-   `acacia_instances` for 3D scenes; the `acacia_ui` bindings for UI);
-   any other is an error. Material shaders have no compute entry points.
+   at that slot (`acacia_camera`, `acacia_light_buffer`,
+   `acacia_atmosphere_transmittance`, `acacia_model`, `acacia_instances`
+   for 3D scenes; the `acacia_ui` bindings for UI); any other is an
+   error. The list is the public shader ABI, written by hand, not
+   derived from the runtime bind group layouts, which hold private
+   bindings. A test composes every file under `shaders/public/` and
+   requires it to pass. Material shaders have no compute entry points.
 2. A compiled `MaterialShader` carries the ABI, interface and descriptor
    digests, and a `MaterialInstance` the descriptor digest of its shader
    and a SHA-256 value digest. The loaders in `acacia-render` refuse zero
