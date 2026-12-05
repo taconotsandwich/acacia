@@ -173,6 +173,7 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger
             output: root.join("target/mutants/diff"),
             none: "==> No mutants in the changed lines.",
             needs_one: false,
+            gated_baseline: true,
         },
     )
 }
@@ -194,6 +195,7 @@ fn run_sweep(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -
             output: root.join("target/mutants/sweep"),
             none: "==> No mutants in this package.",
             needs_one: true,
+            gated_baseline: false,
         },
     )
 }
@@ -219,10 +221,8 @@ fn run_package(
     }
     let packages = [package.to_string()];
     let uncounted = uncounted_mutants(root, ledger, &packages)?;
-    let step_ids = gate.package_steps(package, &options.test_package);
-    let environment = gate.selected_environment(root, &step_ids)?;
     let memory = memory::arguments(root)?;
-    let baseline = gate.baseline(root, &step_ids, &output.join("baseline"))?;
+    let baseline = Baseline::run(root, &gate, package, &options.test_package, &output)?;
     // cargo-mutants runs the test packages' tests in place of the package's
     // own, so their cargo commands select only the test packages.
     let selected = if options.test_package.is_empty() {
@@ -241,8 +241,7 @@ fn run_package(
             output: &output,
             test_packages: &options.test_package,
             shard: shard.as_deref(),
-            baseline: Some(baseline),
-            environment: &environment,
+            baseline: Some(&baseline),
             memory: &memory,
             uncounted: &uncounted,
             none: None,
@@ -313,6 +312,34 @@ fn uncounted_mutants<'a>(
     })
 }
 
+/// The package scope's baseline, which `diff` runs for each package too:
+/// the gate steps of a package and its test packages, with their producers,
+/// through `just check`, timed. cargo-mutants then runs with those steps'
+/// environment instead of its own baseline.
+struct Baseline {
+    elapsed: Duration,
+    /// The steps' environment from the plan, which points the tests at the
+    /// fixtures the steps' producers built.
+    environment: BTreeMap<String, String>,
+}
+
+impl Baseline {
+    /// Runs the baseline of `package` and `test_packages`, logging each step
+    /// to `<output>/baseline`.
+    fn run(
+        root: &Path,
+        gate: &gate::Gate,
+        package: &str,
+        test_packages: &[String],
+        output: &Path,
+    ) -> Result<Self, String> {
+        let step_ids = gate.package_steps(package, test_packages);
+        let environment = gate.selected_environment(root, &step_ids)?;
+        let elapsed = gate.baseline(root, &step_ids, &output.join("baseline"))?;
+        Ok(Self { elapsed, environment })
+    }
+}
+
 /// A run of several packages, `diff` or `sweep`.
 struct EachScope<'a> {
     args: &'a [&'a OsStr],
@@ -322,13 +349,19 @@ struct EachScope<'a> {
     none: &'static str,
     /// Whether the run fails when no package's scope holds a mutant.
     needs_one: bool,
+    /// Whether each package runs the package scope's baseline before
+    /// cargo-mutants, rather than cargo-mutants' own.
+    gated_baseline: bool,
 }
 
 /// Each of `packages` in a cargo-mutants run of its own, all in one
 /// scratch copy: cargo-mutants gives every cargo command it runs the same
 /// feature arguments, and each package is built with its own breadth
 /// steps' features. Every package runs; the run fails naming each that
-/// failed.
+/// failed, and a red baseline stops only its own package.
+///
+/// Every baseline runs before the run takes the checkout's snapshot lock,
+/// as in the package scope: the steps' feature checks and tests take it too.
 fn run_each(
     root: &Path,
     gate: &gate::Gate,
@@ -338,10 +371,25 @@ fn run_each(
 ) -> Result<(), String> {
     let uncounted = uncounted_mutants(root, ledger, packages)?;
     let memory = memory::arguments(root)?;
+    let mut failures = Vec::new();
+    let mut baselines = BTreeMap::new();
+    if scope.gated_baseline {
+        for package in packages {
+            match Baseline::run(root, gate, package, &[], &scope.output.join(package)) {
+                Ok(baseline) => {
+                    baselines.insert(package.as_str(), baseline);
+                }
+                Err(error) => failures.push(format!("{package}: {error}")),
+            }
+        }
+    }
     let scratch = Scratch::prepare(root, &std::env::temp_dir())?;
     let mut tested = false;
-    let mut failures = Vec::new();
     for package in packages {
+        let baseline = baselines.get(package.as_str());
+        if scope.gated_baseline && baseline.is_none() {
+            continue;
+        }
         println!("==> Mutating {package}");
         let names = std::slice::from_ref(package);
         let uncounted: Vec<_> = uncounted
@@ -349,15 +397,15 @@ fn run_each(
             .copied()
             .filter(|entry| entry.package == *package)
             .collect();
+        let output = scope.output.join(package);
         let run = ScopeRun {
             scope: scope.args,
             package_names: names,
             selected: names,
-            output: &scope.output.join(package),
+            output: &output,
             test_packages: &[],
             shard: None,
-            baseline: None,
-            environment: &BTreeMap::new(),
+            baseline,
             memory: &memory,
             uncounted: &uncounted,
             none: Some(scope.none),
@@ -389,8 +437,9 @@ struct ScopeRun<'a> {
     output: &'a Path,
     test_packages: &'a [String],
     shard: Option<&'a str>,
-    baseline: Option<Duration>,
-    environment: &'a BTreeMap<String, String>,
+    /// The package scope's baseline, when it ran; else cargo-mutants runs
+    /// its own.
+    baseline: Option<&'a Baseline>,
     /// The cargo-mutants arguments that bound the test processes' memory.
     memory: &'a [String],
     /// The ledger's entries for the mutated packages: they run, and their
@@ -406,7 +455,9 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
     require_mutants()?;
     let mut command = cargo_subcommand_command("mutants");
     configure_mutants(&mut command, scratch, run.output)?;
-    command.envs(run.environment);
+    if let Some(baseline) = run.baseline {
+        command.envs(&baseline.environment);
+    }
     let metadata = host_files::metadata(&command)?;
     let packages = host_files::named_packages(&metadata, run.package_names)?;
     let selected = host_files::named_packages(&metadata, run.selected)?;
@@ -436,7 +487,9 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
     }
     if let Some(baseline) = run.baseline {
         command.arg("--baseline").arg("skip");
-        command.arg("--timeout").arg(gate::timeout(baseline).to_string());
+        command
+            .arg("--timeout")
+            .arg(gate::timeout(baseline.elapsed).to_string());
     }
     command.args(run.memory);
     for path in excluded {
