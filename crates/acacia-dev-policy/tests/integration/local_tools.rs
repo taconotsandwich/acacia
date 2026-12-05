@@ -415,7 +415,15 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
         ),
     ] {
         let fixture = Fixture::new();
-        assert_success(&fixture.run(host, &[]));
+        // FFmpeg builds from source on Linux; its own tests cover that build.
+        let tools = match host {
+            "linux-x64" => {
+                "-DACACIA_LOCAL_TOOLS=dotnet;chrome-for-testing;node;jq;mold;valgrind;libclang;clang;\
+                nasm;ninja;qemu;android-sdk-root;temurin;gradle;android-gradle-plugin"
+            }
+            _ => "-DACACIA_LOCAL_TOOLS=dotnet;chrome-for-testing;node;jq",
+        };
+        assert_success(&fixture.run(host, &[tools]));
         for file in files {
             assert!(fixture.path("local").join(file).is_file(), "{host}: {file}");
         }
@@ -444,7 +452,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 .starts_with(receipt)
         );
         assert_eq!(fs::read_dir(fixture.path("local/.staging")).unwrap().count(), 0);
-        assert_success(&fixture.run(host, &["-DACACIA_LOCAL_CHECK_ONLY=ON"]));
+        assert_success(&fixture.run(host, &[tools, "-DACACIA_LOCAL_CHECK_ONLY=ON"]));
     }
 }
 
@@ -516,14 +524,12 @@ fn linux_arm64_has_no_chrome_build_to_fetch() {
 }
 
 #[test]
-fn macos_source_tools_are_noops_on_linux_and_windows_in_both_modes() {
+fn pkgconf_is_a_noop_on_linux_and_windows_and_ffmpeg_on_windows_in_both_modes() {
     let fixture = Fixture::new();
-    for host in ["linux-x64", "win-x64"] {
+    for (host, tool) in [("linux-x64", "pkgconf"), ("win-x64", "pkgconf"), ("win-x64", "ffmpeg")] {
         for check in ["-DACACIA_LOCAL_CHECK_ONLY=OFF", "-DACACIA_LOCAL_CHECK_ONLY=ON"] {
-            for tool in ["pkgconf", "ffmpeg"] {
-                assert_success(&fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]));
-                assert!(!fixture.path("local").join(tool).exists());
-            }
+            assert_success(&fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]));
+            assert!(!fixture.path("local").join(tool).exists());
         }
     }
 }
@@ -534,6 +540,7 @@ fn source_tool_checks_report_missing_installs_without_writing() {
     for (host, tool) in [
         ("osx-arm64", "pkgconf"),
         ("osx-arm64", "ffmpeg"),
+        ("linux-x64", "ffmpeg"),
         ("linux-x64", "valgrind"),
         ("linux-x64", "nasm"),
         ("linux-x64", "ninja"),

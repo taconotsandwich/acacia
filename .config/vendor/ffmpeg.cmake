@@ -7,6 +7,16 @@ function(acacia_ffmpeg_cmake name source scratch cmake)
         "${cmake}" --install "${build}")
 endfunction()
 
+# Copies the license files a source tree ships into licenses/<name>/.
+function(acacia_ffmpeg_licenses licenses name source)
+    foreach(file IN LISTS ARGN)
+        if(NOT EXISTS "${source}/${file}")
+            message(FATAL_ERROR "${name}: the source has no ${file}")
+        endif()
+        file(COPY "${source}/${file}" DESTINATION "${licenses}/${name}")
+    endforeach()
+endfunction()
+
 function(acacia_local_ffmpeg version platform)
     acacia_local_pin(ffmpeg-source-sha256 ffmpeg_hash)
     acacia_local_pin(opus opus_version)
@@ -20,10 +30,18 @@ function(acacia_local_ffmpeg version platform)
     acacia_local_pin(cmake cmake_version)
     acacia_local_pin(pkgconf pkgconf_version)
     set(destination "${ACACIA_LOCAL_ROOT}/ffmpeg/${version}")
-    set(cmake "${ACACIA_LOCAL_ROOT}/cmake/${cmake_version}/CMake.app/Contents/bin/cmake")
     set(pkgconfig "${ACACIA_LOCAL_ROOT}/pkgconf/${pkgconf_version}/bin/pkg-config")
+    if(platform MATCHES "^osx-")
+        set(cmake "${ACACIA_LOCAL_ROOT}/cmake/${cmake_version}/CMake.app/Contents/bin/cmake")
+        set(cc /usr/bin/clang)
+        set(cxx /usr/bin/clang++)
+    else()
+        set(cmake "${ACACIA_LOCAL_ROOT}/cmake/${cmake_version}/bin/cmake")
+        set(cc /usr/bin/cc)
+        set(cxx /usr/bin/c++)
+    endif()
     set(cmake_flags -G "Unix Makefiles" "-DCMAKE_MAKE_PROGRAM=/usr/bin/make"
-        "-DCMAKE_C_COMPILER=/usr/bin/clang" "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"
+        "-DCMAKE_C_COMPILER=${cc}" "-DCMAKE_CXX_COMPILER=${cxx}"
         "-DCMAKE_INSTALL_PREFIX=${destination}" -DCMAKE_INSTALL_LIBDIR=lib
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
         -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF)
@@ -35,23 +53,41 @@ function(acacia_local_ffmpeg version platform)
         -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF)
     set(vpx_flags "--prefix=${destination}" --enable-vp9 --disable-vp8 --enable-static
         --disable-shared --enable-pic --disable-examples --disable-tools --disable-docs
-        --disable-unit-tests --disable-webm-io --disable-x86-asm)
-    if(platform STREQUAL "osx-arm64")
-        list(APPEND vpx_flags --target=arm64-darwin25-gcc)
-    else()
-        list(APPEND vpx_flags --target=x86_64-darwin25-gcc)
-        list(APPEND svt_flags -DCOMPILE_C_ONLY=ON)
-        list(APPEND aom_flags -DAOM_TARGET_CPU=generic)
-    endif()
+        --disable-unit-tests --disable-webm-io)
+    # The ffmpeg program and libraries carry a run path of their own, relative
+    # to where they sit, so the prefix runs from wherever it is and an install
+    # that ships the libraries beside the programs needs no rewriting. The
+    # escaped dollars survive configure's own evaluation of the flag as the
+    # doubled dollar that make turns into one, and the quotes keep the shell
+    # that runs the link from expanding it.
     set(ffmpeg_flags "--prefix=${destination}" --enable-shared --disable-static --disable-doc
-        --disable-ffplay --disable-autodetect --enable-videotoolbox --enable-audiotoolbox
-        --enable-zlib --enable-libopus --enable-libvpx --enable-libsvtav1 --enable-libaom
-        --disable-encoder=libaom_av1 --disable-x86asm "--pkg-config=${pkgconfig}"
-        --pkg-config-flags=--static "--install-name-dir=${destination}/lib"
-        --cc=/usr/bin/clang --cxx=/usr/bin/clang++)
+        --disable-ffplay --disable-autodetect --enable-zlib --enable-libopus --enable-libvpx
+        --enable-libsvtav1 --enable-libaom --disable-encoder=libaom_av1
+        "--pkg-config=${pkgconfig}" --pkg-config-flags=--static "--cc=${cc}" "--cxx=${cxx}")
+    if(platform MATCHES "^osx-")
+        list(APPEND vpx_flags --disable-x86-asm)
+        list(APPEND ffmpeg_flags --enable-videotoolbox --enable-audiotoolbox --disable-x86asm
+            "--install-name-dir=${destination}/lib")
+        if(platform STREQUAL "osx-arm64")
+            list(APPEND vpx_flags --target=arm64-darwin25-gcc)
+        else()
+            list(APPEND vpx_flags --target=x86_64-darwin25-gcc)
+            list(APPEND svt_flags -DCOMPILE_C_ONLY=ON)
+            list(APPEND aom_flags -DAOM_TARGET_CPU=generic)
+        endif()
+    else()
+        list(APPEND ffmpeg_flags --enable-pic "--extra-ldsoflags=-Wl,--enable-new-dtags,-rpath,'\\$\\$ORIGIN'"
+            "--extra-ldexeflags=-Wl,--enable-new-dtags,-rpath,'\\$\\$ORIGIN/../lib'")
+        if(platform STREQUAL "linux-arm64")
+            list(APPEND vpx_flags --target=arm64-linux-gcc)
+        else()
+            list(APPEND vpx_flags --target=x86_64-linux-gcc)
+        endif()
+    endif()
     set(receipt "ffmpeg ${version}\n${platform}\nffmpeg ${version} SHA256=${ffmpeg_hash}\n")
     string(APPEND receipt "opus ${opus_version} SHA256=${opus_hash}\nlibvpx ${vpx_version} SHA256=${vpx_hash}\n")
     string(APPEND receipt "svt-av1 ${svt_version} SHA256=${svt_hash}\nlibaom ${aom_version} SHA256=${aom_hash}\n")
+    string(APPEND receipt "bundle-sources=share/licenses\n")
     string(JOIN "\n" compiler ${ACACIA_LOCAL_COMPILER_ENV})
     string(APPEND receipt "${compiler}\ncmake=${cmake}\nconfigure-environment=FPATH= INFOPATH=\n")
     foreach(name opus svt aom vpx ffmpeg)
@@ -63,23 +99,34 @@ function(acacia_local_ffmpeg version platform)
         return()
     endif()
     acacia_local_pkgconf("${pkgconf_version}" "${platform}")
+    if(platform STREQUAL "linux-x64")
+        acacia_local_pin(nasm nasm_version)
+        acacia_local_nasm("${nasm_version}" "${platform}")
+    endif()
     acacia_local_build_begin(ffmpeg scratch)
     set(prepared "${scratch}/image${destination}")
+    set(licenses "${prepared}/share/licenses")
+    set(ACACIA_LOCAL_KEEP_ARCHIVE "${licenses}/ffmpeg-${version}.tar.xz")
     acacia_local_archive(ffmpeg "${version}" "${platform}"
         "https://ffmpeg.org/releases/ffmpeg-${version}.tar.xz" SHA256 "${ffmpeg_hash}"
         "ffmpeg-${version}" "" "${scratch}/ffmpeg" ffmpeg_source)
+    set(ACACIA_LOCAL_KEEP_ARCHIVE "${licenses}/opus-${opus_version}.tar.gz")
     acacia_local_archive(opus "${opus_version}" "${platform}"
         "https://downloads.xiph.org/releases/opus/opus-${opus_version}.tar.gz" SHA256 "${opus_hash}"
         "opus-${opus_version}" "" "${scratch}/opus" opus_source)
+    set(ACACIA_LOCAL_KEEP_ARCHIVE "${licenses}/libvpx-${vpx_version}.tar.gz")
     acacia_local_archive(libvpx "${vpx_version}" "${platform}"
         "https://github.com/webmproject/libvpx/archive/refs/tags/v${vpx_version}.tar.gz" SHA256 "${vpx_hash}"
         "libvpx-${vpx_version}" "" "${scratch}/libvpx" vpx_source)
+    set(ACACIA_LOCAL_KEEP_ARCHIVE "${licenses}/SVT-AV1-${svt_version}.tar.gz")
     acacia_local_archive(svt-av1 "${svt_version}" "${platform}"
         "https://github.com/AOMediaCodec/SVT-AV1/archive/refs/tags/v${svt_version}.tar.gz" SHA256 "${svt_hash}"
         "SVT-AV1-${svt_version}" "" "${scratch}/svt-av1" svt_source)
+    set(ACACIA_LOCAL_KEEP_ARCHIVE "${licenses}/libaom-${aom_version}.tar.gz")
     acacia_local_archive(libaom "${aom_version}" "${platform}"
         "https://storage.googleapis.com/aom-releases/libaom-${aom_version}.tar.gz" SHA256 "${aom_hash}"
         "libaom-${aom_version}" "" "${scratch}/libaom" aom_source)
+    unset(ACACIA_LOCAL_KEEP_ARCHIVE)
 
     acacia_ffmpeg_cmake(opus "${opus_source}" "${scratch}" "${cmake}" ${opus_flags})
     set(vpx_build "${scratch}/build-libvpx")
@@ -108,6 +155,42 @@ function(acacia_local_ffmpeg version platform)
         string(REPLACE "${scratch}/image" "" contents "${contents}")
         file(WRITE "${path}" "${contents}")
     endforeach()
+    acacia_ffmpeg_licenses("${licenses}" ffmpeg "${ffmpeg_source}" COPYING.LGPLv2.1 LICENSE.md)
+    acacia_ffmpeg_licenses("${licenses}" opus "${opus_source}" COPYING)
+    acacia_ffmpeg_licenses("${licenses}" libvpx "${vpx_source}" LICENSE PATENTS)
+    acacia_ffmpeg_licenses("${licenses}" svt-av1 "${svt_source}" LICENSE.md PATENTS.md)
+    acacia_ffmpeg_licenses("${licenses}" libaom "${aom_source}" LICENSE PATENTS)
+    set(sources "FFmpeg ${version} is built as shared libraries under the LGPL v2.1 or later,\n")
+    string(APPEND sources "with these libraries built statically into them. The exact source archives,\n")
+    string(APPEND sources "verified by SHA-256, are the files beside this one. The configure options\n")
+    string(APPEND sources "below, with the build tools of the pinned compiler, rebuild the libraries.\n\n")
+    foreach(entry
+        "ffmpeg|ffmpeg-${version}.tar.xz|${ffmpeg_hash}|https://ffmpeg.org/releases/ffmpeg-${version}.tar.xz"
+        "opus|opus-${opus_version}.tar.gz|${opus_hash}|https://downloads.xiph.org/releases/opus/opus-${opus_version}.tar.gz"
+        "libvpx|libvpx-${vpx_version}.tar.gz|${vpx_hash}|https://github.com/webmproject/libvpx/archive/refs/tags/v${vpx_version}.tar.gz"
+        "svt-av1|SVT-AV1-${svt_version}.tar.gz|${svt_hash}|https://github.com/AOMediaCodec/SVT-AV1/archive/refs/tags/v${svt_version}.tar.gz"
+        "libaom|libaom-${aom_version}.tar.gz|${aom_hash}|https://storage.googleapis.com/aom-releases/libaom-${aom_version}.tar.gz")
+        string(REPLACE "|" ";" parts "${entry}")
+        list(GET parts 0 part_name)
+        list(GET parts 1 part_file)
+        list(GET parts 2 part_hash)
+        list(GET parts 3 part_url)
+        if(part_name STREQUAL "svt-av1")
+            set(flags_name svt)
+        elseif(part_name STREQUAL "libaom")
+            set(flags_name aom)
+        elseif(part_name STREQUAL "libvpx")
+            set(flags_name vpx)
+        else()
+            set(flags_name "${part_name}")
+        endif()
+        string(JOIN " " flags ${${flags_name}_flags})
+        string(REPLACE "${destination}" "<prefix>" flags "${flags}")
+        string(REPLACE "${pkgconfig}" "pkg-config" flags "${flags}")
+        string(APPEND sources "${part_name}\n  archive: ${part_file}\n  sha256: ${part_hash}\n")
+        string(APPEND sources "  origin: ${part_url}\n  licenses: ${part_name}/\n  configure: ${flags}\n\n")
+    endforeach()
+    file(WRITE "${licenses}/SOURCES.txt" "${sources}")
     foreach(executable ffmpeg ffprobe)
         if(NOT EXISTS "${prepared}/bin/${executable}")
             message(FATAL_ERROR "FFmpeg ${version}: install produced no bin/${executable}")
