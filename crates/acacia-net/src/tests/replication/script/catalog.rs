@@ -17,9 +17,9 @@ fn catalog_discovers_only_replicated_rows_in_sorted_order() {
         record
             .fields()
             .iter()
-            .map(|field| (field.field_id().get(), field.canonical_name()))
+            .map(|field| (field.field_id().get(), field.canonical_name(), field.fixed_offset()))
             .collect::<Vec<_>>(),
-        vec![(1, "Health"), (3, "Name")]
+        vec![(1, "Health", Some(0)), (3, "Name", None)]
     );
     assert_ne!(catalog.registration_revision(), 0);
 }

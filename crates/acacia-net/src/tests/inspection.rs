@@ -5,6 +5,18 @@ use super::*;
 use crate::NetPlugin;
 
 #[test]
+fn inspection_preserves_each_session_role() {
+    for (role, snapshot) in [
+        (SessionRole::Offline, NetSessionRoleSnapshot::Offline),
+        (SessionRole::Client, NetSessionRoleSnapshot::Client),
+        (SessionRole::Server, NetSessionRoleSnapshot::Server),
+        (SessionRole::Host, NetSessionRoleSnapshot::Host),
+    ] {
+        assert_eq!(NetSessionRoleSnapshot::from(role), snapshot);
+    }
+}
+
+#[test]
 fn linked_net_provider_snapshots_session_prediction_and_validation_stats() {
     let registry = InspectionRegistry::from_linked();
     assert!(registry.domains().contains(&NET_INSPECTION_DOMAIN));
