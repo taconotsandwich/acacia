@@ -215,6 +215,10 @@ fn build_target(root: &Path, selection: &BenchmarkSelection, name: &str, home: &
                 .args(["publish", project, "--configuration", "Release", "--output"])
                 .arg(&destination)
                 .args(["-p:AcaciaSkipNativeBuild=true", "-p:SkipCargoBuildForTests=true"])
+                .arg(format!(
+                    "-p:AcaciaDotnetOutputRoot={}",
+                    root.join("target/acacia-dev/managed-bench").join(&target.id).display()
+                ))
                 .status()
                 .map_err(|e| format!("{}: program dotnet: {e}", target.id))?;
             if !status.success() {

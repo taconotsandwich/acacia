@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use super::dotnet_command::{build_failure, build_project};
+use super::dotnet_output::DotnetOutput;
 use super::managed_coreclr::{build_coreclr_project, publish_coreclr_self_contained};
 use super::managed_metadata::{emit_script_metadata, reset_metadata_assembly_list};
 use super::managed_packages::{ensure_web_has_no_package_script_exports, resolve_package_script_projects};
@@ -16,6 +17,7 @@ use crate::platform::{
     BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode, resolve_requested_runtime,
 };
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
+use acacia_scripting_build::EngineBuildSettings;
 
 pub(super) struct ManagedBuildOutput {
     pub(super) scripts_dir: PathBuf,
@@ -209,7 +211,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         let injected_targets = inject_source_generator_targets(&csproj)?;
         reset_metadata_assembly_list(&metadata_assembly_list)?;
         let metadata_assembly_list_arg = msbuild_absolute_path(&metadata_assembly_list)?;
-        let builder = acacia_scripting_build::NativeAotBuilder::new(&csproj)
+        let builder = acacia_scripting_build::NativeAotBuilder::new(&csproj, &workspace_root(), &package_defines)
             .control(ctx.dotnet_control())
             .output_dir(&output_dir)
             .configuration("Release")
@@ -220,7 +222,6 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             // on macOS/Linux, but is set explicitly so the payload stays stripped
             // regardless of SDK/profile defaults.
             .msbuild_property("StripSymbols", "true")
-            .msbuild_property("AcaciaEnginePackageDefines", package_defines.clone())
             .msbuild_property(
                 "AcaciaMetadataAssemblyList",
                 metadata_assembly_list_arg.to_string_lossy().into_owned(),
@@ -355,7 +356,7 @@ fn refresh_project_directory_build_props(
     Ok(paths)
 }
 
-fn build_managed_engine_dll(
+pub(super) fn build_managed_engine_dll(
     ctx: &BuildContext,
     configuration: &str,
     package_defines: &str,
@@ -370,6 +371,15 @@ fn build_managed_engine_dll(
     std::fs::create_dir_all(&output_dir)?;
 
     let dotnet = super::dotnet_sdk(ctx)?;
+    let dotnet_output = DotnetOutput::acquire(
+        ctx,
+        &EngineBuildSettings {
+            package_defines,
+            editor,
+            browser: false,
+            native_aot: false,
+        },
+    )?;
     let output = ctx.run_command(
         dotnet
             .command_in(&workspace)
@@ -383,17 +393,10 @@ fn build_managed_engine_dll(
             .arg("--nologo")
             .arg("-v")
             .arg("quiet")
-            .arg(if editor {
-                "-p:AcaciaEditor=true"
-            } else {
-                "-p:AcaciaEditor=false"
-            })
-            .arg(super::managed_msbuild::msbuild_property_arg(
-                "AcaciaEnginePackageDefines",
-                package_defines,
-            )),
+            .args(dotnet_output.arguments()),
         "player Acacia.Engine build",
     )?;
+    drop(dotnet_output);
     if !output.status.success() {
         return Err(build_failure("player Acacia.Engine", &output));
     }

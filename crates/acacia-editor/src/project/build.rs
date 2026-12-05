@@ -17,18 +17,20 @@ mod managed;
 mod platform;
 #[path = "build/process.rs"]
 mod process;
+use acacia_scripting_build::msbuild_property_arg;
 pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
-    EditorDotnetToolSource, require_script_metadata_artifacts, resolve_editor_dotnet_tools_from_candidates,
-    resolve_editor_dotnet_tools_in, resolve_existing_package_script_projects, workspace_root,
+    EditorDotnetToolSource, lock_output_root, require_script_metadata_artifacts,
+    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
+    resolve_existing_package_script_projects, workspace_root,
 };
 use managed::{
-    EditorDotnetTools, bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
+    EditorDotnetTools, bundled_dotnet_dir, ensure_weaver_dll, refresh_directory_build_props,
     reset_metadata_assembly_list, resolve_editor_dotnet_tools, run_script_metadata_extraction,
 };
 pub(super) use managed::{
-    ensure_source_generator_dll, managed_packages_for_manifest, msbuild_property_arg, resolve_engine_paths,
+    ensure_editor_engine_dll, ensure_source_generator_dll, managed_packages_for_manifest, resolve_engine_paths,
     write_directory_build_props_if_available,
 };
 #[cfg(test)]

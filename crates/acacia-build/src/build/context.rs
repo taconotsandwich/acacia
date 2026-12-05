@@ -270,12 +270,14 @@ impl BuildContext {
             .env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")
             .env("MSBUILDDISABLENODEREUSE", "1")
             .env("UseSharedCompilation", "false");
-        acacia_process_supervisor::run_captured(command, description, self.process_deadline, &|| {
-            self.process_cancellation
-                .as_ref()
-                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
-        })
-        .map_err(Into::into)
+        acacia_process_supervisor::run_captured(command, description, self.process_deadline, &|| self.is_canceled())
+            .map_err(Into::into)
+    }
+
+    pub(super) fn is_canceled(&self) -> bool {
+        self.process_cancellation
+            .as_ref()
+            .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
     }
 
     pub fn is_server(&self) -> bool {

@@ -3,7 +3,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::manifest::CSharpManifest;
-use crate::{DotnetSdk, DotnetSdkControl, DotnetSdkError, ensure_pinned_dotnet_sdk};
+use crate::{
+    DotnetOutputError, DotnetSdk, DotnetSdkControl, DotnetSdkError, EngineBuildSettings, WHOLE_ENGINE,
+    ensure_pinned_dotnet_sdk, lock_engine_output_root, msbuild_property_arg,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum NativeAotError {
@@ -21,6 +24,8 @@ pub enum NativeAotError {
     Io(#[from] std::io::Error),
     #[error(transparent)]
     DotnetSdk(#[from] DotnetSdkError),
+    #[error(transparent)]
+    Output(#[from] DotnetOutputError),
 }
 
 /// Builds a .NET project into a NativeAOT shared library.
@@ -31,11 +36,26 @@ pub struct NativeAotBuilder {
     runtime_identifier: String,
     path_prepends: Vec<PathBuf>,
     msbuild_properties: Vec<(String, String)>,
+    engine_output: EngineOutput,
     control: DotnetSdkControl,
 }
 
+/// The root a publish that compiles the engine writes it under.
+struct EngineOutput {
+    root: PathBuf,
+    plain_root: PathBuf,
+    arguments: Vec<String>,
+}
+
 impl NativeAotBuilder {
-    pub fn new(project_path: impl Into<PathBuf>) -> Self {
+    /// A publish of `project_path`. The engine it compiles is the NativeAOT
+    /// build for `package_defines`, written under its own root in
+    /// `workspace`; `build` holds that root's lock, and the plain root's for
+    /// the source generator, while `dotnet` runs.
+    pub fn new(project_path: impl Into<PathBuf>, workspace: &Path, package_defines: &str) -> Self {
+        let settings = native_aot_settings(package_defines);
+        let root = settings.output_root(workspace);
+        let arguments = settings.msbuild_arguments(&root);
         Self {
             project_path: project_path.into(),
             output_dir: PathBuf::from("bin/nativeaot"),
@@ -43,6 +63,11 @@ impl NativeAotBuilder {
             runtime_identifier: detect_rid(),
             path_prepends: Vec::new(),
             msbuild_properties: Vec::new(),
+            engine_output: EngineOutput {
+                root,
+                plain_root: WHOLE_ENGINE.output_root(workspace),
+                arguments,
+            },
             control: DotnetSdkControl::default(),
         }
     }
@@ -121,7 +146,7 @@ impl NativeAotBuilder {
         };
 
         let dotnet = ensure_pinned_dotnet_sdk(&self.control)?;
-        ensure_source_generator_dll(&project_path, &dotnet, &self.control)?;
+        ensure_source_generator_dll(&project_path, &dotnet, &self.control, &self.engine_output.plain_root)?;
 
         let mut command = dotnet.command_in(project_directory);
         command
@@ -132,13 +157,12 @@ impl NativeAotBuilder {
             .arg("-r")
             .arg(&self.runtime_identifier)
             .arg("-p:PublishAot=true")
-            // Activate the AcaciaNativeAot-gated PropertyGroup/ItemGroup in the
-            // injected Directory.Build.targets (NativeLib=Shared + TrimmerRootAssembly
-            // for the user game and Acacia.Engine).
-            .arg("-p:AcaciaNativeAot=true")
-            .arg("-p:AcaciaUsePrebuiltSourceGenerator=true")
             .arg("-o")
             .arg(&output_dir);
+        // The AcaciaNativeAot flags activate the gated PropertyGroup and
+        // ItemGroup in the injected Directory.Build.targets (NativeLib=Shared
+        // and TrimmerRootAssembly for the user game and Acacia.Engine).
+        command.args(&self.engine_output.arguments);
         if self.runtime_identifier.starts_with("linux-bionic") {
             // Raw-bionic NativeAOT (Android): the RID is not a first-class
             // publish target, so suppress the unsupported-RID hard error and
@@ -150,7 +174,7 @@ impl NativeAotBuilder {
         }
         for (name, value) in &self.msbuild_properties {
             if !value.is_empty() {
-                command.arg(format!("-p:{name}={}", msbuild_escape_property_value(value)));
+                command.arg(msbuild_property_arg(name, value));
             }
         }
         configure_nativeaot_env(
@@ -159,6 +183,9 @@ impl NativeAotBuilder {
             &self.path_prepends,
             &self.control,
         )?;
+        let _output_lock = lock_engine_output_root(&self.engine_output.root, self.control.deadline, &|| {
+            self.control.canceled()
+        })?;
         let output = acacia_process_supervisor::run_captured(
             &mut command,
             "publish NativeAOT scripts",
@@ -182,8 +209,14 @@ impl NativeAotBuilder {
     }
 }
 
-fn msbuild_escape_property_value(value: &str) -> String {
-    value.replace('%', "%25").replace(';', "%3B")
+/// The engine a NativeAOT publish compiles: no editor, no browser.
+fn native_aot_settings(package_defines: &str) -> EngineBuildSettings<'_> {
+    EngineBuildSettings {
+        package_defines,
+        editor: false,
+        browser: false,
+        native_aot: true,
+    }
 }
 
 /// Detect the runtime identifier for the current platform.
@@ -290,6 +323,7 @@ fn ensure_source_generator_dll(
     project_path: &Path,
     dotnet: &DotnetSdk,
     control: &DotnetSdkControl,
+    plain_root: &Path,
 ) -> Result<(), NativeAotError> {
     let Some(generator_project) = find_source_generator_project(project_path) else {
         return Ok(());
@@ -301,6 +335,7 @@ fn ensure_source_generator_dll(
         ))
     })?;
 
+    let _output_lock = lock_engine_output_root(plain_root, control.deadline, &|| control.canceled())?;
     let output = acacia_process_supervisor::run_captured(
         dotnet
             .command_in(generator_directory)

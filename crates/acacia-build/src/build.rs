@@ -34,6 +34,8 @@ mod content_image;
 mod context;
 #[path = "build/dotnet_command.rs"]
 mod dotnet_command;
+#[path = "build/dotnet_output.rs"]
+mod dotnet_output;
 #[path = "build/embedded_host.rs"]
 mod embedded_host;
 #[path = "build/engine_paths.rs"]
@@ -133,8 +135,6 @@ use import_lifetime::finish_import_service;
 #[cfg(test)]
 use managed::managed_engine_package_defines_for_build;
 use managed::step_compile_csharp;
-#[cfg(test)]
-use managed_msbuild::msbuild_property_arg;
 #[cfg(test)]
 use managed_source_generator::{inject_source_generator_targets, inject_source_generator_targets_with_extra_compile};
 use native_plugins::step_build_native_plugins;

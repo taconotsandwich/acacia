@@ -94,7 +94,7 @@ fn managed_engine_package_defines_are_msbuild_safe() {
         "ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D"
     );
     assert_eq!(
-        msbuild_property_arg(
+        acacia_scripting_build::msbuild_property_arg(
             "AcaciaEnginePackageDefines",
             "ACACIA_ENGINE_PACKAGE_ACACIA_UI;ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
         ),

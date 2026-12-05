@@ -43,7 +43,11 @@ fn main() {
             configuration,
             rid,
         } => {
-            let mut builder = NativeAotBuilder::new(project)
+            let workspace = std::env::current_dir().unwrap_or_else(|error| {
+                eprintln!("read the working directory: {error}");
+                std::process::exit(1);
+            });
+            let mut builder = NativeAotBuilder::new(project, &workspace, "")
                 .output_dir(output)
                 .configuration(configuration);
             if let Some(rid) = rid {

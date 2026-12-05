@@ -33,7 +33,11 @@ fn build_nativeaot() -> NativeAotBuild {
         .tempdir()
         .expect("create isolated NativeAOT output directory");
 
-    let builder = acacia_scripting_build::NativeAotBuilder::new(engine_dir.join("Acacia.Engine.csproj"))
+    let workspace = engine_dir
+        .ancestors()
+        .nth(3)
+        .expect("the engine sits three folders below the workspace");
+    let builder = acacia_scripting_build::NativeAotBuilder::new(engine_dir.join("Acacia.Engine.csproj"), workspace, "")
         .output_dir(output_dir.path());
 
     match builder.build() {

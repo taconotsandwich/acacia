@@ -6,7 +6,9 @@ fn nativeaot_project_paths_are_canonical_and_accepted_by_external_tools() {
     let path = directory.path().join("Game.csproj");
     std::fs::write(&path, "<Project />").unwrap();
     let canonical = path.canonicalize().unwrap();
-    let resolved = NativeAotBuilder::new(&canonical).resolved_project_path().unwrap();
+    let resolved = NativeAotBuilder::new(&canonical, Path::new("workspace"), "")
+        .resolved_project_path()
+        .unwrap();
     assert!(resolved.is_absolute());
     assert_eq!(std::fs::read(&resolved).unwrap(), b"<Project />");
     #[cfg(windows)]
@@ -62,14 +64,14 @@ fn native_lib_name_for_ios_is_static_archive() {
 
 #[test]
 fn builder_project_not_found() {
-    let builder = NativeAotBuilder::new("/nonexistent/project.csproj");
+    let builder = NativeAotBuilder::new("/nonexistent/project.csproj", Path::new("workspace"), "");
     let result = builder.build();
     assert!(matches!(result.unwrap_err(), NativeAotError::ProjectNotFound(_)));
 }
 
 #[test]
 fn builder_configuration() {
-    let builder = NativeAotBuilder::new("test.csproj")
+    let builder = NativeAotBuilder::new("test.csproj", Path::new("workspace"), "")
         .configuration("Debug")
         .runtime_identifier("osx-arm64")
         .output_dir("/tmp/out");
@@ -86,7 +88,7 @@ fn build_incremental_skips_when_not_stale() {
     manifest.save().unwrap();
 
     let expected_output = project_dir.join("out");
-    let builder = NativeAotBuilder::new(project_dir).output_dir(&expected_output);
+    let builder = NativeAotBuilder::new(project_dir, project_dir, "").output_dir(&expected_output);
 
     let result = builder.build_incremental().unwrap();
     assert_eq!(result, expected_output);
@@ -96,7 +98,7 @@ fn build_incremental_skips_when_not_stale() {
 fn canceled_incremental_build_does_not_report_a_cached_success() {
     let directory = tempfile::tempdir().unwrap();
     CSharpManifest::new(directory.path()).save().unwrap();
-    let result = NativeAotBuilder::new(directory.path())
+    let result = NativeAotBuilder::new(directory.path(), directory.path(), "")
         .control(DotnetSdkControl {
             deadline: Some(std::time::Instant::now()),
             cancellation: None,
@@ -106,6 +108,50 @@ fn canceled_incremental_build_does_not_report_a_cached_success() {
         panic!("expired budget reported a cached success: {result:?}");
     };
     assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
+}
+
+#[cfg(unix)]
+#[test]
+fn source_generator_build_waits_for_the_plain_output_root() {
+    use std::{
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        },
+        time::{Duration, Instant},
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let generator = directory.path().join("SourceGenerator");
+    std::fs::create_dir(&generator).unwrap();
+    std::fs::write(generator.join("Acacia.SourceGenerator.csproj"), "<Project />").unwrap();
+    let executable = directory.path().join("dotnet");
+    crate::test_executable::write_executable(&executable, "#!/bin/sh\ntouch started\nexit 0\n");
+    let sdk = DotnetSdk::from_install(
+        directory.path().to_owned(),
+        executable,
+        "fixture".into(),
+        "osx-arm64".into(),
+        directory.path().to_owned(),
+    );
+    let root = directory.path().join("target/dotnet");
+    let held = crate::lock_engine_output_root(&root, None, &|| false).unwrap();
+    let canceled = Arc::new(AtomicBool::new(false));
+    let control = DotnetSdkControl {
+        deadline: Some(Instant::now() + Duration::from_secs(15)),
+        cancellation: Some(Arc::clone(&canceled)),
+    };
+    let signal = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        canceled.store(true, Ordering::Release);
+    });
+    let result = ensure_source_generator_dll(directory.path(), &sdk, &control, &root);
+    signal.join().unwrap();
+    assert!(
+        !generator.join("started").exists(),
+        "the build ran while the root was held"
+    );
+    assert!(matches!(result, Err(NativeAotError::Output(_))), "{result:?}");
+    drop(held);
 }
 
 #[cfg(unix)]
@@ -148,7 +194,12 @@ fn source_generator_build_obeys_cancellation_after_it_starts() {
         canceled.store(true, Ordering::Release);
         std::fs::read_to_string(started)
     });
-    let result = ensure_source_generator_dll(directory.path(), &sdk, &control);
+    let result = ensure_source_generator_dll(
+        directory.path(),
+        &sdk,
+        &control,
+        &directory.path().join("target/dotnet"),
+    );
     let arguments = signal.join().unwrap().expect("source generator command started");
     assert!(arguments.starts_with("build\n"), "{arguments}");
     assert!(arguments.contains("Acacia.SourceGenerator.csproj\n"));

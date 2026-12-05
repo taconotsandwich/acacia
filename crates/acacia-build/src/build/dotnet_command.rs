@@ -10,6 +10,8 @@
 use std::path::Path;
 
 use super::CliError;
+use super::dotnet_output::DotnetOutput;
+use acacia_scripting_build::WHOLE_ENGINE;
 
 /// Report a `dotnet` invocation that started but exited non-zero.
 ///
@@ -37,6 +39,7 @@ pub(super) fn build_project(
     failure_label: &str,
 ) -> Result<(), CliError> {
     let dotnet = super::dotnet_sdk(ctx)?;
+    let dotnet_output = DotnetOutput::acquire(ctx, &WHOLE_ENGINE)?;
     let output = ctx.run_command(
         dotnet
             .command_in(&super::workspace_root())
@@ -46,9 +49,11 @@ pub(super) fn build_project(
             .arg(configuration)
             .arg("--nologo")
             .arg("-v")
-            .arg("quiet"),
+            .arg("quiet")
+            .args(dotnet_output.arguments()),
         &format!("dotnet build for {invoke_label}"),
     )?;
+    drop(dotnet_output);
 
     if !output.status.success() {
         return Err(build_failure(failure_label, &output));
