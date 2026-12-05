@@ -182,3 +182,21 @@ fn zero_sample_count_produces_no_occlusion() {
     assert_eq!(config.sample_count, 0);
     // The shader contract: sample_count == 0 => AO output is 1.0.
 }
+
+#[test]
+fn the_blur_layout_binds_exactly_what_the_blur_shader_declares() {
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../shaders/post/ssao_blur.wgsl"
+    ))
+    .unwrap();
+    let module = naga::front::wgsl::parse_str(&source).unwrap();
+    let mut declared: Vec<u32> = module
+        .global_variables
+        .iter()
+        .filter_map(|(_, variable)| variable.binding.map(|binding| binding.binding))
+        .collect();
+    declared.sort_unstable();
+    let bound: Vec<u32> = blur_layout_entries().iter().map(|entry| entry.binding).collect();
+    assert_eq!(bound, declared);
+}
