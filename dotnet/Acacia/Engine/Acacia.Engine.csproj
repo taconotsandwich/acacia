@@ -67,11 +67,15 @@
        captures the exact built weaver path, which stays correct even when a build
        redirects output with `-o` (the browser engine build). The weaver targets
        net10.0 like the engine, so there is no framework mismatch; the weaver does
-       not reference Acacia.Engine, so there is no reference cycle. -->
+       not reference Acacia.Engine, so there is no reference cycle. The weaver runs on
+       the host, so the engine's publish-time AOT and trimming properties must not
+       reach it: they would turn off reflection-based JSON serialization in the
+       weaver's runtime configuration, which its manifest passes rely on. -->
   <ItemGroup>
     <ProjectReference Include="../Weaver/Acacia.Weaver.csproj"
                       ReferenceOutputAssembly="false"
                       OutputItemType="AcaciaWeaverTool"
+                      GlobalPropertiesToRemove="PublishAot;PublishTrimmed;AcaciaNativeAot"
                       Private="false" />
   </ItemGroup>
   <!-- The engine assembly is an AcaciaScript-family assembly like any game
