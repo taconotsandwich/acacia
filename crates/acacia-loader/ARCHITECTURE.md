@@ -145,6 +145,7 @@ runs `enforce_memory_budget` every 30 frames.
 
 ## Entry points
 
-- `AssetLoaderPlugin`; `AssetServer::add_catalog`, `add_provider`,
+- `AssetLoaderPlugin`, which also registers the loader inspection provider
+  under `std`; `AssetServer::add_catalog`, `add_provider`,
   `register_loader`, `load` and `load_key`.
 - `Handle::get`, `Handle::state`, and `AssetEvent` readers.

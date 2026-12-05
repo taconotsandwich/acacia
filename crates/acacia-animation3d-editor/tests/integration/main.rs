@@ -13,7 +13,7 @@ use acacia_core::AssetId;
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_inspection::{InspectionRegistry, InspectionRequest, InspectionTransport};
+use acacia_inspection::{InspectionRequest, InspectionTransport};
 use acacia_loader::Handle;
 
 #[cfg(all(feature = "host", feature = "graph"))]
@@ -24,19 +24,6 @@ mod host;
 mod shell;
 #[cfg(feature = "world-view")]
 mod world_view;
-
-#[test]
-fn the_image_links_its_package_inspection_provider() {
-    let domains: Vec<String> = InspectionRegistry::from_linked()
-        .domains()
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
-    assert!(
-        domains.iter().any(|domain| domain == ANIMATION3D_INSPECTION_DOMAIN),
-        "expected {ANIMATION3D_INSPECTION_DOMAIN} in linked providers, got {domains:?}"
-    );
-}
 
 #[test]
 fn editor_play_consumes_runtime_animator_provider_through_transport_port() {
@@ -55,7 +42,8 @@ fn editor_play_consumes_runtime_animator_provider_through_transport_port() {
     assert!(handle.set_loading());
     assert!(handle.set_loaded(graph));
 
-    let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+    let mut backend = RuntimePlayBackend::new(&[])
+        .with_inspection_provider(acacia_animation3d::inspection::AnimatorInspectionProvider);
     backend
         .enter(&minimal_world(), Path::new("."))
         .expect("enter play session");

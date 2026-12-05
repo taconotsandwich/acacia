@@ -36,11 +36,12 @@ impl FfiMetricsBackend for MockBackend {
 }
 
 #[test]
-fn linked_registry_discovers_and_controls_ffi_metrics_provider() {
-    let registry = InspectionRegistry::from_linked();
+fn scripting_plugin_registers_and_controls_ffi_metrics_provider() {
+    let mut app = App::new();
+    app.add_plugin(crate::ScriptingPlugin);
+    let registry = InspectionRegistry::from_world(&app.world);
     assert!(registry.domains().contains(&FFI_INSPECTION_DOMAIN));
 
-    let mut app = App::new();
     registry.prepare(&mut app);
     let session = PlaySessionId::fresh();
 

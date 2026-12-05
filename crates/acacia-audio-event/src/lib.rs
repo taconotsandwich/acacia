@@ -21,8 +21,7 @@ pub use inspection::{
     SecondaryOutputInspection, SpatialInspection, SpectrumInspection, SyncInspection, VoiceContributionInspection,
     VoicePathInspection, apply_audio_command_json, apply_audio_command_result, audio_inspection_provider,
     audio_runtime_id, capture_audio_inspection, decode_audio_command_records, decode_audio_inspection_record,
-    encode_audio_edit, encode_scoped_audio_edit, ensure_linked_audio_inspection_registered,
-    is_stale_audio_runtime_error,
+    encode_audio_edit, encode_scoped_audio_edit, is_stale_audio_runtime_error,
 };
 pub mod live_update;
 pub use live_update::{AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult};

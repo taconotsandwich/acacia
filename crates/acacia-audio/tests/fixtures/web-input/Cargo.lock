@@ -658,7 +658,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "linkme",
  "serde",
  "thiserror 2.0.21",
  "uuid",

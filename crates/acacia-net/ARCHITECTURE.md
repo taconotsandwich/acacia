@@ -145,6 +145,7 @@ Package: `acacia-networking`. Zone: runtime.
 ## Entry points
 
 - `NetPlugin` or `AllPlugins` and the module plugins on the App, then
-  `NetworkSession` from the World.
+  `NetworkSession` from the World. The plugin registers the `acacia.net`
+  inspection provider.
 - The `acacia_net_*` exports listed in `api/net.toml`, kept linked by
   `retain_managed_exports` and by `bindings/output/ffi_retain.rs`.

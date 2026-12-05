@@ -601,7 +601,7 @@ fn inspection_provider_captures_3d_active_sleeping_colliders_joints_and_step_sta
     app.update();
     app.world.resource_mut::<PhysicsWorld3D>().sleep(b);
 
-    let registry = InspectionRegistry::from_linked();
+    let registry = InspectionRegistry::from_world(&app.world);
     let session = PlaySessionId::fresh();
     let reply = registry
         .answer_capture(

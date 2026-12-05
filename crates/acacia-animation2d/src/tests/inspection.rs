@@ -280,13 +280,13 @@ fn a_session_not_prepared_for_inspection_has_nothing_to_report() {
 
 #[test]
 fn a_sprite_animator_reads_as_its_rows_and_its_start_reaches_the_history() {
-    let registry = acacia_inspection::InspectionRegistry::from_linked();
-    let sprites = registry
-        .provider(SPRITE_PLAYBACK_INSPECTION_DOMAIN)
-        .expect("sprite inspection provider must register into linked providers");
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AnimationPlugin2D);
+    let registry = acacia_inspection::InspectionRegistry::from_world(&app.world);
+    let sprites = registry
+        .provider(SPRITE_PLAYBACK_INSPECTION_DOMAIN)
+        .expect("AnimationPlugin2D must register the sprite inspection provider");
     sprites.prepare(&mut app);
 
     let clip = clip(1);

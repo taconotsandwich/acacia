@@ -2,17 +2,18 @@
 
 use acacia_core::AssetId;
 use acacia_ecs::{GlobalTransform3D, Name, World};
+use acacia_inspection::InspectionProvider;
 use acacia_zone::{
     Zone3D, ZoneBlend, ZoneFieldBlock, ZoneFieldSchema, ZoneFieldValue, ZoneLayerMask, ZoneOverrideRegistry,
     ZoneProfile, ZoneResolveMode, ZoneSchema, ZoneShape3D, ZoneValue, ZoneValueKind, Zones,
 };
 use acacia_zone_editor::debugger::report::{ZONE_INSPECTION_DOMAIN, ZoneDebugQueryRequest, ZoneDebugSourceKind};
+use acacia_zone_editor::runtime::ZoneInspectionProvider;
 use glam::{Quat, Vec3};
 
 #[test]
-fn linked_inspection_registry_discovers_zone_domain() {
-    let registry = acacia_inspection::InspectionRegistry::from_linked();
-    assert!(registry.provider(ZONE_INSPECTION_DOMAIN).is_some());
+fn the_zone_provider_serves_the_zone_domain() {
+    assert_eq!(ZoneInspectionProvider.domain(), ZONE_INSPECTION_DOMAIN);
 }
 
 #[test]
@@ -80,10 +81,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     );
     Zones::prepare(&mut world);
 
-    let insp_registry = acacia_inspection::InspectionRegistry::from_linked();
-    let provider = insp_registry
-        .provider(ZONE_INSPECTION_DOMAIN)
-        .expect("acacia.zone provider");
+    let provider = ZoneInspectionProvider;
     let query_bytes = serde_json::to_vec(&ZoneDebugQueryRequest {
         type_filter: Some("Test.RuntimeInspect".to_string()),
         ..Default::default()

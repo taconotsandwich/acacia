@@ -29,6 +29,7 @@ Package: `acacia-editor`. Zone: tooling.
 |---|---|
 | crate root | `RuntimePlayBackend`, its builders and test accessors |
 | `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application |
+| `host_inspection` | The host's inspection providers and each session's registry |
 | `session`, `live_world`, `world_node`, `node_hierarchy` | `PlaySession`, the running world as the editor reads it, live edits |
 | `app_stack`, `logs`, `script_command`, `script_reload` | Scripting install, console capture, field commands, reloads |
 | `native_play` | Plugin dylib loading and Rust script registration (`native-play`) |
@@ -41,7 +42,12 @@ Package: `acacia-editor`. Zone: tooling.
 ## Key types
 
 - `RuntimePlayBackend`: built with the engine packages its host links;
-  holds at most one `PlaySession` and the inspection providers it serves.
+  holds at most one `PlaySession` and the providers its host adds. Each
+  session's inspection registry is built at `enter` from those and the
+  ones the session's plugins register in its world, the profiler among
+  them, and is dropped with the session. Registration order is the host's
+  providers, then the session world's; the last registration of a domain
+  serves it.
 - `PlaySession`: one live world with the identity needed to read it back
   into a node file and the state each linked package keeps for it.
 - `PlayPresenter`: what opens the device a session draws with, shows its
@@ -107,5 +113,6 @@ Package: `acacia-editor`. Zone: tooling.
 ## Entry points
 
 - `RuntimePlayBackend::new` with the host's linked packages, then
-  `with_linked_inspection_providers`.
+  `with_inspection_provider` for each domain the session's plugins do not
+  register themselves.
 - `enable_modifiable_assemblies` from a process's `main`.

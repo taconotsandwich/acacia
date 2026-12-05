@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_ecs::{Resource, World};
-use acacia_inspection::{InspectionProvider, InspectionProviderFactory, InspectionRecord, summary_record};
+use acacia_inspection::{InspectionProvider, InspectionRecord, summary_record};
 use serde::{Deserialize, Serialize};
 
 /// Canonical inspection domain name for managed C# FFI boundary metrics.
@@ -151,11 +151,10 @@ fn encode_snapshot_records(snapshot: &FfiMetricsSnapshot) -> Result<Vec<Inspecti
     Ok(vec![summary_record(payload)])
 }
 
-const LINKED_PROVIDER: fn() -> Box<dyn InspectionProvider> = || Box::new(FfiMetricsInspectionProvider);
-
-#[acacia_inspection::linkme::distributed_slice(acacia_inspection::LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-static LINKED_FFI_METRICS_PROVIDER: InspectionProviderFactory = InspectionProviderFactory(LINKED_PROVIDER);
+/// Constructs a boxed [`FfiMetricsInspectionProvider`].
+pub fn ffi_metrics_inspection_provider() -> Box<dyn InspectionProvider> {
+    Box::new(FfiMetricsInspectionProvider)
+}
 
 #[cfg(test)]
 #[path = "tests/ffi_inspection.rs"]

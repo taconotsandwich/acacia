@@ -11,7 +11,7 @@ use acacia_audio::{
     AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioLiveCaptureHost,
     AudioLiveCaptureResource, AudioPlugin, AudioState, BusId, Fade, HdrConfig, PlayOptions, VoiceId,
 };
-use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
+use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
 use crate::audio_documents::Documents;
 use crate::transport::inspect_backend;
@@ -122,10 +122,10 @@ impl Game {
         });
         app.add_plugin(AudioPlugin::without_output());
         let token = InspectToken::from_hex(TOKEN).unwrap();
-        let server = RemoteInspectionServer::bind(
+        let server = RemoteInspectionServer::bind_from_world(
             RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token.clone()),
             PlaySessionId::fresh(),
-            InspectionRegistry::from_linked(),
+            &app.world,
         )
         .unwrap();
         inspect_backend::register_inspect_target(project, server.endpoint(), token, std::time::Duration::from_secs(1));

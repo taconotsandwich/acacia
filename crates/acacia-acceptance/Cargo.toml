@@ -713,6 +713,7 @@ acacia-physics = [
     "acacia-editor-manifest?/editor-package-acacia-physics",
     "acacia-import?/acacia-physics",
     "acacia-editor-shaders?/acacia-physics",
+    "dep:acacia-physics-core",
 ]
 acacia-http = [
     "acacia-core",
@@ -810,6 +811,7 @@ acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
 acacia-paths = { path = "../acacia-paths" }
+acacia-physics-core = { path = "../acacia-physics-core", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }

@@ -12,7 +12,7 @@ use acacia_audio::{
     AudioPlugin, AudioState,
 };
 use acacia_audio_mixer::config::db_to_linear;
-use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
+use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
 
 use super::*;
@@ -130,13 +130,16 @@ impl Audio {
 }
 
 fn service_on(addr: Option<SocketAddr>, tok: &str) -> RemoteInspectionServer {
-    RemoteInspectionServer::bind(
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(AudioPlugin::without_output());
+    RemoteInspectionServer::bind_from_world(
         RemoteInspectConfig::new(
             addr.unwrap_or_else(|| "127.0.0.1:0".parse().unwrap()),
             InspectToken::from_hex(tok).unwrap(),
         ),
         PlaySessionId::fresh(),
-        InspectionRegistry::from_linked(),
+        &app.world,
     )
     .unwrap()
 }

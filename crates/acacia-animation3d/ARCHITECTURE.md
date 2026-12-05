@@ -143,7 +143,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`);
   `AnimationPlugin3D` (`acacia-runtime` with `acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`;
-  `AnimatorInspectionProvider` in `LINKED_INSPECTION_PROVIDERS`,
+  `AnimatorInspectionProvider`, registered by `AnimationRuntimePlugin`,
   `install_animation_inspection`, `AnimationPreview`.
 - `hydrate_animation_assets` and `refresh_animation_assets` for editor
   worlds; `encode_clip_graph_descriptor` for model import;

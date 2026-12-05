@@ -1,6 +1,6 @@
 //! Runtime inspection provider for engine CPU/GPU profiler snapshots and controls.
 
-use acacia_app::{App, ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
+use acacia_app::{App, Plugin, ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 use acacia_ecs::World;
 use acacia_profiler::{
     ProfilerConfig, ProfilerFrame, ProfilerFrameRange, ProfilerSnapshot, ProfilerState,
@@ -8,7 +8,7 @@ use acacia_profiler::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{InspectionProvider, InspectionProviderFactory, InspectionRecord, summary_record};
+use crate::{InspectionProvider, InspectionProviderFactory, InspectionRecord, register_provider, summary_record};
 
 /// Canonical inspection domain name for engine profiler telemetry.
 pub const PROFILER_INSPECTION_DOMAIN: &str = "acacia.profiler";
@@ -93,12 +93,6 @@ pub struct ProfilerInspectionProvider;
 impl InspectionProvider for ProfilerInspectionProvider {
     fn domain(&self) -> &str {
         PROFILER_INSPECTION_DOMAIN
-    }
-
-    fn prepare(&self, app: &mut App) {
-        if app.world.get_resource::<ProfilerConfigRes>().is_none() {
-            app.add_plugin(ProfilerPlugin);
-        }
     }
 
     fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
@@ -212,11 +206,21 @@ fn reply_records(reply: &ProfilerInspectionReply) -> Result<Vec<InspectionRecord
     Ok(vec![summary_record(payload)])
 }
 
-const LINKED_PROVIDER: fn() -> Box<dyn InspectionProvider> = || Box::new(ProfilerInspectionProvider);
+/// Plugin that makes the profiler inspectable: it installs [`ProfilerPlugin`]
+/// when no plugin has, and registers [`ProfilerInspectionProvider`].
+pub struct ProfilerInspectionPlugin;
 
-#[crate::linkme::distributed_slice(crate::registry::LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = crate::linkme)]
-static LINKED_PROFILER_PROVIDER: InspectionProviderFactory = InspectionProviderFactory(LINKED_PROVIDER);
+impl Plugin for ProfilerInspectionPlugin {
+    fn build(&self, app: &mut App) {
+        if app.world.get_resource::<ProfilerConfigRes>().is_none() {
+            app.add_plugin(ProfilerPlugin);
+        }
+        register_provider(
+            &mut app.world,
+            InspectionProviderFactory(|| Box::new(ProfilerInspectionProvider)),
+        );
+    }
+}
 
 #[cfg(test)]
 #[path = "tests/profiler_provider.rs"]

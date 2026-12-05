@@ -308,7 +308,8 @@ impl InspectionTransport for RuntimePlayBackend {
         let Some(session) = self.session.as_ref() else {
             return Err(InspectionUnavailable::NoSession);
         };
-        self.inspection
+        session
+            .inspection
             .answer_capture(Some(session.id), session.frame, request, &session.app.world)
     }
 
@@ -316,7 +317,8 @@ impl InspectionTransport for RuntimePlayBackend {
         let Some(session) = self.session.as_mut() else {
             return Err(InspectionUnavailable::NoSession);
         };
-        self.inspection
+        session
+            .inspection
             .answer_command(Some(session.id), session.frame, request, &mut session.app.world)
     }
 }

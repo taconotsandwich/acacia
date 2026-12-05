@@ -117,7 +117,7 @@ impl SendRuntimePlayBackend {
     fn new(linked_packages: &'static [&'static str]) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<BackendJob>();
         let handle = std::thread::spawn(move || {
-            let mut inner = RuntimePlayBackend::new(linked_packages).with_linked_inspection_providers();
+            let mut inner = RuntimePlayBackend::new(linked_packages);
             while let Ok(job) = rx.recv() {
                 job(&mut inner);
             }

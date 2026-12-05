@@ -253,7 +253,9 @@ impl RuntimePlayBackend {
                 .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
             play_ui::hydrate_documents(&mut app.world, project_root)?;
             install(&mut app)?;
-            self.inspection.prepare(&mut app);
+            app.add_plugin(acacia_inspection::profiler_provider::ProfilerInspectionPlugin);
+            let session_inspection = super::host_inspection::session_registry(&self.host_inspection, &app.world);
+            session_inspection.prepare(&mut app);
 
             // The game sees the Game View as its window. The player's own
             // assembly already reports the screen it was built for.
@@ -306,13 +308,13 @@ impl RuntimePlayBackend {
                 None
             };
 
-            Ok::<_, PlayError>((load, logs, scripting, native_payload))
+            Ok::<_, PlayError>((load, logs, scripting, native_payload, session_inspection))
         })();
 
         // A preparation that failed drops the payload guard here, so a session
         // that never started does not leave the process answering with a
         // directory it staged for a world that is already gone.
-        let (load, mut logs, scripting, native_payload) = match preparation {
+        let (load, mut logs, scripting, native_payload, session_inspection) = match preparation {
             Ok(preparation) => preparation,
             Err(error) => {
                 return Err(self.finish_failed_enter(app, scripts_loaded, error));
@@ -327,6 +329,7 @@ impl RuntimePlayBackend {
             node_name: load.node_name,
             entities: load.all_entities,
             domains: Vec::new(),
+            inspection: session_inspection,
             frame: 0,
             scripting,
             sent_world: Default::default(),

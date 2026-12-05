@@ -8,13 +8,12 @@ use super::*;
 use crate::{AssetLoaderPlugin, Bytes};
 
 #[test]
-fn linked_loader_provider_snapshots_handle_states_and_cache_stats() {
-    let registry = InspectionRegistry::from_linked();
-    assert!(registry.domains().contains(&LOADER_INSPECTION_DOMAIN));
-
+fn registered_loader_provider_snapshots_handle_states_and_cache_stats() {
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(AssetLoaderPlugin);
+    let registry = InspectionRegistry::from_world(&app.world);
+    assert!(registry.domains().contains(&LOADER_INSPECTION_DOMAIN));
     app.world.resource_mut::<AssetMemoryConfig>().budget_mb = 64;
 
     let loaded_id = AssetId::from_uuid(Uuid::from_u128(1));

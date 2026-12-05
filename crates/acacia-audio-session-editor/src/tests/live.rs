@@ -10,7 +10,7 @@ use acacia_app::App;
 use acacia_audio::{AudioConfig, AudioLiveEdit, AudioMixer, AudioState};
 use acacia_inspection::remote::{read_frame, write_frame};
 use acacia_inspection::{
-    InspectToken, InspectionRegistry, MAX_HANDSHAKE_FRAME_BYTES, PlaySessionId, RemoteEndpoint, RemoteInspectConfig,
+    InspectToken, MAX_HANDSHAKE_FRAME_BYTES, PlaySessionId, RemoteEndpoint, RemoteInspectConfig,
     RemoteInspectionServer, WireMessage,
 };
 
@@ -96,12 +96,11 @@ impl Audio {
 }
 
 fn server_on(addr: SocketAddr, tok: InspectToken) -> RemoteInspectionServer {
-    RemoteInspectionServer::bind(
-        RemoteInspectConfig::new(addr, tok),
-        PlaySessionId::fresh(),
-        InspectionRegistry::from_linked(),
-    )
-    .unwrap()
+    let mut app = App::new();
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    app.add_plugin(acacia_audio::AudioPlugin::without_output());
+    RemoteInspectionServer::bind_from_world(RemoteInspectConfig::new(addr, tok), PlaySessionId::fresh(), &app.world)
+        .unwrap()
 }
 
 fn service() -> RemoteInspectionServer {

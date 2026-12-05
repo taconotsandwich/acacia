@@ -5,10 +5,11 @@ use acacia_ecs::World;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_inspection::{
     InspectionIdentity, InspectionProvider, InspectionProviderFactory, InspectionRecord, InspectionRequest,
-    InspectionUnavailable, LINKED_INSPECTION_PROVIDERS, PlaySessionId,
+    InspectionUnavailable, PlaySessionId, register_provider,
 };
 
 use super::*;
+use crate::session_extension::PlaySessionExtension;
 
 const DOMAIN: &str = "fixture";
 const QUERY_REFUSE: &[u8] = b"refuse";
@@ -164,12 +165,13 @@ fn a_domain_that_cannot_answer_says_why() {
     backend.exit().unwrap();
 }
 
-/// A domain linked into this test binary the way a domain's crate links into a child.
-struct Linked;
+/// A domain the session's own plugins register, the way a package's plugin
+/// registers its provider in the world it builds.
+struct Registered;
 
-impl InspectionProvider for Linked {
+impl InspectionProvider for Registered {
     fn domain(&self) -> &str {
-        LINKED_DOMAIN
+        REGISTERED_DOMAIN
     }
 
     fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
@@ -193,58 +195,130 @@ impl InspectionProvider for Linked {
     }
 }
 
-const LINKED_DOMAIN: &str = "linked fixture";
+const REGISTERED_DOMAIN: &str = "registered fixture";
 
-const LINKED_FIXTURE: fn() -> Box<dyn InspectionProvider> = || Box::new(Linked);
+struct RegisteringPackage;
 
-#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-static LINKED_TEST_ENTRY: InspectionProviderFactory = InspectionProviderFactory(LINKED_FIXTURE);
+const REGISTERING_PACKAGE: &'static dyn PlaySessionExtension = &RegisteringPackage;
 
-fn asking_linked(session: PlaySessionId, command: &[u8]) -> InspectionRequest {
+thread_local! {
+    /// Whether the package registers its provider in the next session it is installed into.
+    static REGISTERS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+impl PlaySessionExtension for RegisteringPackage {
+    fn install(&self, app: &mut acacia_app::App, _scripts: bool) {
+        if REGISTERS.with(std::cell::Cell::get) {
+            register_provider(&mut app.world, InspectionProviderFactory(|| Box::new(Registered)));
+        }
+    }
+}
+
+pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(REGISTERING_PACKAGE);
+}
+
+fn asking_registered(session: PlaySessionId, command: &[u8]) -> InspectionRequest {
     InspectionRequest {
         session,
-        domain: LINKED_DOMAIN.to_owned(),
+        domain: REGISTERED_DOMAIN.to_owned(),
         query: command.to_vec(),
     }
 }
 
 #[test]
-fn a_backend_serves_a_linked_domain_only_once_it_is_asked_to() {
-    let mut bare = RuntimePlayBackend::new(&[]);
-    let session = enter(&mut bare);
+fn a_session_serves_the_domains_its_own_plugins_register() {
+    let mut backend = RuntimePlayBackend::new(&[]);
+    let session = enter(&mut backend);
     assert_eq!(
-        bare.inspect(asking_linked(session, b"")),
+        backend
+            .inspect(asking_registered(session, b""))
+            .expect("the registered domain must answer")
+            .domain,
+        REGISTERED_DOMAIN
+    );
+    backend.exit().unwrap();
+}
+
+#[test]
+fn a_later_session_does_not_serve_a_domain_only_an_earlier_one_registered() {
+    let mut backend = RuntimePlayBackend::new(&[]);
+    let first = enter(&mut backend);
+    backend
+        .inspect(asking_registered(first, b""))
+        .expect("the first session registers the domain");
+    backend.exit().unwrap();
+
+    REGISTERS.with(|registers| registers.set(false));
+    let second = enter(&mut backend);
+    assert_eq!(
+        backend.inspect(asking_registered(second, b"")),
         Err(InspectionUnavailable::UnknownDomain {
-            domain: LINKED_DOMAIN.to_owned(),
+            domain: REGISTERED_DOMAIN.to_owned(),
         })
     );
-    bare.exit().unwrap();
+    backend.exit().unwrap();
+}
 
-    let mut served = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
-    let session = enter(&mut served);
-    assert_eq!(
-        served
-            .inspect(asking_linked(session, b""))
-            .expect("the linked domain must answer")
-            .domain,
-        LINKED_DOMAIN
+#[test]
+fn a_domain_both_the_host_and_the_session_register_is_served_by_the_one_registered_last() {
+    let captures = Arc::new(AtomicUsize::new(0));
+    let mut backend = RuntimePlayBackend::new(&[]).with_inspection_provider(Fixture {
+        domain: REGISTERED_DOMAIN,
+        captures: Arc::clone(&captures),
+    });
+    let session = enter(&mut backend);
+
+    let reply = backend.inspect(asking_registered(session, b"")).unwrap();
+
+    assert!(
+        reply.records.is_empty(),
+        "the session's provider, registered after the host's, must serve the domain"
     );
-    served.exit().unwrap();
+    assert_eq!(captures.load(Ordering::SeqCst), 0);
+    backend.exit().unwrap();
+}
+
+#[test]
+fn every_session_serves_the_profiler_domain() {
+    let mut backend = RuntimePlayBackend::new(&[]);
+    let session = enter(&mut backend);
+    let reply = backend
+        .inspect(InspectionRequest {
+            session,
+            domain: acacia_inspection::profiler_provider::PROFILER_INSPECTION_DOMAIN.to_owned(),
+            query: Vec::new(),
+        })
+        .expect("the profiler domain must answer");
+    assert_eq!(reply.records.len(), 1);
+    backend.exit().unwrap();
+}
+
+#[test]
+fn a_host_provider_is_served_beside_the_domains_the_session_registers() {
+    let (mut backend, _) = inspectable();
+    let session = enter(&mut backend);
+    backend
+        .inspect(asking(session, b""))
+        .expect("the host's domain must answer");
+    backend
+        .inspect(asking_registered(session, b""))
+        .expect("the session's domain must answer");
+    backend.exit().unwrap();
 }
 
 #[test]
 fn a_command_changes_the_running_world_and_reports_it() {
-    let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+    let mut backend = RuntimePlayBackend::new(&[]);
     let session = enter(&mut backend);
 
     let answer = backend
-        .inspection_command(asking_linked(session, b"remove"))
-        .expect("the linked domain takes commands");
+        .inspection_command(asking_registered(session, b"remove"))
+        .expect("the registered domain takes commands");
 
     assert_eq!(answer.session, session);
     assert_eq!(answer.records[0].payload, b"remove");
-    let again = backend.inspection_command(asking_linked(session, b"remove"));
+    let again = backend.inspection_command(asking_registered(session, b"remove"));
     assert!(
         matches!(again, Err(InspectionUnavailable::ProviderFailed { .. })),
         "the first command must have removed the node, got {again:?}"
@@ -254,24 +328,24 @@ fn a_command_changes_the_running_world_and_reports_it() {
 
 #[test]
 fn a_command_for_another_session_does_not_reach_the_provider() {
-    let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+    let mut backend = RuntimePlayBackend::new(&[]);
     let earlier = enter(&mut backend);
     backend.exit().unwrap();
     assert_eq!(
-        backend.inspection_command(asking_linked(earlier, b"remove")),
+        backend.inspection_command(asking_registered(earlier, b"remove")),
         Err(InspectionUnavailable::NoSession)
     );
 
     let running = enter(&mut backend);
     assert_eq!(
-        backend.inspection_command(asking_linked(earlier, b"remove")),
+        backend.inspection_command(asking_registered(earlier, b"remove")),
         Err(InspectionUnavailable::StaleSession {
             requested: earlier,
             answered_by: running,
         })
     );
     backend
-        .inspection_command(asking_linked(running, b"remove"))
+        .inspection_command(asking_registered(running, b"remove"))
         .expect("the node must still be there for the running session");
     backend.exit().unwrap();
 }

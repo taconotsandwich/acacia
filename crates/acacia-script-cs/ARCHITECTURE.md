@@ -142,7 +142,7 @@ pointers with `re_resolve_callbacks`, and restores the state.
 ## Entry points
 
 - `ScriptingPlugin`, added by `acacia-runtime` and
-  `acacia-editor-runtime`.
+  `acacia-editor-runtime`; it registers `FfiMetricsInspectionProvider`.
 - `CoreClrHost`, for `acacia-runtime`, `acacia-editor-host` and
   `acacia-import`; `NativeAotRuntime` and the reload functions, for
   `acacia-runtime`.

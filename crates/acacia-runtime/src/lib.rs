@@ -525,11 +525,6 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
 }
 
 #[cfg(feature = "profiler")]
-pub fn linked_profiler_inspection_registry() -> acacia_inspection::InspectionRegistry {
-    acacia_inspection::InspectionRegistry::from_linked()
-}
-
-#[cfg(feature = "profiler")]
 pub fn profiler_frame_count(world: &acacia_ecs::World) -> usize {
     world
         .get_resource::<acacia_app::ProfilerStateRes>()

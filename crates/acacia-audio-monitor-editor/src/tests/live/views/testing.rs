@@ -15,7 +15,7 @@ use acacia_audio::{
     AudioLiveCaptureHost, AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, Fade,
     PlayOptions, VoiceId,
 };
-use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
+use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
 
 use acacia_audio_session_editor::live::{LiveClient, LiveCommandState, LiveObservation, LiveOptions, LiveStatus};
@@ -90,10 +90,10 @@ impl Game {
         app.add_plugin(AudioPlugin::without_output());
         let state = app.world.remove_resource::<AudioState>().unwrap();
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
-        let server = RemoteInspectionServer::bind(
+        let server = RemoteInspectionServer::bind_from_world(
             RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token()),
             PlaySessionId::fresh(),
-            InspectionRegistry::from_linked(),
+            &app.world,
         )
         .unwrap();
         Self {

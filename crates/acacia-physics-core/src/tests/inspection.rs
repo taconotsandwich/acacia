@@ -4,40 +4,39 @@ use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
 use super::*;
 
 #[test]
-fn linked_physics_provider_combines_2d_and_3d_readers_and_step_timings() {
-    let registry = InspectionRegistry::from_linked();
-    assert!(registry.domains().contains(&PHYSICS_INSPECTION_DOMAIN));
-
+fn registered_physics_provider_combines_2d_and_3d_readers_and_step_timings() {
     let mut app = App::new();
-    let mut state = PhysicsInspectionState::default();
-    state.register_2d(Arc::new(|_world, step| {
-        Some(PhysicsDimensionInspection {
-            dimension: 2,
-            active_bodies: 3,
-            sleeping_bodies: 1,
-            total_bodies: 4,
-            colliders: 5,
-            joints: 1,
-            step,
-            worlds: Vec::new(),
-        })
-    }));
-    state.register_3d(Arc::new(|_world, step| {
-        Some(PhysicsDimensionInspection {
-            dimension: 3,
-            active_bodies: 7,
-            sleeping_bodies: 2,
-            total_bodies: 9,
-            colliders: 10,
-            joints: 3,
-            step,
-            worlds: Vec::new(),
-        })
-    }));
-    state.record_phase(PhysicsDimension::Dim2, PhysicsPhase::Solve, 120);
-    state.record_phase(PhysicsDimension::Dim3, PhysicsPhase::Cleanup, 40);
-    state.record_phase(PhysicsDimension::Dim3, PhysicsPhase::Solve, 250);
-    app.add_resource(state);
+    configure_physics_inspection(&mut app.world, |state| {
+        state.register_2d(Arc::new(|_world, step| {
+            Some(PhysicsDimensionInspection {
+                dimension: 2,
+                active_bodies: 3,
+                sleeping_bodies: 1,
+                total_bodies: 4,
+                colliders: 5,
+                joints: 1,
+                step,
+                worlds: Vec::new(),
+            })
+        }));
+        state.register_3d(Arc::new(|_world, step| {
+            Some(PhysicsDimensionInspection {
+                dimension: 3,
+                active_bodies: 7,
+                sleeping_bodies: 2,
+                total_bodies: 9,
+                colliders: 10,
+                joints: 3,
+                step,
+                worlds: Vec::new(),
+            })
+        }));
+        state.record_phase(PhysicsDimension::Dim2, PhysicsPhase::Solve, 120);
+        state.record_phase(PhysicsDimension::Dim3, PhysicsPhase::Cleanup, 40);
+        state.record_phase(PhysicsDimension::Dim3, PhysicsPhase::Solve, 250);
+    });
+    let registry = InspectionRegistry::from_world(&app.world);
+    assert!(registry.domains().contains(&PHYSICS_INSPECTION_DOMAIN));
 
     let session = PlaySessionId::fresh();
     let reply = registry

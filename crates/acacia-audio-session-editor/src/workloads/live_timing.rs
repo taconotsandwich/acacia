@@ -10,9 +10,7 @@ use std::{
 
 use acacia_app::App;
 use acacia_audio::{AudioLiveEdit, AudioPlugin};
-use acacia_inspection::{
-    InspectToken, InspectionRegistry, PlaySessionId, RemoteEndpoint, RemoteInspectConfig, RemoteInspectionServer,
-};
+use acacia_inspection::{InspectToken, PlaySessionId, RemoteEndpoint, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::live::{LiveClient, LiveOptions, LiveStatus};
@@ -153,10 +151,10 @@ impl Service {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
-        let server = RemoteInspectionServer::bind(
+        let server = RemoteInspectionServer::bind_from_world(
             RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token()),
             PlaySessionId::fresh(),
-            InspectionRegistry::from_linked(),
+            &app.world,
         )
         .unwrap();
         Self {

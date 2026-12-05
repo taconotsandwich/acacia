@@ -111,6 +111,6 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 - `AnimationPlugin2D`, added by `acacia-runtime`, `acacia-editor-manifest`
   and the World View stage of `acacia-animation2d-editor`.
-- `SpriteInspectionProvider` in `LINKED_INSPECTION_PROVIDERS`;
+- `SpriteInspectionProvider`, registered by `AnimationPlugin2D`;
   `install_sprite_animation_inspection`; `SpriteAnimationPreview`, used by
   `acacia-animation3d-editor`.

@@ -23,6 +23,10 @@ pub struct PlaySession {
     pub(super) entities: Vec<Entity>,
     /// What each package keeps for the session, one value a type.
     pub(super) domains: Vec<Box<dyn Any + Send>>,
+    /// The domains this session is inspected for: the host's providers and
+    /// those its own plugins registered in its world. Dropped with the
+    /// session, so a later session never serves a domain only this one did.
+    pub(super) inspection: acacia_inspection::InspectionRegistry,
     /// Frames advanced since `enter`, monotonic.
     pub(super) frame: u64,
     /// `Some` when C# scripts are running; tracks the next unread console id.

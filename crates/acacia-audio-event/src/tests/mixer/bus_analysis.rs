@@ -48,7 +48,11 @@ impl Game {
         let mut world = World::new();
         world.insert_resource(audio);
         world.insert_resource(mixer);
-        let registry = InspectionRegistry::from_linked();
+        acacia_inspection::register_provider(
+            &mut world,
+            acacia_inspection::InspectionProviderFactory(crate::inspection::audio_inspection_provider),
+        );
+        let registry = InspectionRegistry::from_world(&world);
         let session = PlaySessionId::fresh();
         let mut game = Self {
             world,

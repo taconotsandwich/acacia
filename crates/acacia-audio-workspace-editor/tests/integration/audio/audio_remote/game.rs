@@ -11,7 +11,7 @@ use acacia_audio::{
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::parse_document;
-use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
+use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
 use crate::*;
 
@@ -41,10 +41,13 @@ pub(super) struct Game {
 }
 
 fn bind(address: Option<SocketAddr>, token: InspectToken) -> RemoteInspectionServer {
-    RemoteInspectionServer::bind(
+    let mut app = App::new();
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    app.add_plugin(AudioPlugin::without_output());
+    RemoteInspectionServer::bind_from_world(
         RemoteInspectConfig::new(address.unwrap_or_else(|| "127.0.0.1:0".parse().unwrap()), token),
         PlaySessionId::fresh(),
-        InspectionRegistry::from_linked(),
+        &app.world,
     )
     .unwrap()
 }

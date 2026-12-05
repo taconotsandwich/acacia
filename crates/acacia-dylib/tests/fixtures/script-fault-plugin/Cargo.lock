@@ -164,7 +164,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "linkme",
  "serde",
  "thiserror",
  "uuid",

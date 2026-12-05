@@ -211,7 +211,6 @@ fn a_session_lists_a_playback_from_its_start_to_its_end() {
     let project = project();
     let owner = PlaybackOwner::from_raw(9);
     let mut backend = RuntimePlayBackend::new(&["acacia-animation3d", "acacia-animation2d", "acacia-rendering2d"])
-        .with_linked_inspection_providers()
         .with_inspection_provider(Game {
             walker: project.walker,
             owner,
@@ -285,7 +284,9 @@ fn a_session_lists_a_playback_from_its_start_to_its_end() {
 #[test]
 fn a_session_with_nothing_animating_answers_with_no_rows() {
     crate::initialize_editor_registry();
-    let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+    let mut backend = RuntimePlayBackend::new(&[])
+        .with_inspection_provider(acacia_animation3d::inspection::AnimatorInspectionProvider)
+        .with_inspection_provider(acacia_animation2d::inspection::SpriteInspectionProvider);
     backend.enter(&minimal_world(), Path::new(".")).unwrap();
     let session = backend.inspection_session().unwrap();
     backend.step(2).unwrap();

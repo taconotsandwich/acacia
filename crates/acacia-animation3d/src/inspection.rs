@@ -7,10 +7,7 @@ use acacia_binary::typed_payload;
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHandle, PlaybackRow};
 use acacia_ecs::World;
-use acacia_inspection::{
-    GraphRevision, InspectionProvider, InspectionProviderFactory, InspectionRecord, LINKED_INSPECTION_PROVIDERS,
-    history_record, identity,
-};
+use acacia_inspection::{GraphRevision, InspectionProvider, InspectionRecord, history_record, identity};
 use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
@@ -37,11 +34,6 @@ pub struct AnimatorInspectionProvider;
 pub fn animator_inspection_provider() -> Box<dyn InspectionProvider> {
     Box::new(AnimatorInspectionProvider)
 }
-
-#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-pub(crate) static LINKED_ANIMATOR_INSPECTION: InspectionProviderFactory =
-    InspectionProviderFactory(animator_inspection_provider);
 
 impl InspectionProvider for AnimatorInspectionProvider {
     fn domain(&self) -> &str {

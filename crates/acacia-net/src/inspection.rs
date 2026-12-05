@@ -3,8 +3,6 @@
 use acacia_binary::typed_payload;
 use acacia_ecs::World;
 use acacia_inspection::{InspectionProvider, InspectionRecord, identity};
-#[cfg(not(target_arch = "wasm32"))]
-use acacia_inspection::{InspectionProviderFactory, LINKED_INSPECTION_PROVIDERS};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -181,11 +179,6 @@ pub struct NetInspectionProvider;
 pub fn net_inspection_provider() -> Box<dyn InspectionProvider> {
     Box::new(NetInspectionProvider)
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-static LINKED_NET_INSPECTION: InspectionProviderFactory = InspectionProviderFactory(net_inspection_provider);
 
 impl InspectionProvider for NetInspectionProvider {
     fn domain(&self) -> &str {

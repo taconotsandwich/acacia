@@ -57,13 +57,13 @@ fn a_session_not_prepared_for_inspection_has_nothing_to_report() {
 
 #[test]
 fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
-    let registry = InspectionRegistry::from_linked();
-    let animators = registry
-        .provider(ANIMATION3D_INSPECTION_DOMAIN)
-        .expect("animator inspection provider must register into linked providers");
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AnimationRuntimePlugin);
+    let registry = InspectionRegistry::from_world(&app.world);
+    let animators = registry
+        .provider(ANIMATION3D_INSPECTION_DOMAIN)
+        .expect("AnimationRuntimePlugin must register the animator inspection provider");
     animators.prepare(&mut app);
 
     let (graph, revision) = loaded_graph();

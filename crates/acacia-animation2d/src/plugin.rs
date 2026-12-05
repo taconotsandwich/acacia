@@ -10,6 +10,7 @@ use acacia_app::{App, Plugin};
 use acacia_core::{Entity, TypedComponentTypeId};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Phase};
+use acacia_inspection::{InspectionProviderFactory, register_provider};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
 use acacia_render2d::effective_sprite::{EffectiveSpriteContributor, EffectiveSpriteRegistry, ResolveEffectiveSprite};
@@ -80,7 +81,10 @@ impl Plugin for AnimationPlugin2D {
             .register_loader(SpriteAnimationClipLoader);
 
         register_animator2d_effective_sprite(app);
-        let _ = std::hint::black_box(&crate::inspection::LINKED_SPRITE_INSPECTION);
+        register_provider(
+            &mut app.world,
+            InspectionProviderFactory(crate::inspection::sprite_inspection_provider),
+        );
     }
 }
 

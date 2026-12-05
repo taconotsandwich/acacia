@@ -83,9 +83,8 @@ fn plugin_serves_paused_ondemand_world_over_early_update() {
     let woken_flag = Arc::clone(&woken);
     demand.set_waker(move || woken_flag.store(true, Ordering::Relaxed));
 
-    // Install server manually with custom registry so test provider exists even in isolated bin.
     let session = PlaySessionId::fresh();
-    let mut registry = acacia_inspection::InspectionRegistry::from_linked();
+    let mut registry = acacia_inspection::InspectionRegistry::from_world(&app.world);
     registry.register(DummyProvider);
     let server = RemoteInspectionServer::bind(config, session, registry).unwrap();
     server.attach_frame_demand(demand.clone());

@@ -109,9 +109,10 @@ pass. `prepare_app_for_execution` then shuts down an app that recorded a
 - `scripting` (C#), `scripting-rs` (Rust); `native-plugin-dylib` (with
   `hot-reload`) or `native-plugin-embedded`.
 - `application`: `APPLICATION_PLUGINS`, `acacia-console`.
-  `remote-inspection`: `RemoteInspectionPlugin`. `project-tests`:
-  `build_test_app`, `TestAppOptions`. `editor-host`: dependencies'
-  authoring features. `test-fixtures`, `test-support`: off when shipped.
+  `remote-inspection`: `RemoteInspectionPlugin`, serving what plugins
+  registered before it. `profiler`: `ProfilerInspectionPlugin`.
+  `project-tests`: `build_test_app`, `TestAppOptions`. `editor-host`:
+  dependencies' authoring features. `test-fixtures`, `test-support`: off.
 - Knobs `acacia-build` selects: `content-lz4` or `content-zstd`, `gamepad`,
   `input-maps`, `parallel`, `physics3d-parallel`, `audio-web-worklet`,
   `wgpu-alternative`, `env-filter`, `tracing-max-*`. `internal-server-*`

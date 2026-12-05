@@ -134,4 +134,4 @@ Package: `acacia-ui`. Zone: runtime.
   `crates/acacia-runtime/src/plugins/tail.rs`; `UiPlugin`, added by
   `crates/acacia-editor-manifest/src/lib.rs` and editor World View
   stages.
-- `UiInspectionProvider`, linked into `LINKED_INSPECTION_PROVIDERS`.
+- `UiInspectionProvider`, registered by `UiPlugin`.
