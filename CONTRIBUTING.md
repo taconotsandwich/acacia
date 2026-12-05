@@ -4,9 +4,16 @@ This document defines the repository git workflow for `acacia`.
 
 ## Branches
 
-- `main` is the stable integration branch.
+- `main` is the trunk. Every merge leaves it building and passing its
+  checks.
 - Do not commit directly to `main` unless you are doing repository maintenance
   and the change is intentionally small.
+- A branch on the remote starts from the latest `main`, never from another
+  branch.
+- Keep branches short-lived. Split large work into a series of small
+  branches, each leaving `main` working.
+- A branch is merged into `main` once. Later work starts a new branch.
+- Never merge `main` into a branch.
 - Use branch names in the form `type/short-kebab-description`.
 - Examples:
   - `feature/editor-asset-browser`
