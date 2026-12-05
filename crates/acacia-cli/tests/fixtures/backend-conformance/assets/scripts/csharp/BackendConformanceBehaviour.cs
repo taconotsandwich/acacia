@@ -10,8 +10,12 @@ public sealed class BackendConformanceBehaviour : AcaciaScript, IStart, IUpdate,
         switch (role)
         {
             case "server":
+#if ACACIA_SERVER
                 ConformanceServerRole.Start();
                 break;
+#else
+                throw new InvalidOperationException("The 'server' role needs a server build.");
+#endif
             case "client":
                 ConformanceClientRole.Start();
                 break;
@@ -28,14 +32,18 @@ public sealed class BackendConformanceBehaviour : AcaciaScript, IStart, IUpdate,
 
     public void Update()
     {
+#if ACACIA_SERVER
         ConformanceServerRole.Update();
+#endif
         ConformanceClientRole.Update();
         ConformanceRuntimeClientRole.Update();
     }
 
     public void OnDestroy()
     {
+#if ACACIA_SERVER
         ConformanceServerRole.Stop();
+#endif
         ConformanceClientRole.Stop();
         ConformanceRuntimeClientRole.Stop();
     }
