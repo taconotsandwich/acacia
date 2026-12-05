@@ -14,7 +14,9 @@ use std::{
 };
 
 /// The local/ tool purposes .env names for Linux alone.
-const LINUX_PURPOSES: [&str; 7] = [
+const LINUX_PURPOSES: [&str; 9] = [
+    "PKG_CONFIG_PATH",
+    "LD_LIBRARY_PATH",
     "C_INCLUDE_PATH",
     "LIBCLANG_PATH",
     "CLANG_RESOURCE_DIR",
@@ -272,6 +274,36 @@ printf '%s\n' "${PKG_CONFIG-unset}" "${PKG_CONFIG_PATH-unset}"
         }
         assert_eq!(stdout(other), "/host/pkg-config\n/host/pkgconfig\n");
     }
+}
+
+#[test]
+fn linux_prepends_only_receipted_ffmpeg_libraries_and_metadata() {
+    let checkout = Checkout::new();
+    let root = checkout.dir.path().join("checkout");
+    let mut defaults = fs::read_to_string(root.join(".env")).unwrap();
+    defaults += "ACACIA_LOCAL_PKG_CONFIG_PATH_LINUX=ffmpeg/6.0.0/lib/pkgconfig\n\
+                 ACACIA_LOCAL_LD_LIBRARY_PATH_LINUX=ffmpeg/6.0.0/lib\n";
+    fs::write(root.join(".env"), defaults).unwrap();
+    let script = r#". "$1"
+acacia_local_env "$2"
+printf '%s\n' "${PKG_CONFIG_PATH-unset}" "${LD_LIBRARY_PATH-unset}"
+"#;
+    let local = slashed(&checkout.local());
+    let run = |os: &str| {
+        let mut command = checkout.shell(os, script);
+        command
+            .env("PKG_CONFIG_PATH", "/host/pkgconfig")
+            .env("LD_LIBRARY_PATH", "/host/lib");
+        stdout(command)
+    };
+    assert_eq!(run("Linux"), "/host/pkgconfig\n/host/lib\n");
+    fs::create_dir_all(checkout.local().join("ffmpeg/6.0.0")).unwrap();
+    fs::write(checkout.local().join("ffmpeg/6.0.0/.acacia-local"), "receipt").unwrap();
+    assert_eq!(
+        run("Linux"),
+        format!("{local}/ffmpeg/6.0.0/lib/pkgconfig:/host/pkgconfig\n{local}/ffmpeg/6.0.0/lib:/host/lib\n")
+    );
+    assert_eq!(run("Darwin"), "/host/pkgconfig\n/host/lib\n");
 }
 
 #[test]
