@@ -31,6 +31,16 @@ fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
     (temp, build)
 }
 
+/// The bins a build command names with `--bin`.
+fn built_bins(command: &std::process::Command) -> Vec<&std::ffi::OsStr> {
+    let arguments: Vec<_> = command.get_args().collect();
+    arguments
+        .windows(2)
+        .filter(|pair| pair[0] == "--bin")
+        .map(|pair| pair[1])
+        .collect()
+}
+
 fn emitter(build: &ProjectImageBuild, body: &str) {
     std::fs::write(&build.binary, format!("#!/bin/sh\nif [ \"$1\" = --emit-editor-declarations ]; then printf '%s' '{{}}' > \"$2\"; exit 0; fi\n{body}\n")).unwrap();
     std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -132,7 +142,7 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
         )
         .unwrap();
         let command = inspection.command().unwrap();
-        assert!(!command.get_args().any(|arg| arg == IMPORT_WORKER_NAME));
+        assert_eq!(built_bins(&command), [inspection.mode.name()]);
         std::fs::create_dir_all(inspection.binary.parent().unwrap()).unwrap();
         emitter(&inspection, valid);
         let inspected = inspection.publish(None, &|| false).unwrap();
@@ -359,18 +369,11 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
 }
 
 #[test]
-fn test_images_publish_the_real_import_worker_with_immutable_identity() {
+fn a_test_image_publishes_only_the_play_executable_and_its_metadata_keyed_by_its_digest() {
     if run_in_subprocess() {
         return;
     }
-    let (temp, regular) = fixture();
-    emitter(
-        &regular,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
-    );
-    let ordinary = regular.publish(None, &|| false).unwrap();
-    drop(regular);
-    crate::cargo_workspace::write_default(temp.path(), &[]).unwrap();
+    let (temp, _) = fixture();
     let build = ProjectImageBuild::generate(
         temp.path(),
         &[],
@@ -385,50 +388,31 @@ fn test_images_publish_the_real_import_worker_with_immutable_identity() {
         &|| false,
     )
     .unwrap();
-    let manifest: toml::Table =
-        toml::from_str(&std::fs::read_to_string(build.root.join("source/Cargo.toml")).unwrap()).unwrap();
-    let worker_source = manifest["bin"][0]["path"].as_str().unwrap();
-    assert_eq!(
-        Path::new(worker_source).canonicalize().unwrap(),
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../acacia-import/src/bin/acacia-import-worker.rs")
-            .canonicalize()
-            .unwrap()
-    );
-    assert_eq!(
-        manifest["dependencies"]["acacia-script-cs"]["features"],
-        toml::Value::Array(vec!["dotnet".into()])
-    );
     let command = build.command().unwrap();
-    let arguments = command.get_args().collect::<Vec<_>>();
-    assert!(
-        arguments
-            .windows(2)
-            .any(|pair| pair[0] == "--bin" && pair[1] == IMPORT_WORKER_NAME)
-    );
-
+    assert_eq!(built_bins(&command), [build.mode.name()]);
     std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
     emitter(
         &build,
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
     );
-    let worker = build.binary.with_file_name(IMPORT_WORKER_NAME);
-    std::fs::write(&worker, "first worker").unwrap();
-    let first = build.publish(None, &|| false).unwrap();
-    std::fs::write(&worker, "rebuilt worker").unwrap();
-    let second = build.publish(None, &|| false).unwrap();
-    assert_ne!(first.executable.parent(), second.executable.parent());
+    let image = build.publish(None, &|| false).unwrap();
+    let directory = image.executable.parent().unwrap();
     assert_eq!(
-        std::fs::read_to_string(first.executable.with_file_name(IMPORT_WORKER_NAME)).unwrap(),
-        "first worker"
+        directory.file_name().unwrap().to_str().unwrap(),
+        hash_file(&build.binary).unwrap().to_string()
     );
+    let mut names: Vec<_> = std::fs::read_dir(directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
     assert_eq!(
-        std::fs::read_to_string(second.executable.with_file_name(IMPORT_WORKER_NAME)).unwrap(),
-        "rebuilt worker"
-    );
-    assert_eq!(
-        ProjectPlayImage::load(temp.path()).unwrap().executable,
-        ordinary.executable
+        names,
+        [
+            image.executable.file_name().unwrap().to_str().unwrap().to_owned(),
+            "editor-declarations.json".to_owned(),
+            "scripts.json".to_owned()
+        ]
     );
 }
 
@@ -470,10 +454,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
                     dependency.get("default-features").and_then(toml::Value::as_bool),
                     server.then_some(false)
                 );
-                assert_eq!(
-                    manifest["dependencies"].get("acacia-import").is_some(),
-                    tests && mode == ScriptImageMode::Play
-                );
+                assert!(manifest["dependencies"].get("acacia-import").is_none());
                 assert_eq!(
                     manifest["dependencies"]["acacia-play-child"]
                         .get("features")
