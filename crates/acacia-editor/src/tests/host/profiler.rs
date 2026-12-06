@@ -28,7 +28,7 @@ struct InspectedApp {
 impl InspectedApp {
     fn new(seed_frames: &[u64]) -> Self {
         let mut app = App::new();
-        app.add_plugin(acacia_inspection::ProfilerInspectionPlugin);
+        app.add_plugin(acacia_inspection::profiler_provider::ProfilerInspectionPlugin);
         let registry = InspectionRegistry::from_world(&app.world);
         registry.prepare(&mut app);
         {
