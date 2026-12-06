@@ -193,3 +193,11 @@ fn an_elf_tool_may_load_only_the_system_and_what_the_bundle_holds() {
         unknown.len()
     );
 }
+
+#[test]
+fn linux_os_libraries_include_zlib_and_udev_for_bundled_tools_and_codecs() {
+    for name in ["libz.so.1", "libudev.so.1", "libasound.so.2"] {
+        assert!(LINUX_OS_LIBRARIES.contains(&name), "{name}");
+    }
+    assert!(!LINUX_OS_LIBRARIES.contains(&"libavcodec.so.63"));
+}

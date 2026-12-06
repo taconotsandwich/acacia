@@ -10,15 +10,17 @@ use std::{
 use acacia_paths::install::{Bundle, Tool};
 
 /// The sonames the operating system provides on every Linux the bundle
-/// targets: the C and C++ runtimes, the dynamic loader and ALSA.
+/// targets: the C, C++ and zlib runtimes, the dynamic loader, ALSA and udev.
 const LINUX_OS_LIBRARIES: &[&str] = &[
     "libc.so.6",
     "libm.so.6",
+    "libz.so.1",
     "libgcc_s.so.1",
     "libstdc++.so.6",
     "ld-linux-x86-64.so.2",
     "ld-linux-aarch64.so.1",
     "libasound.so.2",
+    "libudev.so.1",
 ];
 
 /// The files whose loads are judged: every tool, and every library the bundle
