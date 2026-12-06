@@ -200,7 +200,7 @@ impl TileTools {
             "Acacia.Editor.Inspection.Inspector.SetValue",
             json!({
                 "node": node, "componentType": {"stableId": "acacia.tilemap.Tilemap3D", "displayName": "Tilemap 3D"},
-                "path": field, "value": {"kind": "Asset", "assetValue": id}
+                "path": field, "value": {"kind": "Value", "value": {"asset": id}}
             }),
         );
     }
