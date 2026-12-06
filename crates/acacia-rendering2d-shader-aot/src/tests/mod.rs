@@ -42,7 +42,17 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
     let registries = select(&["acacia-core", "acacia-rendering", "acacia-rendering2d"]);
     assert_eq!(
         set_names(&registries),
-        BTreeSet::from(["depth_resolve", "packed_color_resolve", "sprite"])
+        BTreeSet::from([
+            "color_matrix",
+            "depth_resolve",
+            "gizmo_line",
+            "gizmo_marker",
+            "gizmo_solid",
+            "packed_color_resolve",
+            "separable_blur",
+            "shadow",
+            "sprite",
+        ])
     );
 }
 

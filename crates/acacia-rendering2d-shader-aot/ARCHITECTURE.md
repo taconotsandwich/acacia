@@ -33,8 +33,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
    requires `acacia-lighting2d`, so a project without 2D lighting bakes
    no lit variant.
 2. A minimal 2D project (`acacia-core`, `acacia-rendering`,
-   `acacia-rendering2d`) selects only `sprite` and the shared resolve
-   sets.
+   `acacia-rendering2d`) selects `sprite` and `acacia-render`'s
+   `SHARED_VARIANT_SETS`, without the lit sprite or 3D sets.
 3. The crate stays out of every shipped runtime graph; the test
    `absent_from_shipped_runtime_graph` in
    `crates/acacia-shader-aot/tests/integration/runtime_graph.rs` checks it.

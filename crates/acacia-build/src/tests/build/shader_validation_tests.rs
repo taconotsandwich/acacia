@@ -114,6 +114,9 @@ enabled = ["acacia-rendering2d"]
         std::collections::BTreeSet::from([
             "color_matrix",
             "depth_resolve",
+            "gizmo_line",
+            "gizmo_marker",
+            "gizmo_solid",
             "packed_color_resolve",
             "separable_blur",
             "shadow",
