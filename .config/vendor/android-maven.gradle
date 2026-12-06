@@ -1,0 +1,15 @@
+// An init script of the managed Gradle home. When local-env names the
+// android-gradle-plugin local tool in ACACIA_ANDROID_MAVEN_REPOSITORY, that
+// Maven repository becomes the only one a build resolves plugins and
+// dependencies from, so a generated Android project builds without the
+// network. Without the variable, a build keeps its own repositories.
+def repository = System.getenv('ACACIA_ANDROID_MAVEN_REPOSITORY')
+if (repository) {
+    def location = new File(repository).toURI()
+    settingsEvaluated { settings ->
+        [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repositories ->
+            repositories.clear()
+            repositories.maven { url = location }
+        }
+    }
+}

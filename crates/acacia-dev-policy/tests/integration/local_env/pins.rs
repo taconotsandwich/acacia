@@ -1,16 +1,39 @@
 use super::*;
 
+/// The words of the `set(<name> ...)` call that starts a line of `source`,
+/// over as many lines as it takes.
 fn cmake_list(source: &str, name: &str) -> Vec<String> {
     let prefix = format!("set({name} ");
-    source
-        .lines()
-        .find_map(|line| line.strip_prefix(&prefix))
+    let start = source
+        .match_indices(&prefix)
+        .map(|(index, _)| index)
+        .find(|index| *index == 0 || source[..*index].ends_with('\n'))
         .expect("installer's tool and host lists")
-        .trim_end_matches(')')
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect()
+        + prefix.len();
+    let end = start + source[start..].find(')').expect("a closed list");
+    source[start..end].split_whitespace().map(str::to_owned).collect()
 }
+
+/// Tools fetched for Linux x64 but not Linux ARM64, whose shared Linux .env
+/// entries still name the right pins there.
+const NOT_ON_LINUX_ARM64: [&str; 5] = [
+    "chrome-for-testing",
+    "android-sdk-root",
+    "temurin",
+    "gradle",
+    "android-gradle-plugin",
+];
+
+/// Tools .env names by a purpose of their own rather than on the path.
+const OFF_PATH: [&str; 7] = [
+    "chrome-for-testing",
+    "valgrind",
+    "libclang",
+    "android-sdk-root",
+    "temurin",
+    "gradle",
+    "android-gradle-plugin",
+];
 
 struct Tool {
     version: String,
@@ -142,7 +165,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             }
         }
         if suffix == "LINUX" {
-            for purpose in ["C_INCLUDE_PATH", "LIBCLANG_PATH", "CLANG_RESOURCE_DIR", "ANDROID_HOME"] {
+            for purpose in LINUX_PURPOSES {
                 let key = format!("ACACIA_LOCAL_{purpose}_{suffix}");
                 assert!(defaults.contains_key(&key), ".env is missing {key}");
             }
@@ -166,13 +189,10 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                 let tool = parts.next().unwrap();
                 let version = parts.next().expect("tool/version/");
                 let relative = parts.next().expect("tool/version/");
-                // Chrome for Testing and the Android NDK have no Linux ARM64
-                // archive. Their shared Linux entries still name the right
-                // pins, but stay unfetched.
                 let fallback;
                 let call = if let Some(call) = installed.get(tool) {
                     call
-                } else if host == "linux-arm64" && matches!(tool, "chrome-for-testing" | "android-ndk") {
+                } else if host == "linux-arm64" && NOT_ON_LINUX_ARM64.contains(&tool) {
                     fallback = install_call("linux-x64", tool).unwrap();
                     &fallback
                 } else {
@@ -215,14 +235,41 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                     let major = version.split('.').next().unwrap();
                     assert_eq!(relative, format!("lib/clang/{major}"), "{key}: resource folder drift");
                 } else if key.starts_with("ACACIA_LOCAL_ANDROID_HOME_") {
-                    // The SDK root the Android build finds its NDK in.
+                    // The SDK root the Android build finds its NDK and platform in.
                     assert!(!value.contains(':'), "{key} names one folder");
-                    assert_eq!(tool, "android-ndk");
+                    assert_eq!(tool, "android-sdk-root");
                     assert!(relative.is_empty(), "{key}");
+                    let ndk = call
+                        .executable
+                        .strip_prefix("ndk/")
+                        .and_then(|rest| rest.split_once('/'));
                     assert!(
-                        call.executable.starts_with(&format!("ndk/{version}/")),
+                        ndk.is_some_and(|(ndk, _)| version.ends_with(&format!("_ndk-{ndk}"))),
                         "{key}: NDK folder drift"
                     );
+                } else if key.starts_with("ACACIA_LOCAL_JAVA_HOME_") {
+                    // The JDK Gradle runs on, named by its home folder.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "temurin");
+                    assert!(relative.is_empty(), "{key}");
+                    assert_eq!(call.executable, "bin/java", "{key}: JDK layout drift");
+                } else if key.starts_with("ACACIA_LOCAL_GRADLE_USER_HOME_") {
+                    // The home the Android wrapper finds its distribution in.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "gradle");
+                    assert!(relative.is_empty(), "{key}");
+                    assert!(
+                        call.executable.starts_with("wrapper/dists/")
+                            && call.executable.ends_with(&format!("/gradle-{version}/bin/gradle")),
+                        "{key}: wrapper layout drift"
+                    );
+                } else if key.starts_with("ACACIA_LOCAL_ANDROID_MAVEN_REPOSITORY_") {
+                    // The Maven repository the Gradle home's init script resolves from.
+                    assert!(!value.contains(':'), "{key} names one folder");
+                    assert_eq!(tool, "android-gradle-plugin");
+                    assert!(relative.is_empty(), "{key}");
+                    let plugin = format!("com/android/tools/build/gradle/{version}/gradle-{version}.jar");
+                    assert_eq!(call.executable, plugin, "{key}: repository layout drift");
                 } else {
                     panic!("unknown local tool variable: {key}");
                 }
@@ -240,10 +287,11 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                 .collect(),
             ".env must expose every tool tools.cmake installs on {host}"
         );
-        for tool in installed.keys().copied().filter(|tool| {
-            !matches!(*tool, "chrome-for-testing" | "valgrind" | "libclang" | "android-ndk")
-                && !BUILD_ONLY_TOOLS.contains(tool)
-        }) {
+        for tool in installed
+            .keys()
+            .copied()
+            .filter(|tool| !OFF_PATH.contains(tool) && !BUILD_ONLY_TOOLS.contains(tool))
+        {
             assert!(on_path.contains(tool), ".env PATH must expose {tool} on {host}");
         }
     }

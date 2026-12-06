@@ -1,11 +1,14 @@
 //! `.config/vendor/tools.cmake` fetches pinned tools into local/ from fixture
 //! archives through a `file://` mirror.
 
-mod android_ndk;
+mod android_gradle_plugin;
+mod android_sdk_root;
 mod bootstrap;
+mod gradle;
 mod libclang;
 mod nasm;
 mod qemu;
+mod temurin;
 
 use std::{
     collections::BTreeSet,
@@ -47,7 +50,11 @@ impl Fixture {
             "nasm.cmake",
             "ninja.cmake",
             "qemu.cmake",
-            "android-ndk.cmake",
+            "android-sdk-root.cmake",
+            "temurin.cmake",
+            "gradle.cmake",
+            "android-gradle-plugin.cmake",
+            "android-maven.gradle",
         ] {
             fs::copy(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -111,18 +118,30 @@ impl Fixture {
         fixture.pack("ninja-linux.zip", &[("ninja", qemu::NINJA)], &[]);
         fixture.pack("ninja-linux-aarch64.zip", &[("ninja", qemu::NINJA)], &[]);
         fs::write(fixture.path("mirror/wheel-1.0.0-py3-none-any.whl"), "wheel").unwrap();
-        android_ndk::pack(&fixture, "android-ndk-r1-linux.zip", "1.0.0");
+        android_sdk_root::pack_ndk(&fixture, "android-ndk-r1-linux.zip", "1.0.0");
+        android_sdk_root::pack_platform(&fixture, "platform-1.2_r01.zip", "1.2");
+        android_sdk_root::pack_build_tools(&fixture, "build-tools_r1_linux.zip", "1.0.0");
+        temurin::pack(&fixture, temurin::ARCHIVE, "1.0.0+1");
+        gradle::pack(&fixture, "gradle-1.0.0");
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
 
         let sha256 = |name| fixture.digest("sha256", name);
         let mut pins = format!(
-            "android-ndk = \"1.0.0\"\n\
+            "android-build-tools = \"1.0.0\"\n\
+             android-build-tools-linux-sha256 = \"{}\"\n\
+             android-build-tools-linux-zip = \"build-tools_r1_linux.zip\"\n\
+             android-ndk = \"1.0.0\"\n\
              android-ndk-linux-sha256 = \"{}\"\n\
              android-ndk-linux-zip = \"android-ndk-r1-linux.zip\"\n\
+             android-platform = \"android-1.2\"\n\
+             android-platform-sha256 = \"{}\"\n\
+             android-platform-zip = \"platform-1.2_r01.zip\"\n\
              chrome-for-testing = \"1.0.0\"\n\
              chrome-for-testing-linux64-sha256 = \"{}\"\n\
              chrome-for-testing-win64-sha256 = \"{}\"\n\
+             jdk = \"1.0.0+1\"\n\
+             jdk-linux-x64-sha256 = \"{}\"\n\
              jq = \"1.0.0\"\n\
              jq-linux-amd64-sha256 = \"{}\"\n\
              jq-windows-amd64-sha256 = \"{}\"\n\
@@ -149,9 +168,12 @@ impl Fixture {
              dtc-source-sha256 = \"{}\"\n\
              wheel = \"1.0.0\"\n\
              wheel-py3-none-any-sha256 = \"{}\"\n",
+            sha256("build-tools_r1_linux.zip"),
             sha256("android-ndk-r1-linux.zip"),
+            sha256("platform-1.2_r01.zip"),
             sha256("chrome-linux64.zip"),
             sha256("chrome-win64.zip"),
+            sha256(temurin::ARCHIVE),
             sha256("jq-linux-amd64"),
             sha256("jq-windows-amd64.exe"),
             sha256("LLVM-1.0.0-Linux-ARM64.tar.xz"),
@@ -186,6 +208,8 @@ impl Fixture {
         let sdk_pins = fixture.path("workspace/crates/acacia-scripting-build/dotnet-sdk.toml");
         fs::create_dir_all(sdk_pins.parent().unwrap()).unwrap();
         fs::write(sdk_pins, sdk).unwrap();
+        gradle::pin(&fixture);
+        android_gradle_plugin::pin(&fixture);
         fixture
     }
 
@@ -298,8 +322,30 @@ impl Fixture {
     }
 }
 
+/// The SHA-256 of the file at `path`.
+fn sha256(path: &Path) -> String {
+    let output = Command::new("cmake")
+        .args(["-E", "sha256sum"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert_success(&output);
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .to_owned()
+}
+
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The output's stderr with CMake's wrapping of long messages undone: each
+/// run of whitespace as one space.
+fn message(output: &Output) -> String {
+    stderr(output).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn assert_success(output: &Output) {
@@ -341,7 +387,13 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "nasm/1.0.0/bin/nasm",
                 "ninja/1.0.0/ninja",
                 "qemu/1.0.0/bin/qemu-system-aarch64",
-                "android-ndk/1.0.0/ndk/1.0.0/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
+                "android-sdk-root/android-1.2_build-tools-1.0.0_ndk-1.0.0/ndk/1.0.0/source.properties",
+                "android-sdk-root/android-1.2_build-tools-1.0.0_ndk-1.0.0/platforms/android-1.2/package.xml",
+                "android-sdk-root/android-1.2_build-tools-1.0.0_ndk-1.0.0/build-tools/1.0.0/package.xml",
+                "temurin/1.0.0+1/bin/java",
+                "gradle/1.0.0/wrapper/dists/gradle-1.0.0-bin/eh0ikz0om8wp1w98f7rr6g8ro/gradle-1.0.0/bin/gradle",
+                "gradle/1.0.0/init.d/android-maven.gradle",
+                "android-gradle-plugin/1.0.0/com/android/tools/build/gradle/1.0.0/gradle-1.0.0.jar",
             ] as &[&str],
             "jq 1.0.0\nlinux-amd64\nSHA256=",
         ),
@@ -409,7 +461,7 @@ fn check_only_names_the_missing_tool_and_creates_nothing() {
     let fixture = Fixture::new();
     let output = fixture.run("linux-x64", &["-DACACIA_LOCAL_CHECK_ONLY=ON"]);
     assert_eq!(output.status.code(), Some(1));
-    let stderr = stderr(&output).split_whitespace().collect::<Vec<_>>().join(" ");
+    let stderr = message(&output);
     assert!(stderr.contains("dotnet 1.0.0: missing or stale in"), "{stderr}");
     assert!(stderr.contains("run `just vendor tools`"), "{stderr}");
     assert!(!fixture.path("local").exists());

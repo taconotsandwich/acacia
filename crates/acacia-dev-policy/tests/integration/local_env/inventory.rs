@@ -69,7 +69,7 @@ fn defaults_cover_every_recipe_environment_input_and_only_environment_inputs() {
     for purpose in ["PKG_CONFIG", "PKG_CONFIG_PATH"] {
         expected.insert(format!("ACACIA_LOCAL_{purpose}_MACOS"));
     }
-    for purpose in ["C_INCLUDE_PATH", "LIBCLANG_PATH", "CLANG_RESOURCE_DIR", "ANDROID_HOME"] {
+    for purpose in LINUX_PURPOSES {
         expected.insert(format!("ACACIA_LOCAL_{purpose}_LINUX"));
     }
     assert_eq!(defaults().keys().cloned().collect::<BTreeSet<_>>(), expected);

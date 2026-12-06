@@ -13,6 +13,17 @@ use std::{
     process::{Command, Stdio},
 };
 
+/// The local/ tool purposes .env names for Linux alone.
+const LINUX_PURPOSES: [&str; 7] = [
+    "C_INCLUDE_PATH",
+    "LIBCLANG_PATH",
+    "CLANG_RESOURCE_DIR",
+    "ANDROID_HOME",
+    "JAVA_HOME",
+    "GRADLE_USER_HOME",
+    "ANDROID_MAVEN_REPOSITORY",
+];
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -133,6 +144,9 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
             .env_remove("LIBCLANG_PATH")
             .env_remove("ANDROID_HOME")
             .env_remove("ANDROID_SDK_ROOT")
+            .env_remove("JAVA_HOME")
+            .env_remove("GRADLE_USER_HOME")
+            .env_remove("ACACIA_ANDROID_MAVEN_REPOSITORY")
             .env_remove("BINDGEN_EXTRA_CLANG_ARGS")
             .stdin(Stdio::null());
         command
@@ -363,44 +377,71 @@ printf '%s\n' "${LIBCLANG_PATH-unset}" "${BINDGEN_EXTRA_CLANG_ARGS-unset}" "${PA
     assert!(output.stdout.is_empty(), "{output:?}");
 }
 
-#[test]
-fn linux_names_a_receipted_ndk_as_the_android_sdk() {
+/// Linux names the receipted tool folder `folder` as `variable`, without
+/// touching the path; .env names it by its purpose, the variable without an
+/// `ACACIA_` prefix. Like DOTNET_ROOT, it replaces a host's own, which any of
+/// `hosts` names, and the host's stays off Linux and on CI workers.
+fn assert_linux_names_a_receipted_home(variable: &str, folder: &str, hosts: &[&str]) {
     let checkout = Checkout::new();
     let root = checkout.dir.path().join("checkout");
+    let purpose = variable.strip_prefix("ACACIA_").unwrap_or(variable);
     let mut defaults = fs::read_to_string(root.join(".env")).unwrap();
-    defaults += "ACACIA_LOCAL_ANDROID_HOME_LINUX=android-ndk/7.0.0/\n";
+    defaults += &format!("ACACIA_LOCAL_{purpose}_LINUX={folder}/\n");
     fs::write(root.join(".env"), defaults).unwrap();
-    let script = r#"before=$PATH
+    let script = format!(
+        r#"before=$PATH
 . "$1"
 acacia_local_env "$2"
-printf '%s\n' "${ANDROID_HOME-unset}" "${PATH%"$before"}"
-"#;
-    let host = |variable: &str| {
-        let mut command = checkout.shell("Linux", script);
-        command.env(variable, "/host/sdk");
+printf '%s\n' "${{{variable}-unset}}" "${{PATH%"$before"}}"
+"#
+    );
+    let host = |name: &str| {
+        let mut command = checkout.shell("Linux", &script);
+        command.env(name, "/host/home");
         command
     };
-    assert_eq!(stdout(checkout.shell("Linux", script)), "unset\n\n");
-    assert_eq!(stdout(host("ANDROID_HOME")), "/host/sdk\n\n");
-    let ndk = checkout.local().join("android-ndk/7.0.0");
-    fs::create_dir_all(&ndk).unwrap();
-    fs::write(ndk.join(".acacia-local"), "receipt").unwrap();
-    let local = slashed(&checkout.local());
-    let receipted = format!("{local}/android-ndk/7.0.0\n\n");
-    assert_eq!(stdout(checkout.shell("Linux", script)), receipted);
-    // Like DOTNET_ROOT, the receipted tool replaces a host's own; every
-    // Android lookup reads ANDROID_HOME before ANDROID_SDK_ROOT.
-    for variable in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
-        assert_eq!(stdout(host(variable)), receipted, "{variable}");
+    assert_eq!(stdout(checkout.shell("Linux", &script)), "unset\n\n", "{variable}");
+    assert_eq!(stdout(host(variable)), "/host/home\n\n", "{variable}");
+    let tool = checkout.local().join(folder);
+    fs::create_dir_all(&tool).unwrap();
+    fs::write(tool.join(".acacia-local"), "receipt").unwrap();
+    let receipted = format!("{}/{folder}\n\n", slashed(&checkout.local()));
+    assert_eq!(stdout(checkout.shell("Linux", &script)), receipted, "{variable}");
+    for name in hosts {
+        assert_eq!(stdout(host(name)), receipted, "{variable}: {name}");
     }
     for (os, unit) in [("Darwin", false), ("Linux", true)] {
-        let mut other = checkout.shell(os, script);
-        other.env("ANDROID_HOME", "/host/sdk");
+        let mut other = checkout.shell(os, &script);
+        other.env(variable, "/host/home");
         if unit {
             other.env("ACACIA_CHECK_UNIT", "1");
         }
-        assert_eq!(stdout(other), "/host/sdk\n\n", "{os}");
+        assert_eq!(stdout(other), "/host/home\n\n", "{variable}: {os}");
     }
+}
+
+#[test]
+fn linux_names_a_receipted_sdk_root_as_the_android_home() {
+    // Every Android lookup reads ANDROID_HOME before ANDROID_SDK_ROOT.
+    let hosts = ["ANDROID_HOME", "ANDROID_SDK_ROOT"];
+    let folder = "android-sdk-root/android-7_build-tools-7.0.0_ndk-7.0.0";
+    assert_linux_names_a_receipted_home("ANDROID_HOME", folder, &hosts);
+}
+
+#[test]
+fn linux_names_a_receipted_temurin_jdk_as_the_java_home() {
+    assert_linux_names_a_receipted_home("JAVA_HOME", "temurin/7.0.0+1", &["JAVA_HOME"]);
+}
+
+#[test]
+fn linux_names_a_receipted_gradle_as_the_gradle_user_home() {
+    assert_linux_names_a_receipted_home("GRADLE_USER_HOME", "gradle/7.0.0", &["GRADLE_USER_HOME"]);
+}
+
+#[test]
+fn linux_names_a_receipted_android_gradle_plugin_as_the_android_maven_repository() {
+    let variable = "ACACIA_ANDROID_MAVEN_REPOSITORY";
+    assert_linux_names_a_receipted_home(variable, "android-gradle-plugin/7.0.0", &[variable]);
 }
 
 #[cfg(unix)]
