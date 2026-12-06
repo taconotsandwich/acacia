@@ -132,7 +132,7 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
   version checks, the workload; `download_control.rs` serves slow and
   stalled downloads and `cancellation.rs` covers deadlines on the locks.
 - `src/tests/dotnet_output/`: roots, key invariance, arguments, the lock.
-- `src/tests/nativeaot/`, `src/tests/manifest/`, `src/tests/macos/`.
+- `src/tests/nativeaot/`, `src/tests/manifest/`, `src/tests/macos/`, `tests/integration/acacia_build_bin.rs`.
 - `tests/integration/nativeaot_engine.rs`:
   `engine_publishes_through_nativeaot`, ignored by default, publishes
   `dotnet/Acacia/Engine/Acacia.Engine.csproj` through ILC and reports

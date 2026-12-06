@@ -156,7 +156,7 @@ impl NativeAotBuilder {
         let mut command = dotnet.command_in(project_directory);
         command
             .arg("publish")
-            .arg(&project_path)
+            .arg(project_path)
             .arg("-c")
             .arg(&self.configuration)
             .arg("-r")

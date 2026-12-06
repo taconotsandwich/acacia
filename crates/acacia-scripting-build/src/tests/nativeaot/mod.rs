@@ -279,3 +279,40 @@ fn a_successful_publish_with_no_library_reports_the_missing_output() {
     };
     assert_eq!(path, output.display().to_string());
 }
+
+#[cfg(unix)]
+#[test]
+fn publish_passes_non_empty_msbuild_properties_and_skips_empty_ones() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path().join("Game.csproj");
+    std::fs::write(&project, "<Project />").unwrap();
+    let log = directory.path().join("args.log");
+    let sdk = fixture_sdk(
+        directory.path(),
+        &format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{}\"\nexit 0\n", log.display()),
+    );
+    let output = directory.path().join("out");
+    std::fs::create_dir_all(&output).unwrap();
+    std::fs::write(output.join("libGame.so"), b"").unwrap();
+
+    let builder = NativeAotBuilder::new(&project, directory.path(), "")
+        .output_dir(&output)
+        .runtime_identifier("linux-x64")
+        .msbuild_property("StripSymbols", "true")
+        .msbuild_property("BlankProperty", "")
+        .msbuild_property("AcaciaExtra", "a;b");
+
+    builder.publish(&sdk, &project).unwrap();
+
+    let arguments: Vec<String> = std::fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert!(arguments.contains(&"-p:StripSymbols=true".to_string()), "{arguments:?}");
+    assert!(arguments.contains(&"-p:AcaciaExtra=a%3Bb".to_string()), "{arguments:?}");
+    assert!(
+        !arguments.iter().any(|arg| arg.starts_with("-p:BlankProperty=")),
+        "{arguments:?}"
+    );
+}
