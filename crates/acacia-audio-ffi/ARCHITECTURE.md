@@ -132,7 +132,9 @@ or `invalid`, which set the last error and return the status.
   `loaded_asset`.
 - `tests/integration/` needs both dimension features; one module per
   area, and `domain_table_registers_every_no_mangle_export` fails when
-  an exported item is missing from the table.
+  an exported item is missing from the table. The inspection registry
+  and its 16-result bound are one per process, so every test that
+  retains inspection results holds `support::hold_inspection_registry`.
 - Steps: `breadth.acacia-audio-ffi.full`,
   `breadth.acacia-audio-ffi.convolution`,
   `breadth.acacia-audio-ffi.surface`, `quality.audio-parameters`,
