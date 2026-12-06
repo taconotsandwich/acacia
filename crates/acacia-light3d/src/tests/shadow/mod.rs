@@ -389,3 +389,35 @@ fn cascade_view_proj_moves_only_by_whole_texels() {
         );
     }
 }
+
+/// The square a cascade renders into leaves one texel of room on every side
+/// of the slice's bounding sphere, so a snapped origin never cuts the sphere.
+#[test]
+fn cascade_view_proj_covers_the_bounding_sphere_plus_one_texel() {
+    let corners = [
+        Vec3::new(-1.0, -1.0, -1.0),
+        Vec3::new(1.0, -1.0, -1.0),
+        Vec3::new(-1.0, 1.0, -1.0),
+        Vec3::new(1.0, 1.0, -1.0),
+        Vec3::new(-1.0, -1.0, 1.0),
+        Vec3::new(1.0, -1.0, 1.0),
+        Vec3::new(-1.0, 1.0, 1.0),
+        Vec3::new(1.0, 1.0, 1.0),
+    ];
+    let resolution = 64;
+    let radius = (3.0f32.sqrt() * CASCADE_RADIUS_STEPS).ceil() / CASCADE_RADIUS_STEPS;
+    let half_extent = radius * resolution as f32 / (resolution as f32 - 2.0);
+    let texel = 2.0 * half_extent / resolution as f32;
+    assert!((half_extent - texel - radius).abs() < 1e-5);
+    let vp = compute_cascade_view_proj(Vec3::NEG_Z, &corners, resolution);
+    let one_world_unit_right = vp.transform_vector3(Vec3::X).length();
+    let one_world_unit_up = vp.transform_vector3(Vec3::Y).length();
+    assert!(
+        (one_world_unit_right - 1.0 / half_extent).abs() < 1e-5,
+        "{one_world_unit_right}"
+    );
+    assert!(
+        (one_world_unit_up - 1.0 / half_extent).abs() < 1e-5,
+        "{one_world_unit_up}"
+    );
+}

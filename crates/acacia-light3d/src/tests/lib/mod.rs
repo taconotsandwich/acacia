@@ -50,6 +50,22 @@ fn area_light_luminance_follows_flux_and_emitting_area() {
 }
 
 #[test]
+fn area_light_luminance_is_zero_for_negative_or_non_finite_flux() {
+    for intensity in [-1.0, -600.0, f32::NEG_INFINITY, f32::INFINITY, f32::NAN] {
+        let rect = RectLight {
+            intensity,
+            ..Default::default()
+        };
+        assert_eq!(rect.luminance(), 0.0, "{intensity}");
+        let disc = DiscLight {
+            intensity,
+            ..Default::default()
+        };
+        assert_eq!(disc.luminance(), 0.0, "{intensity}");
+    }
+}
+
+#[test]
 fn area_light_range_ends_where_the_light_falls_under_the_cutoff() {
     use std::f32::consts::PI;
     let reach = (300.0 / (PI * AREA_LIGHT_CUTOFF_LUX)).sqrt();
@@ -180,6 +196,7 @@ fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
     );
     let pixels = vec![0x3c00; (4 + 1) * 6 * 4];
     let data = ReflectionProbeData::new(2, 2, pixels).unwrap();
+    assert_eq!((data.face_size(), data.mip_count()), (2, 2));
     assert_eq!(
         acacia_binary::typed_payload::decode::<ReflectionProbeData>(
             <ReflectionProbeData as acacia_core::Asset>::TYPE_NAME,

@@ -204,3 +204,18 @@ fn lightmap_metadata_follows_volume_payload_without_changing_its_bits() {
     assert_eq!(&bytes[start..start + 32], bytemuck::bytes_of(&row));
     assert_eq!(bytes.len() % 16, 0);
 }
+
+#[test]
+fn lightmap_records_start_at_the_texel_after_the_volume_payload() {
+    let pair = volume([3; 3], 0, 1.0);
+    let row = crate::GpuLightmap {
+        rect: [1, 2, 3, 4],
+        layers: [4, 0, 0, 0],
+    };
+    let atlas = ProbeVolumeAtlas::pack(&[entry(Vec3::ZERO, Quat::IDENTITY, &pair)])
+        .unwrap()
+        .with_lightmaps(&[row, row])
+        .unwrap();
+    assert_eq!(atlas.table().payload_texels, 135);
+    assert_eq!(atlas.table()._pad, [2, 135]);
+}
