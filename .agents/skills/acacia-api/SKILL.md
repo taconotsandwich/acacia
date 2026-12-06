@@ -56,9 +56,8 @@ commit.
 ## Designing a system's API
 
 When a system is designed or redesigned, its API document lists every public
-item with its Rust name and its C# name side by side, and the user approves
-it before code is written. The document is checked against these rules item
-by item.
+item with its Rust name and its C# name side by side. The document is
+checked against these rules item by item.
 
 ## Checks
 

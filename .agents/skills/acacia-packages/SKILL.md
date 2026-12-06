@@ -96,9 +96,8 @@ just bundle dev uninstall <id> [--prefix <abs>]
 
 `just bundle build` builds only the artifacts in `bundle_artifacts` and
 stages `target/dev-app.noindex/acacia.app` on headed macOS or
-`target/dev-bundle/acacia-<platform>` elsewhere. Always pass a narrow
-`<selector>` during development; omitting it builds `full`. `dev list`
-marks slots whose selector this checkout no longer resolves as `outdated`.
+`target/dev-bundle/acacia-<platform>` elsewhere. `dev list` marks slots
+whose selector this checkout no longer resolves as `outdated`.
 
 ## 4. Contracts and generated sync
 

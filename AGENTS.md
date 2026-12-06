@@ -20,36 +20,34 @@ hold the detail; the index at the end says when to read each one.
   agents work in parallel in theirs.
 - Read a crate's `ARCHITECTURE.md` before editing the crate. A commit
   that changes a crate brings its `ARCHITECTURE.md` up to date in the
-  same commit.
+  same commit: everything the file says stays true of the crate. A commit
+  that adds a crate adds its `ARCHITECTURE.md`; a move or split updates
+  the file of every crate it touches.
 - Build and check bare metal on every platform, scoped to your change,
   only through the repo's entry points:
   - **Light runs:** single-crate builds, narrow engine-profile or
-    package-scoped builds (never `full` in inner loops; see the
-    acacia-packages skill), lint, format and the repo checks in the
-    acacia-check skill.
+    package-scoped builds (see the acacia-packages skill), lint, format
+    and the repo checks in the acacia-check skill.
   - **The covering check** runs through `just check` and `just plan`,
     with the steps and tiers that cover the change.
-  - Bare-metal runs use the host profile, with the machine's ratio from
-    `local/check.env`.
-- Every change to Rust source runs `just prove mutants diff`, which
-  judges it by the tests of the crates that own the changed lines. Each
-  missed mutant gets a test in the crate that owns the mutated code. A
-  mutant no host test can catch goes in your report with why and its
-  category (equivalent, production or device); its ledger entry is a
-  decision to report.
+- Every change to Rust source runs `just prove mutants diff`. Each missed
+  mutant gets a test in the crate that owns the mutated code, through
+  that crate's API: never a test in a dependent.
 - The shared local CI runs only when the user explicitly asks for a CI
   run.
 - Never hand-set jobs, CPUs, memory or disk. Never change a machine's
   `local/check.env` or saved CI settings.
-- Git rules are in `CONTRIBUTING.md`. The only commit trailer is its
-  `Assisted-by: <tool>; model=<provider>/<model>` line, with your real model.
+- Git rules, the commit trailer among them, are in `CONTRIBUTING.md`.
 
 ## Hard rules
 
-- No forwarding modules, glob re-exports or `#[allow(unused_imports)]`. A
-  move rewrites every caller. Tests move with the code they test.
-- No relaxed asserts, retries or skipped tests. No `#[mutants::skip]`,
-  and no mutation exclusion for code a test could judge.
+- No forwarding modules, `pub use` of an old path, glob re-exports or
+  `#[allow(unused_imports)]`. A move rewrites every caller to the path
+  that now defines the item. Tests move with the code they test, into the
+  crate that owns it.
+- No relaxed asserts, wider tolerances, retries, or skipped or ignored
+  tests. No `#[mutants::skip]`, and no mutation exclusion for code a test
+  could judge.
 - No intermediate content in any comment, in code, config or recipes: no
   history of a change, progress or session notes, run ids, commit hashes
   or notes to a reviewer. A comment says what the code is and why.
@@ -65,31 +63,19 @@ to the user. List each under Decisions in your report.
 - Designing, redesigning or changing a system's public API: Rust, C# or
   C ABI. The acacia-api skill says what the proposal holds.
 - Adding, removing or upgrading a dependency.
-- Patching a dependency: `[patch]`, `[replace]`, a git override or a
-  vendored fork. Until it is decided, a broken upstream stays red.
+- Patching a dependency: `[patch]`, `[replace]`, a git override, a
+  vendored fork or a file under `vendor/` that replaces a dependency's
+  code. Until it is decided, a broken upstream stays red.
 - Adding or changing any doc other than an `ARCHITECTURE.md`, with
   `docs/`, `AGENTS.md`, `CONTRIBUTING.md` and the skills among them.
 - An entry in `.config/mutants-uncounted.tsv`.
 - Accepting a license for a toolchain or dependency download.
 
-## Sharing the CI
-
-These rules apply when the user has asked for a CI run.
-
-- The local CI is shared by every session on this machine. Submit runs
-  scoped to your change with `--only`, from your own worktree.
-- Cancel and clean up only runs you submitted.
-- No background process runs the queue. Each `just ci wait` and
-  `just ci drain` moves every run on this machine forward with the CI
-  recipes of the checkout it runs from, so test CI recipe changes with the
-  CI's own test steps before you wait with them.
-- The cluster lifecycle (`up`, `down`, `image`, `drain`, `stage`) belongs
-  to the integrator. Other agents' runs depend on it.
-
 ## Boundaries
 
 - Never push, merge or move `main`. The integrator merges; the user decides
   every push.
+- Never rewrite another agent's branch.
 - Report anything that breaks a rule here. Never work around it quietly.
 
 ## Skills index

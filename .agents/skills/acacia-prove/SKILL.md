@@ -100,8 +100,7 @@ package, before anything else.
 
 `diff` runs only the tests of the packages that own the changed lines,
 never their dependents', on purpose: a crate's own tests judge its code.
-A mutant caught only by a dependent's tests is a test to move or write
-in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
+`AGENTS.md` makes `diff` part of every Rust change.
 
 ### What a run does
 
@@ -124,11 +123,12 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    instead, naming the hosts, and so does a left-out test package.
 2. **Ledger**, every scope. `.config/mutants-uncounted.tsv` holds the
    mutants the score leaves uncounted, one per line: package, the exact
-   name `cargo mutants --list` prints, a category and why, each approved
-   by the user. The category is `equivalent` (no output can differ),
-   `production` (a test can catch it only after a production change: a
-   clock it cannot inject, an editor host, a guard no dependency reaches,
-   a known bug) or `device` (only GPU or audio-device tests reach it).
+   name `cargo mutants --list` prints, a category and why. The category
+   is `equivalent` (both behave the same for every input a caller can
+   give), `production` (a test can catch it only after a production
+   change: a clock it cannot inject, an editor host, a guard no
+   dependency reaches, a known bug) or `device` (only GPU or audio-device
+   tests reach it).
    Before the baseline, the run refuses a malformed entry, an unknown
    category, an entry for no workspace package, and an entry of a
    package it mutates that names none of its mutants (the code moved:
@@ -136,7 +136,7 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    the ledger never shifts a shard. A missed one is left out of the score
    and prints `==> Uncounted, <category> (<reason>): <mutant>`; one the
    tests catch or time out on fails the run, naming the entry as wrong or
-   stale. There is no `#[mutants::skip]`.
+   stale.
 3. **Snapshot.** The tracked source is copied to a disposable snapshot
    in `TMPDIR`, and cargo-mutants runs there with `--in-place
    --config mutants.toml --output <output>`, with the same pinned
