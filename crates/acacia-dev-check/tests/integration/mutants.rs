@@ -5,6 +5,8 @@ use std::{
     process::{Command, Output},
 };
 
+#[cfg(target_os = "linux")]
+mod fixtures;
 mod gate;
 mod host_files;
 mod ledger;
@@ -131,6 +133,12 @@ fn host_scope_run(root: &Path, args: &[&str]) -> Output {
 }
 
 fn fake_tools_run(root: &Path, args: &[&str], plan: &str, baseline_status: i32, fake_scope: bool) -> Output {
+    fake_tools_command(root, args, plan, baseline_status, fake_scope)
+        .output()
+        .unwrap()
+}
+
+fn fake_tools_command(root: &Path, args: &[&str], plan: &str, baseline_status: i32, fake_scope: bool) -> Command {
     let bin = root.join("tools");
     fs::create_dir(&bin).unwrap();
     write_executable(&bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n");
@@ -156,6 +164,24 @@ printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
 pwd -P > "$MUTATION_CALLER/source-path"
 printf '%s' "$CARGO_TARGET_DIR" > "$MUTATION_CALLER/target-dir"
 printf '%s' "${MUTATION_FIXTURE-unset}" > "$MUTATION_CALLER/fixture-env"
+if [ -n "${MUTATION_FREE_FOLDER-}" ]; then
+    if flock -n -x "$MUTATION_FREE_FOLDER.lock" true; then
+        printf 'free' > "$MUTATION_CALLER/lock-in-mutants"
+    else
+        printf 'held' > "$MUTATION_CALLER/lock-in-mutants"
+    fi
+fi
+if [ -L target/acacia-dev/fixtures ]; then
+    readlink target/acacia-dev/fixtures > "$MUTATION_CALLER/fixture-link"
+    /bin/cat target/acacia-dev/fixtures/artifact > "$MUTATION_CALLER/fixture-content"
+fi
+if [ -L "$CARGO_TARGET_DIR/build/debug/deps/acacia-import-worker" ]; then
+    readlink "$CARGO_TARGET_DIR/build/debug/deps/acacia-import-worker" > "$MUTATION_CALLER/staged-link"
+fi
+if [ -f "$MUTATION_CALLER/hang" ]; then
+    printf '%s' "$$" > "$MUTATION_CALLER/hung"
+    exec /bin/sleep 30
+fi
 output=
 while [ "$#" -gt 0 ]; do
     if [ "$1" = --in-diff ]; then
@@ -184,7 +210,7 @@ exit 7
     );
     write_executable(
         &bin.join("just"),
-        r#"#!/bin/sh
+        r#"#!/bin/bash
 case "$1" in
 plan)
     printf '%s\n' "$@" > "$MUTATION_CALLER/plan-args"
@@ -197,11 +223,29 @@ check)
     else
         printf 'free\n' > "$MUTATION_CALLER/snapshot-lock"
     fi
+    if [ -n "${MUTATION_BREAK_BUILD-}" ]; then
+        if [ ! -e "$MUTATION_CALLER/broke" ]; then
+            : > "$MUTATION_CALLER/broke"
+            /bin/mkdir -p target/mutants
+            : > target/mutants/build
+        else
+            /bin/rm -f target/mutants/build
+        fi
+    fi
     if [ "$MUTATION_CHECK_STATUS" != 0 ]; then
         printf '%s\n' 'run-steps: 0 passed, 1 failed, 0 timed out, 0 unavailable, '\
 '0 not run, 0 left out for other hosts' >&2
+        exit "$MUTATION_CHECK_STATUS"
     fi
-    exit "$MUTATION_CHECK_STATUS"
+    if [ -n "${MUTATION_FREE_FOLDER-}" ]; then
+        if flock -n -x "$MUTATION_FREE_FOLDER.lock" true; then
+            printf 'free' > "$MUTATION_CALLER/lock-in-baseline"
+        else
+            printf 'held' > "$MUTATION_CALLER/lock-in-baseline"
+        fi
+        eval "$(/bin/sed -n '/^remove_unheld() {/,/^}/p' "$MUTATION_RUN_STEPS_EXEC")"
+        remove_unheld "$MUTATION_FREE_FOLDER" || printf 'run-steps: build folder is held\n'
+    fi
     ;;
 *) exit 90 ;;
 esac
@@ -221,7 +265,8 @@ fi
     }
     let mut paths = vec![bin];
     paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-    Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"));
+    command
         .current_dir(root)
         .env("PATH", std::env::join_paths(paths).unwrap())
         .env("REAL_CARGO", env!("CARGO"))
@@ -229,10 +274,13 @@ fi
         .env("MUTATION_PLAN", plan)
         .env("MUTATION_CHECK_STATUS", baseline_status.to_string())
         .env("MUTATION_MISSED", ORIGINAL)
+        .env(
+            "MUTATION_RUN_STEPS_EXEC",
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/run-steps-exec"),
+        )
         .args(["mutants", "--host-tiers", "host", "--cross-tiers", "web"])
-        .args(args)
-        .output()
-        .unwrap()
+        .args(args);
+    command
 }
 
 /// The command cargo starts each test binary through on Linux, the test and

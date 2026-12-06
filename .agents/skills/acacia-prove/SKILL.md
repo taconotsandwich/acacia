@@ -166,7 +166,9 @@ in the owning crate. `AGENTS.md` makes `diff` part of every Rust change.
    every step from the gate of the package and of each test package
    planned on this host, with their producers, timed; `diff` runs it for
    each package it mutates, into that package's output folder. A red
-   baseline stops its package and names its step logs. cargo-mutants then
+   baseline stops its package and names its step logs. The run locks the
+   baseline's build folders until the package ends, so the check leaves them
+   for the mutated tests, which reach them through links. cargo-mutants then
    gets those steps' environment from the plan (not `CARGO_TARGET_DIR`),
    `--baseline skip` and `--timeout` of five times the baseline, at least
    120 s. `render` and `sweep` use cargo-mutants' own baseline and

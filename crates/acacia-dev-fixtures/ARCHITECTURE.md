@@ -22,7 +22,7 @@ Package: none. Zone: dev.
 |---|---|
 | `fixtures` | `Fixture`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture` |
 | `test_artifacts` | `CargoArtifactSelector`, `capture_cargo_artifacts` (reads cargo's JSON messages), `publish_executable`, `contained` |
-| `import_artifacts` | `IMPORT_FIXTURE_WORKER`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host |
+| `import_artifacts` | `IMPORT_FIXTURE_WORKER`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host; `worker_sibling` names the copy beside a host, which `acacia-dev-check` links into a mutation build |
 | `acceptance_artifacts` | `ACCEPTANCE_TEST_WORKER`; installs the `wasm-bindgen` CLI that `Cargo.lock` pins |
 | `target_device_artifacts` | `TargetRuntimeProbe`: packages `crates/acacia-acceptance/tests/fixtures/target_runtime_probe` for Android or the iOS simulator with the staged CLI |
 | `bench_project` | Clean copies of `samples/sample-core` for the benchmark examples |
@@ -80,8 +80,8 @@ Package: none. Zone: dev.
   examples use, among them `acacia-build`, `acacia-import`,
   `acacia-shader`, `acacia-project` and `acacia-benchmark-support`.
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),
-  `acacia-dev-formal` (fixture build arguments), `acacia-dev-inspect`
-  (builds `PLAY_CHILD` and `IMPORT_WORKER`).
+  `acacia-dev-check` (`worker_sibling`), `acacia-dev-formal` (fixture build
+  arguments), `acacia-dev-inspect` (builds `PLAY_CHILD` and `IMPORT_WORKER`).
 
 ## Features
 

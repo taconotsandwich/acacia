@@ -4,6 +4,7 @@ mod android_ndk;
 mod catalog;
 mod environment;
 mod filters;
+mod folders;
 mod groups;
 mod jobs;
 mod lock;

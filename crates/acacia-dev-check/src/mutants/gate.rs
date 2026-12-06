@@ -35,6 +35,10 @@ struct PlanStep {
     /// The `cargo test --no-run` that builds a recipe step's tests.
     #[serde(default)]
     list: Option<Vec<String>>,
+    /// The build folders the step reads or writes, such as the fixtures a
+    /// producer publishes.
+    #[serde(default)]
+    folders: Vec<PathBuf>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,6 +50,16 @@ struct LeftOutStep {
     kind: Option<String>,
     #[serde(default)]
     group: Option<String>,
+}
+
+/// What a baseline's steps build with and in.
+pub(super) struct Selected {
+    /// The steps' environment, which cargo-mutants runs with. A target
+    /// directory is not in it: cargo-mutants builds in its own.
+    pub(super) environment: BTreeMap<String, String>,
+    pub(super) folders: BTreeSet<PathBuf>,
+    /// The target directories the steps name, relative ones to the checkout.
+    pub(super) targets: Vec<PathBuf>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -208,12 +222,16 @@ impl Gate {
         }
     }
 
-    pub(super) fn selected_environment(
-        &self,
-        root: &Path,
-        step_ids: &[String],
-    ) -> Result<BTreeMap<String, String>, String> {
+    /// What the steps `step_ids` build with and in: their environment, the
+    /// build folders those steps and their producers use, and the target
+    /// directories the steps name.
+    pub(super) fn selected(&self, root: &Path, step_ids: &[String]) -> Result<Selected, String> {
         let plan = plan(root, &self.host_tiers, &self.cross_tiers, step_ids)?;
+        let folders = plan
+            .steps
+            .iter()
+            .flat_map(|step| step.folders.iter().cloned())
+            .collect();
         let steps: BTreeMap<_, _> = plan.steps.into_iter().map(|step| (step.id.clone(), step)).collect();
         let left_out: BTreeMap<_, _> = plan
             .left_out
@@ -232,7 +250,20 @@ impl Gate {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        merge_environment(&selected)
+        let mut targets: Vec<PathBuf> = Vec::new();
+        for step in &selected {
+            if let Some(target) = step.env.get("CARGO_TARGET_DIR") {
+                let target = PathBuf::from(target);
+                if !targets.contains(&target) {
+                    targets.push(target);
+                }
+            }
+        }
+        Ok(Selected {
+            environment: merge_environment(&selected)?,
+            folders,
+            targets,
+        })
     }
 
     pub(super) fn baseline(&self, root: &Path, step_ids: &[String], log_dir: &Path) -> Result<Duration, String> {

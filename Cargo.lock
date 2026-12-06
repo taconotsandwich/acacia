@@ -1859,6 +1859,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-chrome-for-testing",
  "acacia-dev-catalog",
+ "acacia-dev-fixtures",
  "acacia-dev-support",
  "acacia-engine-identity",
  "acacia-file-lock",
