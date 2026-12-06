@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use acacia_editor_rs::UiPresentation;
+use acacia_editor_rs::EditorGui;
 use acacia_editor_rs::ui::UiDocumentInstanceId;
 
 pub type Mailbox<T> = acacia_audio_session_editor::Mailbox<Option<T>>;
@@ -67,8 +67,12 @@ impl Shown {
     }
 
     /// Bring the bindings up to date. A remounted document holds nothing, so it
-    /// gets everything again; before one mounts there is nothing to write.
-    pub fn write(&mut self, ui: &UiPresentation, values: &[(&'static str, &str)]) -> Result<(), String> {
+    /// gets everything again; before the window's canvas or document mounts
+    /// there is nothing to write.
+    pub fn write<T: 'static>(&mut self, gui: &EditorGui<T>, values: &[(&'static str, &str)]) -> Result<(), String> {
+        let Ok(ui) = gui.presentation() else {
+            return Ok(());
+        };
         let Some(document) = ui.document_instance()? else {
             return Ok(());
         };

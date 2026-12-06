@@ -545,3 +545,19 @@ fn what_is_not_a_recording_says_so() {
     let verdict = junk.text(Instant::now()).verdict;
     assert!(verdict.contains("This is not a recording"), "{verdict}");
 }
+
+#[test]
+fn a_window_that_updates_before_its_canvas_mounts_has_nothing_to_write_and_does_not_fail() {
+    use acacia_editor_rs::{EditorPluginSession, json};
+
+    let session = EditorPluginSession::new(|api, _| Err(format!("unexpected host request {api}")));
+    let id = "acacia-audio.capture";
+    session.call("windowOpen", &json!(id)).unwrap();
+    session.call("windowVisibility", &json!([id])).unwrap();
+    session.call("windowUpdate", &json!(0)).unwrap();
+    session.call("windowUpdate", &json!(1000)).unwrap();
+
+    let snapshot = session.call("windowSnapshot", &json!(null)).unwrap();
+    assert_eq!(snapshot["failures"], json!([]), "{snapshot}");
+    session.shutdown();
+}

@@ -57,7 +57,7 @@ impl EditorWindow for AudioProfilerWindow {
         };
         let text = self.view.text(now);
         self.shown.write(
-            &gui.presentation()?,
+            &gui,
             &[
                 ("profiler_status", &text.status),
                 ("profiler_summary", &text.summary),
