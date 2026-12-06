@@ -304,3 +304,55 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
     let error = compile(&descriptor, wrong_group).unwrap_err();
     assert!(error.contains("outside the project material group"), "{error}");
 }
+
+fn public_shader_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            public_shader_files(&path, out);
+        } else if path.extension().is_some_and(|extension| extension == "wgsl") {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn every_public_shader_include_passes_the_reserved_binding_check() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../shaders/public");
+    let mut files = Vec::new();
+    public_shader_files(&root, &mut files);
+    assert!(!files.is_empty(), "no public shaders under {}", root.display());
+
+    for file in files {
+        let relative = file.strip_prefix(&root).unwrap().to_str().unwrap().replace('\\', "/");
+        let phase = match relative.split('/').next().unwrap() {
+            "render" => "opaque",
+            "ui" => "ui",
+            other => panic!("public shader directory '{other}' has no material domain; classify it in this test"),
+        };
+        let source = format!(
+            concat!(
+                "#import \"@acacia/{}\"\n",
+                "@vertex\nfn vs_probe() -> @builtin(position) vec4<f32> {{ return vec4<f32>(0.0); }}\n",
+                "@fragment\nfn fs_probe() -> @location(0) vec4<f32> {{ return vec4<f32>(0.0); }}\n",
+            ),
+            relative
+        );
+        let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
+            "schema": 2,
+            "shader": SHADER_ID,
+            "properties": [],
+            "samplers": [],
+            "passes": [{
+                "name": "probe",
+                "phase": phase,
+                "vertex_entry": "vs_probe",
+                "fragment_entry": "fs_probe"
+            }]
+        }))
+        .unwrap();
+        if let Err(error) = compile(&descriptor, source) {
+            panic!("public shader '{relative}' fails the material shader check: {error}");
+        }
+    }
+}
