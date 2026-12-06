@@ -20,6 +20,10 @@ pub enum TestSessionRequest {
         user_root: PathBuf,
         #[serde(default)]
         update_baselines: bool,
+        /// The import worker executable an Editor case's project session
+        /// starts, resolved by the host that runs the cases.
+        #[serde(default)]
+        import_worker: Option<PathBuf>,
     },
     Advance,
     Finish {

@@ -397,7 +397,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     let saved_clip = std::fs::read(&clip_source).unwrap();
 
     // A new editor on the same project finds both as they were left.
-    let (session, _) = EditorSession::open_project(&project).unwrap();
+    let (session, _) = EditorSession::open_project(&project, None).unwrap();
     let services_b = acacia_editor_host::editor_services::fixture::services_for_session(session);
     install_linked_editors(&services_b, &project, &[GRAPH_EDITOR]);
     {

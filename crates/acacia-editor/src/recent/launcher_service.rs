@@ -104,7 +104,7 @@ impl LauncherService {
 
     pub fn open_project(&self, path: impl AsRef<Path>) -> Result<LauncherProjectResult, LauncherServiceError> {
         let mut state = EditorState::default();
-        let (project, _import_service) = project::open_project_into_state(&mut state, path)?;
+        let (project, _import_service) = project::open_project_into_state(&mut state, path, None)?;
         self.record_project(
             LauncherProjectAction::Opened,
             project.name,

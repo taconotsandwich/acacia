@@ -26,7 +26,6 @@ fn play_and_inspection_use_engine_toolchain() {
             target: None,
             release: false,
             server: false,
-            tests: false,
             audio_asio: false,
             script_crates: Vec::new(),
         };

@@ -17,7 +17,9 @@ Package: `acacia-editor`. Zone: tooling.
   of an editor start while it opens a project
   (`project::open_project_into_state_with_progress`);
   `EditorSession::from_project` builds the session around the opened
-  state.
+  state. Opening takes the import worker to start, or `None` for the one
+  installed beside the running tool; the session keeps it for every import
+  service it creates, including the package refresh's and a replacement's.
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
   its `RouteSpec`, dispatches it to the session and publishes the result.
 - Publishes the session as an `EditorPanelSnapshot` through a

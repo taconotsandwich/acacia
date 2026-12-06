@@ -102,7 +102,7 @@ enabled = []
 "#,
     )
     .unwrap();
-    let (mut session, _) = EditorSession::open_project(project.path()).unwrap();
+    let (mut session, _) = EditorSession::open_project(project.path(), None).unwrap();
     let mut service = BuildService::new();
     let mut update = BuildUpdate::default();
     service.continue_build(&mut session, BuildFollowUp::ScriptsThenPlay, &mut update);

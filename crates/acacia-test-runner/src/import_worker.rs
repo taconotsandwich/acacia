@@ -1,16 +1,22 @@
-use std::{fs, path::Path};
+use std::{fs, path::PathBuf};
 
-pub fn stage_fresh_import_worker(project: &Path) {
-    let image_path = acacia_project::native_plugins::play_image::image_root(project).join("tests/current.json");
-    let image: acacia_project::native_plugins::play_image::ProjectPlayImage =
-        serde_json::from_slice(&fs::read(&image_path).expect("fresh discovery image record"))
-            .expect("project Play image metadata");
-    let filename = format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX);
-    let source = image.executable.with_file_name(&filename);
-    let host = std::env::current_exe().unwrap();
-    let destination = host.with_file_name(filename);
-    // Production builds resolve their worker beside the invoking host. Use the
-    // worker discovery just built, preserving the production resolution path.
-    fs::copy(&source, &destination)
-        .unwrap_or_else(|error| panic!("stage freshly compiled import worker {}: {error}", source.display()));
+use acacia_paths::install::{InstallLayout, Tool};
+
+/// The import worker the running tool ships, where `acacia build` finds it.
+pub(crate) fn installed() -> Result<PathBuf, String> {
+    InstallLayout::current()
+        .map(|layout| layout.tool(Tool::ImportWorker))
+        .ok_or_else(|| "locate the running Acacia executable to find its import worker".to_owned())
+}
+
+/// Puts the prebuilt fixture import worker named by
+/// `ACACIA_IMPORT_FIXTURE_WORKER_PATH` beside the running test executable, the
+/// place the production resolution looks, so project tests that import find it.
+pub fn stage_import_worker() {
+    let source = PathBuf::from(
+        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture import worker"),
+    );
+    let destination = installed().expect("the test executable's install layout");
+    fs::copy(&source, &destination).unwrap_or_else(|error| panic!("stage import worker {}: {error}", source.display()));
 }

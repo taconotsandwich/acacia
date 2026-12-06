@@ -17,7 +17,7 @@ fn session_create_edit_save_and_reopen_round_trip() {
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     assert!(!session.snapshot().is_world_dirty);
 
-    let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
     assert_eq!(reopened.snapshot().nodes[0].name, "Player");
 }
 

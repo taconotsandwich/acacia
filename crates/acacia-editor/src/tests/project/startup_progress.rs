@@ -26,7 +26,7 @@ fn two_source_project(root: &Path) -> PathBuf {
 fn open_reporting(project: &Path) -> Vec<StartupEvent> {
     let events = RefCell::new(Vec::new());
     let mut state = EditorState::default();
-    open_project_into_state_with_progress(&mut state, project, &|event| events.borrow_mut().push(event)).unwrap();
+    open_project_into_state_with_progress(&mut state, project, None, &|event| events.borrow_mut().push(event)).unwrap();
     events.into_inner()
 }
 

@@ -36,7 +36,7 @@ fn coordinator_imports_managed_assets_and_reimports_after_build_scripts() {
     )
     .unwrap();
     write_importer(&scripts, 1);
-    let (mut session, _) = EditorSession::open_project(&root).unwrap();
+    let (mut session, _) = EditorSession::open_project(&root, None).unwrap();
     let built = session.build_scripts();
     assert!(built.is_success(), "{}", built.message);
 
@@ -83,7 +83,7 @@ fn coordinator_imports_managed_assets_and_reimports_after_build_scripts() {
     service.shutdown().unwrap();
     drop(session);
 
-    let (reopened, _) = EditorSession::open_project(&root).unwrap();
+    let (reopened, _) = EditorSession::open_project(&root, None).unwrap();
     let reopened_service = reopened.project_import_service().unwrap();
     assert_eq!(output(&reopened_service, first.asset_id), "original input version=2");
     assert!(!reopened_service.import_file(&source).unwrap().executed);

@@ -5,7 +5,8 @@
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-web-project-tests-managed:
+[metadata("fixtures=import-worker")]
+web-project-tests-managed: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-window --test integration managed_web_project::managed_cases_execute_in_the_browser_player_with_packed_assets -- --ignored --exact
 
 # managed browser scheme changes drained through the emitted bridge
@@ -15,7 +16,8 @@ web-project-tests-managed:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-web-project-tests-managed-schemes:
+[metadata("fixtures=import-worker")]
+web-project-tests-managed-schemes: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-window --test integration managed_web_project::managed_scheme_changes_drain_in_the_browser_player -- --ignored --exact
 
 # managed browser camera readback and retained PNG evidence
@@ -25,7 +27,8 @@ web-project-tests-managed-schemes:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-web-project-tests-managed-capture:
+[metadata("fixtures=import-worker")]
+web-project-tests-managed-capture: import-fixture-worker
     cargo test --locked -p acacia-test-runner --features build --test integration managed_web_project::managed_camera_frames_are_captured_in_the_browser_player -- --ignored --exact
 
 # WebAudio and AudioWorklet output in pinned Chrome for Testing

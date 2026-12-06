@@ -41,7 +41,9 @@ Package: none. Zone: tooling.
   runner call `validate` on every descriptor they accept.
 - `ProjectTestWorker`: what a worker process implements; one line of JSON
   per `WorkerRequestEnvelope`, answered by a `WorkerResponseEnvelope`
-  with the same id.
+  with the same id. `TestSessionRequest::Start` carries the import worker an
+  Editor case's project session starts, chosen by the host that runs the
+  cases.
 - `ScriptTest`: a Rust test case. `resume` returns
   `TestStep::WaitFrames`, `WaitFixedTicks` or `Complete`, and the driver
   calls it again when the wait is over; `before_each` and `after_each`

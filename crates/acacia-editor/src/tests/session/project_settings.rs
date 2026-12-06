@@ -71,7 +71,7 @@ fn the_game_view_offers_the_players_window_size_as_its_settings_change() {
     let path = project_dir.join("settings/player/player.acaciadata");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, "default_width = 640\ndefault_height = 360\n").unwrap();
-    let (mut session, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (mut session, _) = EditorSession::open_project(&project_dir, None).unwrap();
     session.set_settings_categories(player_settings_categories());
     assert_eq!(session.game_view_size(), GameViewSize::Free);
     session.presentation_mut().game_view.profile_index = 1;

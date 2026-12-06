@@ -190,7 +190,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
 
     let saved = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.SaveAll"));
     assert!(saved.is_success());
-    let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
     let reopened_snapshot = reopened.snapshot();
     let persisted = reopened_snapshot.nodes.iter().find(|node| node.id == child_id).unwrap();
     assert_eq!(persisted.name, "Headless Child");

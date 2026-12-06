@@ -18,7 +18,7 @@ pub(super) fn execute(
     let source = acacia_node::read_node_file(&world).map_err(setup)?;
     let node_file = acacia_node::parse_node_file(&source).map_err(setup)?;
     let metadata = WorldMetadata::from_node_file(&node_file);
-    let (mut session, _) = EditorSession::open_project(&project)
+    let (mut session, _) = EditorSession::open_project(&project, None)
         .map_err(|error| fault(DriverErrorCode::ProjectOpenFailed, error.to_string()))?;
     paths::apply_initial_selection(&mut session, request.selected_node_id.as_deref())?;
     paths::validate_node_ids(&session, request)?;

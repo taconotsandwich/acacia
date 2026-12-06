@@ -526,7 +526,7 @@ fields = [{ name = "secret", overrides = true, value = [1, 2, 3] }]
     service.shutdown().unwrap();
 
     // Open in full EditorSession to confirm duplicate Data/Hint row suppression + session undo/redo.
-    let (mut session, _) = EditorSession::open_project(&project_dir).unwrap();
+    let (mut session, _) = EditorSession::open_project(&project_dir, None).unwrap();
     assert_ne!(session.select_asset(&id_str).status, EditorCommandStatus::Failed);
     let snap = session.snapshot();
     assert!(

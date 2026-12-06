@@ -341,7 +341,8 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
     );
     assert!(stale_session.snapshot().component_descriptors.is_empty());
 
-    let (mut writer_session, _) = EditorSession::open_project(&project_dir).expect("open independent writer session");
+    let (mut writer_session, _) =
+        EditorSession::open_project(&project_dir, None).expect("open independent writer session");
     writer_session.set_component_manifest_resolver(package_aware_manifest);
     writer_session.inject_package_refresh_retirement_fault();
     let mut writer_host = EditorFixture::with_session(writer_session);
@@ -428,7 +429,8 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
     std::fs::write(&source, b"package-owned-source").expect("write package source");
 
-    let (mut writer_session, _) = EditorSession::open_project(&project_dir).expect("open independent writer session");
+    let (mut writer_session, _) =
+        EditorSession::open_project(&project_dir, None).expect("open independent writer session");
     writer_session.set_component_manifest_resolver(package_aware_manifest);
     writer_session.inject_package_refresh_retirement_fault();
     let mut writer_host = EditorFixture::with_session(writer_session);

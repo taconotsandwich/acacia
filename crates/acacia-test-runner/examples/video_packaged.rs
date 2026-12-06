@@ -9,7 +9,7 @@ use acacia_test::{FailureKind, TestFailure, TestHost};
 use acacia_test_runner::{TestBuildRequest, TestImage, TestRunRequest, TestRunner, TestRuntime, TestTarget};
 use serde::{Deserialize, Serialize};
 
-use acacia_test_runner::stage_fresh_import_worker;
+use acacia_test_runner::stage_import_worker;
 #[path = "../tests/integration/video_project/pictures.rs"]
 mod pictures;
 
@@ -41,7 +41,7 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     if cases.len() != 1 {
         return Err(format!("expected one packaged video case, got {}", cases.len()));
     }
-    stage_fresh_import_worker(&project);
+    stage_import_worker();
     if !staged_import_worker()?.is_file() {
         return Err("prepared import worker is missing".into());
     }

@@ -4,7 +4,7 @@ use acacia_test::{TestHost, TestLanguage};
 use acacia_test_runner::{TestRunRequest, TestRuntime};
 
 use crate::support::project as project_support;
-use acacia_test_runner::stage_fresh_import_worker;
+use acacia_test_runner::stage_import_worker;
 
 const ABI_CASES: usize = 3;
 
@@ -21,7 +21,7 @@ fn managed_audio_abi_reads_back_through_the_production_runtime() {
         .discover(project, Default::default())
         .expect("discover the ABI cases beside the audio acceptance cases");
     assert_eq!(discovered.len(), 4 + ABI_CASES, "{discovered:#?}");
-    stage_fresh_import_worker(project);
+    stage_import_worker();
     super::import_assets(project);
     let mut request = TestRunRequest::new(project);
     request.host = Some(TestHost::App);

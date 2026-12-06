@@ -22,7 +22,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `target`, `request` | `TestTarget`, `TestRuntime`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
-| `build`, `import_worker` | `project_image`: the editor-style play image for discovery and the packaged Player image for `TestHost::Player`; `stage_fresh_import_worker` for tests |
+| `build`, `import_worker` | `project_image`: the editor-style play image for discovery and the packaged Player image for `TestHost::Player`; `import_worker`: the installed import worker an Editor case starts its project with, and `stage_import_worker` for tests |
 | `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
 | `browser` | `BrowserLease`: a local HTTP server for the web bundle, the socket bridge to the page, console capture, and a pinned Chrome for Testing |
@@ -53,7 +53,10 @@ Package: none. Zone: tooling.
 3. Each case gets its own worker, spawned for the image's target. A case
    whose host is `TestHost::Player` uses a Player image, built once per
    run. Rust cases on the Web target fail with `FailureKind::Capability`.
-4. The case uploads baselines, sends `TestSessionRequest::Start`, relays
+4. The case uploads baselines, sends `TestSessionRequest::Start` (an Editor
+   case on a native worker names the import worker installed beside the
+   running tool, found as `acacia build` finds it; a missing worker fails
+   only those cases), relays
    progress as `TestEvent`s, retains evidence into
    `<artifact root>/<run id>/<index>`, then shuts the worker down.
 5. With a contract catalog, coverage is written to `coverage.json`; the
@@ -81,7 +84,8 @@ Package: none. Zone: tooling.
 
 - `acacia-test` (protocol and types), `acacia-validation` (catalogs),
   `acacia-process-supervisor` (channels, containment, cancellation),
-  `acacia-file-lock`, `acacia-chrome-for-testing`; optional
+  `acacia-file-lock`, `acacia-chrome-for-testing`, `acacia-paths` (the
+  installed tools' layout); optional
   `acacia-build`, `acacia-project`, `acacia-gpu-test-support`.
 - Dependents: `acacia-cli` (`project_test`) and
   `acacia-target-device-runner`.
@@ -89,7 +93,7 @@ Package: none. Zone: tooling.
 ## Features
 
 - `build`: turns on `acacia-build` and `acacia-project`, `project_image`,
-  `TestRunner::new` and `stage_fresh_import_worker`.
+  `TestRunner::new` and `stage_import_worker`.
 - One feature per engine package, generated from
   `crates/acacia-engine-packages/catalog/packages.toml`, each forwarding
   to `acacia-build`; `acacia-rendering` also adds

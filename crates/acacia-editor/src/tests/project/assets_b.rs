@@ -313,7 +313,7 @@ fn descriptor_status_console_broken_errors_naming_path() {
 
 fn open_first_project(project_dir: &Path) -> EditorState {
     let mut state = EditorState::default();
-    open_project_into_state(&mut state, project_dir).unwrap();
+    open_project_into_state(&mut state, project_dir, None).unwrap();
     state
 }
 
@@ -421,7 +421,7 @@ startup_world = "../outside.acacia"
     .unwrap();
     let mut state = EditorState::default();
 
-    let result = open_project_into_state(&mut state, &project_dir);
+    let result = open_project_into_state(&mut state, &project_dir, None);
 
     assert!(matches!(
         result,
@@ -465,7 +465,7 @@ startup_world = "assets/worlds/outside-link.acacia"
     .unwrap();
     let mut state = EditorState::default();
 
-    let result = open_project_into_state(&mut state, &project_dir);
+    let result = open_project_into_state(&mut state, &project_dir, None);
 
     assert!(matches!(
         result,

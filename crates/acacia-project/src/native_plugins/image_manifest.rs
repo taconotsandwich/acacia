@@ -1,9 +1,6 @@
 use std::path::Path;
 
-use super::{
-    ResolvedNativePlugin,
-    play_image::{IMPORT_WORKER_NAME, ScriptImageMode},
-};
+use super::{ResolvedNativePlugin, play_image::ScriptImageMode};
 
 pub(super) fn render(
     project_root: &Path,
@@ -59,51 +56,6 @@ pub(super) fn render(
         ])),
     );
     let mut main = String::new();
-    if tests && mode == ScriptImageMode::Play {
-        dependencies.insert(
-            "acacia-import".into(),
-            toml::Value::Table(toml::Table::from_iter([
-                ("path".into(), crates.join("acacia-import").display().to_string().into()),
-                ("features".into(), toml::Value::Array(vec!["import-worker".into()])),
-            ])),
-        );
-        // The worker's main calls acacia-script-cs before any thread starts.
-        dependencies.insert(
-            "acacia-script-cs".into(),
-            toml::Value::Table(toml::Table::from_iter([
-                (
-                    "path".into(),
-                    crates.join("acacia-script-cs").display().to_string().into(),
-                ),
-                ("features".into(), toml::Value::Array(vec!["dotnet".into()])),
-            ])),
-        );
-        // The worker's main starts process tracing before it serves imports.
-        dependencies.insert(
-            "acacia-process-supervisor".into(),
-            toml::Value::Table(toml::Table::from_iter([
-                (
-                    "path".into(),
-                    crates.join("acacia-process-supervisor").display().to_string().into(),
-                ),
-                ("features".into(), toml::Value::Array(vec!["trace".into()])),
-            ])),
-        );
-        manifest.insert(
-            "bin".into(),
-            toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([
-                ("name".into(), IMPORT_WORKER_NAME.into()),
-                (
-                    "path".into(),
-                    crates
-                        .join("acacia-import/src/bin/acacia-import-worker.rs")
-                        .display()
-                        .to_string()
-                        .into(),
-                ),
-            ]))]),
-        );
-    }
     let audio_backends = project.build.features.audio_backend_cargo_features();
     if mode == ScriptImageMode::Play && !server && !audio_backends.is_empty() {
         // Share the same optional backend features as packaged Players. Cargo

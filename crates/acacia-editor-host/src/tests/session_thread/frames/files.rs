@@ -77,7 +77,7 @@ fn timeline_session(
     let source = root.join("assets/timelines/Shot.acaciadata");
     let written = source.clone();
     let (thread, logs) = live_session_of(move || {
-        let (session, _) = EditorSession::open_project(&root).unwrap();
+        let (session, _) = EditorSession::open_project(&root, None).unwrap();
         let mut session = session.with_launcher(LauncherService::with_recents_path(recents));
         std::fs::create_dir_all(written.parent().unwrap()).unwrap();
         std::fs::write(
@@ -146,7 +146,7 @@ fn an_idle_live_session_shows_player_settings_another_editor_wrote() {
     EditorSession::create_project(&root, None).unwrap();
     let settings = root.join("settings/player/player.acaciadata");
     let (thread, _logs) = live_session_of(move || {
-        let (session, _) = EditorSession::open_project(&root).unwrap();
+        let (session, _) = EditorSession::open_project(&root, None).unwrap();
         session.with_launcher(LauncherService::with_recents_path(recents))
     });
     let handle = thread.handle();

@@ -3,7 +3,7 @@ use std::{env, fs, path::Path};
 use acacia_test::{TestHost, TestLanguage};
 use acacia_test_runner::{TestRunRequest, TestRuntime, TestTarget};
 
-use acacia_test_runner::stage_fresh_import_worker;
+use acacia_test_runner::stage_import_worker;
 
 #[test]
 #[ignore = "builds the production CoreCLR macOS app and opens silent PHASE/CoreAudio output"]
@@ -58,7 +58,7 @@ fn qualify(target: TestTarget, runtime: TestRuntime, duplex: bool) {
             2
         );
     }
-    stage_fresh_import_worker(&directory.project);
+    stage_import_worker();
     let mut request = TestRunRequest::new(&directory.project);
     request.host = Some(TestHost::Player);
     request.runtime = runtime;

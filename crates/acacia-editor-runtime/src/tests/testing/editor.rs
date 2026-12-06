@@ -20,7 +20,7 @@ fn project() -> tempfile::TempDir {
 #[test]
 fn authoring_routes_mutate_undo_and_save_only_the_copied_project() {
     let root = project();
-    let host = EditorTestHost::open(root.path(), "fixture").unwrap();
+    let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();
     let invoke = host.native_callback();
     let nodes = invoke(api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({})).unwrap();
     let id = nodes[0]["node"].as_str().unwrap();
@@ -44,11 +44,11 @@ fn authoring_routes_mutate_undo_and_save_only_the_copied_project() {
     let copied = PathBuf::from(host.session.borrow().project_path());
     assert_ne!(copied, root.path().join("fixture"));
     assert_eq!(
-        EditorSession::open_project(&copied).unwrap().0.snapshot().nodes[0].name,
+        EditorSession::open_project(&copied, None).unwrap().0.snapshot().nodes[0].name,
         "Edited by test"
     );
     assert_eq!(
-        EditorSession::open_project(root.path().join("fixture"))
+        EditorSession::open_project(root.path().join("fixture"), None)
             .unwrap()
             .0
             .snapshot()
@@ -64,7 +64,7 @@ fn authoring_routes_mutate_undo_and_save_only_the_copied_project() {
 #[test]
 fn cached_managed_transport_response_does_not_repeat_the_mutation() {
     let root = project();
-    let host = EditorTestHost::open(root.path(), "fixture").unwrap();
+    let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();
     let initial = host.session.borrow().snapshot().nodes.len();
     let request = serde_json::to_vec(&json!({"api":api::WORLD_WORLD_NODES_CREATE_NODE,
         "arguments":{"options":{"name":"Created once","dimension":"general"}}}))
@@ -94,7 +94,7 @@ fn folder_validation_and_shell_capabilities_fail_explicitly() {
     assert!(validate_fixture(root.path(), "acacia.toml").is_err());
     let outside = tempfile::tempdir().unwrap();
     assert!(validate_fixture(root.path(), outside.path().to_str().unwrap()).is_err());
-    let host = EditorTestHost::open(root.path(), "fixture").unwrap();
+    let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();
     let failure = host.native_callback()(api::BUILD_BUILD_SCRIPTS, json!({})).unwrap_err();
     assert_eq!(failure.kind, FailureKind::Capability);
     assert!(host.session.borrow().jobs().is_empty());
@@ -105,7 +105,7 @@ fn folder_validation_and_shell_capabilities_fail_explicitly() {
 #[test]
 fn authoring_host_installs_typed_component_metadata_for_real_inspector_mutations() {
     let root = project();
-    let host = EditorTestHost::open(root.path(), "fixture").unwrap();
+    let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();
     let invoke = host.native_callback();
     let nodes = invoke(api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({})).unwrap();
     let id = nodes[0]["node"].as_str().unwrap();
@@ -158,6 +158,7 @@ fn missing_authoring_viewport_and_gameplay_capabilities_reject_before_start() {
                 artifact_root: root.path().join("artifacts"),
                 user_root: root.path().join("user"),
                 update_baselines: false,
+                import_worker: None,
             })
             .unwrap();
         let TestSessionResponse::Rejected { failure } = response else {
@@ -172,3 +173,18 @@ fn missing_authoring_viewport_and_gameplay_capabilities_reject_before_start() {
 
 #[path = "editor_lifecycle.rs"]
 mod lifecycle;
+
+#[test]
+fn the_editor_session_starts_the_import_worker_the_host_named() {
+    let root = project();
+    let worker = root.path().join("no-such-dir").join("acacia-import-worker");
+    let error = match EditorTestHost::open(root.path(), "fixture", Some(&worker)) {
+        Ok(_) => panic!("a worker that does not exist cannot start the editor's import service"),
+        Err(error) => error,
+    };
+    assert!(
+        error.message.contains(worker.to_str().unwrap()),
+        "the open must try the host's worker, not a fallback: {}",
+        error.message
+    );
+}

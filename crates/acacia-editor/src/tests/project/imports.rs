@@ -395,7 +395,7 @@ fn move_project_asset_moves_file_and_updates_registry() {
         .any(|asset| asset.path == "assets/custom/enemy.node_asset"));
 
     let mut reopened = EditorState::default();
-    open_project_into_state(&mut reopened, &project_dir).unwrap();
+    open_project_into_state(&mut reopened, &project_dir, None).unwrap();
     assert!(reopened
         .snapshot()
         .assets

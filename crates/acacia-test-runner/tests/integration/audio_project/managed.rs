@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use acacia_test::{TestHost, TestLanguage};
 use acacia_test_runner::{TestRunRequest, TestRuntime};
 
-use acacia_test_runner::stage_fresh_import_worker;
+use acacia_test_runner::stage_import_worker;
 
 #[path = "bank_assets.rs"]
 mod bank_assets;
@@ -52,7 +52,7 @@ fn managed_timeline_audio_renders_through_the_real_binder() {
         .discover(project, Default::default())
         .expect("discover the timeline case beside the audio acceptance cases");
     assert_eq!(discovered.len(), 5, "{discovered:#?}");
-    stage_fresh_import_worker(project);
+    stage_import_worker();
     import_assets(project);
     let mut request = TestRunRequest::new(project);
     request.host = Some(TestHost::App);
@@ -83,7 +83,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
         .discover(project, Default::default())
         .expect("discover audio acceptance cases before importing");
     assert_eq!(discovered.len(), 4, "{discovered:#?}");
-    stage_fresh_import_worker(project);
+    stage_import_worker();
     if host == TestHost::App {
         import_assets(project);
     }

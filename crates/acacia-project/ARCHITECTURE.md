@@ -65,7 +65,9 @@ it with `--emit-script-manifests` and `--emit-editor-declarations`,
 checks both outputs and writes `current.json` last.
 `editor_native::build` then publishes the editor plugins. `acacia-build`
 and `acacia-test-runner` drive `ProjectImageBuild` directly for shipping
-and test builds.
+and test builds. A test image links the project's tests and nothing that
+imports assets, so building it never needs the media codecs; the import
+worker a test session opens a project with is the installed one.
 
 ## Invariants and decisions
 

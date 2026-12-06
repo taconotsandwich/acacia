@@ -89,6 +89,7 @@ impl ProjectTestWorker for PlayerWorker {
                 artifact_root,
                 user_root,
                 update_baselines,
+                ..
             } => {
                 self.ensure_idle()?;
                 let outcome = self.start(&project_root, &id, options, artifact_root, user_root, update_baselines);

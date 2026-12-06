@@ -46,5 +46,6 @@ video-packed-lifecycle:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-video-packaged-contract:
+[metadata("fixtures=import-worker")]
+video-packaged-contract: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting-rs,acacia-video --test integration video_project:: -- --include-ignored --nocapture

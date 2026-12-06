@@ -1,31 +1,7 @@
-use std::collections::BTreeSet;
-
-use super::{IMPORT_WORKER_NAME, ScriptImageMode, render};
+use super::{ScriptImageMode, render};
 use crate::native_plugins::EngineSource;
 
-/// The Cargo package of each `acacia_*` path root that `source` names.
-fn crates_named_in(source: &str) -> BTreeSet<String> {
-    source
-        .match_indices("::")
-        .filter_map(|(end, _)| {
-            let root = source[..end]
-                .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-                .next()?;
-            root.starts_with("acacia_").then(|| root.replace('_', "-"))
-        })
-        .collect()
-}
-
-fn import_worker(bins: &toml::Value) -> &toml::Value {
-    bins.as_array()
-        .unwrap()
-        .iter()
-        .find(|bin| bin["name"].as_str() == Some(IMPORT_WORKER_NAME))
-        .expect("the import worker is a declared bin")
-}
-
-#[test]
-fn a_test_play_image_declares_every_crate_its_import_worker_names() {
+fn test_play_manifest() -> toml::Table {
     let root = EngineSource::editor_root().unwrap();
     let (manifest, _) = render(
         &root,
@@ -37,40 +13,60 @@ fn a_test_play_image_declares_every_crate_its_import_worker_names() {
         &Default::default(),
     )
     .unwrap();
-    let manifest: toml::Table = toml::from_str(&manifest).unwrap();
-    let source = std::fs::read_to_string(import_worker(&manifest["bin"])["path"].as_str().unwrap()).unwrap();
-    let named = crates_named_in(&source);
-    assert!(named.contains("acacia-process-supervisor"), "{named:?}");
+    toml::from_str(&manifest).unwrap()
+}
 
-    // The worker's own package says what it needs: the bin's required
-    // features, and what those features turn on in each crate it names.
-    let import: toml::Table =
-        toml::from_str(&std::fs::read_to_string(root.join("crates/acacia-import/Cargo.toml")).unwrap()).unwrap();
-    let required = import_worker(&import["bin"])["required-features"].as_array().unwrap();
-    for name in named {
-        let declared = manifest["dependencies"]
-            .get(&name)
-            .unwrap_or_else(|| panic!("the import worker names {name}, which the image does not declare"));
-        let declared = declared
-            .get("features")
-            .and_then(toml::Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        let needed: Vec<toml::Value> = if name == "acacia-import" {
-            required.clone()
-        } else {
-            let prefix = format!("{name}/");
-            required
-                .iter()
-                .flat_map(|feature| import["features"][feature.as_str().unwrap()].as_array().unwrap())
-                .filter_map(|entry| entry.as_str()?.strip_prefix(&prefix).map(Into::into))
-                .collect()
-        };
-        for feature in needed {
-            assert!(
-                declared.contains(&feature),
-                "{name} must enable {feature} for the import worker"
-            );
-        }
+#[test]
+fn a_test_play_image_builds_no_import_worker_and_needs_no_media_codecs() {
+    let manifest = test_play_manifest();
+    let dependencies = manifest["dependencies"].as_table().unwrap();
+    for name in ["acacia-import", "acacia-script-cs", "acacia-process-supervisor"] {
+        assert!(
+            !dependencies.contains_key(name),
+            "the test image declares {name}, which only an import worker needs"
+        );
+    }
+    assert!(
+        !manifest.contains_key("bin"),
+        "the test image declares a bin besides the Play image's own: {:?}",
+        manifest.get("bin")
+    );
+}
+
+#[test]
+fn a_test_play_images_resolved_graph_excludes_ffmpeg_bindings() {
+    let root = EngineSource::editor_root().unwrap();
+    let (manifest, _) = render(
+        &root,
+        &root,
+        &[],
+        false,
+        ScriptImageMode::Play,
+        true,
+        &Default::default(),
+    )
+    .unwrap();
+    let probe = tempfile::tempdir().unwrap();
+    std::fs::create_dir(probe.path().join("src")).unwrap();
+    std::fs::write(probe.path().join("src/main.rs"), "fn main() {}\n").unwrap();
+    std::fs::write(probe.path().join("Cargo.toml"), manifest).unwrap();
+    std::fs::copy(root.join("Cargo.lock"), probe.path().join("Cargo.lock")).unwrap();
+    let output = std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args(["tree", "--prefix", "none", "--edges", "normal,build", "--format", "{p}"])
+        .arg("--manifest-path")
+        .arg(probe.path().join("Cargo.toml"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let tree = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        tree.contains("acacia-play-child "),
+        "the probe resolved no Play image: {tree}"
+    );
+    for name in ["ffmpeg-sys-next", "acacia-video"] {
+        assert!(
+            !tree.lines().any(|line| line.starts_with(&format!("{name} "))),
+            "a test Play image resolves {name}, which a machine without FFmpeg cannot build"
+        );
     }
 }

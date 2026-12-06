@@ -263,7 +263,7 @@ fn opening_a_project_imported_only_for_the_client_imports_the_editor_target() {
     let client_service = crate::project::project_import_service_for_project_target(
         &project_dir,
         acacia_import::HostPluginRole::Client,
-        &client_target,
+        &client_target, None,
     )
     .unwrap();
     client_service.import_all().unwrap();
@@ -282,7 +282,7 @@ fn opening_a_project_imported_only_for_the_client_imports_the_editor_target() {
     drop(store);
 
     let mut state = EditorState::default();
-    open_project_into_state(&mut state, &project_dir).unwrap();
+    open_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
     let editor_manifest = store
@@ -316,7 +316,7 @@ fn opening_a_never_imported_project_heals_it_without_reporting_a_missing_target(
     std::fs::write(project_dir.join("assets/note.txt"), b"note").unwrap();
 
     let mut state = EditorState::default();
-    open_project_into_state(&mut state, &project_dir).unwrap();
+    open_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
     assert!(
@@ -393,7 +393,7 @@ fn opening_a_checkout_that_ships_only_the_baseline_imports_it_for_this_machine()
     );
     drop(store);
 
-    let service = project_import_service_for_project(&project_dir).unwrap();
+    let service = project_import_service_for_project(&project_dir, None).unwrap();
     // Taking that manifest as proof of an import is what left the open to die
     // on the first object it read, so the heal has to run on a baseline-loaded
     // store however complete its manifests look.
@@ -443,7 +443,7 @@ fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it
     write_test_registry(&project_dir, &registry);
 
     let mut state = EditorState::default();
-    open_project_into_state(&mut state, &project_dir).unwrap();
+    open_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let console = state.snapshot().console_entries;
     assert!(
@@ -472,7 +472,7 @@ fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it
     // The reason an asset never imports is a property of the project, not of
     // whether this session happened to run an import, so every open says it.
     let mut reopened = EditorState::default();
-    open_project_into_state(&mut reopened, &project_dir).unwrap();
+    open_project_into_state(&mut reopened, &project_dir, None).unwrap();
     assert!(
         reopened
             .snapshot()

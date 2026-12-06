@@ -23,7 +23,6 @@ pub use target::{DEFAULT_BUILD_TIMEOUT, TestBuildRequest, TestImage, TestRuntime
 #[path = "tests/mod.rs"]
 mod tests;
 
-#[cfg(feature = "build")]
 mod import_worker;
 #[cfg(feature = "build")]
-pub use import_worker::stage_fresh_import_worker;
+pub use import_worker::stage_import_worker;

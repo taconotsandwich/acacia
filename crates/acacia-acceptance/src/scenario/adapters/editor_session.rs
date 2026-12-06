@@ -108,7 +108,7 @@ impl EditorSessionAdapter {
         retained_import_worker
             .validate_unchanged()
             .map_err(|error| format!("validate exact editor import worker: {error}"))?;
-        let (session, loaded) = EditorSession::open_project(filesystem_root)
+        let (session, loaded) = EditorSession::open_project(filesystem_root, None)
             .map_err(|error| format!("open scenario editor project: {error}"))?;
         if loaded.project_dir != filesystem_root {
             return Err(format!(
@@ -183,7 +183,7 @@ impl EditorSessionAdapter {
         state.validate_open()?;
         drop(state.session.take());
         state.validate_code()?;
-        let (session, loaded) = EditorSession::open_project(&self.filesystem_root)
+        let (session, loaded) = EditorSession::open_project(&self.filesystem_root, None)
             .map_err(|error| format!("reopen scenario editor project: {error}"))?;
         if loaded.project_dir != self.filesystem_root {
             return Err(format!(

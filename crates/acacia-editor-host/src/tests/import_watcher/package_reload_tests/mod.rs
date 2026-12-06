@@ -52,7 +52,7 @@ fn idle_ticks_read_the_package_manifest_only_once_it_changed() {
     let project = tempfile::tempdir().expect("create project temp dir");
     let root = project.path().join("idle");
     EditorSession::create_project(&root, None).expect("create project");
-    let (mut session, _) = EditorSession::open_project(&root).expect("open project");
+    let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
     // A manifest written within the file clock's resolution is read on every
     // tick until it settles. This one was written a minute ago.
     let manifest_path = root.join("acacia.toml");
@@ -83,7 +83,7 @@ fn a_manifest_that_fails_to_reload_tells_the_session_once() {
     let project = tempfile::tempdir().expect("create project temp dir");
     let root = project.path().join("broken");
     EditorSession::create_project(&root, None).expect("create project");
-    let (mut session, _) = EditorSession::open_project(&root).expect("open project");
+    let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
     let manifest_path = root.join("acacia.toml");
     written_ago(&manifest_path, Duration::from_secs(60));
     let mut watcher = build_import_watcher(&session).expect("watch the project");

@@ -36,7 +36,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `clock` | `ControlledClock` |
 | `offscreen_render`, `imported_assets` | Screenshots outside Play and `ImportedAssetHydrator` |
 | `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `navmesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUiProvider`, `CameraDescriber`, `NavMeshBaker` |
-| `editor_capture`, `testing` | Project test sessions and `EditorCapture` (`project-tests`) |
+| `editor_capture`, `testing` | Project test sessions, which open the project's `EditorSession` with the import worker the start request names, and `EditorCapture` (`project-tests`) |
 | `test_support` | Play helpers for tests in and outside this crate |
 
 ## Key types

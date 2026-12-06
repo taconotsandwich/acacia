@@ -5531,6 +5531,7 @@ dependencies = [
  "acacia-file-lock",
  "acacia-gpu-test-support",
  "acacia-import",
+ "acacia-paths",
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-scripting-build",

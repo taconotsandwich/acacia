@@ -27,8 +27,6 @@ impl ScriptImageMode {
     }
 }
 
-pub(super) const IMPORT_WORKER_NAME: &str = "acacia-import-worker";
-
 #[derive(Debug, thiserror::Error)]
 pub enum PlayImageBuildError {
     #[error(transparent)]
@@ -119,7 +117,6 @@ pub struct ProjectImageBuild {
     target: Option<String>,
     release: bool,
     server: bool,
-    tests: bool,
     audio_asio: bool,
     script_crates: Vec<PathBuf>,
 }
@@ -178,7 +175,6 @@ impl ProjectImageBuild {
             target: target.map(str::to_owned),
             release,
             server,
-            tests,
             audio_asio: project_manifest.build.features.audio_asio,
             script_crates: plugins.iter().map(|plugin| plugin.crate_dir.clone()).collect(),
         })
@@ -204,9 +200,6 @@ impl ProjectImageBuild {
         }
         if self.release {
             command.arg("--release");
-        }
-        if self.tests && self.mode == ScriptImageMode::Play {
-            command.arg("--bin").arg(IMPORT_WORKER_NAME);
         }
         if self.server {
             command.env("ACACIA_SERVER", "1");
@@ -238,27 +231,10 @@ impl ProjectImageBuild {
         acacia_process_supervisor::check_cancellation("publish project Play image", deadline, should_cancel)?;
         capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
         let digest = hash_file(&self.binary).map_err(|error| error.to_string())?;
-        let worker = (self.tests && self.mode == ScriptImageMode::Play).then(|| {
-            self.binary
-                .with_file_name(format!("{IMPORT_WORKER_NAME}{}", std::env::consts::EXE_SUFFIX))
-        });
-        let worker_digest = worker
-            .as_deref()
-            .map(hash_file)
-            .transpose()
-            .map_err(|error| format!("read project test import worker: {error}"))?;
-        let image_key = match &worker_digest {
-            Some(worker_digest) => format!("{digest}-{worker_digest}"),
-            None => digest.to_string(),
-        };
-        let directory = self.root.join("images").join(image_key);
+        let directory = self.root.join("images").join(digest.to_string());
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
         let executable = directory.join(format!("{}{}", self.mode.name(), std::env::consts::EXE_SUFFIX));
         publish_executable(&self.binary, &executable, &digest)?;
-        if let (Some(worker), Some(worker_digest)) = (worker, worker_digest) {
-            let destination = directory.join(format!("{IMPORT_WORKER_NAME}{}", std::env::consts::EXE_SUFFIX));
-            publish_executable(&worker, &destination, &worker_digest)?;
-        }
         let manifest = directory.join("scripts.json");
         let pending_manifest = directory.join("scripts.pending");
         Self::emit_metadata(

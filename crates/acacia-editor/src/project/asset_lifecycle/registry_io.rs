@@ -12,13 +12,14 @@ use super::super::EditorProjectError;
 
 pub(crate) fn project_import_service_for_project(
     project_dir: &Path,
+    import_worker: Option<&Path>,
 ) -> Result<ProjectImportService, EditorProjectError> {
     let target = ImportTarget::default();
     // The editor target and the client host role are not in tension:
     // `HostPluginRole` only decides whether importer plugins are built for a
     // dedicated server, and the editor is not one. Every non-server role loads
     // the same importer set.
-    project_import_service_for_project_target(project_dir, HostPluginRole::Client, &target)
+    project_import_service_for_project_target(project_dir, HostPluginRole::Client, &target, import_worker)
 }
 
 /// What opening a project had to do about the editor's own import target.
@@ -156,12 +157,14 @@ pub(crate) fn project_import_service_for_project_target(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
+    import_worker: Option<&Path>,
 ) -> Result<ProjectImportService, EditorProjectError> {
-    let control = acacia_import::ImportPreparationControl::default();
+    let worker = import_worker.map(Path::to_path_buf);
     #[cfg(any(test, feature = "import-worker-fixtures"))]
+    let worker = worker.or_else(|| Some(fixture_worker_executable()));
     let control = acacia_import::ImportPreparationControl {
-        worker: Some(fixture_worker_executable()),
-        ..control
+        worker,
+        ..acacia_import::ImportPreparationControl::default()
     };
     let service = ProjectImportService::open_with_managed_importers(
         project_dir,

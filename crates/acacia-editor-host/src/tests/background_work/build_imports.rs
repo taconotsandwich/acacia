@@ -114,7 +114,7 @@ impl Fixture {
              [engine.packages]\nenabled = [\"acacia-platform-build\", \"acacia-platform-web\"]\n",
         )
         .unwrap();
-        let (session, _) = EditorSession::open_project(temp.path()).unwrap();
+        let (session, _) = EditorSession::open_project(temp.path(), None).unwrap();
         let session = session.with_launcher(LauncherService::with_recents_path(temp.path().join("recents.toml")));
         let (_sender, receiver) = LogCollector::channel();
         let background = BackgroundWorkCoordinator::new(

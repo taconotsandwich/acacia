@@ -83,7 +83,7 @@ fn reopened(session: EditorSession, temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();
     let selected = session.snapshot().selected_asset_id.clone();
     drop(session);
-    let (mut session, _) = EditorSession::open_project(temp.path().join("sample-project")).unwrap();
+    let (mut session, _) = EditorSession::open_project(temp.path().join("sample-project"), None).unwrap();
     session.graphs_mut().replace_graph_schemas(vec![holder_schema()], None);
     assert!(session.select_asset(&selected).is_success());
     session

@@ -23,7 +23,7 @@ thread_local! {
 }
 
 impl EditorTestHost {
-    pub(super) fn open(root: &Path, fixture: &str) -> Result<Self, TestFailure> {
+    pub(super) fn open(root: &Path, fixture: &str, import_worker: Option<&Path>) -> Result<Self, TestFailure> {
         let source = validate_fixture(root, fixture)?;
         let project = tempfile::Builder::new()
             .prefix("acacia-editor-test-")
@@ -33,7 +33,7 @@ impl EditorTestHost {
             return Err(setup("editor fixture copy must be outside the source project"));
         }
         copy_project(&source, project.path())?;
-        let (session, _) = EditorSession::open_project(project.path()).map_err(setup)?;
+        let (session, _) = EditorSession::open_project(project.path(), import_worker).map_err(setup)?;
         let mut session = session.with_settings_categories(
             acacia_editor_manifest::project_settings_metadata()
                 .into_iter()

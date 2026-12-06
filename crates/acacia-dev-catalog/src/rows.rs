@@ -42,7 +42,10 @@ const INTEGRATION_TARGET_BIN_LANE_PACKAGES: &[&str] = &["acacia-acceptance"];
 
 /// Rows whose tests run a bin that starts another package's bin from beside
 /// itself, by row: they hold that bin's lane as well as their own.
-pub const ROW_BIN_LANES: &[(&str, &str)] = &[("breadth.acacia-cli.editor-sessions", "acacia-play-child-bin")];
+pub const ROW_BIN_LANES: &[(&str, &str)] = &[
+    ("breadth.acacia-cli.editor-sessions", "acacia-play-child-bin"),
+    ("breadth.acacia-target-device-runner", "acacia-cli-bin"),
+];
 
 /// One generated verifier step, which `acacia-dev-catalog` prints as the line
 /// the step runner expands.
