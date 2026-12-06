@@ -39,7 +39,7 @@ Package: `acacia-core`. Zone: runtime.
 | `group_handle`, `plugin`, `error` | `GroupHandle`; `AssetLoaderPlugin` and its systems; `AssetError` |
 | `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, import snapshot mounts in `src/development/project_import.rs` |
 | `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest`; `ContentImage`, `ContentImageBuilder` |
-| `inspection`, `registry` | The `acacia.loader` inspection provider; private maps and queues |
+| `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
 
 ## Key types
 

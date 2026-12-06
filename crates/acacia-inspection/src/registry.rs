@@ -1,7 +1,7 @@
 //! Registration and lookup for domain [`InspectionProvider`]s.
 
 use acacia_app::App;
-use acacia_ecs::World;
+use acacia_ecs::{Resource, World};
 
 use crate::{
     InspectionProvider, InspectionReply, InspectionRequest, InspectionSnapshot, InspectionUnavailable, PlaySessionId,
@@ -11,34 +11,30 @@ use crate::{
 #[derive(Clone, Copy)]
 pub struct InspectionProviderFactory(pub fn() -> Box<dyn InspectionProvider>);
 
-/// Every inspection provider factory linked into the current executable.
-#[cfg(not(target_arch = "wasm32"))]
-#[linkme::distributed_slice]
-pub static LINKED_INSPECTION_PROVIDERS: [InspectionProviderFactory];
+/// The provider factories that the plugins built into a [`World`] registered.
+///
+/// A plugin whose crate serves an inspection domain adds its factory with
+/// [`register_provider`] in `build`; session owners read the set back with
+/// [`InspectionRegistry::from_world`].
+#[derive(Default)]
+pub struct InspectionProviders {
+    factories: Vec<InspectionProviderFactory>,
+}
 
-/// Empty fallback on `wasm32` targets where linker sections are unsupported;
-/// plugins register providers at initialization via [`register_linked_provider`].
-#[cfg(target_arch = "wasm32")]
-pub static LINKED_INSPECTION_PROVIDERS: [InspectionProviderFactory; 0] = [];
+impl Resource for InspectionProviders {}
 
-#[cfg(target_arch = "wasm32")]
-static RUNTIME_INSPECTION_PROVIDERS: std::sync::Mutex<Vec<InspectionProviderFactory>> =
-    std::sync::Mutex::new(Vec::new());
-
-/// Register an [`InspectionProviderFactory`] at runtime for targets without
-/// linker-section distributed slices (such as `wasm32`). Safe to call repeatedly
-/// across plugins or tests; duplicate domains overwrite deterministically when
-/// [`InspectionRegistry::from_linked`] sorts and inserts them.
-pub fn register_linked_provider(factory: InspectionProviderFactory) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        RUNTIME_INSPECTION_PROVIDERS
-            .lock()
-            .unwrap_or_else(|err| err.into_inner())
-            .push(factory);
+/// Register `factory` among the inspection providers of `world`.
+///
+/// Call it from a plugin's `build` on every target. A provider whose domain is
+/// registered twice is served by the factory registered last.
+pub fn register_provider(world: &mut World, factory: InspectionProviderFactory) {
+    if let Some(providers) = world.get_resource_mut::<InspectionProviders>() {
+        providers.factories.push(factory);
+        return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    let _ = factory;
+    world.insert_resource(InspectionProviders {
+        factories: vec![factory],
+    });
 }
 
 /// The set of domain [`InspectionProvider`]s serving a running session.
@@ -61,10 +57,10 @@ impl InspectionRegistry {
         Self::default()
     }
 
-    /// Build a registry populated with every factory in [`LINKED_INSPECTION_PROVIDERS`].
-    pub fn from_linked() -> Self {
+    /// Build a registry holding a provider for every factory registered in `world`.
+    pub fn from_world(world: &World) -> Self {
         let mut registry = Self::new();
-        registry.extend_linked();
+        registry.extend_from_world(world);
         registry
     }
 
@@ -91,22 +87,17 @@ impl InspectionRegistry {
         self.register_boxed((factory.0)());
     }
 
-    /// Instantiate and register every factory in [`LINKED_INSPECTION_PROVIDERS`],
-    /// sorted deterministically by domain name.
-    pub fn extend_linked(&mut self) {
-        let mut linked: Vec<_> = LINKED_INSPECTION_PROVIDERS
-            .iter()
-            .map(|factory| (factory.0)())
-            .collect();
-        #[cfg(target_arch = "wasm32")]
-        {
-            let guard = RUNTIME_INSPECTION_PROVIDERS
-                .lock()
-                .unwrap_or_else(|err| err.into_inner());
-            linked.extend(guard.iter().map(|factory| (factory.0)()));
-        }
-        linked.sort_by(|left, right| left.domain().cmp(right.domain()));
-        for provider in linked {
+    /// Instantiate and register every factory registered in `world`, sorted by
+    /// domain name. Of two factories for one domain, the one registered last
+    /// serves it.
+    pub fn extend_from_world(&mut self, world: &World) {
+        let Some(providers) = world.get_resource::<InspectionProviders>() else {
+            return;
+        };
+        let mut instantiated: Vec<_> = providers.factories.iter().map(|factory| (factory.0)()).collect();
+        drop(providers);
+        instantiated.sort_by(|left, right| left.domain().cmp(right.domain()));
+        for provider in instantiated {
             self.register_boxed(provider);
         }
     }

@@ -12,7 +12,7 @@ use acacia_ecs::World;
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_inspection::{InspectionRegistry, InspectionRequest, InspectionTransport, InspectionUnavailable};
+use acacia_inspection::{InspectionRequest, InspectionTransport, InspectionUnavailable};
 
 fn write_string(bytes: &mut Vec<u8>, value: &str) {
     bytes.extend_from_slice(&(value.len() as u32).to_le_bytes());
@@ -41,24 +41,10 @@ fn leaf_graph() -> BehaviorGraph {
 }
 
 #[test]
-fn the_image_links_its_package_inspection_provider() {
-    let _ = acacia_behavior::inspection::behavior_inspection_provider();
-    let registry = InspectionRegistry::from_linked();
-    let mut world = World::new();
-    let entity = world.spawn();
-    world.assign_id(entity);
-
-    let provider = registry
-        .provider(BEHAVIOR_INSPECTION_DOMAIN)
-        .expect("behavior inspection provider must register into linked providers");
-    assert_eq!(provider.capture(&world, &[]), Ok(Vec::new()));
-}
-
-#[test]
 fn editor_play_consumes_runtime_behavior_provider_through_transport_port() {
     initialize_editor_registry();
-    let _ = acacia_behavior::inspection::behavior_inspection_provider();
-    let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+    let mut backend =
+        RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_behavior::inspection::BehaviorInspectionProvider);
     backend
         .enter(&minimal_world(), Path::new("."))
         .expect("enter play session");

@@ -5,11 +5,11 @@ use super::*;
 use crate::{InspectionRegistry, InspectionRequest, PlaySessionId};
 
 #[test]
-fn linked_registry_discovers_and_drives_profiler_provider() {
-    let registry = InspectionRegistry::from_linked();
-    assert!(registry.domains().contains(&PROFILER_INSPECTION_DOMAIN));
-
+fn profiler_plugin_registers_and_drives_profiler_provider() {
     let mut app = App::new();
+    app.add_plugin(ProfilerInspectionPlugin);
+    let registry = InspectionRegistry::from_world(&app.world);
+    assert!(registry.domains().contains(&PROFILER_INSPECTION_DOMAIN));
     registry.prepare(&mut app);
     let session = PlaySessionId::fresh();
 

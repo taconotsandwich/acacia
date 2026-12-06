@@ -56,7 +56,6 @@ runtime = [
     "acacia-node/authoring",
     "dep:acacia-zone",
     "dep:glam",
-    "dep:linkme",
     "dep:serde",
     "dep:serde_json",
 ]

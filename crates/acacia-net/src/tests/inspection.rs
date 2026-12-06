@@ -17,13 +17,12 @@ fn inspection_preserves_each_session_role() {
 }
 
 #[test]
-fn linked_net_provider_snapshots_session_prediction_and_validation_stats() {
-    let registry = InspectionRegistry::from_linked();
-    assert!(registry.domains().contains(&NET_INSPECTION_DOMAIN));
-
+fn registered_net_provider_snapshots_session_prediction_and_validation_stats() {
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(NetPlugin::new());
+    let registry = InspectionRegistry::from_world(&app.world);
+    assert!(registry.domains().contains(&NET_INSPECTION_DOMAIN));
 
     #[cfg(feature = "prediction")]
     app.add_resource(crate::prediction::PredictionStats {

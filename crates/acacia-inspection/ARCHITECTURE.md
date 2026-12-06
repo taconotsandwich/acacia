@@ -15,15 +15,16 @@ Package: `acacia-core`. Zone: runtime.
   `InspectionReply` result.
 - Owns the `InspectionProvider` contract and the record helpers
   `identity`, `summary_record` and `history_record`.
-- Owns `InspectionRegistry` and the link-time provider slice
-  `LINKED_INSPECTION_PROVIDERS`, with `register_linked_provider` for
-  `wasm32`, which has no linker sections.
+- Owns `InspectionRegistry` and the per-world `InspectionProviders`
+  resource that `register_provider` fills; every target registers the same
+  way.
 - Owns the `InspectionTransport` port and `capture_scoped` and
   `command_scoped`.
 - With `wire` and `remote`: the authenticated TCP and WebSocket protocol,
   `RemoteInspectionServer` and `RemoteInspectionClient`.
 - With `profiler`: `ProfilerInspectionProvider` for the `acacia.profiler`
-  domain.
+  domain, and `ProfilerInspectionPlugin`, which installs the profiler and
+  registers that provider.
 - Owns no domain state and decodes no domain payload: queries, commands
   and record payloads are bytes in each domain's own format.
 
@@ -33,10 +34,10 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `protocol` | Session ids, requests, records, snapshots, refusals |
 | `provider` | `InspectionProvider` and the record helpers |
-| `registry` | `InspectionProviderFactory`, `InspectionRegistry`, the linked slice |
+| `registry` | `InspectionProviderFactory`, `InspectionProviders`, `register_provider`, `InspectionRegistry` |
 | `transport` | `InspectionTransport` and the scoped forwarders |
 | `remote` (`wire`) | `src/remote/wire.rs`: `WireMessage`, framing, `InspectToken`, `RemoteEndpoint`; with `remote`, `src/remote/server.rs`, `src/remote/client.rs` and the socket layer `src/remote/socket_io.rs` |
-| `profiler_provider` (`profiler`) | `ProfilerInspectionProvider` and its query, command and reply types |
+| `profiler_provider` (`profiler`) | `ProfilerInspectionProvider`, `ProfilerInspectionPlugin` and the query, command and reply types |
 
 ## Key types
 
@@ -60,8 +61,11 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Flow
 
-The session owner builds a registry with `InspectionRegistry::from_linked`
-and calls `prepare` on the `App` before the first tick. A caller sends an
+Each package's plugin calls `register_provider` on the app's world in its
+`build`. The session owner builds a registry with
+`InspectionRegistry::from_world` once the plugins are built, or extends one
+with `extend_from_world`, and calls `prepare` on the `App` before the first
+tick. A caller sends an
 `InspectionRequest` through an `InspectionTransport`; the session owner
 answers it on the world thread through the registry, and
 `capture_scoped` rejects a snapshot from another session. Over the
@@ -76,9 +80,9 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 2. A request for another session is answered with `StaleSession`, so an
    answer from before a restart never passes for one from the running
    session. Every failure to answer is an `InspectionUnavailable`.
-3. Registering a domain again replaces its provider; linked providers
-   register sorted by domain, so duplicates resolve the same way on every
-   run.
+3. Registering a domain again replaces its provider; providers read from
+   a world register sorted by domain, a stable sort, so the last
+   registration of a domain wins on every run.
 4. The remote server accepts raw TCP and WebSocket on one port, telling
    them apart by the first bytes. A client must send `ClientHello` with
    `PROTOCOL_VERSION` and the 256-bit token within the handshake timeout;
@@ -90,13 +94,13 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
    `ProviderFailed` instead of growing.
 6. `RemoteInspectConfig::from_env` returns `None` without a listen
    address, so remote inspection is inert unless configured.
-7. No `unsafe` code of its own; `linkme` expands to link sections, so the
-   crate carries no `forbid(unsafe_code)`.
+7. The crate forbids `unsafe` code. Providers live in the world they
+   inspect, so two apps in one process never see each other's domains.
 
 ## Dependencies
 
 - Workspace: `acacia-app`, `acacia-binary`, `acacia-core`, `acacia-ecs`;
-  `acacia-profiler` with `profiler`. External: `linkme`, `serde`,
+  `acacia-profiler` with `profiler`. External: `serde`,
   `thiserror`, `uuid`; `postcard`, `sha2` and `zeroize` with `wire`;
   `tungstenite` with `remote` off `wasm32`; `serde_json` with
   `profiler`.
@@ -117,20 +121,21 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 
 ## Testing
 
-- `src/tests/mod.rs`: protocol round trips and session scoping, linked
-  registry discovery, `prepare`, capture and command through a transport,
-  and the default transport.
+- `src/tests/mod.rs`: protocol round trips and session scoping, registry
+  building from a world, domain order and replacement, `prepare`, capture
+  and command through a transport, and the default transport.
 - `src/tests/remote.rs` (with `remote`): token parsing and verification,
   frame reassembly and limits, TCP and WebSocket round trips, rejected
   tokens and stale sessions, and a stalled peer.
-- `src/tests/profiler_provider.rs` (with `profiler`): the linked profiler
+- `src/tests/profiler_provider.rs` (with `profiler`): the profiler plugin and
   provider end to end.
 - `breadth.acacia-inspection` runs the default features, so the remote
   and profiler tests do not run in that step.
 
 ## Entry points
 
-- `InspectionProvider` implementations, linked through
-  `LINKED_INSPECTION_PROVIDERS` or added with `InspectionRegistry::register`.
-- `InspectionRegistry::from_linked`, `answer_capture`, `answer_command`.
-- `RemoteInspectionServer::bind_linked` and `RemoteInspectionClient`.
+- `InspectionProvider` implementations, registered with `register_provider`
+  or added with `InspectionRegistry::register`.
+- `InspectionRegistry::from_world`, `extend_from_world`, `answer_capture`,
+  `answer_command`.
+- `RemoteInspectionServer::bind_from_world` and `RemoteInspectionClient`.

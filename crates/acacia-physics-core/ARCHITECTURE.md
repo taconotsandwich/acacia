@@ -70,9 +70,9 @@ Package: `acacia-physics`. Zone: runtime.
 5. `validate_base_config` bounds the fixed timestep to 0.00001..0.1 and
    the solver iterations to 1..64; `fixed_update_delta` panics on an
    invalid configuration rather than step with it.
-6. The inspection provider registers through the `linkme` slice of
-   `acacia-inspection`; on wasm32, which has no such slice,
-   `ensure_linked_inspection_registered` registers it at runtime.
+6. The inspection provider registers in the world with
+   `register_provider` the first time `configure_physics_inspection` runs
+   there, so a world serves it once a physics plugin has built.
 7. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
 
@@ -102,5 +102,5 @@ Package: `acacia-physics`. Zone: runtime.
 ## Entry points
 
 - None of its own; the dimension crates install its components and
-  resources. `PhysicsInspectionProvider` is linked into every build that
-  links the crate.
+  resources. `PhysicsInspectionProvider` is registered by the
+  dimension plugins through `configure_physics_inspection`.

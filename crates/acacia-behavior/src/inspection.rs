@@ -4,10 +4,7 @@
 
 use acacia_binary::typed_payload;
 use acacia_ecs::World;
-use acacia_inspection::{
-    GraphRevision, InspectionIdentity, InspectionProvider, InspectionProviderFactory, InspectionRecord,
-    LINKED_INSPECTION_PROVIDERS,
-};
+use acacia_inspection::{GraphRevision, InspectionIdentity, InspectionProvider, InspectionRecord};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -29,11 +26,6 @@ pub struct BehaviorInspectionProvider;
 pub fn behavior_inspection_provider() -> Box<dyn InspectionProvider> {
     Box::new(BehaviorInspectionProvider)
 }
-
-#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-pub(crate) static LINKED_BEHAVIOR_INSPECTION: InspectionProviderFactory =
-    InspectionProviderFactory(behavior_inspection_provider);
 
 impl InspectionProvider for BehaviorInspectionProvider {
     fn domain(&self) -> &str {

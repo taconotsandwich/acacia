@@ -78,8 +78,10 @@ fn spawn_canvas_with_id(app: &mut App, markup: &str, sort_order: i16, window: Wi
 }
 
 #[test]
-fn linked_registry_exposes_ui_domain() {
-    let registry = InspectionRegistry::from_linked();
+fn ui_plugin_registers_the_ui_domain() {
+    let mut app = App::new();
+    app.add_plugin(UiPlugin);
+    let registry = InspectionRegistry::from_world(&app.world);
     assert!(registry.domains().contains(&UI_INSPECTION_DOMAIN));
 }
 

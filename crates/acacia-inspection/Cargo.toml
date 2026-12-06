@@ -18,7 +18,6 @@ acacia-binary = { path = "../acacia-binary", default-features = false, features 
 acacia-core = { path = "../acacia-core", default-features = false, features = ["std"] }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
-linkme.workspace = true
 postcard = { workspace = true, optional = true }
 serde.workspace = true
 sha2 = { workspace = true, optional = true }

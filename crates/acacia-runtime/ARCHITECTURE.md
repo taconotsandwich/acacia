@@ -29,7 +29,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked |
 | `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_settings.rs`, `src/android.rs` | Web entry, boot data fetch, managed bridge; Android asset extraction |
-| `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | `APPLICATION_PLUGINS`; `PlayerPersistence`; `RemoteInspectionPlugin`; `init_logging` |
+| `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | `APPLICATION_PLUGINS`; `PlayerPersistence`; `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
 | `build.rs` | Shader library path, symbol exports per platform, the Android C++ link group |
 
 ## Key types
@@ -108,10 +108,10 @@ pass. `prepare_app_for_execution` then shuts down an app that recorded a
   `run_native`, `android_main`, the web entry.
 - `scripting` (C#), `scripting-rs` (Rust); `native-plugin-dylib` (with
   `hot-reload`) or `native-plugin-embedded`.
-- `application`: `APPLICATION_PLUGINS`, `acacia-console`.
-  `remote-inspection`: `RemoteInspectionPlugin`. `project-tests`:
-  `build_test_app`, `TestAppOptions`. `editor-host`: dependencies'
-  authoring features. `test-fixtures`, `test-support`: off when shipped.
+- `application`: `APPLICATION_PLUGINS`, `acacia-console`. `profiler`:
+  `ProfilerInspectionPlugin`. `remote-inspection`: `RemoteInspectionPlugin`.
+  `project-tests`: `build_test_app`, `TestAppOptions`. `editor-host`:
+  dependencies' authoring features. `test-fixtures`, `test-support`: off.
 - Knobs `acacia-build` selects: `content-lz4` or `content-zstd`, `gamepad`,
   `input-maps`, `parallel`, `physics3d-parallel`, `audio-web-worklet`,
   `wgpu-alternative`, `env-filter`, `tracing-max-*`. `internal-server-*`

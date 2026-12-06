@@ -38,7 +38,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
 | `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
 | `ffi` | The C ABI: session, messaging, ECS-IR bridge, interest, authority, clock, a standalone host |
-| `inspection`, `plugins` | The `acacia.net` inspection provider; `AllPlugins` |
+| `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
 
 ## Key types
 

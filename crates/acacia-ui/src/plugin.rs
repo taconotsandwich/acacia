@@ -81,7 +81,10 @@ impl Plugin for UiPluginWithOverlayTarget {
 }
 
 fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
-    let _ = crate::inspection::UI_INSPECTION_DOMAIN;
+    acacia_inspection::register_provider(
+        &mut app.world,
+        acacia_inspection::InspectionProviderFactory(crate::inspection::ui_inspection_provider),
+    );
     acacia_node::plugin::SceneAssetReferences::register(&mut app.world, crate::scene_assets::collect);
     app.add_resource(UiDocumentStore::new());
     EngineEventQueue::ensure_mut(&mut app.world);

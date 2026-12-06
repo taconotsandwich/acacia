@@ -24,18 +24,13 @@ pub mod runtime;
 #[cfg(feature = "shell")]
 pub mod tools;
 
-/// Registers zone editor host extensions, shell windows/tools, and runtime
-/// inspection providers into `registry`.
+/// Registers zone editor host extensions and shell windows/tools into `registry`.
 pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "host")]
     {
         registry.add(profile::inspector::ASSET_KIND);
         registry.add(profile::inspector::NEW_ASSET);
         registry.add(profile::inspector::INSPECTOR_ACTIONS);
-    }
-    #[cfg(feature = "runtime")]
-    {
-        runtime::register_runtime();
     }
     let _ = registry;
 }

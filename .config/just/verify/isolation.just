@@ -185,11 +185,11 @@ isolation-runtime-wasm-featureless-check:
 isolation-runtime-wasm-window-check:
     cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-window --locked
 
-# runtime wasm32 combined render check
+# runtime wasm32 check with the features a web dev build enables
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-wasm-render-check", "timeout=600", "host=web", "resource=runtime-wasm", "packages=acacia-rendering2d,acacia-rendering3d")]
+[metadata("id=isolation.runtime-wasm-render-check", "timeout=900", "host=web", "resource=runtime-wasm", "packages=acacia-window,acacia-rendering2d,acacia-rendering3d,acacia-ui,acacia-animation2d,acacia-animation3d,acacia-behavior,acacia-physics2d,acacia-physics3d,acacia-audio,acacia-networking")]
 isolation-runtime-wasm-render-check:
-    cargo check -p acacia-runtime --no-default-features --features acacia-rendering2d,acacia-rendering3d --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --locked
+    cargo check -p acacia-runtime --no-default-features --features web,profiler,remote-inspection,acacia-window,acacia-rendering2d,acacia-rendering3d,acacia-ui,acacia-animation2d,acacia-animation3d,acacia-behavior,acacia-physics2d,acacia-physics3d,acacia-audio,acacia-networking --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --locked
 
 # engine no_std aarch64 check
 [private, group("feature-isolation")]

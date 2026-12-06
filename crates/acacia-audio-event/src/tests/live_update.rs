@@ -7,7 +7,9 @@ use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, T
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::parameter::{ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_ecs::World;
-use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
+use acacia_inspection::{
+    InspectionProviderFactory, InspectionRegistry, InspectionRequest, PlaySessionId, register_provider,
+};
 use std::sync::Arc;
 
 use crate::*;
@@ -28,6 +30,7 @@ fn audio_world(
     let mut world = World::new();
     world.insert_resource(audio);
     world.insert_resource(mixer);
+    register_provider(&mut world, InspectionProviderFactory(audio_inspection_provider));
     (world, rx)
 }
 
@@ -71,11 +74,10 @@ fn command_world(
 
 #[test]
 fn audio_inspection_provider_captures_when_paused_and_guards_runtime_and_queue_errors() {
-    let registry = InspectionRegistry::from_linked();
-    assert!(registry.domains().contains(&AUDIO_INSPECTION_DOMAIN));
-
     let session = PlaySessionId::fresh();
     let (mut world, rx) = audio_world(1);
+    let registry = InspectionRegistry::from_world(&world);
+    assert!(registry.domains().contains(&AUDIO_INSPECTION_DOMAIN));
     world.resource_mut::<AudioState>().set_paused(true).unwrap();
     assert!(rx.try_recv().is_ok());
     assert!(rx.is_empty());
@@ -321,9 +323,9 @@ fn capture_edit(operation: &str) -> AudioLiveEdit {
 
 #[test]
 fn live_update_capture_edits_reach_the_host_of_a_game_that_keeps_captures() {
-    let registry = InspectionRegistry::from_linked();
     let session = PlaySessionId::fresh();
     let (mut world, _rx) = audio_world(16);
+    let registry = InspectionRegistry::from_world(&world);
     world.insert_resource(AudioLiveCaptureResource::new(Captures::default()));
     let (runtime, _) = inspect_world(&registry, session, &world);
     for operation in ["start_capture", "stop_capture"] {
@@ -345,9 +347,9 @@ fn live_update_capture_edits_reach_the_host_of_a_game_that_keeps_captures() {
 
 #[test]
 fn live_update_capture_edits_are_refused_where_no_one_keeps_captures() {
-    let registry = InspectionRegistry::from_linked();
     let session = PlaySessionId::fresh();
     let (mut world, _rx) = audio_world(16);
+    let registry = InspectionRegistry::from_world(&world);
     let (runtime, _) = inspect_world(&registry, session, &world);
     for operation in ["start_capture", "stop_capture"] {
         let message = command_world(

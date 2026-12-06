@@ -110,7 +110,7 @@ fn inspection_provider_captures_2d_bodies_colliders_joints_and_step_stats() {
 
     app.update();
 
-    let registry = InspectionRegistry::from_linked();
+    let registry = InspectionRegistry::from_world(&app.world);
     let session = PlaySessionId::fresh();
     let reply = registry
         .answer_capture(

@@ -1,6 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::{ExecutionPlacement, Phase, ScheduleNodeKey};
+use acacia_inspection::{InspectionProviderFactory, register_provider};
 use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
 
@@ -131,7 +132,10 @@ impl Plugin for AnimationRuntimePlugin {
         );
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "AnimationTransformPropagate", "PhysicsSync3D");
-        let _ = std::hint::black_box(&crate::inspection::LINKED_ANIMATOR_INSPECTION);
+        register_provider(
+            &mut app.world,
+            InspectionProviderFactory(crate::inspection::animator_inspection_provider),
+        );
     }
 }
 

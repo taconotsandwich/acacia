@@ -146,5 +146,5 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 
 ## Entry points
 
-- `AudioPlugin`, which the engine adds to an app.
-- The `acacia.audio` inspection provider (`audio_inspection_provider`).
+- `AudioPlugin`, which the engine adds to an app and which registers the
+  `acacia.audio` inspection provider (`audio_inspection_provider`).

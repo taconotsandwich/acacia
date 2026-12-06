@@ -24,11 +24,12 @@ use acacia_inspection::{GraphRevision, InspectionProvider, InspectionRecord};
 use base64::Engine;
 use uuid::Uuid;
 
-use super::provider;
-
-/// The provider this image links for the behavior domain.
+/// The provider `BehaviorPlugin` registers for the behavior domain.
 fn inspector() -> Box<dyn InspectionProvider> {
-    provider(BEHAVIOR_INSPECTION_DOMAIN)
+    crate::initialize_editor_registry();
+    let provider = acacia_behavior::inspection::behavior_inspection_provider();
+    assert_eq!(provider.domain(), BEHAVIOR_INSPECTION_DOMAIN);
+    provider
 }
 
 fn key(key: &str) -> DescriptorKey {

@@ -55,7 +55,7 @@ impl HeadlessUiPlayBackend {
     fn new(hud_asset_id: String) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<BackendJob>();
         let handle = std::thread::spawn(move || {
-            let mut inner = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+            let mut inner = RuntimePlayBackend::new(&[]);
             while let Ok(job) = rx.recv() {
                 job(&mut inner, &hud_asset_id);
             }

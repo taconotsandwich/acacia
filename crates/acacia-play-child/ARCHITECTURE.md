@@ -19,8 +19,9 @@ Package: `acacia-editor`. Zone: tooling.
   (`protocol::handle`) and writes one answer per line (`serve::run`).
 - Ticks a running game at the player's frame rate between host calls
   (`PlayLoop`), holding logs until the next answer that carries them.
-- Links the package editor runtime crates and their inspection providers
-  into the backend through `package_editors`.
+- Links the package editor runtime crates into the backend through
+  `package_editors`, and adds the editor-owned inspection providers
+  (`acacia-zone-editor`) to it.
 
 ## Layout
 

@@ -59,9 +59,9 @@ Package: `acacia-core`. Zone: tooling.
 
 Editor hosts call `register` with their `EditorRegistry`. Under `host`
 it adds the profile asset kind, the "zone_profile" Asset Browser entry
-and the clone action; under `runtime` it registers the inspection
-provider, which off `wasm32` also links itself into
-`LINKED_INSPECTION_PROVIDERS`. The shell windows and tools declare
+and the clone action. Under `runtime` it exports `ZoneInspectionProvider`;
+`acacia-play-child` hands it to the play backend with
+`with_inspection_provider`. The shell windows and tools declare
 themselves into `EDITOR_DECLARATIONS` through the `editor_window` and
 `editor_tool` attributes. An Inspector edit to a profile field arrives
 as a key (`zone.add_override`, `zone.remove_override`, or a

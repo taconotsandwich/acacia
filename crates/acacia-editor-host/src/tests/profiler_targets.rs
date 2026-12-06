@@ -30,8 +30,9 @@ struct InspectedTarget {
 
 impl InspectedTarget {
     fn new(frame: u64) -> Self {
-        let registry = InspectionRegistry::from_linked();
         let mut app = App::new();
+        app.add_plugin(acacia_inspection::ProfilerInspectionPlugin);
+        let registry = InspectionRegistry::from_world(&app.world);
         registry.prepare(&mut app);
         app.world.resource_mut::<ProfilerStateRes>().0.push(ProfilerFrame {
             frame_number: frame,

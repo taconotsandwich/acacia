@@ -112,8 +112,8 @@ Package: `acacia-behavior`. Zone: runtime.
   compiler); a tooling feature, so `edge-feature-purity` keeps it out of
   game builds. Turned on by `acacia-graph-import`, `acacia-graph-editor`
   and `acacia-acceptance`.
-- `inspection`: the `inspection` module and its provider, linked into
-  `LINKED_INSPECTION_PROVIDERS`. Turned on by the `editor-host` feature of
+- `inspection`: the `inspection` module and its provider, which
+  `BehaviorPlugin` registers. Turned on by the `editor-host` feature of
   `acacia-runtime`, by `acacia-behavior-editor`, `acacia-graph-editor`
   and `acacia-acceptance`.
 

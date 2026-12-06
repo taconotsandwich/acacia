@@ -1,7 +1,7 @@
 //! Live runtime `InspectionProvider` for `acacia.zone` snapshots and queries.
 
 use acacia_ecs::World;
-use acacia_inspection::{InspectionProvider, InspectionProviderFactory, InspectionRecord, identity};
+use acacia_inspection::{InspectionProvider, InspectionRecord, identity};
 
 use crate::debugger::report::{
     ZONE_INSPECTION_DOMAIN, ZoneDebugQueryRequest, ZoneDebugSourceKind, build_zone_debug_report,
@@ -24,14 +24,4 @@ impl InspectionProvider for ZoneInspectionProvider {
             payload,
         }])
     }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[linkme::distributed_slice(acacia_inspection::LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = linkme)]
-static LINKED_ZONE_INSPECTION_PROVIDER: InspectionProviderFactory =
-    InspectionProviderFactory(|| Box::new(ZoneInspectionProvider));
-
-pub(crate) fn register_runtime() {
-    acacia_inspection::register_linked_provider(InspectionProviderFactory(|| Box::new(ZoneInspectionProvider)));
 }

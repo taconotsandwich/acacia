@@ -58,14 +58,14 @@ fn a_world_without_brains_has_nothing_to_report() {
 }
 
 #[test]
-fn linked_provider_captures_typed_records_and_executes_force_condition_commands() {
-    let registry = InspectionRegistry::from_linked();
-    let provider = registry
-        .provider(BEHAVIOR_INSPECTION_DOMAIN)
-        .expect("behavior inspection provider must register into linked providers");
-
+fn registered_provider_captures_typed_records_and_executes_force_condition_commands() {
     let mut app = App::new();
     app.add_plugin(BehaviorPlugin);
+    let registry = InspectionRegistry::from_world(&app.world);
+    let provider = registry
+        .provider(BEHAVIOR_INSPECTION_DOMAIN)
+        .expect("BehaviorPlugin must register the behavior inspection provider");
+
     let graph_id = 0x1122_3344_5566_7788_99aa_bbcc_ddee_ff00_u128;
     let revision = 42_u64;
     let node_id = 0xaaaa_bbbb_cccc_dddd_eeee_ffff_0000_1111_u128;

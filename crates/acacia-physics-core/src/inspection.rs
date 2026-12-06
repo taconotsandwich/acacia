@@ -5,9 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_binary::typed_payload;
 use acacia_ecs::{Resource, World};
-use acacia_inspection::{InspectionProvider, InspectionRecord, identity};
-#[cfg(not(target_arch = "wasm32"))]
-use acacia_inspection::{InspectionProviderFactory, LINKED_INSPECTION_PROVIDERS};
+use acacia_inspection::{InspectionProvider, InspectionProviderFactory, InspectionRecord, identity, register_provider};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -224,17 +222,10 @@ pub fn physics_inspection_provider() -> Box<dyn InspectionProvider> {
     Box::new(PhysicsInspectionProvider)
 }
 
-/// Registers [`PhysicsInspectionProvider`] on targets without `linkme` distributed slices.
-pub fn ensure_linked_inspection_registered() {
-    #[cfg(target_arch = "wasm32")]
-    acacia_inspection::register_linked_provider(acacia_inspection::InspectionProviderFactory(
-        physics_inspection_provider,
-    ));
-}
-
 /// Ensures [`PhysicsInspectionState`] exists in `world` and invokes `configure` on it.
+///
+/// The first call on a world also registers [`PhysicsInspectionProvider`] there.
 pub fn configure_physics_inspection(world: &mut World, configure: impl FnOnce(&mut PhysicsInspectionState)) {
-    ensure_linked_inspection_registered();
     if let Some(state) = world.get_resource_mut::<PhysicsInspectionState>() {
         configure(state);
         return;
@@ -242,12 +233,8 @@ pub fn configure_physics_inspection(world: &mut World, configure: impl FnOnce(&m
     let mut state = PhysicsInspectionState::default();
     configure(&mut state);
     world.insert_resource(state);
+    register_provider(world, InspectionProviderFactory(physics_inspection_provider));
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-static LINKED_PHYSICS_INSPECTION: InspectionProviderFactory = InspectionProviderFactory(physics_inspection_provider);
 
 impl InspectionProvider for PhysicsInspectionProvider {
     fn domain(&self) -> &str {

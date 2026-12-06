@@ -73,9 +73,10 @@ impl ProfilerWorkload {
             domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
             query: Vec::new(),
         };
+        let registry = InspectionRegistry::from_world(&app.world);
         Self {
             app,
-            registry: InspectionRegistry::from_linked(),
+            registry,
             session,
             request,
             frame: 0,

@@ -12,10 +12,7 @@ use acacia_core::playback::{
 };
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::{IncludeInactive, Phase, ScheduleNodeKey, World};
-use acacia_inspection::{
-    InspectionProvider, InspectionProviderFactory, InspectionRecord, LINKED_INSPECTION_PROVIDERS, history_record,
-    identity,
-};
+use acacia_inspection::{InspectionProvider, InspectionRecord, history_record, identity};
 use uuid::Uuid;
 
 use crate::animator::Animator2D;
@@ -34,11 +31,6 @@ pub struct SpriteInspectionProvider;
 pub fn sprite_inspection_provider() -> Box<dyn InspectionProvider> {
     Box::new(SpriteInspectionProvider)
 }
-
-#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-pub(crate) static LINKED_SPRITE_INSPECTION: InspectionProviderFactory =
-    InspectionProviderFactory(sprite_inspection_provider);
 
 impl InspectionProvider for SpriteInspectionProvider {
     fn domain(&self) -> &str {

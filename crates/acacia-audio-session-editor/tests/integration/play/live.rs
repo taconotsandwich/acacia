@@ -148,22 +148,25 @@ fn each_play_is_a_new_session_and_refuses_stale_session_or_runtime() {
 }
 
 #[test]
-fn a_project_without_the_audio_package_serves_no_audio_records() {
+fn a_project_without_the_audio_package_serves_no_audio_domain() {
     let project = tempfile::tempdir().unwrap();
     write_manifest(project.path(), "");
     crate::initialize_editor_registry();
-    let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+    let mut backend = RuntimePlayBackend::new(&[]);
     let world: NodeFile = toml::from_str(WORLD).unwrap();
     backend.enter(&world, project.path()).unwrap();
     let session = backend.inspection_session().unwrap();
-    let reply = backend
-        .capture(InspectionRequest {
-            session,
+    let reply = backend.capture(InspectionRequest {
+        session,
+        domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+        query: Vec::new(),
+    });
+    assert_eq!(
+        reply,
+        Err(InspectionUnavailable::UnknownDomain {
             domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
-            query: Vec::new(),
         })
-        .unwrap();
-    assert!(reply.records.is_empty());
+    );
     backend.exit().unwrap();
 }
 

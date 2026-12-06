@@ -10,27 +10,14 @@ use acacia_core::playback::{
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_inspection::{InspectionRegistry, InspectionRequest, InspectionTransport};
+use acacia_inspection::{InspectionRequest, InspectionTransport};
 use acacia_loader::Handle;
-
-#[test]
-fn the_image_links_its_package_inspection_provider() {
-    let domains: Vec<String> = InspectionRegistry::from_linked()
-        .domains()
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
-    assert!(
-        domains.iter().any(|domain| domain == SPRITE_PLAYBACK_INSPECTION_DOMAIN),
-        "expected {SPRITE_PLAYBACK_INSPECTION_DOMAIN} in linked providers, got {domains:?}"
-    );
-}
 
 #[test]
 fn editor_play_consumes_runtime_sprite_provider_through_transport_port() {
     initialize_editor_registry();
-    let _ = acacia_animation2d::inspection::sprite_inspection_provider();
-    let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+    let mut backend =
+        RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_animation2d::inspection::SpriteInspectionProvider);
     backend
         .enter(&minimal_world(), Path::new("."))
         .expect("enter play session");

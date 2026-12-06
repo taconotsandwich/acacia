@@ -5,9 +5,7 @@ use std::collections::HashMap;
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Phase, Resource, World};
-use acacia_inspection::{
-    InspectionIdentity, InspectionProvider, InspectionProviderFactory, InspectionRecord, LINKED_INSPECTION_PROVIDERS,
-};
+use acacia_inspection::{InspectionIdentity, InspectionProvider, InspectionRecord};
 use acacia_loader::AssetServer;
 use acacia_ui_input::UiPointerCapture;
 use acacia_ui_mount::{UICanvas, UiDocumentStore};
@@ -38,10 +36,6 @@ pub struct UiInspectionProvider;
 pub fn ui_inspection_provider() -> Box<dyn InspectionProvider> {
     Box::new(UiInspectionProvider)
 }
-
-#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-pub(crate) static LINKED_UI_INSPECTION: InspectionProviderFactory = InspectionProviderFactory(ui_inspection_provider);
 
 fn record_ui_inspection_system(world: &mut World) {
     let mut pressed = HashMap::new();

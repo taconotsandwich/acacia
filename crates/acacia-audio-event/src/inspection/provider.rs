@@ -13,8 +13,6 @@ use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_io::AudioInput;
 use acacia_ecs::{Resource, World};
 use acacia_inspection::{InspectionIdentity, InspectionProvider, InspectionRecord};
-#[cfg(not(target_arch = "wasm32"))]
-use acacia_inspection::{InspectionProviderFactory, LINKED_INSPECTION_PROVIDERS};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -279,19 +277,6 @@ pub struct AudioInspectionProvider;
 /// Constructs a boxed [`AudioInspectionProvider`].
 pub fn audio_inspection_provider() -> Box<dyn InspectionProvider> {
     Box::new(AudioInspectionProvider)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = acacia_inspection::linkme)]
-static LINKED_AUDIO_INSPECTION: InspectionProviderFactory = InspectionProviderFactory(audio_inspection_provider);
-
-/// Registers [`AudioInspectionProvider`] on targets without `linkme` distributed slices.
-pub fn ensure_linked_audio_inspection_registered() {
-    #[cfg(target_arch = "wasm32")]
-    acacia_inspection::register_linked_provider(acacia_inspection::InspectionProviderFactory(
-        audio_inspection_provider,
-    ));
 }
 
 impl InspectionProvider for AudioInspectionProvider {

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use acacia_audio::AudioPlugin;
-use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
+use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
 use super::audio_documents::{AUDIO_WINDOW, Documents};
 use super::transport::inspect_backend;
@@ -30,10 +30,10 @@ impl Game {
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
         let token = InspectToken::from_hex(tok_hex).unwrap();
-        let server = RemoteInspectionServer::bind(
+        let server = RemoteInspectionServer::bind_from_world(
             RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token.clone()),
             PlaySessionId::fresh(),
-            InspectionRegistry::from_linked(),
+            &app.world,
         )
         .unwrap();
         inspect_backend::register_inspect_target(project, server.endpoint(), token, std::time::Duration::from_secs(1));

@@ -43,6 +43,10 @@ pub struct ScriptingPlugin;
 impl acacia_app::plugin::Plugin for ScriptingPlugin {
     fn build(&self, app: &mut acacia_app::App) {
         package_ffi::register();
+        acacia_inspection::register_provider(
+            &mut app.world,
+            acacia_inspection::InspectionProviderFactory(ffi_inspection::ffi_metrics_inspection_provider),
+        );
         acacia_app::plugin::Plugin::build(&acacia_scripting_ffi::ScriptingPlugin, app);
     }
 }

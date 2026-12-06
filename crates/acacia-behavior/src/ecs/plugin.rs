@@ -13,6 +13,9 @@ impl Plugin for BehaviorPlugin {
             world.remove_component::<BehaviorRuntimeSet>(cloned);
         });
         #[cfg(feature = "inspection")]
-        let _ = std::hint::black_box(&crate::inspection::LINKED_BEHAVIOR_INSPECTION);
+        acacia_inspection::register_provider(
+            &mut app.world,
+            acacia_inspection::InspectionProviderFactory(crate::inspection::behavior_inspection_provider),
+        );
     }
 }

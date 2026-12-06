@@ -63,12 +63,15 @@ pub unsafe fn main() -> ExitCode {
     })
 }
 
-/// The editor's live runtime backend, inspectable for every domain linked here.
+/// The editor's live runtime backend, inspectable for the domains the
+/// session's plugins register and the editor-owned ones linked here.
 #[cfg(feature = "play-backend")]
 fn served_backend() -> acacia_editor_runtime::RuntimePlayBackend {
     initialize_editor_registry();
-    acacia_editor_runtime::RuntimePlayBackend::new(crate::package_editors::LINKED_PACKAGES)
-        .with_linked_inspection_providers()
+    let backend = acacia_editor_runtime::RuntimePlayBackend::new(crate::package_editors::LINKED_PACKAGES);
+    #[cfg(feature = "editor-package-acacia-editor")]
+    let backend = backend.with_inspection_provider(acacia_zone_editor::runtime::ZoneInspectionProvider);
+    backend
 }
 
 /// Run a command line against `backend`, and answer with the exit code it

@@ -9,13 +9,12 @@ use uuid::Uuid;
 use crate::{
     GraphRevision, InspectionIdentity, InspectionProvider, InspectionProviderFactory, InspectionRecord,
     InspectionRegistry, InspectionReply, InspectionRequest, InspectionSnapshot, InspectionTransport,
-    InspectionUnavailable, LINKED_INSPECTION_PROVIDERS, PlaySessionId, capture_scoped, command_scoped, history_record,
-    identity,
+    InspectionUnavailable, PlaySessionId, capture_scoped, command_scoped, history_record, identity, register_provider,
 };
 
 const OPAQUE: [u8; 3] = [0xff, b'\n', 0x00];
 const FIXTURE_DOMAIN: &str = "fixture.inspection";
-const LINKED_TEST_DOMAIN: &str = "fixture.linked";
+const REGISTERED_TEST_DOMAIN: &str = "fixture.registered";
 
 #[derive(Default)]
 struct State {
@@ -70,11 +69,11 @@ impl InspectionProvider for FixtureProvider {
     }
 }
 
-struct LinkedFixtureProvider;
+struct RegisteredFixtureProvider;
 
-impl InspectionProvider for LinkedFixtureProvider {
+impl InspectionProvider for RegisteredFixtureProvider {
     fn domain(&self) -> &str {
-        LINKED_TEST_DOMAIN
+        REGISTERED_TEST_DOMAIN
     }
 
     fn capture(&self, _world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
@@ -85,13 +84,33 @@ impl InspectionProvider for LinkedFixtureProvider {
     }
 }
 
-fn build_linked_fixture() -> Box<dyn InspectionProvider> {
-    Box::new(LinkedFixtureProvider)
+fn build_registered_fixture() -> Box<dyn InspectionProvider> {
+    Box::new(RegisteredFixtureProvider)
 }
 
-#[linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
-#[linkme(crate = crate::linkme)]
-static LINKED_FIXTURE_ENTRY: InspectionProviderFactory = InspectionProviderFactory(build_linked_fixture);
+struct ReplacementFixtureProvider;
+
+impl InspectionProvider for ReplacementFixtureProvider {
+    fn domain(&self) -> &str {
+        REGISTERED_TEST_DOMAIN
+    }
+
+    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        Ok(Vec::new())
+    }
+}
+
+struct EarlierDomainProvider;
+
+impl InspectionProvider for EarlierDomainProvider {
+    fn domain(&self) -> &str {
+        "fixture.a"
+    }
+
+    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        Ok(Vec::new())
+    }
+}
 
 struct LocalTransport {
     session: Option<PlaySessionId>,
@@ -186,10 +205,7 @@ fn wire_types_round_trip_through_json_and_scope_sessions() {
 }
 
 #[test]
-fn registry_collects_linked_providers_prepares_and_answers_through_transport() {
-    let linked = InspectionRegistry::from_linked();
-    assert!(linked.domains().contains(&LINKED_TEST_DOMAIN));
-
+fn registry_prepares_and_answers_through_transport() {
     let state = Arc::new(Mutex::new(State::default()));
     let mut registry = InspectionRegistry::new();
     registry.register(FixtureProvider {
@@ -342,13 +358,13 @@ fn factory_registration_populates_the_registry_and_counts_domains() {
     assert_eq!(registry.len(), 0);
     assert!(registry.is_empty());
 
-    registry.register_factory(InspectionProviderFactory(build_linked_fixture));
+    registry.register_factory(InspectionProviderFactory(build_registered_fixture));
     assert_eq!(registry.len(), 1);
     assert!(!registry.is_empty());
-    assert_eq!(registry.domains(), vec![LINKED_TEST_DOMAIN]);
+    assert_eq!(registry.domains(), vec![REGISTERED_TEST_DOMAIN]);
 
     let records = registry
-        .provider(LINKED_TEST_DOMAIN)
+        .provider(REGISTERED_TEST_DOMAIN)
         .expect("the factory provider is registered")
         .capture(&World::new(), &OPAQUE)
         .expect("the factory provider answers captures");
@@ -360,7 +376,58 @@ fn factory_registration_populates_the_registry_and_counts_domains() {
         }]
     );
 
-    registry.register_factory(InspectionProviderFactory(build_linked_fixture));
+    registry.register_factory(InspectionProviderFactory(build_registered_fixture));
     assert_eq!(registry.len(), 1);
-    assert_eq!(registry.domains(), vec![LINKED_TEST_DOMAIN]);
+    assert_eq!(registry.domains(), vec![REGISTERED_TEST_DOMAIN]);
+}
+
+#[test]
+fn a_world_without_registrations_yields_an_empty_registry() {
+    assert!(InspectionRegistry::from_world(&World::new()).is_empty());
+}
+
+#[test]
+fn registered_providers_are_served_sorted_by_domain() {
+    let mut world = World::new();
+    register_provider(&mut world, InspectionProviderFactory(build_registered_fixture));
+    register_provider(
+        &mut world,
+        InspectionProviderFactory(|| Box::new(EarlierDomainProvider)),
+    );
+
+    let registry = InspectionRegistry::from_world(&world);
+
+    assert_eq!(registry.domains(), vec!["fixture.a", REGISTERED_TEST_DOMAIN]);
+}
+
+#[test]
+fn the_provider_registered_last_serves_a_shared_domain() {
+    let mut world = World::new();
+    register_provider(&mut world, InspectionProviderFactory(build_registered_fixture));
+    register_provider(
+        &mut world,
+        InspectionProviderFactory(|| Box::new(ReplacementFixtureProvider)),
+    );
+
+    let registry = InspectionRegistry::from_world(&world);
+
+    assert_eq!(registry.len(), 1);
+    let records = registry
+        .provider(REGISTERED_TEST_DOMAIN)
+        .expect("the domain is served")
+        .capture(&World::new(), &OPAQUE)
+        .expect("the provider answers captures");
+    assert!(records.is_empty());
+}
+
+#[test]
+fn extending_a_registry_from_a_world_keeps_its_other_providers() {
+    let mut world = World::new();
+    register_provider(&mut world, InspectionProviderFactory(build_registered_fixture));
+    let mut registry = InspectionRegistry::new();
+    registry.register(EarlierDomainProvider);
+
+    registry.extend_from_world(&world);
+
+    assert_eq!(registry.domains(), vec!["fixture.a", REGISTERED_TEST_DOMAIN]);
 }

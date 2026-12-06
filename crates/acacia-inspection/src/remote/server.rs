@@ -197,9 +197,13 @@ impl RemoteInspectionServer {
         })
     }
 
-    /// Bind using all inspection providers registered via [`crate::LINKED_INSPECTION_PROVIDERS`].
-    pub fn bind_linked(config: RemoteInspectConfig, session: PlaySessionId) -> Result<Self, RemoteServerError> {
-        Self::bind(config, session, InspectionRegistry::from_linked())
+    /// Bind using every inspection provider registered in `world`.
+    pub fn bind_from_world(
+        config: RemoteInspectConfig,
+        session: PlaySessionId,
+        world: &acacia_ecs::World,
+    ) -> Result<Self, RemoteServerError> {
+        Self::bind(config, session, InspectionRegistry::from_world(world))
     }
 
     pub fn local_addr(&self) -> SocketAddr {

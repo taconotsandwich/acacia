@@ -28,6 +28,7 @@ mod clock;
 #[cfg(feature = "project-tests")]
 pub mod editor_capture;
 mod enter;
+mod host_inspection;
 pub mod imported_assets;
 mod live_world;
 mod logs;
@@ -85,8 +86,9 @@ pub struct RuntimePlayBackend {
     /// GPU, taken when the session presents into that ring; `exit` clears
     /// them.
     frame_slots: Option<SharedFrameSlots>,
-    /// The domains a session can be inspected for.
-    inspection: acacia_inspection::InspectionRegistry,
+    /// The providers the host added for every session. A session's registry
+    /// adds those its own plugins register.
+    host_inspection: Vec<host_inspection::HostProvider>,
 }
 
 impl std::fmt::Debug for RuntimePlayBackend {
@@ -122,19 +124,13 @@ impl RuntimePlayBackend {
             viewport: PlayViewport::default(),
             present: None,
             frame_slots: None,
-            inspection: acacia_inspection::InspectionRegistry::new(),
+            host_inspection: Vec::new(),
         }
     }
 
     /// Let sessions of this backend be inspected for `provider`'s domain.
     pub fn with_inspection_provider(mut self, provider: impl acacia_inspection::InspectionProvider + 'static) -> Self {
-        self.inspection.register(provider);
-        self
-    }
-
-    /// Serve every provider registered by the packages this process links.
-    pub fn with_linked_inspection_providers(mut self) -> Self {
-        self.inspection.extend_linked();
+        self.host_inspection.push(host_inspection::HostProvider::new(provider));
         self
     }
 

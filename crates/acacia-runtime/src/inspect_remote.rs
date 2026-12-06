@@ -35,7 +35,7 @@ mod native {
                 return;
             };
             let session = PlaySessionId::fresh();
-            let server = match RemoteInspectionServer::bind_linked(config, session) {
+            let server = match RemoteInspectionServer::bind_from_world(config, session, &app.world) {
                 Ok(server) => server,
                 Err(err) => {
                     StartupFailure::record(app, format!("remote inspection bind failed: {err}"));
@@ -239,7 +239,7 @@ mod wasm {
             });
         });
 
-        let registry = InspectionRegistry::from_linked();
+        let registry = InspectionRegistry::from_world(&app.world);
         registry.prepare(app);
 
         app.add_resource(WebInspectState {
@@ -266,7 +266,7 @@ mod wasm {
             return;
         }
         let frame = world.get_resource::<Time>().map_or(0, |time| time.frame_count());
-        let registry = InspectionRegistry::from_linked();
+        let registry = InspectionRegistry::from_world(world);
         for msg in messages {
             let reply = match msg {
                 WireMessage::ClientHello {
