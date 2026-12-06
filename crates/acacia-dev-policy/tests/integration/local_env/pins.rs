@@ -116,6 +116,9 @@ fn install_call(host: &str, tool: &str) -> Option<Tool> {
     })
 }
 
+/// Tools that other local builds run and no recipe puts on the path.
+const BUILD_ONLY_TOOLS: [&str; 1] = ["ninja"];
+
 #[test]
 fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
     let defaults = defaults();
@@ -230,14 +233,17 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
         }
         assert_eq!(
             declared,
-            installed.keys().copied().collect(),
+            installed
+                .keys()
+                .copied()
+                .filter(|tool| !BUILD_ONLY_TOOLS.contains(tool))
+                .collect(),
             ".env must expose every tool tools.cmake installs on {host}"
         );
-        for tool in installed
-            .keys()
-            .copied()
-            .filter(|tool| !matches!(*tool, "chrome-for-testing" | "valgrind" | "libclang" | "android-ndk"))
-        {
+        for tool in installed.keys().copied().filter(|tool| {
+            !matches!(*tool, "chrome-for-testing" | "valgrind" | "libclang" | "android-ndk")
+                && !BUILD_ONLY_TOOLS.contains(tool)
+        }) {
             assert!(on_path.contains(tool), ".env PATH must expose {tool} on {host}");
         }
     }

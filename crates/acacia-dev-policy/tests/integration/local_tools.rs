@@ -5,6 +5,7 @@ mod android_ndk;
 mod bootstrap;
 mod libclang;
 mod nasm;
+mod qemu;
 
 use std::{
     collections::BTreeSet,
@@ -44,6 +45,8 @@ impl Fixture {
             "valgrind.cmake",
             "libclang.cmake",
             "nasm.cmake",
+            "ninja.cmake",
+            "qemu.cmake",
             "android-ndk.cmake",
         ] {
             fs::copy(
@@ -103,6 +106,11 @@ impl Fixture {
             );
         }
         fixture.pack("nasm-1.0.0.tar.xz", &nasm::SOURCE, &[]);
+        fixture.pack("qemu-1.0.0.tar.xz", &qemu::SOURCE, &[]);
+        fixture.pack("dtc-1.0.0.tar.xz", &qemu::DTC, &[]);
+        fixture.pack("ninja-linux.zip", &[("ninja", qemu::NINJA)], &[]);
+        fixture.pack("ninja-linux-aarch64.zip", &[("ninja", qemu::NINJA)], &[]);
+        fs::write(fixture.path("mirror/wheel-1.0.0-py3-none-any.whl"), "wheel").unwrap();
         android_ndk::pack(&fixture, "android-ndk-r1-linux.zip", "1.0.0");
         fs::write(fixture.path("mirror/jq-linux-amd64"), "jq").unwrap();
         fs::write(fixture.path("mirror/jq-windows-amd64.exe"), "jq").unwrap();
@@ -125,13 +133,22 @@ impl Fixture {
              mold-linux-x64-sha256 = \"{}\"\n\
              nasm = \"1.0.0\"\n\
              nasm-source-sha256 = \"{}\"\n\
+             ninja = \"1.0.0\"\n\
+             ninja-linux-arm64-sha256 = \"{}\"\n\
+             ninja-linux-x64-sha256 = \"{}\"\n\
              node = \"1.0.0\"\n\
              node-linux-x64-sha256 = \"{}\"\n\
              node-win-x64-sha256 = \"{}\"\n\
              pkgconf = \"1.0.0\"\n\
              pkgconf-source-sha256 = \"{}\"\n\
+             qemu = \"1.0.0\"\n\
+             qemu-source-sha256 = \"{}\"\n\
              valgrind = \"1.0.0\"\n\
-             valgrind-source-sha256 = \"{}\"\n",
+             valgrind-source-sha256 = \"{}\"\n\
+             dtc = \"1.0.0\"\n\
+             dtc-source-sha256 = \"{}\"\n\
+             wheel = \"1.0.0\"\n\
+             wheel-py3-none-any-sha256 = \"{}\"\n",
             sha256("android-ndk-r1-linux.zip"),
             sha256("chrome-linux64.zip"),
             sha256("chrome-win64.zip"),
@@ -141,10 +158,15 @@ impl Fixture {
             sha256("LLVM-1.0.0-Linux-X64.tar.xz"),
             sha256("mold-1.0.0-x86_64-linux.tar.gz"),
             sha256("nasm-1.0.0.tar.xz"),
+            sha256("ninja-linux-aarch64.zip"),
+            sha256("ninja-linux.zip"),
             sha256("node-v1.0.0-linux-x64.tar.gz"),
             sha256("node-v1.0.0-win-x64.zip"),
             sha256("jq-linux-amd64"),
+            sha256("qemu-1.0.0.tar.xz"),
             sha256("valgrind-1.0.0.tar.bz2"),
+            sha256("dtc-1.0.0.tar.xz"),
+            sha256("wheel-1.0.0-py3-none-any.whl"),
         );
         pins += "cmake = \"1.0.0\"\n";
         for tool in ["ffmpeg", "opus", "libvpx", "svt-av1", "libaom"] {
@@ -187,7 +209,12 @@ impl Fixture {
         for (file, contents) in files {
             let path = source.join(file);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
+            fs::write(&path, contents).unwrap();
+            #[cfg(unix)]
+            if contents.starts_with("#!") {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            }
             entries.insert(file.split('/').next().unwrap());
         }
         for (link, target) in links {
@@ -312,6 +339,8 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "jq/1.0.0/jq",
                 "libclang/1.0.0/lib/libclang.so",
                 "nasm/1.0.0/bin/nasm",
+                "ninja/1.0.0/ninja",
+                "qemu/1.0.0/bin/qemu-system-aarch64",
                 "android-ndk/1.0.0/ndk/1.0.0/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
             ] as &[&str],
             "jq 1.0.0\nlinux-amd64\nSHA256=",
@@ -449,6 +478,8 @@ fn source_tool_checks_report_missing_installs_without_writing() {
         ("osx-arm64", "ffmpeg"),
         ("linux-x64", "valgrind"),
         ("linux-x64", "nasm"),
+        ("linux-x64", "ninja"),
+        ("linux-x64", "qemu"),
     ] {
         let output = fixture.run(
             host,
@@ -465,7 +496,7 @@ fn linux_build_inputs_are_noops_on_macos_and_windows_in_both_modes() {
     let fixture = Fixture::new();
     for host in ["osx-arm64", "win-x64"] {
         for check in ["-DACACIA_LOCAL_CHECK_ONLY=OFF", "-DACACIA_LOCAL_CHECK_ONLY=ON"] {
-            for tool in ["valgrind", "libclang", "nasm"] {
+            for tool in ["valgrind", "libclang", "nasm", "ninja", "qemu"] {
                 let output = fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]);
                 assert_success(&output);
                 assert!(
