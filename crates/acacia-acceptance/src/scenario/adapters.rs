@@ -52,7 +52,7 @@ pub(in crate::scenario) use platform_build::environment::{
 #[cfg(test)]
 pub(crate) use platform_build::{
     PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,
-    PLATFORM_WEB_RUST_LLD_ENV,
+    PLATFORM_WEB_C_COMPILER_ENV, PLATFORM_WEB_RUST_LLD_ENV,
 };
 pub use platform_build::{PlatformBuildAdapter, TargetDeviceConfiguration};
 pub use runtime_play::RuntimePlayAdapter;

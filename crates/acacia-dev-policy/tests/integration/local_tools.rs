@@ -4,6 +4,7 @@
 mod android_gradle_plugin;
 mod android_sdk_root;
 mod bootstrap;
+mod clang;
 mod gradle;
 mod libclang;
 mod nasm;
@@ -17,10 +18,12 @@ use std::{
     process::{Command, Output},
 };
 
-/// An LLVM release under its top folder, beside `lib/libclang.so`, a link to
-/// the versioned library. Only the library and its builtin headers install.
-const LLVM_FILES: [&str; 7] = [
-    "bin/clang",
+/// An LLVM release under its top folder, beside `bin/clang` and
+/// `lib/libclang.so`, links to the versioned driver and library. libclang
+/// installs the library and clang the driver, each with the builtin headers.
+const LLVM_FILES: [&str; 8] = [
+    "bin/clang-1",
+    "bin/clang-format",
     "lib/libclang.so.1.0.0",
     "lib/libclang-cpp.so.1",
     "lib/libLLVMCore.a",
@@ -47,6 +50,7 @@ impl Fixture {
             "ffmpeg.cmake",
             "valgrind.cmake",
             "libclang.cmake",
+            "clang.cmake",
             "nasm.cmake",
             "ninja.cmake",
             "qemu.cmake",
@@ -102,14 +106,15 @@ impl Fixture {
         for platform in ["Linux-X64", "Linux-ARM64"] {
             let top = format!("LLVM-1.0.0-{platform}");
             let files = LLVM_FILES.map(|file| format!("{top}/{file}"));
-            let link = format!("{top}/lib/libclang.so");
+            let library = format!("{top}/lib/libclang.so");
+            let driver = format!("{top}/bin/clang");
             fixture.pack(
                 &format!("{top}.tar.xz"),
                 &files
                     .iter()
                     .map(|file| (file.as_str(), file.as_str()))
                     .collect::<Vec<_>>(),
-                &[(link.as_str(), "libclang.so.1.0.0")],
+                &[(library.as_str(), "libclang.so.1.0.0"), (driver.as_str(), "clang-1")],
             );
         }
         fixture.pack("nasm-1.0.0.tar.xz", &nasm::SOURCE, &[]);
@@ -384,6 +389,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "mold/1.0.0/bin/ld.mold",
                 "jq/1.0.0/jq",
                 "libclang/1.0.0/lib/libclang.so",
+                "clang/1.0.0/bin/clang",
                 "nasm/1.0.0/bin/nasm",
                 "ninja/1.0.0/ninja",
                 "qemu/1.0.0/bin/qemu-system-aarch64",
@@ -548,7 +554,7 @@ fn linux_build_inputs_are_noops_on_macos_and_windows_in_both_modes() {
     let fixture = Fixture::new();
     for host in ["osx-arm64", "win-x64"] {
         for check in ["-DACACIA_LOCAL_CHECK_ONLY=OFF", "-DACACIA_LOCAL_CHECK_ONLY=ON"] {
-            for tool in ["valgrind", "libclang", "nasm", "ninja", "qemu"] {
+            for tool in ["valgrind", "libclang", "clang", "nasm", "ninja", "qemu"] {
                 let output = fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]);
                 assert_success(&output);
                 assert!(

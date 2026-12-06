@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.24)
 # beside the main checkout, so every worktree shares one copy:
 #   -DACACIA_LOCAL_TOOLS=<list>   dotnet, chrome-for-testing, node, jq;
 #                               pkgconf and ffmpeg on macOS, valgrind headers,
-#                               libclang, nasm, ninja and qemu on Linux, the
+#                               libclang, clang, nasm, ninja and qemu on Linux, the
 #                               Android SDK root, Temurin's JDK, the Gradle
 #                               home the Android wrapper pins and the Android
 #                               Gradle plugin's Maven repository on Linux x64
@@ -16,8 +16,8 @@ cmake_minimum_required(VERSION 3.24)
 # never replaced.
 
 get_filename_component(ACACIA_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-set(ACACIA_LOCAL_ALL dotnet chrome-for-testing node jq mold pkgconf ffmpeg valgrind libclang nasm ninja qemu android-sdk-root
-    temurin gradle android-gradle-plugin)
+set(ACACIA_LOCAL_ALL dotnet chrome-for-testing node jq mold pkgconf ffmpeg valgrind libclang clang nasm ninja qemu
+    android-sdk-root temurin gradle android-gradle-plugin)
 if(NOT DEFINED ACACIA_LOCAL_TOOLS)
     set(ACACIA_LOCAL_TOOLS ${ACACIA_LOCAL_ALL})
 endif()
@@ -108,6 +108,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/pkgconf.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/ffmpeg.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/valgrind.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/libclang.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/clang.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/nasm.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/ninja.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/qemu.cmake")
@@ -226,6 +227,13 @@ foreach(tool IN LISTS ACACIA_LOCAL_TOOLS)
         endif()
         acacia_local_pin(libclang version)
         acacia_local_libclang("${version}" "${ACACIA_LOCAL_HOST}")
+    elseif(tool STREQUAL "clang")
+        if(NOT os STREQUAL "linux")
+            message(STATUS "Skip clang: Linux only")
+            continue()
+        endif()
+        acacia_local_pin(libclang version)
+        acacia_local_clang("${version}" "${ACACIA_LOCAL_HOST}")
     elseif(tool STREQUAL "nasm")
         if(NOT os STREQUAL "linux")
             message(STATUS "Skip nasm: Linux only")

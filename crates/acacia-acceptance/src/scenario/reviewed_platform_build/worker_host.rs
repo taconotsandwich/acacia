@@ -9,7 +9,7 @@ use super::{PlatformBuildCase, WORKER_ROOT_ENV, wasm_bindgen_host::LOCKED_WASM_B
 use crate::executable_artifact::{ExecutableFileIdentity, ExecutableRole, executable_identity_token};
 use crate::executable_artifact::{HostedExecutableArtifact, RequiredExecutableArtifact};
 #[cfg(test)]
-use crate::scenario::adapters::{PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_WEB_RUST_LLD_ENV};
+use crate::scenario::adapters::{PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_WEB_C_COMPILER_ENV, PLATFORM_WEB_RUST_LLD_ENV};
 
 pub(super) struct PreparedWorkerHost {
     source_test_executable: RequiredExecutableArtifact,
@@ -75,6 +75,7 @@ pub(in crate::scenario) fn observed_toolchain_executable_identity(case: Platform
     match case {
         PlatformBuildCase::WebRelease => {
             let rust_lld = executable_from_environment(PLATFORM_WEB_RUST_LLD_ENV, "Web Rust linker")?;
+            let c_compiler = executable_from_environment(PLATFORM_WEB_C_COMPILER_ENV, "Web C compiler")?;
             let wasm_bindgen =
                 executable_from_environment(ExecutableRole::WasmBindgen.environment_variable(), "wasm-bindgen")?;
             let root = PathBuf::from(
@@ -97,6 +98,7 @@ pub(in crate::scenario) fn observed_toolchain_executable_identity(case: Platform
                 ("rustc", &rustc),
                 ("cargo", &cargo),
                 ("web-rust-lld", &rust_lld),
+                ("web-c-compiler", &c_compiler),
                 ("wasm-bindgen", &wasm_bindgen),
             ])
         }

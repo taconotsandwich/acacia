@@ -13,7 +13,13 @@ use super::{ExecutableArtifactError, ExecutableRole};
 
 // The cap describes a shipped-shaped executable, not a build-tree one, which is
 // why every fixture build that feeds it is built without debuginfo.
-pub(crate) const MAX_EXECUTABLE_BYTES: u64 = 256 * 1024 * 1024;
+pub(crate) const MAX_SHIPPED_EXECUTABLE_BYTES: u64 = 256 * 1024 * 1024;
+
+// A host or toolchain program a lease or probe retains (a compiler driver, a
+// linker, Cargo) ships in its own release's shape, which no build here makes
+// smaller: the pinned LLVM release's clang driver alone is about 270 MiB. Its
+// identity is read under this bound instead, so that read still ends.
+pub(crate) const MAX_TOOLCHAIN_EXECUTABLE_BYTES: u64 = 512 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum PlatformFileIdentity {
@@ -61,6 +67,8 @@ pub(super) struct CapturedExecutable {
     pub(super) file: File,
     pub(super) permissions: fs::Permissions,
     pub(super) metadata: Metadata,
+    /// The bound the executable was read under, which a copy keeps.
+    pub(super) max_byte_length: u64,
 }
 
 #[derive(Debug)]
@@ -96,6 +104,7 @@ pub(super) enum ExecutableCaptureError {
     TooLarge {
         canonical_path: PathBuf,
         byte_length: u64,
+        max_byte_length: u64,
     },
     ChangedDuringRead {
         canonical_path: PathBuf,
@@ -135,11 +144,12 @@ impl ExecutableCaptureError {
             Self::TooLarge {
                 canonical_path,
                 byte_length,
+                max_byte_length,
             } => ExecutableArtifactError::TooLarge {
                 role,
                 canonical_path,
                 byte_length,
-                max_byte_length: MAX_EXECUTABLE_BYTES,
+                max_byte_length,
             },
             Self::ChangedDuringRead { canonical_path } => {
                 ExecutableArtifactError::ChangedDuringRead { role, canonical_path }
@@ -194,10 +204,11 @@ impl fmt::Display for ExecutableCaptureError {
             Self::TooLarge {
                 canonical_path,
                 byte_length,
+                max_byte_length,
             } => write!(
                 formatter,
                 "executable path `{}` is {byte_length} bytes, exceeding the \
-                 {MAX_EXECUTABLE_BYTES}-byte limit",
+                 {max_byte_length}-byte limit",
                 canonical_path.display()
             ),
             Self::ChangedDuringRead { canonical_path } => write!(
@@ -209,7 +220,13 @@ impl fmt::Display for ExecutableCaptureError {
     }
 }
 
-pub(super) fn capture_executable(candidate: PathBuf) -> Result<CapturedExecutable, ExecutableCaptureError> {
+/// Captures the executable at `candidate`, refusing one over `max_byte_length`
+/// bytes: [`MAX_SHIPPED_EXECUTABLE_BYTES`] or
+/// [`MAX_TOOLCHAIN_EXECUTABLE_BYTES`].
+pub(super) fn capture_executable(
+    candidate: PathBuf,
+    max_byte_length: u64,
+) -> Result<CapturedExecutable, ExecutableCaptureError> {
     if !candidate.is_absolute() {
         return Err(ExecutableCaptureError::NotAbsolute { candidate });
     }
@@ -246,20 +263,22 @@ pub(super) fn capture_executable(candidate: PathBuf) -> Result<CapturedExecutabl
     if !permissions_are_executable(&metadata) {
         return Err(ExecutableCaptureError::NotExecutable { canonical_path });
     }
-    if metadata.len() > MAX_EXECUTABLE_BYTES {
+    if metadata.len() > max_byte_length {
         return Err(ExecutableCaptureError::TooLarge {
             canonical_path,
             byte_length: metadata.len(),
+            max_byte_length,
         });
     }
-    let observed_bytes = hash_bounded(&mut file).map_err(|source| ExecutableCaptureError::Read {
+    let observed_bytes = hash_bounded(&mut file, max_byte_length).map_err(|source| ExecutableCaptureError::Read {
         canonical_path: canonical_path.clone(),
         source,
     })?;
-    if observed_bytes.byte_length > MAX_EXECUTABLE_BYTES {
+    if observed_bytes.byte_length > max_byte_length {
         return Err(ExecutableCaptureError::TooLarge {
             canonical_path,
             byte_length: observed_bytes.byte_length,
+            max_byte_length,
         });
     }
     if observed_bytes.byte_length == 0 {
@@ -291,6 +310,7 @@ pub(super) fn capture_executable(candidate: PathBuf) -> Result<CapturedExecutabl
         file,
         permissions: observed.permissions(),
         metadata: observed,
+        max_byte_length,
     })
 }
 
@@ -345,12 +365,12 @@ struct StreamedIdentity {
     byte_length: u64,
 }
 
-fn hash_bounded(file: &mut File) -> io::Result<StreamedIdentity> {
+fn hash_bounded(file: &mut File, max_byte_length: u64) -> io::Result<StreamedIdentity> {
     let mut hasher = Sha256::new();
     let mut byte_length = 0_u64;
     let mut chunk = [0_u8; 64 * 1024];
     loop {
-        let remaining = MAX_EXECUTABLE_BYTES.saturating_sub(byte_length);
+        let remaining = max_byte_length.saturating_sub(byte_length);
         let request = usize::try_from((remaining + 1).min(chunk.len() as u64))
             .expect("bounded executable chunk length fits usize");
         let read = file.read(&mut chunk[..request])?;
@@ -361,7 +381,7 @@ fn hash_bounded(file: &mut File) -> io::Result<StreamedIdentity> {
             .checked_add(read as u64)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "byte length overflow"))?;
         hasher.update(&chunk[..read]);
-        if byte_length > MAX_EXECUTABLE_BYTES {
+        if byte_length > max_byte_length {
             break;
         }
     }

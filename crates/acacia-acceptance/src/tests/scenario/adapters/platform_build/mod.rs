@@ -61,6 +61,12 @@ fn executable(path: &Path) {
     }
 }
 
+/// The C compiler a Web decision's lease retains.
+fn web_clang(root: &Path) -> PathBuf {
+    root.join("clang/bin")
+        .join(if cfg!(windows) { "clang.exe" } else { "clang" })
+}
+
 fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision, PathBuf) {
     let execution_id =
         crate::ScenarioExecutionId::ordinary(crate::GherkinScenarioId::parse("platform-adapter-test-001").unwrap());
@@ -118,13 +124,16 @@ fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision
             } else {
                 "rust-lld"
             });
+            let clang = web_clang(root);
             executable(&rustc);
             executable(&cargo);
             executable(&rust_lld);
+            executable(&clang);
             fs::create_dir_all(root.join("rust/lib/rustlib/wasm32-unknown-unknown/lib")).unwrap();
             let owner = WebToolchainOwner::new(
                 rustc.clone(),
                 cargo.clone(),
+                clang,
                 root.join("rust/lib/rustlib/wasm32-unknown-unknown/lib"),
             )
             .unwrap();
@@ -220,6 +229,13 @@ fn web_adapter_applies_retained_rustc_and_cargo_path_to_child_only() {
     assert_eq!(
         environment.get(OsStr::new("RUSTC")).and_then(|value| value.as_deref()),
         Some(root.join("rust/bin/rustc").as_os_str())
+    );
+    // cc-rs gets the retained clang by path; the controlled PATH stays narrow.
+    assert_eq!(
+        environment
+            .get(OsStr::new(PLATFORM_WEB_C_COMPILER_ENV))
+            .and_then(|value| value.as_deref()),
+        Some(web_clang(root).as_os_str())
     );
     let path = environment.get(OsStr::new("PATH")).and_then(Option::as_ref).unwrap();
     assert_eq!(
@@ -446,6 +462,29 @@ fn web_child_rejects_a_changed_external_linker_after_probe() {
 
     let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("Web Rust linker identity changed"));
+}
+
+#[test]
+fn web_child_rejects_a_changed_c_compiler_after_probe() {
+    let fixture = TestRoot::new("changed-web-c-compiler");
+    let root = fixture.path();
+    let (decision, _) = decision(PlatformTarget::WebWasm32, root);
+    let mut resources = ScenarioAdapterResources::default();
+    let adapter = PlatformBuildAdapter::install(
+        PlatformTarget::WebWasm32,
+        ClockControl::None,
+        &decision,
+        root,
+        &mut resources,
+    )
+    .unwrap();
+    fs::write(web_clang(root), b"changed Web C compiler").unwrap();
+
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
+    assert!(
+        error.starts_with("Web C compiler identity changed after probe"),
+        "{error}"
+    );
 }
 
 #[test]

@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
     ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
-    bounded_file::read_bounded_nofollow_regular_file, executable_artifact::capture::MAX_EXECUTABLE_BYTES,
+    bounded_file::read_bounded_nofollow_regular_file, executable_artifact::capture::MAX_SHIPPED_EXECUTABLE_BYTES,
     scenario::fixed_timestep_seconds,
 };
 
@@ -141,7 +141,7 @@ fn canonical_file(path: PathBuf, label: &str) -> Result<PathBuf, String> {
 
 fn capture_code_artifact(path: PathBuf, label: &str) -> Result<NativeCodeArtifact, String> {
     let path = canonical_file(path, label)?;
-    let bytes = read_bounded_nofollow_regular_file(&path, label, MAX_EXECUTABLE_BYTES, None)
+    let bytes = read_bounded_nofollow_regular_file(&path, label, MAX_SHIPPED_EXECUTABLE_BYTES, None)
         .map_err(|error| error.to_string())?;
     if bytes.is_empty() {
         return Err(format!("{label} {} is empty", path.display()));
