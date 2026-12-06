@@ -226,3 +226,56 @@ fn nativeaot_path_prepends_preserve_the_private_command_path() {
         .expect("PATH remains explicitly configured");
     assert_eq!(std::env::split_paths(configured).collect::<Vec<_>>(), [ndk, private]);
 }
+
+#[cfg(unix)]
+fn fixture_sdk(directory: &Path, script: &str) -> DotnetSdk {
+    let executable = directory.join("dotnet");
+    crate::test_executable::write_executable(&executable, script);
+    DotnetSdk::from_install(
+        directory.to_owned(),
+        executable,
+        "fixture".into(),
+        "linux-x64".into(),
+        directory.to_owned(),
+    )
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_publish_reports_its_exit_code_and_streams_not_a_missing_library() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path().join("Game.csproj");
+    std::fs::write(&project, "<Project />").unwrap();
+    let sdk = fixture_sdk(
+        directory.path(),
+        "#!/bin/sh\necho published-out\necho publish-broke >&2\nexit 4\n",
+    );
+    let builder = NativeAotBuilder::new(&project, directory.path(), "")
+        .output_dir(directory.path().join("out"))
+        .runtime_identifier("linux-x64");
+
+    let Err(NativeAotError::PublishFailed(message)) = builder.publish(&sdk, &project) else {
+        panic!("a failing publish was not reported as PublishFailed");
+    };
+    assert!(message.contains("exit code: Some(4)"), "{message}");
+    assert!(message.contains("published-out"), "{message}");
+    assert!(message.contains("publish-broke"), "{message}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_successful_publish_with_no_library_reports_the_missing_output() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path().join("Game.csproj");
+    std::fs::write(&project, "<Project />").unwrap();
+    let sdk = fixture_sdk(directory.path(), "#!/bin/sh\nexit 0\n");
+    let output = directory.path().join("out");
+    let builder = NativeAotBuilder::new(&project, directory.path(), "")
+        .output_dir(&output)
+        .runtime_identifier("linux-x64");
+
+    let Err(NativeAotError::OutputNotFound(path)) = builder.publish(&sdk, &project) else {
+        panic!("a publish that wrote no library was not reported as OutputNotFound");
+    };
+    assert_eq!(path, output.display().to_string());
+}

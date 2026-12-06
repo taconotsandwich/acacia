@@ -132,8 +132,14 @@ impl NativeAotBuilder {
             return Err(NativeAotError::ProjectNotFound(self.project_path.display().to_string()));
         }
         let project_path = self.resolved_project_path()?;
+        let dotnet = ensure_pinned_dotnet_sdk(&self.control)?;
+        self.publish(&dotnet, &project_path)
+    }
+
+    /// Publish `project_path` with `dotnet`, once its source generator is built.
+    fn publish(&self, dotnet: &DotnetSdk, project_path: &Path) -> Result<PathBuf, NativeAotError> {
         let project_directory = if project_path.is_dir() {
-            project_path.as_path()
+            project_path
         } else {
             project_path.parent().ok_or_else(|| {
                 NativeAotError::ProjectNotFound(format!("project has no owning directory: {}", project_path.display()))
@@ -145,8 +151,7 @@ impl NativeAotBuilder {
             std::env::current_dir()?.join(&self.output_dir)
         };
 
-        let dotnet = ensure_pinned_dotnet_sdk(&self.control)?;
-        ensure_source_generator_dll(&project_path, &dotnet, &self.control, &self.engine_output.plain_root)?;
+        ensure_source_generator_dll(project_path, dotnet, &self.control, &self.engine_output.plain_root)?;
 
         let mut command = dotnet.command_in(project_directory);
         command
@@ -204,7 +209,7 @@ impl NativeAotBuilder {
             )));
         }
 
-        find_native_library(&self.output_dir, &project_path, &self.runtime_identifier)
+        find_native_library(&self.output_dir, project_path, &self.runtime_identifier)
             .ok_or_else(|| NativeAotError::OutputNotFound(self.output_dir.display().to_string()))
     }
 }
