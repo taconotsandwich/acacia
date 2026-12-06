@@ -1,5 +1,5 @@
-//! clang installs from the libclang-pinned LLVM release as its driver and
-//! builtin headers alone, so no other LLVM program lands on the path.
+//! clang installs from the libclang-pinned LLVM release as its C/C++ drivers
+//! and builtin headers alone, so no other LLVM program lands on the path.
 
 use super::*;
 
@@ -13,11 +13,16 @@ fn clang_installs_only_the_driver_and_its_builtin_headers() {
             true => "bin/clang -> clang-1",
             false => "bin/clang",
         };
+        let cxx_link = match cfg!(unix) {
+            true => "bin/clang++ -> clang",
+            false => "bin/clang++",
+        };
         assert_eq!(
             tree(&prefix),
             BTreeSet::from([
                 ".acacia-local".to_owned(),
                 link.to_owned(),
+                cxx_link.to_owned(),
                 "bin/clang-1".to_owned(),
                 "lib/clang/1/include/stddef.h".to_owned(),
             ]),
@@ -28,9 +33,13 @@ fn clang_installs_only_the_driver_and_its_builtin_headers() {
             format!("LLVM-1.0.0-{platform}/bin/clang-1")
         );
         assert_eq!(
+            fs::read_to_string(prefix.join("bin/clang++")).unwrap(),
+            format!("LLVM-1.0.0-{platform}/bin/clang-1")
+        );
+        assert_eq!(
             fs::read_to_string(prefix.join(".acacia-local")).unwrap(),
             format!(
-                "clang 1.0.0\n{host}\nSHA256={}\nentries=bin/clang bin/clang-1 lib/clang/1/include\n",
+                "clang 1.0.0\n{host}\nSHA256={}\nentries=bin/clang bin/clang++ bin/clang-1 lib/clang/1/include\n",
                 fixture.digest("sha256", &format!("LLVM-1.0.0-{platform}.tar.xz"))
             )
         );
@@ -38,8 +47,8 @@ fn clang_installs_only_the_driver_and_its_builtin_headers() {
         let check = ["-DACACIA_LOCAL_TOOLS=clang", "-DACACIA_LOCAL_CHECK_ONLY=ON"];
         assert_success(&fixture.run(host, &check));
 
-        // A receipt alone does not make the driver present: on Unix the link
-        // dangles once the versioned driver is gone.
+        // A receipt alone does not make the drivers present: on Unix the links
+        // dangle once the versioned driver is gone.
         fs::remove_file(prefix.join("bin/clang-1")).unwrap();
         if !cfg!(unix) {
             fs::remove_file(prefix.join("bin/clang")).unwrap();

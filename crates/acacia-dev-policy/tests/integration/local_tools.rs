@@ -108,13 +108,18 @@ impl Fixture {
             let files = LLVM_FILES.map(|file| format!("{top}/{file}"));
             let library = format!("{top}/lib/libclang.so");
             let driver = format!("{top}/bin/clang");
+            let cxx_driver = format!("{top}/bin/clang++");
             fixture.pack(
                 &format!("{top}.tar.xz"),
                 &files
                     .iter()
                     .map(|file| (file.as_str(), file.as_str()))
                     .collect::<Vec<_>>(),
-                &[(library.as_str(), "libclang.so.1.0.0"), (driver.as_str(), "clang-1")],
+                &[
+                    (library.as_str(), "libclang.so.1.0.0"),
+                    (driver.as_str(), "clang-1"),
+                    (cxx_driver.as_str(), "clang"),
+                ],
             );
         }
         fixture.pack("nasm-1.0.0.tar.xz", &nasm::SOURCE, &[]);
@@ -390,6 +395,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "jq/1.0.0/jq",
                 "libclang/1.0.0/lib/libclang.so",
                 "clang/1.0.0/bin/clang",
+                "clang/1.0.0/bin/clang++",
                 "nasm/1.0.0/bin/nasm",
                 "ninja/1.0.0/ninja",
                 "qemu/1.0.0/bin/qemu-system-aarch64",
