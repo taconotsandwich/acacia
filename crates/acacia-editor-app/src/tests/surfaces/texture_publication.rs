@@ -33,7 +33,7 @@ fn replace_preview(generation: u64) {
     assert!(document.set_loading());
     assert!(document.set_loaded(driver::load_document(
         "<html><head><style>html,body { margin:0; width:100%; height:100%; } \
-         img { width:100%; height:100%; }</style></head><body><img id=\"game\"></body></html>"
+         img { display:block; width:100%; height:100%; }</style></head><body><img id=\"game\"></body></html>"
     )));
     let world = &mut renderer.app_mut().world;
     let canvas = world.spawn();
