@@ -249,6 +249,8 @@ impl Spatial {
 
     /// On a project of the audio documents and what `write` adds, imported.
     fn on_project(write: impl FnOnce(&std::path::Path), prepare: impl FnOnce(&mut EditorSession)) -> Self {
+        // Opening the project reads the editors the registry holds.
+        crate::initialize_editor_registry();
         let _managed_editor = managed_editor_dir();
         let project = tempfile::tempdir().unwrap();
         crate::audio_documents::write_documents(project.path());
