@@ -6,14 +6,9 @@
 rustc-wrapper = "sccache"
 jobs = 8
 
-# Linker flags, target defaults. Every Linux executable looks for shared
-# libraries in the lib/ beside its bin/, where a bundle ships FFmpeg; a dev
-# build finds the pinned copy through LD_LIBRARY_PATH (see local-env).
+# Linker flags, target defaults
 [target.x86_64-unknown-linux-gnu]
-rustflags = ["-C", "link-arg=-fuse-ld=mold", "-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib"]
-
-[target.aarch64-unknown-linux-gnu]
-rustflags = ["-C", "link-arg=-Wl,-rpath,$ORIGIN/../lib"]
+rustflags = ["-C", "link-arg=-fuse-ld=mold"]
 
 # Cargo on macOS replaces a bin on every build; its runner execs a copy that
 # another build cannot remove (see the script).

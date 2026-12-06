@@ -58,9 +58,10 @@ function(acacia_local_ffmpeg version platform)
     # The ffmpeg program and libraries carry a run path of their own, relative
     # to where they sit, so the prefix runs from wherever it is and an install
     # that ships the libraries beside the programs needs no rewriting. The
-    # escaped dollars survive configure's own evaluation of the flag as the
-    # doubled dollar that make turns into one, and the quotes keep the shell
-    # that runs the link from expanding it.
+    # escaped dollars survive configure's eval of the flags; library.mak then
+    # expands LDSOFLAGS twice (inside $(eval $(RULES)) and $(call ...)) while
+    # the root Makefile expands LDEXEFLAGS once, so shared libraries need four
+    # dollars in config.mak while executables need two.
     set(ffmpeg_flags "--prefix=${destination}" --enable-shared --disable-static --disable-doc
         --disable-ffplay --disable-autodetect --enable-zlib --enable-libopus --enable-libvpx
         --enable-libsvtav1 --enable-libaom --disable-encoder=libaom_av1
@@ -77,7 +78,7 @@ function(acacia_local_ffmpeg version platform)
             list(APPEND aom_flags -DAOM_TARGET_CPU=generic)
         endif()
     else()
-        list(APPEND ffmpeg_flags --enable-pic "--extra-ldsoflags=-Wl,--enable-new-dtags,-rpath,'\\$\\$ORIGIN'"
+        list(APPEND ffmpeg_flags --enable-pic "--extra-ldsoflags=-Wl,--enable-new-dtags,-rpath,'\\$\\$\\$\\$ORIGIN'"
             "--extra-ldexeflags=-Wl,--enable-new-dtags,-rpath,'\\$\\$ORIGIN/../lib'")
         if(platform STREQUAL "linux-arm64")
             list(APPEND vpx_flags --target=arm64-linux-gcc)

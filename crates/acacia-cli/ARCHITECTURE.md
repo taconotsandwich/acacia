@@ -80,7 +80,9 @@ Package: none. Zone: tooling.
    with a warning.
 6. `build.rs` exports the binary's `acacia_*` symbols on Linux, so
    CoreCLR started in-process by the editor's headless play backend finds
-   its `acacia_ffi` P/Invoke entry points in the main program.
+   its `acacia_ffi` P/Invoke entry points in the main program, and links
+   `$ORIGIN/../lib` as the binary's run path on Linux so a bundle finds
+   its shared libraries beside `bin/`.
 
 ## Dependencies
 
