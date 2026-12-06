@@ -86,7 +86,9 @@ impl DocumentDeck {
                 return Ok(());
             }
             let message = run(window, gui).err().unwrap_or_default();
-            let presentation = gui.presentation()?;
+            let Some(presentation) = gui.presentation()? else {
+                return Ok(());
+            };
             if let Some(status) = presentation.find_element(status_id)? {
                 presentation.set_text(status, &message)?;
             }
@@ -146,7 +148,7 @@ impl DocumentDeck {
         for id in [SAVE, RELOAD, UNDO, REDO, CLOSE] {
             gui.on_action(id, move |window, gui, action| {
                 if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-                    deck(window).chrome(gui, id);
+                    deck(window).chrome(gui, id)?;
                 }
                 Ok(())
             })?;
@@ -157,7 +159,7 @@ impl DocumentDeck {
                 && let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data()
                 && let Ok(UiValueData::Integer(index)) = value.data()
             {
-                deck(window).choose_panel(gui, index);
+                deck(window).choose_panel(gui, index)?;
             }
             Ok(())
         })?;
@@ -167,10 +169,7 @@ impl DocumentDeck {
             .flat_map(|panel| panel.actions.iter().copied())
             .collect();
         for id in actions {
-            gui.on_action(id, move |window, gui, action| {
-                deck(window).panel_action(gui, action);
-                Ok(())
-            })?;
+            gui.on_action(id, move |window, gui, action| deck(window).panel_action(gui, action))?;
         }
         self.subscribe()
     }
@@ -268,38 +267,39 @@ impl DocumentDeck {
         });
         self.pending = true;
         gui.request_repaint()?;
-        self.present(gui);
-        Ok(())
+        self.present(gui)
     }
 
     /// Catch up with the project and the mounted document. Call from
     /// `on_update`: a document loaded since the last update mounts between
     /// callbacks, so only here can the panel first reach it.
-    pub fn update<T: EditorWindow>(&mut self, gui: &EditorGui<T>, window: &WindowHandle) {
+    pub fn update<T: EditorWindow>(&mut self, gui: &EditorGui<T>, window: &WindowHandle) -> Result<(), String> {
         if self.project_changed.replace(false) {
             self.sync();
         }
         if self.pending || self.stale_chrome {
-            self.present(gui);
+            self.present(gui)?;
         }
-        self.poll_panel(gui);
+        self.poll_panel(gui)?;
         if let Ok(mut properties) = window.properties_mut() {
             properties.has_unsaved_changes = self.is_dirty();
         }
+        Ok(())
     }
 
-    fn poll_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>) {
+    fn poll_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
         let news = self.mounted.as_mut().and_then(|mounted| mounted.panel.poll());
         let Some((id, text)) = news else {
-            return;
+            return Ok(());
         };
-        let Some(presentation) = self.presentation(gui) else {
-            return;
+        let Some(presentation) = self.presentation(gui)? else {
+            return Ok(());
         };
         if let Ok(Some(element)) = presentation.find_element(id) {
             let _ = presentation.set_text(element, &text);
         }
         let _ = gui.request_repaint();
+        Ok(())
     }
 
     fn sync(&mut self) {
@@ -314,20 +314,32 @@ impl DocumentDeck {
         }
     }
 
-    /// The presentation of the mounted panel's document, once it is up.
-    fn presentation<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Option<UiPresentation> {
-        let landmark = self.mounted.as_ref()?.registration.landmark;
-        let presentation = gui.presentation().ok()?;
-        presentation.find_element(landmark).ok()??;
-        Some(presentation)
+    /// The presentation of the mounted panel's document, once it is up. A
+    /// window with no canvas yet has none; a failing GUI returns an error.
+    fn presentation<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Result<Option<UiPresentation>, String> {
+        let Some(mounted) = &self.mounted else {
+            return Ok(None);
+        };
+        let Some(presentation) = gui.presentation()? else {
+            return Ok(None);
+        };
+        if presentation
+            .find_element(mounted.registration.landmark)
+            .ok()
+            .flatten()
+            .is_none()
+        {
+            return Ok(None);
+        }
+        Ok(Some(presentation))
     }
 
-    fn present<T: EditorWindow>(&mut self, gui: &EditorGui<T>) {
-        let Some(presentation) = self.presentation(gui) else {
-            return;
+    fn present<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
+        let Some(presentation) = self.presentation(gui)? else {
+            return Ok(());
         };
         let (Some(session), Some(mounted)) = (&mut self.session, &mut self.mounted) else {
-            return;
+            return Ok(());
         };
         if std::mem::take(&mut self.pending) {
             if let Err(message) = list_panels(&presentation, session.data_type(), mounted) {
@@ -344,6 +356,7 @@ impl DocumentDeck {
         self.stale_chrome = false;
         self.show_chrome(&presentation);
         let _ = gui.request_repaint();
+        Ok(())
     }
 
     fn show_chrome(&self, presentation: &UiPresentation) {
@@ -371,13 +384,13 @@ impl DocumentDeck {
         }
     }
 
-    fn chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) {
+    fn chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) -> Result<(), String> {
         if let Err(message) = self.run_chrome(gui, id)
             && let Some(session) = &mut self.session
         {
             session.report(Diagnostic::error(None, message));
         }
-        self.present(gui);
+        self.present(gui)
     }
 
     fn run_chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) -> Result<(), String> {
@@ -411,9 +424,9 @@ impl DocumentDeck {
 
     /// Mount the panel at `index` of the picker, which lists `panels_for` in
     /// order. The picker itself reports a choice only when it changes.
-    fn choose_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>, index: i64) {
+    fn choose_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>, index: i64) -> Result<(), String> {
         let (Some(session), Some(mounted)) = (&self.session, &self.mounted) else {
-            return;
+            return Ok(());
         };
         let panels = panels_for(session.data_type());
         let chosen = usize::try_from(index)
@@ -421,7 +434,7 @@ impl DocumentDeck {
             .and_then(|index| panels.get(index).copied())
             .filter(|chosen| chosen.id != mounted.registration.id);
         let Some(chosen) = chosen else {
-            return;
+            return Ok(());
         };
         if let Err(message) = self.mount(gui, chosen) {
             if let Some(session) = &mut self.session {
@@ -429,8 +442,9 @@ impl DocumentDeck {
             }
             // The panel still up stays the one the picker marks.
             self.pending = true;
-            self.present(gui);
+            self.present(gui)?;
         }
+        Ok(())
     }
 
     fn close<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
@@ -447,23 +461,23 @@ impl DocumentDeck {
         gui.request_repaint()
     }
 
-    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiActionEvent<'_>) {
+    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiActionEvent<'_>) -> Result<(), String> {
         // A document mounts between callbacks, and its controls can answer before
         // the next update: presenting after an action would take back what it set.
         if self.pending {
-            self.present(gui);
+            self.present(gui)?;
         }
-        let Some(presentation) = self.presentation(gui) else {
-            return;
+        let Some(presentation) = self.presentation(gui)? else {
+            return Ok(());
         };
         let (Some(session), Some(mounted)) = (&mut self.session, &mut self.mounted) else {
-            return;
+            return Ok(());
         };
         let handled = action
             .authored_id()
             .is_ok_and(|id| mounted.registration.actions.contains(&id));
         if !handled {
-            return;
+            return Ok(());
         }
         let mut host = PanelHost {
             document: session,
@@ -474,6 +488,7 @@ impl DocumentDeck {
         }
         self.show_chrome(&presentation);
         let _ = gui.request_repaint();
+        Ok(())
     }
 }
 

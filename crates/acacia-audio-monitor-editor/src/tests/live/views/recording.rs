@@ -548,16 +548,35 @@ fn what_is_not_a_recording_says_so() {
 
 #[test]
 fn a_window_that_updates_before_its_canvas_mounts_has_nothing_to_write_and_does_not_fail() {
-    use acacia_editor_rs::{EditorPluginSession, json};
+    use acacia_editor_rs::native::HostRequest;
+    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
+    use std::collections::BTreeSet;
 
-    let session = EditorPluginSession::new(|api, _| Err(format!("unexpected host request {api}")));
+    let project = tempfile::tempdir().unwrap();
+    let linked = LinkedEditorSession::default();
+    let failures = linked
+        .initialize(
+            &BTreeSet::from([env!("CARGO_CRATE_NAME").to_owned()]),
+            Some(project.path()),
+            &json!(null),
+            Box::new(|request| match request {
+                HostRequest::ClaimToken => Ok(json!(1)),
+                HostRequest::Editor { api, .. } if api == "Acacia.Editor.EditorApplication.PlayModeState" => {
+                    Ok(json!("Edit"))
+                }
+                HostRequest::Editor { api, .. } => Err(format!("unexpected host request {api}")),
+                _ => Err("unexpected host request".into()),
+            }),
+        )
+        .unwrap();
+    assert_eq!(failures, json!([]));
+
     let id = "acacia-audio.capture";
-    session.call("windowOpen", &json!(id)).unwrap();
-    session.call("windowVisibility", &json!([id])).unwrap();
-    session.call("windowUpdate", &json!(0)).unwrap();
-    session.call("windowUpdate", &json!(1000)).unwrap();
+    linked.call("windowOpen", &json!(id)).unwrap();
+    linked.call("windowVisibility", &json!([id])).unwrap();
+    linked.call("windowUpdate", &json!(0)).unwrap();
+    linked.call("windowUpdate", &json!(1000)).unwrap();
 
-    let snapshot = session.call("windowSnapshot", &json!(null)).unwrap();
+    let snapshot = linked.call("windowSnapshot", &json!(null)).unwrap();
     assert_eq!(snapshot["failures"], json!([]), "{snapshot}");
-    session.shutdown();
 }

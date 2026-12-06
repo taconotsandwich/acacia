@@ -143,7 +143,8 @@ impl AudioBanksWindow {
     }
 
     fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
-        let Ok(presentation) = gui.presentation() else {
+        // No canvas yet: try again on a later frame.
+        let Some(presentation) = gui.presentation()? else {
             return Ok(());
         };
         // Loading the document takes frames: try again on a later one.
@@ -184,7 +185,7 @@ impl AudioBanksWindow {
         if line == self.live_shown {
             return Ok(());
         }
-        let Ok(presentation) = gui.presentation() else {
+        let Some(presentation) = gui.presentation()? else {
             return Ok(());
         };
         if let Some(element) = presentation.find_element(LIVE)? {

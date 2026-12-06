@@ -149,7 +149,9 @@ pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), String> 
     let Some(lines) = lines else {
         return Ok(());
     };
-    let presentation = gui.presentation()?;
+    let Some(presentation) = gui.presentation()? else {
+        return Ok(());
+    };
     for (id, text) in lines {
         let Some(element) = presentation.find_element(id)? else {
             return Ok(());

@@ -33,7 +33,7 @@ pub(crate) fn paint<T: EditorWindow>(
     painted: &mut Vec<(String, String)>,
 ) -> Result<(), String> {
     // The canvas mounts after the window opens.
-    let Ok(presentation) = gui.presentation() else {
+    let Some(presentation) = gui.presentation()? else {
         return Ok(());
     };
     if lines == *painted {

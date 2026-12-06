@@ -350,7 +350,7 @@ impl EditorWindow for AudioInputWindow {
         let mut now = lines(&status, &self.form, &self.note);
         now.push(("input-record-result", self.inbox.result.clone()));
         if let Some(gui) = &self.gui {
-            self.bindings.show(gui, now);
+            self.bindings.show(gui, now)?;
         }
         Ok(())
     }

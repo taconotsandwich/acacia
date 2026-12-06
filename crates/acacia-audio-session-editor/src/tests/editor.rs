@@ -298,7 +298,9 @@ pub(crate) fn with_panel_gui<R>(task: impl FnOnce(&EditorGui<PanelWindow>) -> R)
 /// Run `task` on a panel host over `document`, presenting on the panel
 /// window. Call it inside [`Editor::inside`], with the panel window open.
 pub(crate) fn with_host<R>(document: &mut DocumentSession, task: impl FnOnce(&mut PanelHost<'_>) -> R) -> R {
-    let presentation = with_panel_gui(EditorGui::presentation).unwrap();
+    let presentation = with_panel_gui(EditorGui::presentation)
+        .unwrap()
+        .expect("the panel window has mounted its canvas");
     task(&mut PanelHost {
         document,
         presentation: &presentation,

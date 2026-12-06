@@ -240,7 +240,7 @@ impl EditorWindow for GameSyncWindow {
                 if let Some(text) = action_text(&action)? {
                     *field(&mut window.form) = text;
                     window.stale = true;
-                    window.show(gui);
+                    window.show(gui)?;
                 }
                 Ok(())
             })?;
@@ -267,7 +267,7 @@ impl EditorWindow for GameSyncWindow {
         if self.stale
             && let Some(gui) = self.gui.clone()
         {
-            self.show(&gui);
+            self.show(&gui)?;
         }
         Ok(())
     }
@@ -292,7 +292,7 @@ fn button(
         }
         window.status = run(window, gui).unwrap_or_else(|message| message);
         window.stale = true;
-        window.show(gui);
+        window.show(gui)?;
         Ok(())
     })
 }
@@ -305,7 +305,9 @@ fn counted(documents: usize) -> String {
 }
 
 fn set_shown(gui: &EditorGui<GameSyncWindow>, id: &str, text: &str) -> Result<(), String> {
-    let presentation = gui.presentation()?;
+    let Some(presentation) = gui.presentation()? else {
+        return Ok(());
+    };
     let element = presentation
         .find_element(id)?
         .ok_or_else(|| format!("The Game Syncs document has no element '{id}'"))?;
@@ -315,17 +317,18 @@ fn set_shown(gui: &EditorGui<GameSyncWindow>, id: &str, text: &str) -> Result<()
 
 impl GameSyncWindow {
     /// Show the lists, once the document is up to take them.
-    fn show(&mut self, gui: &EditorGui<Self>) {
-        let Ok(presentation) = gui.presentation() else {
-            return;
+    fn show(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        let Some(presentation) = gui.presentation()? else {
+            return Ok(());
         };
         if !matches!(presentation.find_element(LIST), Ok(Some(_))) {
-            return;
+            return Ok(());
         }
         self.stale = false;
         if let Err(message) = self.present(gui) {
-            let _ = set_shown(gui, STATUS, &message);
+            set_shown(gui, STATUS, &message)?;
         }
+        Ok(())
     }
 
     fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {

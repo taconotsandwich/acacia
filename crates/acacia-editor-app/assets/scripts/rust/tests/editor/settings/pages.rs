@@ -16,7 +16,7 @@ impl SettingsPage for Acme {
         gui.on_action("acme-apply", |page, gui, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 page.set_value("grid/size", "32")?;
-                let presentation = gui.presentation()?;
+                let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
                 if let Some(size) = presentation.find_element("acme-size")? {
                     presentation.set_text(size, &page.get_value("grid/size")?)?;
                 }

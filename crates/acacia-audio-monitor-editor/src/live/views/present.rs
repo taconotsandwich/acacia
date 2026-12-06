@@ -68,9 +68,9 @@ impl Shown {
 
     /// Bring the bindings up to date. A remounted document holds nothing, so it
     /// gets everything again; before the window's canvas or document mounts
-    /// there is nothing to write.
+    /// there is nothing to write. A failing GUI is an error.
     pub fn write<T: 'static>(&mut self, gui: &EditorGui<T>, values: &[(&'static str, &str)]) -> Result<(), String> {
-        let Ok(ui) = gui.presentation() else {
+        let Some(ui) = gui.presentation()? else {
             return Ok(());
         };
         let Some(document) = ui.document_instance()? else {

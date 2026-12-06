@@ -144,7 +144,9 @@ impl ZoneProfileWindow {
                 ..ZoneProfileWindowModel::default()
             },
         };
-        let presentation = gui.presentation()?;
+        let Some(presentation) = gui.presentation()? else {
+            return Ok(());
+        };
         if let Some(element) = presentation.find_element(SUMMARY_ID)? {
             presentation.set_text(element, &model.summary)?;
         }

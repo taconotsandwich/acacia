@@ -140,7 +140,9 @@ where
                     let _ = editor(window).set_points(edit.previous.clone());
                 })
             });
-            editor(window).present(&gui.presentation()?)?;
+            if let Some(presentation) = gui.presentation()? {
+                editor(window).present(&presentation)?;
+            }
             written
         };
     for index in 0..capacity {

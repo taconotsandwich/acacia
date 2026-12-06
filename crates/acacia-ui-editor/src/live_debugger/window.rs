@@ -125,7 +125,7 @@ impl UiLiveDebuggerWindow {
         let Some(gui) = &self.gui else {
             return Ok(());
         };
-        let Ok(presentation) = gui.presentation() else {
+        let Some(presentation) = gui.presentation()? else {
             return Ok(());
         };
         let selected = self.model.selected_view();

@@ -108,7 +108,7 @@ impl EditorWindow for AudioMixerWindow {
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window);
+            self.deck.update(&gui, window)?;
             output_panel::update(&gui)?;
             console_panel::update(&gui)?;
             rack_panel::update(&gui)?;

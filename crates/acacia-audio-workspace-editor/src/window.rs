@@ -83,8 +83,8 @@ impl EditorWindow for AudioWindow {
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window);
-            self.show_live(&gui);
+            self.deck.update(&gui, window)?;
+            self.show_live(&gui)?;
         }
         Ok(())
     }
@@ -101,14 +101,18 @@ impl EditorWindow for AudioWindow {
 
 impl AudioWindow {
     /// Say how the game's audio stands, while the hub is what the window shows.
-    fn show_live(&self, gui: &EditorGui<Self>) {
-        let (Some(live), Ok(presentation)) = (&self.live, gui.presentation()) else {
-            return;
+    fn show_live(&self, gui: &EditorGui<Self>) -> Result<(), String> {
+        let Some(live) = &self.live else {
+            return Ok(());
+        };
+        let Some(presentation) = gui.presentation()? else {
+            return Ok(());
         };
         live.update();
         if let Ok(Some(line)) = presentation.find_element(HUB_LIVE) {
             let _ = presentation.set_text(line, &live_line(live));
         }
+        Ok(())
     }
 
     fn create_document(

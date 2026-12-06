@@ -82,18 +82,22 @@ impl<T: 'static> EditorGui<T> {
         }));
         Self { owner, state, handlers }
     }
-    pub fn presentation(&self) -> Result<UiPresentation, String> {
+    /// The presentation of the canvas the editor mounted for this GUI, or
+    /// `None` while no canvas is mounted: a window updates before its first
+    /// canvas mounts, and again after a remount clears the old one. `Err` is a
+    /// real failure, such as a GUI whose owner has retired.
+    pub fn presentation(&self) -> Result<Option<UiPresentation>, String> {
         self.owner.check()?;
         let canvas = self.state.canvas.get();
         if canvas == 0 {
-            return Err("The editor UI canvas has not been mounted yet".into());
+            return Ok(None);
         }
-        Ok(UiPresentation {
+        Ok(Some(UiPresentation {
             owner: self.owner.clone(),
             state: self.state.clone(),
             canvas,
             last_error: Rc::new(Cell::new(None)),
-        })
+        }))
     }
     /// Show the UI document at `path`: a project-relative path, or
     /// `package://<package>/<path>` for a document an engine package's editor

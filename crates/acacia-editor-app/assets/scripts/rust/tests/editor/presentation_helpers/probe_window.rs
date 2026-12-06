@@ -44,7 +44,7 @@ impl EditorWindow for PresentationProbe {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
                 return Ok(());
             }
-            let ui = gui.presentation()?;
+            let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
             let note = element(&ui, "probe-note")?;
             let gain = element(&ui, "probe-gain")?;
             let mute = element(&ui, "probe-mute")?;
@@ -92,7 +92,7 @@ impl EditorWindow for PresentationProbe {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
                 return Ok(());
             }
-            let ui = gui.presentation()?;
+            let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
             let note = element(&ui, "probe-note")?;
             let gain = element(&ui, "probe-gain")?;
             ui.clear(note, width())?;
@@ -106,7 +106,7 @@ impl EditorWindow for PresentationProbe {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
                 return Ok(());
             }
-            let ui = gui.presentation()?;
+            let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
             let note = element(&ui, "probe-note")?;
             ui.set(note, width(), &UiPropertyValue::Number(7.0))?;
             ui.replace_collection(ROWS, &[row(1_i64, "kept")])?;
