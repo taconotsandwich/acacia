@@ -38,7 +38,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
 | `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
 | `ffi` | The C ABI: session, messaging, ECS-IR bridge, interest, authority, clock, a standalone host |
-| `inspection`, `plugins` | The `acacia.net` inspection provider; `AllPlugins` |
+| `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
 
 ## Key types
 
@@ -145,7 +145,6 @@ Package: `acacia-networking`. Zone: runtime.
 ## Entry points
 
 - `NetPlugin` or `AllPlugins` and the module plugins on the App, then
-  `NetworkSession` from the World. The plugin registers the `acacia.net`
-  inspection provider.
+  `NetworkSession` from the World.
 - The `acacia_net_*` exports listed in `api/net.toml`, kept linked by
   `retain_managed_exports` and by `bindings/output/ffi_retain.rs`.

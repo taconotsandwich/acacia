@@ -39,7 +39,7 @@ Package: `acacia-core`. Zone: runtime.
 | `group_handle`, `plugin`, `error` | `GroupHandle`; `AssetLoaderPlugin` and its systems; `AssetError` |
 | `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, import snapshot mounts in `src/development/project_import.rs` |
 | `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest`; `ContentImage`, `ContentImageBuilder` |
-| `inspection`, `registry` | The `acacia.loader` inspection provider; private maps and queues |
+| `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
 
 ## Key types
 
@@ -145,7 +145,6 @@ runs `enforce_memory_budget` every 30 frames.
 
 ## Entry points
 
-- `AssetLoaderPlugin`, which also registers the loader inspection provider
-  under `std`; `AssetServer::add_catalog`, `add_provider`,
+- `AssetLoaderPlugin`; `AssetServer::add_catalog`, `add_provider`,
   `register_loader`, `load` and `load_key`.
 - `Handle::get`, `Handle::state`, and `AssetEvent` readers.
