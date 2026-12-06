@@ -1,0 +1,63 @@
+#pragma once
+#include <cstdint>
+
+namespace std {
+template <intmax_t Num, intmax_t Den = 1> struct ratio {
+  static constexpr intmax_t num = Num;
+  static constexpr intmax_t den = Den;
+};
+namespace chrono {
+template <class Rep, class Period = ratio<1>> class duration {
+  Rep count_{};
+
+public:
+  using rep = Rep;
+  using period = Period;
+  constexpr duration() = default;
+  template <class Rep2, class Period2>
+  constexpr duration(const duration<Rep2, Period2> &other)
+      : count_(static_cast<Rep>(other.count()) *
+               (static_cast<Rep>(Period2::num) * Period::den) /
+               (static_cast<Rep>(Period2::den) * Period::num)) {}
+  constexpr Rep count() const { return count_; }
+  constexpr duration operator-(const duration &other) const {
+    duration out;
+    out.count_ = count_ - other.count_;
+    return out;
+  }
+};
+
+using nanoseconds = duration<int64_t, ratio<1, 1000000000>>;
+using microseconds = duration<int64_t, ratio<1, 1000000>>;
+using milliseconds = duration<int64_t, ratio<1, 1000>>;
+using seconds = duration<int64_t, ratio<1, 1>>;
+
+template <class ToDuration, class Rep, class Period>
+constexpr ToDuration duration_cast(const duration<Rep, Period> &d) {
+  return ToDuration(d);
+}
+
+template <class Clock, class Duration = typename Clock::duration>
+class time_point {
+  Duration since_epoch_{};
+
+public:
+  constexpr time_point() = default;
+  constexpr Duration time_since_epoch() const { return since_epoch_; }
+  constexpr bool operator==(const time_point &other) const {
+    return since_epoch_.count() == other.since_epoch_.count();
+  }
+  constexpr Duration operator-(const time_point &other) const {
+    return since_epoch_ - other.since_epoch_;
+  }
+};
+
+struct high_resolution_clock {
+  using duration = nanoseconds;
+  using rep = duration::rep;
+  using period = duration::period;
+  using time_point = chrono::time_point<high_resolution_clock>;
+  static time_point now() noexcept { return time_point(); }
+};
+} // namespace chrono
+} // namespace std

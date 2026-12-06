@@ -1,0 +1,6 @@
+#pragma once
+#include <stdlib.h>
+
+namespace std {
+using ::strtoull;
+} // namespace std

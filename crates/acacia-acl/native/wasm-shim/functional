@@ -1,0 +1,34 @@
+#pragma once
+#include <utility>
+
+namespace std {
+template <class R, class C, class... Args> struct mem_fn_const {
+  R (C::*fn)(Args...) const;
+  R operator()(const C &obj, Args... args) const {
+    return (obj.*fn)(forward<Args>(args)...);
+  }
+  R operator()(const C *obj, Args... args) const {
+    return (obj->*fn)(forward<Args>(args)...);
+  }
+};
+
+template <class R, class C, class... Args> struct mem_fn_mut {
+  R (C::*fn)(Args...);
+  R operator()(C &obj, Args... args) const {
+    return (obj.*fn)(forward<Args>(args)...);
+  }
+  R operator()(C *obj, Args... args) const {
+    return (obj->*fn)(forward<Args>(args)...);
+  }
+};
+
+template <class R, class C, class... Args>
+constexpr mem_fn_const<R, C, Args...> mem_fn(R (C::*fn)(Args...) const) noexcept {
+  return {fn};
+}
+
+template <class R, class C, class... Args>
+constexpr mem_fn_mut<R, C, Args...> mem_fn(R (C::*fn)(Args...)) noexcept {
+  return {fn};
+}
+} // namespace std

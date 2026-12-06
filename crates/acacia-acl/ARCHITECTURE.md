@@ -20,11 +20,13 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `Keyframes`, `Error`, the `extern "C"` declarations, serde as the raw ACL byte string |
+| `src/wasm_shim.rs` | `wasm32-unknown-unknown` allocator backing (`acacia_acl_wasm_alloc`, `acacia_acl_wasm_free`) over `std::alloc` |
 | `src/tests/mod.rs` | Proptests and unit tests; the `authoring` tests compile only with that feature |
 | `native/layout.h` | `acacia_acl::validate`, the byte layout the bridge accepts before ACL reads it; `max_keys` is 1048576 |
 | `native/bridge.cpp` | `acacia_acl_create`, `_destroy`, `_data`, `_size`, `_key`, and with `ACACIA_ACL_AUTHORING`, `acacia_acl_encode` |
+| `native/wasm-shim/` | Freestanding C++17 standard header shims used when compiling for `wasm32-unknown-unknown` |
 | `native/tests.cpp` | Standalone C++ check of the authoring path and out-of-range key reads |
-| `build.rs` | Checks the vendored sources, compiles `native/bridge.cpp` with `cc`, defines `ACACIA_ACL_AUTHORING` under `authoring` |
+| `build.rs` | Checks the vendored sources, compiles `native/bridge.cpp` with `cc` (freestanding without exceptions/RTTI on `wasm32-unknown-unknown`), defines `ACACIA_ACL_AUTHORING` under `authoring` |
 
 ## Key types
 
@@ -54,7 +56,10 @@ data pass the same checks.
    ACL unvalidated.
 2. The native storage is immutable after creation and is freed once, when
    the last `Keyframes` clone drops. The manual `Send` and `Sync` impls rely
-   on that. Every bridge entry catches C++ exceptions.
+   on that. Every bridge entry catches C++ exceptions when exceptions are
+   enabled; `wasm32-unknown-unknown` builds compile freestanding with
+   `-fno-exceptions -fno-rtti` against `native/wasm-shim/` and route
+   allocations through `src/wasm_shim.rs`.
 3. The bridge accepts only ACL's scalar track layout (version 10) and
    `static_assert`s ACL's header sizes, so a different vendored ACL fails to
    compile instead of misreading data.

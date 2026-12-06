@@ -32,6 +32,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         .file("native/bridge.cpp")
         .include(root.join("vendor/acl/includes"))
         .include(root.join("vendor/rtm/includes"));
+    if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32")
+        && env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("unknown")
+    {
+        build
+            .cpp_link_stdlib(None)
+            .flag("-ffreestanding")
+            .flag("-fno-exceptions")
+            .flag("-fno-rtti")
+            .flag("-fvisibility=hidden")
+            .include("native/wasm-shim");
+    }
     if std::env::var_os("CARGO_FEATURE_AUTHORING").is_some() {
         build.define("ACACIA_ACL_AUTHORING", None);
     }

@@ -1,0 +1,32 @@
+#pragma once
+#include <cstddef>
+
+namespace std {
+inline void *memcpy(void *dst, const void *src, size_t n) {
+  return __builtin_memcpy(dst, src, n);
+}
+inline void *memmove(void *dst, const void *src, size_t n) {
+  return __builtin_memmove(dst, src, n);
+}
+inline void *memset(void *dst, int c, size_t n) {
+  return __builtin_memset(dst, c, n);
+}
+inline int memcmp(const void *a, const void *b, size_t n) {
+  return __builtin_memcmp(a, b, n);
+}
+inline size_t strlen(const char *s) {
+  const char *p = s;
+  while (*p)
+    ++p;
+  return static_cast<size_t>(p - s);
+}
+inline int strncmp(const char *a, const char *b, size_t n) {
+  for (size_t i = 0; i < n; ++i) {
+    const unsigned char ca = static_cast<unsigned char>(a[i]);
+    const unsigned char cb = static_cast<unsigned char>(b[i]);
+    if (ca != cb || ca == 0)
+      return ca - cb;
+  }
+  return 0;
+}
+} // namespace std
