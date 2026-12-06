@@ -327,3 +327,19 @@ cases = ["core.criterion"]
     }
     assert_eq!(features("criterion"), ["required"]);
 }
+
+#[test]
+fn a_managed_benchmark_publishes_into_an_output_root_of_its_own() {
+    let root = Path::new("workspace");
+    let first = managed_output_root_argument(root, "audio-mix");
+    let second = managed_output_root_argument(root, "ui-layout");
+
+    assert_eq!(
+        first,
+        format!(
+            "-p:AcaciaDotnetOutputRoot={}",
+            root.join("target/acacia-dev/managed-bench/audio-mix").display()
+        )
+    );
+    assert_ne!(first, second);
+}
