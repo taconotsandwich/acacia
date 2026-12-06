@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{path::Path, process::Command};
 
 use acacia_engine_packages::BundleArtifact;
 use acacia_scripting_build::{EngineBuildSettings, WHOLE_ENGINE, lock_engine_output_root};
@@ -8,17 +8,32 @@ use super::{
     process::run_prepared_status,
 };
 
+/// Starts `dotnet` in a working directory. A bundle build starts the pinned
+/// SDK's; tests start a stand-in.
+pub(super) type DotnetLauncher<'a> = &'a dyn Fn(&Path) -> Result<Command, String>;
+
+/// The pinned .NET SDK's `dotnet`, installed on first use.
+pub(super) fn pinned_dotnet(root: &Path) -> Result<Command, String> {
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
+        .map_err(|error| format!("prepare pinned .NET SDK: {error}"))?;
+    Ok(dotnet.command_in(root))
+}
+
 /// Run `dotnet` on a project that builds `settings`, whose outputs go under
 /// the settings' root, holding the root's lock so a build that shares the root
 /// waits for this one.
-fn run_dotnet_status(root: &Path, settings: &EngineBuildSettings<'_>, args: &[String]) -> Result<(), String> {
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
-        .map_err(|error| format!("prepare pinned .NET SDK: {error}"))?;
+fn run_dotnet_status(
+    launch: DotnetLauncher<'_>,
+    root: &Path,
+    settings: &EngineBuildSettings<'_>,
+    args: &[String],
+) -> Result<(), String> {
+    let dotnet = launch(root)?;
     let output_root = settings.output_root(root);
     let _lock = lock_engine_output_root(&output_root, None, &|| false).map_err(|error| error.to_string())?;
     let mut args = args.to_vec();
     args.extend(settings.msbuild_arguments(&output_root));
-    run_prepared_status("dotnet", dotnet.command_in(root), &args)
+    run_prepared_status("dotnet", dotnet, &args)
 }
 
 /// The managed build a bundle takes: its configuration, and the package
@@ -55,7 +70,12 @@ fn copy_managed_editor_bundle(editor_dir: &Path, bundle_dir: &Path) -> Result<()
     Ok(())
 }
 
-pub(super) fn clean_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[BundleArtifact]) -> Result<(), String> {
+pub(super) fn clean_dotnet(
+    launch: DotnetLauncher<'_>,
+    root: &Path,
+    managed: ManagedBuild<'_>,
+    artifacts: &[BundleArtifact],
+) -> Result<(), String> {
     // The tools build as the whole engine's plain build; the engine and the
     // editor as the selection's, so their clean finds the outputs the build
     // wrote.
@@ -83,12 +103,17 @@ pub(super) fn clean_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[
         } else {
             WHOLE_ENGINE
         };
-        run_dotnet_status(root, &settings, &args)?;
+        run_dotnet_status(launch, root, &settings, &args)?;
     }
     Ok(())
 }
 
-pub(super) fn build_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[BundleArtifact]) -> Result<(), String> {
+pub(super) fn build_dotnet(
+    launch: DotnetLauncher<'_>,
+    root: &Path,
+    managed: ManagedBuild<'_>,
+    artifacts: &[BundleArtifact],
+) -> Result<(), String> {
     let build_engine =
         artifacts.contains(&BundleArtifact::ManagedEngine) || artifacts.contains(&BundleArtifact::ManagedEditor);
     let build_editor = artifacts.contains(&BundleArtifact::ManagedEditor);
@@ -98,6 +123,7 @@ pub(super) fn build_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[
 
     let selected = managed.engine_settings(build_editor);
     run_dotnet_status(
+        launch,
         root,
         &WHOLE_ENGINE,
         &[
@@ -125,9 +151,10 @@ pub(super) fn build_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[
             "-v".to_string(),
             "quiet".to_string(),
         ];
-        run_dotnet_status(root, &selected, &args)?;
+        run_dotnet_status(launch, root, &selected, &args)?;
     }
     run_dotnet_status(
+        launch,
         root,
         &WHOLE_ENGINE,
         &[

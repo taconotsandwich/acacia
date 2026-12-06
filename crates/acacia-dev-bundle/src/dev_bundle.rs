@@ -39,7 +39,7 @@ use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 #[cfg(test)]
 use cargo::bundle_cargo_args;
 use cargo::{build_bundle_bins, cargo_target_dir};
-use dotnet::{ManagedBuild, build_dotnet, clean_dotnet};
+use dotnet::{ManagedBuild, build_dotnet, clean_dotnet, pinned_dotnet};
 use file_ops::remove_dir_if_exists;
 pub(crate) use native_libs::finish_native_libs;
 use options::{BuildBundleOptions, print_build_bundle_help};
@@ -196,7 +196,7 @@ fn build_bundle_with_options(
             remove_dir_if_exists(&target_bundle_dir(&root, target))?;
         }
         if requires_dotnet(&plan.artifacts) {
-            clean_dotnet(&root, managed, &plan.artifacts)?;
+            clean_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts)?;
         }
         for package in cargo_packages_for_artifacts(&plan.artifacts) {
             run_status(
@@ -209,7 +209,7 @@ fn build_bundle_with_options(
 
     let engine_identity = acacia_engine_identity::capture::from_source(&root)?;
     println!("engine: {engine_identity}");
-    build_dotnet(&root, managed, &plan.artifacts)?;
+    build_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts)?;
     build_bundle_bins(
         &root,
         options.release,
