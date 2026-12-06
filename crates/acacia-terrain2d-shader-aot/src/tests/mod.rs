@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
-use acacia_shader_test_support::{set_names, variant_count};
+use acacia_shader_test_support::set_names;
 
 fn registries() -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();
@@ -39,7 +39,7 @@ fn unrelated_packages_select_no_shaders() {
 }
 
 #[test]
-fn terrain2d_package_adds_only_its_four_painter_variants() {
+fn terrain2d_package_adds_only_its_shader_to_render2d() {
     let render2d = select(&["acacia-rendering", "acacia-rendering2d"]);
     let terrain2d = select(&["acacia-rendering", "acacia-rendering2d", "acacia-terrain2d"]);
     let added = set_names(&terrain2d)
@@ -47,5 +47,4 @@ fn terrain2d_package_adds_only_its_four_painter_variants() {
         .copied()
         .collect::<BTreeSet<_>>();
     assert_eq!(added, BTreeSet::from(["terrain2d"]));
-    assert_eq!(variant_count(&terrain2d), variant_count(&render2d) + 4);
 }

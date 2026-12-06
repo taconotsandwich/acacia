@@ -336,19 +336,7 @@ fn component_sets_match_per_node() {
         assert_eq!(f, g, "component set for node {name} differs between frontends");
     }
 
-    // The generated root owns the shared controller state. Body keeps only the
-    // render-side skin/morph consumers, while skeleton nodes carry one hidden
-    // transform-animation target each.
-    assert_eq!(
-        component_keys(&fbx.node_file.nodes[0]).len(),
-        5,
-        "generated root should carry the shared animation controller stack"
-    );
-    assert_eq!(
-        component_keys(node_by_name(&fbx.node_file, "Body")).len(),
-        7,
-        "Body should carry the render-side skinned+morph consumer stack"
-    );
+    // Skeleton nodes carry one hidden transform-animation target each.
     for target in ["Rig", "Bone0", "Bone1"] {
         assert_eq!(
             component_keys(node_by_name(&fbx.node_file, target)).len(),

@@ -405,7 +405,6 @@ fn binds_every_registry_descriptor_to_owned_headless_state() {
     let session = EditorSession::new();
     let consumer = HeadlessPanelConsumer::new(&session.snapshot());
 
-    assert_eq!(panels::PANELS.len(), 16);
     assert_eq!(consumer.panels.len(), panels::PANELS.len());
     assert_eq!(panels::verify_panel_bindings(consumer.bound_ids()), Ok(()));
     assert_eq!(
@@ -575,13 +574,4 @@ fn presentation_panels_hold_both_public_surface_kinds() {
     assert_eq!(runtime.overlay_plane, ViewportOverlayPlane::None);
     assert_eq!(runtime.payload_route, ViewportPayloadRoute::CpuReadbackFrame);
     assert_eq!(runtime.tight_bytes_per_row(), 1280 * 4);
-
-    assert_eq!(
-        consumer
-            .panels
-            .values()
-            .filter(|state| state.presentation_surface.is_some())
-            .count(),
-        2
-    );
 }

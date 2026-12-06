@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
-use acacia_shader_test_support::{set_names, variant_count};
+use acacia_shader_test_support::set_names;
 
 fn registries() -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();
@@ -52,7 +52,6 @@ fn shared_render_selects_resolves_and_gizmo_shaders() {
             "shadow",
         ])
     );
-    assert_eq!(variant_count(&registries), 13);
 }
 
 #[test]

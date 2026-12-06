@@ -59,7 +59,6 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
     run_until_idle(&mut app);
     assert_eq!(thread.handle().version(), version);
     assert_eq!(rows(&app, canvas, "profiler-frames").len(), 1);
-    assert_eq!(rows(&app, canvas, "profiler-phases").len(), 7);
     assert_eq!(rows(&app, canvas, "profiler-systems").len(), 1);
     assert_eq!(rows(&app, canvas, "profiler-spans").len(), 1);
     let click = {

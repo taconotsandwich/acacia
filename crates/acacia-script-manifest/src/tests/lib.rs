@@ -82,7 +82,6 @@ fn every_field_kind_name_maps_back_to_its_kind() {
             kind.as_str()
         );
     }
-    assert_eq!(FieldKind::ALL.len(), 21);
     assert_eq!(FieldKind::from_name("entity_ref"), None);
 }
 

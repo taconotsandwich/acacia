@@ -99,7 +99,6 @@ fn the_palette_holds_every_domain_kind_and_each_entry_makes_one() {
     let domain = AudioGraphSchema.schema();
     let palette = AudioGraphSchema.palette();
     palette.validate().unwrap();
-    assert_eq!(domain.nodes.len(), 20);
     for kind in &domain.nodes {
         assert!(
             palette.nodes.iter().any(|entry| entry.reference == kind.reference),

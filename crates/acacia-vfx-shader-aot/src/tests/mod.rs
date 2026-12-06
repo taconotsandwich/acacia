@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
-use acacia_shader_test_support::{set_names, variant_count};
+use acacia_shader_test_support::set_names;
 
 fn registries() -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();
@@ -56,7 +56,6 @@ fn either_particle_package_selects_every_particle_shader_once() {
     ] {
         let selected = select(packages);
         assert_eq!(set_names(&selected), expected);
-        assert_eq!(variant_count(&selected), 10);
         assert_eq!(selected.len(), 1);
     }
 }

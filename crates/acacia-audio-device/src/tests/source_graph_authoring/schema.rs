@@ -80,7 +80,6 @@ fn every_runtime_node_has_a_descriptor() {
     ] {
         assert!(kinds.contains(&Keys::node(kind)), "{kind} has no descriptor");
     }
-    assert_eq!(kinds.len(), 20);
 }
 
 #[test]

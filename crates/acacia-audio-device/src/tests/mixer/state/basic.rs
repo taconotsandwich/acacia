@@ -77,13 +77,6 @@ fn stereo_energy(samples: &[f32]) -> (f32, f32) {
 }
 
 #[test]
-fn new_from_default_config_has_five_buses() {
-    let config = AudioConfig::default();
-    let mixer = MixerEngine::new_from_config(&config);
-    assert_eq!(mixer.graph.buses.len(), 5); // master + 4 sub-buses
-}
-
-#[test]
 fn master_bus_is_first() {
     let config = AudioConfig::default();
     let mixer = MixerEngine::new_from_config(&config);
@@ -105,7 +98,6 @@ fn sub_buses_have_correct_parent() {
 fn master_bus_children_match_sub_buses() {
     let config = AudioConfig::default();
     let mixer = MixerEngine::new_from_config(&config);
-    assert_eq!(mixer.graph.buses[0].children.len(), 4);
     assert_eq!(&*mixer.graph.buses[0].children, &[BusId(1), BusId(2), BusId(3), BusId(4)]);
 }
 

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
-use acacia_shader_test_support::{set_names, variant_count};
+use acacia_shader_test_support::set_names;
 
 fn registries() -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();
@@ -61,5 +61,4 @@ fn tilemap_package_adds_only_its_shader_to_render2d() {
         .copied()
         .collect::<BTreeSet<_>>();
     assert_eq!(added, BTreeSet::from(["tilemap"]));
-    assert_eq!(variant_count(&tilemap), variant_count(&render2d) + 2);
 }

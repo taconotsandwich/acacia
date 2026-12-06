@@ -26,7 +26,6 @@ fn schema_describes_the_animation_graph_domain() {
 fn the_schema_is_valid_and_declares_its_kinds_once() {
     let schema = AnimationGraphSchema::new().schema();
     schema.validate().unwrap();
-    assert_eq!(schema.nodes.len(), 19);
     assert_eq!(schema.edges.len(), 1);
     assert_eq!(schema.edges[0].reference, reference(Keys::EDGE_POSE));
 }

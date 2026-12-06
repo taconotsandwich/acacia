@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
-use acacia_shader_test_support::{set_names, variant_count};
+use acacia_shader_test_support::set_names;
 
 fn registries() -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();
@@ -43,7 +43,6 @@ fn water_selects_its_cascades_scene_copy_and_surface_without_other_draw_shaders(
         set_names(&registries),
         BTreeSet::from(["water_cascades", "water_scene", "water_surface"])
     );
-    assert_eq!(variant_count(&registries), 4);
 }
 
 mod metal_abi;

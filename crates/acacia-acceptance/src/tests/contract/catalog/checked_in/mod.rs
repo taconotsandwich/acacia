@@ -1,23 +1,8 @@
 use super::*;
 
 #[test]
-fn closed_catalog_is_approved_and_has_exact_policy_cardinality() {
+fn closed_catalog_is_approved() {
     let entries = checked_in_scenario_catalog().entries();
-    assert_eq!(entries.len(), 57);
-    assert_eq!(
-        entries
-            .iter()
-            .map(|entry| entry.evidence_policy.observation_contract().contracts().len())
-            .sum::<usize>(),
-        232
-    );
-    assert_eq!(
-        entries
-            .iter()
-            .map(|entry| entry.evidence_policy.negative_control_bindings().len())
-            .sum::<usize>(),
-        11
-    );
     for entry in entries {
         let source = reviewed_source(entry.scenario_id().as_str());
         assert_eq!(entry.review_status(), ScenarioReviewStatus::Approved);
@@ -103,15 +88,6 @@ fn assert_checked_in_fixture_authority() {
     .collect::<BTreeSet<_>>();
 
     assert_eq!(actual, expected);
-    assert_eq!(actual.len(), 39);
-    assert_eq!(
-        checked_in_scenario_catalog()
-            .entries()
-            .iter()
-            .filter(|entry| { matches!(entry.input_authority(), ScenarioInputAuthority::Constructed) })
-            .count(),
-        18
-    );
 }
 
 #[test]

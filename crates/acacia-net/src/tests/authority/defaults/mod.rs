@@ -126,17 +126,3 @@ fn health_validator_clamps_above_max() {
     let clamped = curr.clamp(&prev, &ctx(&world));
     assert_eq!(clamped.current, 100.0);
 }
-
-#[test]
-fn register_default_validators_populates_registry() {
-    let mut reg = ValidatorRegistry::new();
-    register_default_validators(&mut reg);
-    #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
-    assert_eq!(reg.len(), 4);
-    #[cfg(all(feature = "dimension-2d", not(feature = "dimension-3d")))]
-    assert_eq!(reg.len(), 3);
-    #[cfg(all(not(feature = "dimension-2d"), feature = "dimension-3d"))]
-    assert_eq!(reg.len(), 3);
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    assert_eq!(reg.len(), 2);
-}

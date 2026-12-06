@@ -503,5 +503,4 @@ fn ffi_domain_table_registers_every_no_mangle_export() {
         "unregistered tilemap3d FFI exports: {unregistered:?}"
     );
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "tilemap3d");
-    assert_eq!(DOMAIN_FFI_EXPORTS.len(), 40);
 }

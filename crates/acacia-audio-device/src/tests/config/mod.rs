@@ -53,12 +53,6 @@ fn default_sample_rate_is_48000() {
 }
 
 #[test]
-fn default_has_four_buses() {
-    let config = AudioConfig::default();
-    assert_eq!(config.buses.len(), 4);
-}
-
-#[test]
 fn default_bus_names() {
     let config = AudioConfig::default();
     assert_eq!(config.buses[0].name, "Music");

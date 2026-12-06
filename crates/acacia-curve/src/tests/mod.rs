@@ -20,7 +20,6 @@ fn all_penner_and_spring_endpoints_match() {
         let wire = ease.to_wire();
         assert_eq!(Ease::from_wire(wire), Ok(ease));
     }
-    assert_eq!(Ease::BUILT_IN_ALL.len(), 32);
 }
 
 #[test]

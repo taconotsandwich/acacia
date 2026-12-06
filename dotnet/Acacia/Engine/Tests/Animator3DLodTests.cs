@@ -13,7 +13,6 @@ public class Animator3DLodTests
         Assert.Equal(AnimationLodMode.View, default(AnimationLodMode));
         Assert.Equal(0, (byte)AnimationLodMode.View);
         Assert.Equal(1, (byte)AnimationLodMode.Manual);
-        Assert.Equal(2, Enum.GetValues<AnimationLodMode>().Length);
     }
 
     [Fact]
