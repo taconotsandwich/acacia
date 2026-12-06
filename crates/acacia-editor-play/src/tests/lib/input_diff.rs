@@ -1,4 +1,4 @@
-use crate::{PlayInputAction, PlayInputMirror, PlayInputQuery, PlayInputState, PlayInputTracker};
+use crate::{PlayInputAction, PlayInputDiff, PlayInputMirror, PlayInputQuery, PlayInputState, PlayInputTracker};
 
 fn action(name: &str, value: &str) -> PlayInputAction {
     PlayInputAction {
@@ -220,4 +220,16 @@ fn trace_display_retains_only_its_newest_bounded_entries() {
     assert_eq!(mirror.state().trace.len(), 512);
     assert_eq!(mirror.state().trace[0].sequence, 90);
     assert_eq!(mirror.state().trace.last().unwrap().sequence, 601);
+}
+
+#[test]
+fn a_whole_input_diff_is_the_revision_after_the_one_asked_for() {
+    let state = PlayInputState {
+        actions: vec![action("Jump", "true")],
+        ..Default::default()
+    };
+    let diff = PlayInputDiff::whole(PlayInputQuery { since: 7, trace: false }, state.clone());
+    assert_eq!(diff.revision, 8);
+    assert!(diff.reset);
+    assert_eq!(diff.actions, state.actions);
 }

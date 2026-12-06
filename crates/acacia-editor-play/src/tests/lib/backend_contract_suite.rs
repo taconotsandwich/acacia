@@ -1,8 +1,9 @@
 use std::path::Path;
+use std::rc::Rc;
 
 use acacia_node::NodeFile;
 
-use crate::backend_contract;
+use crate::backend_contract::{self, Recording, Steps};
 use crate::{
     PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery, PlayWorldTracker,
 };
@@ -149,4 +150,14 @@ fn backend_contract_defaulted_capabilities_hold_for_a_default_only_backend() {
         Path::new("/project"),
         &mut DefaultOnlyBackend,
     );
+}
+
+#[test]
+fn a_recording_passes_the_camera_status_through_and_notes_it() {
+    let steps = Steps::default();
+    let recording = Recording::new(DefaultOnlyBackend, Rc::clone(&steps));
+    assert_eq!(recording.camera_status(), None);
+    let noted = steps.borrow().last().cloned().expect("a noted step");
+    assert_eq!(noted.call, "camera_status()");
+    assert_eq!(noted.outcome, "None");
 }

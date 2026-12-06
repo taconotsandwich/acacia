@@ -509,3 +509,16 @@ fn unsupported_frame_handle_platforms_do_not_offer_a_channel() {
     assert!(command.get_envs().all(|(name, _)| name != FRAME_HANDLES_ENV));
     assert!(FrameHandleReceiver::from_env().unwrap().is_none());
 }
+
+#[test]
+fn a_descriptor_needs_both_a_width_and_a_height() {
+    for (width, height) in [(0, 4), (4, 0), (0, 0)] {
+        assert!(
+            matches!(
+                FrameDescriptor::new(1, width, height),
+                Err(FrameRingError::Size { width: w, height: h }) if (w, h) == (width, height)
+            ),
+            "{width}x{height} has no layout"
+        );
+    }
+}
