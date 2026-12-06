@@ -22,7 +22,7 @@ fn installation_preserves_the_producers_engine_identity_without_git() {
     fs::create_dir(&resources).unwrap();
     let identity = EngineBuildIdentity::new("0.9.0".into(), "d".repeat(40), true).unwrap();
     capture::write(&resources.join(ENGINE_IDENTITY_FILE), &identity).unwrap();
-    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
+    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
     fs::remove_dir_all(&source).unwrap();
     assert_eq!(
         capture::read(&slot.payload_dir.join("resources").join(ENGINE_IDENTITY_FILE)).unwrap(),
@@ -38,12 +38,25 @@ fn installs_and_upgrades_multiple_inactive_slots() {
     let second = layout.slot(&BundleId::parse("second").unwrap());
     let source = stage(&temp.path().join("initial"), b"one");
 
-    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &first, |_| Ok(())).unwrap();
-    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &second, |_| Ok(())).unwrap();
+    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &first, |_, _| Ok(())).unwrap();
+    install_bundle_slot(
+        &source,
+        "core",
+        InstallPlatform::Ubuntu,
+        &layout,
+        &second,
+        |_, _| Ok(()),
+    )
+    .unwrap();
     let update = stage(&temp.path().join("update"), b"two");
-    install_bundle_slot(&update, "acacia-ui", InstallPlatform::Ubuntu, &layout, &first, |_| {
-        Ok(())
-    })
+    install_bundle_slot(
+        &update,
+        "acacia-ui",
+        InstallPlatform::Ubuntu,
+        &layout,
+        &first,
+        |_, _| Ok(()),
+    )
     .unwrap();
 
     assert_eq!(fs::read(first.payload_dir.join("bin/acacia")).unwrap(), b"two");
@@ -62,7 +75,8 @@ fn refuses_unowned_slot_and_preserves_it() {
     fs::write(slot.slot_dir.join("keep"), b"unowned").unwrap();
     let source = stage(temp.path(), b"cli");
 
-    let error = install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap_err();
+    let error =
+        install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap_err();
 
     assert!(error.contains("unowned bundle slot"));
     assert_eq!(fs::read(slot.slot_dir.join("keep")).unwrap(), b"unowned");
@@ -75,12 +89,12 @@ fn upgrading_active_slot_keeps_it_active_and_updates_commands() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let slot = layout.slot(&BundleId::parse("dev").unwrap());
     let initial = stage(&temp.path().join("initial"), b"old");
-    install_bundle_slot(&initial, "core", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
+    install_bundle_slot(&initial, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
     crate::dev_install::activation::activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap();
     let update = stage(&temp.path().join("update"), b"new");
     fs::write(update.join("bin/acacia-launcher-app"), b"launcher").unwrap();
 
-    install_bundle_slot(&update, "full", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
+    install_bundle_slot(&update, "full", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
 
     assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
     assert_eq!(fs::read(slot.payload_dir.join("bin/acacia")).unwrap(), b"new");
@@ -97,14 +111,15 @@ fn failed_staging_preserves_the_active_slot() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let slot = layout.slot(&BundleId::parse("dev").unwrap());
     let initial = stage(&temp.path().join("initial"), b"old");
-    install_bundle_slot(&initial, "core", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
+    install_bundle_slot(&initial, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
     crate::dev_install::activation::activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap();
     let update = stage(&temp.path().join("update"), b"new");
     let external = temp.path().join("external-directory");
     fs::create_dir(&external).unwrap();
     std::os::unix::fs::symlink(&external, update.join("directory-link")).unwrap();
 
-    let error = install_bundle_slot(&update, "full", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap_err();
+    let error =
+        install_bundle_slot(&update, "full", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap_err();
 
     assert!(error.contains("directory symlink"));
     assert_eq!(fs::read(slot.payload_dir.join("bin/acacia")).unwrap(), b"old");
@@ -125,7 +140,7 @@ fn macos_application_slots_link_the_cli_by_its_shared_name() {
     fs::create_dir_all(source.join("Contents/MacOS")).unwrap();
     fs::write(source.join("Contents/MacOS/acacia"), b"cli").unwrap();
 
-    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |_| Ok(())).unwrap();
+    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |_, _| Ok(())).unwrap();
     crate::dev_install::activation::activate_bundle(&layout, &slot.id, InstallPlatform::MacOS).unwrap();
 
     assert_eq!(
@@ -149,7 +164,7 @@ fn macos_application_slots_are_sealed_as_owned_real_copies_before_activation() {
     let marker = |app: &Path| app.join("Contents/Resources/.acacia-dev-bundle-owner");
     let mut sealed = Vec::new();
 
-    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |app| {
+    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |app, _| {
         assert_ne!(app, slot.payload_dir);
         assert!(
             fs::symlink_metadata(app.join("Contents/MacOS/acacia"))
@@ -184,7 +199,7 @@ fn a_failed_seal_leaves_no_slot_behind() {
     fs::create_dir_all(source.join("Contents/MacOS")).unwrap();
     fs::write(source.join("Contents/MacOS/acacia"), b"cli").unwrap();
 
-    let error = install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |_| {
+    let error = install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |_, _| {
         Err("seal rejected".to_string())
     })
     .unwrap_err();
@@ -195,16 +210,19 @@ fn a_failed_seal_leaves_no_slot_behind() {
 }
 
 #[test]
-fn tree_slots_are_not_sealed() {
+fn a_tree_slot_is_finished_as_a_tree_and_never_sealed() {
     let temp = tempfile::tempdir().unwrap();
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let slot = layout.slot(&BundleId::parse("tree").unwrap());
     let source = stage(temp.path(), b"cli");
 
-    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |app| {
-        Err(format!("sealed {}", app.display()))
+    let mut shapes = Vec::new();
+    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |_, shape| {
+        shapes.push(shape);
+        Ok(())
     })
     .unwrap();
 
+    assert_eq!(shapes, [BundleShape::Tree]);
     assert!(slot.payload_dir.join(".acacia-dev-bundle-owner").is_file());
 }

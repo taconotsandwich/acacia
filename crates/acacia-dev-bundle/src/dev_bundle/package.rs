@@ -3,10 +3,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_paths::install::Bundle;
+
 use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 
 use super::{
     file_ops::{copy_dir_contents, remove_dir_if_exists, write_text_file},
+    native_libs::finish_native_libs,
     process::{require_tool_in_path, run_status},
     stage::{BUNDLE_SHORT_VERSION, macos_editor_helper_app_path},
 };
@@ -119,6 +122,7 @@ pub(super) fn package_macos_app(root: &Path, app_dir: &Path, options: &MacosPack
     remove_dir_if_exists(&dmg_root)?;
     let signed_app = dmg_root.join(app_name);
     copy_dir_contents(app_dir, &signed_app)?;
+    finish_native_libs(root, &Bundle::macos(signed_app.join("Contents")))?;
 
     sign_macos_app(root, &signed_app, options)?;
 
@@ -232,6 +236,7 @@ pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlat
     let staging = package_root(root).join("tar");
     remove_dir_if_exists(&staging)?;
     copy_dir_contents(bundle_dir, &staging.join(&top_level))?;
+    finish_native_libs(root, &Bundle::prefix(staging.join(&top_level)))?;
 
     let tarball = package_root(root).join(format!("acacia-{BUNDLE_SHORT_VERSION}-{}.tar.gz", target.id()));
     if tarball.exists() {

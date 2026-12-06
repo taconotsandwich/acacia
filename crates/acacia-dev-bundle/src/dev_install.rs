@@ -6,6 +6,8 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+use acacia_paths::install::Bundle;
+
 use crate::{
     build_bundle, host_target_platform,
     target_platform::{BundleTargetPlatform as _, TargetPlatform as InstallPlatform},
@@ -34,6 +36,7 @@ mod slot_uninstall;
 
 use layout::BundleLayout;
 pub(crate) use links::{LinkState, create_symlink, read_link_state};
+use metadata::BundleShape;
 pub(crate) use ownership::{path_entry_exists, sibling_transaction_path, transaction_token};
 
 pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), String> {
@@ -110,7 +113,18 @@ fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) 
         host,
         &layout,
         &slot,
-        |app| crate::dev_bundle::seal_dev_app(&acacia_dev_support::workspace_root()?, app),
+        |staged, shape| {
+            let root = acacia_dev_support::workspace_root()?;
+            match shape {
+                BundleShape::App => {
+                    crate::dev_bundle::finish_native_libs(&root, &Bundle::macos(staged.join("Contents")))?;
+                    crate::dev_bundle::seal_dev_app(&root, staged)
+                }
+                BundleShape::Tree => {
+                    crate::dev_bundle::finish_native_libs(&root, &Bundle::prefix(staged.to_path_buf()))
+                }
+            }
+        },
     )?;
     println!("installed bundle '{}' at {}", options.id, installed.display());
     Ok(())

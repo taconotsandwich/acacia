@@ -212,6 +212,11 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                 } else if key.starts_with("ACACIA_LOCAL_PKG_CONFIG_PATH_") {
                     assert_eq!(tool, "ffmpeg");
                     assert_eq!(relative, "lib/pkgconfig");
+                } else if key.starts_with("ACACIA_LOCAL_LD_LIBRARY_PATH_") {
+                    // Dev and test binaries load the pinned shared libraries
+                    // from the one folder the install keeps them in.
+                    assert_eq!(tool, "ffmpeg");
+                    assert_eq!(relative, "lib");
                 } else if key.starts_with("ACACIA_LOCAL_PKG_CONFIG_") {
                     assert_eq!(tool, "pkgconf");
                     assert_eq!(relative, call.executable, "{key}: executable drift");

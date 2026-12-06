@@ -1832,6 +1832,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "clap",
+ "goblin",
  "serde_json",
  "tempfile",
 ]

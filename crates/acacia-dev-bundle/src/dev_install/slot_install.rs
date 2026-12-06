@@ -25,7 +25,7 @@ pub(super) fn install_bundle_slot(
     platform: InstallPlatform,
     layout: &BundleLayout,
     slot: &SlotLocations,
-    seal_app: impl FnOnce(&Path) -> Result<(), String>,
+    finish: impl FnOnce(&Path, BundleShape) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
     let shape = staged_shape(source, platform)?;
     let commands = staged_commands(source, shape)?;
@@ -71,13 +71,11 @@ pub(super) fn install_bundle_slot(
     slot.validate_paths()?;
     let staged = sibling_transaction_path(&slot.payload_dir, "stage", &receipt.token)?;
     // The copy holds real files where the staged application links them, so
-    // only the copy can be sealed, and its seal covers the ownership marker.
+    // only the copy can take its native libraries and be sealed, and its seal
+    // covers the ownership marker.
     if let Err(error) = copy_path_following_file_links(source, &staged)
         .and_then(|()| write_owner(&staged, &receipt))
-        .and_then(|()| match shape {
-            BundleShape::App => seal_app(&staged),
-            BundleShape::Tree => Ok(()),
-        })
+        .and_then(|()| finish(&staged, shape))
     {
         let _ = fs::remove_dir_all(&staged);
         cleanup_empty_new_slot(old.as_ref(), slot);

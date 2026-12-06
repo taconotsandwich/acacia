@@ -20,7 +20,7 @@ fn inventory_is_sorted_and_marks_one_active_slot() {
     let source = stage(temp.path());
     for id in ["zeta", "alpha"] {
         let slot = layout.slot(&BundleId::parse(id).unwrap());
-        install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
+        install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
     }
     activate_bundle(&layout, &BundleId::parse("zeta").unwrap(), InstallPlatform::Ubuntu).unwrap();
 
@@ -49,7 +49,15 @@ fn a_slot_whose_selector_names_an_unknown_feature_lists_as_outdated_and_uninstal
     ];
     for (id, selector) in slots {
         let slot = layout.slot(&BundleId::parse(id).unwrap());
-        install_bundle_slot(&source, selector, InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
+        install_bundle_slot(
+            &source,
+            selector,
+            InstallPlatform::Ubuntu,
+            &layout,
+            &slot,
+            |_, _| Ok(()),
+        )
+        .unwrap();
     }
     let listed = BundleId::parse("listed").unwrap();
     activate_bundle(&layout, &listed, InstallPlatform::Ubuntu).unwrap();

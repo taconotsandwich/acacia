@@ -3,11 +3,12 @@ cmake_minimum_required(VERSION 3.24)
 # Fetches the pinned dev tools the Rust toolchain does not bring into local/
 # beside the main checkout, so every worktree shares one copy:
 #   -DACACIA_LOCAL_TOOLS=<list>   dotnet, chrome-for-testing, node, jq;
-#                               pkgconf and ffmpeg on macOS, valgrind headers,
-#                               libclang, clang, nasm, ninja and qemu on Linux, the
-#                               Android SDK root, Temurin's JDK, the Gradle
-#                               home the Android wrapper pins and the Android
-#                               Gradle plugin's Maven repository on Linux x64
+#                               pkgconf on macOS, ffmpeg on macOS and Linux,
+#                               valgrind headers, libclang, clang, nasm, ninja and
+#                               qemu on Linux, the Android SDK root, Temurin's JDK, the
+#                               Gradle home the Android wrapper pins and the
+#                               Android Gradle plugin's Maven repository on
+#                               Linux x64
 #   -DACACIA_LOCAL_CHECK_ONLY=ON  fail when a selected tool is missing or stale
 #   -DACACIA_LOCAL_MIRROR=<url>   fetch each archive by its file name from this URL
 #   -DACACIA_LOCAL_HOST=<host>    fetch for another host, such as win-x64
@@ -192,8 +193,8 @@ foreach(tool IN LISTS ACACIA_LOCAL_TOOLS)
         acacia_local_pin(pkgconf version)
         acacia_local_pkgconf("${version}" "${ACACIA_LOCAL_HOST}")
     elseif(tool STREQUAL "ffmpeg")
-        if(NOT os STREQUAL "osx")
-            message(STATUS "Skip ffmpeg: macOS only")
+        if(os STREQUAL "win")
+            message(STATUS "Skip ffmpeg: macOS and Linux only")
             continue()
         endif()
         acacia_local_pin(ffmpeg version)

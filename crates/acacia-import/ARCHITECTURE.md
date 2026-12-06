@@ -71,8 +71,9 @@ republishes morph bindings.
    executable hash as its build identity; a later worker must have the
    same hash and the same catalog as the first.
 2. A worker refuses an engine package it was not compiled with, as
-   reported by `build.rs`. Editor targets always register the
-   `acacia-ui` importers, scoped editor-only when the package is off.
+   reported by `build.rs`, which links `$ORIGIN/../lib` on Linux so a
+   bundle finds its shared libraries beside `bin/`. Editor targets always
+   register `acacia-ui` importers, scoped editor-only when the package is off.
 3. Native importer libraries load only with the digest the coordinator
    sent; managed assemblies are read once, checked against their digest
    and loaded from exactly those bytes.

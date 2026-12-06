@@ -34,7 +34,7 @@ Package: none. Zone: tooling.
 | `shader_validation`, `particle_validation`, `package_shaders` | The baked shader library; particle effects and the emitters that play them |
 | `managed`, `managed_*`, `dotnet_command`, `web_managed`, `web_bridge`, `web_boot`, `browser_wasm` | C#: IL weaver and source generator, `Directory.Build.props`, CoreCLR or NativeAOT, browser-wasm for Web, script metadata, project test assemblies |
 | `native_plugins`, `project_play`, `cargo_graph` | Native plugins: built as dylibs into the data directory, or handed to the host graph (release, no-std, Rust scripts); script inspection; engine checkout mismatch checks |
-| `runtime`, `embedded_host`, `no_std_host`, `runtime_cache`, `runtime_toolchain`, `release_paths`, `cargo_jobs`, `gamepad`, `audio_toolchain` | The runtime compile: the generated host crate, its cargo features, cross toolchains, path remapping, the `runtime-build.toml` receipt |
+| `runtime`, `embedded_host`, `no_std_host`, `runtime_cache`, `runtime_toolchain`, `release_paths`, `cargo_jobs`, `gamepad`, `audio_toolchain` | The runtime compile: the generated host crate (linking `$ORIGIN/../lib` on Linux for `ProjectKind::Tool`), its cargo features, cross toolchains, path remapping, the `runtime-build.toml` receipt |
 | `content_groups`, `content_group_assets`, `content_group_format`, `content_image` | Content groups and the `catalog.bin` catalog |
 | `runtime_manifest` | `runtime.bin` and the staged project settings |
 | `runtime_stage`, `wasm` | `step_link`: copies runtime, scripts and data into the build's `linked` directory; `wasm-bindgen` for Web |

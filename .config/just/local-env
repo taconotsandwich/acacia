@@ -78,8 +78,8 @@ acacia_local_env() {
     Darwin) suffix=MACOS ;;
     *) suffix=LINUX ;;
     esac
-    for purpose in PATH DOTNET_ROOT CHROME_FOR_TESTING_PATH PKG_CONFIG PKG_CONFIG_PATH C_INCLUDE_PATH LIBCLANG_PATH \
-        CLANG_RESOURCE_DIR ANDROID_HOME JAVA_HOME GRADLE_USER_HOME ANDROID_MAVEN_REPOSITORY; do
+    for purpose in PATH DOTNET_ROOT CHROME_FOR_TESTING_PATH PKG_CONFIG PKG_CONFIG_PATH LD_LIBRARY_PATH C_INCLUDE_PATH \
+        LIBCLANG_PATH CLANG_RESOURCE_DIR ANDROID_HOME JAVA_HOME GRADLE_USER_HOME ANDROID_MAVEN_REPOSITORY; do
         if [ "$purpose" = CHROME_FOR_TESTING_PATH ] && [ -n "${ACACIA_CHROME_FOR_TESTING_PATH-}" ]; then
             continue
         fi
@@ -107,6 +107,12 @@ acacia_local_env() {
         PKG_CONFIG_PATH)
             PKG_CONFIG_PATH=$value${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
             export PKG_CONFIG_PATH
+            ;;
+        LD_LIBRARY_PATH)
+            # Dev and test binaries find the pinned shared libraries here; a
+            # bundle finds its own through the run path linked into each tool.
+            LD_LIBRARY_PATH=$value${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+            export LD_LIBRARY_PATH
             ;;
         C_INCLUDE_PATH)
             C_INCLUDE_PATH=$value${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}

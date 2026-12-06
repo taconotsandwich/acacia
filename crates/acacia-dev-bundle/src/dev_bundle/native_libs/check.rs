@@ -1,0 +1,203 @@
+//! Checks a finished bundle copy: nothing a tool or a bundled library loads
+//! may come from outside the bundle except the operating system's own
+//! libraries, and no run-path entry may leave the bundle.
+
+use std::{
+    fs,
+    path::{Component, Path, PathBuf},
+};
+
+use acacia_paths::install::{Bundle, Tool};
+
+/// The sonames the operating system provides on every Linux the bundle
+/// targets: the C, C++ and zlib runtimes, the dynamic loader, ALSA and udev.
+const LINUX_OS_LIBRARIES: &[&str] = &[
+    "libc.so.6",
+    "libm.so.6",
+    "libz.so.1",
+    "libgcc_s.so.1",
+    "libstdc++.so.6",
+    "ld-linux-x86-64.so.2",
+    "ld-linux-aarch64.so.1",
+    "libasound.so.2",
+    "libudev.so.1",
+];
+
+/// The files whose loads are judged: every tool, and every library the bundle
+/// carries beside them.
+fn judged_files(bundle: &Bundle) -> Result<Vec<(PathBuf, Option<Tool>)>, String> {
+    let mut files: Vec<(PathBuf, Option<Tool>)> = Tool::ALL
+        .into_iter()
+        .map(|tool| (bundle.tool(tool), Some(tool)))
+        .filter(|(path, _)| path.is_file())
+        .collect();
+    let libs = bundle.native_libs_dir();
+    if libs.is_dir() {
+        let mut names: Vec<PathBuf> = fs::read_dir(&libs)
+            .map_err(|error| format!("read {}: {error}", libs.display()))?
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+            .map(|entry| entry.path())
+            .collect();
+        names.sort();
+        files.extend(names.into_iter().map(|path| (path, None)));
+    }
+    Ok(files)
+}
+
+/// `path` with `.` and `..` resolved by name, so a run-path entry is judged
+/// without the bundle's files needing to exist.
+fn normalized(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// Where a run-path `entry` points for the file in `dir`, or `None` when it
+/// is not relative to the loading file or the tool.
+fn expand(entry: &str, dir: &Path, tool_dir: &Path) -> Option<PathBuf> {
+    let (head, rest) = entry.split_once('/').unwrap_or((entry, ""));
+    let base = match head {
+        "$ORIGIN" | "@loader_path" => dir,
+        "@executable_path" => tool_dir,
+        _ => return None,
+    };
+    Some(normalized(&base.join(rest)))
+}
+
+/// One loaded file's judged facts.
+struct Loads {
+    needed: Vec<String>,
+    run_paths: Vec<String>,
+    macho: bool,
+    id: Option<String>,
+}
+
+fn read_loads(path: &Path) -> Result<Option<Loads>, String> {
+    let bytes = fs::read(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let head: Option<[u8; 16]> = bytes.get(..16).and_then(|head| head.try_into().ok());
+    match head.and_then(|head| goblin::peek_bytes(&head).ok()) {
+        Some(goblin::Hint::Elf(_)) => {
+            let elf = goblin::elf::Elf::parse(&bytes).map_err(|error| format!("parse {}: {error}", path.display()))?;
+            Ok(Some(Loads {
+                needed: elf.libraries.iter().map(|lib| (*lib).to_owned()).collect(),
+                run_paths: elf
+                    .rpaths
+                    .iter()
+                    .chain(&elf.runpaths)
+                    .flat_map(|paths| paths.split(':'))
+                    .map(str::to_owned)
+                    .collect(),
+                macho: false,
+                id: None,
+            }))
+        }
+        Some(goblin::Hint::Mach(_) | goblin::Hint::MachFat(_)) => {
+            let info = super::macho::read_macho(path)?;
+            Ok(Some(Loads {
+                needed: info.deps,
+                run_paths: info.rpaths,
+                macho: true,
+                id: info.id,
+            }))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Every way `bundle` still depends on something outside itself.
+pub(super) fn native_lib_problems(bundle: &Bundle) -> Result<Vec<String>, String> {
+    let libs_dir = bundle.native_libs_dir();
+    let root = libs_dir.parent().unwrap_or(&libs_dir).to_path_buf();
+    let root = root.as_path();
+    let mut problems = Vec::new();
+    for (path, tool) in judged_files(bundle)? {
+        let Some(loads) = read_loads(&path)? else {
+            continue;
+        };
+        let dir = path.parent().unwrap_or(&path);
+        let tool_dir = tool.map_or(libs_dir.as_path(), |_| dir);
+        let name = path.strip_prefix(root).unwrap_or(&path).display().to_string();
+        let mut searched = Vec::new();
+        for entry in &loads.run_paths {
+            match expand(entry, dir, tool_dir) {
+                Some(place) if place.starts_with(root) => searched.push(place),
+                Some(place) => problems.push(format!(
+                    "{name} has run path {entry}, which leaves the bundle: {}",
+                    place.display()
+                )),
+                None => problems.push(format!(
+                    "{name} has run path {entry}, which is not relative to the bundle"
+                )),
+            }
+        }
+        if loads.macho {
+            let own = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+            if tool.is_none() && loads.id.as_deref() != Some(&format!("@rpath/{own}")) {
+                problems.push(format!("{name} has install name {:?}, not @rpath/{own}", loads.id));
+            }
+        }
+        for dep in &loads.needed {
+            let (resolved, is_os) = if loads.macho {
+                let os = dep.starts_with("/usr/lib/") || dep.starts_with("/System/");
+                let rpath_name = dep.strip_prefix("@rpath/");
+                (
+                    rpath_name.and_then(|lib| searched.iter().map(|place| place.join(lib)).find(|file| file.is_file())),
+                    os,
+                )
+            } else {
+                (
+                    searched.iter().map(|place| place.join(dep)).find(|file| file.is_file()),
+                    LINUX_OS_LIBRARIES.contains(&dep.as_str()),
+                )
+            };
+            match (resolved, is_os) {
+                (Some(_), _) if tool == Some(Tool::PlayChild) => {
+                    problems.push(format!(
+                        "{name} loads {dep}, and the play child loads no bundled library"
+                    ));
+                }
+                (Some(_), _) | (None, true) => {}
+                (None, false) => problems.push(format!(
+                    "{name} loads {dep}, which is neither in the bundle nor an operating system library"
+                )),
+            }
+        }
+    }
+    if libs_dir.is_dir() && fs::read_dir(&libs_dir).is_ok_and(|mut entries| entries.next().is_some()) {
+        problems.extend(license_problems(&bundle.resources_dir().join("licenses/native")));
+    }
+    Ok(problems)
+}
+
+/// The license folder must name its source archives, and hold each.
+fn license_problems(folder: &Path) -> Vec<String> {
+    let sources = folder.join("SOURCES.txt");
+    let Ok(text) = fs::read_to_string(&sources) else {
+        return vec![format!("{} is missing", sources.display())];
+    };
+    let mut problems = Vec::new();
+    let mut archives = 0;
+    for archive in text.lines().filter_map(|line| line.trim().strip_prefix("archive: ")) {
+        archives += 1;
+        if !folder.join(archive).is_file() {
+            problems.push(format!("source archive {archive} is missing from {}", folder.display()));
+        }
+    }
+    if archives == 0 {
+        problems.push(format!("{} names no source archive", sources.display()));
+    }
+    problems
+}
+
+#[cfg(test)]
+#[path = "../../tests/dev_bundle/native_libs/check.rs"]
+mod tests;
