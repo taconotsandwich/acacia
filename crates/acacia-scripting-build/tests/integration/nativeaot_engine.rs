@@ -24,7 +24,7 @@ fn engine_publishes_through_nativeaot() {
     if output_dir.exists() {
         std::fs::remove_dir_all(&output_dir).unwrap_or_else(|error| panic!("clear {}: {error}", output_dir.display()));
     }
-    let library = NativeAotBuilder::new(root.join(ENGINE_PROJECT))
+    let library = NativeAotBuilder::new(root.join(ENGINE_PROJECT), root, "")
         .output_dir(&output_dir)
         .configuration("Release")
         .msbuild_property("StripSymbols", "true")

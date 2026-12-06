@@ -29,19 +29,14 @@ Package: none. Zone: tooling.
 |---|---|
 | `build` | `BuildOptions`, `cmd_build`, `cmd_build_with_options`, `build_project`, `build_project_report_outcome` (an editor-protocol `BuildReport`), and the step order |
 | `context`, `profile_options`, `host_config`, `window_config`, `release_profile`, `scripting_package`, `engine_paths` | `BuildContext` and the checks that run before any work: host profile, window features, release `build-std` settings, the C# scripting package against the sources present |
-| `packages`, `package_dependencies` | Project packages through `acacia-pkg`: install, `packages.lock`, local overrides |
-| `assets`, `import_lifetime`, `authoring_registry`, `node_capabilities`, `zone_validation` | Import through the project import service, package asset merge, node packing with descriptor-id component keys, capabilities derived from packed nodes, zone profile validation |
-| `shader_validation`, `particle_validation`, `package_shaders` | The baked shader library; particle effects and the emitters that play them |
-| `managed`, `managed_*`, `dotnet_command`, `web_managed`, `web_bridge`, `web_boot`, `browser_wasm` | C#: IL weaver and source generator, `Directory.Build.props`, CoreCLR or NativeAOT, browser-wasm for Web, script metadata, project test assemblies |
+| `assets`, `import_lifetime`, `authoring_registry`, `node_capabilities`, `zone_validation`, `packages`, `package_dependencies`, `shader_validation`, `particle_validation`, `package_shaders` | Project packages through `acacia-pkg` (install, `packages.lock`, local overrides); import through the project import service, package asset merge, node packing with descriptor-id component keys, capabilities derived from packed nodes, zone profile validation; the baked shader library; particle effects and the emitters that play them |
+| `managed`, `managed_*`, `dotnet_command`, `dotnet_output`, `web_managed`, `web_bridge`, `web_boot`, `browser_wasm` | C#: IL weaver and source generator, `Directory.Build.props`, CoreCLR or NativeAOT, browser-wasm for Web, script metadata, project test assemblies, output roots |
 | `native_plugins`, `project_play`, `cargo_graph` | Native plugins: built as dylibs into the data directory, or handed to the host graph (release, no-std, Rust scripts); script inspection; engine checkout mismatch checks |
 | `runtime`, `embedded_host`, `no_std_host`, `runtime_cache`, `runtime_toolchain`, `release_paths`, `cargo_jobs`, `gamepad`, `audio_toolchain` | The runtime compile: the generated host crate (linking `$ORIGIN/../lib` on Linux for `ProjectKind::Tool`), its cargo features, cross toolchains, path remapping, the `runtime-build.toml` receipt |
-| `content_groups`, `content_group_assets`, `content_group_format`, `content_image` | Content groups and the `catalog.bin` catalog |
-| `runtime_manifest` | `runtime.bin` and the staged project settings |
-| `runtime_stage`, `wasm` | `step_link`: copies runtime, scripts and data into the build's `linked` directory; `wasm-bindgen` for Web |
-| `bundle_step`, `web_bundle`, `size_report`, `progress` | Dispatch to a bundler, the Web bundle, the optional size report, stage timings |
+| `content_groups`, `content_group_assets`, `content_group_format`, `content_image`, `runtime_manifest` | Content groups and the `catalog.bin` catalog; `runtime.bin` and the staged project settings |
+| `runtime_stage`, `wasm`, `bundle_step`, `web_bundle`, `size_report`, `progress` | `step_link`: copies runtime, scripts and data into the build's `linked` directory; `wasm-bindgen` for Web; dispatch to a bundler, the Web bundle, the optional size report, stage timings |
 | `bundle` | `bundle_macos` (with signing), `bundle_windows`, `bundle_linux`, `bundle_android`, `bundle_ios`, `bundle_bare`, `assemble_mobile_application` |
-| `platform` | `TargetPlatform`, `BuildProfile`, `ManagedHostMode`, `ResolvedBuildTarget`, managed host resolution |
-| `player_testing` | `build_packaged_project_tests`, a project-tests player |
+| `platform`, `player_testing` | `TargetPlatform`, `BuildProfile`, `ManagedHostMode`, `ResolvedBuildTarget`, managed host resolution; `build_packaged_project_tests`, a project-tests player |
 | `dlc`, `error`, `env_overrides` | `validate_dlc`; `BuildError`; `EnvOverrides` |
 
 ## Key types
@@ -97,6 +92,10 @@ down after node packing, whether the steps succeeded or not.
    (`release_paths`). `wasm-bindgen` runs at the version in the
    workspace `Cargo.lock`.
 7. The size report is read-only and best-effort: it never fails a build.
+8. A managed engine build passes the root `EngineBuildSettings` names as
+   `AcaciaDotnetOutputRoot` and holds its `.lock` for the run
+   (`acacia-scripting-build` owns the rule); `DotnetOutput` is the guard.
+   Only the plain editor build of the whole engine uses `target/dotnet`.
 
 ## Dependencies
 

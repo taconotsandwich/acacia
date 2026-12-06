@@ -4,9 +4,9 @@ use super::browser_wasm::{
     clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime, stage_relinked_browser_native_assets,
 };
 use super::dotnet_command::build_failure;
+use super::dotnet_output::{DotnetOutput, browser_engine_settings};
 use super::managed::managed_engine_package_defines;
 use super::managed_metadata::reset_metadata_assembly_list;
-use super::managed_msbuild::msbuild_property_arg;
 use super::managed_source_generator::{
     ensure_source_generator_dll, inject_source_generator_targets_with_extra_compile, msbuild_absolute_path,
 };
@@ -14,6 +14,7 @@ use super::web_boot::{web_cache_token_for_files, write_dotnet_boot_config, write
 use super::web_bridge::write_web_bridge_artifacts;
 use super::{BuildContext, CliError, workspace_root};
 use crate::platform::BuildProfile;
+use acacia_scripting_build::msbuild_property_arg;
 
 pub(super) fn build_web_csharp_project(
     ctx: &BuildContext,
@@ -68,6 +69,7 @@ pub(super) fn build_web_csharp_project(
 
     let dotnet = super::dotnet_sdk(ctx)?;
     dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
+    let dotnet_output = DotnetOutput::acquire(ctx, &browser_engine_settings(&package_defines))?;
     let publish_output = ctx.run_command(
         dotnet
             .command_in(&ctx.project_dir)
@@ -89,8 +91,7 @@ pub(super) fn build_web_csharp_project(
             .arg("-p:WasmBuildNative=true")
             .arg(format!("-p:WasmEnableThreads={}", ctx.uses_audio_worklet()))
             .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
-            .arg("-p:AcaciaBrowser=true")
-            .arg(msbuild_property_arg("AcaciaEnginePackageDefines", &package_defines))
+            .args(dotnet_output.arguments())
             .arg(msbuild_property_arg(
                 "AcaciaMetadataAssemblyList",
                 &metadata_assembly_list_arg.to_string_lossy(),
@@ -102,6 +103,7 @@ pub(super) fn build_web_csharp_project(
             .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display())),
         "publish browser-wasm scripts",
     );
+    drop(dotnet_output);
 
     let _ = injected_targets.cleanup();
     let output = publish_output?;
@@ -147,6 +149,8 @@ pub(super) fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) 
     std::fs::create_dir_all(&output_dir)?;
 
     let dotnet = super::dotnet_sdk(ctx)?;
+    let package_defines = managed_engine_package_defines(ctx);
+    let dotnet_output = DotnetOutput::acquire(ctx, &browser_engine_settings(&package_defines))?;
     let output = ctx.run_command(
         dotnet
             .command_in(&workspace)
@@ -159,13 +163,10 @@ pub(super) fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) 
             .arg("--nologo")
             .arg("-v")
             .arg("quiet")
-            .arg("-p:AcaciaBrowser=true")
-            .arg(msbuild_property_arg(
-                "AcaciaEnginePackageDefines",
-                &managed_engine_package_defines(ctx),
-            )),
+            .args(dotnet_output.arguments()),
         "build browser Acacia.Engine",
     )?;
+    drop(dotnet_output);
 
     if !output.status.success() {
         return Err(build_failure("browser Acacia.Engine", &output));

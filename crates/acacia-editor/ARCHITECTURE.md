@@ -84,6 +84,10 @@ Package: `acacia-editor`. Zone: tooling.
    stops. Preview ids are never reused.
 8. `PlaySessionState` belongs to the session alone; other surfaces read
    it as a projection.
+9. The editor builds the engine, source generator and weaver into the
+   roots `acacia-scripting-build` names for their settings (the engine
+   as an editor build, under the project's package defines) and holds
+   each root's lock for the run; a canceled build stops waiting for it.
 
 ## Dependencies
 

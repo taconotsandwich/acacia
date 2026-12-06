@@ -21,6 +21,7 @@ include!("components.rs");
 include!("import_settings.rs");
 include!("lifecycle.rs");
 include!("dotnet_tools.rs");
+include!("engine_output.rs");
 mod import_refresh;
 mod managed_importers;
 mod startup_progress;

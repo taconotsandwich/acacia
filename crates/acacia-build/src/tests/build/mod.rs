@@ -24,10 +24,12 @@ use std::str::FromStr;
 
 #[cfg(unix)]
 mod command_control;
+mod dotnet_output;
 mod editor_folder_documents;
 mod engine_paths_tests;
 mod host_config_tests;
 mod import_handoff;
+mod managed_engine_output;
 mod native_plugin_control;
 mod native_plugin_prebuilt;
 mod native_plugin_staging;

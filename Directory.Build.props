@@ -1,14 +1,27 @@
 <Project>
-  <!-- A build for a package selection compiles a different engine, so it
-       writes apart from the whole engine's outputs: tests and tools take
-       target/dotnet/bin as the whole engine's without building it. -->
+  <!-- Acacia.Engine compiles a different assembly for each combination of
+       AcaciaEditor, AcaciaBrowser, AcaciaNativeAot and package defines. Only the
+       whole engine's plain editor build writes to target/dotnet, where tests
+       and tools read it without building; every other combination names a
+       folder of its own in AcaciaDotnetOutputRoot (acacia-scripting-build
+       picks it). -->
   <PropertyGroup Condition="'$(ArtifactsPath)' == '' And '$(UseArtifactsOutput)' != 'true'">
-    <AcaciaDotnetOutputRoot>$(MSBuildThisFileDirectory)target/dotnet/</AcaciaDotnetOutputRoot>
-    <AcaciaDotnetOutputRoot Condition="'$(AcaciaEnginePackageDefines)' != ''">$(MSBuildThisFileDirectory)target/dotnet/filtered/</AcaciaDotnetOutputRoot>
-    <BaseOutputPath>$(AcaciaDotnetOutputRoot)bin/$(MSBuildProjectName)/</BaseOutputPath>
-    <BaseIntermediateOutputPath>$(AcaciaDotnetOutputRoot)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <AcaciaDotnetRoot>$(AcaciaDotnetOutputRoot)</AcaciaDotnetRoot>
+    <AcaciaDotnetRoot Condition="'$(AcaciaDotnetRoot)' == ''">$(MSBuildThisFileDirectory)target/dotnet</AcaciaDotnetRoot>
+    <AcaciaDotnetRoot>$([MSBuild]::EnsureTrailingSlash('$(AcaciaDotnetRoot)'))</AcaciaDotnetRoot>
+    <BaseOutputPath>$(AcaciaDotnetRoot)bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(AcaciaDotnetRoot)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
   </PropertyGroup>
   <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**;$(MSBuildThisFileDirectory)target/**</DefaultItemExcludes>
   </PropertyGroup>
+  <Target Name="AcaciaTrimEngineDefines">
+    <PropertyGroup>
+      <AcaciaEngineDefinesText>$(AcaciaEnginePackageDefines.Replace(';', '').Trim())</AcaciaEngineDefinesText>
+    </PropertyGroup>
+  </Target>
+  <Target Name="AcaciaRequireDotnetOutputRoot" BeforeTargets="BeforeBuild" DependsOnTargets="AcaciaTrimEngineDefines">
+    <Error Condition="'$(MSBuildProjectName)' == 'Acacia.Engine' And '$(AcaciaDotnetOutputRoot)' == '' And '$(ArtifactsPath)' == '' And '$(UseArtifactsOutput)' != 'true' And ('$(AcaciaEditor)' != 'true' Or '$(AcaciaBrowser)' == 'true' Or '$(AcaciaNativeAot)' == 'true' Or '$(AcaciaEngineDefinesText)' != '')"
+           Text="This Acacia.Engine build (AcaciaEditor=$(AcaciaEditor), AcaciaBrowser=$(AcaciaBrowser), AcaciaNativeAot=$(AcaciaNativeAot), AcaciaEnginePackageDefines=$(AcaciaEnginePackageDefines)) is not the whole engine's plain editor build, so it needs a folder of its own. Pass -p:AcaciaDotnetOutputRoot=&lt;absolute folder&gt;, for example $(MSBuildThisFileDirectory)target/dotnet/manual/engine, or build with AcaciaEditor=true and no other engine property to use target/dotnet." />
+  </Target>
 </Project>

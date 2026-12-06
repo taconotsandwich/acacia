@@ -85,11 +85,11 @@ Package: none. Zone: dev.
    carry its owner marker; failures roll back links and payloads.
 7. Bundle ids match `[a-z0-9][a-z0-9_-]` up to 64 bytes.
 8. A package selection's managed engine and editor build, clean and stage
-   from target/dotnet/filtered, where the repository's
-   `Directory.Build.props` puts any build with package defines; the whole
-   engine's target/dotnet/bin, which tests read without building, is never
-   overwritten by a selection. The source generator and weaver build
-   without the defines.
+   from the root `EngineBuildSettings::output_root` names for its defines
+   and flavour, which every `dotnet` call receives as
+   `AcaciaDotnetOutputRoot` while holding the root's lock; only the whole
+   engine's plain editor build, which tests read without building, uses
+   target/dotnet. The source generator and weaver build under that root.
 
 9. Native libraries are bundled into real-file copies only: a staged
    bundle links its tools into `target/` and finds the pinned libraries

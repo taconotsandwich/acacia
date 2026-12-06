@@ -29,40 +29,67 @@ fn managed_editor_bundle_does_not_copy_the_build_machine_hostfxr_marker() {
     );
 }
 
+fn write_file(root: &Path, path: &str, contents: &str) {
+    let path = root.join(path);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, contents).unwrap();
+}
+
+fn root_name(root: &Path, build: &ManagedBuild<'_>, editor: bool) -> String {
+    let output_root = build.engine_settings(editor).output_root(root);
+    output_root.strip_prefix(root).unwrap().to_str().unwrap().to_string()
+}
+
+fn write_outputs(root: &Path, output_root: &str, config: &str, build: &str) {
+    write_file(
+        root,
+        &format!("{output_root}/bin/Acacia.Engine/{config}/net10.0/Acacia.Engine.dll"),
+        build,
+    );
+    for name in [
+        "Acacia.Editor.dll",
+        "Acacia.Editor.deps.json",
+        "Acacia.Editor.runtimeconfig.json",
+    ] {
+        write_file(
+            root,
+            &format!("{output_root}/bin/Acacia.Editor/{config}/net10.0/{name}"),
+            build,
+        );
+    }
+}
+
+fn write_tools(root: &Path) {
+    write_file(
+        root,
+        "target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll",
+        "generator",
+    );
+    write_file(
+        root,
+        "target/dotnet/bin/Acacia.Weaver/Debug/net10.0/Acacia.Weaver.dll",
+        "weaver",
+    );
+}
+
 #[test]
 fn a_selection_bundle_takes_the_engine_and_editor_its_build_wrote_apart() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let write = |path: &str, contents: &str| {
-        let path = root.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, contents).unwrap();
+    let selection = "ACACIA_ENGINE_PACKAGE_ACACIA_UI";
+    let selected = ManagedBuild {
+        config: "Debug",
+        defines: selection,
     };
-    for (output_root, build) in [("target/dotnet", "whole"), ("target/dotnet/filtered", "selection")] {
-        write(
-            &format!("{output_root}/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll"),
-            build,
-        );
-        for name in [
-            "Acacia.Editor.dll",
-            "Acacia.Editor.deps.json",
-            "Acacia.Editor.runtimeconfig.json",
-        ] {
-            write(&format!("{output_root}/bin/Acacia.Editor/Debug/net10.0/{name}"), build);
-        }
+    let selected_root = root_name(root, &selected, true);
+    assert_ne!(selected_root, "target/dotnet");
+    for (output_root, build) in [("target/dotnet", "whole"), (selected_root.as_str(), "selection")] {
+        write_outputs(root, output_root, "Debug", build);
     }
-    // The tools build without the selection's defines.
-    write(
-        "target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll",
-        "generator",
-    );
-    write(
-        "target/dotnet/bin/Acacia.Weaver/Debug/net10.0/Acacia.Weaver.dll",
-        "weaver",
-    );
+    write_tools(root);
 
     let bundle_dir = root.join("bundle");
-    for (defines, build) in [("", "whole"), ("ACACIA_ENGINE_PACKAGE_ACACIA_UI", "selection")] {
+    for (defines, build) in [("", "whole"), (selection, "selection")] {
         let managed = ManagedBuild {
             config: "Debug",
             defines,
@@ -74,5 +101,170 @@ fn a_selection_bundle_takes_the_engine_and_editor_its_build_wrote_apart() {
         }
         assert_eq!(read("Acacia.SourceGenerator.dll"), "generator");
         assert_eq!(read("Acacia.Weaver.dll"), "weaver");
+    }
+}
+
+#[test]
+fn an_engine_only_bundle_takes_the_player_engine_not_the_whole_engines_editor_build() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let whole = ManagedBuild {
+        config: "Debug",
+        defines: "",
+    };
+    let player_root = root_name(root, &whole, false);
+    assert_ne!(player_root, "target/dotnet");
+    write_outputs(root, "target/dotnet", "Debug", "editor build");
+    write_outputs(root, &player_root, "Debug", "player build");
+    write_tools(root);
+
+    let bundle_dir = root.join("bundle");
+    copy_dotnet_bundle(root, &bundle_dir, whole, &[BundleArtifact::ManagedEngine]).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(bundle_dir.join("Acacia.Engine.dll")).unwrap(),
+        "player build"
+    );
+}
+
+#[cfg(unix)]
+mod launcher {
+    use super::*;
+
+    const RECORD_AND_EXIT: &str = "echo \"$*\" >> \"$FAKE_DOTNET_LOG\"; exit \"$FAKE_DOTNET_EXIT\"";
+
+    fn fake_dotnet<'a>(log: &'a Path, exit: i32) -> impl Fn(&Path) -> Result<Command, String> + 'a {
+        move |root| {
+            let mut command = Command::new("sh");
+            command
+                .current_dir(root)
+                .args(["-c", RECORD_AND_EXIT, "dotnet"])
+                .env("FAKE_DOTNET_LOG", log)
+                .env("FAKE_DOTNET_EXIT", exit.to_string());
+            Ok(command)
+        }
+    }
+
+    fn calls(log: &Path) -> Vec<String> {
+        std::fs::read_to_string(log)
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_string)
+            .collect()
+    }
+
+    fn project_call(verb: &str, root: &Path, project: &str, settings: &EngineBuildSettings<'_>) -> String {
+        let output_root = settings.output_root(root);
+        format!(
+            "{verb} {}/{project} -c Debug --nologo -v quiet {}",
+            root.display(),
+            settings.msbuild_arguments(&output_root).join(" ")
+        )
+    }
+
+    const GENERATOR: &str = "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj";
+    const ENGINE: &str = "dotnet/Acacia/Engine/Acacia.Engine.csproj";
+    const EDITOR: &str = "dotnet/Acacia/Editor/Acacia.Editor.csproj";
+    const WEAVER: &str = "dotnet/Acacia/Weaver/Acacia.Weaver.csproj";
+
+    const SELECTION: ManagedBuild<'static> = ManagedBuild {
+        config: "Debug",
+        defines: "ACACIA_ENGINE_PACKAGE_ACACIA_UI",
+    };
+
+    #[test]
+    fn a_dotnet_that_fails_surfaces_its_exit_status_and_a_blocked_root_surfaces_its_lock_error() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let log = root.join("log");
+        let args = ["build".to_string()];
+
+        let error = run_dotnet_status(&fake_dotnet(&log, 3), root, &WHOLE_ENGINE, &args).unwrap_err();
+        assert!(error.contains("exit status 3"), "{error}");
+
+        run_dotnet_status(&fake_dotnet(&log, 0), root, &WHOLE_ENGINE, &args).unwrap();
+        assert!(root.join("target/dotnet/.lock").is_file());
+        assert_eq!(
+            calls(&log).last().unwrap(),
+            &project_call_without_project("build", root)
+        );
+
+        let blocked = tempfile::tempdir().unwrap();
+        write_file(blocked.path(), "target/dotnet", "a file where the root belongs");
+        let error = run_dotnet_status(&fake_dotnet(&log, 0), blocked.path(), &WHOLE_ENGINE, &args).unwrap_err();
+        assert!(error.contains("prepare the managed build output"), "{error}");
+
+        let error = run_dotnet_status(&|_| Err("no sdk".to_string()), root, &WHOLE_ENGINE, &args).unwrap_err();
+        assert_eq!(error, "no sdk");
+    }
+
+    fn project_call_without_project(verb: &str, root: &Path) -> String {
+        format!(
+            "{verb} {}",
+            WHOLE_ENGINE
+                .msbuild_arguments(&WHOLE_ENGINE.output_root(root))
+                .join(" ")
+        )
+    }
+
+    #[test]
+    fn a_clean_cleans_each_project_in_the_root_its_build_wrote() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let log = root.join("log");
+        let selected = SELECTION.engine_settings(true);
+
+        clean_dotnet(&fake_dotnet(&log, 0), root, SELECTION, &[BundleArtifact::ManagedEditor]).unwrap();
+
+        assert_eq!(
+            calls(&log),
+            [
+                project_call("clean", root, GENERATOR, &WHOLE_ENGINE),
+                project_call("clean", root, ENGINE, &selected),
+                project_call("clean", root, WEAVER, &WHOLE_ENGINE),
+                project_call("clean", root, EDITOR, &selected),
+            ]
+        );
+        assert_ne!(selected.output_root(root), WHOLE_ENGINE.output_root(root));
+
+        let error = clean_dotnet(&fake_dotnet(&log, 5), root, SELECTION, &[BundleArtifact::ManagedEngine]).unwrap_err();
+        assert!(error.contains("clean") && error.contains("exit status 5"), "{error}");
+    }
+
+    #[test]
+    fn a_build_builds_the_tools_whole_and_the_engine_and_editor_in_the_selections_root() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let log = root.join("log");
+
+        build_dotnet(&fake_dotnet(&log, 0), root, SELECTION, &[BundleArtifact::ManagedEngine]).unwrap();
+        let engine_only = SELECTION.engine_settings(false);
+        assert_eq!(
+            calls(&log),
+            [
+                project_call("build", root, GENERATOR, &WHOLE_ENGINE),
+                project_call("build", root, ENGINE, &engine_only),
+                project_call("build", root, WEAVER, &WHOLE_ENGINE),
+            ]
+        );
+
+        std::fs::remove_file(&log).unwrap();
+        build_dotnet(&fake_dotnet(&log, 0), root, SELECTION, &[BundleArtifact::ManagedEditor]).unwrap();
+        let with_editor = SELECTION.engine_settings(true);
+        assert_eq!(
+            calls(&log),
+            [
+                project_call("build", root, GENERATOR, &WHOLE_ENGINE),
+                project_call("build", root, ENGINE, &with_editor),
+                project_call("build", root, EDITOR, &with_editor),
+                project_call("build", root, WEAVER, &WHOLE_ENGINE),
+            ]
+        );
+
+        std::fs::remove_file(&log).unwrap();
+        build_dotnet(&fake_dotnet(&log, 0), root, SELECTION, &[]).unwrap();
+        assert!(calls(&log).is_empty());
+
+        let error = build_dotnet(&fake_dotnet(&log, 7), root, SELECTION, &[BundleArtifact::ManagedEngine]).unwrap_err();
+        assert!(error.contains("build") && error.contains("exit status 7"), "{error}");
     }
 }

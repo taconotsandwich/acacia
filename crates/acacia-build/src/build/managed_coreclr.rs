@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use super::CliError;
+use super::dotnet_output::{DotnetOutput, game_engine_settings};
 use super::managed_metadata::reset_metadata_assembly_list;
-use super::managed_msbuild::msbuild_property_arg;
 use super::managed_source_generator::{inject_source_generator_targets, msbuild_absolute_path};
+use acacia_scripting_build::msbuild_property_arg;
 
 pub(super) fn build_coreclr_project(
     ctx: &super::BuildContext,
@@ -15,6 +16,7 @@ pub(super) fn build_coreclr_project(
     package_defines: &str,
 ) -> Result<(), CliError> {
     let working_directory = managed_project_directory(csproj)?;
+    let dotnet_output = DotnetOutput::acquire(ctx, &game_engine_settings(package_defines))?;
     std::fs::create_dir_all(output_dir)?;
     reset_metadata_assembly_list(metadata_assembly_list)?;
     let metadata_assembly_list = msbuild_absolute_path(metadata_assembly_list)?;
@@ -45,10 +47,9 @@ pub(super) fn build_coreclr_project(
             &props.to_string_lossy(),
         ));
     }
-    if !package_defines.is_empty() {
-        command.arg(msbuild_property_arg("AcaciaEnginePackageDefines", package_defines));
-    }
+    command.args(dotnet_output.arguments());
     let build_status = ctx.run_command(&mut command, "managed CoreCLR build");
+    drop(dotnet_output);
 
     // Always tear down the injected targets file before propagating errors.
     let _ = injected_targets.cleanup();
@@ -118,6 +119,7 @@ pub(super) fn publish_coreclr_self_contained(
     package_defines: &str,
 ) -> Result<(), CliError> {
     let working_directory = managed_project_directory(csproj)?;
+    let dotnet_output = DotnetOutput::acquire(ctx, &game_engine_settings(package_defines))?;
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }
@@ -163,10 +165,9 @@ pub(super) fn publish_coreclr_self_contained(
             &props.to_string_lossy(),
         ));
     }
-    if !package_defines.is_empty() {
-        command.arg(msbuild_property_arg("AcaciaEnginePackageDefines", package_defines));
-    }
+    command.args(dotnet_output.arguments());
     let publish_status = ctx.run_command(&mut command, "managed CoreCLR build");
+    drop(dotnet_output);
 
     // Always tear down the injected targets file before propagating errors so a
     // cleanup failure can't mask the actual publish error.

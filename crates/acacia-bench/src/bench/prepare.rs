@@ -215,6 +215,7 @@ fn build_target(root: &Path, selection: &BenchmarkSelection, name: &str, home: &
                 .args(["publish", project, "--configuration", "Release", "--output"])
                 .arg(&destination)
                 .args(["-p:AcaciaSkipNativeBuild=true", "-p:SkipCargoBuildForTests=true"])
+                .arg(managed_output_root_argument(root, &target.id))
                 .status()
                 .map_err(|e| format!("{}: program dotnet: {e}", target.id))?;
             if !status.success() {
@@ -401,6 +402,15 @@ fn build_target(root: &Path, selection: &BenchmarkSelection, name: &str, home: &
     cache::store(home, &prepared_path, key, &artifact)?;
     println!("PREPARED {} targets: {}", artifact.programs.len(), directory.display());
     Ok(artifact)
+}
+
+/// The MSBuild argument that gives a managed benchmark's publish an output
+/// root of its own, so benchmarks publishing at once never share `obj`.
+fn managed_output_root_argument(root: &Path, target_id: &str) -> String {
+    format!(
+        "-p:AcaciaDotnetOutputRoot={}",
+        root.join("target/acacia-dev/managed-bench").join(target_id).display()
+    )
 }
 
 /// The target's required features, plus the Callgrind shim for instruction

@@ -2,10 +2,11 @@ use std::path::{Path, PathBuf};
 
 use super::context::TestBuildHost;
 use super::dotnet_command::build_failure;
+use super::dotnet_output::{DotnetOutput, game_engine_settings};
 use super::managed::step_compile_csharp;
-use super::managed_msbuild::msbuild_property_arg;
 use super::{BuildContext, CliError, workspace_root};
 use crate::platform::{BuildProfile, TargetPlatform};
+use acacia_scripting_build::{EngineBuildSettings, msbuild_property_arg};
 
 /// Compile project test sources through the normal managed build and metadata
 /// pipeline. Each execution worker consumes this editor-play scripts directory.
@@ -70,26 +71,29 @@ fn build_test_api_assembly(
     let sdk_output = context.build_dir.join(format!("{}-managed", name.to_ascii_lowercase()));
     std::fs::create_dir_all(&sdk_output)?;
     let dotnet = super::dotnet_sdk(context)?;
+    let dotnet_output = DotnetOutput::acquire(
+        context,
+        &EngineBuildSettings {
+            editor: context.test_host == Some(TestBuildHost::App),
+            ..game_engine_settings(package_defines)
+        },
+    )?;
     let output = context.run_command(
         dotnet
             .command_in(&workspace)
             .arg("build")
             .arg(&sdk_project)
             .args(["-c", "Debug", "--no-incremental", "--nologo", "-v", "quiet"])
-            .arg(if context.test_host == Some(TestBuildHost::App) {
-                "-p:AcaciaEditor=true"
-            } else {
-                "-p:AcaciaEditor=false"
-            })
             .arg("-o")
             .arg(&sdk_output)
             .arg(msbuild_property_arg(
                 "AcaciaTestingEngineDll",
                 &engine_dll.to_string_lossy(),
             ))
-            .arg(msbuild_property_arg("AcaciaEnginePackageDefines", package_defines)),
+            .args(dotnet_output.arguments()),
         &format!("build managed test API Acacia.{name}"),
     )?;
+    drop(dotnet_output);
     if !output.status.success() {
         return Err(build_failure(&format!("Acacia.{name}"), &output));
     }

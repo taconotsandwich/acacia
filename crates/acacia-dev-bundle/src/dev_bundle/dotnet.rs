@@ -1,20 +1,39 @@
-use std::path::{Path, PathBuf};
+use std::{path::Path, process::Command};
 
 use acacia_engine_packages::BundleArtifact;
+use acacia_scripting_build::{EngineBuildSettings, WHOLE_ENGINE, lock_engine_output_root};
 
 use super::{
     file_ops::{copy_dir_contents, copy_file_to_dir, remove_dir_if_exists},
     process::run_prepared_status,
 };
 
-fn run_dotnet_status(root: &Path, args: &[String]) -> Result<(), String> {
+/// Starts `dotnet` in a working directory. A bundle build starts the pinned
+/// SDK's; tests start a stand-in.
+pub(super) type DotnetLauncher<'a> = &'a dyn Fn(&Path) -> Result<Command, String>;
+
+/// The pinned .NET SDK's `dotnet`, installed on first use.
+pub(super) fn pinned_dotnet(root: &Path) -> Result<Command, String> {
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .map_err(|error| format!("prepare pinned .NET SDK: {error}"))?;
-    run_prepared_status("dotnet", dotnet.command_in(root), args)
+    Ok(dotnet.command_in(root))
 }
 
-fn msbuild_property_value(value: &str) -> String {
-    value.replace(';', "%3B")
+/// Run `dotnet` on a project that builds `settings`, whose outputs go under
+/// the settings' root, holding the root's lock so a build that shares the root
+/// waits for this one.
+fn run_dotnet_status(
+    launch: DotnetLauncher<'_>,
+    root: &Path,
+    settings: &EngineBuildSettings<'_>,
+    args: &[String],
+) -> Result<(), String> {
+    let dotnet = launch(root)?;
+    let output_root = settings.output_root(root);
+    let _lock = lock_engine_output_root(&output_root, None, &|| false).map_err(|error| error.to_string())?;
+    let mut args = args.to_vec();
+    args.extend(settings.msbuild_arguments(&output_root));
+    run_prepared_status("dotnet", dotnet, &args)
 }
 
 /// The managed build a bundle takes: its configuration, and the package
@@ -26,21 +45,17 @@ pub(super) struct ManagedBuild<'a> {
 }
 
 impl ManagedBuild<'_> {
-    /// Where the repository's `Directory.Build.props` puts the engine and
-    /// the editor this build compiles: a package selection's build writes
-    /// apart from the whole engine's, which tests read without building.
-    fn output_root(&self, root: &Path) -> PathBuf {
-        if self.defines.is_empty() {
-            root.join("target/dotnet")
-        } else {
-            root.join("target/dotnet/filtered")
+    /// The engine, and the editor when `editor`, this build compiles. Their
+    /// root is the one `acacia-scripting-build` names for these settings, apart
+    /// from the whole engine's plain editor build, which tests read without
+    /// building.
+    pub(super) fn engine_settings(&self, editor: bool) -> EngineBuildSettings<'_> {
+        EngineBuildSettings {
+            package_defines: self.defines,
+            editor,
+            browser: false,
+            native_aot: false,
         }
-    }
-
-    /// The selection's defines, as one MSBuild property argument.
-    fn defines_arg(&self) -> Option<String> {
-        (!self.defines.is_empty())
-            .then(|| format!("-p:AcaciaEnginePackageDefines={}", msbuild_property_value(self.defines)))
     }
 }
 
@@ -55,19 +70,26 @@ fn copy_managed_editor_bundle(editor_dir: &Path, bundle_dir: &Path) -> Result<()
     Ok(())
 }
 
-pub(super) fn clean_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[BundleArtifact]) -> Result<(), String> {
-    // The tools build without the selection's defines; the engine and the
-    // editor with them, so their clean finds the outputs the build wrote.
+pub(super) fn clean_dotnet(
+    launch: DotnetLauncher<'_>,
+    root: &Path,
+    managed: ManagedBuild<'_>,
+    artifacts: &[BundleArtifact],
+) -> Result<(), String> {
+    // The tools build as the whole engine's plain build; the engine and the
+    // editor as the selection's, so their clean finds the outputs the build
+    // wrote.
+    let editor = artifacts.contains(&BundleArtifact::ManagedEditor);
     let mut projects = vec![
         ("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj", false),
         ("dotnet/Acacia/Engine/Acacia.Engine.csproj", true),
         ("dotnet/Acacia/Weaver/Acacia.Weaver.csproj", false),
     ];
-    if artifacts.contains(&BundleArtifact::ManagedEditor) {
+    if editor {
         projects.push(("dotnet/Acacia/Editor/Acacia.Editor.csproj", true));
     }
     for (project, selected) in projects {
-        let mut args = vec![
+        let args = vec![
             "clean".to_string(),
             root.join(project).display().to_string(),
             "-c".to_string(),
@@ -76,13 +98,22 @@ pub(super) fn clean_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[
             "-v".to_string(),
             "quiet".to_string(),
         ];
-        args.extend(managed.defines_arg().filter(|_| selected));
-        run_dotnet_status(root, &args)?;
+        let settings = if selected {
+            managed.engine_settings(editor)
+        } else {
+            WHOLE_ENGINE
+        };
+        run_dotnet_status(launch, root, &settings, &args)?;
     }
     Ok(())
 }
 
-pub(super) fn build_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[BundleArtifact]) -> Result<(), String> {
+pub(super) fn build_dotnet(
+    launch: DotnetLauncher<'_>,
+    root: &Path,
+    managed: ManagedBuild<'_>,
+    artifacts: &[BundleArtifact],
+) -> Result<(), String> {
     let build_engine =
         artifacts.contains(&BundleArtifact::ManagedEngine) || artifacts.contains(&BundleArtifact::ManagedEditor);
     let build_editor = artifacts.contains(&BundleArtifact::ManagedEditor);
@@ -90,8 +121,11 @@ pub(super) fn build_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[
         return Ok(());
     }
 
+    let selected = managed.engine_settings(build_editor);
     run_dotnet_status(
+        launch,
         root,
+        &WHOLE_ENGINE,
         &[
             "build".to_string(),
             root.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj")
@@ -108,7 +142,7 @@ pub(super) fn build_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[
         .into_iter()
         .chain(build_editor.then_some("dotnet/Acacia/Editor/Acacia.Editor.csproj"))
     {
-        let mut args = vec![
+        let args = vec![
             "build".to_string(),
             root.join(project).display().to_string(),
             "-c".to_string(),
@@ -117,14 +151,12 @@ pub(super) fn build_dotnet(root: &Path, managed: ManagedBuild<'_>, artifacts: &[
             "-v".to_string(),
             "quiet".to_string(),
         ];
-        if build_editor {
-            args.push("-p:AcaciaEditor=true".to_string());
-        }
-        args.extend(managed.defines_arg());
-        run_dotnet_status(root, &args)?;
+        run_dotnet_status(launch, root, &selected, &args)?;
     }
     run_dotnet_status(
+        launch,
         root,
+        &WHOLE_ENGINE,
         &[
             "build".to_string(),
             root.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj")
@@ -154,7 +186,7 @@ pub(super) fn copy_dotnet_bundle(
 
     remove_dir_if_exists(bundle_dir)?;
     std::fs::create_dir_all(bundle_dir).map_err(|err| format!("create {}: {err}", bundle_dir.display()))?;
-    let selected = managed.output_root(root);
+    let selected = managed.engine_settings(copy_editor).output_root(root);
     let engine_dir = selected.join("bin/Acacia.Engine").join(managed.config).join("net10.0");
     let editor_dir = selected.join("bin/Acacia.Editor").join(managed.config).join("net10.0");
     let source_generator_dir = root

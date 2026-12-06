@@ -59,7 +59,8 @@ fn nativeaot_parity_scenario() {
         .join("Engine")
         .join("Acacia.Engine.csproj");
 
-    let builder = NativeAotBuilder::new(&engine_project);
+    let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let builder = NativeAotBuilder::new(&engine_project, &workspace, "");
     let lib_path = builder.build().expect("NativeAOT build must succeed");
 
     let nativeaot_runtime = NativeAotRuntime::load(&lib_path).expect("NativeAOT library must load");

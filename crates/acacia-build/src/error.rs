@@ -38,6 +38,9 @@ pub enum BuildError {
     NativeAot(acacia_scripting_build::NativeAotError),
 
     #[error(transparent)]
+    DotnetOutput(acacia_scripting_build::DotnetOutputError),
+
+    #[error(transparent)]
     Io(#[from] std::io::Error),
 
     #[error("bare hosts land with the bare staticlib host")]
@@ -96,11 +99,21 @@ impl From<acacia_scripting_build::DotnetSdkError> for BuildError {
 #[path = "tests/error/mod.rs"]
 mod tests;
 
+impl From<acacia_scripting_build::DotnetOutputError> for BuildError {
+    fn from(error: acacia_scripting_build::DotnetOutputError) -> Self {
+        match error {
+            acacia_scripting_build::DotnetOutputError::Process(error) => Self::Process(error),
+            other => Self::DotnetOutput(other),
+        }
+    }
+}
+
 impl From<acacia_scripting_build::NativeAotError> for BuildError {
     fn from(error: acacia_scripting_build::NativeAotError) -> Self {
         match error {
             acacia_scripting_build::NativeAotError::Process(error) => Self::Process(error),
             acacia_scripting_build::NativeAotError::DotnetSdk(error) => error.into(),
+            acacia_scripting_build::NativeAotError::Output(error) => error.into(),
             other => Self::NativeAot(other),
         }
     }

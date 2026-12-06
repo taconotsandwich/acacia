@@ -13,6 +13,6 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Engine/Acacia.Engine.csproj" />
+    <ProjectReference Include="../../Engine/Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
   </ItemGroup>
 </Project>

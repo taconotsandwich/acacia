@@ -72,3 +72,33 @@ fn shader_process_failure_preserves_the_cleanup_outcome() {
     let actual = crate::error::BuildError::from(acacia_shader_aot::ShaderLibraryBuildError::Process(expected.clone()));
     assert!(matches!(actual, crate::error::BuildError::Process(error) if error == expected));
 }
+
+#[test]
+fn a_wait_for_an_output_root_preserves_the_supervisor_cleanup_result() {
+    for through_nativeaot in [false, true] {
+        let failure = acacia_process_supervisor::check_cancellation("fixture", None, &|| true).unwrap_err();
+        let output = acacia_scripting_build::DotnetOutputError::Process(failure);
+        let error = if through_nativeaot {
+            BuildError::from(acacia_scripting_build::NativeAotError::Output(output))
+        } else {
+            BuildError::from(output)
+        };
+        let BuildError::Process(error) = error else {
+            panic!("an output root wait lost its process error");
+        };
+        assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
+        assert!(error.cleanup_complete);
+    }
+}
+
+#[test]
+fn an_unusable_output_root_keeps_its_path_in_the_message() {
+    let error = BuildError::from(acacia_scripting_build::DotnetOutputError::Io {
+        root: "/engine/target/dotnet/filtered/key".into(),
+        source: std::io::Error::other("denied"),
+    });
+    assert!(matches!(error, BuildError::DotnetOutput(_)));
+    let message = error.to_string();
+    assert!(message.contains("/engine/target/dotnet/filtered/key"), "{message}");
+    assert!(message.contains("denied"), "{message}");
+}

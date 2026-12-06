@@ -33,7 +33,11 @@ fn build_nativeaot() -> NativeAotBuild {
         .tempdir()
         .expect("create isolated NativeAOT output directory");
 
-    let builder = acacia_scripting_build::NativeAotBuilder::new(engine_dir.join("Acacia.Engine.csproj"))
+    let workspace = engine_dir
+        .ancestors()
+        .nth(3)
+        .expect("the engine sits three folders below the workspace");
+    let builder = acacia_scripting_build::NativeAotBuilder::new(engine_dir.join("Acacia.Engine.csproj"), workspace, "")
         .output_dir(output_dir.path());
 
     match builder.build() {
@@ -59,15 +63,29 @@ fn emit_engine_metadata() -> EngineMetadata {
         .lock()
         .expect("nativeaot hosting build lock must not be poisoned");
 
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("acacia-script-cs sits two folders below the workspace");
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("prepare pinned .NET SDK for Weaver metadata extraction");
+    let settings = acacia_scripting_build::EngineBuildSettings {
+        package_defines: "",
+        editor: false,
+        browser: false,
+        native_aot: false,
+    };
+    let engine_root = settings.output_root(workspace);
+    let output_lock = acacia_scripting_build::lock_engine_output_root(&engine_root, None, &|| false)
+        .expect("lock player engine output root");
     let status = dotnet
-        .command_in(&workspace)
+        .command_in(workspace)
         .args(["build", "-c", "Release"])
         .arg(workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj"))
+        .args(settings.msbuild_arguments(&engine_root))
         .status()
         .expect("failed to build the engine assembly");
+    drop(output_lock);
     assert!(status.success(), "the engine assembly must build");
 
     let output_dir = tempfile::Builder::new()
@@ -75,18 +93,22 @@ fn emit_engine_metadata() -> EngineMetadata {
         .tempdir()
         .expect("create isolated Weaver metadata directory");
     let binary_output = output_dir.path().join("bin");
+    let plain_root = acacia_scripting_build::WHOLE_ENGINE.output_root(workspace);
+    let plain_lock = acacia_scripting_build::lock_engine_output_root(&plain_root, None, &|| false)
+        .expect("lock plain engine output root for Weaver");
     let status = dotnet
-        .command_in(&workspace)
+        .command_in(workspace)
         .args(["run", "-c", "Release", "--project"])
         .arg(workspace.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj"))
         .args(["--", "--metadata", "--assembly"])
-        .arg(workspace.join("target/dotnet/bin/Acacia.Engine/Release/net10.0/Acacia.Engine.dll"))
+        .arg(engine_root.join("bin/Acacia.Engine/Release/net10.0/Acacia.Engine.dll"))
         .arg("--rust-output-dir")
         .arg(output_dir.path().join("rust"))
         .arg("--binary-output-dir")
         .arg(&binary_output)
         .status()
         .expect("failed to run Weaver metadata extraction");
+    drop(plain_lock);
     assert!(
         status.success(),
         "Weaver metadata extraction must accept the engine assembly"

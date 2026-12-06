@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use acacia_paths::install::{Bundle, InstallLayout};
+use acacia_process_supervisor::ProcessRunErrorKind;
 use acacia_project::{manifest::ProjectManifest, scaffold};
+use acacia_scripting_build::{DotnetOutputError, EngineBuildSettings, WHOLE_ENGINE, lock_engine_output_root};
 
 use crate::project::EditorProjectError;
 
@@ -157,14 +159,6 @@ pub(in crate::project) fn managed_packages_for_manifest(
     Ok(manifest.resolve_engine_packages()?)
 }
 
-pub(in crate::project) fn msbuild_property_arg(name: &str, value: &str) -> String {
-    format!("-p:{name}={}", msbuild_escape_property_value(value))
-}
-
-fn msbuild_escape_property_value(value: &str) -> String {
-    value.replace('%', "%25").replace(';', "%3B")
-}
-
 pub(super) fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
     let bundled = bundled_dotnet_dir();
     let (workspace, editor_dir) = match bundled {
@@ -270,6 +264,20 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
     })
 }
 
+/// The lock of an output root, held for one `dotnet` run until the returned
+/// value drops; waiting for it gives up when the build is canceled.
+pub(in crate::project) fn lock_output_root(
+    cancel: &BuildCancelHandle,
+    root: &Path,
+) -> Result<impl Sized, EditorProjectError> {
+    lock_engine_output_root(root, None, &|| cancel.is_cancelled()).map_err(|error| match error {
+        DotnetOutputError::Process(failure) if failure.kind == ProcessRunErrorKind::Canceled => {
+            EditorProjectError::BuildCancelled
+        }
+        other => EditorProjectError::DotnetUnavailable(other.to_string()),
+    })
+}
+
 fn ensure_managed_tool_dll(
     cancel: &BuildCancelHandle,
     project_rel_path: &str,
@@ -286,6 +294,7 @@ fn ensure_managed_tool_dll(
     }
 
     let dotnet = super::dotnet_sdk()?;
+    let output_root = WHOLE_ENGINE.output_root(&workspace);
     let mut command = dotnet.command_in(&workspace);
     command
         .arg("build")
@@ -295,7 +304,9 @@ fn ensure_managed_tool_dll(
         .arg("--nologo")
         .arg("-v")
         .arg("quiet")
+        .args(WHOLE_ENGINE.msbuild_arguments(&output_root))
         .env("PWD", &workspace);
+    let _output_lock = lock_output_root(cancel, &output_root)?;
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
     })?;
@@ -339,7 +350,7 @@ pub(in crate::project) fn ensure_weaver_dll(cancel: &BuildCancelHandle) -> Resul
     )
 }
 
-pub(super) fn ensure_editor_engine_dll(
+pub(in crate::project) fn ensure_editor_engine_dll(
     cancel: &BuildCancelHandle,
     package_defines: Option<&str>,
 ) -> Result<PathBuf, EditorProjectError> {
@@ -353,6 +364,11 @@ pub(super) fn ensure_editor_engine_dll(
     }
 
     let dotnet = super::dotnet_sdk()?;
+    let settings = EngineBuildSettings {
+        package_defines: package_defines.unwrap_or_default(),
+        ..WHOLE_ENGINE
+    };
+    let output_root = settings.output_root(&workspace);
     let mut command = dotnet.command_in(&workspace);
     command
         .arg("build")
@@ -362,22 +378,10 @@ pub(super) fn ensure_editor_engine_dll(
         .arg("--nologo")
         .arg("-v")
         .arg("quiet")
-        .arg("-p:AcaciaEditor=true")
+        .args(settings.msbuild_arguments(&output_root))
         .env("PWD", &workspace);
-    let engine_dll = if let Some(defines) = package_defines {
-        let key = acacia_asset::hash_bytes(defines.as_bytes());
-        let artifacts = workspace.join("target/dotnet/packages").join(key.as_str());
-        let output_dir = artifacts.join("engine");
-        command
-            .arg(msbuild_property_arg("AcaciaEnginePackageDefines", defines))
-            .arg("--artifacts-path")
-            .arg(&artifacts)
-            .arg("-o")
-            .arg(&output_dir);
-        output_dir.join("Acacia.Engine.dll")
-    } else {
-        workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll")
-    };
+    let engine_dll = output_root.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll");
+    let _output_lock = lock_output_root(cancel, &output_root)?;
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
     })?;

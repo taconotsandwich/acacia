@@ -91,6 +91,8 @@ mod tag_settings;
 use acacia_api_manifest::NATIVE_BEHAVIOR_MANIFEST_FILE;
 #[cfg(test)]
 use acacia_paths::EDITOR_SCRIPTS_NATIVE_DIR;
+#[cfg(test)]
+use acacia_scripting_build::msbuild_property_arg;
 pub use asset_bytes::{project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled};
 pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
 pub use asset_create::{create_data_asset, create_material_asset};
@@ -123,9 +125,10 @@ pub use build::{
 };
 #[cfg(test)]
 use build::{
-    EditorDotnetToolSource, editor_script_build_args, ensure_source_generator_dll, managed_packages_for_manifest,
-    msbuild_property_arg, require_script_metadata_artifacts, resolve_editor_dotnet_tools_from_candidates,
-    resolve_editor_dotnet_tools_in, run_cancellable_command, run_streaming_command, workspace_root,
+    EditorDotnetToolSource, editor_script_build_args, ensure_editor_engine_dll, ensure_source_generator_dll,
+    lock_output_root, managed_packages_for_manifest, require_script_metadata_artifacts,
+    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in, run_cancellable_command,
+    run_streaming_command, workspace_root,
 };
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
 pub use curve_keys::{
