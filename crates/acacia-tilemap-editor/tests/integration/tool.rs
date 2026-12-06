@@ -195,12 +195,17 @@ impl TileTools {
     }
 
     fn set(session: &mut EditorSession, node: &str, field: &str, id: &str) {
+        let value = if id.is_empty() {
+            json!({"kind": "Null"})
+        } else {
+            json!({"kind": "Value", "value": {"asset": id}})
+        };
         dispatch(
             session,
             "Acacia.Editor.Inspection.Inspector.SetValue",
             json!({
                 "node": node, "componentType": {"stableId": "acacia.tilemap.Tilemap3D", "displayName": "Tilemap 3D"},
-                "path": field, "value": {"kind": "Value", "value": {"asset": id}}
+                "path": field, "value": value
             }),
         );
     }
