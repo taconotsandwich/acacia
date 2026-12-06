@@ -89,9 +89,9 @@ The root `justfile` names the two sets of tiers that the test tools use:
 ### Width
 
 The run's width comes from the host profile, with the machine's ratio from
-`local/check.env`. Don't set `CARGO_BUILD_JOBS`, `ACACIA_CHECK_RATIO`,
-`ACACIA_CONTAINER_CPUS` or `ACACIA_CONTAINER_MEMORY`. `--jobs` and
-`--timeout` are for diagnosing one step.
+`local/check.env`. Set `CARGO_BUILD_JOBS`, `ACACIA_CHECK_RATIO`,
+`ACACIA_CONTAINER_CPUS`, `ACACIA_CONTAINER_MEMORY` or `--jobs` only when
+the user asks. `--timeout` is for diagnosing one step.
 
 ### Reading a run
 

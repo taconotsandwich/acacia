@@ -35,8 +35,9 @@ hold the detail; the index at the end says when to read each one.
   that crate's API: never a test in a dependent.
 - The shared local CI runs only when the user explicitly asks for a CI
   run.
-- Never hand-set jobs, CPUs, memory or disk. Never change a machine's
-  `local/check.env` or saved CI settings.
+- Hand-set jobs, CPUs, memory or disk only when the user asks, or for a
+  CI run's resources as the acacia-ci skill allows. Never change a
+  machine's `local/check.env` or saved CI settings.
 - Git rules, the commit trailer among them, are in `CONTRIBUTING.md`.
 
 ## Hard rules
