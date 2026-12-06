@@ -117,10 +117,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: placeholder geometry, primitive mesh creation, thumbnail
-  framing, model mesh reading, transform composition, stage and
-  hydration ownership, picking, guides, and the bake workflow on a real
-  worker (progress, cancellation, a changed saved world, a failed
-  publication, profile defaults).
+  framing, model mesh reading, transform composition, picking, and the
+  bake workflow on a real worker (progress, cancellation, a changed saved
+  world, a failed publication, profile defaults).
 - `tests/integration/` (`runtime`): camera status and, with `tweening`,
   tween preview.
 - Steps: `breadth.acacia-rendering3d-editor` (with `runtime`,

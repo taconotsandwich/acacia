@@ -292,18 +292,3 @@ fn world_to_cell_resolves_signed_cells_of_bounds_below_cell_zero() {
         }
     }
 }
-
-#[test]
-fn tile_geometry_is_split_from_picker_orchestration() {
-    let picking_src = include_str!("../../world_view/picking.rs");
-    let geometry_src = include_str!("../../world_view/geometry.rs");
-
-    assert!(
-        !picking_src.contains("pub(super) fn world_to_cell("),
-        "2D picker orchestration must not own tilemap world-to-cell geometry"
-    );
-    assert!(
-        geometry_src.contains("pub(super) fn world_to_cell("),
-        "2D picking geometry module must own tilemap world-to-cell geometry"
-    );
-}

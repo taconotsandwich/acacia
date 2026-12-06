@@ -16,8 +16,6 @@ use acacia_script_fields::field_map::{
 };
 use uuid::Uuid;
 
-#[path = "architecture.rs"]
-mod architecture;
 #[path = "arrays.rs"]
 mod arrays;
 #[path = "canonical_instances.rs"]

@@ -5,7 +5,6 @@ use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-include!("structure.rs");
 include!("authoring.rs");
 include!("timeline.rs");
 include!("timeline_sampling.rs");

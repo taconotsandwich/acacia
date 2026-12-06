@@ -6,9 +6,6 @@ mod marks;
 mod pixels;
 #[path = "drawing_projection.rs"]
 mod projection;
-#[cfg(test)]
-#[path = "../tests/viewport/drawing/mod.rs"]
-mod tests;
 
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {

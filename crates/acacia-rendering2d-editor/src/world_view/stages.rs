@@ -74,7 +74,3 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(RENDER2D_FEATURES);
     registry.add(RENDER2D_RENDERER);
 }
-
-#[cfg(test)]
-#[path = "../tests/world_view/stages.rs"]
-mod tests;

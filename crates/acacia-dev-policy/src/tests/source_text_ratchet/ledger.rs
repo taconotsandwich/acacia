@@ -3,40 +3,12 @@
 // renaming, replacement, or addition fails. Keep sorted by path and test name.
 pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
-        "crates/acacia-animation3d-editor/src/tests/project/animation.rs",
-        "project::animation::tests::animation_view_is_split_from_animation_authoring",
-    ),
-    (
         "crates/acacia-boot/src/tests/ffi.rs",
         "tests::ffi::header_names_every_exported_symbol",
     ),
     (
-        "crates/acacia-build/src/tests/build/link_bundle_tests.rs",
-        "build::tests::ios_bundle_xcode_project_generation_is_split_from_staging",
-    ),
-    (
-        "crates/acacia-build/src/tests/build/project_web_tests.rs",
-        "build::tests::browser_managed_builds_are_owned_by_web_managed_module",
-    ),
-    (
-        "crates/acacia-build/src/tests/build/project_web_tests.rs",
-        "build::tests::content_group_asset_lookup_and_format_are_split_from_orchestrator",
-    ),
-    (
-        "crates/acacia-build/src/tests/build/project_web_tests.rs",
-        "build::tests::coreclr_builds_are_split_from_managed_orchestrator",
-    ),
-    (
-        "crates/acacia-build/src/tests/build/project_web_tests.rs",
-        "build::tests::package_dependency_conversion_is_split_from_package_checkout",
-    ),
-    (
         "crates/acacia-build/src/tests/build/project_web_tests.rs",
         "build::tests::package_script_projects_join_the_single_entry_build_graph",
-    ),
-    (
-        "crates/acacia-build/src/tests/build/project_web_tests.rs",
-        "build::tests::web_bridge_and_boot_config_are_split_from_web_managed_orchestrator",
     ),
     (
         "crates/acacia-cli/src/tests/lib/mod.rs",
@@ -51,88 +23,16 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::full_feature_exposes_every_optional_command_family",
     ),
     (
-        "crates/acacia-dev-bundle/src/tests/dev_bundle/mod.rs",
-        "dev_bundle::tests::package_artifact_plan_is_split_from_command_runner",
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/managed_editor/mod.rs",
-        "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root",
-    ),
-    (
-        "crates/acacia-editor/src/tests/host/descriptors.rs",
-        "host::tests::descriptors::command_host_values_are_split_from_snapshot_values",
-    ),
-    (
-        "crates/acacia-editor/src/tests/host/descriptors.rs",
-        "host::tests::descriptors::render_route_args_are_split_from_common_host_args",
-    ),
-    (
-        "crates/acacia-editor/src/tests/host/routing_architecture.rs",
-        "host::tests::routing_architecture::application_play_routes_are_split_from_application_dispatch",
-    ),
-    (
-        "crates/acacia-editor/src/tests/host/routing_architecture.rs",
-        "host::tests::routing_architecture::build_script_routes_are_split_from_build_dispatch",
-    ),
-    (
-        "crates/acacia-editor/src/tests/host/routing_architecture.rs",
-        "host::tests::routing_architecture::inspector_schema_values_are_split_from_route_dispatch",
-    ),
-    (
-        "crates/acacia-editor/src/tests/host/routing_architecture.rs",
-        "host::tests::routing_architecture::world_transform_routes_are_split_from_world_dispatch",
-    ),
-    (
         "crates/acacia-editor/src/tests/project/assets_a.rs",
         "project::tests::player_build_spawns_the_resolved_cli_not_the_running_exe",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/assets_a.rs",
-        "project::tests::project_asset_stem_validation_lives_in_paths_module",
     ),
     (
         "crates/acacia-editor/src/tests/project/assets_b.rs",
         "project::tests::project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_open_and_build",
     ),
     (
-        "crates/acacia-editor/src/tests/project/facade_structure.rs",
-        "project::tests::project_asset_import_uses_core_results_and_stays_split_from_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/facade_structure.rs",
-        "project::tests::project_engine_data_type_classifiers_are_split_from_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/facade_structure.rs",
-        "project::tests::project_lifecycle_is_split_from_project_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/facade_structure.rs",
-        "project::tests::project_script_asset_creation_is_split_into_scripts_module",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::animation_and_timeline_project_modules_are_package_split",
-    ),
-    (
         "crates/acacia-editor/src/tests/project/setup.rs",
         "project::tests::editor_resolves_existing_package_script_projects_for_the_entry_graph",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::project_build_managed_dotnet_helpers_are_split_from_script_workflow",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::project_build_platform_path_is_split_from_script_build",
-    ),
-    (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::project_build_process_helpers_are_split_from_script_workflow",
-    ),
-    (
-        "crates/acacia-editor/src/tests/session/architecture.rs",
-        "session::tests::architecture::animation_and_timeline_session_modules_are_package_split",
     ),
     (
         "crates/acacia-editor/src/tests/session/architecture.rs",
@@ -145,94 +45,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-editor/src/tests/session/architecture.rs",
         "session::tests::architecture::session_tree_is_wire_free_and_uniquely_owns_play_state",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::command_history_execution_is_split_from_state_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::command_snapshot_replay_is_split_from_state_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::component_field_commands_are_split_from_component_lifecycle_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::component_inspector_rows_are_split_from_inspector_state",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::console_mutation_is_split_from_state_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::instance_override_commands_are_split_from_inspector_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::node_asset_commands_are_split_from_node_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::node_delete_commands_are_split_from_node_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::node_graph_helpers_are_split_from_state_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::node_hierarchy_commands_are_split_from_node_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::node_instance_overrides_are_split_from_expansion",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::node_preset_commands_are_split_from_node_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::node_transform_overrides_are_split_from_transform_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::script_field_commands_are_split_from_script_attach_commands",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::script_inspector_rows_are_split_from_inspector_state",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::selected_node_inspector_flush_is_split_from_state_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::selection_target_state_is_split_from_state_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::settings_inspector_rows_are_split_from_inspector_state",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::state_models_are_split_from_state_facade",
-    ),
-    (
-        "crates/acacia-editor/src/tests/state/architecture.rs",
-        "state::tests::architecture::world_document_naming_is_split_from_state_facade",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_catalog.rs",
-        "tests::engine_package_crate_root_is_a_facade_over_focused_modules",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_catalog.rs",
-        "tests::feature_sync_module_delegates_to_focused_submodules",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
@@ -307,80 +119,8 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "integration::main::dependency_boundary::player_and_managed_surfaces_do_not_depend_on_graph_authoring",
     ),
     (
-        "crates/acacia-node/src/tests/plugin/ownership.rs",
-        "plugin::tests::plugin_concerns_are_split_into_focused_submodules",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/canvas_picking.rs",
-        "viewport::test_support::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/drawing/mod.rs",
-        "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
-        "viewport::test_support::gizmo::gizmo_2d_drawing_is_split_from_renderer_gizmo_module",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/gizmo.rs",
-        "viewport::test_support::gizmo::gizmo_drag_math_is_split_from_renderer_gizmo_module",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/guides/mod.rs",
-        "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport/world_loading/mod.rs",
-        "viewport::world_loading::tests::world_asset_hydration_is_split_from_world_loading",
-    ),
-    (
-        "crates/acacia-rendering-editor/src/tests/viewport_world/app/mod.rs",
-        "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap",
-    ),
-    (
-        "crates/acacia-rendering2d-editor/src/tests/world_view/geometry.rs",
-        "world_view::geometry::tests::sprite_geometry_is_split_from_picker_orchestration",
-    ),
-    (
-        "crates/acacia-rendering2d-editor/src/tests/world_view/stages.rs",
-        "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
-    ),
-    (
-        "crates/acacia-rendering3d-editor/src/tests/primitive_meshes.rs",
-        "primitive_meshes::tests::primitive_mesh_creation_is_owned_by_the_package_editor",
-    ),
-    (
-        "crates/acacia-rendering3d-editor/src/tests/world_view/guides.rs",
-        "world_view::guides::tests::guide_3d_helpers_are_owned_by_the_package_guides",
-    ),
-    (
-        "crates/acacia-rendering3d-editor/src/tests/world_view/stages.rs",
-        "world_view::stages::tests::pipeline_features_are_owned_by_the_package_stages",
-    ),
-    (
-        "crates/acacia-rendering3d-editor/src/tests/world_view/view.rs",
-        "world_view::view::tests::mesh_and_material_hydration_is_owned_by_the_package_view",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/render_2d.rs",
-        "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/render_2d.rs",
-        "tests::render_2d::runtime_render_package_plugins_are_split_from_render_pipeline",
-    ),
-    (
         "crates/acacia-runtime/src/tests/render_2d.rs",
         "tests::render_2d::windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/source_layout.rs",
-        "tests::source_layout::coreclr_managed_hosting_is_split_from_managed_scripts_root",
-    ),
-    (
-        "crates/acacia-runtime/src/tests/source_layout.rs",
-        "tests::source_layout::nativeaot_managed_hosting_is_split_from_managed_scripts_root",
     ),
     (
         "crates/acacia-runtime/src/tests/source_layout.rs",
@@ -395,22 +135,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::source_layout::web_managed_dispatch_is_split_from_web_boot",
     ),
     (
-        "crates/acacia-script-fields/src/tests/field_map/aggregates.rs",
-        "field_map::tests::field_map_module_is_split",
-    ),
-    (
-        "crates/acacia-scripting-ffi/src/tests/domain_commands/source_tests/mod.rs",
-        "domain_commands::source_tests::domain_command_dispatch_is_split_from_queue_api",
-    ),
-    (
-        "crates/acacia-scripting-ffi/src/tests/plugin/mod.rs",
-        "plugin::tests::plugin_schedule_wiring_is_split_from_resource_registration",
-    ),
-    (
-        "crates/acacia-scripting-ffi/src/tests/systems/reentry.rs",
-        "systems::tests::reentry::sequential_dispatch_is_split_from_systems_root",
-    ),
-    (
         "crates/acacia-shader/src/tests/graph_compiler/mod.rs",
         "graph_compiler::tests::emits_naga_valid_unlit_and_pbr_outputs",
     ),
@@ -421,26 +145,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
         "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
-    ),
-    (
-        "crates/acacia-tilemap2d-editor/src/tests/world_view/geometry.rs",
-        "world_view::geometry::tests::tile_geometry_is_split_from_picker_orchestration",
-    ),
-    (
-        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
-        "project::tests::timeline_default_authoring_is_split_from_timeline_commands",
-    ),
-    (
-        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
-        "project::tests::timeline_document_helpers_are_split_from_timeline_authoring",
-    ),
-    (
-        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
-        "project::tests::timeline_sampling_is_split_from_timeline_authoring",
-    ),
-    (
-        "crates/acacia-timeline-editor/src/tests/project/structure.rs",
-        "project::tests::timeline_view_is_split_from_timeline_authoring",
     ),
     (
         "crates/acacia-ui-core/src/tests/boundary_tests/mod.rs",

@@ -84,58 +84,6 @@ fn rejects_unknown_node_dimension() {
     ));
 }
 
-#[test]
-fn declarations_and_bootstrap_are_split_from_managed_editor_root() {
-    let root_src = include_str!("../../managed_editor.rs");
-    let declarations_src = include_str!("../../../../acacia-script-manifest/src/editor.rs");
-    let bootstrap_src = include_str!("../../managed_editor/bootstrap.rs");
-
-    assert!(
-        root_src.contains("#[path = \"managed_editor/declarations.rs\"]\nmod declarations;"),
-        "managed editor root must load declarations through a focused module"
-    );
-    assert!(
-        root_src.contains("#[path = \"managed_editor/bootstrap.rs\"]\nmod bootstrap;"),
-        "managed editor root must load FFI bootstrap through a focused module"
-    );
-
-    for name in [
-        "EditorWindowDeclaration",
-        "CommandDeclaration",
-        "MenuItemDeclaration",
-        "ShortcutDeclaration",
-        "NodeCreationDeclaration",
-        "ComponentTypeDeclaration",
-        "EditorToolDeclaration",
-        "AssetActionDeclaration",
-        "AssetPreviewProviderDeclaration",
-        "ManagedTypeDeclaration",
-        "EditorOverlayDeclaration",
-        "ComponentEditorDeclaration",
-        "ManagedEditorDeclarations",
-    ] {
-        let declaration = format!("{}{}", "pub struct ", name);
-        assert!(
-            !root_src.contains(&declaration),
-            "managed editor root must not own declaration struct `{declaration}`"
-        );
-        assert!(
-            declarations_src.contains(&declaration),
-            "declarations module must own `{declaration}`"
-        );
-    }
-
-    let helper = "fn load_startup_declarations(";
-    assert!(
-        !root_src.contains(helper),
-        "managed editor root must not own FFI bootstrap helper `{helper}`"
-    );
-    assert!(
-        bootstrap_src.contains(helper),
-        "bootstrap module must own helper `{helper}`"
-    );
-}
-
 const PRODUCER_FIXTURE_JSON: &str = r#"{
         "windows": [{
             "id": "acacia.window.notes",

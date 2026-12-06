@@ -74,8 +74,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: world transforms, inspector sections, World View stages
-  and quad geometry. `tests/integration/` (`runtime`): `camera_status`.
+- `src/tests/`: world transforms, inspector sections and quad geometry.
+  `tests/integration/` (`runtime`): `camera_status`.
 - Steps: `breadth.acacia-rendering2d-editor`, with `runtime`, `host`,
   `world-view` and `tweening`.
 

@@ -67,18 +67,3 @@ pub fn world_to_pixel(r: &ViewportRenderer, world: Vec2) -> Vec2 {
         .unwrap_or_default();
     acacia_render2d::world_to_screen(&camera, position, world, &screen, &ppu)
 }
-
-#[test]
-fn frame_fallback_buffer_is_owned_by_readback_module() {
-    let viewport_src = include_str!("../../viewport.rs");
-    let readback_src = include_str!("../../viewport/readback.rs");
-
-    assert!(
-        !viewport_src.contains("fn opaque_black"),
-        "viewport root should not own frame fallback buffer construction"
-    );
-    assert!(
-        readback_src.contains("fn opaque_black"),
-        "readback module should own frame fallback buffer construction"
-    );
-}

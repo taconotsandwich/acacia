@@ -27,27 +27,3 @@ fn a_linked_packages_plugins_reach_the_world_view_app() {
         "the World View app must add the plugins of every linked package"
     );
 }
-
-#[test]
-fn editor_viewport_pipeline_routing_is_split_from_app_bootstrap() {
-    let app_src = include_str!("../../../viewport_world/app.rs");
-    let pipeline_src = include_str!("../../../viewport_world/pipeline.rs");
-    let route_call = format!(
-        "{}{}",
-        "pipeline::route_editor_viewport_features", "_through_composite,"
-    );
-    let route_fn = format!("{}{}", "route_editor_viewport_features", "_through_composite(");
-
-    assert!(
-        app_src.contains(&route_call),
-        "editor viewport app bootstrap must delegate pipeline rerouting"
-    );
-    assert!(
-        !app_src.contains(&format!("fn {route_fn}")),
-        "editor viewport app bootstrap must not own pipeline rerouting"
-    );
-    assert!(
-        pipeline_src.contains(&format!("pub(super) fn {route_fn}")),
-        "editor viewport pipeline module must own pipeline rerouting"
-    );
-}

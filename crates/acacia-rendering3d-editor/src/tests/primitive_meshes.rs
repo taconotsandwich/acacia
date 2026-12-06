@@ -113,12 +113,3 @@ fn session_create_primitive_mesh_node_fails_without_a_node_when_the_asset_write_
     assert!(node_id.is_none());
     assert_eq!(session.snapshot().nodes.len(), before);
 }
-
-#[test]
-fn primitive_mesh_creation_is_owned_by_the_package_editor() {
-    let source = include_str!("../primitive_meshes.rs");
-    assert!(
-        source.contains("fn create_primitive_mesh_asset("),
-        "the rendering3d editor must own primitive mesh creation"
-    );
-}

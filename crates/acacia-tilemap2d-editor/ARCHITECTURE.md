@@ -38,7 +38,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 2. `world_to_cell` maps a point to a cell through
    `Projection::cell_from_local`, the inverse the renderer and collider
    placement use, for both projections. It lives in `geometry`, apart
-   from the picker, and a source test keeps it there.
+   from the picker.
 3. Hits order by `encode_tilemap_sort_key` with atlas index 0, since
    picking has no frame's atlas table.
 4. Output counters sample `TilemapPreparedFrame` after the render plugins
@@ -63,8 +63,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 
 - `src/tests/world_view/geometry.rs`: `world_to_cell` round trips every
   cell centre for both projections, resolves isometric diamond edges and
-  signed cells, rejects out-of-bounds and degenerate input; and holds
-  invariant 2's split.
+  signed cells, and rejects out-of-bounds and degenerate input.
 - The acceptance modules `world_view_rendering_tilemap` and
   `world_view_tilemap_rendering3d`, under `world-view-tilemap-tests`.
 - Steps: `breadth.acacia-tilemap2d-editor` (`world-view`),
