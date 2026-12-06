@@ -46,13 +46,18 @@ impl Built {
     }
 }
 
-fn project(package: &str) -> tempfile::TempDir {
+fn project(packages: &[&str]) -> tempfile::TempDir {
     let directory = tempfile::tempdir().unwrap();
+    let list = packages
+        .iter()
+        .map(|package| format!("\"{package}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
     std::fs::write(
         directory.path().join("acacia.toml"),
         format!(
             "[project]\nname = \"engine-output\"\n[engine]\nversion = \"0.1.0\"\n\
-             [engine.packages]\nenabled = [\"{package}\"]\n"
+             [engine.packages]\nenabled = [{list}]\n"
         ),
     )
     .unwrap();
@@ -106,8 +111,8 @@ fn assert_built_with_own_defines(built: &Built, has: &PackageType, lacks: &Packa
 
 #[test]
 fn parallel_engine_builds_of_different_packages_each_keep_their_own_defines() {
-    let tweening = project(TWEENING.package);
-    let audio = project(AUDIO.package);
+    let tweening = project(&[TWEENING.package]);
+    let audio = project(&[AUDIO.package]);
 
     let (tweening_built, audio_built) = std::thread::scope(|scope| {
         let tweening = scope.spawn(|| build_engine(tweening.path(), false));
@@ -124,11 +129,12 @@ fn parallel_engine_builds_of_different_packages_each_keep_their_own_defines() {
 
 #[test]
 fn parallel_editor_and_player_engine_builds_of_one_selection_stay_apart() {
-    let project = project(TWEENING.package);
+    let player_project = project(&[TWEENING.package, AUDIO.package]);
+    let editor_project = project(&[TWEENING.package, AUDIO.package]);
 
     let (player, editor) = std::thread::scope(|scope| {
-        let player = scope.spawn(|| build_engine(project.path(), false));
-        let editor = scope.spawn(|| build_engine(project.path(), true));
+        let player = scope.spawn(|| build_engine(player_project.path(), false));
+        let editor = scope.spawn(|| build_engine(editor_project.path(), true));
         (player.join().unwrap(), editor.join().unwrap())
     });
 
