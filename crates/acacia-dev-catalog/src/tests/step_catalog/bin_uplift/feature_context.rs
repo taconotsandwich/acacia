@@ -120,6 +120,11 @@ fn unknown_compiler_contexts_and_repeated_execution_keep_real_reads() {
                 println!("cargo:rustc-link-arg-bin=tool=-Wl,--export-dynamic");
             }
         }"#,
+        r#"fn main() {
+            if std::env::var("CARGO_CFG_FEATURE").as_deref() == Ok("gated") {
+                println!("cargo:rustc-link-arg-bin=tool=-Wl,--export-dynamic");
+            }
+        }"#,
         r#"macro_rules! println { ($($args:tt)*) => { std::println!("cargo:rustc-cfg=feature=\"gated\"") }; }
         fn main() { println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS"); }"#,
     ] {

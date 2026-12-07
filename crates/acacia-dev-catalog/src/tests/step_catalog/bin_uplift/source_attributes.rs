@@ -160,7 +160,7 @@ fn neutral_pure_expr(expression: &syn::Expr, locals: &BTreeSet<String>) -> bool 
                         .args
                         .first()
                         .and_then(safe_str_literal)
-                        .is_some_and(|name| !name.starts_with("CARGO_FEATURE_"));
+                        .is_some_and(|name| !name.starts_with("CARGO_FEATURE_") && name != "CARGO_CFG_FEATURE");
             }
             if plain_path(&func.path, &["std", "env", "split_paths"]) {
                 return call.args.len() == 1 && neutral_pure_expr(&call.args[0], locals);
