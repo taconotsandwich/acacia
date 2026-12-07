@@ -9,6 +9,7 @@ use std::{
 use serde_json::Value;
 
 use super::{
+    client_ready::{CLIENT_READY_MARKER, wait_for_clients_ready_and_release},
     display::Display,
     http::{http_request, try_http_request, wait_for_status},
     netns::NetemGuard,
@@ -20,8 +21,8 @@ use super::{
 
 #[path = "scenario/control.rs"]
 mod control;
+pub(super) use super::client_ready::{state_u64, wait_for_connection_count};
 use control::{assert_remote_server_shutdown, instance_token, request_readiness, spawn_server};
-pub(super) use control::{state_u64, wait_for_connection_count};
 
 const CLIENT_RESULT_MARKER: &str = "ACACIA_BACKEND_CONFORMANCE_CLIENT ";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
@@ -76,6 +77,8 @@ pub(super) fn run_profile(
     wait_for_status(http_port, "/health/ready", 200, STARTUP_TIMEOUT);
 
     let base_url = format!("http://127.0.0.1:{http_port}");
+    let connect_gate = scenario_dir.join("connect-gate-primary");
+    let _ = fs::remove_file(&connect_gate);
     let mut clients = spawn_clients(
         &display,
         profile,
@@ -86,6 +89,14 @@ pub(super) fn run_profile(
         network_port,
         timed,
         release_file.as_deref(),
+        Some(&connect_gate),
+    );
+    wait_for_clients_ready_and_release(
+        &mut clients,
+        Some(&mut server),
+        CLIENT_READY_MARKER,
+        &connect_gate,
+        CLIENT_TIMEOUT,
     );
     if profile.behavior == Behavior::Partition {
         partition::run(
@@ -98,7 +109,13 @@ pub(super) fn run_profile(
             STATE_TIMEOUT,
         );
     } else {
-        wait_for_connection_count(&mut server, http_port, profile.client_count, STATE_TIMEOUT);
+        wait_for_connection_count(
+            Some(&mut server),
+            &mut clients,
+            http_port,
+            profile.client_count,
+            STATE_TIMEOUT,
+        );
     }
 
     if let Some(path) = &release_file {
@@ -113,7 +130,7 @@ pub(super) fn run_profile(
         .map(|client| wait_for_client_until(client, client_deadline))
         .collect();
     assert_client_outcomes(profile, &outcomes);
-    let settled = wait_for_connection_count(&mut server, http_port, 0, STATE_TIMEOUT);
+    let settled = wait_for_connection_count(Some(&mut server), &mut [], http_port, 0, STATE_TIMEOUT);
     assert_server_state(profile, &outcomes, &settled);
 
     let measurement = if timed {
@@ -163,6 +180,7 @@ fn spawn_clients(
     network_port: u16,
     timed: bool,
     release_file: Option<&Path>,
+    connect_gate: Option<&Path>,
 ) -> Vec<ProcessGuard> {
     let pong_timeout = (profile.behavior == Behavior::Partition).then_some(PARTITION_CLIENT_PONG_TIMEOUT);
     (0..profile.client_count)
@@ -182,6 +200,7 @@ fn spawn_clients(
                 false,
                 timed,
                 release_file,
+                connect_gate,
             )
         })
         .collect()
@@ -203,6 +222,7 @@ fn spawn_client(
     wait_for_server_close: bool,
     timed: bool,
     release_file: Option<&Path>,
+    connect_gate: Option<&Path>,
 ) -> ProcessGuard {
     let mut variables = vec![
         ("ACACIA_CONFORMANCE_ROLE", "client".to_string()),
@@ -221,6 +241,10 @@ fn spawn_client(
     variables.push((
         "ACACIA_CONFORMANCE_RELEASE_FILE",
         release_file.map(|path| path.display().to_string()).unwrap_or_default(),
+    ));
+    variables.push((
+        "ACACIA_CONFORMANCE_CONNECT_GATE_FILE",
+        connect_gate.map(|path| path.display().to_string()).unwrap_or_default(),
     ));
     if let Some(timeout) = pong_timeout {
         variables.push((
@@ -278,6 +302,8 @@ fn assert_higher_client_count(
     http_port: u16,
     client_count: usize,
 ) {
+    let connect_gate = log_dir.join("connect-gate-higher-count");
+    let _ = fs::remove_file(&connect_gate);
     let mut clients: Vec<ProcessGuard> = (0..client_count)
         .map(|index| {
             spawn_client(
@@ -295,14 +321,22 @@ fn assert_higher_client_count(
                 false,
                 false,
                 None,
+                Some(&connect_gate),
             )
         })
         .collect();
-    wait_for_connection_count(server, http_port, client_count, STATE_TIMEOUT);
+    wait_for_clients_ready_and_release(
+        &mut clients,
+        Some(server),
+        CLIENT_READY_MARKER,
+        &connect_gate,
+        CLIENT_TIMEOUT,
+    );
+    wait_for_connection_count(Some(server), &mut clients, http_port, client_count, STATE_TIMEOUT);
     for client in &mut clients {
         let _ = client.terminate(Duration::from_secs(10));
     }
-    wait_for_connection_count(server, http_port, 0, STATE_TIMEOUT);
+    wait_for_connection_count(Some(server), &mut [], http_port, 0, STATE_TIMEOUT);
 }
 
 fn assert_client_outcomes(profile: &Profile, outcomes: &[Value]) {

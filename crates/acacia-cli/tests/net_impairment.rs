@@ -8,6 +8,8 @@ mod display;
 // impairment reads /state rather than /metrics and stays on QUIC. Every
 // harness module stays strict in exactly one target, so an item that no
 // target uses still fails the warnings ratchet.
+#[path = "product_harness/client_ready.rs"]
+mod client_ready;
 #[allow(dead_code)]
 #[path = "product_harness/http.rs"]
 mod http;

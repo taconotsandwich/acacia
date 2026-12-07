@@ -22,7 +22,7 @@ pub(super) fn run(
     partition_duration: Duration,
     state_timeout: Duration,
 ) {
-    wait_for_connection_count(server, http_port, profile.client_count, state_timeout);
+    wait_for_connection_count(Some(server), clients, http_port, profile.client_count, state_timeout);
     let dropped_before = qdisc.dropped_packets();
     let partition_started = (!partition_duration.is_zero()).then(Instant::now);
     qdisc.activate_partition(profile);

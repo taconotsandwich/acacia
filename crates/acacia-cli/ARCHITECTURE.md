@@ -120,14 +120,14 @@ Package: none. Zone: tooling.
   `Cargo.toml`.
 - `tests/integration/` is one binary: `command_output` runs the built
   binary (help, version, check, doctor, trace, watch), `editor_sessions`
-  and `project_test_process` (Unix), `network_manifest`, and the ignored
-  `server_images` image builds.
+  and `project_test_process` (Unix), `network_manifest`,
+  `net_impairment_readiness`, and the ignored `server_images` builds.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) build and launch client and
   dedicated-server products from `tests/fixtures/backend-conformance`
-  through the shared `tests/product_harness/`. The
-  `examples/network_workloads.rs` driver runs the network workload
-  benchmark listed in the root benchmark registry.
+  through `tests/product_harness/` (`client_ready` gates connects on
+  client ready markers). The `examples/network_workloads.rs` driver runs
+  the network workload benchmark listed in the root benchmark registry.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
   `fast.cli-command-output`, `fast.cli-bake-lighting`,
   `fast.test-framework-cli`, `fast.test-framework-cli-process`,

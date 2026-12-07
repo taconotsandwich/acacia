@@ -10,6 +10,7 @@ namespace BackendConformance;
 internal static partial class ConformanceClientRole
 {
     private const string ResultMarker = "ACACIA_BACKEND_CONFORMANCE_CLIENT ";
+    private const string ReadyMarker = "ACACIA_BACKEND_CONFORMANCE_CLIENT_READY ";
     private const int MaxPings = 36_000;
     private static readonly HashSet<uint> s_pongs = [];
     private static IDisposable? s_pongSubscription;
@@ -30,6 +31,7 @@ internal static partial class ConformanceClientRole
     private static TimeSpan s_pongTimeout = TimeSpan.FromSeconds(5);
     private static TimeSpan s_soakDuration;
     private static string? s_releaseFile;
+    private static string? s_connectGateFile;
     private static bool s_measure;
     private static string s_transport = "";
     private static string s_baseUrl = "";
@@ -62,6 +64,8 @@ internal static partial class ConformanceClientRole
             s_measure = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_MEASURE") == "1";
             s_releaseFile = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_RELEASE_FILE");
             if (string.IsNullOrWhiteSpace(s_releaseFile)) s_releaseFile = null;
+            s_connectGateFile = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_CONNECT_GATE_FILE");
+            if (string.IsNullOrWhiteSpace(s_connectGateFile)) s_connectGateFile = null;
             s_pongTimeout = ReadPongTimeout();
             s_waitForServerClose = Environment.GetEnvironmentVariable(
                 "ACACIA_CONFORMANCE_WAIT_FOR_SERVER_CLOSE") == "1";
@@ -86,8 +90,6 @@ internal static partial class ConformanceClientRole
             s_networkPort = RequiredPort("ACACIA_CONFORMANCE_NETWORK_PORT");
             s_transport = Required("ACACIA_CONFORMANCE_TRANSPORT");
 
-            TicketResponse ticket = RequestTicket(s_baseUrl, s_nonce);
-            s_subject = ticket.Subject;
             EchoResponse echo = AcaciaHttp
                 .PostAsync<EchoRequest, EchoResponse>(
                     $"{s_baseUrl}/typed/echo",
@@ -125,8 +127,17 @@ internal static partial class ConformanceClientRole
             Network.ClientConnected += OnConnected;
             Network.ClientDisconnected += OnDisconnected;
             Network.ConnectionError += OnConnectionError;
-            s_credentials = NetworkCredentials.JoinTicket(ticket.Ticket);
-            StartClient(ticket, ClientPhase.PrimaryConnecting);
+            Console.WriteLine($"{ReadyMarker}{s_nonce}");
+            Console.Out.Flush();
+            if (s_connectGateFile is null)
+            {
+                BeginPrimaryConnect();
+            }
+            else
+            {
+                s_phase = ClientPhase.ConnectGatePending;
+                s_phaseStartedAt = Stopwatch.GetTimestamp();
+            }
         }
         catch (Exception exception)
         {
@@ -143,6 +154,9 @@ internal static partial class ConformanceClientRole
         {
             switch (s_phase)
             {
+                case ClientPhase.ConnectGatePending:
+                    UpdateConnectGatePending();
+                    break;
                 case ClientPhase.PrimaryConnecting:
                     UpdatePrimaryConnecting();
                     break;
@@ -231,6 +245,24 @@ internal static partial class ConformanceClientRole
                 throw new InvalidOperationException(
                     "ACACIA_CONFORMANCE_TRANSPORT must be 'quic' or 'websocket'.");
         }
+    }
+
+    private static void BeginPrimaryConnect()
+    {
+        TicketResponse ticket = RequestTicket(s_baseUrl, s_nonce);
+        s_subject = ticket.Subject;
+        s_credentials = NetworkCredentials.JoinTicket(ticket.Ticket);
+        StartClient(ticket, ClientPhase.PrimaryConnecting);
+    }
+
+    private static void UpdateConnectGatePending()
+    {
+        if (s_connectGateFile is not null && !File.Exists(s_connectGateFile))
+        {
+            ThrowIfPhaseExpired(TimeSpan.FromSeconds(90), "Connect gate was not released.");
+            return;
+        }
+        BeginPrimaryConnect();
     }
 
     private static void UpdatePrimaryConnecting()
@@ -576,57 +608,4 @@ internal static partial class ConformanceClientRole
         Console.Out.Flush();
         Application.Quit(succeeded ? 0 : 1);
     }
-
-    private static void Cleanup()
-    {
-        Network.ClientConnected -= OnConnected;
-        Network.ClientDisconnected -= OnDisconnected;
-        Network.ConnectionError -= OnConnectionError;
-        s_pongSubscription?.Dispose();
-        s_pongSubscription = null;
-        s_broadcastSubscription?.Dispose();
-        s_broadcastSubscription = null;
-        s_credentials?.Dispose();
-        s_credentials = null;
-        s_replayTicket = null;
-        s_primaryStopwatch = null;
-        s_phase = ClientPhase.Inactive;
-    }
-
-    private static void ResetState()
-    {
-        s_pongs.Clear();
-        s_phase = ClientPhase.Inactive;
-        s_connectionError = null;
-        s_disconnectReason = null;
-        s_pendingPing = null;
-        s_broadcastWaitStartedAt = 0;
-        s_pendingPingStartedAt = 0;
-        s_phaseStartedAt = 0;
-        s_nextSoakPingMilliseconds = 0;
-        s_primaryElapsedMilliseconds = 0;
-        s_releaseFile = null;
-        s_measure = false;
-        s_transport = "";
-        s_baseUrl = "";
-        s_subject = "";
-        s_networkPort = 0;
-        s_nonce = 0;
-        s_iterations = 0;
-        s_primaryPongCount = 0;
-        s_sent = 0;
-        s_typedHttp = false;
-        s_serviceInjection = false;
-        s_worldThread = false;
-        s_broadcast = false;
-        s_intentionalStop = false;
-        s_primaryTrafficComplete = false;
-        s_waitForServerClose = false;
-        s_replayProof = false;
-        s_replayRejected = false;
-        s_replayedTicketConnected = false;
-        s_soakDuration = TimeSpan.Zero;
-        s_pingIntervalMilliseconds = 0;
-    }
-
 }
