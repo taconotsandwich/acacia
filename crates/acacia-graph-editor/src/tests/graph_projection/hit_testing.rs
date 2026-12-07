@@ -280,3 +280,23 @@ fn graph_elements_in_rect_counts_edge_touching_as_intersecting() {
     };
     assert!(graph_elements_in_rect(&rects, apart).is_empty());
 }
+
+#[test]
+fn degenerate_zero_length_wire_measures_distance_to_its_origin() {
+    let wire = GraphWireProjection {
+        id: acacia_graph::EdgeId::new(),
+        path: String::new(),
+        start: [0.0, 0.0],
+        control_a: [0.0, 0.0],
+        control_b: [0.0, 0.0],
+        end: [0.0, 0.0],
+        selected: false,
+        tint: [255; 3],
+    };
+    // Distance squared to [0, 0] from [2, 10] is 104 (> 49); replacing `+` with `-` in
+    // `dx * dx + dy * dy` turns it into `4 - 100 = -96 <= 49` and falsely hits the wire.
+    let miss = graph_hit_at(&BTreeMap::new(), std::slice::from_ref(&wire), [2.0, 10.0]);
+    assert_eq!(miss.kind, "");
+    let hit = graph_hit_at(&BTreeMap::new(), &[wire], [3.0, 4.0]);
+    assert_eq!(hit.kind, "edge");
+}

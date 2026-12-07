@@ -92,3 +92,10 @@ fn double_click_enters_region_via_pointer_click_count() {
 
     thread.stop().unwrap();
 }
+
+#[test]
+fn grid_paths_places_horizontal_ticks_along_ascending_y() {
+    let grids = super::super::geometry::grid_paths([0.0, 0.0], 1.0, [96.0, 96.0]);
+    assert!(grids.iter().any(|grid| grid.path.contains(" 97h")));
+    assert!(grids.iter().all(|grid| !grid.path.contains("-95h")));
+}

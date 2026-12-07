@@ -278,3 +278,32 @@ fn graph_wheel_zoom_keeps_the_surface_point_under_the_pointer() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn graph_minimap_viewport_moves_vertically_opposite_to_negative_pan_y() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    thread
+        .handle()
+        .with_session(|session| session.graphs_mut().set_graph_viewport([0.0, 0.0], 1.0))
+        .unwrap();
+    run_until_idle(&mut app);
+    let vp_rect = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let el = document.element_handle("graph-minimap-viewport").unwrap();
+        acacia_ui_mount::presentation_element_rect(&app.world, document, el).unwrap()
+    };
+    let at_zero = vp_rect(&app);
+    thread
+        .handle()
+        .with_session(|session| session.graphs_mut().set_graph_viewport([0.0, -200.0], 1.0))
+        .unwrap();
+    run_until_idle(&mut app);
+    let at_neg = vp_rect(&app);
+    assert!(
+        at_neg.y > at_zero.y + 1.0,
+        "expected minimap viewport y to increase for negative pan_y: at_zero={at_zero:?}, at_neg={at_neg:?}"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

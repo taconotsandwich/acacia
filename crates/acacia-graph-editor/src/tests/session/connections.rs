@@ -227,3 +227,28 @@ fn disconnect_graph_port_with_no_edges_is_a_noop_and_bad_ids_fail() {
     assert_eq!(noop.status, EditorCommandStatus::NoOp);
     assert!(outcome.is_none());
 }
+
+#[test]
+fn connecting_input_port_then_output_port_creates_directed_edge() {
+    let mut fixture = graph_edges_fixture();
+    let (node_a, a_out1) = {
+        let doc = &fixture.service.graphs().graph_snapshot().unwrap().document;
+        (doc.nodes[0].id, doc.nodes[0].ports[0].id.to_string())
+    };
+    let (disconnect, _) = fixture
+        .service
+        .graphs_mut()
+        .disconnect_graph_port_edges(&fixture.port_b_in.to_string());
+    assert!(disconnect.is_success(), "{disconnect:?}");
+    let (connect, _) = fixture
+        .service
+        .graphs_mut()
+        .connect_graph_ports(&fixture.port_b_in.to_string(), &a_out1);
+    assert!(connect.is_success(), "{connect:?}");
+    let edges = &fixture.service.graphs().graph_snapshot().unwrap().document.edges;
+    assert!(
+        edges
+            .iter()
+            .any(|edge| edge.from.node == node_a && edge.to.node == fixture.node_b)
+    );
+}

@@ -288,6 +288,38 @@ fn vector_property_row_channels_round_trip_through_the_component_setter() {
     for (text, expected) in [&row.value_x, &row.value_y, &row.value_z].into_iter().zip(components) {
         assert_eq!(text.trim().parse::<f64>().unwrap(), expected);
     }
+    let vec2 = classify_property_row(node, &key, &GraphValue::Vec2([1.5, -2.5]), 0.0, 0.0, 100.0);
+    assert_eq!(vec2.control_kind, "vector");
+    assert_eq!(vec2.component_count, 2);
+    assert_eq!((vec2.value_x.as_str(), vec2.value_y.as_str()), ("1.5", "-2.5"));
+    assert_eq!((vec2.value_z.as_str(), vec2.value_w.as_str()), ("", ""));
+}
+
+#[test]
+fn list_property_formats_nested_list_elements_as_text_or_value_count() {
+    let node = NodeId::new().uuid();
+    let key = DescriptorKey::new("k.nested").unwrap();
+    let text_list = GraphValue::List(acacia_graph::GraphListValue {
+        element_type: acacia_graph::descriptor("k.text").unwrap(),
+        values: vec![GraphValue::String("a".into()), GraphValue::String("b".into())],
+    });
+    let num_list = GraphValue::List(acacia_graph::GraphListValue {
+        element_type: acacia_graph::descriptor("k.num").unwrap(),
+        values: vec![GraphValue::I64(1), GraphValue::I64(2)],
+    });
+    let nested = GraphValue::List(acacia_graph::GraphListValue {
+        element_type: acacia_graph::descriptor("k.list").unwrap(),
+        values: vec![text_list, num_list],
+    });
+    let mut temp = rich_graph().nodes.into_iter().next().unwrap();
+    temp.properties.clear();
+    temp.properties.insert(key, nested);
+    let layout = node_layout(&temp, [0.0, 0.0], None);
+    let rows = node_property_rows(&temp, layout, None, &[]);
+    let _ = node;
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[1].value, "a, b");
+    assert_eq!(rows[2].value, "2 values");
 }
 
 #[test]

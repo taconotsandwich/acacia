@@ -101,6 +101,7 @@ fn a_wire_to_its_own_node_loops_above_it_and_takes_a_press_there() {
     let top = projection.element_rects[&GraphElementId::Node(id)].y;
     let mut heights = Vec::new();
     for wire in &projection.wires {
+        assert!(wire.control_b[0] < wire.end[0]);
         let point = midpoint(wire);
         assert!(point[1] < top, "{point:?} stands below {top}");
         let hit = graph_hit_at(&projection.element_rects, &projection.wires, point);
