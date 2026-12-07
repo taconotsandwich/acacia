@@ -8,7 +8,6 @@ use acacia_behavior::{
     BtNodeKind, ParallelPolicy,
 };
 use acacia_binary::typed_payload;
-use acacia_ecs::World;
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_runtime::RuntimePlayBackend;

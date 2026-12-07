@@ -168,18 +168,18 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
 }
 
 /// A checkout whose one test reads a fixture from the checkout's own
-/// `target/acacia-dev/fixtures`, which no tracked file holds.
+/// `target/acacia-dev/baseline-fixtures`, which no tracked file holds.
 fn fixture_checkout(root: &Path) -> PathBuf {
     mutable_checkout(root);
     fs::write(
         root.join("src/lib.rs"),
         "pub fn answer() -> bool { true }\n#[cfg(test)] mod tests { #[test] fn works() {\n\
-         let fixture = concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/target/acacia-dev/fixtures/artifact\");\n\
+         let fixture = concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/target/acacia-dev/baseline-fixtures/artifact\");\n\
          assert_eq!(std::fs::read_to_string(fixture).unwrap(), \"built\");\n\
          assert!(super::answer()); } }\n",
     )
     .unwrap();
-    let folder = root.canonicalize().unwrap().join("target/acacia-dev/fixtures");
+    let folder = root.canonicalize().unwrap().join("target/acacia-dev/baseline-fixtures");
     fs::create_dir_all(&folder).unwrap();
     fs::write(folder.join("artifact"), "built").unwrap();
     folder
@@ -212,7 +212,7 @@ fn a_mutated_test_finds_the_fixture_of_a_linked_build_folder_and_the_link_goes_w
     let links = scratch
         .link_folders(&BTreeSet::from([folder.join("inner"), folder.clone()]))
         .unwrap();
-    let link = scratch.snapshot.source().join("target/acacia-dev/fixtures");
+    let link = scratch.snapshot.source().join("target/acacia-dev/baseline-fixtures");
     assert_eq!(fs::read_link(&link).unwrap(), folder);
     assert!(
         !folder.join("inner").exists() && fs::symlink_metadata(link.join("inner")).is_err(),
@@ -241,7 +241,7 @@ fn a_build_folder_the_copy_already_holds_is_refused() {
     let copies = tempfile::tempdir().unwrap();
     let folder = fixture_checkout(root);
     let scratch = Scratch::prepare(root, copies.path()).unwrap();
-    let held = scratch.snapshot.source().join("target/acacia-dev/fixtures");
+    let held = scratch.snapshot.source().join("target/acacia-dev/baseline-fixtures");
     fs::create_dir_all(&held).unwrap();
     let error = scratch
         .link_folders(&BTreeSet::from([folder]))
@@ -263,7 +263,7 @@ fn a_link_a_killed_run_left_in_the_copy_is_gone_when_the_next_run_prepares_it() 
         std::mem::forget(scratch.link_folders(&folders).unwrap());
     }
     let scratch = Scratch::prepare(root, copies.path()).unwrap();
-    let link = scratch.snapshot.source().join("target/acacia-dev/fixtures");
+    let link = scratch.snapshot.source().join("target/acacia-dev/baseline-fixtures");
     assert!(
         fs::symlink_metadata(&link).is_err(),
         "the next run inherited a dead run's link"

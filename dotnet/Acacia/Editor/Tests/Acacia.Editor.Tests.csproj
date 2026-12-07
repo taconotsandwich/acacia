@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Acacia.Editor.csproj" />
+    <ProjectReference Include="../../Engine/Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
     <!-- The generator lists this assembly's editor declarations, the table the
          plugin tests load it through. -->
     <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj"
