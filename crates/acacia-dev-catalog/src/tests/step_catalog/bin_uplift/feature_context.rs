@@ -90,10 +90,41 @@ fn unknown_compiler_contexts_and_repeated_execution_keep_real_reads() {
     }"#;
     let neutral = super::fixture(LIBRARY, MAIN, &[("model", TEST)], Some(linker));
     assert!(neutral.findings(&consumer_steps(false), true).is_empty());
+    let link_search = r#"fn main() {
+        println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
+        println!("cargo:rerun-if-env-changed=LD_LIBRARY_PATH");
+        if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+            if let Some(paths) = std::env::var_os("LD_LIBRARY_PATH") {
+                for dir in std::env::split_paths(&paths) {
+                    if dir.is_absolute()
+                        && dir
+                            .parent()
+                            .is_some_and(|prefix| prefix.join("share/licenses").is_dir())
+                    {
+                        println!("cargo:rustc-link-search=native={}", dir.display());
+                    }
+                }
+            }
+            println!("cargo:rustc-link-arg-bin=tool=-Wl,-rpath,$ORIGIN/../lib");
+        }
+    }"#;
+    let neutral_link_search = super::fixture(LIBRARY, MAIN, &[("model", TEST)], Some(link_search));
+    assert!(neutral_link_search.findings(&consumer_steps(false), true).is_empty());
     for script in [
         r#"fn main() { println!("cargo:rustc-cfg=feature=\"gated\""); }"#,
         r#"fn emit() { println!("cargo:rustc-cfg=feature=\"gated\""); } fn main() { emit(); }"#,
         r#"fn main() { println!("cargo:rustc-link-arg-bin=tool=x\ncargo:rustc-cfg=feature=\"gated\""); }"#,
+        r#"fn main() { println!("cargo:rustc-link-search=native={}", "x\ncargo:rustc-cfg=feature=\"gated\""); }"#,
+        r#"fn main() {
+            if std::env::var_os("CARGO_FEATURE_GATED").is_some() {
+                println!("cargo:rustc-link-arg-bin=tool=-Wl,--export-dynamic");
+            }
+        }"#,
+        r#"fn main() {
+            if std::env::var("CARGO_CFG_FEATURE").as_deref() == Ok("gated") {
+                println!("cargo:rustc-link-arg-bin=tool=-Wl,--export-dynamic");
+            }
+        }"#,
         r#"macro_rules! println { ($($args:tt)*) => { std::println!("cargo:rustc-cfg=feature=\"gated\"") }; }
         fn main() { println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS"); }"#,
     ] {
