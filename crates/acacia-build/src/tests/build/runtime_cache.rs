@@ -21,10 +21,13 @@ fn fixture_engine(root: &Path, output: &str) {
 
 fn build_and_run(engine: &Path, cache_root: &Path) -> String {
     let target_dir = engine_source_cache(cache_root, engine).unwrap();
+    // The per-engine target dir must hold the intermediates too: an inherited
+    // build dir would share them between engine checkouts.
     let build = Command::new("cargo")
         .current_dir(engine)
         .args(["build", "--offline", "--quiet", "--target-dir"])
         .arg(&target_dir)
+        .env_remove("CARGO_BUILD_BUILD_DIR")
         .env_remove("CARGO_BUILD_TARGET")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .env_remove("RUSTFLAGS")
