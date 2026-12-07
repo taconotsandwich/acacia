@@ -52,3 +52,29 @@ fn xkb_labels_read_the_layout_in_effect() {
     assert_eq!(us.label("KeyW"), Some("W"));
     assert_eq!(fr.label("KeyW"), Some("Z"));
 }
+
+#[test]
+fn xkb_dead_key_marks_map_keycap_characters() {
+    let context = Context::new().expect("libxkbcommon is installed");
+    for (symbol, expected) in [
+        (keysyms::dead_grave, '`'),
+        (keysyms::dead_acute, '´'),
+        (keysyms::dead_circumflex, '^'),
+        (keysyms::dead_tilde, '~'),
+        (keysyms::dead_macron, '¯'),
+        (keysyms::dead_breve, '˘'),
+        (keysyms::dead_abovedot, '˙'),
+        (keysyms::dead_diaeresis, '¨'),
+        (keysyms::dead_abovering, '˚'),
+        (keysyms::dead_doubleacute, '˝'),
+        (keysyms::dead_caron, 'ˇ'),
+        (keysyms::dead_cedilla, '¸'),
+        (keysyms::dead_ogonek, '˛'),
+    ] {
+        assert_eq!(
+            symbol_text(context.xkb, symbol).as_deref(),
+            Some(expected.encode_utf8(&mut [0u8; 4]) as &str)
+        );
+    }
+    assert_eq!(dead_key_mark(keysyms::a), None);
+}

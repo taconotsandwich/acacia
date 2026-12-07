@@ -38,6 +38,12 @@ fn wayland_keymap_labels_follow_the_keymap() {
     assert_eq!(labels.label("KeyW"), Some("Z"));
     assert!(keyboard.take_labels().is_none(), "nothing changed");
 
+    keyboard.keymap_text(&fr[..fr.len() - 1]);
+    let labels = keyboard
+        .take_labels()
+        .expect("keymap without trailing NUL still compiles");
+    assert_eq!(labels.label("KeyW"), Some("Z"));
+
     let us_fr = compositor_keymap(&keyboard.context, c"us,fr");
     keyboard.keymap_text(&us_fr);
     let labels = keyboard.take_labels().expect("the keymap compiles");
@@ -48,4 +54,28 @@ fn wayland_keymap_labels_follow_the_keymap() {
     assert_eq!(labels.label("KeyW"), Some("Z"));
     keyboard.set_layout(1);
     assert!(keyboard.take_labels().is_none(), "the same layout again");
+
+    let (sock_a, _sock_b) = std::os::unix::net::UnixStream::pair().unwrap();
+    let conn = Connection::from_socket(sock_a).unwrap();
+    let queue: EventQueue<Keyboard> = conn.new_event_queue();
+    let qh = queue.handle();
+    let wl_keyboard = WlKeyboard::inert(conn.backend().downgrade());
+    keyboard.keymap_text(&us_fr);
+    let _ = keyboard.take_labels();
+    <Keyboard as Dispatch<WlKeyboard, ()>>::event(
+        &mut keyboard,
+        &wl_keyboard,
+        wl_keyboard::Event::Modifiers {
+            serial: 1,
+            mods_depressed: 0,
+            mods_latched: 0,
+            mods_locked: 0,
+            group: 0,
+        },
+        &(),
+        &conn,
+        &qh,
+    );
+    let labels = keyboard.take_labels().expect("modifiers group event updates layout");
+    assert_eq!(labels.label("KeyW"), Some("W"));
 }

@@ -6,23 +6,7 @@ mod context;
 impl AcaciaApp {
     pub(super) fn route_menu_shortcuts(&mut self) {
         #[cfg(not(target_os = "macos"))]
-        {
-            let inputs: Vec<_> = {
-                let Some(inputs) = self.app.world.get_resource::<WindowInputFrames>() else {
-                    return;
-                };
-                inputs
-                    .iter()
-                    .filter(|(_, input)| input.focused() && !input.key_presses().is_empty())
-                    .map(|(id, input)| (input.clone(), self.window_text_input_enabled(id)))
-                    .collect()
-            };
-            if let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>() {
-                for (input, text_focused) in inputs {
-                    menus.route_shortcut(&input, text_focused, false);
-                }
-            }
-        }
+        route_menu_shortcuts_in_world(&mut self.app.world);
     }
 
     pub(super) fn sync_native_menu(&mut self) {
@@ -65,6 +49,25 @@ impl AcaciaApp {
             && menus.activate(window, &command, text_focused)
         {
             self.request_frame();
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn route_menu_shortcuts_in_world(world: &mut World) {
+    let inputs: Vec<_> = {
+        let Some(inputs) = world.get_resource::<WindowInputFrames>() else {
+            return;
+        };
+        inputs
+            .iter()
+            .filter(|(_, input)| input.focused() && !input.key_presses().is_empty())
+            .map(|(id, input)| (input.clone(), super::window_text_input_enabled_in_world(world, id)))
+            .collect()
+    };
+    if let Some(menus) = world.get_resource_mut::<WindowMenus>() {
+        for (input, text_focused) in inputs {
+            menus.route_shortcut(&input, text_focused, false);
         }
     }
 }
