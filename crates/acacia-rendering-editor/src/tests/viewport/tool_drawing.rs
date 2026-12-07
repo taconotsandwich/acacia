@@ -58,3 +58,58 @@ fn ray_at_and_screen_square_overlay_use_camera_origin_scale_and_full_rgba() {
     let width = red_xs.last().unwrap() - red_xs.first().unwrap() + 1;
     assert!(width <= 22, "expected ~20px ScreenSquare, got width {width}");
 }
+
+#[test]
+fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
+    use super::super::drawing::OverlayMarks;
+    use acacia_editor_host::viewport_contract::GizmoPoint;
+    use acacia_editor_protocol::viewport::ToolShape;
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    install_test_view_3d(&mut renderer, None, 0);
+    let [cx, cy] = renderer.screen_point([0.0, 0.0, 0.0]).unwrap();
+
+    renderer.set_tool_shapes(vec![ToolShape::ScreenDisc {
+        at: [0.0, 0.0, 0.0],
+        pixels: 24.0,
+        color: [0.0, 1.0, 0.0, 1.0],
+    }]);
+    let mut marks = OverlayMarks::new(64, 64);
+    renderer.draw_tool_shapes(&mut marks);
+    let mut disc_pixels = vec![0_u8; 64 * 64 * 4];
+    marks.paint(&mut disc_pixels, None);
+    let quadrants = [(cx - 4, cy - 4), (cx + 4, cy - 4), (cx - 4, cy + 4), (cx + 4, cy + 4)];
+    for (qx, qy) in quadrants {
+        let idx = ((qy as usize) * 64 + (qx as usize)) * 4;
+        assert_eq!(
+            &disc_pixels[idx..idx + 4],
+            &[0, 255, 0, 255],
+            "expected ScreenDisc pixel in quadrant ({qx}, {qy}) around ({cx}, {cy})"
+        );
+    }
+
+    renderer.set_extension_gizmos(
+        Vec::new(),
+        vec![GizmoPoint {
+            position: [0.0, 0.0, 0.0],
+            rgba: [0, 0, 255, 255],
+        }],
+    );
+    let mut gizmo_marks = OverlayMarks::new(64, 64);
+    renderer.draw_extension_gizmos(&mut gizmo_marks);
+    let mut gizmo_pixels = vec![0_u8; 64 * 64 * 4];
+    gizmo_marks.paint(&mut gizmo_pixels, None);
+    for row in (cy - 3)..=(cy + 3) {
+        let count = ((cx - 3)..=(cx + 3))
+            .filter(|col| {
+                let idx = ((row as usize) * 64 + (*col as usize)) * 4;
+                gizmo_pixels[idx..idx + 4] == [0, 0, 255, 255]
+            })
+            .count();
+        assert_eq!(count, 7, "expected 7px gizmo point row at y={row}");
+    }
+    for outside in [cy - 4, cy + 4] {
+        let idx = ((outside as usize) * 64 + (cx as usize)) * 4;
+        assert_eq!(&gizmo_pixels[idx..idx + 4], &[0, 0, 0, 0]);
+    }
+}
