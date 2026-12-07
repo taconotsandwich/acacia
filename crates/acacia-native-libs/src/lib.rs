@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
     env,
     ffi::OsStr,
     fmt,
@@ -12,7 +12,7 @@ use std::{
 };
 
 const MAX_BINARY_BYTES: u64 = 512 * 1024 * 1024;
-const COPY_BUFFER_BYTES: usize = 64 * 1024;
+const COPY_BUFFER_BYTES: usize = 65_536;
 
 /// A resolved non-OS shared library to stage under `name`.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -166,23 +166,13 @@ pub fn needed_libraries(tools: &[PathBuf], search_dirs: &[PathBuf]) -> Result<Ve
             let Some(candidate) = find_in_search_dirs(&name, search_dirs) else {
                 continue;
             };
-            let canonical = fs::canonicalize(&candidate).map_err(|source| NativeLibraryError::Io {
-                path: candidate,
-                source,
-            })?;
-            match resolved.get(&name) {
-                Some(existing) if *existing != canonical => {
-                    return Err(NativeLibraryError::Conflict {
-                        name,
-                        existing: existing.clone(),
-                        incoming: canonical,
-                    });
-                }
-                Some(_) => {}
-                None => {
-                    resolved.insert(name, canonical.clone());
-                    pending.push(canonical);
-                }
+            if let Entry::Vacant(entry) = resolved.entry(name) {
+                let canonical = fs::canonicalize(&candidate).map_err(|source| NativeLibraryError::Io {
+                    path: candidate,
+                    source,
+                })?;
+                entry.insert(canonical.clone());
+                pending.push(canonical);
             }
         }
     }
@@ -352,13 +342,7 @@ fn ensure_destination_dir(lib_dir: &Path) -> Result<(), NativeLibraryError> {
             path: lib_dir.to_path_buf(),
             source: io::Error::new(io::ErrorKind::AlreadyExists, "destination path is not a directory"),
         }),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            fs::create_dir_all(lib_dir).map_err(|source| NativeLibraryError::Io {
-                path: lib_dir.to_path_buf(),
-                source,
-            })
-        }
-        Err(source) => Err(NativeLibraryError::Io {
+        Err(_) => fs::create_dir_all(lib_dir).map_err(|source| NativeLibraryError::Io {
             path: lib_dir.to_path_buf(),
             source,
         }),
