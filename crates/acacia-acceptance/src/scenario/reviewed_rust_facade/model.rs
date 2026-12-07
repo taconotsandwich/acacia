@@ -153,15 +153,16 @@ impl CargoMetadata {
     }
 
     pub(super) fn require_core_purity(&self, crates_root: &Path) -> Result<(), String> {
+        let normal_features = self.normal_edge_features(crates_root)?;
         let optional = self.optional_facade_packages()?;
-        let closure = self.normal_closure_package_names()?;
+        let closure = self.normal_closure_package_names_with(Some(&normal_features))?;
         let activated_optional = optional.intersection(&closure).cloned().collect::<Vec<_>>();
         if !activated_optional.is_empty() {
             return Err(format!(
                 "core closure activated optional facade packages {activated_optional:?}"
             ));
         }
-        self.require_feature_and_package_purity(crates_root)
+        self.require_feature_and_package_purity_with(crates_root, &normal_features)
     }
 
     pub(super) fn require_default_projection(&self) -> Result<(), String> {
@@ -237,10 +238,18 @@ impl CargoMetadata {
     }
 
     pub(super) fn require_feature_and_package_purity(&self, crates_root: &Path) -> Result<(), String> {
+        let normal_features = self.normal_edge_features(crates_root)?;
+        self.require_feature_and_package_purity_with(crates_root, &normal_features)
+    }
+
+    fn require_feature_and_package_purity_with(
+        &self,
+        crates_root: &Path,
+        normal_features: &BTreeMap<String, BTreeSet<String>>,
+    ) -> Result<(), String> {
         let mut violations = Vec::new();
         let root_id = self.root_package()?.id.as_str();
-        let normal_features = self.normal_edge_features(crates_root)?;
-        for package in self.normal_closure_packages()? {
+        for package in self.normal_closure_packages_with(Some(normal_features))? {
             if package.id.as_str() == root_id || !package.name.starts_with("acacia") {
                 continue;
             }
@@ -358,7 +367,32 @@ impl CargoMetadata {
     }
 
     fn normal_closure_ids(&self) -> Result<BTreeSet<String>, String> {
-        self.closure_ids(MetadataNodeDependency::is_normal)
+        self.normal_closure_ids_with(None)
+    }
+
+    fn normal_closure_ids_with(
+        &self,
+        normal_features: Option<&BTreeMap<String, BTreeSet<String>>>,
+    ) -> Result<BTreeSet<String>, String> {
+        let root_id = self.root_package()?.id.clone();
+        let mut closure = BTreeSet::from([root_id.clone()]);
+        let mut queue = VecDeque::from([root_id]);
+        while let Some(id) = queue.pop_front() {
+            let package = self.package(&id)?;
+            let node = self.node(&id)?;
+            let features = normal_features
+                .and_then(|map| map.get(&id).cloned())
+                .unwrap_or_else(|| node.features.iter().cloned().collect());
+            let activation = normal_features::Activation::expand_node(package, &features)?;
+            for dependency in node.deps.iter().filter(|dependency| dependency.is_normal()) {
+                let target = self.package(&dependency.pkg)?;
+                if activation.enables_normal_dependency(package, &target.name) && closure.insert(dependency.pkg.clone())
+                {
+                    queue.push_back(dependency.pkg.clone());
+                }
+            }
+        }
+        Ok(closure)
     }
 
     fn closure_ids(&self, includes: impl Fn(&MetadataNodeDependency) -> bool) -> Result<BTreeSet<String>, String> {
@@ -375,13 +409,26 @@ impl CargoMetadata {
         Ok(closure)
     }
 
-    fn normal_closure_packages(&self) -> Result<Vec<&MetadataPackage>, String> {
-        self.normal_closure_ids()?.iter().map(|id| self.package(id)).collect()
+    fn normal_closure_packages_with(
+        &self,
+        normal_features: Option<&BTreeMap<String, BTreeSet<String>>>,
+    ) -> Result<Vec<&MetadataPackage>, String> {
+        self.normal_closure_ids_with(normal_features)?
+            .iter()
+            .map(|id| self.package(id))
+            .collect()
     }
 
     fn normal_closure_package_names(&self) -> Result<BTreeSet<String>, String> {
+        self.normal_closure_package_names_with(None)
+    }
+
+    fn normal_closure_package_names_with(
+        &self,
+        normal_features: Option<&BTreeMap<String, BTreeSet<String>>>,
+    ) -> Result<BTreeSet<String>, String> {
         Ok(self
-            .normal_closure_packages()?
+            .normal_closure_packages_with(normal_features)?
             .into_iter()
             .map(|package| package.name.clone())
             .collect())

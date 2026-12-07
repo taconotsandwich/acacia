@@ -10,6 +10,7 @@ use super::*;
 use crate::{GherkinScenarioId, ScenarioExecutionId};
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
+pub(super) const SCENARIO_CARGO_HOME_NAME: &str = ".acacia-acceptance-cargo-home";
 
 pub(super) struct TestRoot {
     pub(super) root: PathBuf,
@@ -45,7 +46,10 @@ impl TestRoot {
         fs::create_dir_all(&pkg_tools).unwrap();
         fs::create_dir_all(&asm_tools).unwrap();
         fs::create_dir_all(&build_tools).unwrap();
-        fs::create_dir_all(&cargo_home).unwrap();
+        fs::create_dir_all(cargo_home.join("registry/cache")).unwrap();
+        fs::create_dir_all(cargo_home.join("git/db")).unwrap();
+        fs::write(cargo_home.join("registry/cache/sentinel"), b"cached-crate").unwrap();
+        fs::write(cargo_home.join("git/db/sentinel"), b"cached-repo").unwrap();
         fs::create_dir_all(&cargo_target_root).unwrap();
         fs::create_dir_all(&workspace_root).unwrap();
         fs::write(
@@ -131,8 +135,10 @@ pub(super) fn assert_credential_files_rejected(
     decision: &CapabilityExecutionDecision,
     resources: &mut ScenarioAdapterResources,
 ) {
+    let scenario_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
+    fs::create_dir_all(&scenario_cargo_home).unwrap();
     for file_name in ["credentials", "credentials.toml"] {
-        let credentials = fixture.cargo_home.join(file_name);
+        let credentials = scenario_cargo_home.join(file_name);
         fs::write(&credentials, b"[registry]\ntoken = \"secret\"\n").unwrap();
         let error = CargoProcessAdapter::install_retained(
             ClockControl::None,

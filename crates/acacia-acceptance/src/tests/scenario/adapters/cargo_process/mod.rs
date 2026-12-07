@@ -45,6 +45,7 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
     let adapter = install(&fixture, &decision, &mut resources);
 
     let command = adapter.prepare(CargoProcessAction::Build).unwrap();
+    let expected_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
     let expected_target = fixture.cargo_target_root.join(retained_cache::TARGET_DIRECTORY_NAME);
 
     assert_eq!(command.get_program(), fixture.cargo);
@@ -52,7 +53,19 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
     assert_eq!(command_env(&command, "CARGO"), Some(fixture.cargo.as_os_str()));
     assert_eq!(
         command_env(&command, "CARGO_HOME"),
+        Some(expected_cargo_home.as_os_str())
+    );
+    assert_ne!(
+        command_env(&command, "CARGO_HOME"),
         Some(fixture.cargo_home.as_os_str())
+    );
+    assert_eq!(
+        fs::read_link(expected_cargo_home.join("registry")).unwrap(),
+        fixture.cargo_home.join("registry")
+    );
+    assert_eq!(
+        fs::read_link(expected_cargo_home.join("git")).unwrap(),
+        fixture.cargo_home.join("git")
     );
     assert_eq!(
         command_env(&command, "CARGO_BUILD_JOBS"),
@@ -163,15 +176,17 @@ fn retained_inputs_and_fixture_configuration_are_revalidated() {
     assert_eq!(failed_close.failures.len(), 1);
     fs::write(&fixture.cmake, b"retained cmake").unwrap();
 
-    fs::write(fixture.cargo_home.join("config.toml"), b"[net]").unwrap();
+    let scenario_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
+
+    fs::write(scenario_cargo_home.join("config.toml"), b"[net]").unwrap();
     let error = adapter.prepare(CargoProcessAction::Metadata).unwrap_err();
     assert!(error.contains("ambient Cargo configuration"), "{error}");
     let failed_close = resources.close_all();
     assert_eq!(failed_close.failures.len(), 1);
-    fs::remove_file(fixture.cargo_home.join("config.toml")).unwrap();
+    fs::remove_file(scenario_cargo_home.join("config.toml")).unwrap();
 
     for file_name in ["credentials", "credentials.toml"] {
-        let credentials = fixture.cargo_home.join(file_name);
+        let credentials = scenario_cargo_home.join(file_name);
         fs::write(&credentials, b"[registry]\ntoken = \"secret\"\n").unwrap();
         let error = adapter.prepare(CargoProcessAction::Metadata).unwrap_err();
         assert!(error.contains("ambient Cargo credentials"), "{error}");
@@ -232,7 +247,9 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         "{unexpected_tool}"
     );
 
-    fs::write(fixture.cargo_home.join("config"), b"[build]").unwrap();
+    let scenario_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
+    fs::create_dir_all(&scenario_cargo_home).unwrap();
+    fs::write(scenario_cargo_home.join("config"), b"[build]").unwrap();
     let configured_home = CargoProcessAdapter::install_retained(
         ClockControl::None,
         RandomnessControl::None,
@@ -253,7 +270,7 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         configured_home.contains("ambient Cargo configuration"),
         "{configured_home}"
     );
-    fs::remove_file(fixture.cargo_home.join("config")).unwrap();
+    fs::remove_file(scenario_cargo_home.join("config")).unwrap();
 
     assert_credential_files_rejected(&fixture, &decision, &mut resources);
 
@@ -324,9 +341,18 @@ fn retained_cargo_inputs_reached_through_a_symlinked_ancestor_are_canonicalized(
     .unwrap();
 
     let command = adapter.prepare(CargoProcessAction::Build).unwrap();
+    let expected_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
     assert_eq!(
         command_env(&command, "CARGO_HOME"),
-        Some(fixture.cargo_home.as_os_str())
+        Some(expected_cargo_home.as_os_str())
+    );
+    assert_eq!(
+        fs::read_link(expected_cargo_home.join("registry")).unwrap(),
+        fixture.cargo_home.join("registry")
+    );
+    assert_eq!(
+        fs::read_link(expected_cargo_home.join("git")).unwrap(),
+        fixture.cargo_home.join("git")
     );
     assert_eq!(
         command_env(&command, "CARGO_TARGET_DIR"),
@@ -370,9 +396,18 @@ fn retained_cargo_inputs_that_are_themselves_symlinks_are_stored_canonical() {
     .unwrap();
 
     let command = adapter.prepare(CargoProcessAction::Build).unwrap();
+    let expected_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
     assert_eq!(
         command_env(&command, "CARGO_HOME"),
-        Some(fixture.cargo_home.as_os_str())
+        Some(expected_cargo_home.as_os_str())
+    );
+    assert_eq!(
+        fs::read_link(expected_cargo_home.join("registry")).unwrap(),
+        fixture.cargo_home.join("registry")
+    );
+    assert_eq!(
+        fs::read_link(expected_cargo_home.join("git")).unwrap(),
+        fixture.cargo_home.join("git")
     );
     assert_eq!(
         command_env(&command, "CARGO_TARGET_DIR"),
@@ -385,4 +420,66 @@ fn retained_cargo_inputs_that_are_themselves_symlinks_are_stored_canonical() {
     );
     let close = resources.close_all();
     assert!(close.failures.is_empty(), "{:?}", close.failures);
+}
+
+#[test]
+fn retained_cargo_home_with_user_config_and_credentials_is_isolated_to_scenario_home() {
+    let fixture = TestRoot::new();
+    for file_name in ["config", "config.toml", "credentials", "credentials.toml"] {
+        fs::write(fixture.cargo_home.join(file_name), b"[build]\njobs = 99\n").unwrap();
+    }
+    let decision = capability_free_decision();
+    let mut resources = ScenarioAdapterResources::default();
+    let adapter = install(&fixture, &decision, &mut resources);
+
+    let command = adapter.prepare(CargoProcessAction::Build).unwrap();
+    let scenario_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
+    assert_eq!(
+        command_env(&command, "CARGO_HOME"),
+        Some(scenario_cargo_home.as_os_str())
+    );
+    assert_eq!(
+        command_env(&command, "HOME"),
+        Some(
+            fixture
+                .scenario_root
+                .join(".acacia-acceptance-platform-home")
+                .as_os_str()
+        )
+    );
+    for file_name in ["config", "config.toml", "credentials", "credentials.toml"] {
+        assert!(!scenario_cargo_home.join(file_name).exists());
+    }
+    assert_eq!(
+        fs::read(scenario_cargo_home.join("registry/cache/sentinel")).unwrap(),
+        b"cached-crate"
+    );
+    assert_eq!(
+        fs::read(scenario_cargo_home.join("git/db/sentinel")).unwrap(),
+        b"cached-repo"
+    );
+
+    let close = resources.close_all();
+    assert!(close.failures.is_empty(), "{:?}", close.failures);
+}
+
+#[cfg(unix)]
+#[test]
+fn directory_hierarchy_lookup_rejects_ambient_config_in_canonical_cwd_ancestors() {
+    let fixture = TestRoot::new();
+    let real_parent = fixture.root.join("real-user-parent");
+    let real_project = real_parent.join("project");
+    fs::create_dir_all(real_parent.join(".cargo")).unwrap();
+    fs::create_dir_all(&real_project).unwrap();
+    fs::write(real_parent.join(".cargo/config.toml"), b"[build]\njobs = 99\n").unwrap();
+    let linked_project = fixture.scenario_root.join("linked-project");
+    std::os::unix::fs::symlink(&real_project, &linked_project).unwrap();
+    let scenario_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
+    fs::create_dir_all(&scenario_cargo_home).unwrap();
+
+    let mut command = Command::new(&fixture.cargo);
+    let error = prepare_command_environment_with_cargo_home(&mut command, &linked_project, &scenario_cargo_home, None)
+        .unwrap_err();
+    assert!(error.contains("fixture ancestor"), "{error}");
+    assert!(error.contains(".cargo/config.toml"), "{error}");
 }

@@ -42,8 +42,19 @@ pub(in crate::scenario) fn prepare_command_environment_with_cargo_home(
     verify_process_token: Option<&OsStr>,
 ) -> Result<(), String> {
     require_no_cargo_config(cargo_home, "child Cargo home")?;
+    let canonical_filesystem_root = filesystem_root.canonicalize().map_err(|error| {
+        format!(
+            "canonicalize platform-build filesystem root `{}`: {error}",
+            filesystem_root.display()
+        )
+    })?;
     for ancestor in filesystem_root.ancestors() {
         require_no_cargo_config(&ancestor.join(".cargo"), "fixture ancestor")?;
+    }
+    if canonical_filesystem_root != filesystem_root {
+        for ancestor in canonical_filesystem_root.ancestors() {
+            require_no_cargo_config(&ancestor.join(".cargo"), "fixture ancestor")?;
+        }
     }
     let scenario_root = scenario_root(filesystem_root)?;
     let home = validated_scenario_directory(&scenario_root.join(".acacia-acceptance-platform-home"), "platform home")?;

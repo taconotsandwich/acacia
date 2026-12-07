@@ -3,11 +3,23 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use super::super::platform_build::environment::validated_scenario_directory;
+
+pub(super) const SCENARIO_CARGO_HOME_DIRECTORY_NAME: &str = ".acacia-acceptance-cargo-home";
 pub(super) const TARGET_DIRECTORY_NAME: &str = "acacia-acceptance-rust-facade";
+const SHARED_CACHE_DIRECTORIES: [&str; 2] = ["registry", "git"];
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct SharedCacheLink {
+    name: &'static str,
+    retained_target: Option<PathBuf>,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct RetainedCargoInputs {
-    home: PathBuf,
+    retained_home: PathBuf,
+    scenario_home: PathBuf,
+    shared_caches: Vec<SharedCacheLink>,
     target_root: Option<PathBuf>,
     target_directory: Option<PathBuf>,
     profile_dev_debug: Option<String>,
@@ -15,12 +27,15 @@ pub(super) struct RetainedCargoInputs {
 
 impl RetainedCargoInputs {
     pub(super) fn capture(
-        home: PathBuf,
+        retained_home: PathBuf,
+        scenario_root: &Path,
         target_root: Option<PathBuf>,
         profile_dev_debug: Option<String>,
     ) -> Result<Self, String> {
-        let home = resolve_real_directory(&home, "retained Cargo home")?;
-        require_no_root_authority(&home)?;
+        let retained_home = resolve_real_directory(&retained_home, "retained Cargo home")?;
+        let scenario_root = resolve_real_directory(scenario_root, "scenario root")?;
+        let scenario_home = prepare_scenario_cargo_home(&scenario_root)?;
+        let shared_caches = prepare_shared_cache_links(&retained_home, &scenario_home)?;
         validate_profile_dev_debug(profile_dev_debug.as_deref())?;
         let target_root = target_root
             .as_deref()
@@ -28,7 +43,9 @@ impl RetainedCargoInputs {
             .transpose()?;
         let target_directory = target_root.as_deref().map(prepare_target_directory).transpose()?;
         Ok(Self {
-            home,
+            retained_home,
+            scenario_home,
+            shared_caches,
             target_root,
             target_directory,
             profile_dev_debug,
@@ -36,8 +53,19 @@ impl RetainedCargoInputs {
     }
 
     pub(super) fn validate_unchanged(&self) -> Result<(), String> {
-        validate_real_canonical_directory(&self.home, "retained Cargo home")?;
-        require_no_root_authority(&self.home)?;
+        validate_real_canonical_directory(&self.retained_home, "retained Cargo home")?;
+        validate_real_canonical_directory(&self.scenario_home, "scenario-owned Cargo home")?;
+        require_no_root_authority(&self.scenario_home)?;
+        for cache in &self.shared_caches {
+            let link = self.scenario_home.join(cache.name);
+            match &cache.retained_target {
+                Some(target) => {
+                    validate_real_canonical_directory(target, &format!("retained Cargo {} cache", cache.name))?;
+                    validate_shared_cache_link(&link, target, cache.name)?;
+                }
+                None => validate_unshared_cache_entry(&link, cache.name)?,
+            }
+        }
         if let (Some(target_root), Some(target_directory)) = (&self.target_root, &self.target_directory) {
             validate_real_canonical_directory(target_root, "retained Cargo target root")?;
             validate_real_canonical_directory(target_directory, "retained Cargo target directory")?;
@@ -54,7 +82,7 @@ impl RetainedCargoInputs {
     }
 
     pub(super) fn home(&self) -> &Path {
-        &self.home
+        &self.scenario_home
     }
 
     pub(super) fn target_directory(&self) -> Option<&Path> {
@@ -63,6 +91,124 @@ impl RetainedCargoInputs {
 
     pub(super) fn profile_dev_debug(&self) -> Option<&str> {
         self.profile_dev_debug.as_deref()
+    }
+}
+
+fn prepare_scenario_cargo_home(scenario_root: &Path) -> Result<PathBuf, String> {
+    let scenario_home = validated_scenario_directory(
+        &scenario_root.join(SCENARIO_CARGO_HOME_DIRECTORY_NAME),
+        "scenario-owned Cargo home",
+    )?;
+    require_no_root_authority(&scenario_home)?;
+    Ok(scenario_home)
+}
+
+fn prepare_shared_cache_links(retained_home: &Path, scenario_home: &Path) -> Result<Vec<SharedCacheLink>, String> {
+    let mut shared_caches = Vec::with_capacity(SHARED_CACHE_DIRECTORIES.len());
+    for name in SHARED_CACHE_DIRECTORIES {
+        let source = retained_home.join(name);
+        let link = scenario_home.join(name);
+        let retained_target = match source.symlink_metadata() {
+            Ok(_) => {
+                let target = resolve_real_directory(&source, &format!("retained Cargo {name} cache"))?;
+                link_shared_cache_directory(&link, &target, name)?;
+                Some(target)
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                validate_unshared_cache_entry(&link, name)?;
+                None
+            }
+            Err(error) => {
+                return Err(format!(
+                    "inspect retained Cargo {name} cache `{}`: {error}",
+                    source.display()
+                ));
+            }
+        };
+        shared_caches.push(SharedCacheLink { name, retained_target });
+    }
+    Ok(shared_caches)
+}
+
+fn link_shared_cache_directory(link: &Path, target: &Path, name: &str) -> Result<(), String> {
+    match link.symlink_metadata() {
+        Ok(_) => validate_shared_cache_link(link, target, name),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(target, link)
+                    .map_err(|error| format!("link scenario-owned Cargo {name} cache `{}`: {error}", link.display()))?;
+            }
+            #[cfg(windows)]
+            {
+                std::os::windows::fs::symlink_dir(target, link)
+                    .map_err(|error| format!("link scenario-owned Cargo {name} cache `{}`: {error}", link.display()))?;
+            }
+            validate_shared_cache_link(link, target, name)
+        }
+        Err(error) => Err(format!(
+            "inspect scenario-owned Cargo {name} cache `{}`: {error}",
+            link.display()
+        )),
+    }
+}
+
+fn validate_shared_cache_link(link: &Path, expected_target: &Path, name: &str) -> Result<(), String> {
+    let metadata = link.symlink_metadata().map_err(|error| {
+        format!(
+            "inspect scenario-owned Cargo {name} cache `{}`: {error}",
+            link.display()
+        )
+    })?;
+    if !metadata.file_type().is_symlink() {
+        return Err(format!(
+            "scenario-owned Cargo {name} cache `{}` is not a symlink",
+            link.display()
+        ));
+    }
+    let target = fs::read_link(link).map_err(|error| {
+        format!(
+            "read scenario-owned Cargo {name} cache link `{}`: {error}",
+            link.display()
+        )
+    })?;
+    if target != expected_target {
+        return Err(format!(
+            "scenario-owned Cargo {name} cache link `{}` points to `{}`, expected `{}`",
+            link.display(),
+            target.display(),
+            expected_target.display()
+        ));
+    }
+    let canonical = link.canonicalize().map_err(|error| {
+        format!(
+            "canonicalize scenario-owned Cargo {name} cache `{}`: {error}",
+            link.display()
+        )
+    })?;
+    if canonical != expected_target {
+        return Err(format!(
+            "scenario-owned Cargo {name} cache `{}` resolves to `{}`, expected `{}`",
+            link.display(),
+            canonical.display(),
+            expected_target.display()
+        ));
+    }
+    Ok(())
+}
+
+fn validate_unshared_cache_entry(path: &Path, name: &str) -> Result<(), String> {
+    match path.symlink_metadata() {
+        Ok(metadata) if metadata.file_type().is_dir() => Ok(()),
+        Ok(_) => Err(format!(
+            "scenario-owned Cargo {name} cache `{}` is not a real directory",
+            path.display()
+        )),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!(
+            "inspect scenario-owned Cargo {name} cache `{}`: {error}",
+            path.display()
+        )),
     }
 }
 
@@ -162,14 +308,14 @@ fn require_no_root_authority(cargo_home: &Path) -> Result<(), String> {
         match configuration.symlink_metadata() {
             Ok(_) => {
                 return Err(format!(
-                    "retained Cargo home contains ambient Cargo {authority} at {}",
+                    "scenario-owned Cargo home contains ambient Cargo {authority} at {}",
                     configuration.display()
                 ));
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => {
                 return Err(format!(
-                    "inspect retained Cargo home configuration `{}`: {error}",
+                    "inspect scenario-owned Cargo home configuration `{}`: {error}",
                     configuration.display()
                 ));
             }
