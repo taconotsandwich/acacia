@@ -361,3 +361,34 @@ fn a_bundle_that_loads_nothing_from_the_prefix_is_left_as_it_is() {
     assert!(!bundle.native_libs_dir().exists());
     assert!(!bundle.resources_dir().exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn finish_native_libs_rejects_a_symlinked_tool() {
+    let temp = tempfile::tempdir().unwrap();
+    let native = prefix(temp.path(), "native");
+    let (bundle, _) = staged_app(temp.path(), &native);
+    let built = temp.path().join("target/acacia");
+    write(&built, &macho(MH_EXECUTE, None, &[], &[]));
+    fs::remove_file(bundle.tool(Tool::Cli)).unwrap();
+    std::os::unix::fs::symlink(&built, bundle.tool(Tool::Cli)).unwrap();
+
+    let error = finish_native_libs(temp.path(), &bundle).unwrap_err();
+
+    assert!(error.contains("is a link"), "{error}");
+}
+
+#[test]
+fn rewrite_macho_fails_on_missing_tool_or_target() {
+    let temp = tempfile::tempdir().unwrap();
+    let native = prefix(temp.path(), "native");
+    let (bundle, _) = staged_app(temp.path(), &native);
+    let plan = macho::plan_macho(
+        &[(bundle.tool(Tool::Cli), "@executable_path/../Frameworks".to_owned())],
+        &bundle.native_libs_dir(),
+    )
+    .unwrap();
+    fs::remove_file(&plan.edits[0].file).unwrap();
+
+    assert!(rewrite_macho(temp.path(), &plan.edits[0]).is_err());
+}

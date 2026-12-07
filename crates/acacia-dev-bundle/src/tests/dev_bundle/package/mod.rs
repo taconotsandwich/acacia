@@ -379,3 +379,14 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
     assert!(worker_meta.file_type().is_file());
     assert_ne!(worker_meta.permissions().mode() & 0o111, 0);
 }
+
+#[test]
+fn package_macos_app_rejects_missing_app_or_host_tools() {
+    let temp = tempfile::tempdir().unwrap();
+    let options = MacosPackageOptions {
+        signing_identity: "-",
+        notarize_profile: None,
+    };
+    let result = package_macos_app(temp.path(), &temp.path().join("missing.app"), &options);
+    assert!(result.is_err());
+}
