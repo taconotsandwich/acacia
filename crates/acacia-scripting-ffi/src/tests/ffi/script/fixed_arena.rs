@@ -133,11 +133,18 @@ fn lookup_and_page_address_reject_invalid_inputs() {
 #[test]
 fn detaching_one_script_zeroes_only_its_slot_header() {
     let mut world = setup_world_with_lifecycle();
-    world.insert_resource(speed_field_map());
+    // Use a distinct 256-byte slot class so concurrent `speed_field_map()` tests cannot pop this
+    // freed slot from the process-global arena freelist before its zeroed header is observed.
+    world.insert_resource(empty_blob_field_map(256, 8));
     enter_world(&mut world, |scope| {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-        let detached = scope.with_mut(|world| attach_scripted_entity(world, GC_HANDLE, "3.5"));
-        let sibling = scope.with_mut(|world| attach_scripted_entity(world, FfiGCHandle(GC_HANDLE.0 + 1), "4.5"));
+        let detached = acacia_entity_create();
+        let sibling = acacia_entity_create();
+        assert_eq!(acacia_script_attach(detached, TYPE_ID, GC_HANDLE), StatusCode::Ok);
+        assert_eq!(
+            acacia_script_attach(sibling, TYPE_ID, FfiGCHandle(GC_HANDLE.0 + 1)),
+            StatusCode::Ok
+        );
         let detached_identity = scope.with_mut(|world| script_attachment_identity(world, detached, TYPE_ID));
         let sibling_identity = scope.with_mut(|world| script_attachment_identity(world, sibling, TYPE_ID));
         let detached_view = lookup(detached, detached_identity);
