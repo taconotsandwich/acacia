@@ -116,3 +116,9 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     );
     assert_eq!(config.renderers, manifest.renderers);
 }
+
+#[test]
+fn has_rendering_detects_single_render_package() {
+    let config = runtime_config_with_packages(&["acacia-rendering3d"]);
+    assert!(config.has_rendering());
+}

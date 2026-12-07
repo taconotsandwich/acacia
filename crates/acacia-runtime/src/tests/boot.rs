@@ -90,3 +90,15 @@ fn failed_preparation_cleans_up_registered_services() {
     assert!(error.to_string().contains("cleanup failed"));
     assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+#[test]
+fn app_boot_overrides_apply_data_dir() {
+    let directory = fixture();
+    let app = build_app(AppBoot::default().overrides(EnvOverrides {
+        data_dir: Some(directory.path().to_path_buf()),
+        ..EnvOverrides::default()
+    }))
+    .unwrap();
+    assert!(app.world.get_resource::<acacia_loader::AssetServer>().is_some());
+}

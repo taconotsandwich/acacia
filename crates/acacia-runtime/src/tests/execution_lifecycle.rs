@@ -143,3 +143,9 @@ fn headless_shutdown_failure_prevents_exit_code_success() {
 
     assert!(failure.to_string().contains("shutdown rejected"));
 }
+
+#[test]
+fn startup_failure_exposes_recorded_errors() {
+    let failure = StartupFailure::new("startup failed");
+    assert_eq!(failure.errors(), ["startup failed".to_string()]);
+}
