@@ -113,3 +113,12 @@ fn drift_labels_use_project_separators_for_all_diagnostics() {
         ]
     );
 }
+
+#[test]
+fn csharp_project_subfolder_detects_engine_directory_only() {
+    assert_eq!(
+        csharp_project_subfolder(Path::new("dotnet/Acacia/Engine")),
+        Some("Engine")
+    );
+    assert_eq!(csharp_project_subfolder(Path::new("dotnet/Acacia/Shared")), None);
+}

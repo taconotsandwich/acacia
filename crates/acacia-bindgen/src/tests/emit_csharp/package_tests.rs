@@ -460,4 +460,8 @@ fn actual_physics_ffi_types_use_managed_names_and_aligned_entity_fields() {
     assert!(content.contains("public ulong IgnoreEntity;"));
     assert!(content.contains("internal struct FfiRaycastHit"));
     assert!(content.contains("public ulong Entity;"));
+    assert_eq!(
+        csharp_package_condition("acacia-terrain2d"),
+        Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D")
+    );
 }

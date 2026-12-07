@@ -130,9 +130,10 @@ output names. It never writes. `--plugin-api` writes one plugin's
   `generated_fixtures_match_their_api_files` checks the committed plugin
   bindings in `crates/acacia-dylib/tests/fixtures`.
 - `tests/integration/`: `audio_processor_abi` (unix) compiles a C header
-  against the `acacia-audio-plugin-api` layouts; `managed_abi_contract`
-  checks the committed managed ABI against the descriptors and the
-  retained exports.
+  against the `acacia-audio-plugin-api` layouts; `cli` (`ui`) exercises
+  the `--timeline-input`/`--timeline-out` CLI entry point;
+  `managed_abi_contract` checks the committed managed ABI against the
+  descriptors and the retained exports.
 - Steps: `breadth.acacia-bindgen` (`--features ui`, needs node),
   `fast.bindgen-consistency` (`--check`), `net.browser-bindings`
   (`emit_web_bridge`), `quality.managed-abi-contract`.
