@@ -1,4 +1,4 @@
-//! The compiled Play child serves UI inspection (`"acacia.ui"`) out of the box.
+//! The compiled Play child serves UI inspection (`"acacia.ui"`) when `acacia-ui` is enabled in the project.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -25,6 +25,15 @@ fn play_child() -> PathBuf {
 fn the_compiled_child_answers_for_the_ui_domain() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().expect("a project directory");
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"ui-inspection\"\n",
+            "[engine]\nversion = \"0.1.0\"\n",
+            "[engine.packages]\nenabled = [\"acacia-ui\"]\n",
+        ),
+    )
+    .expect("write project manifest enabling acacia-ui");
     let mut backend =
         IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
     backend

@@ -1,5 +1,4 @@
-//! The compiled child serves behavior inspection with nothing registered by a test: the binary the
-//! editor spawns is the one asked.
+//! The compiled child serves behavior inspection when `acacia-behavior` is enabled in the project.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -28,6 +27,15 @@ fn play_child() -> PathBuf {
 fn the_compiled_child_answers_for_the_behavior_domain() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().expect("a project directory");
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"behavior-inspection\"\n",
+            "[engine]\nversion = \"0.1.0\"\n",
+            "[engine.packages]\nenabled = [\"acacia-behavior\"]\n",
+        ),
+    )
+    .expect("write project manifest enabling acacia-behavior");
     let mut backend =
         IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
     backend

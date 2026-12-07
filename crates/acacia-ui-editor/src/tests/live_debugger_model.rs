@@ -55,7 +55,8 @@ impl HeadlessUiPlayBackend {
     fn new(hud_asset_id: String) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<BackendJob>();
         let handle = std::thread::spawn(move || {
-            let mut inner = RuntimePlayBackend::new(&[]);
+            let mut inner =
+                RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_ui::inspection::UiInspectionProvider);
             while let Ok(job) = rx.recv() {
                 job(&mut inner, &hud_asset_id);
             }
@@ -445,7 +446,6 @@ fn debugger_model_tracks_session_tree_selection_style_filters_and_clears_on_exit
 #[test]
 fn runtime_play_session_exposes_live_ui_tree_and_styles_via_inspection_transport() {
     crate::initialize_editor_registry();
-    let _ = acacia_ui::inspection::ui_inspection_provider();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("ui-debugger-play");
     let html = r#"<!doctype html>
