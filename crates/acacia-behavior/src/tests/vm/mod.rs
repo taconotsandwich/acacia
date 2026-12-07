@@ -33,6 +33,8 @@ fn coordinator_runs_nested_regions_and_preserves_event_order() {
 
     let snapshot = vm.capture_snapshot();
     assert_eq!(snapshot.current_state(), Some("Idle"));
+    assert_eq!(vm.previous_state(), None);
+    assert!(snapshot.active_delays().is_empty());
     assert_eq!(snapshot.active_path(), ["Root:Idle", "Tree:bt"]);
     assert_eq!(
         snapshot
@@ -70,6 +72,23 @@ fn coordinator_runs_nested_regions_and_preserves_event_order() {
         VmYield::Complete(LayerStatus::Success)
     );
     assert_eq!(vm.status(), LayerStatus::Success);
+    assert_eq!(vm.previous_state().map(|state| state.index()), Some(0));
+}
+
+#[test]
+fn state_change_snapshot_exposes_its_fields() {
+    let change = crate::StateChange::new(
+        "Combat".to_string(),
+        Some("Idle".to_string()),
+        "Attack".to_string(),
+        2,
+        true,
+    );
+    assert_eq!(change.region(), "Combat");
+    assert_eq!(change.from_state(), Some("Idle"));
+    assert_eq!(change.to_state(), "Attack");
+    assert_eq!(change.priority(), 2);
+    assert!(change.forced());
 }
 
 #[test]

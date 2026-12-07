@@ -210,6 +210,31 @@ fn rejects_truncated_configuration_and_bad_presence() {
 }
 
 #[test]
+fn repeat_node_accepts_infinite_count_and_rejects_zero() {
+    let repeat_graph = |count: i32| {
+        let mut bytes = header(None, "Tree", 1);
+        write_bt_region(&mut bytes, "Tree", |bytes| {
+            write_node_header(
+                bytes,
+                BtNodeKind::Repeat,
+                None,
+                ParallelPolicy::RequireOne,
+                AbortPolicy::None,
+                count,
+                0.0,
+                1,
+            );
+            write_task(bytes, "Work");
+        });
+        bytes
+    };
+
+    assert!(BehaviorGraph::from_runtime_bytes(&repeat_graph(-1)).is_ok());
+    assert!(BehaviorGraph::from_runtime_bytes(&repeat_graph(0)).is_err());
+    assert!(BehaviorGraph::from_runtime_bytes(&repeat_graph(-2)).is_err());
+}
+
+#[test]
 fn same_leaf_name_keeps_distinct_kind_ordinals() {
     let mut bytes = header(None, "Root", 2);
     write_string(&mut bytes, "Root");

@@ -477,6 +477,7 @@ fn owner_release_finishes_a_teardown_in_flight_without_repeating_exits() {
 fn pause_preserves_the_execution_and_freezes_its_time() {
     let mut driver = Driver::new(delayed_graph());
     driver.tick();
+    assert!(driver.vm.capture_snapshot().active_delays().is_empty());
     driver.tick();
     let elapsed = driver.vm.capture_snapshot().active_delays()[0].elapsed();
     driver.take_trace();

@@ -280,3 +280,9 @@ fn a_reset_keeps_forced_conditions_and_a_replacement_forgets_them() {
             .all(|condition| condition.forced.is_none())
     );
 }
+
+#[test]
+fn zero_delay_transitions_do_not_report_active_delays() {
+    let driver = started();
+    assert!(driver.vm.capture_snapshot().active_delays().is_empty());
+}
