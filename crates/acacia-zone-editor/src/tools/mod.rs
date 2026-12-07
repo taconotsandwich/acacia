@@ -518,3 +518,7 @@ fn parse_quat(value: Option<&Value>) -> Option<Quat> {
         .normalize(),
     )
 }
+
+#[cfg(test)]
+#[path = "../tests/tools.rs"]
+mod tests;

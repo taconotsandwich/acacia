@@ -345,3 +345,169 @@ fields = [{ name = "intensity", overrides = true, value = 2.5 }]
 
     service.shutdown().unwrap();
 }
+
+#[test]
+fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() {
+    use acacia_api_desc::{FieldAttribute, FieldType};
+    use acacia_node::NodeComponentRegistry;
+    use acacia_zone_editor::debugger::report::discover_world_anchors;
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct AnchorComp {
+        zone_layers: u32,
+    }
+    impl acacia_ecs::Component for AnchorComp {
+        fn name() -> &'static str {
+            "CameraAnchor"
+        }
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct DummyZone2D {
+        zone_layers: u32,
+    }
+    impl acacia_ecs::Component for DummyZone2D {
+        fn name() -> &'static str {
+            "Zone2D"
+        }
+    }
+
+    let mut world = World::new();
+    world.register_component::<Name>("Name");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<DummyZone2D>("Zone2D");
+    world.register_component::<AnchorComp>("CameraAnchor");
+    let mut node_registry = NodeComponentRegistry::new();
+    let mut layers_field = acacia_api_desc::field_descriptor!("zone_layers", "Zone Layers", FieldType::U32);
+    layers_field.attributes.push(FieldAttribute::marker("ZoneLayers"));
+    node_registry.register_with_fields::<DummyZone2D>("Zone2D", vec![layers_field.clone()]);
+    node_registry.register_with_fields::<AnchorComp>("CameraAnchor", vec![layers_field]);
+    world.insert_resource(node_registry);
+
+    let zone_ent = world.spawn();
+    world.add_component(zone_ent, DummyZone2D { zone_layers: 0x1 });
+    let cam = world.spawn();
+    world.add_component(cam, Name("MainCam".to_string()));
+    world.add_component(
+        cam,
+        GlobalTransform3D {
+            position: Vec3::new(1.0, 2.0, 3.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(cam, AnchorComp { zone_layers: 0x5 });
+
+    let anchors = discover_world_anchors(&world);
+    assert_eq!(anchors.len(), 1);
+    assert_eq!(anchors[0].component, "CameraAnchor");
+    assert_eq!(anchors[0].layers, 0x5);
+    assert_eq!(anchors[0].position, [1.0, 2.0, 3.0]);
+
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("rect-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let dir = acacia_paths::editor_scripts_native_dir(&project_dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("zone_schema_manifest.json"),
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "schemaVersion": 1,
+            "schemas": [{
+                "typeName": "Test.RectDensity",
+                "resolveMode": "Normalized",
+                "fields": [{
+                    "name": "density",
+                    "valueKind": "F32",
+                    "blend": "Lerp",
+                    "label": "Density",
+                    "units": "",
+                    "range": null,
+                    "enumValues": [],
+                    "assetType": null,
+                    "nameScope": null
+                }]
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let profile_path = project_dir.join("assets/zones/rect_zone.acaciadata");
+    std::fs::create_dir_all(profile_path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &profile_path,
+        r#"type = "acacia.zone.zoneprofile"
+
+[[overrides]]
+type_name = "Test.RectDensity"
+fields = [{ name = "density", overrides = true, value = 4.0 }]
+"#,
+    )
+    .unwrap();
+    assert!(session.register_asset("assets/zones/rect_zone.acaciadata").is_success());
+    let profile_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|a| a.path == "assets/zones/rect_zone.acaciadata")
+        .unwrap()
+        .id
+        .clone();
+    drop(session);
+
+    let mut state = EditorState::default();
+    let (_info, service) = open_project_into_state(&mut state, &project_dir, None).unwrap();
+    let mut zone_node = Node::new("rect-2d", "Rect Zone");
+    zone_node.dimension = NodeDimension::D2;
+    zone_node.transform_2d = Some(TransformData2D {
+        position: [0.0, 0.0],
+        rotation: 0.0,
+        scale: [1.0, 1.0],
+    });
+    zone_node.components.insert(
+        "Zone2D".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("Shape".to_string(), acacia_binary::Value::String("Rect".into())),
+            (
+                "Size".to_string(),
+                acacia_binary::Value::Array(vec![
+                    acacia_binary::Value::Float(6.0),
+                    acacia_binary::Value::Float(4.0),
+                    acacia_binary::Value::Float(9.0),
+                ]),
+            ),
+            ("BlendDistance".to_string(), acacia_binary::Value::Float(0.0)),
+            ("Weight".to_string(), acacia_binary::Value::Float(1.0)),
+            ("Priority".to_string(), acacia_binary::Value::Integer(1)),
+            ("Layers".to_string(), acacia_binary::Value::Integer(1)),
+            ("Profile".to_string(), acacia_binary::Value::String(profile_id)),
+        ])),
+    );
+    state.set_nodes(vec![zone_node]);
+
+    let inside = evaluate_session_state(
+        &state,
+        &ZoneDebugQueryRequest {
+            dimension: Some(ZoneDebugDimension::TwoD),
+            point: Some([2.5, 1.5, 0.0]),
+            layers: Some(1),
+            anchor_index: None,
+            type_filter: Some("Test.RectDensity".to_string()),
+        },
+    );
+    assert_eq!(inside.types[0].contributions[0].factor, 1.0);
+
+    let outside = evaluate_session_state(
+        &state,
+        &ZoneDebugQueryRequest {
+            dimension: Some(ZoneDebugDimension::TwoD),
+            point: Some([5.0, 0.0, 0.0]),
+            layers: Some(1),
+            anchor_index: None,
+            type_filter: Some("Test.RectDensity".to_string()),
+        },
+    );
+    assert_eq!(outside.types[0].contributions[0].factor, 0.0);
+
+    service.shutdown().unwrap();
+}

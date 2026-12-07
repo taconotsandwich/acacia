@@ -519,3 +519,7 @@ fn act_on_zone_profile_row(
         Err(error) => Some(cx.report("Clone zone profile failed", "assets", error)),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/profile_inspector.rs"]
+mod tests;

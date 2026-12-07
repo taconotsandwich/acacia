@@ -317,3 +317,7 @@ fn decode_base64(input: &str) -> Option<Vec<u8>> {
     }
     Some(out)
 }
+
+#[cfg(test)]
+#[path = "../tests/debugger_window.rs"]
+mod tests;
