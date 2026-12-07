@@ -67,6 +67,13 @@ mod agentic;
 mod editor;
 mod syn_ext;
 
+/// Declare an agentic tool wrapper around a safe, non-generic function.
+///
+/// ```compile_fail
+/// use acacia_script_rs_derive::agentic_tool;
+/// #[agentic_tool]
+/// fn missing_name() {}
+/// ```
 #[proc_macro_attribute]
 pub fn agentic_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
     agentic::tool(attr.into(), item.into())
@@ -273,6 +280,12 @@ pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// Declare a Default-constructible EditorTool implementation and its callbacks.
+///
+/// ```compile_fail
+/// use acacia_script_rs_derive::editor_tool;
+/// #[editor_tool]
+/// fn not_an_impl() {}
+/// ```
 #[proc_macro_attribute]
 pub fn editor_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_runtime::tool(attr.into(), item.into()).into()

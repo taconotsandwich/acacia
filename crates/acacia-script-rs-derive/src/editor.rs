@@ -454,3 +454,7 @@ pub(crate) fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
         )),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/editor/mod.rs"]
+mod tests;

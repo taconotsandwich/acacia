@@ -80,6 +80,7 @@ acacia-rhi-ash	71
 acacia-rhi-wgpu	29
 acacia-script-fields	7
 acacia-script-rs	36
+acacia-script-rs-derive	16
 acacia-scripting-core	70
 acacia-scripting-ffi	52
 acacia-shader	16

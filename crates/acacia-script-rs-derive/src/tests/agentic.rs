@@ -35,3 +35,17 @@ fn unsupported_signatures_have_explicit_diagnostics() {
         .is_err()
     );
 }
+
+#[test]
+fn explicit_mutation_kind_expands_with_is_query_false() {
+    let tokens = tool(
+        quote!("fixture.mutate", kind = "mutation"),
+        quote!(
+            fn call() {}
+        ),
+    )
+    .expect("explicit mutation kind")
+    .to_string();
+    assert!(tokens.contains("query : false"), "{tokens}");
+    assert!(tokens.contains("AgenticToolKind :: Mutation"), "{tokens}");
+}

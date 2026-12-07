@@ -217,3 +217,13 @@ fn contains_run(idents: &[String], run: &[&str]) -> bool {
         .windows(run.len())
         .any(|found| found.iter().map(String::as_str).eq(run.iter().copied()))
 }
+
+#[test]
+fn derived_data_name_uses_crate_and_ident() {
+    let expansion = data(&data_record());
+    let text = expansion.to_string();
+    assert!(
+        text.contains("CARGO_CRATE_NAME") && text.contains("\"WeaponStats\""),
+        "derived data name missing from expansion:\n{text}"
+    );
+}

@@ -90,3 +90,7 @@ fn unique_guard(key: &TokenStream, ty: &syn::Type) -> TokenStream {
         };
     }
 }
+
+#[cfg(test)]
+#[path = "tests/editor_inspectors.rs"]
+mod tests;
