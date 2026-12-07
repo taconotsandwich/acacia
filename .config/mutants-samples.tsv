@@ -76,6 +76,7 @@ acacia-rendering-ffi	9
 acacia-rendering3d-ffi	17
 acacia-rhi	43
 acacia-rhi-ash	71
+acacia-rhi-wgpu	29
 acacia-script-fields	7
 acacia-script-rs	36
 acacia-scripting-core	70

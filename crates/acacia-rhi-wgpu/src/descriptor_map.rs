@@ -35,3 +35,7 @@ pub(crate) fn extent(value: acacia_rhi::Extent3d) -> wgpu::Extent3d {
         depth_or_array_layers: value.depth_or_array_layers,
     }
 }
+
+#[cfg(test)]
+#[path = "tests/descriptor_map/mod.rs"]
+mod tests;

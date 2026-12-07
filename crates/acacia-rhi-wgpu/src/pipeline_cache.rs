@@ -48,3 +48,7 @@ impl Persistence {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/pipeline_cache/mod.rs"]
+mod tests;

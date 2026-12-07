@@ -49,3 +49,28 @@ fn reflection_derives_checked_per_entry_workgroup_storage_size() {
             if reason == "workgroup memory size overflows u32"
     ));
 }
+
+#[test]
+fn storage_access_and_bgra8_format_round_trip() {
+    assert_eq!(
+        storage_access(naga::StorageAccess::LOAD).unwrap(),
+        StorageTextureAccess::ReadOnly
+    );
+    assert_eq!(
+        storage_access(naga::StorageAccess::STORE).unwrap(),
+        StorageTextureAccess::WriteOnly
+    );
+    assert_eq!(
+        storage_access(naga::StorageAccess::LOAD | naga::StorageAccess::STORE).unwrap(),
+        StorageTextureAccess::ReadWrite
+    );
+    assert_eq!(
+        storage_access(naga::StorageAccess::ATOMIC).unwrap(),
+        StorageTextureAccess::Atomic
+    );
+    assert!(storage_access(naga::StorageAccess::empty()).is_err());
+    assert_eq!(
+        naga_storage_format(wgpu::TextureFormat::Bgra8Unorm),
+        Some(naga::StorageFormat::Bgra8Unorm)
+    );
+}

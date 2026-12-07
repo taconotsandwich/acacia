@@ -134,3 +134,35 @@ fn shader_binding_abi_rejects_visibility_type_and_count_drift() {
     changed.entries[1].count = Some(3);
     assert!(validate_shader_bindings("test pipeline", &[&changed], &[(&stage, ShaderStage::Compute)]).is_err());
 }
+
+#[test]
+fn shader_binding_abi_rejects_storage_texture_format_mismatch_when_dimension_matches() {
+    let stage = test_shader_stage(ShaderEntryInterface {
+        bindings: vec![ShaderBinding {
+            key: ShaderBindingKey { group: 0, binding: 0 },
+            array: ShaderBindingArray::None,
+            ty: ShaderBindingType::StorageTexture {
+                access: acacia_rhi::StorageTextureAccess::WriteOnly,
+                format: acacia_rhi::TextureFormat::Rgba8Unorm,
+                view_dimension: acacia_rhi::TextureViewDimension::D2,
+            },
+        }],
+        sampling_pairs: Vec::new(),
+        workgroup_size: [0; 3],
+        workgroup_memory_size: 0,
+    });
+    let mismatched = BindGroupLayoutDescriptor {
+        label: None,
+        entries: vec![BindGroupLayoutEntry {
+            binding: 0,
+            visibility: ShaderStages::COMPUTE,
+            ty: BindingType::StorageTexture {
+                access: acacia_rhi::StorageTextureAccess::WriteOnly,
+                format: acacia_rhi::TextureFormat::R32Float,
+                view_dimension: acacia_rhi::TextureViewDimension::D2,
+            },
+            count: None,
+        }],
+    };
+    assert!(validate_shader_bindings("test pipeline", &[&mismatched], &[(&stage, ShaderStage::Compute)]).is_err());
+}

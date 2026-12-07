@@ -168,6 +168,8 @@ fn binary16_constants_preserve_special_and_finite_values() {
     assert_eq!(binary16_to_f64(0x3c00), 1.0);
     assert_eq!(binary16_to_f64(0xc000), -2.0);
     assert_eq!(binary16_to_f64(0x0001), 2.0_f64.powi(-24));
+    assert_eq!(binary16_to_f64(0x0002), 2.0 * 2.0_f64.powi(-24));
+    assert_eq!(binary16_to_f64(0x8002), -2.0 * 2.0_f64.powi(-24));
     assert_eq!(binary16_to_f64(0x7c00), f64::INFINITY);
     assert!(binary16_to_f64(0x7e00).is_nan());
 }
