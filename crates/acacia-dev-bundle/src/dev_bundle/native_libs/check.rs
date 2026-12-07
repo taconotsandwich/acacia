@@ -184,18 +184,18 @@ fn license_problems(folder: &Path) -> Vec<String> {
     let Ok(text) = fs::read_to_string(&sources) else {
         return vec![format!("{} is missing", sources.display())];
     };
-    let mut problems = Vec::new();
-    let mut archives = 0;
-    for archive in text.lines().filter_map(|line| line.trim().strip_prefix("archive: ")) {
-        archives += 1;
-        if !folder.join(archive).is_file() {
-            problems.push(format!("source archive {archive} is missing from {}", folder.display()));
-        }
+    let archives: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("archive: "))
+        .collect();
+    if archives.is_empty() {
+        return vec![format!("{} names no source archive", sources.display())];
     }
-    if archives == 0 {
-        problems.push(format!("{} names no source archive", sources.display()));
-    }
-    problems
+    archives
+        .into_iter()
+        .filter(|archive| !folder.join(archive).is_file())
+        .map(|archive| format!("source archive {archive} is missing from {}", folder.display()))
+        .collect()
 }
 
 #[cfg(test)]
