@@ -104,3 +104,4 @@ mod runtime_config_cases;
 #[cfg(feature = "scripting")]
 mod scene_assets;
 mod source_layout;
+mod world_boot;
