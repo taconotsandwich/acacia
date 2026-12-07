@@ -6779,7 +6779,6 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-zone",
  "glam 0.34.2",
- "linkme",
  "serde",
  "serde_json",
  "tempfile",
