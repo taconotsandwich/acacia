@@ -29,3 +29,58 @@ fn the_window_connects_where_it_is_told_and_lists_what_the_game_offers() {
     assert!(lines.contains(&"bus Music: -3 dB"), "{text}");
     assert!(lines.contains(&"bus Return: 0 dB"), "{text}");
 }
+
+mod window_tests {
+    use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_rs::{Value, json};
+
+    use crate::editor::Editor;
+
+    #[test]
+    fn monitor_windows_and_shown_write_update_bindings_and_propagate_errors() {
+        let editor = Editor::new(|route, _| match route {
+            api::SETTINGS_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
+            api::ASSETS_EDITOR_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
+            api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+            _ => Err(format!("No route '{route}'")),
+        })
+        .with_file(MIXER_SETTINGS_PATH, "type = \"AudioMixerSettings\"\n")
+        .with_presenting();
+
+        let windows = [
+            ("acacia-audio.remote", "remote_status"),
+            ("acacia-audio.analysis", "analysis_status"),
+            ("acacia-audio.profiler", "profiler_status"),
+            ("acacia-audio.capture", "recording_status"),
+            ("acacia-audio.voice-graph", "voice_graph_status"),
+        ];
+        for (window, _) in windows {
+            editor.call("windowOpen", json!(window));
+        }
+        let ids: Vec<&str> = windows.iter().map(|(id, _)| *id).collect();
+        editor.call("windowVisibility", json!(ids));
+        let mut present = serde_json::Map::new();
+        for (window, _) in windows {
+            present.insert(window.to_owned(), json!(1));
+        }
+        editor.call("windowPresent", Value::Object(present));
+        editor.call("windowUpdate", json!(0.0));
+        editor.call("windowUpdate", json!(200.0));
+
+        for (window, key) in windows {
+            assert!(
+                editor.bound(key).is_some(),
+                "expected '{window}' on_update and Shown::write to set '{key}'"
+            );
+        }
+
+        editor.next_document_instance();
+        editor.refuse_binding(Some("voice_graph_status"));
+        std::thread::sleep(std::time::Duration::from_millis(260));
+        editor.call("windowUpdate", json!(500.0));
+        let snapshot = editor.call("windowSnapshot", Value::Null);
+        let update_failures = snapshot["failures"].as_array().cloned().unwrap_or_default();
+        assert!(!update_failures.is_empty(), "Shown::write propagates set_binding error");
+    }
+}

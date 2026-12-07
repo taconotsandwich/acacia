@@ -10,3 +10,13 @@ pub mod remote;
 pub mod workloads;
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
+
+#[cfg(all(test, feature = "shell"))]
+fn initialize_editor_registry() {
+    acacia_editor_protocol::ensure_editor_registry_with(register);
+}
+
+#[cfg(all(test, feature = "shell"))]
+#[allow(dead_code)]
+#[path = "../../acacia-audio-session-editor/src/tests/editor.rs"]
+mod editor;
