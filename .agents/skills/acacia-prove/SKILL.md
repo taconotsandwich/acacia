@@ -148,9 +148,11 @@ never their dependents', on purpose: a crate's own tests judge its code.
    steps from the gate build it: cargo-mutants gets `--no-default-features
    --features <package>/<feature>,...` with every feature one of the
    steps of the packages whose tests run (the test packages, else the
-   mutated one) turns on, `--all-features` as all they declare. A named
-   step's features come from its `cargo test --no-run`; one without it
-   builds the defaults.
+   mutated one) turns on, `--all-features` as all they declare. A step's
+   features come from its cargo command or its `cargo test --no-run`, else
+   from its build group `<package>[<features>]`; a step with none of these
+   builds the defaults. The package's single-package `nextest` steps that
+   need no probe, producer or build folder add their features too.
 5. **Host files**, every scope but `render`, which mutates its two fixed
    files. A `cargo check --locked --all-targets` in the snapshot of the
    packages whose tests run, with those features, lists every source file
@@ -169,9 +171,12 @@ never their dependents', on purpose: a crate's own tests judge its code.
    baseline stops its package and names its step logs. The run locks the
    baseline's build folders until the package ends, so the check leaves them
    for the mutated tests, which reach them through links. cargo-mutants then
-   gets those steps' environment from the plan (not `CARGO_TARGET_DIR`),
-   `--baseline skip` and `--timeout` of five times the baseline, at least
-   120 s. `render` and `sweep` use cargo-mutants' own baseline and
+   gets those steps' environment from the plan (not `CARGO_TARGET_DIR`) and
+   `--timeout` of five times the baseline, at least 120 s. It gets
+   `--baseline skip` only when one step the baseline ran built the mutated
+   package with the same feature arguments; otherwise cargo-mutants runs
+   its own unmutated baseline with those features, and a red one stops the
+   package, naming the features. `render` and `sweep` use cargo-mutants' own baseline and
    `mutants.toml`'s timeout (multiplier 5, at least 120 s).
 7. **Memory cap and cleanup**, every scope, probed once before any
    baseline. On Linux, each test process cargo-mutants starts (its own
