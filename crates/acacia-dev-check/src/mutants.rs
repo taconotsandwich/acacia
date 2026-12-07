@@ -315,14 +315,17 @@ fn uncounted_mutants<'a>(
 
 /// The package scope's baseline, which `diff` runs for each package too:
 /// the gate steps of a package and its test packages, with their producers,
-/// through `just check`, timed. cargo-mutants then runs with those steps'
-/// environment instead of its own baseline.
+/// through `just check`, timed. cargo-mutants runs with those steps'
+/// environment and timeout, skipping its own baseline only when one of those
+/// steps built the mutation build's exact feature set.
 ///
 /// The baseline's build folders stay locked while the baseline is alive, so
 /// run-steps leaves them to the mutated tests, which find the fixtures the
 /// producers built; the locks go with the baseline, when the package's run
 /// ends.
 struct Baseline {
+    /// The gate step ids the verifier baseline ran.
+    steps: Vec<String>,
     elapsed: Duration,
     /// The steps' environment from the plan.
     environment: BTreeMap<String, String>,
@@ -348,6 +351,7 @@ impl Baseline {
         let locks = locks::FolderLocks::take(&selected.folders)?;
         let elapsed = gate.baseline(root, &step_ids, &output.join("baseline"))?;
         Ok(Self {
+            steps: step_ids,
             elapsed,
             environment: selected.environment,
             folders: selected.folders,
@@ -495,14 +499,18 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
     let metadata = host_files::metadata(&command)?;
     let packages = host_files::named_packages(&metadata, run.package_names)?;
     let selected = host_files::named_packages(&metadata, run.selected)?;
+    let declared: Vec<(&str, BTreeSet<&str>)> = selected
+        .iter()
+        .map(|package| {
+            (
+                package.name.as_str(),
+                package.features.keys().map(String::as_str).collect(),
+            )
+        })
+        .collect();
     let mut enabled = BTreeSet::new();
-    for package in &selected {
-        let declared = package.features.keys().map(String::as_str).collect();
-        enabled.extend(features::enabled(
-            package.name.as_str(),
-            &declared,
-            &gate.step_features(package.name.as_str()),
-        ));
+    for (name, package_declared) in &declared {
+        enabled.extend(features::enabled(name, package_declared, &gate.step_features(name)));
     }
     let features = features::arguments(&enabled);
     let excluded = host_files::exclude(&command, &packages, &selected, &features)?;
@@ -520,7 +528,9 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
         command.arg("--shard").arg(shard).args(["--sharding", "round-robin"]);
     }
     if let Some(baseline) = run.baseline {
-        command.arg("--baseline").arg("skip");
+        if gate.baseline_matches_features(&baseline.steps, &declared, &features) {
+            command.arg("--baseline").arg("skip");
+        }
         command
             .arg("--timeout")
             .arg(gate::timeout(baseline.elapsed).to_string());
@@ -534,6 +544,13 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
     if !completed(status) {
+        if status.code() == Some(4) {
+            return Err(format!(
+                "unmutated baseline failed with features `{}` ({})",
+                features.join(" "),
+                exit_status_label(status)
+            ));
+        }
         return Err(format!("cargo mutants failed with {}", exit_status_label(status)));
     }
     scratch.snapshot.require_lockfile()?;

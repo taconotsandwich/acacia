@@ -416,3 +416,107 @@ fn a_breadth_package_also_builds_features_from_its_unprobed_nextest_steps() {
         ]
     );
 }
+
+#[test]
+fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union() {
+    let exact = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.pkg", "kind": "libtest",
+                     "group": "pkg[nav]",
+                     "command": ["cargo", "test", "-p", "pkg", "--no-default-features", "--features", "nav"]},
+                    {"id": "pkg.same", "kind": "nextest", "group": "pkg[nav]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    let declared = BTreeSet::from(["default", "nav", "render"]);
+    let nav_only = vec![
+        "--no-default-features".to_string(),
+        "--features".to_string(),
+        "pkg/nav".to_string(),
+    ];
+    assert!(exact.baseline_matches_features(
+        &exact.package_steps("pkg", &[]),
+        &[("pkg", declared.clone())],
+        &nav_only,
+    ));
+
+    let widened = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.pkg", "kind": "libtest",
+                     "group": "pkg[nav]",
+                     "command": ["cargo", "test", "-p", "pkg", "--no-default-features", "--features", "nav"]},
+                    {"id": "pkg.render", "kind": "nextest", "group": "pkg[render]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    let nav_and_render = vec![
+        "--no-default-features".to_string(),
+        "--features".to_string(),
+        "pkg/nav,pkg/render".to_string(),
+    ];
+    assert!(!widened.baseline_matches_features(
+        &widened.package_steps("pkg", &[]),
+        &[("pkg", declared.clone())],
+        &nav_and_render,
+    ));
+
+    let split_named = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "fast.a", "kind": "libtest", "group": "pkg[nav]"},
+                    {"id": "fast.b", "kind": "libtest", "group": "pkg[render]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    assert!(!split_named.baseline_matches_features(
+        &split_named.package_steps("pkg", &[]),
+        &[("pkg", declared.clone())],
+        &nav_and_render,
+    ));
+
+    let superset_named = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "fast.a", "kind": "libtest", "group": "pkg[nav]"},
+                    {"id": "fast.ab", "kind": "libtest", "group": "pkg[nav,render]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    assert!(superset_named.baseline_matches_features(
+        &superset_named.package_steps("pkg", &[]),
+        &[("pkg", declared.clone())],
+        &nav_and_render,
+    ));
+
+    assert!(!exact.baseline_matches_features(
+        &exact.package_steps("pkg", &[]),
+        &[("pkg", declared.clone()), ("other", declared)],
+        &nav_only,
+    ));
+}

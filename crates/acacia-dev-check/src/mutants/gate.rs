@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use acacia_dev_support::process_helpers::exit_status_label;
 
-use super::features::{StepFeatures, group_features, parse_group, step_features};
+use super::features::{self, StepFeatures, group_features, parse_group, step_features};
 
 #[derive(Debug, Deserialize)]
 struct Plan {
@@ -197,6 +197,30 @@ impl Gate {
             .chain(self.extra_feature_steps.get(package).into_iter().flatten())
             .map(plan_step_features)
             .collect()
+    }
+
+    /// Whether a single step in `step_ids` builds and tests the single
+    /// selected package with exact cargo feature arguments `features`. Only
+    /// then has the verifier baseline already passed the exact mutation build.
+    pub(super) fn baseline_matches_features(
+        &self,
+        step_ids: &[String],
+        selected: &[(&str, BTreeSet<&str>)],
+        features: &[String],
+    ) -> bool {
+        let [(package, declared)] = selected else {
+            return false;
+        };
+        step_ids.iter().any(|id| {
+            let Some((tested, step)) = self.steps.get(id) else {
+                return false;
+            };
+            if tested != package {
+                return false;
+            }
+            let enabled = features::enabled(package, declared, &[plan_step_features(step)]);
+            features::arguments(&enabled) == features
+        })
     }
 
     pub(super) fn admit(&self, names: &[String]) -> Vec<String> {

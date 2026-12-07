@@ -52,7 +52,10 @@ Package: none. Zone: dev.
    `package` and `diff` run each package's steps and producers as its
    baseline, held, before its copy takes the snapshot lock (`render`,
    `sweep` use cargo-mutants'); then `cargo mutants --in-place` in a copy
-   linking the held folders, with their environment, features and limits.
+   linking the held folders, with their environment, features and timeout,
+   skipping its own baseline only when a single step the verifier baseline
+   ran built the exact feature set, and stopping a package with its
+   feature set if cargo-mutants' unmutated run fails.
 3. `profile-run`: spawn the script, sample processes, memory, disk and
    GPU every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the
    target directory, and exit with the script's status.
@@ -99,7 +102,11 @@ Package: none. Zone: dev.
     those steps with unprobed fixture-free single-package `nextest` steps,
     reading `command`, `list` or `group`: `--no-default-features` plus
     `<package>/<feature>` for every feature they turn on; `diff` and `sweep`
-    run each package on its own so cargo selects it.
+    run each package on its own so cargo selects it. `--baseline skip` is
+    passed only when a single step the verifier baseline ran built the
+    exact same feature arguments; otherwise cargo-mutants runs its own
+    unmutated baseline under `--timeout` from the verifier baseline and
+    stops the package naming the feature set on failure.
 12. Host exclusions compare canonical source identities, including the
     paths `cargo mutants --list --json` names, and exclude original spellings
     so `#[path]` aliases with `..` cannot escape or hide compiled files.

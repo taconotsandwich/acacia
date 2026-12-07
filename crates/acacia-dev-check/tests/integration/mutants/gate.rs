@@ -466,4 +466,121 @@ fn breadth_package_keeps_modules_gated_by_its_unprobed_nextest_and_group_only_st
             ]),
         "{args:?}"
     );
+    assert!(!args.iter().any(|arg| arg == "--baseline"), "{args:?}");
+    assert!(args.windows(2).any(|window| window == ["--timeout", "120"]), "{args:?}");
+}
+
+#[test]
+fn union_features_drop_baseline_skip_keep_timeout_and_stop_on_red_unmutated_run() {
+    let feature_fixture = || {
+        let root = repository();
+        fs::write(
+            root.path().join("Cargo.toml"),
+            concat!(
+                "[package]\n",
+                "name = 'mutation-diff-fixture'\n",
+                "version = '0.1.0'\n",
+                "edition = '2021'\n",
+                "[lib]\n",
+                "path = 'source file.rs'\n",
+                "[features]\n",
+                "nav = []\n",
+                "render = []\n",
+                "[workspace]\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            root.path().join("source file.rs"),
+            "#[cfg(feature = \"nav\")] pub mod nav;\n#[cfg(feature = \"render\")] pub mod render;\n",
+        )
+        .unwrap();
+        fs::write(root.path().join("nav.rs"), "pub fn nav() -> bool { true }\n").unwrap();
+        fs::write(root.path().join("render.rs"), "pub fn render() -> bool { true }\n").unwrap();
+        git(root.path(), &["add", "."]);
+        root
+    };
+
+    // 1. Breadth package widened by an unprobed nextest step: drop `--baseline skip`,
+    // keep `--timeout`, and on cargo-mutants exit 4 stop naming the feature set.
+    let root = feature_fixture();
+    let plan = concat!(
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","kind":"libtest","#,
+        r#""group":"mutation-diff-fixture[nav]","command":["cargo","test","-p","#,
+        r#""mutation-diff-fixture","--no-default-features","--features","nav"]},"#,
+        r#"{"id":"fixture.render","kind":"nextest","group":"mutation-diff-fixture[render]"}],"left_out":[]}"#,
+    );
+    fs::write(root.path().join("outcomes.json"), report([0, 0, 0, 0], &[])).unwrap();
+    fs::write(root.path().join("exit-status"), "4").unwrap();
+    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    assert_failed_with(
+        "unmutated baseline failure names feature set",
+        &output,
+        "unmutated baseline failed with features \
+         `--no-default-features --features mutation-diff-fixture/nav,mutation-diff-fixture/render`",
+    );
+    let args: Vec<_> = fs::read_to_string(root.path().join("mutants-args"))
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert!(!args.iter().any(|arg| arg == "--baseline"), "{args:?}");
+    assert!(args.windows(2).any(|window| window == ["--timeout", "120"]), "{args:?}");
+
+    // 2. Named package whose two baseline libtest steps build disjoint features:
+    // no single step built the union, so cargo-mutants runs its own baseline.
+    let root = feature_fixture();
+    let split_plan = concat!(
+        r#"{"steps":[{"id":"fast.nav","kind":"libtest","group":"mutation-diff-fixture[nav]"},"#,
+        r#"{"id":"fast.render","kind":"libtest","group":"mutation-diff-fixture[render]"}],"left_out":[]}"#,
+    );
+    fs::write(root.path().join("outcomes.json"), report([0, 0, 0, 0], &[])).unwrap();
+    fs::write(root.path().join("exit-status"), "4").unwrap();
+    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], split_plan, 0);
+    assert_failed_with(
+        "split named steps unmutated baseline failure",
+        &output,
+        "mutation-diff-fixture/nav,mutation-diff-fixture/render",
+    );
+    let args: Vec<_> = fs::read_to_string(root.path().join("mutants-args"))
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert!(!args.iter().any(|arg| arg == "--baseline"), "{args:?}");
+    assert!(args.windows(2).any(|window| window == ["--timeout", "120"]), "{args:?}");
+
+    // 3. Diff also stops a failing unmutated run naming its package and feature set.
+    let root = feature_fixture();
+    fs::write(root.path().join("nav.rs"), "pub fn nav() -> bool { false }\n").unwrap();
+    fs::write(root.path().join("outcomes.json"), report([0, 0, 0, 0], &[])).unwrap();
+    fs::write(root.path().join("exit-status"), "4").unwrap();
+    let output = fake_cargo_run_with_plan(root.path(), &["--base", "HEAD"], plan, 0);
+    assert_failed_with(
+        "diff unmutated baseline failure names package and feature set",
+        &output,
+        "mutation-diff-fixture: unmutated baseline failed with features \
+         `--no-default-features --features mutation-diff-fixture/nav,mutation-diff-fixture/render`",
+    );
+
+    // 4. When a single baseline step builds the exact feature set, `--baseline skip` stays on.
+    let root = feature_fixture();
+    let exact_plan = concat!(
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","kind":"libtest","#,
+        r#""group":"mutation-diff-fixture[nav]","command":["cargo","test","-p","#,
+        r#""mutation-diff-fixture","--no-default-features","--features","nav"]},"#,
+        r#"{"id":"fixture.nav","kind":"nextest","group":"mutation-diff-fixture[nav]"}],"left_out":[]}"#,
+    );
+    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], exact_plan, 0);
+    assert_failed_with("exact match skips baseline", &output, "cargo mutants failed");
+    let args: Vec<_> = fs::read_to_string(root.path().join("mutants-args"))
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert!(
+        args.windows(2).any(|window| window == ["--baseline", "skip"]),
+        "{args:?}"
+    );
+    assert!(args.windows(2).any(|window| window == ["--timeout", "120"]), "{args:?}");
 }
