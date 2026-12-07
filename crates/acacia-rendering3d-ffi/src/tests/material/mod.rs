@@ -374,3 +374,67 @@ fn offset_defaults_to_zero_zero() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn base_runtime_texture_defaults_to_zero_and_stylized_scalar_slot_3_round_trips() {
+    crate::register();
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let uuid = uuid::Uuid::new_v4();
+        let lo = uuid.as_u128() as u64;
+        let hi = (uuid.as_u128() >> 64) as u64;
+        assert_eq!(acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0), StatusCode::Ok);
+        let handle = read_out(|out| acacia_material_get_base_runtime_texture(lo, hi, out));
+        assert_eq!(handle, 0);
+
+        let sty = uuid::Uuid::new_v4();
+        let slo = sty.as_u128() as u64;
+        let shi = (sty.as_u128() >> 64) as u64;
+        assert_eq!(
+            acacia_material_create_stylized(slo, shi, 1.0, 1.0, 1.0, 1.0),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_material_set_stylized_scalar(slo, shi, 3, 0.75), StatusCode::Ok);
+        let matcap_strength = read_out(|out| acacia_material_get_stylized_scalar(slo, shi, 3, out));
+        assert_eq!(matcap_strength, 0.75);
+
+        let nonzero = (1_u64 << 32) | 42;
+        assert_eq!(
+            acacia_material_set_base_runtime_texture(lo, hi, nonzero),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_out(|out| acacia_material_get_base_runtime_texture(lo, hi, out)),
+            nonzero
+        );
+        assert_eq!(acacia_material_set_base_runtime_texture(lo, hi, 0), StatusCode::Ok);
+        assert_eq!(read_out(|out| acacia_material_get_base_runtime_texture(lo, hi, out)), 0);
+
+        let missing = uuid::Uuid::new_v4();
+        let mlo = missing.as_u128() as u64;
+        let mhi = (missing.as_u128() >> 64) as u64;
+        assert_eq!(
+            acacia_material_set_base_runtime_texture(mlo, mhi, nonzero),
+            StatusCode::InternalError
+        );
+
+        assert_eq!(
+            acacia_material_set_stylized_color(slo, shi, 0, 0.1, 0.2, 0.3, 0.4),
+            StatusCode::Ok
+        );
+        let mut shade = [0.0; 4];
+        let [r, g, b, a] = &mut shade;
+        assert_eq!(
+            acacia_material_get_stylized_color(slo, shi, 0, Out::from(r), Out::from(g), Out::from(b), Out::from(a)),
+            StatusCode::Ok
+        );
+        assert_eq!(shade, [0.1, 0.2, 0.3, 0.4]);
+
+        assert_eq!(acacia_material_set_stylized_scalar(slo, shi, 6, 3.25), StatusCode::Ok);
+        assert_eq!(
+            read_out(|out| acacia_material_get_stylized_scalar(slo, shi, 6, out)),
+            3.25
+        );
+    })
+    .expect("no world is bound");
+}

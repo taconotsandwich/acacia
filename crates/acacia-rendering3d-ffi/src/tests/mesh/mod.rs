@@ -64,6 +64,30 @@ fn create_primitive_sphere_uses_subdivisions() {
 }
 
 #[test]
+fn create_primitive_plane_registers_renderable_mesh() {
+    crate::register();
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let id = uuid::Uuid::new_v4();
+        let bytes = id.into_bytes();
+        let status = acacia_mesh_create_primitive(PRIMITIVE_KIND_PLANE, 0, 0, Some(&bytes));
+        assert_eq!(status, StatusCode::Ok);
+
+        scope.with_mut(|world| {
+            let server = world.get_resource::<AssetServer>().unwrap();
+            let handle = server
+                .get_handle::<Mesh>(AssetId::from_uuid(id))
+                .expect("handle exists");
+            assert_eq!(handle.state(), AssetState::Loaded);
+            let mesh = handle.get().expect("mesh loaded");
+            assert_eq!(mesh.vertex_count(), 4);
+            assert_eq!(mesh.index_count(), 6);
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn create_primitive_rejects_unknown_kind() {
     crate::register();
     let mut world = setup_world();
