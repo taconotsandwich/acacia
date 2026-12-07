@@ -60,7 +60,8 @@ Package: `acacia-editor`. Zone: tooling.
    session extension, UI provider, camera describer or baker, and
    carrying the package is all the runtime does about it.
 2. Play refuses a project that enables an engine package the host does
-   not link.
+   not link. A package the host links brings the packages it requires,
+   so only the packages the project names are checked.
 3. With no presenter linked, Play runs the game headless and draws
    nothing; a bake with no baker registered is refused.
 4. Authored settings load before the world, and packages start after

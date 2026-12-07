@@ -21,9 +21,10 @@ fn progress_reports_component_boundaries_and_optional_measurement() {
     assert_eq!(stages[2].stage, "measure_bundle");
 
     let output = String::from_utf8(output).unwrap();
-    assert!(output.contains("[build 1/16] rendering: compile shader library"));
-    assert!(output.contains("[build 2/16] runtime: compile engine runtime"));
-    assert!(output.contains("[build 3/16] player: measure bundle size"));
+    let total = PLAYER_BUILD_STAGE_COUNT + 1;
+    assert!(output.contains(&format!("[build 1/{total}] rendering: compile shader library")));
+    assert!(output.contains(&format!("[build 2/{total}] runtime: compile engine runtime")));
+    assert!(output.contains(&format!("[build 3/{total}] player: measure bundle size")));
 }
 
 #[test]
@@ -43,12 +44,7 @@ fn failed_stage_is_named_and_does_not_advance_progress() {
     assert_eq!(error.to_string(), "fixture failure");
 
     let output = String::from_utf8(output).unwrap();
-    assert!(output.contains("[build 1/15] assets: failed after"));
-    assert_eq!(
-        output
-            .lines()
-            .filter(|line| line.starts_with("[build 1/15] assets:"))
-            .count(),
-        4
-    );
+    let prefix = format!("[build 1/{PLAYER_BUILD_STAGE_COUNT}] assets:");
+    assert!(output.contains(&format!("{prefix} failed after")));
+    assert_eq!(output.lines().filter(|line| line.starts_with(&prefix)).count(), 4);
 }

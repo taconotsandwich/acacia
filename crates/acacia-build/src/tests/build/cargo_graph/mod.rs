@@ -489,6 +489,40 @@ fn no_std_graph_rejects_std_features_on_engine_crates() {
 }
 
 #[test]
+fn no_std_graph_judges_the_features_the_linked_graph_resolves() {
+    let mut graph = graph_from_metadata(
+        &[("host", "acacia-runtime-host"), ("manifest", "acacia-script-manifest")],
+        &[("host", &[], &[]), ("manifest", &[], &["default", "json", "std"])],
+    );
+    graph
+        .packages
+        .insert("acacia-script-manifest".to_string(), BTreeSet::new());
+
+    validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::NoStd,
+        ProjectKind::Runtime,
+        false,
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_graph_listing_leaves_out_proc_macros_that_run_on_the_build_host() {
+    let command = tree_command(
+        &super::super::workspace_root(),
+        Utf8Path::new("generated/Cargo.toml"),
+        "x86_64-unknown-linux-gnu",
+    )
+    .unwrap();
+    let args = command.get_args().collect::<Vec<_>>();
+    let edges = args.iter().position(|arg| *arg == "--edges").unwrap();
+
+    assert_eq!(args[edges + 1], "normal,no-proc-macro");
+}
+
+#[test]
 fn no_std_graph_allows_libc_for_desktop_shells_only() {
     let graph = graph_from_metadata(
         &[("host", "acacia-runtime-host"), ("libc", "libc")],

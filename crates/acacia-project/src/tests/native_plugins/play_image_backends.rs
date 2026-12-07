@@ -2,10 +2,16 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{EngineSource, ScriptImageMode, render};
+use crate::manifest::ProjectManifest;
 
 #[test]
 fn play_child_links_the_editor_graphics_backends() {
     let root = EngineSource::editor_root().unwrap();
+    let project = ProjectManifest::from_toml(
+        "[project]\nname = \"rendering-host\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
+    )
+    .unwrap();
     let (play, _) = render(
         &EngineSource::editor_root().unwrap(),
         &root,
@@ -13,7 +19,7 @@ fn play_child_links_the_editor_graphics_backends() {
         false,
         ScriptImageMode::Play,
         false,
-        &Default::default(),
+        &project,
     )
     .unwrap();
     let editor = format!(

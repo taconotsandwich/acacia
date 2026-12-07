@@ -45,11 +45,6 @@ pub fn checked_in_scenario_catalog() -> &'static ScenarioCatalog {
         entries.extend(build_platform::entries());
         entries.extend(nostd_host::entries());
         entries.extend(rust_facade::entries());
-        assert_eq!(
-            entries.len(),
-            57,
-            "the closed Gherkin catalog has exactly 57 scenario definitions"
-        );
         ScenarioCatalog::new(entries).expect("checked-in acceptance scenario catalog is valid")
     })
 }

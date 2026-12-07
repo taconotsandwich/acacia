@@ -76,9 +76,9 @@ down after node packing, whether the steps succeeded or not.
    `first_uncompiled_package` before any work.
 2. Every std runtime compiles through one generated `acacia-runtime-host`
    crate (`embedded_host`) on `acacia-runtime` without default features.
-   Embedded plugins join that cargo graph, so the engine links once;
-   `validate_generated_host_graph` catches a plugin anchored to another
-   engine checkout.
+   Embedded plugins join that graph, so the engine links once; a plugin
+   anchored to another engine checkout fails `validate_generated_host_graph`.
+   Host graphs are judged without proc-macros, which run on the build host.
 3. Runtime features come from the content, not from guesses: the package
    set (`runtime_cargo_features_for_build`), node reference support from
    the packed nodes (`PackedNodeCapabilities`) and the lz4 or zstd
