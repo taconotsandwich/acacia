@@ -138,7 +138,7 @@ fn unmounted() {
 }
 
 #[derive(Clone, Copy)]
-enum Host {
+pub(super) enum Host {
     /// The UI proxy: lookups answer, writes are taken.
     Takes,
     /// Every command but the document lookup refused, as the world refuses.
@@ -147,7 +147,7 @@ enum Host {
     Unmounted,
 }
 
-fn answer(host: Host, message: &[u8]) -> Vec<u8> {
+pub(super) fn answer(host: Host, message: &[u8]) -> Vec<u8> {
     let parsed = UiMessage::parse(message).unwrap();
     let commands = parsed.presentation_commands().unwrap();
     let id = commands[0].command().unwrap();

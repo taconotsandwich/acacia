@@ -477,3 +477,74 @@ fn the_readout_spells_the_selected_point_in_the_domains_units() {
     assert_eq!(editor.readout(), "5.000 s, 0.500 gain");
     assert!(editor.select(Some(3)).is_err());
 }
+
+mod binding {
+    use super::super::action_reads::Stream;
+    use super::super::presentation_writes::{Host, answer};
+    use super::super::windows_edges::{Retained, retired_gui};
+    use super::*;
+    use crate::native::{HostRequest, PresentationOperation};
+    use crate::{EditorGui, EditorPluginSession, EditorWindow, bind_curve, editor_window, json};
+    use std::cell::Cell;
+
+    thread_local! {
+        static VISIBLE: Cell<Option<([f64; 2], [f64; 2])>> = const { Cell::new(None) };
+    }
+
+    struct BoundCurveWindow {
+        curve: CurveEditor<Envelope>,
+    }
+
+    impl Default for BoundCurveWindow {
+        fn default() -> Self {
+            Self { curve: editor(three()) }
+        }
+    }
+
+    #[editor_window(id = "test.curve.bound")]
+    impl EditorWindow for BoundCurveWindow {
+        fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+            bind_curve(gui, &surface(6), |window| &mut window.curve, |_, _, _| Ok(()))?;
+            gui.on_action("probe-visible", |window, _, _| {
+                VISIBLE.set(Some(window.curve.view().visible()));
+                Ok(())
+            })
+        }
+    }
+
+    fn no_curve(_: &mut Retained) -> &mut CurveEditor<Envelope> {
+        unreachable!("retired GUI rejects before accessing window curve")
+    }
+
+    #[test]
+    fn bind_curve_wires_actions_and_rejects_retired_gui() {
+        let sent = Cell::new(false);
+        let session = EditorPluginSession::with_transport(move |request| match request {
+            HostRequest::ClaimToken => Ok(json!(1)),
+            HostRequest::Presentation {
+                operation: PresentationOperation::ReadActions { cursor },
+                ..
+            } => {
+                let bytes = if sent.replace(true) {
+                    Stream::holding(2, 2, &[]).read(cursor)
+                } else {
+                    Stream::holding(0, 2, &[(0, "env-zoom-in"), (1, "probe-visible")]).read(cursor)
+                };
+                Ok(json!(bytes))
+            }
+            HostRequest::Presentation {
+                operation: PresentationOperation::Execute { message },
+                ..
+            } => Ok(json!(answer(Host::Takes, &message))),
+            _ => Err("unexpected host call".into()),
+        });
+        session.call("windowOpen", &json!("test.curve.bound")).unwrap();
+        session.call("windowPresent", &json!({"test.curve.bound": 1})).unwrap();
+        assert_eq!(VISIBLE.take(), Some(([2.5, 7.5], [-0.5, 0.5])));
+        session.shutdown();
+
+        let (retired_session, retired) = retired_gui();
+        assert!(bind_curve(&retired, &surface(6), no_curve, |_, _, _| Ok(())).is_err());
+        retired_session.shutdown();
+    }
+}
