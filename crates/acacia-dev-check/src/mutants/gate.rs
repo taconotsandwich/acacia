@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use acacia_dev_support::process_helpers::exit_status_label;
 
-use super::features::{StepFeatures, step_features};
+use super::features::{self, StepFeatures, group_features, parse_group, step_features};
 
 #[derive(Debug, Deserialize)]
 struct Plan {
@@ -35,6 +35,12 @@ struct PlanStep {
     /// The `cargo test --no-run` that builds a recipe step's tests.
     #[serde(default)]
     list: Option<Vec<String>>,
+    /// Probes required to run the step on this host.
+    #[serde(default)]
+    probe: Vec<String>,
+    /// Producer step IDs this step depends on.
+    #[serde(default)]
+    after: Vec<String>,
     /// The build folders the step reads or writes, such as the fixtures a
     /// producer publishes.
     #[serde(default)]
@@ -78,6 +84,10 @@ pub(super) struct Gate {
     host_tiers: Vec<String>,
     cross_tiers: Vec<String>,
     steps: BTreeMap<String, (String, PlanStep)>,
+    /// Unprobed, fixture-free single-package `nextest` steps outside `steps`,
+    /// keyed by the package they test, so their features also compile during
+    /// mutation runs.
+    extra_feature_steps: BTreeMap<String, Vec<PlanStep>>,
     /// The same steps this host cannot run, with the hosts they need.
     left_out: BTreeMap<String, (String, Vec<String>)>,
 }
@@ -105,14 +115,15 @@ impl Gate {
                 .filter(|package| !breadth.contains(*package))
                 .map(str::to_owned),
         };
-        let steps = plan
-            .steps
-            .into_iter()
-            .filter_map(|step| {
-                let package = tested(&step.id, step.kind.as_deref(), step.group.as_deref())?;
-                Some((step.id.clone(), (package, step)))
-            })
-            .collect();
+        let mut steps = BTreeMap::new();
+        let mut extra_feature_steps: BTreeMap<String, Vec<PlanStep>> = BTreeMap::new();
+        for step in plan.steps {
+            if let Some(package) = tested(&step.id, step.kind.as_deref(), step.group.as_deref()) {
+                steps.insert(step.id.clone(), (package, step));
+            } else if let Some(package) = extra_feature_package(&step) {
+                extra_feature_steps.entry(package.to_owned()).or_default().push(step);
+            }
+        }
         let left_out = plan
             .left_out
             .into_iter()
@@ -125,6 +136,7 @@ impl Gate {
             host_tiers,
             cross_tiers,
             steps,
+            extra_feature_steps,
             left_out,
         }
     }
@@ -173,14 +185,42 @@ impl Gate {
         steps
     }
 
-    /// What each step of `package` that runs on this host turns on: a
-    /// breadth step's command, or a recipe step's `cargo test --no-run`.
+    /// What each gating step and unprobed fixture-free single-package
+    /// `nextest` step of `package` that runs on this host turns on: its
+    /// `command`, its `list` `cargo test --no-run`, or its `group` when
+    /// neither command is present.
     pub(super) fn step_features(&self, package: &str) -> Vec<StepFeatures> {
         self.steps
             .values()
             .filter(|(tested, _)| tested == package)
-            .map(|(_, step)| step_features(step.command.as_deref().or(step.list.as_deref()).unwrap_or_default()))
+            .map(|(_, step)| step)
+            .chain(self.extra_feature_steps.get(package).into_iter().flatten())
+            .map(plan_step_features)
             .collect()
+    }
+
+    /// Whether a single step in `step_ids` builds and tests the single
+    /// selected package with exact cargo feature arguments `features`. Only
+    /// then has the verifier baseline already passed the exact mutation build.
+    pub(super) fn baseline_matches_features(
+        &self,
+        step_ids: &[String],
+        selected: &[(&str, BTreeSet<&str>)],
+        features: &[String],
+    ) -> bool {
+        let [(package, declared)] = selected else {
+            return false;
+        };
+        step_ids.iter().any(|id| {
+            let Some((tested, step)) = self.steps.get(id) else {
+                return false;
+            };
+            if tested != package {
+                return false;
+            }
+            let enabled = features::enabled(package, declared, &[plan_step_features(step)]);
+            features::arguments(&enabled) == features
+        })
     }
 
     pub(super) fn admit(&self, names: &[String]) -> Vec<String> {
@@ -372,21 +412,42 @@ fn breadth_package(id: &str) -> Option<&str> {
     Some(rest.split_once('.').map_or(rest, |(package, _)| package))
 }
 
-/// The one package a libtest step builds and tests on the host: its group
-/// is `<package>[<features>]`, set apart by nothing but its own target
-/// folder or `CARGO_INCREMENTAL=0`. A cross target, another profile or
-/// another variable makes it some other build.
-fn single_package<'a>(kind: Option<&str>, group: Option<&'a str>) -> Option<&'a str> {
-    if kind != Some("libtest") {
-        return None;
+fn plan_step_features(step: &PlanStep) -> StepFeatures {
+    if let Some(command) = step.command.as_deref().or(step.list.as_deref()) {
+        step_features(command)
+    } else if let Some(features) = step.group.as_deref().and_then(group_features) {
+        features
+    } else {
+        step_features(&[])
     }
-    let (package, rest) = group?.split_once('[')?;
-    let (_, apart) = rest.split_once(']')?;
+}
+
+/// The one package a build group names when set apart by nothing but its own
+/// target folder or `CARGO_INCREMENTAL=0`. A cross target, another profile or
+/// another variable makes it some other build.
+fn single_package_group(group: Option<&str>) -> Option<&str> {
+    let (package, _, apart) = parse_group(group?)?;
     let own_folder = apart
         .strip_prefix(" target-dir=")
         .is_some_and(|folder| !folder.is_empty() && !folder.contains(' '));
-    let valid = !package.is_empty() && !package.contains([' ', '[', ']']);
-    (valid && (apart.is_empty() || apart == " CARGO_INCREMENTAL=0" || own_folder)).then_some(package)
+    (apart.is_empty() || apart == " CARGO_INCREMENTAL=0" || own_folder).then_some(package)
+}
+
+/// The one package a libtest step builds and tests on the host.
+fn single_package<'a>(kind: Option<&str>, group: Option<&'a str>) -> Option<&'a str> {
+    (kind == Some("libtest")).then(|| single_package_group(group)).flatten()
+}
+
+/// An unprobed, fixture-free single-package `nextest` step whose features
+/// complement the package's gating steps without needing extra producers or
+/// host capabilities.
+fn extra_feature_package(step: &PlanStep) -> Option<&str> {
+    (step.kind.as_deref() == Some("nextest")
+        && step.probe.is_empty()
+        && step.after.is_empty()
+        && step.folders.is_empty())
+    .then(|| single_package_group(step.group.as_deref()))
+    .flatten()
 }
 
 fn named_line(name: &str, ids: &[String]) -> String {

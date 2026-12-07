@@ -24,7 +24,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here; `src/mutants/features.rs` turns on the features those steps turn on; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory and links the held baseline's build folders into the copy and the worker its producers stage beside its test executables into the build's; `src/mutants/locks.rs` takes a shared flock on `<folder>.lock` of each build folder of a baseline's plan before it starts and holds them until the package ends, so run-steps' remover frees the folders only then, killed run included; each package takes its own baseline and copy |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here, plus unprobed fixture-free `nextest` feature steps; `src/mutants/features.rs` turns on the features those steps turn on from `command`, `list` or `group`; `src/mutants/host_files.rs` excludes sources this host does not compile; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory and links the held baseline's build folders into the copy and the worker its producers stage beside its test executables into the build's; `src/mutants/locks.rs` takes a shared flock on `<folder>.lock` of each build folder of a baseline's plan before it starts and holds them until the package ends, so run-steps' remover frees the folders only then, killed run included; each package takes its own baseline and copy |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -52,7 +52,10 @@ Package: none. Zone: dev.
    `package` and `diff` run each package's steps and producers as its
    baseline, held, before its copy takes the snapshot lock (`render`,
    `sweep` use cargo-mutants'); then `cargo mutants --in-place` in a copy
-   linking the held folders, with their environment, features and limits.
+   linking the held folders, with their environment, features and timeout,
+   skipping its own baseline only when a single step the verifier baseline
+   ran built the exact feature set, and stopping a package with its
+   feature set if cargo-mutants' unmutated run fails.
 3. `profile-run`: spawn the script, sample processes, memory, disk and
    GPU every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the
    target directory, and exit with the script's status.
@@ -95,11 +98,15 @@ Package: none. Zone: dev.
     for empty scopes. Empty diffs pass; an empty package or sweep fails.
 11. A package is judged by its breadth steps or, having none anywhere,
     by every libtest step whose group is exactly `<package>[...]`, bare or
-    with its own target folder or `CARGO_INCREMENTAL=0`. It is mutated as
-    those steps build it: the commands select the packages whose tests run
-    with `--no-default-features` and every feature a step turns on, as
-    `<package>/<feature>`; cargo refuses a feature of a package a command
-    does not select, so `diff` and `sweep` run each package on its own.
+    with its own target folder or `CARGO_INCREMENTAL=0`. Mutated builds union
+    those steps with unprobed fixture-free single-package `nextest` steps,
+    reading `command`, `list` or `group`: `--no-default-features` plus
+    `<package>/<feature>` for every feature they turn on; `diff` and `sweep`
+    run each package on its own so cargo selects it. `--baseline skip` is
+    passed only when a single step the verifier baseline ran built the
+    exact same feature arguments; otherwise cargo-mutants runs its own
+    unmutated baseline under `--timeout` from the verifier baseline and
+    stops the package naming the feature set on failure.
 12. Host exclusions compare canonical source identities, including the
     paths `cargo mutants --list --json` names, and exclude original spellings
     so `#[path]` aliases with `..` cannot escape or hide compiled files.

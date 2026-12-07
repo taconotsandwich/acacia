@@ -1,10 +1,10 @@
 //! The features a mutation run builds a package with: every feature one of
-//! its breadth steps turns on, so code behind a feature is mutated and
-//! tested as those steps build it.
+//! its gating or single-package test steps turns on, so code behind a feature
+//! is mutated and tested as those steps build it.
 
 use std::collections::BTreeSet;
 
-/// What one breadth step's cargo command turns on of the package it tests.
+/// What one verifier step's cargo build turns on of the package it tests.
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct StepFeatures {
     /// `--all-features`.
@@ -13,6 +13,36 @@ pub(super) struct StepFeatures {
     pub(super) default: bool,
     /// The features `--features` names, as written.
     pub(super) listed: Vec<String>,
+}
+
+/// Split a plan build group `<package>[<features>]<apart>`, returning
+/// `(package, features_csv, apart)` when the package name is valid.
+pub(super) fn parse_group(group: &str) -> Option<(&str, &str, &str)> {
+    let (package, rest) = group.split_once('[')?;
+    let (listed, apart) = rest.split_once(']')?;
+    let valid = !package.is_empty() && !package.contains([' ', '[', ']']);
+    valid.then_some((package, listed, apart))
+}
+
+/// What a plan build group `<package>[<features>]` turns on when the step has
+/// no cargo command or `list` command of its own: the group explicitly lists
+/// `default` when default features are enabled.
+pub(super) fn group_features(group: &str) -> Option<StepFeatures> {
+    let (_, listed, _) = parse_group(group)?;
+    let mut default = false;
+    let mut features = Vec::new();
+    for feature in listed.split(',').filter(|feature| !feature.is_empty()) {
+        if feature == "default" {
+            default = true;
+        } else {
+            features.push(feature.to_owned());
+        }
+    }
+    Some(StepFeatures {
+        all: false,
+        default,
+        listed: features,
+    })
 }
 
 pub(super) fn step_features(command: &[String]) -> StepFeatures {

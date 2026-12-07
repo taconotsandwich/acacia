@@ -244,12 +244,16 @@ fn a_package_without_a_breadth_step_is_tested_through_its_single_package_steps()
         ["editor.tree-io", "fast.tree-tests", "player.tree-native"]
     );
     let features = gate.step_features("tree");
-    assert_eq!(features.len(), 3);
+    assert_eq!(features.len(), 4);
     assert_eq!(features[0].listed, ["io"]);
-    // A step with no cargo command builds the default features.
-    assert!(features.iter().all(|step| step.default && !step.all));
+    assert!(features[0].default && !features[0].all);
+    assert!(features[1].default && features[1].listed.is_empty());
+    // Steps with no command or list read their group features directly (`tree[]`
+    // builds without default features).
+    assert!(!features[2].default && features[2].listed.is_empty());
+    assert!(!features[3].default && features[3].listed.is_empty());
     // Nextest, release, cross and recipe steps, and a group set apart by
-    // another variable, are other builds.
+    // another variable, are other builds for baseline gating.
     assert_eq!(gate.package("pair"), PackageGate::Missing);
 }
 
@@ -302,4 +306,217 @@ fn only_a_bare_or_own_folder_libtest_group_names_one_host_package() {
     ] {
         assert_eq!(single_package(kind, group), package, "{kind:?} {group:?}");
     }
+}
+
+#[test]
+fn a_step_without_command_or_list_reads_its_group_features() {
+    let gate = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "fast.dev-tests-fixtures", "kind": "libtest",
+                     "group": "acacia-dev-fixtures[benchmarks] target-dir=target/acacia-dev/dev-tests"},
+                    {"id": "fast.tilemap-group", "kind": "libtest",
+                     "group": "tilemap-group[default,shader-authoring]"},
+                    {"id": "fast.empty-group", "kind": "libtest",
+                     "group": "empty-group[] CARGO_INCREMENTAL=0"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    let steps = gate.step_features("acacia-dev-fixtures");
+    assert_eq!(
+        steps,
+        [StepFeatures {
+            all: false,
+            default: false,
+            listed: vec!["benchmarks".to_string()],
+        }]
+    );
+    let declared = BTreeSet::from(["benchmarks", "default"]);
+    let enabled = super::super::features::enabled("acacia-dev-fixtures", &declared, &steps);
+    assert_eq!(
+        enabled.iter().map(String::as_str).collect::<Vec<_>>(),
+        ["acacia-dev-fixtures/benchmarks"]
+    );
+
+    assert_eq!(
+        gate.step_features("tilemap-group"),
+        [StepFeatures {
+            all: false,
+            default: true,
+            listed: vec!["shader-authoring".to_string()],
+        }]
+    );
+    assert_eq!(
+        gate.step_features("empty-group"),
+        [StepFeatures {
+            all: false,
+            default: false,
+            listed: Vec::new(),
+        }]
+    );
+}
+
+#[test]
+fn a_breadth_package_also_builds_features_from_its_unprobed_nextest_steps() {
+    let gate = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.tilemap", "kind": "libtest",
+                     "group": "tilemap[navigation-2d]",
+                     "command": ["cargo", "test", "-p", "tilemap", "--no-default-features",
+                                 "--features", "navigation-2d"]},
+                    {"id": "tilemap.viewport", "kind": "nextest",
+                     "group": "tilemap[default]",
+                     "list": ["cargo", "test", "--package", "tilemap", "--features", "render", "--no-run"]},
+                    {"id": "tilemap.shader", "kind": "nextest",
+                     "group": "tilemap[default,shader-authoring]"},
+                    {"id": "tilemap.gpu", "kind": "nextest",
+                     "group": "tilemap[gpu-only]",
+                     "probe": ["gpu-adapter-any"]},
+                    {"id": "tilemap.fixture", "kind": "nextest",
+                     "group": "tilemap[fixture-only]",
+                     "after": ["fixture.build"]},
+                    {"id": "tilemap.folder", "kind": "nextest",
+                     "group": "tilemap[folder-only]",
+                     "folders": ["/tmp/fixture"]}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    assert_eq!(gate.package_steps("tilemap", &[]), ["breadth.tilemap"]);
+    let steps = gate.step_features("tilemap");
+    let declared = BTreeSet::from([
+        "default",
+        "fixture-only",
+        "folder-only",
+        "gpu-only",
+        "navigation-2d",
+        "render",
+        "shader-authoring",
+    ]);
+    let enabled = super::super::features::enabled("tilemap", &declared, &steps);
+    assert_eq!(
+        enabled.iter().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "tilemap/default",
+            "tilemap/navigation-2d",
+            "tilemap/render",
+            "tilemap/shader-authoring",
+        ]
+    );
+}
+
+#[test]
+fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union() {
+    let exact = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.pkg", "kind": "libtest",
+                     "group": "pkg[nav]",
+                     "command": ["cargo", "test", "-p", "pkg", "--no-default-features", "--features", "nav"]},
+                    {"id": "pkg.same", "kind": "nextest", "group": "pkg[nav]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    let declared = BTreeSet::from(["default", "nav", "render"]);
+    let nav_only = vec![
+        "--no-default-features".to_string(),
+        "--features".to_string(),
+        "pkg/nav".to_string(),
+    ];
+    assert!(exact.baseline_matches_features(
+        &exact.package_steps("pkg", &[]),
+        &[("pkg", declared.clone())],
+        &nav_only,
+    ));
+
+    let widened = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.pkg", "kind": "libtest",
+                     "group": "pkg[nav]",
+                     "command": ["cargo", "test", "-p", "pkg", "--no-default-features", "--features", "nav"]},
+                    {"id": "pkg.render", "kind": "nextest", "group": "pkg[render]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    let nav_and_render = vec![
+        "--no-default-features".to_string(),
+        "--features".to_string(),
+        "pkg/nav,pkg/render".to_string(),
+    ];
+    assert!(!widened.baseline_matches_features(
+        &widened.package_steps("pkg", &[]),
+        &[("pkg", declared.clone())],
+        &nav_and_render,
+    ));
+
+    let split_named = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "fast.a", "kind": "libtest", "group": "pkg[nav]"},
+                    {"id": "fast.b", "kind": "libtest", "group": "pkg[render]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    assert!(!split_named.baseline_matches_features(
+        &split_named.package_steps("pkg", &[]),
+        &[("pkg", declared.clone())],
+        &nav_and_render,
+    ));
+
+    let superset_named = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "fast.a", "kind": "libtest", "group": "pkg[nav]"},
+                    {"id": "fast.ab", "kind": "libtest", "group": "pkg[nav,render]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+    );
+    assert!(superset_named.baseline_matches_features(
+        &superset_named.package_steps("pkg", &[]),
+        &[("pkg", declared.clone())],
+        &nav_and_render,
+    ));
+
+    assert!(!exact.baseline_matches_features(
+        &exact.package_steps("pkg", &[]),
+        &[("pkg", declared.clone()), ("other", declared)],
+        &nav_only,
+    ));
 }
