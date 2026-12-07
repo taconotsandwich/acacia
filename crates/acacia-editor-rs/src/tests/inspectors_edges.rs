@@ -127,3 +127,19 @@ fn retiring_an_inspector_drops_actions_after_disable_failure_and_rejects_old_can
     KEPT.with(|kept| kept.borrow_mut().take());
     PRESENTATION.with(|held| held.borrow_mut().take());
 }
+
+#[test]
+fn property_value_as_id_distinguishes_id_from_other_variants() {
+    use crate::PropertyValue;
+    assert_eq!(PropertyValue::Null.as_id(), None);
+    assert_eq!(PropertyValue::int(7).as_id(), None);
+    assert_eq!(PropertyValue::id(42).as_id(), Some(42));
+    assert_eq!(PropertyValue::Null.as_items(), None);
+    assert_eq!(
+        PropertyValue::Array {
+            items: vec![PropertyValue::int(5)]
+        }
+        .as_items(),
+        Some([PropertyValue::int(5)].as_slice())
+    );
+}

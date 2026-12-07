@@ -104,15 +104,7 @@ impl Stream {
             .filter(|(sequence, _)| *sequence >= cursor)
             .map(|(sequence, id)| click(&mut writer, *sequence, id))
             .collect();
-        let events = writer.push_list(&events).unwrap();
-        writer
-            .finish(&UiActionBatch {
-                first_cursor: UiActionCursor::new(cursor),
-                next_cursor: UiActionCursor::new(self.next),
-                error: UiOptionActionReadError::none(),
-                events,
-            })
-            .unwrap()
+        finish_batch(writer, cursor, self.next, &events)
     }
 
     fn refused(&self, cursor: u64, error: UiActionReadErrorData) -> Vec<u8> {
@@ -125,6 +117,40 @@ impl Stream {
             })
             .unwrap()
     }
+}
+
+pub(super) fn command_batch(cursor: u64, next: u64, actions: &[(u64, &str)]) -> Vec<u8> {
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+    let payload = UiActionPayload::new(UiActionPayloadData::Command(crate::ui::UiActionCommand {
+        action: crate::ui::UiActionId::new(1),
+        argument: crate::ui::UiOptionValue::none(),
+    }));
+    let events: Vec<_> = actions
+        .iter()
+        .filter(|(sequence, _)| *sequence >= cursor)
+        .map(|(sequence, id)| {
+            action_event(
+                &mut writer,
+                *sequence,
+                id,
+                UiEventId::Command.at(UiEventPhase::End),
+                payload,
+            )
+        })
+        .collect();
+    finish_batch(writer, cursor, next, &events)
+}
+
+fn finish_batch(mut writer: UiMessageWriter, cursor: u64, next: u64, events: &[UiActionEvent]) -> Vec<u8> {
+    let events = writer.push_list(events).unwrap();
+    writer
+        .finish(&UiActionBatch {
+            first_cursor: UiActionCursor::new(cursor),
+            next_cursor: UiActionCursor::new(next),
+            error: UiOptionActionReadError::none(),
+            events,
+        })
+        .unwrap()
 }
 
 pub(super) fn click(writer: &mut UiMessageWriter, sequence: u64, id: &str) -> UiActionEvent {
@@ -140,14 +166,30 @@ pub(super) fn click(writer: &mut UiMessageWriter, sequence: u64, id: &str) -> Ui
         pressure: UiUnitScalar::ONE,
         click_count: 1,
     };
+    action_event(
+        writer,
+        sequence,
+        id,
+        UiEventId::Click.at(UiEventPhase::End),
+        UiActionPayload::new(UiActionPayloadData::Pointer(facts)),
+    )
+}
+
+fn action_event(
+    writer: &mut UiMessageWriter,
+    sequence: u64,
+    id: &str,
+    event: crate::ui::UiEventKey,
+    payload: UiActionPayload,
+) -> UiActionEvent {
     let mut event = UiActionEvent::new(
         1,
         sequence,
         1,
         UiElementId::new(1, 1),
-        UiEventId::Click.at(UiEventPhase::End),
+        event,
         UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts)),
+        payload,
     )
     .unwrap();
     event.authored_id = writer.push_str(id).unwrap();
@@ -294,4 +336,83 @@ fn a_handler_that_fails_does_not_take_the_rest_of_its_batch_with_it() {
         reader.present(&session);
         assert_eq!(heard(), [] as [String; 0], "{reader:?}");
     }
+}
+
+#[derive(Default)]
+struct DirectReadWindow;
+#[editor_window(id = "test.action.reads.direct")]
+impl EditorWindow for DirectReadWindow {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        gui.on_action("direct", |_, gui, _| {
+            let ui = gui.presentation()?.unwrap();
+            let raw = ui.read_actions(UiActionCursor::new(0))?;
+            let parsed = crate::ui::UiMessage::parse(&raw).unwrap();
+            let batch = parsed.root::<UiActionBatch>().unwrap();
+            assert_eq!(batch.next_cursor.get(), 1);
+            HEARD.with(|h| h.borrow_mut().push("direct-ok".into()));
+            Ok(())
+        })
+    }
+}
+
+#[derive(Default)]
+struct DirectReadInspector;
+#[component_editor("tests.action.reads.direct")]
+impl ComponentEditor for DirectReadInspector {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+        gui.on_action("direct", |_, gui, _| {
+            let ui = gui.presentation()?.unwrap();
+            let raw = ui.read_actions(UiActionCursor::new(0))?;
+            assert!(!raw.is_empty());
+            HEARD.with(|h| h.borrow_mut().push("inspector-ok".into()));
+            Ok(())
+        })
+    }
+}
+
+#[test]
+fn presentation_read_actions_passes_owner_instance_and_returns_batch_bytes() {
+    let seen_instances = Rc::new(RefCell::new(Vec::new()));
+    let instances = Rc::clone(&seen_instances);
+    let sent_win = Rc::new(std::cell::Cell::new(false));
+    let sent_insp = Rc::new(std::cell::Cell::new(false));
+    let w_flag = Rc::clone(&sent_win);
+    let i_flag = Rc::clone(&sent_insp);
+
+    let session = EditorPluginSession::with_transport(move |request| match request {
+        HostRequest::ClaimToken => Ok(json!(42)),
+        HostRequest::Presentation {
+            owner,
+            instance,
+            operation: PresentationOperation::ReadActions { cursor },
+            ..
+        } => {
+            instances.borrow_mut().push((format!("{owner:?}"), instance));
+            let is_win = format!("{owner:?}").contains("Window");
+            let flag = if is_win { &w_flag } else { &i_flag };
+            let bytes = if flag.replace(true) {
+                Stream::holding(1, 1, &[]).read(cursor)
+            } else {
+                Stream::holding(0, 1, &[(0, "direct")]).read(cursor)
+            };
+            Ok(json!(bytes))
+        }
+        _ => Ok(json!(null)),
+    });
+
+    session.call("windowOpen", &json!("test.action.reads.direct")).unwrap();
+    session
+        .call("windowPresent", &json!({"test.action.reads.direct": 1}))
+        .unwrap();
+
+    let section = json!({"id": "sec-direct", "node": "node", "componentType": "tests.action.reads.direct"});
+    session.call("inspectorShow", &json!([section])).unwrap();
+    session.call("inspectorPresent", &json!({"sec-direct": 1})).unwrap();
+
+    assert_eq!(heard(), ["direct-ok", "inspector-ok"]);
+    assert!(!seen_instances.borrow().is_empty());
+    assert!(seen_instances.borrow().iter().all(|(_, inst)| *inst == 42));
+    assert!(seen_instances.borrow().iter().any(|(o, _)| o.contains("Window")));
+    assert!(seen_instances.borrow().iter().any(|(o, _)| o.contains("Inspector")));
+    session.shutdown();
 }
