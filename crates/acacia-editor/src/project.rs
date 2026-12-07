@@ -105,7 +105,7 @@ pub use asset_import::{
     ProjectImportOptions, apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
     project_asset_import_source, project_asset_reimport_source, reimport_project_asset, reimport_stale_project_assets,
 };
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(any(test, feature = "import-worker-fixtures"))]
 pub use asset_lifecycle::fixture_worker_executable;
 #[cfg(test)]
 pub(super) use asset_lifecycle::project_import_service_for_project_target;
