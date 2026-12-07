@@ -409,3 +409,30 @@ fn a_loop_that_would_not_play_is_refused() {
     preview.ask(Audition::Loop(None));
     preview.settle_status("the loop gone", |status| status.settings.looped.is_none());
 }
+
+#[test]
+fn a_preview_past_the_end_finishes_after_the_decoder_has_already_ended() {
+    let project = tempfile::tempdir().unwrap();
+    let file = project.path().join("short.wav");
+    std::fs::write(&file, wav(48_000)).unwrap();
+    let clip = Engine::describe(1, &file, "short.wav", PreviewOutput::Manual).unwrap();
+    let mut selected = Selected::new(clip, PreviewOutput::Manual);
+    selected.settings.start = 10.0;
+    let mut engine = match Engine::start(&selected).unwrap() {
+        Started::Playing(engine) => *engine,
+        Started::Silent { reason } => panic!("{reason}"),
+    };
+
+    acacia_benchmark_support::wait_until("decoder did not finish before the first render", None, || {
+        let buffers = engine
+            .app
+            .world
+            .resource::<acacia_audio::AudioState>()
+            .stream_buffer_status();
+        (buffers.active_decoders > 0).then_some(())
+    });
+
+    let output = engine.render(BLOCK);
+    assert!(output.iter().all(|sample| *sample == 0.0));
+    assert_eq!(engine.transport(), Transport::Stopped);
+}
