@@ -188,3 +188,44 @@ fn cgroup_mount_resolution_uses_the_actual_membership_without_live_telemetry() {
         std::path::Path::new("/with space")
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn linux_session_snapshot_accepts_unchanged_identity_and_budget() {
+    use std::os::unix::fs::MetadataExt;
+    let directory = tempfile::tempdir().unwrap();
+    let cgroup = directory.path().join("leaf");
+    std::fs::create_dir(&cgroup).unwrap();
+    std::fs::write(cgroup.join("cgroup.type"), "domain\n").unwrap();
+    std::fs::write(cgroup.join("cgroup.subtree_control"), "").unwrap();
+    std::fs::write(cgroup.join("cgroup.procs"), format!("{}\n", std::process::id())).unwrap();
+    let quota_text = "max 100000\n".to_owned();
+    std::fs::write(cgroup.join("cpu.max"), &quota_text).unwrap();
+    std::fs::write(cgroup.join("cpu.stat"), "usage_usec 100\n").unwrap();
+
+    let metadata = std::fs::metadata(&cgroup).unwrap();
+    let (cpu, host_cpus) = host_stat(&read("/proc/stat").unwrap()).unwrap();
+    let session = LinuxSession {
+        cgroup,
+        membership: read("/proc/self/cgroup").unwrap(),
+        inode: (metadata.dev(), metadata.ino()),
+        boot: read("/proc/sys/kernel/random/boot_id").unwrap(),
+        quota: quota_text,
+        effective: std::thread::available_parallelism().unwrap().get(),
+        budget: Budget {
+            allocated: 8.0,
+            period: Duration::from_millis(100),
+            clock_ticks: 100,
+            host_cpus,
+        },
+        previous: Snapshot {
+            cpu,
+            own_usec: 100,
+            at: Instant::now(),
+            read_span: Duration::ZERO,
+        },
+        invalid: None,
+    };
+    let snapshot = session.snapshot().unwrap();
+    assert_eq!(snapshot.own_usec, 100);
+}

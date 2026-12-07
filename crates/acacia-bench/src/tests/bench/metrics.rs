@@ -288,3 +288,31 @@ fn incompatible_metric_meaning_or_counter_units_are_inconclusive() {
         ));
     }
 }
+
+#[test]
+fn paired_higher_is_better_time_metric_distinguishes_pass_from_regression() {
+    use acacia_bench::registry::{Direction, Meaning, MetricDefinition, MetricTable};
+    let id = Metric::from("throughput-window");
+    let definition = MetricDefinition {
+        unit: "ns".into(),
+        meaning: Meaning::Time,
+        scale: 1.0,
+        quiet: true,
+        paired: true,
+        noise: None,
+        minimum_repeats: 5,
+        direction: Direction::Higher,
+        relative_threshold: 0.10,
+        counter_fields: Vec::new(),
+    };
+    let metric = id.resolve(&MetricTable::from([(id.clone(), definition)])).unwrap();
+    let baseline = sample(metric.clone(), vec![100.0; 5]);
+    assert_eq!(
+        compare(&baseline, &sample(metric.clone(), vec![95.0; 5])).unwrap(),
+        Verdict::Pass
+    );
+    assert_eq!(
+        compare(&baseline, &sample(metric, vec![80.0; 5])).unwrap(),
+        Verdict::Regression
+    );
+}

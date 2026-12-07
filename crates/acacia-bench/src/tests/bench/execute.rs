@@ -255,3 +255,53 @@ cases=["native.case"]
     assert!(check < managed.iter().position(|arg| arg == "program").unwrap());
     assert!(!arguments("native").iter().any(|arg| arg.starts_with("--smc-check")));
 }
+
+#[test]
+fn reduce_time_observations_distinguishes_passing_values_from_minimum_breaches() {
+    let metric = crate::test_support::metric("nanoseconds");
+    let mut target = crate::test_support::registry(
+        r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="timed"
+sets=["fixture"]
+runner="command"
+source="main.sh"
+command=["sh", "{output}/main.sh"]
+cases=["timed.case"]
+metric="nanoseconds"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("timed")
+    .unwrap();
+    target.bounds.push(acacia_bench::registry::MetricBounds {
+        case: "timed.case".into(),
+        metric: metric.clone(),
+        minimum: Some(10.0),
+        maximum: None,
+    });
+    let sample = |values| super::super::metrics::Sample {
+        id: "timed.case".into(),
+        metric: metric.clone(),
+        values,
+        absolute_limit: None,
+        minimum_limit: None,
+        inconclusive: None,
+        failed: None,
+    };
+    let mut passing = Batch {
+        samples: vec![sample(vec![20.0, 40.0])],
+        context: BTreeMap::new(),
+    };
+    reduce_time_observations(&target, &mut passing);
+    assert_eq!(passing.samples[0].values, [30.0]);
+    let mut breached = Batch {
+        samples: vec![sample(vec![20.0, 5.0])],
+        context: BTreeMap::new(),
+    };
+    reduce_time_observations(&target, &mut breached);
+    assert_eq!(breached.samples[0].values, [5.0]);
+}

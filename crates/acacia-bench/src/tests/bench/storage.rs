@@ -502,6 +502,26 @@ fn a_result_without_target_ownership_cannot_be_baselined() {
     );
 }
 
+#[test]
+fn baseline_history_keeps_only_the_ten_most_recent_prior_reasons() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(directory.path());
+    store_run(home, vec![measurement()]);
+    compare_all(home, "core", "source-inputs", "reviewed", Some("Eleventh")).unwrap();
+    let path = baseline_path(home, "core", "reviewed");
+    let mut existing: Baseline = read(&path).unwrap();
+    existing.history = (0..11)
+        .map(|index| (format!("t{index}"), format!("Legacy {index}")))
+        .collect();
+    write(&path, &existing).unwrap();
+    compare_all(home, "core", "source-inputs", "reviewed", Some("Twelfth")).unwrap();
+    let updated: Baseline = read(&path).unwrap();
+    assert_eq!(updated.history.len(), 10);
+    assert_eq!(updated.history[0].1, "Legacy 2");
+    assert_eq!(updated.history[9].1, "Eleventh");
+    assert_eq!(updated.reason, "Twelfth");
+}
+
 #[path = "storage/persistence.rs"]
 mod persistence;
 

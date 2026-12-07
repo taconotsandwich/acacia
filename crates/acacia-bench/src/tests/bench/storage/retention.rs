@@ -299,3 +299,19 @@ fn current_registry_targets_release_removed_preparation_descriptors() {
     assert!(home.join("artifacts/retained-artifact").exists());
     assert!(!home.join("artifacts/removed-artifact").exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn missing_worktree_reports_non_not_found_git_directory_error() {
+    let temporary = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(temporary.path());
+    let blocker = temporary.path().join("blocker");
+    fs::write(&blocker, "file").unwrap();
+    let metadata_path = home.join("namespace.json");
+    let mut metadata: serde_json::Value = super::super::read(&metadata_path).unwrap();
+    metadata["root"] = json!(temporary.path().join("missing-worktree"));
+    metadata["git_directory"] = json!(blocker.join("git"));
+    super::super::write(&metadata_path, &metadata).unwrap();
+    let error = missing_worktree(home).unwrap_err();
+    assert!(error.contains("Git directory"), "{error}");
+}
