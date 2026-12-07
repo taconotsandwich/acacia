@@ -35,13 +35,15 @@ pub fn control(world: &mut World, handle: &TweenHandle, control: Control) -> Res
                     .new_outputs(&runtime.outputs);
                 runtime.require_output_space(world, outputs)?;
             }
-            let marker_budget = runtime.marker_budget(world);
             runtime.schedule_epoch += 1;
             runtime.play_headroom = 0;
-            let playback = runtime.playbacks.get_mut(slot).ok_or(TweenError::InvalidHandle)?;
             let through = match control {
                 Control::Seek(seconds) => Some(seconds),
-                Control::Complete => Some(playback.prepare_completion(marker_budget)?),
+                Control::Complete => {
+                    let marker_budget = runtime.marker_budget(world);
+                    let playback = runtime.playbacks.get_mut(slot).ok_or(TweenError::InvalidHandle)?;
+                    Some(playback.prepare_completion(marker_budget)?)
+                }
                 _ => None,
             };
             if let Some(through) = through
