@@ -96,11 +96,10 @@ exactly. In the same commit as the `.feature` change:
 2. Its arm in `reviewed_source` (`src/contract/catalog/checked_in.rs`),
    naming its feature file, and in `reviewed_input` when it reads a
    fixture directory.
-3. The scenario count in `checked_in_scenario_catalog`.
-4. Its row in `tests/integration/feature_contract/schema_lock.rs`. Rows
+3. Its row in `tests/integration/feature_contract/schema_lock.rs`. Rows
    carry the feature file and line, so a scenario moved within its file
    changes its row too.
-5. Every step resolves to exactly one definition in `tests/steps/`.
+4. Every step resolves to exactly one definition in `tests/steps/`.
 
 Then run `acceptance.feature-contract`, and the step of the scenario's
 environment.
