@@ -296,3 +296,93 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
     assert!(unowned.contains("does not own workspace root"), "{unowned}");
     assert!(resources.all_closed());
 }
+
+#[cfg(unix)]
+#[test]
+fn retained_cargo_inputs_reached_through_a_symlinked_ancestor_are_canonicalized() {
+    let fixture = TestRoot::new();
+    let alias = fixture.root.join("alias");
+    std::os::unix::fs::symlink(&fixture.root, &alias).unwrap();
+    let decision = capability_free_decision();
+    let mut resources = ScenarioAdapterResources::default();
+
+    let adapter = CargoProcessAdapter::install_retained(
+        ClockControl::None,
+        RandomnessControl::None,
+        &fixture.workspace_root,
+        &fixture.scenario_root,
+        &decision,
+        &mut resources,
+        alias.join("cargo-home"),
+        Some(alias.join("cargo-target")),
+        Some("0".to_owned()),
+        fixture.cargo.clone(),
+        fixture.rustc.clone(),
+        fixture.pkg_config.clone(),
+        Some(&fixture.host_path),
+    )
+    .unwrap();
+
+    let command = adapter.prepare(CargoProcessAction::Build).unwrap();
+    assert_eq!(
+        command_env(&command, "CARGO_HOME"),
+        Some(fixture.cargo_home.as_os_str())
+    );
+    assert_eq!(
+        command_env(&command, "CARGO_TARGET_DIR"),
+        Some(
+            fixture
+                .cargo_target_root
+                .join(retained_cache::TARGET_DIRECTORY_NAME)
+                .as_os_str()
+        )
+    );
+    let close = resources.close_all();
+    assert!(close.failures.is_empty(), "{:?}", close.failures);
+}
+
+#[cfg(unix)]
+#[test]
+fn retained_cargo_inputs_that_are_themselves_symlinks_are_stored_canonical() {
+    let fixture = TestRoot::new();
+    let linked_home = fixture.root.join("linked-cargo-home");
+    let linked_target = fixture.root.join("linked-cargo-target");
+    std::os::unix::fs::symlink(&fixture.cargo_home, &linked_home).unwrap();
+    std::os::unix::fs::symlink(&fixture.cargo_target_root, &linked_target).unwrap();
+    let decision = capability_free_decision();
+    let mut resources = ScenarioAdapterResources::default();
+
+    let adapter = CargoProcessAdapter::install_retained(
+        ClockControl::None,
+        RandomnessControl::None,
+        &fixture.workspace_root,
+        &fixture.scenario_root,
+        &decision,
+        &mut resources,
+        linked_home,
+        Some(linked_target),
+        Some("0".to_owned()),
+        fixture.cargo.clone(),
+        fixture.rustc.clone(),
+        fixture.pkg_config.clone(),
+        Some(&fixture.host_path),
+    )
+    .unwrap();
+
+    let command = adapter.prepare(CargoProcessAction::Build).unwrap();
+    assert_eq!(
+        command_env(&command, "CARGO_HOME"),
+        Some(fixture.cargo_home.as_os_str())
+    );
+    assert_eq!(
+        command_env(&command, "CARGO_TARGET_DIR"),
+        Some(
+            fixture
+                .cargo_target_root
+                .join(retained_cache::TARGET_DIRECTORY_NAME)
+                .as_os_str()
+        )
+    );
+    let close = resources.close_all();
+    assert!(close.failures.is_empty(), "{:?}", close.failures);
+}

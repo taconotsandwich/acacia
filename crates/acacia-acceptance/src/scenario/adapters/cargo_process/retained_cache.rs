@@ -19,16 +19,14 @@ impl RetainedCargoInputs {
         target_root: Option<PathBuf>,
         profile_dev_debug: Option<String>,
     ) -> Result<Self, String> {
-        validate_real_canonical_directory(&home, "retained Cargo home")?;
+        let home = resolve_real_directory(&home, "retained Cargo home")?;
         require_no_root_authority(&home)?;
         validate_profile_dev_debug(profile_dev_debug.as_deref())?;
-        let target_directory = target_root
+        let target_root = target_root
             .as_deref()
-            .map(|root| {
-                validate_real_canonical_directory(root, "retained Cargo target root")?;
-                prepare_target_directory(root)
-            })
+            .map(|root| resolve_real_directory(root, "retained Cargo target root"))
             .transpose()?;
+        let target_directory = target_root.as_deref().map(prepare_target_directory).transpose()?;
         Ok(Self {
             home,
             target_root,
@@ -113,6 +111,21 @@ fn prepare_target_directory(target_root: &Path) -> Result<PathBuf, String> {
     }
     validate_real_canonical_directory(&candidate, "retained Cargo target directory")?;
     Ok(candidate)
+}
+
+/// Resolves every symlink in a retained directory's path, the final
+/// component included, once. The canonical real directory is what is stored
+/// and what every later comparison uses, so a symlink retargeted afterwards
+/// no longer matches.
+fn resolve_real_directory(path: &Path, label: &str) -> Result<PathBuf, String> {
+    if !path.is_absolute() {
+        return Err(format!("{label} `{}` is not absolute", path.display()));
+    }
+    let canonical = path
+        .canonicalize()
+        .map_err(|error| format!("canonicalize {label} `{}`: {error}", path.display()))?;
+    validate_real_canonical_directory(&canonical, label)?;
+    Ok(canonical)
 }
 
 fn validate_real_canonical_directory(path: &Path, label: &str) -> Result<(), String> {
