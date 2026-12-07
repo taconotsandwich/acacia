@@ -74,7 +74,7 @@ pub(crate) fn invalidate_extents(state: &mut MountedUiInstance) {
     }
 }
 
-fn is_html_root(state: &MountedUiInstance) -> bool {
+pub(super) fn is_html_root(state: &MountedUiInstance) -> bool {
     state
         .dom()
         .nodes
@@ -82,7 +82,7 @@ fn is_html_root(state: &MountedUiInstance) -> bool {
         .is_some_and(|node| node.tag == "html")
 }
 
-fn html_body_child(state: &MountedUiInstance, root: u32) -> Option<u32> {
+pub(super) fn html_body_child(state: &MountedUiInstance, root: u32) -> Option<u32> {
     state
         .dom()
         .element_children(root)

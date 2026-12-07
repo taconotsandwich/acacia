@@ -397,3 +397,73 @@ fn a_sink_reads_the_stream_it_stages_for() {
     assert_eq!(published.len(), 1, "the click an earlier pass published is there");
     assert_eq!(published[0].node, 4);
 }
+
+#[test]
+fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
+    let mut world = acacia_ecs::World::new();
+    crate::canvas::register_canvas_components(&mut world);
+    world.insert_resource(acacia_events::EngineEventQueue::new());
+    world.insert_resource(crate::UiDocumentStore::new());
+    let doc =
+        crate::test_support::document(r#"<html><body data-acacia-id="point-overlay"><div>hello</div></body></html>"#);
+    let doc_id = acacia_core::AssetId::new();
+    let mut assets = crate::UiDocumentAssets::new();
+    assets.insert(doc_id, doc);
+    world.insert_resource(assets);
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        crate::canvas::UICanvas {
+            document: acacia_loader::Handle::new(doc_id),
+            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
+            target_window: acacia_window::PRIMARY_WINDOW_ID,
+            sort_layer: 0,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [800.0, 600.0],
+            screen_match_mode: crate::canvas::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: false,
+            face_camera: false,
+            clock: None,
+        },
+    );
+
+    crate::systems::ui_canvas_sync_system(&mut world);
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    let read_start = world
+        .resource::<EngineEventQueue>()
+        .read_ui_actions(UiActionCursor::new(0), None)
+        .expect("mount start action reads");
+    let message_start = UiMessage::parse(&read_start).expect("start batch message");
+    let batch_start = message_start.root::<UiActionBatch>().expect("start batch");
+    let events_start = message_start.list(batch_start.events).expect("start events");
+    assert_eq!(events_start.len(), 1);
+    assert_eq!(events_start[0].what(), (UiEventId::Mount, UiEventPhase::Start));
+    assert_eq!(
+        message_start.string(events_start[0].authored_id).expect("authored id"),
+        "point-overlay"
+    );
+
+    let cursor = batch_start.next_cursor.get();
+    world.despawn(entity);
+    crate::systems::ui_canvas_sync_system(&mut world);
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    let read_end = world
+        .resource::<EngineEventQueue>()
+        .read_ui_actions(UiActionCursor::new(cursor), None)
+        .expect("mount end action reads");
+    let message_end = UiMessage::parse(&read_end).expect("end batch message");
+    let batch_end = message_end.root::<UiActionBatch>().expect("end batch");
+    let events_end = message_end.list(batch_end.events).expect("end events");
+    assert_eq!(events_end.len(), 1);
+    assert_eq!(events_end[0].what(), (UiEventId::Mount, UiEventPhase::End));
+    assert_eq!(
+        message_end.string(events_end[0].authored_id).expect("authored id"),
+        "point-overlay"
+    );
+}
