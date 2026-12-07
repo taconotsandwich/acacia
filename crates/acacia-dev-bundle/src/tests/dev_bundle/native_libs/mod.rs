@@ -106,11 +106,11 @@ fn every_vendored_dylib_is_named_by_rpath_and_loaded_through_the_bundle() {
     assert_eq!(
         plan.libs,
         vec![
-            NativeLib {
+            NativeLibrary {
                 source: avcodec.clone(),
                 name: "libavcodec.62.dylib".to_string()
             },
-            NativeLib {
+            NativeLibrary {
                 source: avutil.clone(),
                 name: "libavutil.60.dylib".to_string()
             },
@@ -292,11 +292,11 @@ fn libraries_from_two_prefixes_are_not_bundled() {
     let first = prefix(temp.path(), "first");
     let second = prefix(temp.path(), "second");
     let libs = [
-        NativeLib {
+        NativeLibrary {
             source: first.join("lib/liba.so.1"),
             name: "liba.so.1".to_string(),
         },
-        NativeLib {
+        NativeLibrary {
             source: second.join("lib/libb.so.1"),
             name: "libb.so.1".to_string(),
         },
@@ -323,31 +323,15 @@ fn a_linked_tool_is_never_edited_in_place() {
     assert!(error.contains("is a link"), "{error}");
 }
 
-#[test]
-fn only_prefixes_with_licenses_are_searched_for_libraries() {
-    let temp = tempfile::tempdir().unwrap();
-    let native = prefix(temp.path(), "native");
-    let system = temp.path().join("system/lib");
-    fs::create_dir_all(&system).unwrap();
-    let path = env::join_paths([
-        native.join("lib"),
-        system,
-        PathBuf::from("relative/lib"),
-        temp.path().join("missing/lib"),
-    ])
-    .unwrap();
-
-    assert_eq!(native_search_dirs(Some(&path)), vec![native.join("lib")]);
-    assert!(native_search_dirs(None).is_empty());
-}
-
 #[cfg(target_os = "linux")]
 #[test]
 fn a_linux_copy_takes_the_shared_objects_the_prefix_holds_and_leaves_the_rest() {
     let temp = tempfile::tempdir().unwrap();
     let native = prefix(temp.path(), "native");
     let exe = env::current_exe().unwrap();
-    let needed = elf::read_needed(&exe).unwrap();
+    let bytes = fs::read(&exe).unwrap();
+    let elf = goblin::elf::Elf::parse(&bytes).unwrap();
+    let needed: Vec<String> = elf.libraries.into_iter().map(str::to_owned).collect();
     let (held, system) = needed.split_first().unwrap();
     fs::copy(&exe, native.join("lib").join(held)).unwrap();
     let bundle = Bundle::prefix(temp.path().join("copy/tree"));

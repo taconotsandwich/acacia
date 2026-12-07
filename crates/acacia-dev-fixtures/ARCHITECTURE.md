@@ -75,10 +75,12 @@ Package: none. Zone: dev.
 ## Dependencies
 
 - `acacia-dev-support` (workspace root, exit, `require_produced`),
-  `acacia-validation` (`PROBE_BUNDLE_ID`), `serde_json`, `sha2`,
-  `tempfile`, `toml`. Feature `benchmarks` adds the engine crates the
-  examples use, among them `acacia-build`, `acacia-import`,
-  `acacia-shader`, `acacia-project` and `acacia-benchmark-support`.
+  `acacia-native-libs` (ELF/Mach-O native library collection and staging
+  in `cli-workloads`), `acacia-validation` (`PROBE_BUNDLE_ID`), `serde_json`,
+  `sha2`, `tempfile`, `toml`. Feature `benchmarks` adds the engine crates
+  the examples use, among them `acacia-build`, `acacia-import`,
+  `acacia-paths`, `acacia-shader`, `acacia-project` and
+  `acacia-benchmark-support`.
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),
   `acacia-dev-check` (`worker_sibling`), `acacia-dev-formal` (fixture build
   arguments), `acacia-dev-inspect` (builds `PLAY_CHILD` and `IMPORT_WORKER`).

@@ -210,8 +210,9 @@ fn hosted_copy_refuses_a_preexisting_destination() {
     let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"retained cli");
     let retained = RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone()).unwrap();
     let host = fixture.root.join("host");
-    fs::create_dir(&host).unwrap();
-    fs::write(host.join(ExecutableRole::AcaciaCli.file_name()), b"existing").unwrap();
+    let destination = Bundle::prefix(host.clone()).tool(acacia_paths::install::Tool::Cli);
+    fs::create_dir_all(destination.parent().unwrap()).unwrap();
+    fs::write(&destination, b"existing").unwrap();
 
     assert!(matches!(
         retained.copy_into(&host),
@@ -220,10 +221,7 @@ fn hosted_copy_refuses_a_preexisting_destination() {
             ..
         })
     ));
-    assert_eq!(
-        fs::read(host.join(ExecutableRole::AcaciaCli.file_name())).unwrap(),
-        b"existing"
-    );
+    assert_eq!(fs::read(&destination).unwrap(), b"existing");
 }
 
 #[cfg(unix)]
@@ -234,8 +232,9 @@ fn hosted_copy_refuses_a_preexisting_dangling_symlink_destination() {
     let fixture = TempExecutable::new(ExecutableRole::EditorUiDriver, b"retained driver");
     let retained = RequiredExecutableArtifact::capture(ExecutableRole::EditorUiDriver, fixture.path.clone()).unwrap();
     let host = fixture.root.join("host");
-    fs::create_dir(&host).unwrap();
-    let destination = host.join(ExecutableRole::EditorUiDriver.file_name());
+    let bin = host.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let destination = bin.join(ExecutableRole::EditorUiDriver.file_name());
     symlink(fixture.root.join("missing-symlink-target"), &destination).unwrap();
 
     assert!(matches!(
@@ -267,7 +266,7 @@ fn hosted_copy_rejects_a_symlinked_host_directory_before_escape() {
             ..
         })
     ));
-    assert!(!real_host.join(ExecutableRole::ImportWorker.file_name()).exists());
+    assert!(!real_host.join("bin").exists());
 }
 
 #[test]
@@ -293,7 +292,7 @@ fn hosted_copy_requires_an_absolute_canonical_directory() {
             ..
         })
     ));
-    assert!(!host.join(ExecutableRole::AcaciaCli.file_name()).exists());
+    assert!(!host.join("bin").exists());
 }
 
 #[cfg(unix)]
@@ -414,4 +413,221 @@ fn checkout_fixtures_are_where_the_recipes_point_each_role() {
             );
         }
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn hosted_copy_preserves_bundle_layout_for_shared_libraries() {
+    use std::process::Command;
+
+    use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE, Tool};
+
+    let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"placeholder");
+    let source_bundle = Bundle::prefix(fixture.root.join("source-bundle"));
+    let source_bin = source_bundle.tool(Tool::Cli);
+    let source_libs = source_bundle.native_libs_dir();
+    let source_resources = source_bundle.resources_dir();
+    fs::create_dir_all(source_bin.parent().unwrap()).unwrap();
+    fs::create_dir_all(&source_libs).unwrap();
+    fs::create_dir_all(&source_resources).unwrap();
+    fs::write(source_resources.join(INSTALL_IDENTITY_FILE), b"{}").unwrap();
+
+    let lib_src = fixture.root.join("dep.c");
+    fs::write(&lib_src, b"int acacia_test_dep(void) { return 42; }\n").unwrap();
+    let lib_so = source_libs.join("libacacia_test_dep.so");
+    let lib_status = Command::new("cc")
+        .args(["-shared", "-fPIC", "-Wl,-soname,libacacia_test_dep.so"])
+        .arg(&lib_src)
+        .arg("-o")
+        .arg(&lib_so)
+        .status()
+        .unwrap();
+    assert!(lib_status.success());
+
+    let main_src = fixture.root.join("main.c");
+    fs::write(
+        &main_src,
+        b"int acacia_test_dep(void); int main(void) { return acacia_test_dep() == 42 ? 0 : 1; }\n",
+    )
+    .unwrap();
+    let main_status = Command::new("cc")
+        .arg(&main_src)
+        .arg("-L")
+        .arg(&source_libs)
+        .arg("-lacacia_test_dep")
+        .arg("-Wl,-rpath,$ORIGIN/../lib")
+        .arg("-o")
+        .arg(&source_bin)
+        .status()
+        .unwrap();
+    assert!(main_status.success());
+
+    let retained =
+        RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, source_bin.canonicalize().unwrap()).unwrap();
+    let host_root = fixture.root.join("host");
+    fs::create_dir(&host_root).unwrap();
+    let hosted = retained.copy_into(&host_root).unwrap();
+
+    let output = Command::new(hosted.canonical_path()).env_clear().output().unwrap();
+    assert!(
+        output.status.success(),
+        "hosted executable failed: status={}, stderr={}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let expected_bundle = Bundle::prefix(host_root);
+    assert_eq!(hosted.canonical_path(), expected_bundle.tool(Tool::Cli));
+    assert!(
+        expected_bundle
+            .native_libs_dir()
+            .join("libacacia_test_dep.so")
+            .is_file()
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn hosted_copy_stages_transitive_libs_from_licensed_prefixes_and_shares_lib_dir() {
+    use std::process::Command;
+
+    use acacia_paths::install::{Bundle, Tool};
+
+    let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"placeholder");
+    let licensed_prefix = fixture.root.join("native-prefix");
+    let licensed_lib = licensed_prefix.join("lib");
+    fs::create_dir_all(&licensed_lib).unwrap();
+    fs::create_dir_all(licensed_prefix.join("share/licenses")).unwrap();
+    let unlicensed_lib = fixture.root.join("system-like/lib");
+    fs::create_dir_all(&unlicensed_lib).unwrap();
+
+    let inner_src = fixture.root.join("inner.c");
+    fs::write(&inner_src, b"int acacia_inner_dep(void) { return 21; }\n").unwrap();
+    let inner_real = licensed_lib.join("libacacia_inner_dep.so.1.0");
+    let inner_soname = licensed_lib.join("libacacia_inner_dep.so.1");
+    assert!(
+        Command::new("cc")
+            .args(["-shared", "-fPIC", "-Wl,-soname,libacacia_inner_dep.so.1"])
+            .arg(&inner_src)
+            .arg("-o")
+            .arg(&inner_real)
+            .status()
+            .unwrap()
+            .success()
+    );
+    std::os::unix::fs::symlink("libacacia_inner_dep.so.1.0", &inner_soname).unwrap();
+    std::os::unix::fs::symlink("libacacia_inner_dep.so.1", licensed_lib.join("libacacia_inner_dep.so")).unwrap();
+
+    let outer_src = fixture.root.join("outer.c");
+    fs::write(
+        &outer_src,
+        b"int acacia_inner_dep(void); int acacia_outer_dep(void) { return acacia_inner_dep() * 2; }\n",
+    )
+    .unwrap();
+    let outer_soname = licensed_lib.join("libacacia_outer_dep.so.1");
+    assert!(
+        Command::new("cc")
+            .args([
+                "-shared",
+                "-fPIC",
+                "-Wl,-soname,libacacia_outer_dep.so.1",
+                "-Wl,--enable-new-dtags,-rpath,$ORIGIN",
+            ])
+            .arg(&outer_src)
+            .arg("-L")
+            .arg(&licensed_lib)
+            .arg("-lacacia_inner_dep")
+            .arg("-o")
+            .arg(&outer_soname)
+            .status()
+            .unwrap()
+            .success()
+    );
+    std::os::unix::fs::symlink("libacacia_outer_dep.so.1", licensed_lib.join("libacacia_outer_dep.so")).unwrap();
+
+    let main_src = fixture.root.join("main.c");
+    fs::write(
+        &main_src,
+        b"int acacia_outer_dep(void); int main(void) { return acacia_outer_dep() == 42 ? 0 : 1; }\n",
+    )
+    .unwrap();
+    let source_dir = fixture.root.join("source");
+    fs::create_dir_all(&source_dir).unwrap();
+    let cli_bin = source_dir.join(ExecutableRole::AcaciaCli.file_name());
+    let worker_bin = source_dir.join(ExecutableRole::ImportWorker.file_name());
+    for bin in [&cli_bin, &worker_bin] {
+        assert!(
+            Command::new("cc")
+                .arg(&main_src)
+                .arg("-L")
+                .arg(&licensed_lib)
+                .arg("-lacacia_outer_dep")
+                .arg("-Wl,-rpath,$ORIGIN/../lib")
+                .arg("-o")
+                .arg(bin)
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+
+    let joined_paths = std::env::join_paths([&unlicensed_lib, &licensed_lib]).unwrap();
+    let search_dirs = super::executable_search_dirs(&cli_bin, Some(joined_paths.as_os_str()));
+    assert_eq!(search_dirs, vec![licensed_lib]);
+
+    let retained_cli =
+        RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, cli_bin.canonicalize().unwrap()).unwrap();
+    let retained_worker =
+        RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, worker_bin.canonicalize().unwrap()).unwrap();
+    let host_root = fixture.root.join("host");
+    fs::create_dir(&host_root).unwrap();
+
+    let hosted_cli = retained_cli
+        .copy_into_with_search_dirs(&host_root, &search_dirs)
+        .unwrap();
+    let hosted_worker = retained_worker
+        .copy_into_with_search_dirs(&host_root, &search_dirs)
+        .unwrap();
+
+    let bundle = Bundle::prefix(host_root);
+    assert_eq!(hosted_cli.canonical_path(), bundle.tool(Tool::Cli));
+    assert_eq!(hosted_worker.canonical_path(), bundle.tool(Tool::ImportWorker));
+    let staged_outer = bundle.native_libs_dir().join("libacacia_outer_dep.so.1");
+    let staged_inner = bundle.native_libs_dir().join("libacacia_inner_dep.so.1");
+    assert!(staged_outer.is_file());
+    assert!(staged_inner.is_file());
+    assert!(!fs::symlink_metadata(&staged_inner).unwrap().file_type().is_symlink());
+
+    for hosted in [hosted_cli.canonical_path(), hosted_worker.canonical_path()] {
+        let output = Command::new(hosted).env_clear().output().unwrap();
+        assert!(
+            output.status.success(),
+            "staged {} failed: status={}, stderr={}",
+            hosted.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn hosted_copy_rejects_symlinked_bin_subdirectory() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"retained cli");
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone()).unwrap();
+    let host = fixture.root.join("host");
+    let outside = fixture.root.join("outside");
+    fs::create_dir(&host).unwrap();
+    fs::create_dir(&outside).unwrap();
+    symlink(&outside, host.join("bin")).unwrap();
+
+    assert!(matches!(
+        retained.copy_into(&host),
+        Err(ExecutableArtifactError::HostIsolation {
+            source: super::error::ExecutableHostError::DirectorySymlink { .. },
+            ..
+        })
+    ));
+    assert!(!outside.join(ExecutableRole::AcaciaCli.file_name()).exists());
 }

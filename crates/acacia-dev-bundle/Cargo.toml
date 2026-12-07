@@ -20,6 +20,7 @@ acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capt
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
+acacia-native-libs = { path = "../acacia-native-libs" }
 acacia-paths = { path = "../acacia-paths" }
 goblin = "=0.10.7"
 clap = { workspace = true }

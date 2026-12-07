@@ -16,10 +16,77 @@ pub(super) struct PreparedHostDestination {
     directory_file: File,
 }
 
+pub(super) fn ensure_host_subdirectory(parent: &Path, child: &Path) -> Result<(), ExecutableHostError> {
+    validate_host_directory(parent)?;
+    if !child.is_absolute() || child.parent() != Some(parent) {
+        return Err(ExecutableHostError::DestinationOutsideDirectory {
+            directory: parent.to_path_buf(),
+            destination: child.to_path_buf(),
+        });
+    }
+    match fs::symlink_metadata(child) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() {
+                return Err(ExecutableHostError::DirectorySymlink {
+                    directory: child.to_path_buf(),
+                });
+            }
+            if !metadata.is_dir() {
+                return Err(ExecutableHostError::DirectoryNotDirectory {
+                    directory: child.to_path_buf(),
+                });
+            }
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            fs::create_dir(child).map_err(|source| ExecutableHostError::DirectoryMetadata {
+                directory: child.to_path_buf(),
+                source,
+            })?;
+        }
+        Err(source) => {
+            return Err(ExecutableHostError::DirectoryMetadata {
+                directory: child.to_path_buf(),
+                source,
+            });
+        }
+    }
+    validate_host_directory(child)?;
+    Ok(())
+}
+
 pub(super) fn prepare_host_destination(
     directory: &Path,
     destination: &Path,
 ) -> Result<PreparedHostDestination, ExecutableHostError> {
+    let directory_file = validate_host_directory(directory)?;
+    if !destination.is_absolute() || destination.parent() != Some(directory) {
+        return Err(ExecutableHostError::DestinationOutsideDirectory {
+            directory: directory.to_path_buf(),
+            destination: destination.to_path_buf(),
+        });
+    }
+    match fs::symlink_metadata(destination) {
+        Ok(_) => {
+            return Err(ExecutableHostError::DestinationExists {
+                destination: destination.to_path_buf(),
+            });
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(source) => {
+            return Err(ExecutableHostError::DestinationMetadata {
+                destination: destination.to_path_buf(),
+                source,
+            });
+        }
+    }
+    Ok(PreparedHostDestination {
+        directory: directory.to_path_buf(),
+        destination: destination.to_path_buf(),
+        directory_file,
+    })
+}
+
+fn validate_host_directory(directory: &Path) -> Result<File, ExecutableHostError> {
     if !directory.is_absolute() {
         return Err(ExecutableHostError::DirectoryNotAbsolute {
             directory: directory.to_path_buf(),
@@ -67,31 +134,7 @@ pub(super) fn prepare_host_destination(
             directory: directory.to_path_buf(),
         });
     }
-    if !destination.is_absolute() || destination.parent() != Some(directory) {
-        return Err(ExecutableHostError::DestinationOutsideDirectory {
-            directory: directory.to_path_buf(),
-            destination: destination.to_path_buf(),
-        });
-    }
-    match fs::symlink_metadata(destination) {
-        Ok(_) => {
-            return Err(ExecutableHostError::DestinationExists {
-                destination: destination.to_path_buf(),
-            });
-        }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(source) => {
-            return Err(ExecutableHostError::DestinationMetadata {
-                destination: destination.to_path_buf(),
-                source,
-            });
-        }
-    }
-    Ok(PreparedHostDestination {
-        directory: directory.to_path_buf(),
-        destination: destination.to_path_buf(),
-        directory_file,
-    })
+    Ok(directory_file)
 }
 
 pub(super) fn validate_hosted_path(

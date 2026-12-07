@@ -12,7 +12,8 @@ use acacia_dev_fixtures::bench_project::{
     SAMPLE_CORE_REL, copy_clean_project_tree, validate_project_layout, workspace_root,
 };
 use acacia_dev_support::cargo_target::cargo_target_dir;
-use acacia_paths::install::{InstallLayout, Tool};
+use acacia_native_libs::{needed_libraries, pinned_library_dirs, stage_libraries};
+use acacia_paths::install::{Bundle, InstallLayout, Tool};
 use acacia_scripting_build::ensure_pinned_dotnet_sdk;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -62,11 +63,14 @@ fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
     let worker_source = resolve_worker_source()?;
 
     let built_acacia = build_acacia_cli_binary(root)?;
-    let bin_dir = destination.join("bin");
-    fs::create_dir_all(&bin_dir).map_err(|err| format!("create bin directory {}: {err}", bin_dir.display()))?;
-
-    copy_executable(&built_acacia, &bin_dir.join(binary_name("acacia")))?;
-    copy_executable(&worker_source, &bin_dir.join(binary_name("acacia-import-worker")))?;
+    let mut search_dirs = pinned_library_dirs(std::env::var_os("LD_LIBRARY_PATH").as_deref());
+    if let Some(InstallLayout::Bundle(worker_bundle)) = InstallLayout::of_executable(&worker_source) {
+        let worker_libs = worker_bundle.native_libs_dir();
+        if worker_libs.is_dir() && !search_dirs.contains(&worker_libs) {
+            search_dirs.push(worker_libs);
+        }
+    }
+    stage_cli_bundle(destination, &built_acacia, &worker_source, &search_dirs)?;
 
     let dotnet_dir = destination.join("dotnet");
     prepare_managed_editor_dotnet(root, &dotnet_dir)?;
@@ -116,6 +120,28 @@ fn check_workspace() -> Result<(), String> {
 
 fn binary_name(stem: &str) -> String {
     format!("{stem}{}", std::env::consts::EXE_SUFFIX)
+}
+
+fn stage_cli_bundle(
+    destination: &Path,
+    cli_source: &Path,
+    worker_source: &Path,
+    search_dirs: &[PathBuf],
+) -> Result<(), String> {
+    let bundle = Bundle::prefix(destination.to_path_buf());
+    let cli_dest = bundle.tool(Tool::Cli);
+    let worker_dest = bundle.tool(Tool::ImportWorker);
+    let bin_dir = cli_dest
+        .parent()
+        .ok_or_else(|| format!("bundle tool path has no parent: {}", cli_dest.display()))?;
+    fs::create_dir_all(bin_dir).map_err(|err| format!("create bin directory {}: {err}", bin_dir.display()))?;
+
+    copy_executable(cli_source, &cli_dest)?;
+    copy_executable(worker_source, &worker_dest)?;
+    let libs = needed_libraries(&[cli_dest, worker_dest], search_dirs)
+        .map_err(|err| format!("collect native libraries for CLI workload fixture: {err}"))?;
+    stage_libraries(&libs, &bundle.native_libs_dir())
+        .map_err(|err| format!("stage native libraries for CLI workload fixture: {err}"))
 }
 
 #[cfg_attr(test, allow(dead_code))]
@@ -435,5 +461,23 @@ mod tests {
         assert_eq!(acacia, bin_dir.join(binary_name("acacia")));
         assert_eq!(resolved_dotnet, dotnet_dir);
         assert_eq!(project, dest.join("sample-core"));
+    }
+
+    #[test]
+    fn stage_cli_bundle_creates_prefix_layout_and_stages_native_libs() {
+        let scratch = tempfile::tempdir().unwrap();
+        let src = scratch.path().join("src");
+        let dest = scratch.path().join("dest");
+        fs::create_dir_all(&src).unwrap();
+        let cli_src = src.join(binary_name("acacia"));
+        let worker_src = src.join(binary_name("acacia-import-worker"));
+        fs::write(&cli_src, b"placeholder-cli").unwrap();
+        fs::write(&worker_src, b"placeholder-worker").unwrap();
+
+        stage_cli_bundle(&dest, &cli_src, &worker_src, &[]).unwrap();
+        let bundle = Bundle::prefix(dest);
+        assert!(bundle.tool(Tool::Cli).is_file());
+        assert!(bundle.tool(Tool::ImportWorker).is_file());
+        assert!(!bundle.native_libs_dir().exists());
     }
 }

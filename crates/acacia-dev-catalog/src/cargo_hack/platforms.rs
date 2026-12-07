@@ -81,6 +81,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-ltc-table"
         | "acacia-model-import"
         | "acacia-module-files"
+        | "acacia-native-libs"
         | "acacia-navigation-core-editor"
         | "acacia-navigation2d-editor"
         | "acacia-navigation3d-editor"

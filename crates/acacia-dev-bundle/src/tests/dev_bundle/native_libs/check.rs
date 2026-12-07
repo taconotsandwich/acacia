@@ -175,7 +175,7 @@ fn an_elf_tool_may_load_only_the_system_and_what_the_bundle_holds() {
     let temp = tempfile::tempdir().unwrap();
     let bundle = Bundle::prefix(temp.path().join("tree"));
     let exe = std::env::current_exe().unwrap();
-    let needed = crate::dev_bundle::native_libs::elf::read_needed(&exe).unwrap();
+    let needed = read_loads(&exe).unwrap().unwrap().needed;
     fs::create_dir_all(bundle.tool(Tool::Cli).parent().unwrap()).unwrap();
     fs::copy(&exe, bundle.tool(Tool::Cli)).unwrap();
 

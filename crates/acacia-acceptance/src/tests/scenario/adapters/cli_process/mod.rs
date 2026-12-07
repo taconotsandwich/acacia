@@ -115,19 +115,17 @@ fn adapter_hosts_and_revalidates_the_exact_cli_inside_scenario_ownership() {
     assert_eq!(installation.randomness(), InstalledRandomnessControl::None);
     let command = adapter.command().unwrap();
     assert_eq!(command.get_current_dir(), Some(fixture.workspace_root.as_path()));
+    let expected_bundle = acacia_paths::install::Bundle::prefix(fixture.scenario_root.clone());
     assert_eq!(
         command.get_program(),
-        fixture
-            .scenario_root
-            .join(format!("acacia{}", std::env::consts::EXE_SUFFIX))
+        expected_bundle.tool(acacia_paths::install::Tool::Cli)
     );
     assert!(command.get_envs().any(|(name, value)| {
         name == ExecutableRole::ImportWorker.environment_variable()
             && value
                 == Some(
-                    fixture
-                        .scenario_root
-                        .join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX))
+                    expected_bundle
+                        .tool(acacia_paths::install::Tool::ImportWorker)
                         .as_os_str(),
                 )
     }));

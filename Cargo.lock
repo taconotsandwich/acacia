@@ -150,6 +150,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
+ "acacia-native-libs",
  "acacia-navigation",
  "acacia-navigation-core-editor",
  "acacia-navigation2d",
@@ -1827,6 +1828,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-file-lock",
  "acacia-fs",
+ "acacia-native-libs",
  "acacia-paths",
  "acacia-project",
  "acacia-scripting-build",
@@ -1910,6 +1912,7 @@ dependencies = [
  "acacia-file-lock",
  "acacia-gpu",
  "acacia-import",
+ "acacia-native-libs",
  "acacia-node",
  "acacia-paths",
  "acacia-project",
@@ -3610,6 +3613,14 @@ name = "acacia-module-files"
 version = "0.1.0"
 dependencies = [
  "syn 3.0.9",
+]
+
+[[package]]
+name = "acacia-native-libs"
+version = "0.1.0"
+dependencies = [
+ "goblin",
+ "tempfile",
 ]
 
 [[package]]

@@ -77,6 +77,10 @@ pub(crate) enum ExecutableArtifactError {
         expected: Box<RequiredExecutableArtifact>,
         observed: Box<RequiredExecutableArtifact>,
     },
+    NativeLibraries {
+        role: ExecutableRole,
+        source: acacia_native_libs::NativeLibraryError,
+    },
 }
 
 #[derive(Debug)]
@@ -337,6 +341,9 @@ impl fmt::Display for ExecutableArtifactError {
                 observed.identity.byte_length,
                 observed.identity.sha256
             ),
+            Self::NativeLibraries { role, source } => {
+                write!(formatter, "{role:?} native library staging failed: {source}")
+            }
         }
     }
 }

@@ -810,6 +810,7 @@ acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
+acacia-native-libs = { path = "../acacia-native-libs" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-physics-core = { path = "../acacia-physics-core", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
