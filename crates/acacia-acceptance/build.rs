@@ -70,11 +70,23 @@ fn default_cargo_home() -> std::path::PathBuf {
 }
 
 fn retain_cargo_target_root() {
-    let Some(source) = std::env::var_os("CARGO_TARGET_DIR") else {
+    let source = std::env::var_os("CARGO_TARGET_DIR")
+        .filter(|value| !value.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(derive_cargo_target_root_from_out_dir);
+    let Some(source) = source else {
         return;
     };
-    let retained = canonical_build_directory(source.into(), "Cargo target root");
+    let retained = canonical_build_directory(source, "Cargo target root");
     emit_retained_path("ACACIA_ACCEPTANCE_RETAINED_CARGO_TARGET_ROOT", &retained);
+}
+
+fn derive_cargo_target_root_from_out_dir() -> Option<std::path::PathBuf> {
+    let out_dir = std::env::var_os("OUT_DIR").map(std::path::PathBuf::from)?;
+    out_dir
+        .ancestors()
+        .find(|ancestor| ancestor.join("CACHEDIR.TAG").is_file() || ancestor.join(".rustc_info.json").is_file())
+        .map(std::path::Path::to_path_buf)
 }
 
 fn retain_cargo_profile_dev_debug() {

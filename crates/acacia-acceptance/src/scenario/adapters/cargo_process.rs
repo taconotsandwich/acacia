@@ -78,6 +78,7 @@ impl CargoProcessState {
             return Err("scenario cargo-process adapter was already closed".to_owned());
         }
         self.validate()?;
+        self.cargo_inputs.close()?;
         self.closed = true;
         Ok(())
     }

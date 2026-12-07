@@ -46,7 +46,7 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
 
     let command = adapter.prepare(CargoProcessAction::Build).unwrap();
     let expected_cargo_home = fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME);
-    let expected_target = fixture.cargo_target_root.join(retained_cache::TARGET_DIRECTORY_NAME);
+    let expected_target_parent = fixture.cargo_target_root.join(retained_cache::TARGET_DIRECTORY_NAME);
 
     assert_eq!(command.get_program(), fixture.cargo);
     assert_eq!(command.get_current_dir(), Some(fixture.workspace_root.as_path()));
@@ -83,17 +83,17 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
     assert!(!std::env::split_paths(path).any(|entry| entry == fixture.nasm.parent().unwrap()));
     assert_eq!(command_env(&command, "CMAKE"), Some(fixture.cmake.as_os_str()));
     assert!(!std::env::split_paths(path).any(|entry| entry == fixture.cmake.parent().unwrap()));
-    assert_eq!(
-        command_env(&command, "CARGO_TARGET_DIR"),
-        Some(expected_target.as_os_str())
-    );
-    assert!(!expected_target.starts_with(&fixture.scenario_root));
+    let target_dir = PathBuf::from(command_env(&command, "CARGO_TARGET_DIR").unwrap());
+    assert_eq!(target_dir.parent(), Some(expected_target_parent.as_path()));
+    assert!(target_dir.is_dir());
+    assert!(!target_dir.starts_with(&fixture.scenario_root));
     assert_eq!(adapter.installation().adapter(), ScenarioAdapter::CargoProcess);
     assert_eq!(adapter.installation().filesystem_root(), fixture.workspace_root);
     assert!(adapter.validate_executables().is_ok());
 
     let close = resources.close_all();
     assert!(close.failures.is_empty(), "{:?}", close.failures);
+    assert!(!target_dir.exists());
     assert!(resources.all_closed());
     assert!(
         adapter
@@ -354,17 +354,19 @@ fn retained_cargo_inputs_reached_through_a_symlinked_ancestor_are_canonicalized(
         fs::read_link(expected_cargo_home.join("git")).unwrap(),
         fixture.cargo_home.join("git")
     );
+    let target_dir = PathBuf::from(command_env(&command, "CARGO_TARGET_DIR").unwrap());
     assert_eq!(
-        command_env(&command, "CARGO_TARGET_DIR"),
+        target_dir.parent(),
         Some(
             fixture
                 .cargo_target_root
                 .join(retained_cache::TARGET_DIRECTORY_NAME)
-                .as_os_str()
+                .as_path()
         )
     );
     let close = resources.close_all();
     assert!(close.failures.is_empty(), "{:?}", close.failures);
+    assert!(!target_dir.exists());
 }
 
 #[cfg(unix)]
@@ -409,17 +411,19 @@ fn retained_cargo_inputs_that_are_themselves_symlinks_are_stored_canonical() {
         fs::read_link(expected_cargo_home.join("git")).unwrap(),
         fixture.cargo_home.join("git")
     );
+    let target_dir = PathBuf::from(command_env(&command, "CARGO_TARGET_DIR").unwrap());
     assert_eq!(
-        command_env(&command, "CARGO_TARGET_DIR"),
+        target_dir.parent(),
         Some(
             fixture
                 .cargo_target_root
                 .join(retained_cache::TARGET_DIRECTORY_NAME)
-                .as_os_str()
+                .as_path()
         )
     );
     let close = resources.close_all();
     assert!(close.failures.is_empty(), "{:?}", close.failures);
+    assert!(!target_dir.exists());
 }
 
 #[test]
@@ -482,4 +486,72 @@ fn directory_hierarchy_lookup_rejects_ambient_config_in_canonical_cwd_ancestors(
         .unwrap_err();
     assert!(error.contains("fixture ancestor"), "{error}");
     assert!(error.contains(".cargo/config.toml"), "{error}");
+}
+
+#[test]
+fn build_retains_cargo_target_root_on_disk() {
+    let retained = RETAINED_CARGO_TARGET_ROOT.expect("build script must retain Cargo target root on disk");
+    let path = std::path::Path::new(retained);
+    assert!(
+        path.is_dir(),
+        "retained target root `{}` does not exist",
+        path.display()
+    );
+    assert!(
+        !path.starts_with(std::env::temp_dir()),
+        "retained target root `{}` must not be under temp dir",
+        path.display()
+    );
+}
+
+#[test]
+fn retained_cargo_target_isolates_and_cleans_up_per_scenario() {
+    let fixture = TestRoot::new();
+    let scenario_two_root = fixture.root.join("scenario-two");
+    let workspace_two = scenario_two_root.join("workspace");
+    fs::create_dir_all(&workspace_two).unwrap();
+    fs::write(
+        workspace_two.join("Cargo.toml"),
+        b"[package]\nname = \"reviewed-probe-two\"\nversion = \"0.0.0\"\n",
+    )
+    .unwrap();
+    let decision = capability_free_decision();
+    let mut resources_one = ScenarioAdapterResources::default();
+    let mut resources_two = ScenarioAdapterResources::default();
+
+    let adapter_one = install(&fixture, &decision, &mut resources_one);
+    let adapter_two = CargoProcessAdapter::install_retained(
+        ClockControl::None,
+        RandomnessControl::None,
+        &workspace_two,
+        &scenario_two_root,
+        &decision,
+        &mut resources_two,
+        fixture.cargo_home.clone(),
+        Some(fixture.cargo_target_root.clone()),
+        Some("0".to_owned()),
+        fixture.cargo.clone(),
+        fixture.rustc.clone(),
+        fixture.pkg_config.clone(),
+        Some(&fixture.host_path),
+    )
+    .unwrap();
+
+    let command_one = adapter_one.prepare(CargoProcessAction::Build).unwrap();
+    let command_two = adapter_two.prepare(CargoProcessAction::Build).unwrap();
+    let target_one = PathBuf::from(command_env(&command_one, "CARGO_TARGET_DIR").unwrap());
+    let target_two = PathBuf::from(command_env(&command_two, "CARGO_TARGET_DIR").unwrap());
+    let expected_parent = fixture.cargo_target_root.join(retained_cache::TARGET_DIRECTORY_NAME);
+
+    assert_ne!(target_one, target_two);
+    assert_eq!(target_one.parent(), Some(expected_parent.as_path()));
+    assert_eq!(target_two.parent(), Some(expected_parent.as_path()));
+    assert!(target_one.is_dir());
+    assert!(target_two.is_dir());
+
+    assert!(resources_one.close_all().failures.is_empty());
+    assert!(!target_one.exists());
+    assert!(target_two.is_dir());
+    assert!(resources_two.close_all().failures.is_empty());
+    assert!(!target_two.exists());
 }

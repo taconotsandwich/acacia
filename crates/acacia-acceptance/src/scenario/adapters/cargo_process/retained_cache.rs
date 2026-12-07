@@ -15,13 +15,14 @@ struct SharedCacheLink {
     retained_target: Option<PathBuf>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Debug)]
 pub(super) struct RetainedCargoInputs {
     retained_home: PathBuf,
     scenario_home: PathBuf,
     shared_caches: Vec<SharedCacheLink>,
     target_root: Option<PathBuf>,
-    target_directory: Option<PathBuf>,
+    target_parent: Option<PathBuf>,
+    target_directory: Option<tempfile::TempDir>,
     profile_dev_debug: Option<String>,
 }
 
@@ -41,12 +42,17 @@ impl RetainedCargoInputs {
             .as_deref()
             .map(|root| resolve_real_directory(root, "retained Cargo target root"))
             .transpose()?;
-        let target_directory = target_root.as_deref().map(prepare_target_directory).transpose()?;
+        let target_parent = target_root.as_deref().map(prepare_target_parent).transpose()?;
+        let target_directory = target_parent
+            .as_deref()
+            .map(prepare_scenario_target_directory)
+            .transpose()?;
         Ok(Self {
             retained_home,
             scenario_home,
             shared_caches,
             target_root,
+            target_parent,
             target_directory,
             profile_dev_debug,
         })
@@ -66,19 +72,39 @@ impl RetainedCargoInputs {
                 None => validate_unshared_cache_entry(&link, cache.name)?,
             }
         }
-        if let (Some(target_root), Some(target_directory)) = (&self.target_root, &self.target_directory) {
+        if let (Some(target_root), Some(target_parent), Some(target_directory)) =
+            (&self.target_root, &self.target_parent, &self.target_directory)
+        {
             validate_real_canonical_directory(target_root, "retained Cargo target root")?;
-            validate_real_canonical_directory(target_directory, "retained Cargo target directory")?;
-            let expected = target_root.join(TARGET_DIRECTORY_NAME);
-            if target_directory != &expected {
+            validate_real_canonical_directory(target_parent, "retained Cargo target directory")?;
+            let expected_parent = target_root.join(TARGET_DIRECTORY_NAME);
+            if target_parent != &expected_parent {
                 return Err(format!(
                     "retained Cargo target directory `{}` is not the dedicated child `{}`",
-                    target_directory.display(),
-                    expected.display()
+                    target_parent.display(),
+                    expected_parent.display()
+                ));
+            }
+            validate_real_canonical_directory(target_directory.path(), "scenario Cargo target directory")?;
+            if target_directory.path().parent() != Some(target_parent.as_path()) {
+                return Err(format!(
+                    "scenario Cargo target directory `{}` is outside `{}`",
+                    target_directory.path().display(),
+                    target_parent.display()
                 ));
             }
         }
         validate_profile_dev_debug(self.profile_dev_debug.as_deref())
+    }
+
+    pub(super) fn close(&mut self) -> Result<(), String> {
+        if let Some(target_directory) = self.target_directory.take() {
+            let path = target_directory.path().to_path_buf();
+            target_directory
+                .close()
+                .map_err(|error| format!("remove scenario Cargo target directory `{}`: {error}", path.display()))?;
+        }
+        Ok(())
     }
 
     pub(super) fn home(&self) -> &Path {
@@ -86,7 +112,7 @@ impl RetainedCargoInputs {
     }
 
     pub(super) fn target_directory(&self) -> Option<&Path> {
-        self.target_directory.as_deref()
+        self.target_directory.as_ref().map(tempfile::TempDir::path)
     }
 
     pub(super) fn profile_dev_debug(&self) -> Option<&str> {
@@ -228,7 +254,7 @@ fn validate_profile_dev_debug(profile_dev_debug: Option<&str>) -> Result<(), Str
     }
 }
 
-fn prepare_target_directory(target_root: &Path) -> Result<PathBuf, String> {
+fn prepare_target_parent(target_root: &Path) -> Result<PathBuf, String> {
     let candidate = target_root.join(TARGET_DIRECTORY_NAME);
     match candidate.symlink_metadata() {
         Ok(metadata) if !metadata.file_type().is_dir() => {
@@ -257,6 +283,20 @@ fn prepare_target_directory(target_root: &Path) -> Result<PathBuf, String> {
     }
     validate_real_canonical_directory(&candidate, "retained Cargo target directory")?;
     Ok(candidate)
+}
+
+fn prepare_scenario_target_directory(target_parent: &Path) -> Result<tempfile::TempDir, String> {
+    let scenario_target = tempfile::Builder::new()
+        .prefix("scenario-")
+        .tempdir_in(target_parent)
+        .map_err(|error| {
+            format!(
+                "create isolated scenario Cargo target directory under `{}`: {error}",
+                target_parent.display()
+            )
+        })?;
+    validate_real_canonical_directory(scenario_target.path(), "scenario Cargo target directory")?;
+    Ok(scenario_target)
 }
 
 /// Resolves every symlink in a retained directory's path, the final
