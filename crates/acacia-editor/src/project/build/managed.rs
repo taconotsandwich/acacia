@@ -270,12 +270,16 @@ pub(in crate::project) fn lock_output_root(
     cancel: &BuildCancelHandle,
     root: &Path,
 ) -> Result<impl Sized, EditorProjectError> {
-    lock_engine_output_root(root, None, &|| cancel.is_cancelled()).map_err(|error| match error {
+    lock_engine_output_root(root, None, &|| cancel.is_cancelled()).map_err(map_output_lock_error)
+}
+
+pub(in crate::project) fn map_output_lock_error(error: DotnetOutputError) -> EditorProjectError {
+    match error {
         DotnetOutputError::Process(failure) if failure.kind == ProcessRunErrorKind::Canceled => {
             EditorProjectError::BuildCancelled
         }
         other => EditorProjectError::DotnetUnavailable(other.to_string()),
-    })
+    }
 }
 
 fn ensure_managed_tool_dll(

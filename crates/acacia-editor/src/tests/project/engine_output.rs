@@ -44,6 +44,16 @@ fn an_unusable_output_root_is_reported_with_its_path() {
 }
 
 #[test]
+fn a_non_cancel_process_lock_failure_maps_to_dotnet_unavailable() {
+    let failure = acacia_process_supervisor::ProcessRunError::cleanup_failure("wait for lock", "flock failed");
+    let err = crate::project::build::map_output_lock_error(acacia_scripting_build::DotnetOutputError::Process(failure));
+    assert!(
+        matches!(err, EditorProjectError::DotnetUnavailable(ref message) if message.contains("wait for lock")),
+        "expected DotnetUnavailable, got {err:?}"
+    );
+}
+
+#[test]
 fn the_editor_engine_build_writes_where_every_build_of_those_settings_does() {
     let manifest = ProjectManifest::from_toml(
         "[project]\nname = \"editor-engine\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
