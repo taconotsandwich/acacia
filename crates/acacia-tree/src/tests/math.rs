@@ -36,8 +36,11 @@ fn rotations_normalise_and_zero_writes_identity() {
         written(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0)),
         Ok(floats(&[0.0, 0.0, 0.0, 1.0]))
     );
-    let read = read::<Quat>(&integers(&[0, 0, 0, 2])).expect("reads");
-    assert_eq!(read, Quat::IDENTITY);
+    let read_ident = read::<Quat>(&integers(&[0, 0, 0, 2])).expect("reads");
+    assert_eq!(read_ident, Quat::IDENTITY);
+    let non_unit = read::<Quat>(&integers(&[0, 2, 0, 2])).expect("reads non-unit");
+    let expected = Quat::from_xyzw(0.0, 2.0, 0.0, 2.0).normalize();
+    assert!((non_unit - expected).length() < 1e-6);
     assert_eq!(
         super::read_rotation(&integers(&[0, 0, 0, 0]))
             .expect_err("zero")
