@@ -674,3 +674,176 @@ fn local_build_environment_is_retained_without_leaking_ambient_cargo_configurati
     let close = resources.close_all();
     assert!(close.failures.is_empty(), "{:?}", close.failures);
 }
+
+#[test]
+fn retained_pkg_config_forwards_target_wrapper_without_adding_wrapper_dir_to_child_path() {
+    let fixture = TestRoot::new();
+    let create_stub_in = |directory: &Path, name: &str, body: &[u8]| {
+        fs::create_dir_all(directory).unwrap();
+        let path = directory.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+        fs::write(&path, body).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+
+            let mut permissions = path.metadata().unwrap().permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&path, permissions).unwrap();
+        }
+        path.canonicalize().unwrap()
+    };
+
+    let target = env!("ACACIA_ACCEPTANCE_HOST_TARGET");
+    let target_underscored = target.replace('-', "_");
+    let wrapper_dir = fixture.root.join("cargo-wrapper");
+    let plain_dir = fixture.root.join("plain-pkg-config");
+    let target_hyphen_cmd = create_stub_in(&wrapper_dir, "pkg-config-target-hyphen", b"target hyphen");
+    let target_underscore_cmd = create_stub_in(&wrapper_dir, "pkg-config", b"target underscore");
+    let host_cmd = create_stub_in(&wrapper_dir, "pkg-config-host", b"host");
+    let plain_cmd = create_stub_in(&plain_dir, "pkg-config", b"plain");
+    let path_value = std::env::join_paths([fixture.pkg_config.parent().unwrap()]).unwrap();
+
+    let pkg_config_hyphen_var = format!("PKG_CONFIG_{target}");
+    let pkg_config_underscore_var = format!("PKG_CONFIG_{target_underscored}");
+    let pkg_config_path_hyphen_var = format!("PKG_CONFIG_PATH_{target}");
+    let pkg_config_path_underscore_var = format!("PKG_CONFIG_PATH_{target_underscored}");
+    let pkg_config_libdir_underscore_var = format!("PKG_CONFIG_LIBDIR_{target_underscored}");
+    let pkg_config_sysroot_underscore_var = format!("PKG_CONFIG_SYSROOT_DIR_{target_underscored}");
+
+    let capture = |vars: &[(&str, &OsStr)]| {
+        RetainedPkgConfig::capture_from(&|name| {
+            vars.iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| (*value).to_os_string())
+        })
+        .unwrap()
+    };
+
+    let install_with = |pkg_config: RetainedPkgConfig, resources: &mut ScenarioAdapterResources| {
+        CargoProcessAdapter::install_retained_with_captured_build_env(
+            ClockControl::None,
+            RandomnessControl::None,
+            &fixture.workspace_root,
+            &fixture.scenario_root,
+            &capability_free_decision(),
+            resources,
+            fixture.cargo_home.clone(),
+            Some(fixture.cargo_target_root.clone()),
+            Some("0".to_owned()),
+            fixture.cargo.clone(),
+            fixture.rustc.clone(),
+            pkg_config,
+            RetainedBuildEnvironment::default(),
+            Some(&fixture.host_path),
+        )
+        .unwrap()
+    };
+
+    let wrapper_dir_canonical = wrapper_dir.canonicalize().unwrap();
+    let host_pkg_config_dir = fixture.pkg_config.parent().unwrap();
+
+    // Target-specific wrapper from `.cargo/config.toml` (`PKG_CONFIG_<target_u>`)
+    // reaches the child via that variable while PATH gets host `pkg-config`.
+    let with_target_underscore = [
+        ("PATH", path_value.as_os_str()),
+        (pkg_config_hyphen_var.as_str(), OsStr::new("")),
+        (pkg_config_underscore_var.as_str(), target_underscore_cmd.as_os_str()),
+        ("HOST_PKG_CONFIG", host_cmd.as_os_str()),
+        (
+            pkg_config_path_hyphen_var.as_str(),
+            OsStr::new("/target-hyphen/pkgconfig"),
+        ),
+        (
+            pkg_config_path_underscore_var.as_str(),
+            OsStr::new("/target-underscore/pkgconfig"),
+        ),
+        ("HOST_PKG_CONFIG_PATH", OsStr::new("/host/pkgconfig")),
+        ("PKG_CONFIG_PATH", OsStr::new("/plain/pkgconfig")),
+        (
+            pkg_config_libdir_underscore_var.as_str(),
+            OsStr::new("/target-underscore/libdir"),
+        ),
+        (
+            pkg_config_sysroot_underscore_var.as_str(),
+            OsStr::new("/target-underscore/sysroot"),
+        ),
+    ];
+    let mut resources = ScenarioAdapterResources::default();
+    let adapter = install_with(capture(&with_target_underscore), &mut resources);
+    let command = adapter.prepare(CargoProcessAction::Build).unwrap();
+    let child_path = command_env(&command, "PATH").unwrap();
+    let path_entries: Vec<PathBuf> = std::env::split_paths(child_path).collect();
+    assert!(path_entries.iter().any(|entry| entry == host_pkg_config_dir));
+    assert!(!path_entries.iter().any(|entry| entry == &wrapper_dir_canonical));
+    assert_eq!(
+        command_env(&command, "PKG_CONFIG"),
+        Some(fixture.pkg_config.as_os_str())
+    );
+    assert_eq!(
+        command_env(&command, &pkg_config_underscore_var),
+        Some(target_underscore_cmd.as_os_str())
+    );
+    assert_eq!(command_env(&command, &pkg_config_hyphen_var), None);
+    assert_eq!(command_env(&command, "HOST_PKG_CONFIG"), None);
+    assert_eq!(
+        command_env(&command, "PKG_CONFIG_PATH"),
+        Some(OsStr::new("/target-hyphen/pkgconfig"))
+    );
+    assert_eq!(
+        command_env(&command, "PKG_CONFIG_LIBDIR"),
+        Some(OsStr::new("/target-underscore/libdir"))
+    );
+    assert_eq!(
+        command_env(&command, "PKG_CONFIG_SYSROOT_DIR"),
+        Some(OsStr::new("/target-underscore/sysroot"))
+    );
+
+    // Configured `PKG_CONFIG` supplies the host pkg-config on PATH while a
+    // target wrapper still goes only via its targeted variable.
+    let mut plain_resources = ScenarioAdapterResources::default();
+    let with_plain_and_hyphen = [
+        ("PATH", path_value.as_os_str()),
+        (pkg_config_hyphen_var.as_str(), target_hyphen_cmd.as_os_str()),
+        (pkg_config_underscore_var.as_str(), target_underscore_cmd.as_os_str()),
+        ("HOST_PKG_CONFIG", host_cmd.as_os_str()),
+        ("PKG_CONFIG", plain_cmd.as_os_str()),
+    ];
+    let plain_adapter = install_with(capture(&with_plain_and_hyphen), &mut plain_resources);
+    let plain_command = plain_adapter.prepare(CargoProcessAction::Build).unwrap();
+    let plain_child_path: Vec<PathBuf> = std::env::split_paths(command_env(&plain_command, "PATH").unwrap()).collect();
+    assert!(
+        plain_child_path
+            .iter()
+            .any(|entry| entry == plain_cmd.parent().unwrap())
+    );
+    assert!(!plain_child_path.iter().any(|entry| entry == &wrapper_dir_canonical));
+    assert_eq!(command_env(&plain_command, "PKG_CONFIG"), Some(plain_cmd.as_os_str()));
+    assert_eq!(
+        command_env(&plain_command, &pkg_config_hyphen_var),
+        Some(target_hyphen_cmd.as_os_str())
+    );
+    assert!(plain_resources.close_all().failures.is_empty());
+
+    // `HOST_PKG_CONFIG` is forwarded when target-specific variants are unset.
+    let mut host_resources = ScenarioAdapterResources::default();
+    let with_host = [
+        ("PATH", path_value.as_os_str()),
+        ("HOST_PKG_CONFIG", host_cmd.as_os_str()),
+    ];
+    let host_adapter = install_with(capture(&with_host), &mut host_resources);
+    let host_command = host_adapter.prepare(CargoProcessAction::Build).unwrap();
+    let host_child_path: Vec<PathBuf> = std::env::split_paths(command_env(&host_command, "PATH").unwrap()).collect();
+    assert!(!host_child_path.iter().any(|entry| entry == &wrapper_dir_canonical));
+    assert_eq!(
+        command_env(&host_command, "HOST_PKG_CONFIG"),
+        Some(host_cmd.as_os_str())
+    );
+    assert!(host_resources.close_all().failures.is_empty());
+
+    // Retained-command validation catches tampering with the target wrapper.
+    fs::write(&target_underscore_cmd, b"mutated target underscore").unwrap();
+    let error = adapter.validate_executables().unwrap_err();
+    assert!(error.contains("retained pkg-config command"), "{error}");
+    let close = resources.close_all();
+    assert_eq!(close.failures.len(), 1);
+}

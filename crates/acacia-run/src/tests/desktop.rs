@@ -2,9 +2,26 @@ use super::*;
 
 #[cfg(unix)]
 fn executable(directory: &Path, script: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
+    use std::{
+        io::Write,
+        os::unix::fs::PermissionsExt,
+        process::{Command, Stdio},
+    };
+
     let path = directory.join("player");
-    std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+    let contents = format!("#!/bin/sh\n{script}\n");
+    // Write in a child so concurrent test forks cannot inherit a writable
+    // descriptor and make executing the script fail with ETXTBSY.
+    let mut writer = Command::new("tee")
+        .arg(&path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let written = writer.stdin.take().unwrap().write_all(contents.as_bytes());
+    let status = writer.wait().unwrap();
+    written.unwrap();
+    assert!(status.success(), "tee {}", path.display());
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     path
 }

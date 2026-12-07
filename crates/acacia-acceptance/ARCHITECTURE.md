@@ -30,7 +30,7 @@ Package: none. Zone: dev.
 | `partition_check`, `catalog_check`, `summary` | The binary's `partition`, `catalog` and `summary` commands |
 | `bounded_file`, `bounded_wasm`, `executable_artifact`, `dotnet_tooling` | Bounded no-follow reads, core wasm preflight, captured tool executables, the .NET tooling the gate runs against |
 | `linked_packages` | `LINKED_PACKAGES` and the package editors registered with the editor registry, generated from the package catalog |
-| `build.rs` | Retains the cargo and rustc paths and identities, cargo home and target root; exports the `acacia_*` symbols on Linux and Windows |
+| `build.rs` | Retains the cargo and rustc paths and identities, host target, cargo home and target root; exports the `acacia_*` symbols on Linux and Windows |
 
 Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
 `tests/steps/` (the runner and step definitions), `tests/features/`,

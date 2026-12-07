@@ -6,8 +6,41 @@
 # host's own, so a host's devel files still win; then the host's pkg-config
 # runs. CI workers bring their own libraries.
 set -eu
-tool=pkg-config
-command -v "$tool" >/dev/null 2>&1 || tool=pkgconf
+case "$0" in
+*/*) wrapper_dir=${0%/*} ;;
+*) wrapper_dir=. ;;
+esac
+wrapper_real=$(cd -- "$wrapper_dir" 2>/dev/null && pwd -P) || wrapper_real=$wrapper_dir
+
+find_host_tool() {
+    self_dir=$1
+    [ -n "${PATH-}" ] || return 1
+    for name in pkg-config pkgconf; do
+        rest=$PATH
+        while :; do
+            case "$rest" in
+            *:*) entry=${rest%%:*}; rest=${rest#*:} ;;
+            *) entry=$rest; rest= ;;
+            esac
+            [ -n "$entry" ] || entry=.
+            entry_real=$(cd -- "$entry" 2>/dev/null && pwd -P) || entry_real=$entry
+            if [ "$entry_real" != "$self_dir" ]; then
+                candidate=${entry%/}/$name
+                if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+                    printf '%s\n' "$candidate"
+                    return 0
+                fi
+            fi
+            [ -n "$rest" ] || break
+        done
+    done
+    return 1
+}
+
+if ! tool=$(find_host_tool "$wrapper_real"); then
+    printf '%s: no host pkg-config or pkgconf found on PATH (skipping %s)\n' "$0" "$wrapper_dir" >&2
+    exit 1
+fi
 base=
 if [ "${ACACIA_CHECK_UNIT-}" = 1 ]; then
     :

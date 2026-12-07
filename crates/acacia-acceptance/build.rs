@@ -30,6 +30,10 @@ fn main() {
     retain_cargo_home();
     retain_cargo_target_root();
     retain_cargo_profile_dev_debug();
+    println!(
+        "cargo:rustc-env=ACACIA_ACCEPTANCE_HOST_TARGET={}",
+        std::env::var("TARGET").expect("Cargo sets TARGET for build scripts")
+    );
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let target_environment = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
