@@ -188,3 +188,7 @@ impl AnimationDispatchWorkload {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/benchmarks.rs"]
+mod tests;

@@ -261,6 +261,6 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_state(
     .unwrap_or_else(|status| status)
 }
 
-#[cfg(all(test, feature = "physics3d"))]
+#[cfg(test)]
 #[path = "tests/ragdoll.rs"]
 mod tests;

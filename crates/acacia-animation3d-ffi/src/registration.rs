@@ -32,3 +32,7 @@ fn animation_clip(handle: u64) -> Option<acacia_scripting_ffi::ffi::asset::loade
         track_count: asset.tracks.track_count(),
     })
 }
+
+#[cfg(test)]
+#[path = "tests/registration.rs"]
+mod tests;
