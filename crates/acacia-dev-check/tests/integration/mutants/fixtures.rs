@@ -20,7 +20,11 @@ struct Folder {
 
 fn folder() -> Folder {
     let root = repository();
-    let folder = root.path().canonicalize().unwrap().join("target/acacia-dev/fixtures");
+    let folder = root
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("target/acacia-dev/baseline-fixtures");
     fs::create_dir_all(&folder).unwrap();
     fs::write(folder.join("artifact"), "built by the baseline").unwrap();
     let plan = format!(

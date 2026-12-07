@@ -171,9 +171,9 @@ if [ -n "${MUTATION_FREE_FOLDER-}" ]; then
         printf 'held' > "$MUTATION_CALLER/lock-in-mutants"
     fi
 fi
-if [ -L target/acacia-dev/fixtures ]; then
-    readlink target/acacia-dev/fixtures > "$MUTATION_CALLER/fixture-link"
-    /bin/cat target/acacia-dev/fixtures/artifact > "$MUTATION_CALLER/fixture-content"
+if [ -L target/acacia-dev/baseline-fixtures ]; then
+    readlink target/acacia-dev/baseline-fixtures > "$MUTATION_CALLER/fixture-link"
+    /bin/cat target/acacia-dev/baseline-fixtures/artifact > "$MUTATION_CALLER/fixture-content"
 fi
 if [ -L "$CARGO_TARGET_DIR/build/debug/deps/acacia-import-worker" ]; then
     readlink "$CARGO_TARGET_DIR/build/debug/deps/acacia-import-worker" > "$MUTATION_CALLER/staged-link"

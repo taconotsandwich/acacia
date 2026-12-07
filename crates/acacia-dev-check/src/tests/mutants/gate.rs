@@ -315,7 +315,7 @@ fn a_step_without_command_or_list_reads_its_group_features() {
             br#"{
                 "steps": [
                     {"id": "fast.dev-tests-fixtures", "kind": "libtest",
-                     "group": "acacia-dev-fixtures[benchmarks] target-dir=target/acacia-dev/dev-tests"},
+                     "group": "acacia-dev-fixtures[benchmarks] target-dir=target/acacia-dev/fake-dev-tests"},
                     {"id": "fast.tilemap-group", "kind": "libtest",
                      "group": "tilemap-group[default,shader-authoring]"},
                     {"id": "fast.empty-group", "kind": "libtest",
