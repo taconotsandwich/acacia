@@ -404,3 +404,66 @@ fn a_package_whose_copy_cannot_be_prepared_fails_alone() {
         "no package ran after the one that failed to prepare:\n{stderr}"
     );
 }
+
+#[test]
+fn breadth_package_keeps_modules_gated_by_its_unprobed_nextest_and_group_only_steps() {
+    let root = repository();
+    fs::write(
+        root.path().join("Cargo.toml"),
+        concat!(
+            "[package]\n",
+            "name = 'mutation-diff-fixture'\n",
+            "version = '0.1.0'\n",
+            "edition = '2021'\n",
+            "[lib]\n",
+            "path = 'source file.rs'\n",
+            "[features]\n",
+            "default = ['render']\n",
+            "nav = []\n",
+            "render = []\n",
+            "bench = []\n",
+            "[workspace]\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("source file.rs"),
+        "#[cfg(feature = \"nav\")] pub mod nav;\n#[cfg(feature = \"render\")] pub mod render;\n\
+         #[cfg(feature = \"bench\")] pub mod bench;\n",
+    )
+    .unwrap();
+    fs::write(root.path().join("nav.rs"), "pub fn nav() -> bool { true }\n").unwrap();
+    fs::write(root.path().join("render.rs"), "pub fn render() -> bool { true }\n").unwrap();
+    fs::write(root.path().join("bench.rs"), "pub fn bench() -> bool { true }\n").unwrap();
+    git(root.path(), &["add", "."]);
+    let plan = concat!(
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","kind":"libtest","#,
+        r#""group":"mutation-diff-fixture[nav]","command":["cargo","test","-p","#,
+        r#""mutation-diff-fixture","--no-default-features","--features","nav"]},"#,
+        r#"{"id":"fixture.render","kind":"nextest","group":"mutation-diff-fixture[default]"},"#,
+        r#"{"id":"fixture.bench","kind":"nextest","group":"mutation-diff-fixture[bench] "#,
+        r#"target-dir=target/bench"}],"left_out":[]}"#,
+    );
+    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    assert_failed_with("recorded nextest-widened package", &output, "cargo mutants failed");
+    let args: Vec<_> = fs::read_to_string(root.path().join("mutants-args"))
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let excluded: Vec<_> = args
+        .windows(2)
+        .filter(|pair| pair[0] == "--exclude")
+        .map(|pair| pair[1].as_str())
+        .collect();
+    assert_eq!(excluded, ["unused.rs"]);
+    assert!(
+        args.windows(3).any(|window| window
+            == [
+                "--no-default-features",
+                "--features",
+                "mutation-diff-fixture/bench,mutation-diff-fixture/default,mutation-diff-fixture/nav"
+            ]),
+        "{args:?}"
+    );
+}
