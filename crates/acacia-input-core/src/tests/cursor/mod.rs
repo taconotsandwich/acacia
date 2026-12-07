@@ -75,3 +75,11 @@ fn dirty_flag_not_set_on_construction() {
     let state = CursorState::default();
     assert!(!state.dirty);
 }
+
+#[test]
+fn set_window_appearance_returns_true_only_when_changed() {
+    let mut state = CursorState::new();
+    assert!(state.set_window_appearance(1, Some(&CursorRequest::Icon(CursorIcon::Pointer)), false));
+    assert!(!state.set_window_appearance(1, Some(&CursorRequest::Icon(CursorIcon::Pointer)), false));
+    assert!(state.set_window_appearance(1, None, false));
+}

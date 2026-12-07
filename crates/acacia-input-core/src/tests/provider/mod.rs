@@ -142,4 +142,73 @@ fn display_names_glyphs_and_usage_moves_come_from_the_owning_provider() {
     assert_eq!(registry.usage_control(DeviceId(0), "Submit"), None);
 }
 
+#[test]
+fn replace_with_control_refresh_and_binding_panel_routing() {
+    struct MutablePanelProvider {
+        devices: Vec<DeviceInfo>,
+        panel_opened: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        mutate_on_poll: bool,
+    }
+    impl InputProvider for MutablePanelProvider {
+        fn poll(
+            &mut self,
+            _events: &mut Vec<RawInputEvent>,
+            _text: &mut Vec<TextInputEvent>,
+            _controls: &mut ControlPathInterner,
+        ) {
+            if self.mutate_on_poll {
+                self.devices[0].controls[0].value_type = ActionValueType::Axis;
+            }
+        }
+        fn devices(&self) -> &[DeviceInfo] {
+            &self.devices
+        }
+        fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+        fn stop_haptics(&mut self, _device_id: DeviceId) {}
+        fn binding_panel(&mut self, _user: InputUser, _devices: &[DeviceId]) -> Option<InputBindingPanel> {
+            let flag = self.panel_opened.clone();
+            Some(InputBindingPanel::new(move || {
+                flag.store(true, std::sync::atomic::Ordering::SeqCst);
+                true
+            }))
+        }
+    }
+
+    let mut registry = InputProviderRegistry::new();
+    registry.add(Box::new(MockProvider::with_keyboard_and_mouse()));
+    assert_eq!(registry.devices().len(), 2);
+    assert!(registry.binding_panel(InputUser::default(), &[]).is_none());
+
+    let opened = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    registry.replace_with(Box::new(MutablePanelProvider {
+        devices: vec![DeviceInfo {
+            id: DeviceId(77),
+            layout: "Gamepad".into(),
+            name: "Custom".to_owned(),
+            platform_user: None,
+            controls: vec![ControlInfo {
+                name: "Trigger".into(),
+                binding_kind: ControlBindingKind::Axis,
+                value_type: ActionValueType::Button,
+            }],
+        }],
+        panel_opened: opened.clone(),
+        mutate_on_poll: true,
+    }));
+    assert_eq!(registry.devices().len(), 1);
+    assert_eq!(registry.devices()[0].id, DeviceId(77));
+
+    let mut raw = Vec::new();
+    let mut text = Vec::new();
+    let mut interner = ControlPathInterner::default();
+    registry.poll(&mut raw, &mut text, &mut interner);
+    assert_eq!(registry.devices()[0].controls[0].value_type, ActionValueType::Axis);
+
+    let panel = registry
+        .binding_panel(InputUser::default(), &[])
+        .expect("panel present");
+    assert!(panel.open());
+    assert!(opened.load(std::sync::atomic::Ordering::SeqCst));
+}
+
 include!("platform_users.rs");
