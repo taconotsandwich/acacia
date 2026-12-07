@@ -1,5 +1,7 @@
 #[path = "../../tests/product_harness/build.rs"]
 mod build;
+#[path = "../../tests/product_harness/client_ready.rs"]
+mod client_ready;
 #[path = "../../tests/product_harness/display.rs"]
 mod display;
 #[path = "../../tests/product_harness/http.rs"]

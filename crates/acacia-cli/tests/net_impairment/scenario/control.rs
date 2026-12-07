@@ -1,61 +1,7 @@
+use super::super::client_ready::{
+    CLIENT_READY_MARKER, state_u64, wait_for_clients_ready_and_release, wait_for_connection_count, wait_for_state,
+};
 use super::*;
-
-pub(crate) fn state_u64(state: &Value, field: &str) -> u64 {
-    state[field]
-        .as_u64()
-        .unwrap_or_else(|| panic!("state field {field:?} is not an unsigned integer: {state}"))
-}
-
-pub(super) fn wait_for_state(
-    server: &mut ProcessGuard,
-    http_port: u16,
-    timeout: Duration,
-    target: &str,
-    reached: impl Fn(&Value) -> bool,
-) -> Value {
-    let deadline = Instant::now() + timeout;
-    let mut last = Value::Null;
-    while Instant::now() < deadline {
-        if let Some(status) = server.try_wait() {
-            panic!("server exited with {status}\n{}", server.logs());
-        }
-        if let Some(response) = try_http_request(http_port, "GET", "/state", b"")
-            && response.status == 200
-        {
-            last = response.json();
-            if reached(&last) {
-                return last;
-            }
-        }
-        thread::sleep(Duration::from_millis(25));
-    }
-    panic!(
-        "server did not reach {target} within {timeout:?}: {last}\n{}",
-        server.logs()
-    );
-}
-
-pub(crate) fn wait_for_connection_count(
-    server: &mut ProcessGuard,
-    http_port: u16,
-    expected: usize,
-    timeout: Duration,
-) -> Value {
-    let expected = u64::try_from(expected).expect("connection count fits u64");
-    let reached = |state: &Value| {
-        let active = state_u64(state, "ActiveConnections");
-        let opened = state_u64(state, "ConnectionsOpened");
-        let closed = state_u64(state, "ConnectionsClosed");
-        opened >= closed && active == expected && opened - closed == expected
-    };
-    wait_for_state(
-        server,
-        http_port,
-        timeout,
-        &format!("{expected} live connections"),
-        reached,
-    )
-}
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn assert_remote_server_shutdown(
@@ -70,7 +16,9 @@ pub(super) fn assert_remote_server_shutdown(
 ) {
     let state = http_request(http_port, "GET", "/state", b"").json();
     let ready_clients = state_u64(&state, "ReadyClients");
-    let client = spawn_client(
+    let connect_gate = log_dir.join("connect-gate-shutdown");
+    let _ = fs::remove_file(&connect_gate);
+    let mut client = spawn_client(
         display,
         client_executable,
         client_working_dir,
@@ -85,14 +33,29 @@ pub(super) fn assert_remote_server_shutdown(
         true,
         false,
         None,
+        Some(&connect_gate),
     );
-    wait_for_connection_count(server, http_port, 1, STATE_TIMEOUT);
+    wait_for_clients_ready_and_release(
+        std::slice::from_mut(&mut client),
+        Some(server),
+        CLIENT_READY_MARKER,
+        &connect_gate,
+        CLIENT_TIMEOUT,
+    );
+    wait_for_connection_count(
+        Some(server),
+        std::slice::from_mut(&mut client),
+        http_port,
+        1,
+        STATE_TIMEOUT,
+    );
     // Wait until the client has published its identity and ConformanceReady.
     // This probe then idles: sending while the server closes may legitimately
     // fail before the peer-close event reaches the managed client.
     let client_ready = |state: &Value| state_u64(state, "ReadyClients") > ready_clients;
     wait_for_state(
-        server,
+        Some(server),
+        std::slice::from_mut(&mut client),
         http_port,
         STATE_TIMEOUT,
         "shutdown client readiness",
