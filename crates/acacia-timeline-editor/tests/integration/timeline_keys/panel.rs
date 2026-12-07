@@ -12,11 +12,11 @@ use acacia_ui_script::UiPresentationCommands;
 const FIELDS: &str = "timeline-fields";
 
 pub(super) struct Panel {
-    pub(super) _temp: tempfile::TempDir,
     pub(super) app: App,
     pub(super) thread: SessionThread,
     pub(super) entity: acacia_core::Entity,
     pub(super) source: std::path::PathBuf,
+    pub(super) _temp: tempfile::TempDir,
 }
 
 impl Panel {

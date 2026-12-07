@@ -34,12 +34,12 @@ const GRAPH: &str = "assets/graphs/ik.acaciadata";
 /// over live services that draw the preview and find what is under the pointer
 /// in it.
 struct Panel {
-    temp: tempfile::TempDir,
     app: App,
     thread: SessionThread,
     entity: acacia_core::Entity,
     chain: NodeId,
     weight: acacia_graph::VariableId,
+    temp: tempfile::TempDir,
 }
 
 impl Panel {

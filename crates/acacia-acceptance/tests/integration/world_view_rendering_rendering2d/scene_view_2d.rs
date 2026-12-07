@@ -27,8 +27,8 @@ fn a_2d_only_project_without_post_keeps_its_background_as_its_sprite_colour() {
 fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
     crate::initialize_editor_registry();
     use acacia_render::config::{FeatureConfig, PipelineConfig};
-    let project = tempfile::tempdir().unwrap().keep();
-    write_manifest(&project, &["acacia-rendering2d"]);
+    let project = tempfile::tempdir().unwrap();
+    write_manifest(project.path(), &["acacia-rendering2d"]);
     let config = PipelineConfig {
         asset_type: Some("AcaciaRendererAsset2D".into()),
         rendering_path: None,
@@ -44,7 +44,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
         if config_first {
             renderer.apply_authored_renderer(&config).unwrap();
         }
-        renderer.set_project_root(project.clone());
+        renderer.set_project_root(project.path().to_path_buf());
         if !config_first {
             renderer.apply_authored_renderer(&config).unwrap();
         }
@@ -64,7 +64,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
 #[test]
 fn a_no_post_scene_view_draws_world_debug_overlays() {
     crate::initialize_editor_registry();
-    let Some((_, mut renderer, _)) = no_post_scene() else {
+    let Some((_project, mut renderer, _)) = no_post_scene() else {
         return;
     };
     renderer

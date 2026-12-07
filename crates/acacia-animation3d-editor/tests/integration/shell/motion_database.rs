@@ -21,10 +21,10 @@ const CANDIDATES: &str = "motion-database-candidates";
 /// here goes through the pointer and the keyboard; only the panel's scroll
 /// offset is set directly.
 struct Panel {
-    temp: tempfile::TempDir,
     app: App,
     thread: SessionThread,
     entity: acacia_core::Entity,
+    temp: tempfile::TempDir,
 }
 
 impl Panel {

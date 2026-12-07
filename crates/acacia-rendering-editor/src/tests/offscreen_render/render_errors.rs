@@ -167,8 +167,8 @@ fn a_failed_frame_is_not_published_or_saved_and_the_next_frame_can_recover() {
     };
     let mut app = frame_outcome_app(&gpu);
     app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
-    let temp = tempfile::tempdir().unwrap().keep();
-    let ring_path = temp.join("frame-outcomes.ring");
+    let temp = tempfile::tempdir().unwrap();
+    let ring_path = temp.path().join("frame-outcomes.ring");
     let ring = acacia_editor_play::frame_ring::FrameRing::create(
         &ring_path,
         acacia_editor_play::FrameDescriptor::new(1, 16, 16).unwrap(),
@@ -188,7 +188,7 @@ fn a_failed_frame_is_not_published_or_saved_and_the_next_frame_can_recover() {
         app.update();
         let previous = ring.newest_sequence();
         let result = present::present_frame(&mut app.world);
-        let output = temp.join(format!("frame-{index}.png"));
+        let output = temp.path().join(format!("frame-{index}.png"));
         let saved = save_frame_target(&app.world, &output);
         if invalid || orphan {
             result.expect_err("a failed frame must not be published as a new frame");

@@ -150,15 +150,15 @@ pub fn square_and_background(packages: &[&str]) -> Option<([u8; 4], [u8; 4])> {
     Some((pixel(48, 16), pixel(8, 56)))
 }
 
-pub fn no_post_scene() -> Option<(std::path::PathBuf, ViewportRenderer, NodeFile)> {
-    let project = tempfile::tempdir().unwrap().keep();
-    write_manifest(&project, &["acacia-rendering2d"]);
-    let sprite = publish_green_sprite(&project);
+pub fn no_post_scene() -> Option<(tempfile::TempDir, ViewportRenderer, NodeFile)> {
+    let project = tempfile::tempdir().unwrap();
+    write_manifest(project.path(), &["acacia-rendering2d"]);
+    let sprite = publish_green_sprite(project.path());
     let mut renderer = ViewportRenderer::new(64, 64);
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return None;
     }
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, &project).unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     let mut world = camera_and_sprite_world(sprite);
     *world
         .nodes
