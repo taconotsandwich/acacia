@@ -521,6 +521,7 @@ runtime_feature_entries = ["acacia-script-cs?/acacia-physics"]
 scripting_feature_entries = []
 facade_features = []
 facade_feature_entries = []
+acceptance_feature_entries = ["dep:acacia-physics-core"]
 
 [[packages]]
 id = "acacia-physics2d"
