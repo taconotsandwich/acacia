@@ -84,6 +84,78 @@ fn a_first_party_package_reached_through_a_third_party_keeps_its_unified_feature
     assert!(error.contains(r#"["acacia-leaf/authoring"]"#), "{error}");
 }
 
+#[test]
+fn unactivated_weak_optional_dependency_in_resolve_graph_is_excluded_from_normal_closure() {
+    let metadata = metadata(
+        vec![
+            package(
+                "probe",
+                "acacia-rust-facade-probe",
+                "/probe",
+                vec![dependency("acacia", None, false, &["rendering3d"], false)],
+                json!({}),
+            ),
+            package(
+                "facade",
+                "acacia",
+                &format!("{CRATES_ROOT}/acacia"),
+                vec![dependency("acacia-ui", None, true, &[], true)],
+                json!({
+                    "rendering3d": ["acacia-ui?/dimension-3d"],
+                    "ui": ["dep:acacia-ui"],
+                }),
+            ),
+            package(
+                "ui",
+                "acacia-ui",
+                &format!("{CRATES_ROOT}/acacia-ui"),
+                vec![dependency("acacia-ui-input", None, false, &[], true)],
+                json!({ "default": [], "dimension-3d": [] }),
+            ),
+            package(
+                "ui-input",
+                "acacia-ui-input",
+                &format!("{CRATES_ROOT}/acacia-ui-input"),
+                vec![
+                    dependency("acacia-ui-core", None, false, &[], true),
+                    dependency("acacia-ui-compiler", Some("build"), false, &["authoring"], true),
+                ],
+                json!({ "default": [] }),
+            ),
+            package(
+                "ui-compiler",
+                "acacia-ui-compiler",
+                &format!("{CRATES_ROOT}/acacia-ui-compiler"),
+                vec![dependency("acacia-ui-core", None, false, &["authoring"], true)],
+                json!({ "authoring": [] }),
+            ),
+            package(
+                "ui-core",
+                "acacia-ui-core",
+                &format!("{CRATES_ROOT}/acacia-ui-core"),
+                vec![],
+                json!({ "authoring": [], "default": [] }),
+            ),
+        ],
+        vec![
+            resolved("probe", &[("facade", None)], &[]),
+            resolved("facade", &[("ui", None)], &["rendering3d"]),
+            resolved("ui", &[("ui-input", None)], &["default", "dimension-3d"]),
+            resolved(
+                "ui-input",
+                &[("ui-core", None), ("ui-compiler", Some("build"))],
+                &["default"],
+            ),
+            resolved("ui-compiler", &[("ui-core", None)], &["authoring"]),
+            resolved("ui-core", &[], &["authoring", "default"]),
+        ],
+    );
+
+    metadata
+        .require_feature_and_package_purity(Path::new(CRATES_ROOT))
+        .unwrap();
+}
+
 /// The facade reaches acacia-binary through graph-view-ui's normal edge, and
 /// through graph-view-ui's build-dependency acacia-ui-compiler, which asks for
 /// `authoring`; so the unified metadata always lists `acacia-binary/authoring`.

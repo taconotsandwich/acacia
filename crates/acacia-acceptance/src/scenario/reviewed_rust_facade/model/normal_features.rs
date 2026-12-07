@@ -17,7 +17,7 @@ impl MetadataDependency {
 
 /// What a set of requested feature values activates inside one package.
 #[derive(Default)]
-struct Activation {
+pub(super) struct Activation {
     features: BTreeSet<String>,
     dependencies: BTreeSet<String>,
     strong: BTreeMap<String, BTreeSet<String>>,
@@ -25,6 +25,18 @@ struct Activation {
 }
 
 impl Activation {
+    pub(super) fn expand_node(package: &MetadataPackage, requested: &BTreeSet<String>) -> Result<Self, String> {
+        Self::expand(package, requested)
+    }
+
+    pub(super) fn enables_normal_dependency(&self, package: &MetadataPackage, target_name: &str) -> bool {
+        package.dependencies.iter().any(|dependency| {
+            dependency.is_normal()
+                && dependency.name == target_name
+                && (!dependency.optional || self.dependencies.contains(dependency.key()))
+        })
+    }
+
     fn expand(package: &MetadataPackage, requested: &BTreeSet<String>) -> Result<Self, String> {
         let mut activation = Self::default();
         let mut pending = requested.iter().cloned().collect::<Vec<_>>();
