@@ -274,3 +274,12 @@ fn stale_evidence_cannot_be_refreshed_without_a_new_identity() {
         })
     ));
 }
+
+#[test]
+fn canonical_evidence_digest_matches_pinned_sha256_including_source_kind() {
+    let caught = evidence(MutationOutcome::Caught);
+    assert_eq!(
+        caught.digest().as_str(),
+        "sha256:65d994069ddc07d9c92e78ddf8024038b62fe9db80b505d8700f1c1f7311b8b2"
+    );
+}

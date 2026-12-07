@@ -421,3 +421,22 @@ fn oracle_id(value: &str) -> OracleId {
 fn digest(hex: char) -> String {
     format!("sha256:{}", hex.to_string().repeat(64))
 }
+
+#[test]
+fn projection_rejects_short_hex_input_digest_and_formats_binding_kinds() {
+    let mut step = step_binding();
+    step.inputs[0].digest = "sha256:deadbeef".to_owned();
+    let err = CatalogProjection::build(&catalog(), vec![step], vec![action_binding()]).unwrap_err();
+    assert!(matches!(err, ProjectionBuildError::InvalidInput { .. }));
+
+    let step_err = ProjectionBuildError::InvalidBindingId {
+        kind: ProjectionBindingKind::VerifierStep,
+        id: "x".to_owned(),
+    };
+    let action_err = ProjectionBuildError::InvalidBindingId {
+        kind: ProjectionBindingKind::Action,
+        id: "x".to_owned(),
+    };
+    assert_eq!(step_err.to_string(), "invalid verifier step ID `x`");
+    assert_eq!(action_err.to_string(), "invalid action ID `x`");
+}

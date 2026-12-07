@@ -546,4 +546,6 @@ fn inventory_identifiers_reject_whitespace_and_control_characters() {
     let error =
         ConfigurationIdentity::new("acacia", "runtime", "\t").expect_err("configuration identity must be canonical");
     assert_eq!(error.field(), "configuration");
+    let valid = ConfigurationIdentity::new("acacia", "x86_64-unknown-linux-gnu", "default").unwrap();
+    assert_eq!(valid.target(), "x86_64-unknown-linux-gnu");
 }
