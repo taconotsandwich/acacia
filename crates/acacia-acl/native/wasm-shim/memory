@@ -1,0 +1,78 @@
+#pragma once
+#include <cstddef>
+#include <utility>
+
+namespace std {
+template <class It> class reverse_iterator {
+  It current_{};
+
+public:
+  using iterator_type = It;
+  constexpr reverse_iterator() = default;
+  constexpr explicit reverse_iterator(It it) : current_(it) {}
+  constexpr It base() const { return current_; }
+  constexpr decltype(auto) operator*() const {
+    It tmp = current_;
+    return *--tmp;
+  }
+  constexpr reverse_iterator &operator++() {
+    --current_;
+    return *this;
+  }
+  constexpr reverse_iterator operator++(int) {
+    reverse_iterator tmp = *this;
+    --current_;
+    return tmp;
+  }
+  constexpr reverse_iterator &operator--() {
+    ++current_;
+    return *this;
+  }
+  constexpr bool operator==(const reverse_iterator &other) const {
+    return current_ == other.current_;
+  }
+  constexpr bool operator!=(const reverse_iterator &other) const {
+    return current_ != other.current_;
+  }
+};
+
+template <class T> struct default_delete {
+  constexpr default_delete() noexcept = default;
+  void operator()(T *ptr) const noexcept { delete ptr; }
+};
+
+template <class T, class Deleter = default_delete<T>> class unique_ptr {
+  T *ptr_ = nullptr;
+  Deleter deleter_{};
+
+public:
+  constexpr unique_ptr() noexcept = default;
+  explicit unique_ptr(T *ptr) noexcept : ptr_(ptr) {}
+  unique_ptr(const unique_ptr &) = delete;
+  unique_ptr &operator=(const unique_ptr &) = delete;
+  unique_ptr(unique_ptr &&other) noexcept
+      : ptr_(other.release()), deleter_(move(other.deleter_)) {}
+  unique_ptr &operator=(unique_ptr &&other) noexcept {
+    if (this != &other) {
+      reset(other.release());
+      deleter_ = move(other.deleter_);
+    }
+    return *this;
+  }
+  ~unique_ptr() { reset(); }
+  T *get() const noexcept { return ptr_; }
+  T *operator->() const noexcept { return ptr_; }
+  T &operator*() const noexcept { return *ptr_; }
+  explicit operator bool() const noexcept { return ptr_ != nullptr; }
+  T *release() noexcept {
+    T *out = ptr_;
+    ptr_ = nullptr;
+    return out;
+  }
+  void reset(T *next = nullptr) noexcept {
+    if (ptr_)
+      deleter_(ptr_);
+    ptr_ = next;
+  }
+};
+} // namespace std

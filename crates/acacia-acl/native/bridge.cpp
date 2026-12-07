@@ -13,7 +13,29 @@ static_assert(sizeof(acl::acl_impl::track_metadata) == 1);
 static_assert(static_cast<uint16_t>(acl::compressed_tracks_version16::latest) == 10);
 static_assert(offsetof(acl::acl_impl::tracks_header, misc_packed) == 20);
 static_assert(offsetof(acl::acl_impl::scalar_tracks_header, track_animated_values) == 16);
+#if defined(__wasm32__) && !defined(__wasi__)
+extern "C" void *acacia_acl_wasm_alloc(size_t size, size_t align) noexcept;
+extern "C" void acacia_acl_wasm_free(void *ptr, size_t size,
+                                     size_t align) noexcept;
+#endif
 namespace {
+void *alloc_aligned(size_t size, size_t align) {
+#if defined(__wasm32__) && !defined(__wasi__)
+  return acacia_acl_wasm_alloc(size ? size : 1, align);
+#else
+  (void)align;
+  return ::operator new(size ? size : 1, std::align_val_t(64));
+#endif
+}
+void free_aligned(void *pointer, size_t size, size_t align) noexcept {
+#if defined(__wasm32__) && !defined(__wasi__)
+  acacia_acl_wasm_free(pointer, size ? size : 1, align);
+#else
+  (void)size;
+  (void)align;
+  ::operator delete(pointer, std::align_val_t(64));
+#endif
+}
 struct Settings : acl::default_scalar_decompression_settings {
   static constexpr acl::compressed_tracks_version16 version_supported() {
     return acl::compressed_tracks_version16::v02_01_00;
@@ -40,12 +62,11 @@ struct Decoder {
   uint8_t *bytes;
   size_t length;
   Decoder(const uint8_t *source, size_t size)
-      : bytes(
-            static_cast<uint8_t *>(::operator new(size, std::align_val_t(64)))),
-        length(size) {
-    std::memcpy(bytes, source, size);
+      : bytes(static_cast<uint8_t *>(alloc_aligned(size, 64))), length(size) {
+    if (bytes)
+      std::memcpy(bytes, source, size);
   }
-  ~Decoder() { ::operator delete(bytes, std::align_val_t(64)); }
+  ~Decoder() { free_aligned(bytes, length, 64); }
   Decoder(const Decoder &) = delete;
   const acl::compressed_tracks &tracks() const noexcept {
     return *reinterpret_cast<const acl::compressed_tracks *>(bytes);
@@ -62,14 +83,46 @@ struct Decoder {
     return true;
   }
 };
+Decoder *create_decoder(const uint8_t *bytes, size_t length) {
+#if defined(__wasm32__) && !defined(__wasi__)
+  void *storage = acacia_acl_wasm_alloc(sizeof(Decoder), alignof(Decoder));
+  if (!storage)
+    return nullptr;
+  auto *decoder = new (storage) Decoder(bytes, length);
+  if (!decoder->bytes) {
+    decoder->~Decoder();
+    acacia_acl_wasm_free(storage, sizeof(Decoder), alignof(Decoder));
+    return nullptr;
+  }
+  return decoder;
+#else
+  return new Decoder(bytes, length);
+#endif
+}
+void destroy_decoder(Decoder *decoder) noexcept {
+  if (!decoder)
+    return;
+#if defined(__wasm32__) && !defined(__wasi__)
+  decoder->~Decoder();
+  acacia_acl_wasm_free(decoder, sizeof(Decoder), alignof(Decoder));
+#else
+  delete decoder;
+#endif
+}
+struct DecoderDeleter {
+  void operator()(Decoder *decoder) const noexcept { destroy_decoder(decoder); }
+};
 } // namespace
 extern "C" void *acacia_acl_create(const uint8_t *bytes,
                                    size_t length) noexcept {
   if (!acacia_acl::validate(bytes, length))
     return nullptr;
+#if defined(__cpp_exceptions)
   try {
-    auto decoder = std::make_unique<Decoder>(bytes, length);
-    if (decoder->tracks().is_valid(true).any())
+#endif
+    std::unique_ptr<Decoder, DecoderDeleter> decoder(
+        create_decoder(bytes, length));
+    if (!decoder || decoder->tracks().is_valid(true).any())
       return nullptr;
     const uint32_t count = decoder->tracks().get_num_samples_per_track();
     const uint32_t components = bytes[15] + 1;
@@ -82,12 +135,14 @@ extern "C" void *acacia_acl_create(const uint8_t *bytes,
           return nullptr;
     }
     return decoder.release();
+#if defined(__cpp_exceptions)
   } catch (...) {
     return nullptr;
   }
+#endif
 }
 extern "C" void acacia_acl_destroy(void *handle) noexcept {
-  delete static_cast<Decoder *>(handle);
+  destroy_decoder(static_cast<Decoder *>(handle));
 }
 extern "C" const uint8_t *acacia_acl_data(const void *handle) noexcept {
   return handle ? static_cast<const Decoder *>(handle)->bytes : nullptr;
@@ -102,15 +157,23 @@ extern "C" bool acacia_acl_key(const void *handle, uint32_t index,
 #if defined(ACACIA_ACL_AUTHORING)
 #include <acl/compression/compress.h>
 #include <acl/compression/track_array.h>
+#if defined(__wasm32__) && !defined(__wasi__)
+void operator delete(void *, size_t) noexcept {}
+#endif
 namespace {
 struct Allocator : acl::iallocator {
   void *allocate(size_t size, size_t alignment = 16) override {
-    if (alignment > 64)
+    if (alignment > 64) {
+#if defined(__cpp_exceptions)
       throw std::bad_alloc();
-    return ::operator new(size ? size : 1, std::align_val_t(64));
+#else
+      return nullptr;
+#endif
+    }
+    return alloc_aligned(size, 64);
   }
-  void deallocate(void *pointer, size_t) override {
-    ::operator delete(pointer, std::align_val_t(64));
+  void deallocate(void *pointer, size_t size) override {
+    free_aligned(pointer, size, 64);
   }
 };
 template <acl::track_type8 Type>
@@ -152,7 +215,9 @@ extern "C" void *acacia_acl_encode(const float *values, uint32_t count,
   for (size_t index = 0; index < size_t(count) * 4; ++index)
     if (!std::isfinite(values[index]))
       return nullptr;
+#if defined(__cpp_exceptions)
   try {
+#endif
     switch (components) {
     case 1:
       return encode<acl::track_type8::float1f>(values, count, precision);
@@ -165,8 +230,10 @@ extern "C" void *acacia_acl_encode(const float *values, uint32_t count,
     default:
       return nullptr;
     }
+#if defined(__cpp_exceptions)
   } catch (...) {
     return nullptr;
   }
+#endif
 }
 #endif

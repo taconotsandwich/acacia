@@ -3,6 +3,9 @@
 
 use std::{ffi::c_void, ptr::NonNull, sync::Arc};
 
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+mod wasm_shim;
+
 #[cfg(not(target_endian = "little"))]
 compile_error!("ACL key storage requires a little-endian target");
 
