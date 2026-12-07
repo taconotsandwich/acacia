@@ -363,8 +363,10 @@ fn unset_roles_read_the_checkout_fixture_and_configured_roles_win() {
         .unwrap();
     let unset = ExecutableLocations::read(|_| None);
     for role in ExecutableRole::ALL {
-        let expected =
-            locations::repository_fixture_directory(role).map(|directory| root.join(directory).join(role.file_name()));
+        let expected = locations::repository_fixture_directory(role).map(|directory| {
+            let joined = root.join(directory);
+            joined.canonicalize().unwrap_or(joined).join(role.file_name())
+        });
         assert_eq!(unset.path(role), expected.as_deref(), "{role:?}");
     }
 
@@ -630,4 +632,68 @@ fn hosted_copy_rejects_symlinked_bin_subdirectory() {
         })
     ));
     assert!(!outside.join(ExecutableRole::AcaciaCli.file_name()).exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn repository_fixture_resolves_symlinked_fixture_directory_for_capture() {
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+
+    struct TempTree(PathBuf);
+    impl Drop for TempTree {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    let base = TempTree(std::env::temp_dir().join(format!(
+        "acacia-fixture-dir-test-{}-{}",
+        std::process::id(),
+        NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
+    )));
+    let held_root = base.0.join("held");
+    let checkout_root = base.0.join("checkout");
+    let held_cli = held_root.join("target/acacia-dev/acceptance-cli");
+    let held_debug = held_cli.join("debug");
+    fs::create_dir_all(&held_debug).unwrap();
+    let binary = held_debug.join(ExecutableRole::AcaciaCli.file_name());
+    fs::write(&binary, b"held cli").unwrap();
+    let mut permissions = binary.metadata().unwrap().permissions();
+    permissions.set_mode(0o755);
+    fs::set_permissions(&binary, permissions).unwrap();
+
+    fs::create_dir_all(checkout_root.join("target/acacia-dev")).unwrap();
+    symlink(&held_cli, checkout_root.join("target/acacia-dev/acceptance-cli")).unwrap();
+
+    let resolved = locations::repository_fixture_in(&checkout_root, ExecutableRole::AcaciaCli).unwrap();
+    let expected = held_debug
+        .canonicalize()
+        .unwrap()
+        .join(ExecutableRole::AcaciaCli.file_name());
+    assert_eq!(resolved, expected);
+    let captured = RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, resolved).unwrap();
+    assert_eq!(captured.canonical_path(), expected);
+}
+
+#[test]
+fn repository_fixture_keeps_joined_path_when_fixture_directory_is_missing() {
+    let missing_root = std::env::temp_dir().join(format!(
+        "acacia-missing-fixture-root-{}-{}",
+        std::process::id(),
+        NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
+    ));
+    let expected_dir = missing_root.join(locations::repository_fixture_directory(ExecutableRole::AcaciaCli).unwrap());
+    let expected = expected_dir.join(ExecutableRole::AcaciaCli.file_name());
+    assert_eq!(
+        locations::repository_fixture_in(&missing_root, ExecutableRole::AcaciaCli).as_ref(),
+        Some(&expected)
+    );
+    assert!(matches!(
+        RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, expected),
+        Err(ExecutableArtifactError::Resolve {
+            role: ExecutableRole::AcaciaCli,
+            ..
+        })
+    ));
+    assert!(locations::repository_fixture_in(&missing_root, ExecutableRole::Dotnet).is_none());
 }
