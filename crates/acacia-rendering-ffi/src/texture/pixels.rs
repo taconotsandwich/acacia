@@ -162,3 +162,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_pixels(handle: u64, out_data: *mut
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/texture/pixels.rs"]
+mod tests;

@@ -76,9 +76,10 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`: texture image upload, captures, zones, the snapshot,
-  pipeline building, `RemovedGpuResources`, loaded-asset queries, and
-  that `Texture` and `Shader` requests resolve to their declared ids.
+- `src/tests/`: texture image upload, pixel access, blit helpers,
+  captures, zones, the snapshot, pipeline building and features,
+  `RemovedGpuResources`, particle system helpers, loaded-asset queries,
+  and that `Texture` and `Shader` requests resolve to their declared ids.
 - Steps: `breadth.acacia-rendering-ffi`; `fast.bindgen-consistency`
   checks the generated bindings.
 

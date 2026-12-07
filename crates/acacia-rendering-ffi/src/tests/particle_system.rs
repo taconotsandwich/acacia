@@ -1,0 +1,161 @@
+use acacia_core::{AssetRef, Entity};
+use acacia_ecs::{Event, World};
+use acacia_loader::Handle;
+use acacia_scripting_core::abi::{In, Out};
+use acacia_scripting_core::ffi::entity::acacia_entity_create;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::{
+    FfiColor, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem, FfiParticleSystemStatus, StatusCode,
+};
+use acacia_vfx::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
+use acacia_vfx::{
+    EmitParams, EmitterState, FinishedAction, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, SeedMode,
+    StopBehavior,
+};
+use glam::{Quat, Vec3};
+
+use super::*;
+
+acacia_vfx::define_particle_events! {
+    vec = Vec3,
+    dim = "3D",
+    death = TestDeathEvent,
+    collision = TestCollisionEvent,
+    finished = TestFinishedEvent,
+    events = TestEvents
+}
+
+acacia_vfx::define_particle_system! {
+    TestCpuSystem, Vec3, Quat, "3D", Cpu,
+    shadow = TestCpuAuthored = "TestCpuAuthored",
+    events = TestEvents, TestDeathEvent, TestCollisionEvent
+}
+
+acacia_vfx::define_particle_system! {
+    TestGpuSystem, Vec3, Quat, "3D", Gpu,
+    shadow = TestGpuAuthored = "TestGpuAuthored",
+    events = TestEvents, TestDeathEvent, TestCollisionEvent
+}
+
+fn meta() -> ParticleSystemMeta {
+    ParticleSystemMeta {
+        cpu_missing: "missing CPU",
+        gpu_missing: "missing GPU",
+        unknown_backend: "unknown backend",
+    }
+}
+
+#[test]
+fn authored_state_and_parameter_helpers_preserve_discriminants() {
+    assert_eq!(seed_mode_code(SeedMode::Fixed), 0);
+    assert_eq!(seed_mode_code(SeedMode::Random), 1);
+
+    assert_eq!(state_code(EmitterState::Playing), 0);
+    assert_eq!(state_code(EmitterState::Paused), 1);
+    assert_eq!(state_code(EmitterState::Stopped), 2);
+    assert_eq!(state_code(EmitterState::Finishing), 3);
+
+    let authored = FfiParticleSystem {
+        effect: [0; 16],
+        seed: 7,
+        max_particles: 16,
+        sorting_order: 2,
+        simulation_speed: 1.5,
+        seed_mode: 0,
+        auto_play: 1,
+        finished_action: 1,
+    };
+    let decoded = decode_authored(&authored).expect("valid auto_play=1");
+    assert!(decoded.auto_play);
+
+    let bool_param_true = decode_parameter(&FfiParticleParameterValue {
+        x: 2.0,
+        y: 0.0,
+        z: 0.0,
+        w: 0.0,
+        int_value: 0,
+        kind: SHAPE_BOOL,
+    })
+    .expect("bool param");
+    assert_eq!(bool_param_true, Value::Bool(true));
+
+    let bool_param_false = decode_parameter(&FfiParticleParameterValue {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        w: 0.0,
+        int_value: 0,
+        kind: SHAPE_BOOL,
+    })
+    .expect("bool param zero");
+    assert_eq!(bool_param_false, Value::Bool(false));
+}
+
+#[test]
+fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
+    let mut world = World::new();
+    world.register_component::<TestCpuSystem>("TestCpuSystem");
+    world.register_component::<TestGpuSystem>("TestGpuSystem");
+    let m = meta();
+
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        scope.with_mut(|world| {
+            world.add_component(Entity::from(entity), TestCpuSystem::default());
+        });
+
+        assert_eq!(
+            particle_system_emit::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, 3),
+            StatusCode::Ok
+        );
+        let valid_params = FfiParticleEmitParams {
+            position: Vec3::ONE,
+            velocity: Vec3::ZERO,
+            color: FfiColor {
+                r: 1.0,
+                g: 1.0,
+                b: 1.0,
+                a: 1.0,
+            },
+            lifetime: 1.0,
+            size: 1.0,
+            rotation: 0.0,
+            angular_velocity: 0.0,
+            flags: 1,
+        };
+        assert_eq!(
+            particle_system_emit_with::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, 2, In::from(&valid_params)),
+            StatusCode::Ok
+        );
+
+        let bad_params = FfiParticleEmitParams {
+            flags: 1 << 10,
+            ..valid_params
+        };
+        assert_eq!(
+            particle_system_emit_with::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, 1, In::from(&bad_params)),
+            StatusCode::InvalidArgument
+        );
+
+        assert_eq!(
+            particle_system_stop::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, 1),
+            StatusCode::Ok
+        );
+        let mut status = FfiParticleSystemStatus {
+            particle_count: u32::MAX,
+            pending_emit: u32::MAX,
+            playback_time: -1.0,
+            state: u8::MAX,
+            emitting: u8::MAX,
+            alive: u8::MAX,
+        };
+        assert_eq!(
+            particle_system_get_status::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, Out::from(&mut status)),
+            StatusCode::Ok
+        );
+        assert_eq!(status.state, 2);
+        assert_eq!(status.pending_emit, 0);
+        assert_eq!(status.particle_count, 0);
+    })
+    .expect("no world is bound");
+}

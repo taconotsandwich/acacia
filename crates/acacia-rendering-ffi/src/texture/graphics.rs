@@ -277,3 +277,7 @@ fn f16_from_le_bytes(lo: u8, hi: u8) -> f32 {
     };
     f32::from_bits(bits)
 }
+
+#[cfg(test)]
+#[path = "../tests/texture/graphics.rs"]
+mod tests;
