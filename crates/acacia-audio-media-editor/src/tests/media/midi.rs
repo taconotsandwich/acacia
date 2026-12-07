@@ -418,3 +418,25 @@ fn the_document_shows_how_the_sampler_stands() {
             .any(|(name, text)| *name == "midi-message" && text == "Why not.")
     );
 }
+
+#[test]
+fn midi_sampler_window_on_update_writes_bindings() {
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_rs::json;
+
+    use crate::editor::Editor;
+
+    let editor = Editor::new(|route, _| match route {
+        api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+        api::ASSETS_EDITOR_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
+        _ => Err(format!("No route '{route}'")),
+    })
+    .with_panel_window();
+    let window = "acacia-audio.midi-sampler";
+    editor.call("windowOpen", json!(window));
+    editor.call("windowPresent", json!({ window: 2 }));
+    editor.call("windowVisibility", json!([window]));
+    editor.call("windowUpdate", json!(0.0));
+    editor.call("windowUpdate", json!(1.0e9));
+    assert_eq!(editor.bound("midi-state").as_deref(), Some("Not loaded."));
+}
