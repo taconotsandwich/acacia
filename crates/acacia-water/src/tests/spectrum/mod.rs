@@ -20,6 +20,13 @@ fn energy_peaks_at_the_fetch_limited_frequency() {
         .max_by(|a, b| sea.frequency_density(*a).total_cmp(&sea.frequency_density(*b)))
         .unwrap();
     assert!((strongest - peak).abs() < 0.01 * peak, "{strongest} against {peak}");
+
+    let unenhanced = WaveSpectrum {
+        peak_enhancement: 1.0,
+        ..sea
+    };
+    let ratio = sea.frequency_density(peak) / unenhanced.frequency_density(peak);
+    assert!((ratio - sea.peak_enhancement).abs() < 1e-4, "ratio {ratio}");
 }
 
 #[test]
@@ -37,6 +44,9 @@ fn spreading_is_normalised_over_the_circle_and_follows_the_wind() {
         assert!(sea.spreading(omega, 0.0) > sea.spreading(omega, 0.5));
         assert!((sea.spreading(omega, 0.4) - sea.spreading(omega, -0.4)).abs() < 1e-6);
     }
+    let expected_beta_13 = 2.28 * 1.3_f32.powf(-1.3);
+    let expected_headwind = expected_beta_13 / (2.0 * (expected_beta_13 * PI).tanh());
+    assert!((sea.spreading(1.3 * peak, 0.0) - expected_headwind).abs() < 1e-5);
 }
 
 #[test]
