@@ -224,7 +224,12 @@ impl CargoProcessAdapter {
             scenario_root,
             decision,
         )?;
-        let cargo_inputs = RetainedCargoInputs::capture(cargo_home_path, cargo_target_root, cargo_profile_dev_debug)?;
+        let cargo_inputs = RetainedCargoInputs::capture(
+            cargo_home_path,
+            scenario_root,
+            cargo_target_root,
+            cargo_profile_dev_debug,
+        )?;
         outer_owner.validate_unchanged()?;
         pkg_config.validate_unchanged()?;
         for (_, tool) in &host_tools {
