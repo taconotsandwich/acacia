@@ -56,7 +56,9 @@ impl EditorWindow for SpatialWindow {
         })?;
         DocumentDeck::on_hub_button(gui, CHECK_WORLD, DIAGNOSTICS, |_window, gui| {
             let report = format_diagnostics(&diagnose_open_world()?);
-            let presentation = gui.presentation()?;
+            let Some(presentation) = gui.presentation()? else {
+                return Ok(());
+            };
             if let Some(element) = presentation.find_element(DIAGNOSTICS)? {
                 presentation.set_text(element, &report)?;
             }
@@ -71,7 +73,7 @@ impl EditorWindow for SpatialWindow {
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window);
+            self.deck.update(&gui, window)?;
         }
         Ok(())
     }

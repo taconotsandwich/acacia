@@ -148,7 +148,7 @@ pub(super) fn out_of_view() -> Result<(), String> {
 /// Read the game for the page, when the page is what shows. Call from the
 /// window's `on_update`.
 pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), String> {
-    let presentation = gui.presentation().ok();
+    let presentation = gui.presentation()?;
     let shown = match &presentation {
         Some(presentation) => presentation.find_element(METERS)?.is_some(),
         None => false,

@@ -149,7 +149,7 @@ impl EditorWindow for ClipAuditionWindow {
             }
             None => {}
         }
-        self.present(&status);
+        self.present(&status)?;
         Ok(())
     }
 
@@ -272,15 +272,15 @@ impl ClipAuditionWindow {
     }
 
     /// Write what has changed. A document mounted again starts with nothing.
-    fn present(&mut self, status: &AuditionStatus) {
+    fn present(&mut self, status: &AuditionStatus) -> Result<(), String> {
         let Some(gui) = self.gui.clone() else {
-            return;
+            return Ok(());
         };
-        let Ok(presentation) = gui.presentation() else {
-            return;
+        let Some(presentation) = gui.presentation()? else {
+            return Ok(());
         };
         let Ok(Some(instance)) = presentation.document_instance() else {
-            return;
+            return Ok(());
         };
         if self.instance != Some(instance) {
             self.instance = Some(instance);
@@ -308,6 +308,7 @@ impl ClipAuditionWindow {
         if changed {
             let _ = gui.request_repaint();
         }
+        Ok(())
     }
 
     fn shown_for(&mut self, status: &AuditionStatus) -> Shown {

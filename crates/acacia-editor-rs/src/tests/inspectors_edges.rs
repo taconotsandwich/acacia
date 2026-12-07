@@ -38,7 +38,8 @@ impl ComponentEditor for Retiring {
 #[acacia_script_rs::editor::menu_item("Tests/Inspector Presentation")]
 fn remember_presentation() {
     KEPT.with(|kept| {
-        PRESENTATION.with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap()))
+        PRESENTATION
+            .with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap().unwrap()))
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Inspector Remounted")]

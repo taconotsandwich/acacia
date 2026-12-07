@@ -195,7 +195,7 @@ impl EditorWindow for RecordingWindow {
         self.inbox.receive(status.finished.as_ref());
         let now = lines(&status, &self.form, &self.inbox.result, &self.note);
         if let Some(gui) = &self.gui {
-            self.bindings.show(gui, now);
+            self.bindings.show(gui, now)?;
         }
         Ok(())
     }

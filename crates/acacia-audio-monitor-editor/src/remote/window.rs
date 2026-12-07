@@ -171,7 +171,7 @@ impl EditorWindow for AudioRemoteWindow {
         let (rows, list) = (self.session.rows_text(&texts), self.controls_text());
         let result = self.result.clone();
         self.shown.write(
-            &gui.presentation()?,
+            &gui,
             &[
                 ("remote_status", &status),
                 ("remote_result", &result),

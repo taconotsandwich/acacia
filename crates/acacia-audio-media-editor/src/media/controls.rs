@@ -21,12 +21,12 @@ impl Bindings {
         &mut self,
         gui: &EditorGui<W>,
         now: impl IntoIterator<Item = (&'static str, String)>,
-    ) {
-        let Ok(presentation) = gui.presentation() else {
-            return;
+    ) -> Result<(), String> {
+        let Some(presentation) = gui.presentation()? else {
+            return Ok(());
         };
         let Ok(Some(instance)) = presentation.document_instance() else {
-            return;
+            return Ok(());
         };
         if self.instance != Some(instance) {
             self.instance = Some(instance);
@@ -42,6 +42,7 @@ impl Bindings {
         if changed {
             let _ = gui.request_repaint();
         }
+        Ok(())
     }
 }
 

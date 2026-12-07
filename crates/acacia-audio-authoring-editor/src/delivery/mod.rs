@@ -67,7 +67,7 @@ impl EditorWindow for AudioDeliveryWindow {
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window);
+            self.deck.update(&gui, window)?;
         }
         Ok(())
     }
@@ -99,7 +99,9 @@ fn create_button(
         }
         let name = window.new_name.trim().to_owned();
         let created = template(window).and_then(|text| window.deck.create_and_open(gui, &name, &text, label));
-        let presentation = gui.presentation()?;
+        let Some(presentation) = gui.presentation()? else {
+            return Ok(());
+        };
         if let Some(status) = presentation.find_element(STATUS)? {
             presentation.set_text(status, &created.err().unwrap_or_default())?;
         }

@@ -63,7 +63,8 @@ Package: `acacia-audio`. Zone: tooling.
 ## Invariants and decisions
 
 1. A view redraws at most every `VIEW_REFRESH` and writes only bindings
-   whose text changed; a remounted document gets everything again.
+   whose text changed; a remounted document gets everything again, and a
+   window whose canvas has not mounted writes nothing and does not fail.
 2. Slow work runs off the editor thread: `ClipReading` reads a clip file
    and the recording replay renders on threads of their own, and views
    only read their latest result through a `Mailbox`.

@@ -198,7 +198,9 @@ impl ZoneQueryDebuggerWindow {
             },
         };
 
-        let presentation = gui.presentation()?;
+        let Some(presentation) = gui.presentation()? else {
+            return Ok(());
+        };
         if let Some(el) = presentation.find_element(SUMMARY_ID)? {
             presentation.set_text(el, &model.summary)?;
         }

@@ -260,7 +260,7 @@ impl EditorWindow for MidiSamplerWindow {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };
-        self.deck.update(&gui, window);
+        self.deck.update(&gui, window)?;
         self.follow_open_document();
         let status = self.status();
         let port = self.port.as_ref().map(|id| {
@@ -271,7 +271,7 @@ impl EditorWindow for MidiSamplerWindow {
                 .map_or(id.as_str(), |port| port.name.as_str())
         });
         let now = lines(&status, port, &self.note);
-        self.bindings.show(&gui, now);
+        self.bindings.show(&gui, now)?;
         Ok(())
     }
 

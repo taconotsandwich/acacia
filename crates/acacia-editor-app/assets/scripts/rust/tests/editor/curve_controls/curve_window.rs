@@ -158,7 +158,8 @@ fn interpolation(
     if let Some(edit) = curve(window).set_interpolation(mode)? {
         commit(window, &edit)?;
     }
-    curve(window).present(&gui.presentation()?)
+    let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
+    curve(window).present(&presentation)
 }
 
 #[editor_window(
@@ -233,7 +234,7 @@ impl EditorWindow for CurveWindow {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };
-        let Ok(ui) = gui.presentation() else {
+        let Some(ui) = gui.presentation()? else {
             return Ok(());
         };
         let text =

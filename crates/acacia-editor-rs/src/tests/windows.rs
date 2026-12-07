@@ -40,7 +40,7 @@ impl EditorWindow for Palette {
         Ok(())
     }
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
-        assert!(gui.presentation().is_err());
+        assert!(gui.presentation().unwrap().is_none());
         for refused in [
             "../outside.html",
             "package://",

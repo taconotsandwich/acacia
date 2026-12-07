@@ -36,7 +36,7 @@ const ELEMENT: UiElementId = UiElementId::new(7, 1);
 const INSTANCE: UiDocumentInstanceId = UiDocumentInstanceId::new(9);
 
 fn presentation() -> UiPresentation {
-    GUI.with(|held| held.borrow().as_ref().unwrap().presentation().unwrap())
+    GUI.with(|held| held.borrow().as_ref().unwrap().presentation().unwrap().unwrap())
 }
 
 fn row(key: impl Into<UiCollectionKey>, label: &str) -> UiCollectionRecord {

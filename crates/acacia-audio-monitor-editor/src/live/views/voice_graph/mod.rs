@@ -77,7 +77,7 @@ impl EditorWindow for AudioVoiceGraphWindow {
         };
         let text = self.view.text();
         self.shown.write(
-            &gui.presentation()?,
+            &gui,
             &[
                 ("voice_graph_status", &text.status),
                 ("voice_graph_windows", &text.windows),

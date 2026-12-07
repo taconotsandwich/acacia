@@ -20,7 +20,7 @@ impl FieldDrawer for RangeSlider {
                 if field.get_value()? != PropertyValue::int(min.into()) {
                     return Err("The drawer field value did not change".into());
                 }
-                let presentation = gui.presentation()?;
+                let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
                 if let Some(status) = presentation.find_element("turret-status")? {
                     presentation.set_text(status, "fired")?;
                 }

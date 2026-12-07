@@ -121,7 +121,7 @@ impl EditorWindow for AudioAnalysisWindow {
         };
         let text = self.view.text(now);
         self.shown.write(
-            &gui.presentation()?,
+            &gui,
             &[
                 ("analysis_status", &text.status),
                 ("analysis_buses", &text.buses),

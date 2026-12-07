@@ -99,7 +99,7 @@ impl EditorWindow for AudioCaptureWindow {
         };
         let text = self.view.text(now);
         self.shown.write(
-            &gui.presentation()?,
+            &gui,
             &[
                 ("recording_status", &text.status),
                 ("recording_verdict", &text.verdict),

@@ -201,7 +201,8 @@ impl EditorWindow for Retained {
 #[acacia_script_rs::editor::menu_item("Tests/Remember Presentation")]
 fn remember_presentation() {
     KEPT.with(|kept| {
-        PRESENTATION.with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap()))
+        PRESENTATION
+            .with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap().unwrap()))
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Stale Presentation")]
@@ -263,6 +264,72 @@ fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
     session.call("command", &json!("menu:Tests/Retired Gui")).unwrap();
     KEPT.with(|kept| kept.borrow_mut().take());
     PRESENTATION.with(|held| held.borrow_mut().take());
+}
+
+thread_local! {
+    static PRESENCE_GUI: RefCell<Option<EditorGui<Presence>>> = const { RefCell::new(None) };
+}
+#[derive(Default)]
+struct Presence;
+#[editor_window(id = "presence", instances = "Multiple")]
+impl EditorWindow for Presence {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        PRESENCE_GUI.with(|kept| *kept.borrow_mut() = Some(gui.clone()));
+        Ok(())
+    }
+}
+fn presence() -> Result<Option<crate::UiPresentation>, String> {
+    PRESENCE_GUI.with(|kept| kept.borrow().as_ref().unwrap().presentation())
+}
+#[acacia_script_rs::editor::menu_item("Tests/Presence Unmounted")]
+fn presence_unmounted() {
+    assert!(presence().unwrap().is_none());
+}
+#[acacia_script_rs::editor::menu_item("Tests/Presence Mounted")]
+fn presence_mounted() {
+    assert!(presence().unwrap().is_some());
+}
+#[acacia_script_rs::editor::menu_item("Tests/Presence Retired")]
+fn presence_retired() {
+    assert!(presence().is_err());
+}
+
+#[test]
+fn presentation_is_absent_before_the_canvas_mounts_present_after_and_an_error_once_retired() {
+    use crate::native::{HostRequest, PresentationOperation};
+    use crate::ui::{
+        UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
+    };
+    let session = EditorPluginSession::with_transport(|request| match request {
+        HostRequest::ClaimToken => Ok(json!(20)),
+        HostRequest::Presentation {
+            operation: PresentationOperation::ReadActions { .. },
+            ..
+        } => {
+            let bytes = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
+                .finish(&UiActionBatch {
+                    first_cursor: UiActionCursor::new(0),
+                    next_cursor: UiActionCursor::new(0),
+                    error: UiOptionActionReadError::none(),
+                    events: UiSliceRef::EMPTY,
+                })
+                .unwrap();
+            Ok(json!(bytes))
+        }
+        _ => Err("unexpected host request".into()),
+    });
+    session.call("windowOpen", &json!("presence")).unwrap();
+    session
+        .call("command", &json!("menu:Tests/Presence Unmounted"))
+        .unwrap();
+    session.call("windowPresent", &json!({"presence": 1})).unwrap();
+    session.call("command", &json!("menu:Tests/Presence Mounted")).unwrap();
+    session.call("windowRetire", &json!("presence")).unwrap();
+    session.call("command", &json!("menu:Tests/Presence Retired")).unwrap();
+    PRESENCE_GUI.with(|kept| kept.borrow_mut().take());
+    let snapshot = session.call("windowSnapshot", &Value::Null).unwrap();
+    assert_eq!(snapshot["failures"], json!([]), "{snapshot}");
+    session.shutdown();
 }
 
 static DROPPED_ACTIONS: AtomicU32 = AtomicU32::new(0);

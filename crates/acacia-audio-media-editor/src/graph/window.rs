@@ -150,7 +150,9 @@ fn button(
 }
 
 fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), String> {
-    let presentation = gui.presentation()?;
+    let Some(presentation) = gui.presentation()? else {
+        return Ok(());
+    };
     if let Some(element) = presentation.find_element(id)? {
         presentation.set_text(element, text)?;
     }
