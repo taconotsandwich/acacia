@@ -7,8 +7,7 @@ use acacia_render3d::MaterialId;
 use acacia_rhi::Handle as GpuHandle;
 
 pub(super) fn material_id_from_halves(lo: u64, hi: u64) -> MaterialId {
-    let uuid_u128 = (hi as u128) << 64 | (lo as u128);
-    MaterialId(AssetId::from_uuid(uuid::Uuid::from_u128(uuid_u128)))
+    MaterialId(AssetId::from_uuid(uuid::Uuid::from_u64_pair(hi, lo)))
 }
 
 /// Reads a 16-byte asset id where all zeros means "no asset".
