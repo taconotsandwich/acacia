@@ -68,3 +68,32 @@ fn ci_workers_and_machines_without_a_sysroot_keep_the_host_alone() {
     assert_eq!(machine.version("shared", |_| {}), None);
     assert_eq!(machine.version("host-only", |_| {}).as_deref(), Some("1.0"));
 }
+
+#[test]
+fn wrapper_skips_its_own_directory_on_path_and_fails_without_a_host_tool() {
+    let machine = Machine::new();
+    let wrapper_dir = root().join(".config/cargo");
+    let host_path = std::env::var_os("PATH").unwrap_or_default();
+    let mut shadowed_entries = vec![wrapper_dir.clone()];
+    shadowed_entries.extend(std::env::split_paths(&host_path));
+    let shadowed_path = std::env::join_paths(shadowed_entries).unwrap();
+
+    assert_eq!(
+        machine
+            .version("shared", |command| {
+                command.env("PATH", &shadowed_path);
+            })
+            .as_deref(),
+        Some("2.0")
+    );
+
+    let output = Command::new(wrapper_dir.join("pkg-config"))
+        .args(["--modversion", "shared"])
+        .env("PATH", &wrapper_dir)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("no host pkg-config or pkgconf"), "{stderr}");
+}
