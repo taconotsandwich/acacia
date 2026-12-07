@@ -27,8 +27,7 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
         gui.Load("package://acacia-tilemap3d/Palette.html");
         gui.OnAction("tilemap-palette", action =>
         {
-            if (action.Is(UiEventId.Mount, UiEventPhase.Start)) { mounted = true; Refresh(); }
-            if (action.Is(UiEventId.Mount)) mounted = false;
+            if (ApplyMountAction(action)) Refresh();
         });
         gui.OnAction("tile-search", action =>
         {
@@ -55,6 +54,22 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
                 number.Value is >= int.MinValue and < int.MaxValue)
                 Tilemap3DBrush.Current.FloorLevel = (int)number.Value;
         });
+    }
+
+    internal bool IsMounted => mounted;
+
+    internal bool ApplyMountAction(UiActionEvent action)
+    {
+        if (action.Is(UiEventId.Mount, UiEventPhase.Start))
+        {
+            mounted = true;
+            return true;
+        }
+        else if (action.Is(UiEventId.Mount))
+        {
+            mounted = false;
+        }
+        return false;
     }
 
     internal static Tilemap3DTile[] Filter(Tilemap3DTile[] tiles, string query) => tiles

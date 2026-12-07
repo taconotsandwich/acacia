@@ -329,7 +329,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     // The instance is the only thing that knows which identities are
                     // live, so the generation it was born with is what the action
                     // reports.
-                    let source = UiActionSource::new(&state, state.root());
+                    let source = mount_action_source(&state);
                     push_ui_event(
                         stream.as_mut(),
                         entity,
@@ -364,7 +364,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 // The instance is dropped after this action is published, which is
                 // what retires the identities it handed out: nothing else holds
                 // them.
-                let source = UiActionSource::new(&state, state.root());
+                let source = mount_action_source(&state);
                 push_ui_event(
                     stream.as_mut(),
                     entity,
@@ -432,6 +432,16 @@ fn document_package_refusal(
         Some(packages) => packages.refusal(doc),
         None => UiPackageRegistry::new().refusal(doc),
     }
+}
+
+fn mount_action_source(state: &MountedUiInstance) -> UiActionSource {
+    let root = state.root();
+    let target = if super::scroll::is_html_root(state) {
+        super::scroll::html_body_child(state, root).unwrap_or(root)
+    } else {
+        root
+    };
+    UiActionSource::new(state, target)
 }
 
 pub fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {

@@ -157,12 +157,12 @@ fn node(key: &str, position: [f32; 2], parent: Option<NodeId>, order: Option<i32
 }
 
 struct HierarchyFixture {
-    _temp: tempfile::TempDir,
     app: App,
     thread: SessionThread,
     entity: acacia_core::Entity,
     source: std::path::PathBuf,
     nodes: Nodes,
+    _temp: tempfile::TempDir,
 }
 
 const REGION_PAN: [f32; 2] = [-200.0, -230.0];

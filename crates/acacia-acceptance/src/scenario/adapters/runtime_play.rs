@@ -61,6 +61,8 @@ impl RuntimePlayAdapter {
                 filesystem_root.display()
             ));
         }
+        #[cfg(test)]
+        crate::initialize_editor_registry();
         let mut backend =
             RuntimePlayBackend::new(LINKED_PACKAGES).with_user_paths(AcaciaPaths::from_root(&user_data_root));
         match clock {

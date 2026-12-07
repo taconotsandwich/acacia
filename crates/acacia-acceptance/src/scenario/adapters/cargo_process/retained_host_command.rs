@@ -1,5 +1,5 @@
 use std::{
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     path::{Path, PathBuf},
 };
 
@@ -18,7 +18,7 @@ pub(super) struct RetainedHostCommand {
 
 impl RetainedHostCommand {
     /// The first `name` executable on `path`, or `None` when no entry holds one.
-    pub(super) fn find(name: &'static str, path: &OsStr) -> Result<Option<PathBuf>, String> {
+    pub(super) fn find(name: &str, path: &OsStr) -> Result<Option<PathBuf>, String> {
         let current_directory =
             std::env::current_dir().map_err(|error| format!("resolve host PATH for retained {name}: {error}"))?;
         for directory in std::env::split_paths(path) {
@@ -51,7 +51,12 @@ impl RetainedHostCommand {
                     command_path.display()
                 )
             })?;
-        let path_command = command_directory.join(file_name(name));
+        let command_file = command_path
+            .file_name()
+            .filter(|file| !file.is_empty())
+            .map(std::ffi::OsStr::to_os_string)
+            .unwrap_or_else(|| OsString::from(file_name(name)));
+        let path_command = command_directory.join(command_file);
         let command_path = path_command.canonicalize().map_err(|error| {
             format!(
                 "canonicalize retained {name} command `{}`: {error}",

@@ -11,10 +11,10 @@ const CLIP: &str = "acacia.animation3d.animationclip3d";
 const SKELETON: &str = "acacia.animation3d.skeleton";
 
 struct SkeletalClipFixture {
-    temp: tempfile::TempDir,
     app: App,
     thread: SessionThread,
     entity: acacia_core::Entity,
+    temp: tempfile::TempDir,
 }
 
 impl SkeletalClipFixture {

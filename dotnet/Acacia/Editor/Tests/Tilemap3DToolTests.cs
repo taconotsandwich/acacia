@@ -83,6 +83,22 @@ public sealed class Tilemap3DToolTests
     }
 
     [Fact]
+    public void PaletteOverlayKeepsMountedStateOnMountStartAndClearsOnMountEnd()
+    {
+        var overlay = new Tilemap3DPaletteOverlay();
+        Assert.False(overlay.IsMounted);
+        var start = new UiActionEvent(1, 1, 0, default, UiEventId.Mount, UiEventPhase.Start, UiActionModifiers.None,
+            new UiActionPayload.Mount(1), "tilemap-palette", null, null);
+        Assert.True(overlay.ApplyMountAction(start));
+        Assert.True(overlay.IsMounted);
+
+        var end = new UiActionEvent(1, 1, 0, default, UiEventId.Mount, UiEventPhase.End, UiActionModifiers.None,
+            new UiActionPayload.Mount(1), "tilemap-palette", null, null);
+        Assert.False(overlay.ApplyMountAction(end));
+        Assert.False(overlay.IsMounted);
+    }
+
+    [Fact]
     public void GhostUsesTheTilePartOrientationAndWorldTransform()
     {
         using var fixture = new Fixture();
