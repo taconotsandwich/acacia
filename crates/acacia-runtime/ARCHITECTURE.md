@@ -134,8 +134,11 @@ pass. `prepare_app_for_execution` then shuts down an app that recorded a
   `fast.editor-runtime-plugin-embedded-host`, `net.headless-native-sdk`,
   `isolation.runtime-featureless-build`, `isolation.runtime-render3d-build`,
   `isolation.runtime-wasm-featureless-check`,
-  `isolation.runtime-wasm-window-check`, `isolation.runtime-wasm-render-check`,
-  `isolation.runtime-wasm-web-build`, `isolation.runtime-wasm-scaffold-build`,
+  `isolation.runtime-wasm-window-check`, one
+  `isolation.runtime-wasm-<package>-check` per web package (rendering2d,
+  rendering3d, ui, animation2d, animation3d, behavior, physics2d, physics3d,
+  audio, networking: that package and the window host with the runtime
+  features a web dev build enables), `isolation.runtime-wasm-web-build`, `isolation.runtime-wasm-scaffold-build`,
   `isolation.runtime-server-product-check`, `isolation.runtime-android-lint`,
   `isolation.runtime-script-ui-lint`, `isolation.runtime-project-tests-lint`.
 
