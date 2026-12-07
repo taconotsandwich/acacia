@@ -226,3 +226,49 @@ fn a_tree_slot_is_finished_as_a_tree_and_never_sealed() {
     assert_eq!(shapes, [BundleShape::Tree]);
     assert!(slot.payload_dir.join(".acacia-dev-bundle-owner").is_file());
 }
+
+#[cfg(unix)]
+#[test]
+fn activate_staged_rolls_back_command_links_when_receipt_write_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
+    let slot = layout.slot(&BundleId::parse("dev").unwrap());
+    let initial = stage(&temp.path().join("initial"), b"old");
+    install_bundle_slot(&initial, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
+    crate::dev_install::activation::activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap();
+    let old_receipt = read_optional_receipt(&slot).unwrap().unwrap();
+    let staged = stage(&temp.path().join("staged"), b"new");
+    fs::write(staged.join("bin/acacia-launcher-app"), b"launcher").unwrap();
+    let new_receipt = BundleReceipt {
+        id: slot.id.clone(),
+        selector: "full".to_string(),
+        platform: InstallPlatform::Ubuntu,
+        shape: BundleShape::Tree,
+        token: "9-9".to_string(),
+        commands: vec!["acacia".to_string(), "acacia-launcher-app".to_string()],
+    };
+    write_owner(&staged, &new_receipt).unwrap();
+    let transition = preflight_transition(&layout, Some((&slot, &old_receipt)), (&slot, &new_receipt)).unwrap();
+    let backup = sibling_transaction_path(&slot.payload_dir, "backup", &new_receipt.token).unwrap();
+    fs::rename(&slot.payload_dir, &backup).unwrap();
+    fs::remove_file(&slot.receipt_path).unwrap();
+    fs::create_dir(&slot.receipt_path).unwrap();
+
+    let error = activate_staged(
+        &staged,
+        &new_receipt,
+        Some(&old_receipt),
+        Some(&backup),
+        &slot,
+        Some(&transition),
+    )
+    .unwrap_err();
+
+    assert!(!error.contains("link rollback failed"), "{error}");
+    assert!(fs::symlink_metadata(layout.bin_dir.join("acacia-launcher-app")).is_err());
+    assert_eq!(
+        fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
+        slot.payload_dir.join("bin/acacia")
+    );
+    assert_eq!(fs::read(slot.payload_dir.join("bin/acacia")).unwrap(), b"old");
+}

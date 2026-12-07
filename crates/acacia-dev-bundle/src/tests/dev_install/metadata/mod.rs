@@ -39,3 +39,15 @@ fn metadata_rejects_unknown_fields_and_slot_mismatch() {
     .unwrap();
     assert!(read_receipt(&slot).unwrap_err().contains("strict v1 fields"));
 }
+
+#[test]
+fn valid_token_requires_two_nonempty_numeric_parts() {
+    assert!(valid_token("12-34"));
+    assert!(!valid_token("12"));
+    assert!(!valid_token("12-"));
+    assert!(!valid_token("-34"));
+    assert!(!valid_token("12-34-56"));
+    assert!(!valid_token("ab-34"));
+    assert!(!valid_token("12-cd"));
+    assert!(!valid_token(&"1".repeat(65)));
+}

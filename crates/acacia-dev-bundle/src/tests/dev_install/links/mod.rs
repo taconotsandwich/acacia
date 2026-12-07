@@ -20,3 +20,22 @@ fn quarantine_restores_an_entry_replaced_after_validation() {
     assert!(error.contains("concurrently changed command path"));
     assert_eq!(fs::read(&path).unwrap(), b"foreign-file");
 }
+
+#[test]
+fn restore_links_reverts_added_and_replaced_links_and_rejects_incomplete_state() {
+    let temp = tempfile::tempdir().unwrap();
+    let link = temp.path().join("acacia");
+    let previous = temp.path().join("old-acacia");
+    let current = temp.path().join("new-acacia");
+    let snapshot = LinkSnapshot {
+        name: "acacia".to_string(),
+        path: link.clone(),
+        state: LinkState::Symlink(previous.clone()),
+    };
+    let err = restore_links(std::slice::from_ref(&snapshot), &[], "1-1").unwrap_err();
+    assert!(err.contains("rollback state is incomplete"), "{err}");
+
+    std::os::unix::fs::symlink(&current, &link).unwrap();
+    restore_links(&[snapshot], &[LinkState::Symlink(current)], "1-2").unwrap();
+    assert_eq!(fs::read_link(&link).unwrap(), previous);
+}

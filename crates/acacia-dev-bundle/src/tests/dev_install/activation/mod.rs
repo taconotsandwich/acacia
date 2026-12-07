@@ -92,3 +92,19 @@ fn activation_rejects_a_bundle_for_another_host() {
     assert_eq!(read_active(&layout).unwrap(), None);
     assert!(!layout.bin_dir.join("acacia").exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn reactivating_an_already_active_slot_validates_command_links() {
+    let temp = tempfile::tempdir().unwrap();
+    let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
+    let slot = layout.slot(&BundleId::parse("dev").unwrap());
+    let source = stage(temp.path(), &["acacia"]);
+    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
+    activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap();
+    assert!(!activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap());
+
+    fs::remove_file(layout.bin_dir.join("acacia")).unwrap();
+    let error = activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap_err();
+    assert!(error.contains("active command link is inconsistent"), "{error}");
+}
