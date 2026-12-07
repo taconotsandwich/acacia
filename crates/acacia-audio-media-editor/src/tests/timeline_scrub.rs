@@ -87,3 +87,20 @@ fn a_grain_past_the_end_finishes_after_the_decoder_has_already_ended() {
     assert!(output.iter().all(|sample| *sample == 0.0));
     assert!(sound.voice_ended());
 }
+
+#[test]
+fn a_late_scrub_tick_stays_inside_the_silent_prefix() {
+    let project = tempfile::tempdir().unwrap();
+    let file = super::super::grain_workload::prepare(project.path());
+    let mut sound = OpenSound::open(&file, PreviewOutput::Manual).unwrap();
+    sound.play(1.0).unwrap();
+
+    let buffer_size = sound.app.world.resource::<AudioConfig>().buffer_size as usize;
+    sound.rendered_at -= Duration::from_secs(4);
+    let mut rendered = Rendered::default();
+    let running = sound.pump(&mut rendered);
+
+    assert_eq!(rendered.peak, 0.0);
+    assert_eq!(rendered.frames, buffer_size as u64);
+    assert!(running);
+}
