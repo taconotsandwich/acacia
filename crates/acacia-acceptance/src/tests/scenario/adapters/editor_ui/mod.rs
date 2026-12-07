@@ -126,10 +126,13 @@ fn adapter_hosts_and_revalidates_the_exact_editor_driver_stack() {
     assert_eq!(installation.clock(), InstalledClockControl::None);
     assert_eq!(installation.randomness(), InstalledRandomnessControl::None);
 
+    let expected_bundle = acacia_paths::install::Bundle::prefix(fixture.scenario_root.clone());
     let command = adapter.hierarchy_command().unwrap();
     assert_eq!(
         command.get_program(),
-        fixture.scenario_root.join(ExecutableRole::EditorUiDriver.file_name())
+        expected_bundle
+            .tool(acacia_paths::install::Tool::Cli)
+            .with_file_name(ExecutableRole::EditorUiDriver.file_name())
     );
     assert_eq!(
         command.get_args().collect::<Vec<_>>(),
@@ -141,7 +144,7 @@ fn adapter_hosts_and_revalidates_the_exact_editor_driver_stack() {
                 .then(|| value.map(PathBuf::from))
                 .flatten()
         }),
-        Some(fixture.scenario_root.join(ExecutableRole::ImportWorker.file_name()))
+        Some(expected_bundle.tool(acacia_paths::install::Tool::ImportWorker))
     );
     adapter.validate_executables().unwrap();
 

@@ -112,7 +112,8 @@ fn adapter_hosts_and_revalidates_the_exact_import_worker() {
     assert_eq!(installation.randomness(), InstalledRandomnessControl::None);
     assert_eq!(
         adapter.worker_path().unwrap(),
-        fixture.scenario_root.join(ExecutableRole::ImportWorker.file_name())
+        acacia_paths::install::Bundle::prefix(fixture.scenario_root.clone())
+            .tool(acacia_paths::install::Tool::ImportWorker)
     );
 
     let close = resources.close_all();

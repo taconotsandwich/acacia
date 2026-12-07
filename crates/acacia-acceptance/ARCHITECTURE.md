@@ -94,9 +94,12 @@ and `benches/`.
    identity-checked before each child. The Web toolchain needs the `clang`
    first on PATH, which its lease hands cc-rs as `CC_wasm32_unknown_unknown`.
 9. A role executable (`RequiredExecutableArtifact`) is read under
-   `MAX_SHIPPED_EXECUTABLE_BYTES`, its shipped shape; a host or toolchain
-   program a lease retains (`ExecutableFileIdentity`), whose release sets
-   its size, under `MAX_TOOLCHAIN_EXECUTABLE_BYTES`.
+   `MAX_SHIPPED_EXECUTABLE_BYTES`, its shipped shape, and staged into an
+   `acacia-paths` `Bundle::prefix` layout (`bin/` and `lib/` via
+   `native_libs_dir`, copying non-OS ELF `DT_NEEDED` shared libraries from
+   the source bundle or `LD_LIBRARY_PATH` native prefixes); a host or
+   toolchain program a lease retains (`ExecutableFileIdentity`), whose
+   release sets its size, is read under `MAX_TOOLCHAIN_EXECUTABLE_BYTES`.
 
 ## Dependencies
 
@@ -106,7 +109,7 @@ and `benches/`.
   `acacia-acceptance-native-script-probe`; with `harness`, `acacia-build`
   and `acacia-import-cli`; with `facade`, `acacia`; the engine package
   crates behind their package features; `cucumber`, `futures`,
-  `wasmparser`.
+  `wasmparser`, `goblin`.
 - Dependents: none.
 
 ## Features

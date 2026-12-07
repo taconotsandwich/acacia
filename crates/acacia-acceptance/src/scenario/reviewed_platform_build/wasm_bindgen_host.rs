@@ -46,11 +46,10 @@ pub(super) fn prepare_wasm_bindgen(
         .join(acacia_paths::PROJECT_CACHE_DIR)
         .join("tools")
         .join("wasm-bindgen")
-        .join(LOCKED_WASM_BINDGEN_VERSION)
-        .join("bin");
-    let bin = create_real_directory_chain(workspace_root, &relative)?;
+        .join(LOCKED_WASM_BINDGEN_VERSION);
+    let prefix_root = create_real_directory_chain(workspace_root, &relative)?;
     let hosted = retained
-        .copy_into(&bin)
+        .copy_into(&prefix_root)
         .map_err(|error| format!("seed exact wasm-bindgen into isolated cache: {error}"))?;
     validate_version(hosted.canonical_path(), "seeded wasm-bindgen")?;
     Ok(PreparedWasmBindgen { hosted })

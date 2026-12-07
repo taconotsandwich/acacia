@@ -5,21 +5,24 @@ use std::{
 };
 
 use acacia_asset::{Sha256Digest, hash_bytes};
+use acacia_paths::install::{Bundle, Tool};
 use sha2::{Digest as _, Sha256};
 
 pub(crate) mod capture;
 mod error;
 mod host_destination;
 mod locations;
+mod native_libs;
 
 use capture::{CapturedExecutable, permission_identity, platform_file_identity, same_file_identity, stable_metadata};
 use capture::{MAX_SHIPPED_EXECUTABLE_BYTES, MAX_TOOLCHAIN_EXECUTABLE_BYTES, capture_executable};
 use capture::{PermissionIdentity, PlatformFileIdentity};
 pub(crate) use error::ExecutableArtifactError;
-use host_destination::{prepare_host_destination, validate_hosted_path};
+use host_destination::{ensure_host_subdirectory, prepare_host_destination, validate_hosted_path};
 pub(crate) use locations::ExecutableLocations;
 #[cfg(test)]
 pub(crate) use locations::acceptance_test_worker;
+use native_libs::{collect_native_libs, native_search_dirs, stage_native_libs};
 
 impl std::error::Error for ExecutableArtifactError {}
 
@@ -333,8 +336,19 @@ impl RequiredExecutableArtifact {
         self.identity.byte_length
     }
 
-    pub(crate) fn copy_into(&self, directory: &Path) -> Result<HostedExecutableArtifact, ExecutableArtifactError> {
-        let destination = directory.join(self.role.file_name());
+    pub(crate) fn copy_into(&self, prefix_root: &Path) -> Result<HostedExecutableArtifact, ExecutableArtifactError> {
+        let search_dirs = native_search_dirs(
+            &self.identity.canonical_path,
+            std::env::var_os("LD_LIBRARY_PATH").as_deref(),
+        );
+        self.copy_into_with_search_dirs(prefix_root, &search_dirs)
+    }
+
+    pub(crate) fn copy_into_with_search_dirs(
+        &self,
+        prefix_root: &Path,
+        search_dirs: &[PathBuf],
+    ) -> Result<HostedExecutableArtifact, ExecutableArtifactError> {
         let mut source = capture_executable(self.identity.canonical_path.clone(), MAX_SHIPPED_EXECUTABLE_BYTES)
             .map_err(|error| error.with_role(self.role))?;
         if source.identity != self.identity {
@@ -346,7 +360,13 @@ impl RequiredExecutableArtifact {
                 }),
             });
         }
-        let prepared = prepare_host_destination(directory, &destination).map_err(|source| {
+        let bundle = Bundle::prefix(prefix_root.to_path_buf());
+        let (bin_dir, destination) = staged_bundle_destination(&bundle, self.role);
+        ensure_host_subdirectory(prefix_root, &bin_dir).map_err(|source| ExecutableArtifactError::HostIsolation {
+            role: self.role,
+            source,
+        })?;
+        let prepared = prepare_host_destination(&bin_dir, &destination).map_err(|source| {
             ExecutableArtifactError::HostIsolation {
                 role: self.role,
                 source,
@@ -381,9 +401,30 @@ impl RequiredExecutableArtifact {
                 observed: Box::new(hosted),
             });
         }
+        let libs =
+            collect_native_libs(&mut source.file, search_dirs).map_err(|source| ExecutableArtifactError::Read {
+                role: self.role,
+                canonical_path: self.identity.canonical_path.clone(),
+                source,
+            })?;
+        stage_native_libs(self.role, prefix_root, &bundle.native_libs_dir(), &libs)?;
         pending.commit();
         Ok(HostedExecutableArtifact { artifact: hosted })
     }
+}
+
+fn staged_bundle_destination(bundle: &Bundle, role: ExecutableRole) -> (PathBuf, PathBuf) {
+    let cli_path = bundle.tool(Tool::Cli);
+    let bin_dir = cli_path
+        .parent()
+        .expect("prefix bundle tool sits in bin/")
+        .to_path_buf();
+    let destination = match role {
+        ExecutableRole::AcaciaCli => cli_path,
+        ExecutableRole::ImportWorker => bundle.tool(Tool::ImportWorker),
+        _ => bin_dir.join(role.file_name()),
+    };
+    (bin_dir, destination)
 }
 
 struct PendingHostedCopy {

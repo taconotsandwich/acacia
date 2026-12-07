@@ -91,10 +91,9 @@ impl NativeWorkerFixture {
             .map_err(|error| format!("capture exact acceptance test executable: {error}"))?;
 
         let fixture_root = create_owned_directory(scenario_root, FIXTURE_ROOT_NAME)?;
-        let bin_root = create_owned_directory(&fixture_root, "bin")?;
 
         let hosted_worker = retained_worker
-            .copy_into(&bin_root)
+            .copy_into(&fixture_root)
             .map_err(|error| format!("host exact acceptance test executable: {error}"))?;
         let state = Rc::new(RefCell::new(NativeWorkerFixtureState {
             retained_worker,

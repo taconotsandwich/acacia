@@ -227,6 +227,23 @@ pub(super) fn capture_executable(
     candidate: PathBuf,
     max_byte_length: u64,
 ) -> Result<CapturedExecutable, ExecutableCaptureError> {
+    capture_file(candidate, max_byte_length, true)
+}
+
+/// Captures a shared library at `candidate` without requiring executable mode
+/// bits, refusing one over `max_byte_length` bytes.
+pub(super) fn capture_library(
+    candidate: PathBuf,
+    max_byte_length: u64,
+) -> Result<CapturedExecutable, ExecutableCaptureError> {
+    capture_file(candidate, max_byte_length, false)
+}
+
+fn capture_file(
+    candidate: PathBuf,
+    max_byte_length: u64,
+    require_executable: bool,
+) -> Result<CapturedExecutable, ExecutableCaptureError> {
     if !candidate.is_absolute() {
         return Err(ExecutableCaptureError::NotAbsolute { candidate });
     }
@@ -260,7 +277,7 @@ pub(super) fn capture_executable(
     if !same_named_file(&metadata, &named) {
         return Err(ExecutableCaptureError::ChangedDuringRead { canonical_path });
     }
-    if !permissions_are_executable(&metadata) {
+    if require_executable && !permissions_are_executable(&metadata) {
         return Err(ExecutableCaptureError::NotExecutable { canonical_path });
     }
     if metadata.len() > max_byte_length {
