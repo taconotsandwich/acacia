@@ -178,3 +178,7 @@ unsafe fn read_c_str(ptr: *const c_char) -> Option<String> {
     let cstr = unsafe { CStr::from_ptr(ptr) };
     cstr.to_str().ok().map(|s| s.to_owned())
 }
+
+#[cfg(all(test, feature = "std"))]
+#[path = "tests/description/mod.rs"]
+mod tests;
