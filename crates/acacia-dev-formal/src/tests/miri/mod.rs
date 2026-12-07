@@ -128,3 +128,9 @@ fn cargo_miri_runs_the_tests_despite_a_host_runner() {
 fn a_host_without_a_sysroot_and_tuple_is_unavailable() {
     assert!(runner("/rust/sysroot\n").is_err());
 }
+
+#[test]
+fn first_line_skips_blank_leading_lines_and_handles_empty_output() {
+    assert_eq!(first_line("\n  \t \nactual error\nmore\n"), "actual error");
+    assert_eq!(first_line("\n  \n\t\n"), "no output");
+}

@@ -98,7 +98,8 @@ Package: none. Zone: dev.
 
 - `src/tests/` holds the unit tests, mounted beside each module; many run
   against the live catalog and workspace. `tests/integration/main.rs`
-  checks command help without a workspace or external tools.
+  checks command help without a workspace or external tools and Kani
+  invocation timeout calculation with a fake cargo wrapper.
 - Steps: `fast.dev-tests-formal`. In `NAMED_STEP_PACKAGES`, so it has no
   breadth step. `formal.materialize-structure`, `kani.classification` and
   `soundness.miri` run its commands.
