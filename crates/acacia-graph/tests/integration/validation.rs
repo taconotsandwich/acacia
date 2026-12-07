@@ -1,7 +1,7 @@
 use acacia_core::{DiagnosticSeverity, PortCapacity};
 use acacia_graph::{
-    EdgeId, GraphEdge, GraphElementId, GraphEndpoint, GraphSourceDocument, GraphValue, NodeId, VariableId,
-    validate_core,
+    EdgeId, GraphEdge, GraphElementId, GraphEndpoint, GraphListValue, GraphSourceDocument, GraphValue, NodeId,
+    VariableId, descriptor, validate_core,
 };
 use proptest::prelude::*;
 
@@ -91,6 +91,26 @@ fn graph_level_setting_errors_have_no_fake_element() {
         .unwrap();
     assert_eq!(diagnostic.severity, DiagnosticSeverity::Error);
     assert_eq!(diagnostic.element, None);
+}
+
+#[test]
+fn negative_note_size_is_rejected() {
+    let mut graph = fixture_graph();
+    graph.notes[0].size = [-1.0, 10.0];
+    assert!(has_code(&validate_core(&graph), "graph.invalid_geometry"));
+}
+
+#[test]
+fn dangling_references_inside_list_values_are_rejected() {
+    let mut graph = fixture_graph();
+    graph.nodes[0].properties.insert(
+        "acacia.test.targets".parse().unwrap(),
+        GraphValue::List(GraphListValue {
+            element_type: descriptor("acacia.graph.node").unwrap(),
+            values: vec![GraphValue::Node(NodeId::new())],
+        }),
+    );
+    assert!(has_code(&validate_core(&graph), "graph.missing_node_reference"));
 }
 
 proptest! {

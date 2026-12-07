@@ -455,3 +455,87 @@ fn removing_connected_port_cascades_its_edge() {
     assert!(commit.changes().removed.contains(&GraphElementId::Port(port)));
     assert!(commit.changes().removed.contains(&GraphElementId::Edge(edge)));
 }
+
+#[test]
+fn deleting_single_port_keeps_sibling_ports_on_node() {
+    let graph = graph();
+    let node = graph.nodes[0].id;
+    let removed = graph.nodes[0].ports[0].id;
+    let kept = graph.nodes[0].ports[1].id;
+    let mut transaction = GraphTransaction::begin(&graph, 0, "delete port", CoalesceKey::none()).unwrap();
+    transaction
+        .apply(GraphCommand::DeleteElements {
+            elements: vec![GraphElementId::Port(removed)],
+        })
+        .unwrap();
+    let commit = transaction.commit().unwrap();
+    assert!(commit.after().port(removed).is_none());
+    assert!(commit.after().port(kept).is_some());
+    assert_eq!(commit.after().node(node).unwrap().ports.len(), 1);
+}
+
+#[test]
+fn change_hints_distinguish_port_edge_variable_and_note_updates() {
+    let graph = graph();
+    let node = graph.nodes[0].id;
+    let original_port = graph.nodes[0].ports[1].clone();
+    let mut replaced_port = original_port.clone();
+    replaced_port.capacity = PortCapacity::Single;
+
+    let original_edge = graph.edges[0].clone();
+    let mut replaced_edge = original_edge.clone();
+    replaced_edge.order = Some(9);
+
+    let variable_id = graph.variables[0].id;
+    let note = graph.notes[0].clone();
+
+    let mut transaction = GraphTransaction::begin(&graph, 0, "update elements", CoalesceKey::none()).unwrap();
+    transaction
+        .apply_all([
+            GraphCommand::RemovePort {
+                node,
+                port: original_port.id,
+            },
+            GraphCommand::CreatePort {
+                node,
+                port: replaced_port,
+            },
+            GraphCommand::Disconnect { edge: original_edge.id },
+            GraphCommand::Connect { edge: replaced_edge },
+            GraphCommand::SetVariableDefault {
+                variable: variable_id,
+                value: Some(GraphValue::F64(42.0)),
+            },
+            GraphCommand::EditNote {
+                note: note.id,
+                title: Some("Updated Title".to_string()),
+                text: note.text.clone(),
+            },
+        ])
+        .unwrap();
+    let commit = transaction.commit().unwrap();
+    let hint_of = |target: GraphElementId| {
+        commit
+            .changes()
+            .updated
+            .iter()
+            .find(|change| change.element == target)
+            .map(|change| change.hints)
+    };
+    assert_eq!(
+        hint_of(GraphElementId::Port(original_port.id)),
+        Some(GraphChangeHints::TOPOLOGY | GraphChangeHints::SCHEMA)
+    );
+    assert_eq!(
+        hint_of(GraphElementId::Edge(original_edge.id)),
+        Some(GraphChangeHints::TOPOLOGY)
+    );
+    assert_eq!(
+        hint_of(GraphElementId::Variable(variable_id)),
+        Some(GraphChangeHints::VALUE)
+    );
+    assert_eq!(
+        hint_of(GraphElementId::Note(note.id)),
+        Some(GraphChangeHints::VALUE | GraphChangeHints::PRESENTATION)
+    );
+}

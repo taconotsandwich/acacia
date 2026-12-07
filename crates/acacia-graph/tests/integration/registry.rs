@@ -90,10 +90,28 @@ fn schema_registry_rejects_two_providers_for_one_domain() {
     let mut registry = GraphSchemaRegistry::new();
     registry.register(Arc::new(Schema)).unwrap();
     assert_eq!(registry.len(), 1);
+    let registered = registry.get(&descriptor("acacia.test").unwrap().key);
+    assert!(registered.is_some());
+    assert!(registered.unwrap().property_choices("missing", None, &[]).is_err());
+    assert!(registry.get(&descriptor("acacia.other").unwrap().key).is_none());
     assert!(matches!(
         registry.register(Arc::new(Schema)),
         Err(GraphRegistryError::SchemaConflict(_))
     ));
+}
+
+#[test]
+fn node_kind_allows_parent_matches_semantic_parents() {
+    let mut kind = node_descriptor("Child");
+    let parent = descriptor("acacia.test.node.parent").unwrap();
+    let other = descriptor("acacia.test.node.other").unwrap();
+    assert!(kind.allows_parent(None));
+    assert!(!kind.allows_parent(Some(&parent)));
+
+    kind.semantic_parents.push(parent.clone());
+    assert!(!kind.allows_parent(None));
+    assert!(kind.allows_parent(Some(&parent)));
+    assert!(!kind.allows_parent(Some(&other)));
 }
 
 #[test]
