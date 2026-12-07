@@ -17,5 +17,6 @@
   <ItemGroup>
     <ProjectReference Include="../Acacia.Weaver.csproj" />
     <ProjectReference Include="../TestFixtures/TestFixtures.csproj" />
+    <ProjectReference Include="../../Engine/Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
   </ItemGroup>
 </Project>
