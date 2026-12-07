@@ -97,7 +97,7 @@ fn launch_plan_uses_resolved_editor_and_log_dir() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
     let editor = temp.path().join("target/release/acacia-editor-app");
-    let project = temp.path().join("project");
+    let project = temp.path().join("my_project-name");
     fs::create_dir_all(&project).unwrap();
 
     let plan = launch_plan_with_editor(&store, project.clone(), editor.clone()).unwrap();
@@ -105,6 +105,16 @@ fn launch_plan_uses_resolved_editor_and_log_dir() {
     assert_eq!(plan.executable, editor);
     assert_eq!(plan.project_path, project);
     assert_eq!(plan.log_path.parent(), Some(store.logs_dir().as_path()));
+    assert!(
+        plan.log_path
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .contains("my_project-name"),
+        "{}",
+        plan.log_path.display()
+    );
 }
 
 #[test]

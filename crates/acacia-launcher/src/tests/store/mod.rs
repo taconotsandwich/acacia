@@ -109,6 +109,7 @@ fn a_file_that_cannot_be_read_is_set_aside_and_its_defaults_are_used() {
         .strip_prefix("launcher.toml.unreadable-")
         .unwrap_or_else(|| panic!("{name}"));
     assert_eq!(stamp.len(), "yyyymmdd-hhmmss".len(), "{name}");
+    assert!(!stamp.starts_with("1970"), "{name}");
     assert_eq!(set_aside.moved_to.parent(), store.state_path().parent());
     assert_eq!(fs::read_to_string(&set_aside.moved_to).unwrap(), TORN);
     // The defaults were saved, so the next launcher reads them.
@@ -162,6 +163,14 @@ fn the_graphics_backend_choice_persists_in_the_settings_and_defaults_to_native()
     assert_eq!(
         store.load_config().unwrap().config.graphics_backend,
         GraphicsBackendPreference::Native
+    );
+    assert_eq!(
+        crate::config::graphics_backend_label(GraphicsBackendPreference::Native),
+        if cfg!(target_os = "macos") { "Metal" } else { "Vulkan" }
+    );
+    assert_eq!(
+        crate::config::graphics_backend_label(GraphicsBackendPreference::Wgpu),
+        "wgpu"
     );
 
     // Settings written before the choice existed still load.
