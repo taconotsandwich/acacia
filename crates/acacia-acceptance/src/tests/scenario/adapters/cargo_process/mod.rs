@@ -599,6 +599,7 @@ fn local_build_environment_is_retained_without_leaking_ambient_cargo_configurati
         ("CFLAGS", OsStr::new("-O2")),
         ("CXXFLAGS", OsStr::new("-O2")),
         ("LDFLAGS", OsStr::new("-Wl,--as-needed")),
+        ("MAKEFLAGS", OsStr::new("-j8 --jobserver-auth=fifo:/ambient/jobserver")),
         ("CARGO_HOME", OsStr::new("/ambient/cargo-home")),
         ("CARGO_TARGET_DIR", OsStr::new("/ambient/cargo-target")),
         ("CARGO_NET_OFFLINE", OsStr::new("false")),
@@ -640,11 +641,18 @@ fn local_build_environment_is_retained_without_leaking_ambient_cargo_configurati
 
     let command = adapter.prepare(CargoProcessAction::Build).unwrap();
     assert_eq!(command_env(&command, "PKG_CONFIG"), Some(custom_pkg_config.as_os_str()));
-    for (name, expected) in &retained_vars[2..22] {
+    let local_native = [
+        "LD_LIBRARY_PATH",
+        "C_INCLUDE_PATH",
+        "LIBCLANG_PATH",
+        "BINDGEN_EXTRA_CLANG_ARGS",
+    ];
+    for (name, value) in &retained_vars[2..23] {
+        let passes = name.starts_with("PKG_CONFIG_") || local_native.contains(name);
         assert_eq!(
             command_env(&command, name),
-            Some(*expected),
-            "expected native build variable {name} to pass through"
+            passes.then_some(*value),
+            "native build variable {name}: only pkg-config and the local environment's own pass"
         );
     }
     assert_eq!(

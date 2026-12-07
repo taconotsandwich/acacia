@@ -1,28 +1,13 @@
 use std::{ffi::OsString, process::Command};
 
-const NATIVE_BUILD_ENVIRONMENT: [&str; 22] = [
+/// The native build variables the repo's local environment exports. Every other
+/// compiler, linker or make variable stays out, as the ambient Cargo
+/// configuration does.
+const NATIVE_BUILD_ENVIRONMENT: [&str; 4] = [
     "LD_LIBRARY_PATH",
-    "LIBRARY_PATH",
     "C_INCLUDE_PATH",
-    "CPLUS_INCLUDE_PATH",
     "LIBCLANG_PATH",
-    "CLANG_RESOURCE_DIR",
     "BINDGEN_EXTRA_CLANG_ARGS",
-    "CMAKE_PREFIX_PATH",
-    "CMAKE_BUILD_PARALLEL_LEVEL",
-    "CMAKE_GENERATOR",
-    "MAKEFLAGS",
-    "LLVM_ROOT",
-    "LLVM_CONFIG",
-    "CC",
-    "CXX",
-    "AR",
-    "LD",
-    "CFLAGS",
-    "CXXFLAGS",
-    "LDFLAGS",
-    "BISON_PKGDATADIR",
-    "M4",
 ];
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
