@@ -302,3 +302,7 @@ pub(super) fn parse_tile_group_for_test(bytes: &[u8]) -> ParseResult<()> {
     };
     parse_tile_group(bytes, 0, 0, &info).map(|_| ())
 }
+
+#[cfg(test)]
+#[path = "../tests/av1/tiles.rs"]
+mod tests;

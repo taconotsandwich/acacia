@@ -425,3 +425,7 @@ pub(super) fn parse_loop_restoration_for_test(
     let parsed = parse_loop_restoration(&mut BitReader::new(bytes), sequence, all_lossless, allow_intrabc)?;
     Ok((parsed.frame_restoration_type, parsed.loop_restoration_size))
 }
+
+#[cfg(test)]
+#[path = "../tests/av1/params.rs"]
+mod tests;

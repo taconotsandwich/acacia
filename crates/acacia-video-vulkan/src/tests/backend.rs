@@ -419,3 +419,21 @@ fn assert_plane_rows_equal(
         );
     }
 }
+
+#[test]
+fn supported_hardware_opens_vulkan_session_and_decodes_frame() {
+    let Some(device) = gpu_or_skip() else {
+        return;
+    };
+    if physical_device_support(device).is_none() {
+        return;
+    }
+    let backend = Arc::new(VulkanBackend::new(device));
+    let mut decoder = backend
+        .open(MemorySource::new(HARDWARE_WEBM), DecodeOptions::default())
+        .expect("supported hardware device opens hardware fixture");
+    assert!(
+        decoder.next_frame().expect("first hardware frame decodes").is_some(),
+        "hardware fixture yields at least one frame"
+    );
+}

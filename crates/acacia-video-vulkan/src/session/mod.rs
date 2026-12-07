@@ -548,3 +548,7 @@ fn align_up_u64(value: u64, alignment: u64) -> Result<u64, SessionError> {
             .ok_or_else(|| SessionError::InvalidSubmission("aligned bitstream size overflows u64".to_owned()))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/session/extent.rs"]
+mod extent_tests;

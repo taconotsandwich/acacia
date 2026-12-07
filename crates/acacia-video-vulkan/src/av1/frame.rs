@@ -471,3 +471,7 @@ fn consume_buffer_removal_times(
     }
     Ok(true)
 }
+
+#[cfg(test)]
+#[path = "../tests/av1/frame.rs"]
+mod tests;

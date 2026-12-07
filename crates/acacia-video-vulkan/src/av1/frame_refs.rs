@@ -309,3 +309,7 @@ fn mark_used(used: &mut [bool; 8], slot: u8) {
         used[usize::from(slot)] = true;
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/av1/frame_refs.rs"]
+mod tests;
