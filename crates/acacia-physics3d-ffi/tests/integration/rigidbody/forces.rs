@@ -399,3 +399,50 @@ fn get_velocity_no_world_returns_internal_error() {
     let status = written(ZERO, |out| acacia_rigidbody3d_get_velocity(FfiEntity(1), out));
     assert_eq!(status, Err(StatusCode::InternalError));
 }
+
+#[test]
+fn deferred_add_force_and_torque_skip_dead_entities_on_flush() {
+    let mut world = setup_world();
+    world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
+    enter_world(&mut world, |scope| {
+        exit_deferred();
+        clear_commands();
+
+        let alive = acacia_entity_create();
+        let dead = acacia_entity_create();
+        acacia_scripting_core::ffi::entity::acacia_entity_destroy(dead);
+
+        let vec = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
+        enter_deferred();
+        assert_eq!(acacia_rigidbody3d_add_force(dead, Some(&vec)), StatusCode::Ok);
+        assert_eq!(acacia_rigidbody3d_add_force(alive, Some(&vec)), StatusCode::Ok);
+        assert_eq!(acacia_rigidbody3d_add_torque(dead, Some(&vec)), StatusCode::Ok);
+        assert_eq!(acacia_rigidbody3d_add_torque(alive, Some(&vec)), StatusCode::Ok);
+        exit_deferred();
+
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.get_resource::<acacia_physics3d::ForceBuffer3D>().unwrap().len(),
+                0
+            );
+        });
+
+        scope.with_mut(flush_core_commands);
+        scope.with_mut(|world| {
+            let entries = world
+                .get_resource_mut::<acacia_physics3d::ForceBuffer3D>()
+                .unwrap()
+                .drain();
+            assert_eq!(entries.len(), 2);
+            assert!(matches!(
+                entries[0],
+                acacia_physics3d::ForceEntry3D::Force { entity, .. } if entity == acacia_core::Entity::from(alive)
+            ));
+            assert!(matches!(
+                entries[1],
+                acacia_physics3d::ForceEntry3D::Torque { entity, .. } if entity == acacia_core::Entity::from(alive)
+            ));
+        });
+    })
+    .expect("no world is bound");
+}

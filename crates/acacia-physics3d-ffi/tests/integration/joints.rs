@@ -163,3 +163,91 @@ fn deferred_new_joint_set_assigns_owning_body_a_after_flush() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn joint_set_preserves_motor_damping_and_spring_vs_fixed_variants() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let rev_entity = acacia_entity_create();
+        let rev = FfiJoint {
+            joint_type: FfiJointType3D::REVOLUTE,
+            has_motor: 1,
+            stiffness: 12.0,
+            damping: 4.5,
+            ..sample_joint(0.0)
+        };
+        assert_eq!(acacia_joint_set(rev_entity, Some(&rev)), StatusCode::Ok);
+
+        let prism_entity = acacia_entity_create();
+        let prism = FfiJoint {
+            joint_type: FfiJointType3D::PRISMATIC,
+            has_motor: 1,
+            stiffness: 8.0,
+            damping: 3.5,
+            ..sample_joint(0.0)
+        };
+        assert_eq!(acacia_joint_set(prism_entity, Some(&prism)), StatusCode::Ok);
+
+        let spring_entity = acacia_entity_create();
+        let spring = FfiJoint {
+            joint_type: FfiJointType3D::SPRING,
+            min_limit: 2.0,
+            stiffness: 50.0,
+            damping: 1.5,
+            ..sample_joint(0.0)
+        };
+        assert_eq!(acacia_joint_set(spring_entity, Some(&spring)), StatusCode::Ok);
+
+        let fixed_entity = acacia_entity_create();
+        let fixed = FfiJoint {
+            joint_type: FfiJointType3D::FIXED,
+            ..sample_joint(0.0)
+        };
+        assert_eq!(acacia_joint_set(fixed_entity, Some(&fixed)), StatusCode::Ok);
+
+        scope.with_mut(|world| {
+            let rev_joint = world
+                .get_component::<acacia_physics3d::Joint3D>(acacia_core::Entity::from(rev_entity))
+                .expect("revolute joint");
+            match rev_joint.joint_type {
+                acacia_physics3d::JointType3D::Revolute { motor: Some(m), .. } => {
+                    assert_eq!(m.damping, 4.5);
+                }
+                ref other => panic!("expected revolute motor, got {other:?}"),
+            }
+
+            let prism_joint = world
+                .get_component::<acacia_physics3d::Joint3D>(acacia_core::Entity::from(prism_entity))
+                .expect("prismatic joint");
+            match prism_joint.joint_type {
+                acacia_physics3d::JointType3D::Prismatic { motor: Some(m), .. } => {
+                    assert_eq!(m.damping, 3.5);
+                }
+                ref other => panic!("expected prismatic motor, got {other:?}"),
+            }
+
+            let spring_joint = world
+                .get_component::<acacia_physics3d::Joint3D>(acacia_core::Entity::from(spring_entity))
+                .expect("spring joint");
+            match spring_joint.joint_type {
+                acacia_physics3d::JointType3D::Spring {
+                    rest_length,
+                    stiffness,
+                    damping,
+                } => {
+                    assert_eq!(rest_length, 2.0);
+                    assert_eq!(stiffness, 50.0);
+                    assert_eq!(damping, 1.5);
+                }
+                ref other => panic!("expected spring joint, got {other:?}"),
+            }
+
+            let fixed_joint = world
+                .get_component::<acacia_physics3d::Joint3D>(acacia_core::Entity::from(fixed_entity))
+                .expect("fixed joint");
+            assert!(matches!(fixed_joint.joint_type, acacia_physics3d::JointType3D::Fixed));
+        });
+    })
+    .expect("no world is bound");
+}
