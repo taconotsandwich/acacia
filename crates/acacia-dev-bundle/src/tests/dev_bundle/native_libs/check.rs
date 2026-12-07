@@ -201,3 +201,77 @@ fn linux_os_libraries_include_zlib_and_udev_for_bundled_tools_and_codecs() {
     }
     assert!(!LINUX_OS_LIBRARIES.contains(&"libavcodec.so.63"));
 }
+
+fn minimal_elf64_with_needed(needed: &str) -> Vec<u8> {
+    let strtab = [b"\0".as_slice(), needed.as_bytes(), b"\0".as_slice()].concat();
+    let dyn_off = 64_usize + 56 * 2;
+    let dyn_len = 16 * 4;
+    let strtab_off = dyn_off + dyn_len;
+    let total_len = strtab_off + strtab.len();
+    let mut buf = vec![0_u8; total_len];
+
+    buf[0..4].copy_from_slice(b"\x7fELF");
+    buf[4] = 2;
+    buf[5] = 1;
+    buf[6] = 1;
+    buf[16..18].copy_from_slice(&3_u16.to_le_bytes());
+    buf[18..20].copy_from_slice(&62_u16.to_le_bytes());
+    buf[20..24].copy_from_slice(&1_u32.to_le_bytes());
+    buf[32..40].copy_from_slice(&(64_u64).to_le_bytes());
+    buf[52..54].copy_from_slice(&64_u16.to_le_bytes());
+    buf[54..56].copy_from_slice(&56_u16.to_le_bytes());
+    buf[56..58].copy_from_slice(&2_u16.to_le_bytes());
+
+    let mut write_phdr = |off: usize, p_type: u32, p_flags: u32, offset: usize, size: usize, align: u64| {
+        buf[off..off + 4].copy_from_slice(&p_type.to_le_bytes());
+        buf[off + 4..off + 8].copy_from_slice(&p_flags.to_le_bytes());
+        buf[off + 8..off + 16].copy_from_slice(&(offset as u64).to_le_bytes());
+        buf[off + 16..off + 24].copy_from_slice(&(offset as u64).to_le_bytes());
+        buf[off + 24..off + 32].copy_from_slice(&(offset as u64).to_le_bytes());
+        buf[off + 32..off + 40].copy_from_slice(&(size as u64).to_le_bytes());
+        buf[off + 40..off + 48].copy_from_slice(&(size as u64).to_le_bytes());
+        buf[off + 48..off + 56].copy_from_slice(&align.to_le_bytes());
+    };
+    write_phdr(64, 1, 5, 0, total_len, 0x1000);
+    write_phdr(64 + 56, 2, 6, dyn_off, dyn_len, 8);
+
+    let entries = [
+        (5_i64, strtab_off as u64),
+        (10_i64, strtab.len() as u64),
+        (1_i64, 1_u64),
+        (0_i64, 0_u64),
+    ];
+    for (idx, (tag, val)) in entries.into_iter().enumerate() {
+        let off = dyn_off + idx * 16;
+        buf[off..off + 8].copy_from_slice(&tag.to_le_bytes());
+        buf[off + 8..off + 16].copy_from_slice(&val.to_le_bytes());
+    }
+    buf[strtab_off..].copy_from_slice(&strtab);
+    buf
+}
+
+#[test]
+fn elf_tool_with_unbundled_dependency_is_reported() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = Bundle::prefix(temp.path().join("tree"));
+    write(
+        &bundle.tool(Tool::Cli),
+        &minimal_elf64_with_needed("libunbundled_test.so.1"),
+    );
+
+    let found = problems(&bundle);
+
+    assert!(
+        found.iter().any(|line| line.contains("libunbundled_test.so.1")),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn empty_native_libs_directory_requires_no_license_archives() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = app(temp.path());
+    fs::create_dir_all(bundle.native_libs_dir()).unwrap();
+
+    assert_eq!(problems(&bundle), Vec::<String>::new());
+}

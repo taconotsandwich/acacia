@@ -154,3 +154,174 @@ fn shell_window_models_format_profile_blocks_and_debugger_reports() {
     assert_eq!(dbg_model.source_rows.len(), 1);
     let _ = ZoneDebugQueryRequest::default();
 }
+
+#[test]
+fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
+    use std::cell::{Cell, RefCell};
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::rc::Rc;
+
+    use acacia_editor_rs::native::{HostRequest, PresentationOperation};
+    use acacia_editor_rs::ui::{
+        UiActionBatch, UiActionCursor, UiActionEvent, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
+        UiDirectResult, UiDocumentInstanceId, UiElementId, UiMessage, UiMessageRootKind, UiMessageWriter,
+        UiOptionActionReadError, UiPresentationCommandData, UiPropertyId, UiPropertyValueData,
+    };
+    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
+
+    fn empty_actions(cursor: u64) -> Vec<u8> {
+        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+        let events = writer.push_list::<UiActionEvent>(&[]).unwrap();
+        writer
+            .finish(&UiActionBatch {
+                first_cursor: UiActionCursor::new(cursor),
+                next_cursor: UiActionCursor::new(cursor),
+                error: UiOptionActionReadError::none(),
+                events,
+            })
+            .unwrap()
+    }
+
+    fn execute(
+        message: &[u8],
+        elements: &mut Vec<String>,
+        texts: &mut BTreeMap<String, String>,
+        refused: &Option<String>,
+    ) -> Result<Vec<u8>, String> {
+        let parsed = UiMessage::parse(message).unwrap();
+        let commands = parsed.presentation_commands().unwrap();
+        let id = commands[0].command().unwrap();
+        let value = match commands[0].data().unwrap() {
+            UiPresentationCommandData::TryGetDocumentInstance(_) => {
+                UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(UiDocumentInstanceId::new(1)))
+            }
+            UiPresentationCommandData::TryFindElement(find) => {
+                let authored = parsed.string(find.authored_id).unwrap().to_owned();
+                let index = match elements.iter().position(|known| *known == authored) {
+                    Some(index) => index,
+                    None => {
+                        elements.push(authored);
+                        elements.len() - 1
+                    }
+                };
+                let slot = u64::try_from(index).unwrap() + 1;
+                UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
+            }
+            UiPresentationCommandData::TrySet(set) if set.property == UiPropertyId::TEXT => {
+                if let Ok(UiPropertyValueData::String(text)) = set.value.data() {
+                    let index = usize::try_from(set.element.slot).unwrap() - 1;
+                    if refused.as_ref() == Some(&elements[index]) {
+                        return Err(format!("Refused '{}'", elements[index]));
+                    }
+                    let text = parsed.string(text).unwrap().to_owned();
+                    texts.insert(elements[index].clone(), text);
+                }
+                UiCommandResultValue::none()
+            }
+            _ => UiCommandResultValue::none(),
+        };
+        let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
+        let results = writer.push_list(&[UiCommandResult::served(id, value)]).unwrap();
+        Ok(writer.finish(&UiDirectResult { results }).unwrap())
+    }
+
+    let project = tempfile::tempdir().unwrap();
+    let profile_path = project.path().join("assets/zones/shell_test.acaciadata");
+    std::fs::create_dir_all(profile_path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &profile_path,
+        "type = \"acacia.zone.zoneprofile\"\n\n[[overrides]]\ntype_name = \"Unknown.Block\"\nfields = []\n",
+    )
+    .unwrap();
+
+    let elements = Rc::new(RefCell::new(Vec::<String>::new()));
+    let texts = Rc::new(RefCell::new(BTreeMap::<String, String>::new()));
+    let refused = Rc::new(RefCell::new(None::<String>));
+    let tokens = Cell::new(1_u64 << 62);
+    let elements_ref = Rc::clone(&elements);
+    let texts_ref = Rc::clone(&texts);
+    let refused_ref = Rc::clone(&refused);
+
+    let host = Box::new(move |request| match request {
+        HostRequest::Editor { api, .. } => Err(format!("No route '{api}'")),
+        HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
+        HostRequest::Presentation {
+            operation: PresentationOperation::ReadActions { cursor },
+            ..
+        } => Ok(json!(empty_actions(cursor).as_slice())),
+        HostRequest::Presentation {
+            operation: PresentationOperation::Execute { message },
+            ..
+        } => execute(
+            &message,
+            &mut elements_ref.borrow_mut(),
+            &mut texts_ref.borrow_mut(),
+            &refused_ref.borrow(),
+        )
+        .map(|result| json!(result)),
+        HostRequest::PluginFunction { .. } => Err("No plugin function".into()),
+    });
+
+    let session = LinkedEditorSession::default();
+    let plugins = BTreeSet::from(["acacia_zone_editor".to_owned()]);
+    let failures = session
+        .initialize(&plugins, Some(project.path()), &serde_json::Value::Null, host)
+        .unwrap();
+    assert_eq!(failures, json!([]));
+
+    let debugger = <ZoneQueryDebuggerWindow as DeclaredEditorWindow>::ID;
+    let profile = <ZoneProfileWindow as DeclaredEditorWindow>::ID;
+    session.call("windowOpen", &json!(debugger)).unwrap();
+    session.call("windowOpen", &json!(profile)).unwrap();
+    session.call("windowVisibility", &json!([debugger, profile])).unwrap();
+    session
+        .call("windowPresent", &json!({ debugger: 1, profile: 1 }))
+        .unwrap();
+    session.call("windowUpdate", &json!(0.0)).unwrap();
+    session.call("windowUpdate", &json!(200.0)).unwrap();
+    assert!(
+        texts
+            .borrow()
+            .get("zone-debugger-summary")
+            .is_some_and(|summary| summary.contains("Not playing")),
+        "debugger refresh updates zone-debugger-summary"
+    );
+
+    session
+        .call(
+            "windowAssetOpened",
+            &json!({
+                "id": profile,
+                "asset": "11111111-1111-1111-1111-111111111111",
+                "path": "assets/zones/shell_test.acaciadata"
+            }),
+        )
+        .unwrap();
+    assert!(
+        texts
+            .borrow()
+            .get("zone-profile-summary")
+            .is_some_and(|summary| summary.contains("shell_test.acaciadata")),
+        "profile paint updates zone-profile-summary"
+    );
+
+    *refused.borrow_mut() = Some("zone-debugger-summary".to_owned());
+    session.call("windowUpdate", &json!(400.0)).unwrap();
+    let snapshot = session.call("windowSnapshot", &serde_json::Value::Null).unwrap();
+    let snapshot_failures = snapshot["failures"].as_array().cloned().unwrap_or_default();
+    assert!(
+        !snapshot_failures.is_empty(),
+        "debugger refresh propagates presentation error"
+    );
+
+    *refused.borrow_mut() = Some("zone-profile-summary".to_owned());
+    let paint_err = session.call(
+        "windowAssetOpened",
+        &json!({
+            "id": profile,
+            "asset": "11111111-1111-1111-1111-111111111111",
+            "path": "assets/zones/shell_test.acaciadata"
+        }),
+    );
+    assert!(paint_err.is_err(), "profile paint propagates presentation error");
+}

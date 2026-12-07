@@ -22,3 +22,24 @@ fn an_update_with_no_clip_says_how_to_open_one() {
     assert_eq!(editor.bound("audition-clip").as_deref(), Some(NO_CLIP));
     assert_eq!(editor.bound("audition-quality-shown").as_deref(), Some("Balanced"));
 }
+
+#[test]
+fn bindings_show_writes_bindings_and_rejects_retired_gui() {
+    use crate::editor::with_panel_gui;
+    use crate::media::controls::Bindings;
+
+    let editor = Editor::new(|route, _| Err(format!("No route '{route}'"))).with_panel_window();
+    let retired = editor.inside(|| {
+        with_panel_gui(|gui| {
+            Bindings::default()
+                .show(gui, [("audition-clip", "clip.wav".to_owned())])
+                .unwrap();
+            gui.clone()
+        })
+    });
+    assert_eq!(editor.bound("audition-clip").as_deref(), Some("clip.wav"));
+
+    editor.call("windowRetire", json!("tests.audio-editor.panel"));
+    let result = Bindings::default().show(&retired, [("audition-clip", "next.wav".to_owned())]);
+    assert!(result.is_err(), "Bindings::show propagates retired GUI error");
+}

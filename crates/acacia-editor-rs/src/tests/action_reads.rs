@@ -71,14 +71,14 @@ impl ComponentEditor for ReadingInspector {
 }
 
 /// The retained stream a reader reads, answering as `EngineEventQueue::read_ui_actions` does.
-struct Stream {
+pub(super) struct Stream {
     oldest: u64,
     next: u64,
     actions: Vec<(u64, &'static str)>,
 }
 
 impl Stream {
-    fn holding(oldest: u64, next: u64, actions: &[(u64, &'static str)]) -> Self {
+    pub(super) fn holding(oldest: u64, next: u64, actions: &[(u64, &'static str)]) -> Self {
         Self {
             oldest,
             next,
@@ -86,7 +86,7 @@ impl Stream {
         }
     }
 
-    fn read(&self, cursor: u64) -> Vec<u8> {
+    pub(super) fn read(&self, cursor: u64) -> Vec<u8> {
         if cursor > self.next {
             return self.refused(cursor, UiActionReadErrorData::InvalidCursor);
         }
@@ -127,7 +127,7 @@ impl Stream {
     }
 }
 
-fn click(writer: &mut UiMessageWriter, sequence: u64, id: &str) -> UiActionEvent {
+pub(super) fn click(writer: &mut UiMessageWriter, sequence: u64, id: &str) -> UiActionEvent {
     let facts = UiPointerFacts {
         pointer: UiPointerId::new(1),
         pointer_type: UiPointerType::Mouse,

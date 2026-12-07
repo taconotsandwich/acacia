@@ -169,3 +169,163 @@ fn a_bus_still_named_elsewhere_in_the_mixer_is_not_removed() {
             .contains("declares no bus")
     );
 }
+
+mod window_tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::sync::{Arc, Mutex, mpsc};
+
+    use acacia_audio::{AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioLiveEdit, AudioOutputFormat};
+    use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
+    use acacia_audio_session_editor::document::{DocumentSession, MIXER_SETTINGS_PATH};
+    use acacia_audio_session_editor::live::LiveObservation;
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_rs::json;
+
+    use super::MIXER;
+    use crate::editor::{Action, Assets, Editor, act_on, panel, with_panel_gui};
+    use crate::mixer::console::MixSource;
+    use crate::mixer::output::OutputHost;
+    use crate::mixer::{console_panel, output_panel};
+
+    struct StubMix;
+
+    impl MixSource for StubMix {
+        fn update(&self) {}
+        fn observation(&self) -> Option<Arc<LiveObservation>> {
+            None
+        }
+        fn send(&self, _edit: AudioLiveEdit) -> Result<(), String> {
+            Ok(())
+        }
+        fn refusal(&self) -> Option<String> {
+            None
+        }
+    }
+
+    struct ExitSignal(Option<mpsc::Sender<()>>);
+
+    impl Drop for ExitSignal {
+        fn drop(&mut self) {
+            if let Some(sender) = self.0.take() {
+                let _ = sender.send(());
+            }
+        }
+    }
+
+    thread_local! {
+        // OutputBench's worker sends its answer and then exits, so dropping
+        // this guard fires only after the answer is readable in update().
+        static WORKER_EXIT: RefCell<Option<ExitSignal>> = const { RefCell::new(None) };
+    }
+
+    struct SignaledHost {
+        ran: Mutex<mpsc::Sender<()>>,
+    }
+
+    impl OutputHost for SignaledHost {
+        fn devices(&self) -> Result<Vec<AudioDeviceInfo>, String> {
+            let sender = self.ran.lock().unwrap().clone();
+            WORKER_EXIT.with_borrow_mut(|slot| *slot = Some(ExitSignal(Some(sender))));
+            Ok(vec![AudioDeviceInfo {
+                id: "coreaudio:speakers".into(),
+                backend: AudioBackend::CoreAudio,
+                name: "Speakers".into(),
+                kind: AudioDeviceKind::Output,
+                is_default: true,
+                channels: Some(2),
+                sample_rate: Some(48_000),
+            }])
+        }
+
+        fn open(&self, _config: &acacia_audio::AudioConfig) -> Result<AudioOutputFormat, String> {
+            Err("unused".into())
+        }
+    }
+
+    #[test]
+    fn mixer_window_on_update_presents_document_status() {
+        let editor = Editor::new(|route, _| match route {
+            api::SETTINGS_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
+            api::ASSETS_EDITOR_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
+            api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+            _ => Err(format!("No route '{route}'")),
+        })
+        .with_file(MIXER_SETTINGS_PATH, MIXER)
+        .with_presenting();
+
+        let window = "acacia-audio.mixer";
+        editor.call("windowOpen", json!(window));
+        editor.call("windowVisibility", json!([window]));
+        editor.call("windowPresent", json!({ window: 1 }));
+        assert_eq!(editor.shown("audio-doc-status"), None);
+        editor.call("windowUpdate", json!(0.0));
+        editor.call("windowUpdate", json!(200.0));
+        assert_eq!(editor.shown("audio-doc-status").as_deref(), Some("Saved"));
+    }
+
+    #[test]
+    fn console_panel_update_writes_meters_and_propagates_refusal() {
+        let editor = Editor::over(&Assets::default())
+            .with_file(MIXER_SETTINGS_PATH, MIXER)
+            .with_panel_window();
+        editor.inside(|| {
+            console_panel::set_mix_source(Rc::new(StubMix) as Rc<dyn MixSource>);
+            let _ = console_panel::out_of_view();
+            with_panel_gui(console_panel::update).unwrap();
+        });
+        assert!(
+            editor.shown("mixer-console-meters").is_some(),
+            "console_panel::update writes mixer-console-meters"
+        );
+
+        editor.refuse_text(Some("mixer-console-meters"));
+        let result = editor.inside(|| {
+            console_panel::out_of_view().unwrap();
+            with_panel_gui(console_panel::update)
+        });
+        assert!(result.is_err(), "console_panel::update propagates set_text error");
+    }
+
+    #[test]
+    fn output_panel_update_collects_devices_and_propagates_refusal() {
+        let (ran_tx, ran_rx) = mpsc::channel();
+        let editor = Editor::over(&Assets::default())
+            .with_file(MIXER_SETTINGS_PATH, MIXER)
+            .with_panel_window();
+        let mut out_panel = editor.inside(|| {
+            output_panel::set_output_host(Arc::new(SignaledHost {
+                ran: Mutex::new(ran_tx),
+            }));
+            let mut document =
+                DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE).unwrap();
+            let mut out = panel(MIXER_DATA_TYPE, "acacia-audio.mixer.output");
+            crate::editor::with_host(&mut document, |host| out.present(host)).unwrap();
+            (document, out)
+        });
+
+        ran_rx.recv().unwrap();
+        editor.inside(|| {
+            with_panel_gui(output_panel::update).unwrap();
+        });
+        assert!(
+            editor
+                .shown("mixer-output-devices")
+                .is_some_and(|text| text.contains("Speakers")),
+            "output_panel::update writes devices once worker finishes"
+        );
+
+        editor.inside(move || {
+            act_on(
+                &mut *out_panel.1,
+                &mut out_panel.0,
+                &[Action::clicked("mixer-output-refresh")],
+            )
+            .unwrap();
+        });
+        ran_rx.recv().unwrap();
+        editor.refuse_text(Some("mixer-output-devices"));
+        let refusal = editor.inside(|| with_panel_gui(output_panel::update));
+        assert!(refusal.is_err(), "output_panel::update propagates set_text error");
+    }
+}

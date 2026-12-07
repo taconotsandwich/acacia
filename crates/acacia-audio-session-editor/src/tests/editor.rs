@@ -27,7 +27,6 @@ use acacia_script_rs::editor::menu_item;
 const PLUGIN: &str = env!("CARGO_CRATE_NAME");
 const RUN: &str = "menu:Tests/Audio Editor/Run";
 const PANEL_WINDOW: &str = "tests.audio-editor.panel";
-const INSTANCE: UiDocumentInstanceId = UiDocumentInstanceId::new(1);
 
 type Task = Box<dyn FnOnce()>;
 
@@ -57,18 +56,41 @@ impl EditorWindow for PanelWindow {
 /// One action on an element of a window's document.
 type Played = (UiEventKey, &'static str);
 
+#[derive(Clone)]
+enum QueuedAction {
+    Pointer(UiEventKey, &'static str),
+    Text(&'static str, String),
+}
+
 /// The documents of the open windows as the presentation knows them: the
 /// authored id of each element found, in the order found, the text last set
-/// on each, each text written to a binding, and the element whose text it
-/// refuses to set. Until the panel window opens, the editor has no UI to
-/// present on.
-#[derive(Default)]
+/// on each, each text written to a binding, and the element or binding it
+/// refuses to write. Until presenting is enabled (e.g. via [`Editor::with_panel_window`]
+/// or [`Editor::with_presenting`]), the editor has no UI to present on.
 struct Shown {
     presenting: bool,
+    ready: bool,
+    instance: u64,
     elements: Vec<String>,
     texts: BTreeMap<String, String>,
     bindings: Vec<(UiBindingId, String)>,
     refused: Option<String>,
+    refused_binding: Option<UiBindingId>,
+}
+
+impl Default for Shown {
+    fn default() -> Self {
+        Self {
+            presenting: false,
+            ready: true,
+            instance: 1,
+            elements: Vec::new(),
+            texts: BTreeMap::new(),
+            bindings: Vec::new(),
+            refused: None,
+            refused_binding: None,
+        }
+    }
 }
 
 impl Shown {
@@ -80,20 +102,24 @@ impl Shown {
         let commands = parsed.presentation_commands().unwrap();
         let id = commands[0].command().unwrap();
         let value = match commands[0].data().unwrap() {
-            UiPresentationCommandData::TryGetDocumentInstance(_) => {
-                UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(INSTANCE))
-            }
+            UiPresentationCommandData::TryGetDocumentInstance(_) => UiCommandResultValue::new(
+                UiCommandResultValueData::DocumentInstance(UiDocumentInstanceId::new(self.instance)),
+            ),
             UiPresentationCommandData::TryFindElement(find) => {
-                let authored = parsed.string(find.authored_id).unwrap().to_owned();
-                let index = match self.elements.iter().position(|known| *known == authored) {
-                    Some(index) => index,
-                    None => {
-                        self.elements.push(authored);
-                        self.elements.len() - 1
-                    }
-                };
-                let slot = u64::try_from(index).unwrap() + 1;
-                UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
+                if !self.ready {
+                    UiCommandResultValue::none()
+                } else {
+                    let authored = parsed.string(find.authored_id).unwrap().to_owned();
+                    let index = match self.elements.iter().position(|known| *known == authored) {
+                        Some(index) => index,
+                        None => {
+                            self.elements.push(authored);
+                            self.elements.len() - 1
+                        }
+                    };
+                    let slot = u64::try_from(index).unwrap() + 1;
+                    UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
+                }
             }
             UiPresentationCommandData::TrySet(set) if set.property == UiPropertyId::TEXT => {
                 let UiPropertyValueData::String(text) = set.value.data().unwrap() else {
@@ -108,6 +134,9 @@ impl Shown {
                 UiCommandResultValue::none()
             }
             UiPresentationCommandData::TrySetBinding(set) => {
+                if self.refused_binding == Some(set.binding) {
+                    return Err("The presentation cannot write binding".into());
+                }
                 if let Ok(UiValueData::Text(text)) = set.value.data() {
                     let text = parsed.string(text).unwrap().to_owned();
                     self.bindings.push((set.binding, text));
@@ -126,7 +155,7 @@ pub(crate) struct Editor {
     linked: LinkedEditorSession,
     project: tempfile::TempDir,
     routes: Rc<RefCell<Vec<(String, Value)>>>,
-    actions: Rc<RefCell<Vec<Played>>>,
+    actions: Rc<RefCell<Vec<QueuedAction>>>,
     shown: Rc<RefCell<Shown>>,
 }
 
@@ -189,6 +218,12 @@ impl Editor {
         })
     }
 
+    /// Enable the UI presentation without opening the panel window.
+    pub(crate) fn with_presenting(self) -> Self {
+        self.shown.borrow_mut().presenting = true;
+        self
+    }
+
     /// Open the panel window on a canvas, which [`with_host`] presents on.
     pub(crate) fn with_panel_window(self) -> Self {
         self.shown.borrow_mut().presenting = true;
@@ -236,6 +271,21 @@ impl Editor {
         self.shown.borrow_mut().refused = id.map(str::to_owned);
     }
 
+    /// Refuse to write binding `name` from now on, or with `None`, refuse none.
+    pub(crate) fn refuse_binding(&self, name: Option<&str>) {
+        self.shown.borrow_mut().refused_binding = name.map(UiBindingId::from_name);
+    }
+
+    /// Control whether `TryFindElement` finds elements or reports not mounted yet.
+    pub(crate) fn set_ready(&self, ready: bool) {
+        self.shown.borrow_mut().ready = ready;
+    }
+
+    /// Advance the document instance returned by `TryGetDocumentInstance`.
+    pub(crate) fn next_document_instance(&self) {
+        self.shown.borrow_mut().instance += 1;
+    }
+
     /// The text the presentation last wrote to the binding `name`.
     pub(crate) fn bound(&self, name: &str) -> Option<String> {
         let binding = UiBindingId::from_name(name);
@@ -268,8 +318,28 @@ impl Editor {
     /// Make `actions` on the window `id` and present it, which hands them to
     /// its handlers in order.
     pub(crate) fn act(&self, id: &str, actions: &[Played]) {
-        self.actions.borrow_mut().extend_from_slice(actions);
+        self.actions.borrow_mut().extend(
+            actions
+                .iter()
+                .map(|(event, target)| QueuedAction::Pointer(*event, target)),
+        );
         self.call("windowPresent", json!({ id: 1 }));
+    }
+
+    /// Click `target` on `window` and present it.
+    pub(crate) fn click(&self, window: &str, target: &'static str) {
+        self.actions
+            .borrow_mut()
+            .push(QueuedAction::Pointer(UiEventId::Click.at(UiEventPhase::End), target));
+        self.call("windowPresent", json!({ window: 1 }));
+    }
+
+    /// Type `text` into `target` on `window` and present it.
+    pub(crate) fn type_text(&self, window: &str, target: &'static str, text: &str) {
+        self.actions
+            .borrow_mut()
+            .push(QueuedAction::Text(target, text.to_owned()));
+        self.call("windowPresent", json!({ window: 1 }));
     }
 }
 
@@ -362,11 +432,24 @@ impl Action {
 }
 
 /// The actions from `cursor` on, as the editor's action stream answers a read.
-fn read_actions(actions: &[Played], cursor: u64) -> Vec<u8> {
+fn read_actions(actions: &[QueuedAction], cursor: u64) -> Vec<u8> {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
     let events: Vec<_> = (cursor..)
         .zip(actions.iter().skip(usize::try_from(cursor).unwrap()))
-        .map(|(sequence, (event, id))| pointer(&mut writer, sequence, *event, id))
+        .map(|(sequence, entry)| match entry {
+            QueuedAction::Pointer(event, id) => pointer(&mut writer, sequence, *event, id),
+            QueuedAction::Text(id, text) => {
+                let text = writer.push_str(text).unwrap();
+                let payload = UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)));
+                action_event(
+                    &mut writer,
+                    sequence,
+                    UiEventKey::change(UiPropertyId::TEXT),
+                    id,
+                    payload,
+                )
+            }
+        })
         .collect();
     let events = writer.push_list(&events).unwrap();
     writer
@@ -460,7 +543,7 @@ impl Assets {
 
     /// The answer to an asset route or a settings page's revision, or `None`
     /// for any other route.
-    fn answer(&self, route: &str, arguments: &Value) -> Option<Result<Value, String>> {
+    pub(crate) fn answer(&self, route: &str, arguments: &Value) -> Option<Result<Value, String>> {
         use acacia_editor_protocol::routes::api;
         let mut assets = self.0.borrow_mut();
         let id = arguments["id"].as_str().unwrap_or_default();

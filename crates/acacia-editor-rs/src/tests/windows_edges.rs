@@ -190,7 +190,7 @@ thread_local! {
     static PRESENTATION: RefCell<Option<crate::UiPresentation>> = const { RefCell::new(None) };
 }
 #[derive(Default)]
-struct Retained;
+pub(super) struct Retained;
 #[editor_window(id = "retained", instances = "Multiple")]
 impl EditorWindow for Retained {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
@@ -219,8 +219,16 @@ fn stale_presentation() {
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Retired Gui")]
-fn retired_gui() {
+fn check_retired_gui() {
     KEPT.with(|kept| assert!(kept.borrow().as_ref().unwrap().request_repaint().is_err()));
+}
+
+pub(super) fn retired_gui() -> (EditorPluginSession, EditorGui<Retained>) {
+    let session = EditorPluginSession::new(|_, _| Ok(Value::Null));
+    session.call("windowOpen", &json!("retained")).unwrap();
+    let gui = KEPT.with(|kept| kept.borrow_mut().take()).unwrap();
+    session.call("windowRetire", &json!("retained")).unwrap();
+    (session, gui)
 }
 
 #[test]

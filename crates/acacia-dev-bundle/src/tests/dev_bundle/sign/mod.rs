@@ -133,3 +133,10 @@ fn the_native_libraries_of_an_installed_app_are_signed_before_everything_that_lo
         )
     );
 }
+
+#[test]
+fn seal_app_fails_when_signing_is_unavailable_or_app_is_missing() {
+    let temp = tempfile::tempdir().unwrap();
+    let signer = DevSigner::new(temp.path(), "-".to_owned()).unwrap();
+    assert!(signer.seal_app(&temp.path().join("missing.app")).is_err());
+}
