@@ -381,17 +381,10 @@ impl Engine {
     }
 
     /// Render by hand and run the frame the render asks for, for a test that
-    /// reads what comes out.
+    /// reads what comes out. Manual rendering drives stream decoding synchronously.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        acacia_benchmark_support::wait_until("stream did not supply the next render block", None, || {
-            let buffers = self.app.world.resource::<AudioState>().stream_buffer_status();
-            if buffers.active_decoders == 0 || buffers.buffered_frames >= frames as u64 {
-                return Some(());
-            }
-
-            None
-        });
+        assert!(self.manual, "manual rendering requires PreviewOutput::Manual");
         let output = self.app.world.resource::<AudioState>().render(frames).unwrap();
         self.app.update();
         output
