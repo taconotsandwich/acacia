@@ -120,12 +120,30 @@ impl ViewportRenderer {
                 ToolShape::ScreenDisc { at, pixels, color } => {
                     if let Some(centre) = screen(at) {
                         let radius = pixels * scale * 0.5;
-                        let rim = |index: usize| {
+                        let half = DISC_SEGMENTS / 2;
+                        let offset = |index: usize| {
                             let angle = index as f32 / DISC_SEGMENTS as f32 * TAU;
-                            [centre[0] + radius * angle.cos(), centre[1] + radius * angle.sin()]
+                            [radius * angle.cos(), radius * angle.sin()]
                         };
-                        for index in 0..DISC_SEGMENTS {
-                            marks.triangle([centre, rim(index), rim((index + 1) % DISC_SEGMENTS)], rgba(color));
+                        for index in 0..half {
+                            let a = offset(index);
+                            let b = offset(index + 1);
+                            marks.triangle(
+                                [
+                                    centre,
+                                    [centre[0] + a[0], centre[1] + a[1]],
+                                    [centre[0] + b[0], centre[1] + b[1]],
+                                ],
+                                rgba(color),
+                            );
+                            marks.triangle(
+                                [
+                                    centre,
+                                    [centre[0] - a[0], centre[1] - a[1]],
+                                    [centre[0] - b[0], centre[1] - b[1]],
+                                ],
+                                rgba(color),
+                            );
                         }
                     }
                 }

@@ -33,10 +33,11 @@ impl ViewportRenderer {
             let Some((x, y)) = self.project_to_screen(Vec3::from_array(point.position), view_proj) else {
                 continue;
             };
-            for row in -POINT_HALF_SIZE..=POINT_HALF_SIZE {
+            let y_start = y - POINT_HALF_SIZE;
+            for offset in 0..=(POINT_HALF_SIZE * 2) {
                 marks.line(
-                    (x - POINT_HALF_SIZE, y + row),
-                    (x + POINT_HALF_SIZE, y + row),
+                    (x - POINT_HALF_SIZE, y_start + offset),
+                    (x + POINT_HALF_SIZE, y_start + offset),
                     point.rgba,
                 );
             }
