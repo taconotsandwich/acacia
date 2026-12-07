@@ -1,22 +1,18 @@
 # acacia-acceptance
 
-The Gherkin acceptance harness: the reviewed scenario corpus, the cucumber
-runner that plays one execution partition of it, the evidence it publishes
-and qualifies through `acacia-validation`, and the integration tests that
-span packages no single crate reaches.
+The Gherkin acceptance harness: reviewed scenario corpus, cucumber partition
+runner, `acacia-validation` qualification, and cross-package integration
+tests.
 
 Package: none. Zone: dev.
 
 ## Responsibilities
 
-- Owns the feature contract: scenario tags, metadata and step definitions
-  of `tests/features`, and the checked-in `ScenarioCatalog` each scenario
-  must match.
-- Runs the approved scenarios of one `ExecutionTarget` through adapters
-  (runtime play, CLI, cargo and import processes, editor sessions, GPU
-  readback, loopback, .NET and platform builds) and their oracles.
-- Writes one automated evidence document per partition, and qualifies a
-  partition, the complete host catalog and the corpus summary from it.
+- Owns the feature contract (`tests/features`), scenario tags/steps, and
+  checked-in `ScenarioCatalog`.
+- Runs `ExecutionTarget` scenarios through adapters (runtime, CLI, cargo,
+  import, editor, GPU, loopback, .NET, platform builds) and oracles, writes
+  per-partition evidence, and qualifies partitions, catalogs, and summaries.
 - Hosts cross-package integration tests and the render pass benchmark.
 
 ## Layout
@@ -96,8 +92,8 @@ and `benches/`.
 9. A role executable (`RequiredExecutableArtifact`) is read under
    `MAX_SHIPPED_EXECUTABLE_BYTES`, its shipped shape, and staged into an
    `acacia-paths` `Bundle::prefix` layout (`bin/` and `lib/` via
-   `native_libs_dir`, copying non-OS ELF `DT_NEEDED` shared libraries from
-   the source bundle or `LD_LIBRARY_PATH` native prefixes); a host or
+   `native_libs_dir`, delegating prefix lookup, transitive ELF/Mach-O
+   library collection and staging to `acacia-native-libs`); a host or
    toolchain program a lease retains (`ExecutableFileIdentity`), whose
    release sets its size, is read under `MAX_TOOLCHAIN_EXECUTABLE_BYTES`.
 
@@ -109,7 +105,7 @@ and `benches/`.
   `acacia-acceptance-native-script-probe`; with `harness`, `acacia-build`
   and `acacia-import-cli`; with `facade`, `acacia`; the engine package
   crates behind their package features; `cucumber`, `futures`,
-  `wasmparser`, `goblin`.
+  `wasmparser`, `acacia-native-libs`, `goblin` in tests.
 - Dependents: none.
 
 ## Features

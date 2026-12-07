@@ -1,18 +1,19 @@
 use std::path::{Path, PathBuf};
 use std::{
+    ffi::OsStr,
     fs::File,
     io::{self, Read, Seek as _, SeekFrom, Write},
 };
 
 use acacia_asset::{Sha256Digest, hash_bytes};
-use acacia_paths::install::{Bundle, Tool};
+use acacia_native_libs::{needed_libraries, pinned_library_dirs, stage_libraries};
+use acacia_paths::install::{Bundle, InstallLayout, Tool};
 use sha2::{Digest as _, Sha256};
 
 pub(crate) mod capture;
 mod error;
 mod host_destination;
 mod locations;
-mod native_libs;
 
 use capture::{CapturedExecutable, permission_identity, platform_file_identity, same_file_identity, stable_metadata};
 use capture::{MAX_SHIPPED_EXECUTABLE_BYTES, MAX_TOOLCHAIN_EXECUTABLE_BYTES, capture_executable};
@@ -22,7 +23,6 @@ use host_destination::{ensure_host_subdirectory, prepare_host_destination, valid
 pub(crate) use locations::ExecutableLocations;
 #[cfg(test)]
 pub(crate) use locations::acceptance_test_worker;
-use native_libs::{collect_native_libs, native_search_dirs, stage_native_libs};
 
 impl std::error::Error for ExecutableArtifactError {}
 
@@ -337,7 +337,7 @@ impl RequiredExecutableArtifact {
     }
 
     pub(crate) fn copy_into(&self, prefix_root: &Path) -> Result<HostedExecutableArtifact, ExecutableArtifactError> {
-        let search_dirs = native_search_dirs(
+        let search_dirs = executable_search_dirs(
             &self.identity.canonical_path,
             std::env::var_os("LD_LIBRARY_PATH").as_deref(),
         );
@@ -402,15 +402,44 @@ impl RequiredExecutableArtifact {
             });
         }
         let libs =
-            collect_native_libs(&mut source.file, search_dirs).map_err(|source| ExecutableArtifactError::Read {
+            needed_libraries(std::slice::from_ref(&self.identity.canonical_path), search_dirs).map_err(|source| {
+                ExecutableArtifactError::NativeLibraries {
+                    role: self.role,
+                    source,
+                }
+            })?;
+        if !libs.is_empty() {
+            let libs_dir = bundle.native_libs_dir();
+            ensure_host_subdirectory(prefix_root, &libs_dir).map_err(|source| {
+                ExecutableArtifactError::HostIsolation {
+                    role: self.role,
+                    source,
+                }
+            })?;
+            stage_libraries(&libs, &libs_dir).map_err(|source| ExecutableArtifactError::NativeLibraries {
                 role: self.role,
-                canonical_path: self.identity.canonical_path.clone(),
                 source,
             })?;
-        stage_native_libs(self.role, prefix_root, &bundle.native_libs_dir(), &libs)?;
+        }
         pending.commit();
         Ok(HostedExecutableArtifact { artifact: hosted })
     }
+}
+
+fn executable_search_dirs(source_executable: &Path, library_path: Option<&OsStr>) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(InstallLayout::Bundle(bundle)) = InstallLayout::of_executable(source_executable) {
+        let libs_dir = bundle.native_libs_dir();
+        if libs_dir.is_dir() {
+            dirs.push(libs_dir);
+        }
+    }
+    for dir in pinned_library_dirs(library_path) {
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    dirs
 }
 
 fn staged_bundle_destination(bundle: &Bundle, role: ExecutableRole) -> (PathBuf, PathBuf) {

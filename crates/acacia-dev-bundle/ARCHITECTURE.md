@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `src/dev_bundle/options.rs`, `src/dev_bundle/plan.rs` | `BuildBundleOptions`; `prepare_bundle_plan` resolves the selector (`BuildSelectorSource`) and writes the editor package build manifest |
 | `src/dev_bundle/cargo.rs`, `src/dev_bundle/dotnet.rs`, `src/dev_bundle/project.rs` | Cargo builds of the CLI, play child and import worker; .NET builds; the editor and launcher application builds |
 | `src/dev_bundle/stage.rs`, `src/dev_bundle/platform.rs` | Headed macOS, headed Linux and CLI-only staging; host and target platform detection |
-| `src/dev_bundle/native_libs.rs`, `src/dev_bundle/native_libs/` | `finish_native_libs`: copies the shared libraries the tools load from the pinned native prefix into a bundle copy, with that prefix's licenses and sources; `macho.rs` plans the macOS install-name and run-path edits, `elf.rs` finds the Linux shared objects, `check.rs` refuses a finished bundle that still loads or searches outside itself |
+| `src/dev_bundle/native_libs.rs`, `src/dev_bundle/native_libs/` | `finish_native_libs`: uses `acacia-native-libs` (`pinned_library_dirs`, `needed_libraries`, `stage_libraries`) to copy shared libraries into a bundle copy with its licenses and sources; `macho.rs` plans macOS install-name and run-path edits, `check.rs` refuses a finished bundle that still loads or searches outside itself |
 | `src/dev_bundle/sign.rs`, `src/dev_bundle/package.rs` | Development signing and `seal_dev_app`; `package_macos_app` (signed DMG, `notarytool`) and `package_tarball` |
 | `app_install` | The normal installation: `Layout`, its `Receipt` and a `Transaction` that replaces the payload, desktop entry and command link together |
 | `dev_install` | Named slots: `BundleId`, `BundleLayout`, receipts and the active-slot file, ownership markers, command links, activation and inventory |
@@ -116,8 +116,8 @@ Package: none. Zone: dev.
   `acacia-engine-packages` (plans, artifacts, features),
   `acacia-engine-identity` (capture), `acacia-project`,
   `acacia-scripting-build`, `acacia-paths` (install layouts),
-  `acacia-file-lock`, `acacia-fs`, `acacia-dev-support`; `goblin` reads
-  the load commands and dynamic section of the tools and libraries.
+  `acacia-file-lock`, `acacia-fs`, `acacia-native-libs`, `acacia-dev-support`;
+  `goblin` reads the Mach-O load commands and `check.rs` ELF/Mach-O headers.
 - Dependents: none; the `bundle` recipe in `justfile` runs it.
 
 ## Features

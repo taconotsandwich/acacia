@@ -571,7 +571,7 @@ fn hosted_copy_stages_transitive_libs_from_licensed_prefixes_and_shares_lib_dir(
     }
 
     let joined_paths = std::env::join_paths([&unlicensed_lib, &licensed_lib]).unwrap();
-    let search_dirs = super::native_libs::native_search_dirs(&cli_bin, Some(joined_paths.as_os_str()));
+    let search_dirs = super::executable_search_dirs(&cli_bin, Some(joined_paths.as_os_str()));
     assert_eq!(search_dirs, vec![licensed_lib]);
 
     let retained_cli =
@@ -630,47 +630,4 @@ fn hosted_copy_rejects_symlinked_bin_subdirectory() {
         })
     ));
     assert!(!outside.join(ExecutableRole::AcaciaCli.file_name()).exists());
-}
-
-#[test]
-fn read_elf_needed_skips_non_elf_and_rejects_oversized_or_truncated_elf() {
-    let dir = tempfile::tempdir().unwrap();
-
-    let script_path = dir.path().join("script.sh");
-    fs::write(
-        &script_path,
-        b"#!/bin/sh\necho non-elf payload longer than sixteen bytes\n",
-    )
-    .unwrap();
-    let mut script_file = fs::File::open(&script_path).unwrap();
-    assert!(
-        super::native_libs::read_elf_needed(&mut script_file)
-            .unwrap()
-            .is_empty()
-    );
-
-    let short_path = dir.path().join("short");
-    fs::write(&short_path, b"short").unwrap();
-    let mut short_file = fs::File::open(&short_path).unwrap();
-    assert!(super::native_libs::read_elf_needed(&mut short_file).unwrap().is_empty());
-
-    let truncated_path = dir.path().join("truncated.elf");
-    let mut truncated_bytes = b"\x7fELF\x02\x01\x01\x00".to_vec();
-    truncated_bytes.resize(24, 0);
-    fs::write(&truncated_path, &truncated_bytes).unwrap();
-    let mut truncated_file = fs::File::open(&truncated_path).unwrap();
-    let truncated_err = super::native_libs::read_elf_needed(&mut truncated_file).unwrap_err();
-    assert_eq!(truncated_err.kind(), std::io::ErrorKind::InvalidData);
-
-    let oversized_path = dir.path().join("oversized.elf");
-    let mut oversized_file = fs::OpenOptions::new()
-        .create_new(true)
-        .read(true)
-        .write(true)
-        .open(&oversized_path)
-        .unwrap();
-    std::io::Write::write_all(&mut oversized_file, &truncated_bytes).unwrap();
-    oversized_file.set_len(MAX_SHIPPED_EXECUTABLE_BYTES + 1).unwrap();
-    let oversized_err = super::native_libs::read_elf_needed(&mut oversized_file).unwrap_err();
-    assert_eq!(oversized_err.kind(), std::io::ErrorKind::InvalidData);
 }

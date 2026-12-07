@@ -11,19 +11,16 @@
 
 #[path = "native_libs/check.rs"]
 mod check;
-#[path = "native_libs/elf.rs"]
-mod elf;
 #[path = "native_libs/macho.rs"]
 mod macho;
 
 use std::{
-    env,
-    ffi::OsStr,
-    fs,
+    env, fs,
     io::Read,
     path::{Path, PathBuf},
 };
 
+use acacia_native_libs::{NativeLibrary, needed_libraries, pinned_library_dirs, stage_libraries};
 use acacia_paths::install::{Bundle, Tool};
 
 use super::{
@@ -31,15 +28,7 @@ use super::{
     process::{require_tool_in_path, run_status},
 };
 use check::native_lib_problems;
-use elf::plan_elf;
 use macho::{MachoEdit, plan_macho};
-
-/// A library to copy into the bundle under `name`.
-#[derive(Debug, PartialEq, Eq)]
-struct NativeLib {
-    source: PathBuf,
-    name: String,
-}
 
 enum Format {
     Elf,
@@ -60,31 +49,13 @@ fn format_of(path: &Path) -> Result<Format, String> {
     })
 }
 
-/// The folders of `LD_LIBRARY_PATH` that are a native prefix: their sibling
-/// `share/licenses` holds what ships with the libraries. A system folder that
-/// happens to be listed never qualifies, so the operating system's own
-/// libraries stay out of a bundle.
-fn native_search_dirs(library_path: Option<&OsStr>) -> Vec<PathBuf> {
-    let Some(library_path) = library_path else {
-        return Vec::new();
-    };
-    env::split_paths(library_path)
-        .filter(|dir| {
-            dir.is_absolute()
-                && dir
-                    .parent()
-                    .is_some_and(|prefix| prefix.join("share/licenses").is_dir())
-        })
-        .collect()
-}
-
 /// Copies what the tools of `bundle` load from the pinned native prefix into
 /// it. `bundle` must be a copy: its tools are real files, never links into the
 /// build output. Afterwards nothing the bundle loads may come from outside it
 /// but the operating system's libraries. A bundle whose tools load nothing
 /// from the prefix is left as it is.
 pub(crate) fn finish_native_libs(root: &Path, bundle: &Bundle) -> Result<(), String> {
-    let search = native_search_dirs(env::var_os("LD_LIBRARY_PATH").as_deref());
+    let search = pinned_library_dirs(env::var_os("LD_LIBRARY_PATH").as_deref());
     finish_native_libs_with(bundle, &search, |edit| rewrite_macho(root, edit))?;
     let problems = native_lib_problems(bundle)?;
     if problems.is_empty() {
@@ -130,25 +101,20 @@ fn finish_native_libs_with(
         edits = plan.edits;
     }
     if !elf_tools.is_empty() {
-        libs.extend(plan_elf(&elf_tools, search)?);
+        libs.extend(needed_libraries(&elf_tools, search).map_err(|error| error.to_string())?);
     }
     if libs.is_empty() {
         return Ok(());
     }
     let licenses = native_licenses(&libs)?;
-    fs::create_dir_all(&libs_dir).map_err(|error| format!("create {}: {error}", libs_dir.display()))?;
-    for lib in &libs {
-        let dest = libs_dir.join(&lib.name);
-        fs::copy(&lib.source, &dest)
-            .map_err(|error| format!("copy {} to {}: {error}", lib.source.display(), dest.display()))?;
-    }
+    stage_libraries(&libs, &libs_dir).map_err(|error| error.to_string())?;
     copy_dir_contents(&licenses, &bundle.resources_dir().join("licenses/native"))?;
     edits.iter().try_for_each(&mut rewrite)
 }
 
 /// The one licenses folder the libraries came with. A library shipped without
 /// its license files, or from several prefixes, is not bundled.
-fn native_licenses(libs: &[NativeLib]) -> Result<PathBuf, String> {
+fn native_licenses(libs: &[NativeLibrary]) -> Result<PathBuf, String> {
     let mut licenses: Vec<PathBuf> = Vec::new();
     for lib in libs {
         let folder = lib

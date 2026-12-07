@@ -810,6 +810,7 @@ acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
+acacia-native-libs = { path = "../acacia-native-libs" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-physics-core = { path = "../acacia-physics-core", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
@@ -858,7 +859,6 @@ cucumber = { workspace = true }
 flate2 = "=1.1.10"
 futures = { workspace = true }
 glam.workspace = true
-goblin = "=0.10.7"
 serde.workspace = true
 serde_json.workspace = true
 semver.workspace = true
@@ -921,6 +921,7 @@ acacia-value = { path = "../acacia-value" }
 acacia-console = { path = "../acacia-console" }
 criterion.workspace = true
 insta.workspace = true
+goblin = "=0.10.7"
 image.workspace = true
 tree-sitter = "=0.27.1"
 tree-sitter-javascript = "=0.25.0"

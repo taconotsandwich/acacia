@@ -70,6 +70,7 @@ acacia-rhi = {path = "../acacia-rhi", optional = true}
 acacia-scripting-build = { path = "../acacia-scripting-build", optional = true }
 acacia-shader = {path = "../acacia-shader", default-features = false, optional = true}
 acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-native-libs = { path = "../acacia-native-libs" }
 acacia-project = { path = "../acacia-project", optional = true }
 acacia-validation = { path = "../acacia-validation" }
 serde_json.workspace = true

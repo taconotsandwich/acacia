@@ -12,6 +12,8 @@ use acacia_editor::state::EditorState;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use acacia_editor_play::PlayChild;
 use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_native_libs::{needed_libraries, pinned_library_dirs, stage_libraries};
+use acacia_paths::install::{Bundle, InstallLayout, Tool};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 
@@ -84,18 +86,34 @@ fn copy_tree(from: &Path, to: &Path, top: bool) {
 }
 
 /// Build the player for this host with the CLI at `cli`, as a user does.
-/// The CLI finds its import worker beside itself, as an install lays them
-/// out, so both are hosted together in `tools` first.
+/// The CLI finds its import worker and native libraries through the
+/// `acacia-paths` prefix bundle layout (`bin/` and `lib/`).
 pub(super) fn build_player(project: &Path, tools: &Path, cli: &Path, worker: &Path) {
-    std::fs::create_dir_all(tools).unwrap_or_else(|error| panic!("create {}: {error}", tools.display()));
-    let host = |executable: &Path| {
-        let hosted = tools.join(executable.file_name().expect("an executable's file name"));
+    let bundle = Bundle::prefix(tools.to_path_buf());
+    let host = |executable: &Path, tool: Tool| {
+        let hosted = bundle.tool(tool);
+        if let Some(parent) = hosted.parent() {
+            std::fs::create_dir_all(parent).unwrap_or_else(|error| panic!("create {}: {error}", parent.display()));
+        }
         std::fs::copy(executable, &hosted).unwrap_or_else(|error| panic!("host {}: {error}", executable.display()));
         hosted
     };
-    let cli = host(cli);
-    host(worker);
-    let status = Command::new(&cli)
+    let hosted_cli = host(cli, Tool::Cli);
+    let hosted_worker = host(worker, Tool::ImportWorker);
+    let mut search_dirs = pinned_library_dirs(std::env::var_os("LD_LIBRARY_PATH").as_deref());
+    for source in [cli, worker] {
+        if let Some(InstallLayout::Bundle(source_bundle)) = InstallLayout::of_executable(source) {
+            let source_libs = source_bundle.native_libs_dir();
+            if source_libs.is_dir() && !search_dirs.contains(&source_libs) {
+                search_dirs.push(source_libs);
+            }
+        }
+    }
+    let libs = needed_libraries(&[hosted_cli.clone(), hosted_worker], &search_dirs)
+        .unwrap_or_else(|error| panic!("collect native libraries for player tools: {error}"));
+    stage_libraries(&libs, &bundle.native_libs_dir())
+        .unwrap_or_else(|error| panic!("stage native libraries for player tools: {error}"));
+    let status = Command::new(&hosted_cli)
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .env_remove("CARGO_BUILD_TARGET")
         .arg("build")
@@ -103,7 +121,7 @@ pub(super) fn build_player(project: &Path, tools: &Path, cli: &Path, worker: &Pa
         .arg(project)
         .args(["--target", HOST.0, "--profile", "dev"])
         .status()
-        .unwrap_or_else(|error| panic!("run {}: {error}", cli.display()));
+        .unwrap_or_else(|error| panic!("run {}: {error}", hosted_cli.display()));
     assert!(status.success(), "the CLI build failed: {status}");
 }
 

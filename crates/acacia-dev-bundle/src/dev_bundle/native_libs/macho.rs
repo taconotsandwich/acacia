@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::NativeLib;
+use acacia_native_libs::NativeLibrary;
 
 /// What the loader reads from one Mach-O file.
 #[derive(Debug, PartialEq, Eq)]
@@ -75,7 +75,7 @@ impl MachoEdit {
 
 #[derive(Debug, Default)]
 pub(super) struct MachoPlan {
-    pub(super) libs: Vec<NativeLib>,
+    pub(super) libs: Vec<NativeLibrary>,
     pub(super) edits: Vec<MachoEdit>,
 }
 
@@ -168,7 +168,7 @@ pub(super) fn plan_macho(tools: &[(PathBuf, String)], libs_dir: &Path) -> Result
     }
     plan.libs = libs
         .into_iter()
-        .map(|(name, source)| NativeLib { source, name })
+        .map(|(name, source)| NativeLibrary { source, name })
         .collect();
     Ok(plan)
 }

@@ -201,6 +201,7 @@ members = [
     "crates/acacia-dev-support",
     "crates/acacia-module-files",
     "crates/acacia-dev-bundle",
+    "crates/acacia-native-libs",
     "crates/acacia-chrome-for-testing",
     "crates/acacia-browser-test-support",
     "crates/acacia-validation",
