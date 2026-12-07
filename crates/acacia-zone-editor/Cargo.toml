@@ -42,7 +42,6 @@ shell = [
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
-    "dep:linkme",
 ]
 runtime = [
     "dep:acacia-api-desc",
@@ -82,7 +81,6 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", optional = true }
 glam = { workspace = true, optional = true }
-linkme = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
