@@ -116,3 +116,11 @@ fn restore_rgba_rect_replaces_only_protected_pixels() {
     assert_eq!(&target[16..24], &source[16..24]);
     assert_eq!(&target[24..], &[0; 12]);
 }
+
+#[test]
+fn refresh_imported_assets_adds_removed_mesh_count_from_zero() {
+    let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
+    install_test_view_3d(&mut renderer, None, 2);
+    let refreshed = renderer.refresh_imported_assets(&[], &[AssetId::new()]).unwrap();
+    assert_eq!(refreshed.meshes, 2);
+}

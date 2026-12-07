@@ -95,3 +95,67 @@ pub fn assert_bounds_near(actual: Option<(i32, i32, i32, i32)>, expected: (i32, 
 pub fn framed_height(radius: f32) -> f32 {
     2.0 * 2.5 * radius * (std::f32::consts::FRAC_PI_6).tan()
 }
+
+#[test]
+fn framing_picking_drop_and_screen_projection_cover_bounds_and_misses() {
+    use acacia_editor_host::world_view::WorldView;
+    use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewExtension};
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    install_test_view_3d(&mut renderer, None, 0);
+    assert!(!renderer.frame_node("missing"));
+    assert_eq!(renderer.ui_document_element_at_normalized([0.5, 0.5]), None);
+
+    let projected = renderer.screen_point([0.0, 0.0, 0.0]).unwrap();
+    assert_ne!(projected, [1, 0]);
+    assert!((projected[0] - 32).abs() <= 2 && (projected[1] - 32).abs() <= 2);
+
+    let drop_pos = renderer.drop_position_at(32.0, 32.0);
+    assert!(drop_pos[1].abs() < 1e-4, "{drop_pos:?}");
+    assert_eq!(
+        <ViewportRenderer as WorldView>::drop_position_at(&renderer, 32.0, 32.0),
+        drop_pos
+    );
+    // Offset cursor so ray hits y=0 away from [0, 0, 0], ensuring `t = -origin.y / dir.y` != `0`.
+    let off_center_drop = renderer.drop_position_at(48.0, 24.0);
+    assert!(off_center_drop[1].abs() < 1e-4, "{off_center_drop:?}");
+    assert_eq!(
+        <ViewportRenderer as WorldView>::drop_position_at(&renderer, 48.0, 24.0),
+        off_center_drop
+    );
+    assert!(
+        off_center_drop[0].abs() > 0.05 || off_center_drop[2].abs() > 0.05,
+        "{off_center_drop:?}"
+    );
+
+    // Empty 3D node (no mesh or sprite) frames its own world position, not the origin.
+    gizmo::node_at(&mut renderer, "empty", Vec3::new(5.0, 6.0, 7.0));
+    assert!(renderer.frame_node("empty"));
+    assert!((renderer.editor_camera.target() - Vec3::new(5.0, 6.0, 7.0)).length() < 1e-3);
+
+    install_test_view_3d(&mut renderer, Some((Vec3::splat(-5.0), Vec3::splat(5.0))), 0);
+    gizmo::node_at(&mut renderer, "big-cube", Vec3::ZERO);
+    assert!(renderer.frame_node("big-cube"));
+    assert!(renderer.editor_camera.eye().length() > 15.0);
+
+    // Reset camera so center ray hits z = 0 closer than back_t = 100.0.
+    renderer.editor_camera = crate::viewport::camera::EditorCamera::default();
+    struct SpriteVsMeshPick {
+        front: Entity,
+        back: Entity,
+    }
+    impl WorldViewExtension for SpriteVsMeshPick {
+        fn sprite_at(&self, _context: &WorldViewContext<'_>, _point: Vec2) -> Option<Entity> {
+            Some(self.front)
+        }
+        fn pick_ray(&self, _context: &WorldViewContext<'_>, _origin: Vec3, _direction: Vec3) -> Option<(f32, Entity)> {
+            Some((100.0, self.back))
+        }
+    }
+    let front = renderer.app.world.spawn();
+    let back = renderer.app.world.spawn();
+    renderer.entity_to_node.insert(front, "front-sprite".into());
+    renderer.entity_to_node.insert(back, "back-mesh".into());
+    renderer.extensions.push(Box::new(SpriteVsMeshPick { front, back }));
+    assert_eq!(renderer.pick_node_at(32.0, 32.0).as_deref(), Some("front-sprite"));
+}

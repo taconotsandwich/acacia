@@ -97,3 +97,13 @@ pub fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::Sprit
 #[cfg(feature = "rendering3d-test-support")]
 pub mod camera_effects;
 pub mod convergence;
+
+#[test]
+fn capture_readiness_device_loss_and_pending_frame_report_cpu_state() {
+    use acacia_editor_host::world_view::WorldView;
+    let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
+    assert_eq!(renderer.capture_assets_ready(), Ok(true));
+    assert_eq!(<ViewportRenderer as WorldView>::poll_pending_frame(&mut renderer), None);
+    assert!(renderer.apply_device_loss(true));
+    assert_eq!(renderer.gpu_state(), ViewportGpuState::Lost);
+}

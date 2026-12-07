@@ -81,3 +81,127 @@ pub mod canonical_fragment_tests;
 
 #[cfg(feature = "tilemap-test-support")]
 use acacia_editor_test_support::rendering2d_fixtures::loaded_tileset_2d;
+
+#[cfg(test)]
+pub(super) fn install_test_view_3d(
+    renderer: &mut ViewportRenderer,
+    mesh_bounds: Option<(Vec3, Vec3)>,
+    removed_meshes: usize,
+) {
+    use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
+    use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d};
+    use glam::Mat4;
+    use std::cell::RefCell;
+    use std::collections::HashSet;
+
+    struct TestView3d {
+        mesh_bounds: Option<(Vec3, Vec3)>,
+        removed_meshes: usize,
+    }
+
+    impl WorldView3d for TestView3d {
+        fn aim(&self, _world: &mut acacia_ecs::World, _pose: ViewPose) {}
+        fn view_projection(&self, pose: ViewPose) -> Mat4 {
+            match pose {
+                ViewPose::Perspective {
+                    transform,
+                    fov_y,
+                    aspect,
+                    near,
+                    far,
+                } => {
+                    let forward = transform.rotation * Vec3::Z;
+                    let up = transform.rotation * Vec3::Y;
+                    let view =
+                        glam::camera::rh::view::look_at_mat4(transform.position, transform.position + forward, up);
+                    glam::camera::rh::proj::directx::perspective(fov_y, aspect, near, far) * view
+                }
+                ViewPose::Flat(_) => Mat4::IDENTITY,
+            }
+        }
+        fn fov_y(&self, _world: &acacia_ecs::World) -> Option<f32> {
+            None
+        }
+        fn draw_editor(&self, _world: &mut acacia_ecs::World, _frame: EditorFrame3d) {}
+        fn draw_runtime(&self, _world: &mut acacia_ecs::World) {}
+        fn pick_ray(&self, _world: &acacia_ecs::World, _origin: Vec3, _direction: Vec3) -> Option<(f32, Entity)> {
+            None
+        }
+        fn mesh_bounds(&self, _world: &acacia_ecs::World, _entity: Entity) -> Option<(Vec3, Vec3)> {
+            self.mesh_bounds
+        }
+        fn draws_entity(&self, _world: &acacia_ecs::World, _entity: Entity) -> bool {
+            self.mesh_bounds.is_some()
+        }
+        fn active_camera(&self, _world: &acacia_ecs::World) -> Option<Entity> {
+            None
+        }
+        fn camera_viewport(&self, _world: &acacia_ecs::World, _entity: Entity, _size: [u32; 2]) -> Option<[u32; 4]> {
+            None
+        }
+        fn runtime_camera_status(&self, _world: &acacia_ecs::World, _size: [u32; 2], _output: &str) -> Option<String> {
+            None
+        }
+        fn runtime_camera_count(&self, _world: &acacia_ecs::World) -> usize {
+            0
+        }
+        fn sync_camera_effects(&mut self, _world: &mut acacia_ecs::World, _follow: bool) -> bool {
+            false
+        }
+        fn spawn_preview_markers(
+            &self,
+            _world: &mut acacia_ecs::World,
+            _markers: &acacia_editor::package::PreviewMarkers,
+        ) -> Vec<Entity> {
+            Vec::new()
+        }
+        fn decode_mesh(&self, _bytes: &[u8], _id: AssetId) -> Option<(Vec<Vec3>, Vec<u32>)> {
+            None
+        }
+        fn clear_hydrated_materials(&self, _world: &mut acacia_ecs::World) {}
+        fn hydrate_meshes(
+            &self,
+            _world: &mut acacia_ecs::World,
+            _store: &WorldViewImportStore,
+            _error: &RefCell<Option<String>>,
+        ) {
+        }
+        fn hydrate_materials(
+            &self,
+            _world: &mut acacia_ecs::World,
+            _store: &WorldViewImportStore,
+            _removed: &HashSet<AssetId>,
+            _error: &RefCell<Option<String>>,
+        ) -> usize {
+            0
+        }
+        fn mesh_lod_ids(&self, _world: &acacia_ecs::World, _meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
+            HashSet::new()
+        }
+        fn rehydrate_meshes(
+            &self,
+            _world: &mut acacia_ecs::World,
+            _store: &WorldViewImportStore,
+            _changed: &HashSet<AssetId>,
+            _error: &RefCell<Option<String>>,
+        ) -> usize {
+            0
+        }
+        fn remove_meshes(&self, _world: &mut acacia_ecs::World, _removed: &HashSet<AssetId>) -> usize {
+            self.removed_meshes
+        }
+        fn draw_guides(
+            &self,
+            _world: &acacia_ecs::World,
+            _selected: Option<Entity>,
+            _view_projection: Mat4,
+            _painter: &mut dyn WorldViewGuidePainter,
+        ) {
+        }
+    }
+
+    renderer.view_3d = Some(Box::new(TestView3d {
+        mesh_bounds,
+        removed_meshes,
+    }));
+}
