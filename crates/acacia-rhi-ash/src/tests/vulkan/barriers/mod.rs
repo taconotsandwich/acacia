@@ -479,4 +479,33 @@ fn distinct_reading_uses_never_share_a_layout(uses: &[(TextureUse, ImageAspect)]
     }
 }
 
+#[test]
+fn merge_buffer_barrier_checks_dst_access_mask() {
+    let mut barriers = vec![
+        vk::BufferMemoryBarrier::default()
+            .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+            .dst_access_mask(vk::AccessFlags::SHADER_READ)
+            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .buffer(vk::Buffer::from_raw(1))
+            .offset(0)
+            .size(64),
+    ];
+    let diff_dst = vk::BufferMemoryBarrier::default()
+        .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+        .dst_access_mask(vk::AccessFlags::SHADER_WRITE)
+        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .buffer(vk::Buffer::from_raw(1))
+        .offset(64)
+        .size(64);
+    assert!(!super::merge_buffer_barrier(&mut barriers, diff_dst));
+    assert_eq!(barriers[0].size, 64);
+
+    let mut same_dst = diff_dst;
+    same_dst.dst_access_mask = vk::AccessFlags::SHADER_READ;
+    assert!(super::merge_buffer_barrier(&mut barriers, same_dst));
+    assert_eq!(barriers[0].size, 128);
+}
+
 mod presentation;

@@ -169,6 +169,17 @@ fn immediate_data_size_returns_the_native_stage_range() {
         )
         .is_err()
     );
+
+    let mut small_limit = capabilities();
+    small_limit.limits.max_immediate_data_size = 8;
+    assert!(matches!(
+        validate_immediate_size("compute pipeline", 16, &small_limit, &[(&entry, ShaderStages::COMPUTE)]),
+        Err(RhiError::LimitExceeded {
+            name: "max_immediate_data_size",
+            required: 16,
+            supported: 8,
+        })
+    ));
 }
 
 #[test]

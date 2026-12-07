@@ -547,3 +547,7 @@ impl VulkanDevice {
         ash::khr::swapchain::Device::new(self.owner.instance().raw(), self.owner.raw())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/vulkan/surface/mod.rs"]
+mod tests;

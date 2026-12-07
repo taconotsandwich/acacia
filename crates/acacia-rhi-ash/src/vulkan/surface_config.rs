@@ -114,3 +114,7 @@ pub(super) fn configuration_plan(
         mutable_format,
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/vulkan/surface_config/mod.rs"]
+mod tests;
