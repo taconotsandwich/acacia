@@ -55,3 +55,12 @@ fn cloud_noise_volumes_are_repeatable_and_have_distinct_bands() {
         assert!(pixels.iter().any(|p| p[1] != p[2]));
     }
 }
+
+#[test]
+fn cloud_noise_samples_match_reference_hash() {
+    let sample_base = sample(Vec3::new(0.125, 0.375, 0.625), false);
+    let expected_base = [0.0, 0.418_178_63, 0.647_549_2, 0.672_423_24];
+    for (actual, expected) in sample_base.into_iter().zip(expected_base) {
+        assert!((actual - expected).abs() < 1e-5, "got {actual}, expected {expected}");
+    }
+}

@@ -43,6 +43,7 @@ acacia-ecs	57
 acacia-editor	192
 acacia-editor-protocol	12
 acacia-editor-ui	76
+acacia-environment	30
 acacia-events	14
 acacia-ffi-abi	2
 acacia-file-lock	1

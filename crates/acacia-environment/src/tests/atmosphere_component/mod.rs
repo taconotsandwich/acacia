@@ -231,3 +231,28 @@ fn altitude_keeps_finite_world_coordinates_finite() {
     };
     assert!(atmosphere.altitude(f32::MAX).is_finite());
 }
+
+#[test]
+fn validation_rejects_overflowing_rayleigh_and_aerosol_sum() {
+    for atmosphere in [
+        Atmosphere {
+            rayleigh: Vec3::splat(f32::MAX * 0.6),
+            mie: Vec3::splat(f32::MAX * 0.6),
+            haze: 1.0,
+            ozone: Vec3::ZERO,
+            ..Atmosphere::default()
+        },
+        Atmosphere {
+            rayleigh: Vec3::ZERO,
+            mie: Vec3::splat(f32::MAX * 0.95),
+            haze: 1.0,
+            ozone: Vec3::ZERO,
+            ..Atmosphere::default()
+        },
+    ] {
+        let error = atmosphere
+            .validate()
+            .expect_err("derived extinction overflows to infinity");
+        assert_eq!(error.field, "haze");
+    }
+}
