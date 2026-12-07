@@ -193,3 +193,76 @@ fn engine_leaves_write_the_same_bytes_through_serde() {
         acacia_tree::write(&mut native).expect("native")
     );
 }
+
+#[test]
+fn serde_map_keys_and_seq_size_hint_match_data_model() {
+    use std::collections::BTreeMap;
+
+    #[derive(Debug, Default, PartialEq)]
+    struct I64MapHolder {
+        map: BTreeMap<i64, i32>,
+    }
+    bridged_object!(I64MapHolder, "Tests.I64MapHolder", [map]);
+
+    let mut i64_holder = I64MapHolder {
+        map: BTreeMap::from([(-42_i64, 7_i32)]),
+    };
+    let root = acacia_tree::write_table(&mut i64_holder).expect("writes");
+    let Some(Value::Table(table)) = root.get("map") else {
+        panic!("expected table");
+    };
+    assert_eq!(table.get("-42"), Some(&Value::Integer(7)));
+    assert_eq!(table.len(), 1);
+
+    #[derive(Debug, Default, PartialEq)]
+    struct NoneMapHolder {
+        map: BTreeMap<Option<i32>, i32>,
+    }
+    bridged_object!(NoneMapHolder, "Tests.NoneMapHolder", [map]);
+
+    let mut none_holder = NoneMapHolder {
+        map: BTreeMap::from([(None, 1)]),
+    };
+    assert!(acacia_tree::write_table(&mut none_holder).is_err());
+
+    #[derive(Debug, Default, PartialEq, Serialize)]
+    struct HintedSeq {
+        items: Vec<i32>,
+    }
+
+    impl<'de> Deserialize<'de> for HintedSeq {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct SeqVisitor;
+            impl<'v> serde::de::Visitor<'v> for SeqVisitor {
+                type Value = HintedSeq;
+                fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    f.write_str("a sequence")
+                }
+                fn visit_seq<A: serde::de::SeqAccess<'v>>(self, mut seq: A) -> Result<HintedSeq, A::Error> {
+                    assert_eq!(seq.size_hint(), Some(3));
+                    let mut items = Vec::new();
+                    while let Some(elem) = seq.next_element()? {
+                        items.push(elem);
+                    }
+                    Ok(HintedSeq { items })
+                }
+            }
+            deserializer.deserialize_seq(SeqVisitor)
+        }
+    }
+
+    #[derive(Debug, Default, PartialEq)]
+    struct HintHolder {
+        seq: HintedSeq,
+    }
+    bridged_object!(HintHolder, "Tests.HintHolder", [seq]);
+
+    let mut writer_table = acacia_tree::Table::new();
+    writer_table.insert(
+        String::from("seq"),
+        Value::Array(vec![Value::Integer(10), Value::Integer(20), Value::Integer(30)]),
+    );
+    let bytes = encode_table(&writer_table).expect("encodes");
+    let parsed: HintHolder = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads seq");
+    assert_eq!(parsed.seq.items, vec![10, 20, 30]);
+}

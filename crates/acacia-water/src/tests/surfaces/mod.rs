@@ -26,6 +26,7 @@ fn alone(surface: &WaterSurface, time: f64) -> SurfaceWaves {
 fn a_world_without_water_has_no_surface_anywhere() {
     let surfaces = WaterSurfaces::default();
     assert!(surfaces.is_empty());
+    assert_eq!(surfaces.len(), 0);
     assert_eq!(surfaces.sample(Vec3::ZERO), None);
 }
 
@@ -71,6 +72,7 @@ fn where_surfaces_overlap_the_nearest_answers() {
         ],
         1.0,
     );
+    assert_eq!(surfaces.len(), 2);
 
     let near_the_lake = surfaces.sample(Vec3::new(3.0, 78.0, 3.0)).unwrap();
     assert!((near_the_lake.height - 80.0).abs() < 1.0e-3);

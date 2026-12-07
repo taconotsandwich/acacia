@@ -210,3 +210,44 @@ fn null_empty_strings_read_as_empty() {
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(world.resource::<InputResource>().action_maps.schemes[0].name, "");
 }
+
+#[test]
+fn read_history_zero_byte_custom_payload_writes_minus_one_offset() {
+    let (mut world, action_id) = setup_world_with_zero_byte_custom_value_action("Pulse", "Pulse");
+    let type_id = acacia_input::custom_value_type_id("Pulse");
+    {
+        let input = world.resource_mut::<InputResource>();
+        let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
+        input.time = 0.2;
+        input.primary_mut().intent_log.push(acacia_input::ActionIntent {
+            action_id: ActionId(action_id),
+            phase: ActionPhase::Performed,
+            value: ActionValue::custom(type_id, schema_hash, []),
+            timestamp: 0.2,
+            frame: 1,
+            ..Default::default()
+        });
+    }
+    enter_world(&mut world, |_| {
+        let mut entry = untouched_entry();
+        let mut required = -1;
+        // SAFETY: `entry` is one writable entry and null payload pointer with zero capacity is valid.
+        let count = unsafe {
+            acacia_input_read_history_with_payloads(
+                0,
+                action_id,
+                1.0,
+                &mut entry,
+                1,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut required),
+            )
+        };
+        assert_eq!(count, 1);
+        assert_eq!(entry.payload_offset, -1);
+        assert_eq!(entry.payload_len, 0);
+        assert_eq!(required, 0);
+    })
+    .expect("no world is bound");
+}

@@ -184,3 +184,7 @@ fn with_animator(
         f(animator);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/commands/apply.rs"]
+mod tests;

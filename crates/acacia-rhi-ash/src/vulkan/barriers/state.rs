@@ -182,3 +182,7 @@ fn coalesce_regions(regions: Vec<BufferRegion>) -> Vec<BufferRegion> {
     }
     coalesced
 }
+
+#[cfg(test)]
+#[path = "../../tests/vulkan/barriers/state/mod.rs"]
+mod tests;

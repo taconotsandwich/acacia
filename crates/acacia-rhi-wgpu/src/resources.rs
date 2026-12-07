@@ -433,3 +433,7 @@ impl WgpuDevice {
         Ok(view)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/resources/mod.rs"]
+mod tests;

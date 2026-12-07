@@ -509,3 +509,11 @@ fn a_reference_set_in_a_cycle_writes_the_csharp_fixture() {
     assert!(links(&right[0]).contains(&left));
     assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }
+
+#[test]
+fn shared_handles_compare_equal_only_when_aliasing_same_allocation() {
+    let first = Shared::new(7);
+    let second = Shared::new(7);
+    assert_ne!(first, second);
+    assert_eq!(first, first.clone());
+}

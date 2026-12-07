@@ -578,3 +578,7 @@ pub fn particle_system_emit_with<Cpu: ParticleSystemComponent, Gpu: ParticleSyst
         StatusCode::Ok
     })
 }
+
+#[cfg(test)]
+#[path = "tests/particle_system.rs"]
+mod tests;

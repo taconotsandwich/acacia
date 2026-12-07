@@ -31,3 +31,25 @@ fn has_mouse_is_false_without_a_mouse_device() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn touchscreen_available_reflects_touchscreen_provider() {
+    use acacia_input::provider::{DeviceInfo, MockProvider};
+    let mut world = setup_world_with_input();
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_input_touchscreen_available(), 0);
+        scope.with_mut(|world| {
+            world
+                .resource_mut::<InputResource>()
+                .add_provider(Box::new(MockProvider::with_devices(vec![DeviceInfo {
+                    id: DeviceId(9),
+                    layout: "TouchScreen".into(),
+                    name: "Touch".into(),
+                    platform_user: None,
+                    controls: Vec::new(),
+                }])));
+        });
+        assert_eq!(acacia_input_touchscreen_available(), 1);
+    })
+    .expect("no world is bound");
+}

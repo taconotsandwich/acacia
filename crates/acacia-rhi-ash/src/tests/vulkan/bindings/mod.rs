@@ -116,3 +116,59 @@ fn live_bind_group_retains_a_destroyed_buffer() {
     device.destroy(ObjectHandle::BindGroup(group)).unwrap();
     device.destroy(ObjectHandle::BindGroupLayout(layout)).unwrap();
 }
+
+#[test]
+fn live_buffer_binding_with_nonzero_offset_uses_exact_size() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffer = device
+        .create_buffer(&BufferDescriptor {
+            label: Some("offset binding buffer".into()),
+            size: 512,
+            usage: BufferUsages::UNIFORM,
+            memory: MemoryIntent::GpuOnly,
+        })
+        .unwrap();
+    let layout = device
+        .create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("offset binding layout".into()),
+            entries: vec![BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: Some(64),
+                },
+                count: None,
+            }],
+        })
+        .unwrap();
+    let group = device
+        .create_bind_group(&BindGroupDescriptor {
+            label: Some("offset binding group".into()),
+            layout,
+            entries: vec![BindGroupEntry {
+                binding: 0,
+                resource: BindingResource::Buffer(BufferBinding {
+                    buffer,
+                    offset: 256,
+                    size: Some(64),
+                }),
+            }],
+        })
+        .expect("end - offset = 64 fits inside 512-byte buffer");
+
+    let recorded_sizes = lock(&device.bind_groups)
+        .get(group)
+        .expect("bind group is live")
+        .buffer_sizes
+        .clone();
+    assert_eq!(recorded_sizes.len(), 1);
+    assert_eq!(recorded_sizes[0].sizes, vec![64]);
+
+    device.destroy(ObjectHandle::BindGroup(group)).unwrap();
+    device.destroy(ObjectHandle::BindGroupLayout(layout)).unwrap();
+    device.destroy(ObjectHandle::Buffer(buffer)).unwrap();
+}

@@ -1,6 +1,6 @@
-use acacia_rhi::TextureFormat;
+use acacia_rhi::{TextureFormat, TextureFormatFeatures, TextureFormatRequirement, TextureUsages};
 
-use super::{enableable_texture_formats, requested_limits, rhi_limits};
+use super::{enableable_texture_formats, requested_limits, required_format_features, rhi_limits};
 
 /// An adapter that can do more than wgpu's downlevel defaults: more storage
 /// buffers per stage, colour attachments and bind groups than their 4.
@@ -75,4 +75,20 @@ fn array_limits_preserve_wgpu_budgets_without_collapsing_to_storage_image_limits
     assert_eq!(limits.max_binding_array_uniform_buffer_elements_per_shader_stage, 512);
     assert_eq!(limits.max_binding_array_storage_buffer_elements_per_shader_stage, 512);
     assert_eq!(limits.max_binding_array_sampler_elements_per_shader_stage, 32);
+}
+
+#[test]
+fn required_format_features_does_not_enable_float32_filterable_for_unorm8() {
+    let (_, adapter, _, _) = crate::headless_tests::noop_adapter_and_device();
+    let enabled = required_format_features(
+        &[TextureFormatRequirement {
+            format: TextureFormat::Rgba8Unorm,
+            required_usages: TextureUsages::empty(),
+            required_features: TextureFormatFeatures::FILTERABLE,
+        }],
+        &adapter,
+        wgpu::Features::empty(),
+    )
+    .expect("rgba8 filtering does not require FLOAT32_FILTERABLE");
+    assert!(!enabled.contains(wgpu::Features::FLOAT32_FILTERABLE));
 }

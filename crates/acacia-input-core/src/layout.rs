@@ -381,3 +381,7 @@ impl<'a> Layout<'a> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/layout.rs"]
+mod tests;

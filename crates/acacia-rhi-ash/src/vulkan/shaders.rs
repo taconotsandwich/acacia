@@ -283,7 +283,8 @@ mod test_fixtures;
 
 #[cfg(test)]
 pub(super) use test_fixtures::{
-    test_compute_shader_descriptor, test_render_shader_descriptor, test_storage_compute_shader_descriptor,
+    test_compute_shader_descriptor, test_point_render_shader_descriptor, test_render_shader_descriptor,
+    test_storage_compute_shader_descriptor,
 };
 
 #[cfg(test)]

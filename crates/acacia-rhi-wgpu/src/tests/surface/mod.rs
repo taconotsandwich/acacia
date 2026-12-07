@@ -35,17 +35,7 @@ impl HasDisplayHandle for IdOnlyWindow {
 
 #[test]
 fn the_surface_keeps_its_window_target_alive_until_it_drops() {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::NOOP,
-        backend_options: wgpu::BackendOptions {
-            noop: wgpu::NoopBackendOptions {
-                enable: true,
-                ..Default::default()
-            },
-            ..Default::default()
-        },
-        ..wgpu::InstanceDescriptor::new_without_display_handle()
-    });
+    let instance = crate::headless_tests::noop_instance();
     let window = Arc::new(IdOnlyWindow);
     let target: Weak<IdOnlyWindow> = Arc::downgrade(&window);
     let surface = create_surface(&instance, SharedSurfaceTarget::new(window))

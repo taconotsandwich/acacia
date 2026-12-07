@@ -324,3 +324,65 @@ fn live_render_pipeline_creates_and_resolves() {
     device.destroy(ObjectHandle::RenderPipeline(pipeline)).unwrap();
     device.destroy(ObjectHandle::Shader(shader)).unwrap();
 }
+
+#[test]
+fn live_render_pipeline_accepts_non_zero_depth_bias_clamp_when_supported() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    // SAFETY: `device.owner` holds a valid live Vulkan instance and physical device handle.
+    let supported_features = unsafe {
+        device
+            .owner
+            .instance()
+            .raw()
+            .get_physical_device_features(device.owner.physical_device())
+    };
+    if supported_features.depth_bias_clamp == ash::vk::FALSE {
+        return;
+    }
+    assert!(device.owner.depth_bias_clamp());
+    let shader = device
+        .create_shader(&test_render_shader_descriptor())
+        .expect("render shader created");
+    let descriptor = RenderPipelineDescriptor {
+        label: Some("depth bias clamp pipeline".into()),
+        bind_group_layouts: Vec::new(),
+        immediate_data_size: 0,
+        vertex: VertexState {
+            shader,
+            entry_point: ShaderEntryPointId::new(1, 1).unwrap(),
+            buffers: Vec::new(),
+            constants: Vec::new(),
+        },
+        primitive: Default::default(),
+        depth_stencil: Some(acacia_rhi::DepthStencilState {
+            format: TextureFormat::Depth32Float,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(acacia_core::CompareFunction::Always),
+            stencil: acacia_rhi::StencilState::default(),
+            bias: acacia_rhi::DepthBiasState {
+                constant: 0,
+                slope_scale: 0.0,
+                clamp: 0.25,
+            },
+        }),
+        multisample: Default::default(),
+        fragment: Some(FragmentState {
+            shader,
+            entry_point: ShaderEntryPointId::new(1, 2).unwrap(),
+            targets: vec![Some(ColorTargetState {
+                format: TextureFormat::Rgba8Unorm,
+                blend: None,
+                write_mask: ColorWrites::ALL,
+            })],
+            constants: Vec::new(),
+        }),
+        multiview_mask: None,
+    };
+    let pipeline = device
+        .create_render_pipeline(&descriptor)
+        .expect("pipeline with non-zero depth bias clamp succeeds");
+    device.destroy(ObjectHandle::RenderPipeline(pipeline)).unwrap();
+    device.destroy(ObjectHandle::Shader(shader)).unwrap();
+}

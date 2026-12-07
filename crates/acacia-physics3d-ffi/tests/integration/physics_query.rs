@@ -1,12 +1,19 @@
+use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::world::World;
+use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::ffi_types::{FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiRaycastHitFfi as FfiRaycastHit};
 use acacia_physics3d_ffi::physics_query::{
-    acacia_physics_boxcast, acacia_physics_overlap_box, acacia_physics_overlap_sphere, acacia_physics_point_inside,
-    acacia_physics_raycast, acacia_physics_raycast_all, acacia_physics_spherecast,
+    acacia_physics_boxcast, acacia_physics_capsulecast, acacia_physics_get_gravity, acacia_physics_overlap_box,
+    acacia_physics_overlap_sphere, acacia_physics_point_inside, acacia_physics_raycast, acacia_physics_raycast_all,
+    acacia_physics_spherecast,
 };
+use acacia_physics3d_rapier::RapierBackend3D;
 
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::{FfiBool, FfiEntity, FfiQuat, FfiVec3};
+use acacia_scripting_core::ffi::entity::acacia_entity_create;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
 
 fn origin() -> FfiVec3 {
@@ -156,6 +163,132 @@ fn point_inside_null_buf_returns_zero() {
     // SAFETY: the buffer is null, which the export refuses before writing.
     let count = unsafe { acacia_physics_point_inside(origin(), query(), std::ptr::null_mut(), 8) };
     assert_eq!(count, 0);
+}
+
+#[test]
+fn get_gravity_reads_configured_gravity() {
+    let mut world = World::new();
+    let config = PhysicsConfig3D {
+        gravity: Vec3::new(1.0, -9.81, 2.0),
+        ..PhysicsConfig3D::default()
+    };
+    world.insert_resource(config);
+    enter_world(&mut world, |_| {
+        let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+        assert_eq!(acacia_physics_get_gravity(Out::from(&mut out)), StatusCode::Ok);
+        assert_eq!(Vec3::from(out), Vec3::new(1.0, -9.81, 2.0));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
+    let mut world = World::new();
+    let config = PhysicsConfig3D {
+        queries_hit_triggers: false,
+        ..PhysicsConfig3D::default()
+    };
+    world.insert_resource(config.clone());
+    world.insert_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
+
+    enter_world(&mut world, |scope| {
+        let trigger_entity = acacia_entity_create();
+        let center_target = acacia_entity_create();
+        let horiz_target = acacia_entity_create();
+
+        scope.with_mut(|world| {
+            let static_rb = Rigidbody3D {
+                body_type: acacia_core::BodyType::Static,
+                ..Rigidbody3D::default()
+            };
+            let trigger_props = ColliderProps3D {
+                is_trigger: true,
+                ..ColliderProps3D::default()
+            };
+            let solid_props = ColliderProps3D::default();
+
+            let pw = world.resource_mut::<PhysicsWorld3D>();
+            pw.sync_entity(
+                acacia_core::Entity::from(trigger_entity),
+                &static_rb,
+                &GlobalTransform3D {
+                    position: Vec3::new(0.0, -5.0, 0.0),
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::ONE,
+                },
+                Some(&Collider3D::sphere(0.5)),
+                Some(&trigger_props),
+                &config,
+            );
+            pw.sync_entity(
+                acacia_core::Entity::from(center_target),
+                &static_rb,
+                &GlobalTransform3D {
+                    position: Vec3::new(2.0, 1.0, 2.0),
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::ONE,
+                },
+                Some(&Collider3D::sphere(0.5)),
+                Some(&solid_props),
+                &config,
+            );
+            pw.sync_entity(
+                acacia_core::Entity::from(horiz_target),
+                &static_rb,
+                &GlobalTransform3D {
+                    position: Vec3::new(1.0, 20.0, 2.0),
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::ONE,
+                },
+                Some(&Collider3D::sphere(0.25)),
+                Some(&solid_props),
+                &config,
+            );
+            pw.step(&config);
+        });
+
+        let mut hit = blank_hit();
+        let mut collide_query = query();
+        collide_query.trigger_mode = 2;
+        let hit_trigger = acacia_physics_raycast(origin(), direction(), 10.0, collide_query, Out::from(&mut hit));
+        assert_eq!(hit_trigger, FfiBool::TRUE);
+        assert_eq!(hit.entity, trigger_entity.0);
+
+        let mut center_hit = blank_hit();
+        let hit_center = acacia_physics_capsulecast(
+            FfiVec3 { x: 2.0, y: 0.0, z: 0.0 },
+            FfiVec3 { x: 2.0, y: 2.0, z: 0.0 },
+            0.25,
+            FfiVec3 { x: 0.0, y: 0.0, z: 1.0 },
+            5.0,
+            query(),
+            Out::from(&mut center_hit),
+        );
+        assert_eq!(hit_center, FfiBool::TRUE);
+        assert_eq!(center_hit.entity, center_target.0);
+
+        let mut horiz_hit = blank_hit();
+        let hit_horiz = acacia_physics_capsulecast(
+            FfiVec3 {
+                x: -1.0,
+                y: 20.0,
+                z: 0.0,
+            },
+            FfiVec3 {
+                x: 1.0,
+                y: 20.0,
+                z: 0.0,
+            },
+            0.25,
+            FfiVec3 { x: 0.0, y: 0.0, z: 1.0 },
+            5.0,
+            query(),
+            Out::from(&mut horiz_hit),
+        );
+        assert_eq!(hit_horiz, FfiBool::TRUE);
+        assert_eq!(horiz_hit.entity, horiz_target.0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]

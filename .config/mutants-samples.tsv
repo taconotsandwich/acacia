@@ -6,6 +6,7 @@
 # does not have fails the run.
 acacia-animation3d	112
 acacia-animation3d-editor	64
+acacia-animation3d-ffi	3
 acacia-api-desc	3
 acacia-app	11
 acacia-asset	32
@@ -43,14 +44,18 @@ acacia-ecs	57
 acacia-editor	192
 acacia-editor-protocol	12
 acacia-editor-ui	76
+acacia-environment	30
 acacia-events	14
 acacia-ffi-abi	2
 acacia-file-lock	1
+acacia-gizmos	59
 acacia-gpu	34
 acacia-gpu-test-support	1
 acacia-image	4
 acacia-import-core	3
 acacia-input	69
+acacia-input-core	14
+acacia-input-ffi	12
 acacia-inspection	2
 acacia-light3d	17
 acacia-loader	14
@@ -60,13 +65,18 @@ acacia-navigation3d	76
 acacia-net	130
 acacia-node	23
 acacia-paths	6
+acacia-physics3d-ffi	6
 acacia-post	28
 acacia-process-supervisor	8
 acacia-project	19
 acacia-render	49
 acacia-render2d	17
 acacia-render3d	25
+acacia-rendering-ffi	9
+acacia-rendering3d-ffi	17
 acacia-rhi	43
+acacia-rhi-ash	71
+acacia-rhi-wgpu	29
 acacia-script-fields	7
 acacia-script-rs	36
 acacia-scripting-core	70
@@ -74,6 +84,7 @@ acacia-scripting-ffi	52
 acacia-shader	16
 acacia-shader-aot	15
 acacia-terrain	78
+acacia-tree	19
 acacia-ui	3
 acacia-ui-api	18
 acacia-ui-authoring	1
@@ -90,7 +101,9 @@ acacia-ui-script	14
 acacia-ui-shader-aot	1
 acacia-ui-style	167
 acacia-ui-text	42
+acacia-validation	22
 acacia-value	5
 acacia-vfx	37
+acacia-water	17
 acacia-window	13
 acacia-zone	29

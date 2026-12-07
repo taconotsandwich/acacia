@@ -142,3 +142,20 @@ fn mesh_component_and_color_writes_merge_in_both_orders() {
     assert!(overlay_get_mesh_renderer(entity).is_none());
     end_script_overlay();
 }
+
+#[test]
+fn overlay_decal_record_get_round_trips() {
+    let entity = Entity::new(44, 1);
+    let decal = PendingDecal {
+        material: [7; 16],
+        priority: 3,
+        layer_mask: 0b101,
+        channels: 1,
+    };
+    begin_script_overlay();
+    assert!(overlay_get_decal(entity).is_none());
+    overlay_record_decal(entity, decal);
+    assert_eq!(overlay_get_decal(entity), Some(decal));
+    end_script_overlay();
+    assert!(overlay_get_decal(entity).is_none());
+}

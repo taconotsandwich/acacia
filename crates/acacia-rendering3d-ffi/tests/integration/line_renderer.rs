@@ -233,3 +233,14 @@ fn invalid_texture_mode_returns_error() {
         assert_eq!(status, StatusCode::InvalidArgument);
     });
 }
+
+#[test]
+fn deferred_set_position_rejects_negative_index_before_world_lookup() {
+    exit_deferred();
+    clear_commands();
+    enter_deferred();
+    let status = acacia_line_renderer3d_set_position(FfiEntity(1), -2, 1.0, 2.0, 3.0);
+    exit_deferred();
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "index out of bounds");
+}

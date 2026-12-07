@@ -138,3 +138,19 @@ fn disabled_shared_frame_producer_is_neutral_without_a_gpu() {
     assert_invalidated(&world);
     assert!(!world.resource::<CloudShadows>().producer_scheduled);
 }
+
+#[test]
+fn missing_owner_requires_both_producer_and_sun_before_failing() {
+    let mut no_sun = fixture(Some(EnvironmentEffects::CLOUDS), false);
+    no_sun.remove_resource::<CloudShadows>();
+    assert!(prepare_frame(&mut no_sun).is_ok());
+
+    let mut no_producer = fixture(Some(EnvironmentEffects::CLOUDS), true);
+    no_producer.remove_resource::<CloudShadows>();
+    assert!(
+        no_producer
+            .resource_mut::<acacia_render::RenderPipeline>()
+            .set_feature_enabled("acacia::sky", false)
+    );
+    assert!(prepare_frame(&mut no_producer).is_ok());
+}

@@ -311,3 +311,24 @@ id = "acacia::tonemap"
         .expect("no world is bound");
     }
 }
+
+#[test]
+fn apply_config_without_indirect_draw_removes_indirect_draw_buffer() {
+    let mut world = setup_empty();
+    enter_world(&mut world, |scope| {
+        let config = br#"type = "AcaciaRendererAsset3D"
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+"#;
+        assert_eq!(apply_config(config), StatusCode::Ok);
+        scope.with_mut(|world| {
+            assert!(
+                world.get_resource::<IndirectDrawBuffer>().is_none(),
+                "other enabled features must not populate IndirectDrawBuffer"
+            );
+        });
+    })
+    .expect("no world is bound");
+}

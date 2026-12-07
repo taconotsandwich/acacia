@@ -88,6 +88,7 @@ is a pass or a report-only run, 1 a failed gate, 2 an input error.
   controls, mutation, projection, completeness, domain shards,
   acceptance summary and the CLI's argument parsing and catalog binding
   (`src/tests/validation_cli/`).
+- `tests/cli_binary.rs`: black-box execution of the `validation` binary entry point.
 - Steps: `breadth.acacia-validation`; `formal.structure-gate` runs
   `validation check-structure` on the catalog `acacia-dev-formal`
   materializes.

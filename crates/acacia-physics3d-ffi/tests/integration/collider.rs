@@ -3,10 +3,14 @@ use acacia_ecs::world::World;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_physics3d_ffi::collider::{
     COLLIDER_TYPE_BOX, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH, acacia_box_collider_get,
-    acacia_box_collider_set, acacia_collider_get_type, acacia_collider_props_get, acacia_collider_props_set,
-    acacia_heightfield_collider_set, acacia_sphere_collider_set, acacia_trimesh_collider_set,
+    acacia_box_collider_set, acacia_capsule_collider_get, acacia_capsule_collider_set, acacia_collider_get_type,
+    acacia_collider_props_get, acacia_collider_props_set, acacia_cone_collider_get, acacia_cone_collider_set,
+    acacia_cylinder_collider_get, acacia_cylinder_collider_set, acacia_heightfield_collider_set,
+    acacia_sphere_collider_set, acacia_trimesh_collider_set,
 };
-use acacia_physics3d_ffi::ffi_types::{FfiBoxCollider, FfiColliderProps, FfiSphereCollider};
+use acacia_physics3d_ffi::ffi_types::{
+    FfiBoxCollider, FfiCapsuleCollider, FfiColliderProps, FfiConeCollider, FfiCylinderCollider, FfiSphereCollider,
+};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -380,6 +384,72 @@ fn heightfield_collider_set_overflowing_size_returns_invalid_argument() {
             unsafe { acacia_heightfield_collider_set(entity, heights.as_ptr(), i32::MAX, i32::MAX, 1.0, 1.0, 1.0) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "heights_ptr: length too large: 4611686014132420609");
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn capsule_cone_and_cylinder_colliders_roundtrip_and_reject_dead_entities() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let alive = acacia_entity_create();
+        let dead = acacia_entity_create();
+        acacia_scripting_core::ffi::entity::acacia_entity_destroy(dead);
+
+        let cap = FfiCapsuleCollider {
+            half_height: 1.5,
+            radius: 0.4,
+        };
+        assert_eq!(acacia_capsule_collider_set(alive, Some(&cap)), StatusCode::Ok);
+        let got_cap = written(
+            FfiCapsuleCollider {
+                half_height: 0.0,
+                radius: 0.0,
+            },
+            |out| acacia_capsule_collider_get(alive, out),
+        )
+        .expect("alive capsule get");
+        assert_eq!(got_cap, cap);
+        assert_eq!(
+            written(cap, |out| acacia_capsule_collider_get(dead, out)),
+            Err(StatusCode::EntityDead)
+        );
+
+        let cone = FfiConeCollider {
+            half_height: 2.0,
+            radius: 0.75,
+        };
+        assert_eq!(acacia_cone_collider_set(alive, Some(&cone)), StatusCode::Ok);
+        let got_cone = written(
+            FfiConeCollider {
+                half_height: 0.0,
+                radius: 0.0,
+            },
+            |out| acacia_cone_collider_get(alive, out),
+        )
+        .expect("alive cone get");
+        assert_eq!(got_cone, cone);
+        assert_eq!(
+            written(cone, |out| acacia_cone_collider_get(dead, out)),
+            Err(StatusCode::EntityDead)
+        );
+
+        let cyl = FfiCylinderCollider {
+            half_height: 1.25,
+            radius: 0.6,
+        };
+        assert_eq!(acacia_cylinder_collider_set(alive, Some(&cyl)), StatusCode::Ok);
+        let got_cyl = written(
+            FfiCylinderCollider {
+                half_height: 0.0,
+                radius: 0.0,
+            },
+            |out| acacia_cylinder_collider_get(alive, out),
+        )
+        .expect("alive cylinder get");
+        assert_eq!(got_cyl, cyl);
+        assert_eq!(acacia_cylinder_collider_set(dead, Some(&cyl)), StatusCode::EntityDead);
     })
     .expect("no world is bound");
 }

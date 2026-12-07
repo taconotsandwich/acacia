@@ -522,3 +522,74 @@ fn parallel_background_plane_certifies_the_entire_longitudinal_family() {
     current.compatibility.physical.optics[2] += 1.0;
     assert!(current.reproject_from(&previous).is_none());
 }
+
+#[test]
+fn negative_delta_and_underflow_exposure_reject_history_and_large_time_tolerance_scales() {
+    let previous = frame(1);
+    let mut negative_delta = frame(2);
+    negative_delta.time = previous.time;
+    negative_delta.delta = -0.1;
+    assert!(negative_delta.reproject_from(&previous).is_none());
+
+    let mut large_prev = frame(1);
+    large_prev.time = 1.0e11;
+    let mut large_curr = frame(2);
+    large_curr.time = 1.0e11 + 1.0;
+    large_curr.delta = 1.0 + 3.0e-5;
+    assert!(large_curr.reproject_from(&large_prev).is_some());
+
+    let mut huge_prev = frame(1);
+    huge_prev.pre_exposure = f32::MAX;
+    let mut tiny_curr = frame(2);
+    tiny_curr.pre_exposure = f32::MIN_POSITIVE;
+    assert!(tiny_curr.reproject_from(&huge_prev).is_none());
+}
+
+#[test]
+fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
+    use acacia_ecs::GlobalTransform3D;
+    use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
+    use glam::Quat;
+
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+    let light_entity = world.spawn();
+    let sun_dir = Vec3::new(0.0, 0.05, 1.0).normalize();
+    world.add_component(
+        light_entity,
+        DirectionalLight3D {
+            atmosphere_light: AtmosphereLight::Primary,
+            color: Vec3::new(1.0, 0.9, 0.8),
+            intensity: 100.0,
+            ..Default::default()
+        },
+    );
+    world.add_component(
+        light_entity,
+        GlobalTransform3D {
+            rotation: Quat::from_rotation_arc(Vec3::Z, -sun_dir),
+            ..Default::default()
+        },
+    );
+
+    let atmosphere = crate::Atmosphere::default();
+    let clouds = crate::VolumetricClouds {
+        bottom_altitude: 0.0,
+        thickness: 4000.0,
+        ..Default::default()
+    };
+    let gpu_clouds = GpuClouds::for_scene(&world, &clouds, Some(&atmosphere), 1.0);
+    let mid_radius = atmosphere.planet_radius + 2.0;
+    let expected_transmittance = atmosphere
+        .medium()
+        .transmittance_to_top(mid_radius, gpu_clouds.lights[0].direction().y);
+    let expected_illuminance = Vec3::new(1.0, 0.9, 0.8) * 100.0 * expected_transmittance;
+    assert!(
+        gpu_clouds.lights[0]
+            .illuminance()
+            .abs_diff_eq(expected_illuminance, 1e-5),
+        "got {:?}, expected {expected_illuminance:?}",
+        gpu_clouds.lights[0].illuminance()
+    );
+}

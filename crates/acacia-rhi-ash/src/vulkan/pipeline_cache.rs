@@ -107,3 +107,7 @@ impl PipelineCache {
         unsafe { device.destroy_pipeline_cache(self.handle, None) };
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/vulkan/pipeline_cache/mod.rs"]
+mod tests;

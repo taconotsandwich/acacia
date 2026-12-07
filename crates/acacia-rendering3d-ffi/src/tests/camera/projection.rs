@@ -342,6 +342,69 @@
         assert_eq!(status, StatusCode::InternalError);
     }
 
+    #[test]
+    fn orthographic_conversion_preserves_right_extent_and_aspect() {
+        let mut ffi = ortho_camera(1);
+        ffi.aspect = 2.0;
+        ffi.orthographic_size = 4.0;
+        let cam = camera_from_ffi(ffi).expect("valid orthographic camera");
+        match cam.projection {
+            acacia_render3d::Projection::Orthographic { right, .. } => {
+                assert_eq!(right, 4.0);
+            }
+            other => panic!("expected orthographic projection, got {other:?}"),
+        }
+        let back = FfiCamera3D::from(cam);
+        assert!((back.aspect - 2.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn screen_point_to_ray_rejects_degenerate_far_w() {
+        let mut world = posed_camera_world();
+        enter_world(&mut world, |scope| {
+            let mut cam = perspective_camera(1.0, 1);
+            cam.near = 1.0;
+            cam.far = 2_000_000.0;
+            let entity = scope.with_mut(|world| posed_camera(world, cam, glam::Vec3::ZERO, glam::Quat::IDENTITY));
+            let mut origin = FfiVec3::from(glam::Vec3::ZERO);
+            let mut dir = FfiVec3::from(glam::Vec3::ZERO);
+            let status = acacia_camera3d_screen_point_to_ray(
+                entity,
+                800.0,
+                450.0,
+                1600.0,
+                900.0,
+                Out::from(&mut origin),
+                Out::from(&mut dir),
+            );
+            assert_eq!(status, StatusCode::InternalError);
+            assert_eq!(peek_last_error(), "degenerate projection");
+        })
+        .expect("no world is bound");
+    }
+
+    #[test]
+    fn screen_to_world_rejects_nearly_parallel_grazing_ray() {
+        let mut world = posed_camera_world();
+        enter_world(&mut world, |scope| {
+            let mut cam = perspective_camera(3.12, 1);
+            cam.aspect = 20_000.0;
+            cam.near = 10.0;
+            cam.far = 10.001;
+            let entity = scope.with_mut(|world| posed_camera(world, cam, glam::Vec3::ZERO, glam::Quat::IDENTITY));
+            let mut out = FfiVec3::from(glam::Vec3::ZERO);
+            let screen = FfiVec3 {
+                x: 0.0,
+                y: 450.0,
+                z: 5.0,
+            };
+            let status = acacia_camera3d_screen_to_world(entity, Some(&screen), 1600.0, 900.0, Out::from(&mut out));
+            assert_eq!(status, StatusCode::InternalError);
+            assert_eq!(peek_last_error(), "picking ray is parallel to the camera plane");
+        })
+        .expect("no world is bound");
+    }
+
     // --- Deferred read-through overlay (read-your-writes) ---
 
     use acacia_scripting_core::script_commands::{

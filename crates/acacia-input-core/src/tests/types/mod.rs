@@ -257,3 +257,83 @@ fn action_type_passthrough_is_distinct() {
     assert_ne!(ActionType::PassThrough, ActionType::Axis);
     assert_ne!(ActionType::PassThrough, ActionType::Vector2);
 }
+
+#[test]
+fn non_default_actuation_quaternion_angle_custom_payload_and_binding_kind() {
+    let bool_schema = CustomValueSchema {
+        name: "BoolFlag".to_string(),
+        type_id: custom_value_type_id("BoolFlag"),
+        schema_hash: custom_value_schema_hash("BoolFlag", [("Flag", "bool")]),
+        payload_size: 1,
+        fields: vec![CustomValueFieldSchema {
+            name: "Flag".to_string(),
+            field_type: "bool".to_string(),
+            offset: 0,
+            size: 1,
+        }],
+        actuation: CustomValueActuation::Field {
+            name: "Flag".to_string(),
+            mode: CustomValueActuationMode::NonDefault,
+        },
+    };
+    let on = bool_schema.value([1]);
+    let off = bool_schema.value([0]);
+    assert!(on.as_bool());
+    assert_eq!(on.as_f32(), 1.0);
+    assert!(!off.as_bool());
+    assert_eq!(off.as_f32(), 0.0);
+
+    let vec3_schema = CustomValueSchema {
+        name: "Vec3NonDef".to_string(),
+        type_id: custom_value_type_id("Vec3NonDef"),
+        schema_hash: custom_value_schema_hash("Vec3NonDef", [("Pos", "Vector3")]),
+        payload_size: 12,
+        fields: vec![CustomValueFieldSchema {
+            name: "Pos".to_string(),
+            field_type: "Vector3".to_string(),
+            offset: 0,
+            size: 12,
+        }],
+        actuation: CustomValueActuation::Field {
+            name: "Pos".to_string(),
+            mode: CustomValueActuationMode::NonDefault,
+        },
+    };
+    let zero_v3: Vec<u8> = [0.0f32, 0.0, 0.0].into_iter().flat_map(f32::to_le_bytes).collect();
+    let x_v3: Vec<u8> = [1.0f32, 0.0, 0.0].into_iter().flat_map(f32::to_le_bytes).collect();
+    assert!(!vec3_schema.value(zero_v3).as_bool());
+    assert!(vec3_schema.value(x_v3).as_bool());
+
+    let quat_schema = CustomValueSchema {
+        name: "QuatNonDef".to_string(),
+        type_id: custom_value_type_id("QuatNonDef"),
+        schema_hash: custom_value_schema_hash("QuatNonDef", [("Rot", "Quaternion")]),
+        payload_size: 16,
+        fields: vec![CustomValueFieldSchema {
+            name: "Rot".to_string(),
+            field_type: "Quaternion".to_string(),
+            offset: 0,
+            size: 16,
+        }],
+        actuation: CustomValueActuation::Field {
+            name: "Rot".to_string(),
+            mode: CustomValueActuationMode::NonDefault,
+        },
+    };
+    let z_turn: Vec<u8> = [0.0f32, 0.0, 1.0, 0.0].into_iter().flat_map(f32::to_le_bytes).collect();
+    assert!(quat_schema.value(z_turn).as_bool());
+
+    let x_rot: Vec<u8> = [0.6f32, 0.0, 0.0, 0.8].into_iter().flat_map(f32::to_le_bytes).collect();
+    let expected_angle = 2.0 * 0.8f32.acos();
+    assert!((quat_schema.value(x_rot).as_f32() - expected_angle).abs() < 1e-4);
+
+    assert!(ActionValue::Quaternion([0.0, 0.0, 0.0, 0.0]).as_bool());
+    let custom = ActionValue::custom(11, 22, [1, 2, 3]);
+    assert_eq!(custom.custom_payload(), Some((11, 22, &[1, 2, 3][..])));
+    assert_eq!(ActionValue::None.custom_payload(), None);
+
+    assert_eq!(ControlBindingKind::None.ffi_kind(), 0);
+    assert_eq!(ControlBindingKind::Button.ffi_kind(), 1);
+    assert_eq!(ControlBindingKind::Axis.ffi_kind(), 2);
+    assert_eq!(ControlBindingKind::Vector2.ffi_kind(), 3);
+}

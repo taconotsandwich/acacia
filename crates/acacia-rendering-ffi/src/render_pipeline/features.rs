@@ -136,3 +136,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_set_feature_enabled(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/render_pipeline/features.rs"]
+mod tests;

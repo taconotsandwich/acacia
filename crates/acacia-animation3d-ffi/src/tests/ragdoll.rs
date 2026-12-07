@@ -1,14 +1,22 @@
 use super::*;
 use acacia_animation3d::{ParameterLayout, Skeleton};
-use acacia_core::{AssetId, BodyType};
+use acacia_core::AssetId;
+#[cfg(feature = "physics3d")]
+use acacia_core::BodyType;
 use acacia_loader::Handle;
+#[cfg(feature = "physics3d")]
 use acacia_physics3d::Rigidbody3D;
 use acacia_scripting_core::FfiQuat;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+#[cfg(feature = "physics3d")]
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
-use glam::{Mat4, Vec3};
+use glam::Mat4;
+#[cfg(feature = "physics3d")]
+use glam::Vec3;
 
+#[cfg(feature = "physics3d")]
 struct ContextGuard;
+#[cfg(feature = "physics3d")]
 impl Drop for ContextGuard {
     fn drop(&mut self) {
         exit_deferred();
@@ -16,6 +24,7 @@ impl Drop for ContextGuard {
     }
 }
 
+#[cfg(feature = "physics3d")]
 fn scene() -> (World, Entity, Entity, FfiRagdollBone) {
     let mut world = World::new();
     let entity = world.spawn();
@@ -54,6 +63,7 @@ fn scene() -> (World, Entity, Entity, FfiRagdollBone) {
     (world, entity, body, binding)
 }
 
+#[cfg(feature = "physics3d")]
 #[test]
 fn configured_state_and_transition_are_available_through_the_native_boundary() {
     crate::register();
@@ -88,6 +98,7 @@ fn configured_state_and_transition_are_available_through_the_native_boundary() {
     .expect("no world is bound");
 }
 
+#[cfg(feature = "physics3d")]
 #[test]
 fn configure_then_enter_in_one_deferred_buffer_copies_bindings_and_keeps_order() {
     crate::register();
@@ -133,6 +144,7 @@ fn configure_then_enter_in_one_deferred_buffer_copies_bindings_and_keeps_order()
     assert_eq!(binding.physics_weight, 0.0);
 }
 
+#[cfg(feature = "physics3d")]
 #[test]
 fn invalid_configuration_and_dead_deferred_bodies_publish_no_partial_mapping() {
     crate::register();
@@ -209,4 +221,70 @@ fn invalid_configuration_and_dead_deferred_bodies_publish_no_partial_mapping() {
     assert!(world.despawn(body));
     acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, commands);
     assert!(world.get::<RagdollMapping>(entity).is_none());
+}
+
+#[test]
+fn dead_entity_and_mapping_root_and_weight_rules_are_enforced_through_ffi() {
+    let mut world = World::new();
+    let dead = world.spawn();
+    world.despawn(dead);
+
+    let entity = world.spawn();
+    let mut animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
+    animator.update_mode = AnimationUpdateMode::Fixed;
+    world.insert(entity, animator);
+
+    let skeleton = Handle::new(AssetId::new());
+    skeleton.set_loading();
+    assert!(skeleton.set_loaded(Skeleton::new(
+        vec!["root".into(), "child".into()],
+        vec![-1, 0],
+        vec![BoneTransform::IDENTITY, BoneTransform::IDENTITY],
+        vec![Mat4::IDENTITY, Mat4::IDENTITY],
+    )));
+    world.insert(entity, SkeletonRef { skeleton });
+
+    let body = world.spawn();
+    let mut binding = FfiRagdollBone {
+        bone_index: 1,
+        body: body.into(),
+        offset_position: glam::Vec3::ZERO,
+        offset_rotation: FfiQuat {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            w: 1.0,
+        },
+        physics_weight: 1.0,
+    };
+
+    // SAFETY: `binding` is a live local matching `count = 1`.
+    enter_world(&mut world, |_| unsafe {
+        assert_eq!(
+            acacia_animator3d_configure_ragdoll(dead.into(), 0, &binding, 1),
+            StatusCode::EntityDead
+        );
+        assert_eq!(
+            acacia_animator3d_ragdoll_transition(dead.into(), 1, 0.5),
+            StatusCode::EntityDead
+        );
+
+        assert_eq!(
+            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
+            StatusCode::InvalidArgument
+        );
+
+        binding.bone_index = 0;
+        binding.physics_weight = 0.0;
+        assert_eq!(
+            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
+            StatusCode::InvalidArgument
+        );
+
+        binding.physics_weight = 1.0;
+        let status = acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1);
+        assert_ne!(status, StatusCode::InvalidArgument);
+        assert_ne!(status, StatusCode::EntityDead);
+    })
+    .expect("no world is bound");
 }

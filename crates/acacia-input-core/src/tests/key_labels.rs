@@ -11,4 +11,7 @@ fn label_of_prefers_installed_over_us_default() {
     let labels = KeyLabels::new([("KeyQ".to_owned(), "A".to_owned())]);
     assert_eq!(labels.label_of(Key::KeyQ), "A");
     assert_eq!(labels.label_of(Key::KeyW), "W");
+    assert_eq!(labels.label("KeyQ"), Some("A"));
+    assert_eq!(labels.label("KeyW"), Some("W"));
+    assert_eq!(labels.label("NotAKey"), None);
 }

@@ -3,7 +3,8 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::{
     GizmoCap, GizmoCodecError, GizmoCommandDecoder, GizmoCommandEncoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup,
-    GizmoLineStyle, GizmoPrimitiveBatch, GizmoStyle, Gizmos2D, Gizmos3D, unpack_depth_mode_tag, unpack_line_style,
+    GizmoLineStyle, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoStyle, Gizmos2D, Gizmos3D, unpack_depth_mode_tag,
+    unpack_line_style,
 };
 
 #[test]
@@ -121,4 +122,20 @@ fn decoder_composes_nested_matrices_and_preserves_label_font_size() {
     assert_eq!(batch.labels.len(), 1);
     assert_eq!(batch.labels[0].position, Vec3::new(10.0, 5.0, 0.0));
     assert_eq!(batch.labels[0].font_size_px, 22.0);
+}
+
+#[test]
+fn decoder_accepts_marker_3d_opcode() {
+    let mut bytes = GizmoCommandEncoder::new(false).as_bytes().to_vec();
+    bytes.push(0x42);
+    for v in [1.0_f32, 2.0, 3.0, 10.0] {
+        bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    bytes.push(GizmoMarkerShape::Diamond as u8);
+    for c in [1.0_f32, 0.0, 0.0, 1.0] {
+        bytes.extend_from_slice(&c.to_le_bytes());
+    }
+    let mut g3 = Gizmos3D::new();
+    GizmoCommandDecoder::decode_3d(&bytes, &mut g3).expect("marker3d decodes");
+    assert_eq!(g3.marker_count(), 1);
 }

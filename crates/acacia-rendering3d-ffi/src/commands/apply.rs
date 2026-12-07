@@ -71,3 +71,7 @@ fn ensure_camera_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_ren
     }
     world.resource_mut::<acacia_render3d::CameraOverlayStack>()
 }
+
+#[cfg(test)]
+#[path = "../tests/commands/apply.rs"]
+mod tests;

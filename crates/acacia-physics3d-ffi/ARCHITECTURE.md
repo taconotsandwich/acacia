@@ -39,8 +39,8 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 ## Testing
 
-- `tests/integration/`, a module per domain; `live_rigidbody` and
-  `plugin_joint` run on Rapier, and
+- `tests/integration/`, a module per domain; `live_rigidbody`, `plugin_joint` and
+  `physics_query` run on Rapier, and
   `domain_table_registers_every_no_mangle_export` holds invariant 1.
 - Steps: `breadth.acacia-physics3d-ffi`, `isolation.physics3d-ffi-build`,
   `fast.bindgen-consistency`.

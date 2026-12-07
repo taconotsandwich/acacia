@@ -527,3 +527,35 @@ impl Wake for ThreadWake {
 }
 
 mod readback_retirement;
+
+pub(crate) fn noop_instance() -> wgpu::Instance {
+    wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::NOOP,
+        backend_options: wgpu::BackendOptions {
+            noop: wgpu::NoopBackendOptions {
+                enable: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    })
+}
+
+pub(crate) fn noop_adapter_and_device() -> (wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue) {
+    let instance = noop_instance();
+    let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+        .expect("noop backend provides an adapter");
+    let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_features: adapter.features() & wgpu::Features::PIPELINE_CACHE,
+        ..Default::default()
+    }))
+    .expect("noop adapter opens a device");
+    (instance, adapter, device, queue)
+}
+
+pub(crate) fn noop_wgpu_device() -> crate::device::WgpuDevice {
+    let (instance, adapter, device, queue) = noop_adapter_and_device();
+    let info = crate::capabilities::adapter_info(&adapter, 0, true, Some((device.features(), device.limits())));
+    crate::device::WgpuDevice::new(instance, adapter, device, queue, info)
+}

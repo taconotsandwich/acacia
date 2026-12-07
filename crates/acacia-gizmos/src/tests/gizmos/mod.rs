@@ -138,3 +138,88 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
     assert!(g2.triangle_count() > 8);
     let _ = Plane::new(Vec3::Y, 0.0);
 }
+
+#[test]
+fn asset_style_enabled_flag_pop_underflow_and_line_style_behave_accurately() {
+    let mut asset = GizmoAsset2D::new();
+    asset.set_style(GizmoStyle::default().with_line_width(7.0));
+    asset.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    assert_eq!(asset.batch.segments.len(), 1);
+    assert_eq!(asset.batch.segments[0].width_px, 7.0);
+
+    let mut g2 = Gizmos2D::new();
+    assert!(g2.is_enabled());
+    g2.set_enabled(false);
+    assert!(!g2.is_enabled());
+    assert!(!g2.pop_style());
+
+    let mut g3 = Gizmos3D::new();
+    assert!(!g3.pop_style());
+    g3.cross(Vec3::ZERO, 2.0, Color::WHITE);
+    assert_eq!(g3.segment_count(), 3);
+}
+
+#[test]
+fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
+    let mut g3 = Gizmos3D::new();
+    {
+        let mut s = g3.with_line_style(GizmoLineStyle::Dashed);
+        let mut s = s.with_line_width(4.0);
+        s.polyline(&[Vec3::ZERO, Vec3::X * 2.0, Vec3::X * 5.0], false, Color::WHITE);
+    }
+    let mut cfg = GizmoConfigStore::new();
+    cfg.global_line_width_scale = 2.0;
+    let mut out = GizmoPrimitiveBatch::default();
+    g3.collect_into(&cfg, &mut out);
+    assert_eq!(out.segments.len(), 2);
+    assert_eq!(unpack_line_style(out.segments[0].style_flags), GizmoLineStyle::Dashed);
+    assert_eq!(out.segments[0].width_px, 8.0);
+    assert!((out.segments[0].a[3] - 0.0).abs() < 1e-5);
+    assert!((out.segments[0].b[3] - 2.0).abs() < 1e-5);
+    assert!((out.segments[1].a[3] - 2.0).abs() < 1e-5);
+    assert!((out.segments[1].b[3] - 5.0).abs() < 1e-5);
+
+    let mut tick_gizmos = Gizmos3D::new();
+    {
+        let mut s = tick_gizmos.with_cap(GizmoCap::Tick);
+        s.line(Vec3::ZERO, Vec3::X * 2.0, Color::WHITE);
+    }
+    let mut tick_out = GizmoPrimitiveBatch::default();
+    tick_gizmos.collect_into(&GizmoConfigStore::new(), &mut tick_out);
+    assert_eq!(tick_out.segments.len(), 2);
+    let tick_len =
+        Vec3::from_slice(&tick_out.segments[1].a[..3]).distance(Vec3::from_slice(&tick_out.segments[1].b[..3]));
+    assert!(tick_len > 0.1);
+
+    let mut arc_gizmos = Gizmos3D::new();
+    arc_gizmos.arc(Vec3::ZERO, Vec3::Y, Vec3::X, 1.0, core::f32::consts::PI, Color::WHITE);
+    assert!(arc_gizmos.segment_count() > 4);
+
+    let mut ann_gizmos = Gizmos2D::new();
+    ann_gizmos.annulus(Vec2::new(5.0, 7.0), 1.0, 2.0, 0.0, 1.5, Color::WHITE);
+    let mut ann_out = GizmoPrimitiveBatch::default();
+    ann_gizmos.collect_into(&GizmoConfigStore::new(), &mut ann_out);
+    assert!(!ann_out.triangles.is_empty());
+    assert!((ann_out.triangles[0].p1[1] - 7.0).abs() < 1e-4);
+
+    let mut cyl_gizmos = Gizmos3D::new();
+    cyl_gizmos.cylinder(NodePose3D::IDENTITY, 1.0, 2.0, Color::WHITE);
+    assert!(cyl_gizmos.segment_count() >= 12);
+
+    let mut bez_gizmos = Gizmos3D::new();
+    bez_gizmos.bezier(Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::new(10.0, 0.0, 0.0), 4, Color::WHITE);
+    let mut bez_out = GizmoPrimitiveBatch::default();
+    bez_gizmos.collect_into(&GizmoConfigStore::new(), &mut bez_out);
+    assert!((bez_out.segments.last().unwrap().b[0] - 10.0).abs() < 1e-4);
+
+    let mut grid_gizmos = Gizmos3D::new();
+    grid_gizmos.grid(Vec3::new(10.0, 20.0, 30.0), Vec3::Y, Vec2::ONE, [2, 2], Color::WHITE);
+    let mut grid_out = GizmoPrimitiveBatch::default();
+    grid_gizmos.collect_into(&GizmoConfigStore::new(), &mut grid_out);
+    assert_eq!(grid_out.segments.len(), 6);
+    for seg in &grid_out.segments {
+        assert!(seg.b[0] >= 8.9 && seg.b[0] <= 11.1);
+        assert!((seg.b[1] - 20.0).abs() < 1e-4);
+        assert!(seg.b[2] >= 28.9 && seg.b[2] <= 31.1);
+    }
+}
