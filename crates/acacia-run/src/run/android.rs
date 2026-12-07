@@ -126,7 +126,7 @@ fn find_apk(dir: &Path) -> Option<PathBuf> {
 /// Resolve a JDK home for Gradle. Respects an already-set `JAVA_HOME`, otherwise
 /// asks macOS's `java_home` helper. Returns `None` when neither is available, in
 /// which case Gradle is left to find a JDK on its own and report its own error.
-fn resolve_java_home() -> Option<PathBuf> {
+pub(super) fn resolve_java_home() -> Option<PathBuf> {
     if let Some(value) = std::env::var_os("JAVA_HOME") {
         let path = PathBuf::from(value);
         if path.exists() {
@@ -160,7 +160,7 @@ fn resolve_adb() -> Result<PathBuf, CliError> {
 /// Pick the device to deploy to. Returns `Some(serial)` when more than one
 /// device is attached (so callers pass `-s <serial>`), `None` for exactly one
 /// (adb's implicit default). Errors when nothing is connected.
-fn select_device(adb: &Path) -> Result<Option<String>, CliError> {
+pub(super) fn select_device(adb: &Path) -> Result<Option<String>, CliError> {
     let output = Command::new(adb)
         .arg("devices")
         .output()
@@ -208,7 +208,7 @@ fn adb_install(adb: &Path, serial: Option<&str>, apk: &Path) -> Result<(), CliEr
     run_adb_step(cmd, "adb install")
 }
 
-fn adb_launch(adb: &Path, serial: Option<&str>, app_id: &str) -> Result<(), CliError> {
+pub(super) fn adb_launch(adb: &Path, serial: Option<&str>, app_id: &str) -> Result<(), CliError> {
     let mut cmd = Command::new(adb);
     if let Some(serial) = serial {
         cmd.arg("-s").arg(serial);
@@ -272,7 +272,7 @@ fn adb_forward_inspect(adb: &Path, serial: Option<&str>, port: u16) -> Result<()
     run_adb_step(cmd, "adb forward inspect")
 }
 
-fn adb_push_inspect_env(
+pub(super) fn adb_push_inspect_env(
     adb: &Path,
     serial: Option<&str>,
     app_id: &str,
@@ -297,7 +297,12 @@ fn adb_push_inspect_env(
     run_adb_step(cmd, "adb push inspect env")
 }
 
-fn android_smoke(adb: &Path, serial: Option<&str>, app_id: &str, duration: Duration) -> Result<(), CliError> {
+pub(super) fn android_smoke(
+    adb: &Path,
+    serial: Option<&str>,
+    app_id: &str,
+    duration: Duration,
+) -> Result<(), CliError> {
     eprintln!("smoke: waiting {}s for Android app survival...", duration.as_secs());
     std::thread::sleep(duration);
 
@@ -347,7 +352,7 @@ fn adb_logcat_dump(adb: &Path, serial: Option<&str>) -> Result<String, CliError>
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
-fn adb_pidof(adb: &Path, serial: Option<&str>, app_id: &str) -> Result<bool, CliError> {
+pub(super) fn adb_pidof(adb: &Path, serial: Option<&str>, app_id: &str) -> Result<bool, CliError> {
     let mut cmd = Command::new(adb);
     if let Some(serial) = serial {
         cmd.arg("-s").arg(serial);

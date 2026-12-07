@@ -13,6 +13,10 @@ fn resolves_root_and_rejects_traversal() {
         Err(PathResolutionError::Forbidden)
     );
     assert_eq!(
+        resolve_request_path(&root, "/%2E%2E/secret"),
+        Err(PathResolutionError::Forbidden)
+    );
+    assert_eq!(
         resolve_request_path(&root, "/..\\secret"),
         Err(PathResolutionError::BadRequest)
     );
@@ -20,8 +24,24 @@ fn resolves_root_and_rejects_traversal() {
 
 #[test]
 fn reports_browser_asset_content_types() {
-    assert_eq!(content_type(Path::new("runtime.wasm")), "application/wasm");
+    assert_eq!(content_type(Path::new("index.html")), "text/html; charset=utf-8");
     assert_eq!(content_type(Path::new("main.js")), "text/javascript; charset=utf-8");
+    assert_eq!(content_type(Path::new("chunk.mjs")), "text/javascript; charset=utf-8");
+    assert_eq!(content_type(Path::new("style.css")), "text/css; charset=utf-8");
+    assert_eq!(content_type(Path::new("runtime.wasm")), "application/wasm");
+    assert_eq!(
+        content_type(Path::new("manifest.json")),
+        "application/json; charset=utf-8"
+    );
+    assert_eq!(content_type(Path::new("icon.png")), "image/png");
+    assert_eq!(content_type(Path::new("photo.jpg")), "image/jpeg");
+    assert_eq!(content_type(Path::new("photo.jpeg")), "image/jpeg");
+    assert_eq!(content_type(Path::new("anim.gif")), "image/gif");
+    assert_eq!(content_type(Path::new("logo.svg")), "image/svg+xml");
+    assert_eq!(content_type(Path::new("font.woff")), "font/woff");
+    assert_eq!(content_type(Path::new("font.woff2")), "font/woff2");
+    assert_eq!(content_type(Path::new("font.ttf")), "font/ttf");
+    assert_eq!(content_type(Path::new("font.eot")), "application/vnd.ms-fontobject");
     assert_eq!(content_type(Path::new("data.acaciapack")), "application/octet-stream");
 }
 
@@ -186,6 +206,22 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
     });
 
     let tcp_addr = relay.local_addr();
+    assert_eq!(
+        relay.endpoint_announcement(),
+        format!(
+            "{} {} {}",
+            acacia_inspection::ENDPOINT_LOG_PREFIX,
+            tcp_addr,
+            token.to_hex()
+        )
+    );
+    assert_eq!(
+        relay.player_query_suffix(),
+        format!(
+            "?inspect_ws=%2F__acacia%2Finspect%2Fplayer&inspect_token={}",
+            token.to_hex()
+        )
+    );
     let mut tcp_client = RemoteInspectionClient::connect(RemoteEndpoint::Tcp(tcp_addr), token.clone());
     assert_eq!(tcp_client.wait_connected(Duration::from_secs(3)), Ok(session));
     let cap = tcp_client
@@ -221,4 +257,92 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
     player_stop.store(true, std::sync::atomic::Ordering::Relaxed);
     let _ = player_thread.join();
     let _ = http_thread.join();
+}
+
+#[test]
+fn request_line_length_boundary_allows_8192_and_rejects_non_get_ws_upgrade() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("index.html"), "player").unwrap();
+    let root = temp.path().canonicalize().unwrap();
+
+    let exact_prefix = "GET /";
+    let exact_suffix = " HTTP/1.1";
+    let exact_len = 8192 - exact_prefix.len() - exact_suffix.len();
+    let exact_req = format!(
+        "{exact_prefix}{}{exact_suffix}\r\nHost: localhost\r\n\r\n",
+        "a".repeat(exact_len)
+    );
+    let exact_resp = request_once(&root, &exact_req);
+    assert!(exact_resp.starts_with("HTTP/1.1 404 Not Found\r\n"), "{exact_resp}");
+
+    let long_req = format!(
+        "{exact_prefix}{}{exact_suffix}\r\nHost: localhost\r\n\r\n",
+        "a".repeat(exact_len + 1)
+    );
+    let long_resp = request_once(&root, &long_req);
+    assert!(long_resp.starts_with("HTTP/1.1 414 URI Too Long\r\n"), "{long_resp}");
+
+    let post_ws = request_once(
+        &root,
+        "POST /__acacia/inspect/player HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n\r\n",
+    );
+    assert!(post_ws.starts_with("HTTP/1.1 405 Method Not Allowed\r\n"), "{post_ws}");
+    assert_eq!(crate::run::web::find_header_end(b"GET / HTTP/1.1\n\nbody"), Some(16));
+    assert_eq!(crate::run::web::find_header_end(b"GET / HTTP/1.1\n"), None);
+}
+
+#[test]
+fn relay_push_worker_retains_live_workers_and_detects_slow_ws_handshake() {
+    use std::sync::atomic::AtomicBool;
+    use std::sync::mpsc;
+
+    let relay = WebInspectRelay::bind(RunInspectConfig {
+        listen_addr: "127.0.0.1:0".parse().unwrap(),
+        token: acacia_inspection::InspectToken::generate(),
+    })
+    .unwrap();
+
+    let (tx1, rx1) = mpsc::channel::<()>();
+    let (tx2, rx2) = mpsc::channel::<()>();
+    let h1 = std::thread::spawn(move || {
+        let _ = rx1.recv();
+    });
+    let h2 = std::thread::spawn(move || {
+        let _ = rx2.recv();
+    });
+    relay.push_worker(h1);
+    relay.push_worker(h2);
+    assert_eq!(relay.worker_count(), 3);
+    drop(tx1);
+    drop(tx2);
+    relay.shutdown();
+    assert_eq!(relay.worker_count(), 0);
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let addr = listener.local_addr().unwrap();
+    let client_thread = std::thread::spawn(move || {
+        let mut client = TcpStream::connect(addr).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        client.write_all(b"GE").unwrap();
+        client.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(40));
+        client
+            .write_all(
+                concat!(
+                    "T / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n",
+                    "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n",
+                    "Sec-WebSocket-Version: 13\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+        client.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+    });
+
+    let (stream, _) = listener.accept().unwrap();
+    let stop = AtomicBool::new(false);
+    let peer = crate::run::web_relay::detect_client_peer(stream, &stop);
+    assert!(matches!(peer, Some(crate::run::web_relay::ClientPeer::WebSocket(_))));
+    client_thread.join().unwrap();
 }

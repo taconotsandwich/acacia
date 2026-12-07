@@ -215,10 +215,15 @@ impl WebInspectRelay {
         }
     }
 
-    fn push_worker(&self, handle: JoinHandle<()>) {
+    pub(super) fn push_worker(&self, handle: JoinHandle<()>) {
         let mut workers = self.workers.lock().unwrap_or_else(|e| e.into_inner());
         workers.retain(|h| !h.is_finished());
         workers.push(handle);
+    }
+
+    #[cfg(test)]
+    pub(super) fn worker_count(&self) -> usize {
+        self.workers.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
 }
 
@@ -247,7 +252,7 @@ fn accept_client_loop(listener: TcpListener, relay: Arc<WebInspectRelay>) {
     }
 }
 
-enum ClientPeer {
+pub(super) enum ClientPeer {
     Tcp {
         stream: TcpStream,
         reader: FrameReader,
@@ -256,7 +261,7 @@ enum ClientPeer {
     WebSocket(Box<WebSocket<PrefixedStream>>),
 }
 
-fn detect_client_peer(stream: TcpStream, stop: &AtomicBool) -> Option<ClientPeer> {
+pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool) -> Option<ClientPeer> {
     let _ = stream.set_read_timeout(Some(POLL_TICK));
     let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
     let deadline = Instant::now() + HANDSHAKE_TIMEOUT;

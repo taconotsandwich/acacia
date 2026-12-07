@@ -59,14 +59,22 @@ pub(super) fn run_ios_simulator(
     Ok(())
 }
 
-fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf, CliError> {
+pub(super) fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf, CliError> {
+    let xcodebuild = resolve_xcodebuild()?;
+    build_ios_simulator_app_with(&xcodebuild, ios_project, app_name)
+}
+
+pub(super) fn build_ios_simulator_app_with(
+    xcodebuild: &Path,
+    ios_project: &Path,
+    app_name: &str,
+) -> Result<PathBuf, CliError> {
     let ios_project = ios_project.canonicalize().map_err(|err| {
         CliError::Other(format!(
             "failed to resolve iOS Simulator project path {}: {err}",
             ios_project.display()
         ))
     })?;
-    let xcodebuild = resolve_xcodebuild()?;
     let build_dir = ios_project.join("build/Debug-iphonesimulator");
     std::fs::create_dir_all(&build_dir).map_err(|err| {
         CliError::Other(format!(
@@ -76,7 +84,7 @@ fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf
     })?;
     let xcodeproj = ios_project.join(format!("{app_name}.xcodeproj"));
     eprintln!("building iOS Simulator app with {}...", xcodebuild.display());
-    let status = Command::new(&xcodebuild)
+    let status = Command::new(xcodebuild)
         .arg("-project")
         .arg(&xcodeproj)
         .arg("-target")
@@ -162,7 +170,7 @@ fn select_ios_simulator(xcrun: &Path) -> Result<SimctlDevice, CliError> {
         })
 }
 
-fn simctl_list_devices(xcrun: &Path, args: &[&str]) -> Result<String, CliError> {
+pub(super) fn simctl_list_devices(xcrun: &Path, args: &[&str]) -> Result<String, CliError> {
     let output = Command::new(xcrun)
         .arg("simctl")
         .arg("list")
@@ -231,7 +239,7 @@ fn boot_ios_simulator(xcrun: &Path, simulator: &SimctlDevice) -> Result<(), CliE
     Ok(())
 }
 
-fn simctl_install(xcrun: &Path, udid: &str, app: &Path) -> Result<(), CliError> {
+pub(super) fn simctl_install(xcrun: &Path, udid: &str, app: &Path) -> Result<(), CliError> {
     eprintln!("installing {} into simulator {udid}...", app.display());
     let status = Command::new(xcrun)
         .arg("simctl")
@@ -249,7 +257,7 @@ fn simctl_install(xcrun: &Path, udid: &str, app: &Path) -> Result<(), CliError> 
     Ok(())
 }
 
-fn simctl_launch(
+pub(super) fn simctl_launch(
     xcrun: &Path,
     udid: &str,
     bundle_id: &str,
@@ -319,7 +327,7 @@ fn ios_simulator_smoke(
     }
 }
 
-fn simctl_log_show(xcrun: &Path, udid: &str, app_name: &str) -> Result<String, CliError> {
+pub(super) fn simctl_log_show(xcrun: &Path, udid: &str, app_name: &str) -> Result<String, CliError> {
     let output = Command::new(xcrun)
         .arg("simctl")
         .arg("spawn")
