@@ -537,3 +537,24 @@ fn the_live_input_refuses_with_the_runtimes_reason() {
 fn the_worker_reports_the_mixer_and_stops_when_dropped() {
     super::close_workload::run(false);
 }
+
+#[test]
+fn audio_input_window_on_update_writes_bindings() {
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_rs::json;
+
+    use crate::editor::Editor;
+
+    let editor = Editor::new(|route, _| match route {
+        api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+        _ => Err(format!("No route '{route}'")),
+    })
+    .with_panel_window();
+    let window = "acacia-audio.audio-input";
+    editor.call("windowOpen", json!(window));
+    editor.call("windowPresent", json!({ window: 2 }));
+    editor.call("windowVisibility", json!([window]));
+    editor.call("windowUpdate", json!(0.0));
+    editor.call("windowUpdate", json!(1.0e9));
+    assert_eq!(editor.bound("input-state").as_deref(), Some("Not capturing."));
+}

@@ -104,3 +104,20 @@ fn a_late_scrub_tick_stays_inside_the_silent_prefix() {
     assert_eq!(rendered.frames, buffer_size as u64);
     assert!(running);
 }
+
+#[test]
+fn an_immediate_scrub_tick_renders_only_elapsed_frames() {
+    let project = tempfile::tempdir().unwrap();
+    let file = super::super::grain_workload::prepare(project.path());
+    let mut sound = OpenSound::open(&file, PreviewOutput::Manual).unwrap();
+    sound.play(1.0).unwrap();
+
+    let buffer_size = sound.app.world.resource::<AudioConfig>().buffer_size as usize;
+    sound.rendered_at = Instant::now() + Duration::from_secs(60);
+    let mut rendered = Rendered::default();
+    let running = sound.pump(&mut rendered);
+
+    assert!(running);
+    assert!(rendered.frames < buffer_size as u64, "frames={}", rendered.frames);
+    assert_eq!(rendered.frames, 0);
+}

@@ -632,3 +632,24 @@ fn a_window_command_takes_the_last_note_away_and_reaches_the_rig() {
 }
 
 const RECORDING_FINALIZATION_PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);
+
+#[test]
+fn recording_window_on_update_writes_bindings() {
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_rs::json;
+
+    use crate::editor::Editor;
+
+    let editor = Editor::new(|route, _| match route {
+        api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+        _ => Err(format!("No route '{route}'")),
+    })
+    .with_panel_window();
+    let window = "acacia-audio.recording";
+    editor.call("windowOpen", json!(window));
+    editor.call("windowPresent", json!({ window: 2 }));
+    editor.call("windowVisibility", json!([window]));
+    editor.call("windowUpdate", json!(0.0));
+    editor.call("windowUpdate", json!(1.0e9));
+    assert_eq!(editor.bound("record-state").as_deref(), Some("Not recording."));
+}
