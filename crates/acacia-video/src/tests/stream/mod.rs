@@ -357,6 +357,7 @@ fn saturated_request_queue_keeps_latest_clock() {
     let pending = stream.pending_request.expect("latest request remains pending");
     assert_eq!(pending.sequence, 3);
     assert_eq!(pending.clock, 0.2);
+    assert!(!pending.seek, "queued poll requests must stay non-seek");
     gate.wait();
 }
 

@@ -207,10 +207,6 @@ fn the_shader_matrix_reproduces_the_cpu_conversion() {
     }
 }
 
-/// The canonical profile is the identity all the way through, which is what
-/// makes the fast path in `yuv420_to_rgba8` a fast path rather than a second
-/// answer. A clip that signals nothing lands here too, because unspecified
-/// primaries and an unspecified curve fall back to the output's own.
 #[test]
 fn the_output_space_costs_nothing_to_convert_into() {
     let canonical = FrameColor::default();
@@ -395,4 +391,21 @@ fn the_shader_colour_steps_reproduce_the_cpu_conversion() {
             }
         }
     }
+}
+
+#[test]
+fn video_frame_to_rgba8_converts_yuv420_planes() {
+    let frame = crate::decode::VideoFrame {
+        payload: crate::decode::FramePayload::Yuv420Planar(flat(235, NEUTRAL, NEUTRAL, 2, 2)),
+        width: 2,
+        height: 2,
+        color: canonical(ColorMatrix::Bt709, ColorRange::Limited),
+        geometry: crate::decode::DisplayGeometry::default(),
+        pts: 0.0,
+        duration: 0.04,
+    };
+    assert_eq!(
+        frame.to_rgba8().expect("frame converts"),
+        [255, 255, 255, 255].repeat(4)
+    );
 }

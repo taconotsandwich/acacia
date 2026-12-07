@@ -434,3 +434,7 @@ fn container_of(short_name: &str) -> VideoContainer {
         other => VideoContainer::from_backend_name(other),
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/decode/container/mod.rs"]
+mod tests;

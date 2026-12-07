@@ -366,6 +366,10 @@ fn the_backend_override_is_parsed_without_touching_the_environment() {
     assert_eq!(error.value, "dav1d");
     // A typo has to name the alternatives, or the override is unusable.
     assert!(error.to_string().contains("av1-software"), "{error}");
+    assert_eq!(
+        error.to_string(),
+        "dav1d is not a backend name; expected one of av1-software, vulkan, videotoolbox, webcodecs"
+    );
 }
 
 #[test]
