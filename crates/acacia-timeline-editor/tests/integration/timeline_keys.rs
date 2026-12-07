@@ -106,6 +106,12 @@ fn keys_are_added_moved_edited_and_removed_on_source_history() {
         .unwrap();
     assert!(near(shown, times[1] + 0.25), "{shown}");
     panel.assert_on_ruler(mark, shown as f32);
+    let sibling_shown: f64 = panel
+        .text_of(panel.row(KEYS, "0", "timeline-key-time"))
+        .parse()
+        .unwrap();
+    assert!(near(sibling_shown, 0.0), "{sibling_shown}");
+    panel.assert_on_ruler(panel.row(KEY_MARKS, "0", "timeline-key-mark"), 0.0);
     panel.release(at);
     assert_ne!(panel.bytes(), before);
     assert!(panel.selection().point.is_none());

@@ -144,6 +144,20 @@ fn timeline_toolbar_and_clip_gestures_use_source_history() {
     run_until_idle(&mut app);
     let duration = thread.handle().read().snapshot.timeline_panel.as_ref().unwrap().clips[0].duration;
     assert!((duration - 2.0).abs() < 0.001);
+    let start_grip = clip_rect(&app, &thread, entity, "timeline-clip-start");
+    let trim_from = [
+        start_grip.x + start_grip.width.get() / 2.0,
+        start_grip.y + start_grip.height.get() / 2.0,
+    ];
+    let trim_to = [trim_from[0] + scale(&app, entity), trim_from[1]];
+    pointer_frame(&mut app, trim_from, true);
+    pointer_frame(&mut app, trim_to, true);
+    pointer_frame(&mut app, trim_to, false);
+    run_until_idle(&mut app);
+    let snapshot = thread.handle().read().snapshot;
+    let trimmed_start = &snapshot.timeline_panel.as_ref().unwrap().clips[0];
+    assert!((trimmed_start.start - 2.0).abs() < 0.001);
+    assert!((trimmed_start.duration - 1.0).abs() < 0.001);
     let trimmed = std::fs::read(&source).unwrap();
     let remove = menus::point(&app, entity, "timeline-remove-clip", None);
     click_at(&mut app, remove);
