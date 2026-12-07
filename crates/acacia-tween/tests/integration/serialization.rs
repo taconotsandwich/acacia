@@ -97,3 +97,23 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
         .unwrap();
     assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 5.5);
 }
+
+#[test]
+fn channel_target_clip_roundtrips_and_wire_decodes_world_scale_3d() {
+    use acacia_tween::{TweenAxis, wire};
+    let source = TweenTarget::<Vec3>::named("position").unwrap();
+    let clip = TweenClip::to(
+        TweenTarget::axis(source, TweenAxis::X).unwrap(),
+        5.,
+        1.,
+        Default::default(),
+    )
+    .unwrap();
+    let bytes = clip.serialize().unwrap();
+    let roundtrip = TweenClip::deserialize(&bytes).unwrap();
+    assert_eq!(roundtrip.serialize().unwrap(), bytes);
+    let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
+    fixture["nodes"][1]["target"] = serde_json::json!({"entity": 4294967297_u64, "transform": 11});
+    let decoded = wire::decode(&serde_json::to_vec(&fixture).unwrap()).unwrap();
+    assert_eq!(decoded.duration(), 2.5);
+}

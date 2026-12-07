@@ -71,3 +71,39 @@ fn invalid_delta_leaves_playback_unchanged() {
         (Vec3::ZERO, Some(0), 0)
     );
 }
+
+#[test]
+fn separate_world_and_parent_roots_keep_hierarchy_write_order_across_intermediate_frames() {
+    use acacia_ecs::hierarchy::Parent;
+    let mut world = make_world(4);
+    world.register_component::<Parent>("Parent");
+    let parent = world.spawn();
+    world.add_component(parent, LocalTransform3D::identity());
+    let child = world.spawn();
+    world.add_component(child, Parent(parent));
+    world.add_component(child, LocalTransform3D::identity());
+    TweenClip::to(
+        TweenTarget::world_position_3d(child).unwrap(),
+        Vec3::X * 10.,
+        1.0,
+        TweenSettings::default(),
+    )
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    TweenClip::to(
+        TweenTarget::local_position_3d(parent).unwrap(),
+        Vec3::X * 4.,
+        1.0,
+        TweenSettings::default(),
+    )
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
+    assert_eq!(world.get_component::<LocalTransform3D>(parent).unwrap().position.x, 1.0);
+    assert_eq!(world.get_component::<LocalTransform3D>(child).unwrap().position.x, 1.5);
+    runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
+    assert_eq!(world.get_component::<LocalTransform3D>(parent).unwrap().position.x, 2.0);
+    assert_eq!(world.get_component::<LocalTransform3D>(child).unwrap().position.x, 3.0);
+}
