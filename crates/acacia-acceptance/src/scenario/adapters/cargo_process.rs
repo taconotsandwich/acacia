@@ -18,6 +18,7 @@ use crate::{CapabilityExecutionDecision, ClockControl, RandomnessControl, Scenar
 
 mod action;
 pub(super) mod outer_owner;
+mod retained_build_env;
 mod retained_cache;
 mod retained_host_command;
 mod retained_pkg_config;
@@ -29,6 +30,7 @@ mod test_support;
 
 pub(in crate::scenario) use action::CargoProcessAction;
 use outer_owner::RetainedOuterProcessOwner;
+use retained_build_env::RetainedBuildEnvironment;
 use retained_cache::RetainedCargoInputs;
 use retained_host_command::RetainedHostCommand;
 use retained_pkg_config::RetainedPkgConfig;
@@ -57,6 +59,7 @@ struct CargoProcessState {
     cargo_inputs: RetainedCargoInputs,
     outer_owner: RetainedOuterProcessOwner,
     pkg_config: RetainedPkgConfig,
+    build_env: RetainedBuildEnvironment,
     host_tools: Vec<(&'static str, RetainedHostCommand)>,
     toolchain: RetainedRustToolchain,
     closed: bool,
@@ -138,6 +141,7 @@ impl CargoProcessAdapter {
     ) -> Result<Self, String> {
         let outer_owner = RetainedOuterProcessOwner::capture(RESOURCE_NAME)?;
         let pkg_config = RetainedPkgConfig::capture()?;
+        let build_env = RetainedBuildEnvironment::capture();
         let host_tools = capture_host_build_tools(std::env::var_os("PATH").as_deref())?;
         let toolchain = RetainedRustToolchain::capture_expected(
             PathBuf::from(RETAINED_CARGO_PATH),
@@ -158,6 +162,7 @@ impl CargoProcessAdapter {
             RETAINED_CARGO_TARGET_ROOT.map(PathBuf::from),
             RETAINED_CARGO_PROFILE_DEV_DEBUG.map(str::to_owned),
             pkg_config,
+            build_env,
             host_tools,
             toolchain,
             outer_owner,
@@ -182,6 +187,42 @@ impl CargoProcessAdapter {
         host_path: Option<&OsStr>,
     ) -> Result<Self, String> {
         let pkg_config = RetainedPkgConfig::capture_for_test(pkg_config_path)?;
+        Self::install_retained_with_captured_build_env(
+            clock,
+            randomness,
+            filesystem_root,
+            scenario_root,
+            decision,
+            resources,
+            cargo_home_path,
+            cargo_target_root,
+            cargo_profile_dev_debug,
+            cargo_path,
+            rustc_path,
+            pkg_config,
+            RetainedBuildEnvironment::default(),
+            host_path,
+        )
+    }
+
+    #[cfg(test)]
+    #[allow(clippy::too_many_arguments)]
+    fn install_retained_with_captured_build_env(
+        clock: ClockControl,
+        randomness: RandomnessControl,
+        filesystem_root: &Path,
+        scenario_root: &Path,
+        decision: &CapabilityExecutionDecision,
+        resources: &mut ScenarioAdapterResources,
+        cargo_home_path: PathBuf,
+        cargo_target_root: Option<PathBuf>,
+        cargo_profile_dev_debug: Option<String>,
+        cargo_path: PathBuf,
+        rustc_path: PathBuf,
+        pkg_config: RetainedPkgConfig,
+        build_env: RetainedBuildEnvironment,
+        host_path: Option<&OsStr>,
+    ) -> Result<Self, String> {
         let host_tools = capture_host_build_tools(host_path)?;
         let toolchain = RetainedRustToolchain::capture(cargo_path, rustc_path)?;
         Self::install_with_outer_owner(
@@ -195,6 +236,7 @@ impl CargoProcessAdapter {
             cargo_target_root,
             cargo_profile_dev_debug,
             pkg_config,
+            build_env,
             host_tools,
             toolchain,
             RetainedOuterProcessOwner::for_test(RESOURCE_NAME),
@@ -213,6 +255,7 @@ impl CargoProcessAdapter {
         cargo_target_root: Option<PathBuf>,
         cargo_profile_dev_debug: Option<String>,
         pkg_config: RetainedPkgConfig,
+        build_env: RetainedBuildEnvironment,
         host_tools: Vec<(&'static str, RetainedHostCommand)>,
         toolchain: RetainedRustToolchain,
         outer_owner: RetainedOuterProcessOwner,
@@ -241,6 +284,7 @@ impl CargoProcessAdapter {
             cargo_inputs,
             outer_owner,
             pkg_config,
+            build_env,
             host_tools,
             toolchain,
             closed: false,
@@ -279,6 +323,7 @@ impl CargoProcessAdapter {
             rustc,
             mut command_directories,
             pkg_config,
+            build_env,
             host_tools,
             outer_process_token,
         ) = {
@@ -298,6 +343,7 @@ impl CargoProcessAdapter {
                 state.toolchain.rustc_path().to_path_buf(),
                 state.toolchain.command_directories()?,
                 state.pkg_config.clone(),
+                state.build_env.clone(),
                 state.host_tools.clone(),
                 state.outer_owner.token().map(OsStr::to_os_string),
             )
@@ -319,6 +365,7 @@ impl CargoProcessAdapter {
         )?;
         set_controlled_command_path(&mut command, &command_directories)?;
         pkg_config.configure(&mut command);
+        build_env.configure(&mut command);
         for (variable, tool) in &host_tools {
             command.env(variable, tool.command_path());
         }

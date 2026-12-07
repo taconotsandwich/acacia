@@ -17,12 +17,19 @@ pub(super) struct RetainedPkgConfig {
 
 impl RetainedPkgConfig {
     pub(super) fn capture() -> Result<Self, String> {
-        let path = std::env::var_os("PATH")
-            .ok_or_else(|| "retained Cargo pkg-config unavailable: host PATH is unset".to_owned())?;
-        let command_path = RetainedHostCommand::find(PKG_CONFIG, &path)?.ok_or_else(|| {
-            "retained Cargo pkg-config unavailable: `pkg-config` was not found on host PATH".to_owned()
-        })?;
-        let search_environment = SEARCH_ENVIRONMENT.map(std::env::var_os);
+        Self::capture_from(&|name| std::env::var_os(name))
+    }
+
+    pub(super) fn capture_from(lookup: &dyn Fn(&str) -> Option<OsString>) -> Result<Self, String> {
+        let path =
+            lookup("PATH").ok_or_else(|| "retained Cargo pkg-config unavailable: host PATH is unset".to_owned())?;
+        let command_path = match lookup("PKG_CONFIG").filter(|value| !value.is_empty()) {
+            Some(configured) => resolve_configured_pkg_config(&configured, &path)?,
+            None => RetainedHostCommand::find(PKG_CONFIG, &path)?.ok_or_else(|| {
+                "retained Cargo pkg-config unavailable: `pkg-config` was not found on host PATH".to_owned()
+            })?,
+        };
+        let search_environment = SEARCH_ENVIRONMENT.map(lookup);
         Self::capture_with_environment(command_path, search_environment)
     }
 
@@ -61,4 +68,19 @@ impl RetainedPkgConfig {
             }
         }
     }
+}
+
+fn resolve_configured_pkg_config(configured: &std::ffi::OsStr, path: &std::ffi::OsStr) -> Result<PathBuf, String> {
+    let candidate = Path::new(configured);
+    if candidate.components().count() > 1 || candidate.is_absolute() {
+        return Ok(candidate.to_path_buf());
+    }
+    let name = candidate.to_str().ok_or_else(|| {
+        format!(
+            "retained Cargo pkg-config unavailable: configured PKG_CONFIG `{}` is not valid UTF-8",
+            candidate.display()
+        )
+    })?;
+    RetainedHostCommand::find(name, path)?
+        .ok_or_else(|| format!("retained Cargo pkg-config unavailable: configured `{name}` was not found on host PATH"))
 }

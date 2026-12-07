@@ -555,3 +555,114 @@ fn retained_cargo_target_isolates_and_cleans_up_per_scenario() {
     assert!(resources_two.close_all().failures.is_empty());
     assert!(!target_two.exists());
 }
+
+#[test]
+fn local_build_environment_is_retained_without_leaking_ambient_cargo_configuration() {
+    let fixture = TestRoot::new();
+    let custom_pkg_config = fixture
+        .root
+        .join(format!("custom-pkg-config{}", std::env::consts::EXE_SUFFIX));
+    fs::write(&custom_pkg_config, b"custom pkg-config").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let mut permissions = custom_pkg_config.metadata().unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&custom_pkg_config, permissions).unwrap();
+    }
+    let custom_pkg_config = custom_pkg_config.canonicalize().unwrap();
+    let path_value = std::env::join_paths([fixture.pkg_config.parent().unwrap()]).unwrap();
+    let retained_vars: &[(&str, &OsStr)] = &[
+        ("PATH", path_value.as_os_str()),
+        ("PKG_CONFIG", custom_pkg_config.as_os_str()),
+        ("PKG_CONFIG_PATH", OsStr::new("/local/sysroot/lib64/pkgconfig")),
+        ("PKG_CONFIG_LIBDIR", OsStr::new("/local/sysroot/lib/pkgconfig")),
+        ("PKG_CONFIG_SYSROOT_DIR", OsStr::new("/local/sysroot")),
+        ("LD_LIBRARY_PATH", OsStr::new("/local/mesa/lib64:/local/llvm/lib")),
+        ("LIBRARY_PATH", OsStr::new("/local/mesa/lib64")),
+        ("C_INCLUDE_PATH", OsStr::new("/local/sysroot/include")),
+        ("CPLUS_INCLUDE_PATH", OsStr::new("/local/sysroot/include/c++")),
+        ("LIBCLANG_PATH", OsStr::new("/local/llvm/lib")),
+        ("CLANG_RESOURCE_DIR", OsStr::new("/local/llvm/lib/clang/23")),
+        (
+            "BINDGEN_EXTRA_CLANG_ARGS",
+            OsStr::new("'-resource-dir=/local/llvm/lib/clang/23'"),
+        ),
+        ("CMAKE_PREFIX_PATH", OsStr::new("/local/llvm:/local/sysroot/usr")),
+        ("LLVM_ROOT", OsStr::new("/local/llvm")),
+        ("LLVM_CONFIG", OsStr::new("/local/llvm/bin/llvm-config")),
+        ("CC", OsStr::new("/usr/bin/clang")),
+        ("CXX", OsStr::new("/usr/bin/clang++")),
+        ("AR", OsStr::new("/usr/bin/llvm-ar")),
+        ("LD", OsStr::new("/usr/bin/ld.lld")),
+        ("CFLAGS", OsStr::new("-O2")),
+        ("CXXFLAGS", OsStr::new("-O2")),
+        ("LDFLAGS", OsStr::new("-Wl,--as-needed")),
+        ("CARGO_HOME", OsStr::new("/ambient/cargo-home")),
+        ("CARGO_TARGET_DIR", OsStr::new("/ambient/cargo-target")),
+        ("CARGO_NET_OFFLINE", OsStr::new("false")),
+        ("CARGO_REGISTRIES_CRATES_IO_TOKEN", OsStr::new("leaked-token")),
+        ("CARGO_PROFILE_RELEASE_LTO", OsStr::new("fat")),
+        ("RUSTFLAGS", OsStr::new("--ambient-rustflag")),
+        ("CARGO_ENCODED_RUSTFLAGS", OsStr::new("--ambient-encoded")),
+        ("RUSTC_WRAPPER", OsStr::new("/ambient/sccache")),
+        ("RUSTC_WORKSPACE_WRAPPER", OsStr::new("/ambient/workspace-sccache")),
+    ];
+    let lookup = |name: &str| {
+        retained_vars
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| (*value).to_os_string())
+    };
+    let pkg_config = RetainedPkgConfig::capture_from(&lookup).unwrap();
+    let build_env = RetainedBuildEnvironment::capture_from(&lookup);
+
+    let decision = capability_free_decision();
+    let mut resources = ScenarioAdapterResources::default();
+    let adapter = CargoProcessAdapter::install_retained_with_captured_build_env(
+        ClockControl::None,
+        RandomnessControl::None,
+        &fixture.workspace_root,
+        &fixture.scenario_root,
+        &decision,
+        &mut resources,
+        fixture.cargo_home.clone(),
+        Some(fixture.cargo_target_root.clone()),
+        Some("0".to_owned()),
+        fixture.cargo.clone(),
+        fixture.rustc.clone(),
+        pkg_config,
+        build_env,
+        Some(&fixture.host_path),
+    )
+    .unwrap();
+
+    let command = adapter.prepare(CargoProcessAction::Build).unwrap();
+    assert_eq!(command_env(&command, "PKG_CONFIG"), Some(custom_pkg_config.as_os_str()));
+    for (name, expected) in &retained_vars[2..22] {
+        assert_eq!(
+            command_env(&command, name),
+            Some(*expected),
+            "expected native build variable {name} to pass through"
+        );
+    }
+    assert_eq!(
+        command_env(&command, "CARGO_HOME"),
+        Some(fixture.scenario_root.join(SCENARIO_CARGO_HOME_NAME).as_os_str())
+    );
+    assert_ne!(
+        command_env(&command, "CARGO_TARGET_DIR"),
+        Some(OsStr::new("/ambient/cargo-target"))
+    );
+    assert_eq!(command_env(&command, "CARGO_NET_OFFLINE"), None);
+    assert_eq!(command_env(&command, "CARGO_REGISTRIES_CRATES_IO_TOKEN"), None);
+    assert_eq!(command_env(&command, "CARGO_PROFILE_RELEASE_LTO"), None);
+    assert_eq!(command_env(&command, "RUSTFLAGS"), Some(OsStr::new("")));
+    assert_eq!(command_env(&command, "CARGO_ENCODED_RUSTFLAGS"), Some(OsStr::new("")));
+    assert_eq!(command_env(&command, "RUSTC_WRAPPER"), Some(OsStr::new("")));
+    assert_eq!(command_env(&command, "RUSTC_WORKSPACE_WRAPPER"), Some(OsStr::new("")));
+
+    let close = resources.close_all();
+    assert!(close.failures.is_empty(), "{:?}", close.failures);
+}
