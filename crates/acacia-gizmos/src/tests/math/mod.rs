@@ -301,3 +301,33 @@ fn hit_test_rejects_gizmo_geometry_behind_camera() {
         );
     }
 }
+
+#[test]
+fn rotate_gizmo_hit_test_uses_offset_ring_endpoints_for_nonzero_entity_pos() {
+    let entity_position = Vec3::new(1.5, -1.0, 0.5);
+    let eye = Vec3::new(
+        CAMERA_POSITION[0] as f32,
+        CAMERA_POSITION[1] as f32,
+        CAMERA_POSITION[2] as f32,
+    );
+    let scale = gizmo_screen_scale(entity_position, eye);
+    let view_projection = test_view_projection();
+    let angle = 2.0 * std::f32::consts::PI * 1.5 / 48.0;
+    let ring_point = entity_position + (Vec3::Y * angle.cos() + Vec3::Z * angle.sin()) * scale;
+    let click = world_to_screen(ring_point, &view_projection, WIDTH, HEIGHT).expect("ring point is visible");
+
+    assert_eq!(
+        gizmo_hit_test(
+            entity_position,
+            CAMERA_POSITION,
+            CAMERA_TARGET,
+            CAMERA_FOV_Y,
+            click.0,
+            click.1,
+            WIDTH,
+            HEIGHT,
+            GizmoTool::Rotate,
+        ),
+        GizmoAxis::X
+    );
+}
