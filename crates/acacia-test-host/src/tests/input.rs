@@ -120,3 +120,21 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     assert!(input.raw_state.gamepads[0].is_up(south));
     assert_eq!(input.raw_state.gamepads[0].axis(axis), 0.0);
 }
+
+#[cfg(not(feature = "window"))]
+#[test]
+fn nonzero_window_input_commands_fail_without_window_package() {
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(InputResource::new());
+    let mut pending = PendingInput::default();
+    let error = queue(
+        &mut world,
+        &mut pending,
+        &TestCommand::Press {
+            window: 1,
+            key: "Space".into(),
+        },
+    )
+    .unwrap_err();
+    assert!(error.contains("no window package"), "{error}");
+}

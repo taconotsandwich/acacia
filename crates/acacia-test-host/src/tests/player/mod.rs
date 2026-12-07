@@ -204,3 +204,150 @@ fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
     native::clear_gameplay_fault_observer();
     worker.shutdown_test_worker().unwrap();
 }
+
+pub(super) fn write_minimal_data_dir(dir: &Path) {
+    use acacia_binary::binary_io::{write_opt_str, write_str, write_str_vec, write_u16, write_u32};
+    let mut manifest = Vec::new();
+    manifest.extend_from_slice(b"ARUN");
+    write_u32(&mut manifest, 1);
+    write_str(&mut manifest, "").unwrap();
+    write_opt_str(&mut manifest, None).unwrap();
+    write_opt_str(&mut manifest, None).unwrap();
+    write_str_vec(&mut manifest, &[]).unwrap();
+    write_str_vec(&mut manifest, &[]).unwrap();
+    manifest.extend_from_slice(&[0, 0]);
+    write_u32(&mut manifest, 10);
+    write_str(&mut manifest, "none").unwrap();
+    write_str(&mut manifest, "none").unwrap();
+    write_opt_str(&mut manifest, None).unwrap();
+    write_str_vec(&mut manifest, &[]).unwrap();
+    write_u16(&mut manifest, 0);
+    write_str(&mut manifest, "0.1.0").unwrap();
+    write_str(&mut manifest, &"0".repeat(40)).unwrap();
+    manifest.push(0);
+    write_u16(&mut manifest, 0);
+    manifest.extend_from_slice(&[0, 0]);
+    std::fs::write(dir.join("runtime.bin"), manifest).unwrap();
+
+    let mut catalog = Vec::new();
+    catalog.extend_from_slice(b"ACAT");
+    write_u32(&mut catalog, 1);
+    write_u32(&mut catalog, 0);
+    write_u32(&mut catalog, 0);
+    std::fs::write(dir.join("catalog.bin"), catalog).unwrap();
+}
+
+#[test]
+fn preflight_requires_compiled_rendering_and_ui_features() {
+    let info = acacia_runtime::AppBootInfo {
+        data_dir: "data".into(),
+        startup_world: Some("assets/start.acacia".into()),
+        startup_node_bin: None,
+        engine_identity: serde_json::from_value(serde_json::json!({
+            "version": "test",
+            "commit": "0000000000000000000000000000000000000000",
+            "dirty": false
+        }))
+        .unwrap(),
+        engine_packages: vec!["acacia-rendering".into(), "acacia-ui".into()],
+    };
+    let offscreen = TestOptions {
+        presentation: TestPresentation::Offscreen,
+        ..Default::default()
+    };
+    assert_eq!(
+        boot::preflight(&info, &offscreen, false).is_ok(),
+        cfg!(feature = "rendering")
+    );
+    let ui_req = TestOptions {
+        requires: vec!["ui".into()],
+        ..Default::default()
+    };
+    assert_eq!(boot::preflight(&info, &ui_req, false).is_ok(), cfg!(feature = "ui"));
+}
+
+#[test]
+fn packaged_player_stdio_runs_and_executes_rust_case() {
+    use acacia_test::{TestStatus, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope};
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+    if std::env::var_os("ACACIA_TEST_PLAYER_STDIO").is_some() {
+        run_packaged_player(EnvOverrides::read(|key| std::env::var_os(key))).unwrap();
+        std::process::exit(0);
+    }
+    let data = tempfile::tempdir().unwrap();
+    write_minimal_data_dir(data.path());
+    let work = tempfile::tempdir().unwrap();
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .env("ACACIA_TEST_PLAYER_STDIO", "1")
+        .env(EnvOverrides::DATA_DIR, data.path())
+        .args([
+            "--exact",
+            "player::tests::packaged_player_stdio_runs_and_executes_rust_case",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let case_id = native::discover()
+        .unwrap()
+        .into_iter()
+        .find(|test| test.name == "ApplicationCase")
+        .unwrap()
+        .id;
+    let options = TestOptions {
+        host: TestHost::Player,
+        presentation: TestPresentation::Headless,
+        max_frames: 8,
+        ..Default::default()
+    };
+    let mut requests = vec![
+        WorkerRequestEnvelope {
+            id: 1,
+            request: WorkerRequest::Session(TestSessionRequest::Start {
+                project_root: work.path().to_owned(),
+                id: case_id,
+                options,
+                artifact_root: work.path().join("artifacts"),
+                user_root: work.path().join("user"),
+                update_baselines: false,
+                import_worker: None,
+            }),
+        },
+        WorkerRequestEnvelope {
+            id: 2,
+            request: WorkerRequest::Session(TestSessionRequest::Advance),
+        },
+    ];
+    requests.push(WorkerRequestEnvelope {
+        id: 3,
+        request: WorkerRequest::Session(TestSessionRequest::Finish { cancel: false }),
+    });
+    requests.push(WorkerRequestEnvelope {
+        id: 4,
+        request: WorkerRequest::Shutdown,
+    });
+    let mut stdin = child.stdin.take().unwrap();
+    for env in &requests {
+        serde_json::to_writer(&mut stdin, env).unwrap();
+        stdin.write_all(b"\n").unwrap();
+    }
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let replies: Vec<WorkerResponseEnvelope> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    let finished = replies
+        .into_iter()
+        .find(|env| env.id == Some(3))
+        .expect("missing Finish response");
+    match finished.response {
+        WorkerResponse::Session(Ok(TestSessionResponse::Finished { result })) => {
+            assert_eq!(result.status, TestStatus::Passed, "{:?}", result.failures);
+            assert_eq!(result.observations.len(), 1);
+        }
+        other => panic!("unexpected Finish response: {other:?}"),
+    }
+}

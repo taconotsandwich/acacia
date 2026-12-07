@@ -17,20 +17,29 @@ pub(crate) fn managed_host_loaded(world: &World) -> bool {
     }
 }
 
+fn discover_managed_tests(
+    loaded: bool,
+    discover: impl FnOnce() -> Result<Vec<TestDescriptor>, String>,
+) -> Result<Vec<TestDescriptor>, String> {
+    if !loaded {
+        return Ok(Vec::new());
+    }
+    discover()
+}
+
 pub(crate) fn managed_tests(world: &mut World) -> Result<Vec<TestDescriptor>, String> {
-    #[cfg(feature = "managed")]
-    {
-        if !managed_host_loaded(world) {
-            return Ok(Vec::new());
+    discover_managed_tests(managed_host_loaded(world), || {
+        #[cfg(feature = "managed")]
+        {
+            let response = acacia_runtime::dispatch_managed_test(world, "{\"op\":\"discover\"}")?;
+            crate::parse_managed_discovery(&response)
         }
-        let response = acacia_runtime::dispatch_managed_test(world, "{\"op\":\"discover\"}")?;
-        crate::parse_managed_discovery(&response)
-    }
-    #[cfg(not(feature = "managed"))]
-    {
-        let _ = world;
-        Ok(Vec::new())
-    }
+        #[cfg(not(feature = "managed"))]
+        {
+            let _ = world;
+            Ok(Vec::new())
+        }
+    })
 }
 
 pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
@@ -46,7 +55,34 @@ pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
         .collect()
 }
 
+#[derive(Clone, Copy)]
+struct CompiledFeatures {
+    rendering: bool,
+    native: bool,
+    input: bool,
+    ui: bool,
+}
+
 pub(crate) fn preflight(info: &AppBootInfo, options: &TestOptions, managed: bool) -> Result<(), TestFailure> {
+    preflight_with_features(
+        info,
+        options,
+        managed,
+        CompiledFeatures {
+            rendering: cfg!(feature = "rendering"),
+            native: cfg!(feature = "native"),
+            input: cfg!(feature = "input"),
+            ui: cfg!(feature = "ui"),
+        },
+    )
+}
+
+fn preflight_with_features(
+    info: &AppBootInfo,
+    options: &TestOptions,
+    managed: bool,
+    features: CompiledFeatures,
+) -> Result<(), TestFailure> {
     let unavailable = |message: String| TestFailure::new(FailureKind::Capability, message);
     if !options.fixture.is_empty() && info.startup_world.as_deref() != Some(&options.fixture) {
         return Err(unavailable(
@@ -54,7 +90,7 @@ pub(crate) fn preflight(info: &AppBootInfo, options: &TestOptions, managed: bool
         ));
     }
     let has = |name: &str| info.engine_packages.iter().any(|package| package == name);
-    let rendering = cfg!(feature = "rendering") && has("acacia-rendering");
+    let rendering = features.rendering && has("acacia-rendering");
     if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some()) && !rendering {
         return Err(unavailable(
             "GPU-backed Player tests require the rendering package".into(),
@@ -63,14 +99,14 @@ pub(crate) fn preflight(info: &AppBootInfo, options: &TestOptions, managed: bool
     for requirement in &options.requires {
         let supported = match requirement.as_str() {
             "player" | "app" | "clock.frame" | "clock.fixed" | "logs" | "snapshots" => true,
-            "rust" => cfg!(feature = "native"),
+            "rust" => features.native,
             "csharp" => managed,
             "headless" => options.presentation == TestPresentation::Headless,
             "offscreen" | "render.capture" | "snapshots.image" => {
                 rendering && options.presentation == TestPresentation::Offscreen
             }
-            "input" => cfg!(feature = "input") && has("acacia-input"),
-            "ui" => cfg!(feature = "ui") && has("acacia-ui"),
+            "input" => features.input && has("acacia-input"),
+            "ui" => features.ui && has("acacia-ui"),
             "physics2d" => has("acacia-physics2d"),
             "physics3d" => has("acacia-physics3d"),
             _ => false,
@@ -92,3 +128,7 @@ pub(crate) fn boot_failure(error: acacia_runtime::AppPreparationError, rejected:
         _ => rejected.unwrap_or_else(|| TestFailure::new(FailureKind::Setup, error.to_string())),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/runtime_host/fixtures.rs"]
+mod tests;

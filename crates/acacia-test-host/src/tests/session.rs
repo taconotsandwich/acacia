@@ -344,3 +344,61 @@ fn rejected_initial_input_keeps_its_kind_and_allows_async_cleanup() {
             .any(|failure| failure.kind == FailureKind::Teardown)
     );
 }
+
+#[cfg(all(feature = "native", feature = "application"))]
+#[test]
+fn canceling_a_running_rust_session_cancels_native_driver() {
+    if std::env::var_os("ACACIA_TEST_SESSION_RUST_CANCEL").is_some() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut descriptor = native::discover()
+            .unwrap()
+            .into_iter()
+            .find(|test| test.name == "ApplicationCase")
+            .unwrap();
+        descriptor.options.host = acacia_test::TestHost::Player;
+        descriptor.options.presentation = acacia_test::TestPresentation::Headless;
+        let evidence = Evidence::new(directory.path().join("run"), directory.path(), &descriptor.id, false).unwrap();
+        let mut app = acacia_app::App::new();
+        app.add_plugins(acacia_app::DefaultPlugins);
+        evidence.install(&mut app);
+        acacia_runtime::NativeScriptHost::wire(&mut app).unwrap();
+        native::begin(&descriptor.id, BTreeMap::new(), descriptor.options.clone()).unwrap();
+        crate::runtime_host::append_driver(&mut app.world);
+        acacia_runtime::NativeScriptHost::attach_authored(&mut app).unwrap();
+        let mut host = crate::runtime_host::ApplicationHost::new(
+            app,
+            acacia_app::ControlledClock {
+                frame_delta_secs: descriptor.options.frame_delta_secs,
+                fixed_delta_secs: descriptor.options.fixed_delta_secs,
+            },
+            descriptor.options.presentation,
+        )
+        .unwrap();
+        let session = TestSession::new(descriptor, evidence, BTreeMap::new());
+        let result = pollster::block_on(session.finish(&mut host, true));
+        assert_eq!(result.status, TestStatus::Canceled, "{:?}", result.failures);
+        assert!(
+            !result
+                .failures
+                .iter()
+                .any(|failure| failure.kind == FailureKind::Teardown),
+            "{:?}",
+            result.failures
+        );
+        std::process::exit(0);
+    }
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .env("ACACIA_TEST_SESSION_RUST_CANCEL", "1")
+        .args([
+            "--exact",
+            "session::tests::canceling_a_running_rust_session_cancels_native_driver",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

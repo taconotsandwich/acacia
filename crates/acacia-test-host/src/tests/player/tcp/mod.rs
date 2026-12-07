@@ -70,3 +70,47 @@ fn expired_connection_budget_releases_the_listener() {
     );
     assert!(std::net::TcpStream::connect(address).is_err());
 }
+
+#[test]
+fn serve_listener_applies_env_overrides_for_remote_player() {
+    let data = tempfile::tempdir().unwrap();
+    super::super::tests::write_minimal_data_dir(data.path());
+    let project = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    let project_root = project.path().to_owned();
+    let mut stream = std::net::TcpStream::connect(address).unwrap();
+    let client = std::thread::spawn(move || {
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let requests = [
+            WorkerRequest::Session(acacia_test::TestSessionRequest::Discover {
+                project_root,
+                gpu_adapter: None,
+            }),
+            WorkerRequest::Shutdown,
+        ];
+        for (id, request) in requests.into_iter().enumerate() {
+            serde_json::to_writer(&mut stream, &WorkerRequestEnvelope { id: id as u64, request }).unwrap();
+            stream.write_all(b"\n").unwrap();
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            let response: WorkerResponseEnvelope = serde_json::from_str(&line).unwrap();
+            match (id, response.response) {
+                (0, WorkerResponse::Session(Ok(acacia_test::TestSessionResponse::Discovered { .. }))) => {}
+                (1, WorkerResponse::Stopped(Ok(()))) => {}
+                (_, other) => panic!("unexpected TCP response: {other:?}"),
+            }
+        }
+    });
+    serve_listener(
+        listener,
+        Instant::now() + Duration::from_secs(5),
+        None,
+        acacia_runtime::EnvOverrides {
+            data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    client.join().unwrap();
+}
