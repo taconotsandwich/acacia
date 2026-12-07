@@ -28,3 +28,18 @@ fn xml_without_fields_is_left_as_it_is() {
     let xml = r#"<member name="M:A.Run"><summary>Runs.</summary></member>"#;
     assert_eq!(with_woven_fields(xml), xml);
 }
+
+#[test]
+fn docfx_config_targets_the_player_assembly_in_flattened_api() {
+    assert_eq!(
+        docfx_config(),
+        serde_json::json!({
+            "metadata": [{
+                "src": [{ "src": "input", "files": [format!("{ASSEMBLY}.dll")] }],
+                "dest": "api",
+                "memberLayout": "samePage",
+                "namespaceLayout": "flattened",
+            }],
+        })
+    );
+}

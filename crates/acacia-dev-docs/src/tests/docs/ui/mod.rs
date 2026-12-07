@@ -215,3 +215,8 @@ fn damage_reads_as_words() {
     assert_eq!(damage_text(UiDamage::NONE), "nothing");
     assert_eq!(damage_text(UiDamage::LAYOUT | UiDamage::PAINT), "layout, paint");
 }
+
+#[test]
+fn universal_selector_renders_wildcard_syntax() {
+    assert_eq!(selector_syntax("universal"), "*");
+}
