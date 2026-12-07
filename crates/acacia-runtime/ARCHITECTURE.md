@@ -7,14 +7,12 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
-- Validates packed project data (`runtime.bin`, `catalog.bin`) and runs
-  the boot sequence; adds a compiled-in package's plugins only when the
-  runtime config lists the package (`has_package`).
-- Hosts C# scripts through CoreCLR or NativeAOT, Rust scripts through
-  `NativeScriptHost`, and native plugins as dylibs or embedded; gives the
-  editor the same plugin assembly through `PlayerComposition`.
-- Must not turn on a tooling feature on a dependency edge it reaches
-  (`edge-feature-purity`, which lists it in `GAME_LINKABLE_ROOTS`).
+- Validates packed project data (`runtime.bin`, `catalog.bin`), runs
+  boot, and adds compiled-in package plugins only when listed (`has_package`).
+- Hosts C# scripts (CoreCLR or NativeAOT), Rust scripts (`NativeScriptHost`),
+  and native plugins (dylib or embedded); shares assembly via `PlayerComposition`.
+- Must not enable a tooling feature on any reachable dependency edge
+  (`edge-feature-purity` lists it in `GAME_LINKABLE_ROOTS`).
 
 ## Layout
 
@@ -34,17 +32,16 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Key types
 
-- `AppBoot`: the boot inputs. `at` picks the data directory, `overrides`
-  the user overrides, `graphics` a device, `prepare` a hook that runs
-  after packages, assets and the startup world, before scripts attach.
+- `AppBoot`: boot inputs (`at` data dir, `overrides`, `graphics` device,
+  `prepare` hook after packages, assets and startup world, before scripts).
 - `RuntimeConfig`: the decoded runtime manifest (packages, plugins,
   renderers, graphics, output, persistence).
 - `StartupFailure`: the resource boot errors collect in;
   `AppPreparationError`, `HeadlessRunError`, `NativeRunError` carry it.
 - `PlayerComposition`: the plugins a packed player of the same project
   adds, in the same order, plus its renderer merge, for an unpacked one.
-- `PlayerGraphics`: `Open` from the project's settings, or a `Device` a
-  host opened. `PlayerOutput`: `Window` or `Offscreen`.
+- `PlayerGraphics`: `Open` from settings, or a host-opened `Device`.
+  `PlayerOutput`: `Window` or `Offscreen`.
 
 ## Flow
 
@@ -67,10 +64,10 @@ pass. `prepare_app_for_execution` then shuts down an app that recorded a
    `process_overrides` and in `src/main.rs`); the library takes values.
 4. Native plugins load before C# scripts: managed startup code can call a
    plugin, and a plugin can refuse to run before any game code starts.
-5. A script no host can place warns and stays pending; only integrity
-   failures are fatal. `route_pending_scripts` routes Rust, then C#; a
-   batch is `Unroutable` only when every failure is a missing script.
-   The attach pass reruns at `PostRender` or `end_unrendered_frame`.
+5. An unplaceable script warns and stays pending; only integrity
+   failures are fatal. `route_pending_scripts` routes Rust then C#
+   (`Unroutable` only when all fail as missing); attach reruns at
+   `PostRender` or `end_unrendered_frame`.
 6. C# hosting uses CoreCLR when a `*.runtimeconfig.json` is staged in the
    `scripts` directory beside the data directory, else NativeAOT; staged
    files neither can load fail boot.
@@ -83,8 +80,8 @@ pass. `prepare_app_for_execution` then shuts down an app that recorded a
 9. A server loads nodes without `PRESENTATION_COMPONENTS`, and its loop
    runs fixed ticks with a catch-up limit, counting dropped ticks.
 10. Renderers are baked at build time: `apply_project_renderer_merge`
-    merges them onto the plugin pipeline through the render constructor
-    registry before the startup node; a malformed payload fails boot.
+    merges them via the render constructor registry before the startup
+    node; malformed payloads fail boot.
 11. `build.rs` exports `acacia_*` on Linux so managed `DllImport` finds it
     in the program, and keeps all sections on Windows GNU for `linkme`.
 
@@ -124,11 +121,9 @@ pass. `prepare_app_for_execution` then shuts down an app that recorded a
 - By exact name: `gpu.runtime-camera2d-jobs` runs
   `tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d`,
   `net.headless-runtime` `network_package_installs_an_inert_world_session`,
-  `net.native-host-assets`
-  `native_host_loads_assets_through_its_installed_seam`,
+  `net.native-host-assets` `native_host_loads_assets_through_its_installed_seam`,
   `fast.runtime-pending-script-diagnostics`
-  `pending_script_diagnostics::tests::` (with `scripting-rs`, without
-  `scripting`), and
+  `pending_script_diagnostics::tests::` (`scripting-rs`, no `scripting`),
   `fast.runtime-plugin-dylib-scripts` `rust_scripts::tests::`.
 - Builds and lints: `fast.runtime-plugin-embedded-host`,
   `fast.editor-runtime-plugin-embedded-host`, `net.headless-native-sdk`,

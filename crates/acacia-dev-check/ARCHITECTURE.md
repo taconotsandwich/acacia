@@ -7,13 +7,11 @@ Package: none. Zone: dev.
 
 ## Responsibilities
 
-- Owns the checks `just check complexity`, `just check toolchain` and
-  `just check external-texture` run, the environment check the step
-  runner makes before it starts steps, and `just prove mutants`.
+- Owns `just check complexity|toolchain|external-texture`, the step
+  runner's pre-step environment check, and `just prove mutants`.
 - Owns `SourceSnapshot`: git-visible sources copied per lane for feature
   coverage and mutations, isolated from callers' sources and builds.
-- Builds and measures the `sample-nostd-minimal` template for the
-  desktop and bare no-std hosts.
+- Builds and measures `sample-nostd-minimal` on desktop and bare no-std hosts.
 
 ## Layout
 
@@ -30,35 +28,31 @@ Package: none. Zone: dev.
 
 ## Key types
 
-- `SourceSnapshot`: a lane's source copy, its target directory, the
-  original `Lockfile`, the engine identity captured from the caller's
-  git, and the lane `FileLock` held for its whole life.
+- `SourceSnapshot`: a lane's source copy, target directory, original
+  `Lockfile`, caller git-captured engine identity, and lifetime `FileLock`.
 - `Scratch`: a mutation run's disposable `SourceSnapshot`, its build
   directory `target/mutants/build` and links to the held baseline's folders.
-- `Gate`: each package's steps `just plan` selects for the host tiers
-  (breadth, else its own libtest steps), used to admit packages, run
-  their baseline and set the mutant timeout.
-- `ToolchainPins`: the pins read from `rust-toolchain.toml`,
-  `global.json` and `.config/nextest.toml`; the rest come from `PINS`.
+- `Gate`: each package's host-tier steps from `just plan` (breadth, else
+  its own libtest steps), used to admit packages, run baselines and set timeouts.
+- `ToolchainPins`: pins from `rust-toolchain.toml`, `global.json` and
+  `.config/nextest.toml`; the rest come from `PINS`.
 
 ## Flow
 
-1. `feature-check cargo hack ...`: check the cargo-hack pin, claim a
-   lane (`ACACIA_CHECK_JOBS`), refresh the lane's copy from
-   `git ls-files`, prepare vendored native sources, capture the engine
-   identity, refuse any package path outside the copy, run cargo-hack,
-   then require the lockfile to be a subset of the original.
-2. `mutants <scope>`: plan the host tiers' steps, probe the memory cap;
-   `package` and `diff` run each package's steps and producers as its
-   baseline, held, before its copy takes the snapshot lock (`render`,
-   `sweep` use cargo-mutants'); then `cargo mutants --in-place` in a copy
-   linking the held folders, with their environment, features and timeout,
-   skipping its own baseline only when a single step the verifier baseline
-   ran built the exact feature set, and stopping a package with its
-   feature set if cargo-mutants' unmutated run fails.
-3. `profile-run`: spawn the script, sample processes, memory, disk and
-   GPU every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the
-   target directory, and exit with the script's status.
+1. `feature-check cargo hack ...`: check the cargo-hack pin, claim a lane
+   (`ACACIA_CHECK_JOBS`), refresh the copy from `git ls-files`, prepare
+   vendored native sources, capture the engine identity, refuse package paths
+   outside the copy, run cargo-hack, and require a subset lockfile.
+2. `mutants <scope>`: plan host-tier steps and probe the memory cap; `package`
+   and `diff` run each package's steps and producers as its held baseline
+   before taking the snapshot lock (`render`, `sweep` use cargo-mutants');
+   run `cargo mutants --in-place` in a copy linking the held folders with
+   their environment, features and timeout, skipping its own baseline only
+   when one verifier baseline step built the exact feature set, and stopping
+   a package with its feature set if cargo-mutants' unmutated run fails.
+3. `profile-run`: spawn the script, sample processes, memory, disk and GPU
+   every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the target
+   directory, and exit with the script's status.
 
 ## Invariants and decisions
 
@@ -134,24 +128,22 @@ Package: none. Zone: dev.
   only through `cargo`, `just` and the `acacia` CLI it builds.
 - Dev-dependencies: `acacia-dev-catalog` (the feature matrix under
   test), `acacia-engine-identity` with `capture`.
-- Dependents: none. Callers: the justfile, `.config/just/` `prove.just`,
-  `profile`, `run-steps` and `run-steps-environment`, and the step catalog
-  of `acacia-dev-catalog`.
+- Dependents: none. Callers: the justfile, `.config/just/` `prove.just`, `profile`,
+  `run-steps`, `run-steps-environment`, and the `acacia-dev-catalog` step catalog.
 
 ## Testing
 
-- `src/tests/`, a module per command; the `cargo_hack` and `mutants`
-  tests build small git fixture workspaces and run real snapshots.
-- `tests/integration/`: `command_help`, `environment`, `mutants` (git
-  fixtures, a fake cargo, a leaking test in a real scope) and `profile_run`.
+- Unit (`src/tests/`, a module per command; `cargo_hack` and `mutants`
+  build small git fixture workspaces and run real snapshots); integration
+  (`tests/integration/`: `command_help`, `environment`, `mutants` (git
+  fixtures, a fake cargo, a leaking test in a real scope), `profile_run`).
 - Steps: `fast.dev-tests-check`, `fast.complexity`, `fast.external-texture`,
   `quality.toolchain-pins`, `quality.mutation-score`,
-  `isolation.nostd-host-desktop-build`, `isolation.nostd-host-bare-build`.
-  Every feature-coverage row runs `feature-check`. The crate is in
-  `NAMED_STEP_PACKAGES`: `fast.dev-tests-check` gates it and its mutants.
+  `isolation.nostd-host-desktop-build`, `isolation.nostd-host-bare-build`;
+  every feature-coverage row runs `feature-check`. `NAMED_STEP_PACKAGES`:
+  `fast.dev-tests-check` gates it and its mutants.
 
 ## Entry points
 
-- Binary `acacia-dev-check`: `just check complexity|toolchain`,
-  `just check external-texture`, `just prove mutants` with its test runner
-  `mutants-runner`, and the `--profile` flag of Just recipes (`profile-run`).
+- Binary `acacia-dev-check`: `just check complexity|toolchain|external-texture`,
+  `just prove mutants` (`mutants-runner`), and Just recipes' `--profile` (`profile-run`).
