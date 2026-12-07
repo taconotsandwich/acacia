@@ -70,3 +70,20 @@ fn a_grain_that_has_not_sounded_yet_waits_for_its_stream() {
     }
     assert!(!sound.voice_ended(), "the grain let go before it sounded");
 }
+
+#[test]
+fn a_grain_past_the_end_finishes_after_the_decoder_has_already_ended() {
+    let project = tempfile::tempdir().unwrap();
+    let file = super::super::grain_workload::prepare(project.path());
+    let mut sound = OpenSound::open(&file, PreviewOutput::Manual).unwrap();
+    sound.play(10.0).unwrap();
+
+    acacia_benchmark_support::wait_until("decoder did not finish before the first render", None, || {
+        let buffers = sound.app.world.resource::<AudioState>().stream_buffer_status();
+        (buffers.active_decoders > 0).then_some(())
+    });
+
+    let output = sound.render(480);
+    assert!(output.iter().all(|sample| *sample == 0.0));
+    assert!(sound.voice_ended());
+}
