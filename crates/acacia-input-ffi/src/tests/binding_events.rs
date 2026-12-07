@@ -74,3 +74,35 @@ path="Keyboard/Space"
             .is_empty()
     );
 }
+
+#[test]
+fn rebind_start_accepts_allow_conflict_policy() {
+    let asset = input_asset(
+        r#"
+[maps.Gameplay]
+default=true
+[maps.Gameplay.actions.Jump]
+type="Button"
+[[maps.Gameplay.actions.Jump.bindings]]
+path="Keyboard/Space"
+"#,
+    );
+    let mut input = InputResource::new();
+    let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
+    input.apply_prepared_asset_maps(prepared);
+    let action = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
+    input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
+    let mut world = World::new();
+    world.insert_resource(input);
+    enter_world(&mut world, |_| {
+        let mut key = super::super::bindings::empty_key();
+        // SAFETY: `scheme_len` is 0, so `scheme_ptr` may be null; `key` is exclusively borrowed.
+        let status =
+            unsafe { acacia_input_binding_resolve(0, action.0, std::ptr::null(), 0, 0, 0, Out::from(&mut key)) };
+        assert_eq!(status, StatusCode::Ok);
+        let handle = acacia_input_rebind_start(Some(&key), 0, 0.0, 2);
+        assert_ne!(handle, 0);
+        assert_eq!(acacia_input_rebind_cancel(0, handle), 1);
+    })
+    .expect("no world is bound");
+}

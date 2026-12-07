@@ -34,3 +34,37 @@ fn injected_text_reaches_the_game_only_while_a_text_session_is_open() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn text_session_area_validation_and_composition_selection_bounds() {
+    let mut world = setup_world_with_input();
+    world
+        .resource_mut::<InputResource>()
+        .raw_state
+        .keyboard
+        .push_text_event(acacia_input::raw::TextInputEvent::Preedit {
+            text: "hello".into(),
+            selection: Some((2, 4)),
+        });
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_input_text_session_begin(1, f32::NAN, 0.0, 10.0, 10.0, 1, 0), 0);
+        assert_eq!(acacia_input_text_session_begin(1, 0.0, 0.0, 10.0, 10.0, 2, 0), 0);
+
+        let session = acacia_input_text_session_begin(1, 0.0, 0.0, 10.0, 10.0, 1, 0);
+        assert_ne!(session, 0);
+        assert_eq!(
+            acacia_input_text_session_set_candidate_area(session, 0.0, 0.0, 10.0, 10.0, 2),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_input_text_session_end(session), StatusCode::Ok);
+
+        let mut buf = [0u8; 16];
+        let mut selection = [-1i32; 2];
+        // SAFETY: `buf` holds 16 writable bytes matching capacity 16; `selection` is locally borrowed.
+        let len = unsafe { acacia_input_text_composition(buf.as_mut_ptr(), 16, Out::from(&mut selection)) };
+        assert_eq!(len, 5);
+        assert_eq!(&buf[..5], b"hello");
+        assert_eq!(selection, [2, 4]);
+    })
+    .expect("no world is bound");
+}

@@ -432,4 +432,46 @@ fn read_control_mouse_scroll_delta_uses_public_control_name() {
     .expect("no world is bound");
 }
 
+#[test]
+fn device_connected_layout_edge_and_test_world_haptics() {
+    let mut world = setup_world_with_input();
+    world.insert_resource(crate::test_haptics::HapticLog::default());
+    let frame = br#"{"devices":[{"id":5,"layout":"TestPad","name":"Pad"}],
+        "events":[{"device":5,"path":"Gamepad/South","button":true}]}"#;
+    enter_world(&mut world, |_| {
+        // SAFETY: `frame` borrows static JSON bytes of exact length `frame.len()`.
+        let status = unsafe { acacia_input_test_world_device_frame(frame.as_ptr(), frame.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+
+        assert_eq!(acacia_input_device_connected(5), 1);
+        assert_eq!(acacia_input_device_connected(999), 0);
+
+        let layout_id = acacia_input_device_layout(5);
+        assert_ne!(layout_id, 0);
+        let mut buf = [0u8; 32];
+        // SAFETY: `buf` holds 32 writable bytes matching capacity 32.
+        let layout_len = unsafe { acacia_input_interned_name(layout_id, 0, buf.as_mut_ptr(), 32) };
+        assert_eq!(&buf[..layout_len as usize], b"TestPad");
+
+        let south = b"Gamepad/South";
+        // SAFETY: `south` borrows static bytes of exact length `south.len()`.
+        let south_id = unsafe { acacia_input_intern_name(1, south.as_ptr(), south.len() as i32) };
+        assert_ne!(south_id, 0);
+        assert_eq!(acacia_input_device_control_edge(5, south_id, 1), 1);
+        assert_eq!(acacia_input_device_control_edge(5, south_id, 2), 0);
+
+        assert_eq!(acacia_input_pair_device(0, 5), StatusCode::Ok);
+        assert_eq!(acacia_input_user_rumble(0, 0.25, 0.75, 0.5), StatusCode::Ok);
+        assert_eq!(acacia_input_test_world_poll_providers(), StatusCode::Ok);
+
+        let mut haptics = [0u8; 256];
+        // SAFETY: `haptics` holds 256 writable bytes matching capacity 256.
+        let haptics_len = unsafe { acacia_input_test_world_haptics(haptics.as_mut_ptr(), 256) };
+        let haptics_json = std::str::from_utf8(&haptics[..haptics_len as usize]).expect("utf8 haptics log");
+        assert!(haptics_json.contains("\"Low\":0.25"), "missing start log: {haptics_json}");
+        assert!(haptics_json.contains("\"Stopped\":false"), "missing start flag: {haptics_json}");
+    })
+    .expect("no world is bound");
+}
+
 // --- push/pop context ---
