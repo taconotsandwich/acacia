@@ -33,6 +33,8 @@ acacia-gpu	crates/acacia-gpu/src/readback.rs:68:36: replace | with ^ in TextureC
 acacia-gpu-test-support	crates/acacia-gpu-test-support/src/lib.rs:176:5: replace report_gpu_facts with ()	device	prints the GPU evidence line to stderr; reaching it needs a real GpuDevice
 acacia-import-core	crates/acacia-import-core/src/typed_data.rs:52:9: replace TypedDataImporter::references -> Result<Vec<FieldReference>, AssetRegistryError> with Ok(vec![])	equivalent	the default body already returns Ok(Vec::new())
 acacia-inspection	crates/acacia-inspection/src/provider.rs:47:9: replace InspectionProvider::prepare with ()	equivalent	the default body is `let _ = app;`
+acacia-light3d	crates/acacia-light3d/src/ibl_prefilter.rs:38:81: replace | with ^ in IblPrefilteredEnv::new_empty	equivalent	TextureUsages flags are disjoint bits, so | and ^ build the same mask
+acacia-light3d	crates/acacia-light3d/src/lightmap_atlas.rs:145:21: replace | with ^ in LightmapAtlasLayout::upload	equivalent	TextureUsages flags are disjoint bits, so | and ^ build the same mask
 acacia-navigation3d	crates/acacia-navigation3d/src/bake/contour.rs:452:67: replace + with * in douglas_peucker	equivalent	skip(start) adds pts[start], the segment's own start, at distance exactly 0.0, and 0.0 > max_d never holds
 acacia-navigation3d	crates/acacia-navigation3d/src/cluster.rs:153:25: replace > with >= in merge_small_clusters	equivalent	at one cluster every polygon has id 0, so the extra pass finds no neighbour to merge and returns 1
 acacia-navigation3d	crates/acacia-navigation3d/src/pathfind/hierarchical/abstract_search.rs:46:53: replace || with && in find_portal_sequence	equivalent	no portal leads to or from CLUSTER_NONE, so a search with one endpoint there still returns None
