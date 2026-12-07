@@ -151,7 +151,7 @@ impl LightmapAtlasLayout {
         // padding. Bilinear taps at a lightmap's or lookup block's edge read
         // the next texel with zero weight, and a native backend leaves new
         // texture memory undefined: a NaN there survives the zero weight.
-        let zeros = vec![0u8; self.extent.width as usize * self.extent.height as usize * 8];
+        let zeros = vec![0u8; lookup_row_bytes(self.extent.width) as usize * self.extent.height as usize];
         for layer in 0..self.extent.depth_or_array_layers {
             gpu.write_texture(
                 api::TexelCopyTextureInfo {
@@ -163,7 +163,7 @@ impl LightmapAtlasLayout {
                 &zeros,
                 acacia_rhi::BufferDataLayout {
                     offset: 0,
-                    bytes_per_row: Some(self.extent.width * 8),
+                    bytes_per_row: Some(lookup_row_bytes(self.extent.width)),
                     rows_per_image: Some(self.extent.height),
                 },
                 acacia_rhi::Extent3d {
@@ -195,7 +195,7 @@ impl LightmapAtlasLayout {
                     bytemuck::cast_slice(&map.rgba16_float()[start..start + channels]),
                     acacia_rhi::BufferDataLayout {
                         offset: 0,
-                        bytes_per_row: Some(width * 8),
+                        bytes_per_row: Some(lookup_row_bytes(width)),
                         rows_per_image: Some(height),
                     },
                     acacia_rhi::Extent3d {
@@ -241,6 +241,15 @@ impl LightmapAtlasLayout {
             revision,
         })
     }
+}
+
+/// Bytes in one texel of the lighting lookup: four 16-bit float channels
+/// (`Rgba16Float`).
+const LOOKUP_TEXEL_BYTES: u32 = 8;
+
+/// Bytes in one row of `width` lookup texels, as a texture upload reads them.
+fn lookup_row_bytes(width: u32) -> u32 {
+    width * LOOKUP_TEXEL_BYTES
 }
 
 #[cfg(test)]

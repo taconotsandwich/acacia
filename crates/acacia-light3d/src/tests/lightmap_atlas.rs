@@ -49,3 +49,9 @@ fn page_allocation_checks_actual_dimensions_layers_and_nonfinite_data() {
     let invalid = LightmapData::new([1, 1], invalid).unwrap();
     assert!(LightmapAtlasLayout::pack(&[&invalid], 512, 4).is_err());
 }
+
+#[test]
+fn a_lookup_row_holds_eight_bytes_per_texel() {
+    assert_eq!(lookup_row_bytes(1), 8);
+    assert_eq!(lookup_row_bytes(256), 2048);
+}
