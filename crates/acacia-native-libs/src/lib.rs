@@ -1,4 +1,5 @@
 //! Pinned native library discovery, ELF/Mach-O dependency closure, and staging.
+#![forbid(unsafe_code)]
 
 use std::{
     collections::{BTreeMap, BTreeSet},
