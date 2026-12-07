@@ -114,3 +114,103 @@ fn remove_takes_away_an_automation_added_while_the_list_could_not_show() {
     });
     assert_eq!(saved(&assets).automation, before);
 }
+
+mod window_tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_rs::{Value, json};
+
+    use super::{ID, PATH};
+    use crate::editor::{Assets, Editor};
+    use crate::event::event_template;
+
+    fn host(undo_calls: &Rc<Cell<u32>>) -> Editor {
+        let assets = Assets::default().with(ID, PATH, &event_template("step"));
+        let undo = Rc::clone(undo_calls);
+        Editor::new(move |route, arguments| {
+            if let Some(answer) = assets.answer(route, arguments) {
+                return answer;
+            }
+            match route {
+                api::UNDO_EDITOR_UNDO_UNDO => {
+                    undo.set(undo.get() + 1);
+                    Ok(Value::Null)
+                }
+                api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+                _ => Err(format!("No route '{route}'")),
+            }
+        })
+        .with_presenting()
+    }
+
+    fn open_and_update(editor: &Editor, window: &str) {
+        editor.call("windowOpen", json!(window));
+        editor.call("windowVisibility", json!([window]));
+        editor.call("windowPresent", json!({ window: 1 }));
+        editor.call("windowUpdate", json!(0.0));
+        editor.call("windowUpdate", json!(200.0));
+    }
+
+    #[test]
+    fn delivery_window_create_button_and_update() {
+        let editor = host(&Rc::new(Cell::new(0)));
+        let window = "acacia-audio.delivery";
+        open_and_update(&editor, window);
+
+        editor.click(window, "delivery-new-profile");
+        assert!(
+            editor.shown("delivery-status").is_some_and(|status| !status.is_empty()),
+            "create_button writes validation status to delivery-status"
+        );
+
+        editor.set_ready(false);
+        editor.call("windowAssetOpened", json!({ "id": window, "asset": ID, "path": PATH }));
+        assert_eq!(editor.shown("audio-doc-status"), None);
+        editor.set_ready(true);
+        editor.call("windowUpdate", json!(400.0));
+        assert_eq!(editor.shown("audio-doc-status").as_deref(), Some("Saved"));
+    }
+
+    #[test]
+    fn banks_window_presents_groups_and_live_line() {
+        let editor = host(&Rc::new(Cell::new(0))).with_file("acacia.toml", "");
+        open_and_update(&editor, "acacia-audio.banks");
+        assert!(
+            editor.shown("banks-groups").is_some(),
+            "present populates the groups element"
+        );
+        assert_eq!(editor.shown("banks-live").as_deref(), Some("No game is playing."));
+    }
+
+    #[test]
+    fn sync_manager_window_creates_gui_shows_list_and_runs_buttons() {
+        let undo_calls = Rc::new(Cell::new(0_u32));
+        let editor = host(&undo_calls);
+        let window = "acacia-audio.sync.game-syncs";
+        open_and_update(&editor, window);
+        let snapshot = editor.call("windowSnapshot", Value::Null);
+        assert_eq!(
+            snapshot["open"][window]["document"].as_str(),
+            Some("package://acacia-audio/sync/game_syncs.html")
+        );
+        assert!(
+            editor.shown("sync-manager-list").is_some(),
+            "on_update and show populate sync-manager-list via set_shown"
+        );
+        assert_eq!(editor.shown("sync-manager-status").as_deref(), Some(""));
+
+        editor.click(window, "sync-manager-undo");
+        assert_eq!(undo_calls.get(), 1);
+        assert_eq!(editor.shown("sync-manager-status").as_deref(), Some("Undone."));
+
+        editor.refuse_text(Some("sync-manager-status"));
+        editor.click(window, "sync-manager-undo");
+        let failures = editor.call("windowSnapshot", Value::Null)["failures"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(!failures.is_empty(), "set_shown error surfaces through window action");
+    }
+}
