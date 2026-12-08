@@ -77,7 +77,8 @@ impl AcaciaApp {
                 self.update_window_state(id, |state| state.presentation_wait_seconds = seconds);
             }
             self.advance_window_input_frames();
-            self.route_menu_shortcuts();
+            #[cfg(not(target_os = "macos"))]
+            menu::route_menu_shortcuts_in_world(&mut self.app.world);
         }
 
         // Every window command an update queues is carried out once its frame
