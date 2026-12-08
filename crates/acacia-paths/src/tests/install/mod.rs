@@ -86,6 +86,12 @@ fn native_libraries_sit_where_each_tool_is_told_to_look() {
 }
 
 #[test]
+fn prefix_rpath_selects_loader_syntax() {
+    assert_eq!(Bundle::prefix_rpath(true), "@executable_path/../lib");
+    assert_eq!(Bundle::prefix_rpath(false), "$ORIGIN/../lib");
+}
+
+#[test]
 fn a_tools_native_rpath_reaches_the_native_libs_dir() {
     let (_temp, root) = canonical_tempdir();
     let app = Bundle::macos(root.join("acacia.app/Contents"));
