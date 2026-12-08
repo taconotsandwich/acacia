@@ -100,10 +100,10 @@ impl DiskPipelineCache {
         temporary.write_all(&(payload.len() as u64).to_le_bytes())?;
         temporary.write_all(&Sha256::digest(payload))?;
         temporary.write_all(payload)?;
-        temporary.as_file().sync_all()?;
+        // Atomic rename within the same directory prevents partial reads, and
+        // load() verifies MAGIC, key, length, and SHA-256, so a rebuildable
+        // cache avoids sync_all() barriers that stall teardown under load.
         temporary.persist(&self.path).map_err(|error| error.error)?;
-        #[cfg(unix)]
-        File::open(directory)?.sync_all()?;
         Ok(())
     }
 
