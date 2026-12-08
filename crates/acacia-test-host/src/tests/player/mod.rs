@@ -287,6 +287,7 @@ fn packaged_player_stdio_runs_and_executes_rust_case() {
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
     let case_id = native::discover()
