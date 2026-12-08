@@ -35,3 +35,18 @@ fn rejects_template_metadata() {
         .is_err()
     );
 }
+
+#[test]
+fn rejects_empty_and_non_identifier_editor_profile_ids() {
+    for invalid in ["", "bad id", "core/1"] {
+        assert!(matches!(
+            load_bundled_editor_build_profile(invalid),
+            Err(EditorBuildProfileError::InvalidId(ref actual)) if actual == invalid
+        ));
+        let toml = format!("schema = 1\nid = {invalid:?}\nname = \"Bad\"\npackages = []\n");
+        assert!(matches!(
+            parse_editor_build_profile(&toml, "bad.toml"),
+            Err(EditorBuildProfileError::InvalidId(ref actual)) if actual == invalid
+        ));
+    }
+}

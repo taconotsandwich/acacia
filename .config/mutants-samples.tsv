@@ -24,6 +24,7 @@ acacia-audio-effects	85
 acacia-audio-event	57
 acacia-audio-event-model	18
 acacia-audio-ffi	48
+acacia-audio-io	76
 acacia-audio-media-editor	27
 acacia-audio-midi	80
 acacia-audio-midi-io	14
@@ -41,6 +42,7 @@ acacia-bench	33
 acacia-benchmark-support	5
 acacia-binary	11
 acacia-bindgen	26
+acacia-build	39
 acacia-core	22
 acacia-curve	45
 acacia-dev-bundle	18
@@ -53,6 +55,7 @@ acacia-editor	192
 acacia-editor-protocol	12
 acacia-editor-rs	41
 acacia-editor-ui	76
+acacia-engine-packages	27
 acacia-environment	30
 acacia-events	14
 acacia-ffi-abi	2

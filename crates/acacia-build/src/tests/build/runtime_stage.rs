@@ -20,3 +20,22 @@ fn executable_staging_rejects_missing_files_and_directories_on_every_host() {
     assert!(make_executable(&directory.path().join("missing")).is_err());
     assert!(make_executable(directory.path()).is_err());
 }
+
+#[test]
+fn wasm_runtime_artifact_lookup_prefers_direct_then_shallowest_match() {
+    let directory = tempfile::tempdir().unwrap();
+    let missing = super::find_runtime_wasm_artifact(directory.path()).unwrap_err();
+    assert!(missing.to_string().contains("wasm runtime artifact not found"));
+
+    let deep = directory.path().join("a/b/acacia_runtime.wasm");
+    let shallow = directory.path().join("c/acacia_runtime.wasm");
+    std::fs::create_dir_all(deep.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(shallow.parent().unwrap()).unwrap();
+    std::fs::write(&deep, b"deep").unwrap();
+    std::fs::write(&shallow, b"shallow").unwrap();
+    assert_eq!(super::find_runtime_wasm_artifact(directory.path()).unwrap(), shallow);
+
+    let direct = directory.path().join("acacia_runtime.wasm");
+    std::fs::write(&direct, b"direct").unwrap();
+    assert_eq!(super::find_runtime_wasm_artifact(directory.path()).unwrap(), direct);
+}

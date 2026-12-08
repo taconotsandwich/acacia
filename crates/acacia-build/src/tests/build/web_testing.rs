@@ -25,6 +25,24 @@ fn shipping_browser_boot_starts_the_ordinary_runtime() {
     run_boot(false, false);
 }
 
+#[test]
+fn web_bundle_escapes_html_special_characters_in_title() {
+    let dir = tempfile::tempdir().unwrap();
+    write_web_bundle_files(
+        dir.path(),
+        "A & B <C> \"D\" 'E'",
+        &PlayerConfig::default(),
+        false,
+        false,
+    )
+    .unwrap();
+    let index = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
+    assert!(
+        index.contains("<title>A &amp; B &lt;C&gt; &quot;D&quot; &#39;E&#39;</title>"),
+        "{index}"
+    );
+}
+
 fn run_boot(tests: bool, has_dispatch: bool) {
     for audio_worklet in [false, true] {
         run_boot_case(tests, has_dispatch, audio_worklet);

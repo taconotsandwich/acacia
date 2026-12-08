@@ -193,3 +193,20 @@ fn output_pcm_uses_the_runtime_budget_and_preserves_replacement_state_on_refusal
     assert_eq!(consumer.render(81, &mut adapter, &mut [0.0; 8]), 0);
     assert_eq!(clock.current_samples(), 8);
 }
+
+#[test]
+fn inactive_device_port_silences_output_buffer_in_render_pcm() {
+    let (_producer, consumer, _sender, _control, clock) = bridge();
+    let mut adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
+    consumer.activate(82, crate::session::Session::for_clock(&clock).device_epoch());
+    let mut output = [0.75_f32; 8];
+    render(
+        &consumer,
+        999,
+        &mut adapter,
+        &mut output,
+        timestamp(Duration::from_millis(2)),
+    );
+    assert_eq!(output, [0.0_f32; 8]);
+}

@@ -55,10 +55,19 @@ pub(super) fn open(
     capture: Arc<port::CapturePort>,
     processing: acacia_audio_mixer::input::processing::AudioInputProcessingOptions,
 ) -> Result<Stream, AudioError> {
-    match build(device, *config, sample_format, capture.clone(), processing) {
+    open_with_default_retry(config, |attempt| {
+        build(device, attempt, sample_format, capture.clone(), processing)
+    })
+}
+
+fn open_with_default_retry<T>(
+    config: &mut cpal::StreamConfig,
+    mut attempt: impl FnMut(cpal::StreamConfig) -> Result<T, OpenError>,
+) -> Result<T, AudioError> {
+    match attempt(*config) {
         Err(error) if error.retry_default() && matches!(config.buffer_size, cpal::BufferSize::Fixed(_)) => {
             config.buffer_size = cpal::BufferSize::Default;
-            build(device, *config, sample_format, capture, processing)
+            attempt(*config)
         }
         result => result,
     }
@@ -212,3 +221,7 @@ impl From<AudioError> for OpenError {
         Self::Preparation(error)
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/input/native_device.rs"]
+mod tests;

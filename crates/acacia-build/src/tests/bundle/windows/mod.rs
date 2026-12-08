@@ -163,6 +163,19 @@ fn windows_runtime_imports_reject_paths() {
     );
 }
 
+#[test]
+fn windows_bundle_attempts_to_stage_missing_mingw_runtime_dependency() {
+    let temp = tempfile::tempdir().unwrap();
+    let binary = temp.path().join("game.exe");
+    std::fs::write(
+        &binary,
+        pe_fixture(true, "libstdc++-missing-fixture.dll", "KERNEL32.dll"),
+    )
+    .unwrap();
+    let output = temp.path().join("output");
+    assert!(super::super::bundle_windows(&output, "game", &binary, None, &|| false).is_err());
+}
+
 // Minimal PE image with one .idata section, one ordinary library and one
 // delay-loaded library. Both descriptors are followed by a null terminator.
 fn pe_fixture(is_64: bool, ordinary: &str, delayed: &str) -> Vec<u8> {
