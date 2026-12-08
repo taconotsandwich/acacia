@@ -123,3 +123,47 @@ fn preflight_rendering_capabilities_depend_on_compiled_feature_and_presentation(
         );
     }
 }
+
+#[test]
+fn preflight_grants_host_capabilities_and_refuses_packages_the_image_lacks() {
+    let info = boot_info(&["acacia-core"]);
+    let features = CompiledFeatures {
+        rendering: true,
+        native: true,
+        input: true,
+        ui: true,
+    };
+    for requirement in ["player", "app", "clock.frame", "clock.fixed", "logs", "snapshots"] {
+        let host = TestOptions {
+            fixture: "assets/start.acacia".into(),
+            requires: vec![requirement.into()],
+            ..Default::default()
+        };
+        preflight_with_features(&info, &host, false, features).unwrap();
+    }
+
+    let offscreen = TestOptions {
+        fixture: "assets/start.acacia".into(),
+        presentation: TestPresentation::Offscreen,
+        ..Default::default()
+    };
+    assert_eq!(
+        preflight_with_features(&info, &offscreen, false, features)
+            .unwrap_err()
+            .kind,
+        FailureKind::Capability
+    );
+    for requirement in ["input", "ui", "physics2d", "physics3d"] {
+        let missing = TestOptions {
+            fixture: "assets/start.acacia".into(),
+            requires: vec![requirement.into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            preflight_with_features(&info, &missing, false, features)
+                .unwrap_err()
+                .kind,
+            FailureKind::Capability
+        );
+    }
+}

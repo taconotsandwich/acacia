@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use acacia_ecs::{IncludeInactive, Name, World};
 use acacia_runtime::AppBootInfo;
 use acacia_script_rs::NodeRef;
-use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestOptions, TestPresentation};
+#[cfg(any(test, feature = "managed"))]
+use acacia_test::TestDescriptor;
+use acacia_test::{FailureKind, TestFailure, TestOptions, TestPresentation};
 
 pub(crate) fn managed_host_loaded(world: &World) -> bool {
     #[cfg(feature = "managed")]
@@ -17,6 +19,7 @@ pub(crate) fn managed_host_loaded(world: &World) -> bool {
     }
 }
 
+#[cfg(any(test, feature = "managed"))]
 fn discover_managed_tests(
     loaded: bool,
     discover: impl FnOnce() -> Result<Vec<TestDescriptor>, String>,
@@ -27,18 +30,13 @@ fn discover_managed_tests(
     discover()
 }
 
+/// The tests the loaded managed test host declares. Only a build with the
+/// managed runtime has one; without it there is nothing to discover.
+#[cfg(feature = "managed")]
 pub(crate) fn managed_tests(world: &mut World) -> Result<Vec<TestDescriptor>, String> {
     discover_managed_tests(managed_host_loaded(world), || {
-        #[cfg(feature = "managed")]
-        {
-            let response = acacia_runtime::dispatch_managed_test(world, "{\"op\":\"discover\"}")?;
-            crate::parse_managed_discovery(&response)
-        }
-        #[cfg(not(feature = "managed"))]
-        {
-            let _ = world;
-            Ok(Vec::new())
-        }
+        let response = acacia_runtime::dispatch_managed_test(world, "{\"op\":\"discover\"}")?;
+        crate::parse_managed_discovery(&response)
     })
 }
 
