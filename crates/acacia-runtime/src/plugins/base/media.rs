@@ -33,15 +33,17 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
+#[cfg(all(feature = "acacia-audio", not(feature = "server")))]
 pub(crate) fn start_audio_output(app: &mut App, config: &RuntimeConfig) {
-    let _ = (&mut *app, config);
-    #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
     if config.has_package("acacia-audio") {
         // Output configuration is immutable once the device opens. Register
         // providers first, then open with the loaded project settings.
         app.add_plugin(acacia_audio::AudioPlugin);
     }
 }
+
+#[cfg(not(all(feature = "acacia-audio", not(feature = "server"))))]
+pub(crate) fn start_audio_output(_app: &mut App, _config: &RuntimeConfig) {}
 
 #[cfg(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
 fn add_haptic_system(app: &mut App, config: &RuntimeConfig) {

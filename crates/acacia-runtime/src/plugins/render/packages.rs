@@ -51,10 +51,8 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
 /// of their looks, and — for a 2D-only composition — the `hdr -> ldr -> frame`
 /// chain a 3D build inherits from `UnlitPlugin`. Runs before any package render
 /// plugin so the 2D features pick their target knowing the chain is there.
+#[cfg(all(feature = "acacia-post", not(feature = "server")))]
 pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
-    let _ = (&mut *app, config);
-
-    #[cfg(all(feature = "acacia-post", not(feature = "server")))]
     if config.has_package("acacia-post") {
         acacia_post::register_authored_feature_constructors(
             acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
@@ -65,6 +63,9 @@ pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
         add_2d_post_chain(app, config);
     }
 }
+
+#[cfg(not(all(feature = "acacia-post", not(feature = "server"))))]
+pub(super) fn add_post_plugins(_app: &mut App, _config: &RuntimeConfig) {}
 
 /// `acacia-light2d` writes its lit result in the ldr format only, so a lit 2D
 /// composition keeps its direct-to-frame shape until that feature can paint the
