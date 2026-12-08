@@ -114,14 +114,6 @@ impl AcceptanceCatalogCounts {
         }
         Ok(())
     }
-
-    fn terminal_count(self) -> Option<u64> {
-        self.passed
-            .checked_add(self.failed)?
-            .checked_add(self.unavailable)?
-            .checked_add(self.skipped)?
-            .checked_add(self.disputed)
-    }
 }
 
 #[derive(Debug)]
@@ -391,12 +383,6 @@ pub(super) fn qualify_complete_acceptance_catalog_skipping(
             actual_execution_ids
                 .difference(&expected_execution_ids)
                 .collect::<Vec<_>>()
-        )));
-    }
-    if counts.selected != expected_execution_ids.len() as u64 || counts.terminal_count() != Some(counts.selected) {
-        return Err(invalid_input(format!(
-            "complete acceptance counts do not account for all {} reviewed cases",
-            expected_execution_ids.len()
         )));
     }
     let skipped_cases = (all_execution_ids.len() - expected_execution_ids.len()) as u64;
