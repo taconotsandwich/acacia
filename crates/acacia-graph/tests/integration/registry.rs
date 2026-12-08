@@ -395,3 +395,26 @@ fn a_blank_stays_out_of_a_new_node_and_out_of_a_schema_that_declares_none() {
     kind.properties = vec![property];
     assert!(kind.instantiate([0.0, 0.0], None).unwrap().properties.is_empty());
 }
+
+#[test]
+fn registry_get_by_key_and_edge_values_expose_registered_entries() {
+    let mut types = GraphTypeRegistry::new();
+    let expected = type_descriptor("Float");
+    types.register(expected.clone()).unwrap();
+    assert_eq!(types.get_by_key(&expected.reference.key), Some(&expected));
+    assert!(
+        types
+            .get_by_key(&descriptor("acacia.test.missing").unwrap().key)
+            .is_none()
+    );
+
+    let mut edges = acacia_graph::EdgeKindRegistry::new();
+    let edge = acacia_graph::EdgeKindDescriptor {
+        reference: descriptor("acacia.test.edge.flow").unwrap(),
+        display_name: "Flow".to_string(),
+        properties: Vec::new(),
+        port_types: Vec::new(),
+    };
+    edges.register(edge.clone()).unwrap();
+    assert_eq!(edges.values(), &[edge]);
+}

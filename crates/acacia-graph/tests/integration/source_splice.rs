@@ -277,3 +277,14 @@ fn document_change_splices_format_version_before_validation() {
         Err(acacia_graph::GraphDocumentApplyError::InvalidDocument(_))
     ));
 }
+
+#[test]
+fn document_change_splices_updated_graph_id() {
+    let source = GraphSourceDocument::parse(RICH).unwrap();
+    let mut candidate = source.graph().clone();
+    candidate.id = acacia_graph::GraphId::new();
+
+    let updated = source.apply_document_change(&candidate).unwrap();
+    assert_eq!(updated.graph(), &candidate);
+    assert!(updated.source_text().contains(&candidate.id.to_string()));
+}

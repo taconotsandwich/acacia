@@ -554,6 +554,7 @@ fn transaction_exposes_revision_before_outcome_affected_and_missing_group_checks
         })
         .unwrap();
     assert_eq!(outcome.affected, vec![GraphElementId::Node(node)]);
+    assert_eq!(transaction.commands().len(), 1);
 
     let missing_group = GroupId::new();
     let err = transaction
@@ -568,4 +569,7 @@ fn transaction_exposes_revision_before_outcome_affected_and_missing_group_checks
             ..
         } if id == GraphElementId::Group(missing_group)
     ));
+
+    let commit = transaction.commit().unwrap();
+    assert_eq!(commit.commands().len(), 1);
 }

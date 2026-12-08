@@ -145,3 +145,20 @@ proptest! {
         prop_assert_eq!(capacity_error, expected);
     }
 }
+
+#[test]
+fn output_port_capacity_counts_outgoing_edges_and_zero_height_group_is_valid() {
+    let mut graph = fixture_graph();
+    graph.groups[0].bounds = [0.0, 0.0, 10.0, 0.0];
+    assert!(!validate_core(&graph).has_errors());
+
+    graph.nodes[0].ports[0].capacity = PortCapacity::Single;
+    let mut second = graph.edges[0].clone();
+    second.id = EdgeId::new();
+    graph.edges.push(second);
+    let diagnostics = validate_core(&graph);
+    assert!(diagnostics.iter().any(|diagnostic| {
+        diagnostic.code == "graph.port_capacity_single"
+            && diagnostic.element == Some(GraphElementId::Port(graph.nodes[0].ports[0].id))
+    }));
+}

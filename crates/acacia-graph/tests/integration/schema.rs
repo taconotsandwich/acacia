@@ -391,3 +391,16 @@ fn edge_kind_lookup_matches_exact_key() {
     );
     assert!(schema.edge_kind(&missing.key).is_none());
 }
+
+#[test]
+fn holds_region_is_false_without_semantic_children() {
+    let mut schema = schema();
+    let leaf = descriptor("acacia.test.node.leaf").unwrap();
+    let parent = descriptor("acacia.test.node.parent").unwrap();
+    let mut child = blend_node();
+    child.semantic_parents = vec![parent.clone()];
+    schema.nodes = vec![child];
+
+    assert!(!schema.holds_region(&leaf));
+    assert!(schema.holds_region(&parent));
+}
