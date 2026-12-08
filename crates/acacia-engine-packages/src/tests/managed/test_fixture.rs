@@ -6,11 +6,10 @@ pub fn managed_pe_fixture(assembly_name: &str, type_name: Option<(&str, &str)>) 
     managed_pe_fixture_with_layout(assembly_name, type_name, false)
 }
 
-pub fn managed_pe_fixture_with_populated_tables(assembly_name: &str, type_name: Option<(&str, &str)>) -> Vec<u8> {
-    managed_pe_fixture_with_layout(assembly_name, type_name, true)
-}
-
-fn managed_pe_fixture_with_layout(
+/// A managed PE fixture; with `populate_extra_tables`, its metadata also
+/// holds a Field, a FieldMarshal and a MethodImpl row, 32768 MemberRef rows
+/// and four-byte blob heap indexes.
+pub fn managed_pe_fixture_with_layout(
     assembly_name: &str,
     type_name: Option<(&str, &str)>,
     populate_extra_tables: bool,
