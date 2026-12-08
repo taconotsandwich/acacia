@@ -19,6 +19,10 @@ const SOURCE_HOSTS: &[(&str, &str)] = &[
     ("crates/acacia-rhi-ash/src/tests/vulkan/interop/mod.rs", "linux-x86_64"),
     ("crates/acacia-video-vulkan/src/tests/backend.rs", "linux-x86_64"),
     ("crates/acacia-video-vulkan/src/tests/conformance.rs", "linux-x86_64"),
+    (
+        "crates/acacia-video-vulkan/src/tests/session/resources.rs",
+        "linux-x86_64",
+    ),
 ];
 
 /// The host gate under which a registered source's tests run live.
