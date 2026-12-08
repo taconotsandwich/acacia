@@ -121,6 +121,21 @@ fn more_slots_than_a_ring_holds_are_refused() {
     assert_eq!(refused.kind(), io::ErrorKind::InvalidData);
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn spawned_closes_the_hosts_copy_of_the_child_socket() {
+    let mut command = Command::new("true");
+    let mut sender = FrameHandleSender::for_child(&mut command).expect("a frame handle channel");
+    let mut child = command.spawn().expect("spawn the child");
+    sender.spawned(child.id());
+    assert!(child.wait().expect("reap the child").success());
+
+    let error = sender
+        .send(&shared(1, Vec::new()), Duration::from_millis(50))
+        .expect_err("closing the host's child end exposes child exit as broken pipe");
+    assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn a_hello_from_another_process_than_the_child_is_refused() {

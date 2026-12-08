@@ -11,6 +11,7 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
     let mut child = child_command("#!/bin/sh\nexit 3\n");
     let mut backend =
         IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a child that exits at once still starts");
+    assert!(backend.child_id().is_some_and(|id| id != 0));
 
     let error = backend
         .set_viewport(sized(320, 240))

@@ -5,7 +5,8 @@ use acacia_node::NodeFile;
 
 use crate::backend_contract::{self, Recording, Steps};
 use crate::{
-    PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery, PlayWorldTracker,
+    PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PlayWorldTracker,
 };
 
 /// A backend that implements only the required trait methods and leaves every
@@ -160,4 +161,123 @@ fn a_recording_passes_the_camera_status_through_and_notes_it() {
     let noted = steps.borrow().last().cloned().expect("a noted step");
     assert_eq!(noted.call, "camera_status()");
     assert_eq!(noted.outcome, "None");
+}
+
+#[test]
+#[should_panic(expected = "step(1) must advance exactly one frame")]
+fn stepping_contract_rejects_a_backend_whose_frame_counter_stalls() {
+    #[derive(Debug, Default)]
+    struct StalledFrameBackend(StatefulFakeBackend);
+
+    impl PlayModeBackend for StalledFrameBackend {
+        fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+            self.0.set_viewport(viewport)
+        }
+
+        fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
+            self.0.enter(world, project_root)
+        }
+
+        fn step(&mut self, _frames: u32) -> Result<PlayStepResult, PlayError> {
+            Ok(PlayStepResult {
+                frame: 0,
+                logs: Vec::new(),
+            })
+        }
+
+        fn exit(&mut self) -> Result<(), PlayError> {
+            self.0.exit()
+        }
+
+        fn snapshot(&self) -> Result<NodeFile, PlayError> {
+            self.0.snapshot()
+        }
+
+        fn is_active(&self) -> bool {
+            self.0.is_active()
+        }
+
+        fn scripts_loaded(&self) -> bool {
+            self.0.scripts_loaded()
+        }
+    }
+
+    let mut backend = StalledFrameBackend::default();
+    backend_contract::stepping_reports_monotonic_frames(Path::new("."), &mut backend);
+}
+
+#[test]
+fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
+    #[derive(Debug)]
+    struct RecordingProbeBackend {
+        snapshot: PlayUiCanvasSnapshot,
+    }
+
+    impl PlayModeBackend for RecordingProbeBackend {
+        fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+            Ok(())
+        }
+
+        fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+            Ok(PlayStepResult {
+                frame: 0,
+                logs: Vec::new(),
+            })
+        }
+
+        fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+            Ok(PlayStepResult {
+                frame: u64::from(frames),
+                logs: Vec::new(),
+            })
+        }
+
+        fn exit(&mut self) -> Result<(), PlayError> {
+            Ok(())
+        }
+
+        fn snapshot(&self) -> Result<NodeFile, PlayError> {
+            Ok(backend_contract::minimal_world())
+        }
+
+        fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+            Ok(vec![self.snapshot.clone()])
+        }
+
+        fn delete_nodes(&mut self, _ids: &[uuid::Uuid]) -> Result<(), PlayError> {
+            Err(PlayError::NotActive)
+        }
+
+        fn is_active(&self) -> bool {
+            true
+        }
+
+        fn scripts_loaded(&self) -> bool {
+            true
+        }
+    }
+
+    let steps: Steps = Rc::default();
+    let expected = PlayUiCanvasSnapshot {
+        node_id: uuid::Uuid::from_u128(0xabc),
+        presentation: vec![1, 2, 3],
+    };
+    let mut recording = Recording::new(
+        RecordingProbeBackend {
+            snapshot: expected.clone(),
+        },
+        Rc::clone(&steps),
+    );
+    assert_eq!(recording.ui_canvas_snapshots().unwrap(), vec![expected]);
+    assert!(matches!(
+        recording.delete_nodes(&[uuid::Uuid::from_u128(1)]),
+        Err(PlayError::NotActive)
+    ));
+    assert!(recording.scripts_loaded());
+    let recorded = steps.borrow();
+    assert_eq!(recorded.len(), 4);
+    assert_eq!(recorded[1].call, "ui_canvas_snapshots()");
+    assert!(recorded[2].call.starts_with("delete_nodes("));
+    assert_eq!(recorded[3].call, "scripts_loaded()");
+    assert_eq!(recorded[3].outcome, "true");
 }
