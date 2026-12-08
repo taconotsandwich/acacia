@@ -287,7 +287,7 @@ pub(super) fn apply_script_application(
     Ok(())
 }
 
-fn validate_script_application_state(
+pub(super) fn validate_script_application_state(
     world: &World,
     entity: Entity,
     application: &PreparedScriptApplication,

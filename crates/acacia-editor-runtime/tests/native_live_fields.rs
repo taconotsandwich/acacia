@@ -139,3 +139,17 @@ fn invalid_native_script_fields_leave_the_running_instance_unchanged() {
     assert!(error.to_string().contains("FieldTypeMismatch"), "{error}");
     assert_eq!(actual, [3.2, 2.0, 0.0]);
 }
+
+#[test]
+fn removing_a_running_native_script_during_play_is_rejected() {
+    let (_project, mut world, mut backend) = fixture();
+    world.nodes[0].scripts.clear();
+    let error = backend.apply_node(&world.nodes[0], &LiveNodeEdit::Scripts).unwrap_err();
+    backend.exit().unwrap();
+    assert!(
+        error
+            .to_string()
+            .contains("cannot be attached or removed by a live field update"),
+        "{error}"
+    );
+}

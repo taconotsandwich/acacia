@@ -75,6 +75,7 @@ pub(super) fn finish(backend: &mut RuntimePlayBackend) -> TestResult {
 fn actual_case_completes_with_fixture_observation_and_teardown_artifact() {
     let (directory, mut backend) = start("PassingCase", 10, &["acacia-script-rs"]);
     backend.test_session(TestSessionRequest::Advance).unwrap();
+    assert_eq!(acacia_test_host::Host::clock(&backend), (1, 1));
     let result = finish(&mut backend);
     assert!(result.passed(), "{result:?}");
     assert_eq!(result.frames, 1);

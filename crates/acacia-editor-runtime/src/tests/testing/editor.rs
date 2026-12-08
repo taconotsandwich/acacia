@@ -188,3 +188,16 @@ fn the_editor_session_starts_the_import_worker_the_host_named() {
         error.message
     );
 }
+
+#[test]
+fn validate_fixture_rejects_project_outside_root() {
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("root");
+    std::fs::create_dir_all(&root).unwrap();
+    let outside = parent.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    crate::test_support::write_test_manifest(&outside, &[], "");
+
+    let error = crate::testing::editor::validate_fixture(&root, "../outside").unwrap_err();
+    assert!(error.message.contains("inside the test project"), "{}", error.message);
+}

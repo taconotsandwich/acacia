@@ -268,3 +268,42 @@ fn live_apply_rejects_invalid_references_before_mutating_script_storage() {
         &world, entity, type_id
     ));
 }
+
+#[test]
+fn validate_script_application_state_detects_enabled_state_drift() {
+    let (mut world, entity, node_id, type_id, _) = setup_live_script_world(true);
+    let node = live_node(node_id, desired_live_script(7.5, "enabled", true));
+    let registry = NodeComponentRegistry::new();
+    let prepared = super::super::script_application::prepare_script_application(
+        &world,
+        entity,
+        &node,
+        &registry,
+        #[cfg(feature = "native-play")]
+        None,
+    )
+    .unwrap();
+
+    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, type_id, false);
+    let error = super::super::script_application::validate_script_application_state(&world, entity, &prepared)
+        .expect_err("drifted enabled state must fail validation");
+    assert!(error.to_string().contains("changed while applying"), "{error}");
+}
+
+#[test]
+fn live_apply_rejects_mismatched_script_blob_size_even_when_fingerprints_match() {
+    let (mut world, _entity, node_id, type_id, _) = setup_live_script_world(true);
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .register_field_blob(type_id, 8, 4, 4);
+    let node = live_node(node_id, desired_live_script(7.5, "mismatch", true));
+
+    let error = apply_to_live_world(&mut world, &node, &LiveNodeEdit::Scripts)
+        .expect_err("mismatched blob size must be rejected");
+    assert!(
+        error
+            .to_string()
+            .contains("does not match its authoritative field-map layout"),
+        "{error}"
+    );
+}

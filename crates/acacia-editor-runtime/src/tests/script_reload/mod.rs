@@ -65,3 +65,14 @@ fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
     );
     assert!(!staged_fields.contains_key(acacia_node::COMPONENT_METADATA_TABLE));
 }
+
+#[test]
+fn reload_snapshot_entities_collects_identified_world_entities() {
+    let mut world = World::new();
+    let identified = world.spawn();
+    world.assign_id(identified);
+    let _unidentified = world.spawn();
+
+    assert_eq!(reload_snapshot_entities(&world, &[]), vec![identified]);
+    assert_eq!(reload_snapshot_entities(&world, &[identified]), vec![identified]);
+}

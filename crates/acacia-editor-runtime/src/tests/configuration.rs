@@ -28,3 +28,10 @@ fn play_accepts_a_project_package_whose_requirement_the_host_links_through_it() 
         assert!(!error.to_string().contains("not linked into this Play host"), "{error}");
     }
 }
+
+#[test]
+fn engine_packages_defaults_to_core_when_project_enables_none() {
+    let project = no_package_project();
+    let packages = crate::project_config::engine_packages(project.path()).unwrap();
+    assert_eq!(packages, vec!["acacia-core".to_string()]);
+}
