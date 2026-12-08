@@ -296,3 +296,7 @@ fn remove_if_present(path: &Path) -> Result<(), String> {
         Err(error) => Err(format!("remove unavailable author fixture {}: {error}", path.display())),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/author/mod.rs"]
+mod tests;
