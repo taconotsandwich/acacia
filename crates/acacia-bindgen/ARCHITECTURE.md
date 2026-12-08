@@ -140,10 +140,9 @@ output names. It never writes. `--plugin-api` writes one plugin's
 
 ## Entry points
 
-- The `acacia-bindgen` binary: `--api-root`, `--rust-out`,
-  `--csharp-out`, `--header-out`, `--timeline-input` with
-  `--timeline-out`; `--check`; `--plugin-api` with `--plugin-key` and
-  `--plugin-out`.
+- The `acacia-bindgen` binary: `--api-root`, `--rust-out`, `--csharp-out`,
+  `--header-out`, `--timeline-input` with `--timeline-out`; `--check`;
+  `--plugin-api` with `--plugin-key` and `--plugin-out`.
 - `just check bindgen` runs `--check`, then the `acacia-editor-routes`
   binary of `acacia-editor-cli`, which uses `emit_editor_routes` for
   `dotnet/Acacia/Editor/EditorRoutes.g.cs`.

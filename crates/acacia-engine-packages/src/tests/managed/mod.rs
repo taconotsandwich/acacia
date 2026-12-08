@@ -11,10 +11,8 @@ fn accepts_managed_pe_with_exact_editor_engine_identity() {
 
 #[test]
 fn accepts_managed_pe_with_populated_field_marshal_and_large_member_ref_tables() {
-    let fixture = test_fixture::managed_pe_fixture_with_populated_tables(
-        "Acacia.Engine",
-        Some(("Acacia.Engine", "ReloadBridge")),
-    );
+    let fixture =
+        test_fixture::managed_pe_fixture_with_layout("Acacia.Engine", Some(("Acacia.Engine", "ReloadBridge")), true);
     assert!(is_editor_managed_engine_bytes(&fixture));
 }
 

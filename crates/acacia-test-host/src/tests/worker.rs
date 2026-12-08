@@ -164,6 +164,7 @@ fn serve_stdio_handles_piped_requests_in_subprocess() {
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
     let mut stdin = child.stdin.take().unwrap();

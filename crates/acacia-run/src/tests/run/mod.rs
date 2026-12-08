@@ -119,14 +119,22 @@ fn resolve_java_home_never_returns_empty_path() {
     assert!(android::resolve_java_home().is_none_or(|path| !path.as_os_str().is_empty() && path.exists()));
     let temp = tempfile::tempdir().unwrap();
     let exe = std::env::current_exe().unwrap();
-    let status = std::process::Command::new(exe)
+    let output = std::process::Command::new(exe)
         .arg("--exact")
         .arg("run::tests::resolve_java_home_never_returns_empty_path")
         .env("ACACIA_TEST_JAVA_HOME_PROBE", "1")
         .env("JAVA_HOME", temp.path())
-        .status()
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .output()
         .unwrap();
-    assert!(status.success());
+    assert!(
+        output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[cfg(unix)]
