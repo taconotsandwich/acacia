@@ -121,9 +121,44 @@ fn more_slots_than_a_ring_holds_are_refused() {
     assert_eq!(refused.kind(), io::ErrorKind::InvalidData);
 }
 
+/// Marks this test binary, started again by the test it names, as running
+/// that test alone.
+#[cfg(target_os = "linux")]
+const ALONE_ENV: &str = "ACACIA_FRAME_HANDLES_TEST_ALONE";
+
+/// Whether the test named `name` runs here alone, else its outcome there.
+/// A child another test here forks while a channel's child end is open
+/// holds a copy of it until its own exec, so a check that the end closes
+/// runs in a test process of its own, where nothing else starts children.
+#[cfg(target_os = "linux")]
+fn alone(name: &str) -> bool {
+    if std::env::var_os(ALONE_ENV).is_some() {
+        return true;
+    }
+    let output = Command::new(std::env::current_exe().expect("the test binary"))
+        .args([name, "--exact", "--test-threads=1"])
+        .env(ALONE_ENV, "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("run the test alone");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("1 passed"), "{stdout}");
+    false
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn spawned_closes_the_hosts_copy_of_the_child_socket() {
+    if !alone("tests::frame_handles::spawned_closes_the_hosts_copy_of_the_child_socket") {
+        return;
+    }
     let mut command = Command::new("true");
     let mut sender = FrameHandleSender::for_child(&mut command).expect("a frame handle channel");
     let mut child = command.spawn().expect("spawn the child");
