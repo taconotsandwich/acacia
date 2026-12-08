@@ -103,10 +103,32 @@ fn only_the_primary_surface_widens_to_copy_source_while_a_capture_waits() {
 
 #[test]
 fn a_primary_frame_copied_after_drawing_waits_for_its_present() {
-    assert!(presents_with_submission(PRIMARY_WINDOW_ID, false));
-    assert!(!presents_with_submission(PRIMARY_WINDOW_ID, true));
+    assert!(presents_with_submission(PRIMARY_WINDOW_ID, false, false));
     assert!(
-        presents_with_submission(AcaciaWindowId(1), true),
+        !presents_with_submission(PRIMARY_WINDOW_ID, true, false),
+        "a waiting screen capture copies it"
+    );
+    assert!(
+        !presents_with_submission(PRIMARY_WINDOW_ID, false, true),
+        "the frame capture reads it back"
+    );
+    assert!(
+        presents_with_submission(AcaciaWindowId(1), true, true),
         "no capture copies another window"
     );
+}
+
+#[test]
+fn only_the_primary_window_target_shows_the_screen() {
+    let target = || {
+        FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            acacia_gpu::GpuTextureId::PLACEHOLDER,
+            8,
+            8,
+            acacia_rhi::TextureFormat::Bgra8UnormSrgb,
+        )
+    };
+    assert!(window_target(PRIMARY_WINDOW_ID, target()).shows_screen());
+    assert!(!window_target(AcaciaWindowId(1), target()).shows_screen());
 }

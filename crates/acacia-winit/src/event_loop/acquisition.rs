@@ -91,18 +91,16 @@ impl FrameSource for AcaciaApp {
         let read_back = self.capture.as_ref().is_some_and(|capture| capture.needs_readback());
         #[cfg(not(all(not(target_arch = "wasm32"), feature = "frame-capture")))]
         let read_back = false;
-        if presents_with_submission(id, capture_waiting || read_back) {
+        if presents_with_submission(id, capture_waiting, read_back) {
             frame.schedule_present_with_submission();
         }
-        let target = FrameTarget::imported(FrameTargetKind::Swapchain, texture, width, height, format);
         Some(WindowFrame {
             id,
             frame,
-            target: if id == PRIMARY_WINDOW_ID {
-                target
-            } else {
-                target.off_screen()
-            },
+            target: window_target(
+                id,
+                FrameTarget::imported(FrameTargetKind::Swapchain, texture, width, height, format),
+            ),
         })
     }
 }
@@ -127,10 +125,21 @@ fn widens_for_capture(
 
 /// Whether a window frame may present with the first submission that draws
 /// it. The primary window's frame waits for its explicit present when
-/// something copies it after the frame graph draws it, a screen capture or
-/// the headless frame capture, since a presented texture cannot be copied.
-fn presents_with_submission(id: AcaciaWindowId, copied_after_drawing: bool) -> bool {
-    id != PRIMARY_WINDOW_ID || !copied_after_drawing
+/// something copies it after the frame graph draws it, a waiting screen
+/// capture or the headless frame capture's read back, since a presented
+/// texture cannot be copied.
+fn presents_with_submission(id: AcaciaWindowId, capture_waiting: bool, read_back: bool) -> bool {
+    id != PRIMARY_WINDOW_ID || !(capture_waiting || read_back)
+}
+
+/// The frame target of a window's swapchain image. Only the primary
+/// window's shows the game's screen, the frame a screen capture copies.
+fn window_target(id: AcaciaWindowId, target: FrameTarget) -> FrameTarget {
+    if id == PRIMARY_WINDOW_ID {
+        target
+    } else {
+        target.off_screen()
+    }
 }
 
 #[cfg(test)]
