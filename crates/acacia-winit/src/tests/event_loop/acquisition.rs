@@ -79,32 +79,34 @@ fn a_new_secondary_waits_for_content_without_holding_main_frames() {
 fn only_the_primary_surface_widens_to_copy_source_while_a_capture_waits() {
     let presentable = TextureUsages::RENDER_ATTACHMENT;
     let copyable = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
+    let primary = PRIMARY_WINDOW_ID;
+    let secondary = AcaciaWindowId(1);
 
-    assert!(widens_for_capture(true, true, presentable, copyable));
+    assert!(widens_for_capture(primary, true, presentable, copyable));
     assert!(
-        !widens_for_capture(false, true, presentable, copyable),
+        !widens_for_capture(secondary, true, presentable, copyable),
         "another window keeps its usage"
     );
     assert!(
-        !widens_for_capture(true, false, presentable, copyable),
+        !widens_for_capture(primary, false, presentable, copyable),
         "no capture waits"
     );
     assert!(
-        !widens_for_capture(true, true, copyable, copyable),
+        !widens_for_capture(primary, true, copyable, copyable),
         "the surface already carries COPY_SRC"
     );
     assert!(
-        !widens_for_capture(true, true, presentable, presentable),
+        !widens_for_capture(primary, true, presentable, presentable),
         "the surface cannot carry COPY_SRC, so the capture fails"
     );
 }
 
 #[test]
 fn a_primary_frame_copied_after_drawing_waits_for_its_present() {
-    assert!(presents_with_submission(true, false));
-    assert!(!presents_with_submission(true, true));
+    assert!(presents_with_submission(PRIMARY_WINDOW_ID, false));
+    assert!(!presents_with_submission(PRIMARY_WINDOW_ID, true));
     assert!(
-        presents_with_submission(false, true),
+        presents_with_submission(AcaciaWindowId(1), true),
         "no capture copies another window"
     );
 }
