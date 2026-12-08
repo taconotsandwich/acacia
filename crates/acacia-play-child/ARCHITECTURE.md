@@ -70,7 +70,8 @@ Package: `acacia-editor`. Zone: tooling.
   (`trace`); with `play-backend`, `acacia-editor-play`,
   `acacia-editor-runtime` (`native-play`), `acacia-inspection`,
   `acacia-editor-shaders`, `acacia-editor-manifest`, `acacia-runtime`;
-  each package editor runtime crate is optional.
+  each package editor runtime crate is optional. Dev-dependencies include
+  `acacia-fs` (`test-support`) for inspection fixture launchers.
 - Dependents: `acacia-editor-host` (without default features), and the
   generated project play images through `acacia-project`.
 

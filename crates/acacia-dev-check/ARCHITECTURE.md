@@ -130,8 +130,8 @@ Package: none. Zone: dev.
 - Links no engine crate (`ci_tools_do_not_link_engine_crates` in
   `acacia-dev-policy`'s `dependency_contract`): it reaches the engine
   only through `cargo`, `just` and the `acacia` CLI it builds.
-- Dev-dependencies: `acacia-dev-catalog` (the feature matrix under
-  test), `acacia-engine-identity` with `capture`.
+- Dev-dependencies: `acacia-dev-catalog` (feature matrix), `acacia-fs`
+  (`test-support`), `acacia-engine-identity` (`capture`).
 - Dependents: none. Callers: the justfile, `.config/just/` `prove.just`, `profile`,
   `run-steps`, `run-steps-environment`, and the `acacia-dev-catalog` step catalog.
 

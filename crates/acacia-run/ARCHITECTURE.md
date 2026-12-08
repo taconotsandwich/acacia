@@ -81,7 +81,8 @@ the Web server simply stops serving. `cmd_run_server` builds with
   `resolve_android_sdk`, `sanitize_identifier`), `acacia-project`
   (`ProjectManifest`), `acacia-inspection` (`remote` wire format, tokens),
   `acacia-process-supervisor` (`ProcessContainment`), `acacia-fs`
-  (`find_executable` for `adb`, `xcrun`, `xcodebuild`).
+  (`find_executable` for `adb`, `xcrun`, `xcodebuild`; `test-support` in
+  dev-dependencies for desktop player test fixtures).
 - Dependent: `acacia-cli`, behind its `run` feature.
 
 ## Features

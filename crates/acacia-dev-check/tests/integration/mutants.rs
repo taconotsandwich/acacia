@@ -1,4 +1,4 @@
-use crate::executable::write_executable;
+use acacia_fs::test_support::write_executable;
 use std::{
     fs,
     path::Path,

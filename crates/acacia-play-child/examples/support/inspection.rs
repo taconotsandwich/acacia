@@ -1,7 +1,6 @@
 use std::io::{BufReader, Write, stdin};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -123,7 +122,7 @@ pub(super) fn serve_child(wire: impl Write) {
 pub(super) fn fixture_child(project: &TempDir) -> IpcPlayBackend {
     let script = project.path().join("fixture-child.sh");
     let test_binary = std::env::current_exe().expect("a test binary must know its path");
-    write_executable(
+    acacia_fs::test_support::write_executable(
         &script,
         &format!(
             "#!/bin/sh\n{CHILD_VAR}=1 exec '{}' --exact {HELPER} --ignored --nocapture \
@@ -132,26 +131,6 @@ pub(super) fn fixture_child(project: &TempDir) -> IpcPlayBackend {
         ),
     );
     IpcPlayBackend::spawn_with_timeout(&script, CHILD_TIMEOUT).expect("the fixture child must spawn")
-}
-
-/// Write through a child of its own, so that no concurrently forked process can
-/// inherit a writable descriptor and cause ETXTBSY when the script is started.
-fn write_executable(path: &Path, contents: &str) {
-    let mut writer = Command::new("tee")
-        .arg(path)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .spawn()
-        .expect("tee must start");
-    // The handle drops at the end of the statement, closing tee's input.
-    writer
-        .stdin
-        .take()
-        .expect("tee must have an input")
-        .write_all(contents.as_bytes())
-        .expect("tee must take the script");
-    assert!(writer.wait().expect("tee must finish").success());
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("the script must become executable");
 }
 
 pub(super) fn asking(session: PlaySessionId, query: &[u8]) -> InspectionRequest {
@@ -229,7 +208,7 @@ pub(super) fn prepare(destination: &Path, executable: &Path) -> Result<(), Strin
     std::fs::copy(executable, &child).map_err(|error| error.to_string())?;
     std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o755)).map_err(|error| error.to_string())?;
     let script = launcher(destination);
-    write_executable(&destination.join("inspection-child.sh"), &script);
+    acacia_fs::test_support::write_executable(&destination.join("inspection-child.sh"), &script);
     let manifest = serde_json::json!({
         "schema": 1,
         "child_sha256": acacia_asset::hash_bytes(&std::fs::read(&child).map_err(|error| error.to_string())?).to_string(),

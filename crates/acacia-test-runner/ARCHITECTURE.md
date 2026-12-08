@@ -87,6 +87,7 @@ Package: none. Zone: tooling.
   `acacia-file-lock`, `acacia-chrome-for-testing`, `acacia-paths` (the
   installed tools' layout); optional
   `acacia-build`, `acacia-project`, `acacia-gpu-test-support`.
+  Dev-dependencies include `acacia-fs` (`test-support`) for test scripts.
 - Dependents: `acacia-cli` (`project_test`) and
   `acacia-target-device-runner`.
 

@@ -1307,6 +1307,7 @@ dependencies = [
  "glam 0.34.2",
  "serde",
  "serde_json",
+ "tempfile",
  "toml",
 ]
 
@@ -1867,6 +1868,7 @@ dependencies = [
  "acacia-dev-support",
  "acacia-engine-identity",
  "acacia-file-lock",
+ "acacia-fs",
  "cargo_metadata",
  "clap",
  "dunce",
@@ -4218,6 +4220,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-editor-shaders",
+ "acacia-fs",
  "acacia-input-editor",
  "acacia-inspection",
  "acacia-navigation-core-editor",
@@ -5541,6 +5544,7 @@ dependencies = [
  "acacia-build",
  "acacia-chrome-for-testing",
  "acacia-file-lock",
+ "acacia-fs",
  "acacia-gpu-test-support",
  "acacia-import",
  "acacia-paths",

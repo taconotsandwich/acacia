@@ -139,8 +139,15 @@ impl Bundle {
                 };
                 format!("@executable_path/{}Frameworks", "../".repeat(depth))
             }
-            BundleKind::Prefix if cfg!(target_vendor = "apple") => "@executable_path/../lib".to_string(),
-            BundleKind::Prefix => "$ORIGIN/../lib".to_string(),
+            BundleKind::Prefix => Self::prefix_rpath(cfg!(target_vendor = "apple")).to_string(),
+        }
+    }
+
+    fn prefix_rpath(apple_loader: bool) -> &'static str {
+        if apple_loader {
+            "@executable_path/../lib"
+        } else {
+            "$ORIGIN/../lib"
         }
     }
 

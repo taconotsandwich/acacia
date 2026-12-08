@@ -61,7 +61,7 @@ fn run_discovery_and_player_build_receive_the_same_configured_budget() {
         response: acacia_test::WorkerResponse::Stopped(Ok(())),
     };
     let executable = project.path().join("discovery-worker");
-    write_executable(
+    acacia_fs::test_support::write_executable(
         &executable,
         &format!(
             "#!/bin/sh\nread -r request\nprintf '%s\\n' '{}'\nread -r request\nprintf '%s\\n' '{}'\n",

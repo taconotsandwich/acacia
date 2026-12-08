@@ -10,6 +10,9 @@ use std::{
 
 use ignore::{DirEntry, WalkBuilder, WalkState};
 
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
+
 #[cfg(feature = "watch")]
 pub mod watch;
 

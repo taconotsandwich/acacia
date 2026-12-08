@@ -125,7 +125,7 @@ fn source_generator_build_waits_for_the_plain_output_root() {
     std::fs::create_dir(&generator).unwrap();
     std::fs::write(generator.join("Acacia.SourceGenerator.csproj"), "<Project />").unwrap();
     let executable = directory.path().join("dotnet");
-    crate::test_executable::write_executable(&executable, "#!/bin/sh\ntouch started\nexit 0\n");
+    acacia_fs::test_support::write_executable(&executable, "#!/bin/sh\ntouch started\nexit 0\n");
     let sdk = DotnetSdk::from_install(
         directory.path().to_owned(),
         executable,
@@ -169,7 +169,7 @@ fn source_generator_build_obeys_cancellation_after_it_starts() {
     std::fs::create_dir(&generator).unwrap();
     std::fs::write(generator.join("Acacia.SourceGenerator.csproj"), "<Project />").unwrap();
     let executable = directory.path().join("dotnet");
-    crate::test_executable::write_executable(
+    acacia_fs::test_support::write_executable(
         &executable,
         "#!/bin/sh\nprintf '%s\\n' \"$@\" > started\nexec sleep 30\n",
     );
@@ -230,7 +230,7 @@ fn nativeaot_path_prepends_preserve_the_private_command_path() {
 #[cfg(unix)]
 fn fixture_sdk(directory: &Path, script: &str) -> DotnetSdk {
     let executable = directory.join("dotnet");
-    crate::test_executable::write_executable(&executable, script);
+    acacia_fs::test_support::write_executable(&executable, script);
     DotnetSdk::from_install(
         directory.to_owned(),
         executable,

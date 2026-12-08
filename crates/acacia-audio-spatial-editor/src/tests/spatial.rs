@@ -135,153 +135,38 @@ fn a_dragged_value_is_stored_as_the_number_it_prints_as() {
 }
 
 mod window_tests {
-    use std::cell::{Cell, RefCell};
-    use std::collections::{BTreeMap, BTreeSet};
-    use std::rc::Rc;
+    use acacia_editor_rs::{Value, json};
 
-    use acacia_editor_protocol::routes::api;
-    use acacia_editor_rs::native::{HostRequest, PresentationOperation};
-    use acacia_editor_rs::ui::{
-        UiActionBatch, UiActionCursor, UiActionEvent, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
-        UiDirectResult, UiDocumentInstanceId, UiElementId, UiMessage, UiMessageRootKind, UiMessageWriter,
-        UiOptionActionReadError, UiPresentationCommandData, UiPropertyId, UiPropertyValueData,
-    };
-    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, Value, json};
+    use crate::editor::{Assets, Editor};
 
-    const STONE_MATERIAL_BASE64: &str =
-        "dHlwZSA9ICJhY2FjaWEuYXVkaW8uYXVkaW9zdXJmYWNlbWF0ZXJpYWwiCm5hbWUgPSAic3RvbmUiCg==";
-
-    fn empty_actions(cursor: u64) -> Vec<u8> {
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
-        let events = writer.push_list::<UiActionEvent>(&[]).unwrap();
-        writer
-            .finish(&UiActionBatch {
-                first_cursor: UiActionCursor::new(cursor),
-                next_cursor: UiActionCursor::new(cursor),
-                error: UiOptionActionReadError::none(),
-                events,
-            })
-            .unwrap()
-    }
-
-    fn execute(
-        message: &[u8],
-        elements: &mut Vec<String>,
-        texts: &mut BTreeMap<String, String>,
-        ready: bool,
-    ) -> Result<Vec<u8>, String> {
-        let parsed = UiMessage::parse(message).unwrap();
-        let commands = parsed.presentation_commands().unwrap();
-        let id = commands[0].command().unwrap();
-        let value = match commands[0].data().unwrap() {
-            UiPresentationCommandData::TryGetDocumentInstance(_) => {
-                UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(UiDocumentInstanceId::new(1)))
-            }
-            UiPresentationCommandData::TryFindElement(find) => {
-                if !ready {
-                    UiCommandResultValue::none()
-                } else {
-                    let authored = parsed.string(find.authored_id).unwrap().to_owned();
-                    let index = match elements.iter().position(|known| *known == authored) {
-                        Some(index) => index,
-                        None => {
-                            elements.push(authored);
-                            elements.len() - 1
-                        }
-                    };
-                    let slot = u64::try_from(index).unwrap() + 1;
-                    UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
-                }
-            }
-            UiPresentationCommandData::TrySet(set) if set.property == UiPropertyId::TEXT => {
-                if let Ok(UiPropertyValueData::String(text)) = set.value.data() {
-                    let index = usize::try_from(set.element.slot).unwrap() - 1;
-                    let text = parsed.string(text).unwrap().to_owned();
-                    texts.insert(elements[index].clone(), text);
-                }
-                UiCommandResultValue::none()
-            }
-            _ => UiCommandResultValue::none(),
-        };
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
-        let results = writer.push_list(&[UiCommandResult::served(id, value)]).unwrap();
-        Ok(writer.finish(&UiDirectResult { results }).unwrap())
-    }
+    const STONE_MATERIAL: &str = "type = \"acacia.audio.audiosurfacematerial\"\nname = \"stone\"\n";
 
     #[test]
     fn spatial_window_creates_gui_and_updates_open_material() {
-        crate::initialize_editor_registry();
-        let elements = Rc::new(RefCell::new(Vec::<String>::new()));
-        let texts = Rc::new(RefCell::new(BTreeMap::<String, String>::new()));
-        let ready = Rc::new(Cell::new(true));
-        let tokens = Cell::new(1_u64 << 62);
-
-        let elements_ref = Rc::clone(&elements);
-        let texts_ref = Rc::clone(&texts);
-        let ready_ref = Rc::clone(&ready);
-
-        let host = Box::new(move |request| match request {
-            HostRequest::Editor { api, arguments } => match api.as_str() {
-                api::ASSETS_EDITOR_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
-                api::ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION => Ok(json!("r1")),
-                api::ASSETS_EDITOR_ASSETS_READ_BYTES => {
-                    if arguments["id"].as_str() == Some("stone") {
-                        Ok(json!(STONE_MATERIAL_BASE64))
-                    } else {
-                        Err(format!("No asset '{}'", arguments["id"]))
-                    }
-                }
-                _ => Err(format!("No route '{api}'")),
-            },
-            HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
-            HostRequest::Presentation {
-                operation: PresentationOperation::ReadActions { cursor },
-                ..
-            } => Ok(json!(empty_actions(cursor).as_slice())),
-            HostRequest::Presentation {
-                operation: PresentationOperation::Execute { message },
-                ..
-            } => execute(
-                &message,
-                &mut elements_ref.borrow_mut(),
-                &mut texts_ref.borrow_mut(),
-                ready_ref.get(),
-            )
-            .map(|result| json!(result)),
-            HostRequest::PluginFunction { .. } => Err("No plugin function".into()),
-        });
-
-        let session = LinkedEditorSession::default();
-        let plugins = BTreeSet::from([env!("CARGO_CRATE_NAME").to_owned()]);
-        let failures = session.initialize(&plugins, None, &Value::Null, host).unwrap();
-        assert_eq!(failures, json!([]));
+        let assets = Assets::default().with("stone", "assets/audio/stone.acaciadata", STONE_MATERIAL);
+        let editor = Editor::over(&assets).with_presenting();
 
         let window = "acacia-audio.spatial";
-        session.call("windowOpen", &json!(window)).unwrap();
-        let snapshot = session.call("windowSnapshot", &Value::Null).unwrap();
+        editor.call("windowOpen", json!(window));
+        let snapshot = editor.call("windowSnapshot", Value::Null);
         assert_eq!(
             snapshot["open"][window]["document"].as_str(),
             Some("package://acacia-audio/spatial/spatial.html")
         );
 
-        session.call("windowVisibility", &json!([window])).unwrap();
-        session.call("windowPresent", &json!({ window: 1 })).unwrap();
+        editor.call("windowVisibility", json!([window]));
+        editor.call("windowPresent", json!({ window: 1 }));
 
-        ready.set(false);
-        session
-            .call(
-                "windowAssetOpened",
-                &json!({ "id": window, "asset": "stone", "path": "assets/audio/stone.acaciadata" }),
-            )
-            .unwrap();
-        assert_eq!(texts.borrow().get("audio-doc-status"), None);
-
-        ready.set(true);
-        session.call("windowUpdate", &json!(0.0)).unwrap();
-        session.call("windowUpdate", &json!(200.0)).unwrap();
-        assert_eq!(
-            texts.borrow().get("audio-doc-status").map(String::as_str),
-            Some("Saved")
+        editor.set_ready(false);
+        editor.call(
+            "windowAssetOpened",
+            json!({ "id": window, "asset": "stone", "path": "assets/audio/stone.acaciadata" }),
         );
+        assert_eq!(editor.shown("audio-doc-status"), None);
+
+        editor.set_ready(true);
+        editor.call("windowUpdate", json!(0.0));
+        editor.call("windowUpdate", json!(200.0));
+        assert_eq!(editor.shown("audio-doc-status").as_deref(), Some("Saved"));
     }
 }

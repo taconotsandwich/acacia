@@ -2,10 +2,6 @@ use super::*;
 use acacia_dev_catalog::cargo_hack::matrix::{Check, Package, Target, package_checks};
 use std::collections::BTreeMap;
 
-#[cfg(target_os = "linux")]
-#[path = "../executable.rs"]
-mod executable;
-
 fn matrix_fixture(name: &str, features: &[&str], source: &str) -> (Fixture, BTreeMap<String, Vec<String>>) {
     let root = fixture(false);
     let mut manifest = format!(
@@ -359,7 +355,7 @@ fn warning_rows_deny_workspace_warnings_but_allow_vendored_path_dependencies() {
     let destination = root.path().join(wrapper);
     fs::create_dir_all(destination.parent().unwrap()).unwrap();
     let script = fs::read_to_string(acacia_dev_support::workspace_root().unwrap().join(wrapper)).unwrap();
-    executable::write_executable(&destination, &script);
+    acacia_fs::test_support::write_executable(&destination, &script);
     git_add(root.path(), ".");
     let lock = root.path().join("Cargo.lock");
     let contents = fs::read_to_string(&lock).unwrap().replace(
