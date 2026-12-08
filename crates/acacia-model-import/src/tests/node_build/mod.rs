@@ -186,3 +186,28 @@ fn imported_lights_write_only_fields_their_descriptors_declare() {
             .unwrap_or_else(|err| panic!("{name}: {err}"));
     }
 }
+
+#[test]
+fn default_morph_weights_keeps_finite_non_zero_targets() {
+    let doc = ModelDocument {
+        meshes: vec![crate::document::ModelMesh {
+            morph_targets: vec![0, 1],
+            ..Default::default()
+        }],
+        morphs: vec![
+            crate::document::ModelMorph {
+                name: "Blink".to_string(),
+                default_weight: 0.5,
+                ..Default::default()
+            },
+            crate::document::ModelMorph {
+                name: "Neutral".to_string(),
+                default_weight: 0.0,
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+
+    assert_eq!(default_morph_weights(&doc, 0), vec![("Blink".to_string(), 0.5)]);
+}

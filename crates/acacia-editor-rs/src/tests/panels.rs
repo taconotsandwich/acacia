@@ -241,3 +241,29 @@ fn shutdown_destroys_viewport_panels_before_deactivating_the_settings_page() {
     );
     KEPT.with(|kept| kept.borrow_mut().take());
 }
+
+#[acacia_script_rs::editor::menu_item("Tests/Verify Overlay Registry")]
+fn verify_overlay_registry() {
+    let list = EditorOverlayRegistry::get_registered_overlays().unwrap();
+    log(json!([
+        "overlays",
+        list.iter().map(|d| d.id.clone()).collect::<Vec<_>>()
+    ]))
+    .unwrap();
+}
+
+#[test]
+fn overlay_registry_and_session_drop_run_registered_cleanups() {
+    let (session, log) = session(false);
+    session.call("command", &json!("menu:Tests/Register Panels")).unwrap();
+    session
+        .call("command", &json!("menu:Tests/Verify Overlay Registry"))
+        .unwrap();
+    assert_eq!(*log.borrow(), [json!(["overlays", ["a", "b", "c"]])]);
+
+    session.call("settingsShow", &json!("Tests/Retained")).unwrap();
+    log.borrow_mut().clear();
+    drop(session);
+    assert!(log.borrow().contains(&json!("deactivate")));
+    KEPT.with(|kept| kept.borrow_mut().take());
+}

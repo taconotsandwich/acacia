@@ -90,3 +90,11 @@ fn model_header_is_exposed_without_runtime_identity() {
     );
     assert_eq!(source.graph().domain.id, source.graph().domain.key.descriptor_id());
 }
+
+#[test]
+fn dotted_extension_table_without_header_parses() {
+    let text = format!("{}\nextensions.custom = 1\n", std::str::from_utf8(MINIMAL).unwrap());
+    let parsed = GraphSourceDocument::parse_str(&text).unwrap();
+    assert!(parsed.graph().extensions.contains_key("custom"));
+    assert_eq!(parsed.index().extensions, None);
+}

@@ -325,3 +325,18 @@ fn a_sourced_field_declares_its_source_on_its_row() {
     );
     assert_eq!(row("Source").choice_source, None);
 }
+
+#[test]
+fn choice_properties_default_to_their_first_choice() {
+    let schema = BehaviorGraphSchema::new(BehaviorTaskCatalog::absent()).schema();
+    let root = schema.node_kind(&key_ref(Keys::NODE_ROOT).key).expect("root kind");
+    let completion = root
+        .properties
+        .iter()
+        .find(|property| property.reference.key.as_str() == Keys::PROPERTY_COMPLETION)
+        .expect("completion property");
+    assert_eq!(
+        completion.default_value,
+        Some(GraphValue::Enum(key_ref(Keys::COMPLETION_REPEAT).key))
+    );
+}

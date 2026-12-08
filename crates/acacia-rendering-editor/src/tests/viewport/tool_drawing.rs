@@ -24,3 +24,102 @@ pub fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
         .wait_for_pending_readback(acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT)
         .unwrap_or(fallback)
 }
+
+#[test]
+fn ray_at_and_screen_square_overlay_use_camera_origin_scale_and_full_rgba() {
+    use super::super::drawing::OverlayMarks;
+    use acacia_editor_protocol::viewport::ToolShape;
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    install_test_view_3d(&mut renderer, None, 0);
+    let (origin, dir) = renderer.ray_at(32.0, 32.0);
+    assert_ne!(origin, [0.0; 3]);
+    assert!((Vec3::from_array(dir).length() - 1.0).abs() < 1e-4);
+
+    renderer.set_tool_shapes(vec![ToolShape::ScreenSquare {
+        at: [0.0, 0.0, 0.0],
+        pixels: 20.0,
+        color: [1.0, 0.0, 0.0, 1.0],
+    }]);
+    let mut marks = OverlayMarks::new(64, 64);
+    renderer.draw_tool_shapes(&mut marks);
+    let mut pixels = vec![0_u8; 64 * 64 * 4];
+    marks.paint(&mut pixels, None);
+    let mut red_xs = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, px)| px[0] == 255 && px[1] == 0 && px[3] == 255)
+        .map(|(index, _)| index % 64)
+        .collect::<Vec<_>>();
+    red_xs.sort_unstable();
+    assert!(!red_xs.is_empty(), "expected 255 red pixels for ScreenSquare");
+    let width = red_xs.last().unwrap() - red_xs.first().unwrap() + 1;
+    assert!(width <= 22, "expected ~20px ScreenSquare, got width {width}");
+}
+
+#[test]
+fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
+    use super::super::drawing::OverlayMarks;
+    use acacia_editor_host::viewport_contract::GizmoPoint;
+    use acacia_editor_protocol::viewport::ToolShape;
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    install_test_view_3d(&mut renderer, None, 0);
+    let [cx, cy] = renderer.screen_point([0.0, 0.0, 0.0]).unwrap();
+
+    renderer.set_tool_shapes(vec![ToolShape::ScreenDisc {
+        at: [0.0, 0.0, 0.0],
+        pixels: 24.0,
+        color: [0.0, 1.0, 0.0, 0.5],
+    }]);
+    let mut marks = OverlayMarks::new(64, 64);
+    renderer.draw_tool_shapes(&mut marks);
+    let mut disc_pixels = vec![0_u8; 64 * 64 * 4];
+    marks.paint(&mut disc_pixels, None);
+    let quadrants = [(cx - 4, cy - 4), (cx + 4, cy - 4), (cx - 4, cy + 4), (cx + 4, cy + 4)];
+    for (qx, qy) in quadrants {
+        let idx = ((qy as usize) * 64 + (qx as usize)) * 4;
+        let alpha = disc_pixels[idx + 3];
+        assert!(
+            disc_pixels[idx + 1] > 0 && alpha > 100 && alpha < 160,
+            "expected single-pass ScreenDisc pixel at ({qx}, {qy}) around ({cx}, {cy}), got {:?}",
+            &disc_pixels[idx..idx + 4]
+        );
+    }
+    for x in (cx - 15)..=(cx + 15) {
+        let idx = (((cy - 15) as usize) * 64 + (x as usize)) * 4;
+        assert_eq!(
+            &disc_pixels[idx..idx + 4],
+            &[0, 0, 0, 0],
+            "expected no ScreenDisc overdraw above radius at ({x}, {})",
+            cy - 15
+        );
+    }
+
+    renderer.set_extension_gizmos(
+        Vec::new(),
+        vec![GizmoPoint {
+            position: [0.0, 0.0, 0.0],
+            rgba: [0, 0, 255, 255],
+        }],
+    );
+    let mut gizmo_marks = OverlayMarks::new(64, 64);
+    renderer.draw_extension_gizmos(&mut gizmo_marks);
+    let mut gizmo_pixels = vec![0_u8; 64 * 64 * 4];
+    gizmo_marks.paint(&mut gizmo_pixels, None);
+    for row in (cy - 3)..=(cy + 3) {
+        let count = ((cx - 3)..=(cx + 3))
+            .filter(|col| {
+                let idx = ((row as usize) * 64 + (*col as usize)) * 4;
+                gizmo_pixels[idx..idx + 4] == [0, 0, 255, 255]
+            })
+            .count();
+        assert_eq!(count, 7, "expected 7px gizmo point row at y={row}");
+    }
+    for outside in [cy - 4, cy + 4] {
+        let idx = ((outside as usize) * 64 + (cx as usize)) * 4;
+        assert_eq!(&gizmo_pixels[idx..idx + 4], &[0, 0, 0, 0]);
+    }
+}

@@ -35,3 +35,23 @@ pub fn authored_camera3d(id: Uuid, priority: i64, enabled: bool) -> NodeData {
         .insert("Camera3D".into(), acacia_binary::Value::Table(camera));
     node
 }
+
+#[test]
+fn sync_display_resources_and_resize_track_unchanged_and_height_only_changes() {
+    use acacia_editor_host::world_view::WorldView;
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 48);
+    assert_eq!(<ViewportRenderer as WorldView>::width(&renderer), 64);
+    assert_eq!(<ViewportRenderer as WorldView>::height(&renderer), 48);
+
+    crate::viewport::display::sync_display_resources(&mut renderer.app.world, 64, 48, 1.0);
+    crate::viewport::display::sync_display_resources(&mut renderer.app.world, 64, 48, 1.0);
+    assert!(!renderer.app.world.resource::<acacia_window::WindowState>().resized);
+
+    renderer.resize(64, 96);
+    assert_eq!(renderer.view_size(), [64, 96]);
+    assert_eq!(<ViewportRenderer as WorldView>::width(&renderer), 64);
+    assert_eq!(<ViewportRenderer as WorldView>::height(&renderer), 96);
+
+    renderer.resize(96, 96);
+    assert_eq!(renderer.view_size(), [96, 96]);
+}

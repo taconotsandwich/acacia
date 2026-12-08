@@ -140,3 +140,7 @@ impl Plugin for TilemapAtlasUploadPlugin {
         register_tilemap_atlas_upload_system(app);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/atlas_upload/mod.rs"]
+mod tests;

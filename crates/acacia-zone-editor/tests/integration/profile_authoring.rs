@@ -462,6 +462,20 @@ fields = [{ name = "secret", overrides = true, value = [1, 2, 3] }]
         )
         .is_err()
     );
+    doc.set_field_value("Test.AllKinds", "curve_ref", "nil", &catalog, Some(&project_dir))
+        .unwrap();
+    assert_eq!(
+        doc.blocks
+            .iter()
+            .find(|b| b.type_name == "Test.AllKinds")
+            .unwrap()
+            .fields
+            .iter()
+            .find(|f| f.name == "curve_ref")
+            .unwrap()
+            .value,
+        ZoneFieldValue::AssetReference(AssetId::NIL)
+    );
 
     // Unknown block & comments survive known-block edits losslessly.
     let serialized = doc.to_toml();

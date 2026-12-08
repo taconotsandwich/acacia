@@ -425,3 +425,27 @@ fn an_open_window_receives_the_asset_and_a_closed_one_refuses_it() {
     );
     session.call("windowRetire", &json!("asset.window")).unwrap();
 }
+
+#[acacia_script_rs::editor::menu_item("Tests/Record Open Windows")]
+fn record_open_windows() {
+    let open = crate::EditorWindowRegistry::get_open_windows().unwrap();
+    OPENED_ASSETS.with_borrow_mut(|log| log.push(("open".to_owned(), open.join(","))));
+}
+
+#[test]
+fn get_open_windows_lists_currently_open_window_ids() {
+    OPENED_ASSETS.with_borrow_mut(Vec::clear);
+    let session = EditorPluginSession::new(|_, _| Ok(Value::Null));
+    session.call("windowOpen", &json!("asset.window")).unwrap();
+    session
+        .call("command", &json!("menu:Tests/Record Open Windows"))
+        .unwrap();
+    let entries = OPENED_ASSETS.with_borrow(Clone::clone);
+    assert!(
+        entries
+            .iter()
+            .any(|(kind, list)| kind == "open" && list.contains("asset.window")),
+        "{entries:?}"
+    );
+    session.call("windowRetire", &json!("asset.window")).unwrap();
+}

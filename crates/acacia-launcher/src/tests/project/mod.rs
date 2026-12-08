@@ -45,6 +45,7 @@ fn create_project_scaffolds_real_manifest_and_tracks_recent() {
             .iter()
             .any(|package| package == "acacia-rendering2d")
     );
+    assert!(info.last_opened_unix.is_some_and(|ts| ts > 1_700_000_000));
     assert_eq!(config.recent_projects[0].path, info.path);
 }
 
@@ -108,6 +109,7 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
             .iter()
             .any(|package| package == "acacia-rendering2d")
     );
+    assert!(info.last_opened_unix.is_some_and(|ts| ts > 1_700_000_000));
 }
 
 #[test]
@@ -308,6 +310,7 @@ fn scan_marks_project_invalid_when_editor_manifest_lacks_packages() {
     .unwrap();
     let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
     let manifest = EditorPackageBuildManifest::new("core", &core);
+    fs::create_dir_all(root.join("empty_subdir")).unwrap();
 
     let projects = scan_projects_with_editor_manifest(&config, Some(&manifest));
 

@@ -240,3 +240,7 @@ fn required_asset_reference(
         .resolve_asset_reference(reference)
         .ok_or_else(|| AssetRegistryError::Import(format!("test dependency did not resolve: {reference}")))
 }
+
+#[cfg(test)]
+#[path = "../../tests/worker/test_importers/dependencies.rs"]
+mod tests;

@@ -201,7 +201,7 @@ fn a_clip_of_every_declared_kind_holds_keys_of_that_kind() {
 #[test]
 fn a_clip_without_a_curve_refuses_keys() {
     let mut shot = Shot::new();
-    for type_name in ["Activation", "Audio", "MethodCall", "Control"] {
+    for type_name in ["Activation", "Audio", "MethodCall", "Control", "Playable"] {
         let clip = shot.add_clip(type_name);
         assert!(!clip.curve, "{type_name}");
         shot.refused("holds no keys", |session| session.timeline_add_key_at_playhead("1"));
@@ -366,7 +366,14 @@ fn nested_and_control_clips_bind_the_slot_kind_the_runtime_validates() {
         ("EnableEntity", "Entity"),
     ] {
         shot.set("clip.mode", mode);
-        let now = field_of(&shot.clip().fields, "binding").value.clone();
+        let clip_view = shot.clip();
+        let binding_field = field_of(&clip_view.fields, "binding");
+        let now = binding_field.value.clone();
+        assert!(
+            binding_field.choices.contains(&now),
+            "{mode}: expected `{now}` in binding choices {:?}",
+            binding_field.choices
+        );
         assert_eq!(kind_of(&shot, &now).as_deref(), Some(kind), "{mode}");
         if now != held && held != binding {
             assert_eq!(kind_of(&shot, &held), None, "{held} is named by nothing now");
@@ -434,4 +441,26 @@ fn a_track_can_be_removed_and_takes_the_slots_only_it_named() {
     assert!(shot.session.timeline_remove_selected_track().is_success());
     assert!(shot.view().tracks.is_empty());
     assert!(shot.slots().is_empty());
+}
+
+#[test]
+fn field_target_requires_selected_marker_and_add_key_uses_clip_local_time() {
+    let mut shot = Shot::new();
+    shot.refused("Select what that field belongs to.", |session| {
+        session.timeline_edit_field("marker.time", "1.0")
+    });
+
+    let clip = shot.add_clip("TransformPosition");
+    assert!(shot.session.timeline_edit_field("clip.start", "2.0").is_success());
+    assert!(shot.session.timeline_edit_field("clip.duration", "4.0").is_success());
+    let track = clip.track_id;
+    let id = clip.id;
+    shot.session.select_timeline_clip(&track, &id);
+    shot.session.scrub_timeline(3.5);
+    assert!(shot.session.timeline_add_key_at_playhead("").is_success());
+    assert!(
+        shot.key_times().iter().any(|time| (*time - 1.5).abs() < 1e-4),
+        "expected playhead 3.5 on clip starting at 2.0 to key local time 1.5, got {:?}",
+        shot.key_times()
+    );
 }

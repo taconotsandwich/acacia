@@ -9,6 +9,10 @@ fn minimap_fit_region_unions_content_and_viewport() {
     let viewport = rect(0.0, 0.0, 400.0, 300.0);
     // Union spans x [-100, 400] (width 500) and y [-50, 300] (height 350).
     assert_eq!(minimap_fit_region(content, viewport), rect(-100.0, -50.0, 500.0, 350.0));
+    assert_eq!(
+        minimap_fit_region(rect(10.0, 0.0, 200.0, 100.0), rect(0.0, 0.0, 50.0, 50.0)),
+        rect(0.0, 0.0, 210.0, 100.0)
+    );
 }
 
 #[test]

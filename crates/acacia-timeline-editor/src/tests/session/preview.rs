@@ -14,10 +14,15 @@ fn open_timeline(session: &mut EditorSession) -> String {
 
 #[test]
 fn a_timeline_preview_gives_way_to_play_and_none_opens_during_it() {
+    crate::initialize_editor_registry();
     let (_temp, mut session) = play_session(FixtureBackend::default());
     open_timeline(&mut session);
     session.scrub_timeline(2.0);
     assert_eq!(session.snapshot().timeline_preview.unwrap().time, 2.0);
+
+    let preview = acacia_editor::package::scene_preview("acacia-timeline").unwrap();
+    (preview.scrub)(&mut session, 2.5);
+    assert_eq!(session.snapshot().timeline_preview.unwrap().time, 2.5);
 
     session.enter_play_mode().unwrap();
     assert!(session.preview_owners().is_empty());

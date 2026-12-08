@@ -365,3 +365,8 @@ fn utf8(path: &Path) -> String {
 fn write(path: &Path, contents: &str) {
     fs::write(path, contents).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }
+
+#[test]
+fn buffer_len_reports_slice_byte_count() {
+    assert_eq!(super::buffer_len(b"ab"), Ok(2));
+}

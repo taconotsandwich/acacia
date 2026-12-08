@@ -367,3 +367,7 @@ fn flat_point(rect: Aabb2D, width: u32, height: u32, x: f64, y: f64, z: f32) -> 
         z,
     )
 }
+
+#[cfg(test)]
+#[path = "../tests/viewport/gizmo_drag.rs"]
+mod tests;

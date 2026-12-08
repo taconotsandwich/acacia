@@ -237,3 +237,42 @@ fn equality_ignores_revisions_and_empty_chunks() {
     fresh.set_tile(IVec3::new(1, 1, 1), tile(6)).unwrap();
     assert_ne!(edited, fresh);
 }
+
+#[test]
+fn tilemap3d_compress_bounds_shrinks_after_clearing_edge_cell() {
+    let mut tilemap = crate::tilemap3d::Tilemap3D::new();
+    tilemap.set_tile(IVec3::ZERO, tile(1)).unwrap();
+    tilemap.set_tile(IVec3::new(40, 0, 0), tile(2)).unwrap();
+    tilemap.set_tile(IVec3::new(40, 0, 0), TileCell3D::EMPTY).unwrap();
+
+    assert!(tilemap.compress_bounds());
+    assert_eq!(tilemap.cell_bounds(), bounds([0, 0, 0], [1, 1, 1]));
+    assert!(!tilemap.compress_bounds());
+}
+
+#[test]
+fn bounds_error_display_includes_cell_and_bounds() {
+    let error = TilemapBoundsError3D {
+        bounds: bounds([1, 2, 3], [4, 5, 6]),
+        cell: IVec3::new(9, 8, 7),
+    };
+    let text = error.to_string();
+    assert!(text.contains("(9, 8, 7)"), "got: {text}");
+    assert!(text.contains("too far from tilemap bounds"), "got: {text}");
+}
+
+#[test]
+fn clear_all_cells_bumps_revision_and_empties_chunks() {
+    let mut data = TileData3D::new();
+    assert!(!data.clear_all_cells());
+
+    data.set_tile(IVec3::ZERO, tile(1)).unwrap();
+    data.set_tile(IVec3::new(1, 0, 0), tile(2)).unwrap();
+    let rev_before = data.revision();
+
+    assert!(data.clear_all_cells());
+    assert_eq!(data.revision(), rev_before + 1);
+    assert_eq!(data.used_cell_count(), 0);
+    assert!(data.chunk(IVec3::ZERO).unwrap().is_empty());
+    assert_eq!(data.chunk(IVec3::ZERO).unwrap().revision(), rev_before + 1);
+}

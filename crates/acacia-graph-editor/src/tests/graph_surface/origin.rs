@@ -207,6 +207,7 @@ fn port_gesture_connects_cancels_and_rejects_missing_ports() {
     let output = graph.nodes[0].ports[1].id.to_string();
     let input = graph.nodes[1].ports[0].id.to_string();
     assert!(surface.select_port(&mut session, &output).is_success());
+    surface.project_session(&mut session).unwrap();
     assert_eq!(surface.view().pending_port, output);
     assert!(!surface.select_port(&mut session, "missing").is_success());
     assert_eq!(surface.view().pending_port, output);
@@ -223,4 +224,31 @@ fn port_gesture_connects_cancels_and_rejects_missing_ports() {
     session.clear_selection();
     surface.project_session(&mut session).unwrap();
     assert!(surface.view().pending_port.is_empty());
+}
+
+#[test]
+fn paste_at_maps_surface_point_by_subtracting_projection_origin() {
+    let (mut session, _temp, _, _) = open_graph_pan_fixture("paste", [100.0, 100.0], [500.0, 400.0]);
+    let surface = GraphSurfaceState::new();
+    surface.project_session(&mut session).unwrap();
+    let origin = surface.origin();
+    assert_ne!(origin, [0.0, 0.0]);
+    let first_id = session.graphs().graph_snapshot().unwrap().document.nodes[0].id;
+    assert!(
+        session
+            .graphs_mut()
+            .select_graph_elements(vec![acacia_graph::GraphElementId::Node(first_id)], false)
+            .is_success()
+    );
+    assert!(session.graphs_mut().copy_graph_selection().is_success());
+    let pasted = surface.paste_at(&mut session, [200.0, 300.0]);
+    assert!(pasted.is_success(), "{pasted:?}");
+    let nodes = &session.graphs().graph_snapshot().unwrap().document.nodes;
+    assert_eq!(nodes.len(), 3);
+    assert!(
+        nodes.iter().any(|n| {
+            (n.position[0] - (200.0 - origin[0])).abs() < 1.0 && (n.position[1] - (300.0 - origin[1])).abs() < 1.0
+        }),
+        "nodes={nodes:?}, origin={origin:?}"
+    );
 }

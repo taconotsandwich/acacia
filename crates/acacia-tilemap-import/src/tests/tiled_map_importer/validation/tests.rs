@@ -102,3 +102,16 @@ fn tile_object_transform_flags_are_rejected() {
     let error = validate_supported_map(&map_with_layer(layer)).unwrap_err();
     assert!(error.to_string().contains("tile object 'flipped'"));
 }
+
+#[test]
+fn untransformed_tile_object_is_accepted() {
+    let mut layer = object_layer();
+    layer["objects"] = serde_json::json!([{
+        "id": 9,
+        "name": "plain",
+        "gid": 1u32,
+        "x": 0,
+        "y": 0
+    }]);
+    validate_supported_map(&map_with_layer(layer)).expect("plain tile object without transform bits must pass");
+}

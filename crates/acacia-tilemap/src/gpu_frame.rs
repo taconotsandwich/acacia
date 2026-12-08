@@ -99,7 +99,7 @@ impl TilemapGpuPreparedFrame {
 
             let info_tiles_bind_group = {
                 let slot = &mut self.slots[slot_index];
-                slot.upload(gpu, resources, collected)?
+                slot.upload(gpu, &resources.info_tiles_bgl, collected)?
             };
             let atlas_bind_group = if let Some(bind_group) = self.atlas_bind_groups.get(&atlas_handle) {
                 bind_group.clone()
@@ -177,7 +177,7 @@ impl TilemapGpuSlot {
     fn upload(
         &mut self,
         gpu: &GpuDevice,
-        resources: &TilemapRenderResources,
+        info_tiles_bgl: &acacia_gpu::api::BindGroupLayout,
         collected: &CollectedTilemap,
     ) -> Result<Arc<acacia_gpu::api::BindGroup>, acacia_gpu::GpuError> {
         self.info.write(
@@ -227,7 +227,7 @@ impl TilemapGpuSlot {
             self.bind_group = Some(Arc::new(gpu.create_bind_group(
                 &acacia_gpu::api::BindGroupDescriptor {
                     label: Some("acacia.render2d.info_tiles_bg"),
-                    layout: &resources.info_tiles_bgl,
+                    layout: info_tiles_bgl,
                     entries: &[
                         acacia_gpu::api::BindGroupEntry {
                             binding: 0,

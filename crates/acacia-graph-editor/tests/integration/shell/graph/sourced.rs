@@ -252,6 +252,18 @@ fn a_sourced_field_is_typed_until_a_reference_is_picked_then_chooses_from_that_a
     click_at(&mut app, point);
     run_until_idle(&mut app);
     assert_eq!(name_value(&thread), Some(GraphValue::String("walk.first".to_string())));
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .graph_panel()
+            .graph_editor
+            .as_ref()
+            .unwrap()
+            .diagnostics
+            .is_empty()
+    );
     let chosen = std::fs::read_to_string(&source).unwrap();
     assert!(chosen.contains("walk.first"), "{chosen}");
 

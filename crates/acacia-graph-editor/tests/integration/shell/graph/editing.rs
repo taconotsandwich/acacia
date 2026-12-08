@@ -482,3 +482,37 @@ fn graph_node_drag_cancels_when_its_revision_changes() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn graph_alignment_guides_scale_pixel_nudge_by_zoom() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    thread
+        .handle()
+        .with_session(|session| session.graphs_mut().set_graph_viewport([-450.0, -450.0], 2.0))
+        .unwrap();
+    run_until_idle(&mut app);
+    let node_el = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
+    let bounds = rect(&app, entity, node_el);
+    let start = [bounds[0] + 40.0, bounds[1] + 12.0];
+    // Move SOURCE horizontally while staying aligned with OUTPUT at y = 20.0.
+    let aligned = [start[0] + 64.0, start[1]];
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, aligned, true);
+    app.world.resource_mut::<WindowInputFrames>().begin_frame();
+    run_until_idle(&mut app);
+    let guides = super::super::activity::rows(&app, entity, "graph-guides");
+    assert!(
+        !guides.is_empty(),
+        "expected alignment guide while aligned with sibling"
+    );
+    let path = guides[0]
+        .field(acacia_ui_api::UiCollectionFieldId::from_name("path"))
+        .unwrap()
+        .as_text()
+        .unwrap()
+        .to_owned();
+    assert!(path.contains(".25"), "expected 0.5/2.0 = 0.25 offset in path={path}");
+    pointer_frame(&mut app, aligned, false);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

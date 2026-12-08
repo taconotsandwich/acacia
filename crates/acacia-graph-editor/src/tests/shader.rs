@@ -71,6 +71,11 @@ fn the_package_editor_declares_the_shader_graph_domain() {
 fn the_schema_is_valid_and_offers_every_palette_node() {
     let schema = schema();
     schema.validate().unwrap();
+    assert!(schema.capabilities.contains(
+        acacia_graph::GraphCapabilities::VARIABLES
+            | acacia_graph::GraphCapabilities::GROUPS
+            | acacia_graph::GraphCapabilities::NOTES
+    ));
 
     let titles: Vec<_> = schema
         .nodes

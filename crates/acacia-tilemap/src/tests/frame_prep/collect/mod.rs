@@ -68,3 +68,57 @@ fn frame_prep_skips_a_disabled_tilemap_or_inactive_entity() {
     let origins: Vec<[f32; 2]> = frame.tilemaps.iter().map(|tilemap| tilemap.info.origin).collect();
     assert_eq!(origins, vec![[0.0, 0.0]]);
 }
+
+#[test]
+fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
+    struct TestAtlasLoader;
+
+    impl acacia_loader::AssetLoader for TestAtlasLoader {
+        type Asset = TextureAtlas;
+
+        fn load(
+            &self,
+            _bytes: &[u8],
+            _ctx: &mut acacia_loader::LoadContext,
+        ) -> Result<TextureAtlas, acacia_loader::AssetError> {
+            Ok(make_atlas(64, 64))
+        }
+
+        fn extensions(&self) -> &[&str] {
+            &["atlas"]
+        }
+    }
+
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(TestAtlasLoader);
+    let atlas_id = AssetId::new();
+    let _loaded_atlas = server.load_from_bytes::<TextureAtlas>(atlas_id, &[]);
+
+    let tileset = Handle::<Tileset>::new(AssetId::new());
+    tileset.set_loading();
+    tileset.set_loaded(Tileset {
+        atlas: Handle::<TextureAtlas>::new(atlas_id),
+        tile_size: UVec2::new(16, 16),
+        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+    });
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(ScreenSize {
+        width: 200,
+        height: 100,
+    });
+    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(server);
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, GlobalTransform2D::default());
+    spawn_tilemap(&mut world, &tileset, 0.0);
+
+    prepare_tilemap_frame_system(&mut world);
+
+    let frame = world.resource::<TilemapPreparedFrame>();
+    assert_eq!(frame.tilemaps.len(), 1);
+}

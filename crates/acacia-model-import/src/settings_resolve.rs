@@ -166,3 +166,7 @@ fn resolve_reference(
         ))
     })
 }
+
+#[cfg(test)]
+#[path = "tests/settings_resolve/mod.rs"]
+mod tests;

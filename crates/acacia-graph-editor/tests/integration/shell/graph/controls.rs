@@ -277,3 +277,183 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn graph_slider_drag_cancels_when_canvas_collapses_vertically() {
+    let (_temp, mut app, thread, entity, source) = project_fixture();
+    let before = std::fs::read(&source).unwrap();
+    let key = format!("property:{SOURCE}:factor");
+    let start = point(&app, entity, &key, "graph-property-slider-knob");
+    let dragged = [start[0] + 120.0, start[1]];
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, dragged, true);
+    let original_height = {
+        let frame = app
+            .world
+            .resource_mut::<acacia_editor_ui::dock::EditorDock>()
+            .frames
+            .get_mut(&0)
+            .unwrap();
+        let leaf = frame
+            .leaves
+            .iter_mut()
+            .find(|leaf| leaf.selected_panel == "graph")
+            .unwrap();
+        let original = leaf.h;
+        leaf.h = 0.0;
+        original
+    };
+    host_frame(&mut app);
+    run_until_idle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let canvas = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("graph-canvas").unwrap(),
+        )
+        .unwrap();
+        assert!(canvas.width.get() > 0.0 && canvas.height.get() <= 0.0, "{canvas:?}");
+    }
+    app.world
+        .resource_mut::<acacia_editor_ui::dock::EditorDock>()
+        .frames
+        .get_mut(&0)
+        .unwrap()
+        .leaves
+        .iter_mut()
+        .find(|leaf| leaf.selected_panel == "graph")
+        .unwrap()
+        .h = original_height;
+    host_frame(&mut app);
+    run_until_idle(&mut app);
+    pointer_frame(&mut app, dragged, false);
+    run_until_idle(&mut app);
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn graph_point_plane_scales_vertical_point_position_by_plane_height() {
+    use acacia_graph::{
+        DynamicPortPolicy, GraphCapabilities, GraphListValue, GraphMapValue, GraphPointSurface, GraphSchema,
+        GraphValue, NodeCapabilities, NodeKindDescriptor, PropertyDescriptor, descriptor,
+    };
+    let schema = GraphSchema {
+        domain: descriptor("acacia.test").unwrap(),
+        version: 1,
+        capabilities: GraphCapabilities::empty(),
+        types: Vec::new(),
+        edges: Vec::new(),
+        templates: Vec::new(),
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        nodes: vec![NodeKindDescriptor {
+            reference: descriptor("acacia.test.node.source").unwrap(),
+            version: 1,
+            title: "Source".to_string(),
+            category: "Test".to_string(),
+            icon: None,
+            search_terms: Vec::new(),
+            documentation: None,
+            ports: Vec::new(),
+            properties: vec![
+                PropertyDescriptor {
+                    reference: descriptor("acacia.test.samples").unwrap(),
+                    display_name: "Samples".to_string(),
+                    value_type: descriptor("acacia.test.list").unwrap(),
+                    default_value: None,
+                    required: false,
+                    choices: Vec::new(),
+                    blank: None,
+                    element: None,
+                    choice_source: None,
+                },
+                PropertyDescriptor {
+                    reference: descriptor("acacia.test.x_range").unwrap(),
+                    display_name: "X".to_string(),
+                    value_type: descriptor("acacia.test.range").unwrap(),
+                    default_value: Some(GraphValue::Vec2([0.0, 1.0])),
+                    required: false,
+                    choices: Vec::new(),
+                    blank: None,
+                    element: None,
+                    choice_source: None,
+                },
+                PropertyDescriptor {
+                    reference: descriptor("acacia.test.y_range").unwrap(),
+                    display_name: "Y".to_string(),
+                    value_type: descriptor("acacia.test.range").unwrap(),
+                    default_value: Some(GraphValue::Vec2([0.0, 1.0])),
+                    required: false,
+                    choices: Vec::new(),
+                    blank: None,
+                    element: None,
+                    choice_source: None,
+                },
+            ],
+            capabilities: NodeCapabilities::SELECTABLE,
+            dynamic_ports: DynamicPortPolicy::None,
+            semantic_parents: Vec::new(),
+            view_key: None,
+            instance_kind: None,
+            ordered_children: false,
+        }],
+        point_surfaces: vec![GraphPointSurface {
+            node_kind: descriptor("acacia.test.node.source").unwrap(),
+            list: descriptor("acacia.test.samples").unwrap(),
+            position: "at".to_string(),
+            label: None,
+            x_range: descriptor("acacia.test.x_range").unwrap(),
+            y_range: Some(descriptor("acacia.test.y_range").unwrap()),
+        }],
+    };
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    let sample = GraphValue::List(GraphListValue {
+        element_type: descriptor("acacia.test.sample").unwrap(),
+        values: vec![GraphValue::Map(GraphMapValue {
+            value_type: descriptor("acacia.test.sample").unwrap(),
+            values: [("at".to_string(), GraphValue::Vec2([0.25, 0.25]))]
+                .into_iter()
+                .collect(),
+        })],
+    });
+    let node_id: acacia_graph::NodeId = SOURCE.parse().unwrap();
+    thread
+        .handle()
+        .command(|session| session.graphs_mut().replace_graph_schemas(vec![schema], None))
+        .unwrap();
+    thread
+        .handle()
+        .command(move |session| {
+            session
+                .graphs_mut()
+                .set_graph_node_property(node_id, "acacia.test.samples".parse().unwrap(), Some(sample))
+                .0
+        })
+        .unwrap();
+    thread
+        .handle()
+        .command(move |session| {
+            session
+                .graphs_mut()
+                .select_graph_elements(vec![acacia_graph::GraphElementId::Node(node_id)], false)
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    let plane_el = {
+        let store = app.world.resource::<UiDocumentStore>();
+        store.get(entity).unwrap().element_handle("graph-point-plane").unwrap()
+    };
+    let plane_rect = rect(&app, entity, plane_el);
+    let point_el = item(&app, entity, "graph-plane-points", "0", "graph-plane-point");
+    let point_rect = rect(&app, entity, point_el);
+    assert!(
+        point_rect[1] > plane_rect[1] + plane_rect[3] * 0.5,
+        "point_rect={point_rect:?}, plane_rect={plane_rect:?}"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

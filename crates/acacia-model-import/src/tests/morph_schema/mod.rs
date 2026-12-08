@@ -272,6 +272,24 @@ fn descriptor_escapes_control_characters_in_names() {
     assert_eq!(parsed["targets"][0]["name"].as_str(), Some("two\nlines"));
 }
 
+#[test]
+fn descriptor_escapes_tab_characters_in_target_names() {
+    let schema = MorphBindingSchema {
+        mesh_index: 0,
+        node_name: "Head".to_owned(),
+        class_name: "HeroHeadMorphs".to_owned(),
+        targets: vec!["tab\there".to_owned(), "cr\rhere".to_owned()],
+    };
+
+    let rendered = render_morph_binding_descriptor("hero.fbx", &schema);
+
+    assert!(rendered.contains("name = \"tab\\there\"\n"), "{rendered}");
+    assert!(rendered.contains("name = \"cr\\rhere\"\n"), "{rendered}");
+    let parsed: toml::Value = toml::from_str(&rendered).expect("the descriptor must be valid TOML");
+    assert_eq!(parsed["targets"][0]["name"].as_str(), Some("tab\there"));
+    assert_eq!(parsed["targets"][1]["name"].as_str(), Some("cr\rhere"));
+}
+
 /// A morph set with no target still describes a class, so the descriptor keeps
 /// its header rather than rendering nothing.
 #[test]

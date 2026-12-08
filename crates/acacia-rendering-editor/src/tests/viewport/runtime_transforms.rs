@@ -116,3 +116,38 @@ fn restore_rgba_rect_replaces_only_protected_pixels() {
     assert_eq!(&target[16..24], &source[16..24]);
     assert_eq!(&target[24..], &[0; 12]);
 }
+
+#[test]
+fn refresh_imported_assets_adds_removed_mesh_count_from_zero() {
+    let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
+    install_test_view_3d(&mut renderer, None, 2);
+    let refreshed = renderer.refresh_imported_assets(&[], &[AssetId::new()]).unwrap();
+    assert_eq!(refreshed.meshes, 2);
+}
+
+#[test]
+fn runtime_snapshot_updates_2d_rotation_and_scale_individually() {
+    let id = Uuid::new_v4();
+    let authored = test_world(vec![node_2d(id, [3.0, 4.0])]);
+    let mut rotated_node = node_2d(id, [3.0, 4.0]);
+    rotated_node.transform_2d.as_mut().unwrap().rotation = 0.5;
+    let mut scaled_node = rotated_node.clone();
+    scaled_node.transform_2d.as_mut().unwrap().scale = [2.0, 3.0];
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    renderer.set_world(&authored).unwrap();
+
+    renderer
+        .apply_runtime_snapshot(&test_world(vec![rotated_node]).nodes, &[])
+        .unwrap();
+    let entity = renderer.app.world.lookup_by_id(id).unwrap();
+    let rotated = renderer.app.world.get_component::<LocalTransform2D>(entity).unwrap();
+    assert!((rotated.rotation - 0.5).abs() < 1e-6);
+    drop(rotated);
+
+    renderer
+        .apply_runtime_snapshot(&test_world(vec![scaled_node]).nodes, &[])
+        .unwrap();
+    let scaled = renderer.app.world.get_component::<LocalTransform2D>(entity).unwrap();
+    assert_eq!(scaled.scale, Vec2::new(2.0, 3.0));
+}

@@ -298,3 +298,75 @@ fn polyline_object_becomes_an_edge_polyline_collider() {
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[test]
+fn rectangle_centers_position_and_zero_height_skips_collider_and_gid_upper_bound_fails() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+
+    write_solid_png(&dir.join("terrain.png"), 32, 32, [100, 150, 200, 255]);
+    let map_path = dir.join("rects.tmx");
+    fs::write(
+        &map_path,
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down"
+     width="2" height="2" tilewidth="16" tileheight="16" infinite="0">
+    <tileset firstgid="1" name="Terrain" tilewidth="16" tileheight="16" tilecount="4" columns="2">
+        <image source="terrain.png" width="32" height="32"/>
+    </tileset>
+    <layer id="1" name="Ground" width="2" height="2">
+        <data encoding="csv">1,0,0,0</data>
+    </layer>
+    <objectgroup id="2" name="Objects">
+        <object id="1" name="box" x="4" y="10" width="32" height="16"/>
+        <object id="2" name="flat" x="4" y="10" width="16" height="0"/>
+        <object id="3" name="narrow" x="4" y="10" width="0" height="16"/>
+    </objectgroup>
+</map>"#,
+    )
+    .expect("write tmx");
+
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter.execute(&ctx, &mut ()).expect("valid rects import");
+    let node_output = result
+        .outputs
+        .iter()
+        .find(|o| o.type_name == "acacia.node.nodeasset")
+        .unwrap();
+    let node_file = read_packed_node(Path::new(&node_output.output_path));
+    let box_node = node_file.nodes.iter().find(|n| n.name == "box".into()).unwrap();
+    assert_eq!(box_node.transform_2d.as_ref().unwrap().position, [20.0, 18.0]);
+    let flat_node = node_file.nodes.iter().find(|n| n.name == "flat".into()).unwrap();
+    assert!(
+        flat_node.components.is_empty(),
+        "zero-height rectangle must emit no Collider2D"
+    );
+    let narrow_node = node_file.nodes.iter().find(|n| n.name == "narrow".into()).unwrap();
+    assert!(
+        narrow_node.components.is_empty(),
+        "zero-width rectangle must emit no Collider2D"
+    );
+
+    let out_of_range = dir.join("oob.tmx");
+    fs::write(
+        &out_of_range,
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16">
+    <tileset firstgid="1" name="Terrain" tilewidth="16" tileheight="16" tilecount="4" columns="2">
+        <image source="terrain.png" width="32" height="32"/>
+    </tileset>
+    <layer id="1" name="Ground" width="1" height="1">
+        <data encoding="csv">5</data>
+    </layer>
+</map>"#,
+    )
+    .expect("write out-of-range tmx");
+    let oob_ctx = make_ctx(&out_of_range, &cache_dir);
+    let err = TiledMapImporter
+        .execute(&oob_ctx, &mut ())
+        .expect_err("GID == firstgid + tilecount must fail");
+    assert!(err.to_string().contains("unresolved tile GID 5"), "{err}");
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}

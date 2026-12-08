@@ -123,3 +123,15 @@ fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
     assert!(matches!(startup, Ok(Err(WorkerStartupError::ReadHello { .. }))));
     assert!(stopped.is_ok(), "failed handshake kept accepting commands");
 }
+
+#[test]
+fn terminate_child_stops_spawned_process_and_empties_containment() {
+    let mut command = Command::new("sh");
+    command.args(["-c", "sleep 30"]);
+    let (mut child, containment) = ProcessContainment::spawn(&mut command).expect("spawn contained process");
+
+    terminate_child(&mut child, &containment);
+
+    assert!(child.try_wait().expect("poll terminated child").is_some());
+    assert!(containment.is_empty().expect("check containment after termination"));
+}

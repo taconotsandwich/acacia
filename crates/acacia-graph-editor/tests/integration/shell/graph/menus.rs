@@ -515,3 +515,70 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn graph_context_menu_paste_subtracts_negative_pan_when_mapping_to_surface() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    app.world.resource_mut::<WindowMenus>().set_native(true);
+    run_until_idle(&mut app);
+    let point = node_point(&app, entity);
+    click_at(&mut app, point);
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "copy", false)
+    );
+    run_until_idle(&mut app);
+    let target = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("graph-canvas").unwrap(),
+        )
+        .unwrap();
+        [rect.x + 300.0, rect.y + 50.0]
+    };
+    open_context(&mut app, target);
+    let request = app
+        .world
+        .resource_mut::<WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    let before_ids: Vec<_> = thread
+        .handle()
+        .read()
+        .snapshot
+        .graph_panel()
+        .graph_editor
+        .as_ref()
+        .unwrap()
+        .document
+        .nodes
+        .iter()
+        .map(|node| node.id)
+        .collect();
+    app.world
+        .resource_mut::<WindowMenus>()
+        .finish_context(request.window, request.id, Ok(Some("paste".into())));
+    run_until_idle(&mut app);
+    let state = thread.handle().read();
+    let nodes = &state
+        .snapshot
+        .graph_panel()
+        .graph_editor
+        .as_ref()
+        .unwrap()
+        .document
+        .nodes;
+    assert_eq!(nodes.len(), 3);
+    let pasted = nodes.iter().find(|node| !before_ids.contains(&node.id)).unwrap();
+    // With pan = [-200, -200], local_y = 50 maps to surface_y = 250, doc_y = 250 + (-240) = +10;
+    // replacing `-` with `+` yields 50 + (-200) = -150 -> doc_y = -390.
+    assert!(pasted.position[1] > -100.0, "pasted={pasted:?}");
+    drop(state);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

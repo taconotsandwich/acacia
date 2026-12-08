@@ -140,3 +140,70 @@ fn directory_removal_reconciles_children_without_hiding_replacements() {
     let rescanned = collect_missing_outputs(project.path(), &registry, &manifest, &[], true).unwrap();
     assert_eq!(rescanned, HashSet::from([removed, unrelated]));
 }
+
+#[test]
+fn changed_asset_ids_excludes_unchanged_artifacts() {
+    let changed = AssetId::new();
+    let unchanged = AssetId::new();
+    let outcome = ImportOutcome {
+        asset_id: changed,
+        importer_id: "copy".to_string(),
+        source_path: "assets/changed.txt".to_string(),
+        executed: true,
+        artifacts: vec![
+            change(ArtifactChangeKind::Updated, changed, PathBuf::from("a.bin")),
+            change(ArtifactChangeKind::Unchanged, unchanged, PathBuf::from("b.bin")),
+        ],
+    };
+
+    let ids: Vec<AssetId> = outcome.changed_asset_ids().collect();
+    assert_eq!(ids, vec![changed]);
+}
+
+#[test]
+fn missing_outputs_finds_removed_source_files_from_service() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let project_root = temp.path().join("project");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir_all(&asset_dir).expect("create assets");
+    let gone = asset_dir.join("gone.txt");
+    let kept = asset_dir.join("kept.txt");
+    std::fs::write(&gone, b"gone").expect("write gone");
+    std::fs::write(&kept, b"kept").expect("write kept");
+    let initialization = WorkerInitialization::new(
+        "acacia-test-engine",
+        ImportTarget::default(),
+        vec!["acacia-core".to_string()],
+        Vec::new(),
+    )
+    .expect("fixture initialization");
+    let service = ProjectImportService::fixture(
+        &project_root,
+        &fixture_worker_path(),
+        &initialization,
+        crate::worker::WorkerPoolConfig::default(),
+    )
+    .expect("start fixture project service");
+
+    import_changed_paths(&service, vec![gone.clone(), kept.clone()]).expect("import sources");
+    let snapshot = ProjectImportStore::open(&project_root).expect("open store");
+    let gone_id = snapshot
+        .registry()
+        .lookup_by_path("assets/gone.txt")
+        .expect("gone registry entry")
+        .id();
+    let kept_id = snapshot
+        .registry()
+        .lookup_by_path("assets/kept.txt")
+        .expect("kept registry entry")
+        .id();
+
+    std::fs::remove_file(&gone).expect("remove source");
+    let missing_file = missing_outputs(&service, &[gone], false).expect("missing file");
+    assert!(missing_file.contains(&gone_id));
+    assert!(!missing_file.contains(&kept_id));
+
+    let missing_dir = missing_outputs(&service, &[service.asset_dir().to_path_buf()], false)
+        .expect("missing outputs under asset dir");
+    assert!(missing_dir.contains(&gone_id));
+}

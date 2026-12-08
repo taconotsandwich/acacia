@@ -36,6 +36,7 @@ acacia-audio-session-editor	11
 acacia-audio-source-graph	57
 acacia-audio-spatial	36
 acacia-audio-voice	75
+acacia-behavior	30
 acacia-bench	33
 acacia-benchmark-support	5
 acacia-binary	11
@@ -50,6 +51,7 @@ acacia-dev-formal	10
 acacia-ecs	57
 acacia-editor	192
 acacia-editor-protocol	12
+acacia-editor-rs	41
 acacia-editor-ui	76
 acacia-environment	30
 acacia-events	14
@@ -58,16 +60,21 @@ acacia-file-lock	1
 acacia-gizmos	59
 acacia-gpu	34
 acacia-gpu-test-support	1
+acacia-graph	18
+acacia-graph-editor	62
 acacia-image	4
+acacia-import	34
 acacia-import-core	3
 acacia-input	69
 acacia-input-core	14
 acacia-input-ffi	12
 acacia-inspection	2
+acacia-launcher	14
 acacia-light3d	17
 acacia-loader	14
 acacia-material	69
 acacia-mesh	14
+acacia-model-import	12
 acacia-native-libs	3
 acacia-navigation3d	76
 acacia-net	130
@@ -80,6 +87,7 @@ acacia-project	19
 acacia-render	49
 acacia-render2d	17
 acacia-render3d	25
+acacia-rendering-editor	26
 acacia-rendering-ffi	9
 acacia-rendering3d-ffi	17
 acacia-rhi	43
@@ -94,6 +102,9 @@ acacia-shader	16
 acacia-shader-aot	15
 acacia-terrain	78
 acacia-test-host	9
+acacia-tilemap	39
+acacia-tilemap-import	21
+acacia-timeline-editor	27
 acacia-tree	19
 acacia-ui	3
 acacia-ui-api	18
@@ -117,3 +128,4 @@ acacia-vfx	37
 acacia-water	17
 acacia-window	13
 acacia-zone	29
+acacia-zone-editor	47

@@ -246,3 +246,39 @@ fn write_object_headers(stream: &mut TcpStream, content_length: usize) {
         .expect("write object response headers");
     stream.flush().expect("flush object response headers");
 }
+
+#[test]
+fn validate_response_headers_permits_identity_and_rejects_compressed_encoding() {
+    let identity = ureq::http::Response::builder()
+        .status(200)
+        .header("content-type", "application/json")
+        .header("content-encoding", "identity")
+        .body(ureq::Body::builder().data(&b"{}"[..]))
+        .expect("identity response");
+    super::super::http::validate_response_headers(&identity, "fetch action", "application/json")
+        .expect("identity content encoding is accepted");
+
+    let compressed = ureq::http::Response::builder()
+        .status(200)
+        .header("content-type", "application/json")
+        .header("content-encoding", "gzip")
+        .body(ureq::Body::builder().data(&b"{}"[..]))
+        .expect("gzip response");
+    let error = super::super::http::validate_response_headers(&compressed, "fetch action", "application/json")
+        .expect_err("non-identity content encoding must fail");
+    assert!(matches!(
+        error,
+        ActionCacheError::UnexpectedContentEncoding { actual, .. } if actual == "gzip"
+    ));
+}
+
+#[test]
+fn cache_temp_file_surfaces_non_collision_open_errors_directly() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let missing = dir.path().join("missing");
+    match super::super::http::CacheTempFile::create(&missing) {
+        Err(ActionCacheError::Io { source, .. }) => assert_eq!(source.kind(), std::io::ErrorKind::NotFound),
+        Err(other) => panic!("expected I/O NotFound error, got {other:?}"),
+        Ok(_) => panic!("missing directory cannot hold a temp file"),
+    }
+}

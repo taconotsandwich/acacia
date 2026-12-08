@@ -43,3 +43,13 @@ fn capability_validation_permits_only_explicit_fixture_packages() {
         })
     );
 }
+
+#[test]
+fn runtime_capability_validation_checks_compiled_packages() {
+    let error = super::validate_engine_package_capabilities(&["acacia-test-import-not-registered".to_string()])
+        .expect_err("unknown engine package must fail against compiled package list");
+    assert!(matches!(
+        error,
+        WorkerEnginePackageCapabilityError::UnknownEnginePackage { .. }
+    ));
+}

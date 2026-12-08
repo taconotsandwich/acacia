@@ -238,3 +238,7 @@ impl PlayPresenter for GpuPresenter {
         offscreen_render::capture(app, width, height, output)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/present.rs"]
+mod tests;

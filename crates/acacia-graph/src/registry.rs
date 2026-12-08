@@ -77,12 +77,8 @@ impl<T: RegisteredDescriptor> DescriptorStore<T> {
                 Err(GraphRegistryError::KeyConflict(reference.key.clone()))
             };
         }
-        if let Some(index) = self.by_id.get(&reference.id).copied() {
-            return if self.values[index] == descriptor {
-                Ok(RegisterOutcome::AlreadyRegistered)
-            } else {
-                Err(GraphRegistryError::IdConflict(reference.id))
-            };
+        if self.by_id.contains_key(&reference.id) {
+            return Err(GraphRegistryError::IdConflict(reference.id));
         }
         let index = self.values.len();
         self.by_key.insert(reference.key.clone(), index);

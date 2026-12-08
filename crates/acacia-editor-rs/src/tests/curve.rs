@@ -547,4 +547,151 @@ mod binding {
         assert!(bind_curve(&retired, &surface(6), no_curve, |_, _, _| Ok(())).is_err());
         retired_session.shutdown();
     }
+
+    #[derive(Default)]
+    struct RemountCurveWindow {
+        curve: Option<CurveEditor<Envelope>>,
+    }
+
+    #[editor_window(id = "test.curve.remount")]
+    impl EditorWindow for RemountCurveWindow {
+        fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+            self.curve = Some(editor(three()));
+            gui.on_action("present-curve", |window, gui, _| {
+                let ui = gui.presentation()?.unwrap();
+                window.curve.as_mut().unwrap().present(&ui)
+            })
+        }
+    }
+
+    #[test]
+    fn remounting_curve_editor_to_a_new_document_rebinds_element_pool() {
+        use crate::ui::{
+            UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiElementId,
+            UiMessageRootKind, UiMessageWriter,
+        };
+        use std::rc::Rc;
+
+        let doc = Rc::new(Cell::new(1_u64));
+        let doc_ref = Rc::clone(&doc);
+        let finds = Rc::new(Cell::new(0_usize));
+        let finds_ref = Rc::clone(&finds);
+        let batch_n = Rc::new(Cell::new(0_u64));
+        let batch_ref = Rc::clone(&batch_n);
+
+        let session = EditorPluginSession::with_transport(move |request| match request {
+            HostRequest::ClaimToken => Ok(json!(1)),
+            HostRequest::Presentation {
+                operation: PresentationOperation::ReadActions { cursor },
+                ..
+            } => {
+                let n = batch_ref.get();
+                batch_ref.set(n + 1);
+                let bytes = if cursor <= n {
+                    Stream::holding(0, n + 1, &[(n, "present-curve")]).read(cursor)
+                } else {
+                    Stream::holding(0, n, &[]).read(cursor)
+                };
+                Ok(json!(bytes))
+            }
+            HostRequest::Presentation {
+                operation: PresentationOperation::Execute { message },
+                ..
+            } => {
+                let parsed = crate::ui::UiMessage::parse(&message).unwrap();
+                let commands = parsed.presentation_commands().unwrap();
+                let id = commands[0].command().unwrap();
+                let res = match commands[0].data().unwrap() {
+                    crate::ui::UiPresentationCommandData::TryGetDocumentInstance(_) => UiCommandResult::served(
+                        id,
+                        UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(
+                            crate::ui::UiDocumentInstanceId::new(doc_ref.get()),
+                        )),
+                    ),
+                    crate::ui::UiPresentationCommandData::TryFindElement(_) => {
+                        finds_ref.set(finds_ref.get() + 1);
+                        UiCommandResult::served(
+                            id,
+                            UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(
+                                finds_ref.get() as u64,
+                                1,
+                            ))),
+                        )
+                    }
+                    _ => UiCommandResult::served(id, UiCommandResultValue::none()),
+                };
+                let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
+                let results = writer.push_list(&[res]).unwrap();
+                Ok(json!(writer.finish(&UiDirectResult { results }).unwrap()))
+            }
+            _ => Err("unexpected host call".into()),
+        });
+
+        session.call("windowOpen", &json!("test.curve.remount")).unwrap();
+        session
+            .call("windowPresent", &json!({"test.curve.remount": 1}))
+            .unwrap();
+        let initial_finds = finds.get();
+        assert!(initial_finds > 0);
+
+        session
+            .call("windowPresent", &json!({"test.curve.remount": 2}))
+            .unwrap();
+        assert_eq!(finds.get(), initial_finds);
+
+        doc.set(2);
+        session
+            .call("windowPresent", &json!({"test.curve.remount": 3}))
+            .unwrap();
+        assert_eq!(finds.get(), initial_finds * 2);
+        session.shutdown();
+    }
+
+    #[test]
+    fn line_path_stays_inside_panned_view_and_idle_cancel_command_does_not_write() {
+        use std::rc::Rc;
+
+        let mut panned = editor(three());
+        panned.zoom(2.0).unwrap();
+        panned.pan([-20.0, 0.0]);
+        let ([low, high], _) = panned.view().visible();
+        assert!(low > 0.0 && high > low);
+        let drawn = line(&panned.line_path());
+        assert!(!drawn.is_empty());
+        assert!(
+            drawn.iter().all(|[px, _]| *px >= -0.05 && *px <= 100.05),
+            "panned points left canvas: {drawn:?}"
+        );
+
+        let executes = Rc::new(Cell::new(0_usize));
+        let exec_ref = Rc::clone(&executes);
+        let sent = Rc::new(Cell::new(false));
+        let sent_ref = Rc::clone(&sent);
+        let session = EditorPluginSession::with_transport(move |request| match request {
+            HostRequest::ClaimToken => Ok(json!(1)),
+            HostRequest::Presentation {
+                operation: PresentationOperation::ReadActions { cursor },
+                ..
+            } => {
+                let bytes = if sent_ref.replace(true) {
+                    super::super::action_reads::command_batch(1, 1, &[])
+                } else {
+                    super::super::action_reads::command_batch(cursor, 1, &[(0, "env-cancel")])
+                };
+                Ok(json!(bytes))
+            }
+            HostRequest::Presentation {
+                operation: PresentationOperation::Execute { .. },
+                ..
+            } => {
+                exec_ref.set(exec_ref.get() + 1);
+                Ok(json!(answer(Host::Takes, &[])))
+            }
+            _ => Err("unexpected host call".into()),
+        });
+        session.call("windowOpen", &json!("test.curve.bound")).unwrap();
+        session.call("windowPresent", &json!({"test.curve.bound": 1})).unwrap();
+        assert_eq!(executes.get(), 0);
+        session.shutdown();
+    }
 }

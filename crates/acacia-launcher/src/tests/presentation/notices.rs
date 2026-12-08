@@ -76,6 +76,8 @@ fn a_folder_without_a_manifest_is_not_a_project() {
 fn a_crash_names_the_project_and_offers_its_log() {
     let notice = editor_crashed("demo", "signal 11", Some(PathBuf::from("/logs/demo.log")));
     assert_eq!(notice.tone, NoticeTone::Error);
+    assert_eq!(notice.tone.name(), "error");
+    assert_eq!(NoticeTone::Warn.name(), "warn");
     assert_eq!(notice.text, "The editor for demo quit unexpectedly (signal 11)");
     assert_eq!(notice.action.as_ref().unwrap().label(), "View log");
     assert_eq!(editor_crashed("demo", "exit code 3", None).action, None);

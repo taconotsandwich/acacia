@@ -365,7 +365,7 @@ fn read_descriptor_body(response: &mut ureq::http::Response<ureq::Body>) -> Resu
     Ok(bytes)
 }
 
-fn validate_response_headers(
+pub(super) fn validate_response_headers(
     response: &ureq::http::Response<ureq::Body>,
     operation: &'static str,
     expected_content_type: &'static str,
@@ -546,12 +546,12 @@ fn authorization_header(token: String) -> Result<HeaderValue, ActionCacheError> 
     Ok(value)
 }
 
-struct CacheTempFile {
+pub(super) struct CacheTempFile {
     path: Option<PathBuf>,
 }
 
 impl CacheTempFile {
-    fn create(directory: &Path) -> Result<(Self, File), ActionCacheError> {
+    pub(super) fn create(directory: &Path) -> Result<(Self, File), ActionCacheError> {
         for _ in 0..64 {
             let sequence = NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed);
             let path = directory.join(format!(".acacia-action-cache-{}-{sequence}.tmp", std::process::id()));

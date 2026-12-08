@@ -38,3 +38,7 @@ pub fn analyze_model_dependencies(
         .with_source_inputs(resolve_inputs(source, Path::new(request.asset_root()))?)?
         .with_resolved_asset_references(request, settings.asset_references())?)
 }
+
+#[cfg(test)]
+#[path = "tests/importer_support/mod.rs"]
+mod tests;

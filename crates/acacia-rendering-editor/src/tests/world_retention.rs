@@ -65,3 +65,23 @@ fn replacing_an_authored_world_with_an_empty_world_drops_its_nodes() {
         );
     }
 }
+
+#[test]
+fn compile_project_renderer_selects_3d_pipeline_when_2d_package_is_absent() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+    )
+    .unwrap();
+    let settings = project.join("settings/project/render_pipeline.acaciadata");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(
+        &settings,
+        "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"not-an-asset-id\"\n",
+    )
+    .unwrap();
+    let error = crate::viewport_world::compile_project_renderer(project).unwrap_err();
+    assert!(error.contains("not-an-asset-id"), "{error}");
+}

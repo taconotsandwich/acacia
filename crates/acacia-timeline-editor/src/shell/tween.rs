@@ -173,3 +173,7 @@ pub(super) fn stop(session: &SessionHandle) -> Result<(), String> {
         })
         .ok_or_else(|| "The editor services are unavailable.".into())
 }
+
+#[cfg(test)]
+#[path = "../tests/shell_tween.rs"]
+mod tests;

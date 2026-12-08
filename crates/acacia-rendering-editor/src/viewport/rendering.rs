@@ -114,7 +114,7 @@ impl ViewportRenderer {
             .ok_or_else(|| "current viewport readback failed or exceeded the capture timeout".into())
     }
 
-    fn capture_assets_ready(&self) -> Result<bool, String> {
+    pub(super) fn capture_assets_ready(&self) -> Result<bool, String> {
         if self
             .app
             .world

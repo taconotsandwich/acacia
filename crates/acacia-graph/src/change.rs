@@ -131,26 +131,40 @@ fn elements(graph: &GraphDocument) -> BTreeMap<GraphElementId, Element<'_>> {
     elements
 }
 
+fn hints(parts: &[GraphChangeHints]) -> GraphChangeHints {
+    parts.iter().copied().collect()
+}
+
 fn added_removed_hints(element: &Element<'_>) -> GraphChangeHints {
     match element {
-        Element::Node(_) => {
-            GraphChangeHints::TOPOLOGY
-                | GraphChangeHints::GEOMETRY
-                | GraphChangeHints::VALUE
-                | GraphChangeHints::SCHEMA
-                | GraphChangeHints::PRESENTATION
-        }
-        Element::Port(_) | Element::Edge(_) => {
-            GraphChangeHints::TOPOLOGY | GraphChangeHints::VALUE | GraphChangeHints::SCHEMA
-        }
-        Element::Variable(_) => {
-            GraphChangeHints::TOPOLOGY
-                | GraphChangeHints::VALUE
-                | GraphChangeHints::SCHEMA
-                | GraphChangeHints::PRESENTATION
-        }
-        Element::Group(_) => GraphChangeHints::TOPOLOGY | GraphChangeHints::GEOMETRY | GraphChangeHints::PRESENTATION,
-        Element::Note(_) => GraphChangeHints::GEOMETRY | GraphChangeHints::VALUE | GraphChangeHints::PRESENTATION,
+        Element::Node(_) => hints(&[
+            GraphChangeHints::TOPOLOGY,
+            GraphChangeHints::GEOMETRY,
+            GraphChangeHints::VALUE,
+            GraphChangeHints::SCHEMA,
+            GraphChangeHints::PRESENTATION,
+        ]),
+        Element::Port(_) | Element::Edge(_) => hints(&[
+            GraphChangeHints::TOPOLOGY,
+            GraphChangeHints::VALUE,
+            GraphChangeHints::SCHEMA,
+        ]),
+        Element::Variable(_) => hints(&[
+            GraphChangeHints::TOPOLOGY,
+            GraphChangeHints::VALUE,
+            GraphChangeHints::SCHEMA,
+            GraphChangeHints::PRESENTATION,
+        ]),
+        Element::Group(_) => hints(&[
+            GraphChangeHints::TOPOLOGY,
+            GraphChangeHints::GEOMETRY,
+            GraphChangeHints::PRESENTATION,
+        ]),
+        Element::Note(_) => hints(&[
+            GraphChangeHints::GEOMETRY,
+            GraphChangeHints::VALUE,
+            GraphChangeHints::PRESENTATION,
+        ]),
     }
 }
 
@@ -258,3 +272,7 @@ fn note_hints(before: &GraphNote, after: &GraphNote) -> GraphChangeHints {
     }
     hints
 }
+
+#[cfg(test)]
+#[path = "tests/change/mod.rs"]
+mod tests;

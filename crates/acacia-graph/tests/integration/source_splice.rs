@@ -237,3 +237,54 @@ fn first_entries_replace_empty_arrays_without_reformatting_untouched_source() {
     let populated = source.apply_document_change(&changed).unwrap();
     assert_eq!(populated.graph(), &changed);
 }
+
+#[test]
+fn candidate_bytes_rejects_range_extending_past_source_length() {
+    let source = GraphSourceDocument::parse(RICH).unwrap();
+    let len = source.source_bytes().len();
+    let mut edit = source.edit();
+    edit.splice(len..len + 1, "x");
+    assert!(matches!(
+        edit.candidate_bytes(),
+        Err(GraphSourceEditError::InvalidRange { start, end, .. }) if start == len && end == len + 1
+    ));
+}
+
+#[test]
+fn document_change_splices_notes_without_rewriting_untouched_nodes() {
+    let annotated = std::str::from_utf8(RICH).unwrap().replace(
+        "id = \"22222222-2222-4222-8222-222222222222\"",
+        "id = \"22222222-2222-4222-8222-222222222222\" # preserve node comment",
+    );
+    let source = GraphSourceDocument::parse_str(&annotated).unwrap();
+    let mut candidate = source.graph().clone();
+    candidate.notes[0].text = "Updated note text".to_string();
+
+    let updated = source.apply_document_change(&candidate).unwrap();
+    assert_eq!(updated.graph(), &candidate);
+    assert!(updated.source_text().contains("Updated note text"));
+    assert!(updated.source_text().contains("# preserve node comment"));
+}
+
+#[test]
+fn document_change_splices_format_version_before_validation() {
+    let source = GraphSourceDocument::parse(RICH).unwrap();
+    let mut candidate = source.graph().clone();
+    candidate.format_version = 2;
+
+    assert!(matches!(
+        source.apply_document_change(&candidate),
+        Err(acacia_graph::GraphDocumentApplyError::InvalidDocument(_))
+    ));
+}
+
+#[test]
+fn document_change_splices_updated_graph_id() {
+    let source = GraphSourceDocument::parse(RICH).unwrap();
+    let mut candidate = source.graph().clone();
+    candidate.id = acacia_graph::GraphId::new();
+
+    let updated = source.apply_document_change(&candidate).unwrap();
+    assert_eq!(updated.graph(), &candidate);
+    assert!(updated.source_text().contains(&candidate.id.to_string()));
+}

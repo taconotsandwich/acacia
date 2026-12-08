@@ -1,7 +1,7 @@
 use acacia_core::{DiagnosticSeverity, PortCapacity};
 use acacia_graph::{
-    EdgeId, GraphEdge, GraphElementId, GraphEndpoint, GraphSourceDocument, GraphValue, NodeId, VariableId,
-    validate_core,
+    EdgeId, GraphEdge, GraphElementId, GraphEndpoint, GraphListValue, GraphSourceDocument, GraphValue, NodeId,
+    VariableId, descriptor, validate_core,
 };
 use proptest::prelude::*;
 
@@ -93,6 +93,26 @@ fn graph_level_setting_errors_have_no_fake_element() {
     assert_eq!(diagnostic.element, None);
 }
 
+#[test]
+fn negative_note_size_is_rejected() {
+    let mut graph = fixture_graph();
+    graph.notes[0].size = [-1.0, 10.0];
+    assert!(has_code(&validate_core(&graph), "graph.invalid_geometry"));
+}
+
+#[test]
+fn dangling_references_inside_list_values_are_rejected() {
+    let mut graph = fixture_graph();
+    graph.nodes[0].properties.insert(
+        "acacia.test.targets".parse().unwrap(),
+        GraphValue::List(GraphListValue {
+            element_type: descriptor("acacia.graph.node").unwrap(),
+            values: vec![GraphValue::Node(NodeId::new())],
+        }),
+    );
+    assert!(has_code(&validate_core(&graph), "graph.missing_node_reference"));
+}
+
 proptest! {
     #[test]
     fn capacity_is_enforced_for_any_edge_count(count in 0usize..6, capacity_index in 0u8..3) {
@@ -124,4 +144,21 @@ proptest! {
         };
         prop_assert_eq!(capacity_error, expected);
     }
+}
+
+#[test]
+fn output_port_capacity_counts_outgoing_edges_and_zero_height_group_is_valid() {
+    let mut graph = fixture_graph();
+    graph.groups[0].bounds = [0.0, 0.0, 0.0, 0.0];
+    assert!(!validate_core(&graph).has_errors());
+
+    graph.nodes[0].ports[0].capacity = PortCapacity::Single;
+    let mut second = graph.edges[0].clone();
+    second.id = EdgeId::new();
+    graph.edges.push(second);
+    let diagnostics = validate_core(&graph);
+    assert!(diagnostics.iter().any(|diagnostic| {
+        diagnostic.code == "graph.port_capacity_single"
+            && diagnostic.element == Some(GraphElementId::Port(graph.nodes[0].ports[0].id))
+    }));
 }

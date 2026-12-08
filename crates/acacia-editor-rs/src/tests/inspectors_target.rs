@@ -14,5 +14,9 @@ fn target_paths_read_and_replace_nested_members_and_list_elements_without_partia
         target.path("settings..points").unwrap_err(),
         "Invalid property path 'settings..points'"
     );
+    assert_eq!(
+        target.get::<i32>("settings.missing_field").unwrap_err(),
+        "The component has no serialized field 'settings.missing_field'"
+    );
     assert_eq!(target.edits.len(), 1);
 }
