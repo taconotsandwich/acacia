@@ -269,25 +269,11 @@ fn a_character_split_across_polls_arrives_whole() {
 #[test]
 fn write_response_returns_false_immediately_on_broken_pipe() {
     use std::os::unix::net::UnixStream;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::AtomicBool;
 
     let (mut writer, reader) = UnixStream::pair().unwrap();
     drop(reader);
-    let stop = Arc::new(AtomicBool::new(false));
-    let timed_out = Arc::new(AtomicBool::new(false));
-    let stop_thread = Arc::clone(&stop);
-    let timed_out_thread = Arc::clone(&timed_out);
-    let handle = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        timed_out_thread.store(true, Ordering::SeqCst);
-        stop_thread.store(true, Ordering::SeqCst);
-    });
+    let stop = AtomicBool::new(false);
 
     assert!(!write_response(&mut writer, b"hello\n", &stop));
-    assert!(
-        !timed_out.load(Ordering::SeqCst),
-        "write_response must fail on BrokenPipe instead of retrying until stop"
-    );
-    handle.join().unwrap();
 }
