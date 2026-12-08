@@ -34,6 +34,8 @@ pub(super) use storage::{artifact, fixture, fixture_source};
 pub(crate) use capability::QualificationCapabilityDecision;
 pub(crate) use control::{QualificationMutationSource, QualificationNegativeControl};
 pub(crate) use failure::QualificationScenarioFailure;
+#[cfg(test)]
+pub(crate) use observation::QualificationExpectedValueAuthority;
 pub(crate) use observation::{
     QualificationObservationContract, QualificationRawObservation, QualificationValidatedObservation,
 };

@@ -66,3 +66,41 @@ fn shared_core_smoke_reports_the_exact_frame_five_root_projection() {
          unchanged"
     );
 }
+
+#[test]
+fn reviewed_runtime_smoke_driver_executes_two_givens_and_rejects_extra() {
+    use std::collections::BTreeSet;
+
+    use crate::{
+        AcceptanceWorld, ClockControl, FixedTimestep, GherkinScenarioId, RandomnessControl, ReviewedRuntimeAssertion,
+        ScenarioAdapter,
+    };
+
+    crate::initialize_editor_registry();
+    let mut metadata = metadata_with(
+        BTreeSet::from([ScenarioAdapter::RuntimePlay]),
+        ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
+        RandomnessControl::None,
+    );
+    metadata.scenario_id = GherkinScenarioId::parse("runtime-play-smoke-001").unwrap();
+    let (plan, _) = plan_with_completion_from(CORE_SAMPLE, FixtureSourceKind::Shared, metadata);
+    let mut world = AcceptanceWorld::default();
+    world.scope.install(plan).unwrap();
+
+    world.prepare_reviewed_runtime_given().unwrap();
+    world.prepare_reviewed_runtime_given().unwrap();
+    world.execute_reviewed_runtime_when().unwrap();
+    world
+        .record_reviewed_runtime_then(ReviewedRuntimeAssertion::SmokeProjection)
+        .unwrap();
+    world
+        .record_reviewed_runtime_then(ReviewedRuntimeAssertion::FixtureUnchanged)
+        .unwrap();
+    assert!(
+        world
+            .prepare_reviewed_runtime_given()
+            .unwrap_err()
+            .contains("closed contract")
+    );
+    assert!(world.scope.complete().unwrap().is_success());
+}

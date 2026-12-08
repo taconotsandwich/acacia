@@ -21,7 +21,7 @@ use super::{
                 WireDuration, WireEnvironment, WirePlatformTarget, WireReviewStatus, WireTarget,
             },
         },
-        WireDeclaredControls, WireExecutionIdentity, WireScenarioAuthority, WireScenarioExecution,
+        WireDeclaredControls, WireExecutionIdentity, WireScenarioAuthority, WireScenarioBody, WireScenarioExecution,
         WireScenarioMetadata, WireScenarioOutcome,
         teardown::{WireTeardown, WireTeardownFailure, WireTeardownNotStartedReason, WireTeardownPhase},
     },
@@ -502,5 +502,54 @@ fn fixture_failure_must_expect_the_scenario_fixture() {
         validate_fixture_failures(Some(&fixture), &[failure])
             .unwrap_err()
             .contains("different scenario fixture")
+    );
+}
+
+#[test]
+fn unavailable_terminal_requires_unavailable_without_failed_decision() {
+    let (metadata, controls, authority) = authority_parts();
+    let mut execution = not_started(
+        WireTeardownNotStartedReason::CapabilityUnavailable,
+        decision(CapabilityPreflightStatus::Unavailable),
+        Vec::new(),
+    );
+    execution.outcome = WireScenarioOutcome::Unavailable;
+    let valid = WireScenarioBody {
+        metadata: metadata.clone(),
+        fixture: None,
+        declared_controls: controls.clone(),
+        authority: authority.clone(),
+        execution,
+    };
+    super::validate_terminal(&valid).unwrap();
+
+    let mut unavailable_execution = not_started(
+        WireTeardownNotStartedReason::CapabilityUnavailable,
+        decision(CapabilityPreflightStatus::Available),
+        Vec::new(),
+    );
+    unavailable_execution.outcome = WireScenarioOutcome::Unavailable;
+    let missing_unavailable = WireScenarioBody {
+        metadata,
+        fixture: None,
+        declared_controls: controls,
+        authority,
+        execution: unavailable_execution,
+    };
+    assert!(
+        super::validate_terminal(&missing_unavailable)
+            .unwrap_err()
+            .contains("unavailable scenario lacks unavailable capability evidence")
+    );
+
+    let mut with_failed = valid;
+    with_failed
+        .execution
+        .capability_decisions
+        .push(decision(CapabilityPreflightStatus::Failed));
+    assert!(
+        super::validate_terminal(&with_failed)
+            .unwrap_err()
+            .contains("unavailable scenario lacks unavailable capability evidence")
     );
 }

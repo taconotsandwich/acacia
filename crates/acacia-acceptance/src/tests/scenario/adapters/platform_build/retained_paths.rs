@@ -105,3 +105,26 @@ fn android_child_uses_retained_paths_when_shadow_names_appear_after_probe() {
         );
     }
 }
+
+#[test]
+fn canonical_windows_root_validates_absolute_canonical_directory() {
+    let fixture = TestRoot::new("canonical-windows-root");
+    let root = fixture.path();
+    let file = root.join("not-a-dir.txt");
+    fs::write(&file, b"content").unwrap();
+
+    assert!(
+        super::environment::canonical_windows_root("windows-root", PathBuf::from("relative/path"))
+            .unwrap_err()
+            .contains("is not absolute")
+    );
+    assert!(
+        super::environment::canonical_windows_root("windows-root", file)
+            .unwrap_err()
+            .contains("is not a directory")
+    );
+    assert_eq!(
+        super::environment::canonical_windows_root("windows-root", root.to_path_buf()).unwrap(),
+        root.canonicalize().unwrap()
+    );
+}

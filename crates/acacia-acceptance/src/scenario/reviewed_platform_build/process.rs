@@ -304,3 +304,7 @@ fn read_result(
     validate_tree(workspace_root, &artifact.bundle_root, &artifact.bundle_files)?;
     Ok(artifact)
 }
+
+#[cfg(test)]
+#[path = "../../tests/scenario/reviewed_platform_build/process.rs"]
+mod tests;

@@ -504,7 +504,7 @@ fn validate_current_contract(
     }
 }
 
-fn contract_matches(actual: &QualificationObservationContract, expected: &ObservationContract) -> bool {
+pub(super) fn contract_matches(actual: &QualificationObservationContract, expected: &ObservationContract) -> bool {
     let authority_matches = match (&actual.authority, expected.authority()) {
         (None, None) => true,
         (Some(actual), Some(expected)) => {

@@ -509,3 +509,41 @@ fn current_process_native_ffi_probe_resolves_and_retains_exported_marker() {
     let marker = probe.native_ffi_marker().unwrap();
     assert_eq!(marker(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
 }
+
+#[test]
+fn register_web_toolchain_probe_records_unavailability_and_capability() {
+    let mut registry = CapabilityProbeRegistry::default();
+    register_web_toolchain_probe(
+        &mut registry,
+        ConcreteProbeResult::Unavailable {
+            reason: "clang missing".to_owned(),
+        },
+    )
+    .unwrap();
+
+    let requirement = RunnerCapability {
+        capability: ScenarioCapability::WebToolchain,
+        environment_variable: "TEST_WEB_TOOLCHAIN",
+        required_value: "1",
+    };
+    let summary = preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
+    assert!(matches!(
+        summary.outcomes(),
+        [CapabilityPreflightOutcome::Unavailable {
+            reason: crate::CapabilityPreflightReason::ProbeUnavailable { reason, .. },
+            ..
+        }] if reason == "clang missing"
+    ));
+
+    let lease = CapabilityProbeLease::from_unix_editor_host_probe(
+        UNIX_EDITOR_HOST_PROBE_ID,
+        CapabilityProbeFacts::UnixEditorHost {
+            operating_system: "linux".to_owned(),
+            architecture: "x86_64".to_owned(),
+        },
+        "linux".to_owned(),
+        "x86_64".to_owned(),
+    )
+    .unwrap();
+    assert_eq!(lease.capability(), ScenarioCapability::UnixEditorHost);
+}

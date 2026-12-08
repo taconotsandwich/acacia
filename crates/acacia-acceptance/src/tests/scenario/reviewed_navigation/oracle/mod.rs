@@ -19,3 +19,12 @@ fn independent_branch_costs_distinguish_the_reviewed_routes() {
 
     assert!(detour.cost < direct.cost, "{detour:?} versus {direct:?}");
 }
+
+#[test]
+fn waypoint_route_distinguishes_direct_from_upper_detour_threshold() {
+    assert_eq!(
+        waypoint_route(&[Vec3::new(0.2, 0.0, 2.2), Vec3::new(8.8, 0.0, 2.8)]),
+        Route::Direct
+    );
+    assert_eq!(waypoint_route(&[Vec3::new(4.0, 0.0, 3.0)]), Route::UpperDetour);
+}

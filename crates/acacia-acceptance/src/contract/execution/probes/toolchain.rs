@@ -14,6 +14,8 @@ mod target_compile;
 mod web_linker;
 
 pub(super) use target_compile::RustTargetCompileOutput;
+#[cfg(test)]
+pub(super) use target_compile::source_text;
 
 pub(super) const ANDROID_RUST_TARGET: &str = "aarch64-linux-android";
 pub(super) const WEB_RUST_TARGET: &str = "wasm32-unknown-unknown";

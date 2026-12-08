@@ -95,6 +95,7 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
     assert!(close.failures.is_empty(), "{:?}", close.failures);
     assert!(!target_dir.exists());
     assert!(resources.all_closed());
+    assert!(adapter.validate_executables().unwrap_err().contains("closed"));
     assert!(
         adapter
             .prepare(CargoProcessAction::Metadata)

@@ -230,6 +230,19 @@ fn captured_fixture_identity_rejects_missing_extra_and_changed_files() {
 }
 
 #[test]
+fn captured_fixture_identity_rejects_digest_mismatch_with_matching_files() {
+    let source = source_fixture();
+    let local = ScenarioTempDir::create().unwrap();
+    let shared = ScenarioTempDir::create().unwrap();
+    let fixture = local.path().join("bound");
+    fs::rename(source.path(), &fixture).unwrap();
+    let mut identity = identify_fixture_source("bound", FixtureSourceKind::Local, local.path(), shared.path()).unwrap();
+    identity.content_digest = EvidenceDigest::from_bytes(b"corrupted-digest");
+
+    assert!(identity.validate_current_source().is_err());
+}
+
+#[test]
 fn fixture_inventory_digest_is_independent_of_checkout_location() {
     let source = source_fixture();
     let local = ScenarioTempDir::create().unwrap();

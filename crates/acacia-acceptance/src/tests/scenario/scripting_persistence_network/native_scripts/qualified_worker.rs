@@ -64,3 +64,28 @@ fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
         assert_eq!(observation.verdict(), ObservationVerdict::Match, "{observation:?}");
     }
 }
+
+#[test]
+fn native_lifecycle_given_writes_project_manifest_once() {
+    use std::collections::BTreeSet;
+
+    use crate::{ClockControl, GherkinScenarioId, RandomnessControl, ScenarioAdapter};
+
+    let mut metadata = super::super::super::metadata_with(
+        BTreeSet::from([ScenarioAdapter::RuntimePlay]),
+        ClockControl::None,
+        RandomnessControl::None,
+    );
+    metadata.scenario_id = GherkinScenarioId::parse("runtime-native-script-lifecycle-001").unwrap();
+    let (scope, _) = super::super::super::installed_constructed_scope_with_metadata(metadata);
+    let mut world = AcceptanceWorld {
+        scope,
+        ..AcceptanceWorld::default()
+    };
+
+    world.prepare_reviewed_native_script_given().unwrap();
+    let manifest_path = world.scope.workspace_paths().unwrap().0.join("acacia.toml");
+    let manifest = std::fs::read_to_string(&manifest_path).unwrap();
+    assert!(manifest.contains("acacia-script-rs"), "{manifest}");
+    assert!(world.scope.complete().unwrap().is_success());
+}
