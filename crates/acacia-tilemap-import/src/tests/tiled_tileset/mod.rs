@@ -154,3 +154,38 @@ fn standalone_tilesets_require_supported_version() {
     .unwrap_err();
     assert!(unsupported.to_string().contains("tileset.version"));
 }
+
+#[test]
+fn cells_that_fit_and_validate_rects_fit_enforce_margins_and_pitch() {
+    assert_eq!(cells_that_fit(40, 16, 2, 4), 1);
+
+    let tileset = TiledTileset {
+        name: "Grid".to_string(),
+        tile_width: 16,
+        tile_height: 16,
+        tile_count: 2,
+        columns: 2,
+        spacing: 0,
+        margin: 0,
+        image: TilesetImage {
+            source: "grid.png".to_string(),
+            width: 32,
+            height: 16,
+        },
+        tiles: Vec::new(),
+        properties: BTreeMap::new(),
+    };
+    validate_rects_fit(&tileset, 32, 16).expect("exact 2-column fit passes");
+    validate_rects_fit(&tileset, 31, 16).expect_err("1px too narrow must fail");
+}
+
+#[test]
+fn tsx_skips_preceding_empty_non_tileset_elements() {
+    let ts = from_tsx_str(concat!(
+        r#"<?xml version="1.0"?><ignored/>"#,
+        r#"<tileset version="1.10" name="AfterNote" tilewidth="16" tileheight="16" tilecount="1" columns="1">"#,
+        r#"<image source="a.png" width="16" height="16"/></tileset>"#,
+    ))
+    .expect("preceding empty tag must be skipped before <tileset>");
+    assert_eq!(ts.name, "AfterNote");
+}

@@ -167,3 +167,41 @@ fn custom_properties_round_trip_all_types_tmx() {
     );
     assert_eq!(map.properties["my_obj"], PropertyValue::Object(7));
 }
+
+#[test]
+fn parse_tmx_handles_object_layer_properties_empty_x_skipped_tags_trailing_and_eof() {
+    let xml = r##"<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16">
+  <objectgroup id="1" name="Objs">
+    <properties>
+      <property name="kind" value="trigger"/>
+    </properties>
+    <object id="1" x="12.5" y="4"/>
+    <object id="2" x="1" y="2"><unknown><nested/></unknown></object>
+    <object id="3" x="9" y="0"/>
+  </objectgroup>
+</map>
+<imagelayer id="9" name="ignored"/>"##;
+
+    let map = from_tmx_str(xml).expect("trailing element after </map> and skipped unknown subtrees must succeed");
+    let Layer::Object(group) = &map.layers[0] else {
+        panic!("expected object group");
+    };
+    assert_eq!(
+        group.properties.get("kind"),
+        Some(&PropertyValue::String("trigger".to_string()))
+    );
+    assert_eq!(group.objects.len(), 3);
+    assert_eq!(group.objects[0].x, 12.5);
+    assert_eq!(group.objects[2].id, 3);
+
+    let truncated = concat!(
+        r#"<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16">"#,
+        r#"<objectgroup id="1" name="T"><object id="4" x="2" y="3"><ellipse/>"#,
+    );
+    let partial = from_tmx_str(truncated).expect("truncated <object> stops cleanly at EOF");
+    let Layer::Object(partial_group) = &partial.layers[0] else {
+        panic!("expected object group");
+    };
+    assert_eq!(partial_group.objects.len(), 1);
+}

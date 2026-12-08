@@ -369,3 +369,7 @@ fn property_value_to_value(value: &PropertyValue) -> acacia_binary::Value {
         PropertyValue::Object(value) => acacia_binary::Value::Integer(*value as i64),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/tiled_tileset_emit/mod.rs"]
+mod tests;
