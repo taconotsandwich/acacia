@@ -40,7 +40,7 @@ const GENERATED_ROOTS: [&str; 1] = ["bindings/output"];
 const LEGACY_OVER_CEILING: &[(&str, &str, usize)] = &[(
     "crates/acacia-shader/src/graph_compiler/emit/nodes.rs",
     "EmitCtx::emit_node",
-    210,
+    159,
 )];
 
 #[derive(Clone, Debug, Eq, PartialEq)]

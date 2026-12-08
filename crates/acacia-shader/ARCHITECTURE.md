@@ -100,7 +100,7 @@ Package: `acacia-rendering`. Zone: runtime.
 6. `graph_compiler` depends only on this crate's preprocessor and naga.
    Generated graphs resolve `#import` from `GENERATED_ROOT_PATH`, beside
    the hand-written shaders.
-7. `EmitCtx::emit_node` is pinned at complexity 210 in `LEGACY_OVER_CEILING`
+7. `EmitCtx::emit_node` is pinned at complexity 159 in `LEGACY_OVER_CEILING`
    (`fast.complexity`): any change to its complexity fails until it drops
    under the ceiling and the entry is deleted.
 8. `ShaderPlugin` panics unless `AssetLoaderPlugin` is installed first.

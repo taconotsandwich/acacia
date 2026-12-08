@@ -14,6 +14,8 @@ mod masters;
 mod nodes;
 mod operations;
 mod support;
+mod textures;
+mod uv_procedural;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;

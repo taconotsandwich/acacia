@@ -45,6 +45,12 @@ pub(super) fn plan_node(
     if let Some(plan) = super::boundary::plan_node(node) {
         return plan;
     }
+    if let Some(plan) = super::math::plan_node(key) {
+        return Ok(plan);
+    }
+    if let Some(plan) = super::uv_procedural::plan_node(key) {
+        return Ok(plan);
+    }
     let (kind, category, master) = match key {
         ShaderGraphDescriptorKeys::NODE_CONSTANT_FLOAT => {
             let value = property(node, ShaderGraphDescriptorKeys::PROPERTY_VALUE)
@@ -142,55 +148,6 @@ pub(super) fn plan_node(
                 None,
             )
         }
-        ShaderGraphDescriptorKeys::NODE_ADD => (NodeKind::Add, NodeCategory::Arithmetic, None),
-        ShaderGraphDescriptorKeys::NODE_SUBTRACT => (NodeKind::Subtract, NodeCategory::Arithmetic, None),
-        ShaderGraphDescriptorKeys::NODE_MULTIPLY => (NodeKind::Multiply, NodeCategory::Arithmetic, None),
-        ShaderGraphDescriptorKeys::NODE_DIVIDE => (NodeKind::Divide, NodeCategory::Arithmetic, None),
-        ShaderGraphDescriptorKeys::NODE_POWER => (NodeKind::Power, fixed(&[PortType::Float; 2], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_MIN => (NodeKind::Min, fixed(&[PortType::Float; 2], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_MAX => (NodeKind::Max, fixed(&[PortType::Float; 2], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_STEP => (NodeKind::Step, fixed(&[PortType::Float; 2], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_ATAN2 => (NodeKind::ATan2, fixed(&[PortType::Float; 2], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_SQRT => (NodeKind::Sqrt, fixed(&[PortType::Float; 1], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_ABS => (NodeKind::Abs, fixed(&[PortType::Float; 1], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_NEGATE => {
-            (NodeKind::Negate, fixed(&[PortType::Float; 1], PortType::Float), None)
-        }
-        ShaderGraphDescriptorKeys::NODE_ONE_MINUS => {
-            (NodeKind::OneMinus, fixed(&[PortType::Float; 1], PortType::Float), None)
-        }
-        ShaderGraphDescriptorKeys::NODE_SATURATE => {
-            (NodeKind::Saturate, fixed(&[PortType::Float; 1], PortType::Float), None)
-        }
-        ShaderGraphDescriptorKeys::NODE_SIN => (NodeKind::Sin, fixed(&[PortType::Float; 1], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_COS => (NodeKind::Cos, fixed(&[PortType::Float; 1], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_TAN => (NodeKind::Tan, fixed(&[PortType::Float; 1], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_ASIN => (NodeKind::ASin, fixed(&[PortType::Float; 1], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_ACOS => (NodeKind::ACos, fixed(&[PortType::Float; 1], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_LERP => (NodeKind::Lerp, fixed(&[PortType::Float; 3], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_CLAMP => (NodeKind::Clamp, fixed(&[PortType::Float; 3], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_SMOOTH_STEP => (
-            NodeKind::SmoothStep,
-            fixed(&[PortType::Float; 3], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_BRANCH => (
-            NodeKind::Branch,
-            fixed(&[PortType::Bool, PortType::Float, PortType::Float], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_DOT => (NodeKind::Dot, fixed(&[PortType::Vec3; 2], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_CROSS => (NodeKind::Cross, fixed(&[PortType::Vec3; 2], PortType::Vec3), None),
-        ShaderGraphDescriptorKeys::NODE_NORMALIZE => {
-            (NodeKind::Normalize, fixed(&[PortType::Vec3], PortType::Vec3), None)
-        }
-        ShaderGraphDescriptorKeys::NODE_LENGTH => (NodeKind::Length, fixed(&[PortType::Vec3], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_DISTANCE => {
-            (NodeKind::Distance, fixed(&[PortType::Vec3; 2], PortType::Float), None)
-        }
-        ShaderGraphDescriptorKeys::NODE_REFLECT => {
-            (NodeKind::Reflect, fixed(&[PortType::Vec3; 2], PortType::Vec3), None)
-        }
         ShaderGraphDescriptorKeys::NODE_NORMAL_UNPACK => (
             NodeKind::NormalUnpack,
             fixed(&[PortType::Color, PortType::Float], PortType::Vec3),
@@ -245,87 +202,6 @@ pub(super) fn plan_node(
         }
         ShaderGraphDescriptorKeys::NODE_VERTEX_COLOR => (NodeKind::VertexColor, fixed(&[], PortType::Color), None),
         ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
-        ShaderGraphDescriptorKeys::NODE_NOISE_SIMPLEX => (
-            NodeKind::NoiseSimplex,
-            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_NOISE_VALUE => (
-            NodeKind::NoiseValue,
-            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_NOISE_VORONOI => (
-            NodeKind::NoiseVoronoi,
-            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_SHAPE_CIRCLE => (
-            NodeKind::ShapeCircle,
-            fixed(&[PortType::Vec2, PortType::Vec2, PortType::Float], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_SHAPE_RECT => (
-            NodeKind::ShapeRect,
-            fixed(&[PortType::Vec2, PortType::Vec2, PortType::Vec2], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_SHAPE_ROUNDED_RECT => (
-            NodeKind::ShapeRoundedRect,
-            fixed(
-                &[PortType::Vec2, PortType::Vec2, PortType::Vec2, PortType::Float],
-                PortType::Float,
-            ),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_SHAPE_POLYGON => (
-            NodeKind::ShapePolygon,
-            fixed(
-                &[PortType::Vec2, PortType::Vec2, PortType::Float, PortType::Float],
-                PortType::Float,
-            ),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_TILING_OFFSET => (
-            NodeKind::TilingOffset,
-            fixed(&[PortType::Vec2; 3], PortType::Vec2),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_ROTATE => (
-            NodeKind::Rotate,
-            fixed(&[PortType::Vec2, PortType::Vec2, PortType::Float], PortType::Vec2),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_NOISE_PERLIN => (
-            NodeKind::NoisePerlin,
-            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_CHECKERBOARD => (
-            NodeKind::Checkerboard,
-            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_POLAR => (NodeKind::Polar, fixed(&[PortType::Vec2], PortType::Vec2), None),
-        ShaderGraphDescriptorKeys::NODE_SPHERIZE => (
-            NodeKind::Spherize,
-            fixed(&[PortType::Vec2, PortType::Float], PortType::Vec2),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_FLIPBOOK => (
-            NodeKind::Flipbook,
-            fixed(
-                &[PortType::Vec2, PortType::Float, PortType::Float, PortType::Float],
-                PortType::Vec2,
-            ),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_REMAP => (NodeKind::Remap, fixed(&[PortType::Float; 5], PortType::Float), None),
-        ShaderGraphDescriptorKeys::NODE_REFRACT => (
-            NodeKind::Refract,
-            fixed(&[PortType::Vec3, PortType::Vec3, PortType::Float], PortType::Vec3),
-            None,
-        ),
         ShaderGraphDescriptorKeys::NODE_COLOR_SPACE_CONVERSION => {
             let mode = property(node, ShaderGraphDescriptorKeys::PROPERTY_MODE)
                 .and_then(|value| match value {

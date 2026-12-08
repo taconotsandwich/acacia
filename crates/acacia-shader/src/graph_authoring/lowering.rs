@@ -2,10 +2,12 @@ pub(super) mod boundary;
 mod custom;
 pub(super) mod defaults;
 pub(super) mod errors;
+mod math;
 pub(super) mod nodes;
 mod parameters;
 pub(super) mod ports;
 mod textures;
+mod uv_procedural;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

@@ -466,6 +466,73 @@ fn an_int_property_is_declared_as_a_signed_uniform() {
     );
 }
 
+/// An unlit graph whose colour samples the texture property `Probe`, of type
+/// `texture`, through `sample` at the `coordinates` on its later inputs.
+fn sampling_graph(texture: PortType, sample: NodeKind, coordinates: &[NodeKind]) -> GraphIR {
+    let mut nodes = vec![
+        node(1, NodeKind::Property("Probe".into())),
+        node(10, sample),
+        node(100, NodeKind::Master),
+    ];
+    let mut edges = vec![edge(1, 10, 0), edge(10, 100, 0)];
+    for (port, coordinate) in (1..).zip(coordinates) {
+        nodes.push(node(port + 1, coordinate.clone()));
+        edges.push(edge(port + 1, 10, port));
+    }
+    let mut sampling = graph(MasterType::Unlit, nodes, edges);
+    sampling.properties = vec![PropertyIR {
+        name: "Probe".into(),
+        port_type: texture,
+        default_value: None,
+        texture_color_space: Default::default(),
+    }];
+    sampling
+}
+
+#[test]
+fn cube_and_array_textures_sample_through_their_own_bindings_and_refuse_a_2d_texture() {
+    let cases = [
+        (
+            PortType::TextureCube,
+            NodeKind::SampleCube,
+            vec![NodeKind::ConstVec3([0.0, 1.0, 0.0])],
+            "_sampler, n2);",
+        ),
+        (
+            PortType::Texture2DArray,
+            NodeKind::SampleArray,
+            vec![NodeKind::ConstVec2([0.5, 0.5]), NodeKind::ConstFloat(2.0)],
+            "_sampler, n2, i32(n3));",
+        ),
+    ];
+    for (texture, sample, coordinates, call_tail) in cases {
+        let sampling = sampling_graph(texture, sample.clone(), &coordinates);
+        let compiled = compile_graph(&sampling, &BTreeSet::new()).expect("sampling graph");
+        let name = &compiled
+            .layout
+            .texture("Probe")
+            .expect("the texture is bound")
+            .wgsl_name;
+        let call = format!("let n10 = textureSample({name}_texture, {name}{call_tail}");
+        assert!(compiled.wgsl.contains(&call), "{sample:?}: {}", compiled.wgsl);
+        naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+            .validate(&composed_module(&sampling))
+            .unwrap_or_else(|error| panic!("{sample:?}: {error:?}"));
+
+        let error = compile_graph(
+            &sampling_graph(PortType::Texture2D, sample.clone(), &coordinates),
+            &BTreeSet::new(),
+        );
+        assert!(
+            matches!(
+                error,
+                Err(CompileError::IncompatibleTypes { from: PortType::Texture2D, to }) if to == texture
+            ),
+            "{sample:?}: {error:?}"
+        );
+    }
+}
+
 /// A PBR graph whose master takes each `(constant, input)` feed, the constant
 /// at node `n` for the feed's 1-based position.
 fn pbr_graph(feeds: &[(NodeKind, u32)]) -> GraphIR {
