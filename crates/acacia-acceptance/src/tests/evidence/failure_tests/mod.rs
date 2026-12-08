@@ -151,6 +151,9 @@ fn fixture_failure_rejects_matching_or_empty_bindings() {
         .unwrap_err(),
         ScenarioFailureConstructionError::MatchingFixtureBinding
     );
+    assert!(
+        ScenarioFailure::fixture_binding(expected.clone(), expected.source_kind, expected.name.clone(), None).is_ok()
+    );
     assert_eq!(
         ScenarioFailure::fixture_binding(expected, FixtureSourceKind::Shared, "", None).unwrap_err(),
         ScenarioFailureConstructionError::EmptyFixtureName
@@ -467,6 +470,15 @@ fn teardown_and_harness_failures_preserve_typed_identity() {
             phase: ScenarioTeardownPhase::CloseAdapters,
             resource: String::new(),
             message: "failed".to_owned(),
+        })
+        .unwrap_err(),
+        ScenarioFailureConstructionError::EmptyTeardownFailure
+    );
+    assert_eq!(
+        ScenarioFailure::teardown(ScenarioTeardownFailure {
+            phase: ScenarioTeardownPhase::CloseAdapters,
+            resource: "gpu-readback".to_owned(),
+            message: String::new(),
         })
         .unwrap_err(),
         ScenarioFailureConstructionError::EmptyTeardownFailure

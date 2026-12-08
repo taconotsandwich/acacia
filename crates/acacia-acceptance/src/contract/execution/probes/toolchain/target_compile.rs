@@ -138,7 +138,7 @@ fn compile_inputs(workspace: &Path, target: &str) -> io::Result<(PathBuf, PathBu
     Ok((source, artifact, arguments))
 }
 
-fn source_text(target: &str) -> io::Result<&'static str> {
+pub(in crate::contract::execution::probes) fn source_text(target: &str) -> io::Result<&'static str> {
     match target {
         WEB_RUST_TARGET => Ok("fn main() { std::hint::black_box(0_u8); }\n"),
         ANDROID_RUST_TARGET => Ok("pub fn acacia_target_probe() -> usize { std::mem::size_of::<usize>() }\n"),

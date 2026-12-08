@@ -697,3 +697,27 @@ fn repository_fixture_keeps_joined_path_when_fixture_directory_is_missing() {
     ));
     assert!(locations::repository_fixture_in(&missing_root, ExecutableRole::Dotnet).is_none());
 }
+
+#[cfg(unix)]
+#[test]
+fn stable_metadata_rejects_modified_timestamp_changes() {
+    use std::time::{Duration, SystemTime};
+
+    let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"retained cli");
+    let before = fs::metadata(&fixture.path).unwrap();
+    let shifted = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let target_time = if before.modified().ok() == Some(shifted) {
+        shifted + Duration::from_secs(60)
+    } else {
+        shifted
+    };
+    OpenOptions::new()
+        .write(true)
+        .open(&fixture.path)
+        .unwrap()
+        .set_modified(target_time)
+        .unwrap();
+    let after = fs::metadata(&fixture.path).unwrap();
+
+    assert!(!super::capture::stable_metadata(&before, &after));
+}

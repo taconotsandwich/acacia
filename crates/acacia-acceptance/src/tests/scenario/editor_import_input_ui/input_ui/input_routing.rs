@@ -37,3 +37,46 @@ fn space_to_jump_has_exact_neutral_press_held_release_frame_projection() {
         "Space must route only to Jump on the reviewed neutral/press/held/release frames"
     );
 }
+
+#[test]
+fn reviewed_input_driver_prepares_executes_and_rejects_repeated_given() {
+    use std::collections::BTreeSet;
+
+    use crate::{
+        AcceptanceWorld, ClockControl, FixedTimestep, GherkinScenarioId, RandomnessControl, ReviewedInputAction,
+        ReviewedInputAssertion, ReviewedInputGiven, ScenarioAdapter,
+    };
+
+    let mut metadata = super::super::super::metadata_with(
+        BTreeSet::from([ScenarioAdapter::InputFrame]),
+        ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
+        RandomnessControl::None,
+    );
+    metadata.scenario_id = GherkinScenarioId::parse("runtime-input-frame-routing-001").unwrap();
+    let (scope, _) = super::super::super::installed_constructed_scope_with_metadata(metadata);
+    let mut world = AcceptanceWorld {
+        scope,
+        ..Default::default()
+    };
+    world
+        .prepare_reviewed_input_given(ReviewedInputGiven::NeutralRoutingMap)
+        .unwrap();
+    assert!(
+        world
+            .prepare_reviewed_input_given(ReviewedInputGiven::NeutralRoutingMap)
+            .is_err()
+    );
+    world
+        .execute_reviewed_input_when(ReviewedInputAction::DriveReviewedFrames)
+        .unwrap();
+    world
+        .record_reviewed_input_then(ReviewedInputAssertion::JumpPhases)
+        .unwrap();
+    world
+        .record_reviewed_input_then(ReviewedInputAssertion::JumpEvents)
+        .unwrap();
+    world
+        .record_reviewed_input_then(ReviewedInputAssertion::UnrelatedState)
+        .unwrap();
+    assert!(world.scope.complete().unwrap().is_success());
+}

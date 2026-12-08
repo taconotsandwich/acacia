@@ -3,6 +3,8 @@ use acacia_validation::{EvidenceDigest, RunIdentity, RunProvenance};
 use super::{AutomatedEvidenceReport, format::CanonicalWireDocument};
 use crate::{ExecutionTarget, PlatformTarget};
 
+#[cfg(test)]
+pub(crate) use super::format::QualificationExpectedValueAuthority;
 pub(crate) use super::format::{
     AutomatedQualificationProjection, QualificationMutationSource, QualificationNegativeControl,
     QualificationObservationContract, QualificationRun, QualificationScenario,

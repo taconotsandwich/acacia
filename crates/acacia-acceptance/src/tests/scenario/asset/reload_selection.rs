@@ -36,3 +36,44 @@ fn catalogued_reload_uses_the_exact_selected_loader() {
     assert!(scope.teardown().unwrap().is_success());
     assert!(!root.exists());
 }
+
+#[test]
+fn reviewed_asset_reload_selection_driver_enforces_given_count_and_records_events() {
+    use std::collections::BTreeSet;
+
+    use crate::{
+        AcceptanceWorld, ClockControl, GherkinScenarioId, RandomnessControl, ReviewedAssetAssertion, ScenarioAdapter,
+    };
+
+    let mut metadata = super::super::metadata_with(
+        BTreeSet::from([ScenarioAdapter::AssetServer]),
+        ClockControl::None,
+        RandomnessControl::None,
+    );
+    metadata.scenario_id = GherkinScenarioId::parse("asset-reload-loader-selection-001").unwrap();
+    let (scope, recorded) = super::super::installed_constructed_scope_with_metadata(metadata);
+    let mut world = AcceptanceWorld {
+        scope,
+        ..AcceptanceWorld::default()
+    };
+    world.prepare_reviewed_asset_given().unwrap();
+    world.prepare_reviewed_asset_given().unwrap();
+    world.execute_reviewed_asset_when().unwrap();
+    world
+        .record_reviewed_asset_then(ReviewedAssetAssertion::ReloadSelectionState)
+        .unwrap();
+    world
+        .record_reviewed_asset_then(ReviewedAssetAssertion::ReloadSelectionEvents)
+        .unwrap();
+    assert!(
+        world
+            .prepare_reviewed_asset_given()
+            .unwrap_err()
+            .contains("closed contract")
+    );
+    assert!(world.scope.complete().unwrap().is_success());
+    let recorded = recorded.borrow();
+    assert!(recorded[0].0.observations.iter().any(|observation| {
+        observation.id().as_str() == "events.reloaded-count" && *observation.value() == crate::ObservationValue::U64(1)
+    }));
+}

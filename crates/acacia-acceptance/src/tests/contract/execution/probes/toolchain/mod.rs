@@ -183,3 +183,15 @@ fn host_probe_directory_inventory_is_bounded_before_collection() {
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
     assert!(error.to_string().contains("entry limit"));
 }
+
+#[test]
+fn target_compile_source_text_covers_web_and_android_probes() {
+    let web = super::source_text(super::WEB_RUST_TARGET).unwrap();
+    assert!(web.contains("fn main()"), "{web}");
+    let android = super::source_text(super::ANDROID_RUST_TARGET).unwrap();
+    assert!(android.contains("acacia_target_probe"), "{android}");
+    assert_eq!(
+        super::source_text("x86_64-unknown-linux-gnu").unwrap_err().kind(),
+        std::io::ErrorKind::InvalidInput
+    );
+}

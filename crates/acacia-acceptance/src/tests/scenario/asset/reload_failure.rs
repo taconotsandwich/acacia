@@ -100,3 +100,41 @@ fn same_type_deserialize_failure_is_a_direct_reload_failure_control() {
     assert!(scope.teardown().unwrap().is_success());
     assert!(!root.exists());
 }
+
+#[test]
+fn reviewed_asset_reload_failure_driver_counts_failed_reload_event() {
+    use std::collections::BTreeSet;
+
+    use crate::{
+        AcceptanceWorld, ClockControl, GherkinScenarioId, RandomnessControl, ReviewedAssetAssertion, ScenarioAdapter,
+    };
+
+    let mut metadata = super::super::metadata_with(
+        BTreeSet::from([ScenarioAdapter::AssetServer]),
+        ClockControl::None,
+        RandomnessControl::None,
+    );
+    metadata.scenario_id = GherkinScenarioId::parse("asset-failed-reload-preservation-001").unwrap();
+    let (scope, recorded) = super::super::installed_constructed_scope_with_metadata(metadata);
+    let mut world = AcceptanceWorld {
+        scope,
+        ..AcceptanceWorld::default()
+    };
+    world.prepare_reviewed_asset_given().unwrap();
+    world.execute_reviewed_asset_when().unwrap();
+    world
+        .record_reviewed_asset_then(ReviewedAssetAssertion::ReloadFailureMismatch)
+        .unwrap();
+    world
+        .record_reviewed_asset_then(ReviewedAssetAssertion::ReloadFailureState)
+        .unwrap();
+    world
+        .record_reviewed_asset_then(ReviewedAssetAssertion::ReloadFailureEvents)
+        .unwrap();
+    assert!(world.scope.complete().unwrap().is_success());
+    let recorded = recorded.borrow();
+    assert!(recorded[0].0.observations.iter().any(|observation| {
+        observation.id().as_str() == "events.reload-failed-count"
+            && *observation.value() == crate::ObservationValue::U64(1)
+    }));
+}

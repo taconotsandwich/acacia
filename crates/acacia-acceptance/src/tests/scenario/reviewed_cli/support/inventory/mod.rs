@@ -101,3 +101,12 @@ fn inventory_budget_arithmetic_overflow_is_rejected_without_state_change() {
     let depth_error = next_inventory_depth(usize::MAX).unwrap_err();
     assert!(depth_error.contains("depth arithmetic overflowed"));
 }
+
+#[test]
+fn reviewed_inventory_limits_retain_multi_gib_regular_file_budget() {
+    let mut budget = InventoryBudget::default();
+    budget
+        .include_regular_file(1_073_741_833, REVIEWED_INVENTORY_LIMITS)
+        .unwrap();
+    assert_eq!(REVIEWED_INVENTORY_LIMITS.max_regular_file_bytes, 8 * 1024 * 1024 * 1024);
+}

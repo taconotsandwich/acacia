@@ -22,6 +22,8 @@ pub use artifact::{
     ScenarioArtifactId, ScenarioArtifactIdError, ScenarioArtifactSet, ScenarioArtifactSetError,
 };
 pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
+#[cfg(test)]
+pub(crate) use envelope::QualificationExpectedValueAuthority;
 pub use envelope::{AutomatedEvidenceEnvelope, AutomatedEvidenceRunView, AutomatedRunAuthority, AutomatedRunSubject};
 pub(crate) use envelope::{
     AutomatedQualificationProjection, QualificationMutationSource, QualificationNegativeControl,

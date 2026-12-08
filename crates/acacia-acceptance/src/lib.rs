@@ -124,6 +124,12 @@ pub use scenario::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 pub use summary::{acceptance_summary, write_acceptance_summary};
 
 /// State threaded through the steps of one scenario.
+///
+/// ```
+/// let _world = acacia_acceptance::AcceptanceWorld::default();
+/// #[cfg(unix)]
+/// let _registry = acacia_editor_protocol::editor_registry();
+/// ```
 #[derive(Debug, World)]
 pub struct AcceptanceWorld {
     /// Scenario-owned backend, fixture, child processes, adapters, and cleanup evidence.

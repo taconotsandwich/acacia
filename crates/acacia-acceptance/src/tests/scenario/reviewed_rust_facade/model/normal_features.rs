@@ -156,6 +156,44 @@ fn unactivated_weak_optional_dependency_in_resolve_graph_is_excluded_from_normal
         .unwrap();
 }
 
+#[test]
+fn activated_optional_normal_dependency_is_included_in_normal_closure() {
+    let activated = metadata(
+        vec![
+            package(
+                "probe",
+                "acacia-rust-facade-probe",
+                "/probe",
+                vec![dependency("acacia", None, false, &["leaf"], false)],
+                json!({}),
+            ),
+            package(
+                "facade",
+                "acacia",
+                &format!("{CRATES_ROOT}/acacia"),
+                vec![dependency("acacia-leaf", None, true, &["authoring"], true)],
+                json!({ "leaf": ["dep:acacia-leaf"] }),
+            ),
+            package(
+                "leaf",
+                "acacia-leaf",
+                &format!("{CRATES_ROOT}/acacia-leaf"),
+                vec![],
+                json!({ "authoring": [] }),
+            ),
+        ],
+        vec![
+            resolved("probe", &[("facade", None)], &[]),
+            resolved("facade", &[("leaf", None)], &["leaf"]),
+            resolved("leaf", &[], &["authoring"]),
+        ],
+    );
+    let error = activated
+        .require_feature_and_package_purity(Path::new(CRATES_ROOT))
+        .unwrap_err();
+    assert!(error.contains(r#"["acacia-leaf/authoring"]"#), "{error}");
+}
+
 /// The facade reaches acacia-binary through graph-view-ui's normal edge, and
 /// through graph-view-ui's build-dependency acacia-ui-compiler, which asks for
 /// `authoring`; so the unified metadata always lists `acacia-binary/authoring`.

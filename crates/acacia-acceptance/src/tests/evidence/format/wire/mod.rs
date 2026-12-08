@@ -7,7 +7,7 @@ use super::{
     capability::{WireCapabilityDecision, WireCapabilityFacts, WireCapabilityResult},
     control::{WireMutation, WireMutationOutcome, WireMutationSource, WireNegativeControl, WireNegativeControlAttempt},
     fixture::{WireArtifact, WireFixture, WireFixtureFile, WireFixtureSourceKind},
-    observation::{WireValidatedObservation, validate_typed_observation_set},
+    observation::{WireObservationValueKind, WireValidatedObservation, validate_typed_observation_set},
     scalar::{WireBytes, WireCapability, canonical_relative_path},
     scenario::WireExecutionIdentity,
 };
@@ -366,4 +366,64 @@ fn negative_control_rejects_duplicate_artifact_logical_paths() {
             .unwrap_err()
             .contains("unique logical paths")
     );
+}
+
+#[test]
+fn wire_observation_value_kind_as_str_discriminates_attempt_digests() {
+    assert_eq!(WireObservationValueKind::Bool.as_str(), "bool");
+    assert_eq!(WireObservationValueKind::I64.as_str(), "i64");
+    assert_eq!(WireObservationValueKind::U64.as_str(), "u64");
+    assert_eq!(WireObservationValueKind::F32Bits.as_str(), "f32-bits");
+    assert_eq!(WireObservationValueKind::F64Bits.as_str(), "f64-bits");
+    assert_eq!(WireObservationValueKind::Text.as_str(), "text");
+    assert_eq!(WireObservationValueKind::EvidenceDigest.as_str(), "evidence-digest");
+
+    let (mut control, execution, authority, policy) = timeout_control();
+    let observation = typed_observation(
+        "scenario.result",
+        "count",
+        json!({ "kind": "exact", "expected": { "kind": "u64", "value": 1 } }),
+        Some(json!({
+            "kind": "reviewed-literal",
+            "source_digest": EvidenceDigest::from_bytes(b"authority"),
+        })),
+        2,
+        "mismatch",
+    );
+    let mut attempt_bytes = Vec::new();
+    for value in [
+        "acacia-negative-control-attempt",
+        execution.scenario_id.as_str(),
+        "",
+        authority.as_str(),
+        policy.as_str(),
+        control.control_id.as_str(),
+        "observed",
+    ] {
+        push_text(&mut attempt_bytes, value);
+    }
+    attempt_bytes.extend_from_slice(&1_u64.to_be_bytes());
+    for value in ["scenario.result", "count", "u64", "2", "mismatch"] {
+        push_text(&mut attempt_bytes, value);
+    }
+    attempt_bytes.extend_from_slice(&0_u64.to_be_bytes());
+    let attempt_digest = EvidenceDigest::from_bytes(&attempt_bytes);
+    control.attempt.observations = Some(vec![observation]);
+    control.attempt.attempt_digest = attempt_digest.clone();
+    control.mutation.outcome = WireMutationOutcome::Caught;
+    control.mutation.oracle_input_digest = attempt_digest.clone();
+    let source_digest = EvidenceDigest::from_bytes(b"stimulus");
+    control.mutation.digest = canonical_digest(
+        "acacia-validation-mutation-evidence",
+        [
+            control.mutation_id.as_str(),
+            "control-stimulus",
+            control.control_id.as_str(),
+            source_digest.as_str(),
+            attempt_digest.as_str(),
+            "caught",
+        ],
+    );
+
+    control.validate(&execution, &authority, &policy).unwrap();
 }

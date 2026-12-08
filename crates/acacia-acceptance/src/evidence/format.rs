@@ -9,6 +9,8 @@ pub(super) use codec::{
     encode_base64 as encode_canonical_base64, encode_document as encode_canonical_document,
 };
 pub(super) use wire::CanonicalWireDocument;
+#[cfg(test)]
+pub(crate) use wire::QualificationExpectedValueAuthority;
 pub(crate) use wire::{
     AutomatedQualificationProjection, QualificationMutationSource, QualificationNegativeControl,
     QualificationObservationContract, QualificationRun, QualificationScenario,

@@ -250,6 +250,16 @@ fn explicit_rec_groups_gc_types_and_huge_nested_counts_are_compact_rejections() 
             .contains("explicit recursive groups")
     );
 
+    for form in [0x4f_u8, 0x50] {
+        let mut subtyping = vec![1, form];
+        push_var_u32(&mut subtyping, u32::MAX);
+        assert!(
+            preflight_core_module(&core_module([(1, subtyping)]), limits())
+                .unwrap_err()
+                .contains("subtyping")
+        );
+    }
+
     let mut structure = vec![1, 0x5f];
     push_var_u32(&mut structure, u32::MAX);
     assert!(

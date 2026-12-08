@@ -197,3 +197,7 @@ fn expect_projection(
         Err(error) => Err(format!("capture {label} editor projection: {error}")),
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/scenario/reviewed_editor/save/mod.rs"]
+mod tests;

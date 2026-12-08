@@ -230,8 +230,8 @@ fn validated_windows_root() -> Result<PathBuf, String> {
     )
 }
 
-#[cfg(windows)]
-fn canonical_windows_root(name: &str, path: PathBuf) -> Result<PathBuf, String> {
+#[cfg(any(windows, test))]
+pub(super) fn canonical_windows_root(name: &str, path: PathBuf) -> Result<PathBuf, String> {
     if !path.is_absolute() {
         return Err(format!("{name} `{}` is not absolute", path.display()));
     }
