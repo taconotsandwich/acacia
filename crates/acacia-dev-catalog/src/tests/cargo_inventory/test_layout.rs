@@ -27,6 +27,9 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     // Its scene names the script by `module_path!()`, which matches the
     // `#[script]` component name (crate name and ident) only at a crate root.
     ("acacia-editor-runtime", "native_live_fields"),
+    // Installs its stub presenter in the editor registry, which a process
+    // builds once.
+    ("acacia-editor-runtime", "presenter_linked"),
     // Blocks managed-play service starts for the whole process.
     ("acacia-net", "managed_play_admission"),
     // Native RPC fixtures pin crate-root script names and their linked
