@@ -212,13 +212,13 @@ impl FormatAdapter {
         }
         let channels = usize::from(self.source.channels);
         let device_channels = usize::from(self.destination.channels);
+        let frames = output.len() / device_channels;
         if self.source == self.destination && self.mix_matrix.is_none() && cursor.phase == 0.0 {
             let missing = consumer.render(output);
-            cursor.advance(output, output.len() / channels, channels);
+            cursor.advance(output, frames, channels);
             return missing;
         }
         let ratio = self.source.sample_rate as f64 / self.destination.sample_rate as f64;
-        let frames = output.len() / device_channels;
         self.request_frames(consumer, cursor.phase, frames);
         let mut missing = 0;
         for chunk in output.chunks_mut(CHUNK_FRAMES * device_channels) {
