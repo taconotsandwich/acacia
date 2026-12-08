@@ -1,0 +1,65 @@
+use acacia_core::{Aabb2D, AssetId, RectInt};
+use acacia_loader::Handle;
+use acacia_render2d::TextureAtlas;
+use glam::{IVec2, UVec2, Vec2};
+
+use super::TileAnimations;
+use crate::frame_prep::prepare_tilemap;
+use crate::tile_data::TileCell;
+use crate::tilemap::Tilemap2D;
+use crate::tileset::{TileAnimationFrame, TileDef, Tileset};
+
+#[test]
+fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
+    let mut tile0 = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
+    tile0.animation = vec![
+        TileAnimationFrame {
+            tile_id: 0,
+            duration_secs: 0.25,
+        },
+        TileAnimationFrame {
+            tile_id: 1,
+            duration_secs: 0.25,
+        },
+    ];
+    let tile1 = TileDef::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
+    let tileset = Tileset {
+        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+        tile_size: UVec2::splat(16),
+        tiles: vec![tile0, tile1],
+    };
+    let atlas = TextureAtlas {
+        width: 32,
+        height: 16,
+        ..Default::default()
+    };
+    let tilemap = Tilemap2D::with_tiles(
+        Handle::new(AssetId::new()),
+        Handle::new(AssetId::new()),
+        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        0,
+        0,
+        vec![TileCell::new(0)],
+    )
+    .unwrap();
+    let mut collected = prepare_tilemap(
+        &tilemap,
+        &tileset,
+        &atlas,
+        0,
+        Vec2::ZERO,
+        16.0,
+        Aabb2D::new(Vec2::splat(-16.0), Vec2::splat(32.0)),
+    )
+    .unwrap();
+
+    let expected_tile_1_uv = collected.tile_uvs[1];
+    assert_ne!(collected.tile_uvs[0], expected_tile_1_uv);
+
+    let mut animations = TileAnimations::default();
+    animations.apply(&tileset, 0.25, &mut collected);
+
+    assert_eq!(collected.tile_uvs[0], expected_tile_1_uv);
+    assert_eq!(collected.upload_keys.tile_uvs.animation_step, 1);
+    assert_eq!(collected.upload_keys.tile_geom.animation_step, 1);
+}

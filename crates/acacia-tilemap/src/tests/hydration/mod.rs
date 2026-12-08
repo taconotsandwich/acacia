@@ -168,3 +168,32 @@ fn hydration_marker_invalidates_when_tile_data_handle_changes() {
     let state = world.get_component::<TilemapHydrationState>(entity).unwrap();
     assert_eq!(state.tile_data, second.id());
 }
+
+#[test]
+fn matches_tile_data_requires_matching_bounds_and_tiles() {
+    use crate::hydration::HydratableTilemap;
+
+    let tiles = (0..4).map(TileCell::new).collect::<Vec<_>>();
+    let data = tile_data(rect(0, 0, 2, 2), tiles.clone());
+    let matching = Tilemap2D::with_tiles(
+        Handle::<Tileset>::new(AssetId::new()),
+        Handle::new(AssetId::new()),
+        rect(0, 0, 2, 2),
+        0,
+        0,
+        tiles,
+    )
+    .unwrap();
+    assert!(matching.matches_tile_data(&data));
+
+    let different_tiles = Tilemap2D::with_tiles(
+        Handle::<Tileset>::new(AssetId::new()),
+        Handle::new(AssetId::new()),
+        rect(0, 0, 2, 2),
+        0,
+        0,
+        vec![TileCell::new(9), TileCell::new(1), TileCell::new(2), TileCell::new(3)],
+    )
+    .unwrap();
+    assert!(!different_tiles.matches_tile_data(&data));
+}

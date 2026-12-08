@@ -175,3 +175,7 @@ fn animated_table<K: Copy + PartialEq>(
     *cached = Some((key, table.clone()));
     table
 }
+
+#[cfg(test)]
+#[path = "../tests/frame_prep/animation.rs"]
+mod tests;

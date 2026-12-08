@@ -309,3 +309,13 @@ proptest! {
         prop_assert_eq!(actual, expected);
     }
 }
+
+#[test]
+fn iso_visible_range_subtracts_tilemap_origin_from_all_viewport_corners() {
+    let origin = Vec2::new(100.0, 100.0);
+    let viewport = Aabb2D::new(Vec2::new(102.9, 98.4), Vec2::new(103.1, 98.6));
+    let range = visible_tile_range_iso(origin, Vec2::new(2.0, 1.0), UVec2::new(4, 4), viewport);
+
+    assert!(range.min_x > 0, "translated iso range must cull column 0: {range:?}");
+    assert!(range.min_x <= 3 && 3 < range.max_x && range.min_y == 0);
+}

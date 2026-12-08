@@ -524,3 +524,15 @@ fn orthogonal_prepare_uses_padded_cell_coords_buffer() {
     assert_eq!(result.tile_buffer.len(), 4);
     assert_eq!(result.cell_coords.as_ref(), &[[0, 0]], "ortho pad-one entry");
 }
+
+#[test]
+fn tilemap_visible_range_with_overhang_expands_max_bound_by_overhang() {
+    let tilemap = make_tilemap(UVec2::new(1, 1), vec![cell(0)], 0, 0);
+    let viewport = Aabb2D::new(Vec2::new(-1.5, -1.5), Vec2::new(-0.5, -0.5));
+    let range = tilemap_visible_range_with_overhang(&tilemap, Vec2::ZERO, Vec2::ONE, viewport, Vec2::splat(2.0));
+
+    assert_eq!(range.min_x, 0);
+    assert_eq!(range.max_x, 1);
+    assert_eq!(range.min_y, 0);
+    assert_eq!(range.max_y, 1);
+}

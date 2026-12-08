@@ -234,3 +234,8 @@ fn resize_bounds_keeps_the_shared_cells_and_compress_shrinks_to_the_tiles() {
     assert_eq!(data.compress_bounds(), Ok(true));
     assert_eq!(data, TileData::default());
 }
+
+#[test]
+fn tile_data_loader_claims_acaciadata_extension() {
+    assert_eq!(TileDataLoader.extensions(), &["acaciadata"]);
+}

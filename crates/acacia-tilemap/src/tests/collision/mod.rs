@@ -424,3 +424,24 @@ fn skips_a_disabled_tilemap_or_body() {
     assert!(collider_children(&world, disabled_body).is_empty());
     assert_eq!(collider_children(&world, enabled).len(), 1);
 }
+
+#[test]
+fn clears_generated_colliders_when_tilemap_becomes_empty() {
+    let mut world = setup_world();
+    let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
+    let e = spawn_tilemap(&mut world, vec![TileCell::new(0)], UVec2::ONE, tileset.clone());
+    world.add_component(e, make_static_body());
+
+    generate_tilemap_colliders_system(&mut world);
+    assert_eq!(collider_children(&world, e).len(), 1);
+    assert!(world.get_component::<TilemapColliderState>(e).is_some());
+
+    {
+        let tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
+        tilemap.resize_bounds(RectInt::new(IVec2::ZERO, IVec2::ZERO)).unwrap();
+    }
+
+    generate_tilemap_colliders_system(&mut world);
+    assert!(collider_children(&world, e).is_empty());
+    assert!(world.get_component::<TilemapColliderState>(e).is_none());
+}

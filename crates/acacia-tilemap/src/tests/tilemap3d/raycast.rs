@@ -172,6 +172,15 @@ fn scan(cells: &[(IVec3, u32)], origin: Vec3, direction: Vec3, size: Vec3, reach
         .min_by(f32::total_cmp)
 }
 
+#[test]
+fn ray_starting_on_bounds_boundary_keeps_zero_normal() {
+    let data = data(&[(IVec3::ZERO, 1)]);
+    assert_eq!(
+        data.raycast(Vec3::new(0.0, 0.5, 0.5), Vec3::X, Vec3::ONE, 10.0),
+        hit(IVec3::ZERO, IVec3::ZERO, 0.0, 1)
+    );
+}
+
 proptest! {
     #[test]
     fn ray_matches_a_scan_of_every_cell(
