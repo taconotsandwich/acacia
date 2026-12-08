@@ -47,9 +47,8 @@ Package: none. Zone: dev.
    and `diff` run each package's steps and producers as its held baseline
    before taking the snapshot lock (`render`, `sweep` use cargo-mutants');
    run `cargo mutants --in-place` in a copy linking the held folders with
-   their environment, features and timeout, skipping its own baseline only
-   when one verifier baseline step built the exact feature set, and stopping
-   a package with its feature set if cargo-mutants' unmutated run fails.
+   their environment, features and timeout; once it ends, refuse the run if
+   no scope starts any more: a test that cannot start one reads as caught.
 3. `profile-run`: spawn the script, sample processes, memory, disk and GPU
    every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the target
    directory, and exit with the script's status.
@@ -88,12 +87,11 @@ Package: none. Zone: dev.
    why. Entries run normally: missed is uncounted; caught or timeout fails
    as stale. Malformed entries, unknown packages or absent mutants fail
    before the run. No `#[mutants::skip]`.
-10. Each run moves `mutants.out` aside: cargo-mutants writes no report
-    for empty scopes. Empty diffs pass; an empty package or sweep fails.
-    A diff package whose mutants are all unviable passes the same way: its
-    gated baseline built and passed the unmutated code, so its changed
-    lines hold no mutant that builds. In a package or sweep it fails as
-    inert.
+10. Each run moves `mutants.out` aside: cargo-mutants writes no report for
+    empty scopes. Empty diffs pass; an empty package or sweep fails. A diff
+    package whose mutants are all unviable passes too, since its gated
+    baseline built and passed the unmutated code; in a package or sweep it
+    fails as inert.
 11. A package is judged by its breadth steps or, having none anywhere,
     by every libtest step whose group is exactly `<package>[...]`, bare or
     with its own target folder or `CARGO_INCREMENTAL=0`. Mutated builds union
@@ -115,12 +113,11 @@ Package: none. Zone: dev.
     `memory.max` and no cleanup, or not at all. Outside the process group a
     timeout signals, the runner kills its test's cgroup once the test or
     cargo exits, and refuses any cgroup but a `run-*.scope` made for it.
-14. A missed function is uncounted only when the probe build never
-    compiles it. One `cargo check` puts unknown attributes after its outer
-    attributes and doc comments, preserving `#[cfg]`. Positions must parse
-    as function headers, with visibility and qualifiers. Missing function
-    spans stay counted and are printed; other errors or undecidable probes
-    fail the run.
+14. A missed function is uncounted only when the probe build never compiles
+    it. One `cargo check` puts unknown attributes after its outer attributes
+    and doc comments, preserving `#[cfg]`. Positions must parse as function
+    headers, with visibility and qualifiers. Missing function spans stay
+    counted and are printed; other errors or undecidable probes fail the run.
 
 ## Dependencies
 

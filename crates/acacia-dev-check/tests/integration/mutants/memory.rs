@@ -53,6 +53,37 @@ fn without_a_scope_a_run_is_bounded_by_its_cgroup_or_stops_before_its_baseline()
     assert_bounded_without_a_scope(root.path(), &output, "Failed to connect to bus: No medium found");
 }
 
+#[test]
+fn a_run_whose_scope_stops_working_while_cargo_mutants_runs_is_refused() {
+    let run = |lose_scope: bool| {
+        let root = repository();
+        fs::write(root.path().join("outcomes.json"), report([3, 0, 0, 0], &[])).unwrap();
+        fs::write(root.path().join("exit-status"), "0").unwrap();
+        if lose_scope {
+            fs::write(root.path().join("lose-scope"), "").unwrap();
+        }
+        fake_cargo_run(root.path(), &["package", "mutation-diff-fixture"])
+    };
+    let kept = run(false);
+    assert!(kept.status.success(), "{}", String::from_utf8_lossy(&kept.stderr));
+    let lost = run(true);
+    if !cfg!(target_os = "linux") {
+        assert!(lost.status.success(), "{}", String::from_utf8_lossy(&lost.stderr));
+        return;
+    }
+    assert_failed_with(
+        "scope lost",
+        &lost,
+        &format!(
+            "the systemd user scope stopped working during the run: `systemd-run {}` now fails (Failed to connect \
+             to bus: No medium found); ",
+            SCOPE.join(" ")
+        ),
+    );
+    let stdout = String::from_utf8_lossy(&lost.stdout);
+    assert!(!stdout.contains("==> Mutation outcomes"), "{stdout}");
+}
+
 /// Asserts that a Linux `package` run of `root` that could make no scope,
 /// as `systemd-run` reported with a message starting with `failure`, is
 /// bounded by the memory limit of the cgroup it runs in, the one this test

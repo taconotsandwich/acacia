@@ -193,6 +193,9 @@ while [ "$#" -gt 0 ]; do
     fi
     shift
 done
+if [ -f "$MUTATION_CALLER/lose-scope" ]; then
+    : > "$MUTATION_CALLER/no-scope"
+fi
 if [ -f "$MUTATION_CALLER/no-mutants" ]; then
     exit 0
 fi

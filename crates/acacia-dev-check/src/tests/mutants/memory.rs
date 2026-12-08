@@ -67,6 +67,26 @@ fn without_a_scope_or_a_finite_cgroup_limit_a_linux_run_stops() {
 }
 
 #[test]
+fn a_run_bounded_without_scopes_is_not_probed_again() {
+    assert_eq!(confirmed(false, || panic!("only a run in scopes probes again")), Ok(()));
+}
+
+#[test]
+fn a_run_in_scopes_is_trusted_only_while_a_scope_still_starts_after_it() {
+    assert_eq!(confirmed(true, || Ok(())), Ok(()));
+    assert_eq!(
+        confirmed(true, no_scope),
+        Err(
+            "the systemd user scope stopped working during the run: `systemd-run --user --scope --quiet --collect \
+             -p Delegate=yes -p MemoryMax=8G -p MemorySwapMax=0` now fails (Failed to connect to user scope bus); \
+             a test process that cannot start its scope fails without running and its mutant counts as caught, so \
+             this run's outcomes cannot be trusted; rerun it"
+                .to_string()
+        )
+    );
+}
+
+#[test]
 fn the_runner_starts_each_test_binary_of_the_host_through_the_gate_in_a_capped_scope() {
     assert_eq!(
         runner("x86_64-unknown-linux-gnu", "/opt/acacia dev/acacia-dev-check"),
