@@ -7,7 +7,10 @@ use std::{
 
 use serde::Deserialize;
 
-use super::{ledger::Category, probe::Missed};
+use super::{
+    ledger::{self, Category},
+    probe::{self, Missed},
+};
 
 /// cargo-mutants' `outcomes.json`, with the ledgered mutants scored out.
 #[derive(Debug, Default, Deserialize)]
@@ -101,6 +104,59 @@ pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path) -> R
         categories.join(", "),
         missed_path.display()
     ))
+}
+
+/// Leaves the ledgered mutants, and the missed ones `build` never compiles,
+/// out of the run's report and prints its outcomes. The run passes only
+/// when its tests caught every counted mutant and none of the ledgered
+/// ones.
+pub(super) fn judge(
+    mut outcomes: MutationOutcomes,
+    missed_path: &Path,
+    uncounted: &[&ledger::Entry],
+    build: &probe::Build<'_>,
+) -> Result<(), String> {
+    let told_apart = ledger::score_out(&mut outcomes, uncounted)?;
+    let missed = counted_misses(&outcomes);
+    if !missed.is_empty() {
+        let not_compiled = probe::not_compiled(build, &missed)?;
+        for name in &not_compiled {
+            println!("==> Not compiled by the run's build, not counted: {name}");
+        }
+        outcomes.missed = outcomes
+            .missed
+            .checked_sub(not_compiled.len() as u64)
+            .ok_or("the mutation report lists more missed mutants than it counts")?;
+        outcomes.not_compiled = not_compiled;
+    }
+    for entry in uncounted {
+        if outcomes.uncounted.iter().any(|(name, _)| *name == entry.mutant) {
+            println!("==> Uncounted, {} ({}): {}", entry.category, entry.reason, entry.mutant);
+        }
+    }
+    println!("{}", summary_line(&outcomes, missed_path)?);
+    if !told_apart.is_empty() {
+        return Err(format!(
+            "tests caught mutants {} leaves uncounted; each entry is wrong or stale:\n{}",
+            ledger::LEDGER,
+            told_apart.join("\n")
+        ));
+    }
+    // A timed-out mutant counts as caught; only a missed one fails the run.
+    if outcomes.missed > 0 {
+        return Err(format!(
+            "no test noticed {} of the mutants:\n  {}",
+            outcomes.missed,
+            survivors(&outcomes).join("\n  ")
+        ));
+    }
+    Ok(())
+}
+
+/// Whether the run found mutants and every one failed to build, so it
+/// tested none.
+pub(super) fn all_unviable(outcomes: &MutationOutcomes) -> bool {
+    outcomes.unviable > 0 && outcomes.caught == 0 && outcomes.missed == 0 && outcomes.timeout == 0
 }
 
 /// The missed mutants that count, by name: all but the ledgered ones and

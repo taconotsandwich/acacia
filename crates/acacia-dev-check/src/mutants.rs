@@ -289,7 +289,8 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
         selected: &render,
         features: &[],
     };
-    judge(&output, &uncounted, &build)
+    let (outcomes, missed_path) = outcomes::read_outcomes(&output)?;
+    outcomes::judge(outcomes, &missed_path, &uncounted, &build)
 }
 
 fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) -> Result<Vec<String>, String> {
@@ -476,8 +477,9 @@ struct ScopeRun<'a> {
     /// The ledger's entries for the mutated packages: they run, and their
     /// misses are not counted.
     uncounted: &'a [&'a ledger::Entry],
-    /// What a scope that holds no mutant prints, and then passes. Without
-    /// it, a scope that finds none tests nothing, and fails.
+    /// What a scope that holds no mutant prints, and then passes; with a
+    /// baseline, so does a scope whose every mutant is unviable. Without it,
+    /// a scope that finds none tests nothing, and fails.
     none: Option<&'static str>,
 }
 
@@ -565,56 +567,23 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
             run.package_names.join(", ")
         ));
     }
+    let (outcomes, missed_path) = outcomes::read_outcomes(run.output)?;
+    // The gated baseline built and passed the unmutated code, so a scope
+    // whose every mutant fails to build holds none a test could judge.
+    if let (Some(none), Some(_)) = (run.none, run.baseline)
+        && outcomes::all_unviable(&outcomes)
+    {
+        println!("==> Every mutant failed to build ({} unviable).", outcomes.unviable);
+        println!("{none}");
+        return Ok(false);
+    }
     let build = probe::Build {
         template: &command,
         packages: &packages,
         selected: &selected,
         features: &features,
     };
-    judge(run.output, run.uncounted, &build).map(|()| true)
-}
-
-/// Leaves the ledgered mutants, and the missed ones `build` never compiles,
-/// out of the run's report and prints its outcomes. The run passes only
-/// when its tests caught every counted mutant and none of the ledgered
-/// ones.
-fn judge(output: &Path, uncounted: &[&ledger::Entry], build: &probe::Build<'_>) -> Result<(), String> {
-    let (mut outcomes, missed_path) = outcomes::read_outcomes(output)?;
-    let told_apart = ledger::score_out(&mut outcomes, uncounted)?;
-    let missed = outcomes::counted_misses(&outcomes);
-    if !missed.is_empty() {
-        let not_compiled = probe::not_compiled(build, &missed)?;
-        for name in &not_compiled {
-            println!("==> Not compiled by the run's build, not counted: {name}");
-        }
-        outcomes.missed = outcomes
-            .missed
-            .checked_sub(not_compiled.len() as u64)
-            .ok_or("the mutation report lists more missed mutants than it counts")?;
-        outcomes.not_compiled = not_compiled;
-    }
-    for entry in uncounted {
-        if outcomes.uncounted.iter().any(|(name, _)| *name == entry.mutant) {
-            println!("==> Uncounted, {} ({}): {}", entry.category, entry.reason, entry.mutant);
-        }
-    }
-    println!("{}", outcomes::summary_line(&outcomes, &missed_path)?);
-    if !told_apart.is_empty() {
-        return Err(format!(
-            "tests caught mutants {} leaves uncounted; each entry is wrong or stale:\n{}",
-            ledger::LEDGER,
-            told_apart.join("\n")
-        ));
-    }
-    // A timed-out mutant counts as caught; only a missed one fails the run.
-    if outcomes.missed > 0 {
-        return Err(format!(
-            "no test noticed {} of the mutants:\n  {}",
-            outcomes.missed,
-            outcomes::survivors(&outcomes).join("\n  ")
-        ));
-    }
-    Ok(())
+    outcomes::judge(outcomes, &missed_path, run.uncounted, &build).map(|()| true)
 }
 
 /// Whether cargo-mutants tested every mutant and wrote its report: it exits

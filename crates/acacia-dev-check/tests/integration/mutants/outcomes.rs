@@ -171,6 +171,47 @@ fn a_package_or_sweep_that_finds_no_mutant_fails_as_inert() {
 }
 
 #[test]
+fn a_diff_whose_mutants_are_all_unviable_passes_but_a_package_or_sweep_fails_as_inert() {
+    let unviable = "source file.rs:1:21: replace changed -> u8 with Default::default()";
+    let all_unviable = |root: &Path| {
+        fs::write(root.join("source file.rs"), "fn changed() -> u8 { 1 }\n").unwrap();
+        fs::write(
+            root.join("outcomes.json"),
+            report([0, 0, 0, 1], &[(unviable, "Unviable")]),
+        )
+        .unwrap();
+        fs::write(root.join("exit-status"), "0").unwrap();
+    };
+
+    let root = repository();
+    all_unviable(root.path());
+    let output = fake_cargo_run(root.path(), &["--base", "HEAD"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains("==> Every mutant failed to build (1 unviable).\n==> No mutants in the changed lines.\n"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("Mutation outcomes"), "{stdout}");
+
+    for scope in [&["package", "mutation-diff-fixture"][..], &["sweep"]] {
+        let root = repository();
+        all_unviable(root.path());
+        let output = fake_cargo_run(root.path(), scope);
+        assert_failed_with(
+            scope[0],
+            &output,
+            "mutation report has no caught, missed, or timed-out mutants; an empty score denominator means the \
+             gate is inert",
+        );
+    }
+}
+
+#[test]
 fn attribute_led_functions_are_counted_only_when_compiled() {
     let root = repository();
     fs::write(
