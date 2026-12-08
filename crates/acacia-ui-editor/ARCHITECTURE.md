@@ -114,8 +114,9 @@ Package: `acacia-ui`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: document rewrites and identities, style edits,
-  designer, presentation panels, shell panel, session history, host
-  routes, Live Debugger model and World View.
+  designer, presentation panels and viewport, shell panel and designer,
+  play document hydration, session history, host routes, Live Debugger
+  model and window, and World View.
 - `tests/integration/hud_corpus_round_trip.rs`: a seeded splice round
   trip over a corpus named by `ACACIA_UI_CORPUS`.
 - Step: `breadth.acacia-ui-editor`, with all five features, the

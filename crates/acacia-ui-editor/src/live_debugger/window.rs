@@ -230,3 +230,7 @@ fn open_ui_live_debugger() {
         eprintln!("Failed to open UI Live Debugger: {error}");
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/live_debugger/window.rs"]
+mod tests;
