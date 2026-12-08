@@ -104,7 +104,9 @@ Package: `acacia-audio`. Zone: tooling.
 
 - `src/tests/spatial.rs` and `src/tests/spatial/` test gizmos, handles,
   materials, reflections, rooms, diagnostics and, with both dimensions,
-  paths, as pure functions without an editor.
+  paths, as pure functions without an editor, and drive `SpatialWindow`
+  through the shared `acacia-audio-session-editor` `Editor` harness
+  (`src/lib.rs`).
 - The window and tool against a running editor are tested in
   `acacia-audio-workspace-editor` (`audio_authoring::audio_spatial::`).
 - Steps: `breadth.acacia-audio-spatial-editor`,
