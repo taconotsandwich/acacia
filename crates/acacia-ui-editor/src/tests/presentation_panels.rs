@@ -100,4 +100,24 @@ mod ui {
         assert_eq!(inspector.target.target_type, "asset");
         assert!(inspector.asset_selection.element_id.is_empty());
     }
+
+    #[test]
+    fn css_source_preview_returns_none_for_non_stylesheet_asset() {
+        let mut snapshot = acacia_editor::session::EditorSession::default().snapshot();
+        let temp = tempfile::tempdir().unwrap();
+        snapshot.project_path = temp.path().to_string_lossy().into_owned();
+        let non_css = acacia_editor::state::AssetEntry::new("id-1", "hud.html", "UIDocument", "assets/ui/hud.html");
+        assert_eq!(
+            crate::presentation::preview::css_source_preview(&snapshot, &non_css),
+            None
+        );
+
+        std::fs::create_dir_all(temp.path().join("assets/ui")).unwrap();
+        std::fs::write(temp.path().join("assets/ui/theme.css"), ".a { color: red; }\n").unwrap();
+        let css = acacia_editor::state::AssetEntry::new("id-2", "theme.css", "CssStylesheet", "assets/ui/theme.css");
+        assert_eq!(
+            crate::presentation::preview::css_source_preview(&snapshot, &css).as_deref(),
+            Some(".a { color: red; }\n")
+        );
+    }
 }

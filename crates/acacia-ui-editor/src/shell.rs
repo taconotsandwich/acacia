@@ -582,3 +582,7 @@ fn set_preview_cursor(commands: &mut UiPresentationCommands, elements: &Elements
         );
     }
 }
+
+#[cfg(test)]
+#[path = "tests/shell.rs"]
+mod tests;
