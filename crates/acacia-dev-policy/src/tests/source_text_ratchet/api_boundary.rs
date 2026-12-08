@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use syn::{Attribute, Item, Meta, Token, Visibility, punctuated::Punctuated};
+use syn::{Attribute, Ident, Item, Meta, Token, Type, Visibility, punctuated::Punctuated};
 
 use super::{
     FunctionId, ParsedSource, has_test_attribute, source_scope,
@@ -66,11 +66,21 @@ fn collect(scope: &str, module: &[String], items: &[Item], apis: &mut BTreeSet<F
             Item::Fn(function)
                 if matches!(function.vis, Visibility::Public(_)) && !test_configuration(&function.attrs) =>
             {
-                apis.insert(FunctionId {
-                    scope: scope.to_owned(),
-                    module: module.to_vec(),
-                    name: function.sig.ident.to_string(),
-                });
+                apis.insert(api(scope, module, &function.sig.ident));
+            }
+            Item::Const(constant)
+                if matches!(constant.vis, Visibility::Public(_))
+                    && !test_configuration(&constant.attrs)
+                    && !holds_text(&constant.ty) =>
+            {
+                apis.insert(api(scope, module, &constant.ident));
+            }
+            Item::Static(item)
+                if matches!(item.vis, Visibility::Public(_))
+                    && !test_configuration(&item.attrs)
+                    && !holds_text(&item.ty) =>
+            {
+                apis.insert(api(scope, module, &item.ident));
             }
             Item::Mod(nested)
                 if !test_configuration(&nested.attrs)
@@ -84,6 +94,28 @@ fn collect(scope: &str, module: &[String], items: &[Item], apis: &mut BTreeSet<F
             }
             _ => {}
         }
+    }
+}
+
+fn api(scope: &str, module: &[String], name: &Ident) -> FunctionId {
+    FunctionId {
+        scope: scope.to_owned(),
+        module: module.to_vec(),
+        name: name.to_string(),
+    }
+}
+
+/// Whether a value of `ty` holds text, as `include_str!` gives. Such a
+/// constant is the source itself, not a product of it, so reading it stays
+/// a source inspection.
+fn holds_text(ty: &Type) -> bool {
+    match ty {
+        Type::Reference(reference) => holds_text(&reference.elem),
+        Type::Slice(slice) => holds_text(&slice.elem),
+        Type::Array(array) => holds_text(&array.elem),
+        Type::Tuple(tuple) => tuple.elems.iter().any(holds_text),
+        Type::Path(path) => path.path.is_ident("str"),
+        _ => false,
     }
 }
 
@@ -190,6 +222,42 @@ pub fn source() -> &'static str { include_str!("engine.rs") }
                 ("crates/example/src/lib.rs".into(), "external_helper".into()),
                 ("crates/example/src/lib.rs".into(), "inline_helper".into()),
                 ("crates/example/src/lib.rs".into(), "public_async_test".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_public_constant_is_a_product_unless_it_holds_the_text() {
+        let inventory = inventory_from_sources(&[
+            (
+                "crates/example/src/lib.rs",
+                r#"
+pub const SOURCE: &str = include_str!("shader.wgsl");
+pub static SOURCE_ARRAY: [&str; 1] = [SOURCE];
+pub const SOURCES: &[(&str, &str)] = &[("shader", SOURCE)];
+pub struct Set { pub source: &'static str }
+pub const SETS: &[Set] = &[Set { source: SOURCE }];
+const PRIVATE_SETS: &[Set] = &[Set { source: SOURCE }];
+#[cfg(test)] mod tests {
+    fn library() -> usize { crate::SETS.len() }
+    #[test] fn builds_the_sets() { assert_eq!(library(), 1); }
+    #[test] fn reads_the_text() { assert!(crate::SOURCE.contains("main")); }
+    #[test] fn reads_the_text_array() { assert!(crate::SOURCE_ARRAY[0].contains("main")); }
+    #[test] fn reads_the_text_pairs() { assert!(crate::SOURCES[0].1.contains("main")); }
+    #[test] fn reads_private_sets() { assert_eq!(crate::PRIVATE_SETS.len(), 1); }
+}
+"#,
+            ),
+            ("crates/example/src/shader.wgsl", ""),
+        ])
+        .unwrap();
+        assert_eq!(
+            inventory,
+            [
+                ("crates/example/src/lib.rs".into(), "tests::reads_private_sets".into()),
+                ("crates/example/src/lib.rs".into(), "tests::reads_the_text".into()),
+                ("crates/example/src/lib.rs".into(), "tests::reads_the_text_array".into()),
+                ("crates/example/src/lib.rs".into(), "tests::reads_the_text_pairs".into()),
             ]
         );
     }
