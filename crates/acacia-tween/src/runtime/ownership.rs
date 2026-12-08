@@ -180,3 +180,7 @@ impl TweenRuntime {
         true
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/runtime/ownership.rs"]
+mod tests;
