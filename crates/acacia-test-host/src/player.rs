@@ -67,7 +67,10 @@ impl ProjectTestWorker for PlayerWorker {
                         user_root: user.path().to_owned(),
                     },
                     |app, _| {
+                        #[cfg(feature = "managed")]
                         tests.extend(boot::managed_tests(&mut app.world)?);
+                        #[cfg(not(feature = "managed"))]
+                        let _ = app;
                         Ok(())
                     },
                 )
@@ -185,12 +188,14 @@ impl PlayerWorker {
             },
             |app, info| {
                 evidence.install(app);
+                #[cfg(feature = "managed")]
                 let managed = boot::managed_tests(&mut app.world)?;
                 if let Err(failure) = boot::preflight(info, &options, boot::managed_host_loaded(&app.world)) {
                     let message = failure.to_string();
                     rejected = Some(failure);
                     return Err(message);
                 }
+                #[cfg(feature = "managed")]
                 if descriptor.is_none() {
                     descriptor = managed.into_iter().find(|test| test.id == id);
                 }

@@ -50,8 +50,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 A packaged player built with `project-tests` calls `run_packaged_player`.
 `Discover` boots the project, lists native tests with
-`acacia_test::native::discover` and managed tests through the dispatcher,
-and returns both. `Start` boots a fresh app for the case's fixture with
+`acacia_test::native::discover` and, in a build with `managed`, managed
+tests through the dispatcher, and returns both. `Start` boots a fresh app for the case's fixture with
 the case's clock, appends the native driver script for a Rust case or
 starts the C# case, and opens a `TestSession`; each `Advance` returns a
 `TestProgress`; `Finish` returns the `TestResult`. On Android and iOS the
