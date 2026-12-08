@@ -26,6 +26,9 @@ acacia-audio-spatial	crates/acacia-audio-spatial/src/spatial/listeners.rs:68:13:
 acacia-audio-voice	crates/acacia-audio-voice/src/stream/restart.rs:160:31: replace - with + in decode_prefix	production	dead guard: every in-tree decoder caps its count at max_frames; no decoder can be injected
 acacia-benchmark-support	crates/acacia-benchmark-support/src/instructions.rs:26:9: replace <impl Measurement for Instructions>::zero -> Duration with Default::default()	equivalent	Duration::default() is Duration::ZERO
 acacia-editor-protocol	crates/acacia-editor-protocol/src/viewport.rs:85:29: replace | with ^ in ToolModifiers::bits	equivalent	disjoint bits
+acacia-environment	crates/acacia-environment/src/atmosphere_luts/gpu.rs:243:31: replace | with ^ in uniform_buffer	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask
+acacia-environment	crates/acacia-environment/src/environment_capture.rs:198:64: replace - with / in EnvironmentCapture::prepare	device	past the early return only a GpuDevice prepares the capture
+acacia-environment	crates/acacia-environment/src/environment_capture/sh.rs:83:59: replace | with ^ in ShProjection::target	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask
 acacia-events	crates/acacia-events/src/queue.rs:303:24: replace < with == in EngineEventQueue::begin_frame	equivalent	cursors at or below oldest compare alike
 acacia-events	crates/acacia-events/src/queue.rs:521:50: replace < with <= in EngineEventQueue::read_batch_into	equivalent	a tie re-stores the same value
 acacia-ffi-abi	crates/acacia-ffi-abi/src/handle.rs:101:33: replace | with ^ in pack	equivalent	shifted generation and zero-extended index share no bit
@@ -62,6 +65,10 @@ acacia-render3d	crates/acacia-render3d/src/indirect.rs:100:9: replace <impl Indi
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:150:35: replace < with > in SkinnedMeshGpuStore::prepare	device	GPU skinning buffers
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:260:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	device	GPU skinning buffers
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:413:27: replace != with == in update_entry	device	GPU skinning buffers
+acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/graphics.rs:240:23: replace | with ^ in f32_to_f16_le_bytes	equivalent	the left operand holds bits 15 and 14-10, the right only bit 9: disjoint bits
+acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/adapter.rs:239:9: replace | with ^ in project_adapter_info	equivalent	GraphicsFeatures flags are disjoint bits, so | and ^ build the same mask
+acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/barriers/mapping.rs:149:64: replace | with ^ in texture_mapping	equivalent	vk::AccessFlags flags are disjoint bits, so | and ^ build the same mask
+acacia-rhi-wgpu	crates/acacia-rhi-wgpu/src/surface.rs:118:16: delete ! in WgpuDevice::configure_surface_impl	device	needs a display-backed surface that reports its capabilities; the noop backend reports none
 acacia-script-fields	crates/acacia-script-fields/src/replication_policy.rs:24:63: replace | with ^ in ReplicationPolicy::wire_bits	equivalent	the left operand holds bits 0-1, the right is 0 or 4: disjoint bits
 acacia-script-rs	crates/acacia-script-rs/src/behavior/install.rs:59:47: replace + with - in install_behavior_systems	equivalent	Keys belong to separate per-phase executors; for phase values p in 0..=2, both 3+p and 3-p differ from the preparation key p, so installation and replacement are unchanged.
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:154:19: replace > with == in ResponseEncoder::reserve_records	equivalent	the later resize(end, 0) with end >= offset zero-fills the same bytes; differs only on an error the only caller propagates and drops
