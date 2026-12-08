@@ -62,6 +62,40 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
     );
 }
 
+#[test]
+fn a_child_that_answers_with_a_complete_garbage_line_is_killed_without_waiting_exit_grace() {
+    let mut child = child_command("#!/bin/sh\nread request\nprintf 'garbage\\n'\nexec sleep 30\n");
+    let backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a stand-in child must spawn");
+
+    let started = Instant::now();
+    let error = backend
+        .snapshot()
+        .expect_err("a complete malformed line must fail the call");
+    assert!(
+        started.elapsed() < Duration::from_millis(1500),
+        "retire must not wait out EXIT_GRACE when the decode failure came from a complete line"
+    );
+    let message = error.to_string();
+    assert!(
+        message.contains("not a response frame"),
+        "the failure must report the decode error, got {message}"
+    );
+    assert!(
+        message.contains("killed by a signal"),
+        "the failure must report immediate termination, got {message}"
+    );
+    assert!(!message.contains("cleanup failed"), "{message}");
+
+    let status = backend
+        .shutdown()
+        .expect("child cleanup must succeed")
+        .expect("the child must have been reaped");
+    assert!(
+        status.code().is_none(),
+        "the child must have been killed by a signal, got {status}"
+    );
+}
+
 /// A child that takes a request and then says nothing must not hold the caller.
 ///
 /// The deadline is what ends the call, and ending it is not enough on its own:

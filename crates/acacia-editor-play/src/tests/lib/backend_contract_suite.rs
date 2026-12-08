@@ -5,8 +5,8 @@ use acacia_node::NodeFile;
 
 use crate::backend_contract::{self, Recording, Steps};
 use crate::{
-    PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PlayWorldTracker,
+    FrameDescriptor, PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery, PlayWorldTracker, PresentTarget,
 };
 
 /// A backend that implements only the required trait methods and leaves every
@@ -248,6 +248,10 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
             Err(PlayError::NotActive)
         }
 
+        fn set_present(&mut self, _present: PresentTarget) -> Result<(), PlayError> {
+            Err(PlayError::NotActive)
+        }
+
         fn is_active(&self) -> bool {
             true
         }
@@ -273,11 +277,22 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
         recording.delete_nodes(&[uuid::Uuid::from_u128(1)]),
         Err(PlayError::NotActive)
     ));
+    let present = PresentTarget {
+        ring_path: std::path::PathBuf::new(),
+        descriptor: FrameDescriptor::new(1, 32, 16).expect("valid descriptor"),
+        scale: 1.0,
+    };
+    assert!(matches!(recording.set_present(present), Err(PlayError::NotActive)));
+    assert!(recording.snapshot().is_ok());
     assert!(recording.scripts_loaded());
     let recorded = steps.borrow();
-    assert_eq!(recorded.len(), 4);
+    assert_eq!(recorded.len(), 6);
     assert_eq!(recorded[1].call, "ui_canvas_snapshots()");
     assert!(recorded[2].call.starts_with("delete_nodes("));
-    assert_eq!(recorded[3].call, "scripts_loaded()");
-    assert_eq!(recorded[3].outcome, "true");
+    assert_eq!(recorded[3].call, "set_present(32x16 @ 1)");
+    assert_eq!(recorded[3].outcome, "error not-active: no play session is active");
+    assert_eq!(recorded[4].call, "snapshot()");
+    assert!(recorded[4].outcome.starts_with("world "));
+    assert_eq!(recorded[5].call, "scripts_loaded()");
+    assert_eq!(recorded[5].outcome, "true");
 }
