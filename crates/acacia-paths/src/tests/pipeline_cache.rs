@@ -230,3 +230,20 @@ fn the_app_digest_hashes_the_whole_running_executable() {
     let expected: [u8; 32] = hash.finalize().into();
     assert_eq!(executable_digest(), Some(expected));
 }
+
+#[test]
+fn saving_replaces_target_atomically_without_leaving_staging_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let cache = store(directory.path());
+    for payload in [b"first-pass".as_slice(), b"second-pass-longer", b"third"] {
+        cache.save(payload).unwrap();
+        assert_eq!(cache.load().unwrap().as_deref(), Some(payload));
+        let mut names: Vec<_> = fs::read_dir(directory.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        let target = cache.path.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(names, [".lock".to_string(), target]);
+    }
+}

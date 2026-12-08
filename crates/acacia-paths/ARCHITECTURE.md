@@ -74,9 +74,10 @@ Package: none. Zone: runtime.
    entry is in place.
 7. `DiskPipelineCache::load` returns `None` for any file whose magic, key,
    length or SHA-256 does not match. `save` writes under an exclusive
-   `.lock` through a temporary file, prunes the oldest files to stay under
-   64 files and 128 MiB, and refuses empty payloads and payloads over
-   `MAX_PIPELINE_CACHE_BYTES`.
+   `.lock` through a temporary file and atomic rename without `sync_all`
+   barriers (because corrupt or torn cache files are safely discarded on
+   load), prunes the oldest files to stay under 64 files and 128 MiB,
+   and refuses empty payloads and payloads over `MAX_PIPELINE_CACHE_BYTES`.
 8. `engine_workspace_root` is the checkout the crate was compiled from
    (`CARGO_MANIFEST_DIR`), for tools that read engine sources.
 
