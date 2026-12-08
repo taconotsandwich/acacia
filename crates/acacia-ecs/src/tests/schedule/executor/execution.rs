@@ -82,11 +82,35 @@ fn parallel_frontier_dispatches_every_worker_system() {
 #[test]
 fn lone_frontier_runs_on_the_schedule_thread() {
     let schedule_thread = std::thread::current().id();
+    let left_thread = Arc::new(Mutex::new(None));
+    let right_thread = Arc::new(Mutex::new(None));
     let last_thread = Arc::new(Mutex::new(None));
     let mut world = World::new();
     let mut executor = PhaseExecutor::new();
-    executor.add_system_to_set("left", Box::new((|| {}).into_system()));
-    executor.add_system_to_set("right", Box::new((|| {}).into_system()));
+    {
+        let left_thread = left_thread.clone();
+        executor.add_system_to_set(
+            "left",
+            Box::new(
+                (move || {
+                    *left_thread.lock().unwrap() = Some(std::thread::current().id());
+                })
+                .into_system(),
+            ),
+        );
+    }
+    {
+        let right_thread = right_thread.clone();
+        executor.add_system_to_set(
+            "right",
+            Box::new(
+                (move || {
+                    *right_thread.lock().unwrap() = Some(std::thread::current().id());
+                })
+                .into_system(),
+            ),
+        );
+    }
     {
         let last_thread = last_thread.clone();
         executor.add_system_to_set(
@@ -105,6 +129,10 @@ fn lone_frontier_runs_on_the_schedule_thread() {
 
     executor.run(&mut world);
 
+    let left_id = *left_thread.lock().unwrap();
+    let right_id = *right_thread.lock().unwrap();
+    assert!(left_id.is_some() && left_id != Some(schedule_thread));
+    assert!(right_id.is_some() && right_id != Some(schedule_thread));
     assert_eq!(*last_thread.lock().unwrap(), Some(schedule_thread));
     assert_eq!(executor.parallel_scratch.get_mut().last_worker_run_counts(), (1, 2));
 }
@@ -324,45 +352,40 @@ fn profiled_run_keeps_worker_systems_parallel() {
 #[cfg(all(feature = "parallel", feature = "profiler"))]
 #[test]
 fn profiled_worker_spans_reach_the_schedule_thread() {
-    let prev = acacia_profiler::scope::is_enabled();
-    acacia_profiler::scope::reset_thread_state();
-    acacia_profiler::scope::set_enabled(true);
+    with_profiler_scope_enabled(|| {
+        let mut world = World::new();
+        let mut executor = PhaseExecutor::new();
+        for _ in 0..2 {
+            executor.add_system(Box::new(
+                (|| {
+                    let _span = acacia_profiler::scope::ScopeGuard::new("worker-span");
+                    acacia_profiler::scope::counter_static("worker-counter", 3);
+                    acacia_profiler::scope::gauge_static("worker-gauge", 9.0);
+                })
+                .into_system(),
+            ));
+        }
+        executor.initialize(&mut world);
+        drop(acacia_profiler::scope::take_thread_samples());
+        acacia_profiler::scope::set_frame_origin(std::time::Instant::now());
 
-    let mut world = World::new();
-    let mut executor = PhaseExecutor::new();
-    for _ in 0..2 {
-        executor.add_system(Box::new(
-            (|| {
-                let _span = acacia_profiler::scope::ScopeGuard::new("worker-span");
-                acacia_profiler::scope::counter_static("worker-counter", 3);
-                acacia_profiler::scope::gauge_static("worker-gauge", 9.0);
-            })
-            .into_system(),
-        ));
-    }
-    executor.initialize(&mut world);
-    drop(acacia_profiler::scope::take_thread_samples());
-    acacia_profiler::scope::set_frame_origin(std::time::Instant::now());
+        let timings = executor.run_profiled(&mut world);
+        let samples = acacia_profiler::scope::take_thread_samples();
 
-    let timings = executor.run_profiled(&mut world);
-
-    let samples = acacia_profiler::scope::take_thread_samples();
-    acacia_profiler::scope::reset_thread_state();
-    acacia_profiler::scope::set_enabled(prev);
-
-    assert!(timings.iter().all(|timing| timing.thread != 0));
-    assert_eq!(
-        samples.spans.iter().filter(|span| span.name == "worker-span").count(),
-        2
-    );
-    assert!(samples.counters.contains(&acacia_profiler::CounterRecord {
-        name: "worker-counter".to_string(),
-        value: 6,
-    }));
-    assert!(samples.gauges.contains(&acacia_profiler::GaugeRecord {
-        name: "worker-gauge".to_string(),
-        value: 9.0,
-    }));
+        assert!(timings.iter().all(|timing| timing.thread != 0));
+        assert_eq!(
+            samples.spans.iter().filter(|span| span.name == "worker-span").count(),
+            2
+        );
+        assert!(samples.counters.contains(&acacia_profiler::CounterRecord {
+            name: "worker-counter".to_string(),
+            value: 6,
+        }));
+        assert!(samples.gauges.contains(&acacia_profiler::GaugeRecord {
+            name: "worker-gauge".to_string(),
+            value: 9.0,
+        }));
+    });
 }
 
 #[cfg(feature = "std")]

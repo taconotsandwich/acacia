@@ -72,11 +72,11 @@ swaps event buffers, runs `EarlyUpdate`, ticks delayed destroys, then
 and `LateUpdate`; when it renders, `PreRender`, `Render` and
 `PostRender`. A frame that skips rendering ends with
 `end_unrendered_frame`. Within a phase, conflicting accesses become edges
-in registration order and whole-world systems are barriers. Commands
-flush before each whole-world system and at the end of the phase. With
-`parallel`, outside `wasm32`, ready systems run on `rayon` workers;
-otherwise, or when the graph is serial, they run in order on the calling
-thread.
+in registration order and whole-world barriers split declared systems
+into segments. With `parallel`, outside `wasm32`, non-serial phases run
+each segment on `ReadyExecutor` (`src/schedule/executor/parallel.rs`),
+draining timings and samples in node order and flushing commands before
+each barrier; otherwise systems run in order on the calling thread.
 
 ## Invariants and decisions
 
