@@ -20,6 +20,6 @@ acacia-net = { path = "../../../../../../../acacia-net", default-features = fals
 acacia-http-server = { path = "../../../../../../../acacia-http-server" }
 base64 = "=0.23.1"
 serde_json = "=1.0.157"
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 uuid = { version = "=1.29.0", features = ["v4"] }
 ureq = { version = "=3.5.1", default-features = false }

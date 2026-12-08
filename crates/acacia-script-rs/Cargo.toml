@@ -117,7 +117,7 @@ acacia-script-fields = { path = "../acacia-script-fields" }
 toml = { workspace = true, features = ["parse", "display"] }
 # The tree interop tests mirror the managed fixture types, math leaves and serde types.
 glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
-serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 # The persistence interop tests give each case a store of its own.
 tempfile = { workspace = true }
 

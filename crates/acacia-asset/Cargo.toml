@@ -28,7 +28,7 @@ acacia-file-lock = { path = "../acacia-file-lock", optional = true }
 acacia-paths = { path = "../acacia-paths", optional = true }
 libc = { version = "=0.2.191", optional = true }
 sha2 = { workspace = true, optional = true }
-serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 serde_json = { workspace = true, optional = true }
 serde_with = { workspace = true, optional = true }
 thiserror = { version = "=2.0.21", default-features = false }

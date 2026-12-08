@@ -15,4 +15,4 @@ acacia-tests = ["dep:acacia-test", "dep:serde"]
 acacia-ecs = { path = "../../../../../acacia-ecs" }
 acacia-script-rs = { path = "../../../../../acacia-script-rs" }
 acacia-test = { path = "../../../../../acacia-test", optional = true, features = ["native"] }
-serde = { version = "=1.0.229", features = ["derive"], optional = true }
+serde = { version = "=1.0.230", features = ["derive"], optional = true }
