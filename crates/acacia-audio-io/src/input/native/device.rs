@@ -221,3 +221,7 @@ impl From<AudioError> for OpenError {
         Self::Preparation(error)
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/input/native_device.rs"]
+mod tests;

@@ -103,6 +103,10 @@ impl Rules {
     }
 }
 
+#[cfg(test)]
+#[path = "../../tests/input/permission_android.rs"]
+mod tests;
+
 #[cfg(all(not(test), target_os = "android"))]
 pub use crate::android::set_android_activity;
 #[cfg(all(not(test), target_os = "android"))]

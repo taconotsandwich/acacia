@@ -342,3 +342,38 @@ fn selecting_a_device_channel_preserves_samples_timestamps_and_callback_bounds()
         assert!(samples > 0);
     }
 }
+
+#[test]
+fn matching_multichannel_passthrough_advances_output_timestamps_by_frame_count() {
+    let format = AudioPcmFormat {
+        sample_rate: 48_000,
+        channels: 2,
+    };
+    let mut adapter = CaptureAdapter::new(format, format, None, None).unwrap();
+    let samples = [0.25; 96];
+    let mut first_time = None;
+    adapter.push(
+        &samples,
+        CaptureTimestamp {
+            host_time_nanos: 1_000_000_000,
+            callback_delay_nanos: 0,
+            source: AudioTimestampSource::Host,
+        },
+        |_, time| first_time = Some(time),
+    );
+    assert_eq!(first_time.unwrap().host_time_nanos, 1_000_000_000);
+
+    let mut second_time = None;
+    adapter.push(
+        &samples,
+        CaptureTimestamp {
+            host_time_nanos: 1_002_000_000,
+            callback_delay_nanos: 0,
+            source: AudioTimestampSource::Host,
+        },
+        |_, time| second_time = Some(time),
+    );
+    let second = second_time.unwrap();
+    assert_eq!(second.host_time_nanos, 1_002_000_000);
+    assert_eq!(second.source, AudioTimestampSource::Host);
+}
