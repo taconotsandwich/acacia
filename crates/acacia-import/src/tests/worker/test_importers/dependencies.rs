@@ -10,7 +10,7 @@ fn analyze_chain_file(
     mut asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
 ) -> Result<Vec<AssetId>, String> {
     let source_key = AssetKey::project(format!("assets/{file_name}")).unwrap();
-    let asset_id = *asset_ids_by_key.entry(source_key.clone()).or_insert_with(AssetId::new);
+    let asset_id = *asset_ids_by_key.entry(source_key.clone()).or_default();
     let request = ImportAnalyzeRequest::new(
         asset_id,
         source_key,

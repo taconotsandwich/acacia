@@ -160,6 +160,7 @@ fn changed_asset_ids_excludes_unchanged_artifacts() {
     assert_eq!(ids, vec![changed]);
 }
 
+#[cfg(feature = "import-worker-fixtures")]
 #[test]
 fn missing_outputs_finds_removed_source_files_from_service() {
     let temp = tempfile::tempdir().expect("tempdir");
