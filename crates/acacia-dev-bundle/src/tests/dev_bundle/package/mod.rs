@@ -23,6 +23,21 @@ fn is_macho_reports_false_for_short_and_text_files() {
     assert!(!is_macho(&text).unwrap());
 }
 
+#[test]
+fn collect_macho_files_finds_nested_images_and_skips_other_regular_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let nested = temp.path().join("Contents").join("MacOS");
+    std::fs::create_dir_all(&nested).unwrap();
+    let image = nested.join("acacia");
+    std::fs::write(&image, [0xCF, 0xFA, 0xED, 0xFE, 0x07, 0x00, 0x00, 0x01]).unwrap();
+    std::fs::write(temp.path().join("Contents").join("Info.plist"), b"<plist/>").unwrap();
+    std::fs::write(nested.join("Engine.dll"), [b'M', b'Z', 0x90, 0x00]).unwrap();
+
+    let mut found = Vec::new();
+    collect_macho_files(temp.path(), &mut found).unwrap();
+    assert_eq!(found, vec![image]);
+}
+
 /// Compile a real, minimal Mach-O so codesign has genuine images to sign:
 /// it rejects fabricated byte blobs.
 #[cfg(target_os = "macos")]
