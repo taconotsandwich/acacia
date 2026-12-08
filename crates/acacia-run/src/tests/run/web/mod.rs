@@ -369,3 +369,51 @@ fn relay_push_worker_retains_live_workers_and_detects_slow_ws_handshake() {
     let ws_peer = detect_client_peer(ws_stream, &stop, future);
     assert!(matches!(ws_peer, Some(ClientPeer::WebSocket(_))));
 }
+
+#[test]
+fn a_prefix_that_arrives_in_parts_is_read_whole_before_its_peer_is_chosen() {
+    use std::sync::atomic::AtomicBool;
+
+    use crate::run::web_relay::{DetectedPrefix, detect_client_prefix};
+
+    let mut peeks = 0;
+    let detected = detect_client_prefix(
+        &AtomicBool::new(false),
+        Instant::now() + Duration::from_secs(60),
+        |buf| {
+            peeks += 1;
+            let arrived: &[u8] = if peeks == 1 { b"GE" } else { b"GET " };
+            buf[..arrived.len()].copy_from_slice(arrived);
+            Ok(arrived.len())
+        },
+    );
+    assert_eq!(detected, Some(DetectedPrefix::WebSocket));
+    assert_eq!(peeks, 2);
+}
+
+#[test]
+fn the_relay_waits_out_the_handshake_before_it_takes_a_short_prefix_for_tcp() {
+    use crate::run::web_relay::HANDSHAKE_TIMEOUT;
+
+    let relay = WebInspectRelay::bind(RunInspectConfig {
+        listen_addr: "127.0.0.1:0".parse().unwrap(),
+        token: acacia_inspection::InspectToken::generate(),
+    })
+    .unwrap();
+    let started = Instant::now();
+    let mut client = TcpStream::connect(relay.local_addr()).unwrap();
+    client.write_all(b"GE").unwrap();
+    client.shutdown(std::net::Shutdown::Write).unwrap();
+
+    // Taken for TCP, the two bytes are a cut frame, so the relay drops the
+    // connection at the client's end of stream.
+    let mut rest = Vec::new();
+    client.read_to_end(&mut rest).unwrap();
+    let waited = started.elapsed();
+    relay.shutdown();
+    assert!(rest.is_empty());
+    assert!(
+        waited >= HANDSHAKE_TIMEOUT,
+        "the relay chose a peer after {waited:?}, before its {HANDSHAKE_TIMEOUT:?} handshake ended"
+    );
+}

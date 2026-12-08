@@ -20,7 +20,7 @@ use crate::run::RunInspectConfig;
 
 const POLL_TICK: Duration = Duration::from_millis(15);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
-const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
+pub(super) const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_PENDING_FRAMES: usize = 256;
 
 /// `TcpStream` wrapped with already-read HTTP upgrade bytes so `tungstenite::accept`

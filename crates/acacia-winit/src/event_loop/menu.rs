@@ -4,11 +4,6 @@ use acacia_window::WindowMenus;
 mod context;
 
 impl AcaciaApp {
-    pub(super) fn route_menu_shortcuts(&mut self) {
-        #[cfg(not(target_os = "macos"))]
-        route_menu_shortcuts_in_world(&mut self.app.world);
-    }
-
     pub(super) fn sync_native_menu(&mut self) {
         #[cfg(target_os = "macos")]
         {
@@ -61,7 +56,7 @@ pub(super) fn route_menu_shortcuts_in_world(world: &mut World) {
         };
         inputs
             .iter()
-            .filter(|(_, input)| input.focused() && !input.key_presses().is_empty())
+            .filter(|(_, input)| input.focused())
             .map(|(id, input)| (input.clone(), super::window_text_input_enabled_in_world(world, id)))
             .collect()
     };
