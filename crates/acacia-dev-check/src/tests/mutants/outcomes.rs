@@ -88,6 +88,20 @@ fn a_run_of_only_ledgered_mutants_counts_none_and_is_not_inert() {
 }
 
 #[test]
+fn a_run_is_all_unviable_only_when_it_found_mutants_and_tested_none() {
+    let unviable = |caught, missed, timeout, unviable| MutationOutcomes {
+        unviable,
+        ..counts(caught, missed, timeout)
+    };
+    assert!(all_unviable(&unviable(0, 0, 0, 1)));
+    assert!(all_unviable(&unviable(0, 0, 0, 3)));
+    assert!(!all_unviable(&unviable(0, 0, 0, 0)));
+    assert!(!all_unviable(&unviable(1, 0, 0, 2)));
+    assert!(!all_unviable(&unviable(0, 1, 0, 2)));
+    assert!(!all_unviable(&unviable(0, 0, 1, 2)));
+}
+
+#[test]
 fn survivors_are_the_missed_mutants_but_the_ledgered_and_uncompiled_ones() {
     let mut outcomes = MutationOutcomes {
         outcomes: vec![
