@@ -345,7 +345,7 @@ fn rejected_initial_input_keeps_its_kind_and_allows_async_cleanup() {
     );
 }
 
-#[cfg(all(feature = "native", feature = "application"))]
+#[cfg(feature = "player")]
 #[test]
 fn canceling_a_running_rust_session_cancels_native_driver() {
     if std::env::var_os("ACACIA_TEST_SESSION_RUST_CANCEL").is_some() {
