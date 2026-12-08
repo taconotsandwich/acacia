@@ -847,3 +847,116 @@ fn retained_pkg_config_forwards_target_wrapper_without_adding_wrapper_dir_to_chi
     let close = resources.close_all();
     assert_eq!(close.failures.len(), 1);
 }
+
+fn run_subprocess_test(
+    test_name: &str,
+    marker_env: &str,
+    env_vars: &[(&str, &OsStr)],
+    current_dir: Option<&std::path::Path>,
+) {
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command.args(["--exact", test_name, "--nocapture"]).env(marker_env, "1");
+    if let Some(dir) = current_dir {
+        command.current_dir(dir);
+    }
+    for (key, value) in env_vars {
+        command.env(key, value);
+    }
+    let output = command.output().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "subprocess `{test_name}` failed: status={}, stdout={stdout}, stderr={stderr}",
+        output.status
+    );
+}
+
+#[test]
+fn retained_build_environment_capture_reads_process_native_variables() {
+    const SUBPROCESS_ENV: &str = "ACACIA_TEST_RETAINED_BUILD_ENV_CAPTURE";
+    const TEST_NAME: &str =
+        "scenario::adapters::cargo_process::tests::retained_build_environment_capture_reads_process_native_variables";
+    if std::env::var_os(SUBPROCESS_ENV).is_some() {
+        let captured = RetainedBuildEnvironment::capture();
+        let mut command = std::process::Command::new("placeholder");
+        captured.configure(&mut command);
+        assert_eq!(
+            command_env(&command, "LD_LIBRARY_PATH"),
+            Some(OsStr::new("/retained/lib"))
+        );
+        assert_eq!(
+            command_env(&command, "C_INCLUDE_PATH"),
+            Some(OsStr::new("/retained/include"))
+        );
+        assert_eq!(
+            command_env(&command, "LIBCLANG_PATH"),
+            Some(OsStr::new("/retained/libclang"))
+        );
+        assert_eq!(
+            command_env(&command, "BINDGEN_EXTRA_CLANG_ARGS"),
+            Some(OsStr::new("'-resource-dir=/retained/clang'"))
+        );
+        return;
+    }
+
+    run_subprocess_test(
+        TEST_NAME,
+        SUBPROCESS_ENV,
+        &[
+            ("LD_LIBRARY_PATH", OsStr::new("/retained/lib")),
+            ("C_INCLUDE_PATH", OsStr::new("/retained/include")),
+            ("LIBCLANG_PATH", OsStr::new("/retained/libclang")),
+            (
+                "BINDGEN_EXTRA_CLANG_ARGS",
+                OsStr::new("'-resource-dir=/retained/clang'"),
+            ),
+        ],
+        None,
+    );
+}
+
+#[test]
+fn retained_pkg_config_resolves_bare_and_relative_paths() {
+    const SUBPROCESS_ENV: &str = "ACACIA_TEST_RETAINED_PKG_CONFIG_RELATIVE";
+    const TEST_NAME: &str =
+        "scenario::adapters::cargo_process::tests::retained_pkg_config_resolves_bare_and_relative_paths";
+    let exe_name = format!("pkg-config{}", std::env::consts::EXE_SUFFIX);
+    if std::env::var_os(SUBPROCESS_ENV).is_some() {
+        let pkg_config = RetainedPkgConfig::capture().unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        let expected = cwd.join("pkg-tools").join(&exe_name).canonicalize().unwrap();
+        assert_eq!(pkg_config.command_path(), expected.as_path());
+        return;
+    }
+
+    let fixture = TestRoot::new();
+    let pkg_tools = fixture.pkg_config.parent().unwrap();
+    let path_value = std::env::join_paths([pkg_tools]).unwrap();
+    let bare_lookup = |name: &str| match name {
+        "PATH" => Some(path_value.clone()),
+        "PKG_CONFIG" => Some(OsString::from(&exe_name)),
+        _ => None,
+    };
+    let bare_resolved = RetainedPkgConfig::capture_from(&bare_lookup).unwrap();
+    assert_eq!(bare_resolved.command_path(), fixture.pkg_config.as_path());
+
+    let target = env!("ACACIA_ACCEPTANCE_HOST_TARGET");
+    let pkg_config_hyphen_var = format!("PKG_CONFIG_{target}");
+    let pkg_config_underscore_var = format!("PKG_CONFIG_{}", target.replace('-', "_"));
+    let empty_bin = fixture.root.join("empty-bin");
+    fs::create_dir_all(&empty_bin).unwrap();
+    let relative_configured = format!("pkg-tools/{exe_name}");
+    run_subprocess_test(
+        TEST_NAME,
+        SUBPROCESS_ENV,
+        &[
+            ("PATH", empty_bin.as_os_str()),
+            ("PKG_CONFIG", OsStr::new(&relative_configured)),
+            (pkg_config_hyphen_var.as_str(), OsStr::new("")),
+            (pkg_config_underscore_var.as_str(), OsStr::new("")),
+            ("HOST_PKG_CONFIG", OsStr::new("")),
+        ],
+        Some(&fixture.root),
+    );
+}

@@ -14,8 +14,10 @@ pub(crate) struct ExecutableLocations {
 
 impl ExecutableLocations {
     /// Reads each role's configured path. Lib tests run from a checkout, so
-    /// there a role the environment leaves unset is the fixture its
-    /// `acacia-dev-fixtures` step publishes in that checkout.
+    /// there a role the environment leaves unset resolves to the fixture its
+    /// `acacia-dev-fixtures` step publishes in that checkout, with an existing
+    /// fixture directory resolved to its canonical path and a missing one left
+    /// as the joined path for capture to reject.
     pub(crate) fn read(get: impl Fn(&str) -> Option<OsString>) -> Self {
         let paths = ExecutableRole::ALL
             .into_iter()
@@ -68,12 +70,19 @@ pub(crate) const fn repository_fixture_directory(role: ExecutableRole) -> Option
 
 #[cfg(test)]
 fn repository_fixture(role: ExecutableRole) -> Option<PathBuf> {
-    let directory = repository_fixture_directory(role)?;
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
         .ok()?;
-    Some(root.join(directory).join(role.file_name()))
+    repository_fixture_in(&root, role)
+}
+
+#[cfg(test)]
+pub(crate) fn repository_fixture_in(root: &Path, role: ExecutableRole) -> Option<PathBuf> {
+    let directory = repository_fixture_directory(role)?;
+    let joined = root.join(directory);
+    let resolved = joined.canonicalize().unwrap_or(joined);
+    Some(resolved.join(role.file_name()))
 }
 
 /// The acceptance-test worker a lib test hosts: the configured one, else the
