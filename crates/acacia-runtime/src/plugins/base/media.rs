@@ -2,6 +2,11 @@ use acacia_app::App;
 
 use crate::RuntimeConfig;
 
+#[cfg(any(
+    all(feature = "acacia-audio", not(feature = "server")),
+    feature = "internal-particles",
+    all(feature = "acacia-video", not(feature = "server"))
+))]
 pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
@@ -9,6 +14,7 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-audio") {
         app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
+    #[cfg(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
     add_haptic_system(app, config);
     // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
     // by `AssetLoaderPlugin`) and registers the particle system component
@@ -33,6 +39,13 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
+#[cfg(not(any(
+    all(feature = "acacia-audio", not(feature = "server")),
+    feature = "internal-particles",
+    all(feature = "acacia-video", not(feature = "server"))
+)))]
+pub(super) fn add_media_plugins(_app: &mut App, _config: &RuntimeConfig) {}
+
 #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
 pub(crate) fn start_audio_output(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-audio") {
@@ -51,9 +64,6 @@ fn add_haptic_system(app: &mut App, config: &RuntimeConfig) {
         app.add_system(acacia_ecs::Phase::LateUpdate, drive_haptic_buses);
     }
 }
-
-#[cfg(not(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server"))))]
-fn add_haptic_system(_app: &mut App, _config: &RuntimeConfig) {}
 
 /// Runs once a frame however many fixed steps the frame took, and reads the newest
 /// level the mix published, so the motion does not depend on how the mix is blocked.
