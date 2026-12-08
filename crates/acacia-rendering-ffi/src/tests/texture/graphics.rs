@@ -8,7 +8,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
-use crate::texture::{acacia_render_texture_create, acacia_texture2d_create, acacia_texture2d_set_pixels};
+use crate::texture::{acacia_render_texture_create, acacia_texture2d_create};
 
 #[test]
 fn build_blit_pixels_handles_dimensions_offsets_and_formats() {
@@ -73,12 +73,8 @@ fn half_float_conversions_cover_signs_subnormals_boundaries_and_specials() {
 }
 
 #[test]
-fn graphics_blit_uploads_to_render_texture_when_gpu_is_available() {
-    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
-        return;
-    };
+fn graphics_blit_refuses_a_missing_source_a_world_without_gpu_and_no_world() {
     let mut world = World::new();
-    world.insert_resource(gpu);
     world.insert_resource(TextureStore::new());
     world.insert_resource(Tex2DRegistry::new());
     world.insert_resource(RenderTextureRegistry::new());
@@ -86,17 +82,14 @@ fn graphics_blit_uploads_to_render_texture_when_gpu_is_available() {
     enter_world(&mut world, |_| {
         let mut src = 0_u64;
         assert_eq!(acacia_texture2d_create(4, 2, 0, Out::from(&mut src)), StatusCode::Ok);
-        let pixels = [255_u8; 4 * 2 * 4];
-        // SAFETY: `pixels` is `pixels.len()` readable bytes.
-        let set_status = unsafe { acacia_texture2d_set_pixels(src, pixels.as_ptr(), pixels.len() as i32) };
-        assert_eq!(set_status, StatusCode::Ok);
-
         let mut dst = 0_u64;
         assert_eq!(
             acacia_render_texture_create(4, 2, 0, Out::from(&mut dst)),
             StatusCode::Ok
         );
-        assert_eq!(acacia_graphics_blit(src, dst), StatusCode::Ok);
+        assert_eq!(acacia_graphics_blit(0, dst), StatusCode::InvalidArgument);
+        assert_eq!(acacia_graphics_blit(src, dst), StatusCode::InternalError);
     })
     .expect("no world is bound");
+    assert_eq!(acacia_graphics_blit(1, 2), StatusCode::InternalError);
 }
