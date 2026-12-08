@@ -484,6 +484,7 @@ impl crate::window_input::FrameSteps for RedrawSteps<'_> {
         self.host
             .process_window_commands(self.event_loop, self.queued_between_frames);
         self.host.sync_native_menu();
+        #[cfg(target_os = "macos")]
         self.host.sync_native_contexts();
         self.host.apply_cursor_state(self.event_loop);
     }

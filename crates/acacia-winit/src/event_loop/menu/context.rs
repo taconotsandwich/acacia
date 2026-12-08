@@ -1,28 +1,26 @@
 use super::*;
 
 impl AcaciaApp {
+    #[cfg(target_os = "macos")]
     pub(in super::super) fn sync_native_contexts(&mut self) {
-        #[cfg(target_os = "macos")]
-        {
-            let requests = self
-                .app
-                .world
-                .get_resource_mut::<WindowMenus>()
-                .map(|menus| menus.take_context_requests())
-                .unwrap_or_default();
-            for request in requests {
-                let result = self.show_native_context(&request);
-                if let Err(error) = result
-                    && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
-                {
-                    menus.finish_context(request.window, request.id, Err(error));
-                }
-                // MenuEvent is queued synchronously by AppKit's selection
-                // callback. Queue dismissal after it so the selection wins.
-                let _ = self
-                    .event_proxy
-                    .send_event(AcaciaEvent::ContextMenuClosed(request.window, request.id));
+        let requests = self
+            .app
+            .world
+            .get_resource_mut::<WindowMenus>()
+            .map(|menus| menus.take_context_requests())
+            .unwrap_or_default();
+        for request in requests {
+            let result = self.show_native_context(&request);
+            if let Err(error) = result
+                && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
+            {
+                menus.finish_context(request.window, request.id, Err(error));
             }
+            // MenuEvent is queued synchronously by AppKit's selection
+            // callback. Queue dismissal after it so the selection wins.
+            let _ = self
+                .event_proxy
+                .send_event(AcaciaEvent::ContextMenuClosed(request.window, request.id));
         }
     }
 
