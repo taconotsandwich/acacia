@@ -282,3 +282,7 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
         Ok(quote!(#item #data #(#callbacks)*))
     })
 }
+
+#[cfg(test)]
+#[path = "tests/editor_runtime.rs"]
+mod tests;

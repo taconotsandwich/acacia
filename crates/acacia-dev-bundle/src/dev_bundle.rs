@@ -317,7 +317,7 @@ fn build_bundle_with_options(
             &plan.artifacts,
             &engine_identity,
         )?;
-        if target == TargetPlatform::MacOS {
+        if signs_headless_tools(target) {
             // Same stable-identity signing for the headless macOS CLI bundle so
             // its TCC grants survive rebuilds.
             sign_dev_binaries(
@@ -368,6 +368,10 @@ fn macos_app_dir(root: &std::path::Path) -> PathBuf {
 
 fn target_bundle_dir(root: &std::path::Path, target: TargetPlatform) -> PathBuf {
     root.join("target/dev-bundle").join(format!("acacia-{}", target.id()))
+}
+
+fn signs_headless_tools(target: TargetPlatform) -> bool {
+    target == TargetPlatform::MacOS
 }
 
 fn remove_alternate_macos_stage(

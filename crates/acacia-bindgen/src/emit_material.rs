@@ -352,3 +352,7 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
         ("Engine/Rendering/PbrMaterial.g.cs".to_owned(), properties),
     ]
 }
+
+#[cfg(test)]
+#[path = "tests/emit_material/mod.rs"]
+mod tests;

@@ -145,3 +145,42 @@ fn local_workers_reject_remote_evidence_without_advancing_the_case() {
     assert_eq!(worker.calls, 0);
     assert_eq!(worker.shutdowns, 1);
 }
+
+#[test]
+fn serve_stdio_handles_piped_requests_in_subprocess() {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+    if std::env::var_os("ACACIA_TEST_WORKER_STDIO").is_some() {
+        let mut worker = Worker::default();
+        serve_stdio(&mut worker).unwrap();
+        assert_eq!(worker.shutdowns, 1);
+        std::process::exit(0);
+    }
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .env("ACACIA_TEST_WORKER_STDIO", "1")
+        .args([
+            "--exact",
+            "worker::tests::serve_stdio_handles_piped_requests_in_subprocess",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let envelope = WorkerRequestEnvelope {
+        id: 42,
+        request: WorkerRequest::Shutdown,
+    };
+    serde_json::to_writer(&mut stdin, &envelope).unwrap();
+    stdin.write_all(b"\n").unwrap();
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let reply = stdout
+        .lines()
+        .filter_map(|line| serde_json::from_str::<WorkerResponseEnvelope>(line).ok())
+        .find(|env| env.id == Some(42))
+        .expect("missing Shutdown response on stdout");
+    assert!(matches!(reply.response, WorkerResponse::Stopped(Ok(()))));
+}

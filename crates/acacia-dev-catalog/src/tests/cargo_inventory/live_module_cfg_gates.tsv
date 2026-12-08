@@ -103,6 +103,7 @@ acacia-audio-ffi	integration	convolution	+convolution
 acacia-audio-ffi	integration	source_graph_replacement	+test-support
 acacia-audio-session-editor	integration	play	+runtime
 acacia-audio-session-editor	integration	tween_preview	+tweening
+acacia-bindgen	integration	cli	+ui
 acacia-boot	integration	host_callbacks	+bare
 acacia-cli	integration	editor_sessions	+editor
 acacia-cli	integration	project_test_process	+test

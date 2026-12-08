@@ -131,3 +131,26 @@ fn ordered_chunks_roundtrip_across_the_transfer_boundary() {
     }
     assert_eq!(actual, bytes);
 }
+
+#[test]
+fn transfer_allows_exact_budget_and_rejects_one_byte_over() {
+    let mut remote = RemoteEvidence::new().unwrap();
+    remote.uploaded = EVIDENCE_MAX_TRANSFER_BYTES - 1;
+    let path = "/project/tests/baselines/case/boundary.bin";
+    assert!(matches!(
+        remote.request(EvidenceRequest::Write {
+            path: path.into(),
+            offset: 0,
+            bytes: vec![7],
+        }),
+        Ok(EvidenceResponse::Written)
+    ));
+    let error = remote
+        .request(EvidenceRequest::Write {
+            path: path.into(),
+            offset: 1,
+            bytes: vec![8],
+        })
+        .unwrap_err();
+    assert!(error.message.contains("transfer budget"), "{error}");
+}

@@ -31,3 +31,28 @@ fn symlinked_prefix_resolves_to_its_canonical_location() {
 
     assert_eq!(layout.prefix, fs::canonicalize(real).unwrap());
 }
+
+#[test]
+fn named_bundle_lock_reports_inspect_error_when_lock_parent_is_a_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
+    let not_a_dir = temp.path().join("file-parent");
+    fs::write(&not_a_dir, b"file").unwrap();
+    layout.lock_path = not_a_dir.join(BUNDLE_LOCK_FILE);
+
+    let error = NamedBundleLock::acquire(&layout).unwrap_err();
+    assert!(error.contains("inspect lock"), "{error}");
+}
+
+#[test]
+fn named_bundle_lock_rejects_directory_at_lock_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
+    fs::create_dir_all(&layout.lock_path).unwrap();
+
+    let error = NamedBundleLock::acquire(&layout).unwrap_err();
+    assert!(
+        error.contains("development bundle lock is not a regular file"),
+        "{error}"
+    );
+}

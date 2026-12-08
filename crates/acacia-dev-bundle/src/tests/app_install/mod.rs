@@ -358,3 +358,19 @@ fn install_and_uninstall_leave_command_paths_they_do_not_own() {
     assert!(transaction::uninstall(&layout).unwrap());
     assert_eq!(fs::read_link(&command).unwrap(), slot);
 }
+
+#[test]
+fn metadata_symlinks_fail_regular_file_check() {
+    let root = tempfile::tempdir().unwrap();
+    let layout = layout(root.path(), TargetPlatform::Ubuntu);
+    fs::create_dir_all(layout.receipt.parent().unwrap()).unwrap();
+    let target = root.path().join("foreign-receipt");
+    fs::write(&target, b"{}").unwrap();
+    symlink(&target, &layout.receipt).unwrap();
+
+    let error = match layout.installed() {
+        Ok(_) => panic!("expected symlinked receipt to fail"),
+        Err(error) => error,
+    };
+    assert!(error.contains("application metadata is not a regular file"), "{error}");
+}

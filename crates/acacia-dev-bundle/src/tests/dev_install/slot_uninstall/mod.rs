@@ -66,3 +66,44 @@ fn mismatched_owner_blocks_removal() {
     assert!(slot.payload_dir.exists());
     assert!(slot.receipt_path.exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn rollback_restores_payload_and_returns_original_error() {
+    let temp = tempfile::tempdir().unwrap();
+    let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
+    let slot = layout.slot(&BundleId::parse("dev").unwrap());
+    let source = stage(temp.path(), b"cli");
+    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
+    activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap();
+    let receipt = read_receipt(&slot).unwrap();
+    let transition = preflight_deactivation(&layout, (&slot, &receipt)).unwrap();
+    let token = transaction_token();
+    let trash = sibling_transaction_path(&slot.payload_dir, "remove", &token).unwrap();
+    fs::rename(&slot.payload_dir, &trash).unwrap();
+    let states = apply_deactivation((&slot, &receipt), &transition, &token).unwrap();
+    fs::remove_file(&layout.active_path).unwrap();
+
+    let error = rollback(
+        String::from("simulated failure"),
+        UninstallRollback {
+            trash: &trash,
+            slot: &slot,
+            receipt: &receipt,
+            layout: &layout,
+            transaction_states: Some(&states),
+            transition: Some(&transition),
+            restore_active: Some(&slot.id),
+            token: &token,
+        },
+    )
+    .unwrap_err();
+
+    assert_eq!(error, "simulated failure");
+    assert!(slot.payload_dir.exists());
+    assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
+    assert_eq!(
+        fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
+        slot.payload_dir.join("bin/acacia")
+    );
+}

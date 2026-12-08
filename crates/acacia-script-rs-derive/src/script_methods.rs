@@ -136,3 +136,7 @@ fn is_script_ctx(ty: &Type) -> bool {
         if path.qself.is_none()
             && path.path.segments.last().is_some_and(|segment| segment.ident == "ScriptCtx"))
 }
+
+#[cfg(test)]
+#[path = "tests/script_methods.rs"]
+mod tests;

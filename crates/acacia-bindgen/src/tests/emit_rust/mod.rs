@@ -666,3 +666,20 @@ fn ffi_retention_respects_targets_retain_wasm_and_entry_point() {
     assert!(!retain.contains("not(target_arch = \"wasm32\"))]\n        fn acacia_script_fixed_arena_page_address"));
     assert!(!retain.contains("acacia_web_fixed_arena_read"));
 }
+
+#[test]
+fn inferred_ffi_package_matches_each_disjunction_prefix() {
+    assert_eq!(
+        inferred_ffi_package("acacia_animator3d_play"),
+        Some("acacia-animation3d")
+    );
+    assert_eq!(
+        inferred_ffi_package("acacia_animation_blend"),
+        Some("acacia-animation3d")
+    );
+    assert_eq!(inferred_ffi_package("acacia_render2d_draw"), Some("acacia-rendering2d"));
+    assert_eq!(
+        inferred_ffi_package("acacia_texture_atlas_create"),
+        Some("acacia-rendering2d")
+    );
+}

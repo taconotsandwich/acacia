@@ -193,3 +193,71 @@ capabilities=["absent-host"]
             .contains("limit breached")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn dotnet_example_build_does_not_compile_callgrind_shim() {
+    use std::os::unix::fs::PermissionsExt;
+    let workspace = tempfile::tempdir().unwrap();
+    let storage = tempfile::tempdir().unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    fs::create_dir_all(root.join("crates")).unwrap();
+    fs::write(root.join("Cargo.toml"), "[workspace]\nmembers=[]\n").unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "--quiet"])
+            .arg(root)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .status()
+            .unwrap()
+            .success()
+    );
+    fs::write(root.join("Managed.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"/>\n").unwrap();
+    fs::write(root.join("Program.cs"), "[\"managed.case\"] = () => {};\n").unwrap();
+    let registry = r#"schema_version=1
+sets=["managed-set"]
+[[targets]]
+id="managed"
+sets=["managed-set"]
+runner="dotnet-example"
+project="Managed.csproj"
+cases=["managed.case"]
+metric="nanoseconds"
+"#;
+    let registry = crate::test_support::registry_text(registry).unwrap();
+    fs::write(root.join("benchmarks.toml"), registry).unwrap();
+    let dotnet = bin.path().join("dotnet");
+    fs::write(
+        &dotnet,
+        concat!(
+            "#!/bin/sh\n",
+            "if [ \"$1\" = \"--version\" ]; then echo 8.0.0; exit 0; fi\n",
+            "out=\nprev=\n",
+            "for arg in \"$@\"; do\n",
+            "  if [ \"$prev\" = \"--output\" ]; then out=$arg; fi\n",
+            "  prev=$arg\n",
+            "done\n",
+            "mkdir -p \"$out\"\n",
+            ": > \"$out/Managed\"\n",
+            "chmod +x \"$out/Managed\"\n",
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&dotnet, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut paths = vec![bin.path().to_path_buf()];
+    if let Some(existing) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&existing));
+    }
+    let path = std::env::join_paths(paths).unwrap();
+    let output = super::command_help::benchmark_command()
+        .current_dir(root)
+        .env("ACACIA_BENCH_HOME", storage.path())
+        .env("PATH", path)
+        .args(["build", "managed-set"])
+        .output()
+        .unwrap();
+    expected(&output, 0);
+}

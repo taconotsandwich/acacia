@@ -432,5 +432,47 @@ fn paired_reference_keeps_its_saved_bounds_when_candidate_bounds_change() {
     assert_eq!(reference.minimum_limit, Some(1.0));
 }
 
+#[test]
+fn changing_case_between_repeats_with_same_metric_fails_the_run() {
+    let (root, mut target) = setup();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home = crate::test_support::namespace(storage_directory.path());
+    let state = storage_directory.path().join("repeat-marker");
+    fs::write(
+        root.path().join("workload.py"),
+        format!(
+            concat!(
+                "import json, os\n",
+                "flag = {:?}\n",
+                "first = not os.path.exists(flag)\n",
+                "if first:\n",
+                "    open(flag, 'w').close()\n",
+                "extra = 'external.work.a' if first else 'external.work.b'\n",
+                "with open(os.environ['ACACIA_BENCH_OUTPUT'], 'a') as f:\n",
+                "    f.write(json.dumps({{'case': 'external.work', 'metric': 'count', 'value': 1}}) + '\\n')\n",
+                "    f.write(json.dumps({{'case': extra, 'metric': 'count', 'value': 1}}) + '\\n')\n",
+            ),
+            state
+        ),
+    )
+    .unwrap();
+    target.build = None;
+    let selection = BenchmarkSelection {
+        targets: vec![target],
+        ..Default::default()
+    };
+    let options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=2".into()]).unwrap();
+    assert!(run_at(root.path(), &selection, &options, &home).is_err());
+    let run: Run = storage::read(&home.join("runs/external-set.json")).unwrap();
+    assert!(
+        run.samples[0]
+            .failed
+            .as_deref()
+            .is_some_and(|reason| reason.contains("measurement identities or counts changed")),
+        "{:?}",
+        run.samples
+    );
+}
+
 #[path = "policy.rs"]
 mod policy;

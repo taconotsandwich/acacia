@@ -19,6 +19,14 @@ fn a_list_inside_a_list_is_found_where_it_sits() {
         nested_list(&ty("Option<Vec<Box<Vec<i32>>>>")),
         Some(String::from("Vec<Box<Vec<i32>>>"))
     );
+    assert_eq!(
+        nested_list(&ty("Vec<(Vec<i32>)>")),
+        Some(String::from("Vec<(Vec<i32>)>"))
+    );
+    assert_eq!(
+        nested_list(&ty("(i32, Vec<Vec<i32>>)")),
+        Some(String::from("Vec<Vec<i32>>"))
+    );
 }
 
 #[test]

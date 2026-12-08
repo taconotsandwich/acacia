@@ -20,3 +20,26 @@ fn mdbook_must_be_the_pinned_version() {
         );
     }
 }
+
+#[test]
+fn main_exits_nonzero_on_stray_arguments() -> std::process::ExitCode {
+    if std::env::var_os("ACACIA_TEST_DOCS_MAIN").is_some() {
+        return crate::main();
+    }
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .env("ACACIA_TEST_DOCS_MAIN", "1")
+        .args([
+            "--exact",
+            "docs::tests::main_exits_nonzero_on_stray_arguments",
+            "--nocapture",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        !output.status.success(),
+        "main succeeded unexpectedly on stray arguments"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("usage: just docs"), "{stderr}");
+    std::process::ExitCode::SUCCESS
+}

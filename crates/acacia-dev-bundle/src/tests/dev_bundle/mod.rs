@@ -686,3 +686,29 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
     assert_eq!(std::fs::read_link(&cli_entry).unwrap(), cli_bin);
     assert_eq!(std::fs::read(&cli_entry).unwrap(), b"CLI");
 }
+
+#[test]
+fn bundle_stage_lock_rejects_non_regular_lock_entries() {
+    let temp = tempfile::tempdir().unwrap();
+    let lock_path = temp.path().join("target/.acacia-dev-bundle.lock");
+    std::fs::create_dir_all(&lock_path).unwrap();
+
+    let error = BundleStageLock::acquire(temp.path()).unwrap_err();
+    assert!(error.contains("bundle staging lock is not a regular file"), "{error}");
+}
+
+#[test]
+fn requires_dotnet_checks_only_managed_artifacts() {
+    assert!(!requires_dotnet(&[]));
+    assert!(!requires_dotnet(&[BundleArtifact::Cli, BundleArtifact::EditorApp]));
+    assert!(requires_dotnet(&[BundleArtifact::ManagedEngine]));
+    assert!(requires_dotnet(&[BundleArtifact::ManagedEditor]));
+}
+
+#[test]
+fn signs_headless_tools_only_for_macos() {
+    assert!(signs_headless_tools(TargetPlatform::MacOS));
+    for target in [TargetPlatform::Fedora, TargetPlatform::SteamOS, TargetPlatform::Ubuntu] {
+        assert!(!signs_headless_tools(target));
+    }
+}

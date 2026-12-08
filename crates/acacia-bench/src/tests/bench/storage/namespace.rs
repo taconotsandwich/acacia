@@ -235,3 +235,13 @@ fn ci_job_leases_preserve_idle_namespaces_and_release_them_despite_reused_roots(
         assert_eq!(fs::read_dir(home.join("objects")).unwrap().count(), 0);
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn git_directory_reports_non_not_found_marker_errors() {
+    let temporary = tempfile::tempdir().unwrap();
+    let marker_parent = temporary.path().join("not-a-directory");
+    fs::write(&marker_parent, "file").unwrap();
+    let error = git_directory(&marker_parent).unwrap_err();
+    assert!(error.contains("inspect worktree Git marker"), "{error}");
+}

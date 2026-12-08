@@ -246,3 +246,7 @@ fn unit_enum(input: &Serializable, members: &[Member]) -> TokenStream {
         #field
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/serializable/mod.rs"]
+mod tests;

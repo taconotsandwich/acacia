@@ -254,4 +254,13 @@ fn component_descriptor_keys_cover_every_canonical_entry_within_width_limit() {
         emitted.lines().all(|line| line.chars().count() <= 120),
         "ComponentDescriptorKeys.g.cs exceeded 120 cols"
     );
+    assert!(emitted.contains("\"MeshCollider3D\" or\n"));
+    assert!(emitted.contains("\"HeightfieldCollider3D\" or \"Collider3D\" =>\n"));
+}
+
+#[test]
+fn out_param_type_maps_primitive_mut_pointers() {
+    assert_eq!(out_param_type("*mut f32", "out_value"), Some("float"));
+    assert_eq!(out_param_type("*mut f32", "value"), None);
+    assert_eq!(out_param_type("*mut u8", "out_buf"), None);
 }

@@ -73,3 +73,46 @@ fn named_lock_excludes_a_concurrent_operation() {
     drop(first);
     assert!(super::layout::NamedBundleLock::acquire(&layout).is_ok());
 }
+
+#[test]
+fn holds_owner_marker_detects_tree_and_app_markers() {
+    let temp = tempfile::tempdir().unwrap();
+    let plain = temp.path().join("plain");
+    fs::create_dir_all(&plain).unwrap();
+    assert!(!super::holds_owner_marker(&plain).unwrap());
+
+    let tree_slot = temp.path().join("custom-tree");
+    fs::create_dir_all(&tree_slot).unwrap();
+    fs::write(tree_slot.join(super::metadata::BUNDLE_OWNER_FILE), b"").unwrap();
+    assert!(super::holds_owner_marker(&tree_slot).unwrap());
+    assert!(
+        super::validate_outside_dev_slots(&tree_slot.join("bin/acacia"))
+            .unwrap_err()
+            .contains("development slot")
+    );
+
+    let app_slot = temp.path().join("custom-app.app");
+    fs::create_dir_all(app_slot.join("Contents/Resources")).unwrap();
+    fs::write(
+        app_slot
+            .join("Contents/Resources")
+            .join(super::metadata::BUNDLE_OWNER_FILE),
+        b"",
+    )
+    .unwrap();
+    assert!(super::holds_owner_marker(&app_slot).unwrap());
+}
+
+#[test]
+fn validate_stable_prefix_rejects_symlink_alias() {
+    let temp = tempfile::tempdir().unwrap();
+    let real = temp.path().join("real");
+    let alias = temp.path().join("alias");
+    fs::create_dir(&real).unwrap();
+    std::os::unix::fs::symlink(&real, &alias).unwrap();
+
+    let real_canonical = fs::canonicalize(&real).unwrap();
+    super::validate_stable_prefix(&real_canonical).unwrap();
+    let error = super::validate_stable_prefix(&alias).unwrap_err();
+    assert!(error.contains("install prefix changed"), "{error}");
+}

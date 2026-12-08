@@ -34,3 +34,26 @@ fn invalid_window_declarations_report_compile_errors() {
     .to_string();
     assert!(output.contains("must not be generic"), "{output}");
 }
+
+#[test]
+fn window_instances_multiple_and_settings_user_scope_expand() {
+    let window = editor_window(
+        quote!(id = "acme.multi", instances = "Multiple"),
+        quote!(
+            struct MultiWindow;
+        ),
+    )
+    .to_string();
+    assert!(!window.contains("compile_error"), "{window}");
+    assert!(window.contains("EditorWindowInstances :: Multiple"), "{window}");
+
+    let settings = super::settings_page(
+        quote!("Project/Acme", scope = "user"),
+        quote!(
+            struct UserSettings;
+        ),
+    )
+    .to_string();
+    assert!(!settings.contains("compile_error"), "{settings}");
+    assert!(settings.contains("scope : \"user\""), "{settings}");
+}

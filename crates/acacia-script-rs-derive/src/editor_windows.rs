@@ -112,3 +112,7 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
         };
     })
 }
+
+#[cfg(test)]
+#[path = "tests/editor_windows.rs"]
+mod tests;
