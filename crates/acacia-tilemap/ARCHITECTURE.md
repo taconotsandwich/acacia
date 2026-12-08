@@ -136,9 +136,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   in `.config/just/verify/tilemap.just` select this crate's tests by module
   path (`isometric_cell_from_local_picks_the_containing_diamond` by full
   name), so a rename breaks its step; `gpu.tilemap-frame-upload`
-  (`shader-authoring`, the `gpu_frame` and `atlas_upload` tests on an
-  adapter, selected by module path),
-  `formal.reachability.tilemap-collision-regeneration`.
+  (`shader-authoring`, the `gpu_frame` and `atlas_upload` modules' tests
+  on an adapter), `formal.reachability.tilemap-collision-regeneration`.
 
 ## Entry points
 
