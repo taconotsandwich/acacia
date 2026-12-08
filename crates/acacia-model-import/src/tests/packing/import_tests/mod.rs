@@ -1,5 +1,5 @@
 use super::*;
-use crate::document::{MaterialExt, MaterialTextures, ModelMaterial};
+use crate::document::{MaterialExt, MaterialSamplers, MaterialTextures, ModelMaterial, TextureSampler};
 
 #[test]
 fn imported_all_lobe_material_has_ten_maps_and_preserves_channels() {
@@ -132,4 +132,45 @@ fn an_imported_index_of_refraction_alone_engages_no_lobe() {
         value.get("ior").and_then(acacia_binary::Value::as_float),
         Some(2.4f32 as f64)
     );
+}
+
+#[test]
+fn specular_color_texture_sampler_and_sheen_color_factor_work_without_companion_maps() {
+    let mut bytes = Cursor::new(Vec::new());
+    RgbaImage::from_pixel(1, 1, Rgba([200, 150, 100, 255]))
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    let custom_sampler = TextureSampler {
+        wrap_u: acacia_core::TextureWrapMode::Clamp,
+        ..Default::default()
+    };
+    let mut doc = ModelDocument {
+        textures: vec![ModelTexture {
+            source: TextureSource::Embedded {
+                bytes: bytes.into_inner(),
+                suggested_name: None,
+            },
+            sampler: None,
+            color_space: TextureColorSpace::Srgb,
+        }],
+        materials: vec![ModelMaterial {
+            ext: MaterialExt {
+                specular_color_texture: Some(0),
+                sheen_color: Some([0.5, 0.25, 0.1]),
+                samplers: MaterialSamplers {
+                    specular: Some(custom_sampler),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+
+    pack_pbr_textures(&mut doc).unwrap();
+
+    let material = &doc.materials[0];
+    assert_eq!(material.ext.samplers.specular, Some(custom_sampler));
+    assert_eq!(material.ext.lobe_flags.unwrap_or(0) & (1 << 2), 1 << 2);
 }

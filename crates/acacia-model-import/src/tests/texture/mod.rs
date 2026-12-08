@@ -12,6 +12,16 @@ fn extension_prefers_source_name() {
         .unwrap();
     assert_eq!(encoded.extension, "tga");
     assert_eq!(encoded.bytes, b"not really an image");
+
+    let jpeg = PassthroughEncoder
+        .encode(TextureEncodeRequest {
+            preserve_channels: false,
+            bytes: b"not jpeg",
+            color_space: TextureColorSpace::Srgb,
+            suggested_name: Some("textures/albedo.jpeg"),
+        })
+        .unwrap();
+    assert_eq!(jpeg.extension, "jpg");
 }
 
 #[test]

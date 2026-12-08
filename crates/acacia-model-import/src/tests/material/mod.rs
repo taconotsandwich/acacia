@@ -148,3 +148,10 @@ fn writes_extensions_only_when_set_and_samplers_inline() {
     assert_eq!(clearcoat_sampler.get("wrap_u").and_then(|v| v.as_str()), Some("mirror"));
     assert_eq!(clearcoat_sampler.get("min").and_then(|v| v.as_str()), Some("nearest"));
 }
+
+#[test]
+fn color_array_preserves_rgba_components_in_order() {
+    let encoded = color_array(acacia_core::Color::new(0.25, 0.5, 0.75, 1.0));
+    let components: Vec<f64> = encoded.iter().filter_map(|item| item.as_float()).collect();
+    assert_eq!(components, vec![0.25, 0.5, 0.75, 1.0]);
+}

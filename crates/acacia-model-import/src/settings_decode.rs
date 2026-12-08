@@ -476,3 +476,7 @@ fn fixed_float_array<const N: usize>(
 fn invalid_setting(path: &str, reason: &str) -> AssetRegistryError {
     AssetRegistryError::Import(format!("invalid model importer setting {path}: {reason}"))
 }
+
+#[cfg(test)]
+#[path = "tests/settings_decode/mod.rs"]
+mod tests;

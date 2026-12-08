@@ -52,3 +52,12 @@ fn asset_references_include_texture_and_material_slots_without_empty_defaults() 
         ]
     );
 }
+
+#[test]
+fn capabilities_and_lod_defaults_expose_expected_values() {
+    assert_eq!(ModelImportCapabilities::gltf(true, true).format_name(), "glTF");
+    assert_eq!(ModelImportCapabilities::fbx(true, true).format_name(), "FBX");
+    assert_eq!(ModelImportCapabilities::obj(true).format_name(), "OBJ");
+    assert_eq!(default_lod_error(), 0.02);
+    assert_eq!(LodSettings::default().target_error, 0.02);
+}

@@ -15,6 +15,7 @@ fn camera_and_spot_clamping_handle_invalid_values() {
 
     assert_eq!(clamp_camera_far(Some(0.5), 1.0), 1000.0);
     assert_eq!(clamp_camera_far(Some(2.0), 1.0), 2.0);
+    assert_eq!(clamp_camera_far(Some(1.0001), 1.0), 1.0 + 0.001);
 
     let (inner, outer) = clamp_spot_cone_deg(90.0, 45.0);
     assert!((inner - 45.0f32.to_radians()).abs() < 1e-6);
@@ -30,4 +31,15 @@ fn compute_bind_correction_returns_relative_transforms() {
     assert!(!out[0].abs_diff_eq(Mat4::IDENTITY, 1e-5));
     assert!(out[0].abs_diff_eq(skel_ibm.inverse() * mesh_ibm, 1e-6));
     assert_eq!(out[1], Mat4::IDENTITY);
+}
+
+#[test]
+fn bind_override_slot_maps_override_id_to_texture_binding() {
+    let mut doc = ModelDocument::default();
+    let mut by_asset = HashMap::new();
+    assert!(doc.bind_override_slot(&mut by_asset, None).is_none());
+
+    let asset = acacia_core::AssetId::new();
+    let bound = doc.bind_override_slot(&mut by_asset, Some(asset));
+    assert!(matches!(bound, Some((Some(TextureBinding::Texture(0)), None))));
 }
