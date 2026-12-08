@@ -61,21 +61,51 @@ fn ray_at_and_screen_square_overlay_use_camera_origin_scale_and_full_rgba() {
 
 #[test]
 fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
-    use super::super::drawing::OverlayMarks;
+    use super::super::drawing::{OverlayMarks, project_world_point_exact};
     use acacia_editor_host::viewport_contract::GizmoPoint;
     use acacia_editor_protocol::viewport::ToolShape;
 
     let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
     install_test_view_3d(&mut renderer, None, 0);
+    renderer.resize_display(64, 64, 2.0);
     let [cx, cy] = renderer.screen_point([0.0, 0.0, 0.0]).unwrap();
+    let centre = project_world_point_exact(Vec3::ZERO, renderer.editor_view_projection_3d(), 64.0, 64.0).unwrap();
 
     renderer.set_tool_shapes(vec![ToolShape::ScreenDisc {
         at: [0.0, 0.0, 0.0],
-        pixels: 24.0,
+        pixels: 12.0,
         color: [0.0, 1.0, 0.0, 0.5],
     }]);
     let mut marks = OverlayMarks::new(64, 64);
     renderer.draw_tool_shapes(&mut marks);
+    let mut expected_marks = OverlayMarks::new(64, 64);
+    let radius = 12.0_f32 * 2.0 * 0.5;
+    let segments = 24_usize;
+    let disc_color = [0, 255, 0, 128];
+    for index in 0..(segments / 2) {
+        let angle0 = index as f32 / segments as f32 * std::f32::consts::TAU;
+        let angle1 = (index + 1) as f32 / segments as f32 * std::f32::consts::TAU;
+        let a = [radius * angle0.cos(), radius * angle0.sin()];
+        let b = [radius * angle1.cos(), radius * angle1.sin()];
+        expected_marks.triangle(
+            [
+                centre,
+                [centre[0] + a[0], centre[1] + a[1]],
+                [centre[0] + b[0], centre[1] + b[1]],
+            ],
+            disc_color,
+        );
+        expected_marks.triangle(
+            [
+                centre,
+                [centre[0] - a[0], centre[1] - a[1]],
+                [centre[0] - b[0], centre[1] - b[1]],
+            ],
+            disc_color,
+        );
+    }
+    assert_eq!(marks, expected_marks);
+
     let mut disc_pixels = vec![0_u8; 64 * 64 * 4];
     marks.paint(&mut disc_pixels, None);
     let quadrants = [(cx - 4, cy - 4), (cx + 4, cy - 4), (cx - 4, cy + 4), (cx + 4, cy + 4)];
@@ -97,7 +127,19 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
             cy - 15
         );
     }
+    for y in (cy - 15)..=(cy + 15) {
+        for outside_x in [cx - 15, cx + 15] {
+            let idx = ((y as usize) * 64 + (outside_x as usize)) * 4;
+            assert_eq!(
+                &disc_pixels[idx..idx + 4],
+                &[0, 0, 0, 0],
+                "expected no ScreenDisc overdraw beyond x radius at ({outside_x}, {y})"
+            );
+        }
+    }
 
+    assert_ne!(cx - 3, cx / 3);
+    assert_ne!(cx + 3, cx * 3);
     renderer.set_extension_gizmos(
         Vec::new(),
         vec![GizmoPoint {
@@ -107,19 +149,24 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
     );
     let mut gizmo_marks = OverlayMarks::new(64, 64);
     renderer.draw_extension_gizmos(&mut gizmo_marks);
+    let mut expected_gizmo_marks = OverlayMarks::new(64, 64);
+    for row in (cy - 3)..=(cy + 3) {
+        expected_gizmo_marks.line((cx - 3, row), (cx + 3, row), [0, 0, 255, 255]);
+    }
+    assert_eq!(gizmo_marks, expected_gizmo_marks);
+
     let mut gizmo_pixels = vec![0_u8; 64 * 64 * 4];
     gizmo_marks.paint(&mut gizmo_pixels, None);
-    for row in (cy - 3)..=(cy + 3) {
-        let count = ((cx - 3)..=(cx + 3))
-            .filter(|col| {
-                let idx = ((row as usize) * 64 + (*col as usize)) * 4;
-                gizmo_pixels[idx..idx + 4] == [0, 0, 255, 255]
-            })
-            .count();
-        assert_eq!(count, 7, "expected 7px gizmo point row at y={row}");
-    }
-    for outside in [cy - 4, cy + 4] {
-        let idx = ((outside as usize) * 64 + (cx as usize)) * 4;
-        assert_eq!(&gizmo_pixels[idx..idx + 4], &[0, 0, 0, 0]);
+    for row in 0..64_i32 {
+        for col in 0..64_i32 {
+            let idx = ((row as usize) * 64 + (col as usize)) * 4;
+            let inside = ((cx - 3)..=(cx + 3)).contains(&col) && ((cy - 3)..=(cy + 3)).contains(&row);
+            let expected = if inside { [0, 0, 255, 255] } else { [0, 0, 0, 0] };
+            assert_eq!(
+                &gizmo_pixels[idx..idx + 4],
+                &expected,
+                "unexpected gizmo point pixel at ({col}, {row})"
+            );
+        }
     }
 }
