@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
     env,
     ffi::OsStr,
     fmt,
@@ -12,7 +12,7 @@ use std::{
 };
 
 const MAX_BINARY_BYTES: u64 = 512 * 1024 * 1024;
-const COPY_BUFFER_BYTES: usize = 64 * 1024;
+const COPY_BUFFER_BYTES: usize = 65_536;
 
 /// A resolved non-OS shared library to stage under `name`.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -166,23 +166,13 @@ pub fn needed_libraries(tools: &[PathBuf], search_dirs: &[PathBuf]) -> Result<Ve
             let Some(candidate) = find_in_search_dirs(&name, search_dirs) else {
                 continue;
             };
-            let canonical = fs::canonicalize(&candidate).map_err(|source| NativeLibraryError::Io {
-                path: candidate,
-                source,
-            })?;
-            match resolved.get(&name) {
-                Some(existing) if *existing != canonical => {
-                    return Err(NativeLibraryError::Conflict {
-                        name,
-                        existing: existing.clone(),
-                        incoming: canonical,
-                    });
-                }
-                Some(_) => {}
-                None => {
-                    resolved.insert(name, canonical.clone());
-                    pending.push(canonical);
-                }
+            if let Entry::Vacant(entry) = resolved.entry(name) {
+                let canonical = fs::canonicalize(&candidate).map_err(|source| NativeLibraryError::Io {
+                    path: candidate,
+                    source,
+                })?;
+                entry.insert(canonical.clone());
+                pending.push(canonical);
             }
         }
     }
@@ -268,13 +258,10 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
         source,
     })?;
     let capacity = usize::try_from(byte_length).unwrap_or(0);
-    let mut bytes = Vec::with_capacity(capacity);
-    file.take(MAX_BINARY_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|source| NativeLibraryError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
+    let bytes = read_past_limit(file, MAX_BINARY_BYTES, capacity).map_err(|source| NativeLibraryError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
     if bytes.len() as u64 > MAX_BINARY_BYTES {
         return Err(NativeLibraryError::TooLarge {
             path: path.to_path_buf(),
@@ -304,6 +291,12 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
             }),
         },
     }
+}
+
+fn read_past_limit(reader: impl io::Read, limit: u64, capacity: usize) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(capacity);
+    reader.take(limit + 1).read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 fn dependency_file_name(dep: &str) -> Option<String> {
@@ -352,13 +345,7 @@ fn ensure_destination_dir(lib_dir: &Path) -> Result<(), NativeLibraryError> {
             path: lib_dir.to_path_buf(),
             source: io::Error::new(io::ErrorKind::AlreadyExists, "destination path is not a directory"),
         }),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            fs::create_dir_all(lib_dir).map_err(|source| NativeLibraryError::Io {
-                path: lib_dir.to_path_buf(),
-                source,
-            })
-        }
-        Err(source) => Err(NativeLibraryError::Io {
+        Err(_) => fs::create_dir_all(lib_dir).map_err(|source| NativeLibraryError::Io {
             path: lib_dir.to_path_buf(),
             source,
         }),
@@ -484,15 +471,13 @@ fn files_match(source_path: &Path, destination: &Path) -> Result<bool, NativeLib
             })?;
             return Ok(right_read == 0);
         }
-        if let Err(error) = right.read_exact(&mut right_buf[..left_read]) {
-            if error.kind() == io::ErrorKind::UnexpectedEof {
-                return Ok(false);
-            }
-            return Err(NativeLibraryError::Io {
+        // Equal lengths were checked above, so a short read is an I/O error.
+        right
+            .read_exact(&mut right_buf[..left_read])
+            .map_err(|source| NativeLibraryError::Io {
                 path: destination.to_path_buf(),
-                source: error,
-            });
-        }
+                source,
+            })?;
         if left_buf[..left_read] != right_buf[..left_read] {
             return Ok(false);
         }

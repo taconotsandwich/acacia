@@ -21,7 +21,7 @@ use acacia_scripting_build::msbuild_property_arg;
 pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
-    EditorDotnetToolSource, lock_output_root, require_script_metadata_artifacts,
+    EditorDotnetToolSource, lock_output_root, map_output_lock_error, require_script_metadata_artifacts,
     resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
     resolve_existing_package_script_projects, workspace_root,
 };

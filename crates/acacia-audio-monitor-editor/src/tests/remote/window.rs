@@ -83,4 +83,15 @@ mod window_tests {
         let update_failures = snapshot["failures"].as_array().cloned().unwrap_or_default();
         assert!(!update_failures.is_empty(), "Shown::write propagates set_binding error");
     }
+
+    #[test]
+    fn initialize_editor_registry_installs_the_editor_registry() {
+        crate::initialize_editor_registry();
+        let registry = acacia_editor_protocol::editor_registry();
+        assert!(
+            registry
+                .entries::<acacia_audio_session_editor::document::PanelRegistration>()
+                .is_empty()
+        );
+    }
 }

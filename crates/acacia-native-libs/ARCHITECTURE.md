@@ -55,10 +55,12 @@ Package: none. Zone: dev.
 
 ## Testing
 
-- Unit tests in `src/tests/lib.rs` cover pinned prefix filtering,
-  non-ELF skipping, oversized and truncated ELF rejection, transitive
-  ELF library collection, Mach-O dependency and universal binary
-  handling, and idempotent/symlink-safe staging.
+- Unit tests in `src/tests/lib.rs` cover error formatting and sources,
+  pinned prefix filtering, non-ELF skipping, binary byte-limit
+  boundaries and truncated ELF rejection, transitive ELF library
+  collection, Mach-O dependency and universal binary handling, and
+  invalid-name, invalid-destination, and idempotent/symlink-safe
+  staging.
 - Step: `breadth.acacia-native-libs`.
 
 ## Entry points
