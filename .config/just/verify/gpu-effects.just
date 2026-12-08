@@ -59,7 +59,7 @@ gpu-shader-variant-cache:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-tilemap-frame-upload:
-    cargo test -p acacia-tilemap --lib gpu_frame::tests:: --locked --
+    cargo test -p acacia-tilemap --features shader-authoring --lib gpu_frame::tests:: --locked --
 
 # Terrain2D painter order and mapped normals
 [private, group("gpu")]
