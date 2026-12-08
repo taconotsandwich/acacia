@@ -19,8 +19,9 @@ Package: `acacia-core`. Zone: runtime.
 - Owns systems (`System`, `SystemParam`, `FunctionSystem`, `IntoSystem`),
   commands (`Commands`, `CommandQueue`, `Bundle`) and double-buffered
   events (`Events`, `EventQueue`).
-- Owns `Schedule`, `Phase`, `SystemSet`, `FixedTimestep` and the phase
-  executors, and with `profiler` the per-frame system timings.
+- Owns `Schedule`, `Phase`, `SystemSet`, `FixedTimestep`, `ReadyExecutor`
+  (`ReadyRoute`, `maximum_frontier_width`) and phase executors, plus
+  per-frame system timings with `profiler`.
 - Owns `Parent` and `Children`, `Disabled`, `Tags` and `TagRegistry`,
   `Name`, `CollisionFilter` and `RenderLayers`, and the 2D and 3D local
   and global transforms with their propagation and teleport resets.
@@ -35,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
 | `column` | Typed and byte columns, `ComponentSlot`, `ComponentSlotMut`, `SplitBorrow` |
 | `query` | `WorldQuery`, `Access`, filters, iteration, `QueryState`, activity policies in `src/query/policy.rs` |
 | `system` | `System`, `FunctionSystem`, the parameters `Query`, `Res`, `ResMut`, `EventReader`, `EventWriter` |
-| `schedule` | `Schedule`, phases, sets, the dependency graph, `run_frame`, panic cleanup; `src/schedule/executor/` with the sequential and `parallel` runners |
+| `schedule` | `Schedule`, phases, sets, the dependency graph, `run_frame`, panic cleanup; `ReadyExecutor` (`src/schedule/ready.rs`) and `src/schedule/executor/` with sequential and `parallel` runners |
 | `world_access` | `WorldAccess`, `ComponentRow`, `ComponentRowMut`, split borrows of one entity |
 | `command`, `event`, `resource`, `change_detection`, `dynamic` | Deferred commands, events, resources, change stamps, runtime-typed components |
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node dimension hooks |
@@ -53,13 +54,15 @@ Package: `acacia-core`. Zone: runtime.
   `ActivityPolicy`. `ActiveQuery` uses `Active` (rows active in the
   hierarchy, disabled components counted absent); `AllQuery` uses
   `IncludeInactive` and yields each row's `Activity`.
-- `Schedule`: one `PhaseExecutor` per `Phase` plus the frame-end systems.
+- `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems.
   Systems run on any worker or, through `add_schedule_thread_system`, on
   the schedule thread; `add_exclusive_system` takes the whole world.
+- `ReadyExecutor`: retained DAG scheduler with `ReadyRoute::Caller` and
+  `ReadyRoute::Worker` lanes and reused per-run scratch storage.
 - `FixedTimestep`: fixed step (`DEFAULT_FIXED_DELTA_SECS`), iteration cap,
-  accumulator and the `in_fixed_update` flag.
-- `NodeGuardHooks`: function hooks `acacia-node` installs, through which
-  scripting crates look up node dimensions and check parent edges.
+  accumulator and `in_fixed_update` flag.
+- `NodeGuardHooks`: hooks `acacia-node` installs for scripting crates to
+  look up node dimensions and check parent edges.
 
 ## Flow
 
@@ -97,7 +100,7 @@ thread.
    archetype; extras live in `MultiInstanceMap`, so ordinary queries see
    one instance.
 8. `parallel` is off by default so a downstream switch can turn it off;
-   `acacia-runtime` forwards it.
+   `acacia-render` and `acacia-runtime` forward it.
 9. No `unsafe` code: `forbid(unsafe_code)`, as the unsafe lint in
    `.config/just/lint.just` requires. `no_std` with `alloc` without `std`.
 10. When a node's `Parent` and a `Children` list disagree, a pass that
@@ -110,38 +113,34 @@ thread.
   `acacia-derive`, `acacia-profiler` with `profiler`. External: `glam`,
   `hashbrown`, `serde`, `smallvec`, `tracing`, `uuid`; `rayon` with
   `parallel`; `web-time` on `wasm32`.
-- `acacia-ui-api` depends on it optionally, and `dependency_contract`
-  (`ui_api_depends_only_on_shared_descriptors`) limits that crate's
-  first-party closure to `acacia-api-desc`, `acacia-binary`,
+- `acacia-ui-api` depends on it optionally; `dependency_contract` limits
+  that crate's first-party closure to `acacia-api-desc`, `acacia-binary`,
   `acacia-core`, `acacia-curve`, `acacia-derive`, `acacia-ecs`,
-  `acacia-events`, `acacia-profiler`, `acacia-reflect` and
-  `acacia-value`, so any other first-party dependency here breaks it.
+  `acacia-events`, `acacia-profiler`, `acacia-reflect` and `acacia-value`.
 - Dependents: about 150 crates, among them `acacia-app`, `acacia-node`,
-  `acacia-events` (with `ecs`) and `acacia-runtime`.
+  `acacia-render`, `acacia-events` (`ecs`) and `acacia-runtime`.
 
 ## Features
 
-- `std` (default): the system timing clock (`web-time` on `wasm32`) and
-  the `std` paths of the dependencies.
-- `parallel`: the `rayon` executor and parallel queries.
+- `std` (default): timing clock (`web-time` on `wasm32`) and `std` deps.
+- `parallel`: `rayon` phase executor, `ReadyExecutor` dispatch and
+  parallel queries; `acacia-render` and `acacia-runtime` forward it.
 - `authoring`: `acacia-binary` authoring support.
-- `profiler`: per-system timings and worker spans carried back to the
-  schedule thread, read with `take_frame_timings`.
+- `profiler`: per-system timings and worker spans drained on the schedule
+  thread via `take_frame_timings`.
 - `dimension-2d`, `dimension-3d`: the 2D and 3D transform modules.
 
 ## Testing
 
-- `src/tests/`: one directory per module, with a counting global
-  allocator from `acacia-benchmark-support`; `formal_safety_tests` with
-  `parallel`.
-- `tests/integration/main.rs`: change detection, phase gating with
-  `insta` snapshots, and 2D transforms with `dimension-2d`.
-- `fast.ecs-tests` runs the tests with `dimension-2d`. The crate is in
-  `NAMED_STEP_PACKAGES`, so it has no breadth step.
-- `formal.reachability.ecs-schedule` and
-  `formal.reachability.ecs-transform-scale` compile the schedule and
-  transform benches; `formal.reachability.benchmark-workloads` compiles
-  every bench; `kani.classification` runs the `src/proofs/` harnesses.
+- `src/tests/`: per-module suites, with `ThreadCountingAllocator` from
+  `acacia-benchmark-support`; `formal_safety_tests` with `parallel`.
+- `tests/integration/main.rs`: change detection, phase gating (`insta`),
+  and 2D transforms (`dimension-2d`).
+- `fast.ecs-tests` runs with `dimension-2d` (`NAMED_STEP_PACKAGES`).
+- `formal.reachability.ecs-schedule`,
+  `formal.reachability.ecs-transform-scale` and
+  `formal.reachability.benchmark-workloads` compile the benches;
+  `kani.classification` runs the `src/proofs/` harnesses.
 
 ## Entry points
 
