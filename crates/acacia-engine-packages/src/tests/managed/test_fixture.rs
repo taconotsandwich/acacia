@@ -3,6 +3,18 @@ pub fn editor_managed_engine_fixture() -> Vec<u8> {
 }
 
 pub fn managed_pe_fixture(assembly_name: &str, type_name: Option<(&str, &str)>) -> Vec<u8> {
+    managed_pe_fixture_with_layout(assembly_name, type_name, false)
+}
+
+pub fn managed_pe_fixture_with_populated_tables(assembly_name: &str, type_name: Option<(&str, &str)>) -> Vec<u8> {
+    managed_pe_fixture_with_layout(assembly_name, type_name, true)
+}
+
+fn managed_pe_fixture_with_layout(
+    assembly_name: &str,
+    type_name: Option<(&str, &str)>,
+    populate_extra_tables: bool,
+) -> Vec<u8> {
     let (strings, module_index, namespace_index, type_index, assembly_index) = strings_heap(assembly_name, type_name);
     let tables = tables_stream(
         module_index,
@@ -10,10 +22,12 @@ pub fn managed_pe_fixture(assembly_name: &str, type_name: Option<(&str, &str)>) 
         type_index,
         assembly_index,
         type_name.is_some(),
+        populate_extra_tables,
     );
     let metadata = metadata_root(&tables, &strings);
 
-    let mut bytes = vec![0u8; 0x600];
+    let section_size = (0x80 + metadata.len()).max(0x400);
+    let mut bytes = vec![0u8; 0x200 + section_size];
     bytes[..2].copy_from_slice(b"MZ");
     put_u32(&mut bytes, 0x3c, 0x80);
     bytes[0x80..0x84].copy_from_slice(b"PE\0\0");
@@ -28,9 +42,9 @@ pub fn managed_pe_fixture(assembly_name: &str, type_name: Option<(&str, &str)>) 
     put_u32(&mut bytes, optional + 96 + 14 * 8 + 4, 72);
 
     let section = optional + 0xe0;
-    put_u32(&mut bytes, section + 8, 0x400);
+    put_u32(&mut bytes, section + 8, section_size);
     put_u32(&mut bytes, section + 12, 0x2000);
-    put_u32(&mut bytes, section + 16, 0x400);
+    put_u32(&mut bytes, section + 16, section_size);
     put_u32(&mut bytes, section + 20, 0x200);
 
     let cli = 0x200;
@@ -67,16 +81,34 @@ fn tables_stream(
     type_index: u16,
     assembly_index: u16,
     include_type: bool,
+    populate_extra_tables: bool,
 ) -> Vec<u8> {
     let type_table = if include_type { 1u64 << 2 } else { 0 };
-    let valid = 1u64 | type_table | (1u64 << 32);
-    let type_row_count = if include_type { 1 } else { 0 };
-    let row_count_count = 2 + type_row_count;
+    let extra_mask = if populate_extra_tables {
+        (1u64 << 4) | (1u64 << 10) | (1u64 << 13) | (1u64 << 25)
+    } else {
+        0
+    };
+    let valid = 1u64 | type_table | extra_mask | (1u64 << 32);
+    let type_row_count = usize::from(include_type);
+    let extra_row_count_count = if populate_extra_tables { 4 } else { 0 };
+    let row_count_count = 2 + type_row_count + extra_row_count_count;
+    let blob_size = if populate_extra_tables { 4 } else { 2 };
     let module_size = 10;
     let type_size = type_row_count * 14;
-    let assembly_size = 22;
-    let mut bytes = vec![0u8; 24 + row_count_count * 4 + module_size + type_size + assembly_size];
+    let extra_size = if populate_extra_tables {
+        let field_size = 2 + 2 + blob_size;
+        let member_ref_size = 32768 * (2 + 2 + blob_size);
+        let field_marshal_size = 2 + blob_size;
+        let method_impl_size = 2 + 2 * 4;
+        field_size + member_ref_size + field_marshal_size + method_impl_size
+    } else {
+        0
+    };
+    let assembly_size = 16 + blob_size + 4;
+    let mut bytes = vec![0u8; 24 + row_count_count * 4 + module_size + type_size + extra_size + assembly_size];
     bytes[4] = 2;
+    bytes[6] = if populate_extra_tables { 0x04 } else { 0 };
     bytes[7] = 1;
     put_u64(&mut bytes, 8, valid);
 
@@ -86,6 +118,12 @@ fn tables_stream(
     if include_type {
         put_u32(&mut bytes, cursor, 1);
         cursor += 4;
+    }
+    if populate_extra_tables {
+        for count in [1u32, 32768, 1, 1] {
+            put_u32(&mut bytes, cursor, count);
+            cursor += 4;
+        }
     }
     put_u32(&mut bytes, cursor, 1);
     cursor += 4;
@@ -100,9 +138,10 @@ fn tables_stream(
         put_u16(&mut bytes, cursor + 12, 1);
         cursor += type_size;
     }
+    cursor += extra_size;
     put_u16(&mut bytes, cursor, 0x8004);
     put_u16(&mut bytes, cursor + 4, 1);
-    put_u16(&mut bytes, cursor + 18, assembly_index);
+    put_u16(&mut bytes, cursor + 16 + blob_size, assembly_index);
     bytes
 }
 

@@ -215,3 +215,40 @@ fn editor_props_name_the_packages_that_own_editor_surfaces() {
     assert!(editor.contains("<Compile Include=\"Authoring.cs\" />"));
     assert!(!props(PROJECTS[0]).contains("AcaciaEnginePackages"));
 }
+
+#[test]
+fn props_condition_mismatches_checks_nested_conditions_and_rejects_wrong_selection() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let project = &fixture().projects[0];
+    let nav2d = managed_engine_package_define("acacia-navigation2d");
+    let nav3d = managed_engine_package_define("acacia-navigation3d");
+    let nested_props = format!(
+        "<Project>\n  \
+         <ItemGroup Condition=\"'$(AcaciaEnginePackageDefines)' == '' Or \
+         ((($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';{nav2d};')) \
+         Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';{nav3d};')))))\">\n    \
+         <Compile Include=\"Navigation/Common.cs\" />\n  \
+         </ItemGroup>\n  \
+         <ItemGroup Condition=\"'$(AcaciaEnginePackageDefines)' == '' Or \
+         (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';{nav3d};'))))\">\n    \
+         <Compile Include=\"Navigation/Builder.cs\" />\n  \
+         </ItemGroup>\n\
+         </Project>\n"
+    );
+    let ok_mismatches = props_condition_mismatches(root, project, &nested_props);
+    assert!(
+        ok_mismatches.is_empty(),
+        "nested matching conditions must not report mismatches: {ok_mismatches:?}"
+    );
+
+    let wrong_props = "<Project>\n  <ItemGroup>\n    \
+                       <Compile Include=\"Navigation/Common.cs\" />\n    \
+                       <Compile Include=\"Navigation/Builder.cs\" />\n  \
+                       </ItemGroup>\n</Project>\n";
+    let mismatches = props_condition_mismatches(root, project, wrong_props);
+    assert!(!mismatches.is_empty());
+}
