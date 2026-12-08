@@ -1,21 +1,31 @@
 use super::*;
 
 fn write_executable(path: &Path) -> io::Result<()> {
+    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
     #[cfg(windows)]
-    {
-        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
-            fs::create_dir_all(parent)?;
-        }
-        fs::copy(std::env::current_exe()?, path)?;
-    }
-    #[cfg(not(windows))]
-    write_file(path, b"#!/bin/sh\nexit 0\n")?;
+    fs::copy(std::env::current_exe()?, path)?;
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
+    crate::test_support::write_executable(path, "#!/bin/sh\nexit 0\n");
+    #[cfg(not(any(unix, windows)))]
+    write_file(path, b"#!/bin/sh\nexit 0\n")?;
+    Ok(())
+}
 
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755))?;
-    }
+#[cfg(unix)]
+#[test]
+fn test_support_write_executable_creates_runnable_file() -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir()?;
+    let script = temp.path().join("run.sh");
+    crate::test_support::write_executable(&script, "#!/bin/sh\nexit 42\n");
+
+    assert_eq!(fs::read_to_string(&script)?, "#!/bin/sh\nexit 42\n");
+    assert_eq!(fs::metadata(&script)?.permissions().mode() & 0o777, 0o755);
+    let status = std::process::Command::new(&script).status()?;
+    assert_eq!(status.code(), Some(42));
     Ok(())
 }
 

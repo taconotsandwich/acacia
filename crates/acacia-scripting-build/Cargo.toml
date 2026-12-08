@@ -27,6 +27,7 @@ ureq.workspace = true
 zip = { version = "=9.4.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+acacia-fs = { path = "../acacia-fs", features = ["test-support"] }
 tempfile.workspace = true
 
 [features]

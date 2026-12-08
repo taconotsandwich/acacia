@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+test-support = []
 watch = ["dep:notify-debouncer-full"]
 
 [dependencies]

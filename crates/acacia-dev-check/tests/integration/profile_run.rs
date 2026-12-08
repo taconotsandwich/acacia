@@ -11,7 +11,7 @@ fn write_script(dir: &Path, body_unix: &str, body_windows: &str) -> std::path::P
     {
         let _ = body_windows;
         let path = dir.join("script.sh");
-        crate::executable::write_executable(&path, &format!("#!/bin/sh\n{body_unix}"));
+        acacia_fs::test_support::write_executable(&path, &format!("#!/bin/sh\n{body_unix}"));
         path
     }
     #[cfg(windows)]

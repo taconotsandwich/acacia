@@ -365,7 +365,7 @@ fn seed_complete_install(cache_root: &Path, manifest: &ResolvedManifest, reporte
     std::fs::create_dir_all(root.join("host/fxr/10.0.10")).unwrap();
     std::fs::create_dir_all(&cli_home).unwrap();
     let executable = root.join("dotnet");
-    crate::test_executable::write_executable(
+    acacia_fs::test_support::write_executable(
         &executable,
         &format!(
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\nprintf '%s\\n' '{reported_version}'\nexit 0\nfi\nprintf '%s\\n' \"$@\" >> \"$DOTNET_ROOT/workload-invocations\"\nif [ -f \"$DOTNET_ROOT/fail-workload\" ]; then\nexit 42\nfi\n"

@@ -22,6 +22,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root (`src/lib.rs`) | `WalkOptions`, `SymlinkPolicy`, `MissingDir`, the walks over the `ignore` crate's parallel walker, the copies, the `PATH` lookups over `which` |
+| `test_support` | `write_executable` on Unix (`test-support` or `#[cfg(test)]`): writes a script through `tee` and sets `0o755`, avoiding `ETXTBSY` races across concurrent test forks |
 | `watch` | `EventWatcher` and `WatchBatch`; re-exports `notify` and `DebouncedEvent` |
 | `watch::observed` | Builds the native watcher so every raw event also reaches the quiet tracker |
 | `watch::identity` | `ObservedCache`, the debouncer's file-id cache, which also reports the ids it resolves renames with |
@@ -75,17 +76,22 @@ quiet period. Paths joined by a rename or a shared file id count as one.
 - Dependents: `acacia-runtime`, `acacia-import`, `acacia-dylib`,
   `acacia-project`, `acacia-build`, `acacia-run`, `acacia-cli`,
   `acacia-editor`, `acacia-scripting-build`, `acacia-dev-bundle`,
-  `acacia-dev-support`, `acacia-bench`.
+  `acacia-dev-support`, `acacia-bench`, and (via `test-support` in
+  dev-dependencies) `acacia-dev-check`, `acacia-test-runner`,
+  `acacia-play-child`.
 
 ## Features
 
+- `test-support`: exposes `test_support` (`write_executable` on Unix)
+  for workspace test and example targets.
 - `watch`: `EventWatcher`. Turned on by `acacia-cli`, `acacia-import`, and
   `acacia-dylib`'s `hot-reload`.
 
 ## Testing
 
 - `src/tests/lib/` holds the walk, copy and lookup tests
-  (`src/tests/lib/walk_contract.rs`, `src/tests/lib/executable.rs`).
+  (`src/tests/lib/walk_contract.rs`, `src/tests/lib/executable.rs`, which
+  also tests and reuses `test_support::write_executable` on Unix).
   `src/tests/watch/` drives `PendingEvents` through a synthetic channel
   and one native watcher; these compile only with `watch`.
 - Step: `breadth.acacia-fs`.

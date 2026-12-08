@@ -50,7 +50,7 @@ fn canceling_a_running_version_probe_preserves_the_sdk_and_cleans_its_child() {
     let directory = tempfile::tempdir().unwrap();
     let manifest = fixture_resolved();
     let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.403");
-    crate::test_executable::write_executable(
+    acacia_fs::test_support::write_executable(
         &root.join("dotnet"),
         "#!/bin/sh\nsleep 30 &\nchild=$!\nprintf '%s' \"$child\" > \"$DOTNET_ROOT/child-pid\"\nwait \"$child\"\n",
     );
