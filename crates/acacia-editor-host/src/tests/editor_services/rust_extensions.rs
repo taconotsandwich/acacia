@@ -102,6 +102,29 @@ impl Fixture {
 }
 
 #[test]
+fn a_rust_editor_result_puts_each_failure_or_its_error_in_the_console() {
+    let services = crate::editor_services::fixture::services_for_session(
+        acacia_editor::session::EditorSession::from_state(acacia_editor::state::EditorState::default()),
+    );
+    let before = services.session().borrow().snapshot().console_entries.len();
+
+    services.report_rust_result(Ok(serde_json::json!(["a window failed", "a panel failed"])));
+    services.report_rust_result(Err("the editor image is gone".to_string()));
+    services.report_rust_result(Ok(serde_json::json!([])));
+
+    let entries = services.session().borrow().snapshot().console_entries[before..].to_vec();
+    let error = |message| acacia_editor::state::ConsoleEntry::error(message, "Rust editor extensions");
+    assert_eq!(
+        entries,
+        [
+            error("a window failed"),
+            error("a panel failed"),
+            error("the editor image is gone"),
+        ]
+    );
+}
+
+#[test]
 fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     let fixture = Fixture::new();
     let first = fixture.build();
