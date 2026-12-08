@@ -282,6 +282,7 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
             exit_status_label(status)
         ));
     }
+    memory::confirm(&memory)?;
     scratch.snapshot.require_lockfile()?;
     let build = probe::Build {
         template: &command,
@@ -555,6 +556,7 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
         }
         return Err(format!("cargo mutants failed with {}", exit_status_label(status)));
     }
+    memory::confirm(run.memory)?;
     scratch.snapshot.require_lockfile()?;
     // cargo-mutants writes no report when it finds nothing to test.
     if status.success() && !run.output.join("mutants.out/outcomes.json").is_file() {

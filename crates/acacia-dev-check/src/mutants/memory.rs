@@ -68,6 +68,32 @@ pub(super) fn arguments(root: &Path) -> Result<Vec<String>, String> {
     }
 }
 
+/// Checks, once cargo-mutants has run, that the test processes `arguments`
+/// put in scopes could still start them.
+pub(super) fn confirm(arguments: &[String]) -> Result<(), String> {
+    confirmed(!arguments.is_empty(), || gate().and_then(|gate| scope_works(&gate)))
+}
+
+/// Whether the outcomes of a run whose test processes ran in scopes, when
+/// `in_scopes`, can be trusted, as `scope_works` probes again after it. A
+/// test process whose scope cannot start fails without running, and
+/// cargo-mutants counts its mutant as caught; a user's systemd manager can
+/// go away during a run, as when the kernel's OOM killer takes it, and every
+/// test after that fails so. A run bounded otherwise has nothing to recheck.
+pub(super) fn confirmed(in_scopes: bool, scope_works: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    if !in_scopes {
+        return Ok(());
+    }
+    scope_works().map_err(|failure| {
+        format!(
+            "the systemd user scope stopped working during the run: `systemd-run {}` now fails ({failure}); a \
+             test process that cannot start its scope fails without running and its mutant counts as caught, so \
+             this run's outcomes cannot be trusted; rerun it",
+            SCOPE.join(" ")
+        )
+    })
+}
+
 /// How a run on `os` bounds its test processes: in a scope when
 /// `scope_works`, else by its cgroup's `memory.max` as `cgroup_limit` reads
 /// it, when that is finite. A Linux run never goes unbounded.

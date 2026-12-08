@@ -178,8 +178,8 @@ never their dependents', on purpose: a crate's own tests judge its code.
    its own unmutated baseline with those features, and a red one stops the
    package, naming the features. `render` and `sweep` use cargo-mutants' own baseline and
    `mutants.toml`'s timeout (multiplier 5, at least 120 s).
-7. **Memory cap and cleanup**, every scope, probed once before any
-   baseline. On Linux, each test process cargo-mutants starts (its own
+7. **Memory cap and cleanup**, every scope, probed before any baseline
+   and again once cargo-mutants ends. On Linux, each test process cargo-mutants starts (its own
    baseline and every mutant) runs in a transient systemd user scope with
    `MemoryMax=8G` and `MemorySwapMax=0`, so a mutant that allocates
    without end kills only its own test, which then fails. The scope is a
@@ -210,6 +210,12 @@ never their dependents', on purpose: a crate's own tests judge its code.
      Nothing cleans up after a test there: a process it starts outside
      cargo's process group outlives a timeout;
    - otherwise it stops before the baseline: it never runs unbounded.
+
+   A test whose scope cannot start fails unrun, and cargo-mutants counts
+   its mutant as caught. So a run in scopes that can no longer start one
+   once cargo-mutants ends, as when the user's systemd manager dies
+   mid-run, is refused with `the systemd user scope stopped working during
+   the run: ...` instead of scored. Rerun it once scopes start again.
 
    cargo gives the runner to rustdoc too (`--test-runtool`), so doctests
    run capped, all in one process. macOS and Windows have no cap, and the
