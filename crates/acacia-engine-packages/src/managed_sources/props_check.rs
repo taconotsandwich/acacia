@@ -1,8 +1,8 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
-    editor_build_profile_root, list_editor_build_profiles, managed_engine_package_define,
-    managed_engine_package_defines, resolve_editor_build_profile, resolve_engine_packages,
+    EnginePackageKind, editor_build_profile_root, list_editor_build_profiles, managed_engine_package_define,
+    resolve_editor_build_profile, resolve_engine_packages,
 };
 
 use super::ManagedProjectSources;
@@ -20,8 +20,9 @@ pub(super) fn props_condition_mismatches(
         Ok(groups) => groups,
         Err(err) => return vec![format!("{}: {err}", project.props_path())],
     };
-    let Ok(cases) = selection_cases(root, project) else {
-        return Vec::new();
+    let cases = match selection_cases(root, project) {
+        Ok(cases) => cases,
+        Err(err) => return vec![format!("{}: {err}", project.props_path())],
     };
     let mut mismatches = Vec::new();
     for (label, defines, expected) in cases {
@@ -63,6 +64,9 @@ fn selection_cases(
         ));
     }
     for spec in crate::catalog() {
+        if spec.kind == EnginePackageKind::Required {
+            continue;
+        }
         let resolved = resolve_engine_packages([spec.id]).map_err(|err| err.to_string())?;
         let set: BTreeSet<String> = resolved.enabled().iter().cloned().collect();
         cases.push((
@@ -73,7 +77,6 @@ fn selection_cases(
     }
     // Check an unfiltered (`""`) defines string as well: MSBuild compiles every group.
     cases.push(("unfiltered defines".to_string(), String::new(), project.all_files()));
-    let _ = managed_engine_package_defines;
     Ok(cases)
 }
 
