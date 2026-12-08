@@ -272,3 +272,7 @@ fn note_hints(before: &GraphNote, after: &GraphNote) -> GraphChangeHints {
     }
     hints
 }
+
+#[cfg(test)]
+#[path = "tests/change/mod.rs"]
+mod tests;

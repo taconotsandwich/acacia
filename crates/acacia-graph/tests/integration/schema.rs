@@ -369,3 +369,25 @@ fn no_connection_runs_from_a_node_to_itself_unless_a_policy_says_so() {
         ConnectionDecision::Rejected { code, .. } if code == "graph.self_connection"
     ));
 }
+
+#[test]
+fn edge_kind_lookup_matches_exact_key() {
+    let mut schema = schema();
+    let first = descriptor("acacia.test.edge.first").unwrap();
+    let second = descriptor("acacia.test.edge.second").unwrap();
+    let missing = descriptor("acacia.test.edge.missing").unwrap();
+    schema.edges = vec![
+        edge("acacia.test.edge.first", &[]),
+        edge("acacia.test.edge.second", &[]),
+    ];
+
+    assert_eq!(
+        schema.edge_kind(&first.key).map(|entry| entry.reference.key.clone()),
+        Some(first.key)
+    );
+    assert_eq!(
+        schema.edge_kind(&second.key).map(|entry| entry.reference.key.clone()),
+        Some(second.key)
+    );
+    assert!(schema.edge_kind(&missing.key).is_none());
+}

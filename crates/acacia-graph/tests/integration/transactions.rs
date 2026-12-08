@@ -539,3 +539,33 @@ fn change_hints_distinguish_port_edge_variable_and_note_updates() {
         Some(GraphChangeHints::VALUE | GraphChangeHints::PRESENTATION)
     );
 }
+
+#[test]
+fn transaction_exposes_revision_before_outcome_affected_and_missing_group_checks() {
+    let graph = graph();
+    let node = graph.nodes[0].id;
+    let mut transaction = GraphTransaction::begin(&graph, 5, "resize", CoalesceKey::none()).unwrap();
+    assert_eq!(transaction.revision_before(), 5);
+
+    let outcome = transaction
+        .apply(GraphCommand::ResizeNode {
+            node,
+            size: Some([100.0, 80.0]),
+        })
+        .unwrap();
+    assert_eq!(outcome.affected, vec![GraphElementId::Node(node)]);
+
+    let missing_group = GroupId::new();
+    let err = transaction
+        .apply(GraphCommand::DeleteElements {
+            elements: vec![GraphElementId::Group(missing_group)],
+        })
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        GraphTransactionError::Command {
+            source: acacia_graph::GraphCommandError::MissingElement(id),
+            ..
+        } if id == GraphElementId::Group(missing_group)
+    ));
+}
