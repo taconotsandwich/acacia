@@ -148,3 +148,36 @@ fn a_release_player_links_crates_and_ships_built_libraries() {
         std::collections::HashMap::from([("c_plugin".to_owned(), format!("{STAGED}/{file_name}"))])
     );
 }
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
+    let dir = tempfile::tempdir().unwrap();
+    let plugin = dir.path().join("gameplay");
+    std::fs::create_dir_all(plugin.join("src")).unwrap();
+    let script_rs = workspace_root().join("crates/acacia-script-rs");
+    std::fs::write(
+        plugin.join("Cargo.toml"),
+        format!(
+            "[package]\nname='gameplay'\nversion='0.1.0'\nedition='2024'\n\
+             [lib]\ncrate-type=['cdylib', 'rlib']\n\
+             [dependencies]\nacacia-script-rs = {{ path = '{}' }}\n",
+            script_rs.display()
+        ),
+    )
+    .unwrap();
+    std::fs::write(plugin.join("src/lib.rs"), "pub fn play() {}\n").unwrap();
+    acacia_project::cargo_workspace::write_default(dir.path(), &["gameplay"]).unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = 'rust-scripts-embedded'\n[engine.packages]\nenabled = ['acacia-script-rs']\n\
+         [native_plugins]\ngameplay = { path = 'gameplay', importers = false }\n",
+    )
+    .unwrap();
+    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+
+    native_plugins::step_build_native_plugins(&mut ctx).unwrap();
+
+    assert!(ctx.native_plugin_script_manifests.is_empty());
+    assert!(!ctx.build_dir.join("data/plugins/rust-scripts.json").exists());
+}

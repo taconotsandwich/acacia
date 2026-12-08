@@ -472,3 +472,68 @@ intensity = 50.0
         Some(&acacia_binary::Value::Float(50.0))
     );
 }
+
+#[test]
+fn step_import_reports_ellipsis_only_when_more_than_three_unbound_assets_are_skipped() {
+    const CASE: &str = "ACACIA_BUILD_SKIPPED_IMPORT_COUNT";
+    if let Ok(count) = std::env::var(CASE) {
+        let count: usize = count.parse().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+        std::fs::create_dir_all(project_dir.join("assets/audio")).unwrap();
+        let mut entries = Vec::new();
+        for index in 0..count {
+            let path = format!("audio/clip_{index}.wav");
+            std::fs::write(project_dir.join("assets").join(&path), b"RIFF").unwrap();
+            entries.push((AssetId::new(), path));
+        }
+        let borrowed: Vec<(AssetId, &str)> = entries.iter().map(|(id, path)| (*id, path.as_str())).collect();
+        write_project_registry(project_dir, &write_registry_toml(&borrowed));
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+
+[build.host]
+default = "shell"
+
+[build.host.shell]
+kind = "no-std"
+"#,
+        )
+        .unwrap();
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_import(&ctx).unwrap();
+        return;
+    }
+
+    let name = std::thread::current().name().unwrap().to_owned();
+    for (count, expect_ellipsis) in [(3usize, false), (4usize, true)] {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", &name, "--nocapture", "--test-threads=1"])
+            .env(CASE, count.to_string())
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "count={count} stderr={}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(&format!("skipped {count} assets")),
+            "count={count} stderr={stderr}"
+        );
+        assert_eq!(
+            stderr.contains("    ...\n"),
+            expect_ellipsis,
+            "count={count} stderr={stderr}"
+        );
+    }
+}

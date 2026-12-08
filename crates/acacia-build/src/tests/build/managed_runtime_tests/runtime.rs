@@ -557,3 +557,70 @@ fn tracing_level_knob_maps_only_sub_info_levels_to_features() {
         assert!(tracing_features(level, BuildProfile::Dev).is_empty());
     }
 }
+
+#[test]
+fn dev_csharp_build_uses_coreclr_and_builds_source_generator() {
+    let Some(host) = TargetPlatform::detect_native_host() else {
+        return;
+    };
+    let host_package = match host {
+        TargetPlatform::Windows => "acacia-platform-windows",
+        TargetPlatform::MacOS => "acacia-platform-macos",
+        TargetPlatform::Linux => "acacia-platform-linux",
+        TargetPlatform::SteamOS => "acacia-platform-steamos",
+        TargetPlatform::Fedora => "acacia-platform-fedora",
+        TargetPlatform::Ubuntu => "acacia-platform-ubuntu",
+        _ => return,
+    };
+    let project = tempfile::tempdir().unwrap();
+    let project_dir = project.path().join("coreclr-dev");
+    acacia_project::scaffold::create_project_with_packages(
+        &project_dir,
+        "coreclr-dev",
+        acacia_project::scaffold::PackageScaffoldOptions {
+            engine_packages: vec![
+                "acacia-script-cs".to_string(),
+                "acacia-platform-build".to_string(),
+                host_package.to_string(),
+            ],
+            skip_git_init: true,
+            ..acacia_project::scaffold::PackageScaffoldOptions::default()
+        },
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(&project_dir, BuildProfile::Dev, host).unwrap();
+    let output = step_compile_csharp(&ctx).unwrap();
+
+    assert_eq!(output.host_mode, Some(ManagedHostMode::CoreClr));
+    let entry = output.coreclr_entry_assembly.expect("CoreCLR entry assembly");
+    assert!(output.scripts_dir.join(format!("{entry}.dll")).is_file());
+    assert!(
+        output
+            .scripts_dir
+            .join(format!("{entry}.runtimeconfig.json"))
+            .is_file()
+    );
+    assert!(
+        workspace_root()
+            .join("target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0/Acacia.SourceGenerator.dll")
+            .is_file()
+    );
+}
+
+#[test]
+fn ensure_source_generator_dll_honors_cancellation() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = \"sg-cancel\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    ctx.process_cancellation = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)));
+    let err = super::managed_source_generator::ensure_source_generator_dll(&ctx).unwrap_err();
+    assert!(matches!(
+        err,
+        CliError::Process(ref proc_err) if proc_err.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled
+    ));
+}

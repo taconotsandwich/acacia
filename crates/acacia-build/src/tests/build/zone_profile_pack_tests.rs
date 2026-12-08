@@ -416,3 +416,50 @@ fields = [
     publish_reverb("HallVerb");
     step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
 }
+
+#[test]
+fn build_zone_registry_loads_default_managed_manifest_for_native_and_web() {
+    for (target, subdir) in [
+        (TargetPlatform::Linux, acacia_paths::SCRIPTS_NATIVE_SUBDIR),
+        (TargetPlatform::Web, "scripts-web"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path();
+        write_test_project_toml(project_root, &[], "");
+        let ctx = BuildContext::new(project_root, BuildProfile::Dev, target).unwrap();
+        let manifest_path = ctx.build_dir.join(subdir).join("zone_schema_manifest.json");
+        std::fs::create_dir_all(manifest_path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &manifest_path,
+            serde_json::json!({
+                "schemaVersion": 1,
+                "schemas": [{
+                    "typeName": "game.cs.DefaultManifestZone",
+                    "resolveMode": "Ordered",
+                    "fields": [{
+                        "name": "intensity",
+                        "valueKind": "F32",
+                        "blend": "Lerp",
+                        "label": "Intensity",
+                        "units": "",
+                        "range": null,
+                        "enumValues": [],
+                        "assetType": null,
+                        "nameScope": null
+                    }]
+                }]
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let registry = super::zone_validation::build_zone_registry(&ctx).unwrap();
+        assert!(
+            registry
+                .schemas()
+                .iter()
+                .any(|schema| schema.type_name == "game.cs.DefaultManifestZone"),
+            "missing schema for {target:?}"
+        );
+    }
+}

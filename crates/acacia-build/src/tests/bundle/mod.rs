@@ -198,6 +198,7 @@ fn test_bundle_ios_merges_declared_info_plist_keys_without_clobbering_required_k
                     toml::Value::String("Face tracking".to_string()),
                 ),
                 ("CFBundleName".to_string(), toml::Value::String("WrongName".to_string())),
+                ("EmptyDict".to_string(), toml::Value::Table(toml::map::Map::new())),
             ]),
         },
         ..BundleSection::default()
@@ -218,6 +219,7 @@ fn test_bundle_ios_merges_declared_info_plist_keys_without_clobbering_required_k
     let plist = std::fs::read_to_string(out.join("TestGame-ios/App/Info.plist")).unwrap();
     assert!(plist.contains("<key>NSCameraUsageDescription</key>"));
     assert!(plist.contains("<string>Face tracking</string>"));
+    assert!(plist.contains("<key>EmptyDict</key>\n    <dict/>"), "{plist}");
     assert_eq!(plist.matches("<key>CFBundleName</key>").count(), 1);
     assert!(plist.contains("<string>TestGame</string>"));
     assert!(!plist.contains("WrongName"));

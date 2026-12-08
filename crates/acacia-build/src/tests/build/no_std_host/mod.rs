@@ -268,3 +268,44 @@ fn generated_no_std_crate_has_no_build_script() {
     assert!(host_dir.join("src/main.rs").is_file());
     assert!(!host_dir.join("build.rs").exists());
 }
+
+#[test]
+fn host_command_configures_runtime_build_env_only_for_desktop_shell() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = 'env-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let engine = dir.path().join("engine");
+    std::fs::create_dir_all(&engine).unwrap();
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Ios).unwrap();
+
+    let desktop = host_command(
+        &ctx,
+        &engine,
+        &dir.path().join("host"),
+        &dir.path().join("target"),
+        NoStdHostShape::DesktopShell,
+        true,
+        None,
+    )
+    .unwrap();
+    assert!(
+        desktop
+            .get_envs()
+            .any(|(key, value)| key == "IPHONEOS_DEPLOYMENT_TARGET" && value.is_some())
+    );
+
+    let bare = host_command(
+        &ctx,
+        &engine,
+        &dir.path().join("host"),
+        &dir.path().join("target"),
+        NoStdHostShape::BareStaticlib,
+        true,
+        None,
+    )
+    .unwrap();
+    assert!(!bare.get_envs().any(|(key, _)| key == "IPHONEOS_DEPLOYMENT_TARGET"));
+}
