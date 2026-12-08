@@ -112,6 +112,22 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         assert!((pose.position * non_expected).length() < 1e-4, "{axis:?}: {pose:?}");
     }
     assert!(renderer.try_begin_gizmo_drag(32.0, 32.0, NodePose3D::IDENTITY) || true);
+    assert_eq!(
+        crate::viewport::gizmo_drag::part_to_axis(TransformGizmoPart::AxisX),
+        GizmoAxis::X
+    );
+
+    // Move along AxisX from a non-zero starting pose so `position += ...` cannot collapse like `*=`.
+    let non_zero_start = NodePose3D {
+        position: Vec3::ONE,
+        ..NodePose3D::IDENTITY
+    };
+    assert!(renderer.begin_gizmo_drag(GizmoAxis::X, 32.0, 32.0, non_zero_start));
+    let zero_delta = renderer.gizmo_drag_to(32.0, 32.0).unwrap();
+    assert!((zero_delta.position - Vec3::ONE).length() < 1e-4, "{zero_delta:?}");
+    let moved_x = renderer.gizmo_drag_to(48.0, 32.0).unwrap();
+    assert!(moved_x.position.x > 1.01, "{moved_x:?}");
+
     <ViewportRenderer as WorldView>::set_gizmo_visible(&mut renderer, false);
     assert!(!<ViewportRenderer as WorldView>::try_begin_gizmo_drag(
         &mut renderer,

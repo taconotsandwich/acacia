@@ -144,3 +144,153 @@ fn set_view_mode_keeps_2d_camera_active_until_switching_to_3d() {
     renderer.set_view_mode(ViewportViewMode::D3);
     assert!(disabled.get());
 }
+
+#[test]
+fn world_view_guides_2d_picking_bounds_and_trait_delegates() {
+    use acacia_editor_host::viewport_contract::ViewportViewMode;
+    use acacia_editor_host::world_view::WorldView;
+    use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewExtension, WorldViewGuidePainter};
+    use acacia_editor_host::world_view::view_2d::WorldView2d;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct GuideAndSelectionExt {
+        selection: Rc<RefCell<Option<String>>>,
+    }
+
+    impl WorldViewExtension for GuideAndSelectionExt {
+        fn set_ui_selection(&mut self, id: Option<String>) {
+            *self.selection.borrow_mut() = id;
+        }
+        fn draw_guides(&self, _context: &WorldViewContext<'_>, painter: &mut dyn WorldViewGuidePainter) {
+            painter.screen_rectangle([1, 2, 3, 4], [255; 4]);
+        }
+    }
+
+    struct CaptureFrameView2d {
+        camera: Entity,
+        framed: Rc<RefCell<Option<Vec2>>>,
+    }
+
+    impl WorldView2d for CaptureFrameView2d {
+        fn camera(&self) -> Entity {
+            self.camera
+        }
+        fn active(&self, _world: &acacia_ecs::World) -> bool {
+            true
+        }
+        fn configure(&mut self, _world: &mut acacia_ecs::World, _size: [u32; 2]) {}
+        fn disable(&mut self, _world: &mut acacia_ecs::World) {}
+        fn bounds(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Option<acacia_core::Aabb2D> {
+            None
+        }
+        fn pan(&mut self, _world: &acacia_ecs::World, _dx: f32, _dy: f32, _size: [u32; 2]) {}
+        fn zoom(&mut self, _world: &acacia_ecs::World, _factor: f32, _size: [u32; 2]) {}
+        fn fly(&mut self, _world: &acacia_ecs::World, _direction: Vec3, _dt: f32, _size: [u32; 2]) {}
+        fn frame(&mut self, _world: &acacia_ecs::World, _size: [u32; 2], center: Vec2, _height: Option<f32>) {
+            *self.framed.borrow_mut() = Some(center);
+        }
+        fn screen_to_world(&self, _world: &acacia_ecs::World, _size: [u32; 2], _point: Vec2) -> Option<Vec2> {
+            None
+        }
+        fn render_alone(&self, _world: &mut acacia_ecs::World, _alone: bool) {}
+        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<[f32; 4]> {
+            None
+        }
+        fn tone_mapped(&self, _world: &acacia_ecs::World) -> bool {
+            false
+        }
+        fn runtime_camera_status(&self, _world: &acacia_ecs::World, _output: &str) -> Option<String> {
+            None
+        }
+        fn runtime_camera_count(&self, _world: &acacia_ecs::World) -> usize {
+            0
+        }
+        fn runtime_camera_bounds(
+            &self,
+            _world: &acacia_ecs::World,
+            _size: [u32; 2],
+        ) -> Option<(Entity, acacia_core::Aabb2D)> {
+            None
+        }
+        fn camera_bounds(
+            &self,
+            _world: &acacia_ecs::World,
+            _entity: Entity,
+            _size: [u32; 2],
+        ) -> Option<acacia_core::Aabb2D> {
+            None
+        }
+        fn camera_guides(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Vec<(Entity, acacia_core::Aabb2D)> {
+            Vec::new()
+        }
+        fn select_composition(&self, _world: &mut acacia_ecs::World, _enabled: bool) -> bool {
+            false
+        }
+        fn has_surface(&self, _world: &acacia_ecs::World) -> bool {
+            false
+        }
+        fn position(&self) -> Vec2 {
+            Vec2::ZERO
+        }
+        fn world_height(&self) -> Option<f32> {
+            None
+        }
+    }
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    let recorded_selection = Rc::new(RefCell::new(None));
+    renderer.extensions.push(Box::new(GuideAndSelectionExt {
+        selection: Rc::clone(&recorded_selection),
+    }));
+    assert_eq!(renderer.screen_guide_rectangles(), vec![[1, 2, 3, 4]]);
+    <ViewportRenderer as WorldView>::set_ui_selection_highlight(&mut renderer, Some("elem".into()));
+    assert_eq!(recorded_selection.borrow().as_deref(), Some("elem"));
+
+    let profiling_initial = renderer.profiling_enabled();
+    renderer.set_profiling_enabled(!profiling_initial);
+    assert_eq!(renderer.profiling_enabled(), !profiling_initial);
+    renderer.set_profiling_enabled(profiling_initial);
+    assert_eq!(renderer.profiling_enabled(), profiling_initial);
+
+    let framed = Rc::new(RefCell::new(None));
+    let cam = renderer.app.world.spawn();
+    renderer.view_2d = Some(Box::new(CaptureFrameView2d {
+        camera: cam,
+        framed: Rc::clone(&framed),
+    }));
+    renderer.set_view_mode(ViewportViewMode::D2);
+    assert_eq!(
+        <ViewportRenderer as WorldView>::pick_node_at(&renderer, 32.0, 32.0),
+        None
+    );
+
+    let node_entity = renderer.app.world.spawn();
+    renderer.app.world.add_component(
+        node_entity,
+        LocalTransform2D {
+            position: Vec2::new(4.0, 6.0),
+            rotation: 0.0,
+            scale: Vec2::ONE,
+        },
+    );
+    renderer.entity_to_node.insert(node_entity, "node-2d".into());
+    assert!(renderer.frame_node_bounds("node-2d", Vec3::new(2.0, 0.0, 0.0), Vec3::ONE));
+    assert_eq!(*framed.borrow(), Some(Vec2::new(6.0, 6.0)));
+
+    renderer.set_view_mode(ViewportViewMode::D3);
+    install_test_view_3d(&mut renderer, None, 0);
+    gizmo::node_at(&mut renderer, "empty-3d", Vec3::new(5.0, 6.0, 7.0));
+    assert!(<ViewportRenderer as WorldView>::frame_node(&mut renderer, "empty-3d"));
+    let (_, dir_before) = renderer.ray_at(32.0, 32.0);
+    <ViewportRenderer as WorldView>::look_view(&mut renderer, 12.0, 0.0);
+    assert_ne!(renderer.ray_at(32.0, 32.0).1, dir_before);
+    let eye_before = renderer.editor_camera.eye();
+    <ViewportRenderer as WorldView>::zoom_view(&mut renderer, 1.5);
+    assert_ne!(renderer.editor_camera.eye(), eye_before);
+    let (origin, dir) = <ViewportRenderer as WorldView>::ray_at(&renderer, 32.0, 32.0);
+    assert_ne!(origin, [1.0; 3]);
+    assert_ne!(dir, [-1.0; 3]);
+    <ViewportRenderer as WorldView>::resize_display(&mut renderer, 64, 64, 2.0);
+    assert_eq!(<ViewportRenderer as WorldView>::scale_factor(&renderer), 2.0);
+}

@@ -107,3 +107,13 @@ fn capture_readiness_device_loss_and_pending_frame_report_cpu_state() {
     assert!(renderer.apply_device_loss(true));
     assert_eq!(renderer.gpu_state(), ViewportGpuState::Lost);
 }
+
+#[test]
+fn detect_device_loss_returns_false_without_lost_device() {
+    let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
+    let target = renderer.target.clone();
+    let error = renderer
+        .render_to_target(ViewportSurfaceKind::EditorWorld, target)
+        .unwrap_err();
+    assert!(error.contains("could not render"), "unexpected error: {error}");
+}

@@ -51,4 +51,7 @@ fn sync_display_resources_and_resize_track_unchanged_and_height_only_changes() {
     assert_eq!(renderer.view_size(), [64, 96]);
     assert_eq!(<ViewportRenderer as WorldView>::width(&renderer), 64);
     assert_eq!(<ViewportRenderer as WorldView>::height(&renderer), 96);
+
+    renderer.resize(96, 96);
+    assert_eq!(renderer.view_size(), [96, 96]);
 }

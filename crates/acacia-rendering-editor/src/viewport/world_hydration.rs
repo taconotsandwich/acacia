@@ -125,3 +125,7 @@ fn finish_import_reads(error: RefCell<Option<String>>) -> Result<(), String> {
         None => Ok(()),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/viewport/world_hydration.rs"]
+mod tests;

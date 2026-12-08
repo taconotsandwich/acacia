@@ -72,7 +72,7 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
     renderer.set_tool_shapes(vec![ToolShape::ScreenDisc {
         at: [0.0, 0.0, 0.0],
         pixels: 24.0,
-        color: [0.0, 1.0, 0.0, 1.0],
+        color: [0.0, 1.0, 0.0, 0.5],
     }]);
     let mut marks = OverlayMarks::new(64, 64);
     renderer.draw_tool_shapes(&mut marks);
@@ -81,10 +81,20 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
     let quadrants = [(cx - 4, cy - 4), (cx + 4, cy - 4), (cx - 4, cy + 4), (cx + 4, cy + 4)];
     for (qx, qy) in quadrants {
         let idx = ((qy as usize) * 64 + (qx as usize)) * 4;
+        let alpha = disc_pixels[idx + 3];
+        assert!(
+            disc_pixels[idx + 1] > 0 && alpha > 100 && alpha < 160,
+            "expected single-pass ScreenDisc pixel at ({qx}, {qy}) around ({cx}, {cy}), got {:?}",
+            &disc_pixels[idx..idx + 4]
+        );
+    }
+    for x in (cx - 15)..=(cx + 15) {
+        let idx = (((cy - 15) as usize) * 64 + (x as usize)) * 4;
         assert_eq!(
             &disc_pixels[idx..idx + 4],
-            &[0, 255, 0, 255],
-            "expected ScreenDisc pixel in quadrant ({qx}, {qy}) around ({cx}, {cy})"
+            &[0, 0, 0, 0],
+            "expected no ScreenDisc overdraw above radius at ({x}, {})",
+            cy - 15
         );
     }
 
