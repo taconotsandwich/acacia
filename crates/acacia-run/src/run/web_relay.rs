@@ -126,12 +126,6 @@ pub(super) struct WebInspectRelay {
     workers: Mutex<Vec<JoinHandle<()>>>,
 }
 
-impl Drop for WebInspectRelay {
-    fn drop(&mut self) {
-        self.shutdown();
-    }
-}
-
 impl WebInspectRelay {
     pub(super) fn bind(config: RunInspectConfig) -> Result<Arc<Self>, RunError> {
         let listener = TcpListener::bind(config.listen_addr).map_err(|err| {
@@ -236,7 +230,9 @@ fn accept_client_loop(listener: TcpListener, relay: Arc<WebInspectRelay>) {
                 if let Ok(handle) = std::thread::Builder::new()
                     .name("acacia-web-inspect-client".to_owned())
                     .spawn(move || {
-                        if let Some(peer) = detect_client_peer(stream, &conn_relay.stop) {
+                        if let Some(peer) =
+                            detect_client_peer(stream, &conn_relay.stop, Instant::now() + HANDSHAKE_TIMEOUT)
+                        {
                             pump_client_peer(peer, conn_relay);
                         }
                     })
@@ -261,33 +257,31 @@ pub(super) enum ClientPeer {
     WebSocket(Box<WebSocket<PrefixedStream>>),
 }
 
-pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool) -> Option<ClientPeer> {
-    let _ = stream.set_read_timeout(Some(POLL_TICK));
-    let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
-    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DetectedPrefix {
+    WebSocket,
+    Tcp,
+}
+
+pub(super) fn detect_client_prefix(
+    stop: &AtomicBool,
+    deadline: Instant,
+    mut peek: impl FnMut(&mut [u8]) -> io::Result<usize>,
+) -> Option<DetectedPrefix> {
     let mut prefix = [0u8; 4];
     while !stop.load(Ordering::Relaxed) {
-        match stream.peek(&mut prefix) {
+        match peek(&mut prefix) {
             Ok(0) => return None,
             Ok(n) if n >= 4 => {
-                return if &prefix == b"GET " {
-                    let socket = tungstenite::accept(PrefixedStream::new(Vec::new(), stream)).ok()?;
-                    Some(ClientPeer::WebSocket(Box::new(socket)))
+                return Some(if &prefix == b"GET " {
+                    DetectedPrefix::WebSocket
                 } else {
-                    Some(ClientPeer::Tcp {
-                        stream,
-                        reader: FrameReader::new(),
-                        scratch: vec![0u8; 8192],
-                    })
-                };
+                    DetectedPrefix::Tcp
+                });
             }
             Ok(_) => {
                 if Instant::now() >= deadline {
-                    return Some(ClientPeer::Tcp {
-                        stream,
-                        reader: FrameReader::new(),
-                        scratch: vec![0u8; 8192],
-                    });
+                    return Some(DetectedPrefix::Tcp);
                 }
                 std::thread::sleep(Duration::from_millis(5));
             }
@@ -305,6 +299,22 @@ pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool) -> Option
         }
     }
     None
+}
+
+pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool, deadline: Instant) -> Option<ClientPeer> {
+    let _ = stream.set_read_timeout(Some(POLL_TICK));
+    let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
+    match detect_client_prefix(stop, deadline, |buf| stream.peek(buf))? {
+        DetectedPrefix::WebSocket => {
+            let socket = tungstenite::accept(PrefixedStream::new(Vec::new(), stream)).ok()?;
+            Some(ClientPeer::WebSocket(Box::new(socket)))
+        }
+        DetectedPrefix::Tcp => Some(ClientPeer::Tcp {
+            stream,
+            reader: FrameReader::new(),
+            scratch: vec![0u8; 8192],
+        }),
+    }
 }
 
 fn pump_client_peer(mut peer: ClientPeer, relay: Arc<WebInspectRelay>) {

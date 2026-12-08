@@ -293,8 +293,11 @@ fn request_line_length_boundary_allows_8192_and_rejects_non_get_ws_upgrade() {
 
 #[test]
 fn relay_push_worker_retains_live_workers_and_detects_slow_ws_handshake() {
+    use std::io;
     use std::sync::atomic::AtomicBool;
     use std::sync::mpsc;
+
+    use crate::run::web_relay::{ClientPeer, DetectedPrefix, detect_client_peer, detect_client_prefix};
 
     let relay = WebInspectRelay::bind(RunInspectConfig {
         listen_addr: "127.0.0.1:0".parse().unwrap(),
@@ -318,31 +321,51 @@ fn relay_push_worker_retains_live_workers_and_detects_slow_ws_handshake() {
     relay.shutdown();
     assert_eq!(relay.worker_count(), 0);
 
+    let stop = AtomicBool::new(false);
+    let future = Instant::now() + Duration::from_secs(3);
+    let expired = Instant::now() - Duration::from_secs(1);
+
+    let mut would_block_calls = 0usize;
+    let detected = detect_client_prefix(&stop, future, |buf| {
+        would_block_calls += 1;
+        if would_block_calls == 1 {
+            Err(io::Error::from(io::ErrorKind::WouldBlock))
+        } else {
+            buf[..4].copy_from_slice(b"PING");
+            Ok(4)
+        }
+    });
+    assert_eq!(detected, Some(DetectedPrefix::Tcp));
+    assert_eq!(would_block_calls, 2);
+    assert_eq!(
+        detect_client_prefix(&stop, expired, |_| Err(io::Error::from(io::ErrorKind::WouldBlock))),
+        None
+    );
+
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let addr = listener.local_addr().unwrap();
-    let client_thread = std::thread::spawn(move || {
-        let mut client = TcpStream::connect(addr).unwrap();
-        std::thread::sleep(Duration::from_millis(50));
-        client.write_all(b"GE").unwrap();
-        client.flush().unwrap();
-        std::thread::sleep(Duration::from_millis(40));
-        client
-            .write_all(
-                concat!(
-                    "T / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n",
-                    "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n",
-                    "Sec-WebSocket-Version: 13\r\n\r\n"
-                )
-                .as_bytes(),
-            )
-            .unwrap();
-        client.flush().unwrap();
-        std::thread::sleep(Duration::from_millis(100));
-    });
 
-    let (stream, _) = listener.accept().unwrap();
-    let stop = AtomicBool::new(false);
-    let peer = crate::run::web_relay::detect_client_peer(stream, &stop);
-    assert!(matches!(peer, Some(crate::run::web_relay::ClientPeer::WebSocket(_))));
-    client_thread.join().unwrap();
+    let mut partial_client = TcpStream::connect(addr).unwrap();
+    let (partial_stream, _) = listener.accept().unwrap();
+    partial_client.write_all(b"GE").unwrap();
+    partial_client.flush().unwrap();
+    partial_client.shutdown(std::net::Shutdown::Write).unwrap();
+    let tcp_peer = detect_client_peer(partial_stream, &stop, expired);
+    assert!(matches!(tcp_peer, Some(ClientPeer::Tcp { .. })));
+
+    let mut ws_client = TcpStream::connect(addr).unwrap();
+    let (ws_stream, _) = listener.accept().unwrap();
+    ws_client
+        .write_all(
+            concat!(
+                "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n",
+                "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n",
+                "Sec-WebSocket-Version: 13\r\n\r\n"
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+    ws_client.flush().unwrap();
+    let ws_peer = detect_client_peer(ws_stream, &stop, future);
+    assert!(matches!(ws_peer, Some(ClientPeer::WebSocket(_))));
 }

@@ -35,6 +35,7 @@ fn smoke_requires_a_live_player_and_stops_it_after_the_deadline() {
 #[cfg(target_os = "linux")]
 #[test]
 fn running_player_drop_terminates_and_reaps_child() {
+    let _guard = crate::run::tests::lock_script_spawn_test();
     let mut command = Command::new("sleep");
     command.arg("30");
     let (child, containment) = ProcessContainment::spawn(&mut command).unwrap();
