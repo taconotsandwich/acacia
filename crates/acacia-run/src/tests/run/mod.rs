@@ -17,6 +17,27 @@ fn server_run_accepts_only_host_compatible_desktop_targets() {
 }
 
 #[test]
+fn a_server_run_refuses_a_target_it_cannot_run_before_it_builds() {
+    let project = tempfile::tempdir().unwrap();
+    let run = |target| {
+        cmd_run_server(project.path(), BuildProfile::Dev, target, EnvOverrides::default(), None)
+            .unwrap_err()
+            .to_string()
+    };
+    let error = run(TargetPlatform::Web);
+    assert_eq!(error, "target 'web' does not support dedicated servers");
+    let foreign = [TargetPlatform::Windows, TargetPlatform::MacOS]
+        .into_iter()
+        .find(|target| !target.is_native_host())
+        .expect("a desktop server target this host cannot run");
+    let error = run(foreign);
+    assert!(
+        error.starts_with(&format!("cannot run server target '{}'", foreign.package_token())),
+        "{error}"
+    );
+}
+
+#[test]
 fn simctl_device_parser_reads_booted_and_shutdown_devices() {
     let devices = parse_simctl_devices(
         r#"
