@@ -267,3 +267,7 @@ fn ui_preview_world_placement_node() -> NodeData {
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(UI_DOCUMENT_VIEWPORT);
 }
+
+#[cfg(all(test, feature = "rendering2d"))]
+#[path = "../tests/presentation/viewport.rs"]
+mod tests;

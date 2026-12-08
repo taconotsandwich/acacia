@@ -75,3 +75,45 @@ fn element(id: &[u8], payload: Vec<u8>) -> Vec<u8> {
     bytes.extend(payload);
     bytes
 }
+
+#[test]
+fn video_packet_payloads_reads_block_group_blocks() {
+    let track_entry = element(&[0xae], [vec![0xd7, 0x81, 0x01], vec![0x83, 0x81, 0x01]].concat());
+    let tracks = element(&[0x16, 0x54, 0xae, 0x6b], track_entry);
+    let block = element(&[0xa1], vec![0x81, 0x00, 0x00, 0x00, 0xaa, 0xbb]);
+    let reference = element(&[0xfb], vec![0x00]);
+    let group_delta = element(&[0xa0], [reference, block.clone()].concat());
+    let group_key = element(&[0xa0], block);
+    let cluster = element(&[0x1f, 0x43, 0xb6, 0x75], [group_delta, group_key].concat());
+    let mut bytes = vec![0x18, 0x53, 0x80, 0x67, 0xff];
+    bytes.extend(tracks);
+    bytes.extend(cluster);
+
+    let payloads = video_packet_payloads(&bytes).expect("read BlockGroup payloads");
+    assert_eq!(payloads.len(), 2);
+    assert!(!payloads[0].key);
+    assert_eq!(&bytes[payloads[0].range.clone()], &[0xaa, 0xbb]);
+    assert!(payloads[1].key);
+    assert_eq!(&bytes[payloads[1].range.clone()], &[0xaa, 0xbb]);
+}
+
+#[test]
+fn find_video_layout_matches_track_type_element() {
+    let video = element(&[0xe0], vec![0xb0, 0x81, 0x40, 0xba, 0x81, 0x40]);
+    let track_entry = element(
+        &[0xae],
+        [vec![0xd7, 0x81, 0x02], vec![0x83, 0x81, 0x01], video].concat(),
+    );
+    let tracks = element(&[0x16, 0x54, 0xae, 0x6b], track_entry);
+    let mut bytes = vec![0x18, 0x53, 0x80, 0x67, 0xff];
+    bytes.extend(tracks);
+
+    assert!(find_video_layout(&bytes).is_some());
+}
+
+#[test]
+fn read_vint_accepts_exact_buffer_end() {
+    assert_eq!(read_vint(&[0x85], 0, false), Some((5, 1)));
+    assert_eq!(read_vint(&[0x40, 0x09], 0, false), Some((9, 2)));
+    assert_eq!(read_vint(&[0x40], 0, false), None);
+}

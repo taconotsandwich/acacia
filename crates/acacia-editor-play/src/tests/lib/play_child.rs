@@ -10,6 +10,7 @@ fn editor_defers_child_selection_until_a_project_is_known() {
     let mut backend = PlayChild::new();
     assert!(!backend.is_active());
     assert!(!backend.scripts_loaded());
+    assert_eq!(backend.target_frame_rate(), None);
     backend
         .set_viewport(PlayViewport {
             width: 320,

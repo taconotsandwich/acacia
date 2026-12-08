@@ -161,3 +161,18 @@ impl VideoSource for RecordingSource {
         Ok(0)
     }
 }
+
+#[test]
+fn zero_pixel_width_rejects_geometry() {
+    let projection = element(
+        PROJECTION,
+        &[
+            uint(PROJECTION_TYPE, 0),
+            element(PROJECTION_POSE_ROLL, &(-90.0f32).to_be_bytes()),
+        ]
+        .concat(),
+    );
+    let bytes = matroska(&[uint(PIXEL_WIDTH, 0), uint(PIXEL_HEIGHT, 64), projection]);
+    let geometry = parse(&bytes, bytes.len()).expect("fallback geometry returns default");
+    assert_eq!(geometry.rotation, Rotation::None);
+}

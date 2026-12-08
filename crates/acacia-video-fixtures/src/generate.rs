@@ -346,3 +346,7 @@ fn restore_previous_fixture(path: &Path, previous: Option<&PreviousFixture>) -> 
         None => Ok(()),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/generate/mod.rs"]
+mod tests;

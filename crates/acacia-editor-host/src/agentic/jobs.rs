@@ -16,6 +16,13 @@ fn unix_time_ms() -> u64 {
         .as_millis() as u64
 }
 
+/// A job's duration in milliseconds at microsecond resolution. A value with
+/// at most three decimals reads back from the job store's JSON unchanged; a
+/// full-precision float can come back one unit in the last place off.
+pub(super) fn duration_ms(elapsed: Duration) -> f64 {
+    elapsed.as_micros() as f64 / 1000.0
+}
+
 /// How long a cancelled invocation gets to settle before the session stops
 /// waiting for it.
 #[cfg(not(test))]
@@ -450,9 +457,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         } else {
             AgenticJobStatus::Succeeded
         };
-        run.duration_ms = run
-            .started_instant
-            .map(|started| started.elapsed().as_secs_f64() * 1000.0);
+        run.duration_ms = run.started_instant.map(|started| duration_ms(started.elapsed()));
         let value = if run.batch {
             super::output::batch(
                 json!({"results":std::mem::take(&mut run.results),"stoppedOnError":error.is_some()}),

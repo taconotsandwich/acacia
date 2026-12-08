@@ -285,3 +285,25 @@ fn unwatch_discards_pending_retries_without_resurrecting_the_plugin() {
     assert!(!watcher.tracked.contains_key(&path));
     assert!(watcher.pending.is_empty());
 }
+
+#[test]
+fn non_not_found_metadata_errors_are_surfaced_without_dropping_watch() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap().join("parent");
+    std::fs::create_dir(&root).unwrap();
+    let path = root.join("libplugin.so");
+    std::fs::write(&path, b"original").unwrap();
+    let mut watcher = LibWatcher::new().unwrap();
+    watcher.watch("plugin", &path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_dir(&root).unwrap();
+    std::fs::write(&root, b"not a directory").unwrap();
+
+    assert!(std::fs::metadata(&path).is_err_and(|error| error.kind() != std::io::ErrorKind::NotFound));
+    let now = Instant::now();
+    let errors = watcher
+        .poll_batches(vec![batch(EventKind::Modify(ModifyKind::Any), &[&path])], now)
+        .expect_err("non-NotFound metadata error must be reported");
+    assert_eq!(errors.len(), 1);
+    assert!(watcher.tracked.contains_key(&path));
+}

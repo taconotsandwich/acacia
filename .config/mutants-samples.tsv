@@ -51,10 +51,14 @@ acacia-dev-catalog	43
 acacia-dev-check	34
 acacia-dev-docs	16
 acacia-dev-formal	10
+acacia-dylib	6
 acacia-ecs	57
 acacia-editor	192
+acacia-editor-host	101
+acacia-editor-play	15
 acacia-editor-protocol	12
 acacia-editor-rs	41
+acacia-editor-runtime	14
 acacia-editor-ui	76
 acacia-engine-packages	27
 acacia-environment	30
@@ -97,6 +101,8 @@ acacia-rendering3d-ffi	17
 acacia-rhi	43
 acacia-rhi-ash	71
 acacia-rhi-wgpu	29
+acacia-run	8
+acacia-runtime	19
 acacia-script-fields	7
 acacia-script-rs	36
 acacia-script-rs-derive	16
@@ -110,6 +116,7 @@ acacia-tilemap	39
 acacia-tilemap-import	21
 acacia-timeline-editor	27
 acacia-tree	19
+acacia-tween	68
 acacia-ui	3
 acacia-ui-api	18
 acacia-ui-authoring	1
@@ -117,6 +124,7 @@ acacia-ui-compiler	15
 acacia-ui-controls	10
 acacia-ui-core	11
 acacia-ui-draw	41
+acacia-ui-editor	53
 acacia-ui-ffi	5
 acacia-ui-input	27
 acacia-ui-layout	43
@@ -129,7 +137,11 @@ acacia-ui-text	42
 acacia-validation	22
 acacia-value	5
 acacia-vfx	37
+acacia-video	51
+acacia-video-fixtures	20
+acacia-video-vulkan	42
 acacia-water	17
 acacia-window	13
+acacia-winit	13
 acacia-zone	29
 acacia-zone-editor	47

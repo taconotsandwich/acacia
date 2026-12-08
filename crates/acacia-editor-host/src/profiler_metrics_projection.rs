@@ -60,3 +60,7 @@ pub fn extract_counters_and_gauges(detail: Option<&ProfilerFrame>) -> (Vec<Count
     };
     (counter_rows(&frame.counters), gauge_rows(&frame.gauges))
 }
+
+#[cfg(test)]
+#[path = "tests/profiler_metrics_projection.rs"]
+mod tests;

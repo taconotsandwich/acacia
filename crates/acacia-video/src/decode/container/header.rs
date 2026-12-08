@@ -187,3 +187,7 @@ fn malformed(message: impl Into<String>) -> VideoError {
 fn limit(message: impl Into<String>) -> VideoError {
     VideoError::Unsupported(message.into())
 }
+
+#[cfg(test)]
+#[path = "../../tests/decode/container/header.rs"]
+mod tests;

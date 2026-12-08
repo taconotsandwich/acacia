@@ -47,6 +47,7 @@ fn parses_stylesheet_rules_for_inspector_rows() {
     assert_eq!(rules[0].declarations[1].value, "url(\"atlas:ui;panel\")");
     assert_eq!(rules[1].selector, ".button");
     assert!(rules[1].declarations[0].important);
+    assert!(stylesheet_rules(".a { fn(a:b); }")[0].declarations.is_empty());
 }
 
 #[test]

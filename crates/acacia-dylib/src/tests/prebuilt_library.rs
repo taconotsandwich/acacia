@@ -123,3 +123,16 @@ fn library_file_names_follow_cargo() {
         );
     }
 }
+
+#[test]
+fn target_architecture_maps_known_x86_and_arm_architectures() {
+    for (target, expected) in [
+        ("aarch64-unknown-linux-gnu", Some(Architecture::Aarch64)),
+        ("x86_64-pc-windows-msvc", Some(Architecture::X86_64)),
+        ("i586-unknown-linux-gnu", Some(Architecture::I386)),
+        ("i686-pc-windows-gnu", Some(Architecture::I386)),
+        ("riscv64gc-unknown-linux-gnu", None),
+    ] {
+        assert_eq!(target_architecture(target), expected, "{target}");
+    }
+}

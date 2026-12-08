@@ -199,3 +199,9 @@ fn controller_distinguishes_click_drag_and_escape_cancel() {
         })
     );
 }
+
+#[test]
+fn stage_rect_multiplies_reference_by_scale() {
+    let stage = StageTransform::fit([0.0, 0.0, 960.0, 448.0], [960.0, 448.0], 1.0, [0.0, 0.0]).unwrap();
+    assert_eq!(stage.stage_rect(), [0.0, 0.0, 960.0, 448.0]);
+}

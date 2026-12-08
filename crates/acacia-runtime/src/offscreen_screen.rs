@@ -273,3 +273,7 @@ fn hold_pointer(world: &mut World, id: acacia_window::WindowId, command: &acacia
         state.record_pointer_command(command);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/offscreen_screen_plugin.rs"]
+mod tests;

@@ -446,3 +446,7 @@ fn checked_dimension(value_minus_1: u32, field: &'static str) -> ParseResult<u32
         detail: "dimension overflows u32".to_owned(),
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/av1/sequence.rs"]
+mod tests;

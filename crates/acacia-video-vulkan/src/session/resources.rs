@@ -323,3 +323,7 @@ fn allocate_memory_with_dedicated(
         .map_err(|result| vk_error("vkAllocateMemory", result))?;
     Ok((memory, selected.1))
 }
+
+#[cfg(test)]
+#[path = "../tests/session/resources.rs"]
+mod tests;

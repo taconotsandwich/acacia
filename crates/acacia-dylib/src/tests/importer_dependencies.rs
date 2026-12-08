@@ -127,6 +127,12 @@ fn only_an_editor_plugin_may_link_a_system_framework() {
     std::fs::write(&path, macho_image(true, macho::LC_LOAD_DYLIB, metal)).unwrap();
     validate_editor_plugin_dependencies(&path).unwrap();
     assert_private_dependency(&path, metal);
+    let disallowed = "@rpath/Metal.framework/Metal";
+    std::fs::write(&path, macho_image(true, macho::LC_LOAD_DYLIB, disallowed)).unwrap();
+    assert!(matches!(
+        validate_editor_plugin_dependencies(&path),
+        Err(ImporterDependencyError::UnsupportedDependency { dependency, .. }) if dependency == disallowed
+    ));
 
     let frameworks = Platform::MachO {
         system_frameworks: true,
@@ -377,4 +383,60 @@ fn macho_image(is_64: bool, command: macho::LoadCommandType, name: &str) -> Vec<
     let start = header_size + name_offset;
     data[start..start + name.len()].copy_from_slice(name.as_bytes());
     data
+}
+
+fn u64_at(data: &mut [u8], offset: usize, value: u64) {
+    data[offset..offset + 8].copy_from_slice(&value.to_le_bytes());
+}
+
+fn elf64_dynamic_image(tags: &[elf::DynamicTag]) -> Vec<u8> {
+    let ehdr_size = 64usize;
+    let phdr_size = 56usize;
+    let dyn_offset = ehdr_size + phdr_size;
+    let dyn_size = (tags.len() + 1) * 16;
+    let mut data = vec![0u8; dyn_offset + dyn_size];
+    data[0..4].copy_from_slice(b"\x7fELF");
+    data[4] = 2;
+    data[5] = 1;
+    data[6] = 1;
+    u16_at(&mut data, 16, 3);
+    u16_at(&mut data, 18, 62);
+    u32_at(&mut data, 20, 1);
+    u64_at(&mut data, 32, ehdr_size as u64);
+    u16_at(&mut data, 52, ehdr_size as u16);
+    u16_at(&mut data, 54, phdr_size as u16);
+    u16_at(&mut data, 56, 1);
+
+    u32_at(&mut data, ehdr_size, elf::PT_DYNAMIC.0);
+    u64_at(&mut data, ehdr_size + 8, dyn_offset as u64);
+    u64_at(&mut data, ehdr_size + 32, dyn_size as u64);
+    u64_at(&mut data, ehdr_size + 40, dyn_size as u64);
+    u64_at(&mut data, ehdr_size + 48, 8);
+
+    for (index, &tag) in tags.iter().enumerate() {
+        u64_at(&mut data, dyn_offset + index * 16, tag.0 as u64);
+    }
+    data
+}
+
+#[test]
+fn elf_loader_configuration_and_audit_entries_are_rejected() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("importer.so");
+    std::fs::write(&path, elf64_dynamic_image(&[])).unwrap();
+    validate_importer_dependencies(&path).unwrap();
+
+    for tag in [elf::DT_CONFIG, elf::DT_AUDIT, elf::DT_DEPAUDIT] {
+        std::fs::write(&path, elf64_dynamic_image(&[tag])).unwrap();
+        let error = validate_importer_dependencies(&path).unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                ImporterDependencyError::InvalidImage { reason, .. }
+                    if reason.contains("ELF loader configuration")
+            ),
+            "expected loader configuration rejection for tag {:#x}, got: {error}",
+            tag.0
+        );
+    }
 }

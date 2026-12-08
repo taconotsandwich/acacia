@@ -408,3 +408,22 @@ fn successful_dispatch_reports_need_no_report_allocations() {
     assert!(report.failures.is_empty());
     assert_eq!(allocations, 0);
 }
+
+#[test]
+fn retired_callback_box_is_reused_without_allocating() {
+    use acacia_tween::TweenClip;
+    let mut world = World::new();
+    TweenPlugin::initialize(&mut world, 4).unwrap();
+    let clip = TweenClip::delay(1.).unwrap();
+    let first = clip.play(&mut world).unwrap();
+    first.on_terminated(&mut world, |_, _| {}).unwrap();
+    first.complete(&mut world).unwrap();
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).released, 1);
+    let (_, allocations) = allocations_during(|| {
+        let second = clip.play(&mut world).unwrap();
+        second.on_terminated(&mut world, |_, _| {}).unwrap();
+        second.complete(&mut world).unwrap();
+    });
+    assert_eq!(allocations, 0);
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).released, 1);
+}

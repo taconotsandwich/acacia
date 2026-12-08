@@ -510,3 +510,25 @@ fn startup_frames_run_while_drawn_content_waits_on_its_atlas() {
     };
     assert!(viewport_needs_startup_render(&loading));
 }
+
+#[test]
+fn profiler_frames_returns_empty_when_unpopulated_or_range_inverted() {
+    let render = RenderCoordinator::new(None, 0);
+    assert!(render.profiler_frames(0, 10).is_empty());
+    assert!(render.profiler_frames(10, 0).is_empty());
+}
+
+#[test]
+fn request_background_capture_drives_unmeasured_world_viewport_surface() {
+    let render = render();
+    let mut session = free_size_session(Backend::default());
+    let dock = DockState::new();
+    let idle = tick(&render, &mut session, &dock);
+    assert!(!idle.surfaces.renderer_advanced);
+    assert!(idle.surfaces.viewport_view_mode.is_none());
+
+    render.request_background_capture();
+    let captured = tick(&render, &mut session, &dock);
+    assert!(captured.surfaces.renderer_advanced);
+    assert!(captured.surfaces.viewport_view_mode.is_some());
+}

@@ -148,3 +148,19 @@ fn extended_gizmo_shapes_serialize_and_tessellate_cleanly() {
     let label = drawn(json!({"kind": "label", "position": [0.0, 1.0, 0.0], "text": "Origin", "color": RED}));
     assert!(label.lines.is_empty());
 }
+
+#[test]
+fn arrow_head_and_cone_base_scale_by_exact_distances() {
+    let arrow = drawn(json!({
+        "kind": "arrow", "from": [0.0, 0.0, 0.0], "to": [0.0, 10.0, 0.0], "headSize": 2.0, "color": RED
+    }));
+    assert_eq!(arrow.lines.len(), 5);
+    assert!((arrow.lines[1].to[1] - 8.0).abs() < 1e-4);
+
+    let cone = drawn(json!({
+        "kind": "cone", "tip": [0.0, 1.0, 0.0], "direction": [0.0, -1.0, 0.0],
+        "radius": 0.5, "height": 2.0, "color": RED
+    }));
+    let disc_center_y = cone.lines[0].from[1];
+    assert!((disc_center_y - (-1.0)).abs() < 1e-4);
+}

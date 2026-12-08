@@ -30,3 +30,13 @@ fn script_manifest_takes_the_profile_directory_verbatim() {
         PathBuf::from("plugin/target/acacia-script-inspect/aarch64-apple-darwin/release/scripts.json")
     );
 }
+
+#[test]
+fn is_engine_import_name_matches_only_engine_owned_imports() {
+    for owned in ["acacia_ffi", "acacia_net", "acacia_http_server"] {
+        assert!(crate::is_engine_import_name(owned), "{owned}");
+    }
+    for non_owned in ["", "acacia_core", "custom_plugin", "acacia_ffi_extra"] {
+        assert!(!crate::is_engine_import_name(non_owned), "{non_owned}");
+    }
+}

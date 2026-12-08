@@ -70,14 +70,14 @@ impl ResolvedTarget {
             )),
             TargetBinding::Adapter(target) => {
                 let adapter = self.adapter()?;
+                #[cfg(any(feature = "ui", feature = "material"))]
                 if let Some((kind, id, start, length)) = adapter.resource_range() {
-                    Some((PhysicalOwner::Resource(kind, id), start, length))
-                } else {
-                    Some(adapter.component_range().map_or(
-                        (PhysicalOwner::Adapter(target), 0, self.byte_count() as u64),
-                        |(component, start, length)| (PhysicalOwner::Component(component), start, length),
-                    ))
+                    return Some((PhysicalOwner::Resource(kind, id), start, length));
                 }
+                Some(adapter.component_range().map_or(
+                    (PhysicalOwner::Adapter(target), 0, self.byte_count() as u64),
+                    |(component, start, length)| (PhysicalOwner::Component(component), start, length),
+                ))
             }
             TargetBinding::Component { component, .. } => Some((
                 PhysicalOwner::Component(*component),

@@ -157,9 +157,7 @@ impl PlayInputMirror {
         };
         next.trace.extend(diff.trace);
         const TRACE_CAPACITY: usize = 512;
-        if next.trace.len() > TRACE_CAPACITY {
-            next.trace.drain(..next.trace.len() - TRACE_CAPACITY);
-        }
+        next.trace.drain(..next.trace.len().saturating_sub(TRACE_CAPACITY));
         let changed = self.state != next;
         self.state = next;
         changed

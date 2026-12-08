@@ -11,6 +11,7 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
     let mut child = child_command("#!/bin/sh\nexit 3\n");
     let mut backend =
         IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a child that exits at once still starts");
+    assert!(backend.child_id().is_some_and(|id| id != 0));
 
     let error = backend
         .set_viewport(sized(320, 240))
@@ -58,6 +59,40 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
     assert!(
         backend.shutdown().expect("child cleanup must succeed").is_some(),
         "the child must have been reaped"
+    );
+}
+
+#[test]
+fn a_child_that_answers_with_a_complete_garbage_line_is_killed_without_waiting_exit_grace() {
+    let mut child = child_command("#!/bin/sh\nread request\nprintf 'garbage\\n'\nexec sleep 30\n");
+    let backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a stand-in child must spawn");
+
+    let started = Instant::now();
+    let error = backend
+        .snapshot()
+        .expect_err("a complete malformed line must fail the call");
+    assert!(
+        started.elapsed() < Duration::from_millis(1500),
+        "retire must not wait out EXIT_GRACE when the decode failure came from a complete line"
+    );
+    let message = error.to_string();
+    assert!(
+        message.contains("not a response frame"),
+        "the failure must report the decode error, got {message}"
+    );
+    assert!(
+        message.contains("killed by a signal"),
+        "the failure must report immediate termination, got {message}"
+    );
+    assert!(!message.contains("cleanup failed"), "{message}");
+
+    let status = backend
+        .shutdown()
+        .expect("child cleanup must succeed")
+        .expect("the child must have been reaped");
+    assert!(
+        status.code().is_none(),
+        "the child must have been killed by a signal, got {status}"
     );
 }
 

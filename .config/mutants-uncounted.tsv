@@ -25,6 +25,7 @@ acacia-audio-spatial	crates/acacia-audio-spatial/src/reverb_snapshot.rs:226:5: r
 acacia-audio-spatial	crates/acacia-audio-spatial/src/spatial/listeners.rs:68:13: replace || with && in AudioListener::validate	equivalent	non-finite axis normalizes to zero, the cross term rejects
 acacia-audio-voice	crates/acacia-audio-voice/src/stream/restart.rs:160:31: replace - with + in decode_prefix	production	dead guard: every in-tree decoder caps its count at max_frames; no decoder can be injected
 acacia-benchmark-support	crates/acacia-benchmark-support/src/instructions.rs:26:9: replace <impl Measurement for Instructions>::zero -> Duration with Default::default()	equivalent	Duration::default() is Duration::ZERO
+acacia-editor-play	crates/acacia-editor-play/src/backend.rs:66:9: replace PlayModeBackend::cursor -> PlayCursor with Default::default()	equivalent	the default body is PlayCursor::default()
 acacia-editor-protocol	crates/acacia-editor-protocol/src/viewport.rs:85:29: replace | with ^ in ToolModifiers::bits	equivalent	disjoint bits
 acacia-environment	crates/acacia-environment/src/atmosphere_luts/gpu.rs:243:31: replace | with ^ in uniform_buffer	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask
 acacia-environment	crates/acacia-environment/src/environment_capture.rs:198:64: replace - with / in EnvironmentCapture::prepare	device	past the early return only a GpuDevice prepares the capture
@@ -88,3 +89,6 @@ acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/frame.rs:148:16: delete !
 acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/path.rs:44:51: replace || with && in UiPathGpuBuffer::upload	device	needs a GPU device
 acacia-ui-paint	crates/acacia-ui-paint/src/material/gpu.rs:572:41: replace == with != in UiMaterialGpuState::resolve_textures	device	needs a GPU device
 acacia-ui-text	crates/acacia-ui-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ
+acacia-video	crates/acacia-video/src/decode/container/geometry.rs:109:18: replace < with <= in parse_segment	equivalent	at cursor == segment.end element() returns None, as the loop exit does
+acacia-winit	crates/acacia-winit/src/capture.rs:106:40: replace | with ^ in FrameCapture::capture	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask
+acacia-winit	crates/acacia-winit/src/event_loop/clipboard.rs:11:9: replace AcaciaApp::exchange_clipboard with ()	production	needs a live AcaciaApp: a winit event loop proxy and a focused OS window

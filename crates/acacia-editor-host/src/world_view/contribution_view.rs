@@ -151,3 +151,7 @@ impl WorldViewProjection for ContributionView {
         None
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view_contribution_view.rs"]
+mod tests;

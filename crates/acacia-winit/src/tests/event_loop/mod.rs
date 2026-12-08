@@ -45,6 +45,14 @@ fn frame_work_maps_to_independent_schedule_execution() {
 #[test]
 fn winit_input_provider_drains_composition_events_separately() {
     let queue = Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
+    queue
+        .lock()
+        .unwrap()
+        .push_control(acacia_input_core::provider::QueuedInputEvent {
+            device_id: DeviceId(0),
+            control_path: std::borrow::Cow::Borrowed("Keyboard/KeyA"),
+            value: acacia_input_core::types::ActionValue::Bool(true),
+        });
     queue.lock().unwrap().push_text(TextInputEvent::Preedit {
         text: "ni".to_owned(),
         selection: Some((2, 2)),
@@ -52,16 +60,59 @@ fn winit_input_provider_drains_composition_events_separately() {
     let mut provider = WinitInputProvider::new(queue);
     let mut controls = Vec::new();
     let mut text_events = Vec::new();
+    let mut interner = ControlPathInterner::new();
+    let key_a = interner.intern("Keyboard/KeyA");
 
-    provider.poll(&mut controls, &mut text_events, &mut ControlPathInterner::new());
+    provider.poll(&mut controls, &mut text_events, &mut interner);
 
-    assert!(controls.is_empty());
+    assert_eq!(controls.len(), 1);
+    assert_eq!(controls[0].control, acacia_input_core::ControlId(key_a));
+    assert_eq!(controls[0].value, acacia_input_core::types::ActionValue::Bool(true));
     assert_eq!(
         text_events,
         vec![TextInputEvent::Preedit {
             text: "ni".to_owned(),
             selection: Some((2, 2)),
         }]
+    );
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn route_menu_shortcuts_in_world_routes_focused_window_key_presses() {
+    use acacia_window::{
+        WindowEvent, WindowEventKind, WindowInputFrames, WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus,
+        WindowShortcut,
+    };
+
+    let mut world = World::new();
+    let mut inputs = WindowInputFrames::default();
+    inputs.ingest(&WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: WindowEventKind::Focused(true),
+    });
+    inputs.ingest(&WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: WindowEventKind::KeyboardInput {
+            control_path: "Keyboard/F2".into(),
+            pressed: true,
+        },
+    });
+    world.insert_resource(inputs);
+
+    let mut rename = WindowMenuItem::new("item.rename", "Rename", true);
+    rename.shortcut = Some(WindowShortcut::new("Keyboard/F2", false, false));
+    let mut menus = WindowMenus::default();
+    menus.set(
+        PRIMARY_WINDOW_ID,
+        vec![WindowMenu::new("edit", "Edit", vec![WindowMenuEntry::Item(rename)])],
+    );
+    world.insert_resource(menus);
+
+    super::menu::route_menu_shortcuts_in_world(&mut world);
+    assert_eq!(
+        world.resource_mut::<WindowMenus>().take_actions(PRIMARY_WINDOW_ID),
+        vec!["item.rename"]
     );
 }
 

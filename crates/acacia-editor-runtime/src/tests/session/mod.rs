@@ -113,3 +113,12 @@ fn shutdown_failure_is_terminal_cached_and_drops_the_app() {
     assert_eq!(hook_calls.load(Ordering::SeqCst), 1);
     assert_eq!(resource_drops.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn dropping_unfinished_owned_app_runs_shutdown() {
+    let shutdowns = Arc::new(AtomicUsize::new(0));
+    let app = OwnedApp::new(app_with_shutdown_counter(shutdowns.clone()));
+    drop(app);
+
+    assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
+}

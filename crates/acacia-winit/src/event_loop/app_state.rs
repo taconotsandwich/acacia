@@ -301,17 +301,7 @@ impl AcaciaApp {
     }
 
     fn window_text_input_enabled(&self, id: AcaciaWindowId) -> bool {
-        self.app
-            .world
-            .get_resource::<Windows>()
-            .and_then(|windows| windows.get(id).map(|state| state.text_input_enabled))
-            .or_else(|| {
-                (id == PRIMARY_WINDOW_ID)
-                    .then(|| self.app.world.get_resource::<WindowState>())
-                    .flatten()
-                    .map(|state| state.text_input_enabled)
-            })
-            .unwrap_or(false)
+        window_text_input_enabled_in_world(&self.app.world, id)
     }
 
     fn window_text_input_purpose(&self, id: AcaciaWindowId) -> acacia_window::TextInputPurpose {
@@ -478,4 +468,17 @@ fn sync_application_focus(world: &mut World) {
         focus.set_focused(focused);
         world.insert_resource(focus);
     }
+}
+
+pub(super) fn window_text_input_enabled_in_world(world: &World, id: AcaciaWindowId) -> bool {
+    world
+        .get_resource::<Windows>()
+        .and_then(|windows| windows.get(id).map(|state| state.text_input_enabled))
+        .or_else(|| {
+            (id == PRIMARY_WINDOW_ID)
+                .then(|| world.get_resource::<WindowState>())
+                .flatten()
+                .map(|state| state.text_input_enabled)
+        })
+        .unwrap_or(false)
 }

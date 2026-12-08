@@ -462,3 +462,7 @@ fn length_from_bridge(length: UiDesignerLength) -> DesignerLength {
         UiDesignerLength::Percent(pct) => DesignerLength::Percent(pct),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/shell/designer.rs"]
+mod tests;

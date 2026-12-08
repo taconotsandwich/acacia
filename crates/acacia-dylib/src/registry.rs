@@ -85,6 +85,23 @@ impl core::fmt::Debug for LoadedLibrary {
 }
 
 impl LoadedLibrary {
+    #[cfg(all(test, feature = "native-importer"))]
+    pub(crate) fn test_stub(name: &str) -> Self {
+        Self {
+            library: None,
+            unload: None,
+            exports: Vec::new(),
+            functions: Vec::new(),
+            meta: LibMeta {
+                name: name.to_owned(),
+                version: "0.1.0".to_owned(),
+            },
+            path: PathBuf::new(),
+            temporary_image: None,
+            library_sha256: None,
+        }
+    }
+
     fn cleanup_temporary_image(&mut self) {
         drop(self.library.take());
         if let Some(image) = self.temporary_image.take() {

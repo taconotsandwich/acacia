@@ -444,6 +444,43 @@ fn debugger_model_tracks_session_tree_selection_style_filters_and_clears_on_exit
 }
 
 #[test]
+fn debugger_model_prefers_selected_computed_styles_only_for_matching_node() {
+    let canvas_id = Uuid::new_v4();
+    let mut canvas = sample_canvas(canvas_id, "assets/ui/hud.html");
+    canvas.elements[1].computed_styles.clear();
+    canvas.selected_computed_styles = Some(UiElementStyleDetail {
+        node_index: 2,
+        element_id: canvas.elements[1].element_id,
+        entries: vec![UiComputedStyleEntry {
+            property: "padding-left".into(),
+            value: "10px".into(),
+            non_initial: true,
+            inherited: false,
+        }],
+    });
+    let session_id = PlaySessionId::fresh().to_string();
+    let encoded = STANDARD.encode(encode_ui_canvas(&canvas).unwrap());
+    let mut model = UiLiveDebuggerModel::default();
+    let call = |route: &str, _args: Value| -> Result<Value, String> {
+        match route {
+            "Acacia.Editor.Inspection.Play.Session" => Ok(json!({ "session": session_id })),
+            "Acacia.Editor.Inspection.Play.Inspect" => Ok(json!({
+                "status": "ok",
+                "session": session_id,
+                "frame": 1,
+                "records": [{ "entity": canvas_id.to_string(), "payload": encoded }],
+            })),
+            other => panic!("unexpected route {other}"),
+        }
+    };
+    model.refresh(&call).unwrap();
+    model.select_node(Some(2));
+    model.refresh(&call).unwrap();
+    assert_eq!(model.style_rows().len(), 1);
+    assert_eq!(model.style_rows()[0].property, "padding-left");
+}
+
+#[test]
 fn runtime_play_session_exposes_live_ui_tree_and_styles_via_inspection_transport() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();

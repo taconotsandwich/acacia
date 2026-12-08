@@ -1,17 +1,13 @@
 use acacia_app::App;
 
 /// Apply the selected physics packages' authored rate to the schedule clock.
+#[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
 pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Result<(), String> {
     if app.world.get_resource::<acacia_ecs::FixedTimestep>().is_none() {
         return Ok(());
     }
 
-    #[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
     let mut configured: Vec<(&'static str, f32)> = Vec::with_capacity(2);
-    #[cfg(not(any(feature = "acacia-physics2d", feature = "acacia-physics3d")))]
-    let configured: Vec<(&'static str, f32)> = Vec::new();
-    #[cfg(not(any(feature = "acacia-physics2d", feature = "acacia-physics3d")))]
-    let _ = engine_packages;
 
     #[cfg(feature = "acacia-physics2d")]
     if engine_packages.iter().any(|name| name == "acacia-physics2d")
@@ -49,6 +45,12 @@ pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Re
     }
 
     app.world.resource_mut::<acacia_ecs::FixedTimestep>().fixed_delta_secs = fixed_delta_secs;
+    Ok(())
+}
+
+/// Apply the selected physics packages' authored rate to the schedule clock.
+#[cfg(not(any(feature = "acacia-physics2d", feature = "acacia-physics3d")))]
+pub fn configure_fixed_timestep(_app: &mut App, _engine_packages: &[String]) -> Result<(), String> {
     Ok(())
 }
 

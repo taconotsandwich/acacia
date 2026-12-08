@@ -115,3 +115,7 @@ fn circle(center: Vec3, u: Vec3, v: Vec3, radius: f32, segment: &mut impl FnMut(
         segment(point(step), point(step + 1));
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view_geometry.rs"]
+mod tests;

@@ -233,3 +233,17 @@ fn a_whole_input_diff_is_the_revision_after_the_one_asked_for() {
     assert!(diff.reset);
     assert_eq!(diff.actions, state.actions);
 }
+
+#[test]
+fn reset_diff_still_carries_state_when_tracker_state_is_unchanged() {
+    let mut tracker = PlayInputTracker::default();
+    let state = PlayInputState {
+        keyboard_held: vec!["Keyboard/Space".into()],
+        ..Default::default()
+    };
+    let _initial = tracker.diff(PlayInputQuery::default(), state.clone());
+
+    let reset = tracker.diff(PlayInputQuery::default(), state.clone());
+    assert!(reset.reset);
+    assert_eq!(reset.state.as_ref(), Some(&state));
+}

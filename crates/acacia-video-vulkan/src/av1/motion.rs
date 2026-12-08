@@ -281,3 +281,7 @@ fn read_grain_coefficient(bits: &mut BitReader<'_>, field: &'static str) -> Pars
 pub(super) fn parse_grain_coefficient_for_test(bytes: &[u8]) -> ParseResult<i8> {
     read_grain_coefficient(&mut BitReader::new(bytes), "test grain coefficient")
 }
+
+#[cfg(test)]
+#[path = "../tests/av1/motion.rs"]
+mod tests;

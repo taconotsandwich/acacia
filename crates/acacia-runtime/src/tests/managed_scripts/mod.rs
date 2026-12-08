@@ -119,3 +119,26 @@ fn swallowed_mutation_panic_is_fatal() {
 
     assert!(result.is_err());
 }
+
+#[test]
+fn load_managed_scripts_attempts_nativeaot_library_when_runtime_config_is_absent() {
+    let root = tempfile::tempdir().expect("temp project dir");
+    let data_dir = root.path().join("data");
+    let scripts_dir = root.path().join("scripts");
+    std::fs::create_dir_all(&data_dir).expect("create data dir");
+    std::fs::create_dir_all(&scripts_dir).expect("create scripts dir");
+    #[cfg(target_os = "macos")]
+    let library_name = "game.dylib";
+    #[cfg(target_os = "windows")]
+    let library_name = "game.dll";
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let library_name = "game.so";
+    std::fs::write(scripts_dir.join(library_name), b"not-a-library").expect("stage dummy library");
+
+    let mut app = acacia_app::App::new();
+    let error = super::load_managed_scripts(&mut app, &data_dir).unwrap_err();
+    assert!(
+        error.contains("failed to load NativeAOT scripts"),
+        "expected NativeAOT loader attempt for {library_name}, got: {error}"
+    );
+}

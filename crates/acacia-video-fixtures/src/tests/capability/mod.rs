@@ -81,3 +81,15 @@ fn absent_x264_and_x265_decline_only_their_author_fixtures() {
         ]
     );
 }
+
+#[test]
+fn linked_capabilities_reject_missing_encoder() {
+    ff::init().expect("initialize FFmpeg");
+    assert!(!LinkedFfmpegCapabilities.has_encoder("acacia_nonexistent_encoder"));
+}
+
+#[test]
+fn ffmpeg_muxers_list_includes_webm() {
+    let muxers = ffmpeg_muxers().expect("list host ffmpeg muxers");
+    assert!(muxers.contains("webm"), "expected webm muxer in {muxers:?}");
+}

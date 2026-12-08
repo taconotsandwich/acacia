@@ -494,6 +494,7 @@ fn one_way_input_is_never_answered_and_leaves_the_ids_in_step() {
 #[test]
 fn frame_slots_are_refused_without_a_request_when_there_is_no_frame_channel() {
     let (mut backend, peer) = connect(answer_well);
+    assert_eq!(backend.child_id(), None);
 
     let refused = backend
         .share_frame_slots(SharedFrameSlots {

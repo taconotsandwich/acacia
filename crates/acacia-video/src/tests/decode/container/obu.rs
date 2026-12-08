@@ -90,3 +90,14 @@ fn malformed_input_is_simply_not_startable() {
         0x80
     ]));
 }
+
+#[test]
+fn parse_obu_rejects_only_the_reserved_header_bit() {
+    let (parsed, next_offset) =
+        parse_obu(&[(FRAME << 3) | 0b0000_0010, 0x00], 0).expect("header without reserved bit parses");
+    assert_eq!(parsed.kind, FRAME);
+    assert_eq!(next_offset, 2);
+
+    let err = parse_obu(&[(FRAME << 3) | 0b0000_0011, 0x00], 0).expect_err("header reserved bit is refused");
+    assert_eq!(err, Av1ObuError::ReservedBit { offset: 0 });
+}

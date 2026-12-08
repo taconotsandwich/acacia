@@ -410,6 +410,57 @@ fn disappearing_or_empty_node_releases_stream() {
     std::fs::remove_file(video).ok();
 }
 
+#[test]
+fn clearing_one_transient_surface_releases_its_clip_when_another_uses_a_different_clip() {
+    let first = write_temp_video("transient-release-first");
+    let second = write_temp_video("transient-release-second");
+    let first_markup = format!("<Panel><Video src=\"{}\"/></Panel>", first.to_string_lossy());
+    let second_markup = format!("<Panel><Video src=\"{}\"/></Panel>", second.to_string_lossy());
+    let (mut world, entity_one) = world_with_video(&first_markup);
+    let entity_two = world.spawn();
+    let second_canvas = build_canvas(&second_markup);
+    world
+        .get_resource_mut::<UiDocumentStore>()
+        .expect("document store")
+        .insert(entity_two, second_canvas);
+    acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
+    update_until(&mut world, |world| {
+        let state = world.resource::<VideoState>();
+        state.sessions.len() == 2 && state.sessions.values().all(|session| session.clip().get().is_some())
+    });
+
+    let asset_one = world
+        .resource::<VideoState>()
+        .sessions
+        .iter()
+        .find(|(id, _)| id.entity() == entity_one)
+        .map(|(_, session)| session.clip().id())
+        .expect("first session");
+    let asset_two = world
+        .resource::<VideoState>()
+        .sessions
+        .iter()
+        .find(|(id, _)| id.entity() == entity_two)
+        .map(|(_, session)| session.clip().id())
+        .expect("second session");
+    assert_ne!(asset_one, asset_two);
+
+    set_video_src(&mut world, entity_one, "");
+    acacia_ui_mount::ui_extension_system(&mut world);
+    let server = world.resource::<AssetServer>();
+    assert!(
+        server.get_handle::<VideoClip>(asset_one).is_none(),
+        "clearing the first transient surface must release its own clip"
+    );
+    assert!(
+        server.get_handle::<VideoClip>(asset_two).is_some(),
+        "the second transient surface clip must remain alive"
+    );
+
+    std::fs::remove_file(first).ok();
+    std::fs::remove_file(second).ok();
+}
+
 include!("transport.rs");
 
 include!("lifecycle.rs");

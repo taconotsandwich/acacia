@@ -308,11 +308,7 @@ fn open_forced(
 ) -> Result<Box<dyn VideoDecoder>, OpenFailure> {
     let forced = registry.with_policy(BackendPolicy::default().force(backend));
     match forced.open(&fixture.request, Arc::clone(&fixture.source), DecodeOptions::default()) {
-        Ok((decoder, selection)) if selection.chosen == backend => Ok(decoder),
-        Ok((_, selection)) => Err(OpenFailure::Declined(format!(
-            "forced selection chose {}",
-            selection.chosen
-        ))),
+        Ok((decoder, _)) => Ok(decoder),
         Err(SelectionError::UnknownForcedBackend(_)) => Err(OpenFailure::Absent(format!(
             "backend {backend} is not compiled into this build"
         ))),

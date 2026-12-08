@@ -119,6 +119,10 @@ pub fn cmd_run_server(
             target.package_token()
         ))
     })?;
+    run_server_executable(&executable, inspect)
+}
+
+fn run_server_executable(executable: &Path, inspect: Option<&str>) -> Result<(), CliError> {
     if !executable.is_file() {
         return Err(CliError::Other(format!(
             "server executable was not staged at {}",
@@ -134,7 +138,7 @@ pub fn cmd_run_server(
         ))
     })?;
     let inspect = RunInspectConfig::resolve(inspect)?;
-    let mut cmd = Command::new(&executable);
+    let mut cmd = Command::new(executable);
     cmd.current_dir(working_dir);
     if let Some(inspect) = inspect {
         cmd.env(acacia_inspection::ENV_INSPECT_LISTEN, inspect.listen_addr.to_string())

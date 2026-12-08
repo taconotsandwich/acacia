@@ -90,3 +90,7 @@ pub fn gauge(name: &str, value: f64) -> bool {
     });
     true
 }
+
+#[cfg(all(test, feature = "std"))]
+#[path = "tests/profiler/mod.rs"]
+mod tests;

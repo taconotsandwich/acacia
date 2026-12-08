@@ -74,3 +74,7 @@ fn hydrate_documents(world: &mut World, project_root: &Path) -> Result<usize, ac
     }
     Ok(loaded)
 }
+
+#[cfg(test)]
+#[path = "tests/play.rs"]
+mod tests;

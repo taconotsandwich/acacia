@@ -295,6 +295,7 @@ impl ResolvedAdapter {
             _ => {}
         }
     }
+    #[cfg(any(feature = "ui", feature = "material"))]
     pub(crate) fn resource_range(&self) -> Option<(u8, u128, u64, u64)> {
         match self {
             #[cfg(feature = "ui")]

@@ -30,6 +30,10 @@ fn bootstrap_detail_reports_managed_exception_text_once() {
 fn runtime_configuration_requires_one_entry_and_reports_ambiguity() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(super::coreclr_runtime_config(dir.path()).unwrap(), None);
+    assert_eq!(
+        super::coreclr_runtime_config(&dir.path().join("missing")).unwrap(),
+        None
+    );
     let entry = dir.path().join("Moment.Gameplay.runtimeconfig.json");
     std::fs::write(&entry, "{}").unwrap();
     std::fs::write(dir.path().join("Moment.Gameplay.runtimeconfig.dev.json"), "{}").unwrap();

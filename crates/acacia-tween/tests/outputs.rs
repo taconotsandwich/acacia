@@ -319,3 +319,66 @@ fn output_callbacks_can_enqueue_new_work_without_delivering_it_in_this_epoch() {
     assert_eq!(*values.lock().unwrap(), [4.]);
     assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
 }
+
+#[test]
+fn punch_damping_decays_output_amplitude_over_time() {
+    let mut world = World::new();
+    let (target, values) = scalar(0.);
+    TweenEffects::punch(
+        target,
+        2.,
+        1.,
+        TweenPunchSettings {
+            frequency: 1.,
+            damping: 2.,
+        },
+    )
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    advance(&mut world, 0.25);
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    let sampled = *values.lock().unwrap().last().unwrap();
+    let expected = (1.5 * (-0.5_f64).exp()) as f32;
+    assert!(
+        (sampled - expected).abs() < 1e-5,
+        "sampled={sampled}, expected={expected}"
+    );
+}
+
+#[test]
+fn require_output_space_reserves_active_count_plus_preview_writers() {
+    let mut world = World::new();
+    TweenPlugin::initialize(
+        &mut world,
+        TweenCapacity {
+            tweens: 2,
+            sequences: 5,
+            timeline_nodes: 16,
+            callbacks: 8,
+            pending_notifications: 14,
+        },
+    )
+    .unwrap();
+    let (active_target, _) = scalar(0.);
+    TweenClip::to(active_target, 10., 1., Default::default())
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    for _ in 0..4 {
+        TweenClip::delay(1.)
+            .unwrap()
+            .append(TweenClip::callback(|_| {}))
+            .unwrap()
+            .play(&mut world)
+            .unwrap();
+    }
+    let (preview_target, _) = scalar(0.);
+    let preview_clip = TweenClip::to(preview_target, 5., 1., Default::default()).unwrap();
+    let mut preview = TweenPreview::begin(&mut world, &preview_clip, &TweenBindings::new()).unwrap();
+    assert_eq!(
+        runtime::advance(preview.world_mut(), 0.25, TweenClock::GAME, TweenUpdatePhase::Update),
+        Ok(())
+    );
+    preview.restore().unwrap();
+}

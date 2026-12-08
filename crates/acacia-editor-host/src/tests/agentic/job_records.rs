@@ -20,6 +20,14 @@ fn job(board: &Board, sequence: u64, status: AgenticJobStatus) -> AgenticJob {
     }
 }
 
+#[test]
+fn a_job_duration_reads_back_from_the_job_store_unchanged() {
+    let duration = crate::agentic::jobs::duration_ms(Duration::from_nanos(1_969_479_123));
+    assert_eq!(duration, 1969.479);
+    let stored = serde_json::to_vec(&duration).unwrap();
+    assert_eq!(serde_json::from_slice::<f64>(&stored).unwrap(), duration);
+}
+
 fn observe(board: &Board, project: &tempfile::TempDir, id: &str) -> Result<Value, AgenticError> {
     board
         .observe(

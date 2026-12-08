@@ -252,10 +252,41 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         backend.reload_scripts(Path::new("/project")),
         "this play backend does not support script reload",
     );
+    let slots = SharedFrameSlots {
+        descriptor: FrameDescriptor::new(1, 64, 32).unwrap(),
+        memories: Vec::new(),
+    };
+    assert!(
+        matches!(
+            backend.share_frame_slots(slots),
+            Err(PlayError::FramesNotShared(ref message)) if message == "this play backend does not take frame textures"
+        ),
+        "default share_frame_slots must reject frame sharing"
+    );
     assert_backend_error(
         backend.set_run_mode(PlayRunMode::Running),
         "this play backend has no loop of its own",
     );
     assert_backend_error(backend.poll(None), "this play backend has no loop of its own");
     assert_eq!(backend.target_frame_rate(), None);
+}
+
+#[test]
+fn summarize_rgba8_measures_uniform_and_patterned_luma() {
+    assert_eq!(summarize_rgba8(&[1, 2, 3]), (false, 0.0));
+
+    let (blue_non_blank, blue_luma) = summarize_rgba8(&[0, 0, 255, 255]);
+    assert!(!blue_non_blank);
+    assert!((blue_luma - 0.0722).abs() < 1e-4, "got {blue_luma}");
+
+    let (white_non_blank, white_luma) = summarize_rgba8(&[255, 255, 255, 255, 255, 255, 255, 255]);
+    assert!(!white_non_blank);
+    assert!((white_luma - 1.0).abs() < 1e-5, "got {white_luma}");
+
+    let (mixed_non_blank, mixed_luma) = summarize_rgba8(&[255, 0, 0, 255, 0, 255, 0, 255]);
+    assert!(mixed_non_blank);
+    assert!(
+        (mixed_luma - ((0.2126 + 0.7152) / 2.0)).abs() < 1e-4,
+        "got {mixed_luma}"
+    );
 }

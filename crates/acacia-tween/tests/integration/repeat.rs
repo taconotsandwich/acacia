@@ -76,3 +76,26 @@ fn finite_repeat_counts_reject_zero_and_round_trip_conversion_does_not_overflow(
         );
     }
 }
+
+#[test]
+fn incremental_vec4_output_accumulates_cycle_displacement() {
+    use acacia_tween::{TweenPlugin, TweenTarget};
+    use std::sync::{Arc, Mutex};
+    let mut world = World::new();
+    let value = Arc::new(Mutex::new(glam::Vec4::ZERO));
+    let capture = value.clone();
+    let target = TweenTarget::output(glam::Vec4::ZERO, move |_, v| *capture.lock().unwrap() = v).unwrap();
+    TweenClip::sequence()
+        .append(TweenClip::to(target, glam::Vec4::new(2., 4., 6., 8.), 1., Default::default()).unwrap())
+        .unwrap()
+        .with(TweenSettings {
+            repeat: TweenRepeat::incremental(3).unwrap(),
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    runtime::advance(&mut world, 2.5, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    assert_eq!(*value.lock().unwrap(), glam::Vec4::new(5., 10., 15., 20.));
+}

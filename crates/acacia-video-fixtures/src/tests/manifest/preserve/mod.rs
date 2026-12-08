@@ -28,3 +28,31 @@ fn a_manifest_at_another_version_is_refused() {
         Err("fixture manifest: version is missing".to_owned())
     );
 }
+
+#[test]
+fn load_preserves_absent_author_media_when_runtime_fixtures_all_succeeded() {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures");
+    let spec = crate::author_media_spec::author_media_specs()
+        .into_iter()
+        .find(|spec| spec.file == "author/h264_aac.mp4")
+        .expect("author/h264_aac.mp4 spec exists");
+    let generated = GeneratedFixtures {
+        fixtures: Vec::new(),
+        absent: Vec::new(),
+    };
+    let author_media = GeneratedAuthorMedia {
+        fixtures: Vec::new(),
+        absent: vec![crate::author::AbsentAuthorFixture {
+            spec,
+            reason: "missing encoder".to_owned(),
+            missing_capabilities: Vec::new(),
+        }],
+    };
+
+    let preserved =
+        PreservedEntries::load(&directory, &generated, &author_media).expect("load preserved author media entries");
+
+    assert!(preserved.fixtures.is_empty());
+    assert_eq!(preserved.author_media.len(), 1);
+    assert_eq!(preserved.author_media[0]["file"].as_str(), Some("author/h264_aac.mp4"));
+}

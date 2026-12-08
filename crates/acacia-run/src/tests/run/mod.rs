@@ -24,6 +24,8 @@ fn simctl_device_parser_reads_booted_and_shutdown_devices() {
 -- iOS 19.0 --
     iPhone 16 Pro (11111111-2222-3333-4444-555555555555) (Booted)
     iPad Air 13-inch (66666666-7777-8888-9999-AAAAAAAAAAAA) (Shutdown)
+     (99999999-0000-0000-0000-000000000000) (Booted)
+    Missing Udid () (Booted)
 "#,
     );
 
@@ -42,4 +44,241 @@ fn simctl_device_parser_reads_booted_and_shutdown_devices() {
             },
         ]
     );
+}
+
+#[test]
+fn cmd_run_rejects_web_only_flags_on_non_web_targets() {
+    let missing = Path::new("/nonexistent-acacia-run-project");
+    let err_port = cmd_run(
+        missing,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        None,
+        Some(8080),
+        true,
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err_port.contains("--web-port and --no-open"), "{err_port}");
+
+    let err_no_open = cmd_run(
+        missing,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        None,
+        None,
+        false,
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err_no_open.contains("--web-port and --no-open"), "{err_no_open}");
+}
+
+#[test]
+fn run_server_executable_requires_staged_file_and_checks_exit_status() {
+    #[cfg(unix)]
+    let _guard = lock_script_spawn_test();
+    let temp = tempfile::tempdir().unwrap();
+    let err = run_server_executable(&temp.path().join("missing-server"), None).unwrap_err();
+    assert!(err.to_string().contains("was not staged"));
+
+    #[cfg(unix)]
+    {
+        let ok_bin = write_unix_script(temp.path(), "server-ok", "test -n \"$ACACIA_INSPECT_TOKEN\"");
+        run_server_executable(&ok_bin, Some("127.0.0.1:0")).unwrap();
+
+        let fail_bin = write_unix_script(temp.path(), "server-fail", "exit 7");
+        let err = run_server_executable(&fail_bin, None).unwrap_err();
+        assert!(err.to_string().contains("exited with status"));
+    }
+}
+
+#[test]
+fn run_android_errors_on_missing_project() {
+    let err = android::run_android(
+        Path::new("/nonexistent-acacia-run-project"),
+        BuildProfile::Dev,
+        None,
+        None,
+    )
+    .unwrap_err();
+    assert!(!err.to_string().is_empty());
+}
+
+#[test]
+fn resolve_java_home_never_returns_empty_path() {
+    if std::env::var_os("ACACIA_TEST_JAVA_HOME_PROBE").is_some() {
+        let resolved =
+            android::resolve_java_home().expect("JAVA_HOME should resolve when set to an existing directory");
+        assert!(!resolved.as_os_str().is_empty() && resolved.exists());
+        return;
+    }
+
+    assert!(android::resolve_java_home().is_none_or(|path| !path.as_os_str().is_empty() && path.exists()));
+    let temp = tempfile::tempdir().unwrap();
+    let exe = std::env::current_exe().unwrap();
+    let status = std::process::Command::new(exe)
+        .arg("--exact")
+        .arg("run::tests::resolve_java_home_never_returns_empty_path")
+        .env("ACACIA_TEST_JAVA_HOME_PROBE", "1")
+        .env("JAVA_HOME", temp.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+#[cfg(unix)]
+pub(crate) fn lock_script_spawn_test() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(unix)]
+pub(crate) fn write_unix_script(dir: &Path, name: &str, body: &str) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join(name);
+    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+#[cfg(unix)]
+#[test]
+fn android_adb_helpers_handle_devices_launch_pidof_and_smoke() {
+    let _guard = lock_script_spawn_test();
+    let temp = tempfile::tempdir().unwrap();
+
+    let no_devices = write_unix_script(
+        temp.path(),
+        "adb-none",
+        "printf 'List of devices attached\\nemulator-5554\\toffline\\n'",
+    );
+    assert!(
+        android::select_device(&no_devices)
+            .unwrap_err()
+            .to_string()
+            .contains("no Android device")
+    );
+
+    let one_device = write_unix_script(
+        temp.path(),
+        "adb-one",
+        "printf 'List of devices attached\\nserial-1\\tdevice\\n'",
+    );
+    assert_eq!(android::select_device(&one_device).unwrap(), None);
+
+    let two_devices = write_unix_script(
+        temp.path(),
+        "adb-two",
+        "printf 'List of devices attached\\nserial-1\\tdevice\\nserial-2\\tdevice\\n'",
+    );
+    assert_eq!(
+        android::select_device(&two_devices).unwrap(),
+        Some("serial-1".to_string())
+    );
+
+    let launch_ok = write_unix_script(temp.path(), "adb-launch-ok", "printf 'Status: ok\\n'");
+    android::adb_launch(&launch_ok, None, "com.acacia.test").unwrap();
+
+    let launch_fail = write_unix_script(temp.path(), "adb-launch-fail", "exit 1");
+    assert!(android::adb_launch(&launch_fail, Some("serial-1"), "com.acacia.test").is_err());
+
+    let pid_alive = write_unix_script(temp.path(), "adb-pid-alive", "printf '4321\\n'");
+    assert!(android::adb_pidof(&pid_alive, None, "com.acacia.test").unwrap());
+
+    let pid_empty = write_unix_script(temp.path(), "adb-pid-empty", "exit 0");
+    assert!(!android::adb_pidof(&pid_empty, None, "com.acacia.test").unwrap());
+
+    let smoke_dead = write_unix_script(
+        temp.path(),
+        "adb-smoke-dead",
+        "if [ \"$1\" = logcat ]; then printf 'log\\n'; exit 0; fi\nif [ \"$2\" = pidof ]; then exit 1; fi\nexit 0",
+    );
+    assert!(
+        android::android_smoke(&smoke_dead, None, "com.acacia.test", Duration::from_millis(1))
+            .unwrap_err()
+            .to_string()
+            .contains("was not running")
+    );
+
+    let smoke_alive = write_unix_script(
+        temp.path(),
+        "adb-smoke-alive",
+        "if [ \"$2\" = pidof ]; then printf '777\\n'; fi\nexit 0",
+    );
+    android::android_smoke(&smoke_alive, None, "com.acacia.test", Duration::from_millis(1)).unwrap();
+
+    let push_fail = write_unix_script(temp.path(), "adb-push-fail", "exit 1");
+    assert!(android::adb_push_inspect_env(&push_fail, None, "com.acacia.test", 9001, "deadbeef").is_err());
+
+    let push_ok = write_unix_script(
+        temp.path(),
+        "adb-push-ok",
+        "test \"$1\" = -s && test \"$2\" = serial-1 && test \"$3\" = shell && test \"$5\" = com.acacia.test",
+    );
+    android::adb_push_inspect_env(&push_ok, Some("serial-1"), "com.acacia.test", 9001, "deadbeef").unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn ios_helpers_report_failures_and_launch_env() {
+    let _guard = lock_script_spawn_test();
+    let temp = tempfile::tempdir().unwrap();
+    let ios_project = temp.path().join("proj");
+    std::fs::create_dir_all(&ios_project).unwrap();
+
+    let xcodebuild_fail = write_unix_script(temp.path(), "xcodebuild-fail", "exit 1");
+    assert!(
+        ios::build_ios_simulator_app_with(&xcodebuild_fail, &ios_project, "Game")
+            .unwrap_err()
+            .to_string()
+            .contains("xcodebuild")
+    );
+
+    let app_dir = ios_project.join("build/Debug-iphonesimulator/Game.app");
+    assert!(ios::build_ios_simulator_app(&ios_project, "Game").is_err());
+    let xcodebuild_ok = write_unix_script(
+        temp.path(),
+        "xcodebuild-ok",
+        &format!(
+            "mkdir -p \"{dir}\" && touch \"{dir}/Info.plist\"",
+            dir = app_dir.display()
+        ),
+    );
+    let app = ios::build_ios_simulator_app_with(&xcodebuild_ok, &ios_project, "Game").unwrap();
+    assert!(app.ends_with("Game.app"));
+
+    let xcrun_fail = write_unix_script(temp.path(), "xcrun-fail", "echo 'launch denied' >&2; exit 1");
+    assert!(ios::simctl_list_devices(&xcrun_fail, &["devices", "available"]).is_err());
+    assert!(ios::simctl_install(&xcrun_fail, "UDID", &app).is_err());
+    assert!(ios::simctl_launch(&xcrun_fail, "UDID", "com.acacia.game", None).is_err());
+    assert!(ios::simctl_log_show(&xcrun_fail, "UDID", "Game").is_err());
+
+    let xcrun_list_ok = write_unix_script(temp.path(), "xcrun-list-ok", "printf 'iPhone 16\\n'");
+    assert_eq!(
+        ios::simctl_list_devices(&xcrun_list_ok, &["devices", "available"])
+            .unwrap()
+            .trim(),
+        "iPhone 16"
+    );
+
+    let xcrun_ok = write_unix_script(
+        temp.path(),
+        "xcrun-ok",
+        "test -n \"$SIMCTL_CHILD_ACACIA_INSPECT_TOKEN\"",
+    );
+    let xcrun_install_ok = write_unix_script(temp.path(), "xcrun-install-ok", "exit 0");
+    ios::simctl_install(&xcrun_install_ok, "UDID", &app).unwrap();
+    let xcrun_log_ok = write_unix_script(temp.path(), "xcrun-log-ok", "printf 'sim-line\\n'");
+    assert_eq!(
+        ios::simctl_log_show(&xcrun_log_ok, "UDID", "Game").unwrap().trim(),
+        "sim-line"
+    );
+    let inspect = RunInspectConfig {
+        listen_addr: "127.0.0.1:0".parse().unwrap(),
+        token: InspectToken::generate(),
+    };
+    ios::simctl_launch(&xcrun_ok, "UDID", "com.acacia.game", Some(&inspect)).unwrap();
 }

@@ -108,3 +108,28 @@ fn enqueue_returns_the_live_key_set_for_eviction() {
     assert!(live.contains(&("m1".to_string(), "fp".to_string())));
     assert_eq!(live.len(), 1);
 }
+
+#[test]
+fn finish_capture_requires_exact_rgba_byte_length() {
+    let mut queue = ThumbnailQueue::new();
+    let target = ImportedModelTarget {
+        asset_id: "m1".to_string(),
+        import_action_sha256: "fp".to_string(),
+        instance_path: "assets/a.fbx#node.acacia".to_string(),
+    };
+    let in_flight_bad = InFlight {
+        target: target.clone(),
+        completed: 1,
+        last_frame: Some(vec![0u8; 8]),
+    };
+    assert!(finish_capture(&mut queue, in_flight_bad, [2, 2]).is_none());
+
+    queue = ThumbnailQueue::new();
+    let in_flight_good = InFlight {
+        target,
+        completed: 1,
+        last_frame: Some(vec![0u8; 16]),
+    };
+    let rendered = finish_capture(&mut queue, in_flight_good, [2, 2]).unwrap();
+    assert_eq!(rendered.pixels.len(), 16);
+}

@@ -488,3 +488,7 @@ fn sha256(path: &Path) -> Result<String, String> {
 fn version_string(version: u32) -> String {
     format!("{}.{}.{}", version >> 16, (version >> 8) & 0xff, version & 0xff)
 }
+
+#[cfg(test)]
+#[path = "tests/manifest/mod.rs"]
+mod tests;

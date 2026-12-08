@@ -204,6 +204,8 @@ const REGISTERING_PACKAGE: &'static dyn PlaySessionExtension = &RegisteringPacka
 thread_local! {
     /// Whether the package registers its provider in the next session it is installed into.
     static REGISTERS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    static TEXT_INPUT: std::cell::Cell<Option<acacia_editor_play::PlayTextInput>> =
+        const { std::cell::Cell::new(None) };
 }
 
 impl PlaySessionExtension for RegisteringPackage {
@@ -211,6 +213,10 @@ impl PlaySessionExtension for RegisteringPackage {
         if REGISTERS.with(std::cell::Cell::get) {
             register_provider(&mut app.world, InspectionProviderFactory(|| Box::new(Registered)));
         }
+    }
+
+    fn text_input(&self, _session: &crate::session::PlaySession) -> Option<acacia_editor_play::PlayTextInput> {
+        TEXT_INPUT.with(std::cell::Cell::get)
     }
 }
 
@@ -362,5 +368,27 @@ fn a_domain_takes_no_commands_unless_it_says_so() {
             detail: format!("the {DOMAIN} domain takes no commands"),
         })
     );
+    backend.exit().unwrap();
+}
+
+#[test]
+fn registered_extension_text_input_overrides_default() {
+    struct ResetTextInput;
+    impl Drop for ResetTextInput {
+        fn drop(&mut self) {
+            TEXT_INPUT.with(|cell| cell.set(None));
+        }
+    }
+
+    let expected = acacia_editor_play::PlayTextInput {
+        enabled: true,
+        candidate_area: Some([0.1, 0.2, 0.3, 0.05]),
+    };
+    TEXT_INPUT.with(|cell| cell.set(Some(expected)));
+    let _reset = ResetTextInput;
+
+    let mut backend = RuntimePlayBackend::new(&[]);
+    let _session = enter(&mut backend);
+    assert_eq!(backend.text_input(), expected);
     backend.exit().unwrap();
 }

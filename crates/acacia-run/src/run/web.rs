@@ -264,7 +264,7 @@ fn read_http_head(stream: &mut TcpStream) -> Result<Option<(Vec<u8>, usize)>, Cl
     }
 }
 
-fn find_header_end(buf: &[u8]) -> Option<usize> {
+pub(super) fn find_header_end(buf: &[u8]) -> Option<usize> {
     if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
         return Some(pos + 4);
     }

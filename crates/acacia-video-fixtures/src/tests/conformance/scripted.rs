@@ -316,3 +316,19 @@ fn a_backend_beyond_its_declared_tolerance_fails_and_the_failure_states_the_wors
         "{report}"
     );
 }
+
+#[test]
+fn mirrored_display_geometry_mismatch_fails_with_geometry_reason() {
+    let expected = frame(20);
+    let mut actual = frame(20);
+    actual.geometry.mirrored = true;
+    let reference = recorded_reference(vec![expected]);
+    let registry = registry(Script::frames(vec![actual]));
+    let fixture = fixture("mirrored-mismatch.webm", reference);
+
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let report = verdict.to_string();
+
+    assert!(matches!(verdict, ConformanceVerdict::Failed { .. }), "{report}");
+    assert!(report.contains("display geometry differed"), "{report}");
+}

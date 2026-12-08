@@ -265,3 +265,15 @@ fn a_character_split_across_polls_arrives_whole() {
     assert_eq!(read_reply(&stream), "caf\u{e9}\n");
     drop(guard);
 }
+
+#[test]
+fn write_response_returns_false_immediately_on_broken_pipe() {
+    use std::os::unix::net::UnixStream;
+    use std::sync::atomic::AtomicBool;
+
+    let (mut writer, reader) = UnixStream::pair().unwrap();
+    drop(reader);
+    let stop = AtomicBool::new(false);
+
+    assert!(!write_response(&mut writer, b"hello\n", &stop));
+}

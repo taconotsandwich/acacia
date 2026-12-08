@@ -189,3 +189,7 @@ fn designer_length(length: LengthPercentageAuto) -> DesignerLength {
         | LengthPercentageAuto::Content => DesignerLength::Auto,
     }
 }
+
+#[cfg(all(test, feature = "shell"))]
+#[path = "../tests/designer/extract.rs"]
+mod tests;

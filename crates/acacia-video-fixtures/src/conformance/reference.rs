@@ -382,3 +382,7 @@ impl<'a> Input<'a> {
         &self.bytes[self.position..]
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/conformance/reference.rs"]
+mod tests;

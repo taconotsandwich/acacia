@@ -211,3 +211,7 @@ fn inverse_recenter(reference: u32, value: u32) -> u32 {
         reference - ((value + 1) >> 1)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/av1/bitstream.rs"]
+mod tests;

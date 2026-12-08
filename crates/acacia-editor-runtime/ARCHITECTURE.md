@@ -100,9 +100,11 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `src/tests/`: the backend contract and backend equivalence, entry
   hydration and hooks, stepping, world diffs, live authoring, script
-  reloads, native plugins, offscreen render, inspection and logs.
+  reloads, native plugins, offscreen render, camera status, inspection and
+  logs.
 - `tests/scripted_play.rs`, `tests/native_live_fields.rs`,
-  `tests/editor_play_native_payload.rs`, `tests/integration/`.
+  `tests/editor_play_native_payload.rs`, `tests/presenter_linked.rs`,
+  `tests/integration/`.
 - Steps: `fast.editor-runtime-tests`,
   `fast.editor-runtime-plugin-embedded-host`,
   `fast.test-framework-sessions`, `fast.test-framework-clocks`,

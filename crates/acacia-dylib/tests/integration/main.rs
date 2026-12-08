@@ -339,6 +339,15 @@ fn test_reload() {
     assert_eq!(meta.metadata().name, "test_plugin");
     assert_eq!(meta.metadata().version, "0.1.0");
     assert_eq!(registry.loaded_libraries().count(), 1);
+    let shadow_path = meta.loaded_image_path().to_path_buf();
+    assert_ne!(shadow_path, dylib_path);
+    assert!(shadow_path.exists(), "reload shadow image must exist while loaded");
+    drop(meta);
+    registry.unload("test_plugin").expect("unload should succeed");
+    assert!(
+        !shadow_path.exists(),
+        "dropping reloaded LoadedLibrary must clean up shadow copy at {shadow_path:?}"
+    );
 }
 
 #[test]

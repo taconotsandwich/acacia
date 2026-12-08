@@ -55,3 +55,7 @@ fn in_order(linked: &[CameraDescriber]) -> Vec<&CameraDescriber> {
     linked.sort_by_key(|describer| (describer.order, describer.package));
     linked
 }
+
+#[cfg(test)]
+#[path = "tests/camera_status.rs"]
+mod tests;

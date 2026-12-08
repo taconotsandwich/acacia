@@ -21,7 +21,7 @@ static DEVICE: OnceLock<Option<GpuDevice>> = OnceLock::new();
 /// would be judging hardware the engine never talks to. The test environment
 /// picks the adapter; without a device the caller skips, unless
 /// `ACACIA_REQUIRE_GPU=1` promises one.
-fn gpu_or_skip() -> Option<&'static GpuDevice> {
+pub(crate) fn gpu_or_skip() -> Option<&'static GpuDevice> {
     DEVICE
         .get_or_init(|| {
             let mut config = gpu_test_graphics_config();
