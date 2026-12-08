@@ -258,13 +258,10 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
         source,
     })?;
     let capacity = usize::try_from(byte_length).unwrap_or(0);
-    let mut bytes = Vec::with_capacity(capacity);
-    file.take(MAX_BINARY_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|source| NativeLibraryError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
+    let bytes = read_past_limit(file, MAX_BINARY_BYTES, capacity).map_err(|source| NativeLibraryError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
     if bytes.len() as u64 > MAX_BINARY_BYTES {
         return Err(NativeLibraryError::TooLarge {
             path: path.to_path_buf(),
@@ -294,6 +291,12 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
             }),
         },
     }
+}
+
+fn read_past_limit(reader: impl io::Read, limit: u64, capacity: usize) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(capacity);
+    reader.take(limit + 1).read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 fn dependency_file_name(dep: &str) -> Option<String> {
@@ -468,15 +471,13 @@ fn files_match(source_path: &Path, destination: &Path) -> Result<bool, NativeLib
             })?;
             return Ok(right_read == 0);
         }
-        if let Err(error) = right.read_exact(&mut right_buf[..left_read]) {
-            if error.kind() == io::ErrorKind::UnexpectedEof {
-                return Ok(false);
-            }
-            return Err(NativeLibraryError::Io {
+        // Equal lengths were checked above, so a short read is an I/O error.
+        right
+            .read_exact(&mut right_buf[..left_read])
+            .map_err(|source| NativeLibraryError::Io {
                 path: destination.to_path_buf(),
-                source: error,
-            });
-        }
+                source,
+            })?;
         if left_buf[..left_read] != right_buf[..left_read] {
             return Ok(false);
         }

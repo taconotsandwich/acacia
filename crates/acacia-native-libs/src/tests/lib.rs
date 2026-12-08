@@ -626,3 +626,11 @@ fn stage_libraries_rejects_invalid_names_and_bad_destinations() {
         ));
     }
 }
+
+#[test]
+fn read_past_limit_reads_at_most_one_byte_past_limit() {
+    assert_eq!(read_past_limit(io::Cursor::new(b"abc"), 4, 4).unwrap(), b"abc");
+    assert_eq!(read_past_limit(io::Cursor::new(b"abcd"), 4, 4).unwrap(), b"abcd");
+    assert_eq!(read_past_limit(io::Cursor::new(b"abcde"), 4, 4).unwrap(), b"abcde");
+    assert_eq!(read_past_limit(io::Cursor::new(b"abcdef"), 4, 4).unwrap(), b"abcde");
+}
