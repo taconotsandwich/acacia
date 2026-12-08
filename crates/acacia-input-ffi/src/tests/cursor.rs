@@ -113,6 +113,28 @@ mod window {
         );
     }
 
+    #[test]
+    fn zero_handle_resets_while_unregistered_nonzero_handle_is_invalid() {
+        let mut world = World::new();
+        world.insert_resource(PointerCapabilities {
+            custom_images: true,
+            ..PointerCapabilities::default()
+        });
+        world.insert_resource(WindowCommands::default());
+        enter_world(&mut world, |_| {
+            assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 0), StatusCode::Ok);
+            assert_eq!(acacia_cursor_set_custom(1, 0.0, 0.0, 0), StatusCode::InvalidArgument);
+        })
+        .expect("no world is bound");
+        assert_eq!(
+            queued(&mut world),
+            vec![WindowCommand::SetCursorIcon {
+                id: PRIMARY_WINDOW_ID,
+                icon: CursorIcon::Default,
+            }]
+        );
+    }
+
     /// A texture the window could not show is refused where the script asked,
     /// and leaves both the window and the cursor state as they were.
     #[test]

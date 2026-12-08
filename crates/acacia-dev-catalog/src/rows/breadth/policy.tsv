@@ -169,3 +169,4 @@ variant	breadth.acacia-audio-mixer-control.full	-	acacia-audio-mixer-control	tes
 variant	breadth.acacia-audio-ffi.full	-	acacia-audio-ffi	test|-p|acacia-audio-ffi|--all-features	-	600	none	none
 variant	breadth.acacia-audio-device.full	-	acacia-audio-device	test|-p|acacia-audio-device|--all-features	-	600	none	none
 variant	breadth.acacia-audio-event.full	-	acacia-audio-event	test|-p|acacia-audio-event|--all-features	-	600	none	none
+variant	breadth.acacia-input-ffi.full	-	acacia-input-ffi	test|-p|acacia-input-ffi|--all-features	-	600	none	none
