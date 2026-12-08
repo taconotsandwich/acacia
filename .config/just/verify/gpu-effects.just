@@ -52,14 +52,14 @@ gpu-cloth-mesh-output:
 gpu-shader-variant-cache:
     cargo test -p acacia-shader --lib variant_cache::tests:: --locked --
 
-# tilemap GPU frame-upload tests
+# tilemap GPU frame-upload and atlas-upload tests
 [private, group("gpu")]
 [metadata("id=gpu.tilemap-frame-upload", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-tilemap-frame-upload:
-    cargo test -p acacia-tilemap --features shader-authoring --lib gpu_frame::tests:: --locked --
+    cargo test -p acacia-tilemap --features shader-authoring --lib --locked -- gpu_frame::tests:: atlas_upload::tests::
 
 # Terrain2D painter order and mapped normals
 [private, group("gpu")]
