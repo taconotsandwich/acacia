@@ -511,3 +511,124 @@ fields = [{ name = "density", overrides = true, value = 4.0 }]
 
     service.shutdown().unwrap();
 }
+
+#[test]
+fn negative_zero_blend_distance_is_a_hard_edge() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("neg-zero-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+
+    let dir = acacia_paths::editor_scripts_native_dir(&project_dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("zone_schema_manifest.json"),
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "schemaVersion": 1,
+            "schemas": [{
+                "typeName": "Test.HardEdgeDensity",
+                "resolveMode": "Normalized",
+                "fields": [{
+                    "name": "density",
+                    "valueKind": "F32",
+                    "blend": "Lerp",
+                    "label": "Density",
+                    "units": "",
+                    "range": null,
+                    "enumValues": [],
+                    "assetType": null,
+                    "nameScope": null
+                }]
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let profile_path = project_dir.join("assets/zones/hard_edge.acaciadata");
+    std::fs::create_dir_all(profile_path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &profile_path,
+        r#"type = "acacia.zone.zoneprofile"
+
+[[overrides]]
+type_name = "Test.HardEdgeDensity"
+fields = [{ name = "density", overrides = true, value = 2.0 }]
+"#,
+    )
+    .unwrap();
+    assert!(session.register_asset("assets/zones/hard_edge.acaciadata").is_success());
+    let profile_id = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|a| a.path == "assets/zones/hard_edge.acaciadata")
+        .unwrap()
+        .id
+        .clone();
+    drop(session);
+
+    let mut state = EditorState::default();
+    let (_info, service) = open_project_into_state(&mut state, &project_dir, None).unwrap();
+
+    let mut zone_2d = Node::new("neg-zero-2d", "NegZero 2D");
+    zone_2d.dimension = NodeDimension::D2;
+    zone_2d.transform_2d = Some(TransformData2D {
+        position: [0.0, 0.0],
+        rotation: 0.0,
+        scale: [1.0, 1.0],
+    });
+    zone_2d.components.insert(
+        "Zone2D".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("Shape".to_string(), acacia_binary::Value::String("Circle".into())),
+            ("Radius".to_string(), acacia_binary::Value::Float(2.0)),
+            ("BlendDistance".to_string(), acacia_binary::Value::Float(-0.0)),
+            ("Weight".to_string(), acacia_binary::Value::Float(0.75)),
+            ("Priority".to_string(), acacia_binary::Value::Integer(1)),
+            ("Layers".to_string(), acacia_binary::Value::Integer(1)),
+            ("Profile".to_string(), acacia_binary::Value::String(profile_id.clone())),
+        ])),
+    );
+
+    let mut zone_3d = Node::new("neg-zero-3d", "NegZero 3D");
+    zone_3d.dimension = NodeDimension::D3;
+    zone_3d.components.insert(
+        "Zone3D".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("Shape".to_string(), acacia_binary::Value::String("Sphere".into())),
+            ("Radius".to_string(), acacia_binary::Value::Float(2.0)),
+            ("BlendDistance".to_string(), acacia_binary::Value::Float(-0.0)),
+            ("Weight".to_string(), acacia_binary::Value::Float(0.75)),
+            ("Priority".to_string(), acacia_binary::Value::Integer(1)),
+            ("Layers".to_string(), acacia_binary::Value::Integer(1)),
+            ("Profile".to_string(), acacia_binary::Value::String(profile_id)),
+        ])),
+    );
+    state.set_nodes(vec![zone_2d, zone_3d]);
+
+    let req = |dimension, point| ZoneDebugQueryRequest {
+        dimension: Some(dimension),
+        point: Some(point),
+        layers: Some(1),
+        anchor_index: None,
+        type_filter: Some("Test.HardEdgeDensity".to_string()),
+    };
+
+    let inside_2d = evaluate_session_state(&state, &req(ZoneDebugDimension::TwoD, [0.0, 0.0, 0.0]));
+    assert_eq!(inside_2d.zone_count_2d, 1);
+    assert_eq!(inside_2d.types[0].contributions[0].factor, 0.75);
+
+    let outside_2d = evaluate_session_state(&state, &req(ZoneDebugDimension::TwoD, [5.0, 0.0, 0.0]));
+    assert_eq!(outside_2d.zone_count_2d, 1);
+    assert_eq!(outside_2d.types[0].contributions[0].factor, 0.0);
+
+    let inside_3d = evaluate_session_state(&state, &req(ZoneDebugDimension::ThreeD, [0.0, 0.0, 0.0]));
+    assert_eq!(inside_3d.zone_count_3d, 1);
+    assert_eq!(inside_3d.types[0].contributions[0].factor, 0.75);
+
+    let outside_3d = evaluate_session_state(&state, &req(ZoneDebugDimension::ThreeD, [5.0, 0.0, 0.0]));
+    assert_eq!(outside_3d.zone_count_3d, 1);
+    assert_eq!(outside_3d.types[0].contributions[0].factor, 0.0);
+
+    service.shutdown().unwrap();
+}
