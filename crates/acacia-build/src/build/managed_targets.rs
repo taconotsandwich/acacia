@@ -110,11 +110,10 @@ impl InjectedTargets {
 }
 
 fn open_lease(path: &Path) -> Result<File, CliError> {
-    match std::fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_file() => {}
-        Ok(_) => return Err(invalid_lease_error(path)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
+    if let Ok(metadata) = std::fs::symlink_metadata(path)
+        && !metadata.file_type().is_file()
+    {
+        return Err(invalid_lease_error(path));
     }
     let mut options = OpenOptions::new();
     options.create(true).truncate(false).read(true).write(true);
