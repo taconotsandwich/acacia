@@ -16,6 +16,7 @@ use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
     PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderResources, RenderTargetSettings,
+    ResourceSizing,
 };
 use acacia_rhi::{
     ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
@@ -231,18 +232,40 @@ impl RenderFeature for WaterFeature {
         // frame is multisampled, the depth.
         graph.add_compute_pass("water_scene", |builder| {
             let scene = builder.read_scene_color();
-            builder.read(DEPTH_TARGET);
-            builder.write_color_matching(SCENE_COLOR, SCENE_COLOR_FORMAT, &scene);
-            builder.write_color_matching(SCENE_DEPTH, SCENE_DEPTH_FORMAT, &scene);
+            let depth = builder.read(DEPTH_TARGET);
+            let color_copy = builder.write_color_sized(
+                SCENE_COLOR,
+                SCENE_COLOR_FORMAT,
+                ResourceSizing::Matching {
+                    resource: scene,
+                    scale: 1.0,
+                },
+            );
+            let depth_copy = builder.write_color_sized(
+                SCENE_DEPTH,
+                SCENE_DEPTH_FORMAT,
+                ResourceSizing::Matching {
+                    resource: scene,
+                    scale: 1.0,
+                },
+            );
+            let ids = super::scene::CopyIds {
+                scene,
+                depth,
+                color_copy,
+                depth_copy,
+            };
             builder.set_compute_execute_with_world(move |context, world, resources| {
                 if let Some(fields) = world.get_resource::<WaterGpuFields>() {
-                    copy_scene(&fields, context.pass(), resources, &scene);
+                    copy_scene(&fields, context.pass(), resources, ids);
                 }
             });
         });
         graph.add_pass("water", |builder| {
-            builder.read(SCENE_COLOR);
-            builder.read(SCENE_DEPTH);
+            let scene_ids = super::scene::SceneIds {
+                color: builder.read(SCENE_COLOR),
+                depth: builder.read(SCENE_DEPTH),
+            };
             // Depth tested and written: what draws or samples depth after
             // the water sees it, through a resolve of its own when the frame
             // is multisampled.
@@ -253,15 +276,20 @@ impl RenderFeature for WaterFeature {
             }
             builder.set_execute_with_world(move |context, world, resources| {
                 if let Some(fields) = world.get_resource::<WaterGpuFields>() {
-                    fields.draw(context.pass(), world, resources, motion);
+                    fields.draw(context.pass(), world, resources, motion, scene_ids);
                 }
             });
         });
     }
 }
 
-fn copy_scene(fields: &WaterGpuFields, pass: &mut ComputePass<'_>, resources: &RenderResources<'_>, scene: &str) {
-    if let Err(error) = fields.copy_scene(pass, resources, scene, DEPTH_TARGET) {
+fn copy_scene(
+    fields: &WaterGpuFields,
+    pass: &mut ComputePass<'_>,
+    resources: &RenderResources<'_>,
+    ids: super::scene::CopyIds,
+) {
+    if let Err(error) = fields.copy_scene(pass, resources, ids) {
         tracing::error!("water scene copy failed: {error}");
     }
 }

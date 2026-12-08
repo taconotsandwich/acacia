@@ -97,8 +97,8 @@ impl RenderFeature for ObjectMotionFeature {
 
         graph.add_pass("object_motion", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
-            crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
+            let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
+            let phase2_buffers = crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
             b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
             // Joins the depth's writers, loading and storing it while writing
             // nothing, so that it follows every pass that draws into the depth,
@@ -132,16 +132,16 @@ impl RenderFeature for ObjectMotionFeature {
                     pass,
                     world,
                     res,
+                    batch_buffers,
                     MOTION_BUCKETS,
                     |double_sided| pipelines.request(MotionDrawMode::Rigid, double_sided).resolve(res.gpu),
                 )
                 .is_some();
-                let _ = crate::opaque_batches::draw::try_draw_rigid_motion_batches_from(
+                let _ = crate::opaque_batches::draw::try_draw_rigid_motion_batches(
                     pass,
                     world,
                     res,
-                    crate::opaque_batches::OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER,
-                    crate::opaque_batches::OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER,
+                    phase2_buffers,
                     &[crate::OpaqueBucket::GBuffer],
                     |double_sided| pipelines.request(MotionDrawMode::Rigid, double_sided).resolve(res.gpu),
                 );

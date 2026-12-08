@@ -181,20 +181,18 @@ fn readback_compaction(
     let mut graph = acacia_render::graph::RenderGraph::new(16, 16);
     acacia_material::OpaqueCompactionFeature::new().build(&mut graph, world);
     graph.add_compute_pass("test_compaction_readback", |b| {
-        b.read_buffer("opaque_indirect_args");
-        b.read_buffer("opaque_compacted_instances");
+        let args_id = b.read_buffer("opaque_indirect_args");
+        let inst_id = b.read_buffer("opaque_compacted_instances");
         b.write_buffer("test_compaction_done", BufferUsages::STORAGE, 16);
         b.set_compute_execute_with_world(move |ctx, _world, res| {
             let args_buf = res
-                .resource_names
-                .get("opaque_indirect_args")
-                .and_then(|id| res.allocations.buffer_handle(*id))
+                .allocations
+                .buffer_handle(args_id)
                 .and_then(|h| res.buffers.get(h).ok())
                 .expect("opaque_indirect_args present");
             let inst_buf = res
-                .resource_names
-                .get("opaque_compacted_instances")
-                .and_then(|id| res.allocations.buffer_handle(*id))
+                .allocations
+                .buffer_handle(inst_id)
                 .and_then(|h| res.buffers.get(h).ok())
                 .expect("opaque_compacted_instances present");
             let shader = res

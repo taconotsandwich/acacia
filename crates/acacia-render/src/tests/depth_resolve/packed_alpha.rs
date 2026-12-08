@@ -122,7 +122,8 @@ fn failed_producer_rolls_back_metadata_without_touching_existing_passes() {
         b.write_color("model", TextureFormat::Rgba8Uint);
         b.write_depth("depth", TextureFormat::Depth32Float);
         b.set_packed_alpha("emissive", "model", "depth");
-        b.try_read("missing")
+        b.try_read("missing")?;
+        Ok(())
     });
     assert!(matches!(result, Err(RenderGraphError::ResourceNotFound(_))));
     assert_eq!(graph.pass_count(), 1);

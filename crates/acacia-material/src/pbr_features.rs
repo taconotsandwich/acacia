@@ -9,7 +9,7 @@ use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{DrawCommand, DrawLists};
 use crate::lighting_group::LightingInputs;
 use crate::material::MaterialPassMask;
-use crate::opaque_batches::draw::{ResolvedPipelines, try_draw_opaque_buckets, try_draw_opaque_buckets_from};
+use crate::opaque_batches::draw::{CompactBufferIds, ResolvedPipelines, try_draw_opaque_buckets};
 use crate::opaque_batches::{BatchPipelineSpec, OpaqueBucket};
 use crate::pbr::{DeferredLightingPipelineRes, PbrPass, PbrPipelineRes, PbrVariantKey};
 use crate::scene_color::{SCENE_COLOR_READY, SceneColorTarget};
@@ -41,9 +41,10 @@ pub(crate) fn draw_pbr_opaque_buckets(
     res: &RenderResources<'_>,
     pipeline_res: &PbrPipelineRes,
     pbr_pass: PbrPass,
+    buffers: Option<CompactBufferIds>,
     buckets: &[OpaqueBucket],
 ) -> Option<bool> {
-    try_draw_opaque_buckets(pass, world, res, buckets, |spec| match spec {
+    try_draw_opaque_buckets(pass, world, res, buffers, buckets, |spec| match spec {
         BatchPipelineSpec::Pbr {
             crossfade,
             double_sided,
@@ -56,40 +57,6 @@ pub(crate) fn draw_pbr_opaque_buckets(
             .map(ResolvedPipelines::One),
         _ => Err(acacia_gpu::GpuError::Command("unexpected non-PBR batch spec".into())),
     })
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn draw_pbr_opaque_buckets_from(
-    pass: &mut RenderPass<'_>,
-    world: &World,
-    res: &RenderResources<'_>,
-    pipeline_res: &PbrPipelineRes,
-    pbr_pass: PbrPass,
-    indirect_name: &str,
-    compacted_name: &str,
-    buckets: &[OpaqueBucket],
-) -> Option<bool> {
-    try_draw_opaque_buckets_from(
-        pass,
-        world,
-        res,
-        indirect_name,
-        compacted_name,
-        buckets,
-        |spec| match spec {
-            BatchPipelineSpec::Pbr {
-                crossfade,
-                double_sided,
-            } => pipeline_res
-                .lookup(PbrVariantKey {
-                    pass: pbr_pass,
-                    crossfade: *crossfade,
-                    double_sided: *double_sided,
-                })
-                .map(ResolvedPipelines::One),
-            _ => Err(acacia_gpu::GpuError::Command("unexpected non-PBR batch spec".into())),
-        },
-    )
 }
 
 fn draw_pbr<'a>(

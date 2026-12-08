@@ -27,10 +27,19 @@ const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 /// colour, as depth of field does, which only the scene colour helper finds.
 fn scene_through_a_lens() -> RenderGraph {
     let mut graph = RenderGraph::new(64, 64);
-    graph.add_pass("lighting", |b| b.write_color("hdr", HDR));
+    graph.add_pass("lighting", |b| {
+        b.write_color("hdr", HDR);
+    });
     graph.add_pass("lens", |b| {
         let input = b.read_scene_color();
-        b.write_color_matching("lens_hdr", HDR, &input);
+        b.write_color_sized(
+            "lens_hdr",
+            HDR,
+            ResourceSizing::Matching {
+                resource: input,
+                scale: 1.0,
+            },
+        );
         b.publish_scene_color("lens_hdr");
     });
     graph

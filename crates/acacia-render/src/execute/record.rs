@@ -103,7 +103,6 @@ pub(super) fn record_pass(
         bind_groups,
         samplers,
         allocations,
-        resource_names: &graph.resource_names,
     };
     match job.callbacks {
         PassCallbacks::Render {

@@ -56,7 +56,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
         let scene = graph.scene_color().to_owned();
         graph.add_pass("forward_transmissive", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
+            let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
             b.write_color(&scene, hdr_format);
             // Same read-not-write depth reasoning as forward_opaque_pbr: the
             // read edge yields a writable depth attachment (LoadOp::Load +
@@ -69,7 +69,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
             // overwrites hdr.
             b.read_buffer(SCENE_COLOR_READY);
             let lighting = LightingInputs::read(b);
-            crate::vertex_media::VertexMedia::read(b);
+            let media_inputs = crate::vertex_media::VertexMedia::read(b);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("forward_transmissive: PbrPipelineRes missing");
@@ -93,7 +93,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: SceneColorTarget missing");
                     return;
                 };
-                let Ok(media_views) = camera_ub.media.views(res) else {
+                let Ok(media_views) = camera_ub.media.views(&media_inputs, res) else {
                     tracing::warn!("forward_transmissive: camera buffer lookup failed");
                     return;
                 };
@@ -122,6 +122,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     res,
                     &pipeline_res,
                     PbrPass::ForwardTransmissive,
+                    batch_buffers,
                     &[crate::OpaqueBucket::ForwardTransmissive],
                 )
                 .is_some();

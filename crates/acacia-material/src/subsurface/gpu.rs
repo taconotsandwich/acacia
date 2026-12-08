@@ -5,7 +5,7 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
-use acacia_render::RenderResources;
+use acacia_render::{RenderResources, VirtualResourceId};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState, ColorWrites,
     DepthStencilState, MultisampleState, PrimitiveState, ShaderStages, TextureAspect, TextureFormat, TextureSampleType,
@@ -110,15 +110,24 @@ impl Pipeline {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Inputs {
+    pub(super) sharp: VirtualResourceId,
+    pub(super) irradiance: VirtualResourceId,
+    pub(super) albedo: VirtualResourceId,
+    pub(super) normal: VirtualResourceId,
+    pub(super) model: VirtualResourceId,
+    pub(super) depth: VirtualResourceId,
+}
+
 pub(super) fn bind(
     resources: &RenderResources<'_>,
     world: &World,
     layout: &BindGroupLayout,
-    source: &str,
+    inputs: Inputs,
     samples: u32,
 ) -> Option<BindGroup> {
-    let texture = |name: &str, attachment: bool| {
-        let id = *resources.resource_names.get(name)?;
+    let texture = |id: VirtualResourceId, attachment: bool| {
         let handle = if attachment {
             resources.allocations.attachment_handle(id)?
         } else {
@@ -126,14 +135,13 @@ pub(super) fn bind(
         };
         resources.textures.view(handle).ok()
     };
-    let sharp = texture(source, samples > 1)?;
-    let center = texture("sss_irradiance", samples > 1)?;
-    let irradiance = texture("sss_irradiance", false)?;
-    let albedo = texture("albedo", false)?;
-    let normal = texture("normal", false)?;
-    let model = texture("model", false)?;
-    let depth_id = *resources.resource_names.get("depth")?;
-    let depth_handle = resources.allocations.texture_handle(depth_id)?;
+    let sharp = texture(inputs.sharp, samples > 1)?;
+    let center = texture(inputs.irradiance, samples > 1)?;
+    let irradiance = texture(inputs.irradiance, false)?;
+    let albedo = texture(inputs.albedo, false)?;
+    let normal = texture(inputs.normal, false)?;
+    let model = texture(inputs.model, false)?;
+    let depth_handle = resources.allocations.texture_handle(inputs.depth)?;
     let depth = resources
         .textures
         .texture(depth_handle)

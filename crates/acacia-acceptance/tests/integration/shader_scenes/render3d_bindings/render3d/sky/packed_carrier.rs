@@ -287,19 +287,18 @@ fn run(gpu: &GpuDevice, nonblack: bool) {
     graph.import_texture("output", output);
     let probe = Arc::clone(&pipelines[1]);
     graph.add_pass("packed_carrier_probe", |builder| {
-        builder.read("albedo");
-        builder.read("normal");
-        builder.read("metallic_roughness");
-        builder.read_multisampled("float_normal");
-        builder.read_multisampled("normal");
+        let albedo = builder.read("albedo");
+        let normal = builder.read("normal");
+        let metallic_roughness = builder.read("metallic_roughness");
+        let float_normal_msaa = builder.read_multisampled("float_normal");
+        let normal_msaa = builder.read_multisampled("normal");
         builder.write_to("output");
         builder.set_execute(move |context, resources| {
-            let names = ["albedo", "normal", "metallic_roughness", "float_normal", "normal"];
-            let views: Vec<_> = names
+            let ids = [albedo, normal, metallic_roughness, float_normal_msaa, normal_msaa];
+            let views: Vec<_> = ids
                 .iter()
                 .enumerate()
-                .map(|(binding, name)| {
-                    let id = resources.resource_names[*name];
+                .map(|(binding, &id)| {
                     let handle = if binding >= 3 {
                         resources.allocations.attachment_handle(id)
                     } else {

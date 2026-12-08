@@ -34,3 +34,20 @@ fn a_clip_is_cut_to_the_viewport_and_one_with_no_area_has_no_scissor() {
         None
     );
 }
+
+#[test]
+fn ui_layer_handles_round_trip_through_from_map_get_and_into_iter() {
+    let mut graph = RenderGraph::new(16, 16);
+    let result = graph.import_texture("result", acacia_gpu::GpuTextureId::PLACEHOLDER);
+    let backdrop = graph.import_texture("backdrop", acacia_gpu::GpuTextureId::PLACEHOLDER);
+    let mut tree = crate::UiLayerTree::new();
+    let layer = tree.open(UiLayerId::ROOT, 0, 0.0);
+
+    let handles = UiLayerHandles::from_map(HashMap::from([(layer, (result, Some(backdrop)))]));
+    assert_eq!(handles.get(layer), Some((result, Some(backdrop))));
+    assert_eq!(handles.get(UiLayerId::ROOT), None);
+
+    let collected: HashMap<_, _> = handles.into_iter().collect();
+    assert_eq!(collected.len(), 1);
+    assert_eq!(collected.get(&layer).copied(), Some((result, Some(backdrop))));
+}

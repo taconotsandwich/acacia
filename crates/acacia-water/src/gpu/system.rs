@@ -12,7 +12,7 @@ use glam::Vec3;
 
 use super::draw::{SurfacePipeline, place_water_feature};
 use super::motion::WaterMotionState;
-use super::scene::ScenePipelines;
+use super::scene::{CopyIds, SceneIds, ScenePipelines};
 use super::surface::{SurfaceBinding, surface_layout};
 use super::{GpuWaveField, WavePipelines};
 use crate::{WaterSurface, WaterSurfaces};
@@ -117,23 +117,28 @@ impl WaterGpuFields {
         Ok(())
     }
 
-    /// Copy the colour named `scene` and the depth named `depth` for the
-    /// water to read.
+    /// Copy the scene colour and depth for the water to read.
     pub(crate) fn copy_scene(
         &self,
         pass: &mut ComputePass<'_>,
         resources: &RenderResources<'_>,
-        scene: &str,
-        depth: &str,
+        ids: CopyIds,
     ) -> Result<(), GpuError> {
         match &self.scene {
-            Some(pipelines) => pipelines.copy(pass, resources, scene, depth),
+            Some(pipelines) => pipelines.copy(pass, resources, ids),
             None => Ok(()),
         }
     }
 
     /// Draw the water into the view `world`'s camera uniforms describe.
-    pub(crate) fn draw(&self, pass: &mut RenderPass<'_>, world: &World, resources: &RenderResources<'_>, motion: bool) {
+    pub(crate) fn draw(
+        &self,
+        pass: &mut RenderPass<'_>,
+        world: &World,
+        resources: &RenderResources<'_>,
+        motion: bool,
+        scene_ids: SceneIds,
+    ) {
         let (Some(layout), Some(scene)) = (&self.surface_layout, &self.scene) else {
             return;
         };
@@ -175,7 +180,7 @@ impl WaterGpuFields {
         let Ok(camera) = resources.bind_groups.get_group(camera) else {
             return;
         };
-        let scene = match scene.bind(resources) {
+        let scene = match scene.bind(resources, scene_ids) {
             Ok(scene) => scene,
             Err(error) => {
                 tracing::error!("water scene binding failed: {error}");

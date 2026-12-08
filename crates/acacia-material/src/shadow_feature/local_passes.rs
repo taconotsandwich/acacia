@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::opaque_batches::OpaqueBatches;
 use crate::opaque_batches::compact::{ShadowCullScope, add_shadow_compaction_pass};
+use crate::opaque_batches::draw::CompactBufferIds;
 
 use super::*;
 
@@ -153,15 +154,20 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 base_layer,
                 POINT_SHADOW_FACE_COUNT,
             );
-            if let Some((_, (indirect_name, compacted_name))) = &cull {
-                b.read_buffer(indirect_name);
-                b.read_buffer(compacted_name);
-            }
+            let cull_ids = cull.as_ref().map(|(plan, (indirect_name, compacted_name))| {
+                (
+                    Arc::clone(plan),
+                    CompactBufferIds {
+                        indirect: b.read_buffer(indirect_name),
+                        compacted: b.read_buffer(compacted_name),
+                    },
+                )
+            });
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                     return;
                 };
-                let Some((plan, (indirect_name, compacted_name))) = cull.as_ref() else {
+                let Some((plan, cull_ids)) = cull_ids.as_ref() else {
                     return;
                 };
                 let Some(cube_pipeline) = shadow_pipeline.point_cube_pipeline.as_ref() else {
@@ -201,15 +207,7 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
                 pass.set_bind_group(0, &cube_vp_bg, &[]);
-                draw_culled_shadow_casters(
-                    pass,
-                    res,
-                    cube_pipeline,
-                    &shadow_pipeline,
-                    plan,
-                    indirect_name,
-                    compacted_name,
-                );
+                draw_culled_shadow_casters(pass, res, cube_pipeline, &shadow_pipeline, plan, *cull_ids);
             });
         });
     }
@@ -246,15 +244,20 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 base_layer,
                 SPOT_MULTIVIEW_VIEWS,
             );
-            if let Some((_, (indirect_name, compacted_name))) = &cull {
-                b.read_buffer(indirect_name);
-                b.read_buffer(compacted_name);
-            }
+            let cull_ids = cull.as_ref().map(|(plan, (indirect_name, compacted_name))| {
+                (
+                    Arc::clone(plan),
+                    CompactBufferIds {
+                        indirect: b.read_buffer(indirect_name),
+                        compacted: b.read_buffer(compacted_name),
+                    },
+                )
+            });
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                     return;
                 };
-                let Some((plan, (indirect_name, compacted_name))) = cull.as_ref() else {
+                let Some((plan, cull_ids)) = cull_ids.as_ref() else {
                     return;
                 };
                 let spot_pipeline = if uses_area_shadow_pipeline(kind) {
@@ -300,15 +303,7 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, spot_array_resolution, spot_array_resolution);
                 pass.set_bind_group(0, &spot_vp_bg, &[]);
-                draw_culled_shadow_casters(
-                    pass,
-                    res,
-                    spot_pipeline,
-                    &shadow_pipeline,
-                    plan,
-                    indirect_name,
-                    compacted_name,
-                );
+                draw_culled_shadow_casters(pass, res, spot_pipeline, &shadow_pipeline, plan, *cull_ids);
             });
         });
     }
@@ -339,15 +334,20 @@ fn build_layer(
     graph.add_pass(&pass_key, move |builder| {
         acacia_render3d::depend_on_skinned_deformation(builder);
         builder.write_depth_array_layer(name, acacia_rhi::TextureFormat::Depth32Float, resolution, layers, layer);
-        if let Some((_, (indirect_name, compacted_name))) = &cull {
-            builder.read_buffer(indirect_name);
-            builder.read_buffer(compacted_name);
-        }
+        let cull_ids = cull.as_ref().map(|(plan, (indirect_name, compacted_name))| {
+            (
+                Arc::clone(plan),
+                CompactBufferIds {
+                    indirect: builder.read_buffer(indirect_name),
+                    compacted: builder.read_buffer(compacted_name),
+                },
+            )
+        });
         builder.set_execute_with_world(move |ctx, world, res| {
             let Some(pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                 return;
             };
-            let Some((plan, (indirect_name, compacted_name))) = cull.as_ref() else {
+            let Some((plan, cull_ids)) = cull_ids.as_ref() else {
                 return;
             };
             let matrix = shadow.view_proj.to_cols_array_2d();
@@ -379,15 +379,7 @@ fn build_layer(
             pass.set_viewport(0.0, 0.0, resolution as f32, resolution as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, resolution, resolution);
             pass.set_bind_group(0, &group, &[]);
-            draw_culled_shadow_casters(
-                pass,
-                res,
-                depth_pipeline,
-                &pipeline,
-                plan,
-                indirect_name,
-                compacted_name,
-            );
+            draw_culled_shadow_casters(pass, res, depth_pipeline, &pipeline, plan, *cull_ids);
         });
     });
 }

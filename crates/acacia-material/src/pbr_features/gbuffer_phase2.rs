@@ -16,7 +16,6 @@ use acacia_shader::ShaderVariantCache;
 
 use crate::opaque_batches::compact::{CachedCompactPipeline, warm_opaque_compaction_pipeline};
 use crate::opaque_batches::hiz_cull::add_hiz_phase2_compaction_passes;
-use crate::opaque_batches::{OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER, OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER};
 use crate::pbr::PbrPass;
 
 use super::gbuffer::declare_gbuffer_attachments;
@@ -96,15 +95,9 @@ pub(super) fn add_depth_copy_compute_pass(graph: &mut RenderGraph, world: &World
         .and_then(|cache| crate::shader_package::fixed(cache.library(), "depth_copy").ok());
 
     graph.add_compute_pass(pass_name, |b| {
-        b.read("depth");
-        b.write_color("depth_linear", TextureFormat::R32Float);
+        let source_id = b.read("depth");
+        let depth_id = b.write_color("depth_linear", TextureFormat::R32Float);
         b.set_compute_execute(move |ctx, res| {
-            let Some(&source_id) = res.resource_names.get("depth") else {
-                return;
-            };
-            let Some(&depth_id) = res.resource_names.get("depth_linear") else {
-                return;
-            };
             let Some(source_handle) = res.allocations.texture_handle(source_id) else {
                 return;
             };
@@ -293,7 +286,7 @@ impl RenderFeature for GBufferPhase2Feature {
 
         graph.add_pass("gbuffer_phase2", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
+            let phase2_buffers = crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
             declare_gbuffer_attachments(b, depth_format);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
@@ -308,14 +301,13 @@ impl RenderFeature for GBufferPhase2Feature {
                 let pass = ctx.pass();
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
-                let _ = super::draw_pbr_opaque_buckets_from(
+                let _ = super::draw_pbr_opaque_buckets(
                     pass,
                     world,
                     res,
                     &pipeline_res,
                     PbrPass::GBuffer,
-                    OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER,
-                    OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER,
+                    phase2_buffers,
                     &[crate::OpaqueBucket::GBuffer],
                 );
             });

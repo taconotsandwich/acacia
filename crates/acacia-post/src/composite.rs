@@ -47,18 +47,14 @@ impl RenderFeature for CompositeFeature {
             } else {
                 "ldr"
             };
-            b.read(input);
-            b.write_to("swapchain");
+            let ldr_id = b.read(input);
+            let swap_id = b.write_to("swapchain");
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
                     tracing::warn!("composite: FullscreenPipelineRes missing");
                     return;
                 };
 
-                let Some(&ldr_id) = res.resource_names.get(input) else {
-                    tracing::warn!("composite: {input} resource not found");
-                    return;
-                };
                 let Some(ldr_handle) = res.allocations.texture_handle(ldr_id) else {
                     tracing::warn!("composite: {input} texture handle missing");
                     return;
@@ -68,9 +64,8 @@ impl RenderFeature for CompositeFeature {
                     return;
                 };
                 let target_format = res
-                    .resource_names
-                    .get("swapchain")
-                    .and_then(|id| res.allocations.texture_handle(*id))
+                    .allocations
+                    .texture_handle(swap_id)
                     .and_then(|handle| res.textures.format(handle).ok())
                     .unwrap_or(acacia_rhi::TextureFormat::Rgba8UnormSrgb);
 

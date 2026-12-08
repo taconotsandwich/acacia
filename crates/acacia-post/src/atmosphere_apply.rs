@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError};
-use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render::{RenderGraph, RenderTargetSettings, VirtualResourceId};
 use acacia_render3d::SceneCameraBuffer;
 use acacia_rhi::{TextureAspect, TextureFormat, TextureViewDescriptor};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
@@ -169,9 +169,10 @@ pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
             if snapshot_ready {
                 builder.read_buffer("scene_color_ready");
             }
-            for (name, _) in &inputs {
-                builder.read(name);
-            }
+            let declared_inputs: Vec<(VirtualResourceId, u32, bool)> = inputs
+                .iter()
+                .map(|(name, binding)| (builder.read(name), *binding, *name == "depth"))
+                .collect();
             if target.samples > 1 {
                 builder.read_depth("depth");
             }
@@ -189,21 +190,20 @@ pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
                 let mut draw = || -> Result<(), ShaderError> {
                     let pipeline = cache.get(resources.gpu, shaders.library(), target, media)?;
                     let mut views = Vec::new();
-                    for (name, binding) in &inputs {
+                    for &(id, binding, is_depth) in &declared_inputs {
                         let handle = resources
-                            .resource_names
-                            .get(*name)
-                            .and_then(|id| resources.allocations.texture_handle(*id))
-                            .ok_or_else(|| GpuError::Command(format!("missing atmosphere input {name}")))?;
+                            .allocations
+                            .texture_handle(id)
+                            .ok_or_else(|| GpuError::Command("missing atmosphere input".into()))?;
                         let view = resources.textures.texture(handle)?.create_view(&TextureViewDescriptor {
-                            aspect: if *name == "depth" {
+                            aspect: if is_depth {
                                 TextureAspect::DepthOnly
                             } else {
                                 TextureAspect::All
                             },
                             ..Default::default()
                         });
-                        views.push((*binding, view));
+                        views.push((binding, view));
                     }
                     let mut entries = vec![
                         BindGroupEntry {

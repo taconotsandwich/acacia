@@ -221,27 +221,31 @@ impl TemporalPass {
             return;
         };
         graph.add_compute_pass("cloud_resolve", |builder| {
-            for name in RAW.into_iter().chain(["depth"]) {
-                builder.read(name);
-            }
-            if self.previous.is_some() {
-                for name in PREVIOUS {
-                    builder.read(name);
-                }
-            }
-            for (index, name) in FIELDS.into_iter().enumerate() {
+            let raw = RAW.map(|name| builder.read(name));
+            let depth = builder.read("depth");
+            let previous = self.previous.map(|_| PREVIOUS.map(|name| builder.read(name)));
+            let fields = std::array::from_fn(|index| {
+                let name = FIELDS[index];
                 let format = if index < 2 {
                     acacia_rhi::TextureFormat::Rgba16Float
                 } else {
                     acacia_rhi::TextureFormat::Rgba32Float
                 };
-                builder.write_color_fixed(name, format, frame.size.0, frame.size.1);
-            }
+                builder.write_color_fixed(name, format, frame.size.0, frame.size.1)
+            });
+            let ids = super::gpu::ResolveIds {
+                raw,
+                previous,
+                fields,
+                depth,
+            };
             builder.set_compute_execute(move |context, resources| {
                 if !self.attempt.ready(false) {
                     return;
                 }
-                let result = gpu.temporal.resolve(context.pass(), resources, camera, &inputs, &self);
+                let result = gpu
+                    .temporal
+                    .resolve(context.pass(), resources, camera, &inputs, &self, ids);
                 self.attempt.finish(super::history::CloudStage::Resolve, &result);
                 match result {
                     Ok(fields) => self.state.as_ref().unwrap().record(

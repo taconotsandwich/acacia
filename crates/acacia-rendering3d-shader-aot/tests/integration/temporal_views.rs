@@ -174,13 +174,10 @@ impl RenderFeature for CounterFeature {
         graph.keep_texture(COUNTER);
         let (x, y, width, height) = graph.native_output_rect();
         graph.add_pass("show", |builder| {
-            builder.read(COUNTER);
+            let counter_id = builder.read(COUNTER);
             builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
             builder.set_execute(move |context, resources| {
-                let counter = resources
-                    .allocations
-                    .texture_handle(resources.resource_names[COUNTER])
-                    .expect("the counter");
+                let counter = resources.allocations.texture_handle(counter_id).expect("the counter");
                 let bind_group =
                     texture_bind_group(resources.gpu, &pipelines.texture_layout, resources.textures, counter);
                 let pass = context.pass();

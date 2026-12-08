@@ -88,16 +88,15 @@ fn draw(
         pass.write_color("depth_linear", TextureFormat::R32Float);
         pass.write_color("normal", TextureFormat::Rgba16Uint);
         pass.write_color("metallic_roughness", TextureFormat::Rg16Uint);
-        pass.write_buffer(
+        let light_buffer_id = pass.write_buffer(
             "light_buffer",
             BufferUsages::STORAGE | BufferUsages::COPY_DST,
             LIGHT_BUFFER_BYTES,
         );
-        pass.set_execute(|ctx, res| {
+        pass.set_execute(move |ctx, res| {
             let buffer = res
-                .resource_names
-                .get("light_buffer")
-                .and_then(|&id| res.allocations.buffer_handle(id))
+                .allocations
+                .buffer_handle(light_buffer_id)
                 .and_then(|handle| res.buffers.get(handle).ok())
                 .expect("the scene's light buffer");
             ctx.write_buffer(buffer, 0, &NO_LIGHTS);

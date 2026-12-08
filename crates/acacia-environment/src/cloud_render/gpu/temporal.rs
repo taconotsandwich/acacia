@@ -3,17 +3,24 @@ use acacia_gpu::api::{
     ComputePipelineDescriptor, PipelineLayoutDescriptor, TexelCopyTextureInfo, TextureView,
 };
 use acacia_gpu::{GpuBufferId, GpuDevice, GpuError, GpuTextureId};
-use acacia_render::RenderResources;
+use acacia_render::{RenderResources, VirtualResourceId};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BufferDataLayout, Extent3d, Origin3d, ShaderStages, TextureAspect, TextureDescriptor,
     TextureDimension, TextureFormat, TextureSampleType, TextureUsages, TextureViewDescriptor,
 };
 use acacia_shader::{ShaderError, ShaderLibrary};
 
-use super::super::history::FIELDS;
 use super::super::inputs::uniform;
-use super::super::temporal::{PREVIOUS, RAW, TemporalPass};
+use super::super::temporal::TemporalPass;
 use super::{resource, resource_view, sampled, shader_module, storage};
+
+#[derive(Clone, Copy)]
+pub(in crate::cloud_render) struct ResolveIds {
+    pub raw: [VirtualResourceId; 4],
+    pub previous: Option<[VirtualResourceId; 4]>,
+    pub fields: [VirtualResourceId; 4],
+    pub depth: VirtualResourceId,
+}
 
 pub(in crate::cloud_render) struct TemporalGpu {
     layout: BindGroupLayout,
@@ -72,14 +79,14 @@ impl TemporalGpu {
     pub fn previous_views(
         &self,
         resources: &RenderResources<'_>,
-        temporal: &TemporalPass,
+        previous: Option<[VirtualResourceId; 4]>,
     ) -> Result<[TextureView; 4], GpuError> {
-        if temporal.previous.is_some() {
+        if let Some(prev) = previous {
             Ok([
-                resource_view(resources, PREVIOUS[0])?,
-                resource_view(resources, PREVIOUS[1])?,
-                resource_view(resources, PREVIOUS[2])?,
-                resource_view(resources, PREVIOUS[3])?,
+                resource_view(resources, prev[0], false)?,
+                resource_view(resources, prev[1], false)?,
+                resource_view(resources, prev[2], false)?,
+                resource_view(resources, prev[3], false)?,
             ])
         } else {
             Ok([
@@ -98,17 +105,20 @@ impl TemporalGpu {
         camera: GpuBufferId,
         inputs: &BindGroup,
         temporal: &TemporalPass,
+        ids: ResolveIds,
     ) -> Result<[GpuTextureId; 4], GpuError> {
-        let previous = self.previous_views(resources, temporal)?;
-        let outputs = FIELDS
-            .map(|name| resource_view(resources, name))
+        let previous = self.previous_views(resources, ids.previous)?;
+        let outputs = ids
+            .fields
+            .map(|id| resource_view(resources, id, false))
             .into_iter()
             .collect::<Result<Vec<_>, _>>()?;
-        let current = RAW
-            .map(|name| resource_view(resources, name))
+        let current = ids
+            .raw
+            .map(|id| resource_view(resources, id, false))
             .into_iter()
             .collect::<Result<Vec<_>, _>>()?;
-        let depth = resource_view(resources, "depth")?;
+        let depth = resource_view(resources, ids.depth, true)?;
         let mut entries = vec![
             BindGroupEntry {
                 binding: 0,
@@ -141,10 +151,10 @@ impl TemporalGpu {
             entries: &entries,
         })?;
         let fields = [
-            resource(resources, FIELDS[0])?,
-            resource(resources, FIELDS[1])?,
-            resource(resources, FIELDS[2])?,
-            resource(resources, FIELDS[3])?,
+            resource(resources, ids.fields[0])?,
+            resource(resources, ids.fields[1])?,
+            resource(resources, ids.fields[2])?,
+            resource(resources, ids.fields[3])?,
         ];
         let size = resources.textures.texture(fields[0])?.size();
         pass.set_pipeline(&self.pipeline);

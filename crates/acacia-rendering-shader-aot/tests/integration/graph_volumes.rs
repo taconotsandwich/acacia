@@ -85,14 +85,14 @@ impl RenderFeature for VolumeFeature {
         let pipelines = world.resource::<VolumePipelines>().clone();
         let fill = pipelines.clone();
         graph.add_compute_pass("fill_volume", |builder| {
-            builder.write_volume(
+            let volume_id = builder.write_volume(
                 "volume",
                 TextureFormat::Rgba8Unorm,
                 ResourceSizing::Fixed { width: 8, height: 8 },
                 4,
             );
             builder.set_compute_execute(move |context, resources| {
-                let handle = volume_handle(resources);
+                let handle = volume_handle(resources, volume_id);
                 assert_ne!(handle, fill.array, "a volume cannot reuse a pooled array");
                 let texture = resources.textures.texture(handle).unwrap();
                 assert_eq!(texture.dimension(), TextureDimension::D3, "volume dimensionality");
@@ -116,7 +116,7 @@ impl RenderFeature for VolumeFeature {
             });
         });
         graph.add_pass("show_volume", |builder| {
-            builder.read("volume");
+            let volume_id = builder.read("volume");
             builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
             builder.set_execute(move |context, resources| {
                 let group = resources
@@ -127,7 +127,7 @@ impl RenderFeature for VolumeFeature {
                         entries: &[BindGroupEntry {
                             binding: 0,
                             resource: BindingResource::TextureView(
-                                resources.textures.view(volume_handle(resources)).unwrap(),
+                                resources.textures.view(volume_handle(resources, volume_id)).unwrap(),
                             ),
                         }],
                     })
@@ -141,11 +141,8 @@ impl RenderFeature for VolumeFeature {
     }
 }
 
-fn volume_handle(resources: &RenderResources) -> GpuTextureId {
-    resources
-        .allocations
-        .texture_handle(resources.resource_names["volume"])
-        .unwrap()
+fn volume_handle(resources: &RenderResources, id: acacia_render::VirtualResourceId) -> GpuTextureId {
+    resources.allocations.texture_handle(id).unwrap()
 }
 fn extent() -> Extent3d {
     Extent3d {

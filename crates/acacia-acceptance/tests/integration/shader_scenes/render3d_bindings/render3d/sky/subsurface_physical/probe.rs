@@ -253,7 +253,7 @@ impl RenderFeature for Diagnostic {
         let probe = Arc::clone(&self.probe);
         let size = self.size;
         graph.add_pass("subsurface_physical_probe", |b| {
-            for name in [
+            let ids = [
                 "hdr",
                 "sss_irradiance",
                 "albedo",
@@ -262,27 +262,15 @@ impl RenderFeature for Diagnostic {
                 "depth",
                 "model",
                 "metallic_roughness",
-            ] {
-                b.read(name);
-            }
+            ]
+            .map(|name| b.read(name));
             b.write_to("subsurface_physical_probe");
             b.set_side_effect();
             b.set_execute_with_world(move |context, world, resources| {
-                let names = [
-                    "hdr",
-                    "sss_irradiance",
-                    "albedo",
-                    "normal",
-                    &source,
-                    "depth",
-                    "model",
-                    "metallic_roughness",
-                ];
-                let views: Vec<_> = names
+                let views: Vec<_> = ids
                     .iter()
                     .enumerate()
-                    .map(|(binding, name)| {
-                        let id = resources.resource_names[*name];
+                    .map(|(binding, &id)| {
                         let handle = resources.allocations.texture_handle(id).unwrap();
                         resources
                             .textures

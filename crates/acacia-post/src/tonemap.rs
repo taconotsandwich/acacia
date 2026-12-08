@@ -3,7 +3,7 @@
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
-use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_rhi::BufferUsages;
 
 use crate::fullscreen::FullscreenPipelineRes;
@@ -100,23 +100,26 @@ impl RenderFeature for TonemapFeature {
 
         graph.add_pass("tonemap", |b| {
             let input = b.read_scene_color();
-            b.write_color_matching("ldr", ldr_format, &input);
+            b.write_color_sized(
+                "ldr",
+                ldr_format,
+                ResourceSizing::Matching {
+                    resource: input,
+                    scale: 1.0,
+                },
+            );
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
                     tracing::warn!("tonemap: FullscreenPipelineRes missing");
                     return;
                 };
 
-                let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
-                    tracing::warn!("tonemap: {input} resource not found");
-                    return;
-                };
-                let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
-                    tracing::warn!("tonemap: {input} texture handle missing");
+                let Some(hdr_handle) = res.allocations.texture_handle(input) else {
+                    tracing::warn!("tonemap: scene colour texture handle missing");
                     return;
                 };
                 let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("tonemap: {input} texture view failed");
+                    tracing::warn!("tonemap: scene colour texture view failed");
                     return;
                 };
 

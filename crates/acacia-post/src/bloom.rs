@@ -16,7 +16,7 @@ use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::filters::{
     BlurAxis, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, SeparableBlurSpec, record_separable_blur,
 };
-use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use acacia_shader::ShaderVariantCache;
 
@@ -192,18 +192,21 @@ impl RenderFeature for BloomFeature {
         let prefilter_params = self.prefilter_params.clone();
         graph.add_pass("bloom_prefilter", move |b| {
             let input = b.read_scene_color();
-            b.write_color_scaled_matching("bloom_prefilter", hdr_format, &input, 0.5);
+            b.write_color_sized(
+                "bloom_prefilter",
+                hdr_format,
+                ResourceSizing::Matching {
+                    resource: input,
+                    scale: 0.5,
+                },
+            );
             b.set_execute(move |ctx, res| {
-                let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
-                    tracing::warn!("bloom_prefilter: {input} resource not found");
-                    return;
-                };
-                let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
-                    tracing::warn!("bloom_prefilter: {input} texture handle missing");
+                let Some(hdr_handle) = res.allocations.texture_handle(input) else {
+                    tracing::warn!("bloom_prefilter: scene colour texture handle missing");
                     return;
                 };
                 let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("bloom_prefilter: {input} texture view failed");
+                    tracing::warn!("bloom_prefilter: scene colour texture view failed");
                     return;
                 };
 
@@ -273,20 +276,19 @@ impl RenderFeature for BloomFeature {
         let combine_params = self.combine_params.clone();
         graph.add_pass("bloom_combine", move |b| {
             let input = b.read_scene_color();
-            b.read("bloom_result");
-            b.write_color_matching("bloomed_hdr", hdr_format, &input);
+            let bloom_id = b.read("bloom_result");
+            b.write_color_sized(
+                "bloomed_hdr",
+                hdr_format,
+                ResourceSizing::Matching {
+                    resource: input,
+                    scale: 1.0,
+                },
+            );
             b.publish_scene_color("bloomed_hdr");
             b.set_execute(move |ctx, res| {
-                let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
-                    tracing::warn!("bloom_combine: {input} resource not found");
-                    return;
-                };
-                let Some(&bloom_id) = res.resource_names.get("bloom_result") else {
-                    tracing::warn!("bloom_combine: bloom_result resource not found");
-                    return;
-                };
-                let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
-                    tracing::warn!("bloom_combine: {input} texture handle missing");
+                let Some(hdr_handle) = res.allocations.texture_handle(input) else {
+                    tracing::warn!("bloom_combine: scene colour texture handle missing");
                     return;
                 };
                 let Some(bloom_handle) = res.allocations.texture_handle(bloom_id) else {
@@ -294,7 +296,7 @@ impl RenderFeature for BloomFeature {
                     return;
                 };
                 let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("bloom_combine: {input} texture view failed");
+                    tracing::warn!("bloom_combine: scene colour texture view failed");
                     return;
                 };
                 let Ok(bloom_view) = res.textures.view(bloom_handle) else {
@@ -353,13 +355,9 @@ fn add_bloom_blur_pass(
     uniform: FilterUniformSlot,
 ) {
     graph.add_pass(pass_name, move |b| {
-        b.read(source_name);
+        let source_id = b.read(source_name);
         b.write_color_matching(target_name, hdr_format, source_name);
         b.set_execute_with_world(move |ctx, world, res| {
-            let Some(&source_id) = res.resource_names.get(source_name) else {
-                tracing::warn!("{pass_name}: {source_name} resource not found");
-                return;
-            };
             let Some(source_handle) = res.allocations.texture_handle(source_id) else {
                 tracing::warn!("{pass_name}: {source_name} texture handle missing");
                 return;

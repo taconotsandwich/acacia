@@ -7,7 +7,6 @@ use acacia_render::{RenderPassContext, RenderResources};
 use acacia_render3d::{RenderPassDispatcher, dispatch_indirect_draws};
 use acacia_rhi::IndexFormat;
 
-use super::{TRANSPARENT_COMPACTED_INSTANCES_BUFFER, TRANSPARENT_INDIRECT_ARGS_BUFFER};
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::DefaultMaterialBindGroups;
 use crate::lighting_group::{LightingInputs, LightingVariant};
@@ -15,18 +14,21 @@ use crate::lit::LitPipelineRes;
 use crate::material::AlphaMode;
 use crate::opaque_batches::BatchPipelineSpec;
 use crate::opaque_batches::compact::fallback_model_layout;
-use crate::opaque_batches::draw::graph_buffer;
+use crate::opaque_batches::draw::{CompactBufferIds, graph_buffer};
 use crate::opaque_batches::transparent::keys::slice_byte_range;
 use crate::opaque_batches::transparent::{TransparentGroupPlan, TransparentPlan, build_draw_steps};
 use crate::pbr::{PbrPass, PbrPipelineRes, PbrVariantKey};
 use crate::stylized::StylizedPipelineRes;
 use crate::unlit::UnlitPipelineRes;
+use crate::vertex_media::VertexMediaInputs;
 
 pub(super) fn draw_transparent_plan(
     ctx: &mut RenderPassContext<'_>,
     world: &World,
     res: &RenderResources<'_>,
     lighting: &LightingInputs,
+    media_inputs: &VertexMediaInputs,
+    buffers: CompactBufferIds,
     plan: &TransparentPlan,
 ) {
     let Some(unlit_pipeline) = world.get_resource::<UnlitPipelineRes>() else {
@@ -38,8 +40,8 @@ pub(super) fn draw_transparent_plan(
         return;
     };
     let (Some(indirect_args_buf), Some(compacted_buf)) = (
-        graph_buffer(res, TRANSPARENT_INDIRECT_ARGS_BUFFER),
-        graph_buffer(res, TRANSPARENT_COMPACTED_INSTANCES_BUFFER),
+        graph_buffer(res, buffers.indirect),
+        graph_buffer(res, buffers.compacted),
     ) else {
         tracing::warn!("transparent: GPU sort buffers missing");
         return;
@@ -63,7 +65,7 @@ pub(super) fn draw_transparent_plan(
         }
     };
 
-    let Ok(media_bg) = camera_ub.media.bind(camera_ub.buffer, res) else {
+    let Ok(media_bg) = camera_ub.media.bind(camera_ub.buffer, media_inputs, res) else {
         tracing::warn!("transparent: camera bind group lookup failed");
         return;
     };

@@ -160,23 +160,10 @@ impl RenderFeature for SsaoFeature {
         let main_shaders = Arc::clone(&shader_packages);
         let params_stream = self.params.clone();
         graph.add_compute_pass("ssao", move |b| {
-            b.read("depth_linear");
-            b.read("normal");
-            b.write_color_scaled("ao", acacia_rhi::TextureFormat::R32Float, 0.5);
+            let depth_id = b.read("depth_linear");
+            let normal_id = b.read("normal");
+            let ao_id = b.write_color_scaled("ao", acacia_rhi::TextureFormat::R32Float, 0.5);
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                // Resolve resource handles.
-                let Some(&depth_id) = res.resource_names.get("depth_linear") else {
-                    tracing::warn!("ssao: depth_linear resource not found");
-                    return;
-                };
-                let Some(&normal_id) = res.resource_names.get("normal") else {
-                    tracing::warn!("ssao: normal resource not found");
-                    return;
-                };
-                let Some(&ao_id) = res.resource_names.get("ao") else {
-                    tracing::warn!("ssao: ao resource not found");
-                    return;
-                };
                 let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
                     tracing::warn!("ssao: depth_linear texture handle missing");
                     return;
@@ -278,22 +265,10 @@ impl RenderFeature for SsaoFeature {
             let temporal_cell = Arc::clone(&self.temporal_pipeline);
             let temporal_stream = self.temporal_params.clone();
             graph.add_compute_pass("ssao_temporal", |b| {
-                b.read("ao");
-                b.read("depth_linear");
-                b.write_color_scaled("ao_accum", acacia_rhi::TextureFormat::R32Float, 0.5);
+                let ao_id = b.read("ao");
+                let depth_id = b.read("depth_linear");
+                let accum_id = b.write_color_scaled("ao_accum", acacia_rhi::TextureFormat::R32Float, 0.5);
                 b.set_compute_execute_with_world(move |ctx, world, res| {
-                    let Some(&ao_id) = res.resource_names.get("ao") else {
-                        tracing::warn!("ssao_temporal: ao resource not found");
-                        return;
-                    };
-                    let Some(&depth_id) = res.resource_names.get("depth_linear") else {
-                        tracing::warn!("ssao_temporal: depth_linear resource not found");
-                        return;
-                    };
-                    let Some(&accum_id) = res.resource_names.get("ao_accum") else {
-                        tracing::warn!("ssao_temporal: ao_accum resource not found");
-                        return;
-                    };
                     let Some(ao_handle) = res.allocations.texture_handle(ao_id) else {
                         tracing::warn!("ssao_temporal: ao texture handle missing");
                         return;
@@ -416,25 +391,15 @@ impl RenderFeature for SsaoFeature {
         let history_copy_cell = Arc::clone(&self.history_copy_pipeline);
         let blur_shaders = Arc::clone(&shader_packages);
         graph.add_compute_pass("ssao_blur", move |b| {
-            b.read(resolved_name);
+            let ao_id = b.read(resolved_name);
             // When temporal accumulation is enabled, the blur pass also captures
             // this frame's depth into the persistent `prev_depth` for next
             // frame. Declaring the read keeps `depth_linear` alive (and ordered
             // before the blur) so the capture samples a valid texture. This edge
             // is only added when the view holds a temporal state.
-            if has_state {
-                b.read("depth_linear");
-            }
-            b.write_color_scaled("ao_blurred", acacia_rhi::TextureFormat::R32Float, 0.5);
+            let depth_id = has_state.then(|| b.read("depth_linear"));
+            let blurred_id = b.write_color_scaled("ao_blurred", acacia_rhi::TextureFormat::R32Float, 0.5);
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                let Some(&ao_id) = res.resource_names.get(resolved_name) else {
-                    tracing::warn!("ssao_blur: {resolved_name} resource not found");
-                    return;
-                };
-                let Some(&blurred_id) = res.resource_names.get("ao_blurred") else {
-                    tracing::warn!("ssao_blur: ao_blurred resource not found");
-                    return;
-                };
                 let Some(ao_handle) = res.allocations.texture_handle(ao_id) else {
                     tracing::warn!("ssao_blur: {resolved_name} texture handle missing");
                     return;
@@ -530,7 +495,7 @@ impl RenderFeature for SsaoFeature {
                     }
 
                     // Capture current depth into prev_depth for next frame.
-                    if let Some(&depth_id) = res.resource_names.get("depth_linear")
+                    if let Some(depth_id) = depth_id
                         && let Some(depth_handle) = res.allocations.texture_handle(depth_id)
                         && let Ok(depth_view) = res.textures.view(depth_handle)
                     {

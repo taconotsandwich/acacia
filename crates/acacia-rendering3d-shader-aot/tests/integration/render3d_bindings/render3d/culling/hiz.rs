@@ -171,11 +171,10 @@ pub fn hiz_pyramid_max_depth_reads_back_odd_dimensions(gpu: &GpuDevice) {
     graph.import_texture("depth_linear", depth_tex);
     HiZBuildFeature::new().build(&mut graph, &world);
     graph.add_compute_pass("readback_hiz", move |b| {
-        b.read_buffer("hiz_pyramid");
+        let hiz_id = b.read_buffer("hiz_pyramid");
         b.set_side_effect();
         b.set_compute_execute(move |ctx, res| {
-            let id = res.resource_names["hiz_pyramid"];
-            let handle = res.allocations.buffer_handle(id).unwrap();
+            let handle = res.allocations.buffer_handle(hiz_id).unwrap();
             let src = res.buffers.get(handle).unwrap();
             ctx.copy_buffer(src, 0, &readback_dst, 0, 72);
         });
@@ -242,24 +241,14 @@ impl RenderFeature for TwoPhaseProbeFeature {
         let has_hiz = graph.has_resource("hiz_pyramid");
         let slot = Arc::clone(&self.slot);
         graph.add_compute_pass("two_phase_hiz_probe", move |b| {
-            if has_p1 {
-                b.read_buffer("opaque_indirect_args");
-            }
-            if has_rej {
-                b.read_buffer("opaque_hiz_phase2_input");
-            }
-            if has_p2 {
-                b.read_buffer("opaque_phase2_indirect_args");
-            }
-            if has_hiz {
-                b.read_buffer("hiz_pyramid");
-            }
+            let p1_id = has_p1.then(|| b.read_buffer("opaque_indirect_args"));
+            let rej_id = has_rej.then(|| b.read_buffer("opaque_hiz_phase2_input"));
+            let p2_id = has_p2.then(|| b.read_buffer("opaque_phase2_indirect_args"));
+            let hiz_id = has_hiz.then(|| b.read_buffer("hiz_pyramid"));
             b.set_side_effect();
             b.set_compute_execute(move |ctx, res| {
-                let resolve = |name: &str| {
-                    res.resource_names
-                        .get(name)
-                        .and_then(|&id| res.allocations.buffer_handle(id))
+                let resolve = |id: Option<acacia_render::VirtualResourceId>| {
+                    id.and_then(|id| res.allocations.buffer_handle(id))
                         .and_then(|h| res.buffers.get(h).ok())
                 };
                 let copy_into = |ctx: &mut acacia_render::ComputePassContext<'_>, src: &Buffer, label: &str| {
@@ -274,11 +263,11 @@ impl RenderFeature for TwoPhaseProbeFeature {
                     dst
                 };
                 let mut guard = slot.lock().unwrap();
-                guard.phase1_args = resolve("opaque_indirect_args").map(|src| {
+                guard.phase1_args = resolve(p1_id).map(|src| {
                     guard.phase1_args_len = src.size() as usize / std::mem::size_of::<DrawIndexedIndirectArgs>();
                     copy_into(ctx, src, "probe_p1_args")
                 });
-                guard.phase1_rejected = resolve("opaque_hiz_phase2_input").map(|src| {
+                guard.phase1_rejected = resolve(rej_id).map(|src| {
                     let dst = res
                         .gpu
                         .create_buffer(
@@ -289,11 +278,11 @@ impl RenderFeature for TwoPhaseProbeFeature {
                     ctx.copy_buffer(src, 0, &dst, 0, 4);
                     dst
                 });
-                guard.phase2_args = resolve("opaque_phase2_indirect_args").map(|src| {
+                guard.phase2_args = resolve(p2_id).map(|src| {
                     guard.phase2_args_len = src.size() as usize / std::mem::size_of::<DrawIndexedIndirectArgs>();
                     copy_into(ctx, src, "probe_p2_args")
                 });
-                guard.hiz_pyramid = resolve("hiz_pyramid").map(|src| {
+                guard.hiz_pyramid = resolve(hiz_id).map(|src| {
                     guard.hiz_len = src.size() as usize / 4;
                     copy_into(ctx, src, "probe_hiz")
                 });

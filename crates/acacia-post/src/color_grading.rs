@@ -10,7 +10,7 @@ use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::filters::{
     ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, record_color_matrix,
 };
-use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_shader::ShaderVariantCache;
 
 use crate::zone::{ColorGradingOverride, in_view};
@@ -170,19 +170,22 @@ impl RenderFeature for ColorGradingFeature {
         let params_slot = self.params.clone();
         graph.add_pass("color_grading", move |b| {
             let input = b.read_scene_color();
-            b.write_color_matching("color_graded_hdr", hdr_format, &input);
+            b.write_color_sized(
+                "color_graded_hdr",
+                hdr_format,
+                ResourceSizing::Matching {
+                    resource: input,
+                    scale: 1.0,
+                },
+            );
             b.publish_scene_color("color_graded_hdr");
             b.set_execute_with_world(move |ctx, world, res| {
-                let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
-                    tracing::warn!("color_grading: input resource {input} not found");
-                    return;
-                };
-                let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
-                    tracing::warn!("color_grading: input texture {input} handle missing");
+                let Some(hdr_handle) = res.allocations.texture_handle(input) else {
+                    tracing::warn!("color_grading: input texture handle missing");
                     return;
                 };
                 let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("color_grading: input texture {input} view failed");
+                    tracing::warn!("color_grading: input texture view failed");
                     return;
                 };
                 let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {

@@ -235,12 +235,9 @@ impl RenderFeature for ImmediateOverlayFeature {
         let viewport = graph.native_output_rect();
 
         graph.add_pass("immediate_overlay", |builder| {
-            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+            let target_id = builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
             builder.set_execute_with_world(move |context, world, resources| {
                 let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
-                    return;
-                };
-                let Some(target_id) = resources.resource_names.get(FRAME_TARGET_GRAPH_OUTPUT).copied() else {
                     return;
                 };
                 let Some(target_handle) = resources.allocations.texture_handle(target_id) else {

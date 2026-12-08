@@ -164,12 +164,11 @@ impl RenderFeature for Diagnostic {
         graph.import_texture(ID, self.0.target);
         let coverage = Arc::clone(&self.0);
         graph.add_pass(ID, |b| {
-            b.read("sss_irradiance");
+            let sss_id = b.read("sss_irradiance");
             b.write_to(ID);
             b.set_side_effect();
             b.set_execute_with_world(move |context, _, resources| {
-                let id = resources.resource_names["sss_irradiance"];
-                let handle = resources.allocations.texture_handle(id).unwrap();
+                let handle = resources.allocations.texture_handle(sss_id).unwrap();
                 let source = resources
                     .textures
                     .texture(handle)

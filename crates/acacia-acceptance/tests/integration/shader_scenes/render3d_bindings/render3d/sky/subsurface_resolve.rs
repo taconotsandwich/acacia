@@ -236,18 +236,17 @@ pub fn qualify(gpu: &GpuDevice) {
     graph.import_texture("output", output);
     let probe = Arc::clone(&pipelines[1]);
     graph.add_pass("subsurface_resolve_probe", |builder| {
-        builder.read("emissive");
-        builder.read("ordinary");
-        builder.read("model");
-        builder.read_multisampled("emissive");
+        let emissive = builder.read("emissive");
+        let ordinary = builder.read("ordinary");
+        let model = builder.read("model");
+        let emissive_msaa = builder.read_multisampled("emissive");
         builder.write_to("output");
         builder.set_execute(move |context, resources| {
-            let names = ["emissive", "ordinary", "model", "emissive"];
-            let views: Vec<_> = names
+            let ids = [emissive, ordinary, model, emissive_msaa];
+            let views: Vec<_> = ids
                 .iter()
                 .enumerate()
-                .map(|(binding, name)| {
-                    let id = resources.resource_names[*name];
+                .map(|(binding, &id)| {
                     let handle = if binding == 3 {
                         resources.allocations.attachment_handle(id)
                     } else {

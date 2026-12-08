@@ -129,9 +129,7 @@ fn add_vfx_output_depth(
     graph.add_pass("vfx_output_depth", |builder| {
         // Sampling reads the graph's single-sample depth companion. The graph
         // resolves a multisampled scene depth before this pass when necessary.
-        if copy_scene {
-            builder.read(VFX_DEPTH_TARGET);
-        }
+        let depth_id = copy_scene.then(|| builder.read(VFX_DEPTH_TARGET));
         builder.write_depth_region(VFX_OUTPUT_DEPTH_TARGET, format, extent);
         builder.set_execute_with_world(move |context, world, resources| {
             use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
@@ -142,10 +140,7 @@ fn add_vfx_output_depth(
             let Ok(pipeline) = gpu_resources.pipeline(resources.gpu, format, copy_scene) else {
                 return;
             };
-            let group = if copy_scene {
-                let Some(&id) = resources.resource_names.get(VFX_DEPTH_TARGET) else {
-                    return;
-                };
+            let group = if let Some(id) = depth_id {
                 let Some(handle) = resources.allocations.texture_handle(id) else {
                     return;
                 };

@@ -34,9 +34,8 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World) {
     ] {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         graph.add_compute_pass(name, |b| {
-            b.write_buffer(name, BufferUsages::STORAGE | BufferUsages::COPY_DST, bytes.len() as u64);
+            let id = b.write_buffer(name, BufferUsages::STORAGE | BufferUsages::COPY_DST, bytes.len() as u64);
             b.set_compute_execute(move |ctx, res| {
-                let id = res.resource_names[name];
                 let handle = res.allocations.buffer_handle(id).unwrap();
                 ctx.write_buffer(res.buffers.get(handle).unwrap(), 0, &bytes);
             });

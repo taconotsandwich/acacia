@@ -41,6 +41,80 @@ fn a_separable_blur_pass_reads_its_source_and_draws_its_target() {
 }
 
 #[test]
+fn a_color_matrix_pass_reads_its_inputs_and_declares_its_target() {
+    let format = acacia_rhi::TextureFormat::Rgba16Float;
+    let mut graph = crate::RenderGraph::new(64, 32);
+    graph.add_pass("draw", |b| {
+        b.write_color("scene", format);
+        b.write_color("mask", acacia_rhi::TextureFormat::R8Unorm);
+    });
+    add_color_matrix_pass(
+        &mut graph,
+        "color_grade",
+        "scene",
+        FilterTarget::ColorMatching {
+            name: "graded".to_string(),
+            format,
+            matching: "scene".to_string(),
+        },
+        Some(FilterMaskResource {
+            name: "mask".to_string(),
+            uv_bounds: [0.0, 0.0, 1.0, 1.0],
+            mode: FilterMaskMode::Alpha,
+        }),
+        ColorMatrixSpec::color_grading(0.0, 0.0, 0.0, 1.0, 1.0),
+        FilterUniformSlot::new("color_matrix_test"),
+    );
+
+    let scene = graph.resource_id("scene").unwrap();
+    let mask = graph.resource_id("mask").unwrap();
+    let graded = graph.resource_id("graded").expect("color matrix declares its target");
+    let pass = graph.pass(1).expect("color matrix adds one pass");
+    assert_eq!(graph.pass_count(), 2);
+    assert_eq!(pass.name(), "color_grade");
+    assert_eq!(pass.all_reads().collect::<Vec<_>>(), [scene, mask]);
+    assert_eq!(pass.all_writes().collect::<Vec<_>>(), [graded]);
+}
+
+#[test]
+fn a_shadow_pass_reads_above_shadow_and_mask_and_declares_its_target() {
+    let format = acacia_rhi::TextureFormat::Rgba8Unorm;
+    let mut graph = crate::RenderGraph::new(64, 32);
+    graph.add_pass("draw", |b| {
+        b.write_color("above", format);
+        b.write_color("shadow", format);
+        b.write_color("mask", acacia_rhi::TextureFormat::R8Unorm);
+    });
+    add_shadow_pass(
+        &mut graph,
+        "drop_shadow",
+        "above",
+        "shadow",
+        FilterTarget::Color {
+            name: "composited".to_string(),
+            format,
+        },
+        Some(FilterMaskResource {
+            name: "mask".to_string(),
+            uv_bounds: [0.0, 0.0, 1.0, 1.0],
+            mode: FilterMaskMode::Alpha,
+        }),
+        ShadowSpec::ui_layer((64, 32), (64, 32), [4.0, 4.0], [0.0, 0.0, 0.0, 0.5]),
+        FilterUniformSlot::new("shadow_test"),
+    );
+
+    let above = graph.resource_id("above").unwrap();
+    let shadow = graph.resource_id("shadow").unwrap();
+    let mask = graph.resource_id("mask").unwrap();
+    let composited = graph.resource_id("composited").expect("shadow declares its target");
+    let pass = graph.pass(1).expect("shadow adds one pass");
+    assert_eq!(graph.pass_count(), 2);
+    assert_eq!(pass.name(), "drop_shadow");
+    assert_eq!(pass.all_reads().collect::<Vec<_>>(), [above, shadow, mask]);
+    assert_eq!(pass.all_writes().collect::<Vec<_>>(), [composited]);
+}
+
+#[test]
 fn separable_blur_spec_preserves_ui_spacing_and_bloom_mapping() {
     let ui_h = SeparableBlurSpec::ui_layer(BlurAxis::Horizontal, (40, 30), (64, 64), 3.0)
         .to_uniform([0.0, 0.0, 1.0, 1.0], FilterMaskMode::None);

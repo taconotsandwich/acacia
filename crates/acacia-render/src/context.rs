@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
     api::{Buffer, ComputePass, RenderPass, TexelCopyTextureInfo},
@@ -7,7 +5,6 @@ use acacia_gpu::{
 use acacia_rhi::{BufferDataLayout, Extent3d};
 
 use crate::allocator::ResourceAllocations;
-use crate::resource::VirtualResourceId;
 
 /// GPU stores available to render pass execute callbacks for binding pipelines,
 /// buffers, textures, bind groups, and samplers.
@@ -19,7 +16,6 @@ pub struct RenderResources<'a> {
     pub bind_groups: &'a BindGroupStore,
     pub samplers: &'a SamplerCache,
     pub allocations: &'a ResourceAllocations,
-    pub resource_names: &'a HashMap<String, VirtualResourceId>,
 }
 
 pub struct RenderPassContext<'a> {

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::opaque_batches::compact::{ShadowCullScope, add_shadow_compaction_pass};
+use crate::opaque_batches::draw::CompactBufferIds;
 
 use super::*;
 
@@ -95,10 +96,15 @@ impl RenderFeature for ShadowFeature {
                 );
                 b.clear_depth_attachment();
                 b.set_multiview(cascade_count);
-                if let Some((_, (indirect_name, compacted_name))) = &cascade_cull {
-                    b.read_buffer(indirect_name);
-                    b.read_buffer(compacted_name);
-                }
+                let cascade_cull_ids = cascade_cull.as_ref().map(|(plan, (indirect_name, compacted_name))| {
+                    (
+                        Arc::clone(plan),
+                        CompactBufferIds {
+                            indirect: b.read_buffer(indirect_name),
+                            compacted: b.read_buffer(compacted_name),
+                        },
+                    )
+                });
                 b.set_execute_with_world(move |ctx, world, res| {
                     let Some(shadow_state) = world.get_resource::<ShadowState>() else {
                         return;
@@ -106,7 +112,7 @@ impl RenderFeature for ShadowFeature {
                     let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                         return;
                     };
-                    let Some((plan, (indirect_name, compacted_name))) = cascade_cull.as_ref() else {
+                    let Some((plan, cull_ids)) = cascade_cull_ids.as_ref() else {
                         return;
                     };
                     let Some(cascade_pipeline) = shadow_pipeline.cascade_pipeline.as_ref() else {
@@ -137,15 +143,7 @@ impl RenderFeature for ShadowFeature {
                     pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                     pass.set_scissor_rect(0, 0, cascade_resolution, cascade_resolution);
                     pass.set_bind_group(0, &cascade_vp_bg, &[]);
-                    draw_culled_shadow_casters(
-                        pass,
-                        res,
-                        cascade_pipeline,
-                        &shadow_pipeline,
-                        plan,
-                        indirect_name,
-                        compacted_name,
-                    );
+                    draw_culled_shadow_casters(pass, res, cascade_pipeline, &shadow_pipeline, plan, *cull_ids);
                 });
             });
         }
@@ -185,10 +183,13 @@ impl RenderFeature for ShadowFeature {
                 },
             );
             b.clear_depth_attachment();
-            for (indirect_name, compacted_name) in &tile_culls {
-                b.read_buffer(indirect_name);
-                b.read_buffer(compacted_name);
-            }
+            let tile_cull_ids: Vec<CompactBufferIds> = tile_culls
+                .iter()
+                .map(|(indirect_name, compacted_name)| CompactBufferIds {
+                    indirect: b.read_buffer(indirect_name),
+                    compacted: b.read_buffer(compacted_name),
+                })
+                .collect();
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(shadow_state) = world.get_resource::<ShadowState>() else {
                     return;
@@ -215,7 +216,7 @@ impl RenderFeature for ShadowFeature {
                     .map(|cascade| (cascade.view_proj, cascade.viewport));
 
                 for (tile, (vp, viewport)) in shadow_views.enumerate() {
-                    let Some((indirect_name, compacted_name)) = tile_culls.get(tile) else {
+                    let Some(&cull_ids) = tile_cull_ids.get(tile) else {
                         continue;
                     };
                     let [x, y, w, h] = viewport;
@@ -247,15 +248,7 @@ impl RenderFeature for ShadowFeature {
                     };
 
                     pass.set_bind_group(0, &light_vp_bg, &[]);
-                    draw_culled_shadow_casters(
-                        pass,
-                        res,
-                        &shadow_pipeline.pipeline,
-                        &shadow_pipeline,
-                        plan,
-                        indirect_name,
-                        compacted_name,
-                    );
+                    draw_culled_shadow_casters(pass, res, &shadow_pipeline.pipeline, &shadow_pipeline, plan, cull_ids);
                 }
             });
         });

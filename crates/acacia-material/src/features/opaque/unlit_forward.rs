@@ -37,7 +37,7 @@ impl OpaqueUnlitFeature {
                 b.write_depth("depth", depth_format);
             }
             let lighting = LightingInputs::read(b);
-            declare_opaque_batch_reads(b);
+            let batch_buffers = declare_opaque_batch_reads(b);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<UnlitPipelineRes>() else {
                     tracing::warn!("unlit_forward: UnlitPipelineRes missing");
@@ -72,11 +72,13 @@ impl OpaqueUnlitFeature {
                     pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
 
                     let unlit_encoded =
-                        try_draw_opaque_buckets(pass, world, res, &[OpaqueBucket::Unlit], |spec| match spec {
-                            BatchPipelineSpec::Unlit { alpha, double_sided } => pipeline_res
-                                .pipeline_for(resolve_alpha(*alpha), *double_sided)
-                                .map(ResolvedPipelines::One),
-                            _ => Err(acacia_gpu::GpuError::Command("unexpected unlit spec".into())),
+                        try_draw_opaque_buckets(pass, world, res, batch_buffers, &[OpaqueBucket::Unlit], |spec| {
+                            match spec {
+                                BatchPipelineSpec::Unlit { alpha, double_sided } => pipeline_res
+                                    .pipeline_for(resolve_alpha(*alpha), *double_sided)
+                                    .map(ResolvedPipelines::One),
+                                _ => Err(acacia_gpu::GpuError::Command("unexpected unlit spec".into())),
+                            }
                         });
                     if let Some(encoded) = unlit_encoded {
                         all_draws_encoded &= encoded;
@@ -95,13 +97,19 @@ impl OpaqueUnlitFeature {
                         pass.set_bind_group(1, light_bg, &[]);
 
                         if let Some(lit_pipeline) = lit_pipeline {
-                            let lit_encoded =
-                                try_draw_opaque_buckets(pass, world, res, &[OpaqueBucket::Lit], |spec| match spec {
+                            let lit_encoded = try_draw_opaque_buckets(
+                                pass,
+                                world,
+                                res,
+                                batch_buffers,
+                                &[OpaqueBucket::Lit],
+                                |spec| match spec {
                                     BatchPipelineSpec::Lit { alpha, crossfade } => lit_pipeline
                                         .pipeline_for_with_crossfade(resolve_alpha(*alpha), *crossfade)
                                         .map(ResolvedPipelines::One),
                                     _ => Err(acacia_gpu::GpuError::Command("unexpected lit spec".into())),
-                                });
+                                },
+                            );
                             if let Some(encoded) = lit_encoded {
                                 all_draws_encoded &= encoded;
                             } else if let Some(instances) = table_bg {
@@ -120,6 +128,7 @@ impl OpaqueUnlitFeature {
                                 pass,
                                 world,
                                 res,
+                                batch_buffers,
                                 &[OpaqueBucket::Stylized],
                                 |spec| match spec {
                                     BatchPipelineSpec::Stylized { alpha, crossfade } => stylized_pipeline
@@ -145,6 +154,7 @@ impl OpaqueUnlitFeature {
                             pass,
                             world,
                             res,
+                            batch_buffers,
                             &[OpaqueBucket::AuthoredOpaque],
                             |spec| match spec {
                                 BatchPipelineSpec::Authored { pipelines } => {

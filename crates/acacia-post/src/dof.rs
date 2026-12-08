@@ -25,7 +25,7 @@ use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::camera::CurrentRenderCamera;
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
-use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings};
+use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
 
@@ -280,11 +280,22 @@ fn add_half_pass(
 ) {
     let input = input.to_owned();
     graph.add_pass(label, move |builder| {
-        builder.read(&input);
-        builder.read(DEPTH);
+        let input_id = builder.read(&input);
+        let depth_id = builder.read(DEPTH);
         match kind {
-            HalfPass::Setup => builder.write_color_scaled_matching(HALF, HALF_FORMAT, &input, 0.5),
-            HalfPass::Gather => builder.write_color_matching(BLUR, HALF_FORMAT, HALF),
+            HalfPass::Setup => {
+                builder.write_color_sized(
+                    HALF,
+                    HALF_FORMAT,
+                    ResourceSizing::Matching {
+                        resource: input_id,
+                        scale: 0.5,
+                    },
+                );
+            }
+            HalfPass::Gather => {
+                builder.write_color_matching(BLUR, HALF_FORMAT, HALF);
+            }
         }
         builder.set_execute(move |context, resources| {
             let Some(package) = package.as_deref() else {
@@ -295,7 +306,7 @@ fn add_half_pass(
             let Ok(pipelines) = half_pipelines(&cell, gpu, package) else {
                 return;
             };
-            let Some(group) = pass_bind_group(resources, label, &pipelines.layout, &input, params) else {
+            let Some(group) = pass_bind_group(resources, label, &pipelines.layout, input_id, depth_id, params) else {
                 return;
             };
             let pass = context.pass();
@@ -320,19 +331,15 @@ fn add_composite_pass(
     package: Package,
 ) {
     graph.add_pass("dof_composite", move |builder| {
-        builder.read(BLUR);
-        builder.read(DEPTH);
-        builder.write_color(&scene, hdr_format);
+        let blur_id = builder.read(BLUR);
+        let depth_id = builder.read(DEPTH);
+        let target_id = builder.write_color(&scene, hdr_format);
         builder.set_execute(move |context, resources| {
             let Some(package) = package.as_deref() else {
                 tracing::warn!("dof_composite: baked shader package is missing");
                 return;
             };
-            let Some(target) = resources
-                .resource_names
-                .get(scene.as_str())
-                .and_then(|&id| resources.allocations.attachment_handle(id))
-            else {
+            let Some(target) = resources.allocations.attachment_handle(target_id) else {
                 tracing::warn!("dof_composite: {scene} attachment missing");
                 return;
             };
@@ -346,7 +353,8 @@ fn add_composite_pass(
             let Ok(pipeline) = composite_pipeline(&cell, gpu, package, format, sample_count) else {
                 return;
             };
-            let Some(group) = pass_bind_group(resources, "dof_composite", &pipeline.layout, BLUR, params) else {
+            let Some(group) = pass_bind_group(resources, "dof_composite", &pipeline.layout, blur_id, depth_id, params)
+            else {
                 return;
             };
             let pass = context.pass();
@@ -357,20 +365,21 @@ fn add_composite_pass(
     });
 }
 
-/// The bind group a pass draws `color` with: the colour, the view's depth,
+/// The bind group a pass draws `input` with: the colour, the view's depth,
 /// a linear sampler and the lens.
 fn pass_bind_group(
     resources: &RenderResources<'_>,
     label: &'static str,
     layout: &acacia_gpu::api::BindGroupLayout,
-    color: &str,
+    input: VirtualResourceId,
+    depth: VirtualResourceId,
     params: DepthOfFieldParamsGpu,
 ) -> Option<acacia_gpu::api::BindGroup> {
-    let Some(color_view) = texture_view(resources, color) else {
-        tracing::warn!("{label}: {color} texture missing");
+    let Some(color_view) = texture_view(resources, input) else {
+        tracing::warn!("{label}: color texture missing");
         return None;
     };
-    let Some(depth) = depth_view(resources, DEPTH) else {
+    let Some(depth) = depth_view(resources, depth) else {
         tracing::warn!("{label}: {DEPTH} texture missing");
         return None;
     };

@@ -135,7 +135,7 @@ impl RenderFeature for DecalFeature {
 
         codec::build(graph, world, true);
         graph.add_pass("decals", |b| {
-            b.read("depth_linear");
+            let depth_id = b.read("depth_linear");
             b.write_color("decal_albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
             b.write_color("decal_normal", acacia_rhi::TextureFormat::Rgba16Float);
             b.write_color("decal_mr", acacia_rhi::TextureFormat::Rg8Unorm);
@@ -160,10 +160,6 @@ impl RenderFeature for DecalFeature {
                     return;
                 };
 
-                let Some(&depth_id) = res.resource_names.get("depth_linear") else {
-                    tracing::warn!("decals: depth_linear resource not found");
-                    return;
-                };
                 let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
                     tracing::warn!("decals: depth_linear texture handle missing");
                     return;

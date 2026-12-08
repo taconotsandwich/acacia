@@ -217,9 +217,8 @@ fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
         feature.build(&mut graph, &app.world);
         let captured = Arc::clone(&captured);
         graph.add_compute_pass("inspect_cluster_parameters", |b| {
-            b.read_buffer("light_cluster_params");
+            let id = b.read_buffer("light_cluster_params");
             b.set_compute_execute(move |_, res| {
-                let id = res.resource_names["light_cluster_params"];
                 captured
                     .lock()
                     .unwrap()

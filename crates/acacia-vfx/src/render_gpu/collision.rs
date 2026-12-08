@@ -141,17 +141,16 @@ pub(crate) fn add_depth_collision_pass(graph: &mut RenderGraph, world: &World) {
 
 fn register_depth_collision_pass(graph: &mut RenderGraph) {
     graph.add_compute_pass("vfx_particle_collision", |b| {
-        b.read(DEPTH_LINEAR);
+        let depth_id = b.read(DEPTH_LINEAR);
         // Particle and event storage belongs to the executor, outside the graph.
         b.set_side_effect();
-        b.set_compute_execute_with_world(|ctx, world, res| {
+        b.set_compute_execute_with_world(move |ctx, world, res| {
             let Some(state) = world.get_resource::<GpuParticleState>() else {
                 return;
             };
             let Some(depth) = res
-                .resource_names
-                .get(DEPTH_LINEAR)
-                .and_then(|&id| res.allocations.texture_handle(id))
+                .allocations
+                .texture_handle(depth_id)
                 .and_then(|handle| res.textures.view(handle).ok())
             else {
                 return;

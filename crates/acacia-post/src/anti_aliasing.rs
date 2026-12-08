@@ -126,13 +126,9 @@ impl RenderFeature for AntiAliasingFeature {
         let params_stream = self.params.clone();
 
         graph.add_pass("anti_aliasing", |b| {
-            b.read("ldr");
+            let ldr_id = b.read("ldr");
             b.write_color_matching("anti_aliased_ldr", ldr_format, "ldr");
             b.set_execute(move |ctx, res| {
-                let Some(&ldr_id) = res.resource_names.get("ldr") else {
-                    tracing::warn!("anti_aliasing: ldr resource not found");
-                    return;
-                };
                 let Some(ldr_handle) = res.allocations.texture_handle(ldr_id) else {
                     tracing::warn!("anti_aliasing: ldr texture handle missing");
                     return;
@@ -222,3 +218,7 @@ fn render_pipeline(
         },
     )
 }
+
+#[cfg(test)]
+#[path = "tests/anti_aliasing/mod.rs"]
+mod tests;

@@ -1,4 +1,29 @@
+use std::collections::HashMap;
+
+use acacia_render::VirtualResourceId;
+use acacia_render::builder::PassBuilder;
+
 use super::*;
+
+/// Graph resource handles (`result_id`, optional `backdrop_id`) declared for a
+/// set of isolated UI layers at pass-build time.
+#[derive(Clone, Default)]
+pub struct UiLayerHandles(HashMap<UiLayerId, (VirtualResourceId, Option<VirtualResourceId>)>);
+
+impl UiLayerHandles {
+    pub(super) fn from_map(map: HashMap<UiLayerId, (VirtualResourceId, Option<VirtualResourceId>)>) -> Self {
+        Self(map)
+    }
+
+    pub(super) fn get(&self, layer: UiLayerId) -> Option<(VirtualResourceId, Option<VirtualResourceId>)> {
+        self.0.get(&layer).copied()
+    }
+
+    pub(super) fn into_iter(self) -> impl Iterator<Item = (UiLayerId, (VirtualResourceId, Option<VirtualResourceId>))> {
+        self.0.into_iter()
+    }
+}
+
 /// The name the render graph knows one layer's surface by: what the layer drew,
 /// before anything was done to it.
 pub(super) fn ui_layer_surface_name(target: &str, layer: UiLayerId) -> String {
@@ -17,12 +42,19 @@ fn ui_layer_backdrop_name(target: &str, plan: &UiLayerPlan) -> Option<String> {
         .then(|| format!("{}_backdrop", ui_layer_surface_name(target, plan.layer)))
 }
 
-/// Every surface the composite of `plan` reads: what its chain produced, and
-/// the copy of its backdrop when its blend reads one.
-pub(super) fn ui_layer_reads(target: &str, plan: &UiLayerPlan) -> Vec<String> {
-    let mut reads = vec![ui_layer_result_name(target, plan)];
-    reads.extend(ui_layer_backdrop_name(target, plan));
-    reads
+/// Declare reads for every surface `plans` produce and return their handles.
+pub(super) fn declare_layer_reads<'a>(
+    builder: &mut PassBuilder<'_>,
+    target: &str,
+    plans: impl IntoIterator<Item = &'a UiLayerPlan>,
+) -> UiLayerHandles {
+    let mut handles = HashMap::new();
+    for plan in plans {
+        let result = builder.read(&ui_layer_result_name(target, plan));
+        let backdrop = ui_layer_backdrop_name(target, plan).map(|name| builder.read(&name));
+        handles.insert(plan.layer, (result, backdrop));
+    }
+    UiLayerHandles(handles)
 }
 
 fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> String {
@@ -112,29 +144,27 @@ fn add_surface_pass(
     let plan = &plans[draw.index];
     let steps = super::backdrop::source_steps(layers, plans, plan, entry, draw.behind);
     let (width, height) = plan.surface;
-    let children: Vec<String> = steps
+    let child_indices: Vec<usize> = steps
         .iter()
         .filter_map(|step| {
             let UiLayerStep::Composite(child) = step else {
                 return None;
             };
-            let (_, child) = ui_layer_plan(plans, *child)?;
-            Some(ui_layer_reads(targets.prefix, child))
+            let (child_index, _) = ui_layer_plan(plans, *child)?;
+            Some(child_index)
         })
-        .flatten()
         .collect();
     let capture = draw.behind && plan.parent == UiLayerId::ROOT;
     let pass_plans = Arc::clone(plans);
     let pass_entry = entry.clone();
     let pass_name = surface.clone();
+    let format = targets.format;
+    let prefix = targets.prefix;
+    let root = targets.root;
     graph.add_pass(&pass_name, |b| {
-        for child in children {
-            b.read(&child);
-        }
-        if capture {
-            b.read(&targets.root);
-        }
-        b.write_color_fixed(&surface, targets.format, width, height);
+        let layer_handles = declare_layer_reads(b, prefix, child_indices.iter().map(|&idx| &plans[idx]));
+        let root_id = capture.then(|| b.read(&root));
+        b.write_color_fixed(&surface, format, width, height);
         b.write_depth_region(
             &format!("{surface}_stencil"),
             crate::pipeline::UI_STENCIL_FORMAT,
@@ -149,7 +179,17 @@ fn add_surface_pass(
             store: acacia_rhi::StoreOp::Discard,
         });
         b.set_execute_with_world(move |ctx, world, res| {
-            draw_ui_layer(ctx, world, res, targets, &pass_plans, &pass_entry, draw);
+            draw_ui_layer(
+                ctx,
+                world,
+                res,
+                format,
+                &pass_plans,
+                &pass_entry,
+                draw,
+                root_id,
+                &layer_handles,
+            );
         });
     });
 }
@@ -161,7 +201,7 @@ fn add_ui_filter_passes(targets: &LayerTargets, graph: &mut RenderGraph, plans: 
         let to = ui_layer_filter_name(targets.prefix, plan, stage + 1);
         let (width, height) = plan.surface;
         let pass_plans = Arc::clone(plans);
-        let pass_targets = targets.clone();
+        let format = targets.format;
         let pass_name = to.clone();
         let under = match plan.passes[stage] {
             UiEffectPass::Shadow { source, .. } if source != stage => {
@@ -170,13 +210,11 @@ fn add_ui_filter_passes(targets: &LayerTargets, graph: &mut RenderGraph, plans: 
             _ => None,
         };
         graph.add_pass(&pass_name, |b| {
-            b.read(&from);
-            if let Some(under) = &under {
-                b.read(under);
-            }
-            b.write_color_fixed_with_clear(&to, targets.format, width, height, acacia_rhi::Color::TRANSPARENT);
+            let from_id = b.read(&from);
+            let under_id = under.as_deref().map(|name| b.read(name));
+            b.write_color_fixed_with_clear(&to, format, width, height, acacia_rhi::Color::TRANSPARENT);
             b.set_execute_with_world(move |ctx, world, res| {
-                draw_ui_layer_filter(ctx, world, res, pass_targets, &pass_plans, index, stage);
+                draw_ui_layer_filter(ctx, world, res, format, &pass_plans, index, stage, from_id, under_id);
             });
         });
     }
@@ -184,20 +222,18 @@ fn add_ui_filter_passes(targets: &LayerTargets, graph: &mut RenderGraph, plans: 
 
 /// Draw what one isolated layer holds, or what lies behind it, into a surface
 /// the size of the layer's.
+#[allow(clippy::too_many_arguments)]
 fn draw_ui_layer(
     ctx: &mut acacia_render::context::RenderPassContext<'_>,
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
-    targets: LayerTargets,
+    format: acacia_rhi::TextureFormat,
     plans: &[UiLayerPlan],
     entry: &UiCanvasDrawEntry,
     draw: SurfaceDraw,
+    root_id: Option<VirtualResourceId>,
+    layer_handles: &UiLayerHandles,
 ) {
-    let LayerTargets {
-        prefix: target,
-        root: root_target,
-        format,
-    } = targets;
     let Some(plan) = plans.get(draw.index) else {
         return;
     };
@@ -232,8 +268,8 @@ fn draw_ui_layer(
     pass.set_scissor_rect(x, y, width, height);
     pass.set_pipeline(&pipeline_res.stencil.layer_clear);
     pass.draw(0..6, 0..1);
-    if draw.behind && plan.parent == UiLayerId::ROOT {
-        super::backdrop::capture_root(pass, res, pipeline_res, &gpu_buffers, &root_target, entry, plan);
+    if let Some(root_id) = root_id {
+        super::backdrop::capture_root(pass, res, pipeline_res, &gpu_buffers, root_id, entry, plan);
     }
 
     gpu_buffers.record_view_matrix_at(pass, plan.view_base, &base);
@@ -270,7 +306,7 @@ fn draw_ui_layer(
                         pipeline_res,
                         gpu_buffers: &gpu_buffers,
                         clips: &draw_list.clips,
-                        target,
+                        layer_handles,
                         plans,
                         base: &base,
                         attachment: CompositeTarget::Stencil {
@@ -287,14 +323,17 @@ fn draw_ui_layer(
 }
 
 /// Run one pass of a layer's effect chain over the previous stage's surface.
+#[allow(clippy::too_many_arguments)]
 fn draw_ui_layer_filter(
     ctx: &mut acacia_render::context::RenderPassContext<'_>,
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
-    targets: LayerTargets,
+    format: acacia_rhi::TextureFormat,
     plans: &[UiLayerPlan],
     index: usize,
     stage: usize,
+    from_id: VirtualResourceId,
+    under_id: Option<VirtualResourceId>,
 ) {
     use acacia_render::filters::{
         BlurAxis, FilterGpu, SeparableBlurSpec, ShadowSpec, record_separable_blur, record_shadow,
@@ -303,8 +342,7 @@ fn draw_ui_layer_filter(
     let Some(plan) = plans.get(index) else {
         return;
     };
-    let source = ui_layer_filter_name(targets.prefix, plan, stage);
-    let Some(view) = graph_texture_view(res, &source) else {
+    let Some(view) = graph_texture_view(res, from_id) else {
         return;
     };
     let result = match &plan.passes[stage] {
@@ -323,7 +361,7 @@ fn draw_ui_layer_filter(
                 plans,
                 plan,
                 stage,
-                targets.format,
+                format,
                 view,
                 spec,
             )
@@ -344,7 +382,7 @@ fn draw_ui_layer_filter(
                 crate::UiBlurAxis::Down => 1,
             }];
             let spec = SeparableBlurSpec::ui_layer(blur_axis, plan.content, plan.surface, *sigma * scale);
-            record_separable_blur(ctx, res.gpu, &filters, &slot, targets.format, 1, view, None, &spec)
+            record_separable_blur(ctx, res.gpu, &filters, &slot, format, 1, view, None, &spec)
         }
         UiEffectPass::Color(effect) => {
             let (Some(pipelines), Some(gpu_buffers)) = (
@@ -353,7 +391,7 @@ fn draw_ui_layer_filter(
             ) else {
                 return;
             };
-            let Some(pipeline_res) = pipelines.for_format(targets.format) else {
+            let Some(pipeline_res) = pipelines.for_format(format) else {
                 return;
             };
             let slot = plan.uniform_base + stage + 1;
@@ -378,35 +416,24 @@ fn draw_ui_layer_filter(
         }
         // The shadow's coverage is the stage just written; what lands on top is
         // the stage before the blur.
-        UiEffectPass::Shadow { offset, color, source } => {
+        UiEffectPass::Shadow { offset, color, .. } => {
             let (Some(filters), Some(gpu_buffers)) =
                 (world.get_resource::<FilterGpu>(), world.get_resource::<UiGpuBuffers>())
             else {
                 return;
             };
             let slot = gpu_buffers.filter_uniforms.slot(plan.uniform_base + stage + 1);
-            let Some(above) = graph_texture_view(res, &ui_layer_filter_name(targets.prefix, plan, *source)) else {
+            let Some(above) = graph_texture_view(res, under_id.unwrap_or(from_id)) else {
                 return;
             };
             let offset = [offset[0] * plan.raster_scale[0], offset[1] * plan.raster_scale[1]];
-            let color = if targets.format.is_srgb() {
+            let color = if format.is_srgb() {
                 *color
             } else {
                 crate::color::linear_to_srgb(*color)
             };
             let spec = ShadowSpec::ui_layer(plan.content, plan.surface, offset, color);
-            record_shadow(
-                ctx,
-                res.gpu,
-                &filters,
-                &slot,
-                targets.format,
-                1,
-                above,
-                view,
-                None,
-                &spec,
-            )
+            record_shadow(ctx, res.gpu, &filters, &slot, format, 1, above, view, None, &spec)
         }
     };
     if let Err(error) = result {
@@ -437,7 +464,7 @@ pub(super) struct UiLayerCompositeInput<'a> {
     pub pipeline_res: &'a UiPipelineRes,
     pub gpu_buffers: &'a UiGpuBuffers,
     pub clips: &'a crate::ClipTree,
-    pub target: &'a str,
+    pub layer_handles: &'a UiLayerHandles,
     pub plans: &'a [UiLayerPlan],
     pub base: &'a [f32; 16],
     pub attachment: CompositeTarget,
@@ -453,7 +480,7 @@ pub(super) fn composite_ui_layer(
         pipeline_res,
         gpu_buffers,
         clips,
-        target,
+        layer_handles,
         plans,
         base,
         attachment,
@@ -461,12 +488,15 @@ pub(super) fn composite_ui_layer(
     let Some((_, plan)) = ui_layer_plan(plans, child) else {
         return;
     };
-    let Some(view) = graph_texture_view(res, &ui_layer_result_name(target, plan)) else {
+    let Some((result_id, backdrop_id)) = layer_handles.get(child) else {
         return;
     };
-    let backdrop = match ui_layer_backdrop_name(target, plan) {
-        Some(name) => {
-            let Some(backdrop) = graph_texture_view(res, &name) else {
+    let Some(view) = graph_texture_view(res, result_id) else {
+        return;
+    };
+    let backdrop = match backdrop_id {
+        Some(id) => {
+            let Some(backdrop) = graph_texture_view(res, id) else {
                 return;
             };
             Some(backdrop)
@@ -640,12 +670,11 @@ fn projected_clip_scissor(
     super::scissor::clamp_float_rect_to_render_target(min[0], min[1], max[0] - min[0], max[1] - min[1], Some(viewport))
 }
 
-/// The texture the render graph is holding under `name`, if it has one.
+/// The texture the render graph is holding for `resource`, if it has one.
 pub(super) fn graph_texture_view<'a>(
     res: &'a acacia_render::context::RenderResources<'_>,
-    name: &str,
+    resource: VirtualResourceId,
 ) -> Option<&'a acacia_gpu::api::TextureView> {
-    let resource = *res.resource_names.get(name)?;
     let handle = res.allocations.texture_handle(resource)?;
     res.textures.view(handle).ok()
 }

@@ -124,20 +124,17 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
         }
         .build(&mut graph, &world);
         graph.add_pass("culled_geometry", |builder| {
-            builder.read_buffer("instance_data");
-            builder.read_buffer("visible_instances");
-            builder.read_buffer("indirect_args");
+            let instances_id = builder.read_buffer("instance_data");
+            let visible_id = builder.read_buffer("visible_instances");
+            let indirect_id = builder.read_buffer("indirect_args");
             builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba8Unorm);
             builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
             builder.set_execute_with_world(move |ctx, world, res| {
                 let pipeline = world.resource::<acacia_material::UnlitPipelineRes>();
-                let resolve = |name: &str| {
-                    let id = res.resource_names[name];
-                    res.buffers.get(res.allocations.buffer_handle(id).unwrap()).unwrap()
-                };
-                let instances = resolve("instance_data");
-                let visible = resolve("visible_instances");
-                let indirect = resolve("indirect_args");
+                let resolve = |id| res.buffers.get(res.allocations.buffer_handle(id).unwrap()).unwrap();
+                let instances = resolve(instances_id);
+                let visible = resolve(visible_id);
+                let indirect = resolve(indirect_id);
                 let draws = CulledDraws::new(res.gpu, batches);
                 let draw = res
                     .gpu

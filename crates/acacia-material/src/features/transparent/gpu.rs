@@ -8,17 +8,13 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer};
 use acacia_render::keyed_sort::KeyedSort;
-use acacia_render::{ComputePassContext, RenderResources};
+use acacia_render::{ComputePassContext, RenderResources, VirtualResourceId};
 use acacia_render3d::InstanceTable;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
 };
 use acacia_shader::ShaderVariantCache;
 
-use super::{
-    TRANSPARENT_COMPACTED_INSTANCES_BUFFER, TRANSPARENT_INDIRECT_ARGS_BUFFER, TRANSPARENT_SORT_ENTRIES_BUFFER,
-    TRANSPARENT_SORT_META_BUFFER,
-};
 use crate::opaque_batches::draw::graph_buffer;
 use crate::opaque_batches::transparent::TransparentPlan;
 use crate::opaque_batches::transparent::keys::{
@@ -308,6 +304,20 @@ impl TransparentSortState {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct CullSortBuffers {
+    pub(super) sort_entries: VirtualResourceId,
+    pub(super) sort_meta: VirtualResourceId,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct CompactBuffers {
+    pub(super) sort_entries: VirtualResourceId,
+    pub(super) sort_meta: VirtualResourceId,
+    pub(super) indirect_args: VirtualResourceId,
+    pub(super) compacted_instances: VirtualResourceId,
+}
+
 pub(super) fn record_cull_sort_pass(
     ctx: &mut ComputePassContext<'_>,
     world: &World,
@@ -315,6 +325,7 @@ pub(super) fn record_cull_sort_pass(
     state: &TransparentSortState,
     plan: &TransparentPlan,
     shared: &PassFrameBuffers,
+    buffers: CullSortBuffers,
 ) {
     let (Some(table_handle), Some(shader_cache)) = (
         world
@@ -329,8 +340,8 @@ pub(super) fn record_cull_sort_pass(
         return;
     };
     let (Some(sort_entries_buf), Some(sort_meta_buf)) = (
-        graph_buffer(res, TRANSPARENT_SORT_ENTRIES_BUFFER),
-        graph_buffer(res, TRANSPARENT_SORT_META_BUFFER),
+        graph_buffer(res, buffers.sort_entries),
+        graph_buffer(res, buffers.sort_meta),
     ) else {
         return;
     };
@@ -431,12 +442,13 @@ pub(super) fn record_compact_pass(
     res: &RenderResources<'_>,
     plan: &TransparentPlan,
     shared: &PassFrameBuffers,
+    buffers: CompactBuffers,
 ) {
     let (Some(sort_entries_buf), Some(sort_meta_buf), Some(indirect_args_buf), Some(compacted_buf)) = (
-        graph_buffer(res, TRANSPARENT_SORT_ENTRIES_BUFFER),
-        graph_buffer(res, TRANSPARENT_SORT_META_BUFFER),
-        graph_buffer(res, TRANSPARENT_INDIRECT_ARGS_BUFFER),
-        graph_buffer(res, TRANSPARENT_COMPACTED_INSTANCES_BUFFER),
+        graph_buffer(res, buffers.sort_entries),
+        graph_buffer(res, buffers.sort_meta),
+        graph_buffer(res, buffers.indirect_args),
+        graph_buffer(res, buffers.compacted_instances),
     ) else {
         return;
     };

@@ -51,10 +51,11 @@ Package: `acacia-ui`. Zone: runtime.
   `UiWorldSpaceDrawList` hold the canvas entries for each space.
 - `UiBatch`: a kind, an instance range, a `ClipId`, an optional image
   source and sampler, and a `view_slot`.
-- `ClipTree` / `ClipId`: the frame's nested clips, read by draw and hit
-  test alike.
+- `ClipTree` / `ClipId`: nested frame clips read by draw and hit tests.
 - `UiLayerTree` / `UiLayerPlan`: subtrees drawn into a surface of their
-  own and the steps that composite them back.
+  own and the steps that composite them back. `UiLayerHandles` holds
+  the graph handles of each isolated layer's surface, declared when the
+  pass is built.
 - `UiGpuBuffers`, `UiPipelines`: device residency and pipelines.
 - `UiDynamicImageSources`, `UiDynamicFramePumps`: the contract between a
   package that produces pixels and paint.
@@ -73,9 +74,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Invariants and decisions
 
 1. Nothing upstream of upload names a device. A world with no renderer
-   still mounts, lays out and paints into its draw lists, and
-   `ui_gpu_upload_system` returns when no `GpuDevice` or shader cache is
-   present.
+   still mounts, lays out and paints into its draw lists;
+   `ui_gpu_upload_system` returns with no `GpuDevice` or shader cache.
 2. Clips are nested once per frame in `ClipTree`; batches carry a
    `ClipId`. The same shape under the same parent is one node. A
    rectangular chain draws with a scissor; a shaped clip keeps its

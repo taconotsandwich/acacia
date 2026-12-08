@@ -11,12 +11,30 @@ use super::*;
 pub struct PreparedWorldUi {
     pub plans: Arc<Vec<UiLayerPlan>>,
     pub entries: Vec<UiCanvasDrawEntry>,
-    pub read_surfaces: Vec<String>,
+}
+
+impl PreparedWorldUi {
+    /// Declare reads of every prepared root layer surface on `builder` and
+    /// return the graph handles needed to composite them during execution.
+    pub fn declare_reads(&self, builder: &mut acacia_render::builder::PassBuilder<'_>) -> UiLayerHandles {
+        let mut handles = HashMap::new();
+        for entry in &self.entries {
+            let canvas = entry.id();
+            let entry_handles = layer::declare_layer_reads(
+                builder,
+                "world",
+                self.plans
+                    .iter()
+                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas),
+            );
+            handles.extend(entry_handles.into_iter());
+        }
+        UiLayerHandles::from_map(handles)
+    }
 }
 
 /// Collect world-space UI entries visible to the active camera, declare their
-/// offscreen layer passes on `graph`, and return the entries and root layer
-/// surfaces that the caller's draw pass must read.
+/// offscreen layer passes on `graph`, and return the prepared entries and plans.
 pub fn prepare_world_ui_passes(
     graph: &mut RenderGraph,
     world: &World,
@@ -46,7 +64,6 @@ pub fn prepare_world_ui_passes(
         return None;
     }
     let draw_list = world.get_resource::<UiDrawList>()?;
-    let mut read_surfaces = Vec::new();
     for entry in &entries {
         let canvas = entry.id();
         let entry_plans = Arc::new(
@@ -57,18 +74,8 @@ pub fn prepare_world_ui_passes(
                 .collect::<Vec<_>>(),
         );
         add_ui_layer_passes("world", target, format, graph, &entry_plans, &draw_list.layers, entry);
-        for plan in entry_plans
-            .iter()
-            .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
-        {
-            read_surfaces.extend(layer::ui_layer_reads("world", plan));
-        }
     }
-    Some(PreparedWorldUi {
-        plans,
-        entries,
-        read_surfaces,
-    })
+    Some(PreparedWorldUi { plans, entries })
 }
 
 /// Record one world-space UI canvas or `TextRenderer` entry onto an active
@@ -80,6 +87,7 @@ pub fn draw_world_ui_entry(
     res: &acacia_render::context::RenderResources<'_>,
     plans: &[UiLayerPlan],
     entry: &UiCanvasDrawEntry,
+    layer_handles: &UiLayerHandles,
     format: acacia_rhi::TextureFormat,
     viewport: CameraViewportPixels,
     depth_attachment: bool,
@@ -142,7 +150,7 @@ pub fn draw_world_ui_entry(
                         pipeline_res,
                         gpu_buffers: &gpu_buffers,
                         clips: &draw_list.clips,
-                        target: "world",
+                        layer_handles,
                         plans,
                         base: &matrix_cols,
                         attachment: CompositeTarget::Depth {
@@ -238,34 +246,36 @@ impl RenderFeature for UiWorldSpaceFeature {
         let Some(prepared) = prepare_world_ui_passes(graph, world, target, ldr_format) else {
             return;
         };
+        let output_import = graph.imported_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
         for entry in prepared.entries {
             let canvas = entry.id();
             let plans = Arc::clone(&prepared.plans);
-            let top_level: Vec<String> = plans
-                .iter()
-                .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
-                .flat_map(|plan| layer::ui_layer_reads("world", plan))
-                .collect();
             graph.add_pass("ui_world_space", |b| {
-                for surface in top_level {
-                    b.read(&surface);
-                }
+                let layer_handles = layer::declare_layer_reads(
+                    b,
+                    "world",
+                    plans
+                        .iter()
+                        .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas),
+                );
                 b.read(target);
                 if depth_attachment {
                     b.read_depth("depth");
                 }
-                b.write_color(target, ldr_format);
+                let target_id = b.write_color(target, ldr_format);
                 b.set_execute_with_world(move |ctx, world, res| {
                     let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
                         return;
                     };
-                    let Some((width, height)) = render_target_size(res, target) else {
+                    let Some((width, height)) = render_target_size(res, target_id) else {
                         return;
                     };
                     let mut viewports = HashMap::new();
                     acacia_render::collect_camera_viewports(world, &mut viewports);
-                    let (output_width, output_height) =
-                        render_target_size(res, acacia_render::FRAME_TARGET_GRAPH_OUTPUT).unwrap_or((width, height));
+                    let (output_width, output_height) = output_import
+                        .and_then(|handle| res.textures.texture(handle).ok())
+                        .map(|t| (t.width(), t.height()))
+                        .unwrap_or((width, height));
                     let camera = current_view
                         .entity
                         .and_then(|entity| viewports.get(&entity).copied())
@@ -286,6 +296,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                         res,
                         &plans,
                         &entry,
+                        &layer_handles,
                         ldr_format,
                         viewport,
                         depth_attachment,

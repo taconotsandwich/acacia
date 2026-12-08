@@ -170,7 +170,9 @@ const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 /// lighting pass and the presentation of `ldr`, in order.
 fn passes_that_run(world: &World, features: &[&dyn RenderFeature]) -> Vec<String> {
     let mut graph = RenderGraph::new(64, 64);
-    graph.add_pass("lighting", |b| b.write_color("hdr", HDR));
+    graph.add_pass("lighting", |b| {
+        b.write_color("hdr", HDR);
+    });
     for feature in features {
         feature.build(&mut graph, world);
     }

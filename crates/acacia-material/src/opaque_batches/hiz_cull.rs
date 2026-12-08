@@ -130,12 +130,12 @@ pub(crate) fn maybe_add_hiz_phase1_pass(
     let cached_pipeline = Arc::clone(cached_pipeline);
 
     graph.add_compute_pass("opaque_hiz_phase1", move |b| {
-        b.write_buffer(
+        let phase1_id = b.write_buffer(
             OPAQUE_HIZ_PHASE1_INPUT_BUFFER,
             BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
             phase1_bytes,
         );
-        b.write_buffer(
+        let phase2_id = b.write_buffer(
             phase2_buf_name,
             BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
             phase2_bytes,
@@ -147,10 +147,10 @@ pub(crate) fn maybe_add_hiz_phase1_pass(
             if batches.is_empty() {
                 return;
             }
-            let Some(phase1_buf) = super::draw::graph_buffer(res, OPAQUE_HIZ_PHASE1_INPUT_BUFFER) else {
+            let Some(phase1_buf) = super::draw::graph_buffer(res, phase1_id) else {
                 return;
             };
-            let Some(phase2_buf) = super::draw::graph_buffer(res, phase2_buf_name) else {
+            let Some(phase2_buf) = super::draw::graph_buffer(res, phase2_id) else {
                 return;
             };
             let Some(table_buf) = world
@@ -269,35 +269,36 @@ pub(crate) fn add_hiz_phase2_compaction_passes(
     let cached_phase2 = Arc::clone(cached_pipeline);
 
     graph.add_compute_pass("opaque_hiz_phase2", move |b| {
-        b.read_buffer("hiz_pyramid");
+        let hiz_id = b.read_buffer("hiz_pyramid");
         b.set_side_effect();
-        if let Some((filtered_bytes, _, _)) = phase2_sizes {
-            b.read_buffer(OPAQUE_HIZ_PHASE2_INPUT_BUFFER);
-            b.write_buffer(
+        let phase2_ids = phase2_sizes.map(|(filtered_bytes, _, _)| {
+            let input_id = b.read_buffer(OPAQUE_HIZ_PHASE2_INPUT_BUFFER);
+            let filtered_id = b.write_buffer(
                 OPAQUE_HIZ_PHASE2_FILTERED_BUFFER,
                 BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
                 filtered_bytes,
             );
-        }
+            (input_id, filtered_id)
+        });
         b.set_compute_execute_with_world(move |ctx, world, res| {
-            record_hiz_history_copy(ctx, world, res, "hiz_pyramid", vp_width, vp_height);
+            record_hiz_history_copy(ctx, world, res, hiz_id, vp_width, vp_height);
 
-            if phase2_sizes.is_none() {
+            let Some((phase2_in_id, phase2_filtered_id)) = phase2_ids else {
                 return;
-            }
+            };
             let Some(batches) = world.get_resource::<OpaqueBatches>() else {
                 return;
             };
             if batches.is_empty() {
                 return;
             }
-            let Some(hiz_buf) = super::draw::graph_buffer(res, "hiz_pyramid") else {
+            let Some(hiz_buf) = super::draw::graph_buffer(res, hiz_id) else {
                 return;
             };
-            let Some(phase2_in_buf) = super::draw::graph_buffer(res, OPAQUE_HIZ_PHASE2_INPUT_BUFFER) else {
+            let Some(phase2_in_buf) = super::draw::graph_buffer(res, phase2_in_id) else {
                 return;
             };
-            let Some(phase2_filtered_buf) = super::draw::graph_buffer(res, OPAQUE_HIZ_PHASE2_FILTERED_BUFFER) else {
+            let Some(phase2_filtered_buf) = super::draw::graph_buffer(res, phase2_filtered_id) else {
                 return;
             };
             let Some(table_buf) = world
@@ -363,13 +364,13 @@ pub(crate) fn add_hiz_phase2_compaction_passes(
     let cached_compact = Arc::clone(cached_pipeline);
 
     graph.add_compute_pass("opaque_compact_phase2", move |b| {
-        b.read_buffer(OPAQUE_HIZ_PHASE2_FILTERED_BUFFER);
-        b.write_buffer(
+        let input_id = b.read_buffer(OPAQUE_HIZ_PHASE2_FILTERED_BUFFER);
+        let indirect_id = b.write_buffer(
             OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER,
             BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
             indirect_bytes,
         );
-        b.write_buffer(
+        let compacted_id = b.write_buffer(
             OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER,
             BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
             compacted_bytes,
@@ -379,8 +380,7 @@ pub(crate) fn add_hiz_phase2_compaction_passes(
                 return;
             };
             let params: CompactParamsGpu = compact_params_for_phase2(&batches);
-            let Some(input_buf): Option<&Buffer> = super::draw::graph_buffer(res, OPAQUE_HIZ_PHASE2_FILTERED_BUFFER)
-            else {
+            let Some(input_buf): Option<&Buffer> = super::draw::graph_buffer(res, input_id) else {
                 return;
             };
             dispatch_compaction_pass(
@@ -389,8 +389,8 @@ pub(crate) fn add_hiz_phase2_compaction_passes(
                 res,
                 &batches,
                 &params,
-                OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER,
-                OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER,
+                indirect_id,
+                compacted_id,
                 &compact_params_stream,
                 None,
                 Some(input_buf),

@@ -11,7 +11,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_material::{CameraUniformBuffer, PipelineTarget};
-use acacia_render::{RenderResources, RenderTargetSettings};
+use acacia_render::{RenderResources, RenderTargetSettings, VirtualResourceId};
 use acacia_rhi::{
     AddressMode, BindGroupLayoutDescriptor, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState,
     MultisampleState, PrimitiveState, PrimitiveTopology, SamplerDescriptor, StencilState, TextureFormat,
@@ -118,6 +118,7 @@ impl SkyGpu {
         world: &World,
         lut: &LutGpu,
         resources: &RenderResources<'_>,
+        sky_view_id: VirtualResourceId,
     ) -> Result<(), GpuError> {
         let camera = world
             .get_resource::<CameraUniformBuffer>()
@@ -125,9 +126,8 @@ impl SkyGpu {
             .bind_group;
         let camera = resources.bind_groups.get_group(camera)?;
         let sky_view = resources
-            .resource_names
-            .get(SKY_VIEW_LUT)
-            .and_then(|&id| resources.allocations.texture_handle(id))
+            .allocations
+            .texture_handle(sky_view_id)
             .ok_or_else(|| GpuError::Command(format!("the view holds no {SKY_VIEW_LUT}")))?;
         let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("physical sky"),

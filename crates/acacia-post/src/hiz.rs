@@ -166,13 +166,9 @@ impl RenderFeature for HiZBuildFeature {
         let params_streams = self.params.clone();
 
         graph.add_compute_pass("hiz_build", |b| {
-            b.read("depth_linear");
-            b.write_buffer("hiz_pyramid", BufferUsages::STORAGE | BufferUsages::COPY_SRC, buf_size);
+            let depth_id = b.read("depth_linear");
+            let pyramid_id = b.write_buffer("hiz_pyramid", BufferUsages::STORAGE | BufferUsages::COPY_SRC, buf_size);
             b.set_compute_execute(move |ctx, res| {
-                let Some(&depth_id) = res.resource_names.get("depth_linear") else {
-                    tracing::warn!("hiz_build: depth_linear resource not found");
-                    return;
-                };
                 let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
                     tracing::warn!("hiz_build: depth_linear texture handle missing");
                     return;
@@ -187,9 +183,8 @@ impl RenderFeature for HiZBuildFeature {
                 }
 
                 let Some(pyramid_buffer) = res
-                    .resource_names
-                    .get("hiz_pyramid")
-                    .and_then(|&id| res.allocations.buffer_handle(id))
+                    .allocations
+                    .buffer_handle(pyramid_id)
                     .and_then(|h| res.buffers.get(h).ok())
                 else {
                     tracing::warn!("hiz_build: hiz_pyramid buffer not found");

@@ -100,7 +100,7 @@ impl RenderFeature for ShadowRenderFeature2D {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let shader_package = crate::shader_package::fixed(world, "shadow2d");
         graph.add_compute_pass("shadow2d", move |b| {
-            b.write_color_fixed(
+            let shadow_id = b.write_color_fixed(
                 SHADOW_MAP_2D_NAME,
                 acacia_rhi::TextureFormat::R32Float,
                 SHADOW_ANGLE_SAMPLES,
@@ -173,10 +173,6 @@ impl RenderFeature for ShadowRenderFeature2D {
                     return;
                 };
 
-                let Some(&shadow_id) = res.resource_names.get(SHADOW_MAP_2D_NAME) else {
-                    tracing::warn!("shadow2d: {SHADOW_MAP_2D_NAME} resource missing from graph");
-                    return;
-                };
                 let Some(shadow_handle) = res.allocations.texture_handle(shadow_id) else {
                     tracing::warn!("shadow2d: {SHADOW_MAP_2D_NAME} texture handle missing");
                     return;

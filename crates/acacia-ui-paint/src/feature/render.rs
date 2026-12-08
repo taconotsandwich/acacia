@@ -372,10 +372,9 @@ pub(super) fn full_render_target_scissor(render_target: Option<[u32; 4]>) -> Opt
 /// the previous frame while a resized attachment is already in use.
 pub(super) fn render_target_size(
     res: &acacia_render::context::RenderResources<'_>,
-    target: &str,
+    target_id: acacia_render::VirtualResourceId,
 ) -> Option<(u32, u32)> {
-    let resource = *res.resource_names.get(target)?;
-    let handle = res.allocations.attachment_handle(resource)?;
+    let handle = res.allocations.attachment_handle(target_id)?;
     let texture = res.textures.texture(handle).ok()?;
     Some((texture.width(), texture.height()))
 }

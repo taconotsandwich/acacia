@@ -209,20 +209,19 @@ impl RenderFeature for Diagnostic {
         graph.import_texture("subsurface_mixed_probe", self.target);
         let probe = Arc::clone(&self.probe);
         graph.add_pass("subsurface_mixed_probe", |builder| {
-            for name in ["model", "emissive", "depth"] {
-                builder.read_multisampled(name);
-            }
-            builder.read("model");
-            builder.read("emissive");
+            let model_msaa = builder.read_multisampled("model");
+            let emissive_msaa = builder.read_multisampled("emissive");
+            let depth_msaa = builder.read_multisampled("depth");
+            let model = builder.read("model");
+            let emissive = builder.read("emissive");
             builder.write_to("subsurface_mixed_probe");
             builder.set_side_effect();
             builder.set_execute(move |context, resources| {
-                let names = ["model", "emissive", "depth", "model", "emissive"];
-                let views: Vec<_> = names
+                let ids = [model_msaa, emissive_msaa, depth_msaa, model, emissive];
+                let views: Vec<_> = ids
                     .iter()
                     .enumerate()
-                    .map(|(binding, name)| {
-                        let id = resources.resource_names[*name];
+                    .map(|(binding, &id)| {
                         let handle = if binding < 3 {
                             resources.allocations.attachment_handle(id)
                         } else {

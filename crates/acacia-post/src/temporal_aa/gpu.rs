@@ -9,7 +9,7 @@ use acacia_gpu::api::{
     RenderPipeline, Sampler, ShaderModuleDescriptor, TextureView,
 };
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
-use acacia_render::RenderResources;
+use acacia_render::{RenderResources, VirtualResourceId};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType,
     SamplerDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
@@ -94,24 +94,22 @@ fn bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
     )
 }
 
-/// The sampled view of the graph texture `name`, resolved when it is drawn
+/// The sampled view of the graph texture `id`, resolved when it is drawn
 /// multisampled, and its size.
 pub(crate) fn texture_view<'r>(
     resources: &'r RenderResources<'_>,
-    name: &str,
+    id: VirtualResourceId,
 ) -> Option<(&'r TextureView, (u32, u32))> {
-    let id = resources.resource_names.get(name)?;
-    let handle = resources.allocations.texture_handle(*id)?;
+    let handle = resources.allocations.texture_handle(id)?;
     let texture = resources.textures.texture(handle).ok()?;
     let size = (texture.width(), texture.height());
     Some((resources.textures.view(handle).ok()?, size))
 }
 
-/// A view of only the depth of the graph depth texture `name`, which a
+/// A view of only the depth of the graph depth texture `id`, which a
 /// depth-and-stencil format needs to be sampled.
-pub(crate) fn depth_view(resources: &RenderResources<'_>, name: &str) -> Option<TextureView> {
-    let id = resources.resource_names.get(name)?;
-    let handle = resources.allocations.texture_handle(*id)?;
+pub(crate) fn depth_view(resources: &RenderResources<'_>, id: VirtualResourceId) -> Option<TextureView> {
+    let handle = resources.allocations.texture_handle(id)?;
     let texture = resources.textures.texture(handle).ok()?;
     Some(texture.create_view(&TextureViewDescriptor {
         aspect: TextureAspect::DepthOnly,

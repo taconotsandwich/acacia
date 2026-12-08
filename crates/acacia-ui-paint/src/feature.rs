@@ -94,7 +94,7 @@ mod layer;
 pub(crate) mod render;
 mod scissor;
 
-use layer::{CompositeTarget, UiLayerCompositeInput, add_ui_layer_passes, composite_ui_layer};
+use layer::{CompositeTarget, UiLayerCompositeInput, add_ui_layer_passes, composite_ui_layer, declare_layer_reads};
 use render::{
     UiBatchRenderInput, UiEntryRenderInput, current_render_window, entry_targets_render_window,
     projected_canvas_is_stable, record_transform_views, render_target_size, render_ui_batches, render_ui_entries,
@@ -238,18 +238,17 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
         let canvas = entry.id();
         let plans = Arc::clone(&plans);
         add_ui_layer_passes(target, target, format, graph, &plans, &draw_list.layers, &entry);
-        let top_level: Vec<String> = plans
-            .iter()
-            .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
-            .flat_map(|plan| layer::ui_layer_reads(target, plan))
-            .collect();
 
         graph.add_pass("ui_overlay", |b| {
             b.read(target);
-            for surface in top_level {
-                b.read(&surface);
-            }
-            b.write_color(target, format);
+            let layer_handles = declare_layer_reads(
+                b,
+                target,
+                plans
+                    .iter()
+                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas),
+            );
+            let target_id = b.write_color(target, format);
             b.write_depth(&format!("ui_stencil_{target}"), crate::pipeline::UI_STENCIL_FORMAT);
             b.set_stencil(acacia_render::pass::StencilPassConfig {
                 load: acacia_rhi::LoadOp::Clear(0),
@@ -275,7 +274,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                     return;
                 }
                 let render_window = current_render_window(world);
-                let Some(target_size) = render_target_size(res, target) else {
+                let Some(target_size) = render_target_size(res, target_id) else {
                     return;
                 };
                 render_ui_entries(
@@ -301,7 +300,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                                 pipeline_res,
                                 gpu_buffers: &gpu_buffers,
                                 clips: &draw_list.clips,
-                                target,
+                                layer_handles: &layer_handles,
                                 plans: &plans,
                                 base,
                                 attachment: CompositeTarget::Stencil {
@@ -320,6 +319,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
 }
 
 mod screen_camera;
+pub use layer::UiLayerHandles;
 pub use screen_camera::{UiScreenCameraFeature, UiScreenCameraTargetFeature};
 mod world;
 pub use world::{PreparedWorldUi, UiWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};

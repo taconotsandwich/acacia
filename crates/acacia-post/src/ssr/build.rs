@@ -46,8 +46,8 @@ macro_rules! ssr_build {
             let hiz_params = self.hiz_params.clone();
             let hiz_attempt = attempt.clone();
             graph.add_compute_pass("ssr_hiz", |b| {
-                b.read("depth_linear");
-                b.write_buffer("ssr_hiz_pyramid", acacia_rhi::BufferUsages::STORAGE, hiz_buf_size);
+                let depth_id = b.read("depth_linear");
+                let pyramid_id = b.write_buffer("ssr_hiz_pyramid", acacia_rhi::BufferUsages::STORAGE, hiz_buf_size);
                 b.set_compute_execute(move |ctx, res| {
                     if hiz_attempt
                         .as_ref()
@@ -62,18 +62,16 @@ macro_rules! ssr_build {
                         return;
                     }
                     let Some(depth_view) = res
-                        .resource_names
-                        .get("depth_linear")
-                        .and_then(|&id| res.allocations.texture_handle(id))
+                        .allocations
+                        .texture_handle(depth_id)
                         .and_then(|h| res.textures.view(h).ok())
                     else {
                         tracing::warn!("ssr_hiz: depth_linear unavailable");
                         return;
                     };
                     let Some(pyramid_buffer) = res
-                        .resource_names
-                        .get("ssr_hiz_pyramid")
-                        .and_then(|&id| res.allocations.buffer_handle(id))
+                        .allocations
+                        .buffer_handle(pyramid_id)
                         .and_then(|h| res.buffers.get(h).ok())
                     else {
                         tracing::warn!("ssr_hiz: ssr_hiz_pyramid buffer not found");
@@ -156,14 +154,14 @@ macro_rules! ssr_build {
             let trace_state = temporal_state.clone().filter(|_| !use_temporal);
             let trace_attempt = attempt.clone();
             graph.add_compute_pass("ssr", move |b| {
-                b.read("depth_linear");
-                b.read("normal");
-                b.read("metallic_roughness");
-                b.read_buffer("ssr_hiz_pyramid");
+                let depth_id = b.read("depth_linear");
+                let normal_id = b.read("normal");
+                let mr_id = b.read("metallic_roughness");
+                let hiz_id = b.read_buffer("ssr_hiz_pyramid");
                 if source_frame.is_some() {
                     b.read("ssr_source_previous");
                 }
-                b.write_color(trace_name, acacia_rhi::TextureFormat::Rgba16Float);
+                let ssr_id = b.write_color(trace_name, acacia_rhi::TextureFormat::Rgba16Float);
                 b.set_compute_execute(move |ctx, res| {
                     if trace_attempt
                         .as_ref()
@@ -171,22 +169,6 @@ macro_rules! ssr_build {
                     {
                         return;
                     }
-                    let Some(&depth_id) = res.resource_names.get("depth_linear") else {
-                        tracing::warn!("ssr: depth_linear resource not found");
-                        return;
-                    };
-                    let Some(&normal_id) = res.resource_names.get("normal") else {
-                        tracing::warn!("ssr: normal resource not found");
-                        return;
-                    };
-                    let Some(&mr_id) = res.resource_names.get("metallic_roughness") else {
-                        tracing::warn!("ssr: metallic_roughness resource not found");
-                        return;
-                    };
-                    let Some(&ssr_id) = res.resource_names.get(trace_name) else {
-                        tracing::warn!("ssr: {trace_name} resource not found");
-                        return;
-                    };
                     let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
                         tracing::warn!("ssr: depth_linear texture handle missing");
                         return;
@@ -236,9 +218,8 @@ macro_rules! ssr_build {
                     // linear-march fallback. Required by the bind group layout, so
                     // a missing buffer is fatal for this dispatch.
                     let Some(hiz_buffer) = res
-                        .resource_names
-                        .get("ssr_hiz_pyramid")
-                        .and_then(|&id| res.allocations.buffer_handle(id))
+                        .allocations
+                        .buffer_handle(hiz_id)
                         .and_then(|h| res.buffers.get(h).ok())
                     else {
                         tracing::warn!("ssr: ssr_hiz_pyramid buffer not found");
@@ -383,9 +364,9 @@ macro_rules! ssr_build {
                 let temporal_stream = self.temporal_params.clone();
                 let resolve_attempt = attempt.clone();
                 graph.add_compute_pass("ssr_temporal", |b| {
-                    b.read("ssr_trace");
-                    b.read("depth_linear");
-                    b.write_color("ssr_result", acacia_rhi::TextureFormat::Rgba16Float);
+                    let ssr_id = b.read("ssr_trace");
+                    let depth_id = b.read("depth_linear");
+                    let out_id = b.write_color("ssr_result", acacia_rhi::TextureFormat::Rgba16Float);
                     b.set_compute_execute(move |ctx, res| {
                         if resolve_attempt
                             .as_ref()
@@ -393,18 +374,6 @@ macro_rules! ssr_build {
                         {
                             return;
                         }
-                        let Some(&ssr_id) = res.resource_names.get("ssr_trace") else {
-                            tracing::warn!("ssr_temporal: ssr_trace resource not found");
-                            return;
-                        };
-                        let Some(&depth_id) = res.resource_names.get("depth_linear") else {
-                            tracing::warn!("ssr_temporal: depth_linear resource not found");
-                            return;
-                        };
-                        let Some(&out_id) = res.resource_names.get("ssr_result") else {
-                            tracing::warn!("ssr_temporal: ssr_result resource not found");
-                            return;
-                        };
                         let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
                             tracing::warn!("ssr_temporal: ssr_trace texture handle missing");
                             return;

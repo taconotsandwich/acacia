@@ -1,19 +1,29 @@
 use super::*;
 use crate::error::RenderGraphError;
+use crate::resource::ResourceSizing;
 use acacia_rhi::TextureFormat;
 
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 
 fn scene() -> RenderGraph {
     let mut graph = RenderGraph::new(64, 64);
-    graph.add_pass("lighting", |b| b.write_color("hdr", FORMAT));
+    graph.add_pass("lighting", |b| {
+        b.write_color("hdr", FORMAT);
+    });
     graph
 }
 
 fn blur(graph: &mut RenderGraph) {
     graph.add_pass("blur", |b| {
         let input = b.read_scene_color();
-        b.write_color_matching("blurred_hdr", FORMAT, &input);
+        b.write_color_sized(
+            "blurred_hdr",
+            FORMAT,
+            ResourceSizing::Matching {
+                resource: input,
+                scale: 1.0,
+            },
+        );
         b.publish_scene_color("blurred_hdr");
     });
 }
@@ -33,14 +43,22 @@ fn a_pass_reads_the_scene_color_the_pass_before_it_published() {
     let mut graph = scene();
     blur(&mut graph);
 
-    let mut read = String::new();
+    let mut read = None;
     let grade = graph.add_pass("grade", |b| {
-        read = b.read_scene_color();
-        b.write_color_matching("ldr", FORMAT, &read);
+        let input = b.read_scene_color();
+        b.write_color_sized(
+            "ldr",
+            FORMAT,
+            ResourceSizing::Matching {
+                resource: input,
+                scale: 1.0,
+            },
+        );
+        read = Some(input);
     });
 
-    assert_eq!(read, "blurred_hdr");
     let blurred = graph.resource_id("blurred_hdr").unwrap();
+    assert_eq!(read, Some(blurred));
     assert!(graph.passes[grade.index()].reads.contains(&blurred));
 }
 

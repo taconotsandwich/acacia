@@ -10,9 +10,9 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer};
-use acacia_render::ComputePassContext;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_render::{ComputePassContext, VirtualResourceId};
 use acacia_render3d::{INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceData, InstanceTable};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
@@ -400,15 +400,13 @@ impl RenderFeature for OpaqueCompactionFeature {
         let cached_pipeline = Arc::clone(&self.pipeline);
 
         graph.add_compute_pass("opaque_compact", move |b| {
-            if used_hiz_phase1 {
-                b.read_buffer(OPAQUE_HIZ_PHASE1_INPUT_BUFFER);
-            }
-            b.write_buffer(
+            let phase1_input_id = used_hiz_phase1.then(|| b.read_buffer(OPAQUE_HIZ_PHASE1_INPUT_BUFFER));
+            let indirect_id = b.write_buffer(
                 OPAQUE_INDIRECT_ARGS_BUFFER,
                 BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
                 indirect_bytes,
             );
-            b.write_buffer(
+            let compacted_id = b.write_buffer(
                 OPAQUE_COMPACTED_INSTANCES_BUFFER,
                 BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
                 compacted_bytes,
@@ -418,17 +416,15 @@ impl RenderFeature for OpaqueCompactionFeature {
                     return;
                 };
                 let params = compact_params(&batches);
-                let input_override = used_hiz_phase1
-                    .then(|| super::draw::graph_buffer(res, OPAQUE_HIZ_PHASE1_INPUT_BUFFER))
-                    .flatten();
+                let input_override = phase1_input_id.and_then(|id| super::draw::graph_buffer(res, id));
                 dispatch_compaction_pass(
                     ctx,
                     world,
                     res,
                     &batches,
                     &params,
-                    OPAQUE_INDIRECT_ARGS_BUFFER,
-                    OPAQUE_COMPACTED_INSTANCES_BUFFER,
+                    indirect_id,
+                    compacted_id,
                     &params_stream,
                     Some(&input_stream),
                     input_override,
@@ -483,8 +479,8 @@ pub(crate) fn dispatch_compaction_pass(
     res: &acacia_render::RenderResources<'_>,
     batches: &OpaqueBatches,
     params: &CompactParamsGpu,
-    indirect_name: &str,
-    compacted_name: &str,
+    indirect_id: VirtualResourceId,
+    compacted_id: VirtualResourceId,
     params_stream: &StreamedBuffer,
     input_stream: Option<&StreamedBuffer>,
     input_override: Option<&Buffer>,
@@ -494,10 +490,10 @@ pub(crate) fn dispatch_compaction_pass(
     if batches.is_empty() {
         return;
     }
-    let Some(indirect_buf) = super::draw::graph_buffer(res, indirect_name) else {
+    let Some(indirect_buf) = super::draw::graph_buffer(res, indirect_id) else {
         return;
     };
-    let Some(compacted_buf) = super::draw::graph_buffer(res, compacted_name) else {
+    let Some(compacted_buf) = super::draw::graph_buffer(res, compacted_id) else {
         return;
     };
     let template_bytes = bytemuck::cast_slice(batches.indirect_templates());
@@ -609,12 +605,12 @@ pub(crate) fn add_shadow_compaction_pass(
     let compacted_out = compacted_name.clone();
 
     graph.add_compute_pass(&pass_name, move |b| {
-        b.write_buffer(
+        let indirect_id = b.write_buffer(
             &indirect_out,
             BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
             indirect_bytes,
         );
-        b.write_buffer(
+        let compacted_id = b.write_buffer(
             &compacted_out,
             BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
             compacted_bytes,
@@ -632,8 +628,8 @@ pub(crate) fn add_shadow_compaction_pass(
                 res,
                 &plan,
                 &params,
-                &indirect_out,
-                &compacted_out,
+                indirect_id,
+                compacted_id,
                 &params_stream,
                 Some(&input_stream),
                 None,
