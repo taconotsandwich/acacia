@@ -172,3 +172,21 @@ fn corrupt_rust_entry_metadata_is_ignored_before_it_reaches_plugin_startup() {
     assert_eq!(state, json!({"windows": []}));
     assert_eq!(reports.len(), 1);
 }
+
+#[test]
+fn validate_rejects_zero_window_instance_suffix_and_accepts_positive() {
+    let zero = Entry {
+        provider: "Rust".into(),
+        id: "panel:0".into(),
+        declaration: "panel".into(),
+        type_name: "Window".into(),
+        payload: no_fields(),
+    };
+    assert_eq!(validate(&zero).unwrap_err(), "Invalid window instance id");
+
+    let one = Entry {
+        id: "panel:1".into(),
+        ..zero
+    };
+    assert!(validate(&one).is_ok());
+}

@@ -53,6 +53,7 @@ acacia-dev-formal	10
 acacia-dylib	6
 acacia-ecs	57
 acacia-editor	192
+acacia-editor-host	101
 acacia-editor-protocol	12
 acacia-editor-rs	41
 acacia-editor-ui	76

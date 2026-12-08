@@ -111,7 +111,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `src/tests/`: session thread, snapshot queries against the session
   route table, control, builds and declaration reload, managed editor,
-  render ticks and capture, import watcher, play gates and presentation.
+  render ticks and capture, import watcher, play gates and presentation,
+  profiler metrics projection, world-view geometry, contribution-view
+  selection.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
   `isolation.editor-host-ui-lint`,

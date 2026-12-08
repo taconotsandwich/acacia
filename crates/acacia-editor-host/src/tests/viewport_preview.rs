@@ -34,3 +34,19 @@ fn package_world_highlight_change_keeps_preview_content_current() {
     assert_eq!(highlight.as_deref(), Some("second"));
     assert!(preview_content_matches(Some(&active_key), &key));
 }
+
+#[test]
+fn asset_preview_target_asset_ignores_non_node_selection_even_if_node_exists() {
+    crate::initialize_editor_registry();
+    let mut snapshot = EditorSession::new().snapshot();
+    snapshot.assets = vec![
+        acacia_editor::state::AssetEntry::new("node-id", "node", "acacia.node.nodeasset", "assets/scene.acacia"),
+        acacia_editor::state::AssetEntry::new("tex-id", "tex", "acacia.image.texture", "assets/albedo.png"),
+    ];
+    snapshot.selected_asset_id.clear();
+    let selection = AssetPreviewSelection {
+        asset_id: "tex-id".to_string(),
+        ..Default::default()
+    };
+    assert!(asset_preview_target_asset(&selection, &snapshot).is_none());
+}

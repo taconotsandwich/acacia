@@ -393,3 +393,7 @@ fn sanitize_scale_factor(scale_factor: f64) -> f64 {
         1.0
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view_unavailable.rs"]
+mod tests;
