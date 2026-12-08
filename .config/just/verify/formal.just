@@ -111,6 +111,6 @@ formal-materialize-structure: formal-acceptance-summary
 
 # require complete formal evidence for release scope
 [private, group("quality")]
-[metadata("id=formal.structure-gate", "timeout=600", "host=dev-only-host")]
+[metadata("id=formal.structure-gate", "timeout=600", "host=dev-only-host", "resource=acacia-validation-bin")]
 formal-structure-gate: formal-materialize-structure
     cargo run -p acacia-validation --bin validation --locked -- check-structure --inventory target/acacia-dev/formal/completeness-inventory.json target/acacia-dev/formal/validation-catalog.json
