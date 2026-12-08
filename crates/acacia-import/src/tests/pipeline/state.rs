@@ -388,3 +388,47 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[test]
+fn stale_assets_analysis_failure_retains_importer_id() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let unnormalized_root = dir.path().join("sub/../root");
+    let assets = unnormalized_root.join("assets");
+    fs::create_dir_all(dir.path().join("sub")).expect("create sub");
+    fs::create_dir_all(&assets).expect("create assets");
+    fs::write(assets.join("item.txt"), b"hello").expect("write item");
+
+    let mut pipeline = ImportPipeline::with_importer_registry(
+        &unnormalized_root,
+        fixture_worker_registry(acacia_asset::ImportTarget::default(), [CopyImporter::default().package()]),
+        None,
+    );
+    let id = AssetId::new();
+    pipeline.registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
+schema = 1
+
+[[assets]]
+id = "{id}"
+path = "assets/item.txt"
+key = "project://assets/item.txt"
+type_name = "acacia.core.text"
+labels = []
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+"#
+    ))
+    .expect("registry with copy binding");
+
+    let failure = pipeline
+        .stale_assets()
+        .expect_err("non-normalized asset path must fail analysis");
+    assert_eq!(failure.phase(), acacia_import_protocol::ImportFailurePhase::Analysis);
+    let acacia_import_protocol::ImportFailureContext::Source { importer_id, .. } = failure.context() else {
+        panic!("stale analysis failure must retain source context: {failure}");
+    };
+    assert_eq!(importer_id.as_deref(), Some("copy"));
+}

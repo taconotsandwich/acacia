@@ -1,8 +1,9 @@
+use std::ffi::OsString;
 use std::path::PathBuf;
 
-fn parse_trace_out() -> Result<Option<PathBuf>, String> {
+fn parse_trace_args(args: impl IntoIterator<Item = OsString>) -> Result<Option<PathBuf>, String> {
     let mut trace_out = None;
-    let mut args = std::env::args_os().skip(1);
+    let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         if arg == "--trace-out" {
             let value = args
@@ -23,7 +24,7 @@ fn parse_trace_out() -> Result<Option<PathBuf>, String> {
 fn main() -> std::process::ExitCode {
     // SAFETY: the first statement of `main`, before any thread starts.
     unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
-    let trace_out = match parse_trace_out() {
+    let trace_out = match parse_trace_args(std::env::args_os().skip(1)) {
         Ok(trace_out) => trace_out,
         Err(error) => {
             eprintln!("acacia-import-worker: {error}");
@@ -46,3 +47,7 @@ fn main() -> std::process::ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/bin/acacia_import_worker.rs"]
+mod tests;

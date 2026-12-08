@@ -593,3 +593,88 @@ fn changing_output_content_for_same_asset_keeps_immutable_old_object() {
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[test]
+fn relative_asset_path_rejects_non_canonical_inputs() {
+    let asset_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
+    let pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
+
+    let relative = pipeline
+        .relative_asset_path(std::path::Path::new("assets/sub.txt"))
+        .expect_err("relative source path must be rejected");
+    assert!(matches!(
+        relative,
+        acacia_asset::AssetRegistryError::InvalidImportSourcePath { .. }
+    ));
+
+    let unnormalized = pipeline
+        .relative_asset_path(&asset_dir.join("sub/../sub.txt"))
+        .expect_err("non-normalized path inside asset root must fail with InvalidImportSourcePath");
+    assert!(
+        matches!(
+            unnormalized,
+            acacia_asset::AssetRegistryError::InvalidImportSourcePath { .. }
+        ),
+        "{unnormalized}"
+    );
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn import_file_preserves_unselected_baseline_entries_and_manifest_outputs() {
+    let asset_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
+    let first = asset_dir.join("first.txt");
+    let second = asset_dir.join("second.txt");
+    fs::write(&first, b"one").expect("write first");
+    fs::write(&second, b"two").expect("write second");
+
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CopyImporter::default());
+    let first_outcome = pipeline.import_file(&first).expect("import first");
+    assert!(
+        pipeline.registry().lookup_by_path("assets/second.txt").is_none(),
+        "unselected source must not remain in registry after single-file import"
+    );
+    let second_outcome = pipeline.import_file(&second).expect("import second");
+
+    assert!(pipeline.registry().lookup(first_outcome.asset_id).is_some());
+    assert!(pipeline.manifest().output(first_outcome.asset_id).is_some());
+    assert!(pipeline.registry().lookup(second_outcome.asset_id).is_some());
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn import_file_drops_manifest_record_of_newly_claimed_sidecar() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let source = asset_dir.join("hero.sidecared");
+    let sidecar = asset_dir.join("hero.sidecared.sidecar");
+    fs::write(&sidecar, b"sidecar").expect("write sidecar");
+
+    let mut pipeline = pipeline_with_packages(
+        &asset_dir,
+        &project_root,
+        acacia_asset::ImportTarget::default(),
+        [
+            SidecarAwareImporter.package(),
+            StubTextureImporter.package(),
+        ],
+    );
+    pipeline.import_file(&sidecar).expect("import standalone sidecar");
+    let sidecar_key = acacia_asset::AssetKey::project("hero.sidecared.sidecar").unwrap();
+    assert!(pipeline.manifest().get(&sidecar_key).is_some());
+
+    fs::write(&source, b"source").expect("write source");
+    pipeline.import_file(&source).expect("import claiming owner");
+    assert!(
+        pipeline.manifest().get(&sidecar_key).is_none(),
+        "claimed sidecar manifest entry must be dropped when selected owner imports"
+    );
+
+    fs::remove_dir_all(&project_root).ok();
+}

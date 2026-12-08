@@ -179,3 +179,11 @@ missing = { path = "assets/missing", importers = false }
         ]
     );
 }
+
+#[test]
+fn server_host_plugins_require_server_import_target() {
+    let server_target = ImportTarget::standard("linux", ImportRole::Server).unwrap();
+    validate_host_role(HostPluginRole::Server, &server_target).expect("server host plugins match server targets");
+    validate_host_role(HostPluginRole::Server, &ImportTarget::default())
+        .expect_err("server host plugins must not run on editor targets");
+}

@@ -400,3 +400,29 @@ fn timelines_without_references_bake_like_generic_typed_data() {
     assert!(result.outputs[0].dependencies.is_empty());
     assert_eq!(output_bytes(&result), generic);
 }
+
+#[test]
+fn timeline_clip_arrays_other_than_keyframes_are_not_scanned_as_references() {
+    let source = r#"type = "TimelineAsset"
+schema = "acacia.timeline.v1"
+duration = 4
+
+[[bindings]]
+id = "Cube"
+kind = "Entity"
+required = true
+
+[[tracks]]
+id = "track-position"
+name = "Position"
+type = "TransformPosition"
+
+[[tracks.clips]]
+id = "clip-main"
+notes = [{ value = "project://assets/missing.txt" }]
+"#;
+    let fixture = Fixture::new(source);
+    let analysis = fixture.analyze(&[]).unwrap();
+
+    assert!(analysis.resolved_asset_references().is_empty());
+}
