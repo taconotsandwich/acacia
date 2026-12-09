@@ -90,6 +90,7 @@ targets = [
   {"id" = "import-project", "runner" = "cargo-example", "package" = "acacia-dev-fixtures", "example" = "import-project", "fixtures" = ["import-worker"], "prepare" = true, "metric" = "nanoseconds", "cases" = ["import.project.cold", "import.project.unchanged"], "required_outputs" = [{"case" = "import.project.cold.assets", "metric" = "count"}, {"case" = "import.project.cold.bytes", "metric" = "bytes"}], "sets" = ["import"]},
   {"id" = "cli-workloads", "runner" = "cargo-example", "package" = "acacia-dev-fixtures", "example" = "cli-workloads", "fixtures" = ["import-worker"], "prepare" = true, "metric" = "nanoseconds", "cases" = ["cli.check.minimal", "cli.doctor.json", "cli.editor.headless-query"], "sets" = ["cli"]},
   {"id" = "build-stages", "runner" = "cargo-example", "package" = "acacia-dev-fixtures", "example" = "build-stages", "prepare" = true, "metric" = "nanoseconds", "cases" = ["build.stages.minimal"], "required_outputs" = [{"case" = "build.stages.minimal.resolve", "metric" = "nanoseconds"}, {"case" = "build.stages.minimal.compile", "metric" = "nanoseconds"}, {"case" = "build.stages.minimal.stage", "metric" = "nanoseconds"}, {"case" = "build.stages.minimal.bundle", "metric" = "nanoseconds"}], "sets" = ["build"]},
+  {"id" = "video-decode-cost", "prepare" = true, "runner" = "cargo-example", "package" = "acacia-video-vulkan", "example" = "decode_cost", "metric" = "nanoseconds", "capabilities" = ["vulkan-av1-decoder"], "cases" = ["video.decode-cost.rav1d.720p", "video.decode-cost.vulkan.720p", "video.decode-cost.rav1d.1080p", "video.decode-cost.vulkan.1080p", "video.decode-cost.rav1d.2160p", "video.decode-cost.vulkan.2160p"], "sets" = ["video"], "tools" = {"ffmpeg" = ["-version"]}},
 ]
 
 [metrics.instructions]
@@ -144,6 +145,10 @@ tools = {"valgrind" = ["--version"]}
 
 [capabilities.gpu]
 probe = "gpu-adapter"
+
+[capabilities.vulkan-av1-decoder]
+platforms = ["linux", "windows"]
+probe = "vulkan-av1-decoder"
 
 [capabilities.audio-output-device]
 probe = "audio-output-device"

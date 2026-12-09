@@ -131,6 +131,9 @@ Package: `acacia-video`. Zone: runtime.
   (`decoding_is_complete_on_supported_hardware`,
   `the_declared_vulkan_tolerance_is_the_delta_this_hardware_measured`)
   where the `vulkan-av1-decoder` probe finds a decoder.
+- `examples/decode_cost.rs` measures per-frame decode time for `rav1d`
+  and Vulkan across 720p, 1080p and 2160p (`video-decode-cost` in
+  `benchmarks.toml`).
 
 ## Entry points
 

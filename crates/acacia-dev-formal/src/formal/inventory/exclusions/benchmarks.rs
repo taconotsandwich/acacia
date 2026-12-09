@@ -502,6 +502,18 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-video example `resource-soak` is excluded from libtest correctness evidence because the benchmark registry owns its video resource soak counter measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
+        package: "acacia-video-vulkan",
+        target: "decode_cost",
+        target_kind: "example",
+        target_class: "example",
+        rationale: concat!(
+            "acacia-video-vulkan example `decode_cost` is excluded from libtest correctness ",
+            "evidence because the benchmark registry owns its software and Vulkan video decode ",
+            "timing measurements; Cargo test does not execute this example main and its ",
+            "measurement output has no qualifying libtest identity ledger.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-zone",
         target: "zone_budget",
         target_kind: "bench",
