@@ -17,6 +17,7 @@ mod runner;
 
 const LEDGER: &str = ".config/mutants-uncounted.tsv";
 const SAMPLES: &str = ".config/mutants-samples.tsv";
+const UNLISTED: &str = ".config/mutants-unlisted.tsv";
 
 /// The `systemd-run` arguments of the capped scope each test process runs in.
 const SCOPE: [&str; 10] = [
@@ -55,6 +56,7 @@ fn repository_of(package: &str) -> tempfile::TempDir {
     fs::create_dir(root.path().join(".config")).unwrap();
     fs::write(root.path().join(LEDGER), "# package\tmutant\tcategory\treason\n").unwrap();
     fs::write(root.path().join(SAMPLES), "# package\tshards\n").unwrap();
+    fs::write(root.path().join(UNLISTED), "# package\tsource\tkind\n").unwrap();
     fs::write(root.path().join("source file.rs"), "fn original() {}\n").unwrap();
     fs::write(root.path().join("unused.rs"), "pub fn unused() {}\n").unwrap();
     let output = Command::new(env!("CARGO"))
@@ -151,6 +153,9 @@ mutants) shift ;;
 *) exit 90 ;;
 esac
 for arg in "$@"; do
+    if [ "$arg" = --list-files ]; then
+        PATH="$REAL_PATH" exec "$REAL_CARGO" mutants "$@"
+    fi
     if [ "$arg" = --list ]; then
         printf '%s\n' "$@" > "$MUTATION_CALLER/list-args"
         if [ -f "$MUTATION_CALLER/listed.json" ]; then
@@ -266,13 +271,15 @@ fi
 "#,
         );
     }
+    let real_path = std::env::var_os("PATH").unwrap();
     let mut paths = vec![bin];
-    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+    paths.extend(std::env::split_paths(&real_path));
     let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"));
     command
         .current_dir(root)
         .env("PATH", std::env::join_paths(paths).unwrap())
         .env("REAL_CARGO", env!("CARGO"))
+        .env("REAL_PATH", real_path)
         .env("MUTATION_CALLER", root.canonicalize().unwrap())
         .env("MUTATION_PLAN", plan)
         .env("MUTATION_CHECK_STATUS", baseline_status.to_string())

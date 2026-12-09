@@ -62,3 +62,29 @@ fn a_parent_path_module_is_excluded_only_when_the_build_never_compiles_it() {
         );
     }
 }
+
+#[test]
+fn an_included_production_source_stops_the_run_until_the_unlisted_file_names_it() {
+    for named in [false, true] {
+        let root = repository();
+        fs::write(root.path().join("source file.rs"), "include!(\"included.rs\");\n").unwrap();
+        fs::write(root.path().join("included.rs"), "pub fn included() -> bool { true }\n").unwrap();
+        if named {
+            fs::write(
+                root.path().join(UNLISTED),
+                "mutation-diff-fixture\tincluded.rs\tincluded\n",
+            )
+            .unwrap();
+        }
+        git(root.path(), &["add", "."]);
+        let output = fake_cargo_run(root.path(), &["sweep"]);
+        if named {
+            assert_failed_with("named include", &output, "cargo mutants failed");
+            assert!(root.path().join("mutants-args").is_file());
+        } else {
+            assert_failed_with("unnamed include", &output, "cargo-mutants never lists");
+            assert_failed_with("unnamed include", &output, "\n  included.rs");
+            assert!(!root.path().join("mutants-args").exists());
+        }
+    }
+}

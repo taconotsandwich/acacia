@@ -5,7 +5,7 @@ use std::{
     process::Command,
 };
 
-use cargo_metadata::{Message, Metadata, Package, PackageId};
+use cargo_metadata::{Message, Metadata, Package, PackageId, TargetKind};
 
 use acacia_dev_support::cargo_subcommand_command;
 
@@ -102,7 +102,8 @@ pub(super) fn named_packages<'a>(metadata: &'a Metadata, names: &[String]) -> Re
 
 /// The sources of `packages` this host does not compile when cargo builds
 /// `selected`, every target, with `features`: as cargo-mutants' test
-/// commands build them.
+/// commands build them. Refuses a production source of `packages` the host
+/// compiles that cargo-mutants never lists, unless `.config` names it.
 pub(super) fn exclude(
     template: &Command,
     packages: &[&Package],
@@ -131,6 +132,7 @@ pub(super) fn exclude(
         return Err(format!("check host mutation sources failed with {}", output.status));
     }
     let mut compiled = BTreeSet::new();
+    let mut production = BTreeSet::new();
     let mut found: BTreeSet<PackageId> = BTreeSet::new();
     for message in Message::parse_stream(output.stdout.as_slice()) {
         let message = message.map_err(|error| format!("parse host compiler output: {error}"))?;
@@ -149,7 +151,11 @@ pub(super) fn exclude(
             }
             let contents =
                 fs::read_to_string(&dep_info).map_err(|error| format!("read {}: {error}", dep_info.display()))?;
-            compiled.extend(parse_dep_info(root, &contents)?);
+            let sources = parse_dep_info(root, &contents)?;
+            if is_production(&artifact.target.kind, artifact.profile.test) {
+                production.extend(sources.iter().cloned());
+            }
+            compiled.extend(sources);
             found.insert(artifact.package_id.clone());
         }
     }
@@ -158,6 +164,14 @@ pub(super) fn exclude(
             return Err(format!("no host dep-info for mutation package {}", package.name));
         }
     }
+    let names: Vec<String> = packages.iter().map(|package| package.name.to_string()).collect();
+    super::unlisted::judge(
+        root,
+        &names,
+        &production,
+        &super::unlisted::listed(root, &names)?,
+        &super::unlisted::load(root)?,
+    )?;
     let mut sources = BTreeSet::new();
     for package in packages {
         collect_sources(
@@ -186,6 +200,24 @@ fn mutant_sources(root: &Path, packages: &[&Package]) -> Result<BTreeSet<PathBuf
     let sources: Vec<Source> =
         serde_json::from_slice(&listed).map_err(|error| format!("read listed mutation sources: {error}"))?;
     Ok(sources.into_iter().map(|source| source.file).collect())
+}
+
+/// A library, binary or procedural macro built outside a test profile: the
+/// code a package ships, which cargo-mutants must reach.
+fn is_production(kinds: &[TargetKind], test: bool) -> bool {
+    !test
+        && kinds.iter().any(|kind| {
+            matches!(
+                kind,
+                TargetKind::Lib
+                    | TargetKind::RLib
+                    | TargetKind::DyLib
+                    | TargetKind::CDyLib
+                    | TargetKind::StaticLib
+                    | TargetKind::ProcMacro
+                    | TargetKind::Bin
+            )
+        })
 }
 
 fn dep_info_path(artifact: &Path) -> Option<PathBuf> {
