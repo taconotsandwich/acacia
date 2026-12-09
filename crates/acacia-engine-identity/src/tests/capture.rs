@@ -54,6 +54,18 @@ fn sorted(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
     paths
 }
 
+/// The rerun inputs of the repository at `root`, each in its canonical form and
+/// in the order `rerun_inputs` gives them. git names them by absolute paths with
+/// forward slashes, which on Windows differ in form from the canonical fixture
+/// paths they are compared with.
+fn canonical_rerun_inputs(root: &Path) -> Vec<PathBuf> {
+    capture::rerun_inputs(root)
+        .unwrap()
+        .iter()
+        .map(|input| input.canonicalize().unwrap())
+        .collect()
+}
+
 #[test]
 fn captures_clean_staged_and_unstaged_engine_changes_but_not_untracked_files() {
     let temp = repository();
@@ -151,7 +163,7 @@ fn rerun_inputs_are_head_the_index_its_reflog_and_the_branch_ref() {
     let root = repository.path();
     let dir = git_dir(root);
     let branch = dir.join(git(root, &["symbolic-ref", "HEAD"]));
-    let inputs = capture::rerun_inputs(root).unwrap();
+    let inputs = canonical_rerun_inputs(root);
     assert_eq!(
         inputs,
         sorted(vec![dir.join("HEAD"), dir.join("index"), dir.join("logs/HEAD"), branch,])
@@ -168,7 +180,7 @@ fn rerun_inputs_follow_a_branch_ref_into_packed_refs() {
     git(root, &["pack-refs", "--all"]);
     assert!(!branch.exists());
     assert_eq!(
-        capture::rerun_inputs(root).unwrap(),
+        canonical_rerun_inputs(root),
         sorted(vec![
             dir.join("HEAD"),
             dir.join("index"),
@@ -187,7 +199,7 @@ fn detached_head_watches_no_branch_ref() {
     git(root, &["checkout", "--detach"]);
     assert!(branch.exists());
     assert_eq!(
-        capture::rerun_inputs(root).unwrap(),
+        canonical_rerun_inputs(root),
         sorted(vec![dir.join("HEAD"), dir.join("index"), dir.join("logs/HEAD")])
     );
 }
@@ -205,7 +217,7 @@ fn worktree_watches_its_own_head_and_index_and_the_shared_branch_ref() {
     let common = git_dir(repo.path());
     let own = common.join("worktrees/engine");
     assert_eq!(
-        capture::rerun_inputs(&tree).unwrap(),
+        canonical_rerun_inputs(&tree),
         sorted(vec![
             own.join("HEAD"),
             own.join("index"),

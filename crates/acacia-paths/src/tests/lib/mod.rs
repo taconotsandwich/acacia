@@ -100,12 +100,17 @@ fn discovery_reads_the_portable_root_from_the_child_environment() {
 }
 
 /// The child starts two directories below a member manifest without
-/// `[workspace]`, which sits below the manifest that declares it.
+/// `[workspace]`, which sits below the manifest that declares it. The root is
+/// compared in its canonical form: on Windows the current directory never
+/// carries the `\\?\` prefix that canonicalizing the fixture adds.
 #[test]
 fn the_workspace_root_is_the_nearest_ancestor_declaring_a_workspace() {
     const CHILD: &str = "ACACIA_PATHS_WORKSPACE_FIXTURE";
     if let Some(root) = std::env::var_os(CHILD) {
-        assert_eq!(find_workspace_root(), Ok(PathBuf::from(root)));
+        assert_eq!(
+            find_workspace_root().map(|found| found.canonicalize().unwrap()),
+            Ok(PathBuf::from(root))
+        );
         return;
     }
     let directory = tempfile::tempdir().unwrap();

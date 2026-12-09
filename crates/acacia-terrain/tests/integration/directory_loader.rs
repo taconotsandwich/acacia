@@ -94,10 +94,12 @@ fn directory_round_trips_through_load_directory() {
     let key = data
         .tile_asset_key(UVec2::new(1, 0))
         .expect("non-empty prefix should yield a key");
+    // The prefix is a path in the platform's own separators, so the key's tail
+    // is compared by components.
     assert!(
-        key.ends_with(&format!(
-            "/{ACACIA_TERRAIN_TILES_DIR}/{ACACIA_TERRAIN_TILE_STEM}-x1-y0.terrain-tile",
-        )),
+        Path::new(&key).ends_with(
+            Path::new(ACACIA_TERRAIN_TILES_DIR).join(format!("{ACACIA_TERRAIN_TILE_STEM}-x1-y0.terrain-tile"))
+        ),
         "tile_asset_key={key}",
     );
 
