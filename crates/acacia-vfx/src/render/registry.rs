@@ -20,7 +20,7 @@ pub struct VfxViewDescriptor {
 struct RegisteredVfxView {
     dimension: ParticleDimension,
     descriptor: VfxViewDescriptor,
-    stage: fn(&World, &mut VfxInstancePrepScratch, &mut CompiledEffectCache, &RegisteredVfxView),
+    stage: fn(&World, &mut VfxInstancePrepScratch, &RegisteredVfxView),
     textures: fn(&World, &mut Vec<AssetId>),
 }
 
@@ -35,8 +35,8 @@ pub fn register_vfx_view<C: ParticleSystemComponent, G: ParticleSystemComponent<
     world: &mut World,
     descriptor: VfxViewDescriptor,
 ) {
-    assert_eq!(C::BACKEND, crate::ParticleBackend::Cpu);
-    assert_eq!(G::BACKEND, crate::ParticleBackend::Gpu);
+    assert_eq!(C::BACKEND, ParticleBackend::Cpu);
+    assert_eq!(G::BACKEND, ParticleBackend::Gpu);
     if world.get_resource::<VfxViewRegistry>().is_none() {
         world.insert_resource(VfxViewRegistry::default());
     }
@@ -44,7 +44,7 @@ pub fn register_vfx_view<C: ParticleSystemComponent, G: ParticleSystemComponent<
     let entry = RegisteredVfxView {
         dimension,
         descriptor,
-        stage: stage_view::<C>,
+        stage: stage_view,
         textures: collect_view_texture_ids::<C, G>,
     };
     let registry = world.resource_mut::<VfxViewRegistry>();
@@ -56,19 +56,21 @@ pub fn register_vfx_view<C: ParticleSystemComponent, G: ParticleSystemComponent<
     }
 }
 
-fn stage_view<C: ParticleSystemComponent>(
+fn stage_view(
     world: &World,
     scratch: &mut VfxInstancePrepScratch,
-    cache: &mut CompiledEffectCache,
     view: &RegisteredVfxView,
 ) {
     let camera = (view.descriptor.camera)(world);
-    stage_emitters::<C>(world, scratch, cache, camera, view.descriptor.emitter_position);
-    stage_gpu_draws(world, scratch, &GpuStageView {
-        dimension: view.dimension,
-        camera: camera.position,
-        mask: camera.mask,
-    });
+    stage_gpu_draws(
+        world,
+        scratch,
+        &GpuStageView {
+            dimension: view.dimension,
+            camera: camera.position,
+            mask: camera.mask,
+        },
+    );
 }
 
 fn collect_view_texture_ids<C: ParticleSystemComponent, G: ParticleSystemComponent>(

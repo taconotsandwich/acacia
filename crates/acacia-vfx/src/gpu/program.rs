@@ -578,6 +578,31 @@ impl GpuProgram {
         program.values[..encoder.values.len()].copy_from_slice(&encoder.values);
         Ok(program)
     }
+
+    /// Encode only the draw-stage fields of `effect` (`trail_width` and the
+    /// parameters it reads) for CPU-simulated emitters drawn through
+    /// `draw_gpu.wgsl`. Never fails on effects that exceed GPU sim limits.
+    pub(crate) fn encode_for_draw(effect: &CompiledEffect, parameters: &[Vec4]) -> Self {
+        let mut program = Self::zeroed();
+        let mut encoder = Encoder {
+            values: Vec::new(),
+            overflow: None,
+        };
+        let trail_width = encoder.value(&effect.trail_width);
+        program.flags = [0, trail_width, 0, 0];
+        for (slot, value) in program.parameters.iter_mut().zip(parameters) {
+            *slot = value.to_array();
+        }
+        program.values[..encoder.values.len()].copy_from_slice(&encoder.values);
+        if let CompiledValue::Parameter { slot, .. } = effect.trail_width
+            && let Some(value) = parameters.get(slot as usize)
+            && slot as usize >= MAX_PARAMETERS
+        {
+            program.values[trail_width as usize].head[2] = 0;
+            program.parameters[0] = value.to_array();
+        }
+        program
+    }
 }
 
 fn local_flag(local: bool) -> u32 {

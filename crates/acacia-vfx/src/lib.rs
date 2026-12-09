@@ -343,7 +343,6 @@ mod emitter;
 mod events;
 mod geometry;
 mod gpu;
-mod instance;
 mod kill;
 mod loader;
 mod lod;
@@ -434,7 +433,9 @@ pub mod unstable {
         pub use crate::render::{VfxViewCamera, VfxViewDescriptor, VfxViewRegistry, VfxViewUniform, register_vfx_view};
         #[cfg(not(target_arch = "wasm32"))]
         pub use crate::render_gpu::read_gpu_pool;
-        pub use crate::render_gpu::{prepare_particle_draw_order, register_gpu_particle_system};
+        pub use crate::render_gpu::{
+            is_gpu_particle_system_registered, prepare_particle_draw_order, register_gpu_particle_system,
+        };
         pub use crate::simulate::{
             ParticleOutputs, SimulationInputs, SimulationResources, simulate_particle_system, vfx_budget_account,
         };

@@ -117,8 +117,8 @@ pub(crate) struct ParticlePool {
     pub layout: PoolLayout,
     /// The particle slots, updated in place by every kernel.
     pub particles: Arc<acacia_gpu::api::Buffer>,
-    /// `[free count, spawned so far, free slots...]`.
-    pub dead: Arc<acacia_gpu::api::Buffer>,
+    /// Dead-slot stack (GPU-simulated pools only).
+    pub dead: Option<Arc<acacia_gpu::api::Buffer>>,
     /// The live slots, in draw order once sorted.
     pub alive: Arc<acacia_gpu::api::Buffer>,
     /// `DrawIndexedIndirect` args; `instance_count` is the live count.
@@ -132,7 +132,27 @@ pub(crate) struct ParticlePool {
 impl ParticlePool {
     /// Allocate (or recycle from `pool`) a pool shaped like `layout`.
     pub(crate) fn acquire(gpu: &GpuDevice, pool: &mut BufferPool, layout: PoolLayout) -> Result<Self, GpuError> {
+        Self::acquire_with(gpu, pool, layout, true)
+    }
+
+    /// Allocate (or recycle from `pool`) a draw-only pool for CPU-simulated
+    /// particles (no dead-slot stack).
+    pub(crate) fn acquire_draw(gpu: &GpuDevice, pool: &mut BufferPool, layout: PoolLayout) -> Result<Self, GpuError> {
+        Self::acquire_with(gpu, pool, layout, false)
+    }
+
+    fn acquire_with(
+        gpu: &GpuDevice,
+        pool: &mut BufferPool,
+        layout: PoolLayout,
+        with_dead: bool,
+    ) -> Result<Self, GpuError> {
         let usage = storage_usage();
+        let dead = if with_dead {
+            Some(pool.acquire(gpu, layout.dead_bytes(), usage, "acacia.particles.gpu.dead_indices")?)
+        } else {
+            None
+        };
         let keys = if layout.sorted {
             Some(pool.acquire(gpu, layout.key_bytes(), usage, "acacia.particles.gpu.sort_keys")?)
         } else {
@@ -141,7 +161,7 @@ impl ParticlePool {
         Ok(Self {
             layout,
             particles: pool.acquire(gpu, layout.particle_bytes(), usage, "acacia.particles.gpu.particles")?,
-            dead: pool.acquire(gpu, layout.dead_bytes(), usage, "acacia.particles.gpu.dead_indices")?,
+            dead,
             alive: pool.acquire(gpu, layout.alive_bytes(), usage, "acacia.particles.gpu.alive_indices")?,
             indirect: pool.acquire(
                 gpu,
@@ -159,7 +179,9 @@ impl ParticlePool {
         let layout = self.layout;
         let usage = storage_usage();
         pool.release(layout.particle_bytes(), usage, self.particles);
-        pool.release(layout.dead_bytes(), usage, self.dead);
+        if let Some(dead) = self.dead {
+            pool.release(layout.dead_bytes(), usage, dead);
+        }
         pool.release(layout.alive_bytes(), usage, self.alive);
         pool.release(INDIRECT_ARGS_SIZE, indirect_usage(), self.indirect);
         pool.release(layout.trail_bytes(), usage, self.trails);

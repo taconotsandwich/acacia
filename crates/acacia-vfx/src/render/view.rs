@@ -136,10 +136,14 @@ fn emitter_sort_depth(sorting: SortMode, emitter_pos: Vec3, camera_pos: Vec3) ->
 // Effect resolution helpers
 // ---------------------------------------------------------------------------
 
+/// Pull the particle texture an effect authored, if any.
+fn effect_texture(effect: &ParticleEffect) -> Option<AssetId> {
+    let texture = effect.render.texture;
+    (!texture.is_nil()).then(|| texture.id())
+}
+
 /// Resolve an effect reference through the asset server, `None` when the
-/// reference is nil, unknown, or still loading. Simulation uses this (an
-/// emitter without a loaded effect spawns nothing on either backend); drawing
-/// falls back to [`default_effect`].
+/// reference is nil, unknown, or still loading.
 pub(crate) fn try_resolve_effect_ref(
     world: &World,
     effect_ref: AssetRef<ParticleEffect>,
@@ -153,23 +157,6 @@ pub(crate) fn try_resolve_effect_ref(
         .get_handle::<ParticleEffect>(id)
         .or_else(|| server.has_catalog_entry(id).then(|| server.load(id)))?;
     handle.get()
-}
-
-/// The shared default effect drawn for an unresolved reference, built once so
-/// a missing effect costs no allocation per emitter per frame.
-fn default_effect() -> Arc<ParticleEffect> {
-    static DEFAULT: std::sync::OnceLock<Arc<ParticleEffect>> = std::sync::OnceLock::new();
-    Arc::clone(DEFAULT.get_or_init(|| Arc::new(ParticleEffect::default())))
-}
-
-/// The particle texture an effect authored, `None` when it authored none (a
-/// nil reference).
-///
-/// The pure counterpart of [`sheet_grid`] — both read a render input straight
-/// off a resolved effect, so both are testable without an asset server.
-fn effect_texture(effect: &ParticleEffect) -> Option<AssetId> {
-    let texture = effect.render.texture;
-    (!texture.is_nil()).then(|| texture.id())
 }
 
 /// The particle texture an effect *reference* authored, resolved through the
@@ -192,119 +179,6 @@ pub(crate) fn resolve_effect_texture(
         .or_else(|| server.has_catalog_entry(id).then(|| server.load(id)))?;
     let effect = handle.get()?;
     effect_texture(&effect)
-}
-
-/// Pull the `(columns, rows)` sprite-sheet grid out of an effect's
-/// `TextureSheetAnimation` modifier, if any.
-fn sheet_grid(effect: &ParticleEffect) -> Option<(u32, u32)> {
-    effect.modifiers.iter().find_map(|m| match m {
-        ModifierDesc::TextureSheetAnimation(sheet) => {
-            let grid = sheet.grid.max(glam::UVec2::ONE);
-            Some((grid.x, grid.y))
-        }
-        _ => None,
-    })
-}
-
-/// The mesh an effect authored, when a mesh source is registered.
-fn effect_mesh(effect: &ParticleEffect, source: Option<&VfxMeshSource>) -> Option<AssetId> {
-    source?;
-    let mesh = effect.render.mesh;
-    (!mesh.is_nil()).then(|| mesh.id())
-}
-
-/// The draw an emitter issues for its effect's `mode`, given the `mesh` that
-/// effect authored (see [`effect_mesh`]).
-///
-/// The one place the authored render mode is turned into a draw shape, so the
-/// prep, the upload, and the draw loop cannot disagree about what an emitter
-/// renders as. Pure, so the mapping is unit-testable without a device.
-fn emitter_draw_for_mode(mode: RenderMode, mesh: Option<AssetId>) -> EmitterDraw {
-    match mode {
-        RenderMode::Billboard | RenderMode::StretchedBillboard => EmitterDraw::Billboard,
-        RenderMode::Trail => EmitterDraw::Trail,
-        // Nothing to instance: keep the emitter visible as billboards rather
-        // than dropping it, and let the caller warn about the authoring hole.
-        RenderMode::Mesh => mesh.map_or(EmitterDraw::Billboard, EmitterDraw::Mesh),
-    }
-}
-
-/// [`emitter_draw_for_mode`] for a resolved effect, warning **once** per effect
-/// when it renders as `Mesh` but authored no mesh to instance.
-///
-/// The warn-once set is owned by the prep scratch and never cleared, so the
-/// authoring hole is reported the first time the effect is drawn instead of
-/// every frame it is on screen.
-fn draw_for_effect(
-    effect: &ParticleEffect,
-    effect_id: AssetId,
-    source: Option<&VfxMeshSource>,
-    warned: &mut HashSet<AssetId>,
-) -> EmitterDraw {
-    let draw = emitter_draw_for_mode(effect.render.mode, effect_mesh(effect, source));
-    if effect.render.mode == RenderMode::Mesh
-        && draw == EmitterDraw::Billboard
-        && warned.insert(effect_id)
-    {
-        tracing::warn!(
-            effect = %effect_id,
-            "particle effect renders as Mesh but authors no mesh to instance; drawing billboards instead"
-        );
-    }
-    draw
-}
-
-#[inline]
-fn dist2(p: [f32; 3], c: Vec3) -> f32 {
-    let dx = p[0] - c.x;
-    let dy = p[1] - c.y;
-    let dz = p[2] - c.z;
-    dx * dx + dy * dy + dz * dz
-}
-
-/// Fill `order` with the order an emitter's particles draw in for `sort`, as
-/// indices into `instances` (one per particle, in storage order, positions in
-/// world space). Returns `false`, leaving `order` empty, for storage order.
-///
-/// * `ByDistance`: farthest from the camera first.
-/// * `OldestFirst`: largest age first, so newer particles draw on top.
-/// * `YoungestFirst`: smallest age first, so older particles draw on top.
-///
-/// The sort is stable, so ties keep storage order, and compares with
-/// [`f32::total_cmp`], so a NaN cannot scramble it.
-fn particle_draw_order(
-    sort: SortMode,
-    instances: &[ParticleInstance3D],
-    ages: &[f32],
-    camera_pos: Vec3,
-    order: &mut Vec<u32>,
-) -> bool {
-    order.clear();
-    if sort == SortMode::None {
-        return false;
-    }
-    order.extend(0..instances.len() as u32);
-    let age = |i: u32| ages.get(i as usize).copied().unwrap_or(0.0);
-    let distance = |i: u32| dist2(instances[i as usize].position, camera_pos);
-    match sort {
-        SortMode::ByDistance => order.sort_by(|&a, &b| distance(b).total_cmp(&distance(a))),
-        SortMode::OldestFirst => order.sort_by(|&a, &b| age(b).total_cmp(&age(a))),
-        SortMode::YoungestFirst => order.sort_by(|&a, &b| age(a).total_cmp(&age(b))),
-        SortMode::None => {}
-    }
-    true
-}
-
-/// Rearrange `instances` into `order` (see [`particle_draw_order`]), using
-/// `spare` as the destination so no allocation survives the frame.
-fn apply_draw_order(
-    instances: &mut Vec<ParticleInstance3D>,
-    order: &[u32],
-    spare: &mut Vec<ParticleInstance3D>,
-) {
-    spare.clear();
-    spare.extend(order.iter().map(|&i| instances[i as usize]));
-    std::mem::swap(instances, spare);
 }
 
 // ---------------------------------------------------------------------------

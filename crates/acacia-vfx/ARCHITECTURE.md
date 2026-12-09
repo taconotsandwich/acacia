@@ -1,9 +1,7 @@
 # acacia-vfx
 
 The particle engine: the `ParticleEffect` asset, one simulation that runs
-on the CPU and the GPU in 2D and 3D, and the pass that draws both. The
-crate docs in `src/lib.rs` describe what users see; this file describes
-how the crate is built.
+on the CPU and the GPU in 2D and 3D, and the pass that draws both.
 
 Package: `acacia-rendering`. Zone: runtime.
 
@@ -33,9 +31,9 @@ Package: `acacia-rendering`. Zone: runtime.
 | `simulate` | `drive_emitter` and the `StepRunner` the backends implement, the CPU step, `simulate_particle_system`, budget accounting, frustum culling |
 | `sub_emitter`, `events` | Child effects released on parent particle events; event configs, `CollisionProvider`, publishing to the engine event queue |
 | `gpu` | The device-free GPU half: `GpuFramePlan` and `GpuRunner`, the `GpuProgram` encoding, `ParticlePool` sizing, `decide_admission` |
-| `render_gpu` | The GPU executor: slots, pipelines, uploads, encoding, the draw sort (`particle_sort.wgsl` writes the keys, `acacia-render`'s `KeyedSort` orders them), depth collision, alive-count readback, `read_gpu_pool` |
-| `render` | `VfxBillboardFeature` and its pass, `VfxRenderResources`, textures, `VfxViewRegistry`, instance prep and draw order |
-| `instance`, `geometry`, `mesh_source` | CPU instance packing; trail and mesh vertices; mesh surface sampling and its GPU triangle layout |
+| `render_gpu` | The GPU executor: slots, pipelines, uploads, encoding, CPU-simulated particle packing/upload (`cpu`), the draw sort (`particle_sort.wgsl` writes the keys, `acacia-render`'s `KeyedSort` orders them), depth collision, alive-count readback, `read_gpu_pool` |
+| `render` | `VfxBillboardFeature` and its pass, `VfxRenderResources`, textures, `VfxViewRegistry`, shared `draw_gpu.wgsl` pipelines and draw order |
+| `geometry`, `mesh_source` | Mesh vertex layout (`VfxGeometryVertex`); mesh surface sampling and its GPU triangle layout |
 | `node_descriptors`, `plugin` | Node-file descriptors for the four component keys; `VfxPlugin`, `VfxRenderPlugin` and the system sets |
 | `shader_registry` | `SHADER_VARIANT_SETS` for the offline shader compiler; built with `shader-authoring` or in tests |
 | `authoring`, `ui` | `<vfx-view>` authoring data and its mounted UI extension |
@@ -64,13 +62,14 @@ Package: `acacia-rendering`. Zone: runtime.
    `GpuRunner` records each step into the emitter's `GpuFramePlan`.
 2. `PreRender`: `prepare_gpu_particles_system` admits GPU emitters under
    the memory budget, uploads changed programs, curves and spawn records,
-   encodes every recorded step's spawn, simulate and compact dispatches,
-   then sub-emitters and the sort, in one submission, and publishes a
-   `GpuDrawList`.
+   uploads CPU-simulated emitters' particle lanes (`Particle`, 96 B) and
+   trail histories, encodes GPU simulation steps, sub-emitters and the
+   draw-order sort across both backends, and publishes a `GpuDrawList`.
 3. Render: the output preparer of `acacia::vfx_billboard` stages each
-   registered view; `VfxBillboardFeature` draws CPU emitters (instanced)
-   and GPU emitters (indirect) in one ordered loop. Depth collision runs
-   in the render graph once scene depth exists.
+   registered view's pools from `GpuDrawList`; `VfxBillboardFeature`
+   draws both CPU-simulated and GPU-simulated emitters in one ordered
+   indirect loop (`draw_gpu.wgsl`). Depth collision runs in the render
+   graph once scene depth exists.
 4. On native targets a worker thread reads GPU live counts back a few
    frames later; a finishing GPU emitter finishes from them.
 
@@ -144,7 +143,8 @@ Package: `acacia-rendering`. Zone: runtime.
 - `VfxPlugin` and `VfxRenderPlugin`, added by the particle crates through
   `build_particle_plugin` and `build_particle_render_plugin`.
 - `unstable::component_kit` hooks: `register_vfx_view`,
-  `register_gpu_particle_system`, `register_particle_system_descriptor`.
+  `register_gpu_particle_system`, `is_gpu_particle_system_registered`,
+  `register_particle_system_descriptor`.
 - `unstable::SHADER_VARIANT_SETS` (`shader-authoring`), `unstable::ui`
   (`<vfx-view>`); `run_gpu_particles` and `set_gpu_particle_readback` for
   tests.

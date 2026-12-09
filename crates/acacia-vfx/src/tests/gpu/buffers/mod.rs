@@ -185,3 +185,403 @@ fn pool_key_distinguishes_size_and_usage() {
     assert_ne!(a, c);
     assert_eq!(a, PoolKey::new(64, acacia_rhi::BufferUsages::STORAGE));
 }
+
+mod cpu_draw {
+    use super::*;
+    use crate::effect::{RenderMode, SortMode};
+    use crate::render_gpu::cpu as render_cpu;
+    use crate::render_gpu::cpu::{CpuDeviceState, CpuEmitterSlot};
+    use crate::render_gpu::tests::cpu_tests::{buffer_spec, compiled_with, emitter_id, gpu_particle};
+    use crate::render_gpu::{
+        CpuRenderState, DrawMeshCache, FrameCamera, FrameCameras, GpuDrawList, PoolSlot, UniformRing, read_back, words,
+    };
+    use acacia_ecs::world::World;
+    use glam::{Mat4, Vec3};
+
+    #[test]
+    fn cpu_pool_upload_matches_and_releases_buffers() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let mut pool = BufferPool::default();
+        let effect = compiled_with(RenderMode::Trail, SortMode::None);
+        let layout = PoolLayout {
+            capacity: 8,
+            trail: true,
+            sorted: false,
+        };
+        let slot = PoolSlot::new_cpu(&gpu, &mut pool, layout, Arc::clone(&effect)).unwrap();
+        let upload = render_cpu::CpuPoolUpload::new(slot);
+
+        assert!(upload.matches(8, true, false));
+        assert!(upload.matches(4, true, false));
+        assert!(!upload.matches(9, true, false));
+        assert!(!upload.matches(4, false, false));
+        assert!(!upload.matches(4, true, true));
+
+        upload.release(&mut pool);
+        assert!(pool.warm_bytes() > 0);
+
+        let main_slot = PoolSlot::new_cpu(&gpu, &mut pool, layout, Arc::clone(&effect)).unwrap();
+        let child_slot = PoolSlot::new_cpu(&gpu, &mut pool, layout, effect).unwrap();
+        let mut emitter = CpuEmitterSlot {
+            main: Some(render_cpu::CpuPoolUpload::new(main_slot)),
+            children: vec![Some(render_cpu::CpuPoolUpload::new(child_slot)), None],
+        };
+        assert!(emitter.pool_mut(None).is_some());
+        assert!(emitter.pool_mut(Some(0)).is_some());
+        assert!(emitter.pool_mut(Some(1)).is_none());
+
+        let before = pool.warm_bytes();
+        emitter.release(&mut pool);
+        assert!(pool.warm_bytes() > before);
+    }
+
+    #[test]
+    fn prepare_cpu_pool_handles_skips_reuse_uploads_and_sort_cache() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let world = World::new();
+        let mut pool = BufferPool::default();
+        let mut ring = UniformRing::new(&gpu).unwrap();
+        let mut cpu = CpuRenderState::default();
+        let mut meshes = DrawMeshCache::default();
+        let mut state = CpuDeviceState {
+            pool: &mut pool,
+            ring: &mut ring,
+            cpu: &mut cpu,
+            meshes: &mut meshes,
+        };
+        let ctx = render_cpu::CpuFrameContext {
+            world: &world,
+            gpu: &gpu,
+            cameras: FrameCameras::of(&world),
+        };
+        let target = render_cpu::CpuPoolTarget {
+            id: emitter_id(10),
+            sub: None,
+            emitter_position: Vec3::ZERO,
+            sorting_order: 0,
+        };
+
+        let billboard = compiled_with(RenderMode::Billboard, SortMode::None);
+        let trail = compiled_with(RenderMode::Trail, SortMode::None);
+        let sorted = compiled_with(RenderMode::Billboard, SortMode::ByDistance);
+
+        let mut entry = None;
+        let mut draws = GpuDrawList::default();
+        let mut sorts = Vec::new();
+        let mut out = render_cpu::CpuFrameOutputs {
+            draws: &mut draws,
+            sorts: &mut sorts,
+        };
+
+        render_cpu::prepare_cpu_pool(
+            &ctx,
+            &mut state,
+            &mut entry,
+            &buffer_spec(Arc::clone(&billboard), 0, false, 0.0),
+            target,
+            &mut out,
+        )
+        .unwrap();
+        assert!(entry.is_none());
+        assert!(out.draws.items.is_empty());
+
+        render_cpu::prepare_cpu_pool(
+            &ctx,
+            &mut state,
+            &mut entry,
+            &buffer_spec(Arc::clone(&trail), 2, false, 0.0),
+            target,
+            &mut out,
+        )
+        .unwrap();
+        assert!(entry.is_none());
+        assert!(out.draws.items.is_empty());
+
+        let spec_a = buffer_spec(Arc::clone(&billboard), 2, false, 1.0);
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut entry, &spec_a, target, &mut out).unwrap();
+        assert_eq!(out.draws.items.len(), 1);
+        let upload = entry.as_ref().unwrap();
+        assert!(upload.initialized_alive);
+        assert_eq!(words(&read_back(&gpu, &upload.pool.pool.alive, 8).unwrap()), [0, 1]);
+        assert_eq!(
+            words(&read_back(&gpu, &upload.pool.pool.indirect, INDIRECT_ARGS_SIZE).unwrap()),
+            [6, 2, 0, 0, 0]
+        );
+        let first_bytes = read_back(&gpu, &upload.pool.pool.particles, PARTICLE_STRIDE * 2).unwrap();
+        assert_eq!(first_bytes, bytemuck::cast_slice::<_, u8>(&spec_a.particles));
+
+        let spec_b = buffer_spec(Arc::clone(&billboard), 2, false, 10.0);
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut entry, &spec_b, target, &mut out).unwrap();
+        let upload = entry.as_ref().unwrap();
+        let updated_bytes = read_back(&gpu, &upload.pool.pool.particles, PARTICLE_STRIDE * 2).unwrap();
+        assert_eq!(updated_bytes, bytemuck::cast_slice::<_, u8>(&spec_b.particles));
+
+        let spec_c = buffer_spec(Arc::clone(&billboard), 1, false, 20.0);
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut entry, &spec_c, target, &mut out).unwrap();
+        let upload = entry.as_ref().unwrap();
+        assert_eq!(
+            words(&read_back(&gpu, &upload.pool.pool.indirect, INDIRECT_ARGS_SIZE).unwrap()),
+            [6, 1, 0, 0, 0]
+        );
+
+        let mut trail_entry = None;
+        let trail_a = buffer_spec(Arc::clone(&trail), 2, true, 3.0);
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut trail_entry, &trail_a, target, &mut out).unwrap();
+        let trail_b = buffer_spec(trail, 2, true, 9.0);
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut trail_entry, &trail_b, target, &mut out).unwrap();
+        let trail_bytes = read_back(
+            &gpu,
+            &trail_entry.as_ref().unwrap().pool.pool.trails,
+            (trail_b.trails.len() * 16) as u64,
+        )
+        .unwrap();
+        assert_eq!(trail_bytes, bytemuck::cast_slice::<_, u8>(&trail_b.trails));
+
+        let zeroes = vec![0u8; trail_b.trails.len() * 16];
+        gpu.write_buffer(&trail_entry.as_ref().unwrap().pool.pool.trails, 0, &zeroes)
+            .unwrap();
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut trail_entry, &trail_b, target, &mut out).unwrap();
+        let cached_trail_bytes = read_back(
+            &gpu,
+            &trail_entry.as_ref().unwrap().pool.pool.trails,
+            zeroes.len() as u64,
+        )
+        .unwrap();
+        assert_eq!(cached_trail_bytes, zeroes);
+
+        let mut sorted_entry = None;
+        let sorted_a = buffer_spec(Arc::clone(&sorted), 2, false, 5.0);
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut sorted_entry, &sorted_a, target, &mut out).unwrap();
+        assert!(!sorted_entry.as_ref().unwrap().initialized_alive);
+        assert_eq!(out.sorts.len(), 1);
+
+        out.sorts.clear();
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut sorted_entry, &sorted_a, target, &mut out).unwrap();
+        assert!(out.sorts.is_empty());
+
+        let sorted_b = buffer_spec(sorted, 2, false, 7.0);
+        render_cpu::prepare_cpu_pool(&ctx, &mut state, &mut sorted_entry, &sorted_b, target, &mut out).unwrap();
+        assert_eq!(out.sorts.len(), 1);
+
+        out.sorts.clear();
+        let moved_ctx = render_cpu::CpuFrameContext {
+            world: &world,
+            gpu: &gpu,
+            cameras: FrameCameras {
+                d3: Some(FrameCamera {
+                    position: Vec3::new(10.0, 0.0, 0.0),
+                    view_projection: Mat4::IDENTITY,
+                }),
+                d2: None,
+            },
+        };
+        render_cpu::prepare_cpu_pool(&moved_ctx, &mut state, &mut sorted_entry, &sorted_b, target, &mut out).unwrap();
+        assert_eq!(out.sorts.len(), 1);
+    }
+
+    #[test]
+    fn prepare_cpu_frames_manages_slots_children_and_releases_gone_emitters() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let world = World::new();
+        let mut pool = BufferPool::default();
+        let mut ring = UniformRing::new(&gpu).unwrap();
+        let mut cpu = CpuRenderState::default();
+        let mut meshes = DrawMeshCache::default();
+        let mut state = CpuDeviceState {
+            pool: &mut pool,
+            ring: &mut ring,
+            cpu: &mut cpu,
+            meshes: &mut meshes,
+        };
+        let cameras = FrameCameras::of(&world);
+        let effect = compiled_with(RenderMode::Billboard, SortMode::None);
+
+        let id_empty = emitter_id(1);
+        let id_a = emitter_id(2);
+        let id_b = emitter_id(3);
+
+        let job_empty = render_cpu::CpuEmitterJob {
+            id: id_empty,
+            emitter_position: Vec3::ZERO,
+            sorting_order: 0,
+            main: None,
+            children: Vec::new(),
+        };
+        let job_a = render_cpu::CpuEmitterJob {
+            id: id_a,
+            emitter_position: Vec3::ZERO,
+            sorting_order: 0,
+            main: Some(buffer_spec(Arc::clone(&effect), 1, false, 0.0)),
+            children: vec![
+                (0, buffer_spec(Arc::clone(&effect), 1, false, 1.0)),
+                (2, buffer_spec(Arc::clone(&effect), 1, false, 2.0)),
+            ],
+        };
+        let job_b_small = render_cpu::CpuEmitterJob {
+            id: id_b,
+            emitter_position: Vec3::ZERO,
+            sorting_order: 0,
+            main: None,
+            children: vec![(0, buffer_spec(Arc::clone(&effect), 1, false, 3.0))],
+        };
+
+        let mut draws = GpuDrawList::default();
+        let mut sorts = Vec::new();
+        render_cpu::prepare_cpu_frames(
+            &world,
+            &gpu,
+            &mut state,
+            &[job_empty, job_a, job_b_small],
+            cameras,
+            &mut draws,
+            &mut sorts,
+        );
+        assert!(!state.cpu.slots.contains_key(&id_empty));
+        assert_eq!(state.cpu.slots[&id_a].children.len(), 3);
+        assert_eq!(state.cpu.slots[&id_b].children.len(), 1);
+        assert_eq!(draws.items.len(), 4);
+
+        let job_a_fewer = render_cpu::CpuEmitterJob {
+            id: id_a,
+            emitter_position: Vec3::ZERO,
+            sorting_order: 0,
+            main: Some(buffer_spec(Arc::clone(&effect), 1, false, 0.0)),
+            children: vec![(0, buffer_spec(Arc::clone(&effect), 1, false, 1.0))],
+        };
+        let job_b_grown = render_cpu::CpuEmitterJob {
+            id: id_b,
+            emitter_position: Vec3::ZERO,
+            sorting_order: 0,
+            main: None,
+            children: vec![(2, buffer_spec(Arc::clone(&effect), 1, false, 4.0))],
+        };
+        draws.items.clear();
+        render_cpu::prepare_cpu_frames(
+            &world,
+            &gpu,
+            &mut state,
+            &[job_a_fewer, job_b_grown],
+            cameras,
+            &mut draws,
+            &mut sorts,
+        );
+        assert_eq!(state.cpu.slots[&id_a].children.len(), 3);
+        assert_eq!(state.cpu.slots[&id_b].children.len(), 3);
+
+        render_cpu::prepare_cpu_frames(&world, &gpu, &mut state, &[], cameras, &mut draws, &mut sorts);
+        assert!(state.cpu.slots.is_empty());
+        assert!(state.pool.warm_bytes() > 0);
+
+        let mut oversized_main = buffer_spec(Arc::clone(&effect), 1, false, 0.0);
+        oversized_main
+            .particles
+            .resize(crate::buffer::MAX_PARTICLE_CAPACITY as usize + 1, gpu_particle(0.0));
+        let id_fail = emitter_id(4);
+        let job_fail = render_cpu::CpuEmitterJob {
+            id: id_fail,
+            emitter_position: Vec3::ZERO,
+            sorting_order: 0,
+            main: Some(oversized_main),
+            children: vec![(0, buffer_spec(effect, 1, false, 1.0))],
+        };
+        draws.items.clear();
+        render_cpu::prepare_cpu_frames(&world, &gpu, &mut state, &[job_fail], cameras, &mut draws, &mut sorts);
+        assert!(draws.items.is_empty());
+        assert!(!state.cpu.slots.contains_key(&id_fail));
+    }
+}
+
+mod async_pipelines {
+    use std::sync::Arc;
+
+    use acacia_ecs::world::World;
+    use acacia_render::target_settings::RenderTargetSettings;
+    use acacia_shader::{ShaderLibrary, ShaderVariantCache};
+
+    use crate::render::{GpuPipelinesState, VfxRenderResources, gpu_emitter_bind_group_layout};
+    use crate::render_gpu::{GpuParticlesUnavailable, take_gpu_state};
+
+    fn gpu_shader_library(gpu: &acacia_gpu::GpuDevice) -> ShaderLibrary {
+        let backend = match gpu.backend().id {
+            id if id == acacia_rhi::BackendId::METAL => acacia_core::ShaderBackend::Metal,
+            id if id == acacia_rhi::BackendId::WGPU => acacia_core::ShaderBackend::Wgpu,
+            _ => acacia_core::ShaderBackend::Ash,
+        };
+        acacia_shader_aot::build_shader_library(
+            &[
+                ("acacia-render", &[acacia_render::shader_registry::KEYED_SORT_VARIANTS]),
+                ("acacia-vfx", crate::shader_registry::SHADER_VARIANT_SETS),
+            ],
+            &[backend],
+        )
+        .expect("the particle and sort shaders bake")
+    }
+
+    #[test]
+    fn ensure_gpu_pipelines_leaves_state_unbuilt_on_pending_compilation_then_builds() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let gpu_async = gpu.clone().with_pipeline_waiting(false);
+        let shaders = gpu_shader_library(&gpu);
+        let settings = RenderTargetSettings::default();
+        let mut resources =
+            VfxRenderResources::new(&gpu_async, &shaders, settings.hdr_format, settings.depth_format, 1).unwrap();
+        let emitter_layout = gpu_emitter_bind_group_layout(&gpu_async).unwrap();
+
+        {
+            let _rendering = acacia_gpu::PipelineCache::rendering();
+            resources.ensure_gpu_pipelines(&gpu_async, &shaders, &emitter_layout);
+        }
+        assert!(matches!(resources.gpu_pipelines, GpuPipelinesState::Unbuilt));
+
+        resources.ensure_gpu_pipelines(&gpu, &shaders, &emitter_layout);
+        assert!(matches!(resources.gpu_pipelines, GpuPipelinesState::Built(_)));
+
+        let mut broken_resources = VfxRenderResources::new(
+            &gpu,
+            &ShaderLibrary::default(),
+            settings.hdr_format,
+            settings.depth_format,
+            1,
+        )
+        .unwrap();
+        broken_resources.ensure_gpu_pipelines(&gpu, &ShaderLibrary::default(), &emitter_layout);
+        assert!(matches!(broken_resources.gpu_pipelines, GpuPipelinesState::Failed(_)));
+    }
+
+    #[test]
+    fn take_gpu_state_does_not_disable_gpu_particles_while_compilation_is_pending() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let gpu_async = gpu.clone().with_pipeline_waiting(false);
+        let shaders = Arc::new(gpu_shader_library(&gpu));
+
+        let mut world = World::new();
+        world.insert_resource(ShaderVariantCache::new(shaders));
+
+        let pending = {
+            let _rendering = acacia_gpu::PipelineCache::rendering();
+            take_gpu_state(&mut world, &gpu_async, true)
+        };
+        assert!(pending.is_none());
+        assert!(world.get_resource::<GpuParticlesUnavailable>().is_none());
+
+        let ready = take_gpu_state(&mut world, &gpu, true);
+        assert!(ready.is_some());
+        assert!(world.get_resource::<GpuParticlesUnavailable>().is_none());
+
+        let mut broken_world = World::new();
+        broken_world.insert_resource(ShaderVariantCache::new(Arc::new(ShaderLibrary::default())));
+        let failed = take_gpu_state(&mut broken_world, &gpu, true);
+        assert!(failed.is_none());
+        assert!(broken_world.get_resource::<GpuParticlesUnavailable>().is_some());
+    }
+}

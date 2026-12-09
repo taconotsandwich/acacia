@@ -12,7 +12,6 @@
 //! |---|---|
 //! | [`PARTICLE_SPAWN`], [`PARTICLE_SIM`], [`PARTICLE_COMPACT`], [`PARTICLE_EVENTS`], [`PARTICLE_SORT`], [`PARTICLE_COLLISION`] | the GPU executor's compute pipelines |
 //! | [`DRAW_GPU`] | the GPU draw pipelines of the particle pass |
-//! | [`BILLBOARD`] | the CPU instance pipelines of the particle pass |
 
 use acacia_shader::ShaderVariantSet;
 
@@ -207,14 +206,6 @@ pub const PARTICLE_COLLISION: ShaderVariantSet = single(
 /// GPU particle draws (`vs_billboard`, `vs_mesh`, `vs_trail`, `fs_*`).
 pub const DRAW_GPU: ShaderVariantSet = single("vfx_draw_gpu", "vfx/draw_gpu.wgsl", DRAW_GPU_SRC, DRAW_GPU_INCLUDES);
 
-/// CPU-instanced billboard and geometry shader.
-pub const BILLBOARD: ShaderVariantSet = single(
-    "vfx_billboard",
-    "vfx/billboard.wgsl",
-    crate::render::BILLBOARD_SHADER_SRC,
-    &[(DRAW_COMMON_PATH, DRAW_COMMON_SRC)],
-);
-
 const OUTPUT_DEPTH: ShaderVariantSet = ShaderVariantSet {
     name: "vfx_output_depth",
     root_path: "vfx/output_depth.wgsl",
@@ -238,7 +229,6 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     PARTICLE_SORT,
     PARTICLE_COLLISION,
     DRAW_GPU,
-    BILLBOARD,
     OUTPUT_DEPTH,
 ];
 

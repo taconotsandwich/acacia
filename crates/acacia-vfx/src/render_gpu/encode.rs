@@ -17,6 +17,7 @@ fn run_frames(
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
     frames: &[EmitterFrame],
+    staging: &CpuStaging,
     draws: &mut GpuDrawList,
 ) {
     let live: HashSet<GpuEmitterId> = frames.iter().map(|frame| frame.id).collect();
@@ -29,13 +30,26 @@ fn run_frames(
     for id in gone {
         state.release(id);
     }
+    let live_cpu: HashSet<GpuEmitterId> = staging.jobs.iter().map(|job| job.id).collect();
+    let gone_cpu: Vec<GpuEmitterId> = state
+        .cpu
+        .slots
+        .keys()
+        .copied()
+        .filter(|id| !live_cpu.contains(id))
+        .collect();
+    for id in gone_cpu {
+        if let Some(slot) = state.cpu.slots.remove(&id) {
+            slot.release(&mut state.pool);
+        }
+    }
     state.rejected.retain(|id| live.contains(id));
     state.pool.tick_idle();
     #[cfg(not(target_arch = "wasm32"))]
     {
         state.readback.frame += 1;
     }
-    if frames.is_empty() {
+    if frames.is_empty() && !staging.has_draws() {
         return;
     }
     let budget_bytes = world
@@ -68,18 +82,36 @@ fn run_frames(
     }
     world.insert_resource(mesh_cache);
     scripts.retain(|script| state.slots.contains_key(&script.id));
-    if scripts.is_empty() {
+    let mut cpu_sorts = Vec::new();
+    {
+        let mut cpu_state = CpuDeviceState {
+            pool: &mut state.pool,
+            ring: &mut state.ring,
+            cpu: &mut state.cpu,
+            meshes: &mut state.draw_meshes,
+        };
+        prepare_cpu_frames(world, gpu, &mut cpu_state, &staging.jobs, cameras, draws, &mut cpu_sorts);
+    }
+
+    if scripts.is_empty() && staging.jobs.is_empty() {
         return;
     }
-    if let Err(error) = state
-        .ring
-        .upload(gpu)
-        .and_then(|()| bind_slots(gpu, state, scripts.iter().map(|script| script.id)))
-    {
+    let cpu_ids = staging
+        .jobs
+        .iter()
+        .filter(|job| job.main.is_some() || !job.children.is_empty())
+        .map(|job| job.id);
+    if let Err(error) = state.ring.upload(gpu).and_then(|()| {
+        bind_slots(
+            gpu,
+            state,
+            scripts.iter().map(|script| script.id).chain(cpu_ids),
+        )
+    }) {
         tracing::warn!(%error, "failed to bind the GPU particle frame");
         return;
     }
-    match encode_frame(gpu, state, &scripts) {
+    match encode_frame(gpu, state, &scripts, &cpu_sorts) {
         Ok(()) => {
             for script in scripts {
                 if let Some(emitter) = emitter_mut(world, script.id) {
@@ -109,31 +141,49 @@ fn bind_slots(
         no_mesh: &state.no_mesh,
     };
     for id in ids {
-        let Some(slot) = state.slots.get_mut(&id) else {
-            continue;
-        };
-        let mesh = slot
-            .mesh
-            .and_then(|mesh| state.spawn_meshes.get(&mesh))
-            .map_or(&state.no_mesh, |mesh| &mesh.buffer);
-        let key = BindKey {
-            records: slot.records.copy,
-            mesh: slot.mesh,
-            ..BindKey::default()
-        };
-        let role = PoolRole::Main {
-            records: &slot.records.buffer,
-            events: &slot.events,
-            mesh,
-        };
-        slot.main.ensure_bind_groups(gpu, &shared, role, key)?;
-        for child in slot.children.iter_mut().flatten() {
-            let role = PoolRole::Child {
-                events: &slot.events,
-            };
-            child
-                .slot
-                .ensure_bind_groups(gpu, &shared, role, BindKey::default())?;
+        match id.backend {
+            ParticleBackend::Gpu => {
+                let Some(slot) = state.slots.get_mut(&id) else {
+                    continue;
+                };
+                let mesh = slot
+                    .mesh
+                    .and_then(|mesh| state.spawn_meshes.get(&mesh))
+                    .map_or(&state.no_mesh, |mesh| &mesh.buffer);
+                let key = BindKey {
+                    records: slot.records.copy,
+                    mesh: slot.mesh,
+                    ..BindKey::default()
+                };
+                let role = PoolRole::Main {
+                    records: &slot.records.buffer,
+                    events: &slot.events,
+                    mesh,
+                };
+                slot.main.ensure_bind_groups(gpu, &shared, role, key)?;
+                for child in slot.children.iter_mut().flatten() {
+                    let role = PoolRole::Child {
+                        events: &slot.events,
+                    };
+                    child
+                        .slot
+                        .ensure_bind_groups(gpu, &shared, role, BindKey::default())?;
+                }
+            }
+            ParticleBackend::Cpu => {
+                let Some(slot) = state.cpu.slots.get_mut(&id) else {
+                    continue;
+                };
+                if let Some(main) = slot.main.as_mut() {
+                    main.pool
+                        .ensure_bind_groups(gpu, &shared, PoolRole::Cpu, BindKey::default())?;
+                }
+                for child in slot.children.iter_mut().flatten() {
+                    child
+                        .pool
+                        .ensure_bind_groups(gpu, &shared, PoolRole::Cpu, BindKey::default())?;
+                }
+            }
         }
     }
     Ok(())
@@ -159,9 +209,12 @@ fn run_step(
     offset: u32,
     capacity: u32,
 ) {
-    dispatch(pass, &pipelines.sim, &groups.sim, offset, capacity);
-    dispatch(pass, &pipelines.compact_reset, &groups.compact, offset, 1);
-    dispatch(pass, &pipelines.compact, &groups.compact, offset, capacity);
+    let (Some(sim), Some(compact)) = (&groups.sim, &groups.compact) else {
+        return;
+    };
+    dispatch(pass, &pipelines.sim, sim, offset, capacity);
+    dispatch(pass, &pipelines.compact_reset, compact, offset, 1);
+    dispatch(pass, &pipelines.compact, compact, offset, capacity);
 }
 
 /// Encode one slot's steps and its sub-emitters' releases and steps.
@@ -174,20 +227,23 @@ fn encode_slot(
     let Some(groups) = slot.main.groups() else {
         return;
     };
+    let Some(compact) = groups.compact.as_ref() else {
+        return;
+    };
     let capacity = slot.capacity();
     if let Some(grow) = &script.grow {
         // The moved particles' alive and free lists, before anything spawns.
         dispatch(
             pass,
             &pipelines.compact_reset,
-            &groups.compact,
+            compact,
             grow.compact,
             1,
         );
         dispatch(
             pass,
             &pipelines.compact,
-            &groups.compact,
+            compact,
             grow.compact,
             capacity,
         );
@@ -196,7 +252,7 @@ fn encode_slot(
         dispatch(
             pass,
             &pipelines.compact_clear,
-            &groups.compact,
+            compact,
             offset,
             capacity,
         );
@@ -215,12 +271,15 @@ fn encode_slot(
         let Some(groups) = pool.slot.groups() else {
             continue;
         };
+        let Some(child_compact) = groups.compact.as_ref() else {
+            continue;
+        };
         let capacity = pool.slot.capacity();
         if let Some(offset) = child.clear {
             dispatch(
                 pass,
                 &pipelines.compact_clear,
-                &groups.compact,
+                child_compact,
                 offset,
                 capacity,
             );
@@ -267,7 +326,7 @@ fn encode_pool_sort(
     let Some((&keys, passes)) = offsets.split_first() else {
         return;
     };
-    let layout = pool.layout().sort_layout();
+    let layout = KeyedSortLayout::new(pool.sort_count, 1);
     dispatch(pass, &pipelines.sort_keys, &groups.keys, keys, layout.count());
     pipelines.keyed_sort.encode(pass, &groups.passes, layout, passes);
     dispatch(pass, &pipelines.sort_write, &groups.keys, keys, layout.count());
@@ -278,7 +337,11 @@ fn encode_frame(
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
     scripts: &[SlotScript],
+    cpu_sorts: &[CpuSortScript],
 ) -> Result<(), GpuError> {
+    if scripts.is_empty() && cpu_sorts.is_empty() {
+        return Ok(());
+    }
     let slot = |id: GpuEmitterId| state.slots.get(&id);
     let mut encoder = gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
         label: Some("acacia.particles.gpu.frame"),
@@ -293,7 +356,7 @@ fn encode_frame(
             encoder.clear_buffer(&slot.events, 0, Some(bytes));
         }
     }
-    {
+    if !scripts.is_empty() {
         let mut pass = encoder.begin_compute_pass(&acacia_gpu::api::ComputePassDescriptor {
             label: Some("acacia.particles.gpu.simulate"),
             timestamp_writes: None,
@@ -311,7 +374,7 @@ fn encode_frame(
             encoder.clear_buffer(&slot.events, 8, Some(4));
         }
     }
-    if scripts.iter().any(|script| !script.sorts.is_empty()) {
+    if !cpu_sorts.is_empty() || scripts.iter().any(|script| !script.sorts.is_empty()) {
         let mut pass = encoder.begin_compute_pass(&acacia_gpu::api::ComputePassDescriptor {
             label: Some("acacia.particles.gpu.sort"),
             timestamp_writes: None,
@@ -321,9 +384,18 @@ fn encode_frame(
                 encode_sorts(&mut pass, &state.pipelines, slot, script);
             }
         }
+        for sort in cpu_sorts {
+            if let Some(pool) = state.pool_slot(sort.id, sort.sub.map(|i| i as u32)) {
+                encode_pool_sort(&mut pass, &state.pipelines, pool, &sort.offsets);
+            }
+        }
     }
     #[cfg(not(target_arch = "wasm32"))]
-    submit_with_readback(gpu, encoder, state, scripts)?;
+    if !scripts.is_empty() {
+        submit_with_readback(gpu, encoder, state, scripts)?;
+    } else {
+        gpu.submit(encoder.finish())?;
+    }
     #[cfg(target_arch = "wasm32")]
     gpu.submit(encoder.finish())?;
     Ok(())

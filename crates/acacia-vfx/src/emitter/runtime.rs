@@ -151,6 +151,7 @@ pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
 
     /// The live particle buffer, in storage space (the emitter's frame for
     /// a local-space effect).
+    #[cfg(test)]
     fn particles(&self) -> &ParticleBuffer<Self::Vec> {
         &self.core().particles
     }

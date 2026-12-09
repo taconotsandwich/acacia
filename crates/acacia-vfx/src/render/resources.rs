@@ -10,9 +10,7 @@ struct EmitterKey {
     /// than its CPU one: a node may carry both.
     gpu: bool,
     /// Which of the emitter's particle buffers this key names: `None` for the
-    /// emitter's own particles, `Some(i)` for the particles released by its
-    /// `i`-th sub-emitter. A sub-emitter gets its own buffer because it draws
-    /// with the *child* effect's texture and sheet grid, not the parent's.
+    /// emitter's own particles, `Some(i)` for its `i`-th sub-emitter.
     sub: Option<u32>,
 }
 
@@ -39,135 +37,38 @@ impl EmitterKey {
     }
 }
 
-/// What an emitter's cached buffers are drawn as, decided per frame from its
-/// effect's [`RenderMode`] by [`emitter_draw_for_mode`].
-///
-/// The three variants are the three draw shapes the render path can issue, not
-/// a restatement of the authored enum: `StretchedBillboard` shares the
-/// billboard draw (its [`VfxDrawUniform`] turns the stretch on), and a `Mesh`
-/// effect that authored no mesh has nothing to instance so it also draws
-/// billboards.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-enum EmitterDraw {
-    /// The shared unit quad, one camera-facing instance per particle.
-    #[default]
-    Billboard,
-    /// A CPU-built ribbon strip through each particle's recorded positions,
-    /// drawn as a single identity instance over the emitter's whole geometry.
-    Trail,
-    /// The named authored mesh, one instance per particle.
-    Mesh(AssetId),
-}
-
-/// Per-emitter instances streamed through idle vertex buffers.
-struct EmitterInstances {
-    /// GPU vertex buffer holding `ParticleInstance3D`s at slot 1.
-    buffer: Option<acacia_gpu::api::Buffer>,
-    streamed: acacia_gpu::StreamedBuffer,
-    /// Live instance count uploaded this frame (the draw range).
-    count: u32,
-    /// Asset id of the texture this emitter's effect authored, recorded during
-    /// prep so the draw loop can pick the emitter's own `@group(1)` bind group.
-    /// `None` = the effect authored no texture (default 1x1 white).
-    texture: Option<AssetId>,
-    /// What this emitter's buffers are drawn as, recorded during prep.
-    draw: EmitterDraw,
-    /// How the emitter's particles blend, recorded during prep.
-    blend: BlendMode,
-    /// The dynamic offset of this frame's [`VfxDrawUniform`] slot.
-    draw_offset: u32,
-    /// CPU-built geometry for the non-billboard draws. `None` for billboards
-    /// and for a mesh whose asset has not resolved yet.
-    geometry: Option<EmitterGeometry>,
-}
-
-/// Per-emitter vertex + index buffers for a [`EmitterDraw::Trail`] or
-/// [`EmitterDraw::Mesh`] draw.
-///
-/// Kept per emitter rather than in a shared per-mesh cache because a ribbon is
-/// rebuilt from live particle state every frame anyway; `source` is what keeps
-/// a *static* mesh from being re-uploaded once per frame alongside it.
-struct EmitterGeometry {
-    /// Vertex buffer holding [`VfxGeometryVertex`]s at slot 0.
-    vertex_buffer: acacia_gpu::StreamedBuffer,
-    /// `Uint32` index buffer.
-    index_buffer: acacia_gpu::StreamedBuffer,
-    buffers: Option<(acacia_gpu::api::Buffer, acacia_gpu::api::Buffer)>,
-    /// Indices uploaded this frame (the draw range). `0` skips the draw.
-    index_count: u32,
-    /// Mesh asset the uploaded vertices came from, so an unchanged mesh is
-    /// uploaded once instead of every frame. `None` for trail ribbons, which
-    /// are rebuilt from this frame's particle history.
-    source: Option<AssetId>,
-}
-
-impl EmitterGeometry {
-    fn new() -> Self {
-        Self {
-            vertex_buffer: acacia_gpu::StreamedBuffer::new(
-                "acacia.particles.geometry_vb",
-                acacia_rhi::BufferUsages::VERTEX,
-            ),
-            index_buffer: acacia_gpu::StreamedBuffer::new(
-                "acacia.particles.geometry_ib",
-                acacia_rhi::BufferUsages::INDEX,
-            ),
-            buffers: None,
-            index_count: 0,
-            source: None,
-        }
-    }
-}
-
 /// Cached GPU resources shared across all particle draws. Created once at
 /// startup (or the first frame the GPU is available) and reused every frame.
 pub struct VfxRenderResources {
-    /// Compiled billboard shader module (kept alive for the pipeline).
-    #[allow(dead_code)]
-    pub shader: acacia_gpu::api::ShaderModule,
     /// Group-0 (view uniform) bind group layout. Reused by [`VfxViewBuffer`].
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
-    /// Group-1 (texture + sampler) bind group layout. Shared with the GPU
-    /// indirect billboard pipeline, which binds the same per-emitter texture
-    /// bind groups at its own `@group(2)`.
+    /// Group-1 (texture + sampler) bind group layout, shared by every draw
+    /// pipeline (`draw_gpu.wgsl`).
     pub texture_bgl: acacia_gpu::api::BindGroupLayout,
     /// Group-2 (per-emitter draw uniform, dynamic offset) layout.
     draw_bgl: acacia_gpu::api::BindGroupLayout,
-    /// The billboard and geometry pipelines, one per blend mode.
-    pipelines: ParticlePipelines,
     /// This frame's per-emitter draw uniforms.
     draw_ring: DrawUniformRing,
     /// Unit quad vertex buffer (slot 0).
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer (6 u16).
     pub quad_index_buffer: acacia_gpu::api::Buffer,
-    /// The one [`IDENTITY_INSTANCE`] a trail ribbon draw binds at slot 1.
-    pub identity_instance_buffer: acacia_gpu::api::Buffer,
     /// Shared sampler bound at group 1 binding 1.
     pub sampler: acacia_gpu::api::Sampler,
     /// Default 1x1 white texture view used when an emitter has no resolved
-    /// texture. Kept inline (not in a `TextureStore`) so the bind group can be
-    /// built without threading the store through the render feature. Owned here
-    /// to keep the view alive for `default_texture_bind_group`.
+    /// texture. Owned here to keep the view alive for `default_texture_bind_group`.
     #[allow(dead_code)]
     pub default_texture_view: acacia_gpu::api::TextureView,
     /// Bind group for the default white texture + sampler (group 1).
     pub default_texture_bind_group: acacia_gpu::api::BindGroup,
     /// Group-1 bind groups over the authored particle textures uploaded by
-    /// [`prepare_vfx_particle_textures_system`], keyed by the effect's texture
-    /// asset id. Lives here (not in [`VfxParticleTextures`]) because each bind
-    /// group references *this* build's `texture_bgl` + `sampler`, so a format
-    /// rebuild must discard them; the uploaded textures themselves survive.
+    /// [`prepare_vfx_particle_textures_system`], keyed by texture asset id.
     texture_bind_groups: HashMap<AssetId, acacia_gpu::api::BindGroup>,
-    /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
-    emitter_instances: HashMap<EmitterKey, EmitterInstances>,
-    /// The GPU draw pipelines, built the first frame a GPU pool draws.
-    gpu_pipelines: GpuPipelinesState,
-    /// This frame's GPU pool draws, keyed like the CPU entries.
+    /// The draw pipelines (`draw_gpu.wgsl`), built the first frame a pool draws.
+    pub(crate) gpu_pipelines: GpuPipelinesState,
+    /// This frame's staged emitter pool draws.
     gpu_draws: HashMap<EmitterKey, GpuDrawEntry>,
     /// The keys drawn this frame, in draw order (see [`compare_draws`]).
-    /// The draw loops walk this list rather than the map, whose iteration
-    /// order is arbitrary.
     draw_order: Vec<EmitterKey>,
     /// Color format the pipeline was built against.
     color_format: acacia_rhi::TextureFormat,
@@ -183,33 +84,15 @@ impl VfxRenderResources {
     /// Build the cached resources against the given formats / sample count.
     pub fn new(
         gpu: &GpuDevice,
-        shaders: &ShaderLibrary,
+        _shaders: &ShaderLibrary,
         color_format: acacia_rhi::TextureFormat,
         depth_format: acacia_rhi::TextureFormat,
         sample_count: u32,
     ) -> Result<Self, ShaderError> {
-        let shader = compile_billboard_shader(gpu, shaders)?;
         let view_bgl = view_bind_group_layout(gpu)?;
         let texture_bgl = texture_bind_group_layout(gpu)?;
         let draw_bgl = draw_bind_group_layout(gpu)?;
-        let inputs = ParticlePipelineInputs {
-            shader: &shader,
-            view_bgl: &view_bgl,
-            texture_bgl: &texture_bgl,
-            draw_bgl: &draw_bgl,
-            color_format,
-            depth_format,
-            sample_count,
-        };
-        let pipelines = ParticlePipelines::new(gpu, &inputs)?;
         let draw_ring = DrawUniformRing::new(gpu);
-
-        let identity_instance_buffer =
-            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                label: Some("acacia.particles.identity_instance"),
-                contents: bytemuck::bytes_of(&IDENTITY_INSTANCE),
-                usage: acacia_rhi::BufferUsages::VERTEX,
-            })?;
 
         let quad_vertex_buffer =
             gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -235,20 +118,16 @@ impl VfxRenderResources {
             create_default_white_texture(gpu, &texture_bgl, &sampler)?;
 
         Ok(Self {
-            shader,
             view_bgl,
             texture_bgl,
             draw_bgl,
-            pipelines,
             draw_ring,
             quad_vertex_buffer,
             quad_index_buffer,
-            identity_instance_buffer,
             sampler,
             default_texture_view,
             default_texture_bind_group,
             texture_bind_groups: HashMap::new(),
-            emitter_instances: HashMap::new(),
             gpu_pipelines: GpuPipelinesState::default(),
             gpu_draws: HashMap::new(),
             draw_order: Vec::new(),
@@ -332,139 +211,6 @@ impl VfxRenderResources {
         }
     }
 
-    fn ensure_emitter_buffer(&mut self, key: EmitterKey) -> &mut EmitterInstances {
-        self.emitter_instances
-            .entry(key)
-            .or_insert_with(|| EmitterInstances {
-                buffer: None,
-                streamed: acacia_gpu::StreamedBuffer::new(
-                    "acacia.particles.instance_buffer",
-                    acacia_rhi::BufferUsages::VERTEX,
-                ),
-                count: 0,
-                texture: None,
-                draw: EmitterDraw::Billboard,
-                blend: BlendMode::Alpha,
-                draw_offset: 0,
-                geometry: None,
-            })
-    }
-
-    /// The mesh whose vertices are currently uploaded for `key`, if any. The
-    /// upload phase compares this against the mesh the effect authors so a
-    /// static mesh is written to the GPU once, not once per frame.
-    fn geometry_source(&self, key: EmitterKey) -> Option<AssetId> {
-        self.emitter_instances
-            .get(&key)
-            .and_then(|entry| entry.geometry.as_ref())
-            .and_then(|geometry| geometry.source)
-    }
-
-    /// Drop `key`'s CPU-built geometry (it went back to drawing billboards).
-    fn clear_geometry(&mut self, key: EmitterKey) {
-        if let Some(entry) = self.emitter_instances.get_mut(&key) {
-            entry.geometry = None;
-        }
-    }
-
-    /// Write `vertices` / `indices` into `key`'s geometry buffers, growing (or
-    /// first allocating) them when they no longer fit, and record `source` as
-    /// the mesh they came from.
-    ///
-    /// Empty geometry clears the entry so the draw loop skips it. Any failure
-    /// leaves the draw count at zero rather than replaying a half-written
-    /// buffer, and the next frame retries.
-    fn upload_geometry(
-        &mut self,
-        gpu: &GpuDevice,
-        key: EmitterKey,
-        vertices: &[VfxGeometryVertex],
-        indices: &[u32],
-        source: Option<AssetId>,
-    ) {
-        let Some(entry) = self.emitter_instances.get_mut(&key) else {
-            return;
-        };
-        if vertices.is_empty() || indices.is_empty() {
-            entry.geometry = None;
-            return;
-        }
-        let geometry = entry.geometry.get_or_insert_with(EmitterGeometry::new);
-        geometry.index_count = 0;
-        geometry.buffers = None;
-        let vertex = match geometry
-            .vertex_buffer
-            .upload(gpu, bytemuck::cast_slice(vertices))
-        {
-            Ok(buffer) => buffer,
-            Err(error) => {
-                tracing::warn!(%error, "failed to upload VFX geometry vertices");
-                return;
-            }
-        };
-        let index = match geometry
-            .index_buffer
-            .upload(gpu, bytemuck::cast_slice(indices))
-        {
-            Ok(buffer) => buffer,
-            Err(error) => {
-                tracing::warn!(%error, "failed to upload VFX geometry indices");
-                return;
-            }
-        };
-        geometry.buffers = Some((vertex, index));
-        geometry.index_count = indices.len() as u32;
-        geometry.source = source;
-    }
-
-    /// Reconcile cached per-emitter draw counts at the end of a prep frame so
-    /// the draw loop never replays a stale instance buffer (ghost particles).
-    ///
-    /// * `live` — emitters that uploaded instances this frame (playing/paused,
-    ///   with particles). Their `count` was just written and is kept as-is.
-    /// * `existing` — emitters whose particle system still exists in the
-    ///   world this frame (any state).
-    ///
-    /// A cached entry **not** in `live` has its draw count zeroed: the emitter
-    /// stopped or drained to zero particles, so nothing should be drawn for it,
-    /// but its buffer is retained for cheap reuse if it plays again. A cached
-    /// entry **not** in `existing` is dropped entirely: its entity despawned or
-    /// lost its emitter component, so the buffer would otherwise leak forever.
-    fn reconcile_draw_counts(
-        &mut self,
-        live: &HashSet<EmitterKey>,
-        existing: &HashSet<EmitterKey>,
-    ) {
-        self.draw_order.retain(|key| live.contains(key));
-        // Drop buffers for emitters that no longer exist (despawned / removed).
-        self.emitter_instances
-            .retain(|key, _| keep_cache_entry(*key, existing));
-        // Zero the draw count for surviving emitters that produced no instances
-        // this frame (stopped or drained) so the draw loop skips them.
-        for (key, entry) in self.emitter_instances.iter_mut() {
-            entry.count = reconciled_draw_count(*key, entry.count, live);
-        }
-    }
-}
-
-/// Whether a cached emitter entry should be retained: keep it iff its emitter
-/// still exists in the world. Despawned / component-removed emitters are
-/// dropped so their GPU buffers do not leak. Factored out (pure, no GPU) so the
-/// reconcile decision is unit-testable without a device.
-fn keep_cache_entry(key: EmitterKey, existing: &HashSet<EmitterKey>) -> bool {
-    existing.contains(&key)
-}
-
-/// The draw count a surviving cached entry should carry after reconcile: its
-/// freshly-uploaded `current` count if the emitter produced instances this
-/// frame (`live`), otherwise `0` so the draw loop skips its stale buffer.
-/// Factored out (pure, no GPU) so the reconcile decision is unit-testable.
-fn reconciled_draw_count(key: EmitterKey, current: u32, live: &HashSet<EmitterKey>) -> u32 {
-    if live.contains(&key) {
-        current
-    } else {
-        0
-    }
 }
 
 /// The cached texture binding a draw selects for an emitter: the entry built for

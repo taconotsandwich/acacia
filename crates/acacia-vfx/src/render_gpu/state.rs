@@ -85,11 +85,86 @@ pub(crate) struct GpuDrawBinding<'a> {
     pub indirect: &'a acacia_gpu::api::Buffer,
 }
 
+/// CPU-simulated emitters' device state and scratch buffers.
+#[derive(Default)]
+pub(super) struct CpuRenderState {
+    pub slots: HashMap<GpuEmitterId, CpuEmitterSlot>,
+    pub alive_scratch: Vec<u32>,
+    pub warned_meshless: HashSet<AssetId>,
+}
+
+/// Uploaded geometry of `Mesh` particle draws, cached per mesh asset.
+#[derive(Default)]
+pub(super) struct DrawMeshCache {
+    meshes: HashMap<AssetId, DrawMesh>,
+}
+
+impl DrawMeshCache {
+    fn draw_mesh(&mut self, gpu: &GpuDevice, world: &World, mesh: AssetId) -> Option<&DrawMesh> {
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.meshes.entry(mesh) {
+            let mut vertices: Vec<VfxGeometryVertex> = Vec::new();
+            let mut indices: Vec<u32> = Vec::new();
+            if !resolve_mesh_geometry(world, mesh, &mut vertices, &mut indices) {
+                return None;
+            }
+            let upload = |label, contents: &[u8], usage| {
+                gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                    label: Some(label),
+                    contents,
+                    usage,
+                })
+            };
+            let built = upload(
+                "acacia.particles.gpu.mesh_vertices",
+                bytemuck::cast_slice(&vertices),
+                acacia_rhi::BufferUsages::VERTEX,
+            )
+            .and_then(|vertex_buffer| {
+                upload(
+                    "acacia.particles.gpu.mesh_indices",
+                    bytemuck::cast_slice(&indices),
+                    acacia_rhi::BufferUsages::INDEX,
+                )
+                .map(|index_buffer| (vertex_buffer, index_buffer))
+            });
+            match built {
+                Ok((vertex_buffer, index_buffer)) => {
+                    entry.insert(DrawMesh {
+                        vertices: vertex_buffer,
+                        indices: index_buffer,
+                        index_count: indices.len() as u32,
+                    });
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "failed to upload a particle mesh");
+                    return None;
+                }
+            }
+        }
+        self.meshes.get(&mesh)
+    }
+
+    pub(super) fn index_count(&mut self, gpu: &GpuDevice, world: &World, effect: &CompiledEffect) -> u32 {
+        match GpuDrawShape::of(effect, world.get_resource::<VfxMeshSource>().is_some()) {
+            GpuDrawShape::Billboard => 6,
+            GpuDrawShape::Trail => TRAIL_INDEX_COUNT,
+            GpuDrawShape::Mesh(mesh) => self
+                .draw_mesh(gpu, world, mesh)
+                .map_or(0, |mesh| mesh.index_count),
+        }
+    }
+
+    fn get(&self, mesh: AssetId) -> Option<&DrawMesh> {
+        self.meshes.get(&mesh)
+    }
+}
+
 /// Every GPU emitter's device state, the kernels that run it, and the shared
 /// buffers they bind. Created once a device and the baked kernels exist.
 pub(crate) struct GpuParticleState {
     pipelines: VfxGpuPipelines,
     slots: HashMap<GpuEmitterId, GpuEmitterSlot>,
+    cpu: CpuRenderState,
     pool: BufferPool,
     ring: UniformRing,
     /// Bound as the events of a pool that records none.
@@ -97,7 +172,7 @@ pub(crate) struct GpuParticleState {
     /// Bound as the mesh of a pool that samples none.
     no_mesh: acacia_gpu::api::Buffer,
     spawn_meshes: HashMap<AssetId, SpawnMesh>,
-    draw_meshes: HashMap<AssetId, DrawMesh>,
+    draw_meshes: DrawMeshCache,
     trail_indices: acacia_gpu::api::Buffer,
     #[cfg(not(target_arch = "wasm32"))]
     readback: AliveReadback,
@@ -109,7 +184,7 @@ impl Resource for GpuParticleState {}
 
 /// Marks a device the GPU particle kernels failed to build on, so the
 /// failure is reported once rather than every frame.
-struct GpuParticlesUnavailable;
+pub(crate) struct GpuParticlesUnavailable;
 
 impl Resource for GpuParticlesUnavailable {}
 
@@ -137,12 +212,13 @@ impl GpuParticleState {
         Ok(Self {
             pipelines,
             slots: HashMap::new(),
+            cpu: CpuRenderState::default(),
             pool: BufferPool::default(),
             ring: UniformRing::new(gpu)?,
             no_events,
             no_mesh,
             spawn_meshes: HashMap::new(),
-            draw_meshes: HashMap::new(),
+            draw_meshes: DrawMeshCache::default(),
             trail_indices,
             #[cfg(not(target_arch = "wasm32"))]
             readback: AliveReadback::default(),
@@ -198,68 +274,37 @@ impl GpuParticleState {
         self.spawn_meshes.get(&mesh)
     }
 
-    /// The `Mesh` draw geometry of `mesh`, uploaded on first use once it
-    /// loaded.
-    fn draw_mesh(&mut self, gpu: &GpuDevice, world: &World, mesh: AssetId) -> Option<&DrawMesh> {
-        if let std::collections::hash_map::Entry::Vacant(entry) = self.draw_meshes.entry(mesh) {
-            let mut vertices: Vec<VfxGeometryVertex> = Vec::new();
-            let mut indices: Vec<u32> = Vec::new();
-            if !resolve_mesh_geometry(world, mesh, &mut vertices, &mut indices) {
-                return None;
-            }
-            let upload = |label, contents: &[u8], usage| {
-                gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                    label: Some(label),
-                    contents,
-                    usage,
-                })
-            };
-            let built = upload(
-                "acacia.particles.gpu.mesh_vertices",
-                bytemuck::cast_slice(&vertices),
-                acacia_rhi::BufferUsages::VERTEX,
-            )
-            .and_then(|vertex_buffer| {
-                upload(
-                    "acacia.particles.gpu.mesh_indices",
-                    bytemuck::cast_slice(&indices),
-                    acacia_rhi::BufferUsages::INDEX,
-                )
-                .map(|index_buffer| (vertex_buffer, index_buffer))
-            });
-            match built {
-                Ok((vertex_buffer, index_buffer)) => {
-                    entry.insert(DrawMesh {
-                        vertices: vertex_buffer,
-                        indices: index_buffer,
-                        index_count: indices.len() as u32,
-                    });
-                }
-                Err(error) => {
-                    tracing::warn!(%error, "failed to upload a particle mesh");
-                    return None;
-                }
-            }
-        }
-        self.draw_meshes.get(&mesh)
-    }
-
     /// Indices one particle of `effect` draws (`indirect_args[0]`); `0`
     /// while a `Mesh` draw's mesh loads.
     fn index_count(&mut self, gpu: &GpuDevice, world: &World, effect: &CompiledEffect) -> u32 {
-        match GpuDrawShape::of(effect, world.get_resource::<VfxMeshSource>().is_some()) {
-            GpuDrawShape::Billboard => 6,
-            GpuDrawShape::Trail => TRAIL_INDEX_COUNT,
-            GpuDrawShape::Mesh(mesh) => self
-                .draw_mesh(gpu, world, mesh)
-                .map_or(0, |mesh| mesh.index_count),
-        }
+        self.draw_meshes.index_count(gpu, world, effect)
     }
 
     /// The `@group(3)` layout every pool's draw bind group is created from,
     /// which the draw pipelines are built against.
     pub(crate) fn draw_layout(&self) -> &acacia_gpu::api::BindGroupLayout {
         &self.pipelines.layouts.draw
+    }
+
+    /// Lookup one pool (GPU or CPU) for drawing or camera sorting.
+    fn pool_slot(&self, id: GpuEmitterId, sub: Option<u32>) -> Option<&PoolSlot> {
+        let index = sub.map(|sub| sub as usize);
+        match id.backend {
+            ParticleBackend::Gpu => {
+                let slot = self.slots.get(&id)?;
+                match index {
+                    None => Some(&slot.main),
+                    Some(i) => slot.children.get(i)?.as_ref().map(|child| &child.slot),
+                }
+            }
+            ParticleBackend::Cpu => {
+                let slot = self.cpu.slots.get(&id)?;
+                match index {
+                    None => slot.main.as_ref().map(|upload| &upload.pool),
+                    Some(i) => slot.children.get(i)?.as_ref().map(|upload| &upload.pool),
+                }
+            }
+        }
     }
 
     /// What the render pass binds to draw `id`'s pool (`sub`: one of its
@@ -269,11 +314,7 @@ impl GpuParticleState {
         id: GpuEmitterId,
         sub: Option<u32>,
     ) -> Option<GpuDrawBinding<'_>> {
-        let slot = self.slots.get(&id)?;
-        let pool = match sub {
-            None => &slot.main,
-            Some(index) => &slot.children.get(index as usize)?.as_ref()?.slot,
-        };
+        let pool = self.pool_slot(id, sub)?;
         Some(GpuDrawBinding {
             bind_group: &pool.groups()?.draw,
             indirect: &pool.pool.indirect,
@@ -282,7 +323,7 @@ impl GpuParticleState {
 
     /// The uploaded geometry of a `Mesh` draw.
     pub(crate) fn mesh_geometry(&self, mesh: AssetId) -> Option<&DrawMesh> {
-        self.draw_meshes.get(&mesh)
+        self.draw_meshes.get(mesh)
     }
 
     /// The trail ribbon's `u16` index buffer.

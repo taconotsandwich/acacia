@@ -8,18 +8,6 @@ impl VfxRenderResources {
         !self.draw_order.is_empty()
     }
 
-    /// Whether GPU pools were staged to draw this frame.
-    fn has_staged_gpu_draws(&self) -> bool {
-        {
-            self.gpu_draw_count() > 0
-        }
-    }
-
-    /// The pipeline drawing `shape` with `blend`.
-    fn pipeline(&self, shape: PipelineShape, blend: BlendMode) -> &acacia_gpu::api::RenderPipeline {
-        self.pipelines.get(shape, blend)
-    }
-
     /// The `@group(2)` bind group every draw selects its slot of.
     fn draw_bind_group(&self) -> Option<&acacia_gpu::api::BindGroup> {
         self.draw_ring.bind_group.as_ref()
@@ -27,9 +15,6 @@ impl VfxRenderResources {
 
     /// Record this frame's draw order and upload each drawn emitter's draw
     /// uniform into the slot matching its place in that order.
-    ///
-    /// A failed upload draws nothing this frame rather than drawing every
-    /// emitter with another one's settings.
     fn set_draw_order(&mut self, gpu: &GpuDevice, ordered: &[(EmitterKey, VfxDrawUniform)]) {
         self.draw_order.clear();
         let uniforms: Vec<VfxDrawUniform> = ordered.iter().map(|(_, uniform)| *uniform).collect();
@@ -42,12 +27,7 @@ impl VfxRenderResources {
             if let Some(entry) = self.gpu_draws.get_mut(key) {
                 entry.draw_offset = offset;
                 self.draw_order.push(*key);
-                continue;
             }
-            if let Some(entry) = self.emitter_instances.get_mut(key) {
-                entry.draw_offset = offset;
-            }
-            self.draw_order.push(*key);
         }
     }
 }

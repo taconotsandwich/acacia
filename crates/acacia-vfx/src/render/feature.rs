@@ -151,13 +151,11 @@ impl RenderFeature for VfxBillboardFeature {
                 }
                 let gpu_state = world.get_resource::<GpuParticleState>();
 
+                let Some(state) = gpu_state.as_deref() else {
+                    return;
+                };
                 let _ = res; // RenderResources unused: all GPU state is cached.
                 let pass = ctx.pass();
-                // One loop in draw order, so sorting order and back-to-front
-                // emitter sorting hold across billboards, ribbons and meshes,
-                // CPU and GPU emitters alike. The pipeline only changes when
-                // the shape or blend does.
-                let mut bound: Option<(PipelineShape, BlendMode)> = None;
                 for &key in &resources.draw_order {
                     if clips_output {
                         let rect = output_rects.get(&key.view.0).copied().flatten();
@@ -171,81 +169,7 @@ impl RenderFeature for VfxBillboardFeature {
                         continue;
                     };
                     if let Some(entry) = resources.gpu_draws.get(&key) {
-                        if let Some(state) = gpu_state.as_deref() {
-                            draw_gpu_pool(pass, &resources, view_bind_group, state, key, entry);
-                            bound = None;
-                        }
-                        continue;
-                    }
-                    let Some(entry) = resources.emitter_instances.get(&key) else {
-                        continue;
-                    };
-                    if entry.count == 0 {
-                        continue;
-                    }
-                    let Some(buffer) = entry.buffer.as_ref() else {
-                        continue;
-                    };
-                    let Some(draw_bind_group) = resources.draw_bind_group() else {
-                        continue;
-                    };
-                    let shape = match entry.draw {
-                        EmitterDraw::Billboard => PipelineShape::Billboard,
-                        EmitterDraw::Trail | EmitterDraw::Mesh(_) => PipelineShape::Geometry,
-                    };
-                    let geometry = match shape {
-                        PipelineShape::Billboard => None,
-                        PipelineShape::Geometry => match entry.geometry.as_ref() {
-                            Some(geometry) if geometry.index_count > 0 => Some(geometry),
-                            _ => continue,
-                        },
-                    };
-                    if bound != Some((shape, entry.blend)) {
-                        pass.set_pipeline(resources.pipeline(shape, entry.blend));
-                        bound = Some((shape, entry.blend));
-                    }
-                    pass.set_bind_group(0, view_bind_group, &[]);
-                    // Per emitter, not once per pass: each effect's authored
-                    // texture has its own group-1 bind group. Emitters with no
-                    // authored texture (or one still loading) get the default
-                    // 1x1 white, which the shader multiplies by the instance
-                    // color for a plain colored particle.
-                    pass.set_bind_group(1, resources.texture_bind_group(entry.texture), &[]);
-                    pass.set_bind_group(2, draw_bind_group, &[entry.draw_offset]);
-                    match geometry {
-                        None => {
-                            pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
-                            pass.set_index_buffer(
-                                resources.quad_index_buffer.slice(..),
-                                acacia_rhi::IndexFormat::Uint16,
-                            );
-                            pass.set_vertex_buffer(1, buffer.slice(..));
-                            pass.draw_indexed(0..6, 0, 0..entry.count);
-                        }
-                        // A ribbon's vertices are already world-space, so it
-                        // draws one identity instance over the emitter's whole
-                        // strip set; a mesh draws one instance per particle.
-                        Some(geometry) => {
-                            let Some((vertices, indices)) = geometry.buffers.as_ref() else {
-                                continue;
-                            };
-                            let instances = if entry.draw == EmitterDraw::Trail {
-                                pass.set_vertex_buffer(
-                                    1,
-                                    resources.identity_instance_buffer.slice(..),
-                                );
-                                0..1
-                            } else {
-                                pass.set_vertex_buffer(1, buffer.slice(..));
-                                0..entry.count
-                            };
-                            pass.set_vertex_buffer(0, vertices.slice(..));
-                            pass.set_index_buffer(
-                                indices.slice(..),
-                                acacia_rhi::IndexFormat::Uint32,
-                            );
-                            pass.draw_indexed(0..geometry.index_count, 0, instances);
-                        }
+                        draw_gpu_pool(pass, &resources, view_bind_group, state, key, entry);
                     }
                 }
             });

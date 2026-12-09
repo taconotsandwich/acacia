@@ -20,7 +20,7 @@ pub(crate) struct UniformRing {
 }
 
 impl UniformRing {
-    fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
+    pub(crate) fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
         let stride = draw_slot_stride(256, gpu.min_uniform_buffer_offset_alignment());
         Ok(Self {
             upload: FrameUpload::new(
@@ -188,8 +188,8 @@ struct BindKey {
 struct PoolBindGroups {
     /// Spawn (an emitter's own pool only).
     spawn: Option<acacia_gpu::api::BindGroup>,
-    sim: acacia_gpu::api::BindGroup,
-    compact: acacia_gpu::api::BindGroup,
+    sim: Option<acacia_gpu::api::BindGroup>,
+    compact: Option<acacia_gpu::api::BindGroup>,
     /// Release from the parent's events (sub-emitter pools only).
     release: Option<acacia_gpu::api::BindGroup>,
     /// Draw-order sort (sorted pools only).
@@ -207,11 +207,14 @@ struct SortBindGroups {
 
 /// One particle pool with its program and bind groups.
 pub(crate) struct PoolSlot {
-    pool: ParticlePool,
+    pub(crate) pool: ParticlePool,
     program: ProgramBinding,
     /// The draw's [`GpuDrawEmitter`].
     draw: acacia_gpu::api::Buffer,
     draw_uploaded: Option<GpuDrawEmitter>,
+    /// Entries sorted on the next sort pass (capacity for GPU pools, live count
+    /// for CPU pools).
+    sort_count: u32,
     /// The pool's contents are stale (fresh, recycled or cleared) and must
     /// be emptied before its next step.
     needs_clear: bool,
@@ -221,10 +224,77 @@ pub(crate) struct PoolSlot {
     effect: Arc<CompiledEffect>,
 }
 
+/// Build the simulate and compact bind groups shared by main and child GPU pools.
+fn build_sim_compact_groups(
+    gpu: &GpuDevice,
+    shared: &SlotBindings<'_>,
+    pool: &ParticlePool,
+    program: &ProgramBinding,
+    dead: &acacia_gpu::api::Buffer,
+    events: &acacia_gpu::api::Buffer,
+) -> Result<(acacia_gpu::api::BindGroup, acacia_gpu::api::BindGroup), GpuError> {
+    let step = acacia_gpu::api::BindGroupEntry {
+        binding: 1,
+        resource: shared.ring.binding(STEP_BINDING_SIZE),
+    };
+    let sim = bind_group(
+        gpu,
+        "acacia.particles.gpu.sim_bg",
+        &shared.layouts.sim,
+        &[
+            buffer_entry(0, &program.buffer),
+            step,
+            view_entry(2, &program.luts_view),
+            buffer_entry(3, &pool.particles),
+            buffer_entry(4, &pool.trails),
+            buffer_entry(5, events),
+        ],
+    )?;
+    let compact = bind_group(
+        gpu,
+        "acacia.particles.gpu.compact_bg",
+        &shared.layouts.compact,
+        &[
+            acacia_gpu::api::BindGroupEntry {
+                binding: 0,
+                resource: shared.ring.binding(STEP_BINDING_SIZE),
+            },
+            buffer_entry(1, &pool.particles),
+            buffer_entry(2, &pool.alive),
+            buffer_entry(3, dead),
+            buffer_entry(4, &pool.indirect),
+        ],
+    )?;
+    Ok((sim, compact))
+}
+
 impl PoolSlot {
     fn new(
         gpu: &GpuDevice,
         pool: &mut BufferPool,
+        layout: PoolLayout,
+        effect: Arc<CompiledEffect>,
+    ) -> Result<Self, GpuError> {
+        Self::new_with(gpu, ParticlePool::acquire(gpu, pool, layout)?, layout, effect)
+    }
+
+    pub(crate) fn new_cpu(
+        gpu: &GpuDevice,
+        pool: &mut BufferPool,
+        layout: PoolLayout,
+        effect: Arc<CompiledEffect>,
+    ) -> Result<Self, GpuError> {
+        Self::new_with(
+            gpu,
+            ParticlePool::acquire_draw(gpu, pool, layout)?,
+            layout,
+            effect,
+        )
+    }
+
+    fn new_with(
+        gpu: &GpuDevice,
+        pool: ParticlePool,
         layout: PoolLayout,
         effect: Arc<CompiledEffect>,
     ) -> Result<Self, GpuError> {
@@ -235,10 +305,11 @@ impl PoolSlot {
         );
         let draw = gpu.create_buffer(&draw_desc)?;
         Ok(Self {
-            pool: ParticlePool::acquire(gpu, pool, layout)?,
+            pool,
             program: ProgramBinding::new(gpu)?,
             draw,
             draw_uploaded: None,
+            sort_count: layout.capacity,
             needs_clear: true,
             groups: Vec::new(),
             group_copy: 0,
@@ -322,6 +393,9 @@ enum PoolRole<'a> {
     },
     /// A sub-emitter's pool: releases at the parent's `events`.
     Child { events: &'a acacia_gpu::api::Buffer },
+    /// A CPU-simulated emitter or sub-emitter pool: drawn and optionally
+    /// sorted on the device, with no simulation or compaction kernels.
+    Cpu,
 }
 
 impl PoolSlot {
@@ -333,8 +407,9 @@ impl PoolSlot {
         role: PoolRole<'_>,
         key: BindKey,
     ) -> Result<(), GpuError> {
+        let needs_ring = !matches!(role, PoolRole::Cpu) || self.pool.keys.is_some();
         let key = BindKey {
-            ring: shared.ring.upload.copy,
+            ring: if needs_ring { shared.ring.upload.copy } else { (0, 0) },
             luts: self.program.lut_generation,
             ..key
         };
@@ -363,12 +438,13 @@ impl PoolSlot {
             binding: 1,
             resource: shared.ring.binding(STEP_BINDING_SIZE),
         };
-        let (spawn, release, events) = match role {
+        let (spawn, release, sim, compact) = match role {
             PoolRole::Main {
                 records,
                 events,
                 mesh,
             } => {
+                let dead = pool.dead.as_ref().expect("GPU main pool owns a dead list");
                 let spawn = bind_group(
                     gpu,
                     "acacia.particles.gpu.spawn_bg",
@@ -378,14 +454,16 @@ impl PoolSlot {
                         step(),
                         view_entry(2, &program.luts_view),
                         buffer_entry(3, &pool.particles),
-                        buffer_entry(4, &pool.dead),
+                        buffer_entry(4, dead),
                         buffer_entry(5, records),
                         buffer_entry(6, mesh),
                     ],
                 )?;
-                (Some(spawn), None, events)
+                let (sim, compact) = build_sim_compact_groups(gpu, shared, pool, program, dead, events)?;
+                (Some(spawn), None, Some(sim), Some(compact))
             }
             PoolRole::Child { events } => {
+                let dead = pool.dead.as_ref().expect("GPU child pool owns a dead list");
                 let release = bind_group(
                     gpu,
                     "acacia.particles.gpu.release_bg",
@@ -395,42 +473,17 @@ impl PoolSlot {
                         step(),
                         view_entry(2, &program.luts_view),
                         buffer_entry(3, &pool.particles),
-                        buffer_entry(4, &pool.dead),
+                        buffer_entry(4, dead),
                         buffer_entry(5, events),
                         buffer_entry(6, shared.no_mesh),
                     ],
                 )?;
-                (None, Some(release), shared.no_events)
+                let (sim, compact) =
+                    build_sim_compact_groups(gpu, shared, pool, program, dead, shared.no_events)?;
+                (None, Some(release), Some(sim), Some(compact))
             }
+            PoolRole::Cpu => (None, None, None, None),
         };
-        let sim = bind_group(
-            gpu,
-            "acacia.particles.gpu.sim_bg",
-            &layouts.sim,
-            &[
-                buffer_entry(0, &program.buffer),
-                step(),
-                view_entry(2, &program.luts_view),
-                buffer_entry(3, &pool.particles),
-                buffer_entry(4, &pool.trails),
-                buffer_entry(5, events),
-            ],
-        )?;
-        let compact = bind_group(
-            gpu,
-            "acacia.particles.gpu.compact_bg",
-            &layouts.compact,
-            &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: shared.ring.binding(STEP_BINDING_SIZE),
-                },
-                buffer_entry(1, &pool.particles),
-                buffer_entry(2, &pool.alive),
-                buffer_entry(3, &pool.dead),
-                buffer_entry(4, &pool.indirect),
-            ],
-        )?;
         let sort = match pool.keys.as_ref() {
             Some(keys) => Some(SortBindGroups {
                 keys: bind_group(

@@ -5,6 +5,8 @@ use crate::gpu::{GpuChildStep, GpuStepPlan};
 use acacia_core::AssetRef;
 
 mod collision;
+#[path = "cpu.rs"]
+pub(crate) mod cpu_tests;
 mod lifecycle;
 
 fn compiled(effect: &ParticleEffect) -> Arc<CompiledEffect> {
@@ -33,6 +35,7 @@ fn the_test_runner_replays_the_executor_and_drops_stale_draws() {
                 entity: Entity::new(3, 0),
                 dimension: ParticleDimension::D3,
                 instance: crate::gpu::GpuInstance::default(),
+                backend: ParticleBackend::Gpu,
             },
             sub: None,
             effect: compiled(&ParticleEffect::default()),
@@ -125,11 +128,13 @@ fn readback_counts_split_into_emitter_samples() {
         entity: Entity::new(1, 0),
         dimension: ParticleDimension::D3,
         instance: crate::gpu::GpuInstance::default(),
+        backend: ParticleBackend::Gpu,
     };
     let second = GpuEmitterId {
         entity: Entity::new(1, 0),
         dimension: ParticleDimension::D2,
         instance: crate::gpu::GpuInstance::default(),
+        backend: ParticleBackend::Gpu,
     };
     let entries = [
         ReadbackEntry {
@@ -172,6 +177,89 @@ fn readback_counts_split_into_emitter_samples() {
     // A short buffer yields only the samples it covers.
     assert_eq!(samples(&entries, &[10, 3]).len(), 0);
     assert_eq!(samples(&entries, &[10, 3, 4]).len(), 1);
+}
+
+#[test]
+fn pack_particles_carries_optional_lanes_and_defaults() {
+    use crate::buffer::{ParticleBuffer, ParticleInit};
+    let mut buf = ParticleBuffer::<Vec3>::with_capacity(4);
+    let mut first = ParticleInit::new(Vec3::new(1.0, 2.0, 3.0), Vec3::X, 2.0);
+    first.seed = 42;
+    first.color = glam::Vec4::new(0.2, 0.4, 0.6, 0.8);
+    first.size = 3.0;
+    first.rotation = 0.5;
+    first.angular_velocity = 1.25;
+    buf.push_particle(first);
+    buf.enable_custom_data();
+    buf.custom_data_mut().unwrap()[0] = [5.0, 0.0, 0.0, 0.0];
+
+    let mut packed = Vec::new();
+    cpu::pack_particles(&buf, &mut packed);
+    assert_eq!(packed.len(), 1);
+    let p = packed[0];
+    assert_eq!(p.position, [1.0, 2.0, 3.0]);
+    assert_eq!(p.velocity, [1.0, 0.0, 0.0]);
+    assert_eq!(p.lifetime, 2.0);
+    assert_eq!(p.color, [0.2, 0.4, 0.6, 0.8]);
+    assert_eq!(p.size, 3.0);
+    assert_eq!(p.rotation, 0.5);
+    assert_eq!(p.angular_velocity, 0.0);
+    assert_eq!(p.frame, 5.0);
+    assert_eq!(p.seed, 42);
+    assert_eq!(p.flags, cpu::PARTICLE_ALIVE);
+}
+
+#[test]
+fn pack_trails_returns_false_without_trail_lane() {
+    use crate::buffer::ParticleBuffer;
+    let buf = ParticleBuffer::<Vec3>::with_capacity(2);
+    let mut out = vec![[1.0; 4]];
+    assert!(!cpu::pack_trails(&buf, &mut out));
+    assert!(out.is_empty());
+}
+
+#[test]
+fn collect_cpu_dimension_skips_stopped_and_inactive_draw_data() {
+    use crate::test_support::components::TestCpuSystem;
+    let mut world = World::new();
+    world.register_component::<TestCpuSystem>("TestCpuSystem");
+    crate::test_support::components::register_gpu_executor(&mut world);
+    let effect = compiled(&crate::test_support::rate_effect(0.0, 10.0));
+    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let mut playing = TestCpuSystem::default();
+    playing.emit(1);
+    playing.simulate_compiled(&effect, 0.1, inputs);
+    let hidden = playing.clone();
+    let mut stopped = playing.clone();
+    stopped.stop_with(crate::StopBehavior::StopEmittingAndClear);
+
+    let drawn_entity = world.spawn();
+    world.add_component(drawn_entity, playing);
+    let hidden_entity = world.spawn();
+    world.add_component(hidden_entity, hidden);
+    world.set_active(hidden_entity, false);
+    let stopped_entity = world.spawn();
+    world.add_component(stopped_entity, stopped);
+
+    let mut cache = CompiledEffectCache::default();
+    let executor = world.get_resource::<GpuExecutorRegistry>().unwrap().entries[0];
+    let mut staging = CpuStaging::default();
+    (executor.collect_cpu)(&world, &mut cache, &executor, &mut staging);
+
+    assert_eq!(staging.jobs.len(), 2);
+    assert!(staging.has_draws());
+    let drawn_job = staging.jobs.iter().find(|j| j.id.entity == drawn_entity).unwrap();
+    let hidden_job = staging.jobs.iter().find(|j| j.id.entity == hidden_entity).unwrap();
+    assert!(drawn_job.main.is_some());
+    assert!(hidden_job.main.is_none());
+}
+
+#[test]
+fn ensure_alive_scratch_extends_monotonic_indices() {
+    let mut scratch = Vec::new();
+    assert_eq!(cpu::ensure_alive_scratch(&mut scratch, 3), &[0, 1, 2]);
+    assert_eq!(cpu::ensure_alive_scratch(&mut scratch, 5), &[0, 1, 2, 3, 4]);
+    assert_eq!(cpu::ensure_alive_scratch(&mut scratch, 2), &[0, 1]);
 }
 
 #[test]

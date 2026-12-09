@@ -593,6 +593,15 @@ fn particle_effect(particles: u32, trail: bool) -> ParticleEffect {
 /// once every emitter is full, its buffers exist, and its draw pipelines are
 /// compiled.
 pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool) -> App {
+    particle_scene_with_warmup(gpu, scale, trail, true)
+}
+
+#[allow(dead_code, reason = "only async pipeline compilation tests leave pipelines unwarmed")]
+pub(crate) fn particle_scene_unwarmed(gpu: &GpuDevice, scale: ParticleScale, trail: bool) -> App {
+    particle_scene_with_warmup(gpu, scale, trail, false)
+}
+
+fn particle_scene_with_warmup(gpu: &GpuDevice, scale: ParticleScale, trail: bool, warm_pipelines: bool) -> App {
     let (mut app, _) = base_app(
         gpu,
         FrameTargetDescriptor::game_view(WIDTH, HEIGHT).with_debug_readback(),
@@ -649,12 +658,17 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
     );
     // The first draws create the buffers the later frames reuse; benchmarks
     // warm the draw pipelines so `vfx_billboard` never times an unbuilt pass.
-    gpu.pipeline_cache().warmup(|| {
+    let mut run_setup = || {
         for _ in 0..2 {
             app.run_frame(FrameExecution::RenderOnly);
             gpu.poll_wait().expect("the particle draw completes");
         }
-    });
+    };
+    if warm_pipelines {
+        gpu.pipeline_cache().warmup(run_setup);
+    } else {
+        run_setup();
+    }
     app
 }
 

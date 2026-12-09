@@ -5,6 +5,7 @@ type NodePose = fn(&World, Entity) -> (Vec3, Quat);
 struct GpuExecutor {
     dimension: ParticleDimension,
     collect: fn(&World, &mut CompiledEffectCache, &GpuExecutor, &mut Vec<EmitterFrame>),
+    collect_cpu: fn(&World, &mut CompiledEffectCache, &GpuExecutor, &mut CpuStaging),
     exchange: PlanExchange,
     node_pose: NodePose,
     camera_mask: fn(&World) -> u32,
@@ -17,21 +18,26 @@ struct GpuExecutorRegistry {
 
 impl Resource for GpuExecutorRegistry {}
 
-pub fn register_gpu_particle_system<C: ParticleSystemComponent>(
+pub fn register_gpu_particle_system<
+    Cpu: ParticleSystemComponent,
+    Gpu: ParticleSystemComponent<Vec = Cpu::Vec>,
+>(
     world: &mut World,
     node_pose: NodePose,
     camera_mask: fn(&World) -> u32,
 ) {
-    assert_eq!(C::BACKEND, crate::ParticleBackend::Gpu);
-    let dimension = C::Vec::DIMENSION;
+    assert_eq!(Cpu::BACKEND, ParticleBackend::Cpu);
+    assert_eq!(Gpu::BACKEND, ParticleBackend::Gpu);
+    let dimension = Gpu::Vec::DIMENSION;
     if world.get_resource::<GpuExecutorRegistry>().is_none() {
         world.insert_resource(GpuExecutorRegistry::default());
     }
     let registry = world.resource_mut::<GpuExecutorRegistry>();
     let entry = GpuExecutor {
         dimension,
-        collect: collect_dimension::<C>,
-        exchange: exchange_plan::<C>,
+        collect: collect_dimension::<Gpu>,
+        collect_cpu: collect_cpu_dimension::<Cpu>,
+        exchange: exchange_plan::<Gpu>,
         node_pose,
         camera_mask,
     };
@@ -40,6 +46,24 @@ pub fn register_gpu_particle_system<C: ParticleSystemComponent>(
     } else {
         registry.entries.push(entry);
     }
+}
+
+/// Whether [`register_gpu_particle_system`] has registered `Cpu`/`Gpu` in
+/// `world`.
+pub fn is_gpu_particle_system_registered<
+    Cpu: ParticleSystemComponent,
+    Gpu: ParticleSystemComponent<Vec = Cpu::Vec>,
+>(
+    world: &World,
+) -> bool {
+    world
+        .get_resource::<GpuExecutorRegistry>()
+        .is_some_and(|registry| {
+            registry
+                .entries
+                .iter()
+                .any(|entry| entry.dimension == Gpu::Vec::DIMENSION)
+        })
 }
 
 fn exchange_plan<C: ParticleSystemComponent>(

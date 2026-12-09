@@ -198,25 +198,55 @@ const INITIAL_CLAIMS: &[Entry] = &[
 
 #[rustfmt::skip]
 const RENDER_CLAIMS: &[Entry] = &[
-    ("blend", Claim::Consumed("render::targets::blend_pipeline_state builds a pipeline per mode; the CPU draws and render::gpu_draw bind the emitter's")),
-    ("mesh", Claim::Consumed("render::view::effect_mesh instances it for RenderMode::Mesh, and the loader registers it as a load dependency")),
-    ("mode", Claim::Consumed("mode picks the draw in render::view::emitter_draw_for_mode on the CPU and render_gpu::state::GpuDrawShape on the GPU; StretchedBillboard turns on the emitter's own render::targets::VfxDrawUniform stretch on both")),
-    ("sort", Claim::Consumed("sort orders emitters in render::draw_order::compare_draws and particles in render::view::particle_draw_order on the CPU and the particle_sort kernel on the GPU")),
-    ("stretch", Claim::Consumed("render::targets::VfxDrawUniform::for_render reads the section; its fields are claimed under StretchConfig")),
-    ("texture", Claim::Consumed("render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency")),
-    ("trail", Claim::Consumed("compiled::CompiledEffect compiles the section; its fields are claimed under TrailConfig")),
+    (
+        "blend",
+        Claim::Consumed("render::targets::blend_pipeline_state builds a pipeline per mode; render::gpu_draw binds the emitter's"),
+    ),
+    (
+        "mesh",
+        Claim::Consumed("render_gpu::state::GpuDrawShape::of selects RenderMode::Mesh when a mesh source exists, and the loader registers it"),
+    ),
+    (
+        "mode",
+        Claim::Consumed("render_gpu::state::GpuDrawShape picks the draw shape and VfxDrawUniform turns on StretchedBillboard for both backends"),
+    ),
+    (
+        "sort",
+        Claim::Consumed("sort orders emitters in render::draw_order::compare_draws and particles in particle_sort.wgsl for both backends"),
+    ),
+    (
+        "stretch",
+        Claim::Consumed("render::targets::VfxDrawUniform::for_render reads the section; its fields are claimed under StretchConfig"),
+    ),
+    (
+        "texture",
+        Claim::Consumed("render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency"),
+    ),
+    (
+        "trail",
+        Claim::Consumed("compiled::CompiledEffect compiles the section; its fields are claimed under TrailConfig"),
+    ),
 ];
 
 #[rustfmt::skip]
 const STRETCH_CLAIMS: &[Entry] = &[
-    ("length_scale", Claim::Consumed("VfxDrawUniform::for_render passes it to billboard.wgsl, which lengthens the quad by size * length_scale")),
-    ("velocity_scale", Claim::Consumed("VfxDrawUniform::for_render passes it to billboard.wgsl, which adds size * speed * velocity_scale to the length")),
+    (
+        "length_scale",
+        Claim::Consumed("VfxDrawUniform::for_render passes it to draw_common.wgsl, which lengthens the quad by size * length_scale"),
+    ),
+    (
+        "velocity_scale",
+        Claim::Consumed("VfxDrawUniform::for_render passes it to draw_common.wgsl, which adds size * speed * velocity_scale to the length"),
+    ),
 ];
 
 #[rustfmt::skip]
 const TRAIL_CLAIMS: &[Entry] = &[
-    ("lifetime", Claim::Consumed("compiled::CompiledEffect::trail_interval spaces buffer::ParticleBuffer::record_trail's samples so the ribbon spans it")),
-    ("width", Claim::Consumed("render::prepare evaluates compiled trail_width along the ribbon for geometry::build_trail_ribbons")),
+    (
+        "lifetime",
+        Claim::Consumed("compiled::CompiledEffect::trail_interval spaces trail samples on CPU and GPU so the ribbon spans it"),
+    ),
+    ("width", Claim::Consumed("gpu::program::GpuProgram::encode_for_draw passes trail_width to draw_gpu.wgsl")),
 ];
 
 const SUB_EMITTER_CLAIMS: &[Entry] = &[

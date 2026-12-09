@@ -21,16 +21,18 @@ pub type Particle3D = Particle<Vec3>;
 /// [`EmitParams`] for a 3D particle system.
 pub type EmitParams3D = EmitParams<Vec3>;
 
+pub(crate) fn node_pose_3d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (Vec3, Quat) {
+    world
+        .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+        .map_or((Vec3::ZERO, Quat::IDENTITY), |transform| {
+            (transform.position, transform.rotation)
+        })
+}
+
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
-    acacia_vfx::unstable::component_kit::register_gpu_particle_system::<GpuParticleSystem3D>(
+    acacia_vfx::unstable::component_kit::register_gpu_particle_system::<CpuParticleSystem3D, GpuParticleSystem3D>(
         world,
-        |world, entity| {
-            world
-                .get_component::<acacia_ecs::GlobalTransform3D>(entity)
-                .map_or((Vec3::ZERO, Quat::IDENTITY), |transform| {
-                    (transform.position, transform.rotation)
-                })
-        },
+        node_pose_3d,
         view::camera_mask,
     );
 }

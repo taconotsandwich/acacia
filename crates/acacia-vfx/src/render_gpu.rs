@@ -52,23 +52,24 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 
-use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleVec};
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleVec, TRAIL_SAMPLES};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, LUT_WIDTH};
 use crate::effect::{RenderMode, SubEmitterEventDesc};
-use crate::emitter::{EmitterState, ParticleSystemComponent, ParticleSystemExt};
+use crate::emitter::{EmitterState, ParticleBackend, ParticleSystemComponent, ParticleSystemExt};
 use crate::events::{CollisionMode, ParticleDimension};
 use crate::geometry::VfxGeometryVertex;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
 use crate::gpu::program::{EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE, STEP_TRAIL_TIMED};
 use crate::gpu::{
-    AdmissionDecision, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuProgram, GpuSortKeys, GpuStep,
-    ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost, decide_admission, lut_texels, sort_mode,
+    AdmissionDecision, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuParticle, GpuProgram, GpuSortKeys,
+    GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost, decide_admission, lut_texels, sort_mode,
     step_frame,
 };
 use crate::mesh_source::{MeshSampleDataCache, SurfaceSamples, VfxMeshSource, resolve_mesh_geometry};
 use crate::render::{
-    draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout, try_resolve_effect_ref, vfx_view_camera,
+    PipelineBatch, draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout, is_pipeline_not_ready,
+    try_resolve_effect_ref, vfx_view_camera,
 };
 use crate::space::SimVec;
 
@@ -83,6 +84,9 @@ include!("render_gpu/readback.rs");
 include!("render_gpu/compute.rs");
 include!("render_gpu/registry.rs");
 include!("render_gpu/schedule.rs");
+#[path = "render_gpu/cpu.rs"]
+pub(crate) mod cpu;
+use cpu::{CpuDeviceState, CpuEmitterSlot, CpuSortScript, CpuStaging, collect_cpu_dimension, prepare_cpu_frames};
 include!("render_gpu/encode.rs");
 include!("render_gpu/output_sort.rs");
 include!("render_gpu/collision.rs");
@@ -95,4 +99,4 @@ pub(crate) fn register_vfx_gpu_systems(app: &mut App) {
 }
 #[cfg(test)]
 #[path = "tests/render_gpu/mod.rs"]
-mod tests;
+pub(crate) mod tests;

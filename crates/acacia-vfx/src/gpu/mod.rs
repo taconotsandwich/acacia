@@ -38,8 +38,8 @@ pub(crate) use buffers::{BufferPool, ParticlePool, PoolLayout};
 pub(crate) use frame::AliveSample;
 pub(crate) use frame::{GpuChildStep, GpuFramePlan, GpuInstance, GpuRunner, GpuStepPlan, GpuTracking};
 pub(crate) use program::{
-    GpuDrawEmitter, GpuProgram, GpuSortKeys, GpuStep, ProgramOverflow, ProgramRole, SpawnRecord, lut_texels, sort_mode,
-    step_frame,
+    GpuDrawEmitter, GpuParticle, GpuProgram, GpuSortKeys, GpuStep, ProgramOverflow, ProgramRole, SpawnRecord,
+    lut_texels, sort_mode, step_frame,
 };
 
 #[cfg(test)]
