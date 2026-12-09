@@ -38,11 +38,11 @@ const DOCUMENT: &str = r#"<html>
   <body>
     <ui-component name="row">
       <ui-param name="label" default="idle"></ui-param>
-      <panel data-acacia-id="row">
+      <div data-acacia-id="row">
         <label data-acacia-id="caption" data-bind-text="status">$label</label>
         <slot name="trailing"></slot>
         <slot></slot>
-      </panel>
+      </div>
     </ui-component>
     <ui-use component="row" label="ready">
       <input name="hp" data-bind-value="health">

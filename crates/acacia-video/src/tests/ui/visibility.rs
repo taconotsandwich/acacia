@@ -15,7 +15,7 @@ use acacia_window::{WindowId, WindowState, Windows};
 /// one of the things under test, so it has to be asked for rather than arrived
 /// at by accident.
 fn visibility_canvas() -> (acacia_ui_mount::MountedUiInstance, usize, usize) {
-    let mut canvas = build_canvas("<Panel><Video /></Panel>");
+    let mut canvas = build_canvas("<div><Video /></div>");
     let screen = canvas
         .dom()
         .nodes
@@ -292,7 +292,7 @@ fn hide_video(world: &mut World, entity: acacia_core::Entity, hidden: bool) {
 fn video_world(tag: &str) -> (World, acacia_core::Entity) {
     let video = write_temp_video(tag);
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\" /></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\" /></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);

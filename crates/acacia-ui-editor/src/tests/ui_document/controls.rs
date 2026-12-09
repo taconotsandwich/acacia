@@ -17,11 +17,11 @@ const COMPONENTS: &str = r#"<html>
     <ui-component name="row">
       <ui-param name="caption" default="none"></ui-param>
       <ui-param name="count" type="number"></ui-param>
-      <panel>
+      <div>
         <label>$caption</label>
         <slot></slot>
         <slot name="footer"></slot>
-      </panel>
+      </div>
     </ui-component>
     <ui-use component="row" count="3">
       <label data-acacia-id="body">body</label>
@@ -134,9 +134,9 @@ fn an_element_offers_exactly_the_bindings_the_engine_lets_it_carry() {
 fn a_selection_offers_the_keyed_bindings_the_authored_mode_declares() {
     let description = described(
         r#"<html><body>
-        <panel data-acacia-id="one" selection-mode="single"></panel>
-        <panel data-acacia-id="many" selection-mode="multiple"></panel>
-        <panel data-acacia-id="plain"></panel>
+        <div data-acacia-id="one" selection-mode="single"></div>
+        <div data-acacia-id="many" selection-mode="multiple"></div>
+        <div data-acacia-id="plain"></div>
         </body></html>"#,
     );
     let one = element(&description, "one");
@@ -245,7 +245,7 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
         offered, mountable,
         "the manifest decides what is offered, and the engine decides what mounts"
     );
-    assert!(offered.contains(&"panel"));
+    assert!(offered.contains(&"div"));
     assert!(offered.contains(&"img"));
     assert!(
         !offered.contains(&"head"),
@@ -262,7 +262,7 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
             .find(|control| control.tag == tag)
             .map(|control| control.templated)
     };
-    assert_eq!(templated("panel"), Some(true), "the registry dresses a panel");
+    assert_eq!(templated("button"), Some(true), "the registry dresses a button");
     assert_eq!(
         templated("section"),
         Some(false),

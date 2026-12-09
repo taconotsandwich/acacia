@@ -11,7 +11,7 @@ split-view { width: 200px; height: 80px; }
 #first { min-width: 60px; max-width: 120px; }
 #second { min-width: 80px; }
 </style></head><body><split-view id="split" value="0.5">"#,
-    r#"<panel id="first"></panel><panel id="second"></panel></split-view></body></html>"#,
+    r#"<div id="first"></div><div id="second"></div></split-view></body></html>"#,
 );
 
 fn first_width(world: &World, entity: acacia_core::Entity) -> f32 {

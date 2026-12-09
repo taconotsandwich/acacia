@@ -344,20 +344,7 @@ pub fn hit_test_elements(elements: &[DesignerElement], canvas_point: [f32; 2]) -
 pub fn tag_accepts_children(tag: &str) -> bool {
     matches!(
         tag.to_ascii_lowercase().as_str(),
-        "panel"
-            | "div"
-            | "scroll-view"
-            | "main"
-            | "section"
-            | "header"
-            | "footer"
-            | "nav"
-            | "article"
-            | "aside"
-            | "ul"
-            | "ol"
-            | "li"
-            | "form"
+        "div" | "main" | "section" | "header" | "footer" | "nav" | "article" | "aside" | "ul" | "ol" | "li" | "form"
     )
 }
 

@@ -292,7 +292,7 @@ fn write_ui_fixture(project: &std::path::Path) {
             </style>
           </head>
           <body>
-            <panel id="hud-panel"></panel>
+            <div id="hud-panel"></div>
           </body>
         </html>
         "##;

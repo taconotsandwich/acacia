@@ -7,7 +7,6 @@ pub(super) fn document_structure() {
     for tag in [
         "div",
         "span",
-        "panel",
         "section",
         "header",
         "footer",

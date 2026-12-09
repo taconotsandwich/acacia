@@ -139,7 +139,7 @@ fn native_slider_click_focuses_and_non_focusable_click_blurs_it() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 #other { width: 40px; height: 10px; }
-</style></head><body><input id="s" type="range"><panel id="other"></panel></body></html>"#;
+</style></head><body><input id="s" type="range"><div id="other"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 

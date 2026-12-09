@@ -12,7 +12,7 @@ mod ui {
         std::fs::create_dir_all(temp.path().join("assets")).unwrap();
         std::fs::write(
             temp.path().join("assets/ui.html"),
-            "<panel data-acacia-id=\"root\"><button data-acacia-id=\"button\" id=\"submit\">Go</button></panel>",
+            "<div data-acacia-id=\"root\"><button data-acacia-id=\"button\" id=\"submit\">Go</button></div>",
         )
         .unwrap();
         let mut state = EditorState::default();
@@ -73,7 +73,7 @@ mod ui {
         let (temp, session) = fixture();
         std::fs::write(
             temp.path().join("assets/ui.html"),
-            "<panel data-acacia-id=\"root\"></panel>",
+            "<div data-acacia-id=\"root\"></div>",
         )
         .unwrap();
         let snapshot = session.snapshot();

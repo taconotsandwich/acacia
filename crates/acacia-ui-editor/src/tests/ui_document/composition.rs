@@ -8,9 +8,9 @@ const LIBRARY: &str = concat!(
 const ENTRY: &str = concat!(
     "<!doctype html>\n<!-- keep the authored entry -->\n",
     "<html><head><link rel='ui-component' href='controls/card.html'></head><body>\n",
-    "<panel data-acacia-id='panel'>\n",
+    "<div data-acacia-id='panel'>\n",
     "  <ui-use data-acacia-id='instance' component='card' count='3'></ui-use>\n",
-    "</panel>\n</body></html>\n"
+    "</div>\n</body></html>\n"
 );
 
 fn fixture() -> (tempfile::TempDir, std::path::PathBuf) {

@@ -75,7 +75,7 @@ fn the_tags_the_engine_calls_void_are_the_tags_its_parse_closes() {
         );
     }
 
-    for tag in ["panel", "label", "slot"] {
+    for tag in ["div", "label", "slot"] {
         let source = parse_ui_source(&format!("<html><body><{tag}><span>inside</span></{tag}></body></html>"));
         let element = source.element_by_tag(tag).expect("the element is parsed");
         let span = source.element_by_tag("span").expect("the span is parsed");

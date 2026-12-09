@@ -44,7 +44,7 @@ fn randomized_op_sequence_round_trips() {
                     format!("<label data-acacia-id=\"gen-{generated}\" class=\"gen\">G{generated}</label>")
                 } else {
                     format!(
-                        "<panel data-acacia-id=\"genp-{generated}\">\n<label data-acacia-id=\"genl-{generated}\">L{generated}</label>\n</panel>"
+                        "<div data-acacia-id=\"genp-{generated}\">\n<label data-acacia-id=\"genl-{generated}\">L{generated}</label>\n</div>"
                     )
                 };
                 let position = pick_position(&mut rng);

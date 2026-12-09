@@ -35,7 +35,7 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
 /// A UIDocument authoring fixture that exercises the fidelity gate: a doctype, a
 /// comment, an inline `<style>` block, and a small nested tree. Element ops must
 /// keep every byte outside their own splice identical.
-const UI_ELEMENT_FIXTURE: &str = "<!doctype html>\n<!-- hud authoring fixture -->\n<html>\n  <head>\n    <style>\n      #panel-root { padding: 12px; }\n      .row { display: flex; }\n    </style>\n  </head>\n  <body>\n    <panel data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label data-acacia-id=\"title\" class=\"row\">Title</label>\n      <button data-acacia-id=\"start\">Start</button>\n      <button data-acacia-id=\"quit\">Quit</button>\n    </panel>\n  </body>\n</html>\n";
+const UI_ELEMENT_FIXTURE: &str = "<!doctype html>\n<!-- hud authoring fixture -->\n<html>\n  <head>\n    <style>\n      #panel-root { padding: 12px; }\n      .row { display: flex; }\n    </style>\n  </head>\n  <body>\n    <div data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label data-acacia-id=\"title\" class=\"row\">Title</label>\n      <button data-acacia-id=\"start\">Start</button>\n      <button data-acacia-id=\"quit\">Quit</button>\n    </div>\n  </body>\n</html>\n";
 
 pub(super) fn project_with_ui_fixture() -> (
     tempfile::TempDir,
@@ -178,6 +178,6 @@ fn rename_ui_document_element_id_journaled_removes_id_on_empty_value() {
     assert!(operation.has_effect());
 
     let after = std::fs::read_to_string(&file).unwrap();
-    assert!(after.contains("<panel data-acacia-id=\"panel-root\" class=\"root\">"));
+    assert!(after.contains("<div data-acacia-id=\"panel-root\" class=\"root\">"));
     assert!(!after.contains(" id=\"panel-root\""));
 }

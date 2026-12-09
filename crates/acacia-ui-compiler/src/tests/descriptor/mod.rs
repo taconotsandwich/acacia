@@ -414,7 +414,7 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
     let description = describe(concat!(
         "<html><body>",
         "<input type=\"range\"><label>hi</label>",
-        "<panel selection-mode=\"multiple\"></panel>",
+        "<div selection-mode=\"multiple\"></div>",
         "</body></html>"
     ));
 
@@ -437,11 +437,11 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
         "a label has no value, so nothing offers to drive one"
     );
     assert_eq!(
-        carries("panel", UiPropertyId::SELECTED_KEYS),
+        carries("div", UiPropertyId::SELECTED_KEYS),
         Some(CompiledBindingKind::CollectionKeys),
         "the authored selection mode decides which keyed binding is offered"
     );
-    assert_eq!(carries("panel", UiPropertyId::SELECTED_KEY), None);
+    assert_eq!(carries("div", UiPropertyId::SELECTED_KEY), None);
     assert_eq!(
         bindable("label")
             .into_iter()

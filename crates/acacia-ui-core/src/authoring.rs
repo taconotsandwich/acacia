@@ -67,7 +67,6 @@ const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 const BOX_ELEMENTS: &[&str] = &[
     "div",
     "span",
-    "panel",
     "section",
     "header",
     "footer",

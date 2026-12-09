@@ -175,15 +175,15 @@ fn a_slot_carries_the_kind_its_target_and_element_decide() {
     );
     assert_eq!(kind(r#"<img data-bind-image="a">"#), CompiledBindingKind::Asset);
     assert_eq!(
-        kind(r#"<panel selection-mode="single" data-bind-selected-index="a"></panel>"#),
+        kind(r#"<div selection-mode="single" data-bind-selected-index="a"></div>"#),
         CompiledBindingKind::Integer
     );
     assert_eq!(
-        kind(r#"<panel selection-mode="single" data-bind-selected-key="a"></panel>"#),
+        kind(r#"<div selection-mode="single" data-bind-selected-key="a"></div>"#),
         CompiledBindingKind::CollectionKey
     );
     assert_eq!(
-        kind(r#"<panel selection-mode="multiple" data-bind-selected-keys="a"></panel>"#),
+        kind(r#"<div selection-mode="multiple" data-bind-selected-keys="a"></div>"#),
         CompiledBindingKind::CollectionKeys
     );
 }
@@ -219,8 +219,8 @@ fn an_element_with_nothing_to_drive_is_rejected() {
 #[test]
 fn a_selection_binding_needs_the_mode_it_drives() {
     let errors = body(concat!(
-        "<panel data-bind-selected-key=\"pick\"></panel>",
-        "<panel selection-mode=\"single\" data-bind-selected-keys=\"picks\"></panel>"
+        "<div data-bind-selected-key=\"pick\"></div>",
+        "<div selection-mode=\"single\" data-bind-selected-keys=\"picks\"></div>"
     ))
     .expect_err("neither element holds the selection its binding writes");
 

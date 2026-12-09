@@ -126,7 +126,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Element, "main"),
             (Element, "nav"),
             (Element, "ol"),
-            (Element, "panel"),
             (Element, "pre"),
             (Element, "section"),
             (Element, "span"),

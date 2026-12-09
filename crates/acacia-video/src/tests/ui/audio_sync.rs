@@ -60,7 +60,7 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
 
     let video = write_temp_video("audio-sync");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut app, entity) = audio_world(&markup);
@@ -153,7 +153,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
 
     let video = write_temp_video("audio-seek-after-eos");
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut app, entity) = audio_world(&markup);
@@ -268,7 +268,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
 fn playing_with_audio(tag: &str) -> (std::path::PathBuf, acacia_app::App, acacia_core::Entity) {
     let video = write_temp_video(tag);
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut app, entity) = audio_world(&markup);

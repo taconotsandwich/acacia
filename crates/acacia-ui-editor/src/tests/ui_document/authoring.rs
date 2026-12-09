@@ -7,7 +7,7 @@ fn reads_the_authored_outline() {
 
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].id, "panel");
-    assert_eq!(rows[0].label, "panel.root");
+    assert_eq!(rows[0].label, "div.root");
     assert_eq!(rows[0].html_id, "panel");
     assert_eq!(rows[2].text, "Start");
     assert!(rows[0].has_children);

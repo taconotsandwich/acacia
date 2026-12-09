@@ -8,7 +8,7 @@
 #[test]
 fn the_authored_fit_and_position_reach_a_surface_with_no_source() {
     let markup =
-        "<Panel><Video id=\"intro\" object-fit=\"cover\" object-position=\"left top\"/></Panel>";
+        "<div><Video id=\"intro\" object-fit=\"cover\" object-position=\"left top\"/></div>";
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
@@ -23,7 +23,7 @@ fn the_authored_fit_and_position_reach_a_surface_with_no_source() {
 /// would make `SetFit` a suggestion rather than a contract.
 #[test]
 fn a_fit_set_from_code_survives_markup_that_did_not_change() {
-    let markup = "<Panel><Video id=\"intro\" object-fit=\"cover\"/></Panel>";
+    let markup = "<div><Video id=\"intro\" object-fit=\"cover\"/></div>";
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
@@ -46,7 +46,7 @@ fn a_fit_set_from_code_survives_markup_that_did_not_change() {
 /// change back to the default rather than silence.
 #[test]
 fn the_document_wins_again_when_the_author_changes_it() {
-    let markup = "<Panel><Video id=\"intro\" object-fit=\"cover\"/></Panel>";
+    let markup = "<div><Video id=\"intro\" object-fit=\"cover\"/></div>";
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
     let id = VideoSurfaceId::authored(entity, "intro");
@@ -54,7 +54,7 @@ fn the_document_wins_again_when_the_author_changes_it() {
     reload_document(
         &mut world,
         entity,
-        "<Panel><Video id=\"intro\" object-fit=\"none\"/></Panel>",
+        "<div><Video id=\"intro\" object-fit=\"none\"/></div>",
     );
     acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
@@ -62,7 +62,7 @@ fn the_document_wins_again_when_the_author_changes_it() {
         VideoFit::Native
     );
 
-    reload_document(&mut world, entity, "<Panel><Video id=\"intro\"/></Panel>");
+    reload_document(&mut world, entity, "<div><Video id=\"intro\"/></div>");
     acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         world.resource::<VideoState>().presentation(&id).fit(),
@@ -88,7 +88,7 @@ fn content(world: &World, entity: acacia_core::Entity) -> Option<UiImageSource> 
 fn the_poster_shows_until_the_picture_does() {
     let key = "project://assets/videos/poster-until-picture.webm";
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{key}\" poster=\"project://ui/loading.png\"/></Panel>"
+        "<div><Video id=\"clip\" src=\"{key}\" poster=\"project://ui/loading.png\"/></div>"
     );
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
@@ -134,8 +134,8 @@ fn a_failed_source_shows_the_error_still() {
     ));
     std::fs::remove_file(&missing).ok();
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\" poster=\"project://ui/loading.png\" \
-         error-poster=\"project://ui/broken.png\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\" poster=\"project://ui/loading.png\" \
+         error-poster=\"project://ui/broken.png\"/></div>",
         missing.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -158,7 +158,7 @@ fn a_failure_with_no_still_of_its_own_falls_back_to_the_poster() {
     ));
     std::fs::remove_file(&missing).ok();
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\" poster=\"project://ui/loading.png\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\" poster=\"project://ui/loading.png\"/></div>",
         missing.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -177,7 +177,7 @@ fn a_failure_with_no_still_of_its_own_falls_back_to_the_poster() {
 fn a_stopped_surface_shows_its_poster_only_when_asked() {
     let video = write_temp_video("poster-when-stopped");
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\" poster=\"project://ui/loading.png\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\" poster=\"project://ui/loading.png\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -235,8 +235,8 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
 /// ordinary still rather than the error one.
 #[test]
 fn an_element_with_no_source_shows_its_poster() {
-    let markup = "<Panel><Video id=\"clip\" poster=\"project://ui/loading.png\" \
-                  error-poster=\"project://ui/broken.png\"/></Panel>";
+    let markup = "<div><Video id=\"clip\" poster=\"project://ui/loading.png\" \
+                  error-poster=\"project://ui/broken.png\"/></div>";
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
@@ -249,7 +249,7 @@ fn an_element_with_no_source_shows_its_poster() {
 /// A poster is a catalog key, so punctuation is passed through literally.
 #[test]
 fn a_poster_path_is_passed_to_the_catalog_without_css_escaping() {
-    let markup = "<Panel><Video id=\"clip\" poster='say \"hi\".png'/></Panel>";
+    let markup = "<div><Video id=\"clip\" poster='say \"hi\".png'/></div>";
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
@@ -272,7 +272,7 @@ fn a_poster_path_is_passed_to_the_catalog_without_css_escaping() {
 fn the_element_keeps_the_background_its_author_wrote() {
     let video = write_temp_video("author-background");
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(bg.png)\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\" style=\"background-image: url(bg.png)\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);

@@ -39,7 +39,7 @@ fn every_style_row_carries_its_registry_control() {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
         &document_path,
-        "<html><body><panel data-acacia-id=\"panel-root\" id=\"panel-root\"></panel></body></html>",
+        "<html><body><div data-acacia-id=\"panel-root\" id=\"panel-root\"></div></body></html>",
     )
     .unwrap();
 

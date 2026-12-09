@@ -233,7 +233,7 @@ fn hud_corpus_round_trip() {
                 } else {
                     (
                         format!(
-                            "<panel data-acacia-id=\"corpus-genp-{generated}\">\n  <label data-acacia-id=\"corpus-genl-{generated}\">L{generated}</label>\n</panel>"
+                            "<div data-acacia-id=\"corpus-genp-{generated}\">\n  <label data-acacia-id=\"corpus-genl-{generated}\">L{generated}</label>\n</div>"
                         ),
                         HashSet::from([format!("corpus-genp-{generated}"), format!("corpus-genl-{generated}")]),
                     )

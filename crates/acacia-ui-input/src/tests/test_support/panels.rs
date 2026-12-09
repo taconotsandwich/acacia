@@ -86,6 +86,6 @@ panel { width:180px; height:25px; }
 details, summary { width:180px; }
 summary, button { height:20px; }
 </style></head><body>
-<tabs id="tabs" value="b" data-bind-selected-key="chosen"><tab id="a" value="a">A</tab><tab id="disabled" value="disabled" disabled>D</tab><tab id="b" value="b">B</tab><panel id="pa" value="a"><button id="inside-a">A content</button></panel><panel id="pb" value="b"><button id="inside-b">B content</button></panel></tabs>
-<details id="fold" open data-bind-expanded="expanded"><summary id="heading">Details</summary><panel id="content"><button id="inside">Details content</button></panel></details>
+<tabs id="tabs" value="b" data-bind-selected-key="chosen"><tab id="a" value="a">A</tab><tab id="disabled" value="disabled" disabled>D</tab><tab id="b" value="b">B</tab><div id="pa" value="a"><button id="inside-a">A content</button></div><div id="pb" value="b"><button id="inside-b">B content</button></div></tabs>
+<details id="fold" open data-bind-expanded="expanded"><summary id="heading">Details</summary><div id="content"><button id="inside">Details content</button></div></details>
 </body></html>"#;

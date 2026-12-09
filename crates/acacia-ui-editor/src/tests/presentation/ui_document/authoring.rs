@@ -12,8 +12,8 @@ const COMPONENT_DOCUMENT: &str = concat!(
     "<ui-component name=\"row\">",
     "<ui-param name=\"caption\" default=\"none\"></ui-param>",
     "<ui-param name=\"count\" type=\"number\"></ui-param>",
-    "<panel><label>$caption</label><slot></slot>",
-    "<slot name=\"footer\"></slot></panel>",
+    "<div><label>$caption</label><slot></slot>",
+    "<slot name=\"footer\"></slot></div>",
     "</ui-component>",
     "<ui-use data-acacia-id=\"row-use\" component=\"row\" count=\"3\">",
     "<ui-fill slot=\"footer\"><label data-acacia-id=\"foot\">foot</label></ui-fill>",
@@ -188,9 +188,9 @@ fn an_element_that_uses_no_component_offers_no_parameters() {
 /// what makes the multiple-keyed selection binding available on it.
 const SELECTION_DOCUMENT: &str = concat!(
     "<html><body>",
-    "<panel data-acacia-id=\"records\" selection-mode=\"multiple\">",
+    "<div data-acacia-id=\"records\" selection-mode=\"multiple\">",
     "<label data-acacia-id=\"row\">row</label>",
-    "</panel>",
+    "</div>",
     "</body></html>"
 );
 

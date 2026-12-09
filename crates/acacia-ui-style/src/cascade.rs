@@ -34,7 +34,7 @@ const UA_CSS: &str = r#"
 html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
-optgroup, panel, tabs, split-view, dialog, scroll-view,
+optgroup, tabs, split-view, dialog,
 tab, option, tooltip, context-menu { display: block; }
 li { display: list-item; }
 img, video, vector-path, canvas, input-prompt,

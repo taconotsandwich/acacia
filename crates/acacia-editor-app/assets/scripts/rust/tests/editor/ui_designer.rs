@@ -198,9 +198,9 @@ fn dragging_move_and_resize_rewrites_html_remounts_and_supports_undo_redo() {
     </style>
   </head>
   <body>
-    <panel data-acacia-id="panel-root" id="panel-root" class="root">
+    <div data-acacia-id="panel-root" id="panel-root" class="root">
       <button data-acacia-id="button" id="button">Click</button>
-    </panel>
+    </div>
   </body>
 </html>
 "#;

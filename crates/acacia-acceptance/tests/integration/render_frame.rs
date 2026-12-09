@@ -277,7 +277,7 @@ const HUD_MARKUP: &str = r##"
             </style>
           </head>
           <body>
-            <panel id="hud-panel"></panel>
+            <div id="hud-panel"></div>
           </body>
         </html>
         "##;

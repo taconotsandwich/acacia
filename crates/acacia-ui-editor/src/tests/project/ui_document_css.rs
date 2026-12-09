@@ -238,10 +238,9 @@ fn set_ui_document_style_properties_journaled_batches_embedded_and_inline_with_u
 
     let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
-    let initial_markup = std::fs::read_to_string(&file).unwrap().replace(
-        "</panel>",
-        "  <label data-acacia-id=\"hint\">Hint</label>\n    </panel>",
-    );
+    let initial_markup = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("</div>", "  <label data-acacia-id=\"hint\">Hint</label>\n    </div>");
     std::fs::write(&file, &initial_markup).unwrap();
     refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state

@@ -506,7 +506,6 @@ entry b91fbc27-1581-576b-bf4c-16580e3971f7 element br acacia-ui-core.element.br 
 entry b97d6651-ca83-5fb0-9b8f-27979dc11813 property border-left-color acacia-ui-style.property.border-left-color coverage=ui_style_cascade
 entry b9f9fd3f-8f3c-58ac-867e-bb8d50b96658 shorthand border-color acacia-ui-style.shorthand.border-color coverage=ui_style_cascade
 entry ba89a6ed-638b-53d8-a165-c4789a116fff attribute maxlength acacia-ui-core.attribute.maxlength coverage=ui_controls
-entry bb22bb07-3307-5ca0-bafe-d0940a6304bc element panel acacia-ui-core.element.panel coverage=ui_document_structure
 entry bb5f31c9-e59d-569b-bd63-2c19fbe53a15 element fieldset acacia-ui-core.element.fieldset coverage=ui_document_structure
 entry bb6f6936-5512-59ba-81d1-88c036326a6d property scrollbar-thumb-min-length acacia-ui-style.property.scrollbar-thumb-min-length coverage=ui_style_cascade
 entry bc06f98a-4934-5882-938b-2b46456fc33a property justify-self acacia-ui-style.property.justify-self coverage=ui_style_cascade

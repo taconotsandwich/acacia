@@ -299,7 +299,7 @@ impl PlayerHarness {
         app.world.insert_resource(UiDocumentStore::new());
 
         let canvas = app.world.spawn();
-        let markup = format!("<Panel><Video id=\"{ELEMENT_ID}\" src=\"{CATALOG_KEY}\" autoplay=\"true\" /></Panel>");
+        let markup = format!("<div><Video id=\"{ELEMENT_ID}\" src=\"{CATALOG_KEY}\" autoplay=\"true\" /></div>");
         app.world
             .resource_mut::<UiDocumentStore>()
             .insert(canvas, build_canvas(&markup));

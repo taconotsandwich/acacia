@@ -11,13 +11,13 @@ fn insert_element_before_sibling_matches_indentation() {
 
 #[test]
 fn insert_element_before_inline_target_stays_in_parent_and_order() {
-    let markup = r#"<html><body><panel data-acacia-id="parent"><label data-acacia-id="first">First</label><button data-acacia-id="target">Target</button></panel></body></html>"#;
+    let markup = r#"<html><body><div data-acacia-id="parent"><label data-acacia-id="first">First</label><button data-acacia-id="target">Target</button></div></body></html>"#;
     let fragment = r#"<label data-acacia-id="inserted">Inserted</label>"#;
     let edited = insert_element(None, markup, "target", InsertPosition::Before, fragment).unwrap();
 
     assert_eq!(
         edited,
-        r#"<html><body><panel data-acacia-id="parent"><label data-acacia-id="first">First</label><label data-acacia-id="inserted">Inserted</label><button data-acacia-id="target">Target</button></panel></body></html>"#
+        r#"<html><body><div data-acacia-id="parent"><label data-acacia-id="first">First</label><label data-acacia-id="inserted">Inserted</label><button data-acacia-id="target">Target</button></div></body></html>"#
     );
     assert_eq!(child_ids(&edited, "parent"), vec!["first", "inserted", "target"]);
 }
@@ -37,7 +37,7 @@ fn insert_element_into_parent_appends_child() {
     let fragment = r#"<label data-acacia-id="footer">Footer</label>"#;
     let edited = insert_element(None, SMALL, "panel", InsertPosition::Into, fragment).unwrap();
     assert!(edited.contains(
-        "      <button data-acacia-id=\"quit\">Quit</button>\n      <label data-acacia-id=\"footer\">Footer</label>\n    </panel>"
+        "      <button data-acacia-id=\"quit\">Quit</button>\n      <label data-acacia-id=\"footer\">Footer</label>\n    </div>"
     ));
     check(None, &edited).unwrap();
 }
@@ -45,7 +45,7 @@ fn insert_element_into_parent_appends_child() {
 #[test]
 fn insert_element_into_empty_element_breaks_it_open() {
     let markup = r#"<html><body>
-    <panel data-acacia-id="p"></panel>
+    <div data-acacia-id="p"></div>
   </body></html>"#;
     let fragment = r#"<label data-acacia-id="child">Child</label>"#;
     let edited = insert_element(None, markup, "p", InsertPosition::Into, fragment).unwrap();
@@ -57,21 +57,21 @@ fn insert_element_into_empty_element_breaks_it_open() {
 fn insert_element_reindents_multiline_fragment() {
     // The fragment carries its own two-space nesting; the splice preserves that
     // relative structure while shifting the whole block to the child indent.
-    let fragment = "<panel data-acacia-id=\"group\">\n  <label data-acacia-id=\"inner\">Inner</label>\n</panel>";
+    let fragment = "<div data-acacia-id=\"group\">\n  <label data-acacia-id=\"inner\">Inner</label>\n</div>";
     let edited = insert_element(None, SMALL, "panel", InsertPosition::Into, fragment).unwrap();
     assert!(edited.contains(
-        "      <panel data-acacia-id=\"group\">\n        <label data-acacia-id=\"inner\">Inner</label>\n      </panel>\n    </panel>"
+        "      <div data-acacia-id=\"group\">\n        <label data-acacia-id=\"inner\">Inner</label>\n      </div>\n    </div>"
     ));
     check(None, &edited).unwrap();
 }
 
 #[test]
 fn insert_into_body_appends_top_level_element() {
-    let fragment = r#"<panel data-acacia-id="footer"></panel>"#;
+    let fragment = r#"<div data-acacia-id="footer"></div>"#;
     let edited = insert_into_body(None, SMALL, fragment).unwrap();
     // The new panel lands as the body's last child at the body-child indent, and
     // the prolog + inline style survive byte-for-byte.
-    assert!(edited.contains("    </panel>\n    <panel data-acacia-id=\"footer\"></panel>\n  </body>"));
+    assert!(edited.contains("    </div>\n    <div data-acacia-id=\"footer\"></div>\n  </body>"));
     assert!(edited.starts_with("<!doctype html>\n<!-- small hud fixture -->\n"));
     assert!(edited.contains("#panel { padding: 8px; }"));
     check(None, &edited).unwrap();
@@ -80,7 +80,7 @@ fn insert_into_body_appends_top_level_element() {
 #[test]
 fn insert_into_empty_body_breaks_it_open() {
     let markup = r#"<html><body></body></html>"#;
-    let fragment = r#"<panel data-acacia-id="root"></panel>"#;
+    let fragment = r#"<div data-acacia-id="root"></div>"#;
     let edited = insert_into_body(None, markup, fragment).unwrap();
     let ids = document_ids(&edited);
     assert!(ids.iter().any(|i| i == "root"));

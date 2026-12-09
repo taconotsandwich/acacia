@@ -18,17 +18,17 @@ use crate::ui_document::{
 const COMPONENT: &str = r#"<html>
   <body>
     <ui-component name="row">
-      <panel>
+      <div>
         <slot></slot>
         <slot name="footer"></slot>
-      </panel>
+      </div>
     </ui-component>
     <ui-use component="row">
       <ui-fill slot="footer" data-acacia-id="fill">
         <label data-acacia-id="foot">Foot</label>
       </ui-fill>
     </ui-use>
-    <panel data-acacia-id="outside"></panel>
+    <div data-acacia-id="outside"></div>
   </body>
 </html>
 "#;
@@ -36,10 +36,10 @@ const COMPONENT: &str = r#"<html>
 /// An image written the way HTML writes one: opened, never closed.
 const VOID: &str = r#"<html>
   <body>
-    <panel data-acacia-id="panel">
+    <div data-acacia-id="panel">
       <img data-acacia-id="avatar" src="project://assets/ui/avatar.png">
       <label data-acacia-id="title">Title</label>
-    </panel>
+    </div>
   </body>
 </html>
 "#;
@@ -140,7 +140,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
 
 #[test]
 fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
-    let unclosed = r#"<html><body><panel data-acacia-id="p"></body></html>"#;
+    let unclosed = r#"<html><body><div data-acacia-id="p"></body></html>"#;
     let err = html_spans::set_attribute(None, unclosed, "p", "class", "root")
         .expect_err("a panel that never closes has no span to splice");
     assert!(matches!(err, HtmlSpanError::Scan(_)), "{err}");
@@ -163,7 +163,7 @@ fn the_tags_a_rewrite_closes_at_their_own_tag_are_the_ones_the_engine_names() {
         );
     }
 
-    let err = SourceTree::scan(r#"<html><body><panel></body></html>"#, authored_element_is_void)
+    let err = SourceTree::scan(r#"<html><body><div></body></html>"#, authored_element_is_void)
         .expect_err("a panel is not closed at its own tag");
     assert!(matches!(err, RewriteError::Scan(_)), "{err}");
 }

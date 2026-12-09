@@ -120,6 +120,19 @@ fn rejects_an_element_no_selected_package_declares() {
 }
 
 #[test]
+fn rejects_removed_panel_and_scroll_view_elements() {
+    for tag in ["panel", "scroll-view"] {
+        // legacy-rejected-in-test
+        let errors = compile(&format!("<html><body><{tag}></{tag}></body></html>"))
+            .expect_err("removed element must be rejected");
+        assert_eq!(
+            kinds(&errors),
+            [UiCompileErrorKind::UnknownElement { tag: tag.to_owned() }]
+        );
+    }
+}
+
+#[test]
 fn a_selected_package_declares_its_element_and_its_runtime_extension() {
     let document = compile_ui_document(
         "ui/test.html",

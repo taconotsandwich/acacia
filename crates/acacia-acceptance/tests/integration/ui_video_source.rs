@@ -38,10 +38,10 @@ fn inserts_video_template_with_tag_class_and_css() {
     </style>
   </head>
   <body>
-    <panel data-acacia-id="panel" id="panel" class="root">
+    <div data-acacia-id="panel" id="panel" class="root">
       <label data-acacia-id="title">Title</label>
       <button data-acacia-id="start" class="primary">Start</button>
-    </panel>
+    </div>
   </body>
 </html>
 "#;
@@ -80,13 +80,13 @@ const DOCUMENT: &str = r#"<!doctype html>
   <body>
     <ui-component name="meter">
       <ui-param name="caption" default="idle"></ui-param>
-      <panel data-acacia-id="frame" class="meter">
+      <div data-acacia-id="frame" class="meter">
         <label data-acacia-id="reading" data-bind-text="status">$caption</label>
         <slot name="readout"></slot>
         <slot></slot>
-      </panel>
+      </div>
     </ui-component>
-    <panel data-acacia-id="hud" id="hud">
+    <div data-acacia-id="hud" id="hud">
       <ui-use component="meter" caption="ready">
         <ui-fill slot="readout">
           <input type="range" data-acacia-id="level" data-bind-value="volume">
@@ -96,7 +96,7 @@ const DOCUMENT: &str = r#"<!doctype html>
       <ui-use component="meter">
         <label data-acacia-id="footer">plain</label>
       </ui-use>
-    </panel>
+    </div>
   </body>
 </html>
 "#;

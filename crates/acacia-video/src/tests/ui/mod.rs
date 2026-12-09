@@ -167,7 +167,7 @@ keys = ["{key}"]
 fn creates_streaming_playback_and_marks_node() {
     let key = "project://assets/videos/intro.webm";
     let asset_id = acacia_core::AssetId::new();
-    let markup = format!("<Panel name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></Panel>");
+    let markup = format!("<div name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></div>");
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, asset_id, WEBM);
 
@@ -252,7 +252,7 @@ fn supports_multiple_video_surfaces() {
     let first_src = first.to_string_lossy().into_owned();
     let second_src = second.to_string_lossy().into_owned();
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/><Video src=\"{}\" autoplay=\"true\"/></div>",
         first_src, second_src
     );
     let (mut world, _) = world_with_video(&markup);
@@ -313,7 +313,7 @@ fn missing_source_reports_error() {
     let video = std::env::temp_dir().join(format!("acacia-video-ui-missing-{}.webm", acacia_core::AssetId::new()));
     std::fs::remove_file(&video).ok();
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
@@ -370,7 +370,7 @@ fn missing_source_reports_error() {
 fn disappearing_or_empty_node_releases_stream() {
     let video = write_temp_video("cleanup");
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(poster.png)\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\" style=\"background-image: url(poster.png)\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -385,7 +385,7 @@ fn disappearing_or_empty_node_releases_stream() {
         .clip()
         .id();
     let replacement = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(replacement.png)\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\" style=\"background-image: url(replacement.png)\"/></div>",
         video.to_string_lossy()
     );
     reload_document(&mut world, entity, &replacement);
@@ -414,8 +414,8 @@ fn disappearing_or_empty_node_releases_stream() {
 fn clearing_one_transient_surface_releases_its_clip_when_another_uses_a_different_clip() {
     let first = write_temp_video("transient-release-first");
     let second = write_temp_video("transient-release-second");
-    let first_markup = format!("<Panel><Video src=\"{}\"/></Panel>", first.to_string_lossy());
-    let second_markup = format!("<Panel><Video src=\"{}\"/></Panel>", second.to_string_lossy());
+    let first_markup = format!("<div><Video src=\"{}\"/></div>", first.to_string_lossy());
+    let second_markup = format!("<div><Video src=\"{}\"/></div>", second.to_string_lossy());
     let (mut world, entity_one) = world_with_video(&first_markup);
     let entity_two = world.spawn();
     let second_canvas = build_canvas(&second_markup);
@@ -491,8 +491,8 @@ fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
         "<Video src=\"{}\" autoplay=\"true\" {video_attrs}/>",
         video.to_string_lossy()
     );
-    let before = format!("<Panel>{element}</Panel>");
-    let after = format!("<Panel><Panel/>{element}</Panel>");
+    let before = format!("<div>{element}</div>");
+    let after = format!("<div><div></div>{element}</div>");
 
     let (mut world, entity) = world_with_video(&before);
     update_until(&mut world, |world| {
