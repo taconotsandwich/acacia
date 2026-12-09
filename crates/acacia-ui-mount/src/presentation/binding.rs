@@ -283,7 +283,7 @@ pub fn writable(state: &MountedUiInstance, element: u32, target: UiPropertyId) -
         UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => control == Some(ControlKind::TextInput),
         UiPropertyId::EXPANDED => matches!(state.view().node(element).tag.as_str(), "details" | "acacia-split-view"),
         UiPropertyId::IMAGE => state.view().node(element).tag == "img",
-        UiPropertyId::PATH_DATA | UiPropertyId::STROKE_WIDTH => state.view().node(element).tag == "vector-path",
+        UiPropertyId::PATH_DATA | UiPropertyId::STROKE_WIDTH => state.view().node(element).tag == "path",
         UiPropertyId::VISIBLE | UiPropertyId::ENABLED | UiPropertyId::KEY_CLAIMS | UiPropertyId::CLASS => {
             state.dom().nodes[element as usize].is_element()
         }

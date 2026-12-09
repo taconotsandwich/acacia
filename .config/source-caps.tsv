@@ -819,7 +819,6 @@ crates/acacia-ui-compiler/src/tests/compile/slot.rs	-	1
 crates/acacia-ui-compiler/src/tests/source/composition.rs	-	2
 crates/acacia-ui-draw/src/tests/lib/retained_collections/cache.rs	-	1
 crates/acacia-ui-draw/src/tests/lib/writable_text.rs	-	1
-crates/acacia-ui-draw/src/tests/test_support/vector_path.rs	-	1
 crates/acacia-ui-editor/src/project/ui_authoring.rs	-	1
 crates/acacia-ui-editor/src/routes.rs	-	22
 crates/acacia-ui-editor/src/tests/host.rs	-	1
@@ -868,7 +867,7 @@ crates/acacia-ui-mount/src/tests/test_support/systems/scroll_into_view.rs	-	2
 crates/acacia-ui-mount/src/tests/test_support/systems/snapshot.rs	-	1
 crates/acacia-ui-mount/src/tests/test_support/systems/table.rs	-	1
 crates/acacia-ui-mount/src/tests/test_support/systems/transforms_3d.rs	-	2
-crates/acacia-ui-shader-aot/tests/integration/ui_pixels/gallery.rs	-	8
+crates/acacia-ui-shader-aot/tests/integration/ui_pixels/gallery.rs	-	5
 crates/acacia-ui-shader-aot/tests/integration/ui_pixels/glyph_snapping.rs	-	1
 crates/acacia-ui-shader-aot/tests/integration/ui_pixels/image_mips.rs	-	1
 crates/acacia-ui-shader-aot/tests/integration/ui_pixels/retained_collections.rs	-	5

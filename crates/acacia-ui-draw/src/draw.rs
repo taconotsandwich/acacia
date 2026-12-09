@@ -1,7 +1,7 @@
 //! Painting what a script drew into a `<canvas>` element.
 //!
 //! Shapes go through the vector path's own fill and stroke, so a rectangle or
-//! path a script draws is antialiased exactly as an authored `vector-path` is.
+//! path a script draws is antialiased exactly as an authored `<path>` is.
 //! Text is set in the element's font at each item's size and placed in the
 //! glyph atlas before paint, the way a world-space label is, because a draw
 //! list is written by a script rather than laid out by the document.

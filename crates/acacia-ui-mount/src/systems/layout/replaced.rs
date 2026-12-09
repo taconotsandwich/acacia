@@ -11,7 +11,7 @@ use crate::element_image::{UiElementImage, UiElementImages};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 pub(crate) fn is_replaced_node(view: MountedDom<'_>, idx: u32) -> bool {
-    matches!(view.node(idx).tag.as_str(), "img" | "video" | "vector-path")
+    matches!(view.node(idx).tag.as_str(), "img" | "video" | "svg")
         || view.nodes[idx as usize].image_source.is_some()
         || view.nodes[idx as usize].vector_image.is_some()
 }
@@ -122,7 +122,7 @@ fn resolve_replaced_size(
                     .filter(|k| !k.is_empty())?;
                 metrics.resolve_asset_size(asset_server, key)
             }
-            "vector-path" => node
+            "svg" => node
                 .vector_image
                 .as_deref()
                 .and_then(|v| v.drawing.as_ref())

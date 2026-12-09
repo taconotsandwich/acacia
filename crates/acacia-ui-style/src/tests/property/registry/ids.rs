@@ -191,6 +191,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (381, "scroll-snap-type", "y mandatory"),
     (382, "scroll-snap-align", "center"),
     (383, "overflow-anchor", "none"),
+    (400, "stroke", "red"),
     (440, "perspective", "400px"),
     (441, "perspective-origin", "left 30%"),
     (442, "backface-visibility", "hidden"),

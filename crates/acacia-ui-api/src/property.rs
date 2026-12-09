@@ -114,7 +114,7 @@ state_properties! {
     /// The class name a binding puts on the element. A class is added and
     /// removed by name, which is a verb of its own rather than a value to set.
     CLASS = 1012, "class", [String], BIND;
-    /// The stroke geometry of a vector-path element.
+    /// The stroke geometry of an SVG path element.
     PATH_DATA = 1013, "path", [String], WRITE | BIND;
     /// The keys the focused element handles itself.
     KEY_CLAIMS = 1014, "key-claims", [String], WRITE | BIND;
@@ -124,7 +124,7 @@ state_properties! {
     RECT = 1016, "rect", [Rect], READ;
     /// Whether the element contains keyboard focus.
     FOCUS_WITHIN = 1017, "focus-within", [Boolean], READ;
-    /// The width of a vector-path stroke, in local pixels.
+    /// The width of an SVG path stroke, in local pixels.
     STROKE_WIDTH = 1018, "stroke-width", [Number], WRITE | BIND;
     /// Runs of a text field's value drawn in a class of their own: a syntax
     /// colour, a composition or a spelling mark. Each names a class the

@@ -17,9 +17,10 @@ use crate::property::{
     ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
     OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
     ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides,
-    TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
-    TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TrackBreadth, TrackComponent, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
+    ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -410,10 +411,13 @@ pub struct ComputedStyle {
     pub isolation: Isolation,
 
     /// CSS `fill`: the colour that paints the inside of a drawn path,
-    /// transparent -- no fill at all -- until one is given.
-    pub fill: Color,
+    /// `black` until `none` or another colour is given.
+    pub fill: SvgPaint,
     /// CSS `fill-rule`: how a drawn path decides which points it encloses.
     pub fill_rule: UiFillRule,
+    /// CSS `stroke`: the colour that paints the outline of a drawn path,
+    /// `none` until one is given.
+    pub stroke: SvgPaint,
 
     /// CSS `filter`: what this box's drawn subtree is passed through before it
     /// reaches the screen. Layout never reads it, so a blurred box takes
@@ -612,8 +616,9 @@ impl Default for ComputedStyle {
             scroll_snap_align: ScrollSnapAlign::default(),
             overflow_anchor: OverflowAnchor::Auto,
             isolation: Isolation::Auto,
-            fill: Color::CLEAR,
+            fill: SvgPaint::Color(Color::BLACK),
             fill_rule: UiFillRule::default(),
+            stroke: SvgPaint::None,
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
             mix_blend_mode: UiBlendMode::Normal,

@@ -309,6 +309,16 @@ impl ToStyleValue for ColorOrCurrent {
     }
 }
 
+impl ToStyleValue for SvgPaint {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match *self {
+            Self::None => keyword("none"),
+            Self::CurrentColor => keyword("currentcolor"),
+            Self::Color(value) => color(value),
+        })
+    }
+}
+
 impl ToStyleValue for TextDecorationLine {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         // One identifier names one rule, so a set of several has no keyword.

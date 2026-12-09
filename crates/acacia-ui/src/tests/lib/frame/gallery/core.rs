@@ -191,6 +191,7 @@ pub(super) fn document_images() {
 pub(super) fn vector_paths() {
     vector_path::authored_path_repaints_after_attribute_changes_and_keeps_canvas_state();
     vector_path::a_filled_path_paints_its_inside_under_its_stroke();
+    vector_path::a_default_svg_path_fills_black_with_no_stroke();
 }
 
 pub(super) fn draw_lists() {

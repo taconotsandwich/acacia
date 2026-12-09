@@ -9,13 +9,19 @@
         border-radius: var(--r-sm, 4px);
         background-color: var(--bg-subpanel, #23252e);
       }
-      #analysis-graph {
+      #analysis-graph-surface > svg {
         position: absolute;
         left: 0;
         top: 0;
         width: 480px;
         height: 160px;
+      }
+      #analysis-graph {
+        width: 100%;
+        height: 100%;
         color: var(--accent-cyan, #8ab8ec);
+        fill: none;
+        stroke: currentColor;
       }
     </style>
   </head>
@@ -48,7 +54,7 @@
       <label id="analysis-loudness" data-bind-text="analysis_loudness"></label>
       <label>Spectrum</label>
       <div id="analysis-graph-surface">
-        <vector-path id="analysis-graph" data-bind-path="analysis_graph"></vector-path>
+        <svg><path id="analysis-graph" data-bind-path="analysis_graph"></path></svg>
       </div>
       <label id="analysis-spectrum" data-bind-text="analysis_spectrum"></label>
     </div>

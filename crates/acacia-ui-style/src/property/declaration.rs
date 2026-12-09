@@ -309,9 +309,11 @@ pub enum CssProperty {
     MaskRepeat(BackgroundRepeat),
 
     /// `fill`: the colour that paints the inside of a drawn path.
-    Fill(Color),
+    Fill(SvgPaint),
     /// `fill-rule`: how a drawn path decides which points it encloses.
     FillRule(UiFillRule),
+    /// `stroke`: the colour that paints the outline of a drawn path.
+    Stroke(SvgPaint),
 
     /// `filter`: what the box's drawn subtree is passed through, in the order
     /// the operations were written.

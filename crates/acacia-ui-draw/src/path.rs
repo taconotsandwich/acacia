@@ -27,7 +27,7 @@ pub(super) fn bounds(vertices: &[UiPathVertex]) -> Option<[f32; 4]> {
 }
 
 pub(super) fn append_path(geometry: &mut NodeGeometry, view: MountedDom<'_>, idx: u32, layout: &Rect, opacity: f32) {
-    if view.node(idx).tag != "vector-path" {
+    if view.node(idx).tag != "path" {
         return;
     }
     let Some(data) = view.value(idx, "d") else {
@@ -37,10 +37,10 @@ pub(super) fn append_path(geometry: &mut NodeGeometry, view: MountedDom<'_>, idx
     let Ok(width) = width else { return };
     let style = view.style(idx);
     let origin = [layout.x, layout.y];
-    let fill = srgb_rgba(style.fill, opacity);
-    let color = srgb_rgba(style.color, opacity);
+    let fill = srgb_rgba(style.fill.resolve(style.color), opacity);
+    let stroke = srgb_rgba(style.stroke.resolve(style.color), opacity);
     let painted = fill_path(data, style.fill_rule, origin, fill).and_then(|mut vertices| {
-        vertices.extend(stroke_path(data, width, origin, color)?);
+        vertices.extend(stroke_path(data, width, origin, stroke)?);
         Ok(vertices)
     });
     match painted {
@@ -53,7 +53,7 @@ pub(super) fn append_path(geometry: &mut NodeGeometry, view: MountedDom<'_>, idx
 /// pixels: a tenth of a pixel, closer than coverage can show.
 const PATH_TOLERANCE: f32 = 0.1;
 
-/// `vector-path` paints an SVG path's stroke in CSS `color` over its fill,
+/// SVG `<path>` paints its stroke in CSS `stroke` over its fill,
 /// using local coordinates and round caps/joins. CSS supplies its size,
 /// clipping and transform; `d` and `stroke-width` are ordinary writable
 /// attribute slots.
@@ -113,7 +113,7 @@ const FILL_FRINGE: f32 = 1.0;
 /// one the fill rule puts inside.
 const SIDE_PROBE: f32 = 0.01;
 
-/// `vector-path` paints the inside of its path in CSS `fill`, by CSS
+/// SVG `<path>` paints the inside of its path in CSS `fill`, by CSS
 /// `fill-rule`, under its stroke. The tessellated inside is fully covered; the
 /// edge gets a fringe outside it whose coverage the shader measures as it
 /// measures a stroke's, so the fill is antialiased without overlapping itself

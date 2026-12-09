@@ -70,9 +70,9 @@ pub use property::{
     PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis,
     ScrollSnapStrictness, ScrollSnapType, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
     ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ScrollbarWidth,
-    ShapeRadius, Sides, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UnicodeBidi, UserSelect,
+    ShapeRadius, Sides, SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
+    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
+    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UnicodeBidi, UserSelect,
     VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;

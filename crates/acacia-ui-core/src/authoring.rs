@@ -357,7 +357,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (BOX_ELEMENTS, STRUCTURE_SCENARIO),
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
-        (&["vector-path"][..], IMAGE_SCENARIO),
+        (&["svg", "path"][..], IMAGE_SCENARIO),
         (&["canvas"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (INPUT_PROMPT_ELEMENTS, INPUT_PROMPT_SCENARIO),

@@ -432,6 +432,18 @@ impl FromStyleValue for ColorOrCurrent {
     }
 }
 
+impl FromStyleValue for SvgPaint {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
+        if value.is_keyword("currentcolor") {
+            return Some(Self::CurrentColor);
+        }
+        Some(Self::Color(value.color()?))
+    }
+}
+
 impl FromStyleValue for TextDecorationLine {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         // A rule set is authored as a sequence of keywords, and one identifier

@@ -46,3 +46,27 @@ impl AutoColor {
         }
     }
 }
+
+/// How an SVG path paints its fill or stroke: omitted (`none`), the element's
+/// `color` (`currentcolor`), or an explicit colour.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum SvgPaint {
+    /// `none`: paints nothing.
+    #[default]
+    None,
+    /// `currentcolor`: takes the element's resolved `color`.
+    CurrentColor,
+    /// An explicit sRGB colour.
+    Color(Color),
+}
+
+impl SvgPaint {
+    /// The colour to paint with, given the element's resolved `color`.
+    pub fn resolve(self, current: Color) -> Color {
+        match self {
+            Self::None => Color::CLEAR,
+            Self::CurrentColor => current,
+            Self::Color(color) => color,
+        }
+    }
+}

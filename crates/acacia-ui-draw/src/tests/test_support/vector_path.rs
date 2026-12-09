@@ -3,10 +3,12 @@ pub fn authored_path_repaints_after_attribute_changes_and_keeps_canvas_state() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 #clip { width: 100px; height: 80px; overflow: hidden; }
-vector-path { display: block; width: 150px; height: 100px; color: red;
+svg { display: block; width: 150px; height: 100px; }
+path { color: red; fill: none; stroke: currentColor;
     opacity: 0.5; transform: translate(3px, 4px); }
-</style></head><body><div id="clip"><vector-path id="wire"
-d="M 10 20 C 40 20 60 60 90 60" stroke-width="2" data-bind-path="wire-data" data-bind-stroke-width="wire-width"></vector-path></div></body></html>"#;
+</style></head><body><div id="clip"><svg><path id="wire"
+d="M 10 20 C 40 20 60 60 90 60" stroke-width="2"
+data-bind-path="wire-data" data-bind-stroke-width="wire-width"></path></svg></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     ui_paint_system(&mut world);
     {
@@ -49,12 +51,12 @@ d="M 10 20 C 40 20 60 60 90 60" stroke-width="2" data-bind-path="wire-data" data
 pub fn a_filled_path_paints_its_inside_under_its_stroke() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
-vector-path { display: block; width: 100px; height: 100px; color: red;
-    fill: lime; fill-rule: evenodd; }
-#bare { fill: transparent; }
-</style></head><body><vector-path id="ring"
-d="M 0 0 H 60 V 60 H 0 Z M 20 20 H 40 V 40 H 20 Z" stroke-width="2"></vector-path><vector-path id="bare"
-d="M 0 0 H 60 V 60 H 0 Z" stroke-width="2"></vector-path></body></html>"#;
+svg { display: block; width: 100px; height: 100px; }
+path { color: red; fill: lime; stroke: currentColor; fill-rule: evenodd; }
+#bare { fill: none; }
+</style></head><body><svg><path id="ring"
+d="M 0 0 H 60 V 60 H 0 Z M 20 20 H 40 V 40 H 20 Z" stroke-width="2"></path></svg><svg><path id="bare"
+d="M 0 0 H 60 V 60 H 0 Z" stroke-width="2"></path></svg></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 300);
     ui_paint_system(&mut world);
     let store = world.resource::<UiDocumentStore>();
@@ -72,4 +74,19 @@ d="M 0 0 H 60 V 60 H 0 Z" stroke-width="2"></vector-path></body></html>"#;
         colors[first_red..].iter().all(|color| *color == red),
         "the ring's stroke follows its fill, and the bare path is a stroke alone"
     );
+}
+
+/// Without explicit paint properties, `<path>` uses SVG's initial `fill: black`
+/// and `stroke: none`.
+pub fn a_default_svg_path_fills_black_with_no_stroke() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; width: 100%; height: 100%; }
+svg { display: block; width: 80px; height: 80px; }
+</style></head><body><svg><path id="solid"
+d="M 0 0 H 40 V 40 H 0 Z" stroke-width="4"></path></svg></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 100, 100);
+    ui_paint_system(&mut world);
+    let list = world.resource::<UiDrawList>();
+    assert!(!list.path_vertices.is_empty());
+    assert!(list.path_vertices.iter().all(|v| v.color == [0.0, 0.0, 0.0, 1.0]));
 }

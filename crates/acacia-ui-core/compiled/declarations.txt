@@ -413,7 +413,9 @@ schema_version 4
 321 material c10200 none
 322 isolation c20200 auto
 322 isolation c20201 isolate
-340 fill d40200000000000000000000000000000000 transparent
+340 fill d402020000000000000000000000000000803f black
+340 fill d40200 none
+340 fill d40201 currentcolor
 341 fill-rule d50200 nonzero
 341 fill-rule d50201 evenodd
 360 text-stroke-width e80200000000 0px
@@ -433,6 +435,8 @@ schema_version 4
 382 scroll-snap-align fe020000 none
 383 overflow-anchor ff0200 auto
 383 overflow-anchor ff0201 none
+400 stroke 900300 none
+400 stroke 900301 currentcolor
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible

@@ -91,8 +91,8 @@ impl CompiledBindingSurface<'_> {
         let tag = self.tag;
         match property {
             UiPropertyId::TEXT | UiPropertyId::CLASS | UiPropertyId::KEY_CLAIMS => Some(Kind::Text),
-            UiPropertyId::PATH_DATA => (tag == "vector-path").then_some(Kind::Text),
-            UiPropertyId::STROKE_WIDTH => (tag == "vector-path").then_some(Kind::Number),
+            UiPropertyId::PATH_DATA => (tag == "path").then_some(Kind::Text),
+            UiPropertyId::STROKE_WIDTH => (tag == "path").then_some(Kind::Number),
             UiPropertyId::VISIBLE | UiPropertyId::ENABLED => Some(Kind::Boolean),
             UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => {
                 let text_input = tag == "textarea"

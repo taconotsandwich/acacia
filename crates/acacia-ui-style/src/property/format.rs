@@ -17,9 +17,9 @@ use super::{
     IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
     OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
     Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, SvgPaint, TextAlignSpec, TextDecorationLine,
+    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -128,7 +128,8 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         | CssProperty::BorderBottomStyle(value)
         | CssProperty::BorderLeftStyle(value) => compound::fmt_border_style(*value).to_string(),
         CssProperty::AccentColor(value) => fmt_auto_color(*value),
-        CssProperty::Color(value) | CssProperty::BackgroundColor(value) | CssProperty::Fill(value) => fmt_color(*value),
+        CssProperty::Color(value) | CssProperty::BackgroundColor(value) => fmt_color(*value),
+        CssProperty::Fill(value) | CssProperty::Stroke(value) => fmt_svg_paint(*value),
         CssProperty::FontFamily(value) => fmt_font_family(value),
         CssProperty::FontSize(value) => fmt_len(*value),
         CssProperty::FontWeight(value) => value.to_string(),
@@ -749,6 +750,14 @@ pub(super) fn fmt_color_or_current(color: ColorOrCurrent) -> String {
     match color {
         ColorOrCurrent::CurrentColor => "currentcolor".to_string(),
         ColorOrCurrent::Color(c) => fmt_color(c),
+    }
+}
+
+pub(super) fn fmt_svg_paint(paint: SvgPaint) -> String {
+    match paint {
+        SvgPaint::None => "none".to_string(),
+        SvgPaint::CurrentColor => "currentcolor".to_string(),
+        SvgPaint::Color(c) => fmt_color(c),
     }
 }
 

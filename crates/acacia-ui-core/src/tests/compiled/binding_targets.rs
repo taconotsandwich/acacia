@@ -71,10 +71,8 @@ fn a_surface_offers_what_its_tag_and_input_type_hold() {
         input_type,
         selection_mode: acacia_ui_api::UiSelectionMode::None,
     };
-    assert_eq!(
-        surface("vector-path", None).kind_of(UiPropertyId::PATH_DATA),
-        Some(Text)
-    );
+    assert_eq!(surface("path", None).kind_of(UiPropertyId::PATH_DATA), Some(Text));
+    assert_eq!(surface("svg", None).kind_of(UiPropertyId::PATH_DATA), None);
     assert_eq!(surface("div", None).kind_of(UiPropertyId::PATH_DATA), None);
     assert_eq!(surface("input", None).kind_of(UiPropertyId::VALUE), Some(Text));
     assert_eq!(surface("input", Some("text")).kind_of(UiPropertyId::VALUE), Some(Text));

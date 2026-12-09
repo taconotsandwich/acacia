@@ -5,7 +5,7 @@ use std::ops::Range;
 use acacia_core::Color;
 use cssparser::{ParseError, Parser, Token};
 
-use crate::property::{ColorOrCurrent, GradientColorSpace, HueInterpolation};
+use crate::property::{ColorOrCurrent, GradientColorSpace, HueInterpolation, SvgPaint};
 
 /// `<color>`: hex, named keyword, `transparent`, `rgb()`/`rgba()`, `hsl()`/`hsla()`,
 /// `hwb()`, `oklab()`, `oklch()`, `color(...)`, or `color-mix(...)`.
@@ -67,6 +67,17 @@ pub(crate) fn parse_color_or_current<'i>(input: &mut Parser<'i>) -> Result<Color
         return Ok(ColorOrCurrent::CurrentColor);
     }
     parse_color(input).map(ColorOrCurrent::Color)
+}
+
+/// `none | currentcolor | <color>`.
+pub(crate) fn parse_svg_paint<'i>(input: &mut Parser<'i>) -> Result<SvgPaint, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(SvgPaint::None);
+    }
+    if input.try_parse(|i| i.expect_ident_matching("currentcolor")).is_ok() {
+        return Ok(SvgPaint::CurrentColor);
+    }
+    parse_color(input).map(SvgPaint::Color)
 }
 
 /// `rgb()` / `rgba()` in both legacy comma-separated and CSS Color 4 space-separated forms.

@@ -35,9 +35,9 @@ html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
 optgroup, acacia-tabs, acacia-split-view, dialog,
-acacia-tab, acacia-tab-panel, option, tooltip, context-menu { display: block; }
+acacia-tab, acacia-tab-panel, path, option, tooltip, context-menu { display: block; }
 li { display: list-item; }
-img, video, vector-path, canvas, input-prompt,
+img, video, svg, canvas, input-prompt,
 progress, button, input, select, textarea { display: inline-block; }
 head, style, script, link, meta, title, template, colgroup, col { display: none; }
 [hidden] { display: none; }

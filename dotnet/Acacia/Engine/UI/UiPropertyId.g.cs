@@ -223,6 +223,8 @@ public enum UiPropertyId : uint
     ScrollSnapAlign = 382,
     OverflowAnchor = 383,
 
+    Stroke = 400,
+
     Perspective = 440,
     PerspectiveOrigin = 441,
     BackfaceVisibility = 442,

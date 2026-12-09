@@ -216,7 +216,8 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::vector_paths,
         entries: &[
-            (Element, "vector-path"),
+            (Element, "svg"),
+            (Element, "path"),
             (Attribute, "d"),
             (Attribute, "stroke-width"),
             (Attribute, "data-bind-path"),

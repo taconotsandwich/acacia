@@ -157,9 +157,9 @@ fn has_overlapping_primitives(view: MountedDom<'_>, idx: u32, geo: &NodeGeometry
             .draw_list
             .as_deref()
             .is_some_and(|dl| dl.items.len() > 1)
-        || (view.node(idx).tag == "vector-path"
-            && style.fill.a > 0.0
-            && style.color.a > 0.0
+        || (view.node(idx).tag == "path"
+            && style.fill.resolve(style.color).a > 0.0
+            && style.stroke.resolve(style.color).a > 0.0
             && view
                 .value(idx, "stroke-width")
                 .unwrap_or("1")

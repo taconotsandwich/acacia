@@ -513,16 +513,7 @@ fn collect_context_content(view: MountedDom<'_>, element: u32, root: u32, discov
 fn is_replaced_or_control(tag: &str) -> bool {
     matches!(
         tag,
-        "img"
-            | "video"
-            | "vector-path"
-            | "canvas"
-            | "input-prompt"
-            | "button"
-            | "input"
-            | "select"
-            | "textarea"
-            | "progress"
+        "img" | "video" | "svg" | "canvas" | "input-prompt" | "button" | "input" | "select" | "textarea" | "progress"
     )
 }
 
