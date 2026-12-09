@@ -19,7 +19,7 @@ const PINNED_STATE: &[(u32, &str)] = &[
     (1007, "visible"),
     (1008, "expanded"),
     (1009, "readonly"),
-    (1010, "digits-only"),
+    (1010, "input-mode"),
     (1011, "image"),
     (1012, "class"),
     (1013, "path"),

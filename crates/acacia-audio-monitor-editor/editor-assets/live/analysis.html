@@ -27,8 +27,8 @@
   </head>
   <body>
     <div id="audio-analysis">
-      <label id="analysis-status" data-bind-text="analysis_status"></label>
-      <label id="analysis-buses" data-bind-text="analysis_buses"></label>
+      <label id="analysis-status" acacia-bind-text="analysis_status"></label>
+      <label id="analysis-buses" acacia-bind-text="analysis_buses"></label>
       <label>Bus (blank is Master)</label>
       <input id="analysis-bus" />
       <button id="analysis-read-bus">Read Bus</button>
@@ -49,14 +49,14 @@
       <label>Highest Hz</label>
       <input id="analysis-max-hz" />
       <label>Levels</label>
-      <label id="analysis-levels" data-bind-text="analysis_levels"></label>
+      <label id="analysis-levels" acacia-bind-text="analysis_levels"></label>
       <label>Loudness</label>
-      <label id="analysis-loudness" data-bind-text="analysis_loudness"></label>
+      <label id="analysis-loudness" acacia-bind-text="analysis_loudness"></label>
       <label>Spectrum</label>
       <div id="analysis-graph-surface">
-        <svg><path id="analysis-graph" data-bind-path="analysis_graph"></path></svg>
+        <svg><path id="analysis-graph" acacia-bind-d="analysis_graph"></path></svg>
       </div>
-      <label id="analysis-spectrum" data-bind-text="analysis_spectrum"></label>
+      <label id="analysis-spectrum" acacia-bind-text="analysis_spectrum"></label>
     </div>
   </body>
 </html>

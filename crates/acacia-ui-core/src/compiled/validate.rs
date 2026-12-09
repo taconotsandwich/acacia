@@ -277,6 +277,9 @@ impl Checker<'_> {
             self.template(binding.template)?;
             self.element(binding.element)?;
             let kind = self.binding_kind(binding.element, binding.target)?;
+            if binding.inverted && kind != CompiledBindingKind::Boolean {
+                return Err(Self::invalid_binding(binding.element, binding.target));
+            }
             let supplied = match binding.source {
                 CompiledItemSource::Field(id) => {
                     self.parts
@@ -380,8 +383,9 @@ impl Checker<'_> {
             if binding.slot as usize >= self.parts.binding_slots.len() {
                 return Err(CompiledUiDocumentError::BindingSlotOutOfRange { index: binding.slot });
             }
-            if self.binding_kind(binding.element, binding.target)?
-                != self.parts.binding_slots[binding.slot as usize].kind
+            let kind = self.binding_kind(binding.element, binding.target)?;
+            if kind != self.parts.binding_slots[binding.slot as usize].kind
+                || (binding.inverted && kind != CompiledBindingKind::Boolean)
             {
                 return Err(Self::invalid_binding(binding.element, binding.target));
             }

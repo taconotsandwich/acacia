@@ -180,7 +180,7 @@ pub fn ui_element_controls(description: &UiDocumentDescription, element: u32) ->
             continue;
         };
         controls.push(UiElementControl {
-            label: label(attribute.trim_start_matches("data-bind-")),
+            label: label(attribute.trim_start_matches("acacia-bind-")),
             field: format!("attr:{attribute}"),
             subject: UiControlSubject::Binding(target),
             control: kind.into(),

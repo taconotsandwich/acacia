@@ -102,7 +102,7 @@ fn prepared_package_document_inherits_shared_audio_picker_tokens() {
         "<html><body>",
         "<template name=\"audio-doc-panel\">",
         "<option id=\"audio-doc-panel\" class=\"audio-doc-panel\"",
-        " acacia-item-key=\"$key\" data-bind-text=\"$item.title\"></option>",
+        " acacia-item-key=\"$key\" acacia-bind-text=\"$item.title\"></option>",
         "</template>",
         "<select id=\"audio-doc-panels\" acacia-items=\"audio-doc-panels\"",
         " acacia-item-template=\"audio-doc-panel\"></select>",

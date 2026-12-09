@@ -25,9 +25,9 @@ acacia-list-view { width: 180px; height: 60px; overflow-y: scroll; }
 .row { display: block; height: 20px; }
 button { width: 160px; height: 20px; }
 </style><template name="row"><div class="row" acacia-item-key="$key" style="height: 20px">
-<button id="edit" data-bind-text="$item.label">Edit</button>
+<button id="edit" acacia-bind-text="$item.label">Edit</button>
 </div></template></head><body>
-<label id="title" data-bind-text="caption">authored title</label>
+<label id="title" acacia-bind-text="caption">authored title</label>
 <label id="note">authored note</label>
 <acacia-list-view id="view" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
 </body></html>"#;

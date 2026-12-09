@@ -3,6 +3,6 @@ pub const MARKUP: &str = r#"<html><head><style>
     acacia-list-view { width: 200px; height: 100px; }
     .row { min-height: 40px; contain-intrinsic-block-size: auto 20px; }
     </style><template name="row"><div id="row" class="row" acacia-item-key="$key">
-    <span id="position" focusable="true" data-bind-text="$index"></span></div></template></head><body>
+    <span id="position" focusable="true" acacia-bind-text="$index"></span></div></template></head><body>
     <acacia-list-view id="list" aria-multiselectable="true" acacia-items="rows" acacia-item-template="row" acacia-overscan="1"></acacia-list-view>
     </body></html>"#;

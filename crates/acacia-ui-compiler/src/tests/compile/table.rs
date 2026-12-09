@@ -4,7 +4,7 @@ use acacia_ui_core::compiled::CompiledUiDocument;
 
 const ROW: &str = concat!(
     r#"<template name="row"><tr acacia-item-key="$key" style="height: 20px">"#,
-    r#"<td name="label" data-bind-text="$item.label"></td></tr></template>"#,
+    r#"<td name="label" acacia-bind-text="$item.label"></td></tr></template>"#,
 );
 
 fn table(column: &str) -> String {
@@ -36,8 +36,8 @@ fn table_columns_compile_into_validated_header_and_cell_descriptors() {
 fn table_columns_match_positionally_without_name_attributes() {
     let compiled = compile(&document(
         r#"<template name="row"><tr acacia-item-key="$key" style="height: 20px">
-            <td data-bind-text="$item.label"></td>
-            <td data-bind-text="$item.status"></td>
+            <td acacia-bind-text="$item.label"></td>
+            <td acacia-bind-text="$item.status"></td>
         </tr></template>"#,
         r#"<table acacia-items="rows" acacia-item-template="row">
             <colgroup><col style="width: 120px"><col></colgroup><thead><tr>
@@ -72,8 +72,8 @@ fn formatted_table_columns_ignore_only_whitespace_and_keep_cell_order() {
     let markup = |separator: &str, names: [&str; 2]| {
         let row = format!(
             r#"<template name="row"><tr acacia-item-key="$key" style="height: 20px">
-                <td name="{}" data-bind-text="$item.label"></td>{separator}
-                <td name="{}" data-bind-text="$item.label"></td>
+                <td name="{}" acacia-bind-text="$item.label"></td>{separator}
+                <td name="{}" acacia-bind-text="$item.label"></td>
             </tr></template>"#,
             names[0], names[1],
         );
@@ -113,7 +113,7 @@ fn a_named_column_takes_an_unnamed_cell_unless_another_cell_carries_its_name() {
     };
 
     let compiled = compile(&markup(
-        r#"<td data-bind-text="$item.label"></td><td data-bind-text="$item.status"></td>"#,
+        r#"<td acacia-bind-text="$item.label"></td><td acacia-bind-text="$item.status"></td>"#,
     ))
     .expect("unnamed cells take the names of the columns above them");
     let names: Vec<&str> = compiled.tables()[0]
@@ -124,7 +124,7 @@ fn a_named_column_takes_an_unnamed_cell_unless_another_cell_carries_its_name() {
     assert_eq!(names, ["title", "state"]);
 
     let errors = compile(&markup(
-        r#"<td data-bind-text="$item.label"></td><td name="title" data-bind-text="$item.status"></td>"#,
+        r#"<td acacia-bind-text="$item.label"></td><td name="title" acacia-bind-text="$item.status"></td>"#,
     ))
     .expect_err("the title cell stands under the state column");
     assert_eq!(

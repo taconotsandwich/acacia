@@ -9,7 +9,7 @@ use crate::diagnostic::UiCompileErrorKind;
 /// A template whose root carries a key and whose label reads a field.
 const ROW: &str = "<template name=\"row\">\
      <div acacia-item-key=\"$key\" class=\"row\">\
-     <label data-bind-text=\"$item.label\"></label>\
+     <label acacia-bind-text=\"$item.label\"></label>\
      </div>\
      </template>";
 
@@ -93,9 +93,9 @@ fn a_template_compiles_once_where_the_document_root_does_not_reach_it() {
 #[test]
 fn a_template_binding_reads_a_field_a_key_or_a_position() {
     let markup = "<template name=\"row\">\
-         <div acacia-item-key=\"$key\" data-bind-class=\"$key\">\
-         <label data-bind-text=\"$item.label\"></label>\
-         <span data-bind-text=\"$index\"></span>\
+         <div acacia-item-key=\"$key\" acacia-bind-class=\"$key\">\
+         <label acacia-bind-text=\"$item.label\"></label>\
+         <span acacia-bind-text=\"$index\"></span>\
          </div>\
          </template>";
     let compiled = compile(&document(markup, LIST)).expect("the document compiles");
@@ -125,8 +125,8 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
 fn one_field_carries_one_kind_across_every_template_that_reads_it() {
     let markup = "<template name=\"row\">\
          <div acacia-item-key=\"$key\">\
-         <label data-bind-text=\"$item.label\"></label>\
-         <input type=\"checkbox\" data-bind-checked=\"$item.label\">\
+         <label acacia-bind-text=\"$item.label\"></label>\
+         <input type=\"checkbox\" acacia-bind-checked=\"$item.label\">\
          </div>\
          </template>";
     let errors = compile(&document(markup, LIST)).expect_err("one name cannot carry two kinds");
@@ -145,7 +145,7 @@ fn one_field_carries_one_kind_across_every_template_that_reads_it() {
 fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
     let markup = "<template name=\"row\">\
          <div acacia-item-key=\"$key\">\
-         <input type=\"range\" data-bind-value=\"$key\">\
+         <input type=\"range\" acacia-bind-value=\"$key\">\
          </div>\
          </template>";
     let errors = compile(&document(markup, LIST)).expect_err("a key is not a number");
@@ -153,7 +153,7 @@ fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::UnreadableItemSource {
-            attribute: "data-bind-value".to_owned(),
+            attribute: "acacia-bind-value".to_owned(),
             value: "$key".to_owned(),
             carries: "number",
         }]
@@ -164,7 +164,7 @@ fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
 fn a_declared_slot_name_inside_a_template_is_refused() {
     let markup = "<template name=\"row\">\
          <div acacia-item-key=\"$key\">\
-         <label data-bind-text=\"title\"></label>\
+         <label acacia-bind-text=\"title\"></label>\
          </div>\
          </template>";
     let errors = compile(&document(markup, LIST)).expect_err("a template reads the record");
@@ -172,7 +172,7 @@ fn a_declared_slot_name_inside_a_template_is_refused() {
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::BindingNameInsideTemplate {
-            attribute: "data-bind-text".to_owned(),
+            attribute: "acacia-bind-text".to_owned(),
             value: "title".to_owned(),
         }]
     );
@@ -180,13 +180,13 @@ fn a_declared_slot_name_inside_a_template_is_refused() {
 
 #[test]
 fn a_record_reference_outside_a_template_is_refused() {
-    let errors = compile(&document(ROW, "<label data-bind-text=\"$item.label\"></label>"))
+    let errors = compile(&document(ROW, "<label acacia-bind-text=\"$item.label\"></label>"))
         .expect_err("nothing outside a template is projected from a record");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::ItemReferenceOutsideTemplate {
-            attribute: "data-bind-text".to_owned(),
+            attribute: "acacia-bind-text".to_owned(),
             value: "$item.label".to_owned(),
         }]
     );
@@ -196,7 +196,7 @@ fn a_record_reference_outside_a_template_is_refused() {
 fn an_unknown_reference_says_what_a_template_can_read() {
     let markup = "<template name=\"row\">\
          <div acacia-item-key=\"$key\">\
-         <label data-bind-text=\"$row\"></label>\
+         <label acacia-bind-text=\"$row\"></label>\
          </div>\
          </template>";
     let errors = compile(&document(markup, LIST)).expect_err("$row reads nothing");
@@ -204,7 +204,7 @@ fn an_unknown_reference_says_what_a_template_can_read() {
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::UnknownItemReference {
-            attribute: "data-bind-text".to_owned(),
+            attribute: "acacia-bind-text".to_owned(),
             value: "$row".to_owned(),
         }]
     );

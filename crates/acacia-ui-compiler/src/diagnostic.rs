@@ -91,7 +91,7 @@ pub enum UiCompileErrorKind {
     DuplicateLocalId { value: String },
     #[error("{attribute} names no binding")]
     EmptyBindingName { attribute: String },
-    #[error("{attribute} binding name '{value}' contains whitespace")]
+    #[error("{attribute} binding name '{value}' is not valid")]
     InvalidBindingName { attribute: String, value: String },
     #[error("{attribute} needs a writable text slot: <{tag}> holds mixed content")]
     TextSlotRequired { attribute: String, tag: String },

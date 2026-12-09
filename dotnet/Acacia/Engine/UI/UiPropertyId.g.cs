@@ -288,7 +288,7 @@ public enum UiPropertyId : uint
     Visible = 1007,
     Expanded = 1008,
     Readonly = 1009,
-    DigitsOnly = 1010,
+    InputMode = 1010,
     Image = 1011,
     Class = 1012,
     Path = 1013,

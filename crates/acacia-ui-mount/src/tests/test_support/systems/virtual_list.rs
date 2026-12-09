@@ -13,7 +13,7 @@ pub fn markup(row_css: &str, attrs: &str) -> String {
     acacia-list-view {{ width: 200px; height: 100px; }}
     .row {{ {row_css} }}
     </style><template name="row"><div id="row" class="row" acacia-item-key="$key">
-    <span id="position" data-bind-text="$index"></span></div></template></head><body>
+    <span id="position" acacia-bind-text="$index"></span></div></template></head><body>
     <acacia-list-view id="list" acacia-items="rows" acacia-item-template="row" {attrs}></acacia-list-view>
     </body></html>"#
     )

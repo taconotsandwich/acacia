@@ -390,15 +390,15 @@ pub(super) fn slots() {
 pub(super) fn bindings() {
     let mut state = resolved(
         r#"<html><body>
-<label id="text" data-bind-text="text"></label>
-<input id="input" data-bind-value="input" data-bind-readonly="readonly">
-<input id="toggle" type="checkbox" data-bind-checked="checked" data-bind-enabled="enabled">
-<div id="panel" data-bind-visible="visible" data-bind-class="class"></div>
-<img id="image" data-bind-image="image">
-<acacia-list-view id="single" aria-multiselectable="false" data-bind-selected-index="index"
-  data-bind-selected-key="key"></acacia-list-view>
+<label id="text" acacia-bind-text="text"></label>
+<input id="input" acacia-bind-value="input" acacia-bind-readonly="readonly">
+<input id="toggle" type="checkbox" acacia-bind-checked="checked" acacia-bind-disabled="!enabled">
+<div id="panel" acacia-bind-hidden="!visible" acacia-bind-class="class"></div>
+<img id="image" acacia-bind-src="image">
+<acacia-list-view id="single" aria-multiselectable="false" acacia-bind-selected-index="index"
+  acacia-bind-selected-key="key"></acacia-list-view>
 <acacia-list-view id="multiple" aria-multiselectable="true"
-  data-bind-selected-keys="keys"></acacia-list-view>
+  acacia-bind-selected-keys="keys"></acacia-list-view>
 </body></html>"#,
     );
     let image = acacia_core::AssetId::new();
@@ -432,6 +432,32 @@ pub(super) fn bindings() {
     assert_eq!(state.value_at(node("image"), "src"), Some(image.to_string().as_str()));
     assert_eq!(state.selection_at(node("single")).keys, [UiSelectionKey::Integer(42)]);
     assert_eq!(state.selection_at(node("multiple")).keys, [UiSelectionKey::Integer(5)]);
+    // Verify both directions of `!` and `disabled`/`hidden` inversion, while
+    // direct presentation setters stay uninverted (`ENABLED` / `VISIBLE`).
+    let mut inv = resolved(
+        r#"<html><body>
+<button id="busy-btn" acacia-bind-disabled="busy"></button>
+<div id="hid-box" acacia-bind-hidden="hid"></div>
+<input id="chk" type="checkbox" acacia-bind-checked="!off">
+</body></html>"#,
+    );
+    for (slot, val) in [("busy", true), ("hid", true), ("off", true)] {
+        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UiBindingValue::boolean(val))
+            .unwrap();
+    }
+    let btn = inv.dom().query_selector("#busy-btn").unwrap();
+    let box_node = inv.dom().query_selector("#hid-box").unwrap();
+    let chk = inv.dom().query_selector("#chk").unwrap();
+    assert!(inv.is_disabled(btn));
+    assert!(!inv.is_visible_at(box_node));
+    assert!(!inv.is_checked(chk));
+    for (slot, val) in [("busy", false), ("hid", false), ("off", false)] {
+        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UiBindingValue::boolean(val))
+            .unwrap();
+    }
+    assert!(!inv.is_disabled(btn));
+    assert!(inv.is_visible_at(box_node));
+    assert!(inv.is_checked(chk));
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();
     digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();

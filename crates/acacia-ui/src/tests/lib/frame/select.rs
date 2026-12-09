@@ -9,7 +9,7 @@ select, button { width: 100px; height: 20px; }
 select > context-menu { display: flex; flex-direction: column; width: 100px; height: 60px; }
 option { width: 100px; height: 20px; }
 option:active { background-color: red; }
-</style></head><body><select id="pick" data-bind-selected-key="pick"><option id="a" value="a">Alpha</option><option id="b" value="b" disabled>Beta</option><option id="c" value="c">Charlie</option></select><button id="after"></button></body></html>"#;
+</style></head><body><select id="pick" acacia-bind-selected-key="pick"><option id="a" value="a">Alpha</option><option id="b" value="b" disabled>Beta</option><option id="c" value="c">Charlie</option></select><button id="after"></button></body></html>"#;
 
     fn selection(world: &World, canvas: acacia_core::Entity) -> acacia_ui_mount::MountedSelection {
         let store = world.resource::<UiDocumentStore>();
@@ -190,7 +190,7 @@ option:active { background-color: red; }
     pub(super) fn multiple_select_toggles_independent_keys_and_exposes_option_semantics() {
         let html = PAGE
             .replace("<select id=", "<select multiple id=")
-            .replace("data-bind-selected-key=", "data-bind-selected-keys=");
+            .replace("acacia-bind-selected-key=", "acacia-bind-selected-keys=");
         let (mut world, canvas) = navigation_world(&html);
         assert!(selection(&world, canvas).keys.is_empty());
         click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0]);
@@ -266,7 +266,7 @@ option:active { background-color: red; }
     fn multiple_select_keyboard_opens_and_toggles_without_losing_other_keys() {
         let html = PAGE
             .replace("<select id=", "<select multiple id=")
-            .replace("data-bind-selected-key=", "data-bind-selected-keys=");
+            .replace("acacia-bind-selected-key=", "acacia-bind-selected-keys=");
         let (mut world, canvas) = navigation_world(&html);
         tab_key(&mut world);
         tap_key(&mut world, &[], "ArrowDown");

@@ -1,6 +1,6 @@
 const BOUND_VISIBILITY: &str = r#"<html><head><style>
     #screen { width: 80px; height: 60px; background-color: red; }
-    </style></head><body><div id="screen" data-bind-visible="shown"></div>
+    </style></head><body><div id="screen" acacia-bind-hidden="!shown"></div>
     <div id="plain"></div></body></html>"#;
 
 fn visibility_binding(world: &mut World, canvas: Entity, visible: bool) {

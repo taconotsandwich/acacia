@@ -138,9 +138,9 @@ public sealed partial class UiPresentation
     public bool TrySetReadonly(UiElementId element, bool value) =>
         TrySet(element, UiPropertyId.Readonly, UiPropertyValue.Boolean(value));
 
-    /// <summary>Write the <c>digits-only</c> of <paramref name="element"/>.</summary>
-    public bool TrySetDigitsOnly(UiElementId element, bool value) =>
-        TrySet(element, UiPropertyId.DigitsOnly, UiPropertyValue.Boolean(value));
+    /// <summary>Write the <c>input-mode</c> of <paramref name="element"/>.</summary>
+    public bool TrySetInputMode(UiElementId element, string value) =>
+        TrySet(element, UiPropertyId.InputMode, UiPropertyValue.Text(value));
 
     /// <summary>Write the <c>image</c> of <paramref name="element"/>.</summary>
     public bool TrySetImage(UiElementId element, Guid value) =>

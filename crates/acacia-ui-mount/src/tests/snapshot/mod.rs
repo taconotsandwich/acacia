@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 const MARKUP: &str = r#"<html><head><template name="row">
     <div id="row" acacia-item-key="$key" style="height: 20px">
-        <label id="label" data-bind-text="$item.label"></label>
+        <label id="label" acacia-bind-text="$item.label"></label>
     </div>
     </template></head><body><div id="list" aria-multiselectable="true"
     acacia-items="rows" acacia-item-template="row"></div><input id="field" type="text" value="abcdef"></input>
@@ -175,7 +175,7 @@ fn malformed_snapshot_leaves_the_receiving_asset_and_state_unchanged() {
 #[test]
 fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     let markup = r#"<html><head><template name="row"><div id="row" acacia-item-key="$key" style="height: 20px">
-        <label id="label" data-bind-text="$item.label"></label></div></template></head><body>
+        <label id="label" acacia-bind-text="$item.label"></label></div></template></head><body>
         <acacia-tree-view id="list" acacia-items="rows"
             acacia-item-template="row" acacia-overscan="2"></acacia-tree-view>
         </body></html>"#;

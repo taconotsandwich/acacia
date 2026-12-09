@@ -208,21 +208,21 @@ fn retained_collection_layout_preserves_streamed_pixels_without_rebuilding_the_c
     let cases = [
         Case {
             name: "reorder and nested inline content",
-            template: r#"<div id="row" class="row" acacia-item-key="$key">A <span class="accent"><span id="label" data-bind-text="$item.label">label</span></span> Z</div>"#,
+            template: r#"<div id="row" class="row" acacia-item-key="$key">A <span class="accent"><span id="label" acacia-bind-text="$item.label">label</span></span> Z</div>"#,
             css: ".accent { color: #ffcc22; background-color: #224488; }",
             virtual_list: false,
             font_arrival: false,
         },
         Case {
             name: "generated boxes, clipping and font arrival",
-            template: r#"<div id="row" class="row" acacia-item-key="$key"><div class="clip"><div id="label" data-bind-text="$item.label">label</div></div></div>"#,
+            template: r#"<div id="row" class="row" acacia-item-key="$key"><div class="clip"><div id="label" acacia-bind-text="$item.label">label</div></div></div>"#,
             css: ".row { display: flex; font-family: 'Noto Serif'; } .row::before { content: '+'; width: 6px; height: 12px; background-color: #882244; } .row::after { content: '!'; width: 5px; height: 12px; color: #ffff00; } .clip { width: 24px; height: 10px; overflow: hidden; } #label { width: 48px; }",
             virtual_list: false,
             font_arrival: true,
         },
         Case {
             name: "virtual list replacement, reorder and scroll",
-            template: r#"<div id="row" class="row" acacia-item-key="$key"><span id="label" data-bind-text="$item.label">label</span></div>"#,
+            template: r#"<div id="row" class="row" acacia-item-key="$key"><span id="label" acacia-bind-text="$item.label">label</span></div>"#,
             css: ".row { height: 12px; }",
             virtual_list: true,
             font_arrival: false,

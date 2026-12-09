@@ -8,9 +8,29 @@ use serde::{Deserialize, Serialize};
 use crate::compiled::node::CompiledNodeId;
 use crate::compiled::strings::CompiledStringId;
 
-/// What an authored binding attribute starts with; the rest is the name of
-/// the property it drives.
-const BINDING_ATTRIBUTE_PREFIX: &str = "data-bind-";
+/// What an authored binding attribute starts with; the rest names the target.
+const BINDING_ATTRIBUTE_PREFIX: &str = "acacia-bind-";
+
+/// The attribute suffix under `acacia-bind-` for one bindable property.
+fn binding_suffix(property: UiPropertyId, state_name: &str) -> &str {
+    match property {
+        UiPropertyId::ENABLED => "disabled",
+        UiPropertyId::VISIBLE => "hidden",
+        UiPropertyId::EXPANDED => "open",
+        UiPropertyId::IMAGE => "src",
+        UiPropertyId::PATH_DATA => "d",
+        UiPropertyId::INPUT_MODE => "inputmode",
+        _ => state_name,
+    }
+}
+
+/// Whether `attribute` writes the Boolean inverse of the property it binds.
+///
+/// `acacia-bind-disabled` and `acacia-bind-hidden` carry negated web names
+/// while driving [`UiPropertyId::ENABLED`] and [`UiPropertyId::VISIBLE`].
+pub fn binding_inverts(attribute: &str) -> bool {
+    matches!(attribute, "acacia-bind-disabled" | "acacia-bind-hidden")
+}
 
 /// Every property a binding may drive beside the attribute that binds it.
 ///
@@ -21,7 +41,10 @@ static BINDABLE: LazyLock<Vec<(UiPropertyId, String)>> = LazyLock::new(|| {
     STATE_PROPERTIES
         .iter()
         .filter(|row| row.access.allows(UiPropertyAccess::BIND))
-        .map(|row| (row.id, format!("{BINDING_ATTRIBUTE_PREFIX}{}", row.name)))
+        .map(|row| {
+            let suffix = binding_suffix(row.id, row.name);
+            (row.id, format!("{BINDING_ATTRIBUTE_PREFIX}{suffix}"))
+        })
         .collect()
 });
 
@@ -95,14 +118,18 @@ impl CompiledBindingSurface<'_> {
             UiPropertyId::PATH_DATA => (tag == "path").then_some(Kind::Text),
             UiPropertyId::STROKE_WIDTH => (tag == "path").then_some(Kind::Number),
             UiPropertyId::VISIBLE | UiPropertyId::ENABLED => Some(Kind::Boolean),
-            UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => {
+            UiPropertyId::READ_ONLY | UiPropertyId::INPUT_MODE => {
                 let text_input = tag == "textarea"
                     || (tag == "input"
                         && !matches!(
                             self.input_type.map(str::to_ascii_lowercase).as_deref(),
                             Some("checkbox" | "radio" | "range")
                         ));
-                text_input.then_some(Kind::Boolean)
+                text_input.then_some(if property == UiPropertyId::INPUT_MODE {
+                    Kind::Text
+                } else {
+                    Kind::Boolean
+                })
             }
             UiPropertyId::VALUE => match tag {
                 "input"
@@ -204,4 +231,6 @@ pub struct CompiledBinding {
     pub target: UiPropertyId,
     /// Which of the document's binding slots supplies the value.
     pub slot: u32,
+    /// Whether to negate the Boolean slot value before driving `target`.
+    pub inverted: bool,
 }

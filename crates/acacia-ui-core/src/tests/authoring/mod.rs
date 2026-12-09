@@ -218,7 +218,7 @@ fn author_data_is_every_data_name_outside_the_engine_families() {
         assert!(is_author_data_attribute(author), "{author}");
     }
     for engine in [
-        "data-bind-txt",
+        "acacia-bind-txt",
         "data-on-stp",
         "data-acacia-name",
         "data-",

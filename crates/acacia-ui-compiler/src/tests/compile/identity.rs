@@ -13,7 +13,7 @@ const ROW: &str = "<acacia-component name=\"x-row\">\
 
 /// A component whose text a binding writes and a use site fills.
 const CAPTION: &str = "<acacia-component name=\"x-caption\">\
-     <label data-bind-text=\"score\"><slot></slot></label>\
+     <label acacia-bind-text=\"score\"><slot></slot></label>\
      </acacia-component>";
 
 /// The text one element's writable slot holds.
@@ -125,7 +125,7 @@ fn projected_content_cannot_reclaim_an_identity_the_component_declared() {
 fn a_text_slot_follows_a_component_body_into_every_expansion() {
     let definition = "<acacia-component name=\"x-row\">\
          <acacia-param name=\"text\" default=\"zero\"></acacia-param>\
-         <label data-bind-text=\"score\">$text</label>\
+         <label acacia-bind-text=\"score\">$text</label>\
          </acacia-component>";
     let compiled = compile(&document(
         definition,
@@ -170,7 +170,7 @@ fn a_binding_cannot_replace_the_mixed_content_a_use_site_projected() {
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::TextSlotRequired {
-            attribute: "data-bind-text".to_owned(),
+            attribute: "acacia-bind-text".to_owned(),
             tag: "label".to_owned()
         }]
     );

@@ -20,9 +20,9 @@ const CONTROLS: &str = concat!(
 /// A document whose slots cover the binding kinds a script writes.
 const BOUND: &str = concat!(
     r#"<html><body>"#,
-    r#"<label id="score" data-bind-text="score">0</label>"#,
-    r#"<input id="mute" type="checkbox" data-bind-checked="muted">"#,
-    r#"<input id="volume" type="range" min="0" max="10" value="4" data-bind-value="level">"#,
+    r#"<label id="score" acacia-bind-text="score">0</label>"#,
+    r#"<input id="mute" type="checkbox" acacia-bind-checked="muted">"#,
+    r#"<input id="volume" type="range" min="0" max="10" value="4" acacia-bind-value="level">"#,
     r#"</body></html>"#,
 );
 

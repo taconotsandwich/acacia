@@ -495,7 +495,7 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
     let (mut world, canvas) = world(concat!(
         r#"<html><body>"#,
         r#"<acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view>"#,
-        r#"<label id="score" data-bind-text="score">0</label>"#,
+        r#"<label id="score" acacia-bind-text="score">0</label>"#,
         r#"</body></html>"#,
     ));
     let tags = element(&world, canvas, "tags");

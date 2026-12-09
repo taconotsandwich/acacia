@@ -380,12 +380,18 @@ fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescript
             let Some(spelling) = binding_attribute(target) else {
                 continue;
             };
+            let kind = surface.kind_of(target);
+            let slot_name = if kind == Some(CompiledBindingKind::Boolean) {
+                attribute.value.strip_prefix('!').unwrap_or(&attribute.value)
+            } else {
+                attribute.value.as_str()
+            };
             described.push(UiBindingDescription {
-                name: attribute.value.clone(),
-                id: UiBindingId::from_name(&attribute.value),
+                name: slot_name.to_owned(),
+                id: UiBindingId::from_name(slot_name),
                 attribute: spelling,
                 target,
-                kind: surface.kind_of(target),
+                kind,
                 element: element.source,
                 range: element.range,
             });

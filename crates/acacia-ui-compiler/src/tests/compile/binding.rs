@@ -24,29 +24,29 @@ fn kind(markup: &str) -> CompiledBindingKind {
 #[test]
 fn a_numeric_field_value_is_a_number_and_multiline_values_are_text() {
     assert_eq!(
-        kind(r#"<input type="number" data-bind-value="quantity">"#),
+        kind(r#"<input type="number" acacia-bind-value="quantity">"#),
         CompiledBindingKind::Number
     );
     assert_eq!(
-        kind(r#"<textarea data-bind-value="message"></textarea>"#),
+        kind(r#"<textarea acacia-bind-value="message"></textarea>"#),
         CompiledBindingKind::Text
     );
 }
 
 #[test]
 fn a_text_binding_needs_an_unambiguous_slot() {
-    let document = body(r#"<label data-bind-text="score">0</label>"#).expect("a text slot binding compiles");
+    let document = body(r#"<label acacia-bind-text="score">0</label>"#).expect("a text slot binding compiles");
     let binding = document.bindings()[0];
     assert_eq!(binding.target, UiPropertyId::TEXT);
     let slot = document.binding_slot_of(&binding).expect("the binding names a slot");
     assert_eq!(document.string(slot.name), "score");
 
     let errors =
-        body(r#"<p data-bind-text="score">a<span>b</span></p>"#).expect_err("mixed content has no writable slot");
+        body(r#"<p acacia-bind-text="score">a<span>b</span></p>"#).expect_err("mixed content has no writable slot");
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::TextSlotRequired {
-            attribute: "data-bind-text".to_owned(),
+            attribute: "acacia-bind-text".to_owned(),
             tag: "p".to_owned()
         }]
     );
@@ -55,8 +55,8 @@ fn a_text_binding_needs_an_unambiguous_slot() {
 #[test]
 fn binding_names_must_name_exactly_one_thing() {
     let errors = body(concat!(
-        "<input data-bind-value=\"\">",
-        "<input data-bind-value=\"two names\">"
+        "<input acacia-bind-value=\"\">",
+        "<input acacia-bind-value=\"two names\">"
     ))
     .expect_err("both bindings are unusable");
 
@@ -64,10 +64,10 @@ fn binding_names_must_name_exactly_one_thing() {
         kinds(&errors),
         [
             UiCompileErrorKind::EmptyBindingName {
-                attribute: "data-bind-value".to_owned()
+                attribute: "acacia-bind-value".to_owned()
             },
             UiCompileErrorKind::InvalidBindingName {
-                attribute: "data-bind-value".to_owned(),
+                attribute: "acacia-bind-value".to_owned(),
                 value: "two names".to_owned()
             },
         ]
@@ -76,7 +76,7 @@ fn binding_names_must_name_exactly_one_thing() {
 
 #[test]
 fn binding_attributes_leave_the_attribute_table() {
-    let document = body(r#"<input name="hp" data-bind-value="health">"#).expect("the input compiles");
+    let document = body(r#"<input name="hp" acacia-bind-value="health">"#).expect("the input compiles");
     let body_node = document.element(document.root()).unwrap().children[0];
     let input = document.element(body_node).unwrap().children[0];
     let names: Vec<&str> = document
@@ -94,9 +94,9 @@ fn binding_attributes_leave_the_attribute_table() {
 #[test]
 fn a_binding_name_is_one_slot_and_its_identity_is_the_name() {
     let document = body(concat!(
-        "<label data-bind-text=\"score\">0</label>",
-        "<label data-bind-text=\"score\">0</label>",
-        "<label data-bind-text=\"lives\">3</label>"
+        "<label acacia-bind-text=\"score\">0</label>",
+        "<label acacia-bind-text=\"score\">0</label>",
+        "<label acacia-bind-text=\"lives\">3</label>"
     ))
     .expect("the document compiles");
 
@@ -122,7 +122,7 @@ fn a_binding_name_is_one_slot_and_its_identity_is_the_name() {
 #[test]
 fn each_expansion_binds_the_element_it_holds_through_one_slot() {
     let definition = "<acacia-component name=\"x-row\">\
-         <label data-bind-text=\"score\">0</label>\
+         <label acacia-bind-text=\"score\">0</label>\
          </acacia-component>";
     let document = compile(&document(definition, "<x-row></x-row><x-row></x-row>")).expect("the document compiles");
 
@@ -137,49 +137,53 @@ fn each_expansion_binds_the_element_it_holds_through_one_slot() {
 #[test]
 fn a_slot_carries_the_kind_its_target_and_element_decide() {
     for markup in [
-        "<input data-bind-readonly='locked'>",
-        "<textarea data-bind-readonly='locked'></textarea>",
-        "<input data-bind-digits-only='digits'>",
-        "<textarea data-bind-digits-only='digits'></textarea>",
+        "<input acacia-bind-readonly='locked'>",
+        "<textarea acacia-bind-readonly='locked'></textarea>",
     ] {
         assert_eq!(kind(markup), CompiledBindingKind::Boolean);
     }
-    assert!(body("<button data-bind-readonly='locked'></button>").is_err());
-    assert!(body("<button data-bind-digits-only='digits'></button>").is_err());
+    for markup in [
+        "<input acacia-bind-inputmode='digits'>",
+        "<textarea acacia-bind-inputmode='digits'></textarea>",
+    ] {
+        assert_eq!(kind(markup), CompiledBindingKind::Text);
+    }
+    assert!(body("<button acacia-bind-readonly='locked'></button>").is_err());
+    assert!(body("<button acacia-bind-inputmode='digits'></button>").is_err());
     assert_eq!(
-        kind(r#"<label data-bind-text="a">0</label>"#),
+        kind(r#"<label acacia-bind-text="a">0</label>"#),
         CompiledBindingKind::Text
     );
-    assert_eq!(kind(r#"<div data-bind-class="a"></div>"#), CompiledBindingKind::Text);
+    assert_eq!(kind(r#"<div acacia-bind-class="a"></div>"#), CompiledBindingKind::Text);
     assert_eq!(
-        kind(r#"<div data-bind-visible="a"></div>"#),
+        kind(r#"<div acacia-bind-hidden="!a"></div>"#),
         CompiledBindingKind::Boolean
     );
     assert_eq!(
-        kind(r#"<div data-bind-enabled="a"></div>"#),
+        kind(r#"<div acacia-bind-disabled="!a"></div>"#),
         CompiledBindingKind::Boolean
     );
-    assert_eq!(kind(r#"<input data-bind-value="a">"#), CompiledBindingKind::Text);
+    assert_eq!(kind(r#"<input acacia-bind-value="a">"#), CompiledBindingKind::Text);
     assert_eq!(
-        kind(r#"<input type="range" data-bind-value="a">"#),
+        kind(r#"<input type="range" acacia-bind-value="a">"#),
         CompiledBindingKind::Number,
         "one attribute, and the element decides what it carries"
     );
     assert_eq!(
-        kind(r#"<input type="checkbox" data-bind-checked="a">"#),
+        kind(r#"<input type="checkbox" acacia-bind-checked="a">"#),
         CompiledBindingKind::Boolean
     );
-    assert_eq!(kind(r#"<img data-bind-image="a">"#), CompiledBindingKind::Asset);
+    assert_eq!(kind(r#"<img acacia-bind-src="a">"#), CompiledBindingKind::Asset);
     assert_eq!(
-        kind(r#"<acacia-list-view aria-multiselectable="false" data-bind-selected-index="a"></acacia-list-view>"#),
+        kind(r#"<acacia-list-view aria-multiselectable="false" acacia-bind-selected-index="a"></acacia-list-view>"#),
         CompiledBindingKind::Integer
     );
     assert_eq!(
-        kind(r#"<acacia-list-view aria-multiselectable="false" data-bind-selected-key="a"></acacia-list-view>"#),
+        kind(r#"<acacia-list-view aria-multiselectable="false" acacia-bind-selected-key="a"></acacia-list-view>"#),
         CompiledBindingKind::CollectionKey
     );
     assert_eq!(
-        kind(r#"<acacia-list-view aria-multiselectable="true" data-bind-selected-keys="a"></acacia-list-view>"#),
+        kind(r#"<acacia-list-view aria-multiselectable="true" acacia-bind-selected-keys="a"></acacia-list-view>"#),
         CompiledBindingKind::CollectionKeys
     );
 }
@@ -187,9 +191,9 @@ fn a_slot_carries_the_kind_its_target_and_element_decide() {
 #[test]
 fn an_element_with_nothing_to_drive_is_rejected() {
     let errors = body(concat!(
-        "<div data-bind-checked=\"on\"></div>",
-        "<div data-bind-image=\"pic\"></div>",
-        "<button data-bind-value=\"amount\"></button>"
+        "<div acacia-bind-checked=\"on\"></div>",
+        "<div acacia-bind-src=\"pic\"></div>",
+        "<button acacia-bind-value=\"amount\"></button>"
     ))
     .expect_err("none of these elements has the slot the author bound");
 
@@ -197,15 +201,15 @@ fn an_element_with_nothing_to_drive_is_rejected() {
         kinds(&errors),
         [
             UiCompileErrorKind::UnbindableTarget {
-                attribute: "data-bind-checked".to_owned(),
+                attribute: "acacia-bind-checked".to_owned(),
                 tag: "div".to_owned()
             },
             UiCompileErrorKind::UnbindableTarget {
-                attribute: "data-bind-image".to_owned(),
+                attribute: "acacia-bind-src".to_owned(),
                 tag: "div".to_owned()
             },
             UiCompileErrorKind::UnbindableTarget {
-                attribute: "data-bind-value".to_owned(),
+                attribute: "acacia-bind-value".to_owned(),
                 tag: "button".to_owned()
             },
         ]
@@ -215,8 +219,8 @@ fn an_element_with_nothing_to_drive_is_rejected() {
 #[test]
 fn a_selection_binding_needs_the_mode_it_drives() {
     let errors = body(concat!(
-        "<div data-bind-selected-key=\"pick\"></div>",
-        "<acacia-list-view aria-multiselectable=\"false\" data-bind-selected-keys=\"picks\"></acacia-list-view>"
+        "<div acacia-bind-selected-key=\"pick\"></div>",
+        "<acacia-list-view aria-multiselectable=\"false\" acacia-bind-selected-keys=\"picks\"></acacia-list-view>"
     ))
     .expect_err("neither element holds the selection its binding writes");
 
@@ -224,11 +228,11 @@ fn a_selection_binding_needs_the_mode_it_drives() {
         kinds(&errors),
         [
             UiCompileErrorKind::SelectionModeRequired {
-                attribute: "data-bind-selected-key".to_owned(),
+                attribute: "acacia-bind-selected-key".to_owned(),
                 mode: "false"
             },
             UiCompileErrorKind::SelectionModeRequired {
-                attribute: "data-bind-selected-keys".to_owned(),
+                attribute: "acacia-bind-selected-keys".to_owned(),
                 mode: "true"
             },
         ]
@@ -238,8 +242,8 @@ fn a_selection_binding_needs_the_mode_it_drives() {
 #[test]
 fn one_binding_name_carries_one_kind() {
     let errors = body(concat!(
-        "<label data-bind-text=\"score\">0</label>",
-        "<input type=\"checkbox\" data-bind-checked=\"score\">"
+        "<label acacia-bind-text=\"score\">0</label>",
+        "<input type=\"checkbox\" acacia-bind-checked=\"score\">"
     ))
     .expect_err("one write cannot be text here and a boolean there");
 
@@ -256,8 +260,8 @@ fn one_binding_name_carries_one_kind() {
 #[test]
 fn two_binding_names_that_derive_one_identity_are_rejected() {
     let errors = body(concat!(
-        "<div data-bind-visible=\"glbvs\"></div>",
-        "<div data-bind-visible=\"yacxa\"></div>"
+        "<div acacia-bind-hidden=\"!glbvs\"></div>",
+        "<div acacia-bind-hidden=\"!yacxa\"></div>"
     ))
     .expect_err("the two names derive the same slot identity");
 
@@ -269,4 +273,39 @@ fn two_binding_names_that_derive_one_identity_are_rejected() {
         }],
         "merging them would drive elements no author bound together"
     );
+}
+
+#[test]
+fn leading_bang_and_disabled_hidden_bindings_record_inversion_only_on_booleans() {
+    let compiled = compile(&document(
+        "<template name=\"row\"><div acacia-item-key=\"$key\">\
+         <button acacia-bind-disabled=\"$item.locked\"></button>\
+         <span acacia-bind-hidden=\"!$item.shown\"></span>\
+         </div></template>",
+        "<button acacia-bind-disabled=\"!ready\"></button>\
+         <button acacia-bind-disabled=\"busy\"></button>\
+         <div acacia-bind-hidden=\"!visible\"></div>\
+         <div acacia-bind-hidden=\"hid\"></div>\
+         <input type=\"checkbox\" acacia-bind-checked=\"!off\">\
+         <div acacia-items=\"rows\" acacia-item-template=\"row\"></div>",
+    ))
+    .unwrap();
+    let inverted: Vec<bool> = compiled.bindings().iter().map(|b| b.inverted).collect();
+    assert_eq!(inverted, [false, true, false, true, true]);
+    let item_inverted: Vec<bool> = compiled.item_bindings().iter().map(|b| b.inverted).collect();
+    assert_eq!(item_inverted, [true, false]);
+
+    // Leading `!` on non-Boolean, double `!`, bare `!`, or `! x` are rejected.
+    for bad in [
+        r#"<label acacia-bind-text="!score">0</label>"#,
+        r#"<div acacia-bind-hidden="!!shown"></div>"#,
+        r#"<div acacia-bind-hidden="!"></div>"#,
+        r#"<div acacia-bind-hidden="! shown"></div>"#,
+    ] {
+        assert!(body(bad).is_err(), "{bad}");
+    }
+
+    // Legacy `data-bind-visible` is author data, not an engine binding. // legacy-rejected-in-test
+    let legacy = body(r#"<div data-bind-visible="shown"></div>"#).unwrap(); // legacy-rejected-in-test
+    assert!(legacy.bindings().is_empty());
 }

@@ -29,9 +29,9 @@ fn tab_keys_and_disclosure_headers_are_unambiguous() {
 #[test]
 fn intrinsic_tab_selection_and_details_boolean_values_compile() {
     let document = compile(
-        "<acacia-tabs data-bind-selected-index='selected'><acacia-tab value='a'>A</acacia-tab>\
+        "<acacia-tabs acacia-bind-selected-index='selected'><acacia-tab value='a'>A</acacia-tab>\
          <acacia-tab-panel value='a'>Body</acacia-tab-panel></acacia-tabs>\
-         <details data-bind-expanded='expanded'><summary>Details</summary><div>Body</div></details>",
+         <details acacia-bind-open='expanded'><summary>Details</summary><div>Body</div></details>",
     )
     .unwrap();
     let bytes = document.to_bytes();
@@ -41,16 +41,16 @@ fn intrinsic_tab_selection_and_details_boolean_values_compile() {
 #[test]
 fn split_fraction_and_expansion_are_distinct_typed_bindings() {
     let compiled = compile(
-        "<acacia-split-view data-bind-value='ratio' data-bind-expanded='expanded'>\
+        "<acacia-split-view acacia-bind-value='ratio' acacia-bind-open='expanded'>\
          <div></div><div></div></acacia-split-view>",
     )
     .unwrap();
     acacia_ui_core::CompiledUiDocument::from_bytes(&compiled.to_bytes()).unwrap();
-    assert!(compile("<details data-bind-value='ratio'><summary>Details</summary></details>").is_err());
-    assert!(compile("<div data-bind-expanded='expanded'></div>").is_err());
+    assert!(compile("<details acacia-bind-value='ratio'><summary>Details</summary></details>").is_err());
+    assert!(compile("<div acacia-bind-open='expanded'></div>").is_err());
     assert!(
         compile(
-            "<acacia-split-view data-bind-value='same' data-bind-expanded='same'>\
+            "<acacia-split-view acacia-bind-value='same' acacia-bind-open='same'>\
              <div></div><div></div></acacia-split-view>"
         )
         .is_err()

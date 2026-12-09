@@ -62,7 +62,7 @@ fn author_data_is_kept_for_the_stylesheet() {
 fn a_misspelled_engine_data_attribute_is_refused() {
     let errors = compile(&document(
         "",
-        r#"<div data-bind-txt="name" data-on-stp="click" data-acacia-name="x"></div>"#,
+        r#"<div acacia-bind-txt="name" data-on-stp="click" data-acacia-name="x"></div>"#,
     ))
     .expect_err("each one sits in a family the engine names its own attributes in");
 
@@ -73,7 +73,7 @@ fn a_misspelled_engine_data_attribute_is_refused() {
             other => panic!("unexpected {other:?}"),
         })
         .collect();
-    assert_eq!(refused, ["data-bind-txt", "data-on-stp", "data-acacia-name"]);
+    assert_eq!(refused, ["acacia-bind-txt", "data-on-stp", "data-acacia-name"]);
 }
 
 #[test]

@@ -58,7 +58,7 @@ pub fn claimed_keys_reach_the_focused_element_without_ui_navigation() {
 }
 
 pub fn bound_key_claims_toggle_navigation() {
-    let html = PAGE.replace("key-claims=\"*\"", "data-bind-key-claims=\"claim\"");
+    let html = PAGE.replace("key-claims=\"*\"", "acacia-bind-key-claims=\"claim\"");
     let (mut world, canvas) = navigation_world(&html);
     let target = node_index(&world, canvas, "#target");
     let left = node_index(&world, canvas, "#left");

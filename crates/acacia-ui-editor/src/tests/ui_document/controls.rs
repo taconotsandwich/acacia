@@ -38,7 +38,7 @@ const SURFACES: &str = r#"<html>
     <input type="range" data-acacia-id="volume">
     <input type="checkbox" data-acacia-id="mute">
     <img data-acacia-id="avatar" src="project://assets/ui/avatar.png" />
-    <label data-acacia-id="title" data-bind-text="score">Title</label>
+    <label data-acacia-id="title" acacia-bind-text="score">Title</label>
   </body>
 </html>
 "#;
@@ -178,7 +178,7 @@ fn a_binding_control_carries_the_name_the_author_wrote() {
         .find(|control| control.subject == UiControlSubject::Binding(UiPropertyId::TEXT))
         .expect("a label offers a text binding");
 
-    assert_eq!(control.field, "attr:data-bind-text");
+    assert_eq!(control.field, "attr:acacia-bind-text");
     assert_eq!(control.label, "Text");
     assert_eq!(control.value, "score", "the control shows the bound name");
     assert!(!control.required, "an element need not bind anything");
@@ -339,12 +339,12 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
 
 #[test]
 fn an_edit_no_control_offers_is_refused_before_it_reaches_the_file() {
-    let refused = edit_ui_element_field(None, SURFACES, "title", "attr:data-bind-value", "level")
+    let refused = edit_ui_element_field(None, SURFACES, "title", "attr:acacia-bind-value", "level")
         .expect_err("a label offers no value binding, and no control names one");
 
     let message = refused.to_string();
     assert!(
-        message.contains("data-bind-value") && message.contains("label"),
+        message.contains("acacia-bind-value") && message.contains("label"),
         "the refusal says which binding the element cannot carry: {message}"
     );
 }

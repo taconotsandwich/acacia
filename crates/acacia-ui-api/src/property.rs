@@ -107,8 +107,8 @@ state_properties! {
     EXPANDED = 1008, "expanded", [Boolean], WRITE | BIND;
     /// Whether a text field refuses edits while keeping focus and selection.
     READ_ONLY = 1009, "readonly", [Boolean], WRITE | BIND;
-    /// Whether a text field restricts its draft to ASCII digits.
-    DIGITS_ONLY = 1010, "digits-only", [Boolean], WRITE | BIND;
+    /// Hint for what virtual keyboard or characters a text field expects.
+    INPUT_MODE = 1010, "input-mode", [String], WRITE | BIND;
     /// The element's image source.
     IMAGE = 1011, "image", [AssetId], WRITE | BIND;
     /// The class name a binding puts on the element. A class is added and

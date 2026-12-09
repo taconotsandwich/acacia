@@ -13,6 +13,7 @@ fn disclosure() -> CompiledUiDocumentParts {
         element: LABEL,
         target: UiPropertyId::EXPANDED,
         slot: 0,
+        inverted: false,
     }];
     parts
 }
@@ -54,6 +55,7 @@ fn projected_expansion_rejects_a_key_as_a_boolean_source() {
         element: LABEL,
         target: UiPropertyId::EXPANDED,
         source: CompiledItemSource::Key,
+        inverted: false,
     });
     assert!(matches!(
         error(parts),

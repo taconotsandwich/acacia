@@ -337,7 +337,7 @@ fn dropped_css_is_reported_on_the_authored_line() {
 fn a_compiled_document_survives_a_byte_round_trip() {
     let markup = concat!(
         "<html><head><style>#hud { width: 10px; }</style></head>",
-        "<body><div data-acacia-id=\"hud\" id=\"hud\"><label data-bind-text=\"score\">0</label></div></body></html>"
+        "<body><div data-acacia-id=\"hud\" id=\"hud\"><label acacia-bind-text=\"score\">0</label></div></body></html>"
     );
     let document = compile(markup).expect("the document compiles");
     let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");

@@ -379,7 +379,12 @@ impl MountedUiInstance {
                 if previous.as_ref() == Some(&value) {
                     continue;
                 }
-                wrote |= drive(self, root + binding.element, binding.target, &value, previous.as_ref());
+                let driven = if binding.inverted {
+                    crate::presentation::binding::invert_boolean(&value)
+                } else {
+                    value.clone()
+                };
+                wrote |= drive(self, root + binding.element, binding.target, &driven, previous.as_ref());
                 self.collections
                     .projection_mut(view)
                     .expect("compiled collection view")

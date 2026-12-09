@@ -9,10 +9,10 @@ use crate::{
 
 const MARKUP: &str = r#"<html><head><template name="row">
     <div id="row" acacia-item-key="$key" class="authored">
-        <label id="label" data-bind-text="$item.label">placeholder</label>
-        <input id="field" type="text" data-bind-value="$item.label"></input>
-        <input id="toggle" type="checkbox" data-bind-checked="$item.checked">
-        <span id="position" data-bind-text="$index"></span>
+        <label id="label" acacia-bind-text="$item.label">placeholder</label>
+        <input id="field" type="text" acacia-bind-value="$item.label"></input>
+        <input id="toggle" type="checkbox" acacia-bind-checked="$item.checked">
+        <span id="position" acacia-bind-text="$index"></span>
     </div></template></head><body>
     <div id="list" aria-multiselectable="true" acacia-items="rows" acacia-item-template="row"></div>
     </body></html>"#;

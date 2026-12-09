@@ -93,6 +93,8 @@ pub struct CompiledItemBinding {
     pub target: UiPropertyId,
     /// Where the value comes from.
     pub source: CompiledItemSource,
+    /// Whether to negate the Boolean item value before driving `target`.
+    pub inverted: bool,
 }
 
 /// One element that projects a collection.

@@ -259,11 +259,11 @@ fn a_binding_row_edits_the_elements_own_binding_attribute() {
     let rows = authoring_rows(COMPONENT_DOCUMENT, "foot");
     let visible = rows
         .iter()
-        .find(|row| row.name.as_str() == "Visible (boolean)")
+        .find(|row| row.name.as_str() == "Hidden (boolean)")
         .expect("a label may bind its visibility");
 
     assert_eq!(visible.editor_kind.as_str(), "ui-element-field");
-    assert_eq!(visible.field_key.as_str(), "attr:data-bind-visible");
+    assert_eq!(visible.field_key.as_str(), "attr:acacia-bind-hidden");
     assert_eq!(visible.component.as_str(), "foot");
     assert_eq!(visible.raw_value.as_str(), "ui-asset");
     assert!(visible.editable);
@@ -277,7 +277,7 @@ fn a_binding_row_edits_the_elements_own_binding_attribute() {
     )
     .expect("the generated field is one the editor applies");
     assert!(
-        edited.contains("data-bind-visible=\"hud.ready\""),
+        edited.contains("acacia-bind-hidden=\"!hud.ready\""),
         "the edit writes the name the binding reads: {edited}"
     );
 }

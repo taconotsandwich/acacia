@@ -224,6 +224,7 @@ fn bound_parts() -> CompiledUiDocumentParts {
         element: LABEL,
         target: UiPropertyId::TEXT,
         slot: 0,
+        inverted: false,
     }];
     parts
 }

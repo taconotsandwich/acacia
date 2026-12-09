@@ -86,85 +86,85 @@
 .profiler-duration label { flex-shrink: 0; }
 </style></head><body>
 <template name="profiler-frame">
-  <button id="profiler-frame" class="profiler-frame" acacia-item-key="$key" data-action="profiler-frame" data-bind-class="$item.class" focusable="false">
-    <div id="profiler-bar" class="profiler-bar" data-bind-class="$item.height"></div>
+  <button id="profiler-frame" class="profiler-frame" acacia-item-key="$key" data-action="profiler-frame" acacia-bind-class="$item.class" focusable="false">
+    <div id="profiler-bar" class="profiler-bar" acacia-bind-class="$item.height"></div>
   </button>
 </template>
 <template name="profiler-phase">
   <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
-    <label class="profiler-phase-name" data-bind-text="$item.name"></label>
+    <label class="profiler-phase-name" acacia-bind-text="$item.name"></label>
     <div id="profiler-phase-track" class="profiler-phase-track"><div id="profiler-phase-fill" class="profiler-phase-fill"></div></div>
-    <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
+    <div class="profiler-duration"><label acacia-bind-text="$item.duration"></label></div>
   </div>
 </template>
 <template name="profiler-system">
   <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
-    <label class="profiler-name" data-bind-text="$item.name"></label>
-    <label class="profiler-scope" data-bind-text="$item.scope"></label>
-    <div class="profiler-duration"><label id="profiler-duration" data-bind-text="$item.duration"></label></div>
+    <label class="profiler-name" acacia-bind-text="$item.name"></label>
+    <label class="profiler-scope" acacia-bind-text="$item.scope"></label>
+    <div class="profiler-duration"><label id="profiler-duration" acacia-bind-text="$item.duration"></label></div>
   </div>
 </template>
 <template name="profiler-span">
   <div id="profiler-span" class="profiler-row" acacia-item-key="$key" style="height: 20px">
-    <label class="profiler-name" data-bind-text="$item.name"></label>
-    <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
+    <label class="profiler-name" acacia-bind-text="$item.name"></label>
+    <div class="profiler-duration"><label acacia-bind-text="$item.duration"></label></div>
   </div>
 </template>
 <template name="profiler-gpu">
   <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
-    <label class="profiler-name" data-bind-text="$item.name"></label>
-    <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
+    <label class="profiler-name" acacia-bind-text="$item.name"></label>
+    <div class="profiler-duration"><label acacia-bind-text="$item.duration"></label></div>
   </div>
 </template>
 <template name="profiler-counter">
   <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
-    <label class="profiler-name" data-bind-text="$item.name"></label>
-    <div class="profiler-duration"><label data-bind-text="$item.value"></label></div>
+    <label class="profiler-name" acacia-bind-text="$item.name"></label>
+    <div class="profiler-duration"><label acacia-bind-text="$item.value"></label></div>
   </div>
 </template>
 <template name="profiler-gauge">
   <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
-    <label class="profiler-name" data-bind-text="$item.name"></label>
-    <div class="profiler-duration"><label data-bind-text="$item.value"></label></div>
+    <label class="profiler-name" acacia-bind-text="$item.name"></label>
+    <div class="profiler-duration"><label acacia-bind-text="$item.value"></label></div>
   </div>
 </template>
 <!-- Slint's ProfilerPanel: the recording controls, target & detail selectors,
      sparkline of recent frames, and frame phases, systems, spans, GPU passes, counters and gauges. -->
 <acacia-component name="editor-profiler-panel">
   <div id="profiler-panel" class="panel" focusable="true" tabindex="-1">
-    <div class="panel-scope preview-scope"><label>Profiler</label><label id="profiler-status" data-bind-text="profiler-status"></label></div>
+    <div class="panel-scope preview-scope"><label>Profiler</label><label id="profiler-status" acacia-bind-text="profiler-status"></label></div>
     <div class="profiler-toolbar">
-      <div class="flat-toggle-wrap"><input id="profiler-enabled" type="checkbox" class="flat-toggle" data-bind-checked="profiler-enabled" focusable="false" aria-label="Record profiling samples"><img src="project://assets/ui/icons/video-camera.png"><editor-tooltip anchor="profiler-enabled" text="Record profiling samples"></editor-tooltip></div>
-      <div class="flat-toggle-wrap"><input id="profiler-live" type="checkbox" class="flat-toggle" data-bind-checked="profiler-live" focusable="false" aria-label="Follow live frames"><img src="project://assets/ui/icons/signal.png"><editor-tooltip anchor="profiler-live" text="Follow live frames"></editor-tooltip></div>
-      <div class="flat-toggle-wrap"><input id="profiler-gpu-toggle" type="checkbox" class="flat-toggle" data-bind-checked="profiler-gpu-enabled" focusable="false" aria-label="Collect GPU pass timings"><label>GPU</label><editor-tooltip anchor="profiler-gpu-toggle" text="Collect GPU render pass timings"></editor-tooltip></div>
+      <div class="flat-toggle-wrap"><input id="profiler-enabled" type="checkbox" class="flat-toggle" acacia-bind-checked="profiler-enabled" focusable="false" aria-label="Record profiling samples"><img src="project://assets/ui/icons/video-camera.png"><editor-tooltip anchor="profiler-enabled" text="Record profiling samples"></editor-tooltip></div>
+      <div class="flat-toggle-wrap"><input id="profiler-live" type="checkbox" class="flat-toggle" acacia-bind-checked="profiler-live" focusable="false" aria-label="Follow live frames"><img src="project://assets/ui/icons/signal.png"><editor-tooltip anchor="profiler-live" text="Follow live frames"></editor-tooltip></div>
+      <div class="flat-toggle-wrap"><input id="profiler-gpu-toggle" type="checkbox" class="flat-toggle" acacia-bind-checked="profiler-gpu-enabled" focusable="false" aria-label="Collect GPU pass timings"><label>GPU</label><editor-tooltip anchor="profiler-gpu-toggle" text="Collect GPU render pass timings"></editor-tooltip></div>
       <button id="profiler-export" class="flat-button" data-action="profiler-export" focusable="false" aria-label="Export profiler trace"><img src="project://assets/ui/icons/arrow-down-tray.png"><editor-tooltip text="Export profiler trace"></editor-tooltip></button>
       <div class="profiler-toolbar-sep"></div>
       <div class="profiler-toolbar-group">
-        <button id="profiler-target-viewport" class="flat-button" data-action="profiler-target-viewport" data-bind-class="profiler-target-viewport" focusable="false"><label>Viewport</label><editor-tooltip text="Inspect editor viewport"></editor-tooltip></button>
-        <button id="profiler-target-play" class="flat-button" data-action="profiler-target-play" data-bind-class="profiler-target-play" focusable="false"><label>Play</label><editor-tooltip text="Inspect local play session"></editor-tooltip></button>
-        <button id="profiler-target-remote" class="flat-button" data-action="profiler-target-remote" data-bind-class="profiler-target-remote" focusable="false"><label>Remote</label><editor-tooltip text="Inspect connected remote runtime"></editor-tooltip></button>
+        <button id="profiler-target-viewport" class="flat-button" data-action="profiler-target-viewport" acacia-bind-class="profiler-target-viewport" focusable="false"><label>Viewport</label><editor-tooltip text="Inspect editor viewport"></editor-tooltip></button>
+        <button id="profiler-target-play" class="flat-button" data-action="profiler-target-play" acacia-bind-class="profiler-target-play" focusable="false"><label>Play</label><editor-tooltip text="Inspect local play session"></editor-tooltip></button>
+        <button id="profiler-target-remote" class="flat-button" data-action="profiler-target-remote" acacia-bind-class="profiler-target-remote" focusable="false"><label>Remote</label><editor-tooltip text="Inspect connected remote runtime"></editor-tooltip></button>
       </div>
       <div class="profiler-toolbar-sep"></div>
       <div class="profiler-toolbar-group">
-        <button id="profiler-detail-minimal" class="flat-button" data-action="profiler-detail-minimal" data-bind-class="profiler-detail-minimal" focusable="false"><label>Minimal</label><editor-tooltip text="Phase totals only"></editor-tooltip></button>
-        <button id="profiler-detail-standard" class="flat-button" data-action="profiler-detail-standard" data-bind-class="profiler-detail-standard" focusable="false"><label>Standard</label><editor-tooltip text="Phases and top-level systems"></editor-tooltip></button>
-        <button id="profiler-detail-detailed" class="flat-button" data-action="profiler-detail-detailed" data-bind-class="profiler-detail-detailed" focusable="false"><label>Detailed</label><editor-tooltip text="Systems, spans, counters, gauges, and GPU passes"></editor-tooltip></button>
+        <button id="profiler-detail-minimal" class="flat-button" data-action="profiler-detail-minimal" acacia-bind-class="profiler-detail-minimal" focusable="false"><label>Minimal</label><editor-tooltip text="Phase totals only"></editor-tooltip></button>
+        <button id="profiler-detail-standard" class="flat-button" data-action="profiler-detail-standard" acacia-bind-class="profiler-detail-standard" focusable="false"><label>Standard</label><editor-tooltip text="Phases and top-level systems"></editor-tooltip></button>
+        <button id="profiler-detail-detailed" class="flat-button" data-action="profiler-detail-detailed" acacia-bind-class="profiler-detail-detailed" focusable="false"><label>Detailed</label><editor-tooltip text="Systems, spans, counters, gauges, and GPU passes"></editor-tooltip></button>
       </div>
     </div>
     <div class="profiler-chart">
       <div id="profiler-frames" acacia-items="profiler-frames" acacia-item-template="profiler-frame"></div>
-      <label class="profiler-empty" data-bind-visible="profiler-empty" data-bind-text="profiler-empty-text">No frames captured. Enable Profiling and run or render a frame.</label>
+      <label class="profiler-empty" acacia-bind-hidden="!profiler-empty" acacia-bind-text="profiler-empty-text">No frames captured. Enable Profiling and run or render a frame.</label>
     </div>
     <div class="profiler-scroll">
       <div class="profiler-columns">
         <div class="profiler-column profiler-phases"><label class="profiler-heading">Phases</label><acacia-list-view id="profiler-phases" acacia-items="profiler-phases" acacia-item-template="profiler-phase" acacia-overscan="3"></acacia-list-view></div>
         <div class="profiler-column profiler-systems"><label class="profiler-heading">Systems</label><acacia-list-view id="profiler-systems" acacia-items="profiler-systems" acacia-item-template="profiler-system" acacia-overscan="3"></acacia-list-view></div>
-        <div class="profiler-column"><label class="profiler-heading">Spans</label><acacia-list-view id="profiler-spans" acacia-items="profiler-spans" acacia-item-template="profiler-span" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-spans">No spans recorded</label></div>
-        <div class="profiler-column" data-bind-class="profiler-gpu-class"><label class="profiler-heading">GPU</label><acacia-list-view id="profiler-gpu" acacia-items="profiler-gpu" acacia-item-template="profiler-gpu" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-gpu">No GPU timing captured</label></div>
+        <div class="profiler-column"><label class="profiler-heading">Spans</label><acacia-list-view id="profiler-spans" acacia-items="profiler-spans" acacia-item-template="profiler-span" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" acacia-bind-hidden="!profiler-no-spans">No spans recorded</label></div>
+        <div class="profiler-column" acacia-bind-class="profiler-gpu-class"><label class="profiler-heading">GPU</label><acacia-list-view id="profiler-gpu" acacia-items="profiler-gpu" acacia-item-template="profiler-gpu" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" acacia-bind-hidden="!profiler-no-gpu">No GPU timing captured</label></div>
       </div>
       <div class="profiler-metrics">
-        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Counters</label><acacia-list-view id="profiler-counters" acacia-items="profiler-counters" acacia-item-template="profiler-counter" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-counters">No counters recorded</label></div>
-        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Gauges</label><acacia-list-view id="profiler-gauges" acacia-items="profiler-gauges" acacia-item-template="profiler-gauge" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-gauges">No gauges recorded</label></div>
+        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Counters</label><acacia-list-view id="profiler-counters" acacia-items="profiler-counters" acacia-item-template="profiler-counter" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" acacia-bind-hidden="!profiler-no-counters">No counters recorded</label></div>
+        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Gauges</label><acacia-list-view id="profiler-gauges" acacia-items="profiler-gauges" acacia-item-template="profiler-gauge" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" acacia-bind-hidden="!profiler-no-gauges">No gauges recorded</label></div>
       </div>
     </div>
   </div>

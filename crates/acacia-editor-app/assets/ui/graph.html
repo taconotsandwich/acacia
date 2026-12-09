@@ -119,114 +119,114 @@
 .graph-plane-label { position: absolute; left: 14px; top: -4px; width: 110px; height: 18px; line-height: 18px; color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 </style></head><body>
 <template name="graph-wire-row">
-  <svg class="graph-wire" acacia-item-key="$key"><path id="graph-wire" class="graph-wire" data-bind-path="$item.path" data-bind-stroke-width="$item.stroke"></path></svg>
+  <svg class="graph-wire" acacia-item-key="$key"><path id="graph-wire" class="graph-wire" acacia-bind-d="$item.path" acacia-bind-stroke-width="$item.stroke"></path></svg>
 </template>
 <template name="graph-backdrop-row">
-  <div id="graph-backdrop" class="graph-backdrop" acacia-item-key="$key" data-bind-class="$item.class">
-    <label class="graph-backdrop-title" data-bind-text="$item.title"></label>
-    <label class="graph-backdrop-text" data-bind-text="$item.description"></label>
+  <div id="graph-backdrop" class="graph-backdrop" acacia-item-key="$key" acacia-bind-class="$item.class">
+    <label class="graph-backdrop-title" acacia-bind-text="$item.title"></label>
+    <label class="graph-backdrop-text" acacia-bind-text="$item.description"></label>
   </div>
 </template>
 <template name="graph-item-row">
   <div id="graph-item" class="graph-item" acacia-item-key="$key">
-    <button id="graph-node" class="graph-node" data-bind-visible="$item.graph-node">
-      <div id="graph-node-header" class="graph-node-header"><label id="graph-node-title" class="graph-node-title" data-bind-text="$item.title"></label><label id="graph-node-kind" class="graph-node-kind" data-bind-text="$item.kind"></label></div>
+    <button id="graph-node" class="graph-node" acacia-bind-hidden="!$item.graph-node">
+      <div id="graph-node-header" class="graph-node-header"><label id="graph-node-title" class="graph-node-title" acacia-bind-text="$item.title"></label><label id="graph-node-kind" class="graph-node-kind" acacia-bind-text="$item.kind"></label></div>
     </button>
-    <button id="graph-port" class="graph-port" data-bind-visible="$item.graph-port">
+    <button id="graph-port" class="graph-port" acacia-bind-hidden="!$item.graph-port">
       <div id="graph-port-dot" class="graph-port-dot"></div><editor-bound-tooltip text="$item.tooltip" side="top" offset="6" variant="above" delay="450"></editor-bound-tooltip>
     </button>
-    <label id="graph-port-label" class="graph-port-label" data-bind-visible="$item.graph-port" data-bind-text="$item.title"></label>
-    <div id="graph-property" class="graph-property" data-bind-visible="$item.graph-property">
-      <label class="graph-property-name" data-bind-text="$item.title"></label>
+    <label id="graph-port-label" class="graph-port-label" acacia-bind-hidden="!$item.graph-port" acacia-bind-text="$item.title"></label>
+    <div id="graph-property" class="graph-property" acacia-bind-hidden="!$item.graph-property">
+      <label class="graph-property-name" acacia-bind-text="$item.title"></label>
       <div class="graph-property-controls">
-        <div id="graph-property-swatch" class="graph-swatch" data-bind-visible="$item.color"></div>
-        <input id="graph-property-value" data-bind-visible="$item.scalar" data-bind-value="$item.value">
-        <div class="graph-slider" data-bind-visible="$item.slider"><editor-flat-slider id="graph-property-slider" binding="$item.slider-value" sliding="$item.slider-sliding" editing="$item.slider-editing" draft="$item.slider-draft" label="Graph property value"></editor-flat-slider></div>
-        <input id="graph-property-toggle" type="checkbox" focusable="false" data-bind-visible="$item.toggle" data-bind-checked="$item.checked">
-        <button id="graph-property-enum" class="graph-enum" data-action="graph-property-enum" data-bind-visible="$item.enum" focusable="false"><label data-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
-        <button id="graph-property-asset" class="graph-enum" data-action="graph-property-asset" data-bind-visible="$item.asset" focusable="false"><label id="graph-property-reference" data-bind-text="$item.reference"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
-        <button id="graph-property-open" class="graph-list-button" data-action="graph-property-open" data-bind-visible="$item.has-open" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><editor-tooltip text="Show in Assets"></editor-tooltip></button>
-        <input id="graph-property-0" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.x">
-        <input id="graph-property-1" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.y">
-        <input id="graph-property-2" class="graph-channel" data-bind-visible="$item.z-visible" data-bind-value="$item.z">
-        <input id="graph-property-3" class="graph-channel" data-bind-visible="$item.w-visible" data-bind-value="$item.w">
-        <label class="graph-list-count" data-bind-visible="$item.array-add" data-bind-text="$item.array-count"></label>
-        <button id="graph-list-add" class="graph-list-button" data-action="graph-list-add" data-bind-visible="$item.array-add" focusable="false"><img src="project://assets/ui/icons/plus.png"><editor-bound-tooltip text="$item.array-add-tooltip"></editor-bound-tooltip></button>
-        <button id="graph-list-up" class="graph-list-button" data-action="graph-list-up" data-bind-visible="$item.array-element" data-bind-enabled="$item.array-up" focusable="false"><img src="project://assets/ui/icons/chevron-up.png"><editor-tooltip text="Move up"></editor-tooltip></button>
-        <button id="graph-list-down" class="graph-list-button" data-action="graph-list-down" data-bind-visible="$item.array-element" focusable="false"><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Move down"></editor-tooltip></button>
-        <button id="graph-list-remove" class="graph-list-button" data-action="graph-list-remove" data-bind-visible="$item.array-element" focusable="false"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Remove"></editor-tooltip></button>
-        <button id="graph-variable-remove" class="graph-list-button" data-action="graph-variable-remove" data-bind-visible="$item.removable" focusable="false"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Remove variable"></editor-tooltip></button>
+        <div id="graph-property-swatch" class="graph-swatch" acacia-bind-hidden="!$item.color"></div>
+        <input id="graph-property-value" acacia-bind-hidden="!$item.scalar" acacia-bind-value="$item.value">
+        <div class="graph-slider" acacia-bind-hidden="!$item.slider"><editor-flat-slider id="graph-property-slider" binding="$item.slider-value" sliding="$item.slider-sliding" editing="$item.slider-editing" draft="$item.slider-draft" label="Graph property value"></editor-flat-slider></div>
+        <input id="graph-property-toggle" type="checkbox" focusable="false" acacia-bind-hidden="!$item.toggle" acacia-bind-checked="$item.checked">
+        <button id="graph-property-enum" class="graph-enum" data-action="graph-property-enum" acacia-bind-hidden="!$item.enum" focusable="false"><label acacia-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
+        <button id="graph-property-asset" class="graph-enum" data-action="graph-property-asset" acacia-bind-hidden="!$item.asset" focusable="false"><label id="graph-property-reference" acacia-bind-text="$item.reference"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
+        <button id="graph-property-open" class="graph-list-button" data-action="graph-property-open" acacia-bind-hidden="!$item.has-open" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><editor-tooltip text="Show in Assets"></editor-tooltip></button>
+        <input id="graph-property-0" class="graph-channel" acacia-bind-hidden="!$item.vector" acacia-bind-value="$item.x">
+        <input id="graph-property-1" class="graph-channel" acacia-bind-hidden="!$item.vector" acacia-bind-value="$item.y">
+        <input id="graph-property-2" class="graph-channel" acacia-bind-hidden="!$item.z-visible" acacia-bind-value="$item.z">
+        <input id="graph-property-3" class="graph-channel" acacia-bind-hidden="!$item.w-visible" acacia-bind-value="$item.w">
+        <label class="graph-list-count" acacia-bind-hidden="!$item.array-add" acacia-bind-text="$item.array-count"></label>
+        <button id="graph-list-add" class="graph-list-button" data-action="graph-list-add" acacia-bind-hidden="!$item.array-add" focusable="false"><img src="project://assets/ui/icons/plus.png"><editor-bound-tooltip text="$item.array-add-tooltip"></editor-bound-tooltip></button>
+        <button id="graph-list-up" class="graph-list-button" data-action="graph-list-up" acacia-bind-hidden="!$item.array-element" acacia-bind-disabled="!$item.array-up" focusable="false"><img src="project://assets/ui/icons/chevron-up.png"><editor-tooltip text="Move up"></editor-tooltip></button>
+        <button id="graph-list-down" class="graph-list-button" data-action="graph-list-down" acacia-bind-hidden="!$item.array-element" focusable="false"><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Move down"></editor-tooltip></button>
+        <button id="graph-list-remove" class="graph-list-button" data-action="graph-list-remove" acacia-bind-hidden="!$item.array-element" focusable="false"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Remove"></editor-tooltip></button>
+        <button id="graph-variable-remove" class="graph-list-button" data-action="graph-variable-remove" acacia-bind-hidden="!$item.removable" focusable="false"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Remove variable"></editor-tooltip></button>
       </div>
     </div>
   </div>
 </template>
 <template name="graph-variable-type-row">
-  <button id="graph-variable-add" class="flat-button" data-action="graph-variable-add" acacia-item-key="$key" focusable="false"><img src="project://assets/ui/icons/plus.png"><label data-bind-text="$item.label"></label><editor-tooltip text="Add a variable of this type"></editor-tooltip></button>
+  <button id="graph-variable-add" class="flat-button" data-action="graph-variable-add" acacia-item-key="$key" focusable="false"><img src="project://assets/ui/icons/plus.png"><label acacia-bind-text="$item.label"></label><editor-tooltip text="Add a variable of this type"></editor-tooltip></button>
 </template>
 <template name="graph-plane-point-row">
-  <button id="graph-plane-point" class="graph-plane-point" acacia-item-key="$key" focusable="false"><label class="graph-plane-label" data-bind-text="$item.label"></label></button>
+  <button id="graph-plane-point" class="graph-plane-point" acacia-item-key="$key" focusable="false"><label class="graph-plane-label" acacia-bind-text="$item.label"></label></button>
 </template>
 <template name="graph-crumb-row">
-  <div id="graph-crumb-item" class="graph-crumb-item" acacia-item-key="$key"><label class="graph-crumb-rule" data-bind-visible="$item.inner">/</label><button id="graph-crumb" class="flat-button graph-crumb" data-action="graph-crumb" data-bind-class="$item.class" focusable="false"><label data-bind-text="$item.label"></label></button></div>
+  <div id="graph-crumb-item" class="graph-crumb-item" acacia-item-key="$key"><label class="graph-crumb-rule" acacia-bind-hidden="!$item.inner">/</label><button id="graph-crumb" class="flat-button graph-crumb" data-action="graph-crumb" acacia-bind-class="$item.class" focusable="false"><label acacia-bind-text="$item.label"></label></button></div>
 </template>
 <template name="graph-minimap-row">
-  <div id="graph-minimap-node" class="graph-minimap-node" acacia-item-key="$key" data-bind-class="$item.class"></div>
+  <div id="graph-minimap-node" class="graph-minimap-node" acacia-item-key="$key" acacia-bind-class="$item.class"></div>
 </template>
 <template name="graph-create-option-row">
-  <button id="graph-create-option" class="graph-option" data-action="graph-create-option" acacia-item-key="$key" data-bind-class="$item.class" focusable="false"><label class="graph-option-label" data-bind-text="$item.label"></label><label class="graph-option-category" data-bind-text="$item.category"></label></button>
+  <button id="graph-create-option" class="graph-option" data-action="graph-create-option" acacia-item-key="$key" acacia-bind-class="$item.class" focusable="false"><label class="graph-option-label" acacia-bind-text="$item.label"></label><label class="graph-option-category" acacia-bind-text="$item.category"></label></button>
 </template>
 <template name="graph-enum-option-row">
-  <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" acacia-item-key="$key" data-bind-class="$item.class" autofocus><label class="graph-option-label" data-bind-class="$item.tone" data-bind-text="$item.label"></label></button>
+  <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" acacia-item-key="$key" acacia-bind-class="$item.class" autofocus><label class="graph-option-label" acacia-bind-class="$item.tone" acacia-bind-text="$item.label"></label></button>
 </template>
 <template name="graph-context-row">
   <div id="menu-row" class="menu-row" acacia-item-key="$key">
-    <div class="menu-separator" data-bind-visible="$item.separator"></div>
-    <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
-      <div class="menu-check"><label class="menu-check-mark" data-bind-visible="$item.checked">✓</label></div>
-      <label class="menu-label" data-bind-text="$item.label"></label>
-      <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
+    <div class="menu-separator" acacia-bind-hidden="!$item.separator"></div>
+    <button id="menu-command" class="menu-command" acacia-bind-class="$item.class" data-action="menu-activate" acacia-bind-disabled="!$item.enabled" acacia-bind-hidden="!$item.item" focusable="false">
+      <div class="menu-check"><label class="menu-check-mark" acacia-bind-hidden="!$item.checked">✓</label></div>
+      <label class="menu-label" acacia-bind-text="$item.label"></label>
+      <label class="menu-shortcut" acacia-bind-text="$item.shortcut"></label>
     </button>
   </div>
 </template>
 <acacia-component name="editor-graph-panel">
   <div id="graph-panel" class="panel" focusable="true" tabindex="-1">
     <div class="graph-toolbar">
-      <button id="graph-create" class="flat-button prominent" data-action="graph-create" data-bind-enabled="graph-selected" focusable="false"><img class="graph-nudge" src="project://assets/ui/icons/plus.png"><label>Node</label><editor-tooltip text="Create a node at the view centre (Space)"></editor-tooltip></button>
-      <button id="graph-delete" class="flat-button graph-icon destructive" data-action="graph-delete" data-bind-enabled="graph-selected" focusable="false"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Delete selected graph elements"></editor-tooltip></button>
+      <button id="graph-create" class="flat-button prominent" data-action="graph-create" acacia-bind-disabled="!graph-selected" focusable="false"><img class="graph-nudge" src="project://assets/ui/icons/plus.png"><label>Node</label><editor-tooltip text="Create a node at the view centre (Space)"></editor-tooltip></button>
+      <button id="graph-delete" class="flat-button graph-icon destructive" data-action="graph-delete" acacia-bind-disabled="!graph-selected" focusable="false"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Delete selected graph elements"></editor-tooltip></button>
       <div class="graph-separator"></div>
-      <button id="graph-zoom-out" class="flat-button graph-icon" data-action="graph-zoom-out" data-bind-enabled="graph-selected" focusable="false"><img src="project://assets/ui/icons/minus.png"><editor-tooltip text="Zoom out"></editor-tooltip></button>
-      <label id="graph-zoom-label" class="graph-zoom-label" data-bind-text="graph-zoom"></label>
-      <button id="graph-zoom-in" class="flat-button graph-icon" data-action="graph-zoom-in" data-bind-enabled="graph-selected" focusable="false"><img src="project://assets/ui/icons/plus.png"><editor-tooltip text="Zoom in"></editor-tooltip></button>
-      <button id="graph-frame" class="flat-button" data-action="graph-frame" data-bind-enabled="graph-selected" focusable="false"><img class="graph-nudge" src="project://assets/ui/icons/arrows-pointing-in.png"><label>Frame</label><editor-tooltip text="Frame selection (F)"></editor-tooltip></button>
+      <button id="graph-zoom-out" class="flat-button graph-icon" data-action="graph-zoom-out" acacia-bind-disabled="!graph-selected" focusable="false"><img src="project://assets/ui/icons/minus.png"><editor-tooltip text="Zoom out"></editor-tooltip></button>
+      <label id="graph-zoom-label" class="graph-zoom-label" acacia-bind-text="graph-zoom"></label>
+      <button id="graph-zoom-in" class="flat-button graph-icon" data-action="graph-zoom-in" acacia-bind-disabled="!graph-selected" focusable="false"><img src="project://assets/ui/icons/plus.png"><editor-tooltip text="Zoom in"></editor-tooltip></button>
+      <button id="graph-frame" class="flat-button" data-action="graph-frame" acacia-bind-disabled="!graph-selected" focusable="false"><img class="graph-nudge" src="project://assets/ui/icons/arrows-pointing-in.png"><label>Frame</label><editor-tooltip text="Frame selection (F)"></editor-tooltip></button>
       <div class="graph-separator"></div>
-      <div class="flat-toggle-wrap"><input id="graph-snap" type="checkbox" class="flat-toggle" data-bind-checked="graph-snap" data-bind-enabled="graph-selected" focusable="false" aria-label="Snap to grid"><img src="project://assets/ui/icons/squares-2x2.png"><editor-tooltip anchor="graph-snap" text="Snap to grid"></editor-tooltip></div>
-      <div class="flat-toggle-wrap"><input id="graph-map" type="checkbox" class="flat-toggle" data-bind-checked="graph-map" data-bind-enabled="graph-selected" focusable="false" aria-label="Minimap"><img src="project://assets/ui/icons/map.png"><editor-tooltip anchor="graph-map" text="Minimap"></editor-tooltip></div>
-      <button id="graph-region-up" class="flat-button graph-icon" data-action="graph-region-up" data-bind-visible="graph-nested" focusable="false"><img src="project://assets/ui/icons/chevron-up.png"><editor-tooltip text="Leave this region"></editor-tooltip></button>
-      <div id="graph-crumbs" class="graph-crumbs" acacia-items="graph-crumbs" acacia-item-template="graph-crumb-row" data-bind-visible="graph-nested"></div>
+      <div class="flat-toggle-wrap"><input id="graph-snap" type="checkbox" class="flat-toggle" acacia-bind-checked="graph-snap" acacia-bind-disabled="!graph-selected" focusable="false" aria-label="Snap to grid"><img src="project://assets/ui/icons/squares-2x2.png"><editor-tooltip anchor="graph-snap" text="Snap to grid"></editor-tooltip></div>
+      <div class="flat-toggle-wrap"><input id="graph-map" type="checkbox" class="flat-toggle" acacia-bind-checked="graph-map" acacia-bind-disabled="!graph-selected" focusable="false" aria-label="Minimap"><img src="project://assets/ui/icons/map.png"><editor-tooltip anchor="graph-map" text="Minimap"></editor-tooltip></div>
+      <button id="graph-region-up" class="flat-button graph-icon" data-action="graph-region-up" acacia-bind-hidden="!graph-nested" focusable="false"><img src="project://assets/ui/icons/chevron-up.png"><editor-tooltip text="Leave this region"></editor-tooltip></button>
+      <div id="graph-crumbs" class="graph-crumbs" acacia-items="graph-crumbs" acacia-item-template="graph-crumb-row" acacia-bind-hidden="!graph-nested"></div>
       <div class="graph-stretch"></div>
-      <label class="graph-domain" data-bind-text="graph-domain"></label>
+      <label class="graph-domain" acacia-bind-text="graph-domain"></label>
       <div id="graph-toolbar-rule"></div>
     </div>
     <div class="graph-body">
     <div id="graph-canvas" tabindex="0" aria-label="Graph canvas">
-      <label class="empty-state" data-bind-visible="graph-empty">Select a type = "Graph" .acaciadata asset to begin authoring.</label>
+      <label class="empty-state" acacia-bind-hidden="!graph-empty">Select a type = "Graph" .acaciadata asset to begin authoring.</label>
       <div id="graph-grid" class="graph-layer" acacia-items="graph-grid" acacia-item-template="graph-wire-row"></div>
-      <div id="graph-surface" class="graph-layer" data-bind-visible="graph-selected">
+      <div id="graph-surface" class="graph-layer" acacia-bind-hidden="!graph-selected">
         <div id="graph-backdrops" class="graph-layer" acacia-items="graph-backdrops" acacia-item-template="graph-backdrop-row"></div>
         <div id="graph-wires" class="graph-layer" acacia-items="graph-wires" acacia-item-template="graph-wire-row"></div>
         <div id="graph-items" class="graph-layer" acacia-items="graph-items" acacia-item-template="graph-item-row"></div>
         <div id="graph-guides" class="graph-layer" acacia-items="graph-guides" acacia-item-template="graph-wire-row"></div>
       </div>
-      <div id="graph-marquee" data-bind-visible="graph-marquee"></div>
-      <button id="graph-minimap" data-bind-visible="graph-map-visible" aria-label="Graph minimap">
+      <div id="graph-marquee" acacia-bind-hidden="!graph-marquee"></div>
+      <button id="graph-minimap" acacia-bind-hidden="!graph-map-visible" aria-label="Graph minimap">
         <div id="graph-minimap-nodes" class="graph-layer" acacia-items="graph-minimap-nodes" acacia-item-template="graph-minimap-row"></div>
         <div id="graph-minimap-viewport"></div>
       </button>
       <div id="graph-menu-anchor"></div>
       <context-menu id="graph-create-popup" class="graph-popover" popup-placement="bottom" modal="true">
         <div class="graph-create-head">
-          <input id="graph-create-filter" placeholder="Search or type a node kind" data-bind-value="graph-create-filter" autofocus>
-          <button id="graph-create-exact" class="flat-button prominent" data-action="graph-create-exact" data-bind-enabled="graph-create-has-filter" focusable="false"><img src="project://assets/ui/icons/plus.png"><editor-tooltip text="Create exact descriptor kind"></editor-tooltip></button>
+          <input id="graph-create-filter" placeholder="Search or type a node kind" acacia-bind-value="graph-create-filter" autofocus>
+          <button id="graph-create-exact" class="flat-button prominent" data-action="graph-create-exact" acacia-bind-disabled="!graph-create-has-filter" focusable="false"><img src="project://assets/ui/icons/plus.png"><editor-tooltip text="Create exact descriptor kind"></editor-tooltip></button>
         </div>
         <div class="graph-create-separator"></div>
         <div id="graph-create-options" acacia-items="graph-create-options" acacia-item-template="graph-create-option-row"></div>
@@ -234,20 +234,20 @@
       <context-menu id="graph-enum-popup" class="graph-popover" popup-placement="bottom" modal="true" acacia-items="graph-enum-options" acacia-item-template="graph-enum-option-row"></context-menu>
       <context-menu id="graph-context" class="editor-menu" popup-placement="bottom" modal="true" acacia-items="graph-context" acacia-item-template="graph-context-row"></context-menu>
     </div>
-    <div id="graph-side" class="graph-side" data-bind-visible="graph-side">
-      <label class="graph-side-title" data-bind-visible="graph-side-settings">Settings</label>
+    <div id="graph-side" class="graph-side" acacia-bind-hidden="!graph-side">
+      <label class="graph-side-title" acacia-bind-hidden="!graph-side-settings">Settings</label>
       <div id="graph-settings" class="graph-side-rows" acacia-items="graph-settings" acacia-item-template="graph-item-row"></div>
-      <label class="graph-side-title" data-bind-visible="graph-side-variables">Variables</label>
+      <label class="graph-side-title" acacia-bind-hidden="!graph-side-variables">Variables</label>
       <div id="graph-variable-types" class="graph-variable-types" acacia-items="graph-variable-types" acacia-item-template="graph-variable-type-row"></div>
       <div id="graph-variables" class="graph-side-rows" acacia-items="graph-variables" acacia-item-template="graph-item-row"></div>
-      <label class="graph-side-title" data-bind-visible="graph-side-plane">Points</label>
+      <label class="graph-side-title" acacia-bind-hidden="!graph-side-plane">Points</label>
       <div id="graph-plane-ranges" class="graph-side-rows" acacia-items="graph-plane-ranges" acacia-item-template="graph-item-row"></div>
-      <button id="graph-point-plane" class="graph-plane" data-bind-class="graph-plane-class" data-bind-visible="graph-side-plane" focusable="false" aria-label="Point placement">
+      <button id="graph-point-plane" class="graph-plane" acacia-bind-class="graph-plane-class" acacia-bind-hidden="!graph-side-plane" focusable="false" aria-label="Point placement">
         <div id="graph-plane-points" class="graph-plane-points" acacia-items="graph-plane-points" acacia-item-template="graph-plane-point-row"></div>
       </button>
     </div>
     </div>
-    <div class="graph-footer"><label class="graph-name" data-bind-text="graph-name"></label><div class="graph-stretch"></div><label id="graph-status" class="graph-status" data-bind-class="graph-status-class" data-bind-text="graph-status"></label></div>
+    <div class="graph-footer"><label class="graph-name" acacia-bind-text="graph-name"></label><div class="graph-stretch"></div><label id="graph-status" class="graph-status" acacia-bind-class="graph-status-class" acacia-bind-text="graph-status"></label></div>
   </div>
 </acacia-component>
 </body></html>

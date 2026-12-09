@@ -81,7 +81,7 @@ const DOCUMENT: &str = r#"<!doctype html>
     <acacia-component name="x-meter">
       <acacia-param name="caption" default="idle"></acacia-param>
       <div data-acacia-id="frame" class="meter">
-        <label data-acacia-id="reading" data-bind-text="status">$caption</label>
+        <label data-acacia-id="reading" acacia-bind-text="status">$caption</label>
         <slot name="readout"></slot>
         <slot></slot>
       </div>
@@ -89,7 +89,7 @@ const DOCUMENT: &str = r#"<!doctype html>
     <div data-acacia-id="hud" id="hud">
       <x-meter caption="ready">
         
-          <input slot="readout" type="range" data-acacia-id="level" data-bind-value="volume">
+          <input slot="readout" type="range" data-acacia-id="level" acacia-bind-value="volume">
         
         <video data-acacia-id="clip" playback-speed="1.5"></video>
       </x-meter>

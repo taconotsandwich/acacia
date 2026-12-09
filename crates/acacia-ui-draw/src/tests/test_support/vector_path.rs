@@ -8,7 +8,7 @@ path { color: red; fill: none; stroke: currentColor;
     opacity: 0.5; transform: translate(3px, 4px); }
 </style></head><body><div id="clip"><svg><path id="wire"
 d="M 10 20 C 40 20 60 60 90 60" stroke-width="2"
-data-bind-path="wire-data" data-bind-stroke-width="wire-width"></path></svg></div></body></html>"#;
+acacia-bind-d="wire-data" acacia-bind-stroke-width="wire-width"></path></svg></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     ui_paint_system(&mut world);
     {

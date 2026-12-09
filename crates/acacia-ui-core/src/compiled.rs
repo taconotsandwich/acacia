@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 
 pub use binding::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, binding_attribute,
-    binding_attributes, binding_selection_mode, bound_property,
+    binding_attributes, binding_inverts, binding_selection_mode, bound_property,
 };
 pub use collection::{
     CompiledCollectionField, CompiledCollectionView, CompiledItemBinding, CompiledItemSource, CompiledItemTemplate,

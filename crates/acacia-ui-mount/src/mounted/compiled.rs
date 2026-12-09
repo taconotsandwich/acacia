@@ -62,6 +62,8 @@ pub struct UiBinding {
     pub target: UiPropertyId,
     /// Which of the document's binding slots supplies the value.
     pub slot: u32,
+    /// Whether to negate the Boolean slot value before driving `target`.
+    pub inverted: bool,
 }
 
 impl MountSeed {
@@ -101,6 +103,7 @@ impl MountSeed {
                         element: mounted_index(binding.element)??,
                         target: binding.target,
                         slot: binding.slot,
+                        inverted: binding.inverted,
                     })
                 })
                 .collect(),

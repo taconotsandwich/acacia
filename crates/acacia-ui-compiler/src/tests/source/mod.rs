@@ -100,7 +100,7 @@ fn a_run_of_text_covers_the_lines_it_was_written_across() {
 
 #[test]
 fn keeps_attributes_in_source_order() {
-    let source = parse_ui_source(r#"<div class="a b" id="main" data-bind-text="score"></div>"#);
+    let source = parse_ui_source(r#"<div class="a b" id="main" acacia-bind-text="score"></div>"#);
     let div = source.element_by_tag("div").expect("the div is parsed");
     let names: Vec<&str> = source
         .node(div)
@@ -112,7 +112,7 @@ fn keeps_attributes_in_source_order() {
         .map(|(name, _)| name.as_str())
         .collect();
 
-    assert_eq!(names, ["class", "id", "data-bind-text"]);
+    assert_eq!(names, ["class", "id", "acacia-bind-text"]);
     assert_eq!(source.attribute(div, "class"), Some("a b"));
 }
 
@@ -185,9 +185,10 @@ fn nested_unclosed_inline_elements_keep_their_nesting() {
 
 #[test]
 fn template_fragment_preserves_table_row_and_cell_contents() {
-    let source = parse_ui_source(
-        "<template name=\"row\"><tr acacia-item-key=\"$key\"><td data-bind-text=\"$item.label\"></td></tr></template>",
-    );
+    let source = parse_ui_source(concat!(
+        "<template name=\"row\"><tr acacia-item-key=\"$key\">",
+        "<td acacia-bind-text=\"$item.label\"></td></tr></template>",
+    ));
     let template = source.element_by_tag("template").expect("template is parsed");
     let tr = source.element_by_tag("tr").expect("tr inside template is kept");
     let td = source.element_by_tag("td").expect("td inside tr is kept");

@@ -229,7 +229,14 @@ pub fn field_row(
         .flag("range", ranged)
         .number("range-value", range_value(row, scrub).into())
         .text("value-tooltip", if kind == "none" { row.value.as_str() } else { "" })
-        .flag("digits-only", matches!(kind, "int" | "node-asset-int"))
+        .text(
+            "inputmode",
+            if matches!(kind, "int" | "node-asset-int") {
+                "numeric"
+            } else {
+                "text"
+            },
+        )
         .flag("section", section)
         .flag("accent", section && row.is_modified)
         .text("badge", badge)

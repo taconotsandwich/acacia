@@ -25,8 +25,8 @@
         <button id="audio-doc-reload">Reload</button>
         <button id="audio-doc-undo">Undo</button>
         <button id="audio-doc-redo">Redo</button>
-        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" data-bind-text="$item.title"></option></template>
-        <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
+        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
+        <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
         <button id="audio-doc-close">Close</button>
         <label id="audio-doc-diagnostics" class="sync-line"></label>
       </div>
@@ -54,9 +54,9 @@
         <button id="sync-curve-zoom-out" focusable="false">Out</button>
       </div>
       <label id="sync-automation-note" class="sync-line"></label>
-      <label id="sync-curve-readout" class="sync-line" data-bind-text="sync-curve-readout"></label>
+      <label id="sync-curve-readout" class="sync-line" acacia-bind-text="sync-curve-readout"></label>
       <div id="sync-curve-surface">
-        <svg class="sync-curve-svg"><path id="sync-curve-line" data-bind-path="sync-curve-line"></path></svg>
+        <svg class="sync-curve-svg"><path id="sync-curve-line" acacia-bind-d="sync-curve-line"></path></svg>
         <button id="sync-curve-insert-0" class="curve-handle curve-insert" focusable="false"></button>
         <button id="sync-curve-insert-1" class="curve-handle curve-insert" focusable="false"></button>
         <button id="sync-curve-insert-2" class="curve-handle curve-insert" focusable="false"></button>

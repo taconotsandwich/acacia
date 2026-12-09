@@ -1,7 +1,7 @@
 use super::*;
 #[test]
 fn select_compiles_options_into_one_immutable_popup_and_inferrs_selection_bindings() {
-    let document = compile(r#"<select id="pick" data-bind-selected-key="pick"><option value="a">Alpha</option><option value="b" selected>Beta</option></select><select multiple data-bind-selected-keys="picks"><option>A</option></select>"#).unwrap();
+    let document = compile(r#"<select id="pick" acacia-bind-selected-key="pick"><option value="a">Alpha</option><option value="b" selected>Beta</option></select><select multiple acacia-bind-selected-keys="picks"><option>A</option></select>"#).unwrap();
     let select = document
         .nodes()
         .iter()

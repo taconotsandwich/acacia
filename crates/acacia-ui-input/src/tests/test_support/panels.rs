@@ -87,6 +87,6 @@ acacia-tab-panel { width:180px; height:25px; }
 details, summary { width:180px; }
 summary, button { height:20px; }
 </style></head><body>
-<acacia-tabs id="tabs" value="b" data-bind-selected-key="chosen"><acacia-tab id="a" value="a">A</acacia-tab><acacia-tab id="disabled" value="disabled" disabled>D</acacia-tab><acacia-tab id="b" value="b">B</acacia-tab><acacia-tab-panel id="pa" value="a"><button id="inside-a">A content</button></acacia-tab-panel><acacia-tab-panel id="pb" value="b"><button id="inside-b">B content</button></acacia-tab-panel></acacia-tabs>
-<details id="fold" open data-bind-expanded="expanded"><summary id="heading">Details</summary><div id="content"><button id="inside">Details content</button></div></details>
+<acacia-tabs id="tabs" value="b" acacia-bind-selected-key="chosen"><acacia-tab id="a" value="a">A</acacia-tab><acacia-tab id="disabled" value="disabled" disabled>D</acacia-tab><acacia-tab id="b" value="b">B</acacia-tab><acacia-tab-panel id="pa" value="a"><button id="inside-a">A content</button></acacia-tab-panel><acacia-tab-panel id="pb" value="b"><button id="inside-b">B content</button></acacia-tab-panel></acacia-tabs>
+<details id="fold" open acacia-bind-open="expanded"><summary id="heading">Details</summary><div id="content"><button id="inside">Details content</button></div></details>
 </body></html>"#;

@@ -192,7 +192,7 @@ const EVENT_ATTRIBUTES: &[&str] = &[EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE
 /// and a stylesheet selects on it or shows it through `attr()`. A name inside
 /// one of these families that no fragment declares is a misspelling of an
 /// engine attribute, not author data.
-const ENGINE_DATA_FAMILIES: &[&str] = &["data-acacia-", "data-bind-", "data-on-"];
+const ENGINE_DATA_FAMILIES: &[&str] = &["data-acacia-", "data-on-"];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[

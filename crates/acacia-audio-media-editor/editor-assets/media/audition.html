@@ -12,15 +12,15 @@
   </head>
   <body>
     <div id="audio-clip-audition">
-      <label id="audition-clip" data-bind-text="audition-clip"></label>
-      <label id="audition-format" data-bind-text="audition-format"></label>
-      <label id="audition-position" data-bind-text="audition-position"></label>
-      <label id="audition-message" data-bind-text="audition-message"></label>
+      <label id="audition-clip" acacia-bind-text="audition-clip"></label>
+      <label id="audition-format" acacia-bind-text="audition-format"></label>
+      <label id="audition-position" acacia-bind-text="audition-position"></label>
+      <label id="audition-message" acacia-bind-text="audition-message"></label>
       <div id="audition-surface">
         <svg class="audition-svg">
-          <path id="audition-selection" data-bind-path="audition-selection"></path>
-          <path id="audition-wave" data-bind-path="audition-wave"></path>
-          <path id="audition-playhead" data-bind-path="audition-playhead"></path>
+          <path id="audition-selection" acacia-bind-d="audition-selection"></path>
+          <path id="audition-wave" acacia-bind-d="audition-wave"></path>
+          <path id="audition-playhead" acacia-bind-d="audition-playhead"></path>
         </svg>
       </div>
       <div class="audition-row">
@@ -36,7 +36,7 @@
         <button id="audition-earlier">Earlier</button>
         <button id="audition-later">Later</button>
         <button id="audition-channel">Channel</button>
-        <label id="audition-channel-shown" data-bind-text="audition-channel-shown"></label>
+        <label id="audition-channel-shown" acacia-bind-text="audition-channel-shown"></label>
       </div>
       <div class="audition-row">
         <label>Seek (seconds)</label>
@@ -61,7 +61,7 @@
         <label>Transpose (semitones)</label>
         <input id="audition-transpose" class="audition-field" />
         <button id="audition-quality">Quality</button>
-        <label id="audition-quality-shown" data-bind-text="audition-quality-shown"></label>
+        <label id="audition-quality-shown" acacia-bind-text="audition-quality-shown"></label>
         <button id="audition-stretch">Set Time Stretch</button>
       </div>
     </div>

@@ -1,7 +1,7 @@
 #[test]
 fn radio_and_progress_values_match_across_direct_and_binding_commands() {
     let (mut world, canvas) = world(
-        r#"<html><body><form><input id="a" type="radio" name="g" checked><input id="b" type="radio" name="g" data-bind-checked="chosen"></form><input id="standalone" type="radio" checked><input id="other" type="radio" checked><progress id="bar" min="0" max="10" data-bind-value="work"></progress></body></html>"#,
+        r#"<html><body><form><input id="a" type="radio" name="g" checked><input id="b" type="radio" name="g" acacia-bind-checked="chosen"></form><input id="standalone" type="radio" checked><input id="other" type="radio" checked><progress id="bar" min="0" max="10" acacia-bind-value="work"></progress></body></html>"#,
     );
     let a = element(&world, canvas, "a");
     let b = element(&world, canvas, "b");

@@ -73,9 +73,9 @@ fn a_rewrite_writes_what_it_is_asked_and_says_nothing_about_what_it_means() {
 
     // A label has nothing for a value binding to drive. The rewriter writes it
     // anyway: what an element may carry is not a question about bytes.
-    let spliced = set_attribute(VOID, title, "data-bind-value", "level")
+    let spliced = set_attribute(VOID, title, "acacia-bind-value", "level")
         .expect("writing an attribute is a splice like any other");
-    assert!(spliced.contains(r#"data-bind-value="level""#));
+    assert!(spliced.contains(r#"acacia-bind-value="level""#));
     assert!(
         check(None, &spliced).is_err(),
         "the document the rewriter produced is one the importer refuses"
@@ -83,7 +83,7 @@ fn a_rewrite_writes_what_it_is_asked_and_says_nothing_about_what_it_means() {
 
     // The same edit through the identity path is refused, and the reason is
     // the compiler's own.
-    let refused = html_spans::set_attribute(None, VOID, "title", "data-bind-value", "level")
+    let refused = html_spans::set_attribute(None, VOID, "title", "acacia-bind-value", "level")
         .expect_err("an edit is accepted only if the document still compiles");
     let refusal = refused.to_string();
     let HtmlSpanError::Validation { op, reason } = refused else {
@@ -91,7 +91,7 @@ fn a_rewrite_writes_what_it_is_asked_and_says_nothing_about_what_it_means() {
     };
     assert_eq!(op, "set_attribute");
     assert!(
-        reason.contains("data-bind-value"),
+        reason.contains("acacia-bind-value"),
         "the refusal carries what the compiler said: {reason}"
     );
 }

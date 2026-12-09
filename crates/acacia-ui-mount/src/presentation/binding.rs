@@ -280,7 +280,7 @@ pub fn writable(state: &MountedUiInstance, element: u32, target: UiPropertyId) -
                 || crate::systems::controls::progress::is_progress(state.view(), element)
         }
         UiPropertyId::CHECKED => control.is_some_and(ControlKind::is_two_state),
-        UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => control == Some(ControlKind::TextInput),
+        UiPropertyId::READ_ONLY | UiPropertyId::INPUT_MODE => control == Some(ControlKind::TextInput),
         UiPropertyId::EXPANDED => matches!(state.view().node(element).tag.as_str(), "details" | "acacia-split-view"),
         UiPropertyId::IMAGE => state.view().node(element).tag == "img",
         UiPropertyId::PATH_DATA | UiPropertyId::STROKE_WIDTH => state.view().node(element).tag == "path",
@@ -304,17 +304,27 @@ fn selection_mode(state: &MountedUiInstance, element: u32) -> UiSelectionMode {
     )
 }
 
+/// Invert a Boolean binding value when a negated binding (`!` or inverted attribute) drives its target.
+pub(crate) fn invert_boolean(value: &UiBindingValue) -> UiBindingValue {
+    match value {
+        UiBindingValue::Value(Value::Bool(flag)) => UiBindingValue::boolean(!flag),
+        other => other.clone(),
+    }
+}
+
 /// Drive every element the slot at `slot` binds with `value`, then record it as
 /// what the slot holds. Reports whether anything changed.
 fn commit(state: &mut MountedUiInstance, slot: u32, value: UiBindingValue) -> bool {
     let previous = state.bindings[slot as usize].take();
-    let bound: Vec<(u32, UiPropertyId)> = state
+    let bound: Vec<(u32, UiPropertyId, bool)> = state
         .bindings_of(slot)
-        .map(|binding| (binding.element, binding.target))
+        .map(|binding| (binding.element, binding.target, binding.inverted))
         .collect();
+    let inverted_value = invert_boolean(&value);
     let mut changed = false;
-    for (element, target) in bound {
-        changed |= drive(state, element, target, &value, previous.as_ref());
+    for (element, target, inverted) in bound {
+        let driven = if inverted { &inverted_value } else { &value };
+        changed |= drive(state, element, target, driven, previous.as_ref());
     }
     // What a slot holds is read back on its own, so a new value is news to a
     // snapshot even when every element it drives already showed it.
@@ -371,8 +381,8 @@ pub fn drive(
         (UiPropertyId::READ_ONLY, UiBindingValue::Value(Value::Bool(read_only))) => {
             state.set_value_at(element, "readonly", if *read_only { "true" } else { "false" })
         }
-        (UiPropertyId::DIGITS_ONLY, UiBindingValue::Value(Value::Bool(digits_only))) => {
-            state.set_value_at(element, "inputmode", if *digits_only { "numeric" } else { "text" })
+        (UiPropertyId::INPUT_MODE, UiBindingValue::Value(Value::String(mode))) => {
+            state.set_value_at(element, "inputmode", mode)
         }
         (UiPropertyId::SELECTED_INDEX, UiBindingValue::Value(Value::Int(index))) => state.set_selection_at(
             element,

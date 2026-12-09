@@ -17,7 +17,7 @@ const CONTROLS: &str = concat!(
 const ROWS: &str = concat!(
     r#"<html><head>"#,
     r#"<template name="row"><div id="row" acacia-item-key="$key">"#,
-    r#"<label id="label" data-bind-text="$item.label"></label></div></template>"#,
+    r#"<label id="label" acacia-bind-text="$item.label"></label></div></template>"#,
     r#"</head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#,
 );
 

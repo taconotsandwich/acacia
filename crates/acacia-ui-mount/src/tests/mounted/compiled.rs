@@ -473,6 +473,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         element: PANEL,
         target: UiPropertyId::CLASS,
         slot: 0,
+        inverted: false,
     }];
     let projected = mount(&document(parts));
 
@@ -494,6 +495,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
             element: PANEL.index(),
             target: UiPropertyId::CLASS,
             slot: 0,
+            inverted: false,
         }],
         "the binding names the node the projection put the element at"
     );
@@ -559,6 +561,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
         element: PANEL,
         target: UiPropertyId::ENABLED,
         slot: 0,
+        inverted: false,
     });
     let before = document(parts.clone());
     let mut mounted = mount(&before);

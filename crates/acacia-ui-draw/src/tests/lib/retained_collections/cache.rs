@@ -56,7 +56,7 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
     let markup = MARKUP
         .replace(
             "acacia-item-key=\"$key\"",
-            "acacia-item-key=\"$key\" data-bind-text=\"$item.label\"",
+            "acacia-item-key=\"$key\" acacia-bind-text=\"$item.label\"",
         )
         .replace(".bar { flex-shrink:0; width:1px;", ".bar { flex-shrink:0; width:180px;");
     let label = acacia_ui_api::UiCollectionFieldId::from_name("label");

@@ -19,12 +19,12 @@ input[type="range"].flat-slider:disabled { cursor: default; }
     <acacia-param name="editing"></acacia-param>
     <acacia-param name="draft"></acacia-param>
     <div id="$id-host" class="slider-host">
-      <input id="$id" type="range" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$sliding" aria-label="$label">
+      <input id="$id" type="range" class="flat-slider" min="$minimum" max="$maximum" acacia-bind-value="$binding" acacia-bind-hidden="!$sliding" aria-label="$label">
       <div class="slider-track">
         <div id="$id-fill" class="slider-fill"></div>
         <div id="$id-knob" class="slider-knob"></div>
       </div>
-      <input id="$id-input" class="slider-input" data-bind-visible="$editing" data-bind-value="$draft" aria-label="$label">
+      <input id="$id-input" class="slider-input" acacia-bind-hidden="!$editing" acacia-bind-value="$draft" aria-label="$label">
     </div>
   </acacia-component>
 </body></html>

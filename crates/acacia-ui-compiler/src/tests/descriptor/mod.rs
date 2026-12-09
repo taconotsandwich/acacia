@@ -163,7 +163,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
 fn an_attribute_is_described_as_identity_binding_or_authored() {
     let description = describe(
         "<html><body>\
-         <label data-acacia-id=\"score\" class=\"tally\" data-bind-text=\"points\"></label>\
+         <label data-acacia-id=\"score\" class=\"tally\" acacia-bind-text=\"points\"></label>\
          </body></html>",
     );
 
@@ -179,7 +179,7 @@ fn an_attribute_is_described_as_identity_binding_or_authored() {
         [
             ("data-acacia-id", UiAttributeRole::Identity),
             ("class", UiAttributeRole::Authored),
-            ("data-bind-text", UiAttributeRole::Binding(UiPropertyId::TEXT)),
+            ("acacia-bind-text", UiAttributeRole::Binding(UiPropertyId::TEXT)),
         ]
     );
     assert!(
@@ -254,8 +254,8 @@ fn a_component_describes_its_parameters_and_the_places_it_holds_content() {
 fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
     let description = describe(
         "<html><body>\
-         <label data-bind-text=\"score\"></label>\
-         <input data-bind-value=\"score\" data-bind-enabled=\"ready\">\
+         <label acacia-bind-text=\"score\"></label>\
+         <input acacia-bind-value=\"score\" acacia-bind-disabled=\"!ready\">\
          </body></html>",
     );
 
@@ -269,19 +269,19 @@ fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
         [
             (
                 "score",
-                "data-bind-text",
+                "acacia-bind-text",
                 UiPropertyId::TEXT,
                 Some(CompiledBindingKind::Text)
             ),
             (
                 "score",
-                "data-bind-value",
+                "acacia-bind-value",
                 UiPropertyId::VALUE,
                 Some(CompiledBindingKind::Text)
             ),
             (
                 "ready",
-                "data-bind-enabled",
+                "acacia-bind-disabled",
                 UiPropertyId::ENABLED,
                 Some(CompiledBindingKind::Boolean)
             ),
@@ -302,7 +302,7 @@ fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
 
 #[test]
 fn a_binding_an_element_offers_nothing_to_drive_is_described_and_rejected() {
-    let description = describe("<html><body><div data-bind-checked=\"on\"></div></body></html>");
+    let description = describe("<html><body><div acacia-bind-checked=\"on\"></div></body></html>");
 
     let [binding] = description.bindings() else {
         panic!("the div authors one binding");
@@ -319,7 +319,7 @@ fn a_binding_an_element_offers_nothing_to_drive_is_described_and_rejected() {
             .map(|error| error.kind.clone())
             .collect::<Vec<_>>(),
         [UiCompileErrorKind::UnbindableTarget {
-            attribute: "data-bind-checked".to_owned(),
+            attribute: "acacia-bind-checked".to_owned(),
             tag: "div".to_owned(),
         }]
     );

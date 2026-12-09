@@ -40,27 +40,27 @@
 .build-option:active { background-color: var(--bg-raised-active); }
 </style></head><body>
 <template name="build-target-option">
-  <button id="build-target-option" class="build-option" data-action="build-target-option" acacia-item-key="$key" data-bind-class="$item.state" focusable="false"><label data-bind-text="$item.label"></label></button>
+  <button id="build-target-option" class="build-option" data-action="build-target-option" acacia-item-key="$key" acacia-bind-class="$item.state" focusable="false"><label acacia-bind-text="$item.label"></label></button>
 </template>
 <!-- Slint's BuildPanel: the platform combo, the profile chips, the last
      error, and the footer that starts a build. -->
 <acacia-component name="editor-build-panel">
   <div id="build-panel" class="panel" focusable="true" tabindex="-1">
-    <div class="panel-scope preview-scope"><label>Build</label><label data-bind-text="build-detail"></label></div>
+    <div class="panel-scope preview-scope"><label>Build</label><label acacia-bind-text="build-detail"></label></div>
     <div class="build-body">
       <label class="build-label build-platform-label">Platform</label>
-      <button id="build-target" class="build-combo" data-action="build-target" data-bind-enabled="build-enabled" focusable="false"><label id="build-target-value" data-bind-text="build-target-label"></label><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Choose the platform to build for"></editor-tooltip></button>
+      <button id="build-target" class="build-combo" data-action="build-target" acacia-bind-disabled="!build-enabled" focusable="false"><label id="build-target-value" acacia-bind-text="build-target-label"></label><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Choose the platform to build for"></editor-tooltip></button>
       <label class="build-label build-profile-label">Profile</label>
       <div class="build-chips">
-        <button id="build-dev" class="build-chip" data-action="build-dev" data-bind-class="build-dev" data-bind-enabled="build-configure" focusable="false"><label>Dev</label><label class="build-chip-detail">Debug, fast iteration</label></button>
-        <button id="build-release" class="build-chip" data-action="build-release" data-bind-class="build-release" data-bind-enabled="build-configure" focusable="false"><label>Release</label><label class="build-chip-detail">Optimized shipping build</label></button>
+        <button id="build-dev" class="build-chip" data-action="build-dev" acacia-bind-class="build-dev" acacia-bind-disabled="!build-configure" focusable="false"><label>Dev</label><label class="build-chip-detail">Debug, fast iteration</label></button>
+        <button id="build-release" class="build-chip" data-action="build-release" acacia-bind-class="build-release" acacia-bind-disabled="!build-configure" focusable="false"><label>Release</label><label class="build-chip-detail">Optimized shipping build</label></button>
       </div>
-      <label id="build-error" class="build-error" data-bind-text="build-error" data-bind-visible="build-error-visible"></label>
+      <label id="build-error" class="build-error" acacia-bind-text="build-error" acacia-bind-hidden="!build-error-visible"></label>
     </div>
     <div class="build-footer">
-      <label id="build-status" class="build-status" data-bind-visible="build-running" data-bind-text="build-status">Build running in Tasks</label>
-      <button id="build-player-run" class="flat-button prominent" data-action="build-player-run" data-bind-enabled="build-run-enabled" focusable="false"><img src="project://assets/ui/icons/rocket-launch.png"><label>Build &amp; Run</label><editor-bound-tooltip text="build-run-tooltip"></editor-bound-tooltip></button>
-      <button id="build-player" class="flat-button" data-action="build-player" data-bind-enabled="build-enabled" focusable="false"><img src="project://assets/ui/icons/wrench-screwdriver.png"><label>Build</label><editor-tooltip text="Build for the selected target without launching"></editor-tooltip></button>
+      <label id="build-status" class="build-status" acacia-bind-hidden="!build-running" acacia-bind-text="build-status">Build running in Tasks</label>
+      <button id="build-player-run" class="flat-button prominent" data-action="build-player-run" acacia-bind-disabled="!build-run-enabled" focusable="false"><img src="project://assets/ui/icons/rocket-launch.png"><label>Build &amp; Run</label><editor-bound-tooltip text="build-run-tooltip"></editor-bound-tooltip></button>
+      <button id="build-player" class="flat-button" data-action="build-player" acacia-bind-disabled="!build-enabled" focusable="false"><img src="project://assets/ui/icons/wrench-screwdriver.png"><label>Build</label><editor-tooltip text="Build for the selected target without launching"></editor-tooltip></button>
     </div>
   </div>
 </acacia-component>

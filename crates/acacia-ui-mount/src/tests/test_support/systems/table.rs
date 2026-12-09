@@ -7,8 +7,8 @@ html, body { margin: 0; padding: 0; }
 table { width: 300px; height: 124px; }
 thead { height: 24px; }
 </style><template name="row"><tr id="row" acacia-item-key="$key" style="height: 20px">
-<td id="label" data-bind-text="$item.label"></td>
-<td id="status" data-bind-text="$item.status"></td>
+<td id="label" acacia-bind-text="$item.label"></td>
+<td id="status" acacia-bind-text="$item.status"></td>
 </tr></template></head><body><table id="table" aria-multiselectable="false" acacia-items="rows" acacia-item-template="row" acacia-overscan="1">
 <thead><tr>
 <th id="label-header" acacia-field="label" acacia-sortable style="width: 120px">Label</th>

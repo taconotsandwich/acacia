@@ -160,7 +160,7 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
 .item { color: #ff0000; }
 .item[aria-selected="true"] { color: #00ff00; }
 </style><template name="row"><tr id="row" class="item" acacia-item-key="$key" style="height: 20px">
-<td data-bind-text="$item.name"></td></tr></template></head><body>
+<td acacia-bind-text="$item.name"></td></tr></template></head><body>
 <table id="tbl" aria-multiselectable="false" acacia-items="rows" acacia-item-template="row">
 <thead><tr id="hdr"><th acacia-field="name" style="width: 100px">Name</th></tr></thead>
 </table></body></html>"#;

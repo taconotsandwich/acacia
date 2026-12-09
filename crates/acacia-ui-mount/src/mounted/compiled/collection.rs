@@ -41,6 +41,8 @@ pub struct UiItemBinding {
     pub target: UiPropertyId,
     /// Where its value comes from.
     pub source: CompiledItemSource,
+    /// Whether to negate the Boolean item value before driving `target`.
+    pub inverted: bool,
 }
 
 /// One element that projects a collection.
@@ -89,6 +91,7 @@ pub fn item_templates(compiled: &CompiledUiDocument) -> Vec<UiItemTemplate> {
                         element: mounted.get(binding.element.index() as usize).copied()??,
                         target: binding.target,
                         source: binding.source,
+                        inverted: binding.inverted,
                     })
                 })
                 .collect();
