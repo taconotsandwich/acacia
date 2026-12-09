@@ -237,7 +237,7 @@ pub struct UiInputComposition {
 }
 
 /// A raw key press paired with modifiers, used for matching authored
-/// `data-shortcut` attributes and `key-claims`.
+/// `aria-keyshortcuts` attributes and `key-claims`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiInputKeyPress {
     pub key: String,
@@ -323,7 +323,7 @@ pub struct UiInputKeyStep {
     pub submit_is_newline: bool,
     /// Semantic `UI/Cancel` (Escape, Gamepad East, or rebound Cancel).
     pub cancel: bool,
-    /// Keys pressed this step (for authored `data-shortcut` and `key-claims`).
+    /// Keys pressed this step (for authored `aria-keyshortcuts` and `key-claims`).
     pub pressed_keys: Vec<UiInputKeyPress>,
     /// Key transitions (`Start`, `End`, `Cancel`) to publish via `UiEventId::Key`.
     pub key_events: Vec<UiInputKeyTransition>,

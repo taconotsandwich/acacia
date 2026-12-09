@@ -1,18 +1,20 @@
 //! Keys that stand for a command.
 //!
-//! An element writes `data-shortcut` beside the `command` it already
-//! names, and the chord it names then means what pressing it means. Nothing
+//! An element writes `aria-keyshortcuts` beside the `command` it already
+//! names, and any chord it names then means what pressing it means. Nothing
 //! about the element changes: the same semantic command is published, by the
 //! same act, so a consumer that subscribed to the command hears the keys
 //! without knowing there were any.
 //!
-//! A chord is the modifiers held with it and the one key it names, written
-//! `ctrl+shift+KeyS`. The key is the name the device gives it -- `KeyS`, `F2`,
-//! `Escape`, `Digit1` -- matched without regard to case, and the modifiers are
-//! `ctrl`, `shift`, `alt` and `meta`. Nothing is guessed at: a chord that names a
-//! modifier this build does not have, or a key no device reports, matches
-//! nothing rather than matching something near it. The modifiers must match
-//! exactly too, so `ctrl+KeyS` is not what `ctrl+shift+KeyS` presses.
+//! An attribute value is one or more whitespace-separated ARIA chords, such
+//! as `Control+Shift+S` or `Control+S Meta+S`. Each chord names ARIA modifiers
+//! (`Control`, `Shift`, `Alt`, `Meta`) and one key token matched against the
+//! device's physical code (`S` -> `KeyS`, `1` -> `Digit1`, `/` -> `Slash`, or
+//! named keys like `Escape`, `Delete`, `ArrowRight`, `F2`). Nothing is guessed
+//! at: a chord that names a modifier this build does not have, or a key no
+//! device reports, matches nothing rather than matching something near it. The
+//! modifiers must match exactly too, so `Control+S` is not what
+//! `Control+Shift+S` presses.
 //!
 //! Three things decide which of several chords a press means, in this order.
 //! A modal scope that is up owns the keys, exactly as it owns focus. Then the
@@ -28,14 +30,14 @@ use acacia_ui_api::UiActionModifiers;
 
 use super::*;
 
-/// The chord an element answers to.
-const SHORTCUT: &str = "data-shortcut";
+/// The chord list an element answers to.
+const SHORTCUT: &str = "aria-keyshortcuts";
 
 /// One authored chord: what must be held with it, and the key it names.
-struct Chord<'a> {
+pub(crate) struct Chord<'a> {
     /// Modifiers the chord names, which must be exactly those held.
     modifiers: UiActionModifiers,
-    /// The device's name for the key itself.
+    /// The ARIA key token matched against the device's physical key code.
     key: &'a str,
 }
 
@@ -56,14 +58,14 @@ pub(super) fn answering_canvas(
         let state = store
             .get(entity)
             .filter(|_| !focus::settle::covered_with_screens(store, screens, entity))?;
-        let node = commanded(state, keyboard)?;
-        let chord = state.view().value(node, SHORTCUT).and_then(parse)?;
-        Some((entity, node, chord.modifiers))
+        let (node, modifiers) = commanded(state, keyboard)?;
+        Some((entity, node, modifiers))
     })
 }
 
-/// The element on `state` whose chord the keys just made, when one has it.
-fn commanded(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<u32> {
+/// The element on `state` whose chord the keys just made, and the modifiers
+/// of the matching chord, when one has it.
+fn commanded(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<(u32, UiActionModifiers)> {
     if keyboard.pressed_keys.is_empty() || answered_by_focus(state, keyboard) {
         return None;
     }
@@ -71,21 +73,19 @@ fn commanded(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<u32
     // A modal scope owns the keys for as long as it is up, so a chord outside
     // one is as unreachable as the focus it cannot take.
     let scope = focus::active_trap(view).unwrap_or(view.root());
-    let mut best: Option<((u8, usize), u32)> = None;
-    let mut written = 0usize;
+    let mut best: Option<((u8, usize), u32, UiActionModifiers)> = None;
     let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
         stack.extend(view.children(node).iter().rev().copied());
-        if !fires(view, node, keyboard) {
+        let Some(modifiers) = matching_modifiers(view, node, keyboard) else {
             continue;
-        }
-        let ranked = (rank(view, state.focused_node, node, written), node);
-        written += 1;
-        if best.is_none_or(|(current, _)| ranked.0 < current) {
+        };
+        let ranked = (rank(view, state.focused_node, node), node, modifiers);
+        if best.is_none_or(|(current, _, _)| ranked.0 < current) {
             best = Some(ranked);
         }
     }
-    best.map(|(_, node)| node)
+    best.map(|(_, node, modifiers)| (node, modifiers))
 }
 
 /// Whether the element focus is on answered this frame's keys itself.
@@ -115,18 +115,20 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> bo
     }
 }
 
-/// Whether the chord `node` names is the one the keys just made.
-fn fires(view: MountedDom<'_>, node: u32, keyboard: &UiInputKeyStep) -> bool {
-    let Some(chord) = view.value(node, SHORTCUT).and_then(parse) else {
-        return false;
-    };
+/// The modifiers of the first chord `node` names that matches the keys just
+/// pressed, if `node` is shown, enabled, and carries a matching chord.
+fn matching_modifiers(view: MountedDom<'_>, node: u32, keyboard: &UiInputKeyStep) -> Option<UiActionModifiers> {
+    let raw = view.value(node, SHORTCUT)?;
     if !there(view, node) {
-        return false;
+        return None;
     }
-    keyboard
-        .pressed_keys
-        .iter()
-        .any(|down| down.modifiers == chord.modifiers && down.key.eq_ignore_ascii_case(chord.key))
+    raw.split_ascii_whitespace().filter_map(parse).find_map(|chord| {
+        keyboard
+            .pressed_keys
+            .iter()
+            .any(|down| down.modifiers == chord.modifiers && matches_physical_key(&down.key, chord.key))
+            .then_some(chord.modifiers)
+    })
 }
 
 /// Whether `node` is somewhere a press could have reached at all: shown, and
@@ -137,11 +139,11 @@ fn there(view: MountedDom<'_>, node: u32) -> bool {
 
 /// How far `node` is from focus. An element focus sits inside is nearer than
 /// one it does not, and the innermost of those is nearest of all; everything
-/// else is ranked by the order it was written in.
-fn rank(view: MountedDom<'_>, focused: Option<u32>, node: u32, written: usize) -> (u8, usize) {
+/// else ties and keeps document order via strict `<` selection.
+fn rank(view: MountedDom<'_>, focused: Option<u32>, node: u32) -> (u8, usize) {
     match focused.and_then(|from| hops(view, from, node)) {
         Some(hops) => (0, hops),
-        None => (1, written),
+        None => (1, 0),
     }
 }
 
@@ -160,25 +162,59 @@ fn hops(view: MountedDom<'_>, from: u32, node: u32) -> Option<usize> {
     None
 }
 
+const PUNCTUATION_CODES: &[(u8, &str)] = &[
+    (b'/', "Slash"),
+    (b'-', "Minus"),
+    (b'=', "Equal"),
+    (b'[', "BracketLeft"),
+    (b']', "BracketRight"),
+    (b'\\', "Backslash"),
+    (b';', "Semicolon"),
+    (b'\'', "Quote"),
+    (b',', "Comma"),
+    (b'.', "Period"),
+    (b'`', "Backquote"),
+];
+
+/// Whether the ARIA key `token` matches physical key name `device_key`.
+fn matches_physical_key(device_key: &str, token: &str) -> bool {
+    if token.len() == 1 {
+        let ch = token.as_bytes()[0];
+        if ch.is_ascii_alphabetic() {
+            return matches_prefixed_char(device_key, "Key", ch);
+        }
+        if ch.is_ascii_digit() {
+            return matches_prefixed_char(device_key, "Digit", ch);
+        }
+        return PUNCTUATION_CODES
+            .iter()
+            .find(|(byte, _)| *byte == ch)
+            .is_some_and(|(_, code)| device_key.eq_ignore_ascii_case(code));
+    }
+    device_key.eq_ignore_ascii_case(token)
+}
+
+fn matches_prefixed_char(device_key: &str, prefix: &str, ch: u8) -> bool {
+    device_key.len() == prefix.len() + 1
+        && device_key[..prefix.len()].eq_ignore_ascii_case(prefix)
+        && device_key.as_bytes()[prefix.len()].eq_ignore_ascii_case(&ch)
+}
+
 /// The chord `spec` names, or nothing where it names no chord at all: no key,
-/// two keys, or a word that is neither a modifier this build has nor a key.
-fn parse(spec: &str) -> Option<Chord<'_>> {
+/// two keys, or a word that is neither an ARIA modifier nor a key.
+pub(crate) fn parse(spec: &str) -> Option<Chord<'_>> {
     let mut modifiers = UiActionModifiers::EMPTY;
     let mut key: Option<&str> = None;
     for token in spec.split('+') {
         let token = token.trim();
-        if token.eq_ignore_ascii_case("shift") {
-            modifiers = modifiers.with(UiActionModifiers::SHIFT);
-        } else if token.eq_ignore_ascii_case("ctrl") {
-            modifiers = modifiers.with(UiActionModifiers::CONTROL);
-        } else if token.eq_ignore_ascii_case("alt") {
-            modifiers = modifiers.with(UiActionModifiers::ALT);
-        } else if token.eq_ignore_ascii_case("meta") {
-            modifiers = modifiers.with(UiActionModifiers::META);
-        } else if token.is_empty() || key.is_some() {
-            return None;
-        } else {
-            key = Some(token);
+        match token {
+            "Shift" => modifiers = modifiers.with(UiActionModifiers::SHIFT),
+            "Control" => modifiers = modifiers.with(UiActionModifiers::CONTROL),
+            "Alt" => modifiers = modifiers.with(UiActionModifiers::ALT),
+            "Meta" => modifiers = modifiers.with(UiActionModifiers::META),
+            "" => return None,
+            _ if key.is_some() => return None,
+            _ => key = Some(token),
         }
     }
     Some(Chord { modifiers, key: key? })

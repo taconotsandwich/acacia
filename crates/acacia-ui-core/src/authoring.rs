@@ -169,7 +169,7 @@ const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["action", "scheme"];
 /// Attributes the semantic action surface reads: the command a press stands
 /// for, the keys that stand for it as well, the kind a drag source carries,
 /// and the kinds a drop target accepts.
-const ACTION_ATTRIBUTES: &[&str] = &["command", "commandfor", "data-shortcut", "data-drag", "data-drop"];
+const ACTION_ATTRIBUTES: &[&str] = &["command", "commandfor", "aria-keyshortcuts", "data-drag", "data-drop"];
 
 /// The attribute naming the events an element hears from the elements below
 /// it, as a space-separated list of event names.

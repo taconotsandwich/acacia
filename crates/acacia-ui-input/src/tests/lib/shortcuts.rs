@@ -8,7 +8,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #outer { width: 200px; height: 40px; }
 #inner { width: 200px; height: 40px; }
 #elsewhere { width: 200px; height: 40px; }
-</style></head><body><div id="outer" command="--outer" data-shortcut="ctrl+KeyS"><div id="inner" focusable command="--inner" data-shortcut="ctrl+KeyS"></div></div><div id="elsewhere" focusable></div></body></html>"#;
+</style></head><body><div id="outer" command="--outer" aria-keyshortcuts="Control+S"><div id="inner" focusable command="--inner" aria-keyshortcuts="Control+S"></div></div><div id="elsewhere" focusable></div></body></html>"#;
 
 /// A dialog that is up from the start over a page that still has chords of its
 /// own: one the dialog also names, and one only the page names.
@@ -18,7 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #alone { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; }
 #ok { width: 200px; height: 40px; }
-</style></head><body><div id="page" command="--page" data-shortcut="ctrl+KeyS"></div><div id="alone" command="--alone" data-shortcut="ctrl+KeyP"></div><div id="dialog" focus-scope="modal"><div id="ok" focusable command="--ok" data-shortcut="ctrl+KeyS"></div></div></body></html>"#;
+</style></head><body><div id="page" command="--page" aria-keyshortcuts="Control+S"></div><div id="alone" command="--alone" aria-keyshortcuts="Control+P"></div><div id="dialog" focus-scope="modal"><div id="ok" focusable command="--ok" aria-keyshortcuts="Control+S"></div></div></body></html>"#;
 
 /// A field beside a bare-letter chord, so the same key is both something typed
 /// and something asked for.
@@ -26,7 +26,7 @@ const TYPED_KEYS: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #entry { width: 70px; height: 40px; }
 #letter { width: 70px; height: 40px; }
-</style></head><body><input id="entry" type="text" value="ab"></input><div id="letter" command="--letter" data-shortcut="KeyS"></div></body></html>"#;
+</style></head><body><input id="entry" type="text" value="ab"></input><div id="letter" command="--letter" aria-keyshortcuts="S"></div></body></html>"#;
 
 /// A slider beside an arrow-key chord, so the same key is both a step and
 /// something asked for.
@@ -34,7 +34,7 @@ const STEPPED_KEYS: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #dial { width: 70px; height: 40px; }
 #stepper { width: 70px; height: 40px; }
-</style></head><body><input id="dial" type="range" min="0" max="10" value="5"><div id="stepper" command="--stepper" data-shortcut="arrowright"></div></body></html>"#;
+</style></head><body><input id="dial" type="range" min="0" max="10" value="5"><div id="stepper" command="--stepper" aria-keyshortcuts="ArrowRight"></div></body></html>"#;
 
 /// A button turned off next to one that is not, and a toggle a chord flips.
 const OFF_COMMANDS: &str = r#"<html><head><style>
@@ -42,7 +42,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #off { width: 60px; height: 40px; }
 #on { width: 60px; height: 40px; }
 #flip { width: 60px; height: 40px; }
-</style></head><body><button id="off" disabled command="--off" data-shortcut="ctrl+KeyS"></button><button id="on" command="--on" data-shortcut="ctrl+KeyD"></button><input id="flip" type="checkbox" data-shortcut="ctrl+KeyT"></body></html>"#;
+</style></head><body><button id="off" disabled command="--off" aria-keyshortcuts="Control+S"></button><button id="on" command="--on" aria-keyshortcuts="Control+D"></button><input id="flip" type="checkbox" aria-keyshortcuts="Control+T"></body></html>"#;
 
 /// Where the elements of the pages above sit.
 const AT_INNER: [f32; 2] = [100.0, 20.0];
@@ -336,12 +336,12 @@ fn one_press_means_one_command_however_many_canvases_the_window_holds() {
 #[test]
 fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator() {
     let select_chord = if cfg!(target_os = "macos") {
-        "Meta+KeyA"
+        "Meta+A"
     } else {
-        "Ctrl+KeyA"
+        "Control+A"
     };
     let doc = format!(
-        r#"<html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" data-shortcut="{select_chord}" command="--unexpected"></button><button id="save" data-shortcut="Meta+KeyS" command="--save"></button></body></html>"#
+        r#"<html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" aria-keyshortcuts="{select_chord}" command="--unexpected"></button><button id="save" aria-keyshortcuts="Meta+S" command="--save"></button></body></html>"#
     );
     let (mut world, entity) = navigation_world(&doc);
     let field = node_index(&world, entity, "#f");
@@ -406,13 +406,13 @@ fn a_released_chord_publishes_the_modifiers_held_at_its_key_press() {
 }
 
 #[test]
-fn data_shortcut_on_text_input_focuses_with_keyboard_modality_and_selects_all() {
+fn aria_keyshortcuts_on_text_input_focuses_with_keyboard_modality_and_selects_all() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #other { position: absolute; left: 0; top: 0; width: 100px; height: 24px; }
 #search { position: absolute; left: 0; top: 30px; width: 120px; height: 24px; }
 </style></head><body><button id="other">Go</button>
-<input id="search" value="hello" data-shortcut="ctrl+KeyF"></body></html>"#;
+<input id="search" value="hello" aria-keyshortcuts="Control+F"></body></html>"#;
     let (mut world, entity) = navigation_world(doc);
     let other = node_index(&world, entity, "#other");
     let search = node_index(&world, entity, "#search");
@@ -442,5 +442,92 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         canvas(&world, entity).direct_text_content(search).as_deref(),
         Some("ok"),
         "typing replaces the selected text"
+    );
+}
+
+#[test]
+fn space_separated_aria_chords_digits_and_punctuation_fire_with_matched_modifiers() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; display: flex; }
+button { width: 40px; height: 24px; }
+</style></head><body>
+<button id="save" command="--save" aria-keyshortcuts="Control+S Meta+S"></button>
+<button id="slash" command="--slash" aria-keyshortcuts="/"></button>
+<button id="num" command="--num" aria-keyshortcuts="Shift+1 Alt+2"></button>
+<button id="dash" command="--dash" aria-keyshortcuts="-"></button>
+</body></html>"#;
+    let (mut world, canvas) = navigation_world(doc);
+    let save = node_index(&world, canvas, "#save");
+    let slash = node_index(&world, canvas, "#slash");
+    let num = node_index(&world, canvas, "#num");
+    let dash = node_index(&world, canvas, "#dash");
+
+    hold_keys(&mut world, &["MetaLeft", "KeyS"]);
+    assert_eq!(
+        commands(&world),
+        vec![(canvas, save, acacia_ui_api::UiActionId::from_name("save"))]
+    );
+    assert!(world
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
+        .iter()
+        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .all(|record| record.event.modifiers == acacia_ui_api::UiActionModifiers::META));
+    hold_keys(&mut world, &[]);
+
+    for (pressed, expected_node, action) in [
+        (&["Slash"][..], slash, "slash"),
+        (&["ShiftLeft", "Digit1"][..], num, "num"),
+        (&["AltLeft", "Digit2"][..], num, "num"),
+        (&["Minus"][..], dash, "dash"),
+    ] {
+        hold_keys(&mut world, pressed);
+        assert_eq!(
+            commands(&world),
+            vec![(canvas, expected_node, acacia_ui_api::UiActionId::from_name(action))]
+        );
+        hold_keys(&mut world, &[]);
+    }
+}
+
+#[test]
+fn legacy_shortcut_attribute_and_non_aria_syntax_do_not_fire() {
+    let legacy = concat!("data", "-shortcut=\"Control+S\"");
+    let doc = format!(
+        r#"<html><body>
+<button id="legacy" command="--legacy" {legacy}></button>
+<button id="oldmod" command="--oldmod" aria-keyshortcuts="ctrl+KeyD"></button>
+<button id="trailing" command="--trailing" aria-keyshortcuts="Control+"></button>
+<button id="twokeys" command="--twokeys" aria-keyshortcuts="Control+S+D"></button>
+<button id="unknown" command="--unknown" aria-keyshortcuts="?"></button>
+</body></html>"#
+    );
+    let (mut world, _) = navigation_world(&doc);
+
+    for keys in [
+        &["ControlLeft", "KeyS"][..],
+        &["ControlLeft", "KeyD"][..],
+        &["Slash"][..],
+    ] {
+        hold_keys(&mut world, keys);
+        assert!(commands(&world).is_empty(), "{keys:?} should not match");
+        hold_keys(&mut world, &[]);
+    }
+    assert!(crate::shortcut::parse("Control+").is_none());
+    assert!(crate::shortcut::parse("+").is_none());
+}
+
+#[test]
+fn equal_rank_shortcuts_keep_earlier_element_in_document_order() {
+    let doc = r#"<html><body>
+<button id="first" command="--first" aria-keyshortcuts="Control+S"></button>
+<button id="second" command="--second" aria-keyshortcuts="Control+S"></button>
+</body></html>"#;
+    let (mut world, canvas) = navigation_world(doc);
+    let first = node_index(&world, canvas, "#first");
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
+    assert_eq!(
+        commands(&world),
+        vec![(canvas, first, acacia_ui_api::UiActionId::from_name("first"))]
     );
 }

@@ -78,7 +78,7 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
 
 #[test]
 fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
-    let doc = r#"<html><head><style>html, body { margin: 0; display: flex; } button { width: 50px; height: 40px; }</style></head><body><button id="a"></button><button id="b" data-shortcut="Ctrl+KeyS" command="--save"></button><button id="c"></button></body></html>"#;
+    let doc = r#"<html><head><style>html, body { margin: 0; display: flex; } button { width: 50px; height: 40px; }</style></head><body><button id="a"></button><button id="b" aria-keyshortcuts="Control+S" command="--save"></button><button id="c"></button></body></html>"#;
     let (mut world, primary, secondary) = two_window_input_world(doc, doc);
     click_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD);
     click_on(&mut world, SECOND_WINDOW, ON_FIELD);

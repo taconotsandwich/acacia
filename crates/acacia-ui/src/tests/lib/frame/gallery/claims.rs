@@ -185,12 +185,12 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::actions,
         entries: &[
+            (Attribute, "aria-keyshortcuts"),
             (Attribute, "command"),
             (Attribute, "data-drag"),
             (Attribute, "data-drop"),
             (Attribute, "data-on"),
             (Attribute, "data-on-stop"),
-            (Attribute, "data-shortcut"),
         ],
     },
     Scenario {

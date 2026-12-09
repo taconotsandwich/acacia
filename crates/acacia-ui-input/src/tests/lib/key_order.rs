@@ -12,7 +12,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #first { width: 80px; height: 28px; }
 #second { width: 80px; height: 28px; }
 #save { width: 40px; height: 28px; }
-</style></head><body><input id="first" type="text"></input><input id="second" type="text"></input><div id="save" command="--save" data-shortcut="ctrl+KeyS"></div></body></html>"#;
+</style></head><body><input id="first" type="text"></input><input id="second" type="text"></input><div id="save" command="--save" aria-keyshortcuts="Control+S"></div></body></html>"#;
 
 const IN_FIRST: [f32; 2] = [20.0, 14.0];
 const IN_SECOND: [f32; 2] = [100.0, 14.0];

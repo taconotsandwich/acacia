@@ -30,7 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
 | `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes and published actions |
-| `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `data-shortcut` chords |
+| `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |

@@ -29,7 +29,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #save { width: 60px; height: 40px; }
 #quit { width: 60px; height: 40px; }
 #odd { width: 60px; height: 40px; }
-</style></head><body><div id="save" command="--save" data-shortcut="ctrl+KeyS"></div><div id="quit" command="--quit" data-shortcut="Escape"></div><div id="odd" command="--odd" data-shortcut="meta+KeyS"></div></body></html>"#;
+</style></head><body><div id="save" command="--save" aria-keyshortcuts="Control+S"></div><div id="quit" command="--quit" aria-keyshortcuts="Escape"></div><div id="odd" command="--odd" aria-keyshortcuts="Meta+S"></div></body></html>"#;
 
 /// Every command this frame published: which canvas and element it names, and
 /// which authored action it stands for.
