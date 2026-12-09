@@ -109,7 +109,7 @@ impl RuntimePlayBackend {
                     update_baselines,
                     import_worker,
                 };
-                match self.start_test(&project_root, &id, options, case) {
+                match self.start_test(&project_root, &id, *options, case) {
                     Ok(response) => Ok(response),
                     Err(failure) => {
                         let failure = match acacia_test::ProjectTestWorker::shutdown_test_worker(self) {

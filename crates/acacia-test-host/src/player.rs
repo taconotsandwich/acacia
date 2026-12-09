@@ -95,7 +95,7 @@ impl ProjectTestWorker for PlayerWorker {
                 ..
             } => {
                 self.ensure_idle()?;
-                let outcome = self.start(&project_root, &id, options, artifact_root, user_root, update_baselines);
+                let outcome = self.start(&project_root, &id, *options, artifact_root, user_root, update_baselines);
                 match outcome {
                     Ok(response) => Ok(response),
                     Err(failure) => {

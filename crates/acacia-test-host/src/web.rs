@@ -127,7 +127,7 @@ impl WebWorker {
                 ..
             } => {
                 self.claim_boot()?;
-                let result = self.start(&id, options, user_root, update_baselines).await;
+                let result = self.start(&id, *options, user_root, update_baselines).await;
                 match result {
                     Ok(response) => Ok(response),
                     Err(failure) => {

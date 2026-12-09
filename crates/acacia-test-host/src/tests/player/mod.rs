@@ -308,7 +308,7 @@ fn packaged_player_stdio_runs_and_executes_rust_case() {
             request: WorkerRequest::Session(TestSessionRequest::Start {
                 project_root: work.path().to_owned(),
                 id: case_id,
-                options,
+                options: Box::new(options),
                 artifact_root: work.path().join("artifacts"),
                 user_root: work.path().join("user"),
                 update_baselines: false,

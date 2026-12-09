@@ -107,7 +107,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
             .test_session(TestSessionRequest::Start {
                 project_root: project.path().into(),
                 id: descriptor.id,
-                options: TestOptions {
+                options: Box::new(TestOptions {
                     host: TestHost::Editor,
                     fixture: "fixture".into(),
                     presentation: TestPresentation::Offscreen,
@@ -117,7 +117,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                         acacia_core::SoftwareAdapterPolicy::Allow => None,
                     },
                     ..Default::default()
-                },
+                }),
                 artifact_root: project.path().join("results"),
                 user_root: project.path().join("user"),
                 update_baselines: false,

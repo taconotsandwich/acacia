@@ -8,11 +8,11 @@ fn start_request_carries_the_selected_case_and_isolated_directories() {
         request: WorkerRequest::Session(TestSessionRequest::Start {
             project_root: "/projects/game".into(),
             id: "movement::walk".into(),
-            options: TestOptions {
+            options: Box::new(TestOptions {
                 frame_delta_secs: 0.01,
                 max_frames: 7,
                 ..Default::default()
-            },
+            }),
             artifact_root: "/runs/one/evidence".into(),
             user_root: "/runs/one/user".into(),
             update_baselines: true,
