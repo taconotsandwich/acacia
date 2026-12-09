@@ -13,6 +13,9 @@ impl ToCss for CanonicalSelector {
         write_compounds(&self.compounds, dest, false)?;
         if let Some(pseudo) = self.pseudo {
             pseudo.to_css(dest)?;
+            for state in &self.pseudo_states {
+                state.to_css(dest)?;
+            }
         }
         Ok(())
     }

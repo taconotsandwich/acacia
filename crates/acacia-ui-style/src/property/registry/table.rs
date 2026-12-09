@@ -22,7 +22,6 @@ use crate::parser::color::*;
 use crate::parser::filter::*;
 use crate::parser::gradient::*;
 use crate::parser::grid_tracks::*;
-use crate::parser::scrollbar::*;
 use crate::parser::shorthand::*;
 use crate::parser::text_paint::*;
 use crate::parser::transform::*;
@@ -126,6 +125,7 @@ properties! {
         rows_text_paint,
         rows_scroll_motion,
         rows_web_css,
+        rows_scrollbar_parts,
         rows_transform_3d,
         rows_audio_cues,
         rows_border_style,

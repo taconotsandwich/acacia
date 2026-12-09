@@ -67,7 +67,9 @@ Package: `acacia-ui`. Zone: runtime.
    longhand inherited or initial, with a `StyleDiagnostic` from
    `resolve_with_diagnostics`.
 5. A pseudo-element inherits only from its element and is reached only
-   by authored rules; a slot no rule names has no style at all.
+   by authored rules; a slot no rule names has no style at all. State
+   pseudo-classes after a pseudo-element match against the part's own
+   interaction state rather than the owner element's state.
 6. Pseudo-classes and pseudo-elements are closed sets: an unknown name
    is refused at the parse with a diagnostic, never left unmatched.
 7. A `@container` query reads only sizes, and a query no container

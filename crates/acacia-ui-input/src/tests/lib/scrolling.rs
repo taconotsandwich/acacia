@@ -215,7 +215,7 @@ fn a_pan_scrolls_the_box_it_travels_over_against_the_travel() {
     let document = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; left: 0; top: 0; }
-#viewport { width: 100px; height: 100px; overflow: scroll; }
+#viewport { width: 100px; height: 100px; overflow: auto; }
 #content { width: 100px; height: 300px; }
 </style></head><body><div id="viewport"><div id="content"></div></div></body></html>"#;
     let (mut world, entity) = input_canvas(document, 200, 200);

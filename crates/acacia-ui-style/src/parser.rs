@@ -24,7 +24,6 @@ mod font_face;
 pub(crate) mod gradient;
 pub(crate) mod grid_tracks;
 mod keyframes;
-pub(crate) mod scrollbar;
 pub(crate) mod shorthand;
 pub(crate) mod text_paint;
 pub(crate) mod transform;

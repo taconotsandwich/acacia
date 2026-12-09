@@ -39,3 +39,33 @@ fn a_press_on_the_bar_of_a_menu_that_scrolls_leaves_it_open() {
     );
     assert_eq!(closed(&world), Vec::new());
 }
+
+#[test]
+fn pointer_on_scrollbar_keeps_owner_hover_while_leaving_hovered_node_none() {
+    let (mut world, entity) = scroll_canvas(
+        "",
+        r#"<div id="under" style="width: 100px; height: 100px;"></div>"#,
+    );
+    let viewport = node_index(&world, entity, "#viewport");
+    let under = node_index(&world, entity, "#under");
+
+    // Hovering inside content sets hovered_node to under and gives viewport :hover.
+    pointer_at(&mut world, [40.0, 25.0], &[]);
+    {
+        let state = canvas(&world, entity);
+        assert_eq!(state.hovered_node, Some(under));
+        assert!(state.nodes[viewport as usize].pseudo_state.contains(PseudoState::HOVER));
+    }
+
+    // Moving onto the bar clears hovered_node (so under isn't hovered), while
+    // keeping PseudoState::HOVER on viewport.
+    pointer_at(&mut world, [94.0, 40.0], &[]);
+    let state = canvas(&world, entity);
+    assert_eq!(state.hovered_node, None);
+    assert!(!state.nodes[under as usize].pseudo_state.contains(PseudoState::HOVER));
+    assert!(state.nodes[viewport as usize].pseudo_state.contains(PseudoState::HOVER));
+    assert_eq!(
+        state.parts.state(viewport, acacia_ui_style::PseudoElement::Scrollbar),
+        PseudoState::HOVER
+    );
+}

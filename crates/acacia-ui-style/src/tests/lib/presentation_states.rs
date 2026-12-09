@@ -125,6 +125,7 @@ fn resolve_fragment(
         dom,
         idx,
         slot,
+        PseudoState::empty(),
         element_style,
         stylesheets,
         StyleContext::on(MediaEnvironment::default()),
@@ -284,4 +285,60 @@ fn fragment_rules_cascade_by_specificity_like_any_other() {
         "the more specific rule wins over the later one, got {:?}",
         fragment.color
     );
+}
+
+#[test]
+fn pseudo_element_state_matching_uses_part_state_apart_from_owner() {
+    let sheet = parse_stylesheet(
+        "dialog { color: black; } \
+         dialog::backdrop { opacity: 0.25; } \
+         dialog::backdrop:hover { opacity: 0.5; } \
+         dialog::backdrop:hover:active { opacity: 0.75; }",
+    )
+    .expect("test css must parse");
+    let sheets = [sheet];
+    // Hovering the owner alone must not activate `::backdrop:hover`.
+    let dom = PresentationDom::one("dialog").with_state(0, PseudoState::HOVER | PseudoState::ACTIVE);
+    let element = resolve_style(&dom, 0, None, &sheets);
+
+    let resting = StyleResolver::resolve_pseudo_element(
+        &dom,
+        0,
+        PseudoElement::Backdrop,
+        PseudoState::empty(),
+        &element,
+        &sheets,
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .expect("resting backdrop resolves");
+    assert_eq!(resting.opacity, 0.25);
+
+    let hovered = StyleResolver::resolve_pseudo_element(
+        &dom,
+        0,
+        PseudoElement::Backdrop,
+        PseudoState::HOVER,
+        &element,
+        &sheets,
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .expect("hovered backdrop resolves");
+    assert_eq!(hovered.opacity, 0.5);
+
+    let active = StyleResolver::resolve_pseudo_element(
+        &dom,
+        0,
+        PseudoElement::Backdrop,
+        PseudoState::HOVER | PseudoState::ACTIVE,
+        &element,
+        &sheets,
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .expect("active hovered backdrop resolves");
+    assert_eq!(active.opacity, 0.75);
+
+    // Non-user-action pseudo-classes after a pseudo-element are rejected.
+    let (bad, diags) = parse_stylesheet_with_diagnostics("dialog::backdrop:disabled { opacity: 0.1; }");
+    assert!(bad.rules.is_empty());
+    assert_eq!(diags.len(), 1);
 }

@@ -293,13 +293,6 @@ impl ToStyleValue for AutoColor {
     }
 }
 
-/// Only `none` is written as a typed value, so only `none` is read as one.
-impl ToStyleValue for ScrollbarTransition {
-    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        (*self == Self::default()).then(|| keyword("none"))
-    }
-}
-
 impl ToStyleValue for ColorOrCurrent {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(match *self {

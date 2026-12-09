@@ -240,6 +240,16 @@ impl<'a> Scrolling<'a> {
         scroll::bar::hover(state, hovered);
     }
 
+    /// The box whose scrollbar `pointer` is holding or hovering, so its owner
+    /// keeps `:hover` while the pointer is on its bar.
+    pub(super) fn owner_hover(&self, state: &MountedUiInstance, index: usize, pointer: UiPointerId) -> Option<u32> {
+        state
+            .scrollbar_grab
+            .filter(|grab| grab.pointer == pointer)
+            .map(|grab| grab.node)
+            .or_else(|| self.bars.get(index).copied().flatten().map(|hit| hit.node))
+    }
+
     /// What each pointer presses, for telling a press on a popup from one away
     /// from it: the box whose bar it is on, or else the element in `targets`.
     /// A bar is drawn by the box it belongs to, so a press on a menu's own bar

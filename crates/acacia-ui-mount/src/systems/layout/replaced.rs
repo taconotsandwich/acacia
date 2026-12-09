@@ -3,9 +3,9 @@ use acacia_gpu::{RenderTextureRegistry, Tex2DRegistry};
 use acacia_loader::AssetServer;
 use acacia_rhi::Handle;
 use acacia_ui_core::UiVectorImage;
-use acacia_ui_layout::{DirtyFlags, computed_to_taffy_for_element, establishes_fixed_containing_block};
+use acacia_ui_layout::{DirtyFlags, computed_to_taffy_with_scrollbar, establishes_fixed_containing_block};
 use acacia_ui_paint::{UiImageMetrics, UiImageSource};
-use acacia_ui_style::{ComputedStyle, LengthPercentageAuto};
+use acacia_ui_style::{ComputedStyle, LengthPercentageAuto, PseudoElement, PseudoState};
 
 use crate::element_image::{UiElementImage, UiElementImages};
 use crate::mounted::{MountedDom, MountedUiInstance};
@@ -22,7 +22,10 @@ pub(crate) fn sync_node_taffy_style(state: &mut MountedUiInstance, idx: u32) {
     };
     let is_replaced = is_replaced_node(state.view(), idx);
     let style = &state.nodes[idx as usize].computed_style;
-    let taffy_style = computed_to_taffy_for_element(style, is_replaced);
+    let scrollbar_style = state
+        .parts
+        .get_in_state(idx, PseudoElement::Scrollbar, PseudoState::empty());
+    let taffy_style = computed_to_taffy_with_scrollbar(style, is_replaced, scrollbar_style);
     let fixed_cb = establishes_fixed_containing_block(style);
     let top_layer = state.popups.is_open(idx);
     state.layout_tree.set_style(taffy_id, taffy_style);

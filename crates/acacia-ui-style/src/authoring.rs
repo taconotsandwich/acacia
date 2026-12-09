@@ -52,7 +52,18 @@ const PSEUDO_CLASSES: &[&str] = &[
 /// [`crate::selector::PseudoElement`] order. A name CSS defines and this
 /// engine does not is refused by the selector parser, so nothing an author
 /// writes can reach anything not named here.
-const PSEUDO_ELEMENTS: &[&str] = &["before", "after", "selection", "placeholder", "backdrop"];
+const PSEUDO_ELEMENTS: &[&str] = &[
+    "before",
+    "after",
+    "selection",
+    "placeholder",
+    "backdrop",
+    "-acacia-scrollbar",
+    "-acacia-scrollbar-thumb",
+    "-acacia-scrollbar-track",
+    "-acacia-scrollbar-button",
+    "-acacia-scrollbar-corner",
+];
 
 /// Every style surface an author may write.
 ///

@@ -23,6 +23,7 @@ pub mod interaction;
 mod keyed;
 pub(crate) mod keyed_focus;
 mod node;
+pub mod parts;
 pub mod project;
 mod recycle;
 mod select;
@@ -85,6 +86,8 @@ pub struct MountedDom<'a> {
     /// showing -- the cascade included, for `:placeholder-shown` -- cannot
     /// answer from the document alone.
     pub text_fields: &'a HashMap<u32, TextFieldState>,
+    /// Resolved styles and states for pseudo-element parts without layout nodes.
+    pub parts: &'a parts::PartStyles,
 }
 
 impl<'a> MountedDom<'a> {
@@ -96,6 +99,7 @@ impl<'a> MountedDom<'a> {
             visual_order: &instance.visual_order,
             popups: &instance.popups,
             text_fields: &instance.text_fields,
+            parts: &instance.parts,
         }
     }
 
@@ -269,6 +273,8 @@ pub struct MountedUiInstance {
     /// not nodes: nothing in `nodes`, no identity, no query and no binding
     /// reaches one, and only their owner addresses them.
     pub generated: generated::GeneratedBoxes,
+    /// Resolved styles and states for pseudo-element parts without layout nodes.
+    pub parts: parts::PartStyles,
     /// DOM node index of the node the pointer is over, or `None`. What the
     /// pointer is holding is not here: a press binds a pointer rather than a
     /// canvas, so `UiPointerCapture` keys it by the pointer that took it.
@@ -418,6 +424,7 @@ impl MountedUiInstance {
             geometry_cache: GeometryCache::new(),
             popups: UiPopupLayer::default(),
             generated: generated::GeneratedBoxes::default(),
+            parts: parts::PartStyles::default(),
             hovered_node: None,
             focused_node: None,
             logical_focus: None,

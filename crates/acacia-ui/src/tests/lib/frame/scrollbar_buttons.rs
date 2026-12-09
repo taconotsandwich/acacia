@@ -1,36 +1,43 @@
 // -----------------------------------------------------------------------
 // Scrollbar buttons, track presses and easing.
 //
-// A box may draw a button at either end of its bar, shown only while the bar
-// is hovered, that a click moves the box a step with; may have a press beside
-// the thumb drag the box rather than page it; and may ease the parts of its bar
-// to a new look rather than jump. These cover each against what is painted and
-// where the box goes, on a clock the test drives.
+// A box may style `::-acacia-scrollbar-button` at either end of its bar that
+// steps the box when clicked, set `-acacia-scrollbar-track-press: drag` so
+// pressing beside the thumb drags at the thumb's rate, and ease part styles
+// through CSS `transition` on a clock the test drives.
 // -----------------------------------------------------------------------
 
-/// [`STYLED_BAR`] with Slint's buttons, drag and easing, its button fills in
-/// colours a test can tell apart. On the 100x50 box the strip runs x 86..100,
-/// the buttons x 89..97 at y 4..10 and 40..46, and the 20-pixel thumb travels
-/// 20 of the 40 pixels between the track's insets.
-const EASED_BAR: &str = "scrollbar-size: 14px; scrollbar-thumb-size: 2px; \
-    scrollbar-hover-thumb-size: 6px; scrollbar-thumb-inset: 4px; \
-    scrollbar-track-inset: 5px; scrollbar-thumb-min-length: 16px; scrollbar-radius: 7px; \
-    scrollbar-thumb-color: #ff0000; scrollbar-track-color: transparent; \
-    scrollbar-hover-track-color: #00ff00; \
-    scrollbar-button-shape: triangle; scrollbar-button-breadth: 8px; \
-    scrollbar-button-length: 6px; scrollbar-button-inset: 4px; \
-    scrollbar-button-radius: 1px; scrollbar-button-tip-radius: 1.5px; \
-    scrollbar-button-color: #0000ff; scrollbar-hover-button-color: #ffff00; \
-    scrollbar-active-button-color: #ff00ff; scrollbar-active-button-shrink: 2px; \
-    scrollbar-button-step: 10px; scrollbar-track-press: drag; \
-    scrollbar-transition: thumb-size 150ms ease-out 150ms, thumb-length 150ms ease-out, \
-    button-color 150ms linear, button-width 150ms ease-out, \
-    button-height 150ms ease-out 150ms;";
+/// Eased scrollbar part rules with button colours a test can tell apart.
+const EASED_BAR: &str = "
+#viewport::-acacia-scrollbar { width: 14px; border-radius: 7px; background-color: transparent; }
+#viewport::-acacia-scrollbar:hover { background-color: #00ff00; }
+#viewport::-acacia-scrollbar-track { padding: 5px; -acacia-scrollbar-track-press: drag; }
+#viewport::-acacia-scrollbar-thumb {
+    width: 2px; min-height: 16px; margin: 4px; border-radius: 7px;
+    background-color: #ff0000;
+    transition: width 150ms ease-out 150ms, min-height 150ms ease-out;
+}
+#viewport::-acacia-scrollbar-thumb:hover,
+#viewport::-acacia-scrollbar-thumb:active { width: 6px; }
+#viewport::-acacia-scrollbar-button {
+    width: 8px; height: 6px; margin: 4px; border-radius: 1px;
+    -acacia-scrollbar-glyph-radius: 1.5px; -acacia-scrollbar-step: 10px;
+    color: #0000ff; opacity: 0;
+    transition: color 150ms linear, width 150ms ease-out, height 150ms ease-out 150ms;
+}
+#viewport:hover::-acacia-scrollbar-button,
+#viewport::-acacia-scrollbar-button:hover,
+#viewport::-acacia-scrollbar-button:active { opacity: 1; }
+#viewport::-acacia-scrollbar-button:hover { color: #ffff00; }
+#viewport::-acacia-scrollbar-button:active { color: #ff00ff; width: 6px; height: 4.5px; }
+";
 
 const BUTTON_REST: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const BUTTON_HOVER: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 const BUTTON_ACTIVE: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 
+/// On the strip along the thumb span.
+const ON_THUMB: [f32; 2] = [88.0, 15.0];
 /// On the strip, below the thumb at rest and clear of both buttons.
 const ON_TRACK: [f32; 2] = [87.0, 33.0];
 /// On the up and down buttons.
@@ -38,6 +45,8 @@ const ON_UP: [f32; 2] = [93.0, 7.0];
 const ON_DOWN: [f32; 2] = [93.0, 43.0];
 /// Inside the box, off its bar.
 const OFF_BAR: [f32; 2] = [40.0, 33.0];
+/// Outside the box completely.
+const OFF_BOX: [f32; 2] = [150.0, 33.0];
 
 /// Put `world` on a clock that starts at zero, under a host that runs a frame
 /// only when asked to.
@@ -52,7 +61,8 @@ fn bar_clock(world: &mut World) -> acacia_app::FrameDemand {
 }
 
 /// Run one frame `secs` after the last with the pointer at `position` holding
-/// `buttons`, paint it, and say whether it asked for the next frame at once.
+/// `buttons`, resolve part styles, step motion, paint it, and say whether it
+/// asked for the next frame at once.
 fn bar_frame(
     world: &mut World,
     demand: &acacia_app::FrameDemand,
@@ -64,7 +74,7 @@ fn bar_frame(
         .resource_mut::<acacia_app::Time>()
         .advance_seconds_before_schedule(secs);
     let _ = demand.take_work();
-    pointer_at(world, position, buttons);
+    pointer_frame(world, position, buttons);
     ui_motion_frame_system(world);
     ui_paint_system(world);
     demand.has_update_work()
@@ -153,7 +163,7 @@ fn a_hovered_thumb_waits_then_eases_out_to_its_hover_depth() {
     assert!(!bar_frame(&mut world, &demand, 0.1, OFF_BAR, &[]));
     assert_eq!(eased_thumb(&world), [94.0, 5.0, 2.0, 20.0]);
 
-    let asks = bar_frame(&mut world, &demand, 0.1, ON_TRACK, &[]);
+    let asks = bar_frame(&mut world, &demand, 0.1, ON_THUMB, &[]);
     assert!(!asks, "a thumb waiting out its delay asks for no frame at once");
     assert!(
         demand.time_until_timed_frame().is_some(),
@@ -162,11 +172,11 @@ fn a_hovered_thumb_waits_then_eases_out_to_its_hover_depth() {
     assert_eq!(
         painted_in(&world, STYLED_HOVER_TRACK),
         vec![([86.0, 0.0, 14.0, 50.0], 7.0)],
-        "the track is hovered at once"
+        "the bar strip is hovered at once"
     );
     assert_eq!(eased_thumb(&world), [94.0, 5.0, 2.0, 20.0]);
 
-    assert!(!bar_frame(&mut world, &demand, 0.1, ON_TRACK, &[]));
+    assert!(!bar_frame(&mut world, &demand, 0.1, ON_THUMB, &[]));
     assert_eq!(
         eased_thumb(&world),
         [94.0, 5.0, 2.0, 20.0],
@@ -174,7 +184,7 @@ fn a_hovered_thumb_waits_then_eases_out_to_its_hover_depth() {
     );
 
     // Halfway through the 150 ms after the 150 ms wait.
-    assert!(bar_frame(&mut world, &demand, 0.125, ON_TRACK, &[]));
+    assert!(bar_frame(&mut world, &demand, 0.125, ON_THUMB, &[]));
     let width = 2.0 + 4.0 * ease_out(0.5);
     let thumb = eased_thumb(&world);
     assert!(
@@ -183,11 +193,11 @@ fn a_hovered_thumb_waits_then_eases_out_to_its_hover_depth() {
     );
 
     assert!(
-        !bar_frame(&mut world, &demand, 0.1, ON_TRACK, &[]),
+        !bar_frame(&mut world, &demand, 0.1, ON_THUMB, &[]),
         "a thumb at its hover depth asks for nothing"
     );
     assert_eq!(eased_thumb(&world), [90.0, 5.0, 6.0, 20.0]);
-    assert!(!bar_frame(&mut world, &demand, 0.1, ON_TRACK, &[]));
+    assert!(!bar_frame(&mut world, &demand, 0.1, ON_THUMB, &[]));
 }
 
 #[test]
@@ -195,8 +205,8 @@ fn a_bar_left_while_it_thickens_thins_from_where_it_was_drawn() {
     let (mut world, _) = bar_canvas(EASED_BAR, HALF_ON_SCREEN);
     let demand = bar_clock(&mut world);
     bar_frame(&mut world, &demand, 0.1, OFF_BAR, &[]);
-    bar_frame(&mut world, &demand, 0.1, ON_TRACK, &[]);
-    bar_frame(&mut world, &demand, 0.225, ON_TRACK, &[]);
+    bar_frame(&mut world, &demand, 0.1, ON_THUMB, &[]);
+    bar_frame(&mut world, &demand, 0.225, ON_THUMB, &[]);
     let halfway = eased_thumb(&world)[2];
     assert!(close_to(halfway, 2.0 + 4.0 * ease_out(0.5)));
 
@@ -249,7 +259,7 @@ fn a_thumb_eases_to_a_new_length_and_is_placed_by_the_length_it_is_drawn_at() {
 }
 
 #[test]
-fn buttons_are_drawn_only_while_their_bar_is_hovered_at_either_end_of_it() {
+fn buttons_are_drawn_only_while_their_owner_or_bar_is_hovered_at_either_end_of_it() {
     let (mut world, _) = bar_canvas(EASED_BAR, HALF_ON_SCREEN);
     assert_eq!(button_centres(&world), vec![], "a bar at rest draws no buttons");
 
@@ -271,7 +281,7 @@ fn buttons_are_drawn_only_while_their_bar_is_hovered_at_either_end_of_it() {
          down 4 pixels in from the bottom, each centred across the strip"
     );
 
-    pointer_painted(&mut world, OFF_BAR, &[]);
+    pointer_painted(&mut world, OFF_BOX, &[]);
     assert_eq!(button_centres(&world), vec![]);
 }
 
@@ -297,11 +307,11 @@ fn a_button_takes_its_hover_and_pressed_look() {
     );
 
     // Held down, it stays pressed off itself, and its bar stays hovered.
-    pointer_painted(&mut world, OFF_BAR, &["LeftButton"]);
+    pointer_painted(&mut world, OFF_BOX, &["LeftButton"]);
     assert_eq!(button_centres(&world)[1].0, BUTTON_ACTIVE);
     assert_eq!(painted_in(&world, STYLED_HOVER_TRACK).len(), 1);
 
-    pointer_painted(&mut world, OFF_BAR, &[]);
+    pointer_painted(&mut world, OFF_BOX, &[]);
     assert_eq!(button_centres(&world), vec![]);
 }
 
@@ -424,7 +434,7 @@ fn a_press_beside_the_thumb_moves_nothing_until_it_drags_at_the_thumbs_rate() {
 
 #[test]
 fn content_that_changes_under_a_drag_moves_the_box_nothing() {
-    let css = format!("{STYLED_BAR} scrollbar-track-press: drag;");
+    let css = format!("{STYLED_BAR} #viewport {{ -acacia-scrollbar-track-press: drag; }}");
     let (mut world, entity) = bar_canvas(&css, HALF_ON_SCREEN);
 
     pointer_painted(&mut world, ON_TRACK, &["LeftButton"]);
@@ -452,7 +462,7 @@ fn a_bar_that_writes_no_buttons_press_or_easing_is_the_bar_it_was() {
     let demand = bar_clock(&mut world);
     bar_frame(&mut world, &demand, 0.1, OFF_BAR, &[]);
 
-    assert!(!bar_frame(&mut world, &demand, 0.1, ON_TRACK, &[]));
+    assert!(!bar_frame(&mut world, &demand, 0.1, ON_THUMB, &[]));
     assert_eq!(
         demand.time_until_timed_frame(),
         None,

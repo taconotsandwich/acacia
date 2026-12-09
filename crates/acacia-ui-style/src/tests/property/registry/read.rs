@@ -131,7 +131,6 @@ fn pinned_samples_read_back_as_what_writes_them() {
             "transition-property: opacity, margin",
             "transition-duration: 0.2s, 250ms",
             "animation-duration: 0.2s, 250ms",
-            "scrollbar-transition: thumb-size 150ms ease-out 150ms",
         ]
     );
 }

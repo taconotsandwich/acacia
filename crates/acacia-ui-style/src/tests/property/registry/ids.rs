@@ -24,7 +24,6 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (13, "user-select", "none"),
     (14, "overscroll-behavior-x", "contain"),
     (15, "overscroll-behavior-y", "none"),
-    (16, "scrollbar-visibility", "hidden"),
     (17, "appearance", "none"),
     (18, "float", "left"),
     (19, "clear", "both"),
@@ -147,29 +146,6 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (266, "mask-repeat", "no-repeat"),
     (270, "filter", "blur(4px) saturate(150%)"),
     (271, "backdrop-filter", "blur(2px) brightness(50%)"),
-    (280, "scrollbar-size", "14px"),
-    (281, "scrollbar-thumb-size", "2px"),
-    (282, "scrollbar-hover-thumb-size", "6px"),
-    (283, "scrollbar-thumb-min-length", "16px"),
-    (284, "scrollbar-track-inset", "16px"),
-    (285, "scrollbar-thumb-inset", "4px"),
-    (286, "scrollbar-radius", "7px"),
-    (287, "scrollbar-thumb-color", "#ffffff14"),
-    (288, "scrollbar-track-color", "transparent"),
-    (289, "scrollbar-hover-track-color", "#2c2c2c"),
-    (290, "scrollbar-button-shape", "triangle"),
-    (291, "scrollbar-button-breadth", "8px"),
-    (292, "scrollbar-button-length", "6px"),
-    (293, "scrollbar-button-inset", "4px"),
-    (294, "scrollbar-button-radius", "1px"),
-    (295, "scrollbar-button-tip-radius", "1.474px"),
-    (296, "scrollbar-button-color", "#ffffff0b"),
-    (297, "scrollbar-hover-button-color", "#ffffff6d"),
-    (298, "scrollbar-active-button-color", "#ffffff0b"),
-    (299, "scrollbar-active-button-shrink", "2px"),
-    (300, "scrollbar-button-step", "10px"),
-    (301, "scrollbar-track-press", "drag"),
-    (302, "scrollbar-transition", "thumb-size 150ms ease-out 150ms"),
     (303, "scrollbar-width", "thin"),
     (304, "scrollbar-color", "red blue"),
     (305, "scrollbar-gutter", "stable both-edges"),
@@ -189,6 +165,9 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (381, "scroll-snap-type", "y mandatory"),
     (382, "scroll-snap-align", "center"),
     (383, "overflow-anchor", "none"),
+    (404, "-acacia-scrollbar-step", "10px"),
+    (405, "-acacia-scrollbar-track-press", "drag"),
+    (406, "-acacia-scrollbar-glyph-radius", "1.5px"),
     (410, "-webkit-text-fill-color", "blue"),
     (411, "grid-row-start", "1"),
     (412, "grid-row-end", "3"),
@@ -252,7 +231,10 @@ fn longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing() {
 
 #[test]
 fn longhand_ids_and_names_are_unique_and_never_zero() {
-    const RETIRED_IDS: &[u32] = &[42, 43, 189];
+    const RETIRED_IDS: &[u32] = &[
+        16, 42, 43, 189, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298,
+        299, 300, 301, 302,
+    ];
     let ids: BTreeSet<u32> = longhands().iter().map(|d| d.id().get()).collect();
     let names: BTreeSet<&str> = longhands().iter().map(|d| d.name()).collect();
     assert_eq!(ids.len(), longhands().len(), "duplicate property id");

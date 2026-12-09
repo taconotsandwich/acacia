@@ -256,9 +256,10 @@ pub(super) fn route_step(
                 }
             }
 
+            let bar_owner = scrolling.owner_hover(state, pointers.primary, pointer.pointer);
             reduce::refresh_pseudo_states(
                 state,
-                hovered_node.or(host_hover),
+                hovered_node.or(host_hover).or(bar_owner),
                 primary.pressed.filter(|_| pointer.any_held),
             );
 

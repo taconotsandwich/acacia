@@ -1,6 +1,15 @@
 * { box-sizing: border-box; }
 html { width: 100%; height: 100%; }
-body { width: 100%; height: 100%; margin: 0; background-color: var(--bg-window); color: var(--text); accent-color: var(--accent); font-family: "JetBrains Mono"; font-size: 11px; scrollbar-size: 14px; scrollbar-thumb-size: 2px; scrollbar-hover-thumb-size: 6px; scrollbar-thumb-inset: 4px; scrollbar-track-inset: 16px; scrollbar-thumb-min-length: 16px; scrollbar-radius: 7px; scrollbar-thumb-color: var(--scrollbar-thumb); scrollbar-track-color: transparent; scrollbar-hover-track-color: var(--scrollbar-track-hover); scrollbar-button-shape: triangle; scrollbar-button-breadth: 8px; scrollbar-button-length: 6px; scrollbar-button-inset: 4px; scrollbar-button-radius: 1px; scrollbar-button-tip-radius: 1.474px; scrollbar-button-color: var(--scrollbar-button); scrollbar-hover-button-color: var(--scrollbar-button-hover); scrollbar-active-button-color: var(--scrollbar-button); scrollbar-active-button-shrink: 2px; scrollbar-button-step: 10px; scrollbar-track-press: drag; scrollbar-transition: thumb-size 150ms ease-out 150ms, thumb-length 150ms ease-out, button-color 150ms linear, button-width 150ms ease-out, button-height 150ms ease-out 150ms; }
+body { width: 100%; height: 100%; margin: 0; background-color: var(--bg-window); color: var(--text); accent-color: var(--accent); font-family: "JetBrains Mono"; font-size: 11px; }
+::-acacia-scrollbar { width: 14px; height: 14px; border-radius: 7px; background-color: transparent; }
+::-acacia-scrollbar:hover { background-color: var(--scrollbar-track-hover); }
+::-acacia-scrollbar-track { padding: 16px; border-radius: 7px; -acacia-scrollbar-track-press: drag; }
+::-acacia-scrollbar-thumb { width: 2px; height: 2px; min-width: 16px; min-height: 16px; margin: 4px; border-radius: 7px; background-color: var(--scrollbar-thumb); transition: width 150ms ease-out 150ms, height 150ms ease-out 150ms, min-width 150ms ease-out, min-height 150ms ease-out; }
+::-acacia-scrollbar-thumb:hover { width: 6px; height: 6px; }
+::-acacia-scrollbar-button { width: 8px; height: 6px; margin: 4px; border-radius: 1px; -acacia-scrollbar-glyph-radius: 1.474px; -acacia-scrollbar-step: 10px; color: var(--scrollbar-button); opacity: 0; transition: color 150ms linear, width 150ms ease-out, height 150ms ease-out 150ms; }
+:hover::-acacia-scrollbar-button, ::-acacia-scrollbar-button:hover { opacity: 1; }
+::-acacia-scrollbar-button:hover { color: var(--scrollbar-button-hover); }
+::-acacia-scrollbar-button:active { opacity: 1; color: var(--scrollbar-button); width: 6px; height: 4.5px; }
 ::placeholder { color: var(--text-3); }
 #launcher { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; background-color: var(--bg-window); }
 label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

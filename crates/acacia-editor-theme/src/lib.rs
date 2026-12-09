@@ -327,28 +327,47 @@ html, body {
     font-family: var(--font-ui);
     font-size: var(--fs-md);
     accent-color: var(--accent);
-    scrollbar-size: 14px;
-    scrollbar-thumb-size: 2px;
-    scrollbar-hover-thumb-size: 6px;
-    scrollbar-thumb-inset: 4px;
-    scrollbar-track-inset: 16px;
-    scrollbar-thumb-min-length: 16px;
-    scrollbar-radius: 7px;
-    scrollbar-thumb-color: var(--scrollbar-thumb);
-    scrollbar-track-color: transparent;
-    scrollbar-hover-track-color: var(--scrollbar-track-hover);
-    scrollbar-button-shape: triangle;
-    scrollbar-button-breadth: 8px;
-    scrollbar-button-length: 6px;
-    scrollbar-button-inset: 4px;
-    scrollbar-button-radius: 1px;
-    scrollbar-button-tip-radius: 1.474px;
-    scrollbar-button-color: var(--scrollbar-button);
-    scrollbar-hover-button-color: var(--scrollbar-button-hover);
-    scrollbar-active-button-color: var(--scrollbar-thumb);
-    scrollbar-active-button-shrink: 2px;
-    scrollbar-button-step: 10px;
-    scrollbar-track-press: drag;
+}
+::-acacia-scrollbar {
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    background-color: transparent;
+}
+::-acacia-scrollbar:hover { background-color: var(--scrollbar-track-hover); }
+::-acacia-scrollbar-track {
+    padding: 16px;
+    border-radius: 7px;
+    -acacia-scrollbar-track-press: drag;
+}
+::-acacia-scrollbar-thumb {
+    width: 2px;
+    height: 2px;
+    min-width: 16px;
+    min-height: 16px;
+    margin: 4px;
+    border-radius: 7px;
+    background-color: var(--scrollbar-thumb);
+}
+::-acacia-scrollbar-thumb:hover { width: 6px; height: 6px; }
+::-acacia-scrollbar-button {
+    width: 8px;
+    height: 6px;
+    margin: 4px;
+    border-radius: 1px;
+    -acacia-scrollbar-glyph-radius: 1.474px;
+    -acacia-scrollbar-step: 10px;
+    color: var(--scrollbar-button);
+    opacity: 0;
+}
+:hover::-acacia-scrollbar-button,
+::-acacia-scrollbar-button:hover { opacity: 1; }
+::-acacia-scrollbar-button:hover { color: var(--scrollbar-button-hover); }
+::-acacia-scrollbar-button:active {
+    opacity: 1;
+    color: var(--scrollbar-thumb);
+    width: 6px;
+    height: 4.5px;
 }
 a[href] { color: var(--accent-cyan); }
 hr { border-width: 0; height: 1px; background-color: var(--border-subtle); }

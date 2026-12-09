@@ -20,16 +20,19 @@ fn a_thumb_is_the_fraction_of_the_content_that_is_on_screen() {
 #[test]
 fn visibility_says_whether_a_bar_is_drawn_at_all() {
     let fits = r#"<div id="content" style="top: 0; width: 100px; height: 20px;"></div>"#;
-    // `overflow: scroll` makes both axes scroll containers, so `always` draws
-    // two bars however little either of them has to say.
+    // `overflow: auto` draws a bar only along axes with somewhere to scroll;
+    // `overflow: scroll` draws both bars unless `scrollbar-width: none` or
+    // `visibility: hidden` suppresses them.
     for (css, content, expected) in [
         ("", fits, 0),
         ("", HALF_ON_SCREEN, 2),
-        ("scrollbar-visibility: always;", fits, 4),
-        ("scrollbar-visibility: always;", HALF_ON_SCREEN, 4),
-        ("scrollbar-visibility: hidden;", HALF_ON_SCREEN, 0),
+        ("overflow: scroll;", fits, 4),
+        ("overflow: scroll;", HALF_ON_SCREEN, 4),
+        ("scrollbar-width: none;", HALF_ON_SCREEN, 0),
+        ("overflow: scroll; scrollbar-width: none;", HALF_ON_SCREEN, 0),
         // A box `visibility` hides draws nothing, its bars included.
         ("visibility: hidden;", HALF_ON_SCREEN, 0),
+        ("overflow: scroll; visibility: hidden;", HALF_ON_SCREEN, 0),
     ] {
         let (world, _) = bar_canvas(css, content);
         let (tracks, thumbs) = painted_bars(&world);
