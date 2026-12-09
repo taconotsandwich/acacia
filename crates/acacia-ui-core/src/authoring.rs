@@ -85,6 +85,7 @@ const BOX_ELEMENTS: &[&str] = &[
     "dt",
     "dd",
     "blockquote",
+    "address",
     "pre",
     "form",
     "fieldset",

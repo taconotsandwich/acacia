@@ -298,6 +298,7 @@ entry 6b3851e7-d2e8-5dd9-af67-f06841490ef4 property audio-cue-drag-over-start ac
 entry 6b399b24-c50b-54af-8044-d101adc70bb7 shorthand audio-cue-focus acacia-ui-style.shorthand.audio-cue-focus coverage=ui_style_cascade
 entry 6bfc3479-4e1b-5ace-8e2c-92df956fd7e6 attribute audio-cue-mount-start acacia-ui-core.attribute.audio-cue-mount-start coverage=ui_audio_cues
 entry 6c057161-b529-5e09-91d5-8309c6d654e1 keyword color-dodge acacia-ui-style.keyword.color-dodge coverage=ui_style_cascade
+entry 6ca4240a-8665-5afa-862f-4cfa2ccb3717 element address acacia-ui-core.element.address coverage=ui_document_structure
 entry 6cb3944b-7bdc-5704-8a49-92609d48d8d7 property float acacia-ui-style.property.float coverage=ui_style_cascade
 entry 6d2b1879-5575-53b1-9323-07794608215c attribute data-bind-checked acacia-ui-core.attribute.data-bind-checked coverage=ui_bindings
 entry 6daff673-dada-5ae1-860e-c8e76070012b attribute scheme acacia-ui-core.attribute.scheme coverage=ui_input_prompt

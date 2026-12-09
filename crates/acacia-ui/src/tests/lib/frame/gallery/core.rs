@@ -25,6 +25,7 @@ pub(super) fn document_structure() {
         "dt",
         "dd",
         "blockquote",
+        "address",
         "pre",
         "form",
         "fieldset",

@@ -53,6 +53,7 @@ fn the_document_elements_the_compiler_reads_are_authorable() {
         "link",
         "div",
         "span",
+        "address",
         "legend",
         "figure",
         "figcaption",

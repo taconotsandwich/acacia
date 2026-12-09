@@ -101,6 +101,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "material"),
             (Attribute, "rel"),
             (Attribute, "style"),
+            (Element, "address"),
             (Element, "article"),
             (Element, "aside"),
             (Element, "blockquote"),
