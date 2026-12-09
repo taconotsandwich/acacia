@@ -433,6 +433,33 @@ schema_version 4
 382 scroll-snap-align fe020000 none
 383 overflow-anchor ff0200 auto
 383 overflow-anchor ff0201 none
+384 anchor-name 800300 none
+385 position-anchor 810300 auto
+385 position-anchor 810301 none
+386 position-area 820300 none
+386 position-area 8203010001 top
+386 position-area 8203010002 top span-left
+386 position-area 8203010001 top center
+386 position-area 8203010000 top span-right
+386 position-area 8203010201 bottom
+386 position-area 8203010202 bottom span-left
+386 position-area 8203010201 bottom center
+386 position-area 8203010200 bottom span-right
+386 position-area 8203010301 left
+386 position-area 8203010302 left span-top
+386 position-area 8203010301 left center
+386 position-area 8203010300 left span-bottom
+386 position-area 8203010101 right
+386 position-area 8203010102 right span-top
+386 position-area 8203010101 right center
+386 position-area 8203010100 right span-bottom
+387 position-try-fallbacks 83030000 none
+387 position-try-fallbacks 83030100 flip-block
+387 position-try-fallbacks 83030001 flip-inline
+387 position-try-fallbacks 83030101 flip-block flip-inline
+387 position-try-fallbacks 83030101 flip-inline flip-block
+388 interest-delay-start 840300 normal
+389 interest-delay-end 850300 normal
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible

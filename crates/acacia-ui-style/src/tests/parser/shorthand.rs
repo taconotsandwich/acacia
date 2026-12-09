@@ -648,3 +648,21 @@ fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
         ]
     );
 }
+
+#[test]
+fn parse_interest_delay_shorthand() {
+    assert_eq!(
+        properties(".x { interest-delay: 200ms; }"),
+        vec![
+            CssProperty::InterestDelayStart(InterestDelay::Seconds(0.2)),
+            CssProperty::InterestDelayEnd(InterestDelay::Seconds(0.2)),
+        ]
+    );
+    assert_eq!(
+        properties(".x { interest-delay: 100ms normal; }"),
+        vec![
+            CssProperty::InterestDelayStart(InterestDelay::Seconds(0.1)),
+            CssProperty::InterestDelayEnd(InterestDelay::Normal),
+        ]
+    );
+}

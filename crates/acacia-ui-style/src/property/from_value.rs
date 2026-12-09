@@ -856,6 +856,121 @@ impl FromStyleValue for FontStyle {
     }
 }
 
+impl FromStyleValue for AnchorName {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("none") {
+            return Some(Self(Vec::new()));
+        }
+        let ident = crate::parser::advanced::parse_dashed_ident_str(value.text()?)?;
+        Some(Self(vec![ident]))
+    }
+}
+
+impl FromStyleValue for PositionAnchor {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("auto") {
+            return Some(Self::Auto);
+        }
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
+        let ident = crate::parser::advanced::parse_dashed_ident_str(value.text()?)?;
+        Some(Self::Name(ident))
+    }
+}
+
+impl FromStyleValue for PositionArea {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ if value.is_keyword("top") || value.is_keyword("top center") => Some(Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::Center,
+            }),
+            _ if value.is_keyword("top span-right") => Some(Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::Start,
+            }),
+            _ if value.is_keyword("top span-left") => Some(Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::End,
+            }),
+            _ if value.is_keyword("bottom") || value.is_keyword("bottom center") => Some(Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::Center,
+            }),
+            _ if value.is_keyword("bottom span-right") => Some(Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::Start,
+            }),
+            _ if value.is_keyword("bottom span-left") => Some(Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::End,
+            }),
+            _ if value.is_keyword("left") || value.is_keyword("left center") => Some(Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::Center,
+            }),
+            _ if value.is_keyword("left span-bottom") => Some(Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::Start,
+            }),
+            _ if value.is_keyword("left span-top") => Some(Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::End,
+            }),
+            _ if value.is_keyword("right") || value.is_keyword("right center") => Some(Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::Center,
+            }),
+            _ if value.is_keyword("right span-bottom") => Some(Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::Start,
+            }),
+            _ if value.is_keyword("right span-top") => Some(Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::End,
+            }),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for PositionTryFallbacks {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("none") => Some(Self::NONE),
+            _ if value.is_keyword("flip-block") => Some(Self {
+                flip_block: true,
+                flip_inline: false,
+            }),
+            _ if value.is_keyword("flip-inline") => Some(Self {
+                flip_block: false,
+                flip_inline: true,
+            }),
+            _ if value.is_keyword("flip-block flip-inline") || value.is_keyword("flip-inline flip-block") => {
+                Some(Self {
+                    flip_block: true,
+                    flip_inline: true,
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for InterestDelay {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("normal") {
+            return Some(Self::Normal);
+        }
+        match value {
+            TypedValue::Duration(seconds) if *seconds >= 0.0 => Some(Self::Seconds(*seconds)),
+            _ => None,
+        }
+    }
+}
+
 /// One axis of a typed position as a length the cascade stores.
 fn axis(length: UiLengthPercentage) -> Option<LengthPercentage> {
     if !length.value.is_finite() {

@@ -222,6 +222,12 @@ public enum UiPropertyId : uint
     ScrollSnapType = 381,
     ScrollSnapAlign = 382,
     OverflowAnchor = 383,
+    AnchorName = 384,
+    PositionAnchor = 385,
+    PositionArea = 386,
+    PositionTryFallbacks = 387,
+    InterestDelayStart = 388,
+    InterestDelayEnd = 389,
 
     Perspective = 440,
     PerspectiveOrigin = 441,

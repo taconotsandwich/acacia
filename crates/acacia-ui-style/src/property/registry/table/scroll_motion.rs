@@ -32,6 +32,50 @@ macro_rules! rows_scroll_motion {
             initial "auto",
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
+        384, "anchor-name", AnchorName -> anchor_name,
+            grammar grammar!(parse_anchor_name => CssProperty::AnchorName, values ["none"]),
+            initial "none",
+            kinds [Keyword, String], editor control::TEXT, damage NONE;
+
+        385, "position-anchor", PositionAnchor -> position_anchor,
+            grammar grammar!(parse_position_anchor => CssProperty::PositionAnchor, values ["auto", "none"]),
+            initial "auto",
+            kinds [Keyword, String], editor control::TEXT, damage NONE;
+
+        386, "position-area", PositionArea -> position_area,
+            grammar grammar!(parse_position_area => CssProperty::PositionArea, values [
+                "none",
+                "top", "top span-left", "top center", "top span-right",
+                "bottom", "bottom span-left", "bottom center", "bottom span-right",
+                "left", "left span-top", "left center", "left span-bottom",
+                "right", "right span-top", "right center", "right span-bottom",
+            ]),
+            initial "none",
+            kinds [Keyword], editor control::KEYWORD, damage NONE;
+
+        387, "position-try-fallbacks", PositionTryFallbacks -> position_try_fallbacks,
+            grammar grammar!(parse_position_try_fallbacks => CssProperty::PositionTryFallbacks, values [
+                "none",
+                "flip-block",
+                "flip-inline",
+                "flip-block flip-inline",
+                "flip-inline flip-block",
+            ]),
+            initial "none",
+            kinds [Keyword], editor control::KEYWORD, damage NONE;
+
+        388, "interest-delay-start", InterestDelayStart -> interest_delay_start,
+            grammar grammar!(parse_interest_delay => CssProperty::InterestDelayStart, values ["normal"]),
+            initial "normal",
+            inherit yes,
+            kinds [Keyword, Duration], editor control::TEXT, damage NONE;
+
+        389, "interest-delay-end", InterestDelayEnd -> interest_delay_end,
+            grammar grammar!(parse_interest_delay => CssProperty::InterestDelayEnd, values ["normal"]),
+            initial "normal",
+            inherit yes,
+            kinds [Keyword, Duration], editor control::TEXT, damage NONE;
+
         }
     };
 }

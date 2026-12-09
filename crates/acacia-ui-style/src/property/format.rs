@@ -11,15 +11,16 @@ use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
-    ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
-    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec, GridTemplateAreas, Isolation,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
-    OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
-    Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, AnchorName, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing,
+    ColorOrCurrent, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap,
+    FontSizeFit, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec,
+    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState,
+    PlaybackDirection, PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors,
+    ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec,
+    TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -302,6 +303,21 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::ScrollSnapAlign(value) => compound::fmt_scroll_snap_align(*value),
         CssProperty::OverflowAnchor(OverflowAnchor::Auto) => "auto".to_string(),
         CssProperty::OverflowAnchor(OverflowAnchor::None) => "none".to_string(),
+        CssProperty::AnchorName(AnchorName(names)) => {
+            if names.is_empty() {
+                "none".to_string()
+            } else {
+                names.join(", ")
+            }
+        }
+        CssProperty::PositionAnchor(PositionAnchor::Auto) => "auto".to_string(),
+        CssProperty::PositionAnchor(PositionAnchor::None) => "none".to_string(),
+        CssProperty::PositionAnchor(PositionAnchor::Name(name)) => name.clone(),
+        CssProperty::PositionArea(area) => compound::fmt_position_area(*area).to_string(),
+        CssProperty::PositionTryFallbacks(fallbacks) => compound::fmt_position_try_fallbacks(*fallbacks).to_string(),
+        CssProperty::InterestDelayStart(delay) | CssProperty::InterestDelayEnd(delay) => {
+            compound::fmt_interest_delay(*delay)
+        }
         CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::None) => "none".to_string(),
         CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::Triangle) => "triangle".to_string(),
         CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),

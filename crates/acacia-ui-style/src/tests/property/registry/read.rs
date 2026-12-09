@@ -201,6 +201,23 @@ fn authored_values_read_back_as_what_writes_them() {
         ),
         ("animation-name", "fade, none"),
         ("content", "\"x\""),
+        ("overflow-anchor", "none"),
+        ("anchor-name", "--tip"),
+        ("anchor-name", "none"),
+        ("position-anchor", "auto"),
+        ("position-anchor", "none"),
+        ("position-anchor", "--tip"),
+        ("position-area", "top"),
+        ("position-area", "top center"),
+        ("position-area", "bottom span-left"),
+        ("position-area", "left span-bottom"),
+        ("position-area", "right span-top"),
+        ("position-try-fallbacks", "none"),
+        ("position-try-fallbacks", "flip-inline"),
+        ("position-try-fallbacks", "flip-inline flip-block"),
+        ("interest-delay-start", "normal"),
+        ("interest-delay-start", "0s"),
+        ("interest-delay-end", "250ms"),
     ] {
         assert!(reads_back(name, text), "`{name}: {text}` must read back");
     }

@@ -1,10 +1,10 @@
 use crate::property::{
     BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize,
     BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
-    FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, LinearDirection,
-    ListStyleType, MaskClip, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness,
-    ScrollSnapType, ScrollbarMotion, ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent,
-    TrackRepeat, TrackSize, VerticalAlign,
+    FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, InterestDelay,
+    LinearDirection, ListStyleType, MaskClip, PositionAlignment, PositionArea, PositionSide, PositionTryFallbacks,
+    ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarMotion,
+    ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
@@ -509,4 +509,74 @@ pub(super) fn fmt_filters(list: &FilterList) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+pub(super) fn fmt_position_area(area: PositionArea) -> &'static str {
+    match area {
+        PositionArea::None => "none",
+        PositionArea::Area {
+            side: PositionSide::Top,
+            alignment: PositionAlignment::Center,
+        } => "top",
+        PositionArea::Area {
+            side: PositionSide::Top,
+            alignment: PositionAlignment::Start,
+        } => "top span-right",
+        PositionArea::Area {
+            side: PositionSide::Top,
+            alignment: PositionAlignment::End,
+        } => "top span-left",
+        PositionArea::Area {
+            side: PositionSide::Bottom,
+            alignment: PositionAlignment::Center,
+        } => "bottom",
+        PositionArea::Area {
+            side: PositionSide::Bottom,
+            alignment: PositionAlignment::Start,
+        } => "bottom span-right",
+        PositionArea::Area {
+            side: PositionSide::Bottom,
+            alignment: PositionAlignment::End,
+        } => "bottom span-left",
+        PositionArea::Area {
+            side: PositionSide::Left,
+            alignment: PositionAlignment::Center,
+        } => "left",
+        PositionArea::Area {
+            side: PositionSide::Left,
+            alignment: PositionAlignment::Start,
+        } => "left span-bottom",
+        PositionArea::Area {
+            side: PositionSide::Left,
+            alignment: PositionAlignment::End,
+        } => "left span-top",
+        PositionArea::Area {
+            side: PositionSide::Right,
+            alignment: PositionAlignment::Center,
+        } => "right",
+        PositionArea::Area {
+            side: PositionSide::Right,
+            alignment: PositionAlignment::Start,
+        } => "right span-bottom",
+        PositionArea::Area {
+            side: PositionSide::Right,
+            alignment: PositionAlignment::End,
+        } => "right span-top",
+    }
+}
+
+pub(super) fn fmt_position_try_fallbacks(fallbacks: PositionTryFallbacks) -> &'static str {
+    match (fallbacks.flip_block, fallbacks.flip_inline) {
+        (false, false) => "none",
+        (true, false) => "flip-block",
+        (false, true) => "flip-inline",
+        (true, true) => "flip-block flip-inline",
+    }
+}
+
+pub(super) fn fmt_interest_delay(delay: InterestDelay) -> String {
+    match delay {
+        InterestDelay::Normal => "normal".to_string(),
+        InterestDelay::Seconds(seconds) => format!("{}s", fmt_num(seconds)),
+    }
 }

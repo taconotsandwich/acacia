@@ -550,3 +550,152 @@ fn a_cursor_picture_the_window_could_not_try_is_refused() {
         assert!(!diagnostics.is_empty(), "`cursor: {value}` must say why");
     }
 }
+
+#[test]
+fn parses_anchor_positioning_and_interest_delay_properties() {
+    assert_eq!(
+        inline_longhand("anchor-name", "none"),
+        CssProperty::AnchorName(AnchorName(Vec::new()))
+    );
+    assert_eq!(
+        inline_longhand("anchor-name", "--tip, --other"),
+        CssProperty::AnchorName(AnchorName(vec!["--tip".into(), "--other".into()]))
+    );
+    assert_eq!(
+        inline_longhand("position-anchor", "auto"),
+        CssProperty::PositionAnchor(PositionAnchor::Auto)
+    );
+    assert_eq!(
+        inline_longhand("position-anchor", "none"),
+        CssProperty::PositionAnchor(PositionAnchor::None)
+    );
+    assert_eq!(
+        inline_longhand("position-anchor", "--tip"),
+        CssProperty::PositionAnchor(PositionAnchor::Name("--tip".into()))
+    );
+    for (value, side, alignment) in [
+        ("top", PositionSide::Top, PositionAlignment::Center),
+        ("top center", PositionSide::Top, PositionAlignment::Center),
+        ("top span-left", PositionSide::Top, PositionAlignment::End),
+        ("top span-right", PositionSide::Top, PositionAlignment::Start),
+        ("bottom", PositionSide::Bottom, PositionAlignment::Center),
+        ("bottom span-right", PositionSide::Bottom, PositionAlignment::Start),
+        ("bottom span-left", PositionSide::Bottom, PositionAlignment::End),
+        ("left", PositionSide::Left, PositionAlignment::Center),
+        ("left span-top", PositionSide::Left, PositionAlignment::End),
+        ("left span-bottom", PositionSide::Left, PositionAlignment::Start),
+        ("right", PositionSide::Right, PositionAlignment::Center),
+        ("right span-top", PositionSide::Right, PositionAlignment::End),
+        ("right span-bottom", PositionSide::Right, PositionAlignment::Start),
+    ] {
+        assert_eq!(
+            inline_longhand("position-area", value),
+            CssProperty::PositionArea(PositionArea::Area { side, alignment }),
+            "position-area: {value}"
+        );
+    }
+    assert_eq!(
+        inline_longhand("position-area", "none"),
+        CssProperty::PositionArea(PositionArea::None)
+    );
+    assert_eq!(
+        inline_longhand("position-try-fallbacks", "none"),
+        CssProperty::PositionTryFallbacks(PositionTryFallbacks::NONE)
+    );
+    assert_eq!(
+        inline_longhand("position-try-fallbacks", "flip-block"),
+        CssProperty::PositionTryFallbacks(PositionTryFallbacks {
+            flip_block: true,
+            flip_inline: false,
+        })
+    );
+    assert_eq!(
+        inline_longhand("position-try-fallbacks", "flip-inline flip-block"),
+        CssProperty::PositionTryFallbacks(PositionTryFallbacks {
+            flip_block: true,
+            flip_inline: true,
+        })
+    );
+    assert_eq!(
+        inline_longhand("interest-delay-start", "normal"),
+        CssProperty::InterestDelayStart(InterestDelay::Normal)
+    );
+    assert_eq!(
+        inline_longhand("interest-delay-end", "250ms"),
+        CssProperty::InterestDelayEnd(InterestDelay::Seconds(0.25))
+    );
+    assert_eq!(
+        inline_longhand("interest-delay-start", "0s"),
+        CssProperty::InterestDelayStart(InterestDelay::Seconds(0.0))
+    );
+}
+
+#[test]
+fn rejects_invalid_anchor_positioning_and_interest_delay_values() {
+    for (prop, value) in [
+        ("anchor-name", "card"),
+        ("anchor-name", "--"),
+        ("anchor-name", "--a --b"),
+        ("position-anchor", "card"),
+        ("position-anchor", "--"),
+        ("position-area", "center"),
+        ("position-area", "span-all"),
+        ("position-area", "top span-top"),
+        ("position-area", "bottom span-bottom"),
+        ("position-area", "left span-left"),
+        ("position-area", "right span-right"),
+        ("position-area", "top left"),
+        ("position-try-fallbacks", "flip-start"),
+        ("position-try-fallbacks", "flip-block flip-block"),
+        ("position-try-fallbacks", "flip-inline flip-inline"),
+        ("position-try-fallbacks", "none flip-block"),
+        ("interest-delay-start", "-100ms"),
+        ("interest-delay-end", "auto"),
+    ] {
+        let css = format!(".x {{ {prop}: {value}; }}");
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "`{prop}: {value}` must be refused"
+        );
+        assert!(!diagnostics.is_empty(), "`{prop}: {value}` must emit diagnostic");
+    }
+    assert_eq!(inline_longhand("position-anchor", "none").format_css(), "none");
+    assert_eq!(
+        <PositionArea as crate::property::from_value::FromStyleValue>::from_typed_value(
+            &crate::property::from_value::TypedValue::Duration(1.0),
+        ),
+        None
+    );
+    assert_eq!(
+        <PositionTryFallbacks as crate::property::from_value::FromStyleValue>::from_typed_value(
+            &crate::property::from_value::TypedValue::Duration(1.0),
+        ),
+        None
+    );
+    for value in [
+        acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
+            acacia_ui_api::UiDuration { seconds: -0.1 },
+        )),
+        acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
+            acacia_ui_api::UiDuration { seconds: f32::NAN },
+        )),
+    ] {
+        let row = crate::property::registry::descriptor_by_name("interest-delay-start").unwrap();
+        assert_eq!(
+            row.declaration_from_value(&value, &[]),
+            Err(crate::property::registry::UiValueRefusal::UnsupportedValue),
+            "`interest-delay-start` rejects {value:?}"
+        );
+    }
+    let delay_row = crate::property::registry::descriptor_by_name("interest-delay-end").unwrap();
+    assert_eq!(
+        delay_row.declaration_from_value(
+            &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
+                acacia_ui_api::UiDuration { seconds: 0.25 },
+            )),
+            &[],
+        ),
+        Ok(CssProperty::InterestDelayEnd(InterestDelay::Seconds(0.25)))
+    );
+}

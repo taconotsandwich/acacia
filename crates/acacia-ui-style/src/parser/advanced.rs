@@ -758,3 +758,102 @@ pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
         _ => Err(()),
     }
 }
+
+pub(crate) fn parse_dashed_ident_str(text: &str) -> Option<String> {
+    let mut parser = Parser::new(text);
+    let ident = parse_dashed_ident(&mut parser).ok()?;
+    parser.is_exhausted().then_some(ident)
+}
+
+fn parse_dashed_ident<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    if ident.starts_with("--") && ident.len() > 2 {
+        Ok(ident.as_ref().to_owned())
+    } else {
+        Err(())
+    }
+}
+
+/// `anchor-name`: `none | <dashed-ident>#`.
+pub(crate) fn parse_anchor_name<'i>(input: &mut Parser<'i>) -> Result<AnchorName, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(AnchorName(Vec::new()));
+    }
+    let names = input
+        .parse_comma_separated(|item| parse_dashed_ident(item).map_err(|()| ParseError::custom(())))
+        .map_err(|_: ParseError<()>| ())?;
+    if names.is_empty() {
+        Err(())
+    } else {
+        Ok(AnchorName(names))
+    }
+}
+
+/// `position-anchor`: `auto | none | <dashed-ident>`.
+pub(crate) fn parse_position_anchor<'i>(input: &mut Parser<'i>) -> Result<PositionAnchor, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(PositionAnchor::Auto);
+    }
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(PositionAnchor::None);
+    }
+    parse_dashed_ident(input).map(PositionAnchor::Name)
+}
+
+/// `position-area`: `none | <side> [center | span-left | span-right | span-top | span-bottom]?`.
+pub(crate) fn parse_position_area<'i>(input: &mut Parser<'i>) -> Result<PositionArea, ()> {
+    let first = input.expect_ident().map_err(|_| ())?;
+    let side = match first.to_ascii_lowercase().as_str() {
+        "none" => return Ok(PositionArea::None),
+        "top" => PositionSide::Top,
+        "bottom" => PositionSide::Bottom,
+        "left" => PositionSide::Left,
+        "right" => PositionSide::Right,
+        _ => return Err(()),
+    };
+    let alignment = match input.try_parse(|i| i.expect_ident().map(|ident| ident.to_ascii_lowercase())) {
+        Ok(second) => match (side, second.as_str()) {
+            (PositionSide::Top | PositionSide::Bottom, "center") => PositionAlignment::Center,
+            (PositionSide::Top | PositionSide::Bottom, "span-right") => PositionAlignment::Start,
+            (PositionSide::Top | PositionSide::Bottom, "span-left") => PositionAlignment::End,
+            (PositionSide::Left | PositionSide::Right, "center") => PositionAlignment::Center,
+            (PositionSide::Left | PositionSide::Right, "span-bottom") => PositionAlignment::Start,
+            (PositionSide::Left | PositionSide::Right, "span-top") => PositionAlignment::End,
+            _ => return Err(()),
+        },
+        Err(_) => PositionAlignment::Center,
+    };
+    Ok(PositionArea::Area { side, alignment })
+}
+
+/// `position-try-fallbacks`: `none | [flip-block || flip-inline]`.
+pub(crate) fn parse_position_try_fallbacks<'i>(input: &mut Parser<'i>) -> Result<PositionTryFallbacks, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(PositionTryFallbacks::NONE);
+    }
+    let mut fallbacks = PositionTryFallbacks::NONE;
+    while !input.is_exhausted() {
+        let ident = input.expect_ident().map_err(|_| ())?;
+        match ident.to_ascii_lowercase().as_str() {
+            "flip-block" if !fallbacks.flip_block => fallbacks.flip_block = true,
+            "flip-inline" if !fallbacks.flip_inline => fallbacks.flip_inline = true,
+            _ => return Err(()),
+        }
+    }
+    if fallbacks.flip_block || fallbacks.flip_inline {
+        Ok(fallbacks)
+    } else {
+        Err(())
+    }
+}
+
+/// `interest-delay-start` / `interest-delay-end`: `normal | <time [0,∞]>`.
+pub(crate) fn parse_interest_delay<'i>(input: &mut Parser<'i>) -> Result<InterestDelay, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("normal")).is_ok() {
+        return Ok(InterestDelay::Normal);
+    }
+    let seconds = crate::dimension::time(input)?;
+    (seconds.is_finite() && seconds >= 0.0)
+        .then_some(InterestDelay::Seconds(seconds))
+        .ok_or(())
+}
