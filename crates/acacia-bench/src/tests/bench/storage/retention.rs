@@ -315,3 +315,10 @@ fn missing_worktree_reports_non_not_found_git_directory_error() {
     let error = missing_worktree(home).unwrap_err();
     assert!(error.contains("Git directory"), "{error}");
 }
+
+#[test]
+fn an_artifact_that_cannot_be_inspected_is_an_error() {
+    let mut objects = BTreeSet::new();
+    let error = collect_objects(Path::new("artifact\0"), &mut objects).unwrap_err();
+    assert!(error.starts_with("inspect artifact"), "{error}");
+}
