@@ -125,13 +125,13 @@
 </head>
 <body>
   <template name="ui-debug-element-row">
-    <button id="ui-debug-element-row" class="ui-debug-row" data-item-key="$key" data-bind-class="$item.state" data-action="ui-debug-select" focusable="false">
+    <button id="ui-debug-element-row" class="ui-debug-row" acacia-item-key="$key" data-bind-class="$item.state" data-action="ui-debug-select" focusable="false">
       <label class="ui-debug-row-label" data-bind-text="$item.label"></label>
       <label class="ui-debug-row-flags" data-bind-text="$item.flags"></label>
     </button>
   </template>
   <template name="ui-debug-style-row">
-    <div id="ui-debug-style-row" class="ui-debug-style-row" data-item-key="$key" data-bind-class="$item.kind">
+    <div id="ui-debug-style-row" class="ui-debug-style-row" acacia-item-key="$key" data-bind-class="$item.kind">
       <label class="ui-debug-prop" data-bind-text="$item.property"></label>
       <label class="ui-debug-val" data-bind-text="$item.value"></label>
     </div>
@@ -149,7 +149,7 @@
     <label id="ui-debug-status" class="ui-debug-status" data-bind-text="ui_debug_status"></label>
     <label id="ui-debug-canvas-info" data-bind-text="ui_debug_canvas_info"></label>
     <label class="ui-debug-section-title">UI Tree</label>
-    <div id="ui-debug-tree" class="ui-debug-list" data-items="ui-debug-elements" data-item-template="ui-debug-element-row"></div>
+    <div id="ui-debug-tree" class="ui-debug-list" acacia-items="ui-debug-elements" acacia-item-template="ui-debug-element-row"></div>
     <label class="ui-debug-section-title">Selected Element</label>
     <div class="ui-debug-detail">
       <label id="ui-debug-selected-title" data-bind-text="ui_debug_selected_title"></label>
@@ -160,7 +160,7 @@
       <label id="ui-debug-text-preview" data-bind-text="ui_debug_text_preview"></label>
     </div>
     <label class="ui-debug-section-title">Computed Styles</label>
-    <div id="ui-debug-styles" class="ui-debug-list" data-items="ui-debug-styles" data-item-template="ui-debug-style-row"></div>
+    <div id="ui-debug-styles" class="ui-debug-list" acacia-items="ui-debug-styles" acacia-item-template="ui-debug-style-row"></div>
   </div>
 </body>
 </html>

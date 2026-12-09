@@ -2,7 +2,7 @@ use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
 use super::*;
 use crate::compiled::collection::CompiledListLayout;
-use crate::compiled::table::{CompiledColumnWidth, CompiledTable, CompiledTableColumn};
+use crate::compiled::table::{CompiledTable, CompiledTableColumn};
 use crate::compiled::{CompiledCollectionField, CompiledCollectionView, CompiledItemTemplate};
 
 const TABLE: CompiledNodeId = CompiledNodeId::new(3);
@@ -59,17 +59,13 @@ fn table_parts() -> CompiledUiDocumentParts {
         collection: UiCollectionId::from_name("rows"),
         name: rows,
         template: 0,
-        layout: Some(CompiledListLayout::Fixed {
-            height: 24.0,
-            overscan: 2,
-        }),
+        overscan: Some(2),
     });
     let column = |name, text, header, cell| CompiledTableColumn {
         name,
         header,
         cell,
         field: UiCollectionFieldId::from_name(text),
-        width: CompiledColumnWidth::Fixed(120.0),
         sortable: true,
     };
     parts.tables.push(CompiledTable {
@@ -99,10 +95,7 @@ fn a_table_whose_header_and_rows_agree_is_a_document() {
     let document = CompiledUiDocument::new(table_parts()).expect("the table agrees with its nodes");
     assert_eq!(document.tables().len(), 1);
     assert_eq!(document.tables()[0].columns.len(), 2);
-    assert_eq!(
-        document.collection_views()[0].layout.map(CompiledListLayout::estimate),
-        Some(24.0)
-    );
+    assert_eq!(document.collection_views()[0].overscan, Some(2));
     let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
     assert_eq!(decoded, document);
 }
@@ -114,22 +107,8 @@ fn a_table_needs_columns_and_a_row_layout() {
     assert_eq!(error(no_columns), invalid_table());
 
     let mut no_layout = table_parts();
-    no_layout.collection_views[0].layout = None;
+    no_layout.collection_views[0].overscan = None;
     assert_eq!(error(no_layout), invalid_table());
-}
-
-#[test]
-fn a_column_needs_a_finite_positive_width() {
-    for width in [
-        CompiledColumnWidth::Fixed(0.0),
-        CompiledColumnWidth::Fraction(-1.0),
-        CompiledColumnWidth::Fraction(f32::INFINITY),
-    ] {
-        let mut parts = table_parts();
-        parts.tables[0].columns[0].width = width;
-        assert_eq!(error(parts), invalid_table(), "{width:?}");
-    }
-    assert!(CompiledColumnWidth::Fraction(1.0).is_valid());
 }
 
 #[test]

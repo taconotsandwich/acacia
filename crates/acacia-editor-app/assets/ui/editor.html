@@ -2,13 +2,13 @@
 <head><link rel="acacia-component" href="pose_preview.html"><link rel="acacia-component" href="retarget.html"><link rel="acacia-component" href="montage.html"><link rel="acacia-component" href="timeline_details.html"><link rel="acacia-component" href="motion_database.html"><link rel="acacia-component" href="ik.html"><link rel="acacia-component" href="graph.html"><link rel="acacia-component" href="build.html"><link rel="acacia-component" href="activity.html"><link rel="acacia-component" href="profiler.html"><link rel="acacia-component" href="slider.html"><link rel="acacia-component" href="transport.html"><link rel="acacia-component" href="game_view.html"><link rel="acacia-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="animation.css"><link rel="stylesheet" href="icons.css"></head>
 <body>
   <template name="declared-tool">
-    <button id="declared-tool" data-action="viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" data-bind-visible="$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" data-bind-class="$item.builtin-icon" data-bind-visible="$item.builtin"></div><editor-bound-tooltip text="$item.label"></editor-bound-tooltip></button>
+    <button id="declared-tool" data-action="viewport-declared-tool" acacia-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" data-bind-visible="$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" data-bind-class="$item.builtin-icon" data-bind-visible="$item.builtin"></div><editor-bound-tooltip text="$item.label"></editor-bound-tooltip></button>
   </template>
   <template name="notification">
-    <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" data-bind-text="$item.message"></label><div class="notification-slack"></div></button>
+    <button id="notification" class="notification" data-bind-class="$item.severity" acacia-item-key="$key" data-action="dismiss-notification" focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" data-bind-text="$item.message"></label><div class="notification-slack"></div></button>
   </template>
   <template name="timeline-track">
-    <div id="timeline-track-row" class="timeline-track-row" data-item-key="$key" data-bind-class="$item.class">
+    <div id="timeline-track-row" class="timeline-track-row" acacia-item-key="$key" data-bind-class="$item.class">
       <div class="timeline-track-gutter">
         <div class="timeline-track-labels"><label id="timeline-track-name" data-bind-text="$item.name"></label><label class="timeline-caption" data-bind-text="$item.type"></label><label class="timeline-caption" data-bind-text="$item.binding"></label></div>
         <div class="timeline-badge"><img src="project://assets/ui/icons/speaker-x-mark.png" data-bind-visible="$item.muted"></div>
@@ -19,36 +19,36 @@
     </div>
   </template>
   <template name="timeline-tick">
-    <div id="timeline-tick" class="timeline-tick" data-item-key="$key"><label data-bind-text="$item.label"></label></div>
+    <div id="timeline-tick" class="timeline-tick" acacia-item-key="$key"><label data-bind-text="$item.label"></label></div>
   </template>
   <template name="timeline-clip">
-    <div id="timeline-clip" class="timeline-clip" data-item-key="$key" data-bind-class="$item.class">
+    <div id="timeline-clip" class="timeline-clip" acacia-item-key="$key" data-bind-class="$item.class">
       <button id="timeline-clip-body" class="timeline-clip-body" data-bind-text="$item.label" focusable="false"></button>
       <button id="timeline-clip-start" class="timeline-clip-grip start" focusable="false" data-bind-visible="$item.trimmable" aria-label="Trim clip start"></button>
       <button id="timeline-clip-end" class="timeline-clip-grip end" focusable="false" data-bind-visible="$item.trimmable" aria-label="Trim clip end"></button>
     </div>
   </template>
   <template name="animation-lane">
-    <div id="animation-lane" class="animation-lane" data-item-key="$key">
+    <div id="animation-lane" class="animation-lane" acacia-item-key="$key">
       <div class="animation-property"><label data-bind-text="$item.group"></label><label class="animation-property-name" data-bind-text="$item.name"></label><label data-bind-text="$item.summary"></label></div>
       <div class="animation-lane-line"></div>
     </div>
   </template>
   <template name="animation-output">
-    <div class="animation-output" data-item-key="$key">
+    <div class="animation-output" acacia-item-key="$key">
       <label class="animation-output-label" data-bind-text="$item.label"></label>
       <label id="animation-output-value" class="animation-output-value" data-bind-text="$item.value"></label>
     </div>
   </template>
   <template name="animation-key">
-    <div id="animation-key-span" class="animation-key-span" data-item-key="$key" data-bind-class="$item.class">
+    <div id="animation-key-span" class="animation-key-span" acacia-item-key="$key" data-bind-class="$item.class">
       <div id="animation-key-marker" class="animation-key-marker" data-bind-class="$item.problem-class"></div>
       <label class="animation-key-value" data-bind-visible="$item.selected" data-bind-text="$item.value"></label>
       <button id="animation-key" class="animation-key-hit" data-action="animation-select-key" data-bind-text="$item.label"></button>
     </div>
   </template>
   <template name="node-row">
-    <div id="hierarchy-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key" data-drop="asset">
+    <div id="hierarchy-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" acacia-item-key="$key" data-drop="asset" style="height: 20px">
       <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" context-menu="none" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"><editor-bound-tooltip text="$item.chevron-tooltip" offset="3"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" align="start" offset="3" variant="row-tip"></editor-bound-tooltip>
       <div id="hierarchy-icon" class="hierarchy-icon" data-bind-class="$item.tone"><div id="hierarchy-icon-default" class="asset-icon" data-bind-class="$item.icon"></div><img id="hierarchy-icon-image"></div>
@@ -61,10 +61,10 @@
     </div>
   </template>
   <template name="folder-row">
-    <div id="folder-row" class="folder-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key"><label class="folder-name" data-bind-class="$item.indent" data-bind-text="$item.name"></label><label class="folder-count" data-bind-text="$item.count"></label></div>
+    <div id="folder-row" class="folder-row" focusable="false" data-bind-class="$item.fill" acacia-item-key="$key" style="height: 20px"><label class="folder-name" data-bind-class="$item.indent" data-bind-text="$item.name"></label><label class="folder-count" data-bind-text="$item.count"></label></div>
   </template>
   <template name="structure-row">
-    <div id="structure-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key">
+    <div id="structure-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" acacia-item-key="$key" style="height: 20px">
       <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="structure-disclosure" class="hierarchy-disclosure" context-menu="none" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"><editor-bound-tooltip text="$item.chevron-tooltip" offset="3"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" align="start" offset="3" variant="row-tip"></editor-bound-tooltip>
       <label class="hierarchy-label" data-bind-class="$item.tone" data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
@@ -75,7 +75,7 @@
     </div>
   </template>
   <template name="asset-row">
-    <button id="asset-entry" class="asset-entry" focusable="false" data-bind-class="$item.class" data-item-key="$key" data-action="select-asset-entry" data-drag="asset">
+    <button id="asset-entry" class="asset-entry" focusable="false" data-bind-class="$item.class" acacia-item-key="$key" data-action="select-asset-entry" data-drag="asset">
       <div id="asset-thumbnail" class="asset-thumbnail"><div class="asset-icon" data-bind-class="$item.icon"></div><img id="asset-thumbnail-image" class="asset-thumbnail-image"></div>
       <label class="asset-name" data-bind-text="$item.name"></label>
       <label class="asset-kind" data-bind-text="$item.kind"></label>
@@ -86,7 +86,7 @@
     </button>
   </template>
   <template name="inspector-row">
-    <div class="inspector-row" data-item-key="$key" data-bind-class="$item.kind" focusable="false">
+    <div class="inspector-row" acacia-item-key="$key" data-bind-class="$item.kind" focusable="false" style="contain-intrinsic-block-size: auto 26px">
       <div class="inspector-card-bg" data-bind-class="$item.card-slice"></div>
       <div id="field-header" class="inspector-section" data-bind-visible="$item.section" data-bind-class="$item.header">
         <div class="field-accent" data-bind-visible="$item.accent"></div>
@@ -179,7 +179,7 @@
     </div>
   </template>
   <template name="field-option">
-    <button id="field-option" class="picker-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state">
+    <button id="field-option" class="picker-option" data-action="picker-select" acacia-item-key="$key" data-bind-class="$item.state" style="contain-intrinsic-block-size: auto 24px">
       <div class="picker-indent" data-bind-class="$item.depth"></div>
       <div class="picker-chevron" data-bind-visible="$item.folder"><img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed"><img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded"></div>
       <div class="asset-icon picker-icon" data-bind-class="$item.icon"></div>
@@ -188,7 +188,7 @@
     </button>
   </template>
   <template name="component-option">
-    <button id="component-option" class="component-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state" focusable="false">
+    <button id="component-option" class="component-option" data-action="picker-select" acacia-item-key="$key" data-bind-class="$item.state" focusable="false" style="contain-intrinsic-block-size: auto 38px">
       <div id="component-option-icon" class="component-option-icon"><div id="component-option-icon-default" class="asset-icon" data-bind-class="$item.icon"></div><img id="component-option-icon-image"></div>
       <label class="component-option-name" data-bind-text="$item.name"></label>
       <label class="component-option-path" data-bind-text="$item.path"></label>
@@ -196,32 +196,32 @@
     </button>
   </template>
   <template name="dock-tab">
-    <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" focusable="true" tabindex="0">
+    <div id="dock-tab" class="dock-tab" acacia-item-key="$key" data-bind-class="$item.class" data-action="dock-select" focusable="true" tabindex="0">
       <div id="dock-tab-accent" class="dock-tab-accent" data-bind-class="$item.tab-accent" data-bind-visible="$item.focused"></div>
       <label id="dock-tab-title" data-bind-class="$item.size" data-bind-text="$item.title"></label>
       <editor-bound-tooltip text="$item.tooltip" align="start" variant="inset-tip"></editor-bound-tooltip>
     </div>
   </template>
   <template name="dock-leaf">
-    <div id="dock-leaf" class="dock-leaf" data-item-key="$key" data-bind-class="$item.class">
+    <div id="dock-leaf" class="dock-leaf" acacia-item-key="$key" data-bind-class="$item.class">
       <div class="dock-leaf-header"></div>
       <label id="dock-leaf-empty" class="dock-leaf-empty" data-bind-visible="$item.empty">Drop panels here</label>
     </div>
   </template>
   <template name="dock-extension">
-    <div id="dock-extension" class="dock-extension" data-item-key="$key" focusable="true" tabindex="0">
+    <div id="dock-extension" class="dock-extension" acacia-item-key="$key" focusable="true" tabindex="0">
       <label data-bind-text="$item.id"></label>
       <label id="dock-extension-error" class="dock-extension-error" data-bind-text="$item.error" data-bind-visible="$item.failed"></label>
     </div>
   </template>
   <template name="viewport-overlay">
-    <div id="viewport-overlay" class="viewport-overlay" data-item-key="$key" data-bind-visible="$item.shown">
+    <div id="viewport-overlay" class="viewport-overlay" acacia-item-key="$key" data-bind-visible="$item.shown">
       <label class="viewport-overlay-title" data-bind-text="$item.title"></label>
       <div id="viewport-overlay-content" class="viewport-overlay-content" data-bind-visible="$item.has-content"></div>
     </div>
   </template>
   <template name="dock-splitter">
-    <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" data-item-key="$key" focusable="false">
+    <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" acacia-item-key="$key" focusable="false">
       <div class="dock-splitter-bar"></div>
       <div class="dock-splitter-grip"></div>
       <editor-tooltip text="Drag to resize panels" side="right" offset="-4" variant="vertical-tip"></editor-tooltip>
@@ -229,10 +229,10 @@
     </div>
   </template>
   <template name="project-template">
-    <button class="project-template" data-item-key="$key" data-bind-class="$item.class" data-action="new-project-template" focusable="false"><label class="template-size" data-bind-text="$item.label"></label><label class="template-label" data-bind-text="$item.label"></label></button>
+    <button class="project-template" acacia-item-key="$key" data-bind-class="$item.class" data-action="new-project-template" focusable="false"><label class="template-size" data-bind-text="$item.label"></label><label class="template-label" data-bind-text="$item.label"></label></button>
   </template>
   <template name="menu-row">
-    <div id="menu-row" class="menu-row" data-item-key="$key">
+    <div id="menu-row" class="menu-row" acacia-item-key="$key">
       <div class="menu-separator" data-bind-visible="$item.separator"></div>
       <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
         <div class="menu-check"><label class="menu-check-mark" data-bind-visible="$item.checked">✓</label></div>
@@ -243,7 +243,7 @@
     </div>
   </template>
   <template name="command-palette-row">
-    <button id="command-palette-row" class="command-palette-row" data-item-key="$key" data-bind-class="$item.palette-state" data-action="command-palette-select" focusable="false">
+    <button id="command-palette-row" class="command-palette-row" acacia-item-key="$key" data-bind-class="$item.palette-state" data-action="command-palette-select" focusable="false" style="height: 32px">
       <div class="command-palette-icon" data-bind-class="$item.palette-icon"></div>
       <label class="command-palette-label" data-bind-text="$item.palette-label"></label>
       <label class="command-palette-category" data-bind-text="$item.palette-category"></label>
@@ -281,12 +281,12 @@
     <div id="editor-body">
       <div id="dock-shell" class="dock-shell">
       <div id="dock-area" class="workspace">
-        <div id="dock-leaves" class="dock-layer" data-items="dock-leaves" data-item-template="dock-leaf"></div>
+        <div id="dock-leaves" class="dock-layer" acacia-items="dock-leaves" acacia-item-template="dock-leaf"></div>
         <div id="hierarchy-panel" class="panel" focusable="true" tabindex="-1">
           <div class="panel-scope hierarchy-scope"><label>World</label><label>Live nodes</label></div>
           <label id="hierarchy-cue" class="hierarchy-cue" data-bind-visible="hierarchy-has-mark" data-bind-text="hierarchy-mark"></label>
           <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="hierarchy-filter" tabindex="1" placeholder="Filter  (name, s:script)" data-bind-value="hierarchy-filter"></div>
-          <acacia-list-view id="hierarchy" data-items="nodes" data-item-template="node-row" item-height="20" overscan="3" data-bind-class="hierarchy-drag"></acacia-list-view>
+          <acacia-list-view id="hierarchy" acacia-items="nodes" acacia-item-template="node-row" acacia-overscan="3" data-bind-class="hierarchy-drag"></acacia-list-view>
           <div id="hierarchy-blank"></div>
         </div>
           <div id="world-panel" class="panel" focusable="true" tabindex="-1">
@@ -295,7 +295,7 @@
               <img id="world-overlay">
               <!-- The declared overlays, each a panel whose content its
                    CreatePanelContent document draws on a canvas of its own. -->
-              <div id="viewport-overlays" class="viewport-overlays" data-items="viewport-overlays" data-item-template="viewport-overlay"></div>
+              <div id="viewport-overlays" class="viewport-overlays" acacia-items="viewport-overlays" acacia-item-template="viewport-overlay"></div>
               <div id="viewport-play-halo" class="viewport-play-halo" data-bind-visible="transport-playing"></div>
               <!-- Slint's World View tool pill: the transform tools, the 3D and
                    2D views a project with acacia-rendering has, and Frame. -->
@@ -304,7 +304,7 @@
                 <button id="viewport-tool-move" data-action="viewport-tool-move" data-bind-class="viewport-tool-move" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/arrows-pointing-out.png"><editor-tooltip text="Move tool"></editor-tooltip></button>
                 <button id="viewport-tool-rotate" data-action="viewport-tool-rotate" data-bind-class="viewport-tool-rotate" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/arrow-path.png"><editor-tooltip text="Rotate tool"></editor-tooltip></button>
                 <button id="viewport-tool-scale" data-action="viewport-tool-scale" data-bind-class="viewport-tool-scale" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/arrows-pointing-in.png"><editor-tooltip text="Scale tool"></editor-tooltip></button>
-                <div id="viewport-declared-tools" data-items="viewport-declared-tools" data-item-template="declared-tool" data-bind-visible="viewport-has-declared-tools"></div>
+                <div id="viewport-declared-tools" acacia-items="viewport-declared-tools" acacia-item-template="declared-tool" data-bind-visible="viewport-has-declared-tools"></div>
                 <div class="pill-divider" data-bind-visible="viewport-view-modes"></div>
                 <button id="viewport-view-3d" data-action="viewport-view-3d" data-bind-class="viewport-view-3d" data-bind-visible="viewport-view-modes" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/cube.png"><editor-tooltip text="3D view"></editor-tooltip></button>
                 <button id="viewport-view-2d" data-action="viewport-view-2d" data-bind-class="viewport-view-2d" data-bind-visible="viewport-view-modes" data-bind-enabled="viewport-editable" focusable="false"><img src="project://assets/ui/icons/squares-2x2.png"><editor-tooltip text="2D view"></editor-tooltip></button>
@@ -319,9 +319,9 @@
           <div id="assets-panel" class="panel" focusable="true" tabindex="-1">
             <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="asset-filter" placeholder="Search" data-bind-value="asset-filter"></div>
             <div id="asset-body">
-              <acacia-list-view id="folders" data-items="folders" data-item-template="folder-row" item-height="20" overscan="3"></acacia-list-view>
+              <acacia-list-view id="folders" acacia-items="folders" acacia-item-template="folder-row" acacia-overscan="3"></acacia-list-view>
               <div id="asset-content">
-                <div id="asset-scroll"><div id="assets" data-items="assets" data-item-template="asset-row"></div></div>
+                <div id="asset-scroll"><div id="assets" acacia-items="assets" acacia-item-template="asset-row"></div></div>
                 <div class="asset-footer"><label data-bind-text="asset-path"></label><editor-flat-slider id="asset-zoom" minimum="0.7" maximum="2" binding="asset-zoom" sliding="asset-zoom-sliding" editing="asset-zoom-editing" draft="asset-zoom-draft" label="Asset thumbnail size"></editor-flat-slider></div>
               </div>
               <div id="asset-splitter" focusable="false"><div class="asset-splitter-bar"></div></div>
@@ -330,7 +330,7 @@
         <div id="structure-panel" class="panel" focusable="true" tabindex="-1">
           <div class="panel-scope hierarchy-scope"><label>Asset Structure</label><label data-bind-text="structure-detail"></label></div>
           <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="structure-filter" placeholder="Filter Asset Structure" data-bind-value="structure-filter"></div>
-          <acacia-list-view id="asset-structure" data-items="structure-rows" data-item-template="structure-row" item-height="20" overscan="3" data-bind-class="structure-drag"></acacia-list-view>
+          <acacia-list-view id="asset-structure" acacia-items="structure-rows" acacia-item-template="structure-row" acacia-overscan="3" data-bind-class="structure-drag"></acacia-list-view>
         </div>
         <div id="preview-panel" class="panel" focusable="true" tabindex="-1">
           <div class="panel-scope preview-scope"><label>Asset Preview</label><label id="preview-label" data-bind-text="preview-label"></label></div>
@@ -403,7 +403,7 @@
             <label class="inspector-empty-hint">Select a world node or asset to inspect it.</label>
           </div>
           <label class="inspector-lighting-status" data-bind-visible="inspector-lighting-visible" data-bind-text="inspector-lighting"></label>
-          <acacia-list-view id="inspector-fields" data-items="inspector-fields" data-item-template="inspector-row" data-bind-visible="inspector-has-selection" estimated-item-height="26" overscan="3"></acacia-list-view>
+          <acacia-list-view id="inspector-fields" acacia-items="inspector-fields" acacia-item-template="inspector-row" data-bind-visible="inspector-has-selection" acacia-overscan="3"></acacia-list-view>
           <div id="settings-page" data-bind-visible="settings-page-visible"><div id="settings-page-content"></div></div>
           <label class="error" data-bind-visible="inspector-has-error" data-bind-text="inspector-error"></label>
         </div>
@@ -446,15 +446,15 @@
             <div class="timeline-ruler-border"></div>
             <label class="timeline-ruler-caption">Tracks</label>
             <div id="timeline-scrub" focusable="false" aria-label="Timeline playhead" data-bind-enabled="timeline-playback"></div>
-            <div id="timeline-ticks" data-items="timeline-ticks" data-item-template="timeline-tick"></div>
-            <div id="timeline-marker-marks" data-items="timeline-marker-marks" data-item-template="timeline-marker-mark"></div>
+            <div id="timeline-ticks" acacia-items="timeline-ticks" acacia-item-template="timeline-tick"></div>
+            <div id="timeline-marker-marks" acacia-items="timeline-marker-marks" acacia-item-template="timeline-marker-mark"></div>
             <div id="timeline-marker" data-bind-visible="timeline-playback"></div>
           </div>
           <div id="timeline-lanes" class="timeline-lanes">
             <div id="timeline-lane-content" class="timeline-lane-content">
-            <div id="timeline-tracks" data-items="timeline-tracks" data-item-template="timeline-track"></div>
-            <div id="timeline-clips" data-items="timeline-clips" data-item-template="timeline-clip"></div>
-            <div id="timeline-key-marks" data-items="timeline-key-marks" data-item-template="timeline-key-mark"></div>
+            <div id="timeline-tracks" acacia-items="timeline-tracks" acacia-item-template="timeline-track"></div>
+            <div id="timeline-clips" acacia-items="timeline-clips" acacia-item-template="timeline-clip"></div>
+            <div id="timeline-key-marks" acacia-items="timeline-key-marks" acacia-item-template="timeline-key-mark"></div>
             <div id="timeline-playhead-line" data-bind-visible="timeline-playback"></div>
             <label class="empty-state" data-bind-visible="timeline-no-tracks" data-bind-text="timeline-empty-tracks"></label>
             </div>
@@ -513,14 +513,14 @@
             <div id="animation-marker"></div>
           </div>
           <div class="animation-lanes-host" data-bind-visible="animation-selected">
-            <div id="animation-lanes" data-items="animation-lanes" data-item-template="animation-lane"></div>
+            <div id="animation-lanes" acacia-items="animation-lanes" acacia-item-template="animation-lane"></div>
             <div id="animation-middle-line" data-bind-visible="animation-has-lanes"></div>
             <div id="animation-playhead-line" data-bind-visible="animation-has-lanes"></div>
             <div id="animation-lane-scrub" focusable="false" data-bind-visible="animation-has-lanes" aria-label="Animation lane playhead"></div>
-            <div id="animation-keys" data-items="animation-keys" data-item-template="animation-key"></div>
+            <div id="animation-keys" acacia-items="animation-keys" acacia-item-template="animation-key"></div>
             <label class="empty-state" data-bind-visible="animation-no-lanes" data-bind-text="animation-status"></label>
           </div>
-          <div id="animation-outputs" class="animation-outputs" data-bind-visible="animation-clip-preview" data-items="animation-outputs" data-item-template="animation-output"></div>
+          <div id="animation-outputs" class="animation-outputs" data-bind-visible="animation-clip-preview" acacia-items="animation-outputs" acacia-item-template="animation-output"></div>
           <div class="animation-footer" data-bind-visible="animation-footer-shown" data-bind-class="animation-footer-class">
             <div id="animation-preview-sprite" class="asset-thumbnail animation-preview-sprite" data-bind-visible="animation-preview-shown"><img id="animation-preview-image" class="asset-thumbnail-image"></div>
             <div class="animation-footer-rows">
@@ -552,10 +552,10 @@
             </div>
           </div>
         </div>
-        <div id="dock-extensions" class="dock-layer" data-items="dock-extensions" data-item-template="dock-extension"></div>
-        <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab" data-bind-class="dock-tabs-class"></div>
+        <div id="dock-extensions" class="dock-layer" acacia-items="dock-extensions" acacia-item-template="dock-extension"></div>
+        <div id="dock-tabs" class="dock-layer" acacia-items="dock-tabs" acacia-item-template="dock-tab" data-bind-class="dock-tabs-class"></div>
         <button id="dock-redock" class="flat-button" data-action="dock-redock" data-bind-visible="floating-window" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><editor-bound-tooltip text="dock-redock-tooltip"></editor-bound-tooltip></button>
-        <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>
+        <div id="dock-splitters" class="dock-layer" acacia-items="dock-splitters" acacia-item-template="dock-splitter"></div>
         <div id="dock-drop"></div>
       </div>
       </div>
@@ -570,7 +570,7 @@
           <label class="panel-title">New Project</label>
           <div class="dialog-group"><label class="dialog-label">Project Name</label><input id="new-project-name" data-bind-value="new-project-name" data-bind-enabled="new-project-editable" placeholder="project-name"></div>
           <div class="dialog-group"><label class="dialog-label">Location</label><div class="new-project-location-row"><input id="new-project-location" data-bind-value="new-project-location" data-bind-enabled="new-project-editable" placeholder="Parent folder"><button id="new-project-browse" class="flat-button" data-action="new-project-browse" data-bind-enabled="new-project-editable" focusable="false"><img src="project://assets/ui/icons/folder-open.png"><editor-tooltip text="Browse for folder"></editor-tooltip></button></div></div>
-          <div class="dialog-group"><label class="dialog-label">Template</label><div class="project-templates" data-items="project-templates" data-item-template="project-template" data-bind-enabled="new-project-editable"></div></div>
+          <div class="dialog-group"><label class="dialog-label">Template</label><div class="project-templates" acacia-items="project-templates" acacia-item-template="project-template" data-bind-enabled="new-project-editable"></div></div>
           <label id="new-project-error" data-bind-visible="new-project-has-error" data-bind-text="new-project-error"></label>
           <div class="dialog-actions"><button id="new-project-cancel" class="flat-button" data-action="new-project-cancel" data-bind-enabled="new-project-editable" focusable="false"><label>Cancel</label><editor-tooltip text="Cancel"></editor-tooltip></button><button id="new-project-confirm" class="flat-button prominent" data-action="new-project-confirm" data-bind-enabled="new-project-editable" focusable="false"><label>Create</label><editor-tooltip text="Create"></editor-tooltip></button></div>
         </div>
@@ -582,18 +582,18 @@
             <input id="command-palette-input" placeholder="Type a command, panel, node, or asset…" data-bind-value="command-palette-query">
             <label class="kbd-hint">ESC</label>
           </div>
-          <acacia-list-view id="command-palette-results" data-items="command-palette-results" data-item-template="command-palette-row" item-height="32" overscan="4" data-bind-visible="command-palette-has-results"></acacia-list-view>
+          <acacia-list-view id="command-palette-results" acacia-items="command-palette-results" acacia-item-template="command-palette-row" acacia-overscan="4" data-bind-visible="command-palette-has-results"></acacia-list-view>
           <div id="command-palette-empty" class="command-palette-empty" data-bind-visible="command-palette-empty"><label>No matching commands, panels, nodes, or assets</label></div>
         </div>
       </div>
     </div>
-    <div id="notifications" data-items="notifications" data-item-template="notification" data-bind-visible="main-window"></div>
+    <div id="notifications" acacia-items="notifications" acacia-item-template="notification" data-bind-visible="main-window"></div>
     <div id="dock-avatar"><img src="project://assets/ui/icons/squares-2x2.png"><label data-bind-text="dock-avatar-title"></label></div>
     <context-menu id="field-picker-popup" class="field-picker" data-bind-class="picker-class" popup-placement="bottom" popup-alignment="start" popup-offset="4" popup-flip="false">
       <input id="picker-filter" data-bind-value="picker-filter" data-bind-visible="picker-searchable">
       <label class="picker-placeholder" data-bind-visible="picker-placeholder-visible" data-bind-text="picker-placeholder"></label>
       <div class="picker-divider" data-bind-visible="picker-searchable"></div>
-      <acacia-list-view id="field-options" data-items="field-options" data-item-template="field-option" aria-multiselectable="false" estimated-item-height="24" overscan="3"></acacia-list-view>
+      <acacia-list-view id="field-options" acacia-items="field-options" acacia-item-template="field-option" aria-multiselectable="false" acacia-overscan="3"></acacia-list-view>
     </context-menu>
     <context-menu id="component-picker-popup" class="component-picker" popup-placement="top" popup-alignment="end" popup-offset="6" popup-flip="false">
       <img class="component-picker-plus" src="project://assets/ui/icons/plus.png">
@@ -601,7 +601,7 @@
       <button id="component-cancel" class="flat-button" data-action="picker-cancel" focusable="false"><img src="project://assets/ui/icons/x-circle.png"><editor-tooltip text="Close"></editor-tooltip></button>
       <input id="component-filter" placeholder="Search components" data-bind-value="picker-filter">
       <div class="component-picker-divider"></div>
-      <acacia-list-view id="component-options" data-items="component-options" data-item-template="component-option" data-bind-visible="picker-has-options" estimated-item-height="38" overscan="3"></acacia-list-view>
+      <acacia-list-view id="component-options" acacia-items="component-options" acacia-item-template="component-option" data-bind-visible="picker-has-options" acacia-overscan="3"></acacia-list-view>
       <div class="component-picker-empty" data-bind-visible="picker-empty">
         <label class="component-picker-message" data-bind-class="picker-message-tone" data-bind-text="picker-empty-message"></label>
         <button id="component-build" class="flat-button" data-action="build-scripts" data-bind-visible="picker-can-build" focusable="false"><label>Build Scripts</label></button>
@@ -611,42 +611,42 @@
     <editor-game-profile-popup></editor-game-profile-popup>
     <editor-game-custom-popup></editor-game-custom-popup>
   </div>
-  <context-menu id="project-switcher-menu" class="editor-menu bar-menu" popup-placement="bottom" data-items="project-switcher-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-file" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-file" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-world" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-world" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-recent" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-recent" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-edit" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-edit" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-play" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-play" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-window" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-window" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-overlays" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-overlays" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-managed" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-managed" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-node" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-node" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-node-create" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-node-create" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-assets" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-assets" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-asset-create" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-asset-create" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-data-assets" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-data-assets" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-bar-0" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-declared-bar-0" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-bar-1" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-declared-bar-1" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-bar-2" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-declared-bar-2" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-bar-3" class="editor-menu bar-menu" popup-placement="bottom" data-items="menu-declared-bar-3" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-sub-0" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-declared-sub-0" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-sub-1" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-declared-sub-1" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-sub-2" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-declared-sub-2" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-sub-3" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-declared-sub-3" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-sub-4" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-declared-sub-4" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-sub-5" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-declared-sub-5" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-sub-6" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-declared-sub-6" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-declared-sub-7" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-declared-sub-7" data-item-template="menu-row"></context-menu>
-  <context-menu id="structure-menu" class="editor-menu" context-menu-for="asset-structure" data-items="structure-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="structure-add-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="hierarchy-menu" class="editor-menu" context-menu-for="hierarchy" data-items="hierarchy-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="inspector-component-menu" class="editor-menu" data-items="inspector-component-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="inspector-overrides-menu" class="editor-menu" data-items="inspector-overrides-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="inspector-more-menu" class="editor-menu" data-items="inspector-more-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="hierarchy-create-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context" class="editor-menu" context-menu-for="asset-scroll" data-items="asset-context" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-create" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-data" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-data" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-view" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-view" data-item-template="menu-row"></context-menu>
+  <context-menu id="project-switcher-menu" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="project-switcher-menu" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-file" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-file" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-world" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-world" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-recent" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-recent" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-edit" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-edit" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-play" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-play" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-window" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-window" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-overlays" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-overlays" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-managed" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-managed" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-node" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-node" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-node-create" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-node-create" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-assets" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-assets" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-asset-create" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-asset-create" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-data-assets" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-data-assets" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-bar-0" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-declared-bar-0" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-bar-1" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-declared-bar-1" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-bar-2" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-declared-bar-2" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-bar-3" class="editor-menu bar-menu" popup-placement="bottom" acacia-items="menu-declared-bar-3" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-sub-0" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-declared-sub-0" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-sub-1" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-declared-sub-1" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-sub-2" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-declared-sub-2" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-sub-3" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-declared-sub-3" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-sub-4" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-declared-sub-4" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-sub-5" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-declared-sub-5" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-sub-6" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-declared-sub-6" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="menu-declared-sub-7" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" acacia-items="menu-declared-sub-7" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="structure-menu" class="editor-menu" context-menu-for="asset-structure" acacia-items="structure-menu" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right" popup-offset="5px" acacia-items="structure-add-menu" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="hierarchy-menu" class="editor-menu" context-menu-for="hierarchy" acacia-items="hierarchy-menu" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="inspector-component-menu" class="editor-menu" acacia-items="inspector-component-menu" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="inspector-overrides-menu" class="editor-menu" acacia-items="inspector-overrides-menu" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="inspector-more-menu" class="editor-menu" acacia-items="inspector-more-menu" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" popup-offset="5px" acacia-items="hierarchy-create-menu" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context" class="editor-menu" context-menu-for="asset-scroll" acacia-items="asset-context" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" popup-offset="5px" acacia-items="asset-context-create" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-data" class="editor-menu" popup-placement="right" popup-offset="5px" acacia-items="asset-context-data" acacia-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-view" class="editor-menu" popup-placement="right" popup-offset="5px" acacia-items="asset-context-view" acacia-item-template="menu-row"></context-menu>
 </body>
 </html>

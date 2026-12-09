@@ -8,55 +8,54 @@ use crate::diagnostic::UiCompileErrorKind;
 
 /// A template whose root carries a key and whose label reads a field.
 const ROW: &str = "<template name=\"row\">\
-     <div data-item-key=\"$key\" class=\"row\">\
+     <div acacia-item-key=\"$key\" class=\"row\">\
      <label data-bind-text=\"$item.label\"></label>\
      </div>\
      </template>";
 
 /// The element that repeats `ROW`.
-const LIST: &str = "<div data-items=\"rows\" data-item-template=\"row\"></div>";
+const LIST: &str = "<div acacia-items=\"rows\" acacia-item-template=\"row\"></div>";
 
 #[test]
-fn virtual_list_configuration_is_typed_and_rejects_invalid_extents() {
-    use acacia_ui_core::compiled::collection::CompiledListLayout;
+fn virtual_list_configuration_is_typed_and_rejects_invalid_overscan() {
     let markup = |attributes: &str| {
         document(
             ROW,
             &format!(
-                "<acacia-list-view data-items=\"rows\" data-item-template=\"row\" {attributes}></acacia-list-view>"
+                "<acacia-list-view acacia-items=\"rows\" acacia-item-template=\"row\" {attributes}></acacia-list-view>"
             ),
         )
     };
-    let compiled = compile(&markup("item-height=\"32\" overscan=\"3\"")).unwrap();
-    assert_eq!(
-        compiled.collection_views()[0].layout,
-        Some(CompiledListLayout::Fixed {
-            height: 32.0,
-            overscan: 3
-        })
-    );
+    let compiled = compile(&markup("acacia-overscan=\"3\"")).unwrap();
+    assert_eq!(compiled.collection_views()[0].overscan, Some(3));
     assert_eq!(
         CompiledUiDocument::from_bytes(&compiled.to_bytes())
             .unwrap()
             .collection_views(),
         compiled.collection_views()
     );
+    // legacy-rejected-in-test: legacy item-height/estimated-item-height attributes are UnknownAttribute
     for attributes in [
-        "item-height=\"0\"",
-        "item-height=\"NaN\"",
-        "item-height=\"-3\"",
-        "estimated-item-height=\"inf\"",
-        "overscan=\"-1\"",
-        "item-height=\"20\" estimated-item-height=\"30\"",
+        "acacia-overscan=\"-1\"",
+        "acacia-overscan=\"abc\"",
+        "item-height=\"20\"",
+        "estimated-item-height=\"30\"",
     ] {
         assert!(compile(&markup(attributes)).is_err(), "{attributes}");
     }
+    assert!(
+        compile(&document(
+            ROW,
+            "<div acacia-items=\"rows\" acacia-item-template=\"row\" acacia-overscan=\"1\"></div>"
+        ))
+        .is_err()
+    );
 }
 
 #[test]
 fn template_local_ids_are_scoped_to_their_definition() {
     let compiled = compile(&document(
-        "<template name=\"a\"><div data-item-key=\"$key\" data-acacia-id=\"row\"></div></template><template name=\"b\"><div data-item-key=\"$key\" data-acacia-id=\"row\"></div></template>",
+        "<template name=\"a\"><div acacia-item-key=\"$key\" data-acacia-id=\"row\"></div></template><template name=\"b\"><div acacia-item-key=\"$key\" data-acacia-id=\"row\"></div></template>",
         "<div data-acacia-id=\"row\"></div>",
     )).expect("each template and the document have their own identity scope");
     assert!(CompiledUiDocument::from_bytes(&compiled.to_bytes()).is_ok());
@@ -94,7 +93,7 @@ fn a_template_compiles_once_where_the_document_root_does_not_reach_it() {
 #[test]
 fn a_template_binding_reads_a_field_a_key_or_a_position() {
     let markup = "<template name=\"row\">\
-         <div data-item-key=\"$key\" data-bind-class=\"$key\">\
+         <div acacia-item-key=\"$key\" data-bind-class=\"$key\">\
          <label data-bind-text=\"$item.label\"></label>\
          <span data-bind-text=\"$index\"></span>\
          </div>\
@@ -125,7 +124,7 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
 #[test]
 fn one_field_carries_one_kind_across_every_template_that_reads_it() {
     let markup = "<template name=\"row\">\
-         <div data-item-key=\"$key\">\
+         <div acacia-item-key=\"$key\">\
          <label data-bind-text=\"$item.label\"></label>\
          <input type=\"checkbox\" data-bind-checked=\"$item.label\">\
          </div>\
@@ -145,7 +144,7 @@ fn one_field_carries_one_kind_across_every_template_that_reads_it() {
 #[test]
 fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
     let markup = "<template name=\"row\">\
-         <div data-item-key=\"$key\">\
+         <div acacia-item-key=\"$key\">\
          <input type=\"range\" data-bind-value=\"$key\">\
          </div>\
          </template>";
@@ -164,7 +163,7 @@ fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
 #[test]
 fn a_declared_slot_name_inside_a_template_is_refused() {
     let markup = "<template name=\"row\">\
-         <div data-item-key=\"$key\">\
+         <div acacia-item-key=\"$key\">\
          <label data-bind-text=\"title\"></label>\
          </div>\
          </template>";
@@ -196,7 +195,7 @@ fn a_record_reference_outside_a_template_is_refused() {
 #[test]
 fn an_unknown_reference_says_what_a_template_can_read() {
     let markup = "<template name=\"row\">\
-         <div data-item-key=\"$key\">\
+         <div acacia-item-key=\"$key\">\
          <label data-bind-text=\"$row\"></label>\
          </div>\
          </template>";
@@ -213,11 +212,11 @@ fn an_unknown_reference_says_what_a_template_can_read() {
 
 #[test]
 fn the_two_collection_attributes_are_one_statement() {
-    let items = compile(&document(ROW, "<div data-items=\"rows\"></div>"))
+    let items = compile(&document(ROW, "<div acacia-items=\"rows\"></div>"))
         .expect_err("a collection with no template says nothing about a record");
     assert_eq!(kinds(&items), [UiCompileErrorKind::MissingItemTemplate]);
 
-    let template = compile(&document(ROW, "<div data-item-template=\"row\"></div>"))
+    let template = compile(&document(ROW, "<div acacia-item-template=\"row\"></div>"))
         .expect_err("a template with no collection repeats nothing");
     assert_eq!(kinds(&template), [UiCompileErrorKind::MissingItems]);
 }
@@ -226,7 +225,7 @@ fn the_two_collection_attributes_are_one_statement() {
 fn an_element_cannot_repeat_a_template_no_document_declares() {
     let errors = compile(&document(
         ROW,
-        "<div data-items=\"rows\" data-item-template=\"card\"></div>",
+        "<div acacia-items=\"rows\" acacia-item-template=\"card\"></div>",
     ))
     .expect_err("card is declared nowhere");
 
@@ -252,8 +251,8 @@ fn a_template_states_its_identity_on_its_root_and_only_there() {
 
     let inner = compile(&document(
         "<template name=\"row\">\
-         <div data-item-key=\"$key\">\
-         <label data-item-key=\"$key\"></label>\
+         <div acacia-item-key=\"$key\">\
+         <label acacia-item-key=\"$key\"></label>\
          </div>\
          </template>",
         LIST,
@@ -261,7 +260,7 @@ fn a_template_states_its_identity_on_its_root_and_only_there() {
     .expect_err("only the root stands for a record");
     assert_eq!(kinds(&inner), [UiCompileErrorKind::ItemKeyOutsideTemplate]);
 
-    let outside = compile(&document(ROW, "<div data-item-key=\"$key\"></div>"))
+    let outside = compile(&document(ROW, "<div acacia-item-key=\"$key\"></div>"))
         .expect_err("nothing outside a template stands for a record");
     assert_eq!(kinds(&outside), [UiCompileErrorKind::ItemKeyOutsideTemplate]);
 }
@@ -280,8 +279,8 @@ fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
 
     let many = compile(&document(
         "<template name=\"row\">\
-         <div data-item-key=\"$key\"></div>\
-         <div data-item-key=\"$key\"></div>\
+         <div acacia-item-key=\"$key\"></div>\
+         <div acacia-item-key=\"$key\"></div>\
          </template>",
         LIST,
     ))
@@ -301,7 +300,7 @@ fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
 #[test]
 fn a_template_does_not_project_a_collection_of_its_own() {
     let markup = "<template name=\"row\">\
-         <div data-item-key=\"$key\" data-items=\"inner\" data-item-template=\"row\"></div>\
+         <div acacia-item-key=\"$key\" acacia-items=\"inner\" acacia-item-template=\"row\"></div>\
          </template>";
     let errors = compile(&document(markup, LIST)).expect_err("a template repeats nothing itself");
 
@@ -312,7 +311,7 @@ fn a_template_does_not_project_a_collection_of_its_own() {
 fn a_collection_name_must_be_an_identity() {
     let errors = compile(&document(
         ROW,
-        "<div data-items=\"rows!\" data-item-template=\"row\"></div>",
+        "<div acacia-items=\"rows!\" acacia-item-template=\"row\"></div>",
     ))
     .expect_err("a name derives an identity");
 
@@ -327,8 +326,8 @@ fn a_collection_name_must_be_an_identity() {
 #[test]
 fn a_template_is_declared_once() {
     let errors = compile(&document(
-        "<template name=\"row\"><div data-item-key=\"$key\"></div></template>\
-         <template name=\"row\"><span data-item-key=\"$key\"></span></template>",
+        "<template name=\"row\"><div acacia-item-key=\"$key\"></div></template>\
+         <template name=\"row\"><span acacia-item-key=\"$key\"></span></template>",
         LIST,
     ))
     .expect_err("one name is one template");

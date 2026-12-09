@@ -101,7 +101,7 @@ pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
                     && view
                         .parent(node)
                         .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "acacia-list-view" | "table")))
-                || (view.node(node).tag == "th" && matches!(view.value(node, "sortable"), Some("" | "true")))
+                || (view.node(node).tag == "th" && matches!(view.value(node, "acacia-sortable"), Some("" | "true")))
                 || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
         }
     }

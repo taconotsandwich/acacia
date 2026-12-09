@@ -52,6 +52,7 @@ pub enum CssProperty {
     MinHeight(LengthPercentageAuto),
     MaxHeight(LengthPercentageAuto),
     BoxSizing(BoxSizing),
+    ContainIntrinsicBlockSize(ContainIntrinsicBlockSize),
     /// `aspect-ratio`. `None` is `auto`: the box takes no ratio of its own.
     /// A value is the finite, positive width-to-height ratio a `<ratio>`
     /// reduces to, so `16 / 9` and `1.7778` are one computed value.

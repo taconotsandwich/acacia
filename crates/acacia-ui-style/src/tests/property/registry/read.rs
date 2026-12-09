@@ -125,13 +125,15 @@ fn pinned_samples_read_back_as_what_writes_them() {
     assert_eq!(
         unread,
         [
-            // Two rules, a shorthand's four longhands, and lists of several
-            // durations: each is more than one typed value says.
+            // Two rules, a shorthand's four longhands, lists of several
+            // durations, and compound `auto <length>`: each is more than one
+            // typed value says.
             "text-decoration-line: underline line-through",
             "transition-property: opacity, margin",
             "transition-duration: 0.2s, 250ms",
             "animation-duration: 0.2s, 250ms",
             "scrollbar-transition: thumb-size 150ms ease-out 150ms",
+            "contain-intrinsic-block-size: auto 24px",
         ]
     );
 }
@@ -139,6 +141,8 @@ fn pinned_samples_read_back_as_what_writes_them() {
 #[test]
 fn authored_values_read_back_as_what_writes_them() {
     for (name, text) in [
+        ("contain-intrinsic-block-size", "24px"),
+        ("contain-intrinsic-block-size", "none"),
         ("width", "37.5%"),
         ("margin-left", "auto"),
         ("z-index", "-4"),

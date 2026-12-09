@@ -1,12 +1,11 @@
 use acacia_ui_api::UiCollectionFieldId;
-use acacia_ui_core::compiled::{CompiledUiDocument, table::CompiledColumnWidth};
+use acacia_ui_core::compiled::CompiledUiDocument;
 
 #[derive(Clone, Debug)]
 pub struct UiTableColumn {
     pub header: u32,
     pub cell: u32,
     pub field: UiCollectionFieldId,
-    pub width: CompiledColumnWidth,
     pub sortable: bool,
 }
 
@@ -40,7 +39,6 @@ pub fn tables(compiled: &CompiledUiDocument, mounted: &[Option<u32>]) -> Vec<UiT
                         header: mounted[column.header.index() as usize].expect("mounted column"),
                         cell: cells[column.cell.index() as usize].expect("template cell"),
                         field: column.field,
-                        width: column.width,
                         sortable: column.sortable,
                     })
                     .collect(),

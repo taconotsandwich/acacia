@@ -113,7 +113,7 @@ impl MountSeed {
                     Some(UiCollectionView {
                         element: mounted_index(view.element)??,
                         collection: view.collection,
-                        layout: view.layout,
+                        overscan: view.overscan,
                         name: compiled.string(view.name).to_owned(),
                         template: view.template,
                     })

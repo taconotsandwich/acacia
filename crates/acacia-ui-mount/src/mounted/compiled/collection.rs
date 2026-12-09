@@ -54,8 +54,8 @@ pub struct UiCollectionView {
     pub name: String,
     /// Which of the document's templates each record is projected through.
     pub template: u32,
-    /// The compiled row extent and overscan policy.
-    pub layout: Option<acacia_ui_core::compiled::collection::CompiledListLayout>,
+    /// Overscan count for virtualized views, or `None` for eager collections.
+    pub overscan: Option<u32>,
 }
 
 /// One record field the document's templates read.

@@ -1,6 +1,6 @@
 #[test]
 fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
-    let markup = r#"<html><head><style>acacia-list-view { width: 200px; height: 100px; }</style><template name="row"><div data-item-key="$key"><button id="edit">Edit</button></div></template></head><body><acacia-list-view id="list" data-items="rows" data-item-template="row" item-height="20"></acacia-list-view></body></html>"#;
+    let markup = r#"<html><head><style>acacia-list-view { width: 200px; height: 100px; }</style><template name="row"><div acacia-item-key="$key" style="height: 20px"><button id="edit">Edit</button></div></template></head><body><acacia-list-view id="list" acacia-items="rows" acacia-item-template="row"></acacia-list-view></body></html>"#;
     let (mut world, canvas) = world(markup);
     let list = element(&world, canvas, "list");
     let instance = collection_instance(&world, canvas);
@@ -36,7 +36,7 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
 
 #[test]
 fn keyed_focus_observes_visibility_changed_earlier_in_the_command_batch() {
-    let markup = r#"<html><head><style>acacia-list-view { width: 200px; height: 100px; }</style><template name="row"><div data-item-key="$key"><input id="edit" data-bind-visible="$item.editing"></div></template></head><body><acacia-list-view id="list" data-items="rows" data-item-template="row" item-height="20"></acacia-list-view></body></html>"#;
+    let markup = r#"<html><head><style>acacia-list-view { width: 200px; height: 100px; }</style><template name="row"><div acacia-item-key="$key" style="height: 20px"><input id="edit" data-bind-visible="$item.editing"></div></template></head><body><acacia-list-view id="list" acacia-items="rows" acacia-item-template="row"></acacia-list-view></body></html>"#;
     let (mut world, canvas) = world(markup);
     let list = element(&world, canvas, "list");
     let instance = collection_instance(&world, canvas);

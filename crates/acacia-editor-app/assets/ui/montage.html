@@ -9,7 +9,7 @@
 .montage-item { display: flex; flex-direction: column; flex-shrink: 0; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-subpanel); margin-bottom: 4px; padding: 6px; }
 </style></head><body>
 <template name="montage-section">
-  <div class="montage-item" data-item-key="$key">
+  <div class="montage-item" acacia-item-key="$key">
     <div class="montage-row"><label>Section</label><input id="montage-section-name" aria-label="Section name" data-bind-value="$item.name"><button id="montage-section-up" class="flat-button" data-action="montage-section-up" focusable="false">Up</button><button id="montage-section-down" class="flat-button" data-action="montage-section-down" focusable="false">Down</button><button id="montage-section-remove" class="flat-button destructive" data-action="montage-section-remove" focusable="false">Remove</button></div>
     <div class="montage-row"><button id="montage-section-clip" class="flat-button montage-asset" data-action="montage-section-clip" data-bind-text="$item.clip" focusable="false"></button><button id="montage-section-map" class="flat-button montage-asset" data-action="montage-section-map" data-bind-text="$item.map" focusable="false"></button></div>
     <div class="montage-row"><label>Start</label><input id="montage-section-start" aria-label="Section start" data-bind-value="$item.start"><label>End</label><input id="montage-section-end" aria-label="Section end" data-bind-value="$item.end"><label>Rate</label><input id="montage-section-rate" aria-label="Section rate" data-bind-value="$item.rate"></div>
@@ -18,7 +18,7 @@
   </div>
 </template>
 <template name="montage-event">
-  <div class="montage-item" data-item-key="$key">
+  <div class="montage-item" acacia-item-key="$key">
     <div class="montage-row"><label data-bind-text="$item.kind"></label><label data-bind-text="$item.owner"></label><input id="montage-event-name" aria-label="Event name" data-bind-value="$item.name"><button id="montage-event-remove" class="flat-button destructive" data-action="montage-event-remove" focusable="false">Remove</button></div>
     <div class="montage-row"><label>From</label><input id="montage-event-start" aria-label="Event start" data-bind-value="$item.start"><label>To</label><input id="montage-event-end" aria-label="Event end" data-bind-value="$item.end"></div>
   </div>
@@ -43,9 +43,9 @@
       <div class="montage-row"><label>Blend out (seconds)</label><input id="montage-blend-out" aria-label="Blend out" data-bind-value="montage-blend-out"><button id="montage-blend-out-curve" class="flat-button" data-action="montage-blend-out-curve" data-bind-text="montage-blend-out-curve" focusable="false"></button></div>
       <div class="montage-row"><label>Blend out before the end (seconds)</label><input id="montage-trigger" aria-label="Blend out trigger" data-bind-value="montage-trigger"></div>
       <div class="montage-row"><button id="montage-replacement" class="flat-button montage-asset" data-action="montage-replacement" data-bind-text="montage-replacement" focusable="false"></button><button id="montage-owner-exit" class="flat-button montage-asset" data-action="montage-owner-exit" data-bind-text="montage-owner-exit" focusable="false"></button></div>
-      <div id="montage-sections" data-items="montage-sections" data-item-template="montage-section"></div>
+      <div id="montage-sections" acacia-items="montage-sections" acacia-item-template="montage-section"></div>
       <div class="montage-row"><button id="montage-add-section" class="flat-button" data-action="montage-add-section" focusable="false">Add section</button></div>
-      <div id="montage-events" data-items="montage-events" data-item-template="montage-event"></div>
+      <div id="montage-events" acacia-items="montage-events" acacia-item-template="montage-event"></div>
       <label class="montage-status">Event times count clip seconds from the start of their section. Equal times make a marker.</label>
       <div class="montage-row"><label>Time (seconds)</label><input id="montage-time" aria-label="Preview time" data-bind-value="montage-time"><button id="montage-preview-restart" class="flat-button" data-action="montage-preview-restart" focusable="false">Restart</button><button id="montage-preview-interrupt" class="flat-button" data-action="montage-preview-interrupt" focusable="false">Interrupt</button><button id="montage-preview-stop" class="flat-button" data-action="montage-preview-stop" focusable="false">Stop</button><button id="montage-preview-stop-now" class="flat-button" data-action="montage-preview-stop-now" focusable="false">Stop at once</button></div>
       <label id="montage-preview-status" class="montage-status" data-bind-text="montage-preview-status"></label>

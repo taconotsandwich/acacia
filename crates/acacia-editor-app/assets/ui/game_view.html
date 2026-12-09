@@ -38,7 +38,7 @@
 .game-custom-error { color: var(--danger, #ff6369); min-height: 28px; }
 </style></head><body>
 <template name="game-profile-option">
-  <button id="game-profile-option" class="game-option" data-action="game-profile-option" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><label data-bind-text="$item.label"></label></button>
+  <button id="game-profile-option" class="game-option" data-action="game-profile-option" acacia-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><label data-bind-text="$item.label"></label></button>
 </template>
 <!-- Slint's GameViewPanel: the preview profile combo, the camera stats
      toggle, the hint that shows while the game holds the cursor, and the
@@ -70,7 +70,7 @@
      tall as its options up to 260px; the script sizes and opens it. -->
 <acacia-component name="editor-game-profile-popup">
   <context-menu id="game-profile-popup" class="game-profile-popup" popup-placement="bottom" popup-alignment="start" popup-offset="4" popup-flip="false">
-    <div id="game-profile-options" data-items="game-profiles" data-item-template="game-profile-option"></div>
+    <div id="game-profile-options" acacia-items="game-profiles" acacia-item-template="game-profile-option"></div>
   </context-menu>
 </acacia-component>
 <acacia-component name="editor-game-custom-popup">

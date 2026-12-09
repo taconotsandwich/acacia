@@ -12,7 +12,7 @@
       .playlist-row > * { pointer-events: none; }
       .playlist-row.picked { background-color: var(--bg-selected, #2b3344); }
     </style>
-    <template name="playlist-row"><button id="playlist-row" class="playlist-row" data-item-key="$key" data-bind-text="$item.label" data-bind-class="$item.class" focusable="false"></button></template>
+    <template name="playlist-row"><button id="playlist-row" class="playlist-row" acacia-item-key="$key" data-bind-text="$item.label" data-bind-class="$item.class" focusable="false" style="height: 20px"></button></template>
   </head>
   <body>
     <div id="audio-music-playlist" class="music-scroll">
@@ -24,8 +24,8 @@
           <button id="audio-doc-reload">Reload</button>
           <button id="audio-doc-undo">Undo</button>
           <button id="audio-doc-redo">Redo</button>
-          <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></template>
-          <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
+          <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" data-bind-text="$item.title"></option></template>
+          <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
           <button id="audio-doc-close">Close</button>
           <label id="audio-doc-diagnostics" class="music-text"></label>
         </div>
@@ -35,7 +35,7 @@
           <button id="playlist-make">Make This Event a Playlist</button>
         </div>
         <div id="playlist-part-tree" class="music-part">
-          <acacia-list-view id="playlist-rows" data-items="playlist-rows" data-item-template="playlist-row" item-height="20" overscan="3"></acacia-list-view>
+          <acacia-list-view id="playlist-rows" acacia-items="playlist-rows" acacia-item-template="playlist-row" acacia-overscan="3"></acacia-list-view>
           <label>Event a new segment plays</label>
           <input id="playlist-reference" />
           <div class="music-row">

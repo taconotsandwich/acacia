@@ -28,7 +28,7 @@ impl MountedUiInstance {
 
     pub fn collection_focus_at(&self, node: u32) -> Option<CollectionFocus> {
         let (view, item) = self.projected_item(node)?;
-        self.collection_views[view].layout?;
+        self.collection_views[view].overscan?;
         let projection = self.collections.projection(view)?;
         let root = projection.items[item].root;
         Some(CollectionFocus {

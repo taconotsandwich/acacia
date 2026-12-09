@@ -69,8 +69,8 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
     select { width: 100px; height: 20px; }
     select > context-menu { display: flex; flex-direction: column; width: 100px; height: 40px; }
     option { width: 100px; height: 20px; background-color: red; }
-    </style><template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></template></head>
-    <body><select id="pick" data-items="choices" data-item-template="choice"></select></body></html>"#;
+    </style><template name="choice"><option id="option" acacia-item-key="$key" data-bind-text="$item.label"></option></template></head>
+    <body><select id="pick" acacia-items="choices" acacia-item-template="choice"></select></body></html>"#;
     let (mut world, canvas) = world(markup);
     world.insert_resource(UiDrawList::new());
     world.insert_resource(UiOverlayDrawList::new());

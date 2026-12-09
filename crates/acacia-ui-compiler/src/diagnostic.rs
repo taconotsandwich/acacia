@@ -64,7 +64,7 @@ impl fmt::Display for UiCompileError {
 pub enum UiCompileErrorKind {
     #[error("cannot compose UI source: {reason}")]
     InvalidSourceImport { reason: String },
-    #[error("virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan")]
+    #[error("virtual collection requires nonnegative integer acacia-overscan")]
     InvalidListLayout,
     #[error("invalid table: {reason}")]
     InvalidTable { reason: String },
@@ -167,12 +167,12 @@ pub enum UiCompileErrorKind {
     ItemTemplateHoldsMany { name: String, count: usize },
     #[error("no item template named '{name}' is declared")]
     UnknownItemTemplate { name: String },
-    #[error("data-items needs a data-item-template naming what one record looks like")]
+    #[error("acacia-items needs an acacia-item-template naming what one record looks like")]
     MissingItemTemplate,
-    #[error("data-item-template needs a data-items naming the collection it repeats")]
+    #[error("acacia-item-template needs an acacia-items naming the collection it repeats")]
     MissingItems,
     #[error(
-        "data-items '{value}' is not an identity: \
+        "acacia-items '{value}' is not an identity: \
              start with a letter, then letters, digits, '-' or '_'"
     )]
     InvalidCollectionName { value: String },
@@ -180,11 +180,11 @@ pub enum UiCompileErrorKind {
     CollectionNameCollision { name: String, other: String },
     #[error("a collection is not projected inside an item template")]
     CollectionInsideTemplate,
-    #[error("the item template '{name}' needs data-item-key=\"$key\" on its root")]
+    #[error("the item template '{name}' needs acacia-item-key=\"$key\" on its root")]
     MissingItemKey { name: String },
-    #[error("data-item-key is written '$key', not '{value}'")]
+    #[error("acacia-item-key is written '$key', not '{value}'")]
     InvalidItemKey { value: String },
-    #[error("data-item-key is only read on the root of a <template>")]
+    #[error("acacia-item-key is only read on the root of a <template>")]
     ItemKeyOutsideTemplate,
     #[error("{attribute} reads '{value}', which only an item template holds")]
     ItemReferenceOutsideTemplate { attribute: String, value: String },

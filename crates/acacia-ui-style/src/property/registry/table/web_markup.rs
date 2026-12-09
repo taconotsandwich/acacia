@@ -21,6 +21,13 @@ macro_rules! rows_web_markup {
             ),
             kinds [Keyword, Color], editor control::COLOR, damage PAINT;
 
+        // Intrinsic block-size fallback (`auto <length> | <length> | none`).
+        401, "contain-intrinsic-block-size", ContainIntrinsicBlockSize -> contain_intrinsic_block_size,
+            grammar grammar!(parse_contain_intrinsic_block_size => CssProperty::ContainIntrinsicBlockSize,
+                values ["none"]),
+            initial "none",
+            kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
+
         }
     };
 }

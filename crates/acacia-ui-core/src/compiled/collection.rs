@@ -23,7 +23,7 @@ use crate::compiled::strings::CompiledStringId;
 /// One compiled `<template>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledItemTemplate {
-    /// The name `data-item-template` names it by.
+    /// The name `acacia-item-template` names it by.
     pub name: CompiledStringId,
     /// The template's single root element.
     pub root: CompiledNodeId,
@@ -98,7 +98,7 @@ pub struct CompiledItemBinding {
 /// One element that projects a collection.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CompiledCollectionView {
-    /// The element `data-items` stands on.
+    /// The element `acacia-items` stands on.
     pub element: CompiledNodeId,
     /// The identity the collection's name derives.
     pub collection: UiCollectionId,
@@ -106,8 +106,10 @@ pub struct CompiledCollectionView {
     pub name: CompiledStringId,
     /// Which template each record is projected through.
     pub template: u32,
-    /// The row extent and overscan policy of a virtualized collection.
-    pub layout: Option<CompiledListLayout>,
+    /// Overscan rows outside the viewport for virtualized views, or `None` for
+    /// eager non-virtualized collections. Row height and intrinsic estimate are
+    /// resolved at mount from CSS on the item template root.
+    pub overscan: Option<u32>,
 }
 
 /// How a collection measures rows before deciding which copies to mount.

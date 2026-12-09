@@ -12,14 +12,15 @@ use crate::property::registry::descriptor;
 use super::declaration::CssProperty;
 use super::{
     AlignContent, AlignItems, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
-    ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
-    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec, GridTemplateAreas, Isolation,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
-    OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
-    Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, SvgPaint, TextAlignSpec, TextDecorationLine,
-    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
-    TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    ContainIntrinsicBlockSize, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection,
+    FlexWrap, FontSizeFit, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge,
+    GridPlacementSpec, GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor,
+    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior,
+    ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility,
+    ScrollbarWidth, SvgPaint, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -74,6 +75,13 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::Order(value) => value.to_string(),
         CssProperty::BoxSizing(BoxSizing::ContentBox) => "content-box".to_string(),
         CssProperty::BoxSizing(BoxSizing::BorderBox) => "border-box".to_string(),
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::None) => "none".to_string(),
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::Length(px)) => {
+            format!("{}px", fmt_num(*px))
+        }
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::AutoLength(px)) => {
+            format!("auto {}px", fmt_num(*px))
+        }
         CssProperty::AspectRatio(value) => value.map_or_else(|| "auto".to_string(), fmt_num),
         CssProperty::GridTemplateColumns(value) | CssProperty::GridTemplateRows(value) => {
             compound::fmt_track_components(value)

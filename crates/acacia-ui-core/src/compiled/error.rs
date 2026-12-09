@@ -10,8 +10,6 @@ use thiserror::Error;
 pub enum CompiledUiDocumentError {
     #[error("compiled ui document: binding target '{target}' on node {node} cannot carry this value")]
     InvalidBindingTarget { node: u32, target: String },
-    #[error("compiled ui document: invalid collection layout at node {node}")]
-    InvalidCollectionLayout { node: u32 },
     #[error("compiled ui document: invalid table at node {node}")]
     InvalidTable { node: u32 },
     #[error("compiled ui document: {0}")]

@@ -186,7 +186,7 @@ fn nested_unclosed_inline_elements_keep_their_nesting() {
 #[test]
 fn template_fragment_preserves_table_row_and_cell_contents() {
     let source = parse_ui_source(
-        "<template name=\"row\"><tr data-item-key=\"$key\"><td data-bind-text=\"$item.label\"></td></tr></template>",
+        "<template name=\"row\"><tr acacia-item-key=\"$key\"><td data-bind-text=\"$item.label\"></td></tr></template>",
     );
     let template = source.element_by_tag("template").expect("template is parsed");
     let tr = source.element_by_tag("tr").expect("tr inside template is kept");

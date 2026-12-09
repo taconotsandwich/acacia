@@ -2,7 +2,7 @@
 <head>
 <style>{{stylesheet}}</style>
 <template name="group">
-<section class="graph-group" data-item-key="$key" data-acacia-id="item">
+<section class="graph-group" acacia-item-key="$key" data-acacia-id="item">
 <span data-bind-text="$item.label">
 </span>
 <div class="graph-telemetry" data-bind-visible="$item.telemetry_visible">
@@ -24,7 +24,7 @@
 </section>
 </template>
 <template name="edge">
-<div class="graph-edge" data-item-key="$key" data-acacia-id="item">
+<div class="graph-edge" acacia-item-key="$key" data-acacia-id="item">
 <span class="graph-wire-segment horizontal" data-acacia-id="wire-a">
 </span>
 <span class="graph-wire-segment vertical" data-acacia-id="wire-b">
@@ -50,7 +50,7 @@
 </div>
 </template>
 <template name="note">
-<aside class="graph-note" data-item-key="$key" data-acacia-id="item">
+<aside class="graph-note" acacia-item-key="$key" data-acacia-id="item">
 <strong data-bind-text="$item.label">
 </strong>
 <p data-bind-text="$item.body">
@@ -74,7 +74,7 @@
 </aside>
 </template>
 <template name="element">
-<div class="graph-element-frame" data-item-key="$key" data-acacia-id="item">
+<div class="graph-element-frame" acacia-item-key="$key" data-acacia-id="item">
 <article class="graph-node" data-acacia-id="node" data-bind-visible="$item.node_visible">
 <header class="graph-node-header" data-acacia-id="header">
 <strong data-acacia-id="label" data-bind-text="$item.label">
@@ -112,7 +112,7 @@
 </div>
 </template>
 <template name="variable">
-<button class="graph-variable" data-item-key="$key" data-acacia-id="item">
+<button class="graph-variable" acacia-item-key="$key" data-acacia-id="item">
 <span data-bind-text="$item.label">
 </span>
 <span class="graph-preview" data-bind-text="$item.preview">
@@ -139,17 +139,17 @@
 <body>
 <main class="acacia-graph-view" data-acacia-id="surface" data-graph-surface="true">
 <section class="graph-board" data-graph-surface="true">
-<div class="graph-layer" data-acacia-id="groups" data-items="groups" data-item-template="group">
+<div class="graph-layer" data-acacia-id="groups" acacia-items="groups" acacia-item-template="group">
 </div>
-<div class="graph-layer" data-acacia-id="edges" data-items="edges" data-item-template="edge">
+<div class="graph-layer" data-acacia-id="edges" acacia-items="edges" acacia-item-template="edge">
 </div>
-<div class="graph-layer" data-acacia-id="notes" data-items="notes" data-item-template="note">
+<div class="graph-layer" data-acacia-id="notes" acacia-items="notes" acacia-item-template="note">
 </div>
-<div class="graph-layer" data-acacia-id="elements" data-items="elements" data-item-template="element">
+<div class="graph-layer" data-acacia-id="elements" acacia-items="elements" acacia-item-template="element">
 </div>
 <aside class="graph-variables" data-acacia-id="variables-panel">
 <strong>Variables</strong>
-<div data-acacia-id="variables" data-items="variables" data-item-template="variable">
+<div data-acacia-id="variables" acacia-items="variables" acacia-item-template="variable">
 </div>
 </aside>
 </section>

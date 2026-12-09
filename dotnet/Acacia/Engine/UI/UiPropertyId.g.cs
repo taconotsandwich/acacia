@@ -224,6 +224,7 @@ public enum UiPropertyId : uint
     OverflowAnchor = 383,
 
     Stroke = 400,
+    ContainIntrinsicBlockSize = 401,
 
     Perspective = 440,
     PerspectiveOrigin = 441,

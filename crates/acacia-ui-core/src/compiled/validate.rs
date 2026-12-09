@@ -64,7 +64,7 @@ impl Checker<'_> {
                 .ok_or_else(invalid)?;
             let root = self.parts.item_templates[view.template as usize].root;
             if table.columns.is_empty()
-                || view.layout.is_none()
+                || view.overscan.is_none()
                 || self.element_tag(table.view) != Some("table")
                 || self.parts.nodes[thead.index() as usize].parent != Some(table.view)
                 || self.element_tag(thead) != Some("thead")
@@ -80,8 +80,7 @@ impl Checker<'_> {
                 self.string(column.name)?;
                 self.element(column.header)?;
                 self.element(column.cell)?;
-                if !column.width.is_valid()
-                    || self.parts.nodes[column.header.index() as usize].parent != Some(table.header)
+                if self.parts.nodes[column.header.index() as usize].parent != Some(table.header)
                     || self.element_tag(column.header) != Some("th")
                     || self.parts.nodes[column.cell.index() as usize].parent != Some(root)
                     || self.element_tag(column.cell) != Some("td")
@@ -295,11 +294,6 @@ impl Checker<'_> {
             }
         }
         for view in &self.parts.collection_views {
-            if view.layout.is_some_and(|layout| !layout.is_valid()) {
-                return Err(CompiledUiDocumentError::InvalidCollectionLayout {
-                    node: view.element.index(),
-                });
-            }
             self.element(view.element)?;
             self.string(view.name)?;
             self.template(view.template)?;

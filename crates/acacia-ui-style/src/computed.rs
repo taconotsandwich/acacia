@@ -11,16 +11,16 @@ use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundRepeat, BackgroundSize, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear,
-    ClipPath, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
-    FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec,
-    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
-    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
-    ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides,
-    SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    TrackBreadth, TrackComponent, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    ClipPath, ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, Corners, Cursor, Direction, Display, FillMode,
+    FilterList, FlexDirection, FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow, GridLine,
+    GridPlacementSpec, GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow,
+    OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
+    ScrollBehavior, ScrollSnapAlign, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle,
+    ScrollbarVisibility, ScrollbarWidth, Sides, SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine,
+    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UnicodeBidi, UserSelect,
+    VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -144,6 +144,9 @@ pub struct ComputedStyle {
     /// CSS `box-sizing`: whether the sizing longhands above name the content
     /// box or the border box.
     pub box_sizing: BoxSizing,
+    /// CSS `contain-intrinsic-block-size`: intrinsic block-size fallback when
+    /// virtualization estimates unmeasured rows.
+    pub contain_intrinsic_block_size: ContainIntrinsicBlockSize,
     /// CSS `aspect-ratio`. `None` is `auto`; a value is the width-to-height
     /// ratio the box keeps when one axis is left to be derived.
     pub aspect_ratio: Option<f32>,
@@ -484,6 +487,7 @@ impl Default for ComputedStyle {
             min_height: LengthPercentageAuto::Auto,
             max_height: LengthPercentageAuto::None,
             box_sizing: BoxSizing::ContentBox,
+            contain_intrinsic_block_size: ContainIntrinsicBlockSize::None,
             aspect_ratio: None,
 
             margin: Sides::all(LengthPercentageAuto::Px(0.0)),

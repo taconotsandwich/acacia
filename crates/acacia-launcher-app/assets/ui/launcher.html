@@ -5,7 +5,7 @@
     <div id="top-bar" class="bar top-bar"><div class="brand-lockup"><div class="brand-tile"><label>A</label></div><label class="brand-name">Acacia</label></div><div class="tabs"><button id="tab-projects" class="tab" data-bind-class="projects-tab-class" data-action="tab-projects"><label>Projects</label></button><button id="tab-settings" class="tab" data-bind-class="settings-tab-class" data-action="tab-settings"><label>Settings</label></button></div><div class="stretch"></div><div class="build-meta"><label id="build-backend" class="dim" data-bind-text="build-backend"></label><label id="build-version" data-bind-text="build-version"></label><label id="build-commit" class="dim" data-bind-text="build-commit"></label><label id="build-dirty" class="build-tag warn" data-bind-visible="build-dirty">dirty</label></div></div>
     <div id="projects-page" class="projects-page" data-bind-visible="projects-tab">
       <launcher-project-toolbar></launcher-project-toolbar>
-      <div id="notices" class="notices" data-items="notices" data-item-template="notice" data-bind-visible="has-notices"></div>
+      <div id="notices" class="notices" acacia-items="notices" acacia-item-template="notice" data-bind-visible="has-notices"></div>
       <div id="workspace" class="workspace">
         <launcher-project-list></launcher-project-list>
         <div id="details" class="details">

@@ -8,13 +8,13 @@ use crate::{
 };
 
 const MARKUP: &str = r#"<html><head><template name="row">
-    <div id="row" data-item-key="$key" class="authored">
+    <div id="row" acacia-item-key="$key" class="authored">
         <label id="label" data-bind-text="$item.label">placeholder</label>
         <input id="field" type="text" data-bind-value="$item.label"></input>
         <input id="toggle" type="checkbox" data-bind-checked="$item.checked">
         <span id="position" data-bind-text="$index"></span>
     </div></template></head><body>
-    <div id="list" aria-multiselectable="true" data-items="rows" data-item-template="row"></div>
+    <div id="list" aria-multiselectable="true" acacia-items="rows" acacia-item-template="row"></div>
     </body></html>"#;
 
 fn collection() -> UiCollectionId {
@@ -241,7 +241,7 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
 fn two_mounts_and_two_views_keep_separate_projection_identities() {
     let document = Arc::new(crate::test_support::document(&MARKUP.replace(
         "</body>",
-        "<div id=\"second\" data-items=\"rows\" data-item-template=\"row\"></div></body>",
+        "<div id=\"second\" acacia-items=\"rows\" acacia-item-template=\"row\"></div></body>",
     )));
     let mut first = MountedUiInstance::new(Arc::clone(&document), None);
     let second = MountedUiInstance::new(document, None);

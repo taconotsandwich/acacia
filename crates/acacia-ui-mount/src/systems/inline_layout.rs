@@ -622,7 +622,7 @@ fn child_has_significant_inline(view: MountedDom<'_>, child: u32) -> bool {
 
 fn is_virtual_collection_container(view: MountedDom<'_>, node: u32) -> bool {
     matches!(view.node(node).tag.as_str(), "acacia-list-view" | "acacia-tree-view")
-        || (view.node(node).tag == "table" && view.value(node, "data-items").is_some())
+        || (view.node(node).tag == "table" && view.value(node, "acacia-items").is_some())
 }
 
 fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> Option<SplitPlan> {

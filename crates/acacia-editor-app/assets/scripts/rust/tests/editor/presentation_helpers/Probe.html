@@ -7,7 +7,7 @@
       .row { display: block; height: 20px; }
       input[type="range"], input[type="checkbox"] { display: block; width: 100px; height: 16px; }
     </style>
-    <template name="row"><div class="row" data-item-key="$key"><label data-bind-text="$item.label">row</label></div></template>
+    <template name="row"><div class="row" acacia-item-key="$key" style="height: 20px"><label data-bind-text="$item.label">row</label></div></template>
   </head>
   <body>
     <button id="probe-apply">Apply</button>
@@ -19,6 +19,6 @@
     <label id="probe-note">authored note</label>
     <input id="probe-gain" type="range" min="0" max="1">
     <input id="probe-mute" type="checkbox">
-    <acacia-list-view id="probe-rows" data-items="rows" data-item-template="row" item-height="20"></acacia-list-view>
+    <acacia-list-view id="probe-rows" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
   </body>
 </html>

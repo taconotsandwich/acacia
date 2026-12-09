@@ -107,12 +107,16 @@ pub(super) fn jump(
     let Some(at) = keys.iter().position(|key| key == &focus.key) else {
         return false;
     };
-    let view = &state.collection_views[focus.view];
-    let height = state.nodes[view.element as usize]
+    let view_element = state.collection_views[focus.view].element;
+    let height = state.nodes[view_element as usize]
         .taffy_node
         .map(|node| state.layout_tree.layout(node).height)
         .unwrap_or(0.0);
-    let page = (height / view.layout.unwrap().estimate()).floor().max(1.0) as usize;
+    let estimate = state
+        .virtual_list_layout(focus.view, view_element)
+        .map(|layout| layout.estimate())
+        .unwrap_or(24.0);
+    let page = (height / estimate).floor().max(1.0) as usize;
     let index = match op {
         StepOp::Home => 0,
         StepOp::End => keys.len() - 1,

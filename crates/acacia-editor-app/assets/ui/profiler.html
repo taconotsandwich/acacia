@@ -86,44 +86,44 @@
 .profiler-duration label { flex-shrink: 0; }
 </style></head><body>
 <template name="profiler-frame">
-  <button id="profiler-frame" class="profiler-frame" data-item-key="$key" data-action="profiler-frame" data-bind-class="$item.class" focusable="false">
+  <button id="profiler-frame" class="profiler-frame" acacia-item-key="$key" data-action="profiler-frame" data-bind-class="$item.class" focusable="false">
     <div id="profiler-bar" class="profiler-bar" data-bind-class="$item.height"></div>
   </button>
 </template>
 <template name="profiler-phase">
-  <div class="profiler-row" data-item-key="$key">
+  <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
     <label class="profiler-phase-name" data-bind-text="$item.name"></label>
     <div id="profiler-phase-track" class="profiler-phase-track"><div id="profiler-phase-fill" class="profiler-phase-fill"></div></div>
     <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
   </div>
 </template>
 <template name="profiler-system">
-  <div class="profiler-row" data-item-key="$key">
+  <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <label class="profiler-scope" data-bind-text="$item.scope"></label>
     <div class="profiler-duration"><label id="profiler-duration" data-bind-text="$item.duration"></label></div>
   </div>
 </template>
 <template name="profiler-span">
-  <div id="profiler-span" class="profiler-row" data-item-key="$key">
+  <div id="profiler-span" class="profiler-row" acacia-item-key="$key" style="height: 20px">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
   </div>
 </template>
 <template name="profiler-gpu">
-  <div class="profiler-row" data-item-key="$key">
+  <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <div class="profiler-duration"><label data-bind-text="$item.duration"></label></div>
   </div>
 </template>
 <template name="profiler-counter">
-  <div class="profiler-row" data-item-key="$key">
+  <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <div class="profiler-duration"><label data-bind-text="$item.value"></label></div>
   </div>
 </template>
 <template name="profiler-gauge">
-  <div class="profiler-row" data-item-key="$key">
+  <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
     <label class="profiler-name" data-bind-text="$item.name"></label>
     <div class="profiler-duration"><label data-bind-text="$item.value"></label></div>
   </div>
@@ -152,19 +152,19 @@
       </div>
     </div>
     <div class="profiler-chart">
-      <div id="profiler-frames" data-items="profiler-frames" data-item-template="profiler-frame"></div>
+      <div id="profiler-frames" acacia-items="profiler-frames" acacia-item-template="profiler-frame"></div>
       <label class="profiler-empty" data-bind-visible="profiler-empty" data-bind-text="profiler-empty-text">No frames captured. Enable Profiling and run or render a frame.</label>
     </div>
     <div class="profiler-scroll">
       <div class="profiler-columns">
-        <div class="profiler-column profiler-phases"><label class="profiler-heading">Phases</label><acacia-list-view id="profiler-phases" data-items="profiler-phases" data-item-template="profiler-phase" item-height="20" overscan="3"></acacia-list-view></div>
-        <div class="profiler-column profiler-systems"><label class="profiler-heading">Systems</label><acacia-list-view id="profiler-systems" data-items="profiler-systems" data-item-template="profiler-system" item-height="20" overscan="3"></acacia-list-view></div>
-        <div class="profiler-column"><label class="profiler-heading">Spans</label><acacia-list-view id="profiler-spans" data-items="profiler-spans" data-item-template="profiler-span" item-height="20" overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-spans">No spans recorded</label></div>
-        <div class="profiler-column" data-bind-class="profiler-gpu-class"><label class="profiler-heading">GPU</label><acacia-list-view id="profiler-gpu" data-items="profiler-gpu" data-item-template="profiler-gpu" item-height="20" overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-gpu">No GPU timing captured</label></div>
+        <div class="profiler-column profiler-phases"><label class="profiler-heading">Phases</label><acacia-list-view id="profiler-phases" acacia-items="profiler-phases" acacia-item-template="profiler-phase" acacia-overscan="3"></acacia-list-view></div>
+        <div class="profiler-column profiler-systems"><label class="profiler-heading">Systems</label><acacia-list-view id="profiler-systems" acacia-items="profiler-systems" acacia-item-template="profiler-system" acacia-overscan="3"></acacia-list-view></div>
+        <div class="profiler-column"><label class="profiler-heading">Spans</label><acacia-list-view id="profiler-spans" acacia-items="profiler-spans" acacia-item-template="profiler-span" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-spans">No spans recorded</label></div>
+        <div class="profiler-column" data-bind-class="profiler-gpu-class"><label class="profiler-heading">GPU</label><acacia-list-view id="profiler-gpu" acacia-items="profiler-gpu" acacia-item-template="profiler-gpu" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-gpu">No GPU timing captured</label></div>
       </div>
       <div class="profiler-metrics">
-        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Counters</label><acacia-list-view id="profiler-counters" data-items="profiler-counters" data-item-template="profiler-counter" item-height="20" overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-counters">No counters recorded</label></div>
-        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Gauges</label><acacia-list-view id="profiler-gauges" data-items="profiler-gauges" data-item-template="profiler-gauge" item-height="20" overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-gauges">No gauges recorded</label></div>
+        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Counters</label><acacia-list-view id="profiler-counters" acacia-items="profiler-counters" acacia-item-template="profiler-counter" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-counters">No counters recorded</label></div>
+        <div class="profiler-column profiler-metric-column"><label class="profiler-heading">Gauges</label><acacia-list-view id="profiler-gauges" acacia-items="profiler-gauges" acacia-item-template="profiler-gauge" acacia-overscan="3"></acacia-list-view><label class="profiler-caption" data-bind-visible="profiler-no-gauges">No gauges recorded</label></div>
       </div>
     </div>
   </div>

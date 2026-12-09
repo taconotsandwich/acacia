@@ -192,7 +192,7 @@ const EVENT_ATTRIBUTES: &[&str] = &[EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE
 /// and a stylesheet selects on it or shows it through `attr()`. A name inside
 /// one of these families that no fragment declares is a misspelling of an
 /// engine attribute, not author data.
-const ENGINE_DATA_FAMILIES: &[&str] = &["data-acacia-", "data-bind-", "data-item-", "data-on-"];
+const ENGINE_DATA_FAMILIES: &[&str] = &["data-acacia-", "data-bind-", "data-on-"];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[
@@ -285,15 +285,12 @@ const SLOT_ATTRIBUTES: &[&str] = &["slot"];
 /// repetition. The key stands on the template's own root because it identifies
 /// one record, not the element the records are projected into.
 const COLLECTION_ATTRIBUTES: &[&str] = &[
-    "data-items",
-    "data-item-template",
-    "data-item-key",
-    "item-height",
-    "estimated-item-height",
-    "overscan",
-    "field",
-    "column-width",
-    "sortable",
+    "acacia-items",
+    "acacia-item-template",
+    "acacia-item-key",
+    "acacia-overscan",
+    "acacia-field",
+    "acacia-sortable",
     "colspan",
     "rowspan",
 ];

@@ -75,6 +75,7 @@ pre { white-space: pre; }
 a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
 table { display: table; }
+colgroup, col { display: none; }
 thead { display: table-header-group; }
 tbody { display: table-row-group; }
 tfoot { display: table-footer-group; }
@@ -83,13 +84,13 @@ th, td { display: table-cell; vertical-align: middle; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }
-acacia-list-view, acacia-tree-view, table[data-items] { position: relative; display: block; overflow-y: auto; }
-table[data-items] > thead { display: block; }
-table[data-items] tr { display: flex; flex-direction: row; }
-table[data-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
-table[data-items] th, table[data-items] td { display: block; overflow: hidden; }
-table[data-items] > tbody { display: none; }
-th[sortable] { cursor: pointer; }
+acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
+table[acacia-items] > thead { display: block; }
+table[acacia-items] tr { display: flex; flex-direction: row; }
+table[acacia-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
+table[acacia-items] th, table[acacia-items] td { display: block; overflow: hidden; }
+table[acacia-items] > tbody { display: none; }
+th[acacia-sortable] { cursor: pointer; }
 "#;
 
 const UA_CONTROL_DEFAULTS_CSS: &str = r#"

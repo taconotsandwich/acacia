@@ -300,6 +300,16 @@ impl ToStyleValue for ScrollbarTransition {
     }
 }
 
+impl ToStyleValue for ContainIntrinsicBlockSize {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match *self {
+            Self::None => Some(keyword("none")),
+            Self::Length(value) => Some(pixels(value)),
+            Self::AutoLength(_) => None,
+        }
+    }
+}
+
 impl ToStyleValue for ColorOrCurrent {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(match *self {

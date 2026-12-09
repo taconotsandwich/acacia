@@ -437,6 +437,7 @@ schema_version 4
 383 overflow-anchor ff0201 none
 400 stroke 900300 none
 400 stroke 900301 currentcolor
+401 contain-intrinsic-block-size 910300 none
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible

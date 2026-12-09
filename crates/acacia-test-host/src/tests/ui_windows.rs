@@ -176,9 +176,11 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
 fn keyed_locators_follow_reorder_and_reject_removed_items() {
     let markup = r#"<html><head><style>
 html, body {margin: 0; padding: 0;} acacia-list-view {width: 200px; height: 100px;} input {width: 24px; height: 24px;}
-</style><template name="row"><div data-item-key="$key"><input id="choice" type="checkbox"></div></template></head>
-<body><acacia-list-view id="list" data-items="rows"
-data-item-template="row" item-height="30"></acacia-list-view></body></html>"#;
+</style><template name="row">
+  <div acacia-item-key="$key" style="height: 30px"><input id="choice" type="checkbox"></div>
+</template></head>
+<body><acacia-list-view id="list" acacia-items="rows"
+acacia-item-template="row"></acacia-list-view></body></html>"#;
     let (mut world, aliases) = fixture_markup(1.0, markup);
     let canvas = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();
     let fill = |world: &mut World, keys: &[i64]| {

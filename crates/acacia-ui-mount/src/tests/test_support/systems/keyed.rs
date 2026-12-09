@@ -8,8 +8,8 @@ pub fn markup(mode: &str) -> String {
 html, body {{ margin: 0; padding: 0; }}
 acacia-list-view, acacia-tree-view {{ width: 200px; height: 100px; }}
 button {{ width: 40px; height: 20px; }}
-</style><template name="row"><div id="row" data-item-key="$key"><button id="button">Edit</button></div></template></head><body>
-<acacia-list-view id="list" aria-multiselectable="{mode}" data-items="rows" data-item-template="row" item-height="20" overscan="1"></acacia-list-view>
+</style><template name="row"><div id="row" acacia-item-key="$key" style="height: 20px"><button id="button">Edit</button></div></template></head><body>
+<acacia-list-view id="list" aria-multiselectable="{mode}" acacia-items="rows" acacia-item-template="row" acacia-overscan="1"></acacia-list-view>
 <button id="outside">Outside</button></body></html>"#
     )
 }

@@ -58,7 +58,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 .debugger-row .debugger-detail { color: var(--text-2); }
 </style></head><body>
 <template name="log-row">
-  <div id="log-row" class="log-row" data-item-key="$key" data-bind-class="$item.class" focusable="false">
+  <div id="log-row" class="log-row" acacia-item-key="$key" data-bind-class="$item.class" focusable="false" style="height: 20px">
     <div class="row-icon"></div>
     <label class="log-summary" data-bind-text="$item.summary"></label>
     <label class="log-source" data-bind-text="$item.source"></label>
@@ -66,7 +66,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </template>
 <template name="task-row">
-  <div class="task-row" data-item-key="$key" data-bind-class="$item.class">
+  <div class="task-row" acacia-item-key="$key" data-bind-class="$item.class" style="height: 20px">
     <div class="task-dot"></div>
     <label class="task-label" data-bind-text="$item.label"></label>
     <div id="task-track" class="task-track"><div id="task-fill" class="task-fill"></div></div>
@@ -75,7 +75,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </template>
 <template name="debugger-row">
-  <div class="debugger-row" data-item-key="$key" data-bind-class="$item.class">
+  <div class="debugger-row" acacia-item-key="$key" data-bind-class="$item.class" style="height: 20px">
     <div class="row-icon"></div>
     <label class="debugger-scope" data-bind-text="$item.scope"></label>
     <label class="debugger-signal" data-bind-text="$item.label"></label>
@@ -97,7 +97,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
       <div class="mono-check-wrap"><input id="log-collapse" type="checkbox" class="mono-check" data-bind-checked="log-collapse" focusable="false"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><editor-tooltip anchor="log-collapse" text="Collapse duplicate entries" align="start"></editor-tooltip></div>
       <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
     </div>
-    <acacia-list-view id="logs" data-items="logs" data-item-template="log-row" aria-multiselectable="false" item-height="20" overscan="3"></acacia-list-view>
+    <acacia-list-view id="logs" acacia-items="logs" acacia-item-template="log-row" aria-multiselectable="false" acacia-overscan="3"></acacia-list-view>
     <div class="log-detail">
       <div class="log-detail-heading" data-bind-class="log-selected-class">
         <label class="log-level" data-bind-text="log-selected-level"></label>
@@ -112,7 +112,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   <div id="tasks-panel" class="panel" focusable="true" tabindex="-1">
     <div class="panel-scope preview-scope"><label>Tasks</label><label>Imports, builds, and saves</label></div>
     <label class="empty-state activity-empty" data-bind-visible="no-tasks">No queued tasks</label>
-    <acacia-list-view id="tasks" data-items="tasks" data-item-template="task-row" item-height="20" overscan="3" data-bind-visible="has-tasks"></acacia-list-view>
+    <acacia-list-view id="tasks" acacia-items="tasks" acacia-item-template="task-row" acacia-overscan="3" data-bind-visible="has-tasks"></acacia-list-view>
     <div class="tasks-footer" data-bind-visible="has-tasks">
       <button id="tasks-clear" class="flat-button" data-action="tasks-clear" focusable="false" aria-label="Clear finished tasks"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Remove completed, failed, and cancelled tasks"></editor-tooltip></button>
     </div>
@@ -123,16 +123,16 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
     <div class="panel-scope preview-scope"><label>Debugger</label><label data-bind-text="debugger-session"></label></div>
     <label class="empty-state activity-empty" data-bind-visible="no-debugger">No runtime diagnostics</label>
     <div class="debugger-columns" data-bind-visible="has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
-    <acacia-list-view id="debugger" data-items="debugger" data-item-template="debugger-row" item-height="20" overscan="3" data-bind-visible="has-debugger"></acacia-list-view>
+    <acacia-list-view id="debugger" acacia-items="debugger" acacia-item-template="debugger-row" acacia-overscan="3" data-bind-visible="has-debugger"></acacia-list-view>
   </div>
 </acacia-component>
 <acacia-component name="editor-input-debugger-panel">
   <div id="input-debugger-panel" class="panel" focusable="true" tabindex="-1">
     <div class="panel-scope preview-scope"><label>Input Debugger</label><label data-bind-text="input-debugger-status"></label></div>
     <div class="debugger-columns"><div class="debugger-icon"></div><label class="debugger-scope">User / Kind</label><label class="debugger-signal">Name</label><label class="debugger-state">State</label><label class="debugger-detail">Details</label></div>
-    <acacia-list-view id="input-debugger" data-items="input-debugger" data-item-template="debugger-row" item-height="20" overscan="3"></acacia-list-view>
+    <acacia-list-view id="input-debugger" acacia-items="input-debugger" acacia-item-template="debugger-row" acacia-overscan="3"></acacia-list-view>
     <div class="log-toolbar"><label>Event trace</label><button id="input-trace-pause" class="flat-button" data-action="input-trace-pause" focusable="false"><label data-bind-text="input-trace-pause-label">Pause trace</label></button></div>
-    <acacia-list-view id="input-trace" data-items="input-trace" data-item-template="debugger-row" item-height="20" overscan="3"></acacia-list-view>
+    <acacia-list-view id="input-trace" acacia-items="input-trace" acacia-item-template="debugger-row" acacia-overscan="3"></acacia-list-view>
   </div>
 </acacia-component>
 </body></html>

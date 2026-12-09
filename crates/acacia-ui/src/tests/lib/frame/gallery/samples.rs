@@ -169,6 +169,7 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("fill", "#00ff00"),
     ("fill-rule", "evenodd"),
     ("stroke", "#ff0000"),
+    ("contain-intrinsic-block-size", "auto 24px"),
     ("filter", "blur(4px) saturate(150%) drop-shadow(2px 2px 4px red)"),
     ("mix-blend-mode", "multiply"),
     ("material", r#"url("fx.mat")"#),

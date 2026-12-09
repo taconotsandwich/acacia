@@ -8,7 +8,7 @@ use std::sync::Arc;
 pub fn prepare(state: &mut MountedUiInstance) {
     super::tables::prepare(state);
     for (index, view) in state.collection_views.iter().enumerate() {
-        let Some(layout) = view.layout else {
+        let Some(layout) = state.virtual_list_layout(index, view.element) else {
             continue;
         };
         let Some(parent) = state.nodes[view.element as usize].taffy_node else {
@@ -87,7 +87,7 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
     let templates = Arc::clone(&state.item_templates);
     let mut changed = super::tables::settle(state);
     for (index, view) in views.iter().enumerate() {
-        let Some(layout) = view.layout else {
+        let Some(layout) = state.virtual_list_layout(index, view.element) else {
             continue;
         };
         if matches!(layout, CompiledListLayout::Variable { .. }) {

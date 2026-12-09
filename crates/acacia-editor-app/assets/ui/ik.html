@@ -9,7 +9,7 @@
 .ik-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: 11px; }
 </style></head><body>
 <template name="ik-row">
-  <div class="ik-row" data-item-key="$key" data-bind-class="$item.class">
+  <div class="ik-row" acacia-item-key="$key" data-bind-class="$item.class">
     <label data-bind-text="$item.label"></label>
     <input id="ik-text" data-bind-visible="$item.is-text" data-bind-value="$item.value">
     <button id="ik-pick" class="flat-button ik-value" data-action="ik-pick" data-bind-visible="$item.is-pick" data-bind-text="$item.value" focusable="false"></button>
@@ -20,7 +20,7 @@
   </div>
 </template>
 <template name="ik-issue">
-  <label id="ik-issue" class="ik-status" data-item-key="$key" data-bind-text="$item.message"></label>
+  <label id="ik-issue" class="ik-status" acacia-item-key="$key" data-bind-text="$item.message"></label>
 </template>
 <acacia-component name="editor-ik-offer">
   <div class="ik-row" data-bind-visible="ik-can-open"><button id="ik-edit" class="flat-button" data-action="ik-edit" focusable="false">Edit Inverse Kinematics</button></div>
@@ -34,8 +34,8 @@
       <button id="ik-close" class="flat-button" data-action="ik-close" focusable="false">Close</button>
     </div>
     <label id="ik-limit" class="ik-status" data-bind-visible="ik-limited" data-bind-text="ik-limit"></label>
-    <div id="ik-issues" data-items="ik-issues" data-item-template="ik-issue"></div>
-    <div id="ik-rows" data-items="ik-rows" data-item-template="ik-row"></div>
+    <div id="ik-issues" acacia-items="ik-issues" acacia-item-template="ik-issue"></div>
+    <div id="ik-rows" acacia-items="ik-rows" acacia-item-template="ik-row"></div>
   </div>
 </acacia-component>
 </body></html>
