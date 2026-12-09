@@ -169,9 +169,9 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
     let markup = COLLECTION_MARKUP
         .replace(
             "<div id=\"list\"",
-            "<list-view selection-mode=\"single\" id=\"list\"",
+            "<acacia-list-view selection-mode=\"single\" id=\"list\"",
         )
-        .replace("</div></body>", "</list-view></body>");
+        .replace("</div></body>", "</acacia-list-view></body>");
     let (mut world, canvas) = world(&markup);
     let instance = collection_instance(&world, canvas);
     let collection = UiCollectionId::from_name("rows");

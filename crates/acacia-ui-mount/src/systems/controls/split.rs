@@ -12,7 +12,7 @@ use acacia_ui_style::{
 pub const THICKNESS: f32 = 6.0;
 
 pub fn is_split(view: MountedDom<'_>, node: u32) -> bool {
-    view.node(node).tag == "split-view"
+    view.node(node).tag == "acacia-split-view"
 }
 pub fn axis(view: MountedDom<'_>, node: u32) -> usize {
     usize::from(view.value(node, "orientation") == Some("vertical"))

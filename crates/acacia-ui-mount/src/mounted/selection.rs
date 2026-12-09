@@ -61,14 +61,14 @@ impl MountedUiInstance {
         if crate::systems::controls::select::is_select(self.view(), owner) {
             return;
         }
-        let is_tabs = self.dom.nodes[owner as usize].tag == "tabs";
+        let is_tabs = self.dom.nodes[owner as usize].tag == "acacia-tabs";
         let is_keyed_view = self.keyed_view(owner).is_some();
         let owner_tag = self.dom.nodes[owner as usize].tag.as_str();
         let is_table = owner_tag == "table";
         let children: Vec<u32> = self.dom.element_children(owner).collect();
         for child in children {
             let participates = if is_tabs {
-                self.dom.nodes[child as usize].tag == "tab"
+                self.dom.nodes[child as usize].tag == "acacia-tab"
             } else if is_keyed_view {
                 self.nodes[child as usize].item_key.is_some()
             } else {

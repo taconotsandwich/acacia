@@ -143,7 +143,7 @@ impl MountedUiInstance {
         {
             projection.selection_anchor = None;
         }
-        let tree = self.view().node(element).tag == "tree-view";
+        let tree = self.view().node(element).tag == "acacia-tree-view";
         let branches: Vec<_> = records.iter().filter_map(|record| record.parent.clone()).collect();
         projection
             .expanded

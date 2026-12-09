@@ -267,7 +267,7 @@ impl DocumentBuilder<'_> {
     ) -> Option<acacia_ui_core::compiled::collection::CompiledListLayout> {
         use acacia_ui_core::compiled::collection::CompiledListLayout;
         let attributes = ["item-height", "estimated-item-height", "overscan"];
-        if !matches!(element.tag.as_str(), "list-view" | "tree-view" | "table") {
+        if !matches!(element.tag.as_str(), "acacia-list-view" | "acacia-tree-view" | "table") {
             if attributes.iter().any(|name| element.attribute(name).is_some()) {
                 self.error(range, UiCompileErrorKind::InvalidListLayout);
             }

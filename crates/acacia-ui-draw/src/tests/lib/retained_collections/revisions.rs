@@ -147,9 +147,11 @@ fn structural_selection_readers_follow_the_selected_tabs_key() {
         .replace(
             "</body>",
             r#"
-        <tabs id="tabs" value="one"><tab id="selected-tab" value="one">One</tab><tab value="two">Two</tab>
-        <div id="panel" value="one"></div>
-        <div id="selection-reader" value="two">Reader</div></tabs></body>
+        <acacia-tabs id="tabs" value="one">
+            <acacia-tab id="selected-tab" value="one">One</acacia-tab>
+            <acacia-tab value="two">Two</acacia-tab>
+        <acacia-tab-panel id="panel" value="one"></acacia-tab-panel>
+        <acacia-tab-panel id="selection-reader" value="two">Reader</acacia-tab-panel></acacia-tabs></body>
     "#,
         );
     let (mut world, entity) = fixture_with(&markup, 0);
@@ -168,7 +170,8 @@ fn structural_selection_readers_follow_the_selected_tabs_key() {
 fn chart_update_leaves_unrelated_virtual_placements_idle() {
     let markup = MARKUP.replace(
         "<div id=\"hierarchy\"><span>Hierarchy</span></div>",
-        "<list-view id=\"hierarchy\" data-items=\"rows\" data-item-template=\"bar\" item-height=\"20\" overscan=\"1\"></list-view>",
+        "<acacia-list-view id=\"hierarchy\" data-items=\"rows\" data-item-template=\"bar\" \
+         item-height=\"20\" overscan=\"1\"></acacia-list-view>",
     );
     let (mut world, entity) = fixture_with(&markup, 600);
     acacia_ui_mount::replace_presentation_collection(

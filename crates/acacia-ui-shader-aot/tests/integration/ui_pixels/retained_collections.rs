@@ -36,7 +36,7 @@ struct Case {
 impl Case {
     fn markup(&self) -> String {
         let view = if self.virtual_list {
-            "<list-view id=\"list\" data-items=\"rows\" data-item-template=\"row\" item-height=\"12\" overscan=\"1\"></list-view>"
+            "<acacia-list-view id=\"list\" data-items=\"rows\" data-item-template=\"row\" item-height=\"12\" overscan=\"1\"></acacia-list-view>"
         } else {
             "<div id=\"list\" data-items=\"rows\" data-item-template=\"row\"></div>"
         };

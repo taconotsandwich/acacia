@@ -6,10 +6,10 @@ pub fn markup(mode: &str) -> String {
     format!(
         r#"<html><head><style>
 html, body {{ margin: 0; padding: 0; }}
-list-view, tree-view {{ width: 200px; height: 100px; }}
+acacia-list-view, acacia-tree-view {{ width: 200px; height: 100px; }}
 button {{ width: 40px; height: 20px; }}
 </style><template name="row"><div id="row" data-item-key="$key"><button id="button">Edit</button></div></template></head><body>
-<list-view id="list" selection-mode="{mode}" data-items="rows" data-item-template="row" item-height="20" overscan="1"></list-view>
+<acacia-list-view id="list" selection-mode="{mode}" data-items="rows" data-item-template="row" item-height="20" overscan="1"></acacia-list-view>
 <button id="outside">Outside</button></body></html>"#
     )
 }

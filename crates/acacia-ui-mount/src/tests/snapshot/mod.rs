@@ -174,7 +174,8 @@ fn malformed_snapshot_leaves_the_receiving_asset_and_state_unchanged() {
 fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     let markup = r#"<html><head><template name="row"><div id="row" data-item-key="$key">
         <label id="label" data-bind-text="$item.label"></label></div></template></head><body>
-        <tree-view id="list" data-items="rows" data-item-template="row" item-height="20" overscan="2"></tree-view>
+        <acacia-tree-view id="list" data-items="rows" data-item-template="row"
+            item-height="20" overscan="2"></acacia-tree-view>
         </body></html>"#;
     let mut source = mount(markup);
     crate::replace_presentation_collection(

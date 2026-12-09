@@ -22,7 +22,9 @@ fn virtual_list_configuration_is_typed_and_rejects_invalid_extents() {
     let markup = |attributes: &str| {
         document(
             ROW,
-            &format!("<list-view data-items=\"rows\" data-item-template=\"row\" {attributes}></list-view>"),
+            &format!(
+                "<acacia-list-view data-items=\"rows\" data-item-template=\"row\" {attributes}></acacia-list-view>"
+            ),
         )
     };
     let compiled = compile(&markup("item-height=\"32\" overscan=\"3\"")).unwrap();

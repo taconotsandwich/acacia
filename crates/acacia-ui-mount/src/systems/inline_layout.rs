@@ -630,7 +630,7 @@ fn child_has_significant_inline(view: MountedDom<'_>, child: u32) -> bool {
 }
 
 fn is_virtual_collection_container(view: MountedDom<'_>, node: u32) -> bool {
-    matches!(view.node(node).tag.as_str(), "list-view" | "tree-view")
+    matches!(view.node(node).tag.as_str(), "acacia-list-view" | "acacia-tree-view")
         || (view.node(node).tag == "table" && view.value(node, "data-items").is_some())
 }
 

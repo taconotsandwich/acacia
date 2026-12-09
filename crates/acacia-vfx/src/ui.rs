@@ -1,6 +1,6 @@
 //! Mounted UI presentation of a VFX camera's render texture target.
 //!
-//! `<vfx-view camera="...">` binds a mounted UI element to the
+//! `<acacia-vfx camera="...">` binds a mounted UI element to the
 //! [`RenderTexture`](acacia_gpu::RenderTexture) target of the named camera via
 //! UI's [`UiDynamicImageSources`](acacia_ui_paint::UiDynamicImageSources) and
 //! [`UiElementImages`](acacia_ui_mount::UiElementImages) pipeline. CSS
@@ -28,7 +28,7 @@ struct VfxUiScratch {
 
 impl Resource for VfxUiScratch {}
 
-/// Mounted UI extension driving `<vfx-view>` elements.
+/// Mounted UI extension driving `<acacia-vfx>` elements.
 pub struct VfxUiExtension;
 
 impl UiMountedExtension for VfxUiExtension {
@@ -37,7 +37,7 @@ impl UiMountedExtension for VfxUiExtension {
     }
 
     fn elements(&self) -> &'static [&'static str] {
-        &["vfx-view"]
+        &["acacia-vfx"]
     }
 
     fn values(&self) -> &'static [&'static str] {

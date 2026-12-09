@@ -74,7 +74,7 @@ the target, bakes it with `bake_atex_texture` and writes the primary
 - `acacia-rendering2d`: sprite import, through
   `acacia-import-support/sprite`; `acacia-import`'s `acacia-rendering2d`
   feature turns it on.
-- `ui`: `register_ui_authoring`, which adds the `<vfx-view>` fragment
+- `ui`: `register_ui_authoring`, which adds the `<acacia-vfx>` fragment
   of `acacia-vfx` to `acacia-ui-authoring`; `acacia-import`'s
   `acacia-ui` turns it on.
 - `model-textures`: forwards `acacia-import-core/model-textures`; here

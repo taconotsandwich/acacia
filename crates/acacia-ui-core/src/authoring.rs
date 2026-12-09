@@ -109,11 +109,12 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "select",
     "optgroup",
     "option",
-    "tabs",
-    "tab",
+    "acacia-tabs",
+    "acacia-tab",
+    "acacia-tab-panel",
     "details",
     "summary",
-    "split-view",
+    "acacia-split-view",
 ];
 
 /// Elements that mount as popups: a subgraph shown somewhere other than where
@@ -366,8 +367,8 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (TEMPLATE_ELEMENTS, COLLECTION_SCENARIO),
         (
             &[
-                "list-view",
-                "tree-view",
+                "acacia-list-view",
+                "acacia-tree-view",
                 "table",
                 "thead",
                 "tbody",

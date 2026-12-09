@@ -8,8 +8,8 @@ impl DocumentBuilder<'_> {
         };
         let tag = self.strings.get(element.tag).unwrap_or_default();
         let reason = match tag {
-            "tabs" => self.validate_tabs(element),
-            "split-view" => {
+            "acacia-tabs" => self.validate_tabs(element),
+            "acacia-split-view" => {
                 let mut panes = 0;
                 let mut stray_text = false;
                 for child in &element.children {
@@ -65,11 +65,11 @@ impl DocumentBuilder<'_> {
         };
         let mut keys = Vec::new();
         for child in &children {
-            if self.strings.get(child.tag) != Some("tab") {
+            if self.strings.get(child.tag) != Some("acacia-tab") {
                 continue;
             }
             let Some(key) = value(child).filter(|value| !value.is_empty()) else {
-                return Some("each <tab> needs a nonempty value".into());
+                return Some("each <acacia-tab> needs a nonempty value".into());
             };
             if keys.contains(&key) {
                 return Some(format!("tab value '{key}' is declared twice"));
@@ -77,12 +77,16 @@ impl DocumentBuilder<'_> {
             keys.push(key);
         }
         if keys.is_empty() {
-            return Some("write at least one direct <tab>".into());
+            return Some("write at least one direct <acacia-tab>".into());
         }
         let mut panels = Vec::new();
         for child in &children {
-            if self.strings.get(child.tag) == Some("tab") {
-                continue;
+            match self.strings.get(child.tag) {
+                Some("acacia-tab") => continue,
+                Some("acacia-tab-panel") => {}
+                _ => {
+                    return Some("tabs may only contain <acacia-tab> and <acacia-tab-panel> children".into());
+                }
             }
             let Some(key) = value(child).filter(|key| keys.contains(key)) else {
                 return Some("each content pane needs the value of its tab".into());

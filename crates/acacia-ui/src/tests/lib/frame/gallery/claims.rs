@@ -14,11 +14,12 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::widgets,
         entries: &[
-            (Element, "tabs"),
-            (Element, "tab"),
+            (Element, "acacia-tabs"),
+            (Element, "acacia-tab"),
+            (Element, "acacia-tab-panel"),
             (Element, "details"),
             (Element, "summary"),
-            (Element, "split-view"),
+            (Element, "acacia-split-view"),
             (Attribute, "orientation"),
             (Attribute, "data-bind-expanded"),
         ],
@@ -77,7 +78,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "sortable"),
             (Element, "col"),
             (Element, "colgroup"),
-            (Element, "list-view"),
+            (Element, "acacia-list-view"),
             (Element, "table"),
             (Element, "tbody"),
             (Element, "td"),
@@ -86,7 +87,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Element, "th"),
             (Element, "thead"),
             (Element, "tr"),
-            (Element, "tree-view"),
+            (Element, "acacia-tree-view"),
         ],
     },
     Scenario {

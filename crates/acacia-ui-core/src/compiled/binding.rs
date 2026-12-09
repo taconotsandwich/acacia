@@ -121,7 +121,7 @@ impl CompiledBindingSurface<'_> {
                     None
                 }
                 "input" | "textarea" => Some(Kind::Text),
-                "progress" | "split-view" => Some(Kind::Number),
+                "progress" | "acacia-split-view" => Some(Kind::Number),
                 _ => None,
             },
             UiPropertyId::CHECKED => (tag == "input"
@@ -130,7 +130,7 @@ impl CompiledBindingSurface<'_> {
                     Some("checkbox" | "radio")
                 ))
             .then_some(Kind::Boolean),
-            UiPropertyId::EXPANDED => matches!(tag, "details" | "split-view").then_some(Kind::Boolean),
+            UiPropertyId::EXPANDED => matches!(tag, "details" | "acacia-split-view").then_some(Kind::Boolean),
             UiPropertyId::IMAGE => (tag == "img").then_some(Kind::Asset),
             UiPropertyId::SELECTED_INDEX => Some(Kind::Integer),
             UiPropertyId::SELECTED_KEY => Some(Kind::CollectionKey),

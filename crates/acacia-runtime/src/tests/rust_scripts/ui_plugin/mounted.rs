@@ -20,7 +20,7 @@ html, body { margin: 0; padding: 0; }
 data-item-key="$key" data-bind-text="$item.label"></label></template></head>
 <body><label id="title" data-bind-text="caption">authored</label>
 <input id="input" type="text" value="initial" />
-<list-view id="view" data-items="rows" data-item-template="row"></list-view>
+<acacia-list-view id="view" data-items="rows" data-item-template="row"></acacia-list-view>
 </body></html>"#;
 
 fn canvas(app: &mut App, target_window: WindowId) -> Entity {

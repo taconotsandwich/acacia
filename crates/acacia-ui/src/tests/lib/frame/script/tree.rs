@@ -4,9 +4,9 @@ fn script_tree_parent_records_and_expansion_use_the_canonical_command_arena() {
     let markup = COLLECTION_MARKUP
         .replace(
             "<div id=\"list\"",
-            "<tree-view item-height=\"20\" id=\"list\"",
+            "<acacia-tree-view item-height=\"20\" id=\"list\"",
         )
-        .replace("</div></body>", "</tree-view></body>");
+        .replace("</div></body>", "</acacia-tree-view></body>");
     let (mut world, canvas) = world(&markup);
     let instance = collection_instance(&world, canvas);
     let list = element(&world, canvas, "list");

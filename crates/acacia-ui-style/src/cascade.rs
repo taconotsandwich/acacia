@@ -34,8 +34,8 @@ const UA_CSS: &str = r#"
 html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
-optgroup, tabs, split-view, dialog,
-tab, option, tooltip, context-menu { display: block; }
+optgroup, acacia-tabs, acacia-split-view, dialog,
+acacia-tab, acacia-tab-panel, option, tooltip, context-menu { display: block; }
 li { display: list-item; }
 img, video, vector-path, canvas, input-prompt,
 progress, button, input, select, textarea { display: inline-block; }
@@ -82,7 +82,7 @@ th, td { display: table-cell; vertical-align: middle; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }
-list-view, tree-view, table[data-items] { position: relative; display: block; overflow-y: auto; }
+acacia-list-view, acacia-tree-view, table[data-items] { position: relative; display: block; overflow-y: auto; }
 table[data-items] > thead { display: block; }
 table[data-items] tr { display: flex; flex-direction: row; }
 table[data-items] > thead > tr { min-height: 24px; flex-shrink: 0; }

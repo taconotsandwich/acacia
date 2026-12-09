@@ -399,7 +399,7 @@ pub mod unstable {
     #[cfg(feature = "shader-authoring")]
     pub use crate::shader_registry::*;
 
-    /// Authoring metadata and mounted UI extension for `<vfx-view>`.
+    /// Authoring metadata and mounted UI extension for `<acacia-vfx>`.
     #[cfg(any(feature = "ui-authoring", feature = "ui"))]
     pub mod ui {
         pub use crate::authoring::{

@@ -92,7 +92,7 @@ pub struct TextInputPaintState<'a> {
 
 /// The interactive control kinds recognised by the native input path, mapping
 /// HTML `<input type="checkbox|radio|range">` variants, text inputs,
-/// `<button>`, `<select>`, `<option>`, `<tab>`, and `<details>` disclosures.
+/// `<button>`, `<select>`, `<option>`, `<acacia-tab>`, and `<details>` disclosures.
 ///
 /// `<progress>` only reports without taking input, which is what this
 /// classification decides.
@@ -131,14 +131,14 @@ fn input_control_kind(input_type: Option<&str>) -> ControlKind {
 /// element.
 pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
     match view.node(idx).tag.as_str() {
-        "tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
+        "acacia-tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
         "summary" if panels::details_owner(view, idx).is_some() => Some(ControlKind::Disclosure),
         "button" => Some(ControlKind::Button),
         "input" => Some(input_control_kind(view.value(idx, "type"))),
         "textarea" => Some(ControlKind::TextInput),
         "select" => Some(ControlKind::Select),
         "option" => Some(ControlKind::Option),
-        "split-view" => Some(ControlKind::SplitView),
+        "acacia-split-view" => Some(ControlKind::SplitView),
         _ => None,
     }
 }
@@ -199,7 +199,8 @@ pub fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u
 pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if (control_kind(view, idx).is_some() || matches!(view.node(idx).tag.as_str(), "fieldset" | "tabs" | "details"))
+        if (control_kind(view, idx).is_some()
+            || matches!(view.node(idx).tag.as_str(), "fieldset" | "acacia-tabs" | "details"))
             && view.is_disabled(idx)
         {
             return true;

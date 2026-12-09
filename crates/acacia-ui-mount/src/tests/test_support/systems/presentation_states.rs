@@ -116,12 +116,14 @@ pub fn selection_reflects_onto_option_checked_and_aria_selected_items() {
         r#"<html><head><style>
 option { color: #ff0000; }
 option:checked { color: #00ff00; }
-tab { color: #ff0000; }
-tab[aria-selected="true"] { color: #00ff00; }
+acacia-tab { color: #ff0000; }
+acacia-tab[aria-selected="true"] { color: #00ff00; }
 </style></head><body>
 <select id="pick"><option id="opt-a" value="a" selected>A</option><option id="opt-b" value="b">B</option></select>
-<tabs id="tabs" value="one"><tab id="tab-1" value="one">One</tab><tab id="tab-2" value="two">Two</tab>
-<div id="panel-1" value="one">P1</div><div id="panel-2" value="two">P2</div></tabs>
+<acacia-tabs id="tabs" value="one">
+<acacia-tab id="tab-1" value="one">One</acacia-tab><acacia-tab id="tab-2" value="two">Two</acacia-tab>
+<acacia-tab-panel id="panel-1" value="one">P1</acacia-tab-panel>
+<acacia-tab-panel id="panel-2" value="two">P2</acacia-tab-panel></acacia-tabs>
 </body></html>"#,
     );
     let pick = state.dom().query_selector("#pick").unwrap();
@@ -153,7 +155,7 @@ tab[aria-selected="true"] { color: #00ff00; }
     assert_eq!(state.view().value(tab2, "aria-selected"), Some("true"));
     assert!(is_red(state.style(tab1)) && is_green(state.style(tab2)));
 
-    // Keyed collection views (list-view, tree-view, table) also reflect aria-selected.
+    // Keyed collection views (acacia-list-view, acacia-tree-view, table) also reflect aria-selected.
     let col_doc = r#"<html><head><style>
 .item { color: #ff0000; }
 .item[aria-selected="true"] { color: #00ff00; }

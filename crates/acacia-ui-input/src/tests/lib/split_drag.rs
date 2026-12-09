@@ -7,11 +7,11 @@ use super::*;
 const PAGE: &str = concat!(
     r#"<html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
-split-view { width: 200px; height: 80px; }
+acacia-split-view { width: 200px; height: 80px; }
 #first { min-width: 60px; max-width: 120px; }
 #second { min-width: 80px; }
-</style></head><body><split-view id="split" value="0.5">"#,
-    r#"<div id="first"></div><div id="second"></div></split-view></body></html>"#,
+</style></head><body><acacia-split-view id="split" value="0.5">"#,
+    r#"<div id="first"></div><div id="second"></div></acacia-split-view></body></html>"#,
 );
 
 fn first_width(world: &World, entity: acacia_core::Entity) -> f32 {
