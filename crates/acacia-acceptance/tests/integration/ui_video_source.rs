@@ -38,9 +38,9 @@ fn inserts_video_template_with_tag_class_and_css() {
     </style>
   </head>
   <body>
-    <div data-acacia-id="panel" id="panel" class="root">
-      <label data-acacia-id="title">Title</label>
-      <button data-acacia-id="start" class="primary">Start</button>
+    <div acacia-id="panel" id="panel" class="root">
+      <label acacia-id="title">Title</label>
+      <button acacia-id="start" class="primary">Start</button>
     </div>
   </body>
 </html>
@@ -49,7 +49,7 @@ fn inserts_video_template_with_tag_class_and_css() {
 
     assert_eq!(inserted_id, "video");
     // The runtime `<video>` element tag and its authoring class/CSS.
-    assert!(edited.contains("data-acacia-id=\"video\""));
+    assert!(edited.contains("acacia-id=\"video\""));
     assert!(edited.contains("<video"));
     assert!(edited.contains("class=\"acacia-ui-video\""));
     assert!(edited.contains(".acacia-ui-video"));
@@ -80,21 +80,21 @@ const DOCUMENT: &str = r#"<!doctype html>
   <body>
     <acacia-component name="x-meter">
       <acacia-param name="caption" default="idle"></acacia-param>
-      <div data-acacia-id="frame" class="meter">
-        <label data-acacia-id="reading" acacia-bind-text="status">$caption</label>
+      <div acacia-id="frame" class="meter">
+        <label acacia-id="reading" acacia-bind-text="status">$caption</label>
         <slot name="readout"></slot>
         <slot></slot>
       </div>
     </acacia-component>
-    <div data-acacia-id="hud" id="hud">
+    <div acacia-id="hud" id="hud">
       <x-meter caption="ready">
         
-          <input slot="readout" type="range" data-acacia-id="level" acacia-bind-value="volume">
+          <input slot="readout" type="range" acacia-id="level" acacia-bind-value="volume">
         
-        <video data-acacia-id="clip" playback-speed="1.5"></video>
+        <video acacia-id="clip" playback-speed="1.5"></video>
       </x-meter>
       <x-meter>
-        <label data-acacia-id="footer">plain</label>
+        <label acacia-id="footer">plain</label>
       </x-meter>
     </div>
   </body>
@@ -103,7 +103,7 @@ const DOCUMENT: &str = r#"<!doctype html>
 
 /// A line an author adds to the component's body. What the editor inserts is
 /// markup, so the fixture states it the way the author would have typed it.
-const NOTE: &str = r#"<label data-acacia-id="note">note</label>"#;
+const NOTE: &str = r#"<label acacia-id="note">note</label>"#;
 
 /// The bytes an import would ship for `markup`.
 ///

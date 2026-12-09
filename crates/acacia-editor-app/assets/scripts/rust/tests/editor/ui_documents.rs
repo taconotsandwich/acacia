@@ -97,7 +97,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     click_at(&mut app, point);
     let prepared = std::fs::read_to_string(&source).unwrap();
     assert_eq!(
-        prepared.matches("data-acacia-id=").count(),
+        prepared.matches("acacia-id=").count(),
         3,
         "{:?}; button point={point:?}",
         thread

@@ -95,7 +95,7 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
     let loader = acacia_ui_core::CompiledUiDocumentLoader;
     let mut context = LoadContext::new(acacia_core::AssetId::new());
     let bytes = compiled_document(
-        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+        r#"<html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
     );
     let document = loader.load(&bytes, &mut context).unwrap();
     let state =

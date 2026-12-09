@@ -206,7 +206,7 @@ fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
     submit_field(&mut app, entity, input);
     let after = std::fs::read_to_string(&source_file).unwrap();
     assert!(after.contains("id=\"hero\""));
-    assert!(after.contains(&format!("data-acacia-id=\"{target}\"")));
+    assert!(after.contains(&format!("acacia-id=\"{target}\"")));
     context(&mut app, entity, &target);
     command(&mut app, entity, "structure-rename");
     let input = row_source(&app, entity, &target, "structure-rename-input");

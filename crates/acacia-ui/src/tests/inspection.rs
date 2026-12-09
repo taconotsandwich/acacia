@@ -131,10 +131,10 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
             #hidden-lbl { display: none; }
             #off-btn { width: 80px; height: 24px; }
         </style></head><body>
-            <div id="hud" data-acacia-id="hud-root" class="panel primary">
-                <button id="play-btn" data-acacia-id="play-action" data-action="start-game">Play</button>
-                <label id="hidden-lbl" data-acacia-id="secret-label">Secret</label>
-                <button id="off-btn" data-acacia-id="off-button" disabled>Disabled</button>
+            <div id="hud" acacia-id="hud-root" class="panel primary">
+                <button id="play-btn" acacia-id="play-action" data-action="start-game">Play</button>
+                <label id="hidden-lbl" acacia-id="secret-label">Secret</label>
+                <button id="off-btn" acacia-id="off-button" disabled>Disabled</button>
             </div>
         </body></html>"#;
     let (_, canvas1_uuid) = spawn_canvas_with_id(&mut app, main_markup, 1, PRIMARY_WINDOW_ID, "assets/ui/hud.html");

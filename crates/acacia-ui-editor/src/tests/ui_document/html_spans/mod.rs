@@ -63,10 +63,10 @@ const SMALL: &str = r##"<!doctype html>
     </style>
   </head>
   <body>
-    <div data-acacia-id="panel" id="panel" class="root">
-      <label data-acacia-id="title" class="primary">Title</label>
-      <button data-acacia-id="start" class="primary">Start</button>
-      <button data-acacia-id="quit">Quit</button>
+    <div acacia-id="panel" id="panel" class="root">
+      <label acacia-id="title" class="primary">Title</label>
+      <button acacia-id="start" class="primary">Start</button>
+      <button acacia-id="quit">Quit</button>
     </div>
   </body>
 </html>
@@ -132,88 +132,88 @@ const HUD: &str = r##"<!doctype html>
     </style>
   </head>
   <body>
-    <div data-acacia-id="hud-root" id="hud-root" class="panel root">
+    <div acacia-id="hud-root" id="hud-root" class="panel root">
       <!-- top status bar -->
-      <div data-acacia-id="top-bar" class="panel row">
-        <label data-acacia-id="health-label" class="label">Health</label>
-        <div data-acacia-id="health-bar" class="bar health"></div>
-        <label data-acacia-id="mana-label" class="label">Mana</label>
-        <div data-acacia-id="mana-bar" class="bar mana"></div>
-        <span data-acacia-id="level" class="label">Level 1</span>
+      <div acacia-id="top-bar" class="panel row">
+        <label acacia-id="health-label" class="label">Health</label>
+        <div acacia-id="health-bar" class="bar health"></div>
+        <label acacia-id="mana-label" class="label">Mana</label>
+        <div acacia-id="mana-bar" class="bar mana"></div>
+        <span acacia-id="level" class="label">Level 1</span>
       </div>
       <!-- minimap -->
-      <div data-acacia-id="minimap-panel" class="panel">
-        <div data-acacia-id="minimap" class="minimap"></div>
-        <img data-acacia-id="minimap-frame" class="frame" src="ui/minimap.png" />
+      <div acacia-id="minimap-panel" class="panel">
+        <div acacia-id="minimap" class="minimap"></div>
+        <img acacia-id="minimap-frame" class="frame" src="ui/minimap.png" />
       </div>
       <!-- inventory grid -->
-      <div data-acacia-id="inventory" class="panel">
-        <label data-acacia-id="inventory-title" class="label">Inventory</label>
-        <div data-acacia-id="inventory-grid" class="row">
-          <div data-acacia-id="slot-1" class="slot">
-            <img data-acacia-id="slot-icon-1" class="icon" src="ui/items/sword.png" />
-            <span data-acacia-id="slot-count-1" class="label">1</span>
+      <div acacia-id="inventory" class="panel">
+        <label acacia-id="inventory-title" class="label">Inventory</label>
+        <div acacia-id="inventory-grid" class="row">
+          <div acacia-id="slot-1" class="slot">
+            <img acacia-id="slot-icon-1" class="icon" src="ui/items/sword.png" />
+            <span acacia-id="slot-count-1" class="label">1</span>
           </div>
-          <div data-acacia-id="slot-2" class="slot">
-            <img data-acacia-id="slot-icon-2" class="icon" src="ui/items/shield.png" />
-            <span data-acacia-id="slot-count-2" class="label">1</span>
+          <div acacia-id="slot-2" class="slot">
+            <img acacia-id="slot-icon-2" class="icon" src="ui/items/shield.png" />
+            <span acacia-id="slot-count-2" class="label">1</span>
           </div>
-          <div data-acacia-id="slot-3" class="slot">
-            <img data-acacia-id="slot-icon-3" class="icon" src="ui/items/potion.png" />
-            <span data-acacia-id="slot-count-3" class="label">4</span>
+          <div acacia-id="slot-3" class="slot">
+            <img acacia-id="slot-icon-3" class="icon" src="ui/items/potion.png" />
+            <span acacia-id="slot-count-3" class="label">4</span>
           </div>
-          <div data-acacia-id="slot-4" class="slot">
-            <img data-acacia-id="slot-icon-4" class="icon" src="ui/items/bow.png" />
-            <span data-acacia-id="slot-count-4" class="label">1</span>
+          <div acacia-id="slot-4" class="slot">
+            <img acacia-id="slot-icon-4" class="icon" src="ui/items/bow.png" />
+            <span acacia-id="slot-count-4" class="label">1</span>
           </div>
-          <div data-acacia-id="slot-5" class="slot">
-            <img data-acacia-id="slot-icon-5" class="icon" src="ui/items/gem.png" />
-            <span data-acacia-id="slot-count-5" class="label">9</span>
+          <div acacia-id="slot-5" class="slot">
+            <img acacia-id="slot-icon-5" class="icon" src="ui/items/gem.png" />
+            <span acacia-id="slot-count-5" class="label">9</span>
           </div>
-          <div data-acacia-id="slot-6" class="slot">
-            <img data-acacia-id="slot-icon-6" class="icon" src="ui/items/key.png" />
-            <span data-acacia-id="slot-count-6" class="label">2</span>
+          <div acacia-id="slot-6" class="slot">
+            <img acacia-id="slot-icon-6" class="icon" src="ui/items/key.png" />
+            <span acacia-id="slot-count-6" class="label">2</span>
           </div>
         </div>
       </div>
       <!-- achievements list -->
-      <div data-acacia-id="achievements" class="panel">
-        <label data-acacia-id="achievements-title" class="label">Achievements</label>
-        <div data-acacia-id="ach-1" class="row">
-          <label data-acacia-id="ach-name-1" class="label">Explorer</label>
-          <label data-acacia-id="ach-desc-1" class="label">Visit 10 zones</label>
+      <div acacia-id="achievements" class="panel">
+        <label acacia-id="achievements-title" class="label">Achievements</label>
+        <div acacia-id="ach-1" class="row">
+          <label acacia-id="ach-name-1" class="label">Explorer</label>
+          <label acacia-id="ach-desc-1" class="label">Visit 10 zones</label>
         </div>
-        <div data-acacia-id="ach-2" class="row">
-          <label data-acacia-id="ach-name-2" class="label">Collector</label>
-          <label data-acacia-id="ach-desc-2" class="label">Find 20 items</label>
+        <div acacia-id="ach-2" class="row">
+          <label acacia-id="ach-name-2" class="label">Collector</label>
+          <label acacia-id="ach-desc-2" class="label">Find 20 items</label>
         </div>
-        <div data-acacia-id="ach-3" class="row">
-          <label data-acacia-id="ach-name-3" class="label">Slayer</label>
-          <label data-acacia-id="ach-desc-3" class="label">Defeat the boss</label>
+        <div acacia-id="ach-3" class="row">
+          <label acacia-id="ach-name-3" class="label">Slayer</label>
+          <label acacia-id="ach-desc-3" class="label">Defeat the boss</label>
         </div>
-        <div data-acacia-id="ach-4" class="row">
-          <label data-acacia-id="ach-name-4" class="label">Survivor</label>
-          <label data-acacia-id="ach-desc-4" class="label">Reach level 20</label>
+        <div acacia-id="ach-4" class="row">
+          <label acacia-id="ach-name-4" class="label">Survivor</label>
+          <label acacia-id="ach-desc-4" class="label">Reach level 20</label>
         </div>
-        <div data-acacia-id="ach-5" class="row">
-          <label data-acacia-id="ach-name-5" class="label">Merchant</label>
-          <label data-acacia-id="ach-desc-5" class="label">Sell 50 items</label>
+        <div acacia-id="ach-5" class="row">
+          <label acacia-id="ach-name-5" class="label">Merchant</label>
+          <label acacia-id="ach-desc-5" class="label">Sell 50 items</label>
         </div>
       </div>
       <!-- chat dock -->
-      <div data-acacia-id="chat" class="panel">
-        <div data-acacia-id="chat-log" class="log"></div>
-        <input data-acacia-id="chat-input" class="input" type="text" placeholder="Say something..." />
-        <button data-acacia-id="chat-send" class="button primary">Send</button>
+      <div acacia-id="chat" class="panel">
+        <div acacia-id="chat-log" class="log"></div>
+        <input acacia-id="chat-input" class="input" type="text" placeholder="Say something..." />
+        <button acacia-id="chat-send" class="button primary">Send</button>
       </div>
       <!-- action bar buttons -->
-      <div data-acacia-id="action-bar" class="panel row">
-        <button data-acacia-id="btn-1" class="button">Attack</button>
-        <button data-acacia-id="btn-2" class="button">Defend</button>
-        <button data-acacia-id="btn-3" class="button">Cast</button>
-        <button data-acacia-id="btn-4" class="button">Item</button>
-        <button data-acacia-id="btn-5" class="button">Flee</button>
-        <button data-acacia-id="btn-6" class='button'>Rest</button>
+      <div acacia-id="action-bar" class="panel row">
+        <button acacia-id="btn-1" class="button">Attack</button>
+        <button acacia-id="btn-2" class="button">Defend</button>
+        <button acacia-id="btn-3" class="button">Cast</button>
+        <button acacia-id="btn-4" class="button">Item</button>
+        <button acacia-id="btn-5" class="button">Flee</button>
+        <button acacia-id="btn-6" class='button'>Rest</button>
       </div>
     </div>
   </body>

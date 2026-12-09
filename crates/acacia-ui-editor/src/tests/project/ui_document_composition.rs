@@ -12,7 +12,7 @@ fn ui_document_imported_parameters_edit_reimport_and_undo() {
     let before = concat!(
         "<!doctype html>\n<!-- keep this comment -->\n",
         "<html><head><link rel='acacia-component' href='card.html'></head><body>\n",
-        "<x-card data-acacia-id='instance' count='3'></x-card>\n",
+        "<x-card acacia-id='instance' count='3'></x-card>\n",
         "</body></html>\n"
     );
     std::fs::write(&file, before).unwrap();

@@ -12,7 +12,7 @@ mod ui {
         std::fs::create_dir_all(temp.path().join("assets")).unwrap();
         std::fs::write(
             temp.path().join("assets/ui.html"),
-            "<div data-acacia-id=\"root\"><button data-acacia-id=\"button\" id=\"submit\">Go</button></div>",
+            "<div acacia-id=\"root\"><button acacia-id=\"button\" id=\"submit\">Go</button></div>",
         )
         .unwrap();
         let mut state = EditorState::default();
@@ -71,11 +71,7 @@ mod ui {
     #[test]
     fn removing_a_selected_element_clears_structure_and_inspector_focus() {
         let (temp, session) = fixture();
-        std::fs::write(
-            temp.path().join("assets/ui.html"),
-            "<div data-acacia-id=\"root\"></div>",
-        )
-        .unwrap();
+        std::fs::write(temp.path().join("assets/ui.html"), "<div acacia-id=\"root\"></div>").unwrap();
         let snapshot = session.snapshot();
         let structure = AssetStructurePanel::from_snapshot(&snapshot);
         assert!(structure.selected_id.is_empty());

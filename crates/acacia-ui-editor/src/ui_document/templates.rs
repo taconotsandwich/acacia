@@ -13,7 +13,7 @@ use super::{
 ///
 /// A descriptor adds convenience styling and text, never a new DOM type. If a
 /// valid tag has no descriptor, the authoring API still inserts it with stable
-/// `id` and `data-acacia-id` attributes so every HTML/custom element remains
+/// `id` and `acacia-id` attributes so every HTML/custom element remains
 /// editable through the generic inspector.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UiElementTemplateDescriptor {

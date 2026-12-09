@@ -32,7 +32,7 @@ pub(super) fn document_structure() {
         "figcaption",
     ] {
         let markup = format!(
-            r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" data-acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
+            r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
         );
         let (world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#box");

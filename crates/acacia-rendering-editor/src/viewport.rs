@@ -297,7 +297,7 @@ pub struct ViewportRenderer {
     exported_slots: frame_slots::ExportedSlots,
     scale_factor: f64,
     current_surface: RenderSurface,
-    /// The `data-acacia-id` of the element highlighted in the UI-document Asset
+    /// The `acacia-id` of the element highlighted in the UI-document Asset
     /// Preview, mirrored from the Asset Structure selection. `None` clears the
     /// highlight. Only ever set on the asset-preview renderer; the world
     /// viewport leaves it `None`, so its worlds are never touched.

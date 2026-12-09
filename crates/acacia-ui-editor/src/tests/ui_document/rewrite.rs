@@ -24,11 +24,11 @@ const COMPONENT: &str = r#"<html>
       </div>
     </acacia-component>
     <x-row>
-      <div slot="footer" data-acacia-id="fill">
-        <label data-acacia-id="foot">Foot</label>
+      <div slot="footer" acacia-id="fill">
+        <label acacia-id="foot">Foot</label>
       </div>
     </x-row>
-    <div data-acacia-id="outside"></div>
+    <div acacia-id="outside"></div>
   </body>
 </html>
 "#;
@@ -36,9 +36,9 @@ const COMPONENT: &str = r#"<html>
 /// An image written the way HTML writes one: opened, never closed.
 const VOID: &str = r#"<html>
   <body>
-    <div data-acacia-id="panel">
-      <img data-acacia-id="avatar" src="project://assets/ui/avatar.png">
-      <label data-acacia-id="title">Title</label>
+    <div acacia-id="panel">
+      <img acacia-id="avatar" src="project://assets/ui/avatar.png">
+      <label acacia-id="title">Title</label>
     </div>
   </body>
 </html>
@@ -140,7 +140,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
 
 #[test]
 fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
-    let unclosed = r#"<html><body><div data-acacia-id="p"></body></html>"#;
+    let unclosed = r#"<html><body><div acacia-id="p"></body></html>"#;
     let err = html_spans::set_attribute(None, unclosed, "p", "class", "root")
         .expect_err("a panel that never closes has no span to splice");
     assert!(matches!(err, HtmlSpanError::Scan(_)), "{err}");
@@ -154,7 +154,7 @@ fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
 #[test]
 fn the_tags_a_rewrite_closes_at_their_own_tag_are_the_ones_the_engine_names() {
     for tag in ["img", "input", "br", "link"] {
-        let markup = format!(r#"<html><body><{tag}><label data-acacia-id="after">After</label></body></html>"#);
+        let markup = format!(r#"<html><body><{tag}><label acacia-id="after">After</label></body></html>"#);
         let tree = SourceTree::scan(&markup, authored_element_is_void)
             .unwrap_or_else(|err| panic!("<{tag}> closes at its own tag: {err}"));
         assert!(
@@ -178,7 +178,7 @@ fn an_element_written_without_a_closing_tag_is_edited_where_it_stands() {
 
     let edited = html_spans::set_attribute(None, VOID, "title", "class", "primary")
         .expect("the label after the image is still an element to edit");
-    assert!(edited.contains(r#"<label data-acacia-id="title" class="primary">Title</label>"#));
+    assert!(edited.contains(r#"<label acacia-id="title" class="primary">Title</label>"#));
     assert_eq!(
         edited.replace(r#" class="primary""#, ""),
         VOID,
@@ -187,5 +187,5 @@ fn an_element_written_without_a_closing_tag_is_edited_where_it_stands() {
 
     let edited =
         html_spans::set_attribute(None, VOID, "avatar", "alt", "You").expect("an image is an element like any other");
-    assert!(edited.contains(r#"<img data-acacia-id="avatar" src="project://assets/ui/avatar.png" alt="You">"#));
+    assert!(edited.contains(r#"<img acacia-id="avatar" src="project://assets/ui/avatar.png" alt="You">"#));
 }

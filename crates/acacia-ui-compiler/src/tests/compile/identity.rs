@@ -8,7 +8,7 @@ use crate::diagnostic::UiCompileErrorKind;
 /// A component whose body names one element and reads one parameter.
 const ROW: &str = "<acacia-component name=\"x-row\">\
      <acacia-param name=\"text\" default=\"zero\"></acacia-param>\
-     <label data-acacia-id=\"caption\">$text</label>\
+     <label acacia-id=\"caption\">$text</label>\
      </acacia-component>";
 
 /// A component whose text a binding writes and a use site fills.
@@ -73,7 +73,7 @@ fn each_expansion_scopes_the_identities_of_the_component_body() {
 
 #[test]
 fn one_authored_element_owns_an_identity_across_the_whole_source() {
-    let errors = compile(&document(ROW, "<div data-acacia-id=\"caption\"></div><x-row></x-row>"))
+    let errors = compile(&document(ROW, "<div acacia-id=\"caption\"></div><x-row></x-row>"))
         .expect_err("the document and the row body cannot both name caption");
 
     assert_eq!(
@@ -88,7 +88,7 @@ fn one_authored_element_owns_an_identity_across_the_whole_source() {
 #[test]
 fn an_identity_a_body_declares_twice_is_reported_once() {
     let definition = "<acacia-component name=\"x-card\">\
-         <div data-acacia-id=\"tag\"></div><span data-acacia-id=\"tag\"></span>\
+         <div acacia-id=\"tag\"></div><span acacia-id=\"tag\"></span>\
          </acacia-component>";
     let errors = compile(&document(definition, "<x-card></x-card><x-card></x-card>"))
         .expect_err("one expansion cannot hold the name twice");
@@ -105,11 +105,11 @@ fn an_identity_a_body_declares_twice_is_reported_once() {
 #[test]
 fn projected_content_cannot_reclaim_an_identity_the_component_declared() {
     let definition = "<acacia-component name=\"x-card\">\
-         <div data-acacia-id=\"tag\"><slot></slot></div>\
+         <div acacia-id=\"tag\"><slot></slot></div>\
          </acacia-component>";
     let errors = compile(&document(
         definition,
-        "<x-card><span data-acacia-id=\"tag\"></span></x-card>",
+        "<x-card><span acacia-id=\"tag\"></span></x-card>",
     ))
     .expect_err("the projected span lands in the scope the div already named");
 
@@ -182,7 +182,7 @@ fn identities_survive_reimport_and_an_edit_that_leaves_them_alone() {
         "<html>\n<body>\n",
         "<acacia-component name=\"x-row\">\n",
         "<acacia-param name=\"text\" default=\"zero\"></acacia-param>\n",
-        "<label data-acacia-id=\"caption\">$text</label>\n",
+        "<label acacia-id=\"caption\">$text</label>\n",
         "</acacia-component>\n",
         "<x-row text=\"one\"></x-row>\n",
         "<x-row text=\"two\"></x-row>\n",

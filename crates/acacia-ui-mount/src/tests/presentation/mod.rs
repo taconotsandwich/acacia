@@ -35,7 +35,7 @@ fn mounted(html: &str) -> MountedUiInstance {
 
 fn state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+        r#"<html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
     )
 }
 

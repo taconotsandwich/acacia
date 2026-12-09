@@ -25,7 +25,7 @@ fn ui_canvas_node_appends_ui_document_rows() {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
             &document_path,
-            "<html>\n  <head><style>#panel-root { width: 320px; }</style></head>\n  <body>\n    <div data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label data-acacia-id=\"title\">Title</label>\n      <button data-acacia-id=\"button\" class=\"primary\">Click</button>\n    </div>\n  </body>\n</html>\n",
+            "<html>\n  <head><style>#panel-root { width: 320px; }</style></head>\n  <body>\n    <div acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label acacia-id=\"title\">Title</label>\n      <button acacia-id=\"button\" class=\"primary\">Click</button>\n    </div>\n  </body>\n</html>\n",
         )
         .unwrap();
 
@@ -113,7 +113,7 @@ fn ui_document_inspector_appends_linked_stylesheet_rows() {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
             &document_path,
-            "<html>\n  <head><link rel=\"stylesheet\" href=\"theme.css\" /></head>\n  <body>\n    <div data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\"></div>\n  </body>\n</html>\n",
+            "<html>\n  <head><link rel=\"stylesheet\" href=\"theme.css\" /></head>\n  <body>\n    <div acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\"></div>\n  </body>\n</html>\n",
         )
         .unwrap();
     std::fs::write(&css_path, ".root {\n  color: white;\n  width: 320px;\n}\n").unwrap();
@@ -262,11 +262,11 @@ fn css_asset_structure_and_inspector_rows_edit_stylesheet_fields() {
 
 #[test]
 fn ui_document_missing_authoring_ids_is_explicit_prepare_guidance() {
-    let row = ui_document_error_row("UI element <div> is missing required data-acacia-id");
+    let row = ui_document_error_row("UI element <div> is missing required acacia-id");
 
     assert_eq!(row.editor_kind.as_str(), "none");
     assert_eq!(row.name.as_str(), "Authoring IDs required");
-    assert!(row.value.as_str().contains("data-acacia-id"));
+    assert!(row.value.as_str().contains("acacia-id"));
 
     let asset = AssetEntry::new(
         "ui-asset",
@@ -312,7 +312,7 @@ fn ui_document_asset_without_authoring_ids_shows_guidance_rows() {
         .find(|row| row.name.as_str() == "Authoring IDs required")
         .expect("runtime-only HTML should show authoring guidance");
     assert_eq!(guidance.editor_kind.as_str(), "none");
-    assert!(guidance.value.as_str().contains("data-acacia-id"));
+    assert!(guidance.value.as_str().contains("acacia-id"));
     let prepare = rows
         .rows
         .iter()
@@ -329,7 +329,7 @@ fn asset_structure_uses_selected_html_asset_without_inspector_target() {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
         &document_path,
-        "<html><body><div data-acacia-id=\"menu\"><button data-acacia-id=\"play\">Play</button></div></body></html>\n",
+        "<html><body><div acacia-id=\"menu\"><button acacia-id=\"play\">Play</button></div></body></html>\n",
     )
     .unwrap();
 
@@ -513,7 +513,7 @@ Power = 9
 #[test]
 fn asset_structure_collapses_and_filters_html_elements() {
     let source = crate::ui_document::ui_source(
-        "<html><body><div data-acacia-id=\"panel\"><label data-acacia-id=\"title\">Title</label><button data-acacia-id=\"button\">Play</button></div></body></html>",
+        "<html><body><div acacia-id=\"panel\"><label acacia-id=\"title\">Title</label><button acacia-id=\"button\">Play</button></div></body></html>",
     );
     let outline = crate::ui_document::outline_rows(&source);
     let collapsed = HashSet::from(["panel".to_string()]);

@@ -415,7 +415,7 @@ fn an_expanded_node_keeps_the_line_its_body_was_authored_on() {
 fn a_use_site_carries_the_authoring_identity_every_element_carries() {
     let document = compile(&document(
         BADGE,
-        "<x-badge data-acacia-id=\"badge-use\" label=\"ready\"></x-badge>",
+        "<x-badge acacia-id=\"badge-use\" label=\"ready\"></x-badge>",
     ))
     .expect("a use site may name itself the way every other authored element does");
 

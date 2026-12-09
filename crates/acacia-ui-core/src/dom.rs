@@ -35,7 +35,7 @@ pub struct DomNode {
     pub tag: String,
     pub id: Option<String>,
     pub classes: Vec<String>,
-    /// The authored `data-acacia-id`, the name a consumer addresses this
+    /// The authored `acacia-id`, the name a consumer addresses this
     /// element by inside its document.
     pub local_id: Option<String>,
     pub attributes: Vec<(String, String)>,

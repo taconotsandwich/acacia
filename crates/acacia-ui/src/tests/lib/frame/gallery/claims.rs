@@ -91,7 +91,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         assert: core::document_structure,
         entries: &[
             (Attribute, "class"),
-            (Attribute, "data-acacia-id"),
+            (Attribute, "acacia-id"),
             (Attribute, "hidden"),
             (Attribute, "href"),
             (Attribute, "id"),
@@ -187,8 +187,8 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         assert: core::actions,
         entries: &[
             (Attribute, "data-action"),
-            (Attribute, "data-drag"),
-            (Attribute, "data-drop"),
+            (Attribute, "acacia-drag"),
+            (Attribute, "acacia-drop"),
             (Attribute, "data-on"),
             (Attribute, "data-on-stop"),
             (Attribute, "data-shortcut"),

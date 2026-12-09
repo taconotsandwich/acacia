@@ -55,8 +55,8 @@ fn virtual_list_configuration_is_typed_and_rejects_invalid_overscan() {
 #[test]
 fn template_local_ids_are_scoped_to_their_definition() {
     let compiled = compile(&document(
-        "<template name=\"a\"><div acacia-item-key=\"$key\" data-acacia-id=\"row\"></div></template><template name=\"b\"><div acacia-item-key=\"$key\" data-acacia-id=\"row\"></div></template>",
-        "<div data-acacia-id=\"row\"></div>",
+        "<template name=\"a\"><div acacia-item-key=\"$key\" acacia-id=\"row\"></div></template><template name=\"b\"><div acacia-item-key=\"$key\" acacia-id=\"row\"></div></template>",
+        "<div acacia-id=\"row\"></div>",
     )).expect("each template and the document have their own identity scope");
     assert!(CompiledUiDocument::from_bytes(&compiled.to_bytes()).is_ok());
 }

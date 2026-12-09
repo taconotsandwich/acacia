@@ -14,8 +14,8 @@ fn create_ui_document_writes_stable_element_ids() {
     assert_eq!(path, "assets/ui/hud.html");
     assert!(markup.contains("<html>"));
     assert!(markup.contains("<body>"));
-    assert!(markup.contains("data-acacia-id=\"panel-root\""));
-    assert!(markup.contains("data-acacia-id=\"button\""));
+    assert!(markup.contains("acacia-id=\"panel-root\""));
+    assert!(markup.contains("acacia-id=\"button\""));
     let asset = state
         .snapshot()
         .assets
@@ -240,7 +240,7 @@ fn set_ui_document_style_properties_journaled_batches_embedded_and_inline_with_u
     let file = temp.path().join(&path);
     let initial_markup = std::fs::read_to_string(&file)
         .unwrap()
-        .replace("</div>", "  <label data-acacia-id=\"hint\">Hint</label>\n    </div>");
+        .replace("</div>", "  <label acacia-id=\"hint\">Hint</label>\n    </div>");
     std::fs::write(&file, &initial_markup).unwrap();
     refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
@@ -287,7 +287,7 @@ fn set_ui_document_style_properties_journaled_batches_embedded_and_inline_with_u
     .unwrap();
     assert!(op_hint.has_effect());
     let after_hint = std::fs::read_to_string(&file).unwrap();
-    assert!(after_hint.contains("data-acacia-id=\"hint\""));
+    assert!(after_hint.contains("acacia-id=\"hint\""));
     assert!(after_hint.contains("width: 180px"));
     assert!(after_hint.contains("height: 48px"));
 

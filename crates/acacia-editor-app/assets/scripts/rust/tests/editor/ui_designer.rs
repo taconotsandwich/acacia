@@ -198,8 +198,8 @@ fn dragging_move_and_resize_rewrites_html_remounts_and_supports_undo_redo() {
     </style>
   </head>
   <body>
-    <div data-acacia-id="panel-root" id="panel-root" class="root">
-      <button data-acacia-id="button" id="button">Click</button>
+    <div acacia-id="panel-root" id="panel-root" class="root">
+      <button acacia-id="button" id="button">Click</button>
     </div>
   </body>
 </html>
@@ -325,8 +325,8 @@ fn dragging_flow_sibling_reorders_html_and_preview_with_undo() {
     drag_window_points(&mut app, from, to);
 
     let reordered = std::fs::read_to_string(&doc_file).unwrap();
-    let btn_pos = reordered.find("data-acacia-id=\"button\"").unwrap();
-    let title_pos = reordered.find("data-acacia-id=\"title\"").unwrap();
+    let btn_pos = reordered.find("acacia-id=\"button\"").unwrap();
+    let title_pos = reordered.find("acacia-id=\"title\"").unwrap();
     assert!(btn_pos < title_pos, "{reordered}");
 
     let structure = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);

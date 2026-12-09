@@ -27,9 +27,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #muted { display: none; }
 </style></head>
 <body>
-  <div id="hud" data-acacia-id="hud-root" class="hud">
-    <button id="badge" data-acacia-id="badge-btn" data-action="ping">Ready</button>
-    <span id="muted" data-acacia-id="muted-lbl">Off</span>
+  <div id="hud" acacia-id="hud-root" class="hud">
+    <button id="badge" acacia-id="badge-btn" data-action="ping">Ready</button>
+    <span id="muted" acacia-id="muted-lbl">Off</span>
   </div>
 </body>
 </html>"#;

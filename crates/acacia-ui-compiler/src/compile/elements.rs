@@ -298,7 +298,7 @@ impl DocumentBuilder<'_> {
         events
     }
 
-    /// Check and record one authored `data-acacia-id`.
+    /// Check and record one authored `acacia-id`.
     ///
     /// An identity is recorded once per expansion, so the element it names is
     /// addressed inside the instance it stands in. The same authored element
@@ -435,7 +435,7 @@ fn text_slot(children: &[CompiledNodeId], nodes: &[CompiledNode]) -> Option<Opti
 
 /// Whether `value` is an authoring identity.
 ///
-/// One statement of the `data-acacia-id` grammar: a letter, then letters,
+/// One statement of the `acacia-id` grammar: a letter, then letters,
 /// digits, `-` or `_`. The editor stamps ids against this rather than keeping
 /// a second idea of what an identity is.
 pub fn is_authoring_identity(value: &str) -> bool {

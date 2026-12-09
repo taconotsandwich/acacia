@@ -24,8 +24,8 @@ const COMPONENTS: &str = r#"<html>
       </div>
     </acacia-component>
     <x-row count="3">
-      <label data-acacia-id="body">body</label>
-      <label slot="footer" data-acacia-id="foot">foot</label>
+      <label acacia-id="body">body</label>
+      <label slot="footer" acacia-id="foot">foot</label>
     </x-row>
     <x-row count="1"></x-row>
   </body>
@@ -35,10 +35,10 @@ const COMPONENTS: &str = r#"<html>
 /// One element of each surface a binding can drive.
 const SURFACES: &str = r#"<html>
   <body>
-    <input type="range" data-acacia-id="volume">
-    <input type="checkbox" data-acacia-id="mute">
-    <img data-acacia-id="avatar" src="project://assets/ui/avatar.png" />
-    <label data-acacia-id="title" acacia-bind-text="score">Title</label>
+    <input type="range" acacia-id="volume">
+    <input type="checkbox" acacia-id="mute">
+    <img acacia-id="avatar" src="project://assets/ui/avatar.png" />
+    <label acacia-id="title" acacia-bind-text="score">Title</label>
   </body>
 </html>
 "#;
@@ -134,9 +134,9 @@ fn an_element_offers_exactly_the_bindings_the_engine_lets_it_carry() {
 fn a_selection_offers_the_keyed_bindings_the_authored_mode_declares() {
     let description = described(
         r#"<html><body>
-        <acacia-list-view data-acacia-id="one" aria-multiselectable="false"></acacia-list-view>
-        <acacia-list-view data-acacia-id="many" aria-multiselectable="true"></acacia-list-view>
-        <div data-acacia-id="plain"></div>
+        <acacia-list-view acacia-id="one" aria-multiselectable="false"></acacia-list-view>
+        <acacia-list-view acacia-id="many" aria-multiselectable="true"></acacia-list-view>
+        <div acacia-id="plain"></div>
         </body></html>"#,
     );
     let one = element(&description, "one");

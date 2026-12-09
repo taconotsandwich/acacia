@@ -53,7 +53,7 @@ fn digest() -> UiAuthoringDigest {
         .digest()
 }
 
-/// `<body><div id="panel" class="a b" data-acacia-id="panel" data-action="play"
+/// `<body><div id="panel" class="a b" acacia-id="panel" data-action="play"
 /// style="color: red">hi</div></body>`, with one `<style>` rule and one
 /// `<link>`, compiled by hand.
 fn parts() -> CompiledUiDocumentParts {

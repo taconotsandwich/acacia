@@ -155,7 +155,7 @@ const VOID_ELEMENTS: &[&str] = &[
 ];
 
 /// Attributes every element accepts.
-const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "data-acacia-id"];
+const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "acacia-id"];
 
 /// Attributes the document elements read.
 const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
@@ -172,7 +172,7 @@ const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["acacia-input-action", "acacia-input-
 /// Attributes the semantic action surface reads: the command a press stands
 /// for, the keys that stand for it as well, the kind a drag source carries,
 /// and the kinds a drop target accepts.
-const ACTION_ATTRIBUTES: &[&str] = &["data-action", "data-shortcut", "data-drag", "data-drop"];
+const ACTION_ATTRIBUTES: &[&str] = &["data-action", "data-shortcut", "acacia-drag", "acacia-drop"];
 
 /// The attribute naming the events an element hears from the elements below
 /// it, as a space-separated list of event names.
@@ -192,7 +192,7 @@ const EVENT_ATTRIBUTES: &[&str] = &[EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE
 /// and a stylesheet selects on it or shows it through `attr()`. A name inside
 /// one of these families that no fragment declares is a misspelling of an
 /// engine attribute, not author data.
-const ENGINE_DATA_FAMILIES: &[&str] = &["data-acacia-", "data-on-"];
+const ENGINE_DATA_FAMILIES: &[&str] = &["data-on-"];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[

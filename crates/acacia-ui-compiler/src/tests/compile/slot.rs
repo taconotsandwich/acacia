@@ -100,7 +100,7 @@ fn each_use_site_projects_its_own_content() {
 
 #[test]
 fn projected_content_keeps_its_identity_and_provenance() {
-    let markup = "<html>\n<body>\n<acacia-component name=\"x-card\">\n<div class=\"card\"><slot></slot></div>\n</acacia-component>\n<x-card>\n<span data-acacia-id=\"tag\">hi</span>\n</x-card>\n</body>\n</html>\n";
+    let markup = "<html>\n<body>\n<acacia-component name=\"x-card\">\n<div class=\"card\"><slot></slot></div>\n</acacia-component>\n<x-card>\n<span acacia-id=\"tag\">hi</span>\n</x-card>\n</body>\n</html>\n";
     let compiled = compile(markup).expect("the document compiles");
 
     let div = body_children(&compiled)[0];

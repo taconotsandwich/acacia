@@ -38,15 +38,15 @@ const DOCUMENT: &str = r#"<html>
   <body>
     <acacia-component name="x-row">
       <acacia-param name="label" default="idle"></acacia-param>
-      <div data-acacia-id="row">
-        <label data-acacia-id="caption" acacia-bind-text="status">$label</label>
+      <div acacia-id="row">
+        <label acacia-id="caption" acacia-bind-text="status">$label</label>
         <slot name="trailing"></slot>
         <slot></slot>
       </div>
     </acacia-component>
     <x-row label="ready">
       <input name="hp" acacia-bind-value="health">
-      <gizmo slot="trailing" data-acacia-id="widget"></gizmo>
+      <gizmo slot="trailing" acacia-id="widget"></gizmo>
     </x-row>
   </body>
 </html>

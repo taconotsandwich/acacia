@@ -25,7 +25,7 @@ fn preview_click_selects_authored_element_in_overlay_mode() {
         renderer.ui_document_element_at_normalized(beta).as_deref(),
         Some("beta")
     );
-    // A click on the synthetic root wrapper (no data-acacia-id) selects nothing,
+    // A click on the synthetic root wrapper (no acacia-id) selects nothing,
     // matching the outline's empty-space left-click.
     assert_eq!(renderer.ui_document_element_at_normalized([0.98, 0.98]), None);
 }

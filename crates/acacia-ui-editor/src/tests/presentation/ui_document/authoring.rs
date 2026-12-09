@@ -15,8 +15,8 @@ const COMPONENT_DOCUMENT: &str = concat!(
     "<div><label>$caption</label><slot></slot>",
     "<slot name=\"footer\"></slot></div>",
     "</acacia-component>",
-    "<x-row data-acacia-id=\"row-use\" count=\"3\">",
-    "<label slot=\"footer\" data-acacia-id=\"foot\">foot</label>",
+    "<x-row acacia-id=\"row-use\" count=\"3\">",
+    "<label slot=\"footer\" acacia-id=\"foot\">foot</label>",
     "</x-row>",
     "</body></html>"
 );
@@ -188,8 +188,8 @@ fn an_element_that_uses_no_component_offers_no_parameters() {
 /// what makes the multiple-keyed selection binding available on it.
 const SELECTION_DOCUMENT: &str = concat!(
     "<html><body>",
-    "<acacia-list-view data-acacia-id=\"records\" aria-multiselectable=\"true\">",
-    "<label data-acacia-id=\"row\">row</label>",
+    "<acacia-list-view acacia-id=\"records\" aria-multiselectable=\"true\">",
+    "<label acacia-id=\"row\">row</label>",
     "</acacia-list-view>",
     "</body></html>"
 );

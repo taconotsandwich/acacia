@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-acceptance/tests/integration/ui_ux_snapshots.rs
-assertion_line: 17
 expression: value
 ---
 {
@@ -9,7 +8,7 @@ expression: value
     "button2Lines": [
       "#button-2 {",
       "width: 144px;",
-      "<button data-acacia-id=\"button-2\" id=\"button-2\" class=\"acacia-ui-button\">Open Inventory</button>"
+      "<button acacia-id=\"button-2\" id=\"button-2\" class=\"acacia-ui-button\">Open Inventory</button>"
     ],
     "hasAuthoredClass": true,
     "hasCssWidth": true,

@@ -163,7 +163,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
 fn an_attribute_is_described_as_identity_binding_or_authored() {
     let description = describe(
         "<html><body>\
-         <label data-acacia-id=\"score\" class=\"tally\" acacia-bind-text=\"points\"></label>\
+         <label acacia-id=\"score\" class=\"tally\" acacia-bind-text=\"points\"></label>\
          </body></html>",
     );
 
@@ -177,7 +177,7 @@ fn an_attribute_is_described_as_identity_binding_or_authored() {
             .map(|attribute| (attribute.name.as_str(), attribute.role))
             .collect::<Vec<_>>(),
         [
-            ("data-acacia-id", UiAttributeRole::Identity),
+            ("acacia-id", UiAttributeRole::Identity),
             ("class", UiAttributeRole::Authored),
             ("acacia-bind-text", UiAttributeRole::Binding(UiPropertyId::TEXT)),
         ]
@@ -381,18 +381,18 @@ fn a_rejected_value_and_what_was_expected_are_answered_without_the_message() {
 
 #[test]
 fn a_diagnostic_names_the_attribute_it_is_about() {
-    let description = describe("<html><body><div data-acacia-id=\"9lives\"></div></body></html>");
+    let description = describe("<html><body><div acacia-id=\"9lives\"></div></body></html>");
 
     let [error] = description.diagnostics() else {
         panic!("the identity is no identity");
     };
-    assert_eq!(error.kind.attribute(), Some("data-acacia-id"));
+    assert_eq!(error.kind.attribute(), Some("acacia-id"));
     assert_eq!(error.kind.rejected_value(), Some("9lives"));
 }
 
 #[test]
 fn a_document_that_does_not_compile_is_described_all_the_same() {
-    let description = describe("<html><body><div data-acacia-id=\"card\"><gizmo></gizmo></div></body></html>");
+    let description = describe("<html><body><div acacia-id=\"card\"><gizmo></gizmo></div></body></html>");
 
     assert!(!description.compiles());
     assert!(

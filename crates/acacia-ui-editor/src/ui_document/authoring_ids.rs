@@ -1,7 +1,7 @@
 //! Stamping the authoring identity every editable element needs.
 //!
 //! Identity is added by insertion, never by rewriting the document: the
-//! scanner locates each open tag's end and a `data-acacia-id` is spliced in
+//! scanner locates each open tag's end and a `acacia-id` is spliced in
 //! just before it, so everything the author wrote survives byte-for-byte. The
 //! result is accepted only if it still compiles.
 

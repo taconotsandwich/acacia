@@ -80,7 +80,7 @@ pub(super) fn body_children(document: &CompiledUiDocument) -> Vec<CompiledNodeId
 #[test]
 fn compiles_the_html_root_and_body_subtree_with_provenance() {
     let markup = concat!(
-        "<html id=\"doc-root\" class=\"doc-root\" data-acacia-id=\"root-id\" style=\"width: 640px\">\n",
+        "<html id=\"doc-root\" class=\"doc-root\" acacia-id=\"root-id\" style=\"width: 640px\">\n",
         "<head><title>Ignored</title></head>\n",
         "<body>\n<div id=\"main\" class=\"panel wide\">\n<label>Score</label>\n</div>\n</body>\n</html>\n",
     );
@@ -163,7 +163,7 @@ fn a_selected_package_declares_its_element_and_its_runtime_extension() {
 #[test]
 fn records_authoring_identities_and_rejects_bad_ones() {
     let document =
-        compile(r#"<html><body><div data-acacia-id="root"></div></body></html>"#).expect("a valid identity compiles");
+        compile(r#"<html><body><div acacia-id="root"></div></body></html>"#).expect("a valid identity compiles");
     let root = document
         .element_by_local_id("root")
         .expect("the identity resolves to its element");
@@ -174,10 +174,10 @@ fn records_authoring_identities_and_rejects_bad_ones() {
 
     let errors = compile(concat!(
         "<html><body>",
-        "<div data-acacia-id=\"\"></div>",
-        "<div data-acacia-id=\"9lives\"></div>",
-        "<div data-acacia-id=\"twice\"></div>",
-        "<div data-acacia-id=\"twice\"></div>",
+        "<div acacia-id=\"\"></div>",
+        "<div acacia-id=\"9lives\"></div>",
+        "<div acacia-id=\"twice\"></div>",
+        "<div acacia-id=\"twice\"></div>",
         "</body></html>"
     ))
     .expect_err("three identities are wrong");
@@ -337,7 +337,7 @@ fn dropped_css_is_reported_on_the_authored_line() {
 fn a_compiled_document_survives_a_byte_round_trip() {
     let markup = concat!(
         "<html><head><style>#hud { width: 10px; }</style></head>",
-        "<body><div data-acacia-id=\"hud\" id=\"hud\"><label acacia-bind-text=\"score\">0</label></div></body></html>"
+        "<body><div acacia-id=\"hud\" id=\"hud\"><label acacia-bind-text=\"score\">0</label></div></body></html>"
     );
     let document = compile(markup).expect("the document compiles");
     let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");

@@ -73,7 +73,7 @@ fn extracts_embedded_style_blocks_with_source_ranges() {
 
 #[test]
 fn adds_a_style_block_to_a_document_without_one() {
-    let markup = "<html>\n<body>\n<div data-acacia-id=\"hud\"></div>\n</body>\n</html>\n";
+    let markup = "<html>\n<body>\n<div acacia-id=\"hud\"></div>\n</body>\n</html>\n";
 
     let edited = insert_embedded_style_block(markup, "#hud { width: 8px; }\n").unwrap();
 
@@ -85,8 +85,8 @@ fn adds_a_style_block_to_a_document_without_one() {
 fn resolves_selected_element_style_properties_by_specificity_and_order() {
     let source = ui_source(
         r#"<html><body>
-              <div id="hud" class="panel" data-acacia-id="hud">
-                <button id="start" class="button primary" data-acacia-id="start">Play</button>
+              <div id="hud" class="panel" acacia-id="hud">
+                <button id="start" class="button primary" acacia-id="start">Play</button>
               </div>
             </body></html>"#,
     );
@@ -123,8 +123,8 @@ fn resolves_selected_element_style_properties_by_specificity_and_order() {
 fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
     let source = ui_source(
         r#"<html><body>
-              <div id="lead" data-acacia-id="lead"></div>
-              <button id="target" data-acacia-id="target" data-role="primary-action" disabled="true">Play</button>
+              <div id="lead" acacia-id="lead"></div>
+              <button id="target" acacia-id="target" data-role="primary-action" disabled="true">Play</button>
             </body></html>"#,
     );
     let css = r#"
@@ -167,7 +167,7 @@ fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
 /// and setting a property rewrites that attribute in place.
 #[test]
 fn sets_an_inline_style_property_in_place() {
-    let markup = r#"<html><body><div data-acacia-id="hud" style="color: white;">x</div></body></html>"#;
+    let markup = r#"<html><body><div acacia-id="hud" style="color: white;">x</div></body></html>"#;
 
     let edited = set_inline_style_property(None, markup, "hud", "width", "12px").unwrap();
 

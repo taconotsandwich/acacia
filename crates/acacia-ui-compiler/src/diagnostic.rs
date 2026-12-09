@@ -80,14 +80,14 @@ pub enum UiCompileErrorKind {
     InvalidSelectOptions { reason: String },
     #[error("invalid <{tag}>: {reason}")]
     InvalidPanel { tag: String, reason: String },
-    #[error("data-acacia-id is empty")]
+    #[error("acacia-id is empty")]
     EmptyLocalId,
     #[error(
-        "data-acacia-id '{value}' is not an identity: \
+        "acacia-id '{value}' is not an identity: \
          start with a letter, then letters, digits, '-' or '_'"
     )]
     InvalidLocalId { value: String },
-    #[error("data-acacia-id '{value}' is declared twice")]
+    #[error("acacia-id '{value}' is declared twice")]
     DuplicateLocalId { value: String },
     #[error("{attribute} names no binding")]
     EmptyBindingName { attribute: String },

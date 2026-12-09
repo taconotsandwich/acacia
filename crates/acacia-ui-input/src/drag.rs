@@ -7,8 +7,8 @@
 //! follows the compatible drop targets it crosses, and reports where it was
 //! let go. This module holds that reading of a pointer's travel.
 //!
-//! The author states both halves. `data-drag` names what an element carries;
-//! `data-drop` lists the kinds an element accepts. A drop target is compatible
+//! The author states both halves. `acacia-drag` names what an element carries;
+//! `acacia-drop` lists the kinds an element accepts. A drop target is compatible
 //! when its list holds the source's kind, so an element accepts what it said
 //! it accepts and nothing else, and a drag over an element that named nothing
 //! is over no target at all.
@@ -33,11 +33,11 @@ use acacia_ui_mount::mounted::interaction::DragState;
 const DRAG_SLOP: f32 = 4.0;
 
 /// The attribute that makes an element a drag source, naming what it carries.
-const DRAG_ATTRIBUTE: &str = "data-drag";
+const DRAG_ATTRIBUTE: &str = "acacia-drag";
 
 /// The attribute that makes an element a drop target, listing the kinds it
 /// accepts.
-const DROP_ATTRIBUTE: &str = "data-drop";
+const DROP_ATTRIBUTE: &str = "acacia-drop";
 
 /// One drag action: who it is addressed to, and the drag state it reports.
 struct Report {
@@ -342,7 +342,7 @@ fn dragged_value(stream: &mut UiActionSink<'_>, state: &MountedUiInstance, sourc
     }
 }
 
-/// The drag source a press on `node` starts: the nearest `data-drag` at or
+/// The drag source a press on `node` starts: the nearest `acacia-drag` at or
 /// above it, so a press anywhere inside a draggable element carries it.
 fn drag_source(view: MountedDom<'_>, node: u32) -> Option<u32> {
     let mut current = Some(node);

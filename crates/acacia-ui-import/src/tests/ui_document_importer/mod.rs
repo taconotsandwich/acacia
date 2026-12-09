@@ -46,7 +46,7 @@ fn import(markup: &str) -> Result<(CompiledUiDocument, String), String> {
 #[test]
 fn writes_the_compiled_document_the_runtime_mounts() {
     let (document, type_name) = import(
-        "<html><body><div id=\"root\" data-acacia-id=\"root\" style=\"color: red\">hi</div>\
+        "<html><body><div id=\"root\" acacia-id=\"root\" style=\"color: red\">hi</div>\
          <style>.a { width: 8px; }</style></body></html>",
     )
     .expect("the document compiles");

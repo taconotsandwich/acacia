@@ -15,9 +15,9 @@ fn template_insert_preserves_prolog_comment_and_existing_style() {
     assert!(edited.contains("      #panel { width: 240px; }\n"));
     assert!(edited.contains("/* keep me verbatim */"));
     // The existing element bytes are preserved verbatim.
-    assert!(edited.contains("<button data-acacia-id=\"start\" class=\"primary\">Start</button>"));
+    assert!(edited.contains("<button acacia-id=\"start\" class=\"primary\">Start</button>"));
     // The new element and its authoring CSS are added.
-    assert!(edited.contains("data-acacia-id=\"button\""));
+    assert!(edited.contains("acacia-id=\"button\""));
     assert!(edited.contains(".acacia-ui-button"));
     check(None, &edited).unwrap();
 }
@@ -27,7 +27,7 @@ fn inserts_button_template_with_explicit_id_and_css() {
     let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", "button").unwrap();
 
     assert_eq!(inserted_id, "button");
-    assert!(edited.contains("data-acacia-id=\"button\""));
+    assert!(edited.contains("acacia-id=\"button\""));
     assert!(edited.contains("class=\"acacia-ui-button\""));
     assert!(edited.contains(".acacia-ui-button"));
     assert!(edited.contains("    <style>\n      #panel { width: 240px; }\n"));
@@ -43,7 +43,7 @@ fn inserts_image_template_with_background_image_css() {
     let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", "image").unwrap();
 
     assert_eq!(inserted_id, "image");
-    assert!(edited.contains("data-acacia-id=\"image\""));
+    assert!(edited.contains("acacia-id=\"image\""));
     assert!(edited.contains("class=\"acacia-ui-image\""));
     assert!(edited.contains(".acacia-ui-image"));
     assert!(edited.contains("background-size: contain"));
@@ -88,7 +88,7 @@ fn inserts_control_templates_with_runtime_tags_and_css() {
         let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", key).unwrap();
 
         assert_eq!(inserted_id, key);
-        assert!(edited.contains(&format!("data-acacia-id=\"{key}\"")));
+        assert!(edited.contains(&format!("acacia-id=\"{key}\"")));
         assert!(edited.contains(&format!("<{tag}")));
         assert!(edited.contains(&format!("class=\"{class}\"")));
         assert!(edited.contains(&format!(".{class}")));
@@ -113,7 +113,7 @@ fn inserts_every_declared_element_as_a_generic_template() {
         let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", tag).unwrap();
 
         assert_eq!(inserted_id, tag);
-        assert!(edited.contains(&format!("<{tag} data-acacia-id=\"{tag}\" id=\"{tag}\"")));
+        assert!(edited.contains(&format!("<{tag} acacia-id=\"{tag}\" id=\"{tag}\"")));
         let inserted = outline(&edited)
             .into_iter()
             .find(|row| row.id == tag)
@@ -169,7 +169,7 @@ fn package_descriptor_registry_supplies_defaults_without_new_dom_types() {
         insert_ui_element_template_with_registry(None, MARKUP, "panel", "shader-preview", &registry).unwrap();
 
     assert_eq!(inserted_id, "shader-preview");
-    assert!(edited.contains("<section data-acacia-id=\"shader-preview\""));
+    assert!(edited.contains("<section acacia-id=\"shader-preview\""));
     assert!(edited.contains("class=\"shader-preview\""));
     assert!(edited.contains(">Preview</section>"));
     assert!(edited.contains(".shader-preview { width: 180px; height: 96px; }"));

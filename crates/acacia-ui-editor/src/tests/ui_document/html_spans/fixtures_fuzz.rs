@@ -41,10 +41,10 @@ fn randomized_op_sequence_round_trips() {
             3 => {
                 generated += 1;
                 let fragment = if rng.below(2) == 0 {
-                    format!("<label data-acacia-id=\"gen-{generated}\" class=\"gen\">G{generated}</label>")
+                    format!("<label acacia-id=\"gen-{generated}\" class=\"gen\">G{generated}</label>")
                 } else {
                     format!(
-                        "<div data-acacia-id=\"genp-{generated}\">\n<label data-acacia-id=\"genl-{generated}\">L{generated}</label>\n</div>"
+                        "<div acacia-id=\"genp-{generated}\">\n<label acacia-id=\"genl-{generated}\">L{generated}</label>\n</div>"
                     )
                 };
                 let position = pick_position(&mut rng);

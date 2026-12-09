@@ -2,14 +2,14 @@ use crate::ui_document::*;
 const LIBRARY: &str = concat!(
     "<acacia-component name=x-card>\n",
     "<acacia-param name=count type=number></acacia-param>\n",
-    "<label data-acacia-id=instance>$count</label>\n",
+    "<label acacia-id=instance>$count</label>\n",
     "</acacia-component>\n"
 );
 const ENTRY: &str = concat!(
     "<!doctype html>\n<!-- keep the authored entry -->\n",
     "<html><head><link rel='acacia-component' href='controls/card.html'></head><body>\n",
-    "<div data-acacia-id='panel'>\n",
-    "  <x-card data-acacia-id='instance' count='3'></x-card>\n",
+    "<div acacia-id='panel'>\n",
+    "  <x-card acacia-id='instance' count='3'></x-card>\n",
     "</div>\n</body></html>\n"
 );
 
@@ -64,7 +64,7 @@ fn structural_and_style_edits_resolve_component_imports() {
     let removed = delete_ui_element(Some(&entry), &renamed, &id).unwrap();
     check(Some(&entry), &removed).unwrap();
     assert!(removed.contains("count='3'"));
-    let unstamped = ENTRY.replace(" data-acacia-id='instance'", "");
+    let unstamped = ENTRY.replace(" acacia-id='instance'", "");
     let (stamped, count) = add_missing_authoring_ids(Some(&entry), &unstamped).unwrap();
     assert_eq!(count, 1);
     check(Some(&entry), &stamped).unwrap();
@@ -89,14 +89,14 @@ fn changed_and_missing_imports_are_rechecked_before_accepting_an_edit() {
 #[test]
 fn html_attribute_forms_survive_component_edits_and_id_preparation() {
     let (_temp, entry) = fixture();
-    let unquoted = ENTRY.replace("data-acacia-id='instance'", "data-acacia-id=instance");
+    let unquoted = ENTRY.replace("acacia-id='instance'", "acacia-id=instance");
     let edited = edit_ui_element_field(Some(&entry), &unquoted, "instance", "attr:count", "9").unwrap();
     assert_eq!(edited, unquoted.replace("count='3'", "count='9'"));
-    let markup = "<html><body><input disabled><label data-acacia-id=input>Existing</label></body></html>";
+    let markup = "<html><body><input disabled><label acacia-id=input>Existing</label></body></html>";
     let (prepared, count) = add_missing_authoring_ids(None, markup).unwrap();
     assert_eq!(count, 1);
     assert_eq!(
         prepared,
-        markup.replace("<input disabled>", "<input disabled data-acacia-id=\"input-2\">")
+        markup.replace("<input disabled>", "<input disabled acacia-id=\"input-2\">")
     );
 }

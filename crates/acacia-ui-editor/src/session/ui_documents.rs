@@ -101,7 +101,7 @@ impl UiEditing for EditorSession {
     /// keys (`panel`, `label`, `button`, `image`, `input`, `toggle`, `slider`,
     /// `video`) receive built-in defaults; every other valid HTML/custom tag is
     /// inserted generically. The element always receives a generated stable
-    /// `data-acacia-id` so the Inspector can edit it immediately.
+    /// `acacia-id` so the Inspector can edit it immediately.
     fn insert_ui_document_template(
         &mut self,
         asset_id: &str,
@@ -180,7 +180,7 @@ impl UiEditing for EditorSession {
     }
 
     /// Duplicate a UI document element as its following sibling, with fresh
-    /// `data-acacia-id`s on the copy. Returns the command result plus the copied
+    /// `acacia-id`s on the copy. Returns the command result plus the copied
     /// root's new id so the shell can select it.
     fn duplicate_ui_element(&mut self, asset_id: &str, element_id: &str) -> (EditorCommandResult, Option<String>) {
         let outcome = self.edit_context().project(|service, state| {
@@ -204,7 +204,7 @@ impl UiEditing for EditorSession {
     }
 
     /// Set the element's author-facing HTML `id` attribute, or remove it when
-    /// `new_html_id` is empty. This never touches `data-acacia-id`, the immutable
+    /// `new_html_id` is empty. This never touches `acacia-id`, the immutable
     /// authoring identity. One journaled command.
     fn rename_ui_element_id(&mut self, asset_id: &str, element_id: &str, new_html_id: &str) -> EditorCommandResult {
         let outcome = self.edit_context().project(|service, state| {
@@ -221,7 +221,7 @@ impl UiEditing for EditorSession {
     }
 
     /// Prepare an imported UIDocument for strict editor authoring by writing
-    /// explicit `data-acacia-id` attributes into the source file. This is not a
+    /// explicit `acacia-id` attributes into the source file. This is not a
     /// fallback path: after this command, the normal parser/editor paths use the
     /// persisted ids.
     fn prepare_ui_document_authoring_ids(&mut self, asset_id: &str) -> EditorCommandResult {

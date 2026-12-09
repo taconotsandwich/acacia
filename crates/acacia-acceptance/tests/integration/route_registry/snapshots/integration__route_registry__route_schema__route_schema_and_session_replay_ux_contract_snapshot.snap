@@ -2355,7 +2355,7 @@ expression: value
         "open-project",
         "acacia-ui"
       ],
-      "result": "string inserted data-acacia-id",
+      "result": "string inserted acacia-id",
       "surfaces": [
         "host"
       ]

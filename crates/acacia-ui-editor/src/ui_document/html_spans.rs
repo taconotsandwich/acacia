@@ -1,6 +1,6 @@
 //! Editing an authored document by the identities its elements carry.
 //!
-//! This is where an edit becomes meaningful: it resolves the `data-acacia-id`
+//! This is where an edit becomes meaningful: it resolves the `acacia-id`
 //! an author's selection names, decides that a document's content goes in its
 //! `<body>`, that text is a leaf's property, and what a duplicated subtree's
 //! fresh identities are. The bytes themselves are somebody else's work: the
@@ -108,7 +108,7 @@ pub fn insert_element(
 /// Insert `fragment` as the last child of the document `<body>`. This is the
 /// body-level counterpart of [`insert_element`] for authored elements that have
 /// no parent element to anchor against; the `<body>` itself carries no
-/// `data-acacia-id`, so it cannot be targeted by id.
+/// `acacia-id`, so it cannot be targeted by id.
 pub fn insert_into_body(path: Option<&Path>, original: &str, fragment: &str) -> Result<String, HtmlSpanError> {
     let tree = scan(original)?;
     let body = tree
@@ -146,7 +146,7 @@ pub fn move_element(
 
 /// Duplicate the element identified by `element_id`, inserting the copy as the
 /// immediately following sibling of the original. Every element in the copied
-/// subtree is re-stamped with a fresh `data-acacia-id`, unique against every id
+/// subtree is re-stamped with a fresh `acacia-id`, unique against every id
 /// already present in the document, so ids stay unique per document; the
 /// original and everything outside the insertion point stay byte-identical.
 /// Returns the rewritten markup and the copied root's fresh id.

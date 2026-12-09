@@ -88,7 +88,7 @@ pub struct CompiledUiDocumentParts {
     pub font_faces: Vec<CompiledFontFace>,
     /// The `href` of every linked stylesheet, in authored order.
     pub stylesheet_links: Vec<CompiledStringId>,
-    /// Every authored `data-acacia-id`, in document order.
+    /// Every authored `acacia-id`, in document order.
     pub local_ids: Vec<CompiledLocalId>,
     /// Every element whose text may be replaced.
     pub text_slots: Vec<CompiledTextSlot>,
@@ -283,12 +283,12 @@ impl CompiledUiDocument {
             .filter_map(|id| self.parts.strings.get(*id))
     }
 
-    /// Every authored `data-acacia-id`.
+    /// Every authored `acacia-id`.
     pub fn local_ids(&self) -> &[CompiledLocalId] {
         &self.parts.local_ids
     }
 
-    /// The element authored as `data-acacia-id="name"` at document scope.
+    /// The element authored as `acacia-id="name"` at document scope.
     ///
     /// This answers for what the document itself named. An identity written in
     /// a component body belongs to each expansion of that body, so ask
@@ -297,7 +297,7 @@ impl CompiledUiDocument {
         self.element_by_local_id_in(None, name)
     }
 
-    /// The element authored as `data-acacia-id="name"` inside `instance`, or
+    /// The element authored as `acacia-id="name"` inside `instance`, or
     /// at document scope for `None`.
     ///
     /// The instance is half the address: one authored identity inside a

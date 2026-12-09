@@ -48,7 +48,7 @@
     </div>
   </template>
   <template name="node-row">
-    <div id="hierarchy-row" class="hierarchy-row" focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" data-drop="asset" style="height: 20px">
+    <div id="hierarchy-row" class="hierarchy-row" focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" acacia-drop="asset" style="height: 20px">
       <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" context-menu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron"><editor-bound-tooltip text="$item.chevron-tooltip" offset="3"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" align="start" offset="3" variant="row-tip"></editor-bound-tooltip>
       <div id="hierarchy-icon" class="hierarchy-icon" acacia-bind-class="$item.tone"><div id="hierarchy-icon-default" class="asset-icon" acacia-bind-class="$item.icon"></div><img id="hierarchy-icon-image"></div>
@@ -75,7 +75,7 @@
     </div>
   </template>
   <template name="asset-row">
-    <button id="asset-entry" class="asset-entry" focusable="false" acacia-bind-class="$item.class" acacia-item-key="$key" data-action="select-asset-entry" data-drag="asset">
+    <button id="asset-entry" class="asset-entry" focusable="false" acacia-bind-class="$item.class" acacia-item-key="$key" data-action="select-asset-entry" acacia-drag="asset">
       <div id="asset-thumbnail" class="asset-thumbnail"><div class="asset-icon" acacia-bind-class="$item.icon"></div><img id="asset-thumbnail-image" class="asset-thumbnail-image"></div>
       <label class="asset-name" acacia-bind-text="$item.name"></label>
       <label class="asset-kind" acacia-bind-text="$item.kind"></label>
@@ -125,7 +125,7 @@
       </div>
       <div class="ui-authoring-action" acacia-bind-hidden="!$item.ui-prepare">
         <label class="ui-authoring-label" acacia-bind-text="$item.name"></label>
-        <button id="field-ui-prepare" class="flat-button" data-action="ui-prepare" focusable="false"><img src="project://assets/ui/icons/identification.png"><label acacia-bind-text="$item.value"></label><editor-tooltip text="Write stable data-acacia-id attributes into this UIDocument"></editor-tooltip></button>
+        <button id="field-ui-prepare" class="flat-button" data-action="ui-prepare" focusable="false"><img src="project://assets/ui/icons/identification.png"><label acacia-bind-text="$item.value"></label><editor-tooltip text="Write stable acacia-id attributes into this UIDocument"></editor-tooltip></button>
       </div>
       <div class="inspector-actions" acacia-bind-hidden="!$item.actions">
         <div class="inspector-actions-line"></div>
@@ -152,7 +152,7 @@
         <editor-bound-tooltip text="$item.value-tooltip" anchor="field-fixed" align="start"></editor-bound-tooltip>
         <input id="field-toggle" type="checkbox" focusable="false" acacia-bind-hidden="!$item.toggle" acacia-bind-disabled="!$item.editable" acacia-bind-checked="$item.checked">
         <editor-bound-tooltip text="$item.tooltip" anchor="field-toggle" align="start"></editor-bound-tooltip>
-        <button id="field-picker" class="field-value" data-action="inspector-pick" acacia-bind-class="$item.picker-kind" acacia-bind-hidden="!$item.picker" acacia-bind-disabled="!$item.editable" data-drop="asset" focusable="false">
+        <button id="field-picker" class="field-value" data-action="inspector-pick" acacia-bind-class="$item.picker-kind" acacia-bind-hidden="!$item.picker" acacia-bind-disabled="!$item.editable" acacia-drop="asset" focusable="false">
           <div class="asset-icon field-picker-icon" acacia-bind-class="$item.picker-icon" acacia-bind-hidden="!$item.picker-icon-visible"></div>
           <label class="field-picker-value" acacia-bind-text="$item.value"></label>
           <div id="field-open-asset" class="field-open-asset" data-action="inspector-open-reference" acacia-bind-hidden="!$item.has-open"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><editor-tooltip text="Show in Assets"></editor-tooltip></div>
@@ -290,7 +290,7 @@
           <div id="hierarchy-blank"></div>
         </div>
           <div id="world-panel" class="panel" focusable="true" tabindex="-1">
-            <div id="world-input" class="viewport" tabindex="2" aria-label="World viewport" data-drop="asset">
+            <div id="world-input" class="viewport" tabindex="2" aria-label="World viewport" acacia-drop="asset">
               <img id="world-surface">
               <img id="world-overlay">
               <!-- The declared overlays, each a panel whose content its
