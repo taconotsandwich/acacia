@@ -431,6 +431,40 @@ fn sampled_texture_requires_exact_sample_class() {
 }
 
 #[test]
+fn a_plane_view_of_a_two_plane_texture_binds_as_a_filtered_float_texture() {
+    let plane = |format| TextureFormatCapabilities {
+        format,
+        allowed_usages: TextureUsages::TEXTURE_BINDING,
+        features: TextureFormatFeatures::FILTERABLE,
+    };
+    let caps = GraphicsCapabilities {
+        formats: vec![plane(TextureFormat::R8Unorm), plane(TextureFormat::Rg8Unorm)],
+        ..capabilities()
+    };
+    let video = texture(TextureFormat::Nv12, TextureUsages::TEXTURE_BINDING);
+    let filtered = sampled(TextureSampleType::Float { filterable: true });
+    for (aspect, format) in [
+        (TextureAspect::Plane0, TextureFormat::R8Unorm),
+        (TextureAspect::Plane1, TextureFormat::Rg8Unorm),
+    ] {
+        validate_texture_binding(&filtered, &video, format, TextureViewDimension::D2, aspect, 1, &caps)
+            .expect("a plane view samples as a whole texel of its plane's format");
+    }
+
+    // A single-plane texture has no plane to view, so the same aspect names
+    // no texel there.
+    assert_invalid_descriptor(validate_texture_binding(
+        &filtered,
+        &texture(TextureFormat::R8Unorm, TextureUsages::TEXTURE_BINDING),
+        TextureFormat::R8Unorm,
+        TextureViewDimension::D2,
+        TextureAspect::Plane0,
+        1,
+        &caps,
+    ));
+}
+
+#[test]
 fn sampled_texture_format_is_rechecked_at_bind_time() {
     let sampled_entry = sampled(TextureSampleType::Float { filterable: false });
     let caps = GraphicsCapabilities {

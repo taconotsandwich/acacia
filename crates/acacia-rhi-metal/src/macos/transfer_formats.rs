@@ -39,6 +39,8 @@ pub(super) fn block_info(format: TextureFormat) -> (u32, u32, u32) {
         Rg32Uint | Rg32Sint | Rg32Float | Rgba16Uint | Rgba16Sint | Rgba16Unorm | Rgba16Snorm | Rgba16Float
         | Depth24PlusStencil8 | Depth32FloatStencil8 => (1, 1, 8),
         Rgba32Uint | Rgba32Sint | Rgba32Float => (1, 1, 16),
+        // Never created on Metal; the luma plane's footprint stands in.
+        Nv12 => (1, 1, 1),
     }
 }
 

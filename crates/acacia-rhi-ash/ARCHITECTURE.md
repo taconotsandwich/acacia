@@ -97,6 +97,11 @@ with no lock held, then saves the pipeline cache.
 7. Memory types are chosen by `MemoryIntent`, falling to the next type
    when a heap is full; a normalized out-of-memory that is really a lost
    device reports `ERROR_DEVICE_LOST`.
+8. `TextureFormat::Nv12` is `G8_B8R8_2PLANE_420_UNORM`, one non-disjoint
+   image created `MUTABLE_FORMAT` so each plane is viewed and copied as
+   its own format through `PLANE_0` or `PLANE_1`. Its planes share one
+   layout, so barriers take the colour aspect and two planes conflict as
+   one image does. It is advertised for sampling and copies only.
 
 ## Dependencies
 

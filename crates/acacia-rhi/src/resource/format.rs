@@ -101,7 +101,18 @@ pub enum TextureFormat {
     EacR11Snorm,
     EacRg11Unorm,
     EacRg11Snorm,
-    Astc { block: AstcBlock, channel: AstcChannel },
+    Astc {
+        block: AstcBlock,
+        channel: AstcChannel,
+    },
+    /// Two-plane 8-bit 4:2:0 YCbCr: a full-size luma plane and a half-size
+    /// plane of interleaved Cb and Cr, the layout hardware video decoders
+    /// write. It is never sampled or copied whole: each plane is viewed as
+    /// [`Self::R8Unorm`] and [`Self::Rg8Unorm`] through
+    /// [`TextureAspect::Plane0`](super::TextureAspect::Plane0) and
+    /// [`TextureAspect::Plane1`](super::TextureAspect::Plane1), and the shader
+    /// that samples them does the colour conversion.
+    Nv12,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -195,6 +206,7 @@ impl TextureFormat {
             Self::EacRg11Unorm => 70,
             Self::EacRg11Snorm => 71,
             Self::Astc { block, channel } => 0x100 + block.stable_index() * 3 + channel.stable_index(),
+            Self::Nv12 => 72,
         }
     }
 
@@ -273,6 +285,7 @@ impl TextureFormat {
             69 => Self::EacR11Snorm,
             70 => Self::EacRg11Unorm,
             71 => Self::EacRg11Snorm,
+            72 => Self::Nv12,
             _ => return Self::astc_from_stable_code(code),
         };
         Some(fixed)

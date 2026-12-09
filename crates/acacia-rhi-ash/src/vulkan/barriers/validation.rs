@@ -117,7 +117,15 @@ fn texture_ranges_overlap(previous: &TextureAccess, current: &TextureAccess) -> 
 }
 
 fn aspects_overlap(previous: TextureAspect, current: TextureAspect) -> bool {
-    previous == TextureAspect::All || current == TextureAspect::All || previous == current
+    // Two planes of one image share its layout, so they collide as whole
+    // images do.
+    let whole_layout = |aspect: TextureAspect| {
+        matches!(
+            aspect,
+            TextureAspect::All | TextureAspect::Plane0 | TextureAspect::Plane1
+        )
+    };
+    whole_layout(previous) || whole_layout(current) || previous == current
 }
 
 fn texture_mappings_conflict(previous: &TextureAccess, current: &TextureAccess) -> bool {

@@ -161,7 +161,15 @@ pub fn validate_texture_binding(
                 .iter()
                 .find(|candidate| candidate.format == view_format)
                 .ok_or_else(|| invalid_descriptor("bind group", "texture view format is not advertised"))?;
-            let sample_type_matches = match (sample_type, view_format.sample_class(view_aspect)) {
+            // A plane view already has its plane's own format, and samples
+            // as a whole texel of it.
+            let sampled_aspect = if texture.format.is_multi_planar() {
+                TextureAspect::All
+            } else {
+                view_aspect
+            };
+            let sample_class = view_format.sample_class(sampled_aspect);
+            let sample_type_matches = match (sample_type, sample_class) {
                 (TextureSampleType::Float { filterable }, Some(TextureSampleClass::Float)) => {
                     !filterable || format.features.contains(TextureFormatFeatures::FILTERABLE)
                 }

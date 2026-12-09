@@ -7,8 +7,8 @@ use super::{
 use crate::{
     AddressMode, BufferDescriptor, BufferUsages, Extent3d, Fact, GraphicsCapabilities, GraphicsFeatures,
     GraphicsLimits, MemoryIntent, QuerySetDescriptor, QueryType, RhiError, SamplerBorderColor, SamplerDescriptor,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
-    TextureUsages, TextureViewDescriptor, TextureViewDimension,
+    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
 
 fn capabilities_with(formats: &[TextureFormat], features: GraphicsFeatures) -> GraphicsCapabilities {
@@ -327,6 +327,100 @@ fn texture_view_formats_regression_require_unique_supported_opposites() {
     descriptor.format = TextureFormat::Bc1RgbaUnorm;
     descriptor.view_formats = vec![TextureFormat::Bc1RgbaUnormSrgb];
     assert!(validate_texture_descriptor(&descriptor, &compressed_capabilities).is_ok());
+}
+
+fn two_plane_texture() -> TextureDescriptor {
+    TextureDescriptor {
+        format: TextureFormat::Nv12,
+        ..texture_descriptor(TextureDimension::D2)
+    }
+}
+
+#[test]
+fn a_two_plane_texture_is_one_even_single_sample_2d_picture() {
+    let capabilities = capabilities_with(&[TextureFormat::Nv12], GraphicsFeatures::empty());
+    let refused = |descriptor: &TextureDescriptor| {
+        matches!(
+            validate_texture_descriptor(descriptor, &capabilities),
+            Err(RhiError::InvalidDescriptor { reason, .. })
+                if reason == "multi-planar textures must be even-sized 2D images of one layer, mip and sample, \
+                              without view formats"
+        )
+    };
+    assert!(validate_texture_descriptor(&two_plane_texture(), &capabilities).is_ok());
+
+    let mut odd = two_plane_texture();
+    odd.size.width = 7;
+    assert!(refused(&odd));
+    let mut layered = two_plane_texture();
+    layered.size.depth_or_array_layers = 2;
+    assert!(refused(&layered));
+    let mut mipped = two_plane_texture();
+    mipped.mip_level_count = 2;
+    assert!(refused(&mipped));
+    let mut multisampled = two_plane_texture();
+    multisampled.sample_count = 4;
+    multisampled.usage = TextureUsages::RENDER_ATTACHMENT;
+    assert!(refused(&multisampled));
+    let mut reinterpreted = two_plane_texture();
+    reinterpreted.view_formats = vec![TextureFormat::R8Unorm];
+    assert!(refused(&reinterpreted));
+    let mut volume = two_plane_texture();
+    volume.dimension = TextureDimension::D3;
+    assert!(refused(&volume));
+}
+
+#[test]
+fn a_two_plane_texture_is_viewed_one_plane_at_a_time_as_that_plane_format() {
+    let texture = two_plane_texture();
+    let plane = |aspect, format| TextureViewDescriptor {
+        aspect,
+        format,
+        ..TextureViewDescriptor::default()
+    };
+
+    let luma = validate_texture_view(&plane(TextureAspect::Plane0, None), &texture).unwrap();
+    let chroma = validate_texture_view(&plane(TextureAspect::Plane1, Some(TextureFormat::Rg8Unorm)), &texture).unwrap();
+    assert_eq!(luma.format, TextureFormat::R8Unorm);
+    assert_eq!(chroma.format, TextureFormat::Rg8Unorm);
+
+    assert!(matches!(
+        validate_texture_view(&plane(TextureAspect::All, None), &texture),
+        Err(RhiError::InvalidDescriptor { reason, .. })
+            if reason == "a multi-planar texture is viewed through one plane aspect"
+    ));
+    assert!(matches!(
+        validate_texture_view(
+            &plane(TextureAspect::Plane1, Some(TextureFormat::R8Unorm)),
+            &texture
+        ),
+        Err(RhiError::InvalidDescriptor { reason, .. })
+            if reason == "format is not the selected plane's format"
+    ));
+    assert!(
+        validate_texture_view(
+            &plane(TextureAspect::Plane0, None),
+            &texture_descriptor(TextureDimension::D2)
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn a_single_plane_texture_view_reinterprets_only_a_declared_view_format() {
+    let mut texture = texture_descriptor(TextureDimension::D2);
+    texture.view_formats = vec![TextureFormat::Rgba8UnormSrgb];
+    let view = |format| TextureViewDescriptor {
+        format: Some(format),
+        ..TextureViewDescriptor::default()
+    };
+
+    let declared = validate_texture_view(&view(TextureFormat::Rgba8UnormSrgb), &texture).unwrap();
+    assert_eq!(declared.format, TextureFormat::Rgba8UnormSrgb);
+    assert!(matches!(
+        validate_texture_view(&view(TextureFormat::Bgra8Unorm), &texture),
+        Err(RhiError::InvalidDescriptor { reason, .. }) if reason == "format is not declared by the texture"
+    ));
 }
 
 #[test]

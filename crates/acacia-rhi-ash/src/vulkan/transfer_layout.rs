@@ -131,8 +131,10 @@ fn image_extent_for_pair(source: TextureDimension, destination: TextureDimension
 }
 
 fn logical_copy_extent(descriptor: &TextureDescriptor, view: TextureCopyView, size: Extent3d) -> Extent3d {
-    let width = (descriptor.size.width >> view.mip_level).max(1);
-    let height = (descriptor.size.height >> view.mip_level).max(1);
+    // A subsampled plane is addressed in its own texels.
+    let (across, down) = descriptor.format.plane_subsampling(view.aspect);
+    let width = (descriptor.size.width >> view.mip_level).max(1).div_ceil(across);
+    let height = (descriptor.size.height >> view.mip_level).max(1).div_ceil(down);
     Extent3d {
         width: size.width.min(width.saturating_sub(view.origin.x).max(1)),
         height: size.height.min(height.saturating_sub(view.origin.y).max(1)),

@@ -81,3 +81,38 @@ fn compressed_non_default_strides_convert_blocks_back_to_texels() {
     assert_eq!(copy.image_extent.width, 8);
     assert_eq!(copy.image_extent.height, 8);
 }
+
+#[test]
+fn logical_copy_extent_shifts_mip_dimensions_and_subsamples_planes() {
+    let mip_view = TextureCopyView { mip_level: 1, ..view() };
+    let mip_extent = logical_copy_extent(
+        &TextureDescriptor {
+            mip_level_count: 2,
+            ..descriptor(TextureFormat::Rgba8Unorm)
+        },
+        mip_view,
+        Extent3d {
+            width: 32,
+            height: 32,
+            depth_or_array_layers: 1,
+        },
+    );
+    assert_eq!(mip_extent.width, 16);
+    assert_eq!(mip_extent.height, 16);
+
+    let chroma_view = TextureCopyView {
+        aspect: TextureAspect::Plane1,
+        ..view()
+    };
+    let chroma_extent = logical_copy_extent(
+        &descriptor(TextureFormat::Nv12),
+        chroma_view,
+        Extent3d {
+            width: 32,
+            height: 32,
+            depth_or_array_layers: 1,
+        },
+    );
+    assert_eq!(chroma_extent.width, 16);
+    assert_eq!(chroma_extent.height, 16);
+}

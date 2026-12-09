@@ -99,6 +99,14 @@ Package: none. Zone: runtime.
     call back into the device.
 11. `table`, `validation` and `TransferCounters` are `#[doc(hidden)]`
     plumbing for backend crates.
+12. `TextureFormat::Nv12` is the one multi-planar format: two-plane 8-bit
+    4:2:0, the layout hardware video decoders write. Its texture is one
+    single-sample, single-mip, single-layer 2D picture with even extents
+    and no view formats. It is viewed, bound and copied one plane at a
+    time (`TextureAspect::Plane0`, `Plane1`), as `R8Unorm` and `Rg8Unorm`
+    at the plane's own extent (`plane_format`, `plane_subsampling`), never
+    whole and never texture to texture. It has no colour-attachment size,
+    so no render pipeline targets it.
 
 ## Dependencies
 

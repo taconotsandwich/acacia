@@ -1,6 +1,6 @@
 use crate::{
-    BufferDataLayout, Extent3d, Origin3d, RhiResult, TextureCopySide, TextureCopyView, TextureDescriptor,
-    TextureDimension,
+    BufferDataLayout, Extent3d, Origin3d, RhiResult, TextureAspect, TextureCopySide, TextureCopyView,
+    TextureDescriptor, TextureDimension,
 };
 
 use super::super::common::invalid;
@@ -30,14 +30,18 @@ fn intervals_overlap(first: u32, second: u32, length: u32) -> bool {
     first < second.saturating_add(length) && second < first.saturating_add(length)
 }
 
-/// The extent of one mip level, padded out to whole blocks.
+/// The extent of one mip level of the selected plane, padded out to whole
+/// blocks.
 ///
 /// A compressed mip smaller than one block still occupies a whole block, and
-/// copies address that padded region rather than the logical one.
-fn physical_mip_extent(descriptor: &TextureDescriptor, mip_level: u32) -> Extent3d {
+/// copies address that padded region rather than the logical one. A
+/// subsampled plane has fewer texels than the texture's extent, and copies
+/// address the plane's own texels.
+fn physical_mip_extent(descriptor: &TextureDescriptor, mip_level: u32, aspect: TextureAspect) -> Extent3d {
     let (block_width, block_height) = descriptor.format.block_dimensions();
-    let width = (descriptor.size.width >> mip_level).max(1);
-    let height = (descriptor.size.height >> mip_level).max(1);
+    let (across, down) = descriptor.format.plane_subsampling(aspect);
+    let width = (descriptor.size.width >> mip_level).max(1).div_ceil(across);
+    let height = (descriptor.size.height >> mip_level).max(1).div_ceil(down);
     Extent3d {
         width: width.div_ceil(block_width) * block_width,
         height: height.div_ceil(block_height) * block_height,
@@ -69,7 +73,7 @@ pub(super) fn validate_texture_range(
             "texture copy aspect is invalid for its format",
         ));
     }
-    let physical = physical_mip_extent(descriptor, view.mip_level);
+    let physical = physical_mip_extent(descriptor, view.mip_level, view.aspect);
     if (descriptor.format.is_depth_stencil() || descriptor.sample_count > 1)
         && (view.origin.x != 0 || view.origin.y != 0 || size.width != physical.width || size.height != physical.height)
     {
@@ -250,6 +254,13 @@ pub(super) fn validate_texture_to_texture(
             operation,
             command,
             "texture-to-texture copy sample counts do not match",
+        ));
+    }
+    if source.format.is_multi_planar() {
+        return Err(invalid(
+            operation,
+            command,
+            "multi-planar textures copy one plane at a time, through a buffer",
         ));
     }
     for (descriptor, view) in [(source, source_view), (destination, destination_view)] {

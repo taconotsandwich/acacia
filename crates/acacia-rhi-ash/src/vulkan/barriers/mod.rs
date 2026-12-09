@@ -349,7 +349,9 @@ fn add_image_request(
 
 fn selected_aspects(aspect: TextureAspect, available: vk::ImageAspectFlags) -> vk::ImageAspectFlags {
     match aspect {
-        TextureAspect::All => available,
+        // The planes of a non-disjoint image share one layout, and Vulkan
+        // takes only the colour aspect in its barriers.
+        TextureAspect::All | TextureAspect::Plane0 | TextureAspect::Plane1 => available,
         TextureAspect::DepthOnly => available & vk::ImageAspectFlags::DEPTH,
         TextureAspect::StencilOnly => available & vk::ImageAspectFlags::STENCIL,
     }

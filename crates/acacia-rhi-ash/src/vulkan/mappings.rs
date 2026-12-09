@@ -64,7 +64,9 @@ pub(super) fn image_view_usage(
 
 pub(super) fn image_flags(descriptor: &TextureDescriptor) -> vk::ImageCreateFlags {
     let mut flags = vk::ImageCreateFlags::empty();
-    if !descriptor.view_formats.is_empty() {
+    // A plane view reads its plane as a single-plane format, which Vulkan
+    // allows only on a mutable-format image.
+    if !descriptor.view_formats.is_empty() || descriptor.format.is_multi_planar() {
         flags |= vk::ImageCreateFlags::MUTABLE_FORMAT;
     }
     if descriptor.dimension == TextureDimension::D2
@@ -132,6 +134,8 @@ pub(super) fn image_aspects(format: TextureFormat, aspect: TextureAspect) -> vk:
     match aspect {
         TextureAspect::DepthOnly => vk::ImageAspectFlags::DEPTH,
         TextureAspect::StencilOnly => vk::ImageAspectFlags::STENCIL,
+        TextureAspect::Plane0 => vk::ImageAspectFlags::PLANE_0,
+        TextureAspect::Plane1 => vk::ImageAspectFlags::PLANE_1,
         TextureAspect::All => match (format.has_depth_aspect(), format.has_stencil_aspect()) {
             (true, true) => vk::ImageAspectFlags::DEPTH | vk::ImageAspectFlags::STENCIL,
             (true, false) => vk::ImageAspectFlags::DEPTH,

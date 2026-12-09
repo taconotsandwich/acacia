@@ -82,6 +82,10 @@ pub(crate) fn texture_format(value: TextureFormat) -> wgpu::TextureFormat {
             block: astc_block(block),
             channel: astc_channel(channel),
         },
+        // Mapped for completeness only: it stays out of `all_texture_formats`,
+        // so this backend never advertises it and video reaches it as
+        // separate CPU planes.
+        R::Nv12 => wgpu::TextureFormat::NV12,
     }
 }
 
@@ -302,6 +306,8 @@ pub(crate) const fn texture_aspect(value: TextureAspect) -> wgpu::TextureAspect 
         TextureAspect::All => wgpu::TextureAspect::All,
         TextureAspect::StencilOnly => wgpu::TextureAspect::StencilOnly,
         TextureAspect::DepthOnly => wgpu::TextureAspect::DepthOnly,
+        TextureAspect::Plane0 => wgpu::TextureAspect::Plane0,
+        TextureAspect::Plane1 => wgpu::TextureAspect::Plane1,
     }
 }
 

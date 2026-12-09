@@ -139,6 +139,23 @@ pub fn validate_texture_descriptor(
             "compressed 3D textures require sliced-3D features outside the RHI contract",
         ));
     }
+    // A video frame is one picture. Even extents keep the half-size chroma
+    // plane whole, and a plane is only ever viewed as its own format, so
+    // alternate view formats have nothing to name.
+    if descriptor.format.is_multi_planar()
+        && (descriptor.dimension != TextureDimension::D2
+            || descriptor.size.depth_or_array_layers != 1
+            || descriptor.mip_level_count != 1
+            || descriptor.sample_count != 1
+            || !descriptor.size.width.is_multiple_of(2)
+            || !descriptor.size.height.is_multiple_of(2)
+            || !descriptor.view_formats.is_empty())
+    {
+        return Err(invalid_descriptor(
+            "texture",
+            "multi-planar textures must be even-sized 2D images of one layer, mip and sample, without view formats",
+        ));
+    }
     let mut view_formats = HashSet::with_capacity(descriptor.view_formats.len());
     if descriptor.view_formats.iter().any(|format| {
         !view_formats.insert(*format)
