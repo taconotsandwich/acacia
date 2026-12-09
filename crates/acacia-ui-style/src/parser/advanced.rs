@@ -156,11 +156,8 @@ pub(crate) fn parse_grid_auto_flow<'i>(input: &mut Parser<'i>) -> Result<GridAut
     })
 }
 
-/// `touch-action`: `auto`, `none`, `manipulation`, or the single permissions
-/// `pan-x`, `pan-y` and `pinch-zoom` in that order. The order is what makes
-/// the accepted set exactly the ten spellings the row publishes: `pan-y pan-x`
-/// names the same permissions as `pan-x pan-y` and is refused rather than
-/// silently normalized into it.
+/// `touch-action`: `auto`, `none`, `manipulation`, or any subset of `pan-x`,
+/// `pan-y`, and `pinch-zoom` in any order without duplicates.
 pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchAction, ()> {
     let mut next = {
         let ident = input.expect_ident().map_err(|_| ())?;
@@ -172,23 +169,17 @@ pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchActi
         }
     };
     let (mut pan_x, mut pan_y, mut pinch) = (false, false, false);
-    let mut previous: Option<u8> = None;
     while let Some(name) = next {
-        let rank = match name.as_str() {
-            "pan-x" => 0,
-            "pan-y" => 1,
-            "pinch-zoom" => 2,
+        let flag = match name.as_str() {
+            "pan-x" => &mut pan_x,
+            "pan-y" => &mut pan_y,
+            "pinch-zoom" => &mut pinch,
             _ => return Err(()),
         };
-        if previous.is_some_and(|seen| rank <= seen) {
+        if *flag {
             return Err(());
         }
-        previous = Some(rank);
-        match rank {
-            0 => pan_x = true,
-            1 => pan_y = true,
-            _ => pinch = true,
-        }
+        *flag = true;
         next = input
             .try_parse(|input| input.expect_ident().map(|ident| ident.to_ascii_lowercase()))
             .ok();

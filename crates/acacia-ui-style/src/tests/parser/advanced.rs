@@ -274,9 +274,13 @@ fn parses_every_touch_action_the_engine_implements() {
         ("pan-y", TouchAction::PanY),
         ("pinch-zoom", TouchAction::PinchZoom),
         ("pan-x pan-y", TouchAction::PanXPanY),
+        ("pan-y pan-x", TouchAction::PanXPanY),
         ("pan-x pinch-zoom", TouchAction::PanXPinchZoom),
+        ("pinch-zoom pan-x", TouchAction::PanXPinchZoom),
         ("pan-y pinch-zoom", TouchAction::PanYPinchZoom),
+        ("pinch-zoom pan-y", TouchAction::PanYPinchZoom),
         ("pan-x pan-y pinch-zoom", TouchAction::PanXPanYPinchZoom),
+        ("pinch-zoom pan-y pan-x", TouchAction::PanXPanYPinchZoom),
     ] {
         assert_eq!(
             single_property(&format!(".x {{ touch-action: {value}; }}")),
@@ -288,13 +292,11 @@ fn parses_every_touch_action_the_engine_implements() {
 
 #[test]
 fn a_touch_action_the_engine_does_not_implement_is_refused() {
-    // The combinations are written in one order, so a rearranged or repeated
-    // spelling is refused with a diagnostic rather than normalized into the
-    // permissions it happens to name.
     for value in [
-        "pan-y pan-x",
-        "pinch-zoom pan-x",
         "pan-x pan-x",
+        "pan-y pan-y",
+        "pinch-zoom pinch-zoom",
+        "pan-y pan-x pan-y",
         "auto none",
         "manipulation pinch-zoom",
         "pan-left",
