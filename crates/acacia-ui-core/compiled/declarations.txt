@@ -245,16 +245,16 @@ schema_version 4
 142 border-image-width 8e0102020202 auto
 143 border-image-repeat 8f0100 stretch
 150 background-color 960100000000000000000000000000000000 transparent
-151 background-image 970100 none
-152 background-size 9801000000 auto
-153 background-position 9901000100000000000100000000 0% 0%
-154 background-repeat 9a010000 repeat
-155 background-clip 9b0100 border-box
-155 background-clip 9b0101 padding-box
-155 background-clip 9b0102 content-box
-156 background-origin 9c0101 padding-box
-156 background-origin 9c0100 border-box
-156 background-origin 9c0102 content-box
+151 background-image 97010100 none
+152 background-size 980101000000 auto
+153 background-position 990101000100000000000100000000 0% 0%
+154 background-repeat 9a01010000 repeat
+155 background-clip 9b010100 border-box
+155 background-clip 9b010101 padding-box
+155 background-clip 9b010102 content-box
+156 background-origin 9c010101 padding-box
+156 background-origin 9c010100 border-box
+156 background-origin 9c010102 content-box
 170 color aa010000000000000000000000000000803f black
 171 font-family ab010a73616e732d7365726966 sans-serif
 172 font-size ac010000008041 16px

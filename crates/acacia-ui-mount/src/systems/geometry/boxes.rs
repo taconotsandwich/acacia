@@ -60,10 +60,17 @@ pub fn paint_box(style: &ComputedStyle, which: BackgroundBox, layout: &acacia_co
     inset_elliptical_box(layout, elliptical_radii, inset)
 }
 
-/// The box `style`'s background paints inside, given its border box and
-/// containing-block width `cb_width`.
+/// The box `style`'s background colour paints inside (determined by the
+/// bottom-most background layer's `background-clip`), given its border box
+/// and containing-block width `cb_width`.
 pub fn background_paint_box(style: &ComputedStyle, layout: &acacia_core::Rect, cb_width: f32) -> PaintedBox {
-    paint_box(style, style.background_clip, layout, cb_width)
+    let bottom_layer = style.background_image.len().saturating_sub(1);
+    let clip = if style.background_clip.is_empty() {
+        BackgroundBox::default()
+    } else {
+        style.background_clip[bottom_layer % style.background_clip.len()]
+    };
+    paint_box(style, clip, layout, cb_width)
 }
 
 /// Padding box of `style` at `layout`, inset by effective painted border widths.

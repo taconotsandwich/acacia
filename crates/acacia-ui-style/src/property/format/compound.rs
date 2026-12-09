@@ -228,6 +228,10 @@ pub(super) fn fmt_vertical_align(v: VerticalAlign) -> String {
     }
 }
 
+pub(super) fn fmt_list<T>(items: &[T], mut fmt_item: impl FnMut(&T) -> String) -> String {
+    items.iter().map(&mut fmt_item).collect::<Vec<_>>().join(", ")
+}
+
 pub(super) fn fmt_background_box(v: BackgroundBox) -> &'static str {
     match v {
         BackgroundBox::BorderBox => "border-box",

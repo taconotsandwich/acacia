@@ -231,8 +231,8 @@ fn background_image_reads_a_catalog_key_from_a_typed_value() {
     }));
     assert_eq!(
         row.declaration_from_value(&url, arena),
-        Ok(crate::property::CssProperty::BackgroundImage(
+        Ok(crate::property::CssProperty::BackgroundImage(vec![
             crate::property::BackgroundImage::Url("logo.png".to_owned())
-        ))
+        ]))
     );
 }

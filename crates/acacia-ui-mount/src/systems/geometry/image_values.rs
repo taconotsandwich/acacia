@@ -55,14 +55,36 @@ fn image_layout(
     }
 }
 
+fn layer_value<T: Copy>(values: &[T], layer: usize, default: T) -> T {
+    if values.is_empty() {
+        default
+    } else {
+        values[layer % values.len()]
+    }
+}
+
 /// CSS `background-size`, `background-position`, and `background-repeat`
-/// translated into paint's tiled background descriptor.
-pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+/// translated into paint's tiled background descriptor for layer `layer`.
+pub fn ui_background_image_layout_at(style: &ComputedStyle, layer: usize) -> UiBackgroundImageLayout {
     image_layout(
-        style.background_size,
-        style.background_position,
-        style.background_repeat,
+        layer_value(&style.background_size, layer, BackgroundSize::default()),
+        layer_value(
+            &style.background_position,
+            layer,
+            acacia_ui_style::BackgroundPosition::default(),
+        ),
+        layer_value(
+            &style.background_repeat,
+            layer,
+            acacia_ui_style::BackgroundRepeat::default(),
+        ),
     )
+}
+
+/// CSS `background-size`, `background-position`, and `background-repeat`
+/// for the top-most layer translated into paint's tiled background descriptor.
+pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+    ui_background_image_layout_at(style, 0)
 }
 
 /// CSS `mask-size`, `mask-position`, and `mask-repeat` translated into paint's
@@ -121,12 +143,17 @@ impl crate::MountedUiInstance {
             height,
         };
         if background {
-            let natural = match &style.background_image {
-                BackgroundImage::Url(key) => metrics.and_then(|m| m.asset_size(key)),
+            let natural = match style.background_image.first() {
+                Some(BackgroundImage::Url(key)) => metrics.and_then(|m| m.asset_size(key)),
                 _ => None,
             }
             .unwrap_or([0.; 2]);
-            let area = paint_box(style, style.background_origin, &bounds, cb_width).rect;
+            let origin = style
+                .background_origin
+                .first()
+                .copied()
+                .unwrap_or(acacia_ui_style::BackgroundBox::PaddingBox);
+            let area = paint_box(style, origin, &bounds, cb_width).rect;
             Ok(ui_background_image_layout(style).position_offset(natural, [area.width, area.height]))
         } else {
             let natural = if let Some(source) = view.image_source(index) {

@@ -458,6 +458,10 @@ pub(crate) fn parse_background_size<'i>(input: &mut Parser<'i>) -> Result<Backgr
     background_value_complete(input).then_some(size).ok_or(())
 }
 
+pub(crate) fn parse_background_size_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundSize>, ()> {
+    parse_comma_list(input, parse_background_size_inner)
+}
+
 pub(crate) fn parse_background_size_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundSize, ()> {
     if input.try_parse(|i| i.expect_ident_matching("cover")).is_ok() {
         Ok(BackgroundSize::Cover)
@@ -506,6 +510,10 @@ impl BackgroundPositionToken {
 pub(crate) fn parse_background_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
     let position = parse_position(input)?;
     background_value_complete(input).then_some(position).ok_or(())
+}
+
+pub(crate) fn parse_background_position_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundPosition>, ()> {
+    parse_comma_list(input, parse_position)
 }
 
 /// `<position>`: the same grammar `background-position` is, read as one value
@@ -662,6 +670,10 @@ pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<Back
     background_value_complete(input).then_some(repeat).ok_or(())
 }
 
+pub(crate) fn parse_background_repeat_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundRepeat>, ()> {
+    parse_comma_list(input, parse_background_repeat_inner)
+}
+
 pub(crate) fn parse_background_repeat_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
     if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
         Ok(BackgroundRepeat {
@@ -689,6 +701,21 @@ fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<UiBackgro
         "round" => Ok(UiBackgroundRepeatStyle::Round),
         _ => Err(()),
     }
+}
+
+/// Parses a non-empty comma-separated list of values for layered CSS properties.
+pub(crate) fn parse_comma_list<'i, T>(
+    input: &mut Parser<'i>,
+    mut parse_item: impl FnMut(&mut Parser<'i>) -> Result<T, ()>,
+) -> Result<Vec<T>, ()> {
+    let mut items = Vec::new();
+    loop {
+        items.push(parse_item(input)?);
+        if input.try_parse(|i| i.expect_comma()).is_err() {
+            break;
+        }
+    }
+    background_value_complete(input).then_some(items).ok_or(())
 }
 
 fn background_value_complete<'i>(input: &mut Parser<'i>) -> bool {

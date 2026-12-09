@@ -261,6 +261,32 @@ impl Animatable for BackgroundPosition {
     }
 }
 
+impl Animatable for Vec<BackgroundPosition> {
+    fn to_animatable(&self) -> Option<Value> {
+        match self.as_slice() {
+            [single] => single.to_animatable(),
+            list if !list.is_empty() => {
+                let mut items = Vec::with_capacity(list.len() + 1);
+                items.push(Value::String("bg_pos_list".to_owned()));
+                for item in list {
+                    items.push(item.to_animatable()?);
+                }
+                Some(Value::List(items))
+            }
+            _ => None,
+        }
+    }
+
+    fn with_animatable(&self, value: &Value) -> Self {
+        if let Some(list) = decode_bg_position_list(value) {
+            return list;
+        }
+        decode_bg_position(value)
+            .map(|p| vec![p])
+            .unwrap_or_else(|| self.clone())
+    }
+}
+
 /// Reads a `ColorOrCurrent` longhand as an animatable `Value`, resolving
 /// `currentcolor` against the element's `color`.
 pub(crate) fn color_or_current_read(field: ColorOrCurrent, current: Color) -> Option<Value> {
@@ -509,11 +535,50 @@ fn is_bg_tagged(v: &Value) -> bool {
     )
 }
 
+fn is_bg_list_tagged(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::List(items) if matches!(items.first(), Some(Value::String(tag)) if tag == "bg_pos_list")
+    )
+}
+
+fn decode_bg_position_list(v: &Value) -> Option<Vec<BackgroundPosition>> {
+    let Value::List(items) = v else {
+        return decode_bg_position(v).map(|p| vec![p]);
+    };
+    if matches!(items.first(), Some(Value::String(tag)) if tag == "bg_pos_list") {
+        items[1..].iter().map(decode_bg_position).collect()
+    } else {
+        decode_bg_position(v).map(|p| vec![p])
+    }
+}
+
+fn interpolate_bg_positions(pa: BackgroundPosition, pb: BackgroundPosition, t: f32) -> Option<BackgroundPosition> {
+    let x = interpolate_bg_axis(pa.x, pb.x, t)?;
+    let y = interpolate_bg_axis(pa.y, pb.y, t)?;
+    Some(BackgroundPosition { x, y })
+}
+
 fn interpolate_vector(a: &Value, b: &Value, t: f32) -> Value {
+    if is_bg_list_tagged(a) || is_bg_list_tagged(b) {
+        if let (Some(la), Some(lb)) = (decode_bg_position_list(a), decode_bg_position_list(b))
+            && la.len() == lb.len()
+            && !la.is_empty()
+            && let Some(interpolated) = la
+                .iter()
+                .zip(lb.iter())
+                .map(|(&pa, &pb)| interpolate_bg_positions(pa, pb, t))
+                .collect::<Option<Vec<_>>>()
+            && let Some(encoded) = interpolated.to_animatable()
+        {
+            return encoded;
+        }
+        return step(a, b, t);
+    }
     if is_bg_tagged(a) || is_bg_tagged(b) {
         if let (Some(pa), Some(pb)) = (decode_bg_position(a), decode_bg_position(b))
-            && let (Some(x), Some(y)) = (interpolate_bg_axis(pa.x, pb.x, t), interpolate_bg_axis(pa.y, pb.y, t))
-            && let Some(encoded) = (BackgroundPosition { x, y }).to_animatable()
+            && let Some(pos) = interpolate_bg_positions(pa, pb, t)
+            && let Some(encoded) = pos.to_animatable()
         {
             return encoded;
         }

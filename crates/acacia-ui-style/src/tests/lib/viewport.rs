@@ -60,10 +60,10 @@ fn viewport_units_stand_wherever_a_length_does() {
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(30.0));
     assert_eq!(
         style.background_size,
-        BackgroundSize::Explicit {
+        vec![BackgroundSize::Explicit {
             width: BackgroundSizeValue::Length(LengthPercentage::Px(30.0)),
             height: BackgroundSizeValue::Auto,
-        },
+        }],
     );
 }
 

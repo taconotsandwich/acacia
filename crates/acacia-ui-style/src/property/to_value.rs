@@ -93,6 +93,8 @@ no_typed_form!(
     TextFit,
     BackgroundSize,
     BackgroundRepeat,
+    Vec<BackgroundSize>,
+    Vec<BackgroundRepeat>,
     ScrollbarColors,
     ScrollSnapType,
     ScrollSnapAlign,
@@ -347,6 +349,15 @@ impl ToStyleValue for BackgroundImage {
     }
 }
 
+impl ToStyleValue for Vec<BackgroundImage> {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match self.as_slice() {
+            [single] => single.to_typed_value(),
+            _ => None,
+        }
+    }
+}
+
 impl ToStyleValue for MaterialSource {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         match self {
@@ -377,6 +388,28 @@ impl ToStyleValue for BackgroundPosition {
             (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => position(x, y),
             _ => None,
         }
+    }
+}
+
+impl ToStyleValue for Vec<BackgroundPosition> {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match self.as_slice() {
+            [single] => single.to_typed_value(),
+            _ => None,
+        }
+    }
+}
+
+impl ToStyleValue for Vec<BackgroundBox> {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        let [single] = self.as_slice() else {
+            return None;
+        };
+        Some(keyword(match single {
+            BackgroundBox::BorderBox => "border-box",
+            BackgroundBox::PaddingBox => "padding-box",
+            BackgroundBox::ContentBox => "content-box",
+        }))
     }
 }
 

@@ -211,17 +211,20 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::Opacity(value) => fmt_num(*value),
         CssProperty::Visibility(Visibility::Visible) => "visible".to_string(),
         CssProperty::Visibility(Visibility::Hidden) => "hidden".to_string(),
-        CssProperty::BackgroundImage(image) | CssProperty::MaskImage(image) => compound::fmt_background_image(image),
-        CssProperty::BackgroundSize(size) | CssProperty::MaskSize(size) => compound::fmt_background_size(*size),
-        CssProperty::BackgroundPosition(pos) | CssProperty::MaskPosition(pos) | CssProperty::ObjectPosition(pos) => {
-            compound::fmt_background_position(*pos)
+        CssProperty::BackgroundImage(images) => compound::fmt_list(images, compound::fmt_background_image),
+        CssProperty::MaskImage(image) => compound::fmt_background_image(image),
+        CssProperty::BackgroundSize(sizes) => compound::fmt_list(sizes, |s| compound::fmt_background_size(*s)),
+        CssProperty::MaskSize(size) => compound::fmt_background_size(*size),
+        CssProperty::BackgroundPosition(positions) => {
+            compound::fmt_list(positions, |p| compound::fmt_background_position(*p))
         }
-        CssProperty::BackgroundRepeat(repeat) | CssProperty::MaskRepeat(repeat) => {
-            compound::fmt_background_repeat(*repeat)
+        CssProperty::MaskPosition(pos) | CssProperty::ObjectPosition(pos) => compound::fmt_background_position(*pos),
+        CssProperty::BackgroundRepeat(repeats) => compound::fmt_list(repeats, |r| compound::fmt_background_repeat(*r)),
+        CssProperty::MaskRepeat(repeat) => compound::fmt_background_repeat(*repeat),
+        CssProperty::BackgroundOrigin(boxes) | CssProperty::BackgroundClip(boxes) => {
+            compound::fmt_list(boxes, |b| compound::fmt_background_box(*b).to_string())
         }
-        CssProperty::BackgroundOrigin(value) | CssProperty::BackgroundClip(value) | CssProperty::MaskOrigin(value) => {
-            compound::fmt_background_box(*value).to_string()
-        }
+        CssProperty::MaskOrigin(value) => compound::fmt_background_box(*value).to_string(),
         CssProperty::MaskClip(value) => compound::fmt_mask_clip(*value).to_string(),
         CssProperty::ObjectFit(value) => fmt_object_fit(*value).to_string(),
         CssProperty::ImageRendering(UiImageSampler::Smooth) => "auto".to_string(),

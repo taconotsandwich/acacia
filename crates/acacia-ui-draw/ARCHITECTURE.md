@@ -77,6 +77,10 @@ Package: `acacia-ui`. Zone: runtime.
    not worked out here.
 7. The selection outline reads the editor's `UiDebugHighlight`
    resource; without it the step does nothing.
+8. Comma-separated `background-*` layers emit back-to-front into
+   `NodeGeometry::background_layers`, each resolving its own origin,
+   size, position, repeat and `background-clip`; `background-color`
+   clips to the bottom-most layer's `background-clip`.
 
 ## Dependencies
 

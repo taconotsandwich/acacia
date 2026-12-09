@@ -310,3 +310,82 @@ fn a_clipped_gradient_leaves_its_clip_behind_it() {
         "the border is drawn under the clip the fill was"
     );
 }
+
+/// Multiple comma-separated background layers paint back-to-front (the last
+/// listed layer sits closest to the background colour, and layer 0 paints on
+/// top), with each layer clipping and positioning to its own entry and the
+/// background colour clipping to the bottom-most layer's `background-clip`.
+#[test]
+fn multiple_background_layers_paint_back_to_front_with_per_layer_clip() {
+    let doc = panels_doc(&format!(
+        r#"<div style="
+            width: 80px;
+            height: 40px;
+            padding: 5px;
+            border: 10px solid transparent;
+            border-radius: 0;
+            background-color: rgb(10, 20, 30);
+            background-image: {TO_RIGHT}, url('icons/top.png'), linear-gradient(to bottom, rgb(1, 2, 3), rgb(4, 5, 6));
+            background-clip: content-box, padding-box, border-box;
+            background-origin: padding-box, padding-box, border-box;
+        "></div>"#
+    ));
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    let batch_order: Vec<(BatchKind, Option<[f32; 4]>)> = list
+        .batches
+        .iter()
+        .filter(|b| matches!(b.kind, BatchKind::Gradient | BatchKind::Image))
+        .map(|b| (b.kind, list.clips.rect(b.clip)))
+        .collect();
+    assert_eq!(
+        batch_order,
+        vec![
+            // Layer 2 (bottom-most): border-box origin & clip -> unclipped quad [0, 0, 80, 40]
+            (BatchKind::Gradient, None),
+            // Layer 1 (middle): padding-box origin & clip -> image quad [10, 10, 60, 20]
+            (BatchKind::Image, None),
+            // Layer 0 (top-most): padding-box origin clipped to content-box [15, 15, 50, 10]
+            (BatchKind::Gradient, Some([15.0, 15.0, 50.0, 10.0])),
+        ]
+    );
+    assert_eq!(list.gradient_instances[0].position, [0.0, 0.0]);
+    assert_eq!(list.gradient_instances[0].size, [80.0, 40.0]);
+    assert_eq!(list.image_instances[0].instance.position, [10.0, 10.0]);
+    assert_eq!(list.image_instances[0].instance.size, [60.0, 20.0]);
+    // The background colour fill matches bottom layer's border-box [0, 0, 80, 40].
+    let fill = list
+        .rect_instances
+        .iter()
+        .find(|r| r.border_widths == [0.0; 4])
+        .expect("background fill rect");
+    assert_eq!(fill.position, [0.0, 0.0]);
+    assert_eq!(fill.size, [80.0, 40.0]);
+}
+
+/// The `background` shorthand retains every comma-separated layer in
+/// back-to-front draw order rather than discarding lower layers.
+#[test]
+fn background_shorthand_paints_every_layer_back_to_front() {
+    let doc = panels_doc(&format!(
+        r#"<div style="
+            width: 80px;
+            height: 40px;
+            background: url('icons/top.png') no-repeat center / 20px 20px,
+                        {TO_RIGHT} rgb(0, 255, 0);
+        "></div>"#
+    ));
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    let kinds: Vec<BatchKind> = list
+        .batches
+        .iter()
+        .filter(|b| matches!(b.kind, BatchKind::Gradient | BatchKind::Image))
+        .map(|b| b.kind)
+        .collect();
+    assert_eq!(kinds, vec![BatchKind::Gradient, BatchKind::Image]);
+}

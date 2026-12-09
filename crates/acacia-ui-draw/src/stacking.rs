@@ -178,6 +178,7 @@ fn has_overlapping_primitives(view: MountedDom<'_>, idx: u32, geo: &NodeGeometry
         + usize::from(has_border)
         + geo.gradients.len()
         + geo.images.len()
+        + geo.background_layers.len()
         + usize::from(!geo.nine_slices.is_empty())
         + usize::from(!geo.outline_rects.is_empty())
         + usize::from(!geo.control_rects.is_empty())

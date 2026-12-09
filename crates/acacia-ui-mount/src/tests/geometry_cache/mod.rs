@@ -143,6 +143,33 @@ fn replay_with_opacity_scales_alpha() {
     assert_eq!(adjusted.images[0].source.asset_key(), Some("textures/icon.png"));
     assert!((adjusted.text[0].color[3] - 0.45).abs() < 1e-6);
     assert_eq!(adjusted.outline_rects[0].color, [0.0, 0.0, 1.0, 0.5]);
+    assert!(adjusted.background_layers.is_empty());
+
+    let mut layered = geo.clone();
+    layered.background_layers = vec![
+        crate::geometry_cache::BackgroundLayerGeometry {
+            clip: acacia_ui_style::BackgroundBox::PaddingBox,
+            kind: crate::geometry_cache::BackgroundLayerKind::Gradient(geo.gradients[0].clone()),
+        },
+        crate::geometry_cache::BackgroundLayerGeometry {
+            clip: acacia_ui_style::BackgroundBox::ContentBox,
+            kind: crate::geometry_cache::BackgroundLayerKind::Image(geo.images[0].clone()),
+        },
+    ];
+    let layered_adjusted = layered.replay_with_opacity(0.5);
+    assert_eq!(layered_adjusted.background_layers.len(), 2);
+    match &layered_adjusted.background_layers[0].kind {
+        crate::geometry_cache::BackgroundLayerKind::Gradient(g) => {
+            assert!((g.color[3] - 0.3).abs() < 1e-6);
+        }
+        other => panic!("expected gradient layer, got {other:?}"),
+    }
+    match &layered_adjusted.background_layers[1].kind {
+        crate::geometry_cache::BackgroundLayerKind::Image(i) => {
+            assert_eq!(i.instance.color, [1.0, 1.0, 1.0, 0.5]);
+        }
+        other => panic!("expected image layer, got {other:?}"),
+    }
 
     // Position/size/other fields unchanged
     assert_eq!(adjusted.rects[0].position, [0.0, 0.0]);

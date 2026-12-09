@@ -6,21 +6,21 @@ fn parses_background_image_fitting_properties() {
     assert!(diagnostics.is_empty(), "diagnostics: {diagnostics:?}");
     assert_eq!(
         *sheet.rules[0].declarations[0].parsed().unwrap(),
-        CssProperty::BackgroundSize(BackgroundSize::Contain)
+        CssProperty::BackgroundSize(vec![BackgroundSize::Contain])
     );
     assert_eq!(
         *sheet.rules[0].declarations[1].parsed().unwrap(),
-        CssProperty::BackgroundPosition(BackgroundPosition {
+        CssProperty::BackgroundPosition(vec![BackgroundPosition {
             x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
             y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
-        })
+        }])
     );
     assert_eq!(
         *sheet.rules[0].declarations[2].parsed().unwrap(),
-        CssProperty::BackgroundRepeat(BackgroundRepeat {
+        CssProperty::BackgroundRepeat(vec![BackgroundRepeat {
             x: UiBackgroundRepeatStyle::NoRepeat,
             y: UiBackgroundRepeatStyle::NoRepeat,
-        })
+        }])
     );
 }
 
@@ -52,7 +52,7 @@ fn parses_explicit_background_sizes() {
     ] {
         assert_eq!(
             inline_longhand("background-size", value),
-            CssProperty::BackgroundSize(expected)
+            CssProperty::BackgroundSize(vec![expected])
         );
     }
 }
@@ -91,7 +91,7 @@ fn parses_background_position_axes_and_edge_offsets() {
     ] {
         assert_eq!(
             inline_longhand("background-position", value),
-            CssProperty::BackgroundPosition(expected),
+            CssProperty::BackgroundPosition(vec![expected]),
             "value: {value}"
         );
     }
@@ -124,12 +124,70 @@ fn parses_background_repeat_axis_forms() {
     ] {
         assert_eq!(
             inline_longhand("background-repeat", value),
-            CssProperty::BackgroundRepeat(expected)
+            CssProperty::BackgroundRepeat(vec![expected])
         );
     }
 
     let important = parse_stylesheet(".x { background-repeat: no-repeat !important; }").unwrap();
     assert!(important.rules[0].declarations[0].important);
+}
+
+#[test]
+fn parses_comma_separated_background_layer_lists() {
+    assert_eq!(
+        inline_longhand("background-size", "cover, 12px 24px, contain"),
+        CssProperty::BackgroundSize(vec![
+            BackgroundSize::Cover,
+            BackgroundSize::Explicit {
+                width: BackgroundSizeValue::Length(LengthPercentage::Px(12.0)),
+                height: BackgroundSizeValue::Length(LengthPercentage::Px(24.0)),
+            },
+            BackgroundSize::Contain,
+        ])
+    );
+    assert_eq!(
+        inline_longhand("background-position", "left top, center, right 4px bottom 8px"),
+        CssProperty::BackgroundPosition(vec![
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+            },
+            BackgroundPosition::CENTER,
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(4.0)),
+                y: BackgroundPositionAxis::End(LengthPercentage::Px(8.0)),
+            },
+        ])
+    );
+    assert_eq!(
+        inline_longhand("background-repeat", "no-repeat, repeat-x, space round"),
+        CssProperty::BackgroundRepeat(vec![
+            BackgroundRepeat {
+                x: UiBackgroundRepeatStyle::NoRepeat,
+                y: UiBackgroundRepeatStyle::NoRepeat,
+            },
+            BackgroundRepeat {
+                x: UiBackgroundRepeatStyle::Repeat,
+                y: UiBackgroundRepeatStyle::NoRepeat,
+            },
+            BackgroundRepeat {
+                x: UiBackgroundRepeatStyle::Space,
+                y: UiBackgroundRepeatStyle::Round,
+            },
+        ])
+    );
+    assert_eq!(
+        inline_longhand("background-origin", "border-box, padding-box, content-box"),
+        CssProperty::BackgroundOrigin(vec![
+            BackgroundBox::BorderBox,
+            BackgroundBox::PaddingBox,
+            BackgroundBox::ContentBox,
+        ])
+    );
+    assert_eq!(
+        inline_longhand("background-clip", "content-box, border-box"),
+        CssProperty::BackgroundClip(vec![BackgroundBox::ContentBox, BackgroundBox::BorderBox])
+    );
 }
 
 #[test]

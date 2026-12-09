@@ -102,16 +102,30 @@ pub(super) fn expand_background<'i>(input: &mut Parser<'i>) -> Result<Vec<CssPro
             break;
         }
     }
-    let top = layers.first().ok_or(())?;
+    let _ = layers.first().ok_or(())?;
     let color = layers.last().and_then(|l| l.color).unwrap_or(Color::CLEAR);
+    let mut images = Vec::with_capacity(layers.len());
+    let mut sizes = Vec::with_capacity(layers.len());
+    let mut positions = Vec::with_capacity(layers.len());
+    let mut repeats = Vec::with_capacity(layers.len());
+    let mut origins = Vec::with_capacity(layers.len());
+    let mut clips = Vec::with_capacity(layers.len());
+    for layer in layers {
+        images.push(layer.image.unwrap_or(BackgroundImage::None));
+        sizes.push(layer.size.unwrap_or_default());
+        positions.push(layer.position.unwrap_or_default());
+        repeats.push(layer.repeat.unwrap_or_default());
+        origins.push(layer.origin.unwrap_or(BackgroundBox::PaddingBox));
+        clips.push(layer.clip.unwrap_or(BackgroundBox::BorderBox));
+    }
     Ok(vec![
         CssProperty::BackgroundColor(color),
-        CssProperty::BackgroundImage(top.image.clone().unwrap_or(BackgroundImage::None)),
-        CssProperty::BackgroundSize(top.size.unwrap_or_default()),
-        CssProperty::BackgroundPosition(top.position.unwrap_or_default()),
-        CssProperty::BackgroundRepeat(top.repeat.unwrap_or_default()),
-        CssProperty::BackgroundOrigin(top.origin.unwrap_or(BackgroundBox::PaddingBox)),
-        CssProperty::BackgroundClip(top.clip.unwrap_or(BackgroundBox::BorderBox)),
+        CssProperty::BackgroundImage(images),
+        CssProperty::BackgroundSize(sizes),
+        CssProperty::BackgroundPosition(positions),
+        CssProperty::BackgroundRepeat(repeats),
+        CssProperty::BackgroundOrigin(origins),
+        CssProperty::BackgroundClip(clips),
     ])
 }
 

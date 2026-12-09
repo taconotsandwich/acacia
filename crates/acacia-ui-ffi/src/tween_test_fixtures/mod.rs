@@ -94,7 +94,7 @@ pub extern "C" fn acacia_test_tween_ui_value(canvas: u64, slot: u64, generation:
                 },
                 14..=17 => {
                     let position = if field < 16 {
-                        style.background_position
+                        style.background_position.first().copied().unwrap_or_default()
                     } else {
                         style.object_position
                     };

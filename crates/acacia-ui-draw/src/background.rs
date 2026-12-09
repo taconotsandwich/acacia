@@ -10,51 +10,199 @@
 
 use super::*;
 
-use acacia_ui_api::UiRadialGradientShape;
+use acacia_ui_api::{UiBackgroundRepeatStyle, UiRadialGradientShape};
 use acacia_ui_paint::{NormalizedGradient, UiGradientQuad};
-use acacia_ui_style::{Gradient, GradientGeometry, LinearDirection};
+use acacia_ui_style::{BackgroundPosition, Gradient, GradientGeometry, LinearDirection};
 
-/// Emit the element's background image layer into `geo`.
+const MAX_GRADIENT_TILES_PER_AXIS: i32 = 256;
+
+fn layer_at<T: Copy>(values: &[T], layer: usize, default: T) -> T {
+    if values.is_empty() {
+        default
+    } else {
+        values[layer % values.len()]
+    }
+}
+
+/// Emit all background image/gradient layers into `geo` in back-to-front paint
+/// order (from the last specified layer up to index 0).
 ///
-/// `origin` is the positioning area named by `background-origin`, and `clip`
-/// is the painting area named by `background-clip`. When `origin` sits inside
-/// `clip` (`origin: padding-box; background-clip: border-box`, the CSS initial
-/// combination), gradients that map linearly or radially/conically onto `clip`
-/// are emitted at `clip` so their edge colours extend into the border area;
-/// otherwise the quad is emitted at `origin` and stencil-clipped to `clip` on
-/// replay.
-pub(super) fn emit_background_image(
+/// Each layer resolves its own positioning box (`background-origin`), size,
+/// position, repeat, and clipping box (`background-clip`) with wrap-around
+/// indexing per CSS Backgrounds Level 3.
+pub(super) fn emit_background_layers(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
-    origin: &PaintedBox,
-    clip: &PaintedBox,
+    layout: &acacia_core::Rect,
+    cb_width: f32,
     opacity: f32,
     sampler: UiImageSampler,
 ) {
-    if clip.rect.width <= 0.0 || clip.rect.height <= 0.0 {
-        return;
-    }
-    match &style.background_image {
-        BackgroundImage::None => {}
-        BackgroundImage::Url(key) if key.is_empty() => {}
-        BackgroundImage::Url(key) => {
-            if origin.rect.width <= 0.0 || origin.rect.height <= 0.0 {
-                return;
+    let layer_count = style.background_image.len();
+    for layer in (0..layer_count).rev() {
+        let image = &style.background_image[layer];
+        match image {
+            BackgroundImage::None => continue,
+            BackgroundImage::Url(key) if key.is_empty() => continue,
+            _ => {}
+        }
+        let clip_kind = layer_at(&style.background_clip, layer, BackgroundBox::BorderBox);
+        let origin_kind = layer_at(&style.background_origin, layer, BackgroundBox::PaddingBox);
+        let clip = paint_box(style, clip_kind, layout, cb_width);
+        if clip.rect.width <= 0.0 || clip.rect.height <= 0.0 {
+            continue;
+        }
+        let origin = paint_box(style, origin_kind, layout, cb_width);
+        if origin.rect.width <= 0.0 || origin.rect.height <= 0.0 {
+            continue;
+        }
+        match image {
+            BackgroundImage::None => {}
+            BackgroundImage::Url(key) => {
+                geo.background_layers.push(BackgroundLayerGeometry {
+                    clip: clip_kind,
+                    kind: BackgroundLayerKind::Image(UiImageInstance {
+                        source: UiImageSource::Asset(key.clone()),
+                        instance: image_quad(&origin.rect, opacity),
+                        placement: UiImagePlacement::Background(ui_background_image_layout_at(style, layer)),
+                        sampler,
+                    }),
+                });
             }
-            geo.images.push(UiImageInstance {
-                source: UiImageSource::Asset(key.clone()),
-                instance: image_quad(&origin.rect, opacity),
-                placement: UiImagePlacement::Background(ui_background_image_layout(style)),
-                sampler,
+            BackgroundImage::Gradient(gradient) => {
+                let size = layer_at(&style.background_size, layer, BackgroundSize::default());
+                let position = layer_at(&style.background_position, layer, BackgroundPosition::default());
+                let repeat = layer_at(&style.background_repeat, layer, BackgroundRepeat::default());
+                emit_gradient_layer(
+                    geo, gradient, &origin, &clip, clip_kind, size, position, repeat, opacity,
+                );
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_gradient_layer(
+    geo: &mut NodeGeometry,
+    gradient: &Gradient,
+    origin: &PaintedBox,
+    clip: &PaintedBox,
+    clip_kind: BackgroundBox,
+    size: BackgroundSize,
+    position: BackgroundPosition,
+    repeat: BackgroundRepeat,
+    opacity: f32,
+) {
+    let explicit_size = match size {
+        BackgroundSize::Explicit { width, height }
+            if width != BackgroundSizeValue::Auto || height != BackgroundSizeValue::Auto =>
+        {
+            Some((width, height))
+        }
+        _ => None,
+    };
+    let Some((size_w, size_h)) = explicit_size else {
+        if let Some(quad) = gradient_quad_with_origin(gradient, origin, clip, opacity) {
+            geo.background_layers.push(BackgroundLayerGeometry {
+                clip: clip_kind,
+                kind: BackgroundLayerKind::Gradient(quad),
             });
         }
-        // A gradient has no source to size itself against, so the longhands
-        // that place an image have nothing to place: it fills the positioning
-        // box and is clipped (or extended) into the clip box.
-        BackgroundImage::Gradient(gradient) => {
-            geo.gradients
-                .extend(gradient_quad_with_origin(gradient, origin, clip, opacity));
+        return;
+    };
+
+    let tile_w = match size_w {
+        BackgroundSizeValue::Auto => origin.rect.width,
+        BackgroundSizeValue::Length(lp) => resolve_lp(&lp, origin.rect.width).max(0.0),
+    };
+    let tile_h = match size_h {
+        BackgroundSizeValue::Auto => origin.rect.height,
+        BackgroundSizeValue::Length(lp) => resolve_lp(&lp, origin.rect.height).max(0.0),
+    };
+    if tile_w <= 0.0 || tile_h <= 0.0 {
+        return;
+    }
+
+    let (tile_w, step_x) = gradient_repeat_axis(origin.rect.width, tile_w, repeat.x);
+    let (tile_h, step_y) = gradient_repeat_axis(origin.rect.height, tile_h, repeat.y);
+    let offset_x = resolve_bg_position_axis(position.x, origin.rect.width - tile_w, origin.rect.width);
+    let offset_y = resolve_bg_position_axis(position.y, origin.rect.height - tile_h, origin.rect.height);
+    let base_x = origin.rect.x + offset_x;
+    let base_y = origin.rect.y + offset_y;
+
+    let (kx_start, kx_end) = tile_range(base_x, tile_w, step_x, clip.rect.x, clip.rect.width, repeat.x);
+    let (ky_start, ky_end) = tile_range(base_y, tile_h, step_y, clip.rect.y, clip.rect.height, repeat.y);
+
+    for ky in ky_start..=ky_end {
+        let y = base_y + (ky as f32) * step_y;
+        for kx in kx_start..=kx_end {
+            let x = base_x + (kx as f32) * step_x;
+            let tile_box = PaintedBox {
+                rect: acacia_core::Rect {
+                    x,
+                    y,
+                    width: tile_w,
+                    height: tile_h,
+                },
+                corner_radii: [0.0; 4],
+                elliptical_radii: [[0.0; 2]; 4],
+            };
+            if let Some(quad) = gradient_quad(gradient, &tile_box, opacity) {
+                geo.background_layers.push(BackgroundLayerGeometry {
+                    clip: clip_kind,
+                    kind: BackgroundLayerKind::Gradient(quad),
+                });
+            }
         }
+    }
+}
+
+fn gradient_repeat_axis(area: f32, tile: f32, repeat: UiBackgroundRepeatStyle) -> (f32, f32) {
+    match repeat {
+        UiBackgroundRepeatStyle::Round if tile > 0.0 => {
+            let count = (area / tile).round().max(1.0);
+            let adjusted = area / count;
+            (adjusted, adjusted)
+        }
+        UiBackgroundRepeatStyle::Space if tile > 0.0 && tile < area => {
+            let count = (area / tile).floor();
+            if count >= 2.0 {
+                let gap = (area - count * tile) / (count - 1.0);
+                (tile, tile + gap)
+            } else {
+                (tile, tile)
+            }
+        }
+        _ => (tile, tile),
+    }
+}
+
+fn tile_range(
+    base: f32,
+    tile: f32,
+    step: f32,
+    clip_start: f32,
+    clip_len: f32,
+    repeat: UiBackgroundRepeatStyle,
+) -> (i32, i32) {
+    if repeat == UiBackgroundRepeatStyle::NoRepeat || step < 1.0 || tile <= 0.0 || clip_len <= 0.0 {
+        return (0, 0);
+    }
+    const EPS: f32 = 1e-3;
+    let min_k = ((clip_start + EPS - (base + tile)) / step).ceil() as i32;
+    let max_k = ((clip_start + clip_len - EPS - base) / step).floor() as i32;
+    if max_k < min_k {
+        return (1, 0);
+    }
+    let clamped_max = max_k.min(min_k + MAX_GRADIENT_TILES_PER_AXIS - 1);
+    (min_k, clamped_max)
+}
+
+fn resolve_bg_position_axis(axis: BackgroundPositionAxis, free_space: f32, area: f32) -> f32 {
+    match axis {
+        BackgroundPositionAxis::Offset(lp) => resolve_lp(&lp, free_space),
+        BackgroundPositionAxis::Start(lp) => resolve_lp(&lp, area),
+        BackgroundPositionAxis::End(lp) => free_space - resolve_lp(&lp, area),
     }
 }
 

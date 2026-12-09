@@ -137,3 +137,50 @@ pub(super) fn clip(value: UiClipPath, arena: &[u8]) -> Option<ClipPath> {
         }
     })
 }
+
+impl FromStyleValue for BackgroundImage {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            TypedValue::Gradient(gradient) => Some(Self::Gradient(gradient.clone())),
+            _ => Some(Self::Url(value.text()?.to_owned())),
+        }
+    }
+}
+
+impl FromStyleValue for Vec<BackgroundImage> {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        BackgroundImage::from_typed_value(value).map(|v| vec![v])
+    }
+}
+
+impl FromStyleValue for BackgroundPosition {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        let TypedValue::Position(position) = value else {
+            return None;
+        };
+        Some(Self {
+            x: BackgroundPositionAxis::Offset(axis(position.x)?),
+            y: BackgroundPositionAxis::Offset(axis(position.y)?),
+        })
+    }
+}
+
+impl FromStyleValue for Vec<BackgroundPosition> {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        BackgroundPosition::from_typed_value(value).map(|v| vec![v])
+    }
+}
+
+impl FromStyleValue for Vec<BackgroundBox> {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("border-box") {
+            Some(vec![BackgroundBox::BorderBox])
+        } else if value.is_keyword("padding-box") {
+            Some(vec![BackgroundBox::PaddingBox])
+        } else if value.is_keyword("content-box") {
+            Some(vec![BackgroundBox::ContentBox])
+        } else {
+            None
+        }
+    }
+}

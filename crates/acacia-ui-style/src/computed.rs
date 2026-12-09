@@ -315,14 +315,15 @@ pub struct ComputedStyle {
     /// CSS `animation-timing-function`: the pacing each animation gives a key
     /// that states none of its own.
     pub animation_timing_function: Vec<Ease>,
-    pub background_image: BackgroundImage,
-    pub background_size: BackgroundSize,
-    pub background_position: BackgroundPosition,
-    pub background_repeat: BackgroundRepeat,
-    /// Which box the background positioning area resolves against.
-    pub background_origin: BackgroundBox,
-    /// Which box the background colour and background image paint inside.
-    pub background_clip: BackgroundBox,
+    pub background_image: Vec<BackgroundImage>,
+    pub background_size: Vec<BackgroundSize>,
+    pub background_position: Vec<BackgroundPosition>,
+    pub background_repeat: Vec<BackgroundRepeat>,
+    /// Which box each background layer's positioning area resolves against.
+    pub background_origin: Vec<BackgroundBox>,
+    /// Which box each background layer (and bottom-layer background colour)
+    /// paints inside.
+    pub background_clip: Vec<BackgroundBox>,
     /// How a replaced element's own image is sized inside its box, and where
     /// the sized image sits. Meaningless on an element that presents no image
     /// of its own, exactly as in CSS.
@@ -590,12 +591,12 @@ impl Default for ComputedStyle {
             animation_fill_mode: vec![FillMode::None],
             animation_play_state: vec![PlayState::Running],
             animation_timing_function: vec![Ease::EASE],
-            background_image: BackgroundImage::None,
-            background_size: BackgroundSize::default(),
-            background_position: BackgroundPosition::default(),
-            background_repeat: BackgroundRepeat::default(),
-            background_origin: BackgroundBox::PaddingBox,
-            background_clip: BackgroundBox::default(),
+            background_image: vec![BackgroundImage::None],
+            background_size: vec![BackgroundSize::default()],
+            background_position: vec![BackgroundPosition::default()],
+            background_repeat: vec![BackgroundRepeat::default()],
+            background_origin: vec![BackgroundBox::PaddingBox],
+            background_clip: vec![BackgroundBox::default()],
             object_fit: UiObjectFit::default(),
             object_position: BackgroundPosition::CENTER,
             image_rendering: UiImageSampler::default(),

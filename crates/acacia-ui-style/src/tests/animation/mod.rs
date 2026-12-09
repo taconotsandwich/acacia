@@ -517,10 +517,44 @@ fn filters_shadows_positions_and_clip_path_interpolate() {
     sample(&mut style, &segment("background-position", bg_a, bg_b), 0.5);
     assert_eq!(
         style.background_position,
-        BackgroundPosition {
+        vec![BackgroundPosition {
             x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(25.0)),
             y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(75.0)),
-        }
+        }]
+    );
+
+    // Multi-layer background-position animates layer-by-layer when lengths match.
+    let multi_a = vec![
+        BackgroundPosition::CENTER,
+        BackgroundPosition {
+            x: BackgroundPositionAxis::Offset(LengthPercentage::Px(0.0)),
+            y: BackgroundPositionAxis::Offset(LengthPercentage::Px(10.0)),
+        },
+    ]
+    .to_animatable()
+    .unwrap();
+    let multi_b = vec![
+        BackgroundPosition::default(),
+        BackgroundPosition {
+            x: BackgroundPositionAxis::Offset(LengthPercentage::Px(40.0)),
+            y: BackgroundPositionAxis::Offset(LengthPercentage::Px(30.0)),
+        },
+    ]
+    .to_animatable()
+    .unwrap();
+    sample(&mut style, &segment("background-position", multi_a, multi_b), 0.5);
+    assert_eq!(
+        style.background_position,
+        vec![
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(25.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(25.0)),
+            },
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Px(20.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Px(20.0)),
+            },
+        ]
     );
 
     let lh_seg = segment(

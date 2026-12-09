@@ -223,15 +223,15 @@ pub enum CssProperty {
     /// `animation-timing-function`: the pacing each animation gives a key that
     /// states none of its own.
     AnimationTimingFunction(Vec<Ease>),
-    BackgroundImage(BackgroundImage),
-    BackgroundSize(BackgroundSize),
-    BackgroundPosition(BackgroundPosition),
-    BackgroundRepeat(BackgroundRepeat),
-    /// `background-origin`: the positioning box for background images.
-    BackgroundOrigin(BackgroundBox),
-    /// `background-clip`: which of the element's three boxes its background
-    /// colour and background image are painted inside.
-    BackgroundClip(BackgroundBox),
+    BackgroundImage(Vec<BackgroundImage>),
+    BackgroundSize(Vec<BackgroundSize>),
+    BackgroundPosition(Vec<BackgroundPosition>),
+    BackgroundRepeat(Vec<BackgroundRepeat>),
+    /// `background-origin`: per-layer positioning boxes for background images.
+    BackgroundOrigin(Vec<BackgroundBox>),
+    /// `background-clip`: which of the element's three boxes each background
+    /// layer (and the bottom layer's background colour) is painted inside.
+    BackgroundClip(Vec<BackgroundBox>),
     /// `object-fit`: how a replaced element's image is sized inside the box
     /// layout gave it.
     ObjectFit(UiObjectFit),
