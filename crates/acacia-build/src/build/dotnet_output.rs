@@ -26,6 +26,18 @@ pub(super) fn game_engine_settings(package_defines: &str) -> EngineBuildSettings
     }
 }
 
+/// The engine a project's scripts compile against: the player's, or the
+/// editor's when the project's tests run in the editor app.
+pub(super) fn script_engine_settings(
+    package_defines: &str,
+    test_host: Option<super::context::TestBuildHost>,
+) -> EngineBuildSettings<'_> {
+    EngineBuildSettings {
+        editor: test_host == Some(super::context::TestBuildHost::App),
+        ..game_engine_settings(package_defines)
+    }
+}
+
 /// The engine a browser-wasm build compiles: the player's, for the browser.
 pub(super) fn browser_engine_settings(package_defines: &str) -> EngineBuildSettings<'_> {
     EngineBuildSettings {

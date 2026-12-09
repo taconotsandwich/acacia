@@ -1,5 +1,6 @@
 use super::managed::{build_managed_engine_dll, managed_engine_package_defines};
 use super::*;
+use crate::build::dotnet_output::DotnetOutput;
 use acacia_scripting_build::EngineBuildSettings;
 
 /// A C# type only the named package, or the editor build, compiles into
@@ -25,6 +26,7 @@ struct Built {
     defines: String,
     editor: bool,
     engine_dll: PathBuf,
+    intermediate_bytes: Option<Vec<u8>>,
 }
 
 impl Built {
@@ -43,6 +45,21 @@ impl Built {
 
     fn intermediate_dll(&self) -> PathBuf {
         self.engine_obj().join("Debug/net10.0/Acacia.Engine.dll")
+    }
+
+    fn assemblies(&self) -> [(&'static str, Vec<u8>); 2] {
+        assert!(
+            self.engine_dll.is_file(),
+            "no output assembly at {}",
+            self.engine_dll.display()
+        );
+        let output_bytes = std::fs::read(&self.engine_dll).unwrap();
+        let intermediate = self.intermediate_dll();
+        let intermediate_bytes = self
+            .intermediate_bytes
+            .clone()
+            .unwrap_or_else(|| panic!("no intermediate assembly at {}", intermediate.display()));
+        [("output", output_bytes), ("intermediate", intermediate_bytes)]
     }
 }
 
@@ -65,7 +82,8 @@ fn project(packages: &[&str]) -> tempfile::TempDir {
 }
 
 /// Build the engine for a project's packages, from an `obj` folder no earlier
-/// build wrote.
+/// build wrote, holding the root's lock across the clean, the build, and the
+/// intermediate-assembly read.
 fn build_engine(project_dir: &Path, editor: bool) -> Result<Built, CliError> {
     let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::detect_host())?;
     step_resolve_packages(&mut ctx)?;
@@ -74,33 +92,38 @@ fn build_engine(project_dir: &Path, editor: bool) -> Result<Built, CliError> {
         defines,
         editor,
         engine_dll: PathBuf::new(),
+        intermediate_bytes: None,
     };
+    let dotnet_output = DotnetOutput::acquire(&ctx, &built.settings())?;
     std::fs::remove_dir_all(built.engine_obj()).or_else(|error| match error.kind() {
         std::io::ErrorKind::NotFound => Ok(()),
         _ => Err(error),
     })?;
-    built.engine_dll = build_managed_engine_dll(&ctx, "Debug", &built.defines, editor)?;
+    built.engine_dll = build_managed_engine_dll(&ctx, "Debug", &dotnet_output)?;
+    let intermediate = built.intermediate_dll();
+    built.intermediate_bytes = intermediate
+        .is_file()
+        .then(|| std::fs::read(&intermediate))
+        .transpose()?;
+    drop(dotnet_output);
     Ok(built)
 }
 
-fn compiles(assembly: &Path, name: &str) -> bool {
-    let bytes = std::fs::read(assembly).unwrap();
+fn bytes_contain(bytes: &[u8], name: &str) -> bool {
     let name = name.as_bytes();
     bytes.windows(name.len()).any(|window| window == name)
 }
 
 fn assert_built_with_own_defines(built: &Built, has: &PackageType, lacks: &PackageType) {
-    let intermediate = built.intermediate_dll();
-    for (what, assembly) in [("output", &built.engine_dll), ("intermediate", &intermediate)] {
-        assert!(assembly.is_file(), "no {what} assembly at {}", assembly.display());
+    for (what, bytes) in built.assemblies() {
         assert!(
-            compiles(assembly, has.name),
+            bytes_contain(&bytes, has.name),
             "the {what} assembly of `{}` lacks {}",
             has.package,
             has.name
         );
         assert!(
-            !compiles(assembly, lacks.name),
+            !bytes_contain(&bytes, lacks.name),
             "the {what} assembly of `{}` has {} of `{}`",
             has.package,
             lacks.name,
@@ -143,12 +166,9 @@ fn parallel_editor_and_player_engine_builds_of_one_selection_stay_apart() {
     assert_eq!(player.defines, editor.defines);
     assert_ne!(player.engine_obj(), editor.engine_obj());
     for (built, has_editor_type) in [(&player, false), (&editor, true)] {
-        for (what, assembly) in [
-            ("output", built.engine_dll.clone()),
-            ("intermediate", built.intermediate_dll()),
-        ] {
+        for (what, bytes) in built.assemblies() {
             assert_eq!(
-                compiles(&assembly, EDITOR_ONLY_TYPE),
+                bytes_contain(&bytes, EDITOR_ONLY_TYPE),
                 has_editor_type,
                 "the {what} assembly of the {} build",
                 if built.editor { "editor" } else { "player" }
