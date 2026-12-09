@@ -10,6 +10,7 @@ mod libclang;
 mod nasm;
 mod qemu;
 mod temurin;
+mod valgrind;
 
 use std::{
     collections::BTreeSet,
@@ -91,14 +92,7 @@ impl Fixture {
         fixture.archive("chrome-win64.zip", &["chrome-win64/chrome.exe"]);
         fixture.archive("node-v1.0.0-linux-x64.tar.gz", &["node-v1.0.0-linux-x64/bin/node"]);
         fixture.archive("node-v1.0.0-win-x64.zip", &["node-v1.0.0-win-x64/node.exe"]);
-        fixture.archive(
-            "valgrind-1.0.0.tar.bz2",
-            &[
-                "valgrind-1.0.0/include/valgrind.h",
-                "valgrind-1.0.0/callgrind/callgrind.h",
-                "valgrind-1.0.0/configure",
-            ],
-        );
+        fixture.pack("valgrind-1.0.0.tar.bz2", &valgrind::SOURCE, &[]);
         fixture.archive(
             "mold-1.0.0-x86_64-linux.tar.gz",
             &["mold-1.0.0-x86_64-linux/bin/ld.mold"],
@@ -392,6 +386,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 "chrome-for-testing/1.0.0/chrome",
                 "node/1.0.0/bin/node",
                 "mold/1.0.0/bin/ld.mold",
+                "valgrind/1.0.0/bin/valgrind",
                 "jq/1.0.0/jq",
                 "libclang/1.0.0/lib/libclang.so",
                 "clang/1.0.0/bin/clang",
@@ -435,6 +430,8 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
         }
         if host == "linux-x64" {
             let prefix = fixture.path("local/valgrind/1.0.0");
+            assert!(prefix.join("bin/valgrind").is_file());
+            assert!(prefix.join(".acacia-build.log").is_file());
             for (name, directory) in [("valgrind.h", "include"), ("callgrind.h", "callgrind")] {
                 assert_eq!(
                     fs::read_to_string(prefix.join("include/valgrind").join(name)).unwrap(),
@@ -442,7 +439,6 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 );
             }
             assert_eq!(fs::read_dir(prefix.join("include/valgrind")).unwrap().count(), 2);
-            assert_eq!(fs::read_dir(&prefix).unwrap().count(), 2);
             assert_eq!(
                 fs::read_to_string(prefix.join(".acacia-local")).unwrap(),
                 format!(

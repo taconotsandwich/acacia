@@ -25,9 +25,8 @@ const NOT_ON_LINUX_ARM64: [&str; 5] = [
 ];
 
 /// Tools .env names by a purpose of their own rather than on the path.
-const OFF_PATH: [&str; 7] = [
+const OFF_PATH: [&str; 6] = [
     "chrome-for-testing",
-    "valgrind",
     "libclang",
     "android-sdk-root",
     "temurin",
@@ -223,7 +222,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
                 } else if key.starts_with("ACACIA_LOCAL_C_INCLUDE_PATH_") {
                     assert_eq!(tool, "valgrind");
                     assert_eq!(relative, "include");
-                    assert_eq!(call.executable, "include/valgrind/callgrind.h");
+                    assert_eq!(call.executable, "bin/valgrind");
                 } else if key.starts_with("ACACIA_LOCAL_LIBCLANG_PATH_") {
                     // bindgen reads one folder, the one holding the library.
                     assert!(!value.contains(':'), "{key} names one folder");
