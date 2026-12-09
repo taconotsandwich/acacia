@@ -88,9 +88,9 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
-    GridPlacementSpec,
+    GridEdge,
     GridTemplateAreas,
-    FontSizeFit,
+    TextFit,
     BackgroundSize,
     BackgroundRepeat,
     ScrollbarColors,

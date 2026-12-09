@@ -12,14 +12,14 @@ use crate::property::registry::descriptor;
 use super::declaration::CssProperty;
 use super::{
     AlignContent, AlignItems, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
-    ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
-    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec, GridTemplateAreas, Isolation,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
-    OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
-    Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle,
+    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, OutlineStyle,
+    Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
+    ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress,
+    ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing,
+    TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -78,7 +78,10 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::GridTemplateColumns(value) | CssProperty::GridTemplateRows(value) => {
             compound::fmt_track_components(value)
         }
-        CssProperty::GridColumn(value) | CssProperty::GridRow(value) => fmt_grid_placement(value),
+        CssProperty::GridRowStart(value)
+        | CssProperty::GridRowEnd(value)
+        | CssProperty::GridColumnStart(value)
+        | CssProperty::GridColumnEnd(value) => fmt_grid_edge(value),
         CssProperty::GridTemplateAreas(areas) => fmt_grid_template_areas(areas),
         CssProperty::GridAutoColumns(value) | CssProperty::GridAutoRows(value) => compound::fmt_track_sizes(value),
         CssProperty::GridAutoFlow(value) => fmt_grid_auto_flow(*value).to_string(),
@@ -148,6 +151,7 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::TextDecorationColor(value)
         | CssProperty::OutlineColor(value)
         | CssProperty::TextStrokeColor(value)
+        | CssProperty::TextFillColor(value)
         | CssProperty::BorderTopColor(value)
         | CssProperty::BorderRightColor(value)
         | CssProperty::BorderBottomColor(value)
@@ -161,7 +165,6 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::ListStyleType(value) => compound::fmt_list_style_type(*value).to_string(),
         CssProperty::ListStylePosition(ListStylePosition::Outside) => "outside".to_string(),
         CssProperty::ListStylePosition(ListStylePosition::Inside) => "inside".to_string(),
-        CssProperty::Direction(Direction::Auto) => "auto".to_string(),
         CssProperty::Direction(Direction::Ltr) => "ltr".to_string(),
         CssProperty::Direction(Direction::Rtl) => "rtl".to_string(),
         CssProperty::UnicodeBidi(value) => fmt_unicode_bidi(*value).to_string(),
@@ -170,8 +173,24 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::FontStyle(FontStyle::Italic) => "italic".to_string(),
         CssProperty::FontStyle(FontStyle::Oblique) => "oblique".to_string(),
         CssProperty::TextShadow(shadow) => fmt_text_shadow(*shadow),
-        CssProperty::FontSizeFit(FontSizeFit::None) => "none".to_string(),
-        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) => format!("{}px {}px", fmt_num(*min), fmt_num(*max)),
+        CssProperty::TextFit(TextFit::None) => "none".to_string(),
+        CssProperty::TextFit(TextFit::Fit {
+            method,
+            consistent,
+            limit_percent,
+        }) => {
+            let mut out = match method {
+                TextFitMethod::Grow => "grow".to_string(),
+                TextFitMethod::Shrink => "shrink".to_string(),
+            };
+            if *consistent {
+                out.push_str(" consistent");
+            }
+            if let Some(pct) = limit_percent {
+                out.push_str(&format!(" {}%", fmt_num(*pct)));
+            }
+            out
+        }
         CssProperty::TextRendering(value) => fmt_text_rendering(*value).to_string(),
         _ => return None,
     };
@@ -246,7 +265,9 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::MixBlendMode(mode) => fmt_blend_mode(*mode).to_string(),
         CssProperty::Material(MaterialSource::None) => "none".to_string(),
         CssProperty::Material(MaterialSource::Url(url)) => format!("url({})", fmt_quoted_string(url)),
-        CssProperty::Material(MaterialSource::Asset(id)) => format!("asset({})", fmt_quoted_string(&id.to_string())),
+        CssProperty::Material(MaterialSource::Asset(id)) => {
+            format!("url({})", fmt_quoted_string(&format!("asset:{id}")))
+        }
         _ => return None,
     };
     Some(out)
@@ -388,14 +409,6 @@ fn fmt_grid_edge(edge: &GridEdge) -> String {
         GridEdge::Named(name) => name.clone(),
         GridEdge::NamedLine { index, name } => format!("{index} {name}"),
         GridEdge::NamedSpan { count, name } => format!("span {count} {name}"),
-    }
-}
-
-fn fmt_grid_placement(spec: &GridPlacementSpec) -> String {
-    if spec.end == GridEdge::Auto {
-        fmt_grid_edge(&spec.start)
-    } else {
-        format!("{} / {}", fmt_grid_edge(&spec.start), fmt_grid_edge(&spec.end))
     }
 }
 
@@ -603,7 +616,7 @@ fn fmt_transition_property(targets: &[crate::transition::TransitionTarget]) -> S
         .map(|target| match target {
             crate::transition::TransitionTarget::All => "all".to_string(),
             crate::transition::TransitionTarget::Longhands(ids) => fmt_transition_longhands(ids),
-            crate::transition::TransitionTarget::MaterialProperty(name) => format!("material-{name}"),
+            crate::transition::TransitionTarget::MaterialProperty(name) => format!("-acacia-material-{name}"),
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -680,7 +693,7 @@ fn fmt_audio_cue(cue: &AudioCue) -> String {
     let source = match &cue.source {
         AudioCueSource::None => return "none".to_string(),
         AudioCueSource::Url(url) => format!("url({})", fmt_quoted_string(url)),
-        AudioCueSource::Asset(id) => format!("asset({})", fmt_quoted_string(&id.to_string())),
+        AudioCueSource::Asset(id) => format!("url({})", fmt_quoted_string(&format!("asset:{id}"))),
     };
     if (cue.volume - 1.0).abs() <= f32::EPSILON {
         source

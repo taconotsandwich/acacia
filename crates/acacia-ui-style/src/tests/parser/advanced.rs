@@ -274,9 +274,13 @@ fn parses_every_touch_action_the_engine_implements() {
         ("pan-y", TouchAction::PanY),
         ("pinch-zoom", TouchAction::PinchZoom),
         ("pan-x pan-y", TouchAction::PanXPanY),
+        ("pan-y pan-x", TouchAction::PanXPanY),
         ("pan-x pinch-zoom", TouchAction::PanXPinchZoom),
+        ("pinch-zoom pan-x", TouchAction::PanXPinchZoom),
         ("pan-y pinch-zoom", TouchAction::PanYPinchZoom),
+        ("pinch-zoom pan-y", TouchAction::PanYPinchZoom),
         ("pan-x pan-y pinch-zoom", TouchAction::PanXPanYPinchZoom),
+        ("pinch-zoom pan-y pan-x", TouchAction::PanXPanYPinchZoom),
     ] {
         assert_eq!(
             single_property(&format!(".x {{ touch-action: {value}; }}")),
@@ -288,13 +292,11 @@ fn parses_every_touch_action_the_engine_implements() {
 
 #[test]
 fn a_touch_action_the_engine_does_not_implement_is_refused() {
-    // The combinations are written in one order, so a rearranged or repeated
-    // spelling is refused with a diagnostic rather than normalized into the
-    // permissions it happens to name.
     for value in [
-        "pan-y pan-x",
-        "pinch-zoom pan-x",
         "pan-x pan-x",
+        "pan-y pan-y",
+        "pinch-zoom pinch-zoom",
+        "pan-y pan-x pan-y",
         "auto none",
         "manipulation pinch-zoom",
         "pan-left",
@@ -434,12 +436,38 @@ fn parses_the_lines_a_grid_item_is_placed_between() {
             },
         ),
     ] {
+        let sheet = parse_stylesheet(&format!(".x {{ grid-column: {value}; }}")).unwrap();
+        let props: Vec<CssProperty> = sheet.rules[0]
+            .declarations
+            .iter()
+            .filter_map(|decl| decl.parsed().cloned())
+            .collect();
         assert_eq!(
-            single_property(&format!(".x {{ grid-column: {value}; }}")),
-            CssProperty::GridColumn(expected),
+            props,
+            vec![
+                CssProperty::GridColumnStart(expected.start.clone()),
+                CssProperty::GridColumnEnd(expected.end.clone()),
+            ],
             "`grid-column: {value}`"
         );
     }
+
+    assert_eq!(
+        single_property(".x { grid-row-start: 2; }"),
+        CssProperty::GridRowStart(GridEdge::Line(2))
+    );
+    assert_eq!(
+        single_property(".x { grid-row-end: span 3; }"),
+        CssProperty::GridRowEnd(GridEdge::Span(3))
+    );
+    assert_eq!(
+        single_property(".x { grid-column-start: named; }"),
+        CssProperty::GridColumnStart(GridEdge::Named(String::from("named")))
+    );
+    assert_eq!(
+        single_property(".x { grid-column-end: auto; }"),
+        CssProperty::GridColumnEnd(GridEdge::Auto)
+    );
 }
 
 #[test]
@@ -549,4 +577,33 @@ fn a_cursor_picture_the_window_could_not_try_is_refused() {
         );
         assert!(!diagnostics.is_empty(), "`cursor: {value}` must say why");
     }
+}
+
+#[test]
+fn material_accepts_asset_scheme_url_and_rejects_asset_function() {
+    let id = acacia_core::AssetId::from_stable_name("materials/hero.mat");
+    let material = crate::descriptor_by_name("-acacia-material").unwrap();
+
+    let from_url = material.parse_value(&format!("url(\"asset:{id}\")")).unwrap();
+    assert_eq!(from_url, crate::CssProperty::Material(crate::MaterialSource::Asset(id)));
+    assert_eq!(from_url.format_css(), format!("url(\"asset:{id}\")"));
+
+    let from_string = material.parse_value(&format!("\"asset:{id}\"")).unwrap();
+    assert_eq!(
+        from_string,
+        crate::CssProperty::Material(crate::MaterialSource::Asset(id))
+    );
+
+    let from_project_url = material.parse_value("url(\"project://materials/hero.mat\")").unwrap();
+    assert_eq!(
+        from_project_url,
+        crate::CssProperty::Material(crate::MaterialSource::Url("project://materials/hero.mat".to_owned()))
+    );
+
+    assert_eq!(
+        material.parse_value("\"\"").unwrap(),
+        crate::CssProperty::Material(crate::MaterialSource::None)
+    );
+    assert!(material.parse_value(&format!("asset(\"{id}\")")).is_err());
+    assert!(material.parse_value("url(\"asset:not-a-uuid\")").is_err());
 }

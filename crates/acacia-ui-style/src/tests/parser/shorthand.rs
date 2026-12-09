@@ -588,16 +588,21 @@ fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
                 tracks: vec![TrackSize::single(TrackBreadth::Px(100.0))],
             }]),
             CssProperty::GridTemplateAreas(GridTemplateAreas::default()),
-            CssProperty::GridRow(GridPlacementSpec {
-                start: GridEdge::Line(1),
-                end: GridEdge::Line(3),
-            }),
-            CssProperty::GridColumn(GridPlacementSpec {
-                start: GridEdge::Line(2),
-                end: GridEdge::Auto,
-            }),
+            CssProperty::GridRowStart(GridEdge::Line(1)),
+            CssProperty::GridColumnStart(GridEdge::Line(2)),
+            CssProperty::GridRowEnd(GridEdge::Line(3)),
+            CssProperty::GridColumnEnd(GridEdge::Auto),
             CssProperty::ContainerName(Some(String::from("card"))),
             CssProperty::ContainerType(ContainerType::Size),
+        ]
+    );
+    assert_eq!(
+        properties(".x { grid-column: 1 / span 2; grid-row: 3; }"),
+        vec![
+            CssProperty::GridColumnStart(GridEdge::Line(1)),
+            CssProperty::GridColumnEnd(GridEdge::Span(2)),
+            CssProperty::GridRowStart(GridEdge::Line(3)),
+            CssProperty::GridRowEnd(GridEdge::Auto),
         ]
     );
     assert_eq!(
@@ -635,14 +640,10 @@ fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
                 vec![Some(String::from("head")), Some(String::from("head"))],
                 vec![Some(String::from("nav")), Some(String::from("main"))],
             ])),
-            CssProperty::GridRow(GridPlacementSpec {
-                start: GridEdge::Named(String::from("head")),
-                end: GridEdge::Named(String::from("head")),
-            }),
-            CssProperty::GridColumn(GridPlacementSpec {
-                start: GridEdge::Named(String::from("head")),
-                end: GridEdge::Named(String::from("head")),
-            }),
+            CssProperty::GridRowStart(GridEdge::Named(String::from("head"))),
+            CssProperty::GridColumnStart(GridEdge::Named(String::from("head"))),
+            CssProperty::GridRowEnd(GridEdge::Named(String::from("head"))),
+            CssProperty::GridColumnEnd(GridEdge::Named(String::from("head"))),
             CssProperty::AlignContent(AlignContent::Stretch),
             CssProperty::JustifyContent(JustifyContent::Start),
         ]

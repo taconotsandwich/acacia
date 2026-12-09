@@ -59,9 +59,15 @@ fn cue_grammar_parses_url_asset_none_and_optional_volume() {
     );
     let id = AssetId::from_stable_name("audio/click.wav");
     assert_eq!(
-        click.parse_value(&format!("asset(\"{id}\") 1.25")).unwrap(),
+        click.parse_value(&format!("url(\"asset:{id}\") 1.25")).unwrap(),
         CssProperty::AudioCueClick(AudioCue::asset(id).with_volume(1.25))
     );
+    assert_eq!(
+        CssProperty::AudioCueClick(AudioCue::asset(id).with_volume(1.25)).format_css(),
+        format!("url(\"asset:{id}\") 1.25")
+    );
+    assert!(click.parse_value(&format!("asset(\"{id}\")")).is_err());
+    assert!(click.parse_value("url(\"asset:not-a-uuid\")").is_err());
     assert_eq!(
         click.parse_value("none").unwrap(),
         CssProperty::AudioCueClick(AudioCue::NONE)
@@ -195,12 +201,25 @@ fn parse_attribute_supports_bare_paths_uuids_css_forms_and_optional_volume() {
         AudioCue::parse_attribute("sfx/click.wav 0.4"),
         Some(AudioCue::url("sfx/click.wav").with_volume(0.4))
     );
-    let id = AssetId::from_stable_name("audio/hover.wav");
+    let hover_id = AssetId::from_stable_name("audio/hover.wav");
     assert_eq!(
-        AudioCue::parse_attribute(&format!("{id} 0.75")),
-        Some(AudioCue::asset(id).with_volume(0.75))
+        AudioCue::parse_attribute(&format!("{hover_id} 0.75")),
+        Some(AudioCue::asset(hover_id).with_volume(0.75))
+    );
+    assert_eq!(
+        AudioCue::parse_attribute(&format!("url(\"asset:{hover_id}\") 0.5")),
+        Some(AudioCue::asset(hover_id).with_volume(0.5))
+    );
+    assert_eq!(
+        AudioCue::parse_attribute(&format!("asset:{hover_id} 0.25")),
+        Some(AudioCue::asset(hover_id).with_volume(0.25))
+    );
+    assert_eq!(
+        AudioCue::parse_attribute("project://sfx/hover.wav 0.4"),
+        Some(AudioCue::url("project://sfx/hover.wav").with_volume(0.4))
     );
     assert_eq!(AudioCue::parse_attribute("url(\"a.wav\") junk"), None);
-    assert_eq!(AudioCue::parse_attribute("asset(\"not-a-uuid\")"), None);
+    assert_eq!(AudioCue::parse_attribute("url(\"asset:not-a-uuid\")"), None);
+    assert_eq!(AudioCue::parse_attribute("asset:not-a-uuid"), None);
     assert_eq!(AudioCue::parse_attribute("none 0.5"), None);
 }

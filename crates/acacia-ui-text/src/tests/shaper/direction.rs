@@ -14,6 +14,16 @@ fn shape_directed(fs: &mut FontSystem, text: &str, direction: Direction, max_wid
     shaper.shape(fs, &verbatim(text), attributes, max_width)
 }
 
+/// Shape `text` under `unicode-bidi: plaintext` (what `dir="auto"` sets).
+fn shape_plaintext(fs: &mut FontSystem, text: &str, max_width: f32) -> ShapedText {
+    let mut shaper = TextShaper::new(fs, 16.0, 20.0);
+    let attributes = TextAttributes {
+        unicode_bidi: UnicodeBidi::Plaintext,
+        ..TextAttributes::default()
+    };
+    shaper.shape(fs, &verbatim(text), attributes, max_width)
+}
+
 /// The source range of every glyph on the first line, in visual order.
 fn ranges(shaped: &ShapedText) -> Vec<(usize, usize)> {
     shaped.lines[0]
@@ -23,21 +33,27 @@ fn ranges(shaped: &ShapedText) -> Vec<(usize, usize)> {
         .collect()
 }
 
-/// An authored direction states what the text would otherwise state for
-/// itself: `rtl` lays Latin text out right to left, and `ltr` lays a Hebrew
-/// paragraph left to right.
+/// An authored direction states what `unicode-bidi: plaintext` would otherwise
+/// read from the text itself: `rtl` lays Latin text out right to left, and
+/// `ltr` lays a Hebrew paragraph left to right.
 #[test]
 fn an_authored_direction_replaces_the_one_the_text_states() {
     let mut fs = FontSystem::new();
 
-    assert!(!shape_directed(&mut fs, "abc", Direction::Auto, 500.0).lines[0].rtl);
+    assert!(!shape_plaintext(&mut fs, "abc", 500.0).lines[0].rtl);
     assert!(shape_directed(&mut fs, "abc", Direction::Rtl, 500.0).lines[0].rtl);
     assert!(!shape_directed(&mut fs, "abc", Direction::Ltr, 500.0).lines[0].rtl);
 
     let hebrew = format!("{ALEF}{ALEF}");
-    assert!(shape_directed(&mut fs, &hebrew, Direction::Auto, 500.0).lines[0].rtl);
+    assert!(shape_plaintext(&mut fs, &hebrew, 500.0).lines[0].rtl);
     assert!(!shape_directed(&mut fs, &hebrew, Direction::Ltr, 500.0).lines[0].rtl);
     assert!(shape_directed(&mut fs, &hebrew, Direction::Rtl, 500.0).lines[0].rtl);
+
+    let mixed = format!("abc\n{hebrew}");
+    let per_para = shape_plaintext(&mut fs, &mixed, 500.0);
+    assert_eq!(per_para.lines.len(), 2);
+    assert!(!per_para.lines[0].rtl);
+    assert!(per_para.lines[1].rtl);
 }
 
 /// Every paragraph of a text is directed, not only the first, so a preserved
@@ -54,51 +70,52 @@ fn every_line_of_a_text_takes_the_authored_direction() {
 }
 
 /// The mark that states the direction is not authored text: it draws no glyph
-/// and stands for no source bytes, so the text a direction is forced on
-/// reports exactly the clusters it did before.
+/// and stands for no source bytes, so a directed text reports the same clusters
+/// and width as `unicode-bidi: plaintext`.
 #[test]
 fn the_mark_that_states_the_direction_is_not_part_of_the_text() {
     let mut fs = FontSystem::new();
-    let auto = shape_directed(&mut fs, "abc def", Direction::Auto, 500.0);
+    let plaintext = shape_plaintext(&mut fs, "abc def", 500.0);
     let ltr = shape_directed(&mut fs, "abc def", Direction::Ltr, 500.0);
     let rtl = shape_directed(&mut fs, "abc def", Direction::Rtl, 500.0);
 
-    assert_eq!(ranges(&ltr), ranges(&auto), "left to right is what it read");
+    assert_eq!(ranges(&ltr), ranges(&plaintext), "left to right is what it read");
     let mut directed = ranges(&rtl);
     directed.sort();
     assert_eq!(
         directed,
-        ranges(&auto),
+        ranges(&plaintext),
         "a forced direction reorders runs, it does not change what they cover"
     );
     assert!(
-        (ltr.width - auto.width).abs() <= 0.01,
+        (ltr.width - plaintext.width).abs() <= 0.01,
         "the mark takes no width: {} vs {}",
         ltr.width,
-        auto.width
+        plaintext.width
     );
 }
 
 /// The mark is not spaced either: tracking lands on the characters the author
-/// wrote, so a directed text measures exactly as the same spaced text does.
+/// wrote, so a directed text measures the same as `unicode-bidi: plaintext`.
 #[test]
 fn the_mark_collects_no_letter_spacing() {
     let mut fs = FontSystem::new();
-    let mut spaced = |direction: Direction| {
+    let mut spaced = |direction: Direction, unicode_bidi: UnicodeBidi| {
         let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
         let attributes = TextAttributes {
             letter_spacing: 3.0,
             direction,
+            unicode_bidi,
             ..TextAttributes::default()
         };
         shaper.shape(&mut fs, &verbatim("abc"), attributes, 500.0).width
     };
-    let auto = spaced(Direction::Auto);
-    let directed = spaced(Direction::Ltr);
+    let plaintext = spaced(Direction::Ltr, UnicodeBidi::Plaintext);
+    let directed = spaced(Direction::Ltr, UnicodeBidi::Normal);
 
     assert!(
-        (directed - auto).abs() <= 0.01,
-        "a directed text should measure as the same text does: {directed} vs {auto}"
+        (directed - plaintext).abs() <= 0.01,
+        "a directed text should measure as the same text does: {directed} vs {plaintext}"
     );
 }
 

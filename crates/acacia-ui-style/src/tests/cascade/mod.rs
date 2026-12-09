@@ -206,6 +206,13 @@ fn automatic_placement_and_flow_reach_computed_style() {
     assert_eq!(style.grid_column.start, None);
     assert_eq!(style.grid_column.end, None);
 
+    // Individual edge longhands override one end of a shorthand placement.
+    let style = cascade_rule(".x { grid-column: 1 / 4; grid-column-end: 3; grid-row-start: 2; }");
+    assert_eq!(style.grid_column.start, Some(1));
+    assert_eq!(style.grid_column.end, Some(3));
+    assert_eq!(style.grid_row.start, Some(2));
+    assert_eq!(style.grid_row.end, None);
+
     let style = cascade_rule(".x { grid-auto-flow: column dense; }");
     assert_eq!(style.grid_auto_flow, crate::GridAutoFlow::ColumnDense);
 }

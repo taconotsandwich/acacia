@@ -49,7 +49,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Flow
 
 1. Shape script draw lists, refresh glyph UVs, resolve vector images
-   and share `hit-test-alpha` coverage.
+   and share `-acacia-hit-test-alpha` coverage.
 2. Take mounted canvases out of the store, then walk each remaining
    canvas through `DrawListBuilder`, opening a surface layer for camera
    and world canvases.

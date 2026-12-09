@@ -33,7 +33,7 @@ pub(crate) fn edges(quad: &acacia_ui_paint::UiTextInstance) -> [f32; 4] {
 }
 
 pub fn a_stroke_paints_over_every_fill_and_reaches_past_it() {
-    let (world, _) = stroked_canvas("text-stroke: 4px #00ff00;");
+    let (world, _) = stroked_canvas("-webkit-text-stroke: 4px #00ff00;");
     let quads = painted_glyphs(&world);
     assert_eq!(quads.len(), 4, "a fill and a stroke per glyph: {quads:?}");
     let (fills, strokes) = quads.split_at(2);

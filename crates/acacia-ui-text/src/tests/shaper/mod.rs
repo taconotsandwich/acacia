@@ -78,7 +78,7 @@ fn shaping_preserves_utf8_clusters_and_bidirectional_levels() {
         &mut fs,
         &verbatim("אב"),
         TextAttributes {
-            direction: Direction::Auto,
+            unicode_bidi: UnicodeBidi::Plaintext,
             ..TextAttributes::default()
         },
         500.0,
@@ -130,7 +130,7 @@ fn rich_shaping_preserves_span_metadata() {
         &mut fs,
         &spans,
         BreakPolicy::default(),
-        Direction::Auto,
+        Direction::Ltr,
         LineOverflow::Clip,
         500.0,
     );
@@ -226,7 +226,7 @@ fn shaping_after_every_face_has_left_degrades_gracefully() {
             metadata: 0,
         }],
         BreakPolicy::default(),
-        Direction::Auto,
+        Direction::Ltr,
         LineOverflow::Clip,
         500.0,
     );
@@ -248,7 +248,7 @@ fn a_rich_text_of_no_spans_shapes_no_line() {
         &mut fs,
         &[],
         BreakPolicy::default(),
-        Direction::Auto,
+        Direction::Ltr,
         LineOverflow::Clip,
         500.0,
     );
@@ -278,7 +278,7 @@ fn clusters_report_source_offsets_across_collapsed_white_space() {
         &mut fs,
         &spans,
         BreakPolicy::default(),
-        Direction::Auto,
+        Direction::Ltr,
         LineOverflow::Clip,
         500.0,
     );
@@ -321,7 +321,7 @@ fn rich_clusters_address_the_source_of_their_own_span() {
         &mut fs,
         &spans,
         BreakPolicy::default(),
-        Direction::Auto,
+        Direction::Ltr,
         LineOverflow::Clip,
         500.0,
     );

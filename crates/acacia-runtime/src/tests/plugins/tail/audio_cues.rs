@@ -118,7 +118,7 @@ fn ui_hover_and_click_cues_play_through_acacia_audio_and_render_pcm_samples() {
                 width: 80px;
                 height: 40px;
                 audio-cue-volume: 0.5;
-                audio-cue-click: asset("{click_id}");
+                audio-cue-click: url("asset:{click_id}");
             }}
             #btn:hover {{
                 audio-cue-hover: url("project://sfx/hover.wav") 0.8;

@@ -50,7 +50,16 @@ pub(super) fn resolve_referenced_ui_images_into(
                 continue;
             }
         }
-        let Ok(handle) = asset_server.load_key::<Texture>(key) else {
+        let handle = if let Some((scheme, rest)) = key.split_once(':')
+            && scheme.eq_ignore_ascii_case("asset")
+        {
+            let Ok(id) = rest.parse::<acacia_core::AssetId>() else {
+                continue;
+            };
+            asset_server.load::<Texture>(id)
+        } else if let Ok(handle) = asset_server.load_key::<Texture>(key) {
+            handle
+        } else {
             continue;
         };
         let Some(image) = handle.get() else {

@@ -195,7 +195,7 @@ fn imported_component_rebases_material_attribute_and_compiles_css_material() {
         "main.html",
         concat!(
             "<link rel=ui-component href=components/card.html>",
-            "<style>.panel { material: url(\"shaders/fx.acaciadata\"); material-mix: 0.5; }</style>",
+            "<style>.panel { -acacia-material: url(\"shaders/fx.acaciadata\"); -acacia-material-mix: 0.5; }</style>",
             "<ui-use component=card></ui-use><div class=panel></div>",
         ),
     );
@@ -240,7 +240,7 @@ fn imported_component_rebases_audio_cue_attributes_and_compiles_css_cues() {
                 "<link rel=ui-component href=components/btn.html>",
                 "<style>",
                 "button {{ audio-cue-volume: 0.6; audio-cue-click: url(\"sfx/click.wav\") 0.5; }}",
-                "button:hover {{ audio-cue-hover: asset(\"{}\") 0.8; }}",
+                "button:hover {{ audio-cue-hover: url(\"asset:{}\") 0.8; }}",
                 "</style>",
                 "<ui-use component=btn></ui-use><button audio-cue-press=sfx/press.wav></button>",
             ),

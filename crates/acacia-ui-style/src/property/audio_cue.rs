@@ -70,8 +70,8 @@ impl AudioCue {
     }
 
     /// Parses an HTML attribute or runtime cue value:
-    /// `none`, CSS syntax (`url(...)`, `asset("<uuid>")`, `"..."`), or a bare
-    /// path / UUID, each optionally followed by a finite non-negative gain.
+    /// `none`, CSS syntax (`url(...)`, `url("asset:<uuid>")`, `"..."`), or a bare
+    /// path / `asset:<uuid>` / UUID, each optionally followed by a finite non-negative gain.
     ///
     /// Returns `None` for empty strings, `$param` placeholders, or malformed values.
     pub fn parse_attribute(raw: &str) -> Option<Self> {
@@ -88,9 +88,7 @@ impl AudioCue {
         {
             return Some(cue);
         }
-        if trimmed.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("url("))
-            || trimmed.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("asset("))
-        {
+        if trimmed.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("url(")) {
             return None;
         }
         let (head, volume) = match trimmed.rsplit_once(char::is_whitespace) {
@@ -103,7 +101,11 @@ impl AudioCue {
         if head.is_empty() || head.starts_with('$') || head.eq_ignore_ascii_case("none") {
             return None;
         }
-        let cue = if let Ok(id) = head.parse::<AssetId>() {
+        let cue = if let Some((scheme, rest)) = head.split_once(':')
+            && scheme.eq_ignore_ascii_case("asset")
+        {
+            Self::asset(rest.parse::<AssetId>().ok()?)
+        } else if let Ok(id) = head.parse::<AssetId>() {
             Self::asset(id)
         } else {
             Self::url(head)

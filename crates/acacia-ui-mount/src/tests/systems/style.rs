@@ -40,6 +40,10 @@ fn resolve_css_href_passes_absolute_hrefs_through() {
         resolve_css_href("ui/menu.html", "/theme.css"),
         Some("theme.css".into())
     );
+    assert_eq!(
+        resolve_css_href("ui/menu.html", "asset:00000000-0000-0000-0000-000000000001"),
+        Some("asset:00000000-0000-0000-0000-000000000001".into())
+    );
 }
 
 #[test]

@@ -48,8 +48,6 @@ public enum UiPropertyId : uint
 
     GridTemplateColumns = 40,
     GridTemplateRows = 41,
-    GridColumn = 42,
-    GridRow = 43,
     GridAutoColumns = 44,
     GridAutoRows = 45,
     GridAutoFlow = 46,
@@ -204,16 +202,16 @@ public enum UiPropertyId : uint
     ScrollbarGutter = 305,
 
     MixBlendMode = 320,
-    Material = 321,
+    AcaciaMaterial = 321,
     Isolation = 322,
 
     Fill = 340,
     FillRule = 341,
 
-    TextStrokeWidth = 360,
-    TextStrokeColor = 361,
+    WebkitTextStrokeWidth = 360,
+    WebkitTextStrokeColor = 361,
     TextShadow = 362,
-    FontSizeFit = 363,
+    TextFit = 363,
     TextRendering = 364,
     TextUnderlineOffset = 365,
     TextDecorationSkipInk = 366,
@@ -223,10 +221,16 @@ public enum UiPropertyId : uint
     ScrollSnapAlign = 382,
     OverflowAnchor = 383,
 
+    WebkitTextFillColor = 410,
+    GridRowStart = 411,
+    GridRowEnd = 412,
+    GridColumnStart = 413,
+    GridColumnEnd = 414,
+
     Perspective = 440,
     PerspectiveOrigin = 441,
     BackfaceVisibility = 442,
-    HitTestAlpha = 443,
+    AcaciaHitTestAlpha = 443,
 
     AudioCueHoverStart = 460,
     AudioCueHoverEnd = 461,

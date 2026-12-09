@@ -231,14 +231,14 @@ fn material_longhand_and_material_properties_parse_and_cascade() {
         r#"
         .card {
             --glow: 0.75;
-            material: url("materials/glow.acaciadata");
-            material-enabled: true;
-            material-intensity: var(--glow);
-            material-offset: vec2(0.25, 0.5);
-            material-axes: vec3(1.0, 2.0, 3.0);
-            material-bounds: 1 2 3 4;
-            material-tint: #ff0000;
-            material-tex: url("textures/spark.png");
+            -acacia-material: url("materials/glow.acaciadata");
+            -acacia-material-enabled: true;
+            -acacia-material-intensity: var(--glow);
+            -acacia-material-offset: vec2(0.25, 0.5);
+            -acacia-material-axes: vec3(1.0, 2.0, 3.0);
+            -acacia-material-bounds: 1 2 3 4;
+            -acacia-material-tint: #ff0000;
+            -acacia-material-tex: url("textures/spark.png");
         }
         "#,
     )
@@ -289,5 +289,12 @@ fn material_longhand_and_material_properties_parse_and_cascade() {
         style.material_properties.get("tex"),
         Some(&Value::String("textures/spark.png".to_owned()))
     );
-    assert!(presentation_declarations("material-", "1.0").is_err());
+    assert!(presentation_declarations("-acacia-material-", "1.0").is_err());
+    for unprefixed in ["material", "material-mix", "hit-test-alpha"] {
+        assert_eq!(
+            presentation_declarations(unprefixed, "1.0"),
+            Err(PresentationRefusal::UnknownProperty),
+            "`{unprefixed}` must be rejected"
+        );
+    }
 }

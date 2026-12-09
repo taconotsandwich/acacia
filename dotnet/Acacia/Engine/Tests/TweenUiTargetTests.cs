@@ -211,7 +211,7 @@ public sealed class TweenUiTargetTests
         WithCanvas((canvas, first, second) =>
         {
             int completed = 0;
-            Tween.UiFloat(canvas, first, UiPropertyId.TextStrokeWidth, 4f, 1, Manual);
+            Tween.UiFloat(canvas, first, UiPropertyId.WebkitTextStrokeWidth, 4f, 1, Manual);
             Tween.UiVector2(canvas, second, UiPropertyId.Translate, new Vector2(150, 60), 1, Manual);
             Tween.UiColor(canvas, first, UiPropertyId.Fill, new Color(1, 0, 0, 1), 1, Manual)
                 .OnComplete(() => completed++);

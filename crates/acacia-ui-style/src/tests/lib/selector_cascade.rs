@@ -966,3 +966,25 @@ fn appearance_none_strips_replaceable_ua_control_defaults() {
     assert_eq!(stripped_inp.background_color.a, 0.0);
     assert_eq!(stripped_inp.color, body_style.color);
 }
+
+#[test]
+fn dir_attribute_maps_to_direction_and_plaintext() {
+    let ltr = TestDom::single("div").with_attribute("dir", "ltr");
+    let ltr_style = resolve_style(&ltr, 0, None, &[]);
+    assert_eq!(ltr_style.direction, Direction::Ltr);
+    assert_eq!(ltr_style.unicode_bidi, UnicodeBidi::Normal);
+
+    let rtl = TestDom::single("div").with_attribute("dir", "RTL");
+    let rtl_style = resolve_style(&rtl, 0, None, &[]);
+    assert_eq!(rtl_style.direction, Direction::Rtl);
+    assert_eq!(rtl_style.unicode_bidi, UnicodeBidi::Normal);
+
+    let auto = TestDom::single("div").with_attribute("dir", "auto");
+    let auto_style = resolve_style(&auto, 0, None, &[]);
+    assert_eq!(auto_style.direction, Direction::Ltr);
+    assert_eq!(auto_style.unicode_bidi, UnicodeBidi::Plaintext);
+
+    let sheet = parse_stylesheet("div { direction: ltr; }").unwrap();
+    let overridden = resolve_style(&rtl, 0, None, &[sheet]);
+    assert_eq!(overridden.direction, Direction::Ltr);
+}

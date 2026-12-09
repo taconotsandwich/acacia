@@ -13,7 +13,7 @@ fn the_pointer_passes_through_an_image_where_it_is_clearer_than_asked() {
 
 #[test]
 fn an_image_whose_alpha_is_not_known_yet_is_hit_by_its_box() {
-    let (mut world, entity) = input_canvas(&strip_doc("hit-test-alpha: 0.5;"), 100, 100);
+    let (mut world, entity) = input_canvas(&strip_doc("-acacia-hit-test-alpha: 0.5;"), 100, 100);
     ui_paint_system(&mut world);
 
     assert!(

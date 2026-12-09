@@ -130,7 +130,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
   padding: 5px;
   border-radius: 20px;
   object-fit: contain;
-  hit-test-alpha: 0.5;
+  -acacia-hit-test-alpha: 0.5;
 }
 </style></head><body><div id="backdrop"><img id="pic" src="strip.png"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 120, 120);

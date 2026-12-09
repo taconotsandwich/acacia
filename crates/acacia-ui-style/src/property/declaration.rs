@@ -179,8 +179,10 @@ pub enum CssProperty {
 
     GridTemplateColumns(Vec<TrackComponent>),
     GridTemplateRows(Vec<TrackComponent>),
-    GridColumn(GridPlacementSpec),
-    GridRow(GridPlacementSpec),
+    GridRowStart(GridEdge),
+    GridRowEnd(GridEdge),
+    GridColumnStart(GridEdge),
+    GridColumnEnd(GridEdge),
     GridTemplateAreas(GridTemplateAreas),
     /// `grid-auto-columns` / `grid-auto-rows`: the sizing functions the tracks
     /// a grid creates outside its template take, cycled once the list runs out.
@@ -324,15 +326,18 @@ pub enum CssProperty {
     /// `material`: optional custom UI material asset reference.
     Material(MaterialSource),
 
-    /// `text-stroke-width`: how wide a stroke is drawn along each glyph's
+    /// `-webkit-text-stroke-width`: how wide a stroke is drawn along each glyph's
     /// outline, in pixels. Zero draws none.
     TextStrokeWidth(f32),
-    /// `text-stroke-color`: what colour that stroke is drawn in.
+    /// `-webkit-text-stroke-color`: what colour that stroke is drawn in.
     TextStrokeColor(ColorOrCurrent),
+    /// `-webkit-text-fill-color`: what colour each glyph's fill is drawn in,
+    /// separate from `color`.
+    TextFillColor(ColorOrCurrent),
     /// `text-shadow`: a shadow of the glyphs, offset, blurred and in one colour.
     TextShadow(TextShadow),
-    /// `font-size-fit`: the range of sizes a text is fitted to its box from.
-    FontSizeFit(FontSizeFit),
+    /// `text-fit`: how a text's font size adjusts to fit its box width.
+    TextFit(TextFit),
     /// `text-rendering`: geometric precision vs pixel-grid bitmap rendering hint.
     TextRendering(TextRendering),
 

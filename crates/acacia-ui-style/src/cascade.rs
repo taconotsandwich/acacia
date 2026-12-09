@@ -66,6 +66,9 @@ u { text-decoration-line: underline; }
 s { text-decoration-line: line-through; }
 bdi { unicode-bidi: isolate; }
 bdo { unicode-bidi: bidi-override; }
+[dir="ltr" i] { direction: ltr; }
+[dir="rtl" i] { direction: rtl; }
+[dir="auto" i] { unicode-bidi: plaintext; }
 small { font-size: 0.83em; }
 sub { font-size: 0.83em; vertical-align: sub; }
 sup { font-size: 0.83em; vertical-align: super; }

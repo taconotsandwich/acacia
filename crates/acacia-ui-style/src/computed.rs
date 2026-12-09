@@ -12,12 +12,12 @@ use crate::property::{
     AlignContent, AlignItems, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundRepeat, BackgroundSize, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear,
     ClipPath, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
-    FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec,
-    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
-    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
-    ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides,
-    TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
+    FlexWrap, Float, FontStyle, GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec, GridTemplateAreas,
+    Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition,
+    ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll,
+    PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign, ScrollSnapType,
+    ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides, TextAlign,
+    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
     TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
     TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
@@ -192,14 +192,16 @@ pub struct ComputedStyle {
     pub unicode_bidi: UnicodeBidi,
     pub text_transform: TextTransform,
     /// How wide a stroke is drawn along each glyph's outline, in pixels, and in
-    /// what colour. Both inherit, the way `color` does.
+    /// what colour, plus the glyph fill colour separate from `color`. All
+    /// three inherit, the way `color` does.
     pub text_stroke_width: f32,
     pub text_stroke_color: ColorOrCurrent,
+    pub text_fill_color: ColorOrCurrent,
     /// The hard shadow drawn behind the glyphs. Inherited, as `color` is.
     pub text_shadow: TextShadow,
-    /// The sizes a text may be shaped at to fit its box's width. Inherited,
-    /// as `font-size` is, so it reaches the text nodes under the element.
-    pub font_size_fit: FontSizeFit,
+    /// How a text's font size adjusts to fit its box's width. Inherited, as
+    /// `font-size` is, so it reaches the text nodes under the element.
+    pub text_fit: TextFit,
     /// CSS `text-rendering`: whether glyphs favor pixel-grid bitmap rasterization
     /// or geometric precision (SDF). Inherited alongside font properties.
     pub text_rendering: TextRendering,
@@ -525,8 +527,9 @@ impl Default for ComputedStyle {
             text_transform: TextTransform::None,
             text_stroke_width: 0.0,
             text_stroke_color: ColorOrCurrent::CurrentColor,
+            text_fill_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,
-            font_size_fit: FontSizeFit::None,
+            text_fit: TextFit::None,
             text_rendering: TextRendering::Auto,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,

@@ -151,7 +151,7 @@ fn immediate_material_property_suppresses_track_writes_until_restored() {
     use acacia_value::ValueShape;
 
     let (mut world, entity) =
-        input_canvas("<div id='box' style='material-mix: 1'></div>", 200, 200);
+        input_canvas("<div id='box' style='-acacia-material-mix: 1'></div>", 200, 200);
     crate::canvas::register_canvas_components(&mut world);
     world.add_component(
         entity,

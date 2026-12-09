@@ -187,7 +187,7 @@ fn material_element_isolates_shader_layer_with_opacity_neutral_geometry() {
             height: 24px;
             background-color: rgb(255, 0, 0);
             opacity: 0.5;
-            material-mix: 0.25;
+            -acacia-material-mix: 0.25;
         }
     </style></head><body><div id="box" material="fx.mat"></div></body></html>"#;
     let (world, _) = layered_canvas(html, &[]);

@@ -507,8 +507,8 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
     let fixture = compile_fixture(&gpu);
     let html = r#"<html><head><style>
         @keyframes blend {
-            from { material-mix_amount: 0; }
-            to { material-mix_amount: 1; }
+            from { -acacia-material-mix_amount: 0; }
+            to { -acacia-material-mix_amount: 1; }
         }
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
         #cov {

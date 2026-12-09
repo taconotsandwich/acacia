@@ -85,6 +85,7 @@ const BOX_ELEMENTS: &[&str] = &[
     "dt",
     "dd",
     "blockquote",
+    "address",
     "pre",
     "form",
     "fieldset",
@@ -155,7 +156,7 @@ const VOID_ELEMENTS: &[&str] = &[
 ];
 
 /// Attributes every element accepts.
-const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "data-acacia-id"];
+const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "dir", "data-acacia-id"];
 
 /// Attributes the document elements read.
 const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];

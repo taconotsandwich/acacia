@@ -32,11 +32,11 @@ impl TextAlignSpec {
         match self {
             Self::Start => match direction {
                 Direction::Rtl => TextAlign::Right,
-                Direction::Ltr | Direction::Auto => TextAlign::Left,
+                Direction::Ltr => TextAlign::Left,
             },
             Self::End => match direction {
                 Direction::Rtl => TextAlign::Left,
-                Direction::Ltr | Direction::Auto => TextAlign::Right,
+                Direction::Ltr => TextAlign::Right,
             },
             Self::Left => TextAlign::Left,
             Self::Center => TextAlign::Center,
@@ -252,15 +252,12 @@ pub enum TextDecorationStyle {
 /// CSS `direction`: the base direction a paragraph of this element's text is
 /// laid out in.
 ///
-/// CSS states `ltr | rtl` and leaves the base direction of untagged text to the
-/// document. This engine shapes through a shaper that reads the base direction
-/// from the text itself, so that reading is named here as `auto` and is the
-/// initial value; the two CSS keywords override it. Without a name for it there
-/// would be no way to author what the engine does by default.
+/// CSS `direction`: the base directional embedding of text (`ltr | rtl`).
+///
+/// Automatic paragraph direction (`dir="auto"`) maps in the user-agent
+/// stylesheet to `unicode-bidi: plaintext`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Direction {
-    /// The direction the first strong character of a paragraph states.
-    Auto,
     /// Left to right, which is the CSS initial value.
     #[default]
     Ltr,
@@ -340,19 +337,77 @@ impl TextShadow {
     }
 }
 
-/// `font-size-fit`: the sizes a text may be shaped at so its lines fit the
-/// width of its box.
+/// How `text-fit` adjusts a text's font size to fit its box width.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextFitMethod {
+    /// Increase the font size up to the limit so the text fills the box.
+    Grow,
+    /// Decrease the font size down to the limit so the text fits in the box.
+    Shrink,
+}
+
+/// CSS `text-fit`: `none | [grow | shrink] [consistent]? <percentage>?`.
 ///
-/// A fitted text is shaped at the largest size from `min` to `max`, in half
-/// pixel steps, at which no line is wider than its box, or at `min` when no
-/// size is. Its `font-size` still decides what its `em` lengths measure.
+/// A fitted text is shaped at a font size in half-pixel steps between its
+/// authored `font-size` and the percentage limit (or the engine bound when
+/// omitted) so no line is wider than its box. Its `font-size` still decides
+/// what its `em` lengths measure.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub enum FontSizeFit {
+pub enum TextFit {
     /// The text is shaped at its `font-size`, the initial value.
     #[default]
     None,
-    /// The text is shaped at a size from `min` to `max` pixels.
-    Range { min: f32, max: f32 },
+    /// Fit the text by growing or shrinking from `font-size`.
+    Fit {
+        method: TextFitMethod,
+        consistent: bool,
+        limit_percent: Option<f32>,
+    },
+}
+
+impl TextFit {
+    /// Whether this value fits the font size against the box width.
+    pub fn is_active(self) -> bool {
+        !matches!(self, Self::None)
+    }
+
+    /// The inclusive `(min, max)` font-size range in pixels for fitting
+    /// `font_size` inside `box_width`, or `None` when the text shapes directly
+    /// at `font_size`.
+    pub fn size_bounds(self, font_size: f32, box_width: f32) -> Option<(f32, f32)> {
+        if font_size <= 0.0 || !font_size.is_finite() || !box_width.is_finite() {
+            return Option::None;
+        }
+        match self {
+            Self::None => Option::None,
+            Self::Fit {
+                method: TextFitMethod::Shrink,
+                limit_percent,
+                ..
+            } => {
+                let floor = 0.5_f32.min(font_size);
+                let min = match limit_percent {
+                    Some(pct) => (font_size * (pct / 100.0)).max(floor).min(font_size),
+                    None => floor,
+                };
+                Some((min, font_size))
+            }
+            Self::Fit {
+                method: TextFitMethod::Grow,
+                limit_percent,
+                ..
+            } => {
+                if box_width <= 0.0 {
+                    return Option::None;
+                }
+                let max = match limit_percent {
+                    Some(pct) => (font_size * (pct / 100.0)).max(font_size),
+                    None => (box_width * 4.0).max(font_size),
+                };
+                Some((font_size, max))
+            }
+        }
+    }
 }
 
 /// CSS `text-rendering`: whether glyphs favor pixel-grid bitmap rasterization
