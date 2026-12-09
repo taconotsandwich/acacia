@@ -20,7 +20,7 @@ runner = ".config/cargo/stable-exec"
 # sets it first thing in `main`; test processes, which cargo starts, get it here.
 [env]
 DOTNET_MODIFIABLE_ASSEMBLIES = "debug"
-# sccache 0.19.0 leaves a reply above 8 MiB, such as a failed compile's
+# sccache 0.21.0 leaves a reply above 8 MiB, such as a failed compile's
 # diagnostics, waiting forever. A server cargo starts inherits this; the dev
 # image sets it too, for the server its session starts first.
 SCCACHE_MAX_FRAME_LENGTH = "4294967295"
