@@ -236,7 +236,7 @@ pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
 
 pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UiFocusDirection) -> Option<u32> {
     let owner = tabs_owner(view, tab)?;
-    let vertical = view.value(owner, "orientation") == Some("vertical");
+    let vertical = view.value(owner, "aria-orientation") == Some("vertical");
     let delta = match (vertical, direction) {
         (false, UiFocusDirection::Right) | (true, UiFocusDirection::Down) => 1,
         (false, UiFocusDirection::Left) | (true, UiFocusDirection::Up) => -1,

@@ -161,7 +161,7 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
 .item[aria-selected="true"] { color: #00ff00; }
 </style><template name="row"><tr id="row" class="item" data-item-key="$key">
 <td data-bind-text="$item.name"></td></tr></template></head><body>
-<table id="tbl" selection-mode="single" data-items="rows" data-item-template="row" item-height="20">
+<table id="tbl" aria-multiselectable="false" data-items="rows" data-item-template="row" item-height="20">
 <thead><tr id="hdr"><th field="name" column-width="100">Name</th></tr></thead>
 </table></body></html>"#;
     let (mut world, entity) = input_canvas(col_doc, 300, 200);

@@ -12,7 +12,7 @@ pub(crate) fn keyed_focus_restores_the_local_control_after_recycling_and_respect
 
 #[test]
 fn keyed_navigation_reaches_unmounted_rows_and_home_end_select_logical_keys() {
-    let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
+    let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 1000);
     layout(&mut world);
     focus_key(

@@ -395,8 +395,10 @@ pub(super) fn bindings() {
 <input id="toggle" type="checkbox" data-bind-checked="checked" data-bind-enabled="enabled">
 <div id="panel" data-bind-visible="visible" data-bind-class="class"></div>
 <img id="image" data-bind-image="image">
-<div id="single" selection-mode="single" data-bind-selected-index="index" data-bind-selected-key="key"></div>
-<div id="multiple" selection-mode="multiple" data-bind-selected-keys="keys"></div>
+<acacia-list-view id="single" aria-multiselectable="false" data-bind-selected-index="index"
+  data-bind-selected-key="key"></acacia-list-view>
+<acacia-list-view id="multiple" aria-multiselectable="true"
+  data-bind-selected-keys="keys"></acacia-list-view>
 </body></html>"#,
     );
     let image = acacia_core::AssetId::new();

@@ -322,7 +322,7 @@ fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
 
 #[test]
 fn digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change() {
-    for attribute in ["digits-only", "data-bind-digits-only=\"digits\""] {
+    for attribute in ["inputmode=\"numeric\"", "data-bind-digits-only=\"digits\""] {
         let doc = READONLY_DOC.replace("readonly=\"true\"", attribute);
         let (mut world, entity, input) = seeded_field(&doc, "42");
         let bind = |world: &mut World, digits| {

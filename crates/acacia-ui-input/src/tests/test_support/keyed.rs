@@ -6,7 +6,7 @@ use {
 };
 
 pub fn keyed_focus_restores_the_local_control_after_recycling_and_respects_new_focus() {
-    let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
+    let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 1000);
     layout(&mut world);
     let stale;
@@ -51,7 +51,7 @@ pub fn keyed_focus_restores_the_local_control_after_recycling_and_respects_new_f
 }
 
 pub fn keyed_multiple_selection_ranges_follow_logical_rows() {
-    let (mut world, canvas) = input_canvas(&markup("multiple"), 300, 300);
+    let (mut world, canvas) = input_canvas(&markup("true"), 300, 300);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 20);
     layout(&mut world);
     super::click_at(&mut world, [100.0, 10.0]);

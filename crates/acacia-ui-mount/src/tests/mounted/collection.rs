@@ -14,7 +14,7 @@ const MARKUP: &str = r#"<html><head><template name="row">
         <input id="toggle" type="checkbox" data-bind-checked="$item.checked">
         <span id="position" data-bind-text="$index"></span>
     </div></template></head><body>
-    <div id="list" selection-mode="multiple" data-items="rows" data-item-template="row"></div>
+    <div id="list" aria-multiselectable="true" data-items="rows" data-item-template="row"></div>
     </body></html>"#;
 
 fn collection() -> UiCollectionId {

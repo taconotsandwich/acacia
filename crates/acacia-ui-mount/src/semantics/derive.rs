@@ -450,7 +450,7 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
             && crate::systems::controls::text_field_policy(instance, index).read_only,
         selected: aria_bool(view, index, "aria-selected").unwrap_or_else(|| view.is_selected(index)),
         orientation: matches!(role, UiSemanticRole::Splitter | UiSemanticRole::TabList).then(|| {
-            if view.value(index, "orientation") == Some("vertical") {
+            if view.value(index, "aria-orientation") == Some("vertical") {
                 acacia_window::WindowAccessibilityOrientation::Vertical
             } else {
                 acacia_window::WindowAccessibilityOrientation::Horizontal

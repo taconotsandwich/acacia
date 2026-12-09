@@ -424,7 +424,7 @@ impl Checker<'_> {
             input_type: attribute("type"),
             selection_mode: acacia_ui_api::UiSelectionMode::for_element(
                 tag,
-                attribute("selection-mode"),
+                attribute(acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
                 attribute("multiple"),
             ),
         };

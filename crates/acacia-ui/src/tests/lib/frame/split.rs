@@ -152,7 +152,7 @@ button {width:40px;height:20px;}
     #[test]
     pub(super) fn vertical_split_orientation_and_actions_are_reported_to_accessibility() {
         let markup = PAGE
-            .replace("id=\"split\"", "id=\"split\" orientation=\"vertical\"")
+            .replace("id=\"split\"", "id=\"split\" aria-orientation=\"vertical\"")
             .replace("height:80px", "height:100px")
             .replace(
                 "min-width:60px;max-width:120px",

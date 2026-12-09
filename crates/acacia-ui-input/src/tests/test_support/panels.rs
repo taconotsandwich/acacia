@@ -63,7 +63,8 @@ pub fn details_summary_activation_and_boolean_binding_share_open_and_focus() {
 }
 
 pub fn tabs_use_only_the_authored_orientation_and_report_accessibility_selection() {
-    let (mut world, entity) = navigation_world(&PAGE.replace("id=\"tabs\"", "id=\"tabs\" orientation=\"vertical\""));
+    let (mut world, entity) =
+        navigation_world(&PAGE.replace("id=\"tabs\"", "id=\"tabs\" aria-orientation=\"vertical\""));
     let a = node_index(&world, entity, "#a");
     let b = node_index(&world, entity, "#b");
     tab_key(&mut world);

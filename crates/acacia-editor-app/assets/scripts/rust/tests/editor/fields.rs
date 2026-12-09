@@ -47,8 +47,8 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
             let store = app.world.resource::<UiDocumentStore>();
             let document = store.get(entity).unwrap();
             assert_eq!(
-                document.value_at(document.resolve(field).unwrap(), "digits-only"),
-                Some(if digits { "true" } else { "false" })
+                document.value_at(document.resolve(field).unwrap(), "inputmode"),
+                Some(if digits { "numeric" } else { "text" })
             );
             let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
             [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]

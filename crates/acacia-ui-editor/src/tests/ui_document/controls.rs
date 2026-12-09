@@ -134,8 +134,8 @@ fn an_element_offers_exactly_the_bindings_the_engine_lets_it_carry() {
 fn a_selection_offers_the_keyed_bindings_the_authored_mode_declares() {
     let description = described(
         r#"<html><body>
-        <div data-acacia-id="one" selection-mode="single"></div>
-        <div data-acacia-id="many" selection-mode="multiple"></div>
+        <acacia-list-view data-acacia-id="one" aria-multiselectable="false"></acacia-list-view>
+        <acacia-list-view data-acacia-id="many" aria-multiselectable="true"></acacia-list-view>
         <div data-acacia-id="plain"></div>
         </body></html>"#,
     );

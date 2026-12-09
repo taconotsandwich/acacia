@@ -168,7 +168,7 @@ impl UiElementDescription {
     }
 
     /// What this element offers a binding: its tag, and the selection its
-    /// authored `selection-mode` declares.
+    /// authored `aria-multiselectable` or `multiple` declares.
     pub fn binding_surface(&self) -> CompiledBindingSurface<'_> {
         CompiledBindingSurface {
             input_type: self.attribute("type").map(|attribute| attribute.value.as_str()),

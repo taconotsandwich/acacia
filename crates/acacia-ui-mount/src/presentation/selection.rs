@@ -1,9 +1,9 @@
 //! What a mounted element has selected.
 //!
-//! An element says how many records it may have selected with `selection-mode`,
-//! and that answer decides which selection facets it offers: `single` offers a
-//! selected index and a selected key, `multiple` offers a set of selected keys,
-//! and an element that names no mode offers none of them. The rule is closed in
+//! A collection element says how many records it may have selected with
+//! `aria-multiselectable` (`"false"` offers a selected index and a selected key,
+//! `"true"` offers a set of selected keys, and an element that names none offers
+//! none of them), while `select` uses `multiple`. The rule is closed in
 //! both directions, so reading a facet the element does not offer is refused
 //! just as firmly as writing one, and a caller never has to guess whether an
 //! empty answer means "nothing selected" or "not a selectable element".

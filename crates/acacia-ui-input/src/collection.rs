@@ -24,7 +24,7 @@ pub(super) fn select(
     }
     let mode = UiSelectionMode::for_element(
         &state.view().node(element).tag,
-        state.value_at(element, "selection-mode"),
+        state.value_at(element, acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
         state.value_at(element, "multiple"),
     );
     if mode == UiSelectionMode::None {

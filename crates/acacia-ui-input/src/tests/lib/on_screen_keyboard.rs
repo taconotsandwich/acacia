@@ -10,7 +10,7 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
         <input id="plain" type="text">
         <input id="num" type="number">
         <input id="dec" type="number" inputmode="decimal">
-        <input id="digits" digits-only>
+        <input id="digits" inputmode="numeric">
         <input id="email" type="email">
         <input id="url" type="url">
         <input id="pw" type="password">

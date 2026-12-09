@@ -188,9 +188,9 @@ fn an_element_that_uses_no_component_offers_no_parameters() {
 /// what makes the multiple-keyed selection binding available on it.
 const SELECTION_DOCUMENT: &str = concat!(
     "<html><body>",
-    "<div data-acacia-id=\"records\" selection-mode=\"multiple\">",
+    "<acacia-list-view data-acacia-id=\"records\" aria-multiselectable=\"true\">",
     "<label data-acacia-id=\"row\">row</label>",
-    "</div>",
+    "</acacia-list-view>",
     "</body></html>"
 );
 

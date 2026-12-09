@@ -9,7 +9,7 @@ thead { height: 24px; }
 </style><template name="row"><tr id="row" data-item-key="$key">
 <td id="label" data-bind-text="$item.label"></td>
 <td id="status" data-bind-text="$item.status"></td>
-</tr></template></head><body><table id="table" selection-mode="single" data-items="rows" data-item-template="row" item-height="20" overscan="1">
+</tr></template></head><body><table id="table" aria-multiselectable="false" data-items="rows" data-item-template="row" item-height="20" overscan="1">
 <thead><tr>
 <th id="label-header" field="label" column-width="120" sortable>Label</th>
 <th id="status-header" field="status" column-width="1fr">Status</th>

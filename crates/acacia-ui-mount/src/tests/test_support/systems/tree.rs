@@ -5,7 +5,7 @@ pub const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
 acacia-tree-view { width: 200px; height: 100px; }
 </style><template name="row"><div id="row" data-item-key="$key" data-bind-text="$key"></div></template>
-</head><body><acacia-tree-view id="tree" selection-mode="multiple" item-height="20" overscan="1"
+</head><body><acacia-tree-view id="tree" aria-multiselectable="true" item-height="20" overscan="1"
 data-items="rows" data-item-template="row"></acacia-tree-view>
 <acacia-tree-view id="other" item-height="20" data-items="rows"
 data-item-template="row"></acacia-tree-view></body></html>"#;

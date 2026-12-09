@@ -52,7 +52,6 @@ entry 108cb15d-2878-59ea-83a4-ba63a1faa364 shorthand margin acacia-ui-style.shor
 entry 1091811f-b78f-5137-ad78-22ae4c339fff property mask-position acacia-ui-style.property.mask-position coverage=ui_style_cascade
 entry 10c250d1-0d4a-5449-b121-1e13a9ccfda1 property grid-template-columns acacia-ui-style.property.grid-template-columns coverage=ui_style_cascade
 entry 10c2d8b7-8ede-5a37-bf01-6bfae850b794 shorthand flex-flow acacia-ui-style.shorthand.flex-flow coverage=ui_style_cascade
-entry 10e19195-9a65-55f7-b4fd-d5072843a2e3 attribute orientation acacia-ui-core.attribute.orientation coverage=ui_controls
 entry 111e87ff-42b3-5507-81f4-1563a7411ffc element header acacia-ui-core.element.header coverage=ui_document_structure
 entry 11988b83-31a1-5e69-bf42-5bb89f13b1d2 element main acacia-ui-core.element.main coverage=ui_document_structure
 entry 11dda7bf-8e32-5989-b277-fef6bb946484 attribute inputmode acacia-ui-core.attribute.inputmode coverage=ui_controls
@@ -152,10 +151,10 @@ entry 2f7f506b-af59-5226-9ebc-06bc4052217e shorthand place-content acacia-ui-sty
 entry 2fc4d285-1ee9-5968-949f-f8fdfd6709e1 property grid-auto-rows acacia-ui-style.property.grid-auto-rows coverage=ui_style_cascade
 entry 2fed6454-fbf1-51ac-b60b-1fd1f67c8a6b keyword keep-all acacia-ui-style.keyword.keep-all coverage=ui_style_cascade
 entry 2ff65d27-dd62-5914-a023-bdeee379aa0f attribute data-bind-key-claims acacia-ui-core.attribute.data-bind-key-claims coverage=ui_bindings
-entry 30c0f585-5af8-59d7-8dcc-2d6db2c472ad attribute selection-mode acacia-ui-core.attribute.selection-mode coverage=ui_controls
 entry 30c4d663-a409-51eb-9037-34c89e8eb248 keyword hard-light acacia-ui-style.keyword.hard-light coverage=ui_style_cascade
 entry 31ee2b15-83f2-57ca-b4b5-609d8f7624a6 property translate acacia-ui-style.property.translate coverage=ui_style_cascade
 entry 323b0180-6fee-5f8a-bd4d-426c66c32241 property transition-duration acacia-ui-style.property.transition-duration coverage=ui_style_cascade
+entry 325e07fe-01b1-55cf-879c-92abf47baeb3 attribute aria-orientation acacia-ui-core.attribute.aria-orientation coverage=ui_controls
 entry 32b6776b-c8d8-57bf-8b45-9c4a0fd200f2 attribute audio-cue-transition-end acacia-ui-core.attribute.audio-cue-transition-end coverage=ui_audio_cues
 entry 32f83106-27c9-55ad-95ea-c2180778cf38 property display acacia-ui-style.property.display coverage=ui_style_cascade
 entry 3344cb15-d296-54f1-973a-43b3677dd22e property pointer-events acacia-ui-style.property.pointer-events coverage=ui_style_cascade
@@ -171,6 +170,7 @@ entry 36600f84-b522-5ba1-8f39-26b0df05f265 element h1 acacia-ui-core.element.h1 
 entry 3689eac2-76cd-525a-b6f2-097457437a78 element context-menu acacia-ui-core.element.context-menu coverage=ui_popups
 entry 375dff0d-7f17-5314-b769-661a3a4d02e2 attribute data-bind-selected-key acacia-ui-core.attribute.data-bind-selected-key coverage=ui_bindings
 entry 37987d4b-13a1-502f-bc07-04f5882a2c26 attribute audio-cue-focus-end acacia-ui-core.attribute.audio-cue-focus-end coverage=ui_audio_cues
+entry 37bd41e6-bafd-5fe8-8f24-08d6c0b04129 attribute aria-multiselectable acacia-ui-core.attribute.aria-multiselectable coverage=ui_controls
 entry 37f95633-0d02-5c9c-afb0-f8edc1db6e7c keyword col-resize acacia-ui-style.keyword.col-resize coverage=ui_style_cascade
 entry 38026ea0-56b1-595d-af6c-8748a986f0de attribute audio-cue-drag-end acacia-ui-core.attribute.audio-cue-drag-end coverage=ui_audio_cues
 entry 38386a35-4823-5178-a8e4-1b07b8262a37 property color acacia-ui-style.property.color coverage=ui_style_cascade
@@ -342,7 +342,6 @@ entry 7c18e3eb-4e4c-5cc0-9e19-a7e052293e7b property filter acacia-ui-style.prope
 entry 7c31dbd2-d45d-57e6-b882-4e3d075ad738 element details acacia-ui-core.element.details coverage=ui_controls
 entry 7cdc2d25-0462-5949-a57d-77ba27e47742 attribute autofocus acacia-ui-core.attribute.autofocus coverage=ui_focus
 entry 7d857327-67da-529f-83db-83952682721d element em acacia-ui-core.element.em coverage=ui_document_text
-entry 7d8a85bb-d968-5cf8-9ba4-71865a93a304 attribute digits-only acacia-ui-core.attribute.digits-only coverage=ui_controls
 entry 7e154f62-d88d-5645-be7f-2b0d7f214783 property align-items acacia-ui-style.property.align-items coverage=ui_style_cascade
 entry 7ecb7463-33de-50c2-92ef-fe55651a96aa attribute audio-cue-drag-start acacia-ui-core.attribute.audio-cue-drag-start coverage=ui_audio_cues
 entry 7f3301e2-4adc-530a-860d-96f82e3c3384 element strong acacia-ui-core.element.strong coverage=ui_document_text

@@ -99,7 +99,7 @@ pub enum UiCompileErrorKind {
     DuplicateBinding { attribute: String },
     #[error("<{tag}> has nothing for {attribute} to drive")]
     UnbindableTarget { attribute: String, tag: String },
-    #[error("{attribute} needs an element with selection-mode=\"{mode}\"")]
+    #[error("{attribute} needs an element with aria-multiselectable=\"{mode}\"")]
     SelectionModeRequired { attribute: String, mode: &'static str },
     #[error("the binding '{name}' carries {carries}: it cannot also be bound to {bound}")]
     ConflictingBindingKind {

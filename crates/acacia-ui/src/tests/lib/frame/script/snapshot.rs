@@ -494,7 +494,7 @@ fn a_scroll_no_command_asked_for_is_republished() {
 fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() {
     let (mut world, canvas) = world(concat!(
         r#"<html><body>"#,
-        r#"<div id="tags" selection-mode="multiple"></div>"#,
+        r#"<acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view>"#,
         r#"<label id="score" data-bind-text="score">0</label>"#,
         r#"</body></html>"#,
     ));

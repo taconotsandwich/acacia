@@ -372,7 +372,7 @@ pub fn drive(
             state.set_value_at(element, "readonly", if *read_only { "true" } else { "false" })
         }
         (UiPropertyId::DIGITS_ONLY, UiBindingValue::Value(Value::Bool(digits_only))) => {
-            state.set_value_at(element, "digits-only", if *digits_only { "true" } else { "false" })
+            state.set_value_at(element, "inputmode", if *digits_only { "numeric" } else { "text" })
         }
         (UiPropertyId::SELECTED_INDEX, UiBindingValue::Value(Value::Int(index))) => state.set_selection_at(
             element,

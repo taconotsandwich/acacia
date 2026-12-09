@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 const MARKUP: &str = r#"<html><head><template name="row">
     <div id="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div>
-    </template></head><body><div id="list" selection-mode="multiple"
+    </template></head><body><div id="list" aria-multiselectable="true"
     data-items="rows" data-item-template="row"></div><input id="field" type="text" value="abcdef"></input>
     <context-menu id="menu"><button id="action">act</button></context-menu></body></html>"#;
 

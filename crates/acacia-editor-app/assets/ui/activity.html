@@ -97,7 +97,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
       <div class="mono-check-wrap"><input id="log-collapse" type="checkbox" class="mono-check" data-bind-checked="log-collapse" focusable="false"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><editor-tooltip anchor="log-collapse" text="Collapse duplicate entries" align="start"></editor-tooltip></div>
       <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
     </div>
-    <acacia-list-view id="logs" data-items="logs" data-item-template="log-row" selection-mode="single" item-height="20" overscan="3"></acacia-list-view>
+    <acacia-list-view id="logs" data-items="logs" data-item-template="log-row" aria-multiselectable="false" item-height="20" overscan="3"></acacia-list-view>
     <div class="log-detail">
       <div class="log-detail-heading" data-bind-class="log-selected-class">
         <label class="log-level" data-bind-text="log-selected-level"></label>

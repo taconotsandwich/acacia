@@ -62,16 +62,17 @@ pub const fn binding_selection_mode(property: UiPropertyId) -> UiSelectionMode {
 /// What one element offers a binding.
 ///
 /// An element's tag says whether it has a value, a checked state or an image
-/// source, and its authored `selection-mode` says whether it holds a selection
-/// and how many. Nothing here reads a mounted document: the compiler and the
-/// editor answer the question the same way, before anything mounts.
+/// source, and its authored `aria-multiselectable` or `multiple` says whether it
+/// holds a selection and how many. Nothing here reads a mounted document: the
+/// compiler and the editor answer the question the same way, before anything
+/// mounts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CompiledBindingSurface<'a> {
     /// The element's authored tag.
     pub tag: &'a str,
     /// The authored input variant, when this is a field.
     pub input_type: Option<&'a str>,
-    /// The selection the element's authored `selection-mode` declares.
+    /// The selection the element's authored selection attributes declare.
     pub selection_mode: UiSelectionMode,
 }
 

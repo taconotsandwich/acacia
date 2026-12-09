@@ -16,7 +16,7 @@ impl DocumentBuilder<'_> {
     ///
     /// A binding is checked against what the element itself offers: the tag
     /// decides whether there is a value, a checked state or an image source to
-    /// drive, and the authored `selection-mode` decides whether there is a
+    /// drive, and the authored `aria-multiselectable` or `multiple` decides whether there is a
     /// selection. A document that binds what an element does not have is
     /// rejected here rather than mounting and dropping the write.
     pub(crate) fn record_bindings(

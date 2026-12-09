@@ -67,7 +67,7 @@ impl MountedUiInstance {
         };
         let mode = UiSelectionMode::for_element(
             &self.view().node(element).tag,
-            self.value_at(element, "selection-mode"),
+            self.value_at(element, acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
             self.value_at(element, "multiple"),
         );
         if mode == UiSelectionMode::None {

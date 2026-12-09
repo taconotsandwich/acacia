@@ -12,8 +12,8 @@ const CONTROLS: &str = concat!(
     r#"<input id="field" type="text">"#,
     r#"<label id="caption">old</label>"#,
     r#"<div id="group"><span>one</span><span>two</span></div>"#,
-    r#"<div id="menu" selection-mode="single"></div>"#,
-    r#"<div id="tags" selection-mode="multiple"></div>"#,
+    r#"<acacia-list-view id="menu" aria-multiselectable="false"></acacia-list-view>"#,
+    r#"<acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view>"#,
     r#"</body></html>"#,
 );
 

@@ -171,15 +171,15 @@ fn a_slot_carries_the_kind_its_target_and_element_decide() {
     );
     assert_eq!(kind(r#"<img data-bind-image="a">"#), CompiledBindingKind::Asset);
     assert_eq!(
-        kind(r#"<div selection-mode="single" data-bind-selected-index="a"></div>"#),
+        kind(r#"<acacia-list-view aria-multiselectable="false" data-bind-selected-index="a"></acacia-list-view>"#),
         CompiledBindingKind::Integer
     );
     assert_eq!(
-        kind(r#"<div selection-mode="single" data-bind-selected-key="a"></div>"#),
+        kind(r#"<acacia-list-view aria-multiselectable="false" data-bind-selected-key="a"></acacia-list-view>"#),
         CompiledBindingKind::CollectionKey
     );
     assert_eq!(
-        kind(r#"<div selection-mode="multiple" data-bind-selected-keys="a"></div>"#),
+        kind(r#"<acacia-list-view aria-multiselectable="true" data-bind-selected-keys="a"></acacia-list-view>"#),
         CompiledBindingKind::CollectionKeys
     );
 }
@@ -216,7 +216,7 @@ fn an_element_with_nothing_to_drive_is_rejected() {
 fn a_selection_binding_needs_the_mode_it_drives() {
     let errors = body(concat!(
         "<div data-bind-selected-key=\"pick\"></div>",
-        "<div selection-mode=\"single\" data-bind-selected-keys=\"picks\"></div>"
+        "<acacia-list-view aria-multiselectable=\"false\" data-bind-selected-keys=\"picks\"></acacia-list-view>"
     ))
     .expect_err("neither element holds the selection its binding writes");
 
@@ -225,11 +225,11 @@ fn a_selection_binding_needs_the_mode_it_drives() {
         [
             UiCompileErrorKind::SelectionModeRequired {
                 attribute: "data-bind-selected-key".to_owned(),
-                mode: "single"
+                mode: "false"
             },
             UiCompileErrorKind::SelectionModeRequired {
                 attribute: "data-bind-selected-keys".to_owned(),
-                mode: "multiple"
+                mode: "true"
             },
         ]
     );

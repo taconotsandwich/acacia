@@ -47,7 +47,7 @@ crate::abi_enum! {
 }
 
 /// The authored attribute an element declares its selection mode with.
-pub const SELECTION_MODE_ATTRIBUTE: &str = "selection-mode";
+pub const SELECTION_MODE_ATTRIBUTE: &str = "aria-multiselectable";
 
 impl UiSelectionMode {
     /// The selection facet of an authored control or collection view.
@@ -55,14 +55,14 @@ impl UiSelectionMode {
         if tag == "acacia-tabs" {
             return Self::Single;
         }
-        if tag == "select" && multiple.is_some_and(|value| value != "false") {
-            return Self::Multiple;
+        if tag == "select" {
+            return if multiple.is_some_and(|value| value != "false") {
+                Self::Multiple
+            } else {
+                Self::Single
+            };
         }
-        match mode {
-            Some(mode) => Self::from_authored(Some(mode)),
-            None if tag == "select" => Self::Single,
-            None => Self::None,
-        }
+        Self::from_authored(mode)
     }
 
     /// The word an author writes to declare this mode, or `None` for the mode
@@ -70,8 +70,8 @@ impl UiSelectionMode {
     pub const fn authored(self) -> Option<&'static str> {
         match self {
             Self::None => None,
-            Self::Single => Some("single"),
-            Self::Multiple => Some("multiple"),
+            Self::Single => Some("false"),
+            Self::Multiple => Some("true"),
         }
     }
 

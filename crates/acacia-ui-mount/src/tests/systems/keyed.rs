@@ -5,7 +5,7 @@ use acacia_ui_api::{UiEventId, UiEventPhase, UiPropertyId};
 
 #[test]
 fn removing_a_focused_record_publishes_its_replacement_once() {
-    let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
+    let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 3);
     layout(&mut world);
     focus_key(
@@ -55,7 +55,7 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
 
 #[test]
 fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
-    let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
+    let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 1000);
     layout(&mut world);
     {
@@ -123,7 +123,7 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
 
 #[test]
 fn keyed_tree_collapse_restores_focus_and_anchor_to_the_visible_parent() {
-    let markup = markup("single").replace("list-view", "tree-view");
+    let markup = markup("false").replace("list-view", "tree-view");
     let (mut world, canvas) = input_canvas(&markup, 300, 300);
     {
         let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
@@ -155,7 +155,7 @@ fn keyed_tree_collapse_restores_focus_and_anchor_to_the_visible_parent() {
 
 #[test]
 fn keyed_removal_moves_focus_and_anchor_to_the_next_surviving_record() {
-    let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
+    let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 1000);
     layout(&mut world);
     {
