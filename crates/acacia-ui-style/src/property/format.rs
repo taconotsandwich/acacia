@@ -620,7 +620,7 @@ fn fmt_transition_property(targets: &[crate::transition::TransitionTarget]) -> S
         .map(|target| match target {
             crate::transition::TransitionTarget::All => "all".to_string(),
             crate::transition::TransitionTarget::Longhands(ids) => fmt_transition_longhands(ids),
-            crate::transition::TransitionTarget::MaterialProperty(name) => format!("material-{name}"),
+            crate::transition::TransitionTarget::MaterialProperty(name) => format!("-acacia-material-{name}"),
         })
         .collect::<Vec<_>>()
         .join(", ")

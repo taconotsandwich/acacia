@@ -410,7 +410,7 @@ schema_version 4
 320 mix-blend-mode c0020e color
 320 mix-blend-mode c0020f luminosity
 320 mix-blend-mode c00210 plus-lighter
-321 material c10200 none
+321 -acacia-material c10200 none
 322 isolation c20200 auto
 322 isolation c20201 isolate
 340 fill d40200000000000000000000000000000000 transparent
@@ -438,7 +438,7 @@ schema_version 4
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible
 442 backface-visibility ba0301 hidden
-443 hit-test-alpha bb0300000000 0
+443 -acacia-hit-test-alpha bb0300000000 0
 460 audio-cue-hover-start cc03000000803f none
 461 audio-cue-hover-end cd03000000803f none
 462 audio-cue-press-start ce03000000803f none

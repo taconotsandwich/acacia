@@ -800,7 +800,7 @@ fn collect_transition_candidates(
         });
     }
     if !old_style.material_properties.is_empty() || !new_style.material_properties.is_empty() {
-        let material_event_id = acacia_ui_style::longhand_id("material").expect("a canonical longhand");
+        let material_event_id = acacia_ui_style::longhand_id("-acacia-material").expect("a canonical longhand");
         let names: BTreeSet<&str> = old_style
             .material_properties
             .keys()

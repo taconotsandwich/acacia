@@ -177,7 +177,7 @@ fn authored_values_read_back_as_what_writes_them() {
         ("perspective-origin", "10px 80%"),
         ("text-rendering", "geometricPrecision"),
         ("backface-visibility", "hidden"),
-        ("hit-test-alpha", "0.5"),
+        ("-acacia-hit-test-alpha", "0.5"),
         ("filter", "contrast(0.5) brightness(2) blur(3px)"),
         ("box-shadow", "inset 2px 3px 4px -1px red, 1px 1px blue"),
         ("clip-path", "inset(2px round 40px 30px 20px 10px / 10% 20% 25% 40%)"),

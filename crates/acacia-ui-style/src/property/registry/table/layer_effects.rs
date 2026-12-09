@@ -34,7 +34,7 @@ macro_rules! rows_layer_effects {
 
         // A custom material paints the element's surface using a user material shader/instance
         // without changing box layout.
-        321, "material", Material -> material,
+        321, "-acacia-material", Material -> material,
             grammar grammar!(parse_material_source => CssProperty::Material, values ["none"]),
             initial "none",
             kinds [Keyword, AssetId, String], editor control::TEXT, damage PAINT;

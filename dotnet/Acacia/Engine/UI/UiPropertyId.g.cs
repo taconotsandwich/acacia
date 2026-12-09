@@ -204,7 +204,7 @@ public enum UiPropertyId : uint
     ScrollbarGutter = 305,
 
     MixBlendMode = 320,
-    Material = 321,
+    AcaciaMaterial = 321,
     Isolation = 322,
 
     Fill = 340,
@@ -228,7 +228,7 @@ public enum UiPropertyId : uint
     Perspective = 440,
     PerspectiveOrigin = 441,
     BackfaceVisibility = 442,
-    HitTestAlpha = 443,
+    AcaciaHitTestAlpha = 443,
 
     AudioCueHoverStart = 460,
     AudioCueHoverEnd = 461,

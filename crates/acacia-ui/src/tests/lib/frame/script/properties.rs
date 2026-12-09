@@ -495,7 +495,7 @@ fn custom_material_properties_read_defaults_and_overrides_write_vectors_and_clea
     let html = format!(
         concat!(
             r#"<html><body><div id="card" material="{key}" "#,
-            r#"style="width: 40px; height: 40px; material-tint: rgb(255, 0, 0);"></div></body></html>"#,
+            r#"style="width: 40px; height: 40px; -acacia-material-tint: rgb(255, 0, 0);"></div></body></html>"#,
         ),
         key = instance_key,
     );

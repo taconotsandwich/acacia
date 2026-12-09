@@ -147,7 +147,7 @@ fn damage_classes_match_documented_css_behavior() {
         ("mask-image", UiDamage::PAINT),
         // A blend changes how a drawn subtree lands, never where.
         ("mix-blend-mode", UiDamage::PAINT),
-        ("material", UiDamage::PAINT),
+        ("-acacia-material", UiDamage::PAINT),
         ("background-color", UiDamage::PAINT),
         // A stroke is drawn along the glyphs the text already has.
         ("-webkit-text-stroke-width", UiDamage::PAINT),
@@ -220,7 +220,7 @@ fn damage_classes_match_documented_css_behavior() {
         ("perspective", UiDamage::PAINT),
         ("perspective-origin", UiDamage::PAINT),
         ("backface-visibility", UiDamage::PAINT),
-        ("hit-test-alpha", UiDamage::NONE),
+        ("-acacia-hit-test-alpha", UiDamage::NONE),
     ];
     for (name, damage) in expected {
         let row = descriptor_by_name(name).expect("a documented longhand");
@@ -261,7 +261,7 @@ fn damage_classes_match_documented_css_behavior() {
             "scroll-snap-type",
             "scroll-snap-align",
             "overflow-anchor",
-            "hit-test-alpha",
+            "-acacia-hit-test-alpha",
             "audio-cue-hover-start",
             "audio-cue-hover-end",
             "audio-cue-press-start",
@@ -492,7 +492,7 @@ fn interpolation_covers_every_animatable_longhand() {
             ("-webkit-text-fill-color", UiInterpolation::Color),
             ("perspective", UiInterpolation::Length),
             ("perspective-origin", UiInterpolation::Vector),
-            ("hit-test-alpha", UiInterpolation::Number),
+            ("-acacia-hit-test-alpha", UiInterpolation::Number),
             ("text-indent", UiInterpolation::Length),
             ("accent-color", UiInterpolation::Color),
         ]

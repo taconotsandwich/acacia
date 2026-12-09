@@ -147,7 +147,7 @@ fn declarations(values: &[acacia_ui_style::Declaration], collect_audio_cues: boo
         }
         let mut parser = Parser::new(declaration.value.css());
         urls(&mut parser, references);
-        if written_as == "material" {
+        if written_as == "-acacia-material" {
             let mut string_parser = Parser::new(declaration.value.css());
             if let Ok(url) = string_parser.expect_url_or_string() {
                 let value = url.as_ref().trim();

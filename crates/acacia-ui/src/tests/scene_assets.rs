@@ -85,8 +85,8 @@ fn audio_cue_attributes_name_assets_only_while_an_audio_port_is_attached() {
 fn style_declarations_name_their_urls_and_material() {
     let mut app = ui_app();
     let markup = r#"<html><head><style>
-        .a { material: "materials/rule.mat"; }
-        .b { material: none; }
+        .a { -acacia-material: "materials/rule.mat"; }
+        .b { -acacia-material: none; }
         .c { background-image: url("images/bg.png"); }
         .d { --icon: wrap(url("images/nested.png")); }
         .e { font-family: "Display Face"; }

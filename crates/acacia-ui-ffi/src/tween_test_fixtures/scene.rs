@@ -14,10 +14,10 @@ pub const MARKUP: &str = concat!(
     r#"background-position: right 10% bottom 5px;"#,
     "
 ",
-    r#"material-mix: 0.2; material-uv_scale: vec2(2 3); material-offset: vec3(1 2 3);"#,
+    r#"-acacia-material-mix: 0.2; -acacia-material-uv_scale: vec2(2 3); -acacia-material-offset: vec3(1 2 3);"#,
     "
 ",
-    r#"material-bounds: vec4(0.1 0.2 0.3 0.4); material-tint: white;"></div>"#,
+    r#"-acacia-material-bounds: vec4(0.1 0.2 0.3 0.4); -acacia-material-tint: white;"></div>"#,
     "\n",
     r#"<div id="second" style="width: 50%; height: 40px; flex-shrink: 0; opacity: 1; background-color: black;"#,
     "\n",

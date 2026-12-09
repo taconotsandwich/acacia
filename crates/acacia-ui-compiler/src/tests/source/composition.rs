@@ -195,7 +195,7 @@ fn imported_component_rebases_material_attribute_and_compiles_css_material() {
         "main.html",
         concat!(
             "<link rel=ui-component href=components/card.html>",
-            "<style>.panel { material: url(\"shaders/fx.acaciadata\"); material-mix: 0.5; }</style>",
+            "<style>.panel { -acacia-material: url(\"shaders/fx.acaciadata\"); -acacia-material-mix: 0.5; }</style>",
             "<ui-use component=card></ui-use><div class=panel></div>",
         ),
     );

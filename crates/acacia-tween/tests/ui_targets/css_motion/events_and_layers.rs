@@ -530,10 +530,10 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
 fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
-        #box { width: 10px; height: 10px; material-mix: 1; transition: material-mix 1s linear; }
-        #box.off { material-mix: 0; }
-        #box.held { material-mix: 1; }
-        @keyframes pulse_mix { 0% { material-mix: 0.2; } 100% { material-mix: 0.8; } }
+        #box { width: 10px; height: 10px; -acacia-material-mix: 1; transition: -acacia-material-mix 1s linear; }
+        #box.off { -acacia-material-mix: 0; }
+        #box.held { -acacia-material-mix: 1; }
+        @keyframes pulse_mix { 0% { -acacia-material-mix: 0.2; } 100% { -acacia-material-mix: 0.8; } }
         #absent { width: 10px; height: 10px; animation: pulse_mix 1s linear; }
         </style></head><body><div id="box"></div><div id="absent"></div></body></html>"#,
     );
