@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.24)
 # beside the main checkout, so every worktree shares one copy:
 #   -DACACIA_LOCAL_TOOLS=<list>   dotnet, chrome-for-testing, node, jq;
 #                               pkgconf on macOS, ffmpeg on macOS and Linux,
-#                               valgrind headers, libclang, clang, nasm, ninja and
+#                               valgrind, libclang, clang, nasm, ninja and
 #                               qemu on Linux, the Android SDK root, Temurin's JDK, the
 #                               Gradle home the Android wrapper pins and the
 #                               Android Gradle plugin's Maven repository on
