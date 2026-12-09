@@ -230,7 +230,11 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     },
     Scenario {
         assert: core::input_prompts,
-        entries: &[(Element, "input-prompt"), (Attribute, "action"), (Attribute, "scheme")],
+        entries: &[
+            (Element, "kbd"),
+            (Attribute, "acacia-input-action"),
+            (Attribute, "acacia-input-scheme"),
+        ],
     },
     Scenario {
         assert: core::document_images,

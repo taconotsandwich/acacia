@@ -59,7 +59,15 @@ fn split_fraction_and_expansion_are_distinct_typed_bindings() {
 
 #[test]
 fn rejects_unprefixed_engine_element_names() {
-    for tag in ["tabs", "tab", "split-view", "list-view", "tree-view", "vector-path"] {
+    for tag in [
+        "tabs",
+        "tab",
+        "split-view",
+        "list-view",
+        "tree-view",
+        "vector-path",
+        "input-prompt",
+    ] {
         // legacy-rejected-in-test
         let errors = compile(&format!("<html><body><{tag}></{tag}></body></html>"))
             .expect_err("old unprefixed element must be rejected");

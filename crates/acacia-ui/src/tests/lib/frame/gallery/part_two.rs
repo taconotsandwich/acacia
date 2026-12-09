@@ -225,8 +225,8 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
         &mut app,
         r#"<html><body>
             <button id="play" autofocus>Play</button>
-            <input-prompt id="prompt-submit" action="UI/Submit" />
-            <input-prompt id="prompt-ps" action="UI/Submit" scheme="PlayStation" />
+            <kbd id="prompt-submit" acacia-input-action="UI/Submit"></kbd>
+            <kbd id="prompt-ps" acacia-input-action="UI/Submit" acacia-input-scheme="PlayStation"></kbd>
         </body></html>"#,
     );
     let modal = spawn_gallery_canvas(

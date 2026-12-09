@@ -15,6 +15,7 @@ pub fn is_inline_text_element(tag: &str) -> bool {
             | "em"
             | "small"
             | "code"
+            | "kbd"
             | "s"
             | "u"
             | "sub"

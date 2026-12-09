@@ -441,8 +441,9 @@ pub(super) fn input_prompts() {
 
     let (mut world, entity) = input_canvas(
         r#"<html><body>
-            <input-prompt id="active" action="UI/Submit" />
-            <input-prompt id="ps" action="UI/Submit" scheme="PlayStation" />
+            <kbd id="active" acacia-input-action="UI/Submit"></kbd>
+            <kbd id="ps" acacia-input-action="UI/Submit" acacia-input-scheme="PlayStation"></kbd>
+            <p>Press <kbd id="plain">Enter</kbd></p>
         </body></html>"#,
         300,
         120,
@@ -480,12 +481,17 @@ pub(super) fn input_prompts() {
     let state = canvas(&world, entity);
     let active = node_index(&world, entity, "#active");
     let ps = node_index(&world, entity, "#ps");
+    let plain = node_index(&world, entity, "#plain");
     assert_eq!(state.direct_text_content(active).as_deref(), Some("A"));
     assert_eq!(state.direct_text_content(ps).as_deref(), Some("Cross"));
     assert_eq!(
         state.view().image_source(ps),
         Some(&UiImageSource::Asset(ps_glyph.to_string()))
     );
+    assert_eq!(state.style(active).display, acacia_ui_style::Display::InlineBlock);
+    assert_eq!(state.style(plain).display, acacia_ui_style::Display::Inline);
+    assert_eq!(state.view().image_source(plain), None);
+    assert_eq!(state.view().value(plain, "data-device-kind"), None);
 }
 
 pub(super) fn widgets() {

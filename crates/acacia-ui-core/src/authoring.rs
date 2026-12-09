@@ -33,7 +33,7 @@ const CONTROL_SCENARIO: &str = "ui_controls";
 /// Coverage owner of the semantic action surface.
 const ACTION_SCENARIO: &str = "ui_actions";
 
-/// Scenarios showing active device/scheme action prompts (`<input-prompt>`).
+/// Scenarios showing active device/scheme action prompts (`<kbd acacia-input-action>`).
 const INPUT_PROMPT_SCENARIO: &str = "ui_input_prompt";
 
 /// Coverage owner of the binding surface.
@@ -163,11 +163,11 @@ const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
 /// Attributes the image surface reads.
 const IMAGE_ATTRIBUTES: &[&str] = &["src", "alt"];
 
-/// Authored element displaying an active input control name and glyph.
-const INPUT_PROMPT_ELEMENTS: &[&str] = &["input-prompt"];
+/// Authored element displaying an active input control name and glyph when it carries `acacia-input-action`.
+const INPUT_PROMPT_ELEMENTS: &[&str] = &["kbd"];
 
-/// Attributes the input prompt element reads.
-const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["action", "scheme"];
+/// Attributes the input prompt `<kbd>` element reads.
+const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["acacia-input-action", "acacia-input-scheme"];
 
 /// Attributes the semantic action surface reads: the command a press stands
 /// for, the keys that stand for it as well, the kind a drag source carries,

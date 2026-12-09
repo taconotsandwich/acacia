@@ -37,8 +37,9 @@ blockquote, pre, form, fieldset, legend, hr, address, details, summary,
 optgroup, acacia-tabs, acacia-split-view, dialog,
 acacia-tab, acacia-tab-panel, path, option, tooltip, context-menu { display: block; }
 li { display: list-item; }
-img, video, svg, canvas, input-prompt,
+img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
+kbd[acacia-input-action] { display: inline-block; }
 head, style, script, link, meta, title, template, colgroup, col { display: none; }
 [hidden] { display: none; }
 

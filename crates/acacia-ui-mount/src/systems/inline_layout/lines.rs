@@ -269,7 +269,7 @@ impl LineResolver<'_> {
             if node != self.root
                 && self.state.dom().node(node).is_element()
                 && style.display == Display::Inline
-                && !super::is_replaced_or_control(&self.state.dom().node(node).tag)
+                && !super::is_replaced_or_control(self.state.view(), node)
             {
                 let (left_bp, right_bp) = self.applied_edges.get(&(node, line)).copied().unwrap_or((0.0, 0.0));
                 rect = expand_inline_edges(rect, style, self.width, left_bp, right_bp);

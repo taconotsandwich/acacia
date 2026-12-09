@@ -1,4 +1,4 @@
-//! Synchronizes authored `<input-prompt>` elements with resolved binding names
+//! Synchronizes `<kbd acacia-input-action>` elements with resolved binding names
 //! and device glyph assets from [`UiInputPort`].
 
 use acacia_ecs::World;
@@ -8,7 +8,7 @@ use acacia_ui_paint::UiImageSource;
 
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
-/// Update all mounted `<input-prompt>` nodes from the active [`UiInputPort`] snapshot.
+/// Update all mounted `<kbd acacia-input-action>` nodes from the active [`UiInputPort`] snapshot.
 pub fn ui_input_prompt_sync_system(world: &mut World) {
     let resources = world.resources();
     let Some(port) = resources.borrow::<UiInputPort>() else {
@@ -25,13 +25,18 @@ pub fn ui_input_prompt_sync_system(world: &mut World) {
 fn sync_canvas_prompts(state: &mut MountedUiInstance, port: &UiInputPort) {
     for idx in 0..state.node_count() {
         let node_idx = idx as u32;
-        if state.dom().nodes[idx].tag != "input-prompt" {
+        if state.dom().nodes[idx].tag != "kbd" || state.view().value(node_idx, "acacia-input-action").is_none() {
             continue;
         }
-        let action = state.view().value(node_idx, "action").unwrap_or("").trim().to_owned();
+        let action = state
+            .view()
+            .value(node_idx, "acacia-input-action")
+            .unwrap_or("")
+            .trim()
+            .to_owned();
         let scheme = state
             .view()
-            .value(node_idx, "scheme")
+            .value(node_idx, "acacia-input-scheme")
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_owned);
