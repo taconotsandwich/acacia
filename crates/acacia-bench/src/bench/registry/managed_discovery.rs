@@ -303,5 +303,5 @@ fn public_classes(source: &str) -> BTreeSet<String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/bench/managed_discovery/mod.rs"]
+#[path = "../../tests/bench/registry/managed_discovery/mod.rs"]
 mod tests;

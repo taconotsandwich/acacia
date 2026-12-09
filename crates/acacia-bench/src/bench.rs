@@ -17,7 +17,6 @@ mod prepare;
 mod provenance;
 #[path = "bench/quiet.rs"]
 mod quiet;
-#[path = "bench/registry.rs"]
 mod registry;
 #[path = "bench/runner.rs"]
 mod runner;

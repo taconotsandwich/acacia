@@ -412,5 +412,5 @@ impl Parse for ParameterizedCases {
 }
 
 #[cfg(test)]
-#[path = "../tests/bench/rust_discovery/mod.rs"]
+#[path = "../../tests/bench/registry/rust_discovery/mod.rs"]
 mod tests;
