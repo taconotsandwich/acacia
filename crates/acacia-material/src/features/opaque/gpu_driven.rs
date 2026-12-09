@@ -1,5 +1,6 @@
 use acacia_gpu::api::{BindGroup, RenderPass};
 use acacia_render::{RenderPassContext, RenderResources};
+use acacia_render3d::CulledDraws;
 
 use super::*;
 
@@ -9,7 +10,7 @@ use super::*;
 // bind group built inline from graph buffers. Two variants:
 //   * homogeneous (#4): one shared mesh, ONE draw_indexed_indirect.
 //   * multi-batch (#5): K distinct meshes concatenated into one
-//     vertex+index buffer, ONE multi_draw_indexed_indirect.
+//     vertex+index buffer, drawn per batch by `CulledDraws`.
 pub(super) fn draw_gpu_driven_unlit(
     ctx: &mut RenderPassContext<'_>,
     world: &World,
@@ -73,6 +74,7 @@ pub(super) fn draw_gpu_driven_unlit(
             if let (None, Some(index_count)) = (&batches, homogeneous_index_count) {
                 ctx.write_buffer(indirect_buffer, 0, &index_count.to_le_bytes());
             }
+            let draws = CulledDraws::new(res.gpu, batches.as_ref().map(|mb| mb.cull));
             let draw_group = res
                 .gpu
                 .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
@@ -85,14 +87,13 @@ pub(super) fn draw_gpu_driven_unlit(
                         },
                         acacia_gpu::api::BindGroupEntry {
                             binding: 2,
-                            resource: visible_instances.as_entire_binding(),
+                            resource: draws.visible_binding(visible_instances),
                         },
                     ],
                 })
                 .inspect_err(|_| {
                     tracing::warn!("unlit_forward: GPU-driven bind group failed");
                 })?;
-            let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
             let pass = ctx.pass();
             match bindless {
                 Some((bindless_pipeline, _)) => pass.set_pipeline(&bindless_pipeline),
@@ -105,24 +106,11 @@ pub(super) fn draw_gpu_driven_unlit(
             // Unlit shaders reserve the empty scene group.
             pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
             pass.set_bind_group(3, mat_bg, &[]);
-            pass.set_bind_group(2, &draw_group, &[]);
             pass.set_vertex_buffer(0, vb.slice(..));
             pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
-            match &batches {
-                Some(mb) => {
-                    // ONE multi_draw_indexed_indirect over the K
-                    // per-batch args. `dispatch_indirect_draws`
-                    // collapses to a single GPU call when
-                    // MULTI_DRAW_INDIRECT is present and falls back
-                    // to K draw_indexed_indirect calls otherwise --
-                    // both reference the same per-batch args range.
-                    let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                    dispatch_indirect_draws(&mut dispatcher, supports_multi_draw, 0, mb.batch_count);
-                }
-                None => {
-                    pass.draw_indexed_indirect(indirect_buffer, 0);
-                }
-            }
+            // Multi-batch draws ONE multi_draw_indexed_indirect over the K
+            // per-batch args where the device can, and K draws otherwise.
+            draws.draw(pass, 2, &draw_group, indirect_buffer);
             gpu_encoded = true;
         }
     }
@@ -168,6 +156,7 @@ pub(super) fn draw_gpu_driven_lit(
         res.buffers.get(mb.vertex_buffer).ok(),
         res.buffers.get(mb.index_buffer).ok(),
     ) {
+        let draws = CulledDraws::new(res.gpu, Some(mb.cull));
         let draw_group = res
             .gpu
             .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
@@ -180,23 +169,20 @@ pub(super) fn draw_gpu_driven_lit(
                     },
                     acacia_gpu::api::BindGroupEntry {
                         binding: 2,
-                        resource: visible_instances.as_entire_binding(),
+                        resource: draws.visible_binding(visible_instances),
                     },
                 ],
             })
             .inspect_err(|_| {
                 tracing::warn!("unlit_forward: lit GPU-driven bind group failed");
             })?;
-        let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
         pass.set_pipeline(&bindless_pipeline);
         pass.set_bind_group(0, camera_bg, &[]);
         pass.set_bind_group(1, light_bg, &[]);
-        pass.set_bind_group(2, &draw_group, &[]);
         pass.set_bind_group(3, bindless_bg, &[]);
         pass.set_vertex_buffer(0, vb.slice(..));
         pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
-        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-        dispatch_indirect_draws(&mut dispatcher, supports_multi_draw, 0, mb.batch_count);
+        draws.draw(pass, 2, &draw_group, indirect_buffer);
         lit_gpu_encoded = true;
     }
     Ok(lit_gpu_encoded)

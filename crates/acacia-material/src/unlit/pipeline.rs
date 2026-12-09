@@ -228,7 +228,7 @@ impl UnlitPipelineRes {
         })?;
 
         let gpu_driven_instance_bgl = gpu.create_bind_group_layout(
-            &acacia_rhi::BindGroupLayoutDescriptor::new(crate::binding_layouts::instance_entries(true).to_vec())
+            &acacia_rhi::BindGroupLayoutDescriptor::new(crate::binding_layouts::gpu_driven_instance_entries().to_vec())
                 .with_label("instance_buffer_gpu_driven"),
         )?;
 

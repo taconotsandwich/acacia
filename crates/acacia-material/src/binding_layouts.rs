@@ -247,19 +247,21 @@ pub(crate) fn build_bindless_pipeline(
     Ok((Some(pipeline), Some(bindless_textures_bgl)))
 }
 
-pub(crate) fn instance_entries(gpu_driven: bool) -> Vec<acacia_rhi::BindGroupLayoutEntry> {
-    (1..if gpu_driven { 3 } else { 2 })
-        .map(|binding| acacia_rhi::BindGroupLayoutEntry {
-            binding,
-            visibility: acacia_rhi::ShaderStages::VERTEX,
-            ty: acacia_rhi::BindingType::Buffer {
-                ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        })
-        .collect()
+/// The culled instance records (binding 1) and the `visible_indices` a
+/// GPU-driven draw reads them through (binding 2), whose dynamic offset
+/// selects a batch's segment where `first_instance` cannot; see
+/// [`acacia_render3d::CulledDraws`].
+pub(crate) fn gpu_driven_instance_entries() -> [acacia_rhi::BindGroupLayoutEntry; 2] {
+    [1, 2].map(|binding| acacia_rhi::BindGroupLayoutEntry {
+        binding,
+        visibility: acacia_rhi::ShaderStages::VERTEX,
+        ty: acacia_rhi::BindingType::Buffer {
+            ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: binding == 2,
+            min_binding_size: None,
+        },
+        count: None,
+    })
 }
 
 pub(crate) fn bindless_entries(capacity: u32) -> [acacia_rhi::BindGroupLayoutEntry; 3] {
@@ -287,4 +289,31 @@ pub(crate) fn bindless_entries(capacity: u32) -> [acacia_rhi::BindGroupLayoutEnt
             count: None,
         },
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::gpu_driven_instance_entries;
+
+    #[test]
+    fn gpu_driven_instance_entries_enable_dynamic_offset_only_on_visible_binding() {
+        let entries = gpu_driven_instance_entries();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].binding, 1);
+        assert!(matches!(
+            entries[0].ty,
+            acacia_rhi::BindingType::Buffer {
+                has_dynamic_offset: false,
+                ..
+            }
+        ));
+        assert_eq!(entries[1].binding, 2);
+        assert!(matches!(
+            entries[1].ty,
+            acacia_rhi::BindingType::Buffer {
+                has_dynamic_offset: true,
+                ..
+            }
+        ));
+    }
 }

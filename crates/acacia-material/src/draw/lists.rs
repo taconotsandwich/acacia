@@ -9,19 +9,19 @@ mod tests;
 /// Describes K distinct meshes concatenated into a single unified vertex buffer
 /// and a single unified index buffer, all sharing one unlit material. Paired
 /// with the `array<DrawIndexedIndirectArgs>` the multi-batch `GpuCullFeature`
-/// produces, the unlit forward pass binds these unified buffers once and issues
-/// ONE `multi_draw_indexed_indirect(indirect_args, 0, batch_count)`. Each
-/// sub-draw's per-batch `index_count` / `first_index` / `base_vertex` /
-/// `first_instance` were pre-filled into the cull's `indirect_args` (via
-/// `MultiBatchArgs`), so no `index_count` patch is needed here.
+/// produces, the unlit forward pass binds these unified buffers once and draws
+/// every batch through [`acacia_render3d::CulledDraws`]. Each sub-draw's
+/// per-batch `index_count` / `first_index` / `base_vertex` were pre-filled into
+/// the cull's `indirect_args` (via `MultiBatchArgs`), so no `index_count` patch
+/// is needed here.
 #[derive(Clone, Debug)]
 pub struct MultiBatchDraw {
     /// Unified vertex buffer holding every batch's vertices, concatenated.
     pub vertex_buffer: GpuBufferId,
     /// Unified index buffer holding every batch's indices, concatenated.
     pub index_buffer: GpuBufferId,
-    /// Number of batches (= number of `multi_draw_indexed_indirect` sub-draws).
-    pub batch_count: u32,
+    /// The batches (one sub-draw each) and their `visible_indices` segments.
+    pub cull: MultiBatchCull,
 }
 
 /// Opt-in gate for the GPU-driven instanced draw path.

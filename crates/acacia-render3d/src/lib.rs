@@ -61,9 +61,10 @@ pub use exposure::{
 pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
 pub use gpu_mesh::{GpuMesh, MeshGpuStore, MeshVertexOverrideStore, invalidate_mesh_gpu_cache_system};
 pub use indirect::{
-    DrawIndexedIndirectArgs, INDIRECT_ARGS_STRIDE, IndirectDispatcher, IndirectDrawBatch, IndirectDrawBuffer,
-    IndirectDrawConfig, IndirectDrawFeature, RenderPassDispatcher, dispatch_indirect_draws,
-    indirect_draw_config_from_settings, should_use_multi_draw,
+    CULL_SEGMENT_INSTANCES, CulledDraws, DrawIndexedIndirectArgs, INDIRECT_ARGS_STRIDE, IndirectDispatcher,
+    IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig, IndirectDrawFeature, RenderPassDispatcher,
+    dispatch_indirect_draws, indirect_draw_config_from_settings, should_use_multi_draw,
+    supports_indirect_first_instance,
 };
 pub use instance_buffer::{InstanceBuffer, InstanceData, extract_instance_buffer_system};
 pub use lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_screen_size, lod_select_system};

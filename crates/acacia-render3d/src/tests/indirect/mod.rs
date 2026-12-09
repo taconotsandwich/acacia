@@ -258,3 +258,83 @@ fn fallback_and_multi_path_cover_identical_buffer_ranges() {
         DispatchCall::Single { .. } => panic!("multi path should emit a multi-draw"),
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CulledEvent {
+    Bind(u32),
+    Single(u64),
+    Multi(u64, u32),
+}
+
+#[derive(Default)]
+struct TraceCulledTarget {
+    events: Vec<CulledEvent>,
+}
+
+impl IndirectDispatcher for TraceCulledTarget {
+    fn draw_indexed_indirect(&mut self, offset: u64) {
+        self.events.push(CulledEvent::Single(offset));
+    }
+
+    fn multi_draw_indexed_indirect(&mut self, base_offset: u64, count: u32) {
+        self.events.push(CulledEvent::Multi(base_offset, count));
+    }
+}
+
+impl CulledDrawTarget for TraceCulledTarget {
+    fn set_visible_bind_group(&mut self, dynamic_offset: u32) {
+        self.events.push(CulledEvent::Bind(dynamic_offset));
+    }
+}
+
+#[test]
+fn culled_draws_use_dynamic_offsets_only_without_indirect_first_instance() {
+    let cull = MultiBatchCull {
+        batch_count: 3,
+        max_per_batch: CULL_SEGMENT_INSTANCES,
+    };
+
+    let single_batch = CulledDraws::from_capabilities(None, false, false);
+    assert_eq!(single_batch.segment_binding_size(), None);
+    let mut trace = TraceCulledTarget::default();
+    single_batch.draw_calls(&mut trace);
+    assert_eq!(trace.events, [CulledEvent::Bind(0), CulledEvent::Single(0)]);
+
+    let with_first_instance = CulledDraws::from_capabilities(Some(cull), true, true);
+    assert_eq!(with_first_instance.segment_binding_size(), None);
+    let mut trace = TraceCulledTarget::default();
+    with_first_instance.draw_calls(&mut trace);
+    assert_eq!(trace.events, [CulledEvent::Bind(0), CulledEvent::Multi(0, 3)]);
+
+    let without_first_instance = CulledDraws::from_capabilities(Some(cull), false, true);
+    assert_eq!(
+        without_first_instance.segment_binding_size(),
+        Some(u64::from(CULL_SEGMENT_INSTANCES) * 4)
+    );
+    let mut trace = TraceCulledTarget::default();
+    without_first_instance.draw_calls(&mut trace);
+    assert_eq!(
+        trace.events,
+        [
+            CulledEvent::Bind(0),
+            CulledEvent::Single(0),
+            CulledEvent::Bind(CULL_SEGMENT_INSTANCES * 4),
+            CulledEvent::Single(INDIRECT_ARGS_STRIDE),
+            CulledEvent::Bind(2 * CULL_SEGMENT_INSTANCES * 4),
+            CulledEvent::Single(2 * INDIRECT_ARGS_STRIDE),
+        ]
+    );
+}
+
+#[test]
+fn features_support_indirect_first_instance_checks_feature_flag() {
+    use acacia_rhi::GraphicsFeatures;
+
+    assert!(features_support_indirect_first_instance(
+        GraphicsFeatures::INDIRECT_FIRST_INSTANCE
+    ));
+    assert!(!features_support_indirect_first_instance(GraphicsFeatures::empty()));
+    assert!(!features_support_indirect_first_instance(
+        GraphicsFeatures::MULTI_DRAW_INDIRECT
+    ));
+}

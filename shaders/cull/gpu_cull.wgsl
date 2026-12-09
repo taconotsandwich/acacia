@@ -22,6 +22,8 @@ struct CullParams {
     viewport_size: vec2<f32>,
     instance_count: u32,
     hiz_mip_count: u32,
+    // Multi-batch only: the instances in each batch's visible_indices segment.
+    max_per_batch: u32,
 };
 
 struct DrawIndexedIndirectArgs {
@@ -58,6 +60,8 @@ struct DrawIndexedIndirectArgs {
 // batch. The CPU pre-fills index_count/first_index/base_vertex/first_instance
 // per batch and zeroes only instance_count; the shader routes each surviving
 // instance to batch `mesh_id` and bumps that batch's count via atomicAdd.
+// first_instance is non-zero only on devices with INDIRECT_FIRST_INSTANCE, so
+// the segments come from params.max_per_batch instead.
 #ifdef MULTI_BATCH
 @group(0) @binding(2) var<storage, read_write> indirect_args: array<DrawIndexedIndirectArgs>;
 #else
@@ -215,13 +219,12 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     // Instance survived culling -- append to the visible list.
     #ifdef MULTI_BATCH
-    // Route to the batch named by this instance's mesh_id. `first_instance` was
-    // pre-filled by the CPU to b * max_per_batch, so the batch owns the
-    // visible_indices segment [first_instance, first_instance + instance_count).
-    // The draw issues one sub-draw per batch with that same first_instance, so
-    // the vertex shader's `visible_indices[instance_index]` selects this slot.
+    // Route to the batch named by this instance's mesh_id. The batch owns the
+    // visible_indices segment starting at b * max_per_batch. The draw selects
+    // that segment through first_instance where the device allows a non-zero
+    // one, and through the segment's binding offset where it does not.
     let b = instances[idx].mesh_id;
-    let base = indirect_args[b].first_instance;
+    let base = b * params.max_per_batch;
     let local = atomicAdd(&indirect_args[b].instance_count, 1u);
     visible_indices[base + local] = idx;
     #else

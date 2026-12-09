@@ -290,6 +290,7 @@ pub fn collect_draw_lists(
     // draws under the same capability check.
     if let Some(mut indirect_draws) = indirect_draws
         && gpu.supports_multi_draw_indirect()
+        && acacia_render3d::supports_indirect_first_instance(&gpu)
     {
         draw_lists.rebuild_indirect_draws(&mut indirect_draws);
         let _ = indirect_draws.upload(&gpu, &mut buffers, &mut uploads);

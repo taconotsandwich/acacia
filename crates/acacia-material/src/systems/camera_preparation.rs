@@ -41,7 +41,7 @@ pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
         world.insert_resource(instances);
     }
     if let Some(mut indirect) = world.remove_resource::<IndirectDrawBuffer>() {
-        if gpu.supports_multi_draw_indirect() {
+        if gpu.supports_multi_draw_indirect() && acacia_render3d::supports_indirect_first_instance(&gpu) {
             draw_lists.rebuild_indirect_draws(&mut indirect);
             let _ = indirect.upload(&gpu, &mut buffers, &mut uploads);
         }

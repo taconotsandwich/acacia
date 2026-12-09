@@ -31,7 +31,8 @@ const INSTANCE_DATA_STRIDE: u64 = 176;
 
 /// GPU-side `CullParams` matching the WGSL struct in `shaders/cull/gpu_cull.wgsl`.
 /// std140 layout: 6 `vec4<f32>` planes (96) + `mat4x4<f32>` (64) +
-/// `vec2<f32>` viewport (8) + 2 `u32` scalars (8) = 176 bytes.
+/// `vec2<f32>` viewport (8) + 3 `u32` scalars (12), padded to the struct's
+/// 16-byte alignment = 192 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct CullParamsGpu {
@@ -40,9 +41,11 @@ struct CullParamsGpu {
     viewport_size: [f32; 2],
     instance_count: u32,
     hiz_mip_count: u32,
+    max_per_batch: u32,
+    _padding: [u32; 3],
 }
 
-const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 176);
+const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 192);
 
 /// Configuration for the multi-batch GPU-driven cull variant.
 ///
@@ -51,13 +54,15 @@ const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 176);
 /// per mesh batch sharing the unlit material) and each surviving instance is
 /// routed to batch `instances[idx].mesh_id`. Each batch owns the
 /// `visible_indices` slot range `[b * max_per_batch, b * max_per_batch +
-/// instance_count)`; `max_per_batch` is the per-batch capacity the CPU encodes
-/// as `first_instance` so the per-batch segments never overlap.
+/// instance_count)`, so the per-batch segments never overlap. The pass sets
+/// each batch's `first_instance` to its segment start only on devices with
+/// `INDIRECT_FIRST_INSTANCE`; see [`crate::CulledDraws`] for the draw side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MultiBatchCull {
     /// Number of distinct mesh batches (= number of indirect-args entries).
     pub batch_count: u32,
-    /// Capacity (in instances) reserved for each batch's visible_indices slice.
+    /// Capacity (in instances) reserved for each batch's visible_indices
+    /// slice; a multiple of [`crate::CULL_SEGMENT_INSTANCES`].
     pub max_per_batch: u32,
 }
 
@@ -101,16 +106,17 @@ pub struct TwoPhaseCull {
 ///
 /// The GPU cull only knows how to accumulate per-batch `instance_count`; it has
 /// no view of the unified mesh layout. This resource carries the static fields
-/// (`index_count` / `first_index` / `base_vertex` / `first_instance`) the CPU
-/// computes when concatenating the batch meshes. Each frame the cull pass
-/// uploads these templates with `instance_count` forced to zero, then the
-/// shader bumps each batch's count via `atomicAdd`.
+/// (`index_count` / `first_index` / `base_vertex`) the CPU computes when
+/// concatenating the batch meshes. Each frame the cull pass uploads these
+/// templates with `instance_count` forced to zero and `first_instance` set
+/// from the batch's segment, then the shader bumps each batch's count via
+/// `atomicAdd`.
 ///
 /// Present only on the opt-in multi-batch path; absent (the default) leaves the
 /// single-batch #4 behaviour byte-identical.
 pub struct MultiBatchArgs {
-    /// One template per batch, in batch-index order. `instance_count` is
-    /// ignored (the pass zeroes it before dispatch).
+    /// One template per batch, in batch-index order. `instance_count` and
+    /// `first_instance` are ignored (the pass sets both before dispatch).
     pub args: Vec<DrawIndexedIndirectArgs>,
 }
 
@@ -146,6 +152,23 @@ impl Resource for MultiBatchArgs {}
 /// and two GBuffer sub-passes per frame. Implementing this requires splitting
 /// the GBuffer pass into two sub-passes with a HiZ rebuild in between, which
 /// is a pipeline restructuring tracked separately.
+pub(crate) fn multi_batch_reset_args(
+    template: &[DrawIndexedIndirectArgs],
+    batch_count: u32,
+    max_per_batch: u32,
+    segments: bool,
+) -> Vec<DrawIndexedIndirectArgs> {
+    let mut reset = vec![DrawIndexedIndirectArgs::default(); batch_count.max(1) as usize];
+    for (batch, (dst, src)) in (0u32..).zip(reset.iter_mut().zip(template.iter())) {
+        *dst = DrawIndexedIndirectArgs {
+            instance_count: 0,
+            first_instance: if segments { batch * max_per_batch } else { 0 },
+            ..*src
+        };
+    }
+    reset
+}
+
 pub struct GpuCullFeature {
     /// Maximum number of instances to support.
     pub max_instances: u32,
@@ -376,21 +399,18 @@ impl RenderFeature for GpuCullFeature {
                 // Reset the indirect args so the shader's atomicAdd starts from
                 // zero. Single-batch zeroes the lone 20-byte record. Multi-batch
                 // uploads the CPU-computed per-batch templates (index_count /
-                // first_index / base_vertex / first_instance) with instance_count
-                // forced to zero, so the GPU only accumulates the counts.
+                // first_index / base_vertex) with instance_count forced to zero,
+                // so the GPU only accumulates the counts. A batch starts at its
+                // segment only where a non-zero first_instance is valid.
                 match multi_batch {
                     None => {
                         ctx.write_buffer(indirect_buffer, 0, &[0u8; DRAW_INDIRECT_ARGS_SIZE as usize]);
                     }
                     Some(mb) => {
-                        let batch_count = mb.batch_count.max(1) as usize;
-                        let mut reset = vec![DrawIndexedIndirectArgs::default(); batch_count];
-                        if let Some(template) = world.get_resource::<MultiBatchArgs>() {
-                            for (dst, src) in reset.iter_mut().zip(template.args.iter()) {
-                                *dst = *src;
-                                dst.instance_count = 0;
-                            }
-                        }
+                        let segments = crate::supports_indirect_first_instance(res.gpu);
+                        let template = world.get_resource::<MultiBatchArgs>();
+                        let args = template.as_deref().map_or(&[][..], |template| &template.args);
+                        let reset = multi_batch_reset_args(args, mb.batch_count, mb.max_per_batch, segments);
                         ctx.write_buffer(indirect_buffer, 0, bytemuck::cast_slice(&reset));
                     }
                 }
@@ -422,6 +442,8 @@ impl RenderFeature for GpuCullFeature {
                     viewport_size: [vp_width as f32, vp_height as f32],
                     instance_count,
                     hiz_mip_count,
+                    max_per_batch: multi_batch.map_or(0, |mb| mb.max_per_batch),
+                    _padding: [0; 3],
                 };
                 let written = params_stream.write(res.gpu, bytemuck::bytes_of(&params), |buffer, bytes| {
                     ctx.write_buffer(buffer, 0, bytes);

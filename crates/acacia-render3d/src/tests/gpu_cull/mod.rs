@@ -440,3 +440,46 @@ fn all_cull_variants_are_valid_wgsl() {
             .unwrap_or_else(|e| panic!("{label} variant failed to validate:\n{e}\n{src}"));
     }
 }
+
+#[test]
+fn multi_batch_reset_args_clears_counts_and_gates_first_instance() {
+    let template = [
+        DrawIndexedIndirectArgs {
+            index_count: 12,
+            instance_count: 7,
+            first_index: 0,
+            base_vertex: 0,
+            first_instance: 99,
+        },
+        DrawIndexedIndirectArgs {
+            index_count: 24,
+            instance_count: 3,
+            first_index: 12,
+            base_vertex: 4,
+            first_instance: 88,
+        },
+        DrawIndexedIndirectArgs {
+            index_count: 36,
+            instance_count: 5,
+            first_index: 36,
+            base_vertex: 12,
+            first_instance: 77,
+        },
+    ];
+    let segmented = multi_batch_reset_args(&template, 3, 64, true);
+    assert_eq!(segmented.len(), 3);
+    assert_eq!(
+        segmented.iter().map(|a| a.instance_count).collect::<Vec<_>>(),
+        [0, 0, 0]
+    );
+    assert_eq!(
+        segmented.iter().map(|a| a.first_instance).collect::<Vec<_>>(),
+        [0, 64, 128]
+    );
+    assert_eq!(segmented[2].index_count, 36);
+    assert_eq!(segmented[2].first_index, 36);
+    assert_eq!(segmented[2].base_vertex, 12);
+
+    let flat = multi_batch_reset_args(&template, 3, 64, false);
+    assert_eq!(flat.iter().map(|a| a.first_instance).collect::<Vec<_>>(), [0, 0, 0]);
+}

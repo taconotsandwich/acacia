@@ -214,7 +214,7 @@ impl LitPipelineRes {
         // The instance layout fills the GPU-driven lit pipeline's group 2 in
         // place of the model group, and the bindless textures group 3.
         let gpu_driven_instance_bgl = gpu.create_bind_group_layout(
-            &acacia_rhi::BindGroupLayoutDescriptor::new(crate::binding_layouts::instance_entries(true).to_vec())
+            &acacia_rhi::BindGroupLayoutDescriptor::new(crate::binding_layouts::gpu_driven_instance_entries().to_vec())
                 .with_label("lit_instance_buffer_gpu_driven"),
         )?;
 

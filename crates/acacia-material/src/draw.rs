@@ -12,6 +12,7 @@ use acacia_loader::Handle;
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{
     DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, InstanceRange, MaterialId,
+    MultiBatchCull,
 };
 use acacia_rhi::Handle as GpuHandle;
 use glam::{Mat4, Vec3};
