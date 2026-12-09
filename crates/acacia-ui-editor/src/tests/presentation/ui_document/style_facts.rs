@@ -16,7 +16,7 @@ const RICH_STYLE_DOCUMENT: &str = concat!(
     "@container card (min-width: 300px) { #panel { gap: 12px; } }\n",
     "@keyframes pulse { from { opacity: 0; } to { opacity: 1; } }\n",
     "</style></head><body>",
-    "<panel data-acacia-id=\"panel\" id=\"panel\"></panel>",
+    "<div acacia-id=\"panel\" id=\"panel\"></div>",
     "</body></html>"
 );
 
@@ -92,7 +92,7 @@ fn the_conditions_states_and_animations_a_document_declares_are_reported() {
 fn a_document_of_plain_rules_shows_no_style_rule_section() {
     let pairs = style_fact_pairs(concat!(
         "<html><head><style>#panel { color: white; }</style></head><body>",
-        "<panel data-acacia-id=\"panel\" id=\"panel\"></panel>",
+        "<div acacia-id=\"panel\" id=\"panel\"></div>",
         "</body></html>"
     ));
 

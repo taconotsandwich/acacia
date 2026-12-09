@@ -293,9 +293,29 @@ impl ToStyleValue for AutoColor {
     }
 }
 
+impl ToStyleValue for ContainIntrinsicBlockSize {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match *self {
+            Self::None => Some(keyword("none")),
+            Self::Length(value) => Some(pixels(value)),
+            Self::AutoLength(_) => None,
+        }
+    }
+}
+
 impl ToStyleValue for ColorOrCurrent {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(match *self {
+            Self::CurrentColor => keyword("currentcolor"),
+            Self::Color(value) => color(value),
+        })
+    }
+}
+
+impl ToStyleValue for SvgPaint {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match *self {
+            Self::None => keyword("none"),
             Self::CurrentColor => keyword("currentcolor"),
             Self::Color(value) => color(value),
         })

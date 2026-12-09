@@ -11,7 +11,16 @@ use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, AnchorName, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, AnchorName, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing,
+    ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode,
+    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge,
+    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    ListStylePosition, MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll,
+    PlayState, PlaybackDirection, PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors,
+    ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, SvgPaint, TextAlignSpec, TextDecorationLine,
+    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -66,6 +75,13 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::Order(value) => value.to_string(),
         CssProperty::BoxSizing(BoxSizing::ContentBox) => "content-box".to_string(),
         CssProperty::BoxSizing(BoxSizing::BorderBox) => "border-box".to_string(),
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::None) => "none".to_string(),
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::Length(px)) => {
+            format!("{}px", fmt_num(*px))
+        }
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::AutoLength(px)) => {
+            format!("auto {}px", fmt_num(*px))
+        }
         CssProperty::AspectRatio(value) => value.map_or_else(|| "auto".to_string(), fmt_num),
         CssProperty::GridTemplateColumns(value) | CssProperty::GridTemplateRows(value) => {
             compound::fmt_track_components(value)
@@ -123,7 +139,8 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         | CssProperty::BorderBottomStyle(value)
         | CssProperty::BorderLeftStyle(value) => compound::fmt_border_style(*value).to_string(),
         CssProperty::AccentColor(value) => fmt_auto_color(*value),
-        CssProperty::Color(value) | CssProperty::BackgroundColor(value) | CssProperty::Fill(value) => fmt_color(*value),
+        CssProperty::Color(value) | CssProperty::BackgroundColor(value) => fmt_color(*value),
+        CssProperty::Fill(value) | CssProperty::Stroke(value) => fmt_svg_paint(*value),
         CssProperty::FontFamily(value) => fmt_font_family(value),
         CssProperty::FontSize(value) => fmt_len(*value),
         CssProperty::FontWeight(value) => value.to_string(),
@@ -753,6 +770,14 @@ pub(super) fn fmt_color_or_current(color: ColorOrCurrent) -> String {
     match color {
         ColorOrCurrent::CurrentColor => "currentcolor".to_string(),
         ColorOrCurrent::Color(c) => fmt_color(c),
+    }
+}
+
+pub(super) fn fmt_svg_paint(paint: SvgPaint) -> String {
+    match paint {
+        SvgPaint::None => "none".to_string(),
+        SvgPaint::CurrentColor => "currentcolor".to_string(),
+        SvgPaint::Color(c) => fmt_color(c),
     }
 }
 

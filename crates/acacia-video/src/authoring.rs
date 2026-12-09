@@ -26,12 +26,10 @@ const VIDEO_SUITE: &str = "video_ui";
 pub(crate) const VIDEO_ATTRIBUTES: &[&str] = &[
     "autoplay",
     "loop",
-    "playback-speed",
+    "playbackrate",
     "poster",
     "error-poster",
     "poster-when-stopped",
-    "object-fit",
-    "object-position",
 ];
 
 /// The video package's authoring surface.

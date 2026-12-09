@@ -1,39 +1,39 @@
 <html><head></head><body>
 <template name="opening-segment">
-  <div id="segment" class="segment" data-bind-class="$item.weight" data-item-key="$key"><div id="segment-fill" class="segment-fill" data-bind-class="$item.state"></div></div>
+  <div id="segment" class="segment" acacia-bind-class="$item.weight" acacia-item-key="$key"><div id="segment-fill" class="segment-fill" acacia-bind-class="$item.state"></div></div>
 </template>
 <template name="startup-step">
-  <div id="startup-step" class="startup-step" data-bind-class="$item.state" data-item-key="$key"><label id="step-title" class="stretch" data-bind-text="$item.title"></label><label id="step-elapsed" class="step-elapsed" data-bind-text="$item.elapsed"></label></div>
+  <div id="startup-step" class="startup-step" acacia-bind-class="$item.state" acacia-item-key="$key"><label id="step-title" class="stretch" acacia-bind-text="$item.title"></label><label id="step-elapsed" class="step-elapsed" acacia-bind-text="$item.elapsed"></label></div>
 </template>
-<ui-component name="startup-progress">
+<acacia-component name="launcher-startup-progress">
   <div class="opening-panel">
     <div class="opening-body">
-      <div class="row"><label id="opening-heading" class="opening-heading stretch" data-bind-text="opening-heading"></label><label id="opening-elapsed" class="dim opening-elapsed" data-bind-text="opening-elapsed" data-bind-visible="opening-started"></label></div>
-      <div id="opening-segments" class="segments" data-items="opening-segments" data-item-template="opening-segment" data-bind-visible="opening-started"></div>
-      <label id="opening-summary" class="dim opening-summary" data-bind-text="opening-summary" data-bind-visible="opening-under-way"></label>
-      <label id="opening-attached" class="dim opening-note" data-bind-visible="opening-attached">Started before this launcher opened. Close it from the editor.</label>
-      <div id="opening-current" class="opening-current" data-bind-visible="opening-has-current">
-        <div class="row"><label id="current-title" class="current-title" data-bind-text="current-title"></label><label id="current-detail" class="dim stretch" data-bind-text="current-detail"></label></div>
-        <div class="row" data-bind-visible="current-has-item"><label id="current-count" class="current-title" data-bind-text="current-count"></label><label id="current-item" class="dim stretch" data-bind-text="current-item"></label></div>
-        <progress id="current-bar" class="current-bar" min="0" max="1" data-bind-value="current-fraction" data-bind-visible="current-known"></progress>
-        <progress id="current-busy" class="current-bar" min="0" max="1" indeterminate="true" data-bind-visible="current-unknown"></progress>
+      <div class="row"><label id="opening-heading" class="opening-heading stretch" acacia-bind-text="opening-heading"></label><label id="opening-elapsed" class="dim opening-elapsed" acacia-bind-text="opening-elapsed" acacia-bind-hidden="!opening-started"></label></div>
+      <div id="opening-segments" class="segments" acacia-items="opening-segments" acacia-item-template="opening-segment" acacia-bind-hidden="!opening-started"></div>
+      <label id="opening-summary" class="dim opening-summary" acacia-bind-text="opening-summary" acacia-bind-hidden="!opening-under-way"></label>
+      <label id="opening-attached" class="dim opening-note" acacia-bind-hidden="!opening-attached">Started before this launcher opened. Close it from the editor.</label>
+      <div id="opening-current" class="opening-current" acacia-bind-hidden="!opening-has-current">
+        <div class="row"><label id="current-title" class="current-title" acacia-bind-text="current-title"></label><label id="current-detail" class="dim stretch" acacia-bind-text="current-detail"></label></div>
+        <div class="row" acacia-bind-hidden="!current-has-item"><label id="current-count" class="current-title" acacia-bind-text="current-count"></label><label id="current-item" class="dim stretch" acacia-bind-text="current-item"></label></div>
+        <progress id="current-bar" class="current-bar" min="0" max="1" acacia-bind-value="current-fraction" acacia-bind-hidden="!current-known"></progress>
+        <progress id="current-busy" class="current-bar" min="0" max="1" indeterminate="true" acacia-bind-hidden="!current-unknown"></progress>
       </div>
-      <label id="opening-quiet" class="opening-note opening-quiet" data-bind-text="opening-quiet" data-bind-visible="opening-is-quiet"></label>
-      <div id="opening-failure" class="opening-failure" data-bind-visible="opening-failed">
-        <label id="failure-reason" class="failure-reason" data-bind-text="failure-reason" data-bind-visible="failure-has-reason"></label>
-        <label id="failure-at" class="dim opening-note" data-bind-text="failure-at" data-bind-visible="failure-has-at"></label>
-        <label id="failure-log" class="failure-log" data-bind-text="failure-log" data-bind-visible="failure-has-log"></label>
-        <label id="retry-blocked" class="dim opening-note" data-bind-text="retry-blocked" data-bind-visible="retry-is-blocked"></label>
+      <label id="opening-quiet" class="opening-note opening-quiet" acacia-bind-text="opening-quiet" acacia-bind-hidden="!opening-is-quiet"></label>
+      <div id="opening-failure" class="opening-failure" acacia-bind-hidden="!opening-failed">
+        <label id="failure-reason" class="failure-reason" acacia-bind-text="failure-reason" acacia-bind-hidden="!failure-has-reason"></label>
+        <label id="failure-at" class="dim opening-note" acacia-bind-text="failure-at" acacia-bind-hidden="!failure-has-at"></label>
+        <label id="failure-log" class="failure-log" acacia-bind-text="failure-log" acacia-bind-hidden="!failure-has-log"></label>
+        <label id="retry-blocked" class="dim opening-note" acacia-bind-text="retry-blocked" acacia-bind-hidden="!retry-is-blocked"></label>
       </div>
-      <div id="startup-steps" class="startup-steps" data-items="startup-steps" data-item-template="startup-step" data-bind-visible="opening-started"></div>
+      <div id="startup-steps" class="startup-steps" acacia-items="startup-steps" acacia-item-template="startup-step" acacia-bind-hidden="!opening-started"></div>
     </div>
     <div id="opening-actions" class="opening-actions">
-      <button id="stop-editor" class="flat-button destructive" command="--stop-editor" data-bind-visible="opening-stoppable"><label>Stop editor</label></button>
-      <button id="show-log" class="flat-button" command="--show-log" data-bind-visible="opening-has-log"><label>View log</label></button>
-      <button id="cancel-opening" class="flat-button" command="--stop-editor" data-bind-visible="opening-cancellable"><label>Cancel</label></button>
-      <button id="dismiss-opening" class="flat-button" command="--dismiss-opening" data-bind-visible="opening-failed"><label>Dismiss</label></button>
-      <button id="retry-opening" class="flat-button primary" command="--open-editor" data-bind-visible="opening-failed" data-bind-enabled="can-retry"><label>Retry</label></button>
+      <button id="stop-editor" class="flat-button destructive" command="--stop-editor" acacia-bind-hidden="!opening-stoppable"><label>Stop editor</label></button>
+      <button id="show-log" class="flat-button" command="--show-log" acacia-bind-hidden="!opening-has-log"><label>View log</label></button>
+      <button id="cancel-opening" class="flat-button" command="--stop-editor" acacia-bind-hidden="!opening-cancellable"><label>Cancel</label></button>
+      <button id="dismiss-opening" class="flat-button" command="--dismiss-opening" acacia-bind-hidden="!opening-failed"><label>Dismiss</label></button>
+      <button id="retry-opening" class="flat-button primary" command="--open-editor" acacia-bind-hidden="!opening-failed" acacia-bind-disabled="!can-retry"><label>Retry</label></button>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

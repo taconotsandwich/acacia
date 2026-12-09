@@ -16,9 +16,9 @@ const CONTROLS: &str = concat!(
 /// A list whose rows a script supplies.
 const ROWS: &str = concat!(
     r#"<html><head>"#,
-    r#"<template name="row"><div id="row" data-item-key="$key">"#,
-    r#"<label id="label" data-bind-text="$item.label"></label></div></template>"#,
-    r#"</head><body><div id="list" data-items="rows" data-item-template="row"></div></body></html>"#,
+    r#"<template name="row"><div id="row" acacia-item-key="$key">"#,
+    r#"<label id="label" acacia-bind-text="$item.label"></label></div></template>"#,
+    r#"</head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#,
 );
 
 /// The property value one served read carries.

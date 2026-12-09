@@ -35,7 +35,7 @@ fn mounted(html: &str) -> MountedUiInstance {
 
 fn state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
+        r#"<html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
     )
 }
 
@@ -43,7 +43,7 @@ fn state() -> MountedUiInstance {
 /// selection modes an element can declare.
 fn controls_state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><input id="switch" type="checkbox"><input id="volume" type="range" min="0" max="10" value="4"><button id="go" disabled="true">Go</button><div id="menu" selection-mode="single"></div><div id="tags" selection-mode="multiple"></div><div id="plain"></div></body></html>"#,
+        r#"<html><body><input id="switch" type="checkbox"><input id="volume" type="range" min="0" max="10" value="4"><button id="go" disabled="true">Go</button><acacia-list-view id="menu" aria-multiselectable="false"></acacia-list-view><acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view><div id="plain"></div></body></html>"#,
     )
 }
 

@@ -7,7 +7,6 @@ pub(super) fn document_structure() {
     for tag in [
         "div",
         "span",
-        "panel",
         "section",
         "header",
         "footer",
@@ -34,7 +33,7 @@ pub(super) fn document_structure() {
         "figcaption",
     ] {
         let markup = format!(
-            r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" data-acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
+            r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
         );
         let (world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#box");
@@ -199,6 +198,7 @@ pub(super) fn document_images() {
 pub(super) fn vector_paths() {
     vector_path::authored_path_repaints_after_attribute_changes_and_keeps_canvas_state();
     vector_path::a_filled_path_paints_its_inside_under_its_stroke();
+    vector_path::a_default_svg_path_fills_black_with_no_stroke();
 }
 
 pub(super) fn draw_lists() {
@@ -369,7 +369,7 @@ pub(super) fn collections() {
 }
 
 pub(super) fn components() {
-    let markup = r#"<html><head><ui-component name="card"><ui-param name="title" default="Fallback"></ui-param><label class="title">$title</label></ui-component></head><body><div id="one"><ui-use component="card"></ui-use></div><div id="two"><ui-use component="card" title="Ready"></ui-use></div></body></html>"#;
+    let markup = r#"<html><head><acacia-component name="x-card"><acacia-param name="title" default="Fallback"></acacia-param><label class="title">$title</label></acacia-component></head><body><div id="one"><x-card></x-card></div><div id="two"><x-card title="Ready"></x-card></div></body></html>"#;
     let (mut world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let titles = [
@@ -384,7 +384,7 @@ pub(super) fn components() {
 }
 
 pub(super) fn slots() {
-    let markup = r#"<html><head><ui-component name="card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></ui-component></head><body><ui-use component="card"><p id="body">Body</p><ui-fill slot="heading"><h1 id="heading">Heading</h1></ui-fill></ui-use></body></html>"#;
+    let markup = r#"<html><head><acacia-component name="x-card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></acacia-component></head><body><x-card><p id="body">Body</p><h1 slot="heading" id="heading">Heading</h1></x-card></body></html>"#;
     let (world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let heading = state.dom().query_selector("header > h1").unwrap();
@@ -397,13 +397,15 @@ pub(super) fn slots() {
 pub(super) fn bindings() {
     let mut state = resolved(
         r#"<html><body>
-<label id="text" data-bind-text="text"></label>
-<input id="input" data-bind-value="input" data-bind-readonly="readonly">
-<input id="toggle" type="checkbox" data-bind-checked="checked" data-bind-enabled="enabled">
-<div id="panel" data-bind-visible="visible" data-bind-class="class"></div>
-<img id="image" data-bind-image="image">
-<div id="single" selection-mode="single" data-bind-selected-index="index" data-bind-selected-key="key"></div>
-<div id="multiple" selection-mode="multiple" data-bind-selected-keys="keys"></div>
+<label id="text" acacia-bind-text="text"></label>
+<input id="input" acacia-bind-value="input" acacia-bind-readonly="readonly">
+<input id="toggle" type="checkbox" acacia-bind-checked="checked" acacia-bind-disabled="!enabled">
+<div id="panel" acacia-bind-hidden="!visible" acacia-bind-class="class"></div>
+<img id="image" acacia-bind-src="image">
+<acacia-list-view id="single" aria-multiselectable="false" acacia-bind-selected-index="index"
+  acacia-bind-selected-key="key"></acacia-list-view>
+<acacia-list-view id="multiple" aria-multiselectable="true"
+  acacia-bind-selected-keys="keys"></acacia-list-view>
 </body></html>"#,
     );
     let image = acacia_core::AssetId::new();
@@ -437,6 +439,32 @@ pub(super) fn bindings() {
     assert_eq!(state.value_at(node("image"), "src"), Some(image.to_string().as_str()));
     assert_eq!(state.selection_at(node("single")).keys, [UiSelectionKey::Integer(42)]);
     assert_eq!(state.selection_at(node("multiple")).keys, [UiSelectionKey::Integer(5)]);
+    // Verify both directions of `!` and `disabled`/`hidden` inversion, while
+    // direct presentation setters stay uninverted (`ENABLED` / `VISIBLE`).
+    let mut inv = resolved(
+        r#"<html><body>
+<button id="busy-btn" acacia-bind-disabled="busy"></button>
+<div id="hid-box" acacia-bind-hidden="hid"></div>
+<input id="chk" type="checkbox" acacia-bind-checked="!off">
+</body></html>"#,
+    );
+    for (slot, val) in [("busy", true), ("hid", true), ("off", true)] {
+        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UiBindingValue::boolean(val))
+            .unwrap();
+    }
+    let btn = inv.dom().query_selector("#busy-btn").unwrap();
+    let box_node = inv.dom().query_selector("#hid-box").unwrap();
+    let chk = inv.dom().query_selector("#chk").unwrap();
+    assert!(inv.is_disabled(btn));
+    assert!(!inv.is_visible_at(box_node));
+    assert!(!inv.is_checked(chk));
+    for (slot, val) in [("busy", false), ("hid", false), ("off", false)] {
+        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UiBindingValue::boolean(val))
+            .unwrap();
+    }
+    assert!(!inv.is_disabled(btn));
+    assert!(inv.is_visible_at(box_node));
+    assert!(inv.is_checked(chk));
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();
     digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
@@ -448,8 +476,9 @@ pub(super) fn input_prompts() {
 
     let (mut world, entity) = input_canvas(
         r#"<html><body>
-            <input-prompt id="active" action="UI/Submit" />
-            <input-prompt id="ps" action="UI/Submit" scheme="PlayStation" />
+            <kbd id="active" acacia-input-action="UI/Submit"></kbd>
+            <kbd id="ps" acacia-input-action="UI/Submit" acacia-input-scheme="PlayStation"></kbd>
+            <p>Press <kbd id="plain">Enter</kbd></p>
         </body></html>"#,
         300,
         120,
@@ -487,12 +516,17 @@ pub(super) fn input_prompts() {
     let state = canvas(&world, entity);
     let active = node_index(&world, entity, "#active");
     let ps = node_index(&world, entity, "#ps");
+    let plain = node_index(&world, entity, "#plain");
     assert_eq!(state.direct_text_content(active).as_deref(), Some("A"));
     assert_eq!(state.direct_text_content(ps).as_deref(), Some("Cross"));
     assert_eq!(
         state.view().image_source(ps),
         Some(&UiImageSource::Asset(ps_glyph.to_string()))
     );
+    assert_eq!(state.style(active).display, acacia_ui_style::Display::InlineBlock);
+    assert_eq!(state.style(plain).display, acacia_ui_style::Display::Inline);
+    assert_eq!(state.view().image_source(plain), None);
+    assert_eq!(state.view().value(plain, "data-device-kind"), None);
 }
 
 pub(super) fn widgets() {

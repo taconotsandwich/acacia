@@ -55,19 +55,30 @@ fn declared_attributes_are_kept_for_the_runtime() {
 
 #[test]
 fn author_data_is_kept_for_the_stylesheet() {
-    let compiled = compile(&document("", r#"<div data-role="primary"></div>"#))
-        .expect("a data- attribute outside the engine's families is the author's");
+    // legacy-rejected-in-test: old data-acacia-id/data-drag/data-drop are plain author data attributes
+    let compiled = compile(&document(
+        "",
+        concat!(
+            r#"<div data-role="primary" "#,
+            r#"data-acacia-id="old" data-drag="card" data-drop="slot"></div>"#, // legacy-rejected-in-test
+        ),
+    ))
+    .expect("a data- attribute outside the engine's families is the author's");
 
-    assert_eq!(attribute_names(&compiled), ["data-role"]);
+    assert_eq!(
+        attribute_names(&compiled),
+        ["data-role", "data-acacia-id", "data-drag", "data-drop"] // legacy-rejected-in-test
+    );
+    assert!(compiled.local_ids().is_empty());
 }
 
 #[test]
 fn a_misspelled_engine_data_attribute_is_refused() {
     let errors = compile(&document(
         "",
-        r#"<div data-bind-txt="name" data-on-stp="click" data-item-kee="$key" data-acacia-name="x"></div>"#,
+        r#"<div acacia-bind-txt="name" data-on-stp="click" acacia-name="x" acacia-bogus="1"></div>"#,
     ))
-    .expect_err("each one sits in a family the engine names its own attributes in");
+    .expect_err("each one sits in an engine namespace or fails as an unknown attribute");
 
     let refused: Vec<_> = kinds(&errors)
         .into_iter()
@@ -78,7 +89,7 @@ fn a_misspelled_engine_data_attribute_is_refused() {
         .collect();
     assert_eq!(
         refused,
-        ["data-bind-txt", "data-on-stp", "data-item-kee", "data-acacia-name"]
+        ["acacia-bind-txt", "data-on-stp", "acacia-name", "acacia-bogus"]
     );
 }
 
@@ -167,8 +178,12 @@ fn an_empty_event_list_is_refused() {
 #[test]
 fn a_component_body_compiles_its_event_sets_at_every_use() {
     let compiled = compile(&document(
-        r#"<ui-component name="row"><ui-param name="events"></ui-param><div data-on="$events"></div></ui-component>"#,
-        r#"<ui-use component="row" events="click"></ui-use>"#,
+        concat!(
+            r#"<acacia-component name="x-row">"#,
+            r#"<acacia-param name="events"></acacia-param>"#,
+            r#"<div data-on="$events"></div></acacia-component>"#,
+        ),
+        r#"<x-row events="click"></x-row>"#,
     ))
     .expect("the argument names an event");
 

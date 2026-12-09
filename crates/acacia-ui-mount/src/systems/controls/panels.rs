@@ -5,7 +5,8 @@ use crate::UiBindingValue;
 use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
 
 pub fn tabs_owner(view: MountedDom<'_>, tab: u32) -> Option<u32> {
-    view.parent(tab).filter(|&parent| view.node(parent).tag == "tabs")
+    view.parent(tab)
+        .filter(|&parent| view.node(parent).tag == "acacia-tabs")
 }
 
 pub fn details_owner(view: MountedDom<'_>, summary: u32) -> Option<u32> {
@@ -17,7 +18,7 @@ pub fn tabs(view: MountedDom<'_>, owner: u32) -> Vec<u32> {
     view.children(owner)
         .iter()
         .copied()
-        .filter(|&node| view.node(node).tag == "tab")
+        .filter(|&node| view.node(node).tag == "acacia-tab")
         .collect()
 }
 
@@ -35,7 +36,7 @@ fn key(view: MountedDom<'_>, tab: u32) -> UiSelectionKey {
 }
 
 pub fn normalize(view: MountedDom<'_>, owner: u32, selection: MountedSelection) -> Option<MountedSelection> {
-    if view.node(owner).tag != "tabs" {
+    if view.node(owner).tag != "acacia-tabs" {
         return Some(selection);
     }
     let members = tabs(view, owner);
@@ -68,7 +69,7 @@ pub(crate) fn validate_selection(
 
 pub fn initialize(state: &mut MountedUiInstance) {
     for owner in 0..state.node_count() as u32 {
-        if state.view().node(owner).tag != "tabs" {
+        if state.view().node(owner).tag != "acacia-tabs" {
             continue;
         }
         let members = tabs(state.view(), owner);
@@ -101,7 +102,7 @@ pub fn initialize(state: &mut MountedUiInstance) {
 
 pub fn is_selected(view: MountedDom<'_>, node: u32) -> Option<bool> {
     let owner = tabs_owner(view, node)?;
-    if view.node(node).tag == "tab" {
+    if view.node(node).tag == "acacia-tab" {
         return Some(selected(view, owner) == Some(node));
     }
     let chosen = selected(view, owner);
@@ -125,8 +126,8 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
             "details" if view.node(current).tag != "summary" && !expanded(view, parent) => {
                 return false;
             }
-            "tabs"
-                if view.node(current).tag != "tab"
+            "acacia-tabs"
+                if view.node(current).tag != "acacia-tab"
                     && view.node(current).is_element()
                     && !is_selected(view, current).unwrap_or(false) =>
             {
@@ -140,7 +141,7 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
 }
 
 pub(crate) fn selection_changed(state: &mut MountedUiInstance, owner: u32) {
-    if state.view().node(owner).tag != "tabs" {
+    if state.view().node(owner).tag != "acacia-tabs" {
         return;
     }
     state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
@@ -160,7 +161,7 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
                 .find(|&node| state.view().node(node).tag == "summary");
             restore_hidden_focus(state, owner, summary);
         }
-        ("tabs", "value") => {
+        ("acacia-tabs", "value") => {
             let selection = MountedSelection {
                 index: None,
                 keys: vec![UiSelectionKey::Text(
@@ -193,7 +194,7 @@ pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBin
             UiBindingValue::number(f64::from(super::control_value(state.view(), control))),
         ));
     }
-    if state.view().node(control).tag == "tab" {
+    if state.view().node(control).tag == "acacia-tab" {
         let owner = tabs_owner(state.view(), control)?;
         let value = key(state.view(), control);
         if !state.set_selection_at(
@@ -217,7 +218,7 @@ pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBin
 }
 
 pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
-    if view.node(node).tag != "tab" {
+    if view.node(node).tag != "acacia-tab" {
         return true;
     }
     let Some(owner) = tabs_owner(view, node) else {
@@ -235,7 +236,7 @@ pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
 
 pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UiFocusDirection) -> Option<u32> {
     let owner = tabs_owner(view, tab)?;
-    let vertical = view.value(owner, "orientation") == Some("vertical");
+    let vertical = view.value(owner, "aria-orientation") == Some("vertical");
     let delta = match (vertical, direction) {
         (false, UiFocusDirection::Right) | (true, UiFocusDirection::Down) => 1,
         (false, UiFocusDirection::Left) | (true, UiFocusDirection::Up) => -1,

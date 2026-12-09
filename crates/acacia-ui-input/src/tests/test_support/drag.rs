@@ -45,7 +45,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 #source { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
 #target { position: absolute; left: 100px; top: 0; width: 60px; height: 60px; }
 #other { position: absolute; left: 100px; top: 100px; width: 60px; height: 60px; }
-</style></head><body><div id="source" data-drag="card" value="alpha"></div><div id="target" data-drop="note card"></div><div id="other" data-drop="file"></div></body></html>"#;
+</style></head><body><div id="source" acacia-drag="card" value="alpha"></div><div id="target" acacia-drop="note card"></div><div id="other" acacia-drop="file"></div></body></html>"#;
 
 /// Route one frame with the cursor at `position`, holding the primary button or
 /// not, publishing into an action frame of its own so a test reads exactly what

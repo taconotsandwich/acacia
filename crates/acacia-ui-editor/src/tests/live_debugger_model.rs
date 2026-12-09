@@ -494,9 +494,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #secret { display: none; }
 </style></head>
 <body>
-  <div id="hud" data-acacia-id="hud-root" class="hud-box">
-    <button id="cta" data-acacia-id="cta-btn" command="--go">Go</button>
-    <label id="secret" data-acacia-id="secret-lbl">Hidden</label>
+  <div id="hud" acacia-id="hud-root" class="hud-box">
+    <button id="cta" acacia-id="cta-btn" command="--go">Go</button>
+    <label id="secret" acacia-id="secret-lbl">Hidden</label>
   </div>
 </body>
 </html>"#;

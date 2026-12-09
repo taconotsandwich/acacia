@@ -20,18 +20,18 @@
      `delay` holds it back for that many milliseconds of hover, as a Slint site
      with its own dwell timer does. `bound-tooltip` takes a binding for its
      words. -->
-<ui-component name="tooltip">
-  <ui-param name="id"></ui-param>
-  <ui-param name="text"></ui-param>
-  <ui-param name="variant" default=""></ui-param>
-  <ui-param name="style" default=""></ui-param>
+<acacia-component name="editor-tooltip">
+  <acacia-param name="id"></acacia-param>
+  <acacia-param name="text"></acacia-param>
+  <acacia-param name="variant" default=""></acacia-param>
+  <acacia-param name="style" default=""></acacia-param>
   <div id="$id" class="tooltip $variant" popover="hint" closedby="none" style="$style"><div class="tooltip-bubble"><label class="tooltip-size">$text</label><label class="tooltip-text">$text</label><div class="tooltip-caret" acacia-popover-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></div>
-</ui-component>
-<ui-component name="bound-tooltip">
-  <ui-param name="id"></ui-param>
-  <ui-param name="text"></ui-param>
-  <ui-param name="variant" default=""></ui-param>
-  <ui-param name="style" default=""></ui-param>
-  <div id="$id" class="tooltip $variant" popover="hint" closedby="none" style="$style"><div class="tooltip-bubble"><label class="tooltip-size" data-bind-text="$text"></label><label class="tooltip-text" data-bind-text="$text"></label><div class="tooltip-caret" acacia-popover-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></div>
-</ui-component>
+</acacia-component>
+<acacia-component name="editor-bound-tooltip">
+  <acacia-param name="id"></acacia-param>
+  <acacia-param name="text"></acacia-param>
+  <acacia-param name="variant" default=""></acacia-param>
+  <acacia-param name="style" default=""></acacia-param>
+  <div id="$id" class="tooltip $variant" popover="hint" closedby="none" style="$style"><div class="tooltip-bubble"><label class="tooltip-size" acacia-bind-text="$text"></label><label class="tooltip-text" acacia-bind-text="$text"></label><div class="tooltip-caret" acacia-popover-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></div>
+</acacia-component>
 </body></html>

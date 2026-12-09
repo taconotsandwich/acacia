@@ -38,7 +38,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `instance`, `geometry`, `mesh_source` | CPU instance packing; trail and mesh vertices; mesh surface sampling and its GPU triangle layout |
 | `node_descriptors`, `plugin` | Node-file descriptors for the four component keys; `VfxPlugin`, `VfxRenderPlugin` and the system sets |
 | `shader_registry` | `SHADER_VARIANT_SETS` for the offline shader compiler; built with `shader-authoring` or in tests |
-| `authoring`, `ui` | `<vfx-view>` authoring data and its mounted UI extension |
+| `authoring`, `ui` | `<acacia-vfx>` authoring data and its mounted UI extension |
 
 ## Key types
 
@@ -146,5 +146,5 @@ Package: `acacia-rendering`. Zone: runtime.
 - `unstable::component_kit` hooks: `register_vfx_view`,
   `register_gpu_particle_system`, `register_particle_system_descriptor`.
 - `unstable::SHADER_VARIANT_SETS` (`shader-authoring`), `unstable::ui`
-  (`<vfx-view>`); `run_gpu_particles` and `set_gpu_particle_readback` for
+  (`<acacia-vfx>`); `run_gpu_particles` and `set_gpu_particle_readback` for
   tests.

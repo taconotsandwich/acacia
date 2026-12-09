@@ -83,7 +83,7 @@ fn host_routes_ui_document_element_field_edit() {
         EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetElementField")
             .with_argument("asset", asset_id.into())
             .with_argument("element", "title".into())
-            .with_argument("field", "attr:data-acacia-id".into())
+            .with_argument("field", "attr:acacia-id".into())
             .with_argument("value", "other".into()),
     );
     assert_eq!(readonly_id.error.unwrap().kind, EditorHostErrorKind::Validation);
@@ -245,7 +245,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
     assert!(inserted.is_success());
     assert_eq!(inserted.value.unwrap().as_str(), Some("button-2"));
     let markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
-    assert!(markup.contains("data-acacia-id=\"button-2\""));
+    assert!(markup.contains("acacia-id=\"button-2\""));
     assert!(markup.contains("class=\"acacia-ui-button\""));
     assert!(markup.contains(".acacia-ui-button"));
 
@@ -258,7 +258,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
     assert!(inserted_image.is_success());
     assert_eq!(inserted_image.value.unwrap().as_str(), Some("image"));
     let markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
-    assert!(markup.contains("data-acacia-id=\"image\""));
+    assert!(markup.contains("acacia-id=\"image\""));
     assert!(markup.contains("class=\"acacia-ui-image\""));
     assert!(markup.contains(".acacia-ui-image"));
 
@@ -267,8 +267,8 @@ fn host_routes_ui_document_template_insert_and_undo() {
     let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undone.is_success());
     let undone_markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
-    assert!(!undone_markup.contains("data-acacia-id=\"button-2\""));
-    assert!(!undone_markup.contains("data-acacia-id=\"image\""));
+    assert!(!undone_markup.contains("acacia-id=\"button-2\""));
+    assert!(!undone_markup.contains("acacia-id=\"image\""));
 }
 
 #[test]
@@ -303,12 +303,12 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
     );
     assert!(prepared.is_success());
     let markup = std::fs::read_to_string(&document_path).unwrap();
-    assert!(markup.contains("id=\"play\" data-acacia-id=\"play\""));
-    assert!(markup.contains("<span data-acacia-id=\"span\">Play</span>"));
+    assert!(markup.contains("id=\"play\" acacia-id=\"play\""));
+    assert!(markup.contains("<span acacia-id=\"span\">Play</span>"));
     assert!(markup.contains("url(\"play.png\")"));
 
     let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undone.is_success());
     let undone_markup = std::fs::read_to_string(&document_path).unwrap();
-    assert!(!undone_markup.contains("data-acacia-id"));
+    assert!(!undone_markup.contains("acacia-id"));
 }

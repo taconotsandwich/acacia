@@ -15,23 +15,23 @@
 .timeline-key-mark.selected, .timeline-marker-mark.selected { background-color: var(--accent-gold); }
 </style></head><body>
 <template name="timeline-field">
-  <div class="timeline-detail-row" data-item-key="$key"><label data-bind-text="$item.label"></label><input id="timeline-field-value" aria-label="Timeline field" data-bind-value="$item.value"><button id="timeline-field-next" class="flat-button" command="--timeline-field-next" data-bind-visible="$item.has-choices" acacia-focusable="false" aria-label="Next choice">&gt;</button></div>
+  <div class="timeline-detail-row" acacia-item-key="$key"><label acacia-bind-text="$item.label"></label><input id="timeline-field-value" aria-label="Timeline field" acacia-bind-value="$item.value"><button id="timeline-field-next" class="flat-button" command="--timeline-field-next" acacia-bind-hidden="!$item.has-choices" acacia-focusable="false" aria-label="Next choice">&gt;</button></div>
 </template>
 <template name="timeline-key">
-  <div class="timeline-detail-row timeline-key-row" data-item-key="$key" data-bind-class="$item.class"><input id="timeline-key-time" aria-label="Key time" data-bind-value="$item.time"><input id="timeline-key-value" aria-label="Key value" data-bind-value="$item.value"><button id="timeline-key-remove" class="flat-button" command="--timeline-key-remove" acacia-focusable="false" aria-label="Remove key">x</button></div>
+  <div class="timeline-detail-row timeline-key-row" acacia-item-key="$key" acacia-bind-class="$item.class"><input id="timeline-key-time" aria-label="Key time" acacia-bind-value="$item.time"><input id="timeline-key-value" aria-label="Key value" acacia-bind-value="$item.value"><button id="timeline-key-remove" class="flat-button" command="--timeline-key-remove" acacia-focusable="false" aria-label="Remove key">x</button></div>
 </template>
 <template name="timeline-key-mark">
-  <button id="timeline-key-mark" class="timeline-key-mark" data-item-key="$key" data-bind-class="$item.class" acacia-focusable="false" aria-label="Timeline key"></button>
+  <button id="timeline-key-mark" class="timeline-key-mark" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false" aria-label="Timeline key"></button>
 </template>
 <template name="timeline-marker-mark">
-  <button id="timeline-marker-mark" class="timeline-marker-mark" data-item-key="$key" data-bind-class="$item.class" acacia-focusable="false" aria-label="Timeline marker"></button>
+  <button id="timeline-marker-mark" class="timeline-marker-mark" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false" aria-label="Timeline marker"></button>
 </template>
-<ui-component name="timeline-details">
-  <div id="timeline-details" class="timeline-details" data-bind-visible="timeline-editable">
-    <div id="timeline-fields" class="timeline-detail-list" data-items="timeline-fields" data-item-template="timeline-field"></div>
-    <label id="timeline-key-kind" class="timeline-key-caption" data-bind-visible="timeline-keyed" data-bind-text="timeline-key-kind"></label>
-    <div id="timeline-first-key" class="timeline-detail-row" data-bind-visible="timeline-first-key"><label>First key value</label><input id="timeline-first-key-value" aria-label="First key value" data-bind-value="timeline-first-key-value"></div>
-    <div id="timeline-keys" class="timeline-detail-list" data-items="timeline-keys" data-item-template="timeline-key"></div>
+<acacia-component name="editor-timeline-details">
+  <div id="timeline-details" class="timeline-details" acacia-bind-hidden="!timeline-editable">
+    <div id="timeline-fields" class="timeline-detail-list" acacia-items="timeline-fields" acacia-item-template="timeline-field"></div>
+    <label id="timeline-key-kind" class="timeline-key-caption" acacia-bind-hidden="!timeline-keyed" acacia-bind-text="timeline-key-kind"></label>
+    <div id="timeline-first-key" class="timeline-detail-row" acacia-bind-hidden="!timeline-first-key"><label>First key value</label><input id="timeline-first-key-value" aria-label="First key value" acacia-bind-value="timeline-first-key-value"></div>
+    <div id="timeline-keys" class="timeline-detail-list" acacia-items="timeline-keys" acacia-item-template="timeline-key"></div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

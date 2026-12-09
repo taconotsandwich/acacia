@@ -238,7 +238,7 @@ impl ResizeHandle {
     }
 }
 
-/// Laid-out metadata for one authored element carrying `data-acacia-id`.
+/// Laid-out metadata for one authored element carrying `acacia-id`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DesignerElement {
     pub id: String,
@@ -300,7 +300,7 @@ pub fn intersect_rect(a: [f32; 4], b: [f32; 4]) -> Option<[f32; 4]> {
     (w >= 0.0 && h >= 0.0).then_some([left, top, w, h])
 }
 
-/// Look up an authored element by its `data-acacia-id`.
+/// Look up an authored element by its `acacia-id`.
 pub fn find_element<'a>(elements: &'a [DesignerElement], id: &str) -> Option<&'a DesignerElement> {
     if id.is_empty() {
         return None;
@@ -320,7 +320,7 @@ pub fn is_descendant_of(elements: &[DesignerElement], candidate_id: &str, ancest
     false
 }
 
-/// Pick the topmost visible element carrying `data-acacia-id` at `canvas_point`.
+/// Pick the topmost visible element carrying `acacia-id` at `canvas_point`.
 pub fn hit_test_elements(elements: &[DesignerElement], canvas_point: [f32; 2]) -> Option<&DesignerElement> {
     elements
         .iter()
@@ -344,20 +344,7 @@ pub fn hit_test_elements(elements: &[DesignerElement], canvas_point: [f32; 2]) -
 pub fn tag_accepts_children(tag: &str) -> bool {
     matches!(
         tag.to_ascii_lowercase().as_str(),
-        "panel"
-            | "div"
-            | "scroll-view"
-            | "main"
-            | "section"
-            | "header"
-            | "footer"
-            | "nav"
-            | "article"
-            | "aside"
-            | "ul"
-            | "ol"
-            | "li"
-            | "form"
+        "div" | "main" | "section" | "header" | "footer" | "nav" | "article" | "aside" | "ul" | "ol" | "li" | "form"
     )
 }
 

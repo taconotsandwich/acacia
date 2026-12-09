@@ -21,15 +21,15 @@ const SECONDARY: WindowId = WindowId(27);
 const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
 #title, #note { display: block; width: 180px; height: 24px; }
-list-view { width: 180px; height: 60px; overflow-y: scroll; }
+acacia-list-view { width: 180px; height: 60px; overflow-y: scroll; }
 .row { display: block; height: 20px; }
 button { width: 160px; height: 20px; }
-</style><template name="row"><div class="row" data-item-key="$key">
-<button id="edit" data-bind-text="$item.label">Edit</button>
+</style><template name="row"><div class="row" acacia-item-key="$key" style="height: 20px">
+<button id="edit" acacia-bind-text="$item.label">Edit</button>
 </div></template></head><body>
-<label id="title" data-bind-text="caption">authored title</label>
+<label id="title" acacia-bind-text="caption">authored title</label>
 <label id="note">authored note</label>
-<list-view id="view" data-items="rows" data-item-template="row" item-height="20"></list-view>
+<acacia-list-view id="view" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
 </body></html>"#;
 
 pub(super) fn retain_exports() {

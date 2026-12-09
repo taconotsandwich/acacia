@@ -415,8 +415,30 @@ impl FromStyleValue for AutoColor {
     }
 }
 
+impl FromStyleValue for ContainIntrinsicBlockSize {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
+        let pixels = value.pixels()?;
+        (pixels >= 0.0).then_some(Self::Length(pixels))
+    }
+}
+
 impl FromStyleValue for ColorOrCurrent {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("currentcolor") {
+            return Some(Self::CurrentColor);
+        }
+        Some(Self::Color(value.color()?))
+    }
+}
+
+impl FromStyleValue for SvgPaint {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
         if value.is_keyword("currentcolor") {
             return Some(Self::CurrentColor);
         }

@@ -288,7 +288,7 @@ pub struct UiScreenContextClaim {
     pub modal: bool,
 }
 
-/// Resolved binding display label and glyph asset for an authored `<input-prompt>` element.
+/// Resolved binding display label and glyph asset for an authored `<kbd acacia-input-action>` element.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UiInputPromptInfo {
     pub action: String,
@@ -557,7 +557,7 @@ impl UiInputPort {
 }
 
 impl UiInputPort {
-    /// Publish resolved control prompt entries and active scheme/device category for `<input-prompt>`.
+    /// Publish resolved control prompt entries and active scheme/device category for `<kbd acacia-input-action>`.
     pub fn set_prompts(
         &mut self,
         active_scheme: Option<String>,

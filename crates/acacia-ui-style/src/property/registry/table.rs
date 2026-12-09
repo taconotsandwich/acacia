@@ -84,6 +84,8 @@ mod scroll_motion;
 #[macro_use]
 mod web_css;
 #[macro_use]
+mod web_markup;
+#[macro_use]
 mod transform_3d;
 #[macro_use]
 mod audio_cues;
@@ -126,6 +128,7 @@ properties! {
         rows_scroll_motion,
         rows_web_css,
         rows_scrollbar_parts,
+        rows_web_markup,
         rows_transform_3d,
         rows_audio_cues,
         rows_border_style,

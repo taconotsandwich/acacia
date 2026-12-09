@@ -27,7 +27,7 @@ fn digest() -> UiAuthoringDigest {
         .digest()
 }
 
-/// `<body><label data-acacia-id="score">0</label></body>`, compiled by hand.
+/// `<body><label acacia-id="score">0</label></body>`, compiled by hand.
 fn parts() -> CompiledUiDocumentParts {
     document_parts(&[]).0
 }
@@ -225,6 +225,7 @@ fn bound_parts() -> CompiledUiDocumentParts {
         element: LABEL,
         target: UiPropertyId::TEXT,
         slot: 0,
+        inverted: false,
     }];
     parts
 }

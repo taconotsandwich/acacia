@@ -9,15 +9,15 @@ use acacia_editor::state::AssetEntry;
 /// slot filled.
 const COMPONENT_DOCUMENT: &str = concat!(
     "<html><body>",
-    "<ui-component name=\"row\">",
-    "<ui-param name=\"caption\" default=\"none\"></ui-param>",
-    "<ui-param name=\"count\" type=\"number\"></ui-param>",
-    "<panel><label>$caption</label><slot></slot>",
-    "<slot name=\"footer\"></slot></panel>",
-    "</ui-component>",
-    "<ui-use data-acacia-id=\"row-use\" component=\"row\" count=\"3\">",
-    "<ui-fill slot=\"footer\"><label data-acacia-id=\"foot\">foot</label></ui-fill>",
-    "</ui-use>",
+    "<acacia-component name=\"x-row\">",
+    "<acacia-param name=\"caption\" default=\"none\"></acacia-param>",
+    "<acacia-param name=\"count\" type=\"number\"></acacia-param>",
+    "<div><label>$caption</label><slot></slot>",
+    "<slot name=\"footer\"></slot></div>",
+    "</acacia-component>",
+    "<x-row acacia-id=\"row-use\" count=\"3\">",
+    "<label slot=\"footer\" acacia-id=\"foot\">foot</label>",
+    "</x-row>",
     "</body></html>"
 );
 
@@ -188,9 +188,9 @@ fn an_element_that_uses_no_component_offers_no_parameters() {
 /// what makes the multiple-keyed selection binding available on it.
 const SELECTION_DOCUMENT: &str = concat!(
     "<html><body>",
-    "<panel data-acacia-id=\"records\" selection-mode=\"multiple\">",
-    "<label data-acacia-id=\"row\">row</label>",
-    "</panel>",
+    "<acacia-list-view acacia-id=\"records\" aria-multiselectable=\"true\">",
+    "<label acacia-id=\"row\">row</label>",
+    "</acacia-list-view>",
     "</body></html>"
 );
 
@@ -259,11 +259,11 @@ fn a_binding_row_edits_the_elements_own_binding_attribute() {
     let rows = authoring_rows(COMPONENT_DOCUMENT, "foot");
     let visible = rows
         .iter()
-        .find(|row| row.name.as_str() == "Visible (boolean)")
+        .find(|row| row.name.as_str() == "Hidden (boolean)")
         .expect("a label may bind its visibility");
 
     assert_eq!(visible.editor_kind.as_str(), "ui-element-field");
-    assert_eq!(visible.field_key.as_str(), "attr:data-bind-visible");
+    assert_eq!(visible.field_key.as_str(), "attr:acacia-bind-hidden");
     assert_eq!(visible.component.as_str(), "foot");
     assert_eq!(visible.raw_value.as_str(), "ui-asset");
     assert!(visible.editable);
@@ -277,7 +277,7 @@ fn a_binding_row_edits_the_elements_own_binding_attribute() {
     )
     .expect("the generated field is one the editor applies");
     assert!(
-        edited.contains("data-bind-visible=\"hud.ready\""),
+        edited.contains("acacia-bind-hidden=\"!hud.ready\""),
         "the edit writes the name the binding reads: {edited}"
     );
 }

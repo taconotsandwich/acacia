@@ -21,7 +21,7 @@ use crate::source::sink::parse_source;
 /// One statement of the identity attribute: the compiler reads it here, and
 /// every reader that stamps or preserves an identity -- the editor included --
 /// names it from here rather than spelling the string again.
-pub const LOCAL_ID_ATTRIBUTE: &str = "data-acacia-id";
+pub const LOCAL_ID_ATTRIBUTE: &str = "acacia-id";
 
 /// One authored document, as written.
 #[derive(Clone, Debug, PartialEq)]

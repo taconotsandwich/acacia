@@ -340,7 +340,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
     );
     assert!(diags.is_empty(), "{diags:?}");
     assert!((child_style.background_color.r - 1.0).abs() < 1e-4);
-    assert!((child_style.fill.r - 1.0).abs() < 1e-4);
+    assert!((child_style.fill.resolve(child_style.color).r - 1.0).abs() < 1e-4);
     assert!(matches!(child_style.accent_color, AutoColor::Color(c) if (c.r - 1.0).abs() < 1e-4));
     assert_eq!(child_style.box_shadow.len(), 1);
     assert!((child_style.box_shadow[0].color.r - 1.0).abs() < 1e-4);

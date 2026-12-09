@@ -45,7 +45,7 @@ pub(super) fn build_insertion(
                 // The closing tag owns its line: slot the child above it.
                 Ok((close_line_start, format!("{block}\n")))
             } else {
-                // Inline element (e.g. `<panel></panel>`): break it open.
+                // Inline element (e.g. `<div></div>`): break it open.
                 Ok((close_start, format!("\n{block}\n{target_indent}")))
             }
         }

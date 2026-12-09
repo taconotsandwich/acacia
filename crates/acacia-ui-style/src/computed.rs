@@ -9,7 +9,16 @@ use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, AnchorName, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear, ClipPath, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, Float, FontStyle, GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip, MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
+    AlignContent, AlignItems, AnchorName, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage,
+    BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow,
+    BoxSizing, Clear, ClipPath, ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, Corners, Cursor, Direction,
+    Display, FillMode, FilterList, FlexDirection, FlexWrap, Float, FontStyle, GeneratedContent, GridAutoFlow, GridLine,
+    GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip, MaskMode, NavTarget, OutlineStyle,
+    Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
+    Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapType,
+    ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides, SvgPaint, TextAlign,
+    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
     TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
     TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
@@ -135,6 +144,9 @@ pub struct ComputedStyle {
     /// CSS `box-sizing`: whether the sizing longhands above name the content
     /// box or the border box.
     pub box_sizing: BoxSizing,
+    /// CSS `contain-intrinsic-block-size`: intrinsic block-size fallback when
+    /// virtualization estimates unmeasured rows.
+    pub contain_intrinsic_block_size: ContainIntrinsicBlockSize,
     /// CSS `aspect-ratio`. `None` is `auto`; a value is the width-to-height
     /// ratio the box keeps when one axis is left to be derived.
     pub aspect_ratio: Option<f32>,
@@ -412,10 +424,13 @@ pub struct ComputedStyle {
     pub isolation: Isolation,
 
     /// CSS `fill`: the colour that paints the inside of a drawn path,
-    /// transparent -- no fill at all -- until one is given.
-    pub fill: Color,
+    /// `black` until `none` or another colour is given.
+    pub fill: SvgPaint,
     /// CSS `fill-rule`: how a drawn path decides which points it encloses.
     pub fill_rule: UiFillRule,
+    /// CSS `stroke`: the colour that paints the outline of a drawn path,
+    /// `none` until one is given.
+    pub stroke: SvgPaint,
 
     /// CSS `filter`: what this box's drawn subtree is passed through before it
     /// reaches the screen. Layout never reads it, so a blurred box takes
@@ -482,6 +497,7 @@ impl Default for ComputedStyle {
             min_height: LengthPercentageAuto::Auto,
             max_height: LengthPercentageAuto::None,
             box_sizing: BoxSizing::ContentBox,
+            contain_intrinsic_block_size: ContainIntrinsicBlockSize::None,
             aspect_ratio: None,
 
             margin: Sides::all(LengthPercentageAuto::Px(0.0)),
@@ -626,8 +642,9 @@ impl Default for ComputedStyle {
             nav_down: NavTarget::Auto,
             nav_left: NavTarget::Auto,
             isolation: Isolation::Auto,
-            fill: Color::CLEAR,
+            fill: SvgPaint::Color(Color::BLACK),
             fill_rule: UiFillRule::default(),
+            stroke: SvgPaint::None,
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
             mix_blend_mode: UiBlendMode::Normal,

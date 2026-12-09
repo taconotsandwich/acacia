@@ -4,7 +4,7 @@
 /// One `<video>` naming `path`, in a world whose policy is `sources`.
 fn sandboxed(path: &std::path::Path, sources: crate::FilesystemSources) -> World {
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         path.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
@@ -106,7 +106,7 @@ fn a_root_that_does_not_cover_it_is_named_in_the_refusal() {
 #[test]
 fn a_catalog_key_is_untouched_by_the_policy() {
     let key = "project://assets/videos/sandbox-catalog.webm";
-    let markup = format!("<Panel><Video src=\"{key}\" autoplay=\"true\"/></Panel>");
+    let markup = format!("<div><Video src=\"{key}\" autoplay=\"true\"/></div>");
     let (mut world, _) = world_with_video(&markup);
     world
         .resource_mut::<VideoState>()

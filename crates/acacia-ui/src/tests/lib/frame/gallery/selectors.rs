@@ -56,13 +56,13 @@ fn basic() {
         ("#target", "#target"),
         ("*", "#target"),
         ("[command=--accept]", "#target"),
-        ("panel button", "#target"),
-        ("panel > button", "#target"),
+        ("div button", "#target"),
+        ("div > button", "#target"),
         ("button:first-child", "#target"),
         ("button:last-child", "#other"),
     ] {
         let markup = format!(
-            r#"<html><head><style>button {{ width: 40px; height: 20px; }} {selector} {{ width: 73px !important; }}</style></head><body><panel><button id="target" class="target" command="--accept"></button><button id="other"></button></panel></body></html>"#
+            r#"<html><head><style>button {{ width: 40px; height: 20px; }} {selector} {{ width: 73px !important; }}</style></head><body><div><button id="target" class="target" command="--accept"></button><button id="other"></button></div></body></html>"#
         );
         let (world, entity) = input_canvas(&markup, 300, 100);
         let node = node_index(&world, entity, target);

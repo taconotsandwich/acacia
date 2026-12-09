@@ -27,7 +27,7 @@ impl PluginCueProbe {
 
 const CUE_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-panel { audio-cue-volume: 0.5; audio-cue-mount: url("sfx/mount.wav"); }
+div { audio-cue-volume: 0.5; audio-cue-mount: url("sfx/mount.wav"); }
 #btn {
     width: 60px;
     height: 30px;
@@ -37,7 +37,7 @@ panel { audio-cue-volume: 0.5; audio-cue-mount: url("sfx/mount.wav"); }
 #btn:hover {
     audio-cue-hover: url("sfx/hover.wav") 0.4;
 }
-</style></head><body><panel><button id="btn">Play</button></panel></body></html>"#;
+</style></head><body><div><button id="btn">Play</button></div></body></html>"#;
 
 #[test]
 fn ui_plugin_plays_mount_hover_press_and_click_cues_through_port() {

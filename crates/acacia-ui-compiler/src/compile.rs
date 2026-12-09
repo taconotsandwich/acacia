@@ -71,7 +71,7 @@ pub fn compile_ui_source(
         for index in source.elements_by_tag("link") {
             if source
                 .attribute(index, "rel")
-                .is_some_and(|rel| rel.eq_ignore_ascii_case("ui-component"))
+                .is_some_and(|rel| rel.eq_ignore_ascii_case("acacia-component"))
             {
                 builder.error(
                     source.range(index).unwrap_or_default(),

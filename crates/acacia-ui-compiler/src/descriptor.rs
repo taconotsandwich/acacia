@@ -22,7 +22,7 @@ use acacia_ui_core::compiled::{
 use acacia_ui_core::{UiAuthoredElementRole, authored_element_role};
 
 use crate::compile::compile_ui_source;
-use crate::compile::component::{ComponentDefinition, collect_definitions};
+use crate::compile::component::{ComponentDefinition, ComponentDefinitions, collect_definitions};
 use crate::diagnostic::UiCompileError;
 use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceRange, parse_ui_source};
 
@@ -45,14 +45,11 @@ pub fn describe_ui_source(
         .err()
         .map(|errors| errors.errors().to_vec())
         .unwrap_or_default();
-    let elements = describe_elements(&source, manifest);
+    let definitions = collect_definitions(&source, &mut Vec::new());
+    let elements = describe_elements(&source, manifest, &definitions);
     let bindings = describe_bindings(&elements);
     let packages = describe_packages(manifest, &elements);
-    let components = collect_definitions(&source, &mut Vec::new())
-        .all()
-        .iter()
-        .map(describe_component)
-        .collect();
+    let components = definitions.all().iter().map(describe_component).collect();
     UiDocumentDescription {
         document: document.to_owned(),
         source,
@@ -171,7 +168,7 @@ impl UiElementDescription {
     }
 
     /// What this element offers a binding: its tag, and the selection its
-    /// authored `selection-mode` declares.
+    /// authored `aria-multiselectable` or `multiple` declares.
     pub fn binding_surface(&self) -> CompiledBindingSurface<'_> {
         CompiledBindingSurface {
             input_type: self.attribute("type").map(|attribute| attribute.value.as_str()),
@@ -228,7 +225,7 @@ pub enum UiAttributeRole {
 /// One component definition, as an author declared it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiComponentDescription {
-    /// The name a `<ui-use component>` names it by.
+    /// The custom tag name a use site instantiates it by.
     pub name: String,
     /// The authored lines the definition covers.
     pub range: UiSourceRange,
@@ -247,7 +244,7 @@ pub struct UiComponentParamDescription {
     pub value_type: &'static str,
     /// The value used when a use site passes none.
     pub default: Option<String>,
-    /// The authored lines the `<ui-param>` covers.
+    /// The authored lines the `<acacia-param>` covers.
     pub range: UiSourceRange,
 }
 
@@ -261,7 +258,7 @@ impl UiComponentParamDescription {
 /// One place a component holds the content its use site writes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiComponentSlotDescription {
-    /// The name a `<ui-fill slot>` supplies it by, or `None` for the default
+    /// The name a `slot` attribute supplies it by, or `None` for the default
     /// slot.
     pub name: Option<String>,
     /// The authored lines the `<slot>` covers.
@@ -302,7 +299,11 @@ pub struct UiPackageDescription {
 }
 
 /// Describe every element the author wrote.
-fn describe_elements(source: &UiSourceDocument, manifest: &UiAuthoringManifest) -> Vec<UiElementDescription> {
+fn describe_elements(
+    source: &UiSourceDocument,
+    manifest: &UiAuthoringManifest,
+    components: &ComponentDefinitions,
+) -> Vec<UiElementDescription> {
     let mut described = Vec::new();
     for index in 0..source.nodes().len() as u32 {
         // The parser's own document node stands above the authored `<html>`
@@ -325,11 +326,16 @@ fn describe_elements(source: &UiSourceDocument, manifest: &UiAuthoringManifest) 
             UiAuthoringObligation::Package { owner, .. } => Some(owner.as_str().to_owned()),
             UiAuthoringObligation::Core { .. } => None,
         });
+        let role = if components.contains(&element.tag) {
+            UiAuthoredElementRole::Definition
+        } else {
+            authored_element_role(&element.tag)
+        };
         described.push(UiElementDescription {
             source: index,
             tag: element.tag.clone(),
             range: node.range(),
-            role: authored_element_role(&element.tag),
+            role,
             declared: entry.map(|entry| entry.id()),
             owner,
             identity: element
@@ -374,12 +380,18 @@ fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescript
             let Some(spelling) = binding_attribute(target) else {
                 continue;
             };
+            let kind = surface.kind_of(target);
+            let slot_name = if kind == Some(CompiledBindingKind::Boolean) {
+                attribute.value.strip_prefix('!').unwrap_or(&attribute.value)
+            } else {
+                attribute.value.as_str()
+            };
             described.push(UiBindingDescription {
-                name: attribute.value.clone(),
-                id: UiBindingId::from_name(&attribute.value),
+                name: slot_name.to_owned(),
+                id: UiBindingId::from_name(slot_name),
                 attribute: spelling,
                 target,
-                kind: surface.kind_of(target),
+                kind,
                 element: element.source,
                 range: element.range,
             });

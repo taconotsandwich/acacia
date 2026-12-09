@@ -7,15 +7,16 @@
 fn bound_state() -> MountedUiInstance {
     mounted(concat!(
         r#"<html><body>"#,
-        r#"<label id="score" data-bind-text="score">0</label>"#,
-        r#"<label id="mirror" data-bind-text="score">0</label>"#,
-        r#"<input id="mute" type="checkbox" data-bind-checked="muted" data-bind-enabled="ready">"#,
-        r#"<input id="volume" type="range" min="0" max="10" value="4" data-bind-value="level">"#,
-        r#"<div id="panel" data-bind-visible="shown" data-bind-class="tone"></div>"#,
-        r#"<div id="menu" selection-mode="single" data-bind-selected-index="choice"></div>"#,
-        r#"<img id="hero" data-bind-image="picture">"#,
-        r#"<input id="who" data-bind-value="name">"#,
-        r#"<div id="keyed" data-bind-key-claims="claims"></div>"#,
+        r#"<label id="score" acacia-bind-text="score">0</label>"#,
+        r#"<label id="mirror" acacia-bind-text="score">0</label>"#,
+        r#"<input id="mute" type="checkbox" acacia-bind-checked="muted" acacia-bind-disabled="!ready">"#,
+        r#"<input id="volume" type="range" min="0" max="10" value="4" acacia-bind-value="level">"#,
+        r#"<div id="panel" acacia-bind-hidden="!shown" acacia-bind-class="tone"></div>"#,
+        r#"<acacia-list-view id="menu" aria-multiselectable="false" "#,
+        r#"acacia-bind-selected-index="choice"></acacia-list-view>"#,
+        r#"<img id="hero" acacia-bind-src="picture">"#,
+        r#"<input id="who" acacia-bind-value="name">"#,
+        r#"<div id="keyed" acacia-bind-key-claims="claims"></div>"#,
         r#"</body></html>"#,
     ))
 }

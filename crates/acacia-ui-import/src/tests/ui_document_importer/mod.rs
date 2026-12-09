@@ -46,7 +46,7 @@ fn import(markup: &str) -> Result<(CompiledUiDocument, String), String> {
 #[test]
 fn writes_the_compiled_document_the_runtime_mounts() {
     let (document, type_name) = import(
-        "<html><body><div id=\"root\" data-acacia-id=\"root\" style=\"color: red\">hi</div>\
+        "<html><body><div id=\"root\" acacia-id=\"root\" style=\"color: red\">hi</div>\
          <style>.a { width: 8px; }</style></body></html>",
     )
     .expect("the document compiles");
@@ -120,13 +120,13 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
     let component = root.join("badge.html");
     fs::write(
         &source,
-        "<link rel=ui-component href=badge.html><ui-use component=badge></ui-use>",
+        "<link rel=acacia-component href=badge.html><x-badge></x-badge>",
     )
     .unwrap();
     let write_component = |text: &str| {
         fs::write(
             &component,
-            format!("<ui-component name=badge><span>{text}</span></ui-component>"),
+            format!("<acacia-component name=x-badge><span>{text}</span></acacia-component>"),
         )
         .unwrap()
     };
@@ -173,12 +173,12 @@ fn the_compiled_document_names_its_files_by_project_key_from_any_checkout() {
         fs::create_dir_all(&assets).unwrap();
         fs::write(
             assets.join("main.html"),
-            "<link rel=ui-component href=badge.html>\n<ui-use component=badge></ui-use>",
+            "<link rel=acacia-component href=badge.html>\n<x-badge></x-badge>",
         )
         .unwrap();
         fs::write(
             assets.join("badge.html"),
-            "<ui-component name=badge><span>hi</span></ui-component>",
+            "<acacia-component name=x-badge><span>hi</span></acacia-component>",
         )
         .unwrap();
         let context = make_ctx(&checkout.join("cache"), &assets.join("main.html"));

@@ -19,7 +19,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 #no-ptr { pointer-events: none; }
 </style>
 <template name="row">
-  <div id="row-box" data-item-key="$key">
+  <div id="row-box" acacia-item-key="$key">
     <div id="row-anchor" style="anchor-name: --row;"></div>
     <div id="row-pop" popover="auto" style="position-anchor: --row;"></div>
     <div id="row-doc-pop" popover="auto" style="position-anchor: --doc;"></div>
@@ -49,7 +49,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 </div>
 <menu id="ctx-menu" popover="auto"></menu>
 <div id="plain"></div>
-<div id="rows" data-items="rows" data-item-template="row"></div>
+<div id="rows" acacia-items="rows" acacia-item-template="row"></div>
 <div id="shown-cmd" command="show-popover"></div>
 <div id="shown-ev" data-on="click"></div>
 <div id="no-ptr" command="show-popover"></div>

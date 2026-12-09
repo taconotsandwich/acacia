@@ -8,7 +8,8 @@
       .sync-row textarea { width: 200px; height: 48px; flex-shrink: 0; }
       .sync-line { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
       #sync-curve-surface { position: relative; flex-shrink: 0; width: 400px; height: 200px; overflow: hidden; border-radius: var(--r-sm, 4px); background-color: var(--bg-inset, #13141a); }
-      #sync-curve-line { position: absolute; left: 0; top: 0; width: 400px; height: 200px; color: var(--accent-cyan, #8ab8ec); pointer-events: none; }
+      .sync-curve-svg { position: absolute; left: 0; top: 0; width: 400px; height: 200px; pointer-events: none; }
+      #sync-curve-line { width: 100%; height: 100%; color: var(--accent-cyan, #8ab8ec); fill: none; stroke: currentColor; pointer-events: none; }
       .curve-handle { position: absolute; left: 0; top: 0; width: 10px; height: 10px; min-width: 0; min-height: 0; margin: 0; padding: 0; border-radius: 999px; background-color: var(--text-2, #a8a5b2); }
       .curve-handle.selected { background-color: var(--accent-gold, #e0c090); }
       .curve-insert { background-color: var(--bg-raised, #2f323e); }
@@ -24,8 +25,8 @@
         <button id="audio-doc-reload">Reload</button>
         <button id="audio-doc-undo">Undo</button>
         <button id="audio-doc-redo">Redo</button>
-        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></template>
-        <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
+        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
+        <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
         <button id="audio-doc-close">Close</button>
         <label id="audio-doc-diagnostics" class="sync-line"></label>
       </div>
@@ -53,9 +54,9 @@
         <button id="sync-curve-zoom-out" acacia-focusable="false">Out</button>
       </div>
       <label id="sync-automation-note" class="sync-line"></label>
-      <label id="sync-curve-readout" class="sync-line" data-bind-text="sync-curve-readout"></label>
+      <label id="sync-curve-readout" class="sync-line" acacia-bind-text="sync-curve-readout"></label>
       <div id="sync-curve-surface">
-        <vector-path id="sync-curve-line" data-bind-path="sync-curve-line"></vector-path>
+        <svg class="sync-curve-svg"><path id="sync-curve-line" acacia-bind-d="sync-curve-line"></path></svg>
         <button id="sync-curve-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
         <button id="sync-curve-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
         <button id="sync-curve-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>

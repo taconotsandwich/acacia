@@ -4,7 +4,7 @@
 //! references, transforms, strokes and dashes -- into closed outlines, each
 //! filled with one colour by one fill rule. The runtime gets that list, back
 //! to front, beside the drawing's natural size, so painting one is filling
-//! paths, which is what a `vector-path` already does.
+//! paths, which is what an SVG `<path>` already does.
 
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, Color, Resource};

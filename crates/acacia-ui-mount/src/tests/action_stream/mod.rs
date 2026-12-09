@@ -404,8 +404,7 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     crate::canvas::register_canvas_components(&mut world);
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(crate::UiDocumentStore::new());
-    let doc =
-        crate::test_support::document(r#"<html><body data-acacia-id="point-overlay"><div>hello</div></body></html>"#);
+    let doc = crate::test_support::document(r#"<html><body acacia-id="point-overlay"><div>hello</div></body></html>"#);
     let doc_id = acacia_core::AssetId::new();
     let mut assets = crate::UiDocumentAssets::new();
     assets.insert(doc_id, doc);

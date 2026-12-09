@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-acceptance/tests/integration/ui_ux_snapshots.rs
-assertion_line: 17
 expression: value
 ---
 {
@@ -70,7 +69,7 @@ expression: value
             "type": "string AssetId"
           },
           {
-            "description": "Stable element id from the data-acacia-id attribute.",
+            "description": "Stable element id from the acacia-id attribute.",
             "name": "element",
             "required": true,
             "type": "string"
@@ -88,7 +87,7 @@ expression: value
             "type": "string"
           }
         ],
-        "description": "Set one CSS property for a UIDocument element identified by its required data-acacia-id.",
+        "description": "Set one CSS property for a UIDocument element identified by its required acacia-id.",
         "kind": "command",
         "notes": [
           "Resolves the element's active declaration and edits that source: inline style, embedded <style>, or linked project-local .css. If the property is missing, creates an explicit #id rule in the last editable stylesheet source. Errors when the element is missing, the property/value is invalid, or the element lacks an id needed for a new explicit rule. Journaled for undo/redo and reimports the owning UIDocument asset."

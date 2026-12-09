@@ -16,7 +16,13 @@ use std::sync::Arc;
 use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
 use acacia_ui_api::{UiCollectionId, UiPropertyId};
 use acacia_ui_core::CompiledItemSource;
+use acacia_ui_core::compiled::collection::CompiledListLayout;
+use acacia_ui_core::dom::DomNode;
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
+use acacia_ui_style::{
+    ContainIntrinsicBlockSize, ContainerBox, Declaration, DomAccess, LengthPercentageAuto, PseudoState,
+    QueryContainers, StyleContext, StyleResolver,
+};
 
 use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
 use super::{MountedDom, MountedNode, MountedUiInstance, UiSelectionKey};
@@ -132,6 +138,7 @@ impl MountedUiInstance {
     ) -> (bool, bool) {
         self.remember_collection_focus();
         let previous_focus = self.focused_node.map(|node| crate::UiActionSource::new(self, node));
+        let layout = self.virtual_list_layout(index, element);
         let Some(slot) = self.collections.projection_mut(index) else {
             return (false, false);
         };
@@ -143,7 +150,7 @@ impl MountedUiInstance {
         {
             projection.selection_anchor = None;
         }
-        let tree = self.view().node(element).tag == "tree-view";
+        let tree = self.view().node(element).tag == "acacia-tree-view";
         let branches: Vec<_> = records.iter().filter_map(|record| record.parent.clone()).collect();
         projection
             .expanded
@@ -156,7 +163,7 @@ impl MountedUiInstance {
         let source = records;
         let records: Vec<_> = logical.iter().map(|&(index, _)| records[index].clone()).collect();
         let previous_offsets = projection.rows.offsets.clone();
-        let indices = if let Some(layout) = self.collection_views[index].layout {
+        let indices = if let Some(layout) = layout {
             let node = &self.nodes[element as usize];
             let viewport = node
                 .taffy_node
@@ -372,7 +379,12 @@ impl MountedUiInstance {
                 if previous.as_ref() == Some(&value) {
                     continue;
                 }
-                wrote |= drive(self, root + binding.element, binding.target, &value, previous.as_ref());
+                let driven = if binding.inverted {
+                    crate::presentation::binding::invert_boolean(&value)
+                } else {
+                    value.clone()
+                };
+                wrote |= drive(self, root + binding.element, binding.target, &driven, previous.as_ref());
                 self.collections
                     .projection_mut(view)
                     .expect("compiled collection view")
@@ -435,6 +447,160 @@ impl MountedUiInstance {
         self.geometry_cache.clear();
         for node in &mut self.nodes {
             node.dirty = DirtyFlags::all();
+        }
+    }
+
+    /// Resolve a virtual collection's row height or intrinsic block-size estimate
+    /// from the item template root's CSS computed style.
+    pub fn virtual_list_layout(&self, index: usize, element: u32) -> Option<CompiledListLayout> {
+        let view = self.collection_views.get(index)?;
+        let overscan = view.overscan?;
+        let template = self.item_templates.get(view.template as usize)?;
+        let root_node = template.dom.nodes.first()?;
+        let parent_style = &self.nodes[element as usize].computed_style;
+        let media = self.last_style_environment.unwrap_or_default();
+        let mounted = self.view();
+        let probe_idx = mounted.len() as u32;
+        let containers = TemplateRootContainers {
+            inner: crate::containers::Containers::stored(self.dom(), &self.nodes),
+            probe_idx,
+            parent_idx: element,
+        };
+        let probe = TemplateRootDom {
+            mounted,
+            probe_idx,
+            parent_idx: element,
+            root: root_node,
+        };
+        let (computed, _) = StyleResolver::resolve_with_diagnostics(
+            &probe,
+            probe_idx,
+            Some(parent_style),
+            &self.stylesheets,
+            StyleContext {
+                media,
+                containers: &containers,
+            },
+        );
+        if let LengthPercentageAuto::Px(height) = computed.height
+            && height.is_finite()
+            && height > 0.0
+        {
+            return Some(CompiledListLayout::Fixed { height, overscan });
+        }
+        let estimate = match computed.contain_intrinsic_block_size {
+            ContainIntrinsicBlockSize::AutoLength(est) | ContainIntrinsicBlockSize::Length(est)
+                if est.is_finite() && est > 0.0 =>
+            {
+                est
+            }
+            _ => 24.0,
+        };
+        Some(CompiledListLayout::Variable { estimate, overscan })
+    }
+}
+
+struct TemplateRootDom<'a> {
+    mounted: super::MountedDom<'a>,
+    probe_idx: u32,
+    parent_idx: u32,
+    root: &'a DomNode,
+}
+
+impl DomAccess for TemplateRootDom<'_> {
+    fn tag(&self, idx: u32) -> &str {
+        if idx == self.probe_idx {
+            &self.root.tag
+        } else {
+            self.mounted.tag(idx)
+        }
+    }
+
+    fn id(&self, idx: u32) -> Option<&str> {
+        if idx == self.probe_idx {
+            self.root.id.as_deref()
+        } else {
+            self.mounted.id(idx)
+        }
+    }
+
+    fn classes(&self, idx: u32) -> &[String] {
+        if idx == self.probe_idx {
+            &self.root.classes
+        } else {
+            self.mounted.classes(idx)
+        }
+    }
+
+    fn pseudo_state(&self, idx: u32) -> PseudoState {
+        if idx == self.probe_idx {
+            PseudoState::empty()
+        } else {
+            self.mounted.pseudo_state(idx)
+        }
+    }
+
+    fn parent_idx(&self, idx: u32) -> Option<u32> {
+        if idx == self.probe_idx {
+            Some(self.parent_idx)
+        } else {
+            self.mounted.parent_idx(idx)
+        }
+    }
+
+    fn child_count(&self, idx: u32) -> usize {
+        if idx == self.probe_idx {
+            self.root.children.len()
+        } else {
+            self.mounted.child_count(idx)
+        }
+    }
+
+    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        if idx == self.probe_idx {
+            None
+        } else {
+            self.mounted.child_at(idx, position)
+        }
+    }
+
+    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        if idx == self.probe_idx {
+            self.root.attribute(name)
+        } else {
+            self.mounted.attribute(idx, name)
+        }
+    }
+
+    fn authored_attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        if idx == self.probe_idx {
+            self.root.attribute(name)
+        } else {
+            self.mounted.authored_attribute(idx, name)
+        }
+    }
+
+    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
+        if idx == self.probe_idx {
+            &self.root.inline_style
+        } else {
+            self.mounted.inline_declarations(idx)
+        }
+    }
+}
+
+struct TemplateRootContainers<'a> {
+    inner: crate::containers::Containers<'a>,
+    probe_idx: u32,
+    parent_idx: u32,
+}
+
+impl QueryContainers for TemplateRootContainers<'_> {
+    fn query_container(&self, element: u32, name: Option<&str>) -> Option<ContainerBox> {
+        if element == self.probe_idx {
+            self.inner.query_ancestor(Some(self.parent_idx), name)
+        } else {
+            self.inner.query_container(element, name)
         }
     }
 }

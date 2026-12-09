@@ -6,15 +6,15 @@ pub fn key(index: i64) -> UiSelectionKey {
     UiSelectionKey::Integer(index)
 }
 
-pub fn markup(policy: &str) -> String {
+pub fn markup(row_css: &str, attrs: &str) -> String {
     format!(
         r#"<html><head><style>
     html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
-    list-view {{ width: 200px; height: 100px; }}
-    .row {{ height: 40px; }}
-    </style><template name="row"><div id="row" class="row" data-item-key="$key">
-    <span id="position" data-bind-text="$index"></span></div></template></head><body>
-    <list-view id="list" data-items="rows" data-item-template="row" {policy}></list-view>
+    acacia-list-view {{ width: 200px; height: 100px; }}
+    .row {{ {row_css} }}
+    </style><template name="row"><div id="row" class="row" acacia-item-key="$key">
+    <span id="position" acacia-bind-text="$index"></span></div></template></head><body>
+    <acacia-list-view id="list" acacia-items="rows" acacia-item-template="row" {attrs}></acacia-list-view>
     </body></html>"#
     )
 }
@@ -35,7 +35,7 @@ pub fn list(state: &MountedUiInstance) -> u32 {
 }
 
 pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices() {
-    let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
+    let (mut world, entity) = input_canvas(&markup("height: 20px;", "acacia-overscan=\"1\""), 300, 200);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -74,7 +74,14 @@ pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices(
 }
 
 pub fn variable_virtual_list_corrects_estimates_without_moving_the_visible_record() {
-    let (mut world, entity) = input_canvas(&markup("estimated-item-height=\"20\" overscan=\"1\""), 300, 200);
+    let (mut world, entity) = input_canvas(
+        &markup(
+            "min-height: 40px; contain-intrinsic-block-size: auto 20px;",
+            "acacia-overscan=\"1\"",
+        ),
+        300,
+        200,
+    );
     fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

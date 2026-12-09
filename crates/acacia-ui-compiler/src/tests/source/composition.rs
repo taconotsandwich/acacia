@@ -26,25 +26,25 @@ fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
         root,
         "main.html",
         concat!(
-            "<link rel=ui-component href=controls/card.html>\n",
-            "<link rel=ui-component href=controls/badge.html>\n",
-            "<ui-use component=card>\n<strong>caller</strong>\n</ui-use>"
+            "<link rel=acacia-component href=controls/card.html>\n",
+            "<link rel=acacia-component href=controls/badge.html>\n",
+            "<x-card>\n<strong>caller</strong>\n</x-card>"
         ),
     );
     write(
         root,
         "controls/card.html",
         concat!(
-            "<link rel=ui-component href=badge.html>\n",
-            "<ui-component name=card>\n",
-            "<div><ui-use component=badge></ui-use><slot></slot></div>\n",
-            "</ui-component>"
+            "<link rel=acacia-component href=badge.html>\n",
+            "<acacia-component name=x-card>\n",
+            "<div><x-badge></x-badge><slot></slot></div>\n",
+            "</acacia-component>"
         ),
     );
     write(
         root,
         "controls/badge.html",
-        "<ui-component name=badge>\n<span>ready</span>\n</ui-component>",
+        "<acacia-component name=x-badge>\n<span>ready</span>\n</acacia-component>",
     );
     let source = load_ui_source(&root.join("main.html")).unwrap();
     assert_eq!(source.documents().len(), 3);
@@ -85,7 +85,7 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
     write(
         root,
         "main.html",
-        "<link rel=ui-component href=controls/card.html><style>.card { width: 20px; }</style><ui-use component=card></ui-use>",
+        "<link rel=acacia-component href=controls/card.html><style>.card { width: 20px; }</style><x-card></x-card>",
     );
     write(
         root,
@@ -93,7 +93,7 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
         concat!(
             "<link rel=stylesheet href=card.css>\n",
             "<style>.card { width: 10px; background-image: url(project://assets/art/panel.png); }</style>\n",
-            "<ui-component name=card><img src=project://assets/art/icon.png class=card></ui-component>"
+            "<acacia-component name=x-card><img src=project://assets/art/icon.png class=card></acacia-component>"
         ),
     );
     let document = compile(root).unwrap();
@@ -132,13 +132,13 @@ fn errors_at_matching_lines_in_different_files_are_not_deduplicated() {
     write(
         root,
         "main.html",
-        "<link rel=ui-component href=a.html><link rel=ui-component href=b.html><ui-use component=a></ui-use><ui-use component=b></ui-use>",
+        "<link rel=acacia-component href=a.html><link rel=acacia-component href=b.html><x-a></x-a><x-b></x-b>",
     );
     for name in ["a", "b"] {
         write(
             root,
             &format!("{name}.html"),
-            &format!("<ui-component name={name}>\n<marquee>bad</marquee>\n</ui-component>"),
+            &format!("<acacia-component name=x-{name}>\n<marquee>bad</marquee>\n</acacia-component>"),
         );
     }
     let errors = compile(root).unwrap_err();
@@ -156,12 +156,12 @@ fn missing_files_and_cycles_name_the_importing_file_and_line() {
     write(
         root,
         "main.html",
-        "<html>\n<link rel=ui-component href=missing.html>\n</html>",
+        "<html>\n<link rel=acacia-component href=missing.html>\n</html>",
     );
     let missing = compile(root).unwrap_err();
     assert_eq!(missing.errors()[0].line(), 2);
     assert!(missing.to_string().contains("main.html"));
-    write(root, "missing.html", "<link rel=ui-component href=main.html>");
+    write(root, "missing.html", "<link rel=acacia-component href=main.html>");
     let cycle = compile(root).unwrap_err();
     assert!(cycle.to_string().contains("missing.html"));
     assert!(cycle.to_string().contains("cycle"));
@@ -170,7 +170,7 @@ fn missing_files_and_cycles_name_the_importing_file_and_line() {
 #[test]
 fn imported_visible_roots_are_refused_and_raw_imports_do_not_compile() {
     let dir = tempfile::tempdir().unwrap();
-    write(dir.path(), "main.html", "<link rel=ui-component href=card.html>");
+    write(dir.path(), "main.html", "<link rel=acacia-component href=card.html>");
     write(dir.path(), "card.html", "<div>unmounted content</div>");
     assert!(
         compile(dir.path())
@@ -180,7 +180,7 @@ fn imported_visible_roots_are_refused_and_raw_imports_do_not_compile() {
     );
     let errors = compile_ui_document(
         "main.html",
-        "<link rel=ui-component href=card.html>",
+        "<link rel=acacia-component href=card.html>",
         &assemble_authoring_manifest(&[]).unwrap(),
     )
     .unwrap_err();
@@ -194,15 +194,15 @@ fn imported_component_rebases_material_attribute_and_compiles_css_material() {
         dir.path(),
         "main.html",
         concat!(
-            "<link rel=ui-component href=components/card.html>",
+            "<link rel=acacia-component href=components/card.html>",
             "<style>.panel { -acacia-material: url(\"shaders/fx.acaciadata\"); -acacia-material-mix: 0.5; }</style>",
-            "<ui-use component=card></ui-use><div class=panel></div>",
+            "<x-card></x-card><div class=panel></div>",
         ),
     );
     write(
         dir.path(),
         "components/card.html",
-        "<ui-component name=card><div material=shaders/card.acaciadata></div></ui-component>",
+        "<acacia-component name=x-card><div material=shaders/card.acaciadata></div></acacia-component>",
     );
     let document = compile(dir.path()).expect("material attributes and css compile");
     let card_div = document
@@ -237,12 +237,12 @@ fn imported_component_rebases_audio_cue_attributes_and_compiles_css_cues() {
         "main.html",
         &format!(
             concat!(
-                "<link rel=ui-component href=components/btn.html>",
+                "<link rel=acacia-component href=components/btn.html>",
                 "<style>",
                 "button {{ audio-cue-volume: 0.6; audio-cue-click: url(\"sfx/click.wav\") 0.5; }}",
                 "button:hover {{ audio-cue-hover: url(\"asset:{}\") 0.8; }}",
                 "</style>",
-                "<ui-use component=btn></ui-use><button audio-cue-press=sfx/press.wav></button>",
+                "<x-btn></x-btn><button audio-cue-press=sfx/press.wav></button>",
             ),
             asset_id
         ),
@@ -250,7 +250,7 @@ fn imported_component_rebases_audio_cue_attributes_and_compiles_css_cues() {
     write(
         dir.path(),
         "components/btn.html",
-        r#"<ui-component name="btn"><button audio-cue-click="sfx/card_click.wav 0.4"></button></ui-component>"#,
+        r#"<acacia-component name="x-btn"><button audio-cue-click="sfx/card_click.wav 0.4"></button></acacia-component>"#,
     );
     let document = compile(dir.path()).expect("audio cue attributes and css compile");
     let attrs: Vec<(&str, &str)> = document
@@ -277,14 +277,14 @@ fn a_component_href_must_be_a_relative_file_path() {
     write(
         dir.path(),
         "card.html",
-        "<ui-component name=card><div></div></ui-component>",
+        "<acacia-component name=x-card><div></div></acacia-component>",
     );
     // card.html exists, so only the form of the href can refuse these.
     for href in ["", "card.html#top", "card.html?v=1", "project:card.html"] {
         write(
             dir.path(),
             "main.html",
-            &format!("<html>\n<link rel=ui-component href=\"{href}\">\n</html>"),
+            &format!("<html>\n<link rel=acacia-component href=\"{href}\">\n</html>"),
         );
         let errors = load_ui_source(&dir.path().join("main.html")).expect_err(href);
         let [error] = errors.errors() else {
@@ -307,12 +307,12 @@ fn imported_component_keeps_a_material_of_none_as_written() {
     write(
         dir.path(),
         "main.html",
-        "<link rel=ui-component href=components/card.html><ui-use component=card></ui-use>",
+        "<link rel=acacia-component href=components/card.html><x-card></x-card>",
     );
     write(
         dir.path(),
         "components/card.html",
-        "<ui-component name=card><div material=none></div></ui-component>",
+        "<acacia-component name=x-card><div material=none></div></acacia-component>",
     );
     let document = compile(dir.path()).expect("a material of none compiles");
     let materials: Vec<&str> = document

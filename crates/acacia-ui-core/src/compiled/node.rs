@@ -57,7 +57,7 @@ pub struct CompiledElement {
     pub dom_id: Option<CompiledStringId>,
     /// The authored `class` attribute, split into class names.
     pub classes: Vec<CompiledStringId>,
-    /// The authored `data-acacia-id`, when present.
+    /// The authored `acacia-id`, when present.
     pub local_id: Option<CompiledStringId>,
     /// Every other authored attribute, in source order.
     pub attributes: Vec<CompiledAttribute>,
@@ -84,7 +84,7 @@ pub struct CompiledAttribute {
     pub value: CompiledStringId,
 }
 
-/// One authored `data-acacia-id`, resolved to the element that carries it.
+/// One authored `acacia-id`, resolved to the element that carries it.
 ///
 /// An identity names one element in one scope, and the scope is the element's
 /// own component instance. One identity written in a component body becomes

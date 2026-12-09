@@ -4,11 +4,11 @@ mod split_views {
     use acacia_ui_mount::{set_presentation_binding, set_presentation_number, UiBindingValue};
     const PAGE: &str = r#"<html><head><style>
 html,body { width:100%; height:100%; margin:0; padding:0; }
-split-view {width:200px;height:80px;}
+acacia-split-view {width:200px;height:80px;}
 #first {min-width:60px;max-width:120px;}
 #second {min-width:80px;}
 button {width:40px;height:20px;}
-</style></head><body><split-view id="split" value="0.5" data-bind-value="ratio" data-bind-expanded="expanded"><panel id="first"><button id="child">Inside</button></panel><panel id="second"></panel></split-view></body></html>"#;
+</style></head><body><acacia-split-view id="split" value="0.5" acacia-bind-value="ratio" acacia-bind-open="expanded"><div id="first"><button id="child">Inside</button></div><div id="second"></div></acacia-split-view></body></html>"#;
 
     fn size(world: &World, entity: acacia_core::Entity, name: &str) -> Rect {
         canvas(world, entity)
@@ -152,7 +152,7 @@ button {width:40px;height:20px;}
     #[test]
     pub(super) fn vertical_split_orientation_and_actions_are_reported_to_accessibility() {
         let markup = PAGE
-            .replace("id=\"split\"", "id=\"split\" orientation=\"vertical\"")
+            .replace("id=\"split\"", "id=\"split\" aria-orientation=\"vertical\"")
             .replace("height:80px", "height:100px")
             .replace(
                 "min-width:60px;max-width:120px",
@@ -227,7 +227,7 @@ button {width:40px;height:20px;}
 
     #[test]
     fn projected_split_fraction_and_expansion_follow_the_record_fields() {
-        let markup = r#"<html><head><template name="row"><split-view id="split" data-item-key="$key" data-bind-value="$item.ratio" data-bind-expanded="$item.expanded"><panel></panel><panel></panel></split-view></template></head><body><div id="list" data-items="rows" data-item-template="row"></div></body></html>"#;
+        let markup = r#"<html><head><template name="row"><acacia-split-view id="split" acacia-item-key="$key" acacia-bind-value="$item.ratio" acacia-bind-open="$item.expanded"><div></div><div></div></acacia-split-view></template></head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#;
         let (mut world, entity) = navigation_world(markup);
         let state = world
             .resource_mut::<UiDocumentStore>()

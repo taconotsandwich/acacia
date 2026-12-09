@@ -9,61 +9,61 @@
 .retarget-mapping { display: flex; flex-direction: column; flex-shrink: 0; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-subpanel); margin-bottom: 4px; padding: 6px; }
 </style></head><body>
 <template name="retarget-mapping">
-  <div class="retarget-mapping" data-item-key="$key">
-    <div class="retarget-row"><label>Source</label><button id="retarget-bone-source" class="flat-button retarget-asset" command="--retarget-bone-source" data-bind-text="$item.source" acacia-focusable="false"></button><label>Target</label><button id="retarget-bone-target" class="flat-button retarget-asset" command="--retarget-bone-target" data-bind-text="$item.target" acacia-focusable="false"></button></div>
+  <div class="retarget-mapping" acacia-item-key="$key">
+    <div class="retarget-row"><label>Source</label><button id="retarget-bone-source" class="flat-button retarget-asset" command="--retarget-bone-source" acacia-bind-text="$item.source" acacia-focusable="false"></button><label>Target</label><button id="retarget-bone-target" class="flat-button retarget-asset" command="--retarget-bone-target" acacia-bind-text="$item.target" acacia-focusable="false"></button></div>
     <div class="retarget-row">
-      <button id="retarget-optional" class="flat-button" command="--retarget-optional" data-bind-text="$item.optional" acacia-focusable="false"></button>
-      <button id="retarget-translation" class="flat-button" command="--retarget-translation" data-bind-text="$item.translation" acacia-focusable="false"></button>
-      <button id="retarget-relative-scale" class="flat-button" command="--retarget-relative-scale" data-bind-text="$item.scale" acacia-focusable="false"></button>
-      <button id="retarget-root" class="flat-button" command="--retarget-root" data-bind-text="$item.root" acacia-focusable="false"></button>
+      <button id="retarget-optional" class="flat-button" command="--retarget-optional" acacia-bind-text="$item.optional" acacia-focusable="false"></button>
+      <button id="retarget-translation" class="flat-button" command="--retarget-translation" acacia-bind-text="$item.translation" acacia-focusable="false"></button>
+      <button id="retarget-relative-scale" class="flat-button" command="--retarget-relative-scale" acacia-bind-text="$item.scale" acacia-focusable="false"></button>
+      <button id="retarget-root" class="flat-button" command="--retarget-root" acacia-bind-text="$item.root" acacia-focusable="false"></button>
       <button id="retarget-remove" class="flat-button destructive" command="--retarget-remove" acacia-focusable="false">Remove</button>
     </div>
   </div>
 </template>
 <template name="retarget-chain">
-  <div class="retarget-mapping" data-item-key="$key">
-    <div class="retarget-row"><label>Source root</label><button id="retarget-chain-source-root" class="flat-button retarget-asset" command="--retarget-chain-source-root" data-bind-text="$item.source-root" acacia-focusable="false"></button><label>Tip</label><button id="retarget-chain-source-tip" class="flat-button retarget-asset" command="--retarget-chain-source-tip" data-bind-text="$item.source-tip" acacia-focusable="false"></button></div>
-    <div class="retarget-row"><label>Target root</label><button id="retarget-chain-target-root" class="flat-button retarget-asset" command="--retarget-chain-target-root" data-bind-text="$item.target-root" acacia-focusable="false"></button><label>Tip</label><button id="retarget-chain-target-tip" class="flat-button retarget-asset" command="--retarget-chain-target-tip" data-bind-text="$item.target-tip" acacia-focusable="false"></button></div>
+  <div class="retarget-mapping" acacia-item-key="$key">
+    <div class="retarget-row"><label>Source root</label><button id="retarget-chain-source-root" class="flat-button retarget-asset" command="--retarget-chain-source-root" acacia-bind-text="$item.source-root" acacia-focusable="false"></button><label>Tip</label><button id="retarget-chain-source-tip" class="flat-button retarget-asset" command="--retarget-chain-source-tip" acacia-bind-text="$item.source-tip" acacia-focusable="false"></button></div>
+    <div class="retarget-row"><label>Target root</label><button id="retarget-chain-target-root" class="flat-button retarget-asset" command="--retarget-chain-target-root" acacia-bind-text="$item.target-root" acacia-focusable="false"></button><label>Tip</label><button id="retarget-chain-target-tip" class="flat-button retarget-asset" command="--retarget-chain-target-tip" acacia-bind-text="$item.target-tip" acacia-focusable="false"></button></div>
     <div class="retarget-row">
-      <button id="retarget-chain-optional" class="flat-button" command="--retarget-chain-optional" data-bind-text="$item.optional" acacia-focusable="false"></button>
-      <button id="retarget-chain-translation" class="flat-button" command="--retarget-chain-translation" data-bind-text="$item.translation" acacia-focusable="false"></button>
-      <button id="retarget-chain-relative-scale" class="flat-button" command="--retarget-chain-relative-scale" data-bind-text="$item.scale" acacia-focusable="false"></button>
-      <button id="retarget-chain-goal" class="flat-button" command="--retarget-chain-goal" data-bind-text="$item.goal" acacia-focusable="false"></button>
-      <input id="retarget-goal-weight" data-bind-visible="$item.has-goal" data-bind-value="$item.weight">
+      <button id="retarget-chain-optional" class="flat-button" command="--retarget-chain-optional" acacia-bind-text="$item.optional" acacia-focusable="false"></button>
+      <button id="retarget-chain-translation" class="flat-button" command="--retarget-chain-translation" acacia-bind-text="$item.translation" acacia-focusable="false"></button>
+      <button id="retarget-chain-relative-scale" class="flat-button" command="--retarget-chain-relative-scale" acacia-bind-text="$item.scale" acacia-focusable="false"></button>
+      <button id="retarget-chain-goal" class="flat-button" command="--retarget-chain-goal" acacia-bind-text="$item.goal" acacia-focusable="false"></button>
+      <input id="retarget-goal-weight" acacia-bind-hidden="!$item.has-goal" acacia-bind-value="$item.weight">
       <button id="retarget-chain-remove" class="flat-button destructive" command="--retarget-chain-remove" acacia-focusable="false">Remove</button>
     </div>
   </div>
 </template>
 <template name="retarget-diagnostic">
-  <label id="retarget-diagnostic" class="retarget-status" data-item-key="$key" data-bind-text="$item.message"></label>
+  <label id="retarget-diagnostic" class="retarget-status" acacia-item-key="$key" acacia-bind-text="$item.message"></label>
 </template>
-<ui-component name="retarget-new">
-  <div class="retarget-row retarget-new" data-bind-visible="retarget-closed"><input id="retarget-create-name" placeholder="Retarget map name" data-bind-value="retarget-create-name"><button id="retarget-create" class="flat-button" command="--retarget-create" acacia-focusable="false">Create retarget map</button><button id="retarget-open" class="flat-button" command="--retarget-open" data-bind-visible="retarget-selected" acacia-focusable="false">Open selected map</button></div>
-</ui-component>
-<ui-component name="retarget-panel">
-  <div id="retarget-panel" class="retarget-panel" data-bind-visible="retarget-open">
+<acacia-component name="editor-retarget-new">
+  <div class="retarget-row retarget-new" acacia-bind-hidden="!retarget-closed"><input id="retarget-create-name" placeholder="Retarget map name" acacia-bind-value="retarget-create-name"><button id="retarget-create" class="flat-button" command="--retarget-create" acacia-focusable="false">Create retarget map</button><button id="retarget-open" class="flat-button" command="--retarget-open" acacia-bind-hidden="!retarget-selected" acacia-focusable="false">Open selected map</button></div>
+</acacia-component>
+<acacia-component name="editor-retarget-panel">
+  <div id="retarget-panel" class="retarget-panel" acacia-bind-hidden="!retarget-open">
     <div>
-      <label data-bind-text="retarget-name"></label>
+      <label acacia-bind-text="retarget-name"></label>
       <div class="retarget-row">
-        <button id="retarget-apply" class="flat-button" command="--retarget-apply" data-bind-enabled="retarget-apply" acacia-focusable="false">Apply</button>
+        <button id="retarget-apply" class="flat-button" command="--retarget-apply" acacia-bind-disabled="!retarget-apply" acacia-focusable="false">Apply</button>
         <button id="retarget-discard" class="flat-button" command="--retarget-discard" acacia-focusable="false">Discard</button>
         <button id="retarget-close" class="flat-button" command="--retarget-close" acacia-focusable="false">Close</button>
-        <button id="retarget-undo" class="flat-button" command="--retarget-undo" data-bind-enabled="retarget-undo" acacia-focusable="false">Undo draft</button>
-        <button id="retarget-redo" class="flat-button" command="--retarget-redo" data-bind-enabled="retarget-redo" acacia-focusable="false">Redo draft</button>
+        <button id="retarget-undo" class="flat-button" command="--retarget-undo" acacia-bind-disabled="!retarget-undo" acacia-focusable="false">Undo draft</button>
+        <button id="retarget-redo" class="flat-button" command="--retarget-redo" acacia-bind-disabled="!retarget-redo" acacia-focusable="false">Redo draft</button>
         <button id="retarget-validate" class="flat-button" command="--retarget-validate" acacia-focusable="false">Validate</button>
       </div>
-      <label id="retarget-status" class="retarget-status" data-bind-text="retarget-status"></label>
-      <div id="retarget-diagnostics" data-items="retarget-diagnostics" data-item-template="retarget-diagnostic"></div>
-      <div class="retarget-row"><label>Source skeleton</label><button id="retarget-source" class="flat-button retarget-asset" command="--retarget-source" data-bind-text="retarget-source" acacia-focusable="false"></button></div>
-      <div class="retarget-row"><label>Target skeleton</label><button id="retarget-target" class="flat-button retarget-asset" command="--retarget-target" data-bind-text="retarget-target" acacia-focusable="false"></button></div>
-      <div class="retarget-row"><label>Translation scale</label><input id="retarget-scale" data-bind-value="retarget-scale"><button id="retarget-unmapped" class="flat-button" command="--retarget-unmapped" data-bind-text="retarget-unmapped" acacia-focusable="false"></button></div>
-      <div class="retarget-row"><label>Rest alignment XYZ (degrees)</label><input id="retarget-alignment-x" data-bind-value="retarget-alignment-x"><input id="retarget-alignment-y" data-bind-value="retarget-alignment-y"><input id="retarget-alignment-z" data-bind-value="retarget-alignment-z"></div>
+      <label id="retarget-status" class="retarget-status" acacia-bind-text="retarget-status"></label>
+      <div id="retarget-diagnostics" acacia-items="retarget-diagnostics" acacia-item-template="retarget-diagnostic"></div>
+      <div class="retarget-row"><label>Source skeleton</label><button id="retarget-source" class="flat-button retarget-asset" command="--retarget-source" acacia-bind-text="retarget-source" acacia-focusable="false"></button></div>
+      <div class="retarget-row"><label>Target skeleton</label><button id="retarget-target" class="flat-button retarget-asset" command="--retarget-target" acacia-bind-text="retarget-target" acacia-focusable="false"></button></div>
+      <div class="retarget-row"><label>Translation scale</label><input id="retarget-scale" acacia-bind-value="retarget-scale"><button id="retarget-unmapped" class="flat-button" command="--retarget-unmapped" acacia-bind-text="retarget-unmapped" acacia-focusable="false"></button></div>
+      <div class="retarget-row"><label>Rest alignment XYZ (degrees)</label><input id="retarget-alignment-x" acacia-bind-value="retarget-alignment-x"><input id="retarget-alignment-y" acacia-bind-value="retarget-alignment-y"><input id="retarget-alignment-z" acacia-bind-value="retarget-alignment-z"></div>
       <div class="retarget-row"><button id="retarget-match" class="flat-button" command="--retarget-match" acacia-focusable="false">Match exact paths</button><button id="retarget-add" class="flat-button" command="--retarget-add" acacia-focusable="false">Add mapping</button><button id="retarget-add-chain" class="flat-button" command="--retarget-add-chain" acacia-focusable="false">Add chain</button></div>
-      <div id="retarget-mappings" data-items="retarget-mappings" data-item-template="retarget-mapping"></div>
-      <div id="retarget-chains" data-items="retarget-chains" data-item-template="retarget-chain"></div>
-      <div class="retarget-row"><button id="retarget-clip" class="flat-button retarget-asset" command="--retarget-clip" data-bind-text="retarget-clip" acacia-focusable="false"></button><label>Time (seconds)</label><input id="retarget-time" data-bind-value="retarget-time"></div>
-      <label id="retarget-preview-status" class="retarget-status" data-bind-text="retarget-preview-status"></label>
+      <div id="retarget-mappings" acacia-items="retarget-mappings" acacia-item-template="retarget-mapping"></div>
+      <div id="retarget-chains" acacia-items="retarget-chains" acacia-item-template="retarget-chain"></div>
+      <div class="retarget-row"><button id="retarget-clip" class="flat-button retarget-asset" command="--retarget-clip" acacia-bind-text="retarget-clip" acacia-focusable="false"></button><label>Time (seconds)</label><input id="retarget-time" acacia-bind-value="retarget-time"></div>
+      <label id="retarget-preview-status" class="retarget-status" acacia-bind-text="retarget-preview-status"></label>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

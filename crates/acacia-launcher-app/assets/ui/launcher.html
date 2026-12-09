@@ -1,22 +1,22 @@
 <html>
-<head><link rel="ui-component" href="tooltip.html"><link rel="ui-component" href="notice.html"><link rel="ui-component" href="project_list.html"><link rel="ui-component" href="inspector.html"><link rel="ui-component" href="startup_progress.html"><link rel="ui-component" href="new_project.html"><link rel="ui-component" href="settings.html"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="launcher.css"></head>
+<head><link rel="acacia-component" href="tooltip.html"><link rel="acacia-component" href="notice.html"><link rel="acacia-component" href="project_list.html"><link rel="acacia-component" href="inspector.html"><link rel="acacia-component" href="startup_progress.html"><link rel="acacia-component" href="new_project.html"><link rel="acacia-component" href="settings.html"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="launcher.css"></head>
 <body>
   <div id="launcher">
-    <div id="top-bar" class="bar top-bar"><div class="brand-lockup"><div class="brand-tile"><label>A</label></div><label class="brand-name">Acacia</label></div><div class="tabs"><button id="tab-projects" class="tab" data-bind-class="projects-tab-class" command="--tab-projects"><label>Projects</label></button><button id="tab-settings" class="tab" data-bind-class="settings-tab-class" command="--tab-settings"><label>Settings</label></button></div><div class="stretch"></div><div class="build-meta"><label id="build-backend" class="dim" data-bind-text="build-backend"></label><label id="build-version" data-bind-text="build-version"></label><label id="build-commit" class="dim" data-bind-text="build-commit"></label><label id="build-dirty" class="build-tag warn" data-bind-visible="build-dirty">dirty</label></div></div>
-    <div id="projects-page" class="projects-page" data-bind-visible="projects-tab">
-      <ui-use component="project-toolbar"></ui-use>
-      <div id="notices" class="notices" data-items="notices" data-item-template="notice" data-bind-visible="has-notices"></div>
+    <div id="top-bar" class="bar top-bar"><div class="brand-lockup"><div class="brand-tile"><label>A</label></div><label class="brand-name">Acacia</label></div><div class="tabs"><button id="tab-projects" class="tab" acacia-bind-class="projects-tab-class" command="--tab-projects"><label>Projects</label></button><button id="tab-settings" class="tab" acacia-bind-class="settings-tab-class" command="--tab-settings"><label>Settings</label></button></div><div class="stretch"></div><div class="build-meta"><label id="build-backend" class="dim" acacia-bind-text="build-backend"></label><label id="build-version" acacia-bind-text="build-version"></label><label id="build-commit" class="dim" acacia-bind-text="build-commit"></label><label id="build-dirty" class="build-tag warn" acacia-bind-hidden="!build-dirty">dirty</label></div></div>
+    <div id="projects-page" class="projects-page" acacia-bind-hidden="!projects-tab">
+      <launcher-project-toolbar></launcher-project-toolbar>
+      <div id="notices" class="notices" acacia-items="notices" acacia-item-template="notice" acacia-bind-hidden="!has-notices"></div>
       <div id="workspace" class="workspace">
-        <ui-use component="project-list"></ui-use>
+        <launcher-project-list></launcher-project-list>
         <div id="details" class="details">
-          <div id="inspector-pane" class="pane" data-bind-visible="inspecting"><ui-use component="inspector"></ui-use></div>
-          <div id="opening-pane" class="pane" data-bind-visible="opening"><ui-use component="startup-progress"></ui-use></div>
+          <div id="inspector-pane" class="pane" acacia-bind-hidden="!inspecting"><launcher-inspector></launcher-inspector></div>
+          <div id="opening-pane" class="pane" acacia-bind-hidden="!opening"><launcher-startup-progress></launcher-startup-progress></div>
         </div>
       </div>
     </div>
-    <ui-use component="settings"></ui-use>
-    <div class="status"><label class="stretch" data-bind-text="status"></label><label id="status-detail" class="dim" data-bind-text="status-detail"></label></div><ui-use component="new-project"></ui-use>
+    <launcher-settings></launcher-settings>
+    <div class="status"><label class="stretch" acacia-bind-text="status"></label><label id="status-detail" class="dim" acacia-bind-text="status-detail"></label></div><launcher-new-project></launcher-new-project>
   </div>
-  <menu id="project-menu" class="menu" popover="auto"><button id="copy-path" class="menu-item" command="--copy-path" data-bind-enabled="has-selection"><label>Copy Path</label></button><button id="locate-project" class="menu-item" command="--locate-project" data-bind-visible="folder-missing" data-bind-enabled="can-browse"><label>Locate…</label></button><button id="remove-project" class="menu-item" command="--remove-project" data-bind-enabled="can-remove"><label>Remove from List</label></button><button id="trash-project" class="menu-item destructive" command="--trash-project" data-bind-enabled="can-trash"><label>Move to Trash</label></button></menu>
+  <menu id="project-menu" class="menu" popover="auto"><button id="copy-path" class="menu-item" command="--copy-path" acacia-bind-disabled="!has-selection"><label>Copy Path</label></button><button id="locate-project" class="menu-item" command="--locate-project" acacia-bind-hidden="!folder-missing" acacia-bind-disabled="!can-browse"><label>Locate…</label></button><button id="remove-project" class="menu-item" command="--remove-project" acacia-bind-disabled="!can-remove"><label>Remove from List</label></button><button id="trash-project" class="menu-item destructive" command="--trash-project" acacia-bind-disabled="!can-trash"><label>Move to Trash</label></button></menu>
 </body>
 </html>

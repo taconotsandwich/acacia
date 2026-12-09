@@ -510,20 +510,12 @@ fn collect_context_content(view: MountedDom<'_>, element: u32, root: u32, discov
     }
 }
 
-fn is_replaced_or_control(tag: &str) -> bool {
+fn is_replaced_or_control(view: MountedDom<'_>, idx: u32) -> bool {
+    let tag = view.node(idx).tag.as_str();
     matches!(
         tag,
-        "img"
-            | "video"
-            | "vector-path"
-            | "canvas"
-            | "input-prompt"
-            | "button"
-            | "input"
-            | "select"
-            | "textarea"
-            | "progress"
-    )
+        "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress"
+    ) || (tag == "kbd" && view.value(idx, "acacia-input-action").is_some())
 }
 
 fn should_manage(view: MountedDom<'_>, child: u32) -> bool {
@@ -534,8 +526,7 @@ fn should_manage(view: MountedDom<'_>, child: u32) -> bool {
     if matches!(style.position, Position::Absolute | Position::Fixed) || style.float != Float::None {
         return false;
     }
-    style.display == Display::Contents
-        || (style.display == Display::Inline && !is_replaced_or_control(&view.node(child).tag))
+    style.display == Display::Contents || (style.display == Display::Inline && !is_replaced_or_control(view, child))
 }
 
 fn collect_context_child(
@@ -630,8 +621,8 @@ fn child_has_significant_inline(view: MountedDom<'_>, child: u32) -> bool {
 }
 
 fn is_virtual_collection_container(view: MountedDom<'_>, node: u32) -> bool {
-    matches!(view.node(node).tag.as_str(), "list-view" | "tree-view")
-        || (view.node(node).tag == "table" && view.value(node, "data-items").is_some())
+    matches!(view.node(node).tag.as_str(), "acacia-list-view" | "acacia-tree-view")
+        || (view.node(node).tag == "table" && view.value(node, "acacia-items").is_some())
 }
 
 fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> Option<SplitPlan> {
@@ -755,7 +746,7 @@ fn child_fits_inline_context(view: MountedDom<'_>, child: u32) -> bool {
     if style.float != Float::None {
         return false;
     }
-    if is_replaced_or_control(&view.node(child).tag) {
+    if is_replaced_or_control(view, child) {
         return !matches!(
             style.display,
             Display::Block | Display::Flex | Display::Grid | Display::FlowRoot | Display::ListItem | Display::Table

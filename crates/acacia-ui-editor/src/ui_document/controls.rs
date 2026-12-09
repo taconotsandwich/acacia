@@ -25,10 +25,7 @@ use acacia_ui_compiler::{
 use super::UiElementTemplateRegistry;
 use crate::ui_style_properties::{UiEditorControl, ui_style_authoring_field};
 
-/// The attribute a `<ui-use>` names the component it expands.
-const COMPONENT_ATTRIBUTE: &str = "component";
-
-/// The attribute a `<ui-fill>` names the slot it supplies.
+/// The attribute an element inside a component instance uses to name the slot it fills.
 const SLOT_ATTRIBUTE: &str = "slot";
 
 /// How an author edits one value.
@@ -120,11 +117,12 @@ pub struct UiElementControl {
 /// One place a component holds the content its use site writes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiSlotControl {
-    /// The name a `<ui-fill slot>` supplies it by, or `None` for the default
-    /// slot, which holds whatever a use site writes without naming a slot.
+    /// The name a `slot` attribute on a direct child supplies it by, or `None`
+    /// for the default slot, which holds whatever a use site writes without
+    /// naming a slot.
     pub name: Option<String>,
-    /// The source node supplying it at this use site: the `<ui-fill>` that
-    /// names it, or the use site itself for a default slot it fills directly.
+    /// The source node supplying it at this use site: the direct child naming
+    /// it, or the use site itself for a default slot it fills directly.
     /// `None` when nothing fills it and the component's own content stands.
     pub fill: Option<u32>,
 }
@@ -148,9 +146,9 @@ pub struct UiPackageElementControl {
 
 /// The typed controls `element` offers, parameters before bindings.
 ///
-/// A `<ui-use>` offers one control per parameter the component it names
-/// declares, so an author sees what the component takes rather than what this
-/// use site happens to pass. Every element offers one control per binding it
+/// A component instance offers one control per parameter the component it
+/// names declares, so an author sees what the component takes rather than what
+/// this use site happens to pass. Every element offers one control per binding it
 /// can carry, which the engine decides from the tag and the authored selection
 /// mode -- so the inspector offers exactly the bindings the compiler accepts.
 pub fn ui_element_controls(description: &UiDocumentDescription, element: u32) -> Vec<UiElementControl> {
@@ -182,7 +180,7 @@ pub fn ui_element_controls(description: &UiDocumentDescription, element: u32) ->
             continue;
         };
         controls.push(UiElementControl {
-            label: label(attribute.trim_start_matches("data-bind-")),
+            label: label(attribute.trim_start_matches("acacia-bind-")),
             field: format!("attr:{attribute}"),
             subject: UiControlSubject::Binding(target),
             control: kind.into(),
@@ -267,11 +265,7 @@ pub fn ui_style_property_control(css_name: &str) -> Option<UiAuthoringControl> {
 /// The component `element` expands, when it is a use site naming one the
 /// document declares.
 fn used_component(description: &UiDocumentDescription, element: u32) -> Option<&UiComponentDescription> {
-    let named = description
-        .element(element)?
-        .attribute(COMPONENT_ATTRIBUTE)?
-        .value
-        .as_str();
+    let named = description.element(element)?.tag.as_str();
     description
         .components()
         .iter()
@@ -280,9 +274,9 @@ fn used_component(description: &UiDocumentDescription, element: u32) -> Option<&
 
 /// The source node supplying one slot at `element`.
 ///
-/// A named slot is supplied by the `<ui-fill>` child naming it. The default
-/// slot is supplied by the use site itself, whenever it holds anything that is
-/// not a fill for some other slot.
+/// A named slot is supplied by the direct child whose `slot` attribute names
+/// it. The default slot is supplied by the use site itself, whenever it holds
+/// anything that is not a fill for some other slot.
 fn fill_for_slot(source: &UiSourceDocument, element: u32, slot: Option<&str>) -> Option<u32> {
     let children = source.node(element).map(|node| node.children.clone())?;
     match slot {
@@ -290,13 +284,13 @@ fn fill_for_slot(source: &UiSourceDocument, element: u32, slot: Option<&str>) ->
             source
                 .node(*child)
                 .and_then(|node| node.element())
-                .is_some_and(|fill| fill.tag == "ui-fill" && fill.attribute(SLOT_ATTRIBUTE) == Some(name))
+                .is_some_and(|fill| fill.attribute(SLOT_ATTRIBUTE) == Some(name))
         }),
         None => children
             .iter()
             .any(|child| {
                 source.node(*child).is_some_and(|node| match node.element() {
-                    Some(fill) => fill.tag != "ui-fill",
+                    Some(fill) => fill.attribute(SLOT_ATTRIBUTE).is_none(),
                     None => node.text().is_some_and(|text| !text.trim().is_empty()),
                 })
             })

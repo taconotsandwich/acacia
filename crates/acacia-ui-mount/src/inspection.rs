@@ -46,7 +46,7 @@ pub struct UiInspectionQuery {
     pub canvas_entity: Option<Uuid>,
     /// Select a mounted DOM node index for detailed computed style readback.
     pub selected_node: Option<u32>,
-    /// Fallback selector (`data-acacia-id` or HTML `id`) for detailed computed style readback.
+    /// Fallback selector (`acacia-id` or HTML `id`) for detailed computed style readback.
     pub selected_element_id: Option<String>,
     /// Per-element computed style detail level in the tree payload.
     pub style_mode: UiStyleInspectionMode,

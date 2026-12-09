@@ -36,18 +36,18 @@ const DOCUMENT_PATH: &str = "assets/ui/panel.html";
 /// a scalar binding, and an element an engine package owns.
 const DOCUMENT: &str = r#"<html>
   <body>
-    <ui-component name="row">
-      <ui-param name="label" default="idle"></ui-param>
-      <panel data-acacia-id="row">
-        <label data-acacia-id="caption" data-bind-text="status">$label</label>
+    <acacia-component name="x-row">
+      <acacia-param name="label" default="idle"></acacia-param>
+      <div acacia-id="row">
+        <label acacia-id="caption" acacia-bind-text="status">$label</label>
         <slot name="trailing"></slot>
         <slot></slot>
-      </panel>
-    </ui-component>
-    <ui-use component="row" label="ready">
-      <input name="hp" data-bind-value="health">
-      <ui-fill slot="trailing"><gizmo data-acacia-id="widget"></gizmo></ui-fill>
-    </ui-use>
+      </div>
+    </acacia-component>
+    <x-row label="ready">
+      <input name="hp" acacia-bind-value="health">
+      <gizmo slot="trailing" acacia-id="widget"></gizmo>
+    </x-row>
   </body>
 </html>
 "#;
@@ -57,7 +57,7 @@ const DOCUMENT: &str = r#"<html>
 const BROKEN: &str = r#"<html>
   <body>
     <sprocket></sprocket>
-    <p data-bind-text="score">split <span>text</span></p>
+    <p acacia-bind-text="score">split <span>text</span></p>
   </body>
 </html>
 "#;
@@ -113,7 +113,7 @@ fn the_preview_and_the_package_name_the_same_elements() {
     let [row] = description.components() else {
         panic!("the document declares one component");
     };
-    assert_eq!(row.name, "row");
+    assert_eq!(row.name, "x-row");
     let params: Vec<(&str, Option<&str>)> = row
         .params
         .iter()
@@ -317,7 +317,7 @@ fn the_preview_diagnostics_are_the_import_errors() {
                 tag: "sprocket".to_owned()
             },
             &UiCompileErrorKind::TextSlotRequired {
-                attribute: "data-bind-text".to_owned(),
+                attribute: "acacia-bind-text".to_owned(),
                 tag: "p".to_owned()
             },
         ]

@@ -49,8 +49,9 @@ pub enum LengthPercentageAuto {
 }
 
 impl LengthPercentageAuto {
-    /// Resolve to pixels when definite against `basis`, returning `None` for
-    /// keyword sizes (`auto`, `none`, intrinsic sizing, `content`).
+    /// Whether this box's content is replaced or in-flow.
+    ///
+    /// None when indefinite (`auto`, `none`, intrinsic sizing, `content`).
     pub fn resolve_definite(self, basis: f32) -> Option<f32> {
         match self {
             Self::Px(px) => Some(px),
@@ -61,6 +62,19 @@ impl LengthPercentageAuto {
             }
         }
     }
+}
+
+/// CSS `contain-intrinsic-block-size`: intrinsic block size fallback (`none`,
+/// `<length>`, or `auto <length>`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum ContainIntrinsicBlockSize {
+    /// No intrinsic block-size fallback.
+    #[default]
+    None,
+    /// Fixed intrinsic block size in pixels.
+    Length(f32),
+    /// Remembered last rendered block size, falling back to `<length>` in pixels.
+    AutoLength(f32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

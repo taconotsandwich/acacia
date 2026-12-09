@@ -1,8 +1,8 @@
 const COLLECTION_MARKUP: &str = r#"<html><head>
 <style>html, body { margin: 0; padding: 0; } #list { width: 180px; height: 40px; overflow-y: scroll; }
 .row { display: block; width: 160px; height: 20px; }</style>
-<template name="row"><div id="row" class="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div></template>
-</head><body><div id="list" data-items="rows" data-item-template="row"></div></body></html>"#;
+<template name="row"><div id="row" class="row" acacia-item-key="$key"><label id="label" acacia-bind-text="$item.label"></label></div></template>
+</head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#;
 
 fn collection_instance(world: &World, canvas: Entity) -> acacia_ui_api::UiDocumentInstanceId {
     world
@@ -169,9 +169,9 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
     let markup = COLLECTION_MARKUP
         .replace(
             "<div id=\"list\"",
-            "<list-view selection-mode=\"single\" id=\"list\"",
+            "<acacia-list-view aria-multiselectable=\"false\" id=\"list\"",
         )
-        .replace("</div></body>", "</list-view></body>");
+        .replace("</div></body>", "</acacia-list-view></body>");
     let (mut world, canvas) = world(&markup);
     let instance = collection_instance(&world, canvas);
     let collection = UiCollectionId::from_name("rows");

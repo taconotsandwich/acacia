@@ -33,7 +33,7 @@ const CONTROL_SCENARIO: &str = "ui_controls";
 /// Coverage owner of the semantic action surface.
 const ACTION_SCENARIO: &str = "ui_actions";
 
-/// Scenarios showing active device/scheme action prompts (`<input-prompt>`).
+/// Scenarios showing active device/scheme action prompts (`<kbd acacia-input-action>`).
 const INPUT_PROMPT_SCENARIO: &str = "ui_input_prompt";
 
 /// Coverage owner of the binding surface.
@@ -67,7 +67,6 @@ const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 const BOX_ELEMENTS: &[&str] = &[
     "div",
     "span",
-    "panel",
     "section",
     "header",
     "footer",
@@ -112,11 +111,12 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "select",
     "optgroup",
     "option",
-    "tabs",
-    "tab",
+    "acacia-tabs",
+    "acacia-tab",
+    "acacia-tab-panel",
     "details",
     "summary",
-    "split-view",
+    "acacia-split-view",
 ];
 
 /// Elements that mount as popups: a subgraph shown somewhere other than where
@@ -127,13 +127,13 @@ const POPUP_ELEMENTS: &[&str] = &["dialog"];
 ///
 /// None of these mount. A definition is expanded away at compile time, so a
 /// runtime never learns that a component was written.
-const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
+const COMPONENT_ELEMENTS: &[&str] = &["acacia-component", "acacia-param"];
 
-/// Elements the compiler reads as slot declarations and projected content.
+/// Elements the compiler reads as slot declarations.
 ///
 /// Neither mounts. A slot is replaced by the content its use site supplied,
 /// compiled where the slot stands.
-const SLOT_ELEMENTS: &[&str] = &["ui-fill", "slot"];
+const SLOT_ELEMENTS: &[&str] = &["slot"];
 
 /// Elements the compiler reads as item-template definitions.
 ///
@@ -153,7 +153,7 @@ const VOID_ELEMENTS: &[&str] = &[
 ];
 
 /// Attributes every element accepts.
-const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "dir", "data-acacia-id"];
+const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "dir", "acacia-id"];
 
 /// Attributes the document elements read.
 const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
@@ -161,16 +161,22 @@ const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
 /// Attributes the image surface reads.
 const IMAGE_ATTRIBUTES: &[&str] = &["src", "alt"];
 
-/// Authored element displaying an active input control name and glyph.
-const INPUT_PROMPT_ELEMENTS: &[&str] = &["input-prompt"];
+/// Authored element displaying an active input control name and glyph when it carries `acacia-input-action`.
+const INPUT_PROMPT_ELEMENTS: &[&str] = &["kbd"];
 
-/// Attributes the input prompt element reads.
-const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["action", "scheme"];
+/// Attributes the input prompt `<kbd>` element reads.
+const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["acacia-input-action", "acacia-input-scheme"];
 
 /// Attributes the semantic action surface reads: the command a press stands
 /// for, the keys that stand for it as well, the kind a drag source carries,
 /// and the kinds a drop target accepts.
-const ACTION_ATTRIBUTES: &[&str] = &["command", "commandfor", "aria-keyshortcuts", "data-drag", "data-drop"];
+const ACTION_ATTRIBUTES: &[&str] = &[
+    "command",
+    "commandfor",
+    "aria-keyshortcuts",
+    "acacia-drag",
+    "acacia-drop",
+];
 
 /// The attribute naming the events an element hears from the elements below
 /// it, as a space-separated list of event names.
@@ -190,7 +196,7 @@ const EVENT_ATTRIBUTES: &[&str] = &[EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE
 /// and a stylesheet selects on it or shows it through `attr()`. A name inside
 /// one of these families that no fragment declares is a misspelling of an
 /// engine attribute, not author data.
-const ENGINE_DATA_FAMILIES: &[&str] = &["data-acacia-", "data-bind-", "data-item-", "data-on-"];
+const ENGINE_DATA_FAMILIES: &[&str] = &["data-on-"];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[
@@ -204,14 +210,13 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "for",
     "disabled",
     "readonly",
-    "digits-only",
     "placeholder",
     "maxlength",
     "min",
     "max",
     "step",
     "indeterminate",
-    "orientation",
+    "aria-orientation",
     "inputmode",
     SELECTION_MODE_ATTRIBUTE,
 ];
@@ -264,7 +269,7 @@ const FOCUS_ATTRIBUTES: &[&str] = &[
 ];
 
 /// Attributes the component surface reads.
-const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];
+const COMPONENT_ATTRIBUTES: &[&str] = &["default"];
 
 /// Attributes the slot surface reads.
 const SLOT_ATTRIBUTES: &[&str] = &["slot"];
@@ -274,15 +279,12 @@ const SLOT_ATTRIBUTES: &[&str] = &["slot"];
 /// repetition. The key stands on the template's own root because it identifies
 /// one record, not the element the records are projected into.
 const COLLECTION_ATTRIBUTES: &[&str] = &[
-    "data-items",
-    "data-item-template",
-    "data-item-key",
-    "item-height",
-    "estimated-item-height",
-    "overscan",
-    "field",
-    "column-width",
-    "sortable",
+    "acacia-items",
+    "acacia-item-template",
+    "acacia-item-key",
+    "acacia-overscan",
+    "acacia-field",
+    "acacia-sortable",
     "colspan",
     "rowspan",
 ];
@@ -345,7 +347,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (BOX_ELEMENTS, STRUCTURE_SCENARIO),
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
-        (&["vector-path"][..], IMAGE_SCENARIO),
+        (&["svg", "path"][..], IMAGE_SCENARIO),
         (&["canvas"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (INPUT_PROMPT_ELEMENTS, INPUT_PROMPT_SCENARIO),
@@ -355,8 +357,8 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (TEMPLATE_ELEMENTS, COLLECTION_SCENARIO),
         (
             &[
-                "list-view",
-                "tree-view",
+                "acacia-list-view",
+                "acacia-tree-view",
                 "table",
                 "thead",
                 "tbody",

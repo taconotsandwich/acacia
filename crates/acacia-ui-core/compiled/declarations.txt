@@ -413,7 +413,9 @@ schema_version 4
 321 material c10200 none
 322 isolation c20200 auto
 322 isolation c20201 isolate
-340 fill d40200000000000000000000000000000000 transparent
+340 fill d402020000000000000000000000000000803f black
+340 fill d40200 none
+340 fill d40201 currentcolor
 341 fill-rule d50200 nonzero
 341 fill-rule d50201 evenodd
 360 text-stroke-width e80200000000 0px
@@ -433,37 +435,9 @@ schema_version 4
 382 scroll-snap-align fe020000 none
 383 overflow-anchor ff0200 auto
 383 overflow-anchor ff0201 none
-384 anchor-name 800300 none
-385 position-anchor 810300 auto
-385 position-anchor 810301 none
-386 position-area 820300 none
-386 position-area 8203010001 top
-386 position-area 8203010002 top span-left
-386 position-area 8203010001 top center
-386 position-area 8203010000 top span-right
-386 position-area 8203010201 bottom
-386 position-area 8203010202 bottom span-left
-386 position-area 8203010201 bottom center
-386 position-area 8203010200 bottom span-right
-386 position-area 8203010301 left
-386 position-area 8203010302 left span-top
-386 position-area 8203010301 left center
-386 position-area 8203010300 left span-bottom
-386 position-area 8203010101 right
-386 position-area 8203010102 right span-top
-386 position-area 8203010101 right center
-386 position-area 8203010100 right span-bottom
-387 position-try-fallbacks 83030000 none
-387 position-try-fallbacks 83030100 flip-block
-387 position-try-fallbacks 83030001 flip-inline
-387 position-try-fallbacks 83030101 flip-block flip-inline
-387 position-try-fallbacks 83030101 flip-inline flip-block
-388 interest-delay-start 840300 normal
-389 interest-delay-end 850300 normal
-390 nav-up 860300 auto
-391 nav-right 870300 auto
-392 nav-down 880300 auto
-393 nav-left 890300 auto
+400 stroke 900300 none
+400 stroke 900301 currentcolor
+401 contain-intrinsic-block-size 910300 none
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible

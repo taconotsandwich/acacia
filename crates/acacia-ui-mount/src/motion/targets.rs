@@ -186,7 +186,7 @@ pub fn resolve_anim_target(property: &str) -> Option<UiAnimTarget> {
     Some(UiAnimTarget::Longhand(id))
 }
 
-/// Resolve an authored element selector (`#id`, CSS selector, or bare `data-acacia-id`) on `canvas`.
+/// Resolve an authored element selector (`#id`, CSS selector, or bare `acacia-id`) on `canvas`.
 pub fn resolve_element_selector(world: &World, canvas: Entity, selector: &str) -> Option<UiElementId> {
     let selector = selector.trim();
     if selector.is_empty() {

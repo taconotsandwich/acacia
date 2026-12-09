@@ -152,11 +152,11 @@ fn acacia_focusable_false_excludes_focus_and_true_does_not_grant_it() {
 #[test]
 fn sortable_header_and_item_key_parent_rules_gate_focusability() {
     let doc = r#"<html><head>
-<template name="row"><div id="item_outside" data-item-key="$key"></div></template>
+<template name="row"><div id="item_outside" acacia-item-key="$key"></div></template>
 </head><body>
-<table><thead><tr><th id="th_sort" sortable="true">Name</th><th id="th_plain">Plain</th></tr></thead></table>
+<table><thead><tr><th id="th_sort" acacia-sortable="true">Name</th><th id="th_plain">Plain</th></tr></thead></table>
 <div id="div_sort" sortable="true"></div>
-<div id="plain_parent" data-items="rows" data-item-template="row"></div>
+<div id="plain_parent" acacia-items="rows" acacia-item-template="row"></div>
 </body></html>"#;
     let (mut world, canvas) = navigation_world(doc);
     let th_sort = node_index(&world, canvas, "#th_sort");

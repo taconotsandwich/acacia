@@ -53,7 +53,7 @@ fn digest() -> UiAuthoringDigest {
         .digest()
 }
 
-/// `<body><div id="panel" class="a b" data-acacia-id="panel" command="--play"
+/// `<body><div id="panel" class="a b" acacia-id="panel" command="--play"
 /// style="color: red">hi</div></body>`, with one `<style>` rule and one
 /// `<link>`, compiled by hand.
 fn parts() -> CompiledUiDocumentParts {
@@ -475,6 +475,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         element: PANEL,
         target: UiPropertyId::CLASS,
         slot: 0,
+        inverted: false,
     }];
     let projected = mount(&document(parts));
 
@@ -496,6 +497,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
             element: PANEL.index(),
             target: UiPropertyId::CLASS,
             slot: 0,
+            inverted: false,
         }],
         "the binding names the node the projection put the element at"
     );
@@ -561,6 +563,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
         element: PANEL,
         target: UiPropertyId::ENABLED,
         slot: 0,
+        inverted: false,
     });
     let before = document(parts.clone());
     let mut mounted = mount(&before);

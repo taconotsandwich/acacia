@@ -57,7 +57,24 @@ pub use property::registry::{
     longhand_css_name, longhand_id, longhands, shorthand_css_names, shorthand_longhands,
 };
 pub use property::{
-    AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AlignContent, AlignItems, AnchorName, Appearance, AudioCue, AudioCueSlot, AudioCueSlotMeta, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear, ClipPath, ColorOrCurrent, ContainerType, CornerRadius, Corners, CssProperty, Cursor, CursorImage, Direction, Display, DropShadow, FillMode, FilterList, FilterOp, FlexDirection, FlexWrap, Float, FontStyle, GeneratedContent, GeneratedContentPart, Gradient, GradientColorSpace, GradientGeometry, GradientStop, GridAutoFlow, GridEdge, GridLine, GridPlacementSpec, GridTemplateAreas, HueInterpolation, InterestDelay, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, ListStylePosition, ListStyleType, MaskClip, MaskMode, MaterialSource, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, PositionAlignment, PositionAnchor, PositionArea, PositionSide, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, ShapeRadius, Sides, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AlignContent, AlignItems, AnchorName, Appearance, AudioCue,
+    AudioCueSlot, AudioCueSlotMeta, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
+    BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
+    BorderImageWidthValue, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear, ClipPath, ColorOrCurrent,
+    ContainIntrinsicBlockSize, ContainerType, CornerRadius, Corners, CssProperty, Cursor, CursorImage, Direction,
+    Display, DropShadow, FillMode, FilterList, FilterOp, FlexDirection, FlexWrap, Float, FontStyle, GeneratedContent,
+    GeneratedContentPart, Gradient, GradientColorSpace, GradientGeometry, GradientStop, GridAutoFlow, GridEdge,
+    GridLine, GridPlacementSpec, GridTemplateAreas, HueInterpolation, InterestDelay, Isolation, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, ListStylePosition,
+    ListStyleType, MaskClip, MaskMode, MaterialSource, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
+    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, PositionAlignment, PositionAnchor,
+    PositionArea, PositionSide, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue,
+    ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
+    ScrollbarTrackPress, ScrollbarWidth, ShapeRadius, Sides, SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine,
+    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TouchActionPermissions, TrackBreadth,
+    TrackComponent, TrackRepeat, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
+    ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};

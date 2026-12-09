@@ -22,7 +22,7 @@ use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
 pub(crate) use effects::filter_list_to_animatable;
 pub use values::interpolate;
-pub(crate) use values::{color_or_current_read, color_or_current_write};
+pub(crate) use values::{color_or_current_read, color_or_current_write, svg_paint_read, svg_paint_write};
 
 /// A computed-style value an animation or transition can read and write.
 ///

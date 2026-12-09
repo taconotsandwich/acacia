@@ -60,12 +60,12 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
             #gallery-disabled { width: 120px; height: 32px; opacity: 0.5; }
             #gallery-hidden { display: none; }
         </style></head><body>
-            <div id="gallery-card" data-acacia-id="gallery-card" class="card">
-                <label id="gallery-title" data-acacia-id="gallery-title">UI Debugger Gallery</label>
-                <button id="gallery-primary" data-acacia-id="gallery-primary"
+            <div id="gallery-card" acacia-id="gallery-card" class="card">
+                <label id="gallery-title" acacia-id="gallery-title">UI Debugger Gallery</label>
+                <button id="gallery-primary" acacia-id="gallery-primary"
                         command="--inspect-action">Inspect Me</button>
-                <button id="gallery-disabled" data-acacia-id="gallery-disabled" disabled>Muted</button>
-                <span id="gallery-hidden" data-acacia-id="gallery-hidden">Hidden Node</span>
+                <button id="gallery-disabled" acacia-id="gallery-disabled" disabled>Muted</button>
+                <span id="gallery-hidden" acacia-id="gallery-hidden">Hidden Node</span>
             </div>
         </body></html>"#;
 

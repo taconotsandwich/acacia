@@ -7,7 +7,7 @@
 fn seek_repositions_stream_and_publishes_status() {
     let video = write_temp_video("seek");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -65,7 +65,7 @@ fn seek_repositions_stream_and_publishes_status() {
 fn playing_again_after_end_restarts_from_zero() {
     let video = write_temp_video("restart-ended");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -95,7 +95,7 @@ fn playing_again_after_end_restarts_from_zero() {
 fn unchanged_markup_does_not_undo_the_transport_api() {
     let video = write_temp_video("api-owns-transport");
     let markup = format!(
-        "<Panel><Video src=\"{}\" loop=\"false\" playback-speed=\"1\"/></Panel>",
+        "<div><Video src=\"{}\" loop=\"false\" playbackrate=\"1\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
@@ -130,14 +130,14 @@ fn unchanged_markup_does_not_undo_the_transport_api() {
 fn changed_markup_still_drives_the_session() {
     let video = write_temp_video("markup-drives");
     let markup = format!(
-        "<Panel><Video src=\"{}\" loop=\"false\"/></Panel>",
+        "<div><Video src=\"{}\" loop=\"false\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
     set_video_value(&mut world, entity, "loop", "true");
-    set_video_value(&mut world, entity, "playback-speed", "0.5");
+    set_video_value(&mut world, entity, "playbackrate", "0.5");
 
     acacia_ui_mount::ui_extension_system(&mut world);
 
@@ -156,7 +156,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
     let authored = write_temp_video("api-source-authored");
     let asked = write_temp_video("api-source-asked");
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\"/></div>",
         authored.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -212,7 +212,7 @@ fn changed_markup_takes_the_source_back() {
     let asked = write_temp_video("api-source-asked-back");
     let third = write_temp_video("api-source-third");
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\"/></div>",
         first.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -249,7 +249,7 @@ fn changed_markup_takes_the_source_back() {
 fn a_cleared_source_blanks_the_surface_without_ending_it() {
     let video = write_temp_video("api-source-cleared");
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -291,7 +291,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
 #[test]
 fn a_seek_issued_while_the_source_is_loading_still_lands() {
     let key = "project://assets/videos/seek-while-loading.webm";
-    let markup = format!("<Panel><Video id=\"clip\" src=\"{key}\"/></Panel>");
+    let markup = format!("<div><Video id=\"clip\" src=\"{key}\"/></div>");
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
     acacia_ui_mount::ui_extension_system(&mut world);
@@ -341,7 +341,7 @@ fn a_source_change_resets_the_transport() {
     let first = write_temp_video("reset-transport-first");
     let second = write_temp_video("reset-transport-second");
     let markup = format!(
-        "<Panel><Video id=\"clip\" src=\"{}\"/></Panel>",
+        "<div><Video id=\"clip\" src=\"{}\"/></div>",
         first.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -402,7 +402,7 @@ fn a_source_change_resets_the_transport() {
 fn a_seek_moves_the_clock_before_it_moves_the_picture() {
     let video = write_temp_video("seek-order");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);

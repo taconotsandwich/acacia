@@ -19,7 +19,7 @@ use acacia_ui_core::dom::is_inline_text_element;
 use acacia_ui_style::{AudioCue, AudioCueSlot};
 
 use crate::compile::DocumentBuilder;
-use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
+use crate::compile::component::{COMPONENT_LINK_REL, COMPONENT_TAG, ComponentDefinitions, SLOT_ATTRIBUTE, SLOT_TAG};
 use crate::compile::template::{ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, ITEMS_ATTRIBUTE, TEMPLATE_TAG};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
@@ -64,24 +64,25 @@ impl DocumentBuilder<'_> {
             if element.tag == "link"
                 && element
                     .attribute("rel")
-                    .is_some_and(|rel| rel.eq_ignore_ascii_case("ui-component"))
+                    .is_some_and(|rel| rel.eq_ignore_ascii_case(COMPONENT_LINK_REL))
             {
                 return;
             }
             match element.tag.as_str() {
-                "head" | COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG => return,
-                USE_TAG => {
-                    return self.expand_use(source, index, element, node.range(), parent, out);
-                }
+                "head" | COMPONENT_TAG | TEMPLATE_TAG => return,
                 SLOT_TAG => {
                     return self.expand_slot(source, index, element, parent, out);
+                }
+                tag if self.components.contains(tag) => {
+                    return self.expand_use(source, index, element, node.range(), parent, out);
                 }
                 _ => {}
             }
         }
         if node.text().is_some_and(|text| text.trim().is_empty())
             && holds_elements(source, siblings)
-            && !(separates_elements(source, index, siblings) && may_share_a_line(source, index, siblings))
+            && !(separates_elements(source, index, siblings)
+                && may_share_a_line(source, index, siblings, &self.components))
         {
             return;
         }
@@ -238,7 +239,7 @@ impl DocumentBuilder<'_> {
                     compiled.attributes.push(CompiledAttribute { name, value });
                 }
                 LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, index, id, range),
-                ITEM_TEMPLATE_ATTRIBUTE => {}
+                ITEM_TEMPLATE_ATTRIBUTE | SLOT_ATTRIBUTE => {}
                 ITEM_KEY_ATTRIBUTE => {
                     // A key names one record, so it belongs on the element a
                     // record is projected as and nowhere else. The template's
@@ -298,7 +299,7 @@ impl DocumentBuilder<'_> {
         events
     }
 
-    /// Check and record one authored `data-acacia-id`.
+    /// Check and record one authored `acacia-id`.
     ///
     /// An identity is recorded once per expansion, so the element it names is
     /// addressed inside the instance it stands in. The same authored element
@@ -372,7 +373,7 @@ fn holds_elements(source: &UiSourceDocument, children: &[u32]) -> bool {
         source
             .node(*child)
             .and_then(|child| child.element())
-            .is_some_and(|element| !matches!(element.tag.as_str(), COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG))
+            .is_some_and(|element| !matches!(element.tag.as_str(), COMPONENT_TAG | TEMPLATE_TAG))
     })
 }
 
@@ -387,22 +388,27 @@ fn separates_elements(source: &UiSourceDocument, index: u32, siblings: &[u32]) -
 /// text or nothing but inline elements. Any other sibling leaves them boxes that
 /// the whitespace does not separate. What an expansion holds mounts beside
 /// whatever its use site holds, so only its own use can tell.
-fn may_share_a_line(source: &UiSourceDocument, index: u32, siblings: &[u32]) -> bool {
+fn may_share_a_line(
+    source: &UiSourceDocument,
+    index: u32,
+    siblings: &[u32],
+    components: &ComponentDefinitions,
+) -> bool {
     let parent = source
         .node(index)
         .and_then(|node| node.parent)
         .and_then(|parent| source.node(parent))
         .and_then(|parent| parent.element());
     let nodes = || siblings.iter().filter_map(|sibling| source.node(*sibling));
-    parent.is_none_or(|parent| is_inline_text_element(&parent.tag) || expands(&parent.tag))
+    parent.is_none_or(|parent| is_inline_text_element(&parent.tag) || expands(&parent.tag, components))
         || nodes().any(|node| node.text().is_some_and(|text| !text.trim().is_empty()))
         || nodes()
             .filter_map(|node| node.element())
-            .all(|element| is_inline_text_element(&element.tag) || expands(&element.tag))
+            .all(|element| is_inline_text_element(&element.tag) || expands(&element.tag, components))
 }
 
-fn expands(tag: &str) -> bool {
-    matches!(tag, COMPONENT_TAG | FILL_TAG | SLOT_TAG | TEMPLATE_TAG | USE_TAG)
+fn expands(tag: &str, components: &ComponentDefinitions) -> bool {
+    matches!(tag, COMPONENT_TAG | SLOT_TAG | TEMPLATE_TAG) || components.contains(tag)
 }
 
 /// The parts of an element that are normalized out of its attribute list.
@@ -430,7 +436,7 @@ fn text_slot(children: &[CompiledNodeId], nodes: &[CompiledNode]) -> Option<Opti
 
 /// Whether `value` is an authoring identity.
 ///
-/// One statement of the `data-acacia-id` grammar: a letter, then letters,
+/// One statement of the `acacia-id` grammar: a letter, then letters,
 /// digits, `-` or `_`. The editor stamps ids against this rather than keeping
 /// a second idea of what an identity is.
 pub fn is_authoring_identity(value: &str) -> bool {

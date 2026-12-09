@@ -8,7 +8,7 @@ use crate::dimension::Angle;
 use crate::property::registry::{self, UiInterpolation};
 use crate::property::{
     AutoColor, BackgroundPosition, BackgroundPositionAxis, ColorOrCurrent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, TextDecorationThickness, TextSpacing,
+    LineHeight, SvgPaint, TextDecorationThickness, TextSpacing,
 };
 use crate::transform::{Perspective, Scale, TransformOrigin, Translate};
 
@@ -270,6 +270,17 @@ pub(crate) fn color_or_current_read(field: ColorOrCurrent, current: Color) -> Op
 /// Writes an animated color `Value` into a `ColorOrCurrent` longhand.
 pub(crate) fn color_or_current_write(field: &mut ColorOrCurrent, current: Color, value: &Value) {
     *field = ColorOrCurrent::Color(field.resolve(current).with_animatable(value));
+}
+
+/// Reads an `SvgPaint` longhand as an animatable `Value`, resolving `none` and
+/// `currentcolor` against the element's `color`.
+pub(crate) fn svg_paint_read(field: SvgPaint, current: Color) -> Option<Value> {
+    field.resolve(current).to_animatable()
+}
+
+/// Writes an animated color `Value` into an `SvgPaint` longhand.
+pub(crate) fn svg_paint_write(field: &mut SvgPaint, current: Color, value: &Value) {
+    *field = SvgPaint::Color(field.resolve(current).with_animatable(value));
 }
 
 /// Interpolates two animated UI values according to `target`'s CSS rules.

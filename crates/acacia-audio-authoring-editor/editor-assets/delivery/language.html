@@ -8,8 +8,8 @@
         <button id="audio-doc-reload">Reload</button>
         <button id="audio-doc-undo">Undo</button>
         <button id="audio-doc-redo">Redo</button>
-        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></template>
-        <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
+        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
+        <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
         <button id="audio-doc-close">Close</button>
         <label id="audio-doc-diagnostics"></label>
       </div>

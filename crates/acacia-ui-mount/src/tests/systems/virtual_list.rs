@@ -9,7 +9,7 @@ pub(in crate::systems) fn fixed_virtual_list_bounds_projection_recycles_and_keep
 
 #[test]
 fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
-    let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
+    let (mut world, entity) = input_canvas(&markup("height: 20px;", "acacia-overscan=\"1\""), 300, 200);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -53,7 +53,7 @@ pub(in crate::systems) fn variable_virtual_list_corrects_estimates_without_movin
 
 #[test]
 fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
-    let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
+    let (mut world, entity) = input_canvas(&markup("height: 20px;", "acacia-overscan=\"1\""), 300, 200);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

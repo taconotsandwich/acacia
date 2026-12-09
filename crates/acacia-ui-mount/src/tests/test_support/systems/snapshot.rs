@@ -1,7 +1,8 @@
 pub const MARKUP: &str = r#"<html><head><style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-    list-view { width: 200px; height: 100px; } .row { height: 40px; }
-    </style><template name="row"><div id="row" class="row" data-item-key="$key">
-    <span id="position" tabindex="0" data-bind-text="$index"></span></div></template></head><body>
-    <list-view id="list" selection-mode="multiple" data-items="rows" data-item-template="row" estimated-item-height="20" overscan="1"></list-view>
+    acacia-list-view { width: 200px; height: 100px; }
+    .row { min-height: 40px; contain-intrinsic-block-size: auto 20px; }
+    </style><template name="row"><div id="row" class="row" acacia-item-key="$key">
+    <span id="position" tabindex="0" acacia-bind-text="$index"></span></div></template></head><body>
+    <acacia-list-view id="list" aria-multiselectable="true" acacia-items="rows" acacia-item-template="row" acacia-overscan="1"></acacia-list-view>
     </body></html>"#;

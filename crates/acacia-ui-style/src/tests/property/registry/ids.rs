@@ -175,6 +175,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (391, "nav-right", "#next"),
     (392, "nav-down", "#next"),
     (393, "nav-left", "#next"),
+    (400, "stroke", "red"),
+    (401, "contain-intrinsic-block-size", "auto 24px"),
     (404, "-acacia-scrollbar-step", "10px"),
     (405, "-acacia-scrollbar-track-press", "drag"),
     (406, "-acacia-scrollbar-glyph-radius", "1.5px"),

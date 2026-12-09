@@ -14,7 +14,7 @@ use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_compos
 /// answer at once, in the frame focus moved in, so whatever runs after input in
 /// that frame -- a script deciding whether a key belongs to a field -- reads
 /// the focus the press just gave.
-/// Infer semantic [`UiTextInputPurpose`] from HTML `<input>`/`<textarea>` `type`, `inputmode`, or `digits-only`.
+/// Infer semantic [`UiTextInputPurpose`] from HTML `<input>`/`<textarea>` `type` or `inputmode`.
 pub fn element_text_input_purpose(
     view: acacia_ui_mount::mounted::MountedDom<'_>,
     control: u32,
@@ -46,9 +46,6 @@ pub fn element_text_input_purpose(
             "tel" => UiTextInputPurpose::Phone,
             _ => UiTextInputPurpose::Text,
         };
-    }
-    if view.value(control, "digits-only").is_some() {
-        return UiTextInputPurpose::Number;
     }
     UiTextInputPurpose::Text
 }

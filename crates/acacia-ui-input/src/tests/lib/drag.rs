@@ -7,7 +7,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 #holder { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
 #source { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
 #target { position: absolute; left: 100px; top: 0; width: 60px; height: 60px; }
-</style></head><body><button id="holder"><div id="source" data-drag="card"></div></button><div id="target" data-drop="card"></div></body></html>"#;
+</style></head><body><button id="holder"><div id="source" acacia-drag="card"></div></button><div id="target" acacia-drop="card"></div></body></html>"#;
 
 /// The text one drag action carries, read the way a language surface reads it:
 /// out of a batch message that owns its own bytes.

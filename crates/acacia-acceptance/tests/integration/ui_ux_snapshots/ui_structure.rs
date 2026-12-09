@@ -67,8 +67,8 @@ fn ui_document_structure_authoring_routes_ux_contract_snapshot() {
         },
         "preparedImportedDocument": {
             "response": prepared,
-            "hasPlayId": prepared_markup.contains("id=\"play\" data-acacia-id=\"play\""),
-            "hasSpanId": prepared_markup.contains("<span data-acacia-id=\"span\">Play</span>"),
+            "hasPlayId": prepared_markup.contains("id=\"play\" acacia-id=\"play\""),
+            "hasSpanId": prepared_markup.contains("<span acacia-id=\"span\">Play</span>"),
             "keepsRelativeUrl": prepared_markup.contains("url(\"play.png\")"),
         },
     });

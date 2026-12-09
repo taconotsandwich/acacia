@@ -45,7 +45,7 @@ fn element_at(world: &World, window_position: [f32; 2]) -> Option<String> {
     data_acacia_id_for(state, dom_index)
 }
 
-/// Walk from the hit node up to the nearest ancestor carrying a `data-acacia-id`
+/// Walk from the hit node up to the nearest ancestor carrying a `acacia-id`
 /// and return that id. Authored elements each own one, so a click that lands on
 /// an unlabelled descendant (such as a text leaf) still resolves to the labelled
 /// element the outline lists. The synthetic root wrapper has no id, so a

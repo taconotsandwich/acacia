@@ -112,7 +112,7 @@ fn audio_cue_shorthands_expand_to_start_longhands() {
 fn hover_selector_resolves_cues_and_volume_inherits_from_parent() {
     let sheet = parse_stylesheet(
         r#"
-        panel {
+        div {
             audio-cue-volume: 0.5;
         }
         button {
@@ -128,7 +128,7 @@ fn hover_selector_resolves_cues_and_volume_inherits_from_parent() {
     let sheets = [sheet];
     let ctx = StyleContext::on(MediaEnvironment::default());
     let panel_dom = SingleDom {
-        tag: "panel",
+        tag: "div",
         pseudo: PseudoState::empty(),
     };
     let panel_style = StyleResolver::resolve(&panel_dom, 0, None, &sheets, ctx);

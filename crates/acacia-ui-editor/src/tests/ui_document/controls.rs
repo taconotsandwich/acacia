@@ -14,20 +14,20 @@ use crate::ui_document::{UiElementTemplateRegistry, authoring_manifest, describe
 /// once filling neither.
 const COMPONENTS: &str = r#"<html>
   <body>
-    <ui-component name="row">
-      <ui-param name="caption" default="none"></ui-param>
-      <ui-param name="count" type="number"></ui-param>
-      <panel>
+    <acacia-component name="x-row">
+      <acacia-param name="caption" default="none"></acacia-param>
+      <acacia-param name="count" type="number"></acacia-param>
+      <div>
         <label>$caption</label>
         <slot></slot>
         <slot name="footer"></slot>
-      </panel>
-    </ui-component>
-    <ui-use component="row" count="3">
-      <label data-acacia-id="body">body</label>
-      <ui-fill slot="footer"><label data-acacia-id="foot">foot</label></ui-fill>
-    </ui-use>
-    <ui-use component="row" count="1"></ui-use>
+      </div>
+    </acacia-component>
+    <x-row count="3">
+      <label acacia-id="body">body</label>
+      <label slot="footer" acacia-id="foot">foot</label>
+    </x-row>
+    <x-row count="1"></x-row>
   </body>
 </html>
 "#;
@@ -35,10 +35,10 @@ const COMPONENTS: &str = r#"<html>
 /// One element of each surface a binding can drive.
 const SURFACES: &str = r#"<html>
   <body>
-    <input type="range" data-acacia-id="volume">
-    <input type="checkbox" data-acacia-id="mute">
-    <img data-acacia-id="avatar" src="project://assets/ui/avatar.png" />
-    <label data-acacia-id="title" data-bind-text="score">Title</label>
+    <input type="range" acacia-id="volume">
+    <input type="checkbox" acacia-id="mute">
+    <img acacia-id="avatar" src="project://assets/ui/avatar.png" />
+    <label acacia-id="title" acacia-bind-text="score">Title</label>
   </body>
 </html>
 "#;
@@ -57,9 +57,9 @@ fn element(description: &UiDocumentDescription, identity: &str) -> u32 {
         .source
 }
 
-/// The source nodes of every `<ui-use>`, in document order.
+/// The source nodes of every component instance, in document order.
 fn use_sites(description: &UiDocumentDescription) -> Vec<u32> {
-    description.source().elements_by_tag("ui-use").collect()
+    description.source().elements_by_tag("x-row").collect()
 }
 
 /// The control driving `target` on `element`.
@@ -134,9 +134,9 @@ fn an_element_offers_exactly_the_bindings_the_engine_lets_it_carry() {
 fn a_selection_offers_the_keyed_bindings_the_authored_mode_declares() {
     let description = described(
         r#"<html><body>
-        <panel data-acacia-id="one" selection-mode="single"></panel>
-        <panel data-acacia-id="many" selection-mode="multiple"></panel>
-        <panel data-acacia-id="plain"></panel>
+        <acacia-list-view acacia-id="one" aria-multiselectable="false"></acacia-list-view>
+        <acacia-list-view acacia-id="many" aria-multiselectable="true"></acacia-list-view>
+        <div acacia-id="plain"></div>
         </body></html>"#,
     );
     let one = element(&description, "one");
@@ -178,7 +178,7 @@ fn a_binding_control_carries_the_name_the_author_wrote() {
         .find(|control| control.subject == UiControlSubject::Binding(UiPropertyId::TEXT))
         .expect("a label offers a text binding");
 
-    assert_eq!(control.field, "attr:data-bind-text");
+    assert_eq!(control.field, "attr:acacia-bind-text");
     assert_eq!(control.label, "Text");
     assert_eq!(control.value, "score", "the control shows the bound name");
     assert!(!control.required, "an element need not bind anything");
@@ -190,10 +190,7 @@ fn a_use_site_describes_the_places_the_component_holds_content() {
     let [filled, empty] = use_sites(&description)[..] else {
         panic!("the document uses the component twice");
     };
-    let fill = description
-        .source()
-        .element_by_tag("ui-fill")
-        .expect("the first use site fills the footer");
+    let fill = element(&description, "foot");
 
     let slots = ui_element_slots(&description, filled);
     assert_eq!(slots.len(), 2, "the component holds two places");
@@ -245,14 +242,14 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
         offered, mountable,
         "the manifest decides what is offered, and the engine decides what mounts"
     );
-    assert!(offered.contains(&"panel"));
+    assert!(offered.contains(&"div"));
     assert!(offered.contains(&"img"));
     assert!(
         !offered.contains(&"head"),
         "the document's own frame is declared, but an author never inserts one"
     );
     assert!(
-        !offered.contains(&"ui-component"),
+        !offered.contains(&"acacia-component"),
         "a component definition is declared, but it is not an element a body holds"
     );
 
@@ -262,7 +259,7 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
             .find(|control| control.tag == tag)
             .map(|control| control.templated)
     };
-    assert_eq!(templated("panel"), Some(true), "the registry dresses a panel");
+    assert_eq!(templated("button"), Some(true), "the registry dresses a button");
     assert_eq!(
         templated("section"),
         Some(false),
@@ -342,12 +339,12 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
 
 #[test]
 fn an_edit_no_control_offers_is_refused_before_it_reaches_the_file() {
-    let refused = edit_ui_element_field(None, SURFACES, "title", "attr:data-bind-value", "level")
+    let refused = edit_ui_element_field(None, SURFACES, "title", "attr:acacia-bind-value", "level")
         .expect_err("a label offers no value binding, and no control names one");
 
     let message = refused.to_string();
     assert!(
-        message.contains("data-bind-value") && message.contains("label"),
+        message.contains("acacia-bind-value") && message.contains("label"),
         "the refusal says which binding the element cannot carry: {message}"
     );
 }

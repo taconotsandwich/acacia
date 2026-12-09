@@ -8,13 +8,13 @@ use crate::{
 };
 
 const MARKUP: &str = r#"<html><head><template name="row">
-    <div id="row" data-item-key="$key" class="authored">
-        <label id="label" data-bind-text="$item.label">placeholder</label>
-        <input id="field" type="text" data-bind-value="$item.label"></input>
-        <input id="toggle" type="checkbox" data-bind-checked="$item.checked">
-        <span id="position" data-bind-text="$index"></span>
+    <div id="row" acacia-item-key="$key" class="authored">
+        <label id="label" acacia-bind-text="$item.label">placeholder</label>
+        <input id="field" type="text" acacia-bind-value="$item.label"></input>
+        <input id="toggle" type="checkbox" acacia-bind-checked="$item.checked">
+        <span id="position" acacia-bind-text="$index"></span>
     </div></template></head><body>
-    <div id="list" selection-mode="multiple" data-items="rows" data-item-template="row"></div>
+    <div id="list" aria-multiselectable="true" acacia-items="rows" acacia-item-template="row"></div>
     </body></html>"#;
 
 fn collection() -> UiCollectionId {
@@ -241,7 +241,7 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
 fn two_mounts_and_two_views_keep_separate_projection_identities() {
     let document = Arc::new(crate::test_support::document(&MARKUP.replace(
         "</body>",
-        "<div id=\"second\" data-items=\"rows\" data-item-template=\"row\"></div></body>",
+        "<div id=\"second\" acacia-items=\"rows\" acacia-item-template=\"row\"></div></body>",
     )));
     let mut first = MountedUiInstance::new(Arc::clone(&document), None);
     let second = MountedUiInstance::new(document, None);
@@ -291,13 +291,13 @@ fn growing_a_collection_row_by_row_keeps_its_slot_ranges_few() {
 #[test]
 fn releasing_item_with_hovered_tooltip_invoker_or_popup_clears_tooltip_hover() {
     let html = r#"<html><head>
-    <template name="inv_row"><button id="inv_btn" data-item-key="$key" interestfor="doc_tip"></button></template>
-    <template name="tip_row"><div id="tip_box" data-item-key="$key" popover="hint">Hint</div></template>
+    <template name="inv_row"><button id="inv_btn" acacia-item-key="$key" interestfor="doc_tip"></button></template>
+    <template name="tip_row"><div id="tip_box" acacia-item-key="$key" popover="hint">Hint</div></template>
     </head><body>
     <button id="doc_btn" interestfor="tip_box"></button>
     <div id="doc_tip" popover="hint">DocHint</div>
-    <div id="inv_list" data-items="inv_rows" data-item-template="inv_row"></div>
-    <div id="tip_list" data-items="tip_rows" data-item-template="tip_row"></div>
+    <div id="inv_list" acacia-items="inv_rows" acacia-item-template="inv_row"></div>
+    <div id="tip_list" acacia-items="tip_rows" acacia-item-template="tip_row"></div>
     </body></html>"#;
     let mut state = MountedUiInstance::new(Arc::new(crate::test_support::document(html)), None);
     let inv_collection = UiCollectionId::from_name("inv_rows");
@@ -349,9 +349,9 @@ fn releasing_item_with_hovered_tooltip_invoker_or_popup_clears_tooltip_hover() {
 #[test]
 fn collection_focus_step_moves_between_list_view_rows() {
     let html = r#"<html><head>
-    <template name="item"><button id="btn" data-item-key="$key"></button></template>
+    <template name="item"><button id="btn" acacia-item-key="$key"></button></template>
     </head><body>
-    <list-view id="rows" data-items="rows" data-item-template="item"></list-view>
+    <acacia-list-view id="rows" acacia-items="rows" acacia-item-template="item"></acacia-list-view>
     </body></html>"#;
     let mut state = MountedUiInstance::new(Arc::new(crate::test_support::document(html)), None);
     let collection_id = UiCollectionId::from_name("rows");

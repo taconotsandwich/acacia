@@ -12,17 +12,17 @@ const CONTROLS: &str = concat!(
     r#"<input id="field" type="text">"#,
     r#"<label id="caption">old</label>"#,
     r#"<div id="group"><span>one</span><span>two</span></div>"#,
-    r#"<div id="menu" selection-mode="single"></div>"#,
-    r#"<div id="tags" selection-mode="multiple"></div>"#,
+    r#"<acacia-list-view id="menu" aria-multiselectable="false"></acacia-list-view>"#,
+    r#"<acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view>"#,
     r#"</body></html>"#,
 );
 
 /// A document whose slots cover the binding kinds a script writes.
 const BOUND: &str = concat!(
     r#"<html><body>"#,
-    r#"<label id="score" data-bind-text="score">0</label>"#,
-    r#"<input id="mute" type="checkbox" data-bind-checked="muted">"#,
-    r#"<input id="volume" type="range" min="0" max="10" value="4" data-bind-value="level">"#,
+    r#"<label id="score" acacia-bind-text="score">0</label>"#,
+    r#"<input id="mute" type="checkbox" acacia-bind-checked="muted">"#,
+    r#"<input id="volume" type="range" min="0" max="10" value="4" acacia-bind-value="level">"#,
     r#"</body></html>"#,
 );
 

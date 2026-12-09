@@ -52,6 +52,7 @@ pub enum CssProperty {
     MinHeight(LengthPercentageAuto),
     MaxHeight(LengthPercentageAuto),
     BoxSizing(BoxSizing),
+    ContainIntrinsicBlockSize(ContainIntrinsicBlockSize),
     /// `aspect-ratio`. `None` is `auto`: the box takes no ratio of its own.
     /// A value is the finite, positive width-to-height ratio a `<ratio>`
     /// reduces to, so `16 / 9` and `1.7778` are one computed value.
@@ -303,9 +304,11 @@ pub enum CssProperty {
     MaskRepeat(BackgroundRepeat),
 
     /// `fill`: the colour that paints the inside of a drawn path.
-    Fill(Color),
+    Fill(SvgPaint),
     /// `fill-rule`: how a drawn path decides which points it encloses.
     FillRule(UiFillRule),
+    /// `stroke`: the colour that paints the outline of a drawn path.
+    Stroke(SvgPaint),
 
     /// `filter`: what the box's drawn subtree is passed through, in the order
     /// the operations were written.

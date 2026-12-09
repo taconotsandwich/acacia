@@ -55,8 +55,8 @@ fn chart_layout_keeps_geometry_outside_its_changed_placement() {
 fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
     let markup = MARKUP
         .replace(
-            "data-item-key=\"$key\"",
-            "data-item-key=\"$key\" data-bind-text=\"$item.label\"",
+            "acacia-item-key=\"$key\"",
+            "acacia-item-key=\"$key\" acacia-bind-text=\"$item.label\"",
         )
         .replace(".bar { flex-shrink:0; width:1px;", ".bar { flex-shrink:0; width:180px;");
     let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
@@ -108,8 +108,8 @@ fn reinstalling_outer_lines_keeps_an_embedded_contexts_independent_shape() {
     html,body { margin:0; width:100%; height:100%; }
     #outer { width:500px; } #outer.narrow { width:400px; }
     #chart { width:180px; height:24px; }
-    </style><template name="bar"><div id="bar" data-item-key="$key"></div></template></head>
-    <body><div id="outer">before <div id="chart" data-items="frames" data-item-template="bar"></div> after</div></body></html>"#;
+    </style><template name="bar"><div id="bar" acacia-item-key="$key"></div></template></head>
+    <body><div id="outer">before <div id="chart" acacia-items="frames" acacia-item-template="bar"></div> after</div></body></html>"#;
     let (mut world, entity) = fixture_with(markup, 0);
     let nested = node_index(&world, entity, "#chart");
     let handle = canvas(&world, entity).element_handle("chart").unwrap();

@@ -2,7 +2,7 @@
 //!
 //! A `<template>` is read here and never reaches the document as a child of
 //! anything. Its body is compiled once, as a subgraph the document's root does
-//! not walk to, and an element that writes `data-items` names it rather than
+//! not walk to, and an element that writes `acacia-items` names it rather than
 //! holding it. That is the whole difference between a template and a component:
 //! a component is expanded at compile time into the place it was used, and a
 //! template is copied at run time, once per record.
@@ -21,18 +21,21 @@ use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
 pub(crate) const TEMPLATE_TAG: &str = "template";
 
 /// The attribute naming the collection an element repeats.
-pub(crate) const ITEMS_ATTRIBUTE: &str = "data-items";
+pub(crate) const ITEMS_ATTRIBUTE: &str = "acacia-items";
 
 /// The attribute naming the template one record is projected through.
-pub(crate) const ITEM_TEMPLATE_ATTRIBUTE: &str = "data-item-template";
+pub(crate) const ITEM_TEMPLATE_ATTRIBUTE: &str = "acacia-item-template";
 
 /// The attribute a template's root declares its identity source on.
-pub(crate) const ITEM_KEY_ATTRIBUTE: &str = "data-item-key";
+pub(crate) const ITEM_KEY_ATTRIBUTE: &str = "acacia-item-key";
+
+/// The attribute configuring off-screen row buffering on a virtualized collection.
+const OVERSCAN_ATTRIBUTE: &str = "acacia-overscan";
 
 /// One declared item template, before its body is compiled.
 #[derive(Clone, Debug)]
 pub(crate) struct ItemTemplateDefinition {
-    /// The name `data-item-template` names it by.
+    /// The name `acacia-item-template` names it by.
     pub(crate) name: String,
     /// The authored lines the `<template>` covers.
     pub(crate) range: UiSourceRange,
@@ -63,7 +66,7 @@ impl ItemTemplateDefinitions {
 
 /// Read every `<template>` in `source`, reporting what is wrong with each.
 ///
-/// Definitions are collected before anything is compiled, so `data-items` may
+/// Definitions are collected before anything is compiled, so `acacia-items` may
 /// name a template declared below the element that repeats it.
 pub(crate) fn collect_item_templates(
     source: &UiSourceDocument,
@@ -113,7 +116,7 @@ impl DocumentBuilder<'_> {
     /// Compile every declared template's body, before the document's own.
     ///
     /// Templates come first in the node table so that an element writing
-    /// `data-items` resolves the template it names by index rather than by a
+    /// `acacia-items` resolves the template it names by index rather than by a
     /// second pass, and so that a template's nodes exist whether or not any
     /// element projects them: the editor describes a template a document does
     /// not yet use, and a document that stops using one still compiles.
@@ -250,52 +253,33 @@ impl DocumentBuilder<'_> {
             );
             return;
         }
-        let layout = self.collection_layout(element, range);
+        let overscan = self.collection_overscan(element, range);
         self.collection_views.push(CompiledCollectionView {
             element: id,
             collection,
             name,
             template: position,
-            layout,
+            overscan,
         });
     }
 
-    fn collection_layout(
-        &mut self,
-        element: &UiSourceElement,
-        range: UiSourceRange,
-    ) -> Option<acacia_ui_core::compiled::collection::CompiledListLayout> {
-        use acacia_ui_core::compiled::collection::CompiledListLayout;
-        let attributes = ["item-height", "estimated-item-height", "overscan"];
-        if !matches!(element.tag.as_str(), "list-view" | "tree-view" | "table") {
-            if attributes.iter().any(|name| element.attribute(name).is_some()) {
+    fn collection_overscan(&mut self, element: &UiSourceElement, range: UiSourceRange) -> Option<u32> {
+        let overscan = element
+            .attribute(OVERSCAN_ATTRIBUTE)
+            .map(|value| self.substitute(value, range));
+        if !matches!(element.tag.as_str(), "acacia-list-view" | "acacia-tree-view" | "table") {
+            if overscan.is_some() {
                 self.error(range, UiCompileErrorKind::InvalidListLayout);
             }
             return None;
         }
-        let values = attributes.map(|name| element.attribute(name).map(|value| self.substitute(value, range)));
-        let parsed = (|| {
-            if values[0].is_some() && values[1].is_some() {
-                return None;
+        match overscan.as_deref().unwrap_or("2").parse::<u32>() {
+            Ok(value) => Some(value),
+            Err(_) => {
+                self.error(range, UiCompileErrorKind::InvalidListLayout);
+                None
             }
-            let overscan = values[2].as_deref().unwrap_or("2").parse::<u32>().ok()?;
-            let layout = if let Some(height) = &values[0] {
-                CompiledListLayout::Fixed {
-                    height: height.parse().ok()?,
-                    overscan,
-                }
-            } else {
-                CompiledListLayout::Variable {
-                    estimate: values[1].as_deref().unwrap_or("24").parse().ok()?,
-                    overscan,
-                }
-            };
-            layout.is_valid().then_some(layout)
-        })();
-        if parsed.is_none() {
-            self.error(range, UiCompileErrorKind::InvalidListLayout);
         }
-        parsed
     }
 
     /// The field `name` names, declaring it when nothing has read it yet.

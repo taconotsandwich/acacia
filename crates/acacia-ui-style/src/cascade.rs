@@ -34,14 +34,15 @@ const UA_CSS: &str = r#"
 html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
-optgroup, panel, tabs, split-view, dialog, scroll-view,
-tab, option, menu { display: block; }
+optgroup, acacia-tabs, acacia-split-view, dialog,
+acacia-tab, acacia-tab-panel, path, option, menu { display: block; }
 [popover] { display: block; position-area: bottom span-right; }
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
 dialog { position-area: bottom span-right; position-try-fallbacks: flip-block; }
 li { display: list-item; }
-img, video, vector-path, canvas, input-prompt,
+img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
+kbd[acacia-input-action] { display: inline-block; }
 head, style, script, link, meta, title, template, colgroup, col { display: none; }
 [hidden] { display: none; }
 
@@ -80,6 +81,7 @@ pre { white-space: pre; }
 a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
 table { display: table; }
+colgroup, col { display: none; }
 thead { display: table-header-group; }
 tbody { display: table-row-group; }
 tfoot { display: table-footer-group; }
@@ -88,13 +90,13 @@ th, td { display: table-cell; vertical-align: middle; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }
-list-view, tree-view, table[data-items] { position: relative; display: block; overflow-y: auto; }
-table[data-items] > thead { display: block; }
-table[data-items] tr { display: flex; flex-direction: row; }
-table[data-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
-table[data-items] th, table[data-items] td { display: block; overflow: hidden; }
-table[data-items] > tbody { display: none; }
-th[sortable] { cursor: pointer; }
+acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
+table[acacia-items] > thead { display: block; }
+table[acacia-items] tr { display: flex; flex-direction: row; }
+table[acacia-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
+table[acacia-items] th, table[acacia-items] td { display: block; overflow: hidden; }
+table[acacia-items] > tbody { display: none; }
+th[acacia-sortable] { cursor: pointer; }
 "#;
 
 const UA_CONTROL_DEFAULTS_CSS: &str = r#"

@@ -12,10 +12,10 @@ use acacia_ui_style::{
 pub const THICKNESS: f32 = 6.0;
 
 pub fn is_split(view: MountedDom<'_>, node: u32) -> bool {
-    view.node(node).tag == "split-view"
+    view.node(node).tag == "acacia-split-view"
 }
 pub fn axis(view: MountedDom<'_>, node: u32) -> usize {
-    usize::from(view.value(node, "orientation") == Some("vertical"))
+    usize::from(view.value(node, "aria-orientation") == Some("vertical"))
 }
 pub fn expanded(view: MountedDom<'_>, node: u32) -> bool {
     view.value(node, "open") != Some("false")
@@ -178,7 +178,7 @@ pub fn set_value(state: &mut MountedUiInstance, owner: u32, wanted: f32) -> Opti
 }
 
 pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str) {
-    if !is_split(state.view(), owner) || !matches!(name, "value" | "open" | "orientation" | "min" | "max") {
+    if !is_split(state.view(), owner) || !matches!(name, "value" | "open" | "aria-orientation" | "min" | "max") {
         return;
     }
     state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);

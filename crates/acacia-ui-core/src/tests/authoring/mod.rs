@@ -238,14 +238,23 @@ fn an_event_the_table_never_publishes_has_no_name() {
 
 #[test]
 fn author_data_is_every_data_name_outside_the_engine_families() {
-    for author in ["data-role", "data-label", "data-graph-surface", "data-online"] {
+    for author in [
+        "data-role",
+        "data-label",
+        "data-graph-surface",
+        "data-online",
+        "data-acacia-id",   // legacy-rejected-in-test
+        "data-acacia-name", // legacy-rejected-in-test
+        "data-drag",        // legacy-rejected-in-test
+        "data-drop",        // legacy-rejected-in-test
+    ] {
         assert!(is_author_data_attribute(author), "{author}");
     }
     for engine in [
-        "data-bind-txt",
-        "data-item-kee",
+        "acacia-bind-txt",
+        "acacia-name",
+        "acacia-bogus",
         "data-on-stp",
-        "data-acacia-name",
         "data-",
         "aria-label",
         "title",

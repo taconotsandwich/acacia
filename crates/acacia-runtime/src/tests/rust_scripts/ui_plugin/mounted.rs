@@ -17,10 +17,10 @@ html, body { margin: 0; padding: 0; }
 #view { width: 180px; height: 60px; overflow-y: scroll; }
 .row { display: block; width: 160px; height: 20px; }
 </style><template name="row"><label id="label" class="row"
-data-item-key="$key" data-bind-text="$item.label"></label></template></head>
-<body><label id="title" data-bind-text="caption">authored</label>
+acacia-item-key="$key" acacia-bind-text="$item.label"></label></template></head>
+<body><label id="title" acacia-bind-text="caption">authored</label>
 <input id="input" type="text" value="initial" />
-<list-view id="view" data-items="rows" data-item-template="row"></list-view>
+<acacia-list-view id="view" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
 </body></html>"#;
 
 fn canvas(app: &mut App, target_window: WindowId) -> Entity {

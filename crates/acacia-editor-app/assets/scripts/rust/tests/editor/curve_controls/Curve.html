@@ -3,7 +3,8 @@
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
       #curve-surface { position: relative; flex-shrink: 0; width: 400px; height: 200px; overflow: hidden; background-color: #101010; }
-      #curve-line { position: absolute; left: 0; top: 0; width: 400px; height: 200px; color: #ffffff; pointer-events: none; }
+      .curve-svg { position: absolute; left: 0; top: 0; width: 400px; height: 200px; pointer-events: none; }
+      #curve-line { width: 100%; height: 100%; color: #ffffff; fill: none; stroke: currentColor; pointer-events: none; }
       .curve-handle { position: absolute; left: 0; top: 0; width: 10px; height: 10px; min-width: 0; min-height: 0; margin: 0; padding: 0; background-color: #808080; }
       .curve-handle.selected { background-color: #ffcc00; }
       .curve-insert { background-color: #404040; }
@@ -13,7 +14,7 @@
   </head>
   <body>
     <div id="curve-surface">
-      <vector-path id="curve-line" data-bind-path="curve-line"></vector-path>
+      <svg class="curve-svg"><path id="curve-line" acacia-bind-d="curve-line"></path></svg>
       <button id="curve-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
       <button id="curve-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
       <button id="curve-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
@@ -26,7 +27,7 @@
       <button id="curve-point-4" class="curve-handle" acacia-focusable="false"></button>
       <button id="curve-point-5" class="curve-handle" acacia-focusable="false"></button>
     </div>
-    <label id="curve-readout" class="curve-tool" data-bind-text="curve-readout"></label>
+    <label id="curve-readout" class="curve-tool" acacia-bind-text="curve-readout"></label>
     <button id="curve-zoom-in" class="curve-tool" acacia-focusable="false">In</button>
     <button id="curve-zoom-out" class="curve-tool" acacia-focusable="false">Out</button>
     <button id="curve-step" class="curve-tool" acacia-focusable="false">Step</button>

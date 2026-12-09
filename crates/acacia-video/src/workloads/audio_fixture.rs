@@ -146,7 +146,7 @@ pub(crate) fn prepare_audio_sync(directory: &std::path::Path) {
         let path = directory.join(format!("{tag}.webm"));
         std::fs::write(&path, include_bytes!("../decode/fixtures/stereo_audio.webm")).unwrap();
         let markup = format!(
-            "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></Panel>",
+            "<div><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></div>",
             path.to_string_lossy()
         );
         std::fs::write(document_path(directory, &markup), compile_document(&markup).to_bytes()).unwrap();
