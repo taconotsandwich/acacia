@@ -43,6 +43,7 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
     )
     .unwrap();
     let mut collected = prepare_tilemap(
+        acacia_core::Entity::new(1, 0),
         &tilemap,
         &tileset,
         &atlas,

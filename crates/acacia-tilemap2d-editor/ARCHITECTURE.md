@@ -42,7 +42,10 @@ Package: `acacia-tilemap`. Zone: tooling.
 3. Hits order by `encode_tilemap_sort_key` with atlas index 0, since
    picking has no frame's atlas table.
 4. Output counters sample `TilemapPreparedFrame` after the render plugins
-   prepare it, and only for a `Camera2D` view.
+   prepare it, and only for a `Camera2D` view. The prepared frame holds
+   each layer's visible range, not its cells, so the occupied count reads
+   each prepared entity's `Tilemap2D` through
+   `CollectedTilemap::occupied_cell_count`.
 5. Every World View hook is behind `world-view`; without it `register`
    adds nothing.
 
@@ -64,6 +67,9 @@ Package: `acacia-tilemap`. Zone: tooling.
 - `src/tests/world_view/geometry.rs`: `world_to_cell` round trips every
   cell centre for both projections, resolves isometric diamond edges and
   signed cells, and rejects out-of-bounds and degenerate input.
+- `src/tests/world_view/stats.rs`: the output counters count each
+  prepared tilemap's visible cells and the occupied cells of its range,
+  and no occupied cells for an entity without a `Tilemap2D`.
 - The acceptance modules `world_view_rendering_tilemap` and
   `world_view_tilemap_rendering3d`, under `world-view-tilemap-tests`.
 - Steps: `breadth.acacia-tilemap2d-editor` (`world-view`),

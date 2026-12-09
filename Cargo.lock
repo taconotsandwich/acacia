@@ -5595,6 +5595,7 @@ dependencies = [
  "criterion",
  "glam 0.34.2",
  "image",
+ "pollster 1.0.1",
  "proptest",
  "serde",
  "toml",

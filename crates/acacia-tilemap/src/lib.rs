@@ -12,7 +12,7 @@
 //!   `Tilemap3D` grid with 24 cell orientations
 //! - Pure-logic visible-tile-range culling ([`visible_tile_range`])
 //! - Per-tilemap CPU prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort
-//!   key, `TilemapInfo` uniform, packed visible-tile storage buffer payload)
+//!   key, `TilemapInfo` uniform carrying the visible range)
 //! - World-level prep system + resource: [`prepare_tilemap_frame_system`]
 //!   writes a sorted [`TilemapPreparedFrame`] each frame
 //! - Storage-buffer-backed WGSL shader source ([`TILEMAP_SHADER_SRC`]),
@@ -23,7 +23,8 @@
 //! - [`TilemapRenderPlugin`] contributes tile draws to the render2d-owned
 //!   painter pass and registers frame preparation
 //! - GPU pipeline: [`TilemapRenderResources`] cache, bind group layouts,
-//!   per-draw info-uniform + tile-storage-buffer upload, `draw` emission
+//!   per-draw info-uniform upload, a resident cell grid per tilemap written
+//!   in full or by dirty row, `draw` emission
 //! - Greedy collision merge: [`generate_tilemap_colliders_system`] turns
 //!   `TileCollision::Full` runs into merged `Collider2D::Box` children and
 //!   per-tile `TileCollision::Shape` into `Collider2D::Polygon` children.

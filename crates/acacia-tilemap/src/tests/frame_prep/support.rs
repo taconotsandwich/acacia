@@ -1,5 +1,4 @@
-use acacia_core::AssetId;
-use acacia_core::RectInt;
+use acacia_core::{AssetId, Entity, RectInt};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::{IVec2, UVec2};
@@ -12,8 +11,9 @@ pub(super) fn cell(tile_id: u32) -> TileCell {
     TileCell::new(tile_id)
 }
 
-pub(super) fn gpu(tile_id: u32) -> [u32; 2] {
-    cell(tile_id).gpu_words()
+/// The entity the prepared tilemaps of these tests belong to.
+pub(super) fn entity() -> Entity {
+    Entity::new(1, 0)
 }
 
 pub(super) fn make_tileset(tile_size: UVec2) -> Tileset {

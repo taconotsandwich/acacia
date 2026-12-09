@@ -1,21 +1,23 @@
 // Tilemap render shader.
 //
-// One draw call per Tilemap entity. The CPU prep step packs the visible
-// half-open rectangle of tile cells into a flat `array<vec2<u32>>` storage buffer
-// and computes the matching `TilemapInfo` uniform. The vertex shader
-// synthesises 6 vertices per visible cell from `@builtin(vertex_index)`
-// alone.
+// One draw call per Tilemap entity. The tilemap's whole cell grid stays
+// resident in a storage buffer, row-major over the tilemap's bounds with
+// `grid_width` cells per row. The CPU only computes the visible half-open
+// rectangle `[range_origin, range_origin + range_size)` of local cells and
+// passes it in the `TilemapInfo` uniform. The vertex shader synthesises 6
+// vertices per visible cell from `@builtin(vertex_index)` alone, reads the
+// cell from the grid, and collapses empty cells to degenerate triangles.
 //
-// Orthogonal layers (`projection_kind == 0`): `tile_data` is row-major
-// over the `[range_origin..range_origin+range_size]` bbox; cell `(gx, gy)`
-// is derived from `tile_index` directly. Each cell's quad spans world
+// Orthogonal layers (`projection_kind == 0`): cells draw row-major over the
+// visible range. Each cell's quad spans world
 // `[origin + (gx, gy) * tw, origin + (gx+1, gy+1) * tw]`.
 //
-// Isometric layers (`projection_kind == 1`): `tile_data` only contains
-// non-empty cells, pre-sorted back-to-front on the CPU. `cell_coords[i]`
-// gives the `(gx, gy)` of cell `i`. The tile centre lives at
-// `origin + ((gx - gy) * tw / 2, -(gx + gy) * th / 2)` — rows grow toward
-// the viewer (down-screen), matching the flare/Tiled iso convention.
+// Isometric layers (`projection_kind == 1`): cells draw back-to-front over
+// the visible range: lower `gx + gy` first, then lower `gy`, so painter's
+// blending overlaps them correctly. `iso_cell` inverts that order. The tile
+// centre lives at `origin + ((gx - gy) * tw / 2, -(gx + gy) * th / 2)` —
+// rows grow toward the viewer (down-screen), matching the flare/Tiled iso
+// convention.
 //
 // Quad sizing (both projections): each tile id's quad geometry comes from
 // the `tile_geom` table — `[anchor_off_x, anchor_off_y, world_w, world_h]`.
@@ -24,21 +26,18 @@
 // rect's top-left in image space, +Y down). For a centred anchor on a
 // cell-sized rect this reduces to `centre + (corner - 0.5) * (tw, th)`;
 // oversized rects (tall iso walls, trees) draw past their cell while the
-// CPU keeps painter's back-to-front order by base cell.
+// draw order keeps painter's back-to-front order by base cell.
 //
 // Group 0 binding 0 = view uniform (view-projection and colour scale, shared
 //                      with sprite).
 // Group 1 binding 0 = TilemapInfo uniform.
-// Group 1 binding 1 = visible-tile storage buffer (`array<vec2<u32>>`, length
-//                      depends on projection mode).
+// Group 1 binding 1 = resident cell grid (`array<vec2<u32>>`, one
+//                      `[tile_id, flags]` pair per cell of the bounds).
 // Group 1 binding 2 = per-tile UV lookup table (`array<vec4<f32>>`, length =
 //                      info.tile_uv_count, indexed by tile id, entries are
 //                      `[u_min, v_min, u_max, v_max]` in normalised atlas
 //                      coordinates).
-// Group 1 binding 3 = per-cell grid coords (`array<vec2<u32>>`, used only
-//                      by isometric layers; orthogonal layers bind a single
-//                      zero-pad entry which is never read).
-// Group 1 binding 4 = per-tile quad geometry (`array<vec4<f32>>`, length =
+// Group 1 binding 3 = per-tile quad geometry (`array<vec4<f32>>`, length =
 //                      info.tile_uv_count, indexed by tile id, entries are
 //                      `[anchor_off_x, anchor_off_y, world_w, world_h]` in
 //                      world units).
@@ -56,6 +55,7 @@ struct TilemapInfo {
     atlas_size_px: vec2<f32>,
     tile_uv_count: u32,
     projection_kind: u32,
+    grid_width: u32,
 };
 
 const PROJECTION_ORTHOGONAL: u32 = 0u;
@@ -63,10 +63,9 @@ const PROJECTION_ISOMETRIC: u32 = 1u;
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
 @group(1) @binding(0) var<uniform> info: TilemapInfo;
-@group(1) @binding(1) var<storage, read> tile_data: array<vec2<u32>>;
+@group(1) @binding(1) var<storage, read> cells: array<vec2<u32>>;
 @group(1) @binding(2) var<storage, read> tile_uvs: array<vec4<f32>>;
-@group(1) @binding(3) var<storage, read> cell_coords: array<vec2<u32>>;
-@group(1) @binding(4) var<storage, read> tile_geom: array<vec4<f32>>;
+@group(1) @binding(3) var<storage, read> tile_geom: array<vec4<f32>>;
 @group(2) @binding(0) var atlas_texture: texture_2d<f32>;
 @group(2) @binding(1) var atlas_sampler: sampler;
 
@@ -85,6 +84,50 @@ struct VertexOutput {
     @location(2) uv_min: vec2<f32>,
     @location(3) uv_max: vec2<f32>,
 };
+
+// `n * (n + 1) / 2`: cells on the first `n` diagonals of a range at least
+// `n` cells wide and tall.
+fn triangle(n: u32) -> u32 {
+    return n * (n + 1u) / 2u;
+}
+
+// Cell `i` of the first `n * (n + 1) / 2` cells in back-to-front order, where
+// diagonal `d` holds `d + 1` cells: `(d - j, j)` for `j` in `0..=d`.
+fn iso_corner_cell(i: u32) -> vec2<u32> {
+    // Float estimate of the diagonal, then one exact step either way.
+    var d = u32((sqrt(8.0 * f32(i) + 1.0) - 1.0) * 0.5);
+    if (triangle(d + 1u) <= i) {
+        d = d + 1u;
+    }
+    if (triangle(d) > i) {
+        d = d - 1u;
+    }
+    let j = i - triangle(d);
+    return vec2<u32>(d - j, j);
+}
+
+// Visible-range-local cell drawn at `i` in isometric back-to-front order:
+// ascending `x + y`, then ascending `y`. With `a = min(w, h)` and
+// `b = max(w, h)`, the first `a - 1` diagonals grow by one cell each, the
+// next `b - a + 1` hold `a` cells each, and the last `a - 1` mirror the
+// first through the range's centre.
+fn iso_cell(i: u32, size: vec2<u32>) -> vec2<u32> {
+    let a = min(size.x, size.y);
+    let b = max(size.x, size.y);
+    let corner_cells = triangle(a - 1u);
+    let band_end = corner_cells + (b - a + 1u) * a;
+    if (i < corner_cells) {
+        return iso_corner_cell(i);
+    }
+    if (i < band_end) {
+        let r = i - corner_cells;
+        let d = a - 1u + r / a;
+        let y = select(0u, d - (size.x - 1u), d > size.x - 1u) + r % a;
+        return vec2<u32>(d - y, y);
+    }
+    let mirrored = iso_corner_cell(size.x * size.y - 1u - i);
+    return size - vec2<u32>(1u) - mirrored;
+}
 
 @vertex
 fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
@@ -105,7 +148,16 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
 
     var out: VertexOutput;
 
-    let cell = tile_data[tile_index];
+    // The drawn cell, local to the visible range, then to the grid.
+    let range_size = max(info.range_size, vec2<u32>(1u));
+    var local: vec2<u32>;
+    if (info.projection_kind == PROJECTION_ISOMETRIC) {
+        local = iso_cell(tile_index, range_size);
+    } else {
+        local = vec2<u32>(tile_index % range_size.x, tile_index / range_size.x);
+    }
+    let grid = info.range_origin + local;
+    let cell = cells[grid.y * info.grid_width + grid.x];
     let tile_id = cell.x;
     let cell_flags = cell.y;
     // Tile ids outside the per-tile UV table also collapse to a degenerate
@@ -121,26 +173,19 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     }
 
     // Resolve the cell's centre point per projection mode.
+    let grid_x = i32(grid.x);
+    let grid_y = i32(grid.y);
     var centre: vec2<f32>;
     if (info.projection_kind == PROJECTION_ISOMETRIC) {
         // Iso tile centre at origin + ((gx-gy)*tw/2, -(gx+gy)*th/2): rows
         // grow toward the viewer (down-screen in a +Y-up world), so cell
-        // (0, 0) is the far/back corner and the CPU's ascending-(gx+gy)
-        // draw order really is back-to-front.
-        let gc = cell_coords[tile_index];
-        let grid_x = i32(gc.x);
-        let grid_y = i32(gc.y);
+        // (0, 0) is the far/back corner and the ascending-(gx+gy) draw
+        // order really is back-to-front.
         let half = info.tile_world_size * 0.5;
         centre = info.origin
             + vec2<f32>(f32(grid_x - grid_y), -f32(grid_x + grid_y)) * half;
     } else {
-        // Orthogonal: derive grid coords from tile_index over the visible
-        // range bbox. Cell centre at `origin + (g + 0.5) * tw`.
-        let range_w = info.range_size.x;
-        let visible_x = tile_index % max(range_w, 1u);
-        let visible_y = tile_index / max(range_w, 1u);
-        let grid_x = i32(info.range_origin.x) + i32(visible_x);
-        let grid_y = i32(info.range_origin.y) + i32(visible_y);
+        // Orthogonal: cell centre at `origin + (g + 0.5) * tw`.
         centre = info.origin
             + (vec2<f32>(f32(grid_x), f32(grid_y)) + vec2<f32>(0.5, 0.5))
                 * info.tile_world_size;

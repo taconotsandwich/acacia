@@ -104,6 +104,7 @@ toml = { workspace = true, features = ["parse", "display"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 image.workspace = true
+pollster.workspace = true
 proptest.workspace = true
 
 [[bench]]

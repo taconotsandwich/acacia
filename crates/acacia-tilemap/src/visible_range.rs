@@ -3,8 +3,8 @@
 //! Given a tilemap's world-space origin + per-tile world size + grid size,
 //! and the active `Camera2D` viewport rect in world space, this module
 //! computes the half-open rectangle of tile indices `[min_x..max_x,
-//! min_y..max_y]` whose world AABBs intersect the viewport. The render pass
-//! uploads exactly that slice of `tiles` to the GPU storage buffer.
+//! min_y..max_y]` whose world AABBs intersect the viewport. The tilemap draw
+//! covers exactly that slice of the cell grid resident on the GPU.
 //!
 //! Limitations of the pure-logic core:
 //! - Tilemaps with rotation or non-uniform scale on their transform are out

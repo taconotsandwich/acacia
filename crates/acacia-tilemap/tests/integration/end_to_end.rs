@@ -1,7 +1,7 @@
 //! End-to-end integration test: drive `TilemapPlugin` + `TilemapRenderPlugin`
 //! through one `App` schedule and assert the `TilemapPreparedFrame` resource
-//! contains the visible tilemap with the expected sort key, info uniform,
-//! and packed tile buffer.
+//! contains the visible tilemap with the expected sort key and the info
+//! uniform carrying its visible range.
 //!
 //! Pure-CPU path; no `GpuDevice` required. GPU rasterisation is covered
 //! separately by `tests/pixel_snapshot.rs`.
@@ -87,7 +87,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     assert_eq!(hydrated.tiles(), cells);
 
     // And the prepare system must have published a sorted PreparedFrame with
-    // the visible tilemap, correct sort key, and the packed tile buffer.
+    // the visible tilemap, correct sort key, and visible range.
     let frame = app
         .world
         .get_resource::<TilemapPreparedFrame>()
@@ -99,8 +99,12 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let expected_sort = acacia_render::sort_key::encode(1, false, 5, 0.0, 0, 0);
     assert_eq!(prepared.sort_key, expected_sort);
 
-    // Tile buffer is row-major over the full 2x2 grid (camera covers it all).
-    assert_eq!(prepared.tile_buffer.as_ref(), &[[0, 8], [1, 8], [2, 8], [3, 8]]);
+    // The draw covers the full 2x2 grid (camera covers it all) and reads
+    // this entity's cells, every one of them occupied.
+    assert_eq!(prepared.entity, entity);
+    assert_eq!(prepared.info.grid_width, 2);
+    assert_eq!(prepared.visible_cell_count(), 4);
+    assert_eq!(prepared.occupied_cell_count(&hydrated), 4);
 
     // Info uniform carries world origin (0, 0) and 16-px / 100-ppu tile size.
     assert_eq!(prepared.info.origin, [0.0, 0.0]);
@@ -189,18 +193,18 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     let stale_info = TilemapInfo::default();
     let stale_tileset_id = stale_handle.id();
     let stale_atlas_id = AssetId::new();
+    let stale_entity = app.world.spawn();
     app.world
         .get_resource_mut::<TilemapPreparedFrame>()
         .unwrap()
         .tilemaps
         .push(CollectedTilemap {
+            entity: stale_entity,
             sort_key: 0,
             info: stale_info,
-            tile_buffer: Vec::new().into(),
-            cell_coords: Vec::new().into(),
             tile_uvs: Vec::new().into(),
             tile_geom: Vec::new().into(),
-            upload_keys: TilemapUploadKeys::from_info(&stale_info, 1, stale_tileset_id, stale_atlas_id, 0),
+            upload_keys: TilemapUploadKeys::from_info(&stale_info, stale_tileset_id, stale_atlas_id, 0),
             atlas_asset: stale_atlas_id,
             atlas_texture: None,
             atlas_index: 0,

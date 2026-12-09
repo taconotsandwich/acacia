@@ -59,9 +59,12 @@ fn collect(world: &mut World) {
             nonzero: frame
                 .tilemaps
                 .iter()
-                .flat_map(|tilemap| tilemap.tile_buffer.iter())
-                .filter(|tile| tile[1] != 0)
-                .count(),
+                .filter_map(|prepared| {
+                    world
+                        .get_component::<Tilemap2D>(prepared.entity)
+                        .map(|tilemap| prepared.occupied_cell_count(&tilemap))
+                })
+                .sum(),
             atlases: frame
                 .tilemaps
                 .iter()
@@ -149,3 +152,7 @@ const TILE_STATS: WorldViewExtensionProvider = WorldViewExtensionProvider {
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(TILE_STATS);
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view/stats.rs"]
+mod tests;
