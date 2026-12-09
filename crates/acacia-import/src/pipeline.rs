@@ -25,7 +25,6 @@ mod importers;
 mod operations;
 #[path = "pipeline/paths.rs"]
 mod paths;
-#[path = "pipeline/planning.rs"]
 mod planning;
 #[path = "pipeline/progress.rs"]
 mod progress;

@@ -268,5 +268,5 @@ fn collect_source_owner(
 }
 
 #[cfg(test)]
-#[path = "../tests/pipeline/batch_graph/mod.rs"]
+#[path = "../../tests/pipeline/planning/batch_graph/mod.rs"]
 mod tests;
