@@ -118,6 +118,28 @@ fn eight_rect_lights_light_every_pixel_on_the_deferred_and_forward_paths() {
 }
 
 #[test]
+fn the_opaque_scene_draws_each_cube_once_in_the_gbuffer_pass() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = scenes::opaque_scene(&gpu, 2_000);
+    scenes::start_timing(&mut app, &gpu);
+    for _ in 0..FRAMES {
+        let passes = frame_passes(&mut app, &gpu);
+        assert!(
+            pass_time(&passes, |name| name == "gbuffer") > 0.0,
+            "the G-buffer pass must be timed"
+        );
+        assert_eq!(
+            app.world.resource::<acacia_material::DrawLists>().gbuffer.len(),
+            2_000,
+            "every cube is in view"
+        );
+    }
+    assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+}
+
+#[test]
 fn the_subsurface_scene_covers_thirty_percent_and_gathers_only_while_it_is_on() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
