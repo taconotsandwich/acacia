@@ -29,3 +29,48 @@ fn suppressed_claimed_candidate_dependency_resolves_to_retained_owner() {
         Some(0)
     );
 }
+
+#[test]
+fn a_reference_to_an_imported_source_outside_the_batch_fails_the_plan() {
+    let source = AssetId::new();
+    let registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
+schema = 1
+
+[[assets]]
+id = "{source}"
+path = "assets/model.txt"
+key = "project://assets/model.txt"
+type_name = "acacia.core.text"
+labels = []
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+"#
+    ))
+    .unwrap();
+    let target = ImportTarget::default();
+
+    let failure = resolve_dependency_owner(
+        AssetId::new(),
+        &["project://assets/model.txt".to_string()],
+        &BTreeMap::new(),
+        &HashMap::new(),
+        &BTreeMap::new(),
+        &HashMap::new(),
+        &BTreeMap::new(),
+        &registry,
+        &ImportManifest::new(target.clone()),
+        Path::new("/project"),
+        &target,
+    )
+    .unwrap_err();
+    assert!(
+        failure
+            .message()
+            .contains("requires importer-managed source `project://assets/model.txt` outside the batch"),
+        "{failure}"
+    );
+}
