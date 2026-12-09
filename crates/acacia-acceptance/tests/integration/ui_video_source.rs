@@ -91,7 +91,7 @@ const DOCUMENT: &str = r#"<!doctype html>
         
           <input slot="readout" type="range" acacia-id="level" acacia-bind-value="volume">
         
-        <video acacia-id="clip" playback-speed="1.5"></video>
+        <video acacia-id="clip" playbackrate="1.5"></video>
       </x-meter>
       <x-meter>
         <label acacia-id="footer">plain</label>

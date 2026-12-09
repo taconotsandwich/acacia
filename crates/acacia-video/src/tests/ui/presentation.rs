@@ -2,51 +2,81 @@
 // Included rather than a module of its own, following `transport.rs`: the
 // helpers these tests share live in the parent file.
 
-/// The presentation is the one part of a `<video>` that means something before
-/// there is anything to present, so the surface takes it whether or not the
-/// source ever loads.
+/// Legacy `object-fit`, `object-position`, and `playback-speed` attributes are rejected. // legacy-rejected-in-test
 #[test]
-fn the_authored_fit_and_position_reach_a_surface_with_no_source() {
-    let markup =
-        "<div><Video id=\"intro\" object-fit=\"cover\" object-position=\"left top\"/></div>";
-    let (mut world, entity) = world_with_video(markup);
-    acacia_ui_mount::ui_extension_system(&mut world);
-
-    let id = VideoSurfaceId::authored(entity, "intro");
-    let presentation = world.resource::<VideoState>().presentation(&id);
-    assert_eq!(presentation.fit(), VideoFit::Cover);
-    assert_eq!(presentation.alignment(), [0.0, 0.0]);
+fn legacy_video_attributes_are_rejected() {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
+        .expect("video authoring manifest");
+    for bad in [
+        "<video object-fit=\"cover\"/>",        // legacy-rejected-in-test
+        "<video object-position=\"left top\"/>", // legacy-rejected-in-test
+        "<video playback-speed=\"1.5\"/>",       // legacy-rejected-in-test
+    ] {
+        assert!(
+            acacia_ui_compiler::compile_ui_document("test/video.html", bad, &manifest).is_err(),
+            "{bad}"
+        );
+    }
 }
 
-/// The same rule the transport follows, and for the same reason: markup that
-/// has not changed must not undo a call a game made. Re-applying it every frame
-/// would make `SetFit` a suggestion rather than a contract.
+/// CSS `object-fit` and `object-position` reach a surface with no source, and
+/// programmatic overrides persist across reloads whose CSS has not changed.
 #[test]
-fn a_fit_set_from_code_survives_markup_that_did_not_change() {
-    let markup = "<div><Video id=\"intro\" object-fit=\"cover\"/></div>";
+fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
+    use acacia_ui_api::UiObjectFit;
+    use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength};
+    let markup = concat!(
+        "<style>video { object-fit: cover; object-position: left 0px top 0px; }</style>",
+        "<div><video id=\"intro\"/></div>",
+    );
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
     let id = VideoSurfaceId::authored(entity, "intro");
+    let style = {
+        let store = world.resource::<UiDocumentStore>();
+        let canvas = store.get(entity).unwrap();
+        canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
+    };
+    let layout = world.resource::<VideoState>().presentation(&id).image_layout(style);
+    assert_eq!(layout.fit, UiObjectFit::Cover);
+    assert_eq!(
+        layout.position,
+        [
+            UiBackgroundPositionAxis::Start(UiImageLength::Px(0.0)),
+            UiBackgroundPositionAxis::Start(UiImageLength::Px(0.0)),
+        ]
+    );
+
     world
         .resource_mut::<VideoState>()
         .surface(id.token())
         .expect("the document holds it")
         .set_fit(VideoFit::Native);
+    reload_document(&mut world, entity, markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
+    let style = {
+        let store = world.resource::<UiDocumentStore>();
+        let canvas = store.get(entity).unwrap();
+        canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
+    };
     assert_eq!(
-        world.resource::<VideoState>().presentation(&id).fit(),
-        VideoFit::Native
+        world
+            .resource::<VideoState>()
+            .presentation(&id)
+            .image_layout(style)
+            .fit,
+        UiObjectFit::None
     );
 }
 
-/// The author changing it is the edge, so the document wins again the moment it
-/// says something new -- including when what it says is nothing, which is a
-/// change back to the default rather than silence.
+/// Changing or removing CSS `object-fit` reverts the non-overridden fit back to
+/// CSS defaults.
 #[test]
-fn the_document_wins_again_when_the_author_changes_it() {
-    let markup = "<div><Video id=\"intro\" object-fit=\"cover\"/></div>";
+fn css_fit_reverts_when_rule_is_removed() {
+    use acacia_ui_api::UiObjectFit;
+    let markup = "<style>video { object-fit: cover; }</style><div><video id=\"intro\"/></div>";
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
     let id = VideoSurfaceId::authored(entity, "intro");
@@ -54,20 +84,38 @@ fn the_document_wins_again_when_the_author_changes_it() {
     reload_document(
         &mut world,
         entity,
-        "<div><Video id=\"intro\" object-fit=\"none\"/></div>",
+        "<style>video { object-fit: none; }</style><div><video id=\"intro\"/></div>",
     );
     acacia_ui_mount::ui_extension_system(&mut world);
+    let style = {
+        let store = world.resource::<UiDocumentStore>();
+        let canvas = store.get(entity).unwrap();
+        canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
+    };
     assert_eq!(
-        world.resource::<VideoState>().presentation(&id).fit(),
-        VideoFit::Native
+        world
+            .resource::<VideoState>()
+            .presentation(&id)
+            .image_layout(style)
+            .fit,
+        UiObjectFit::None
     );
 
-    reload_document(&mut world, entity, "<div><Video id=\"intro\"/></div>");
+    reload_document(&mut world, entity, "<div><video id=\"intro\"/></div>");
     acacia_ui_mount::ui_extension_system(&mut world);
+    let style = {
+        let store = world.resource::<UiDocumentStore>();
+        let canvas = store.get(entity).unwrap();
+        canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
+    };
     assert_eq!(
-        world.resource::<VideoState>().presentation(&id).fit(),
-        VideoFit::Contain,
-        "an attribute the author removed is back to the default"
+        world
+            .resource::<VideoState>()
+            .presentation(&id)
+            .image_layout(style)
+            .fit,
+        UiObjectFit::Fill,
+        "a removed CSS rule returns to the default"
     );
 }
 

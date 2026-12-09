@@ -95,7 +95,7 @@ fn playing_again_after_end_restarts_from_zero() {
 fn unchanged_markup_does_not_undo_the_transport_api() {
     let video = write_temp_video("api-owns-transport");
     let markup = format!(
-        "<div><Video src=\"{}\" loop=\"false\" playback-speed=\"1\"/></div>",
+        "<div><Video src=\"{}\" loop=\"false\" playbackrate=\"1\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
@@ -137,7 +137,7 @@ fn changed_markup_still_drives_the_session() {
     acacia_ui_mount::ui_extension_system(&mut world);
 
     set_video_value(&mut world, entity, "loop", "true");
-    set_video_value(&mut world, entity, "playback-speed", "0.5");
+    set_video_value(&mut world, entity, "playbackrate", "0.5");
 
     acacia_ui_mount::ui_extension_system(&mut world);
 
